@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
 - Added `scripts/ops/lib/node_ssh.sh` as the shared node-aware SSH resolution layer for operational scripts.
 - Reduced `scripts/ops/push-registries.sh` to a config-driven compatibility shim over `scripts/ops/push-registry-config.sh`, including optional node-aware K3s restarts for legacy `--restart` callers.
 - Updated `scripts/ops/lib/config_global.sh`, `scripts/ops/cluster-doctor.sh`, and `scripts/bootstrap/verify-setup.sh` so active registry checks resolve control-plane and NodePort endpoints from `deploy/k3s/config-global.yaml` instead of placeholder environment defaults.
+- Replaced the hardcoded host inventory in `scripts/config/cluster_hosts.sh` with a compatibility layer derived from `deploy/k3s/config-global.yaml`, and updated dependent harmonization scripts to consume the config-driven user/control-plane values.
 - Rewrote `scripts/README.md` down to the active operator entrypoints and canonical config sources, removing stale `cpu-worker` and placeholder SSH guidance.
 - Updated `scripts/ops/safe-cluster-shutdown.sh` and `deploy/k3s/core/networking/dns-resilience/deploy-dns-resilience.sh` to consume config-driven node/user resolution instead of per-script SSH user assumptions.
 - Updated `deploy/k3s/CLUSTER_STATE.md`, `docs/2_how-to/ops/cluster-shutdown.md`, `scripts/ops/README.md`, and `deploy/k3s/config-global.yaml.example` so project status and operations docs match the hardened baseline contract and current node inventory.

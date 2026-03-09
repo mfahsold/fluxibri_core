@@ -1,6 +1,5 @@
-import subprocess
 import os
-import re
+import subprocess
 
 # Resolve paths
 script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -9,51 +8,45 @@ config_path = os.path.join(script_dir, "../config/cluster_hosts.sh")
 nodes = []
 ingress_ip = None
 
-# Parse Bash config (Single Source of Truth)
+# Parse Bash config by sourcing it in a shell, so compatibility logic stays in one place.
 try:
-    with open(config_path, "r") as f:
-        content = f.read()
+    result = subprocess.run(
+        [
+            "bash",
+            "-lc",
+            (
+                f"source {config_path!r}; "
+                "printf 'INGRESS=%s\\n' \"$INGRESS_IP\"; "
+                "for node in \"${HOSTS_CONFIG[@]}\"; do printf 'NODE=%s\\n' \"$node\"; done"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
 
-        # Extract Ingress IP
-        ingress_match = re.search(r'export INGRESS_IP="([\d\.]+)"', content)
-        if ingress_match:
-            ingress_ip = ingress_match.group(1)
-
-        # Extract Nodes
-        # Looking for strings inside HOSTS_CONFIG=( ... )
-        in_array = False
-        for line in content.splitlines():
-            line = line.strip()
-            if line.startswith("HOSTS_CONFIG=("):
-                in_array = True
-                continue
-            if line == ")":
-                in_array = False
-                continue
-
-            if in_array and "|" in line:
-                # Remove quotes and parse
-                clean_line = line.strip('"').strip("'")
-                parts = clean_line.split("|")
-                # Schema: "role|hostname|ip|username"
-                if len(parts) >= 4:
-                    nodes.append({
+    for raw_line in result.stdout.splitlines():
+        if raw_line.startswith("INGRESS="):
+            ingress_ip = raw_line.split("=", 1)[1].strip() or None
+            continue
+        if raw_line.startswith("NODE="):
+            parts = raw_line.split("=", 1)[1].split("|")
+            if len(parts) >= 4:
+                nodes.append(
+                    {
                         "role": parts[0],
                         "name": parts[1],
                         "ip": parts[2],
-                        "user": parts[3]
-                    })
+                        "user": parts[3],
+                    }
+                )
 
-    if not ingress_ip:
-        raise ValueError("INGRESS_IP not found in config")
+    if not ingress_ip or not nodes:
+        raise ValueError("cluster host compatibility config returned no usable nodes")
 
 except Exception as e:
     print(f"Error parsing config: {e}")
-    print("Falling back to hardcoded defaults (legacy)")
-    ingress_ip = "192.168.1.37"
-    nodes = [
-        {"ip": "192.168.1.12", "user": "codeai", "name": "raspillm8850"},
-    ]
+    raise SystemExit(1)
 
 # Define the Host Entry
 host_entry = f"{ingress_ip} claude.fluxibri.lan"

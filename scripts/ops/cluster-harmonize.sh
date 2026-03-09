@@ -22,7 +22,7 @@ NODES=("${HOSTS_CONFIG[@]}")
 # Extract Control Plane IP from the nodes list (first entry)
 # shellcheck disable=SC2001
 CONTROL_PLANE_IP=$(echo "${NODES[0]}" | cut -d'|' -f3)
-CONTROL_PLANE_USER="codeai"
+CONTROL_PLANE_USER=$(echo "${NODES[0]}" | cut -d'|' -f4)
 
 echo "🚀 Starting Cluster Harmonization..."
 
