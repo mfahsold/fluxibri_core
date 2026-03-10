@@ -8,7 +8,7 @@ metadata:
 data:
   # Backend connection (LiteLLM)
   openai-api-base-url: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
-  openai-api-key: "sk-fluxibri-local"
+  openai-api-key: "66ad1aeb284562c34a4031cfd44152b0ff50bff19185d3f6d0a65e60c67a20f7"
 
   # Authentication
   WEBUI_AUTH: "true"

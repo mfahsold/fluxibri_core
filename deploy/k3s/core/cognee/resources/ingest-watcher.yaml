@@ -20,20 +20,58 @@ spec:
         env:
         - name: WATCH_DIR
           value: "/cognee_inputs"
-        - name: COGNEE_MCP_URL
-          value: "http://cognee-mcp.default.svc.cluster.local:8000"
+        - name: LLM_API_KEY
+          value: "sk-no-key-required"
+        - name: LLM_BASE_URL
+          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+        - name: LLM_PROVIDER
+          value: "openai"
+        - name: LLM_MODEL
+          value: "openai/gpt-4o-mini"
+        - name: OPENAI_BASE_URL
+          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+        - name: OPENAI_API_KEY
+          value: "sk-no-key-required"
+        - name: EMBEDDING_PROVIDER
+          value: "openai"
+        - name: EMBEDDING_MODEL
+          value: "text-embedding-3-small"
+        - name: EMBEDDING_ENDPOINT
+          value: "http://embedding-server.default.svc.cluster.local:8000/v1"
+        - name: DB_PROVIDER
+          value: "sqlite"
+        - name: DB_PATH
+          value: "/.cognee_data/cognee.db"
+        - name: VECTOR_DB_PROVIDER
+          value: "lancedb"
+        - name: VECTOR_DATASET_DATABASE_HANDLER
+          value: "lancedb"
+        - name: GRAPH_DATABASE_PROVIDER
+          value: "kuzu"
+        - name: GRAPH_DATASET_DATABASE_HANDLER
+          value: "kuzu"
+        - name: STORAGE_BACKEND
+          value: "local"
+        - name: DATA_ROOT_DIRECTORY
+          value: "/.cognee_data/data"
+        - name: SYSTEM_ROOT_DIRECTORY
+          value: "/.cognee_data/system"
+        - name: CACHE_ROOT_DIRECTORY
+          value: "/.cognee_data/cache"
         resources:
           requests:
-            cpu: "50m"
-            memory: "64Mi"
+            cpu: "500m"
+            memory: "1Gi"
           limits:
-            cpu: "200m"
-            memory: "256Mi"
+            cpu: "2"
+            memory: "4Gi"
         volumeMounts:
         - name: scripts
           mountPath: /scripts
         - name: inputs
           mountPath: /cognee_inputs
+        - name: cognee-data
+          mountPath: /.cognee_data
       volumes:
       - name: scripts
         configMap:
@@ -41,6 +79,9 @@ spec:
       - name: inputs
         persistentVolumeClaim:
           claimName: cognee-inputs-pvc
+      - name: cognee-data
+        persistentVolumeClaim:
+          claimName: cognee-data-pvc
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -49,33 +90,64 @@ metadata:
   namespace: default
 data:
   watcher.py: |
+    print("Starting Fluxibri Ingest Service...")
     import os
     import time
-    import requests
+    import logging
+    import asyncio
+    import threading
     from pathlib import Path
+    from fastapi import FastAPI, UploadFile, File
+    import uvicorn
+    import cognee
 
+    logging.basicConfig(level=logging.DEBUG, format='[%(asctime)s] %(levelname)s: %(message)s')
+    logger = logging.getLogger("ingest_watcher")
+    os.environ["COGNEE_LOG_LEVEL"] = "DEBUG"
+
+    app = FastAPI(title="Fluxibri Ingest Service")
     WATCH_DIR = Path(os.getenv("WATCH_DIR", "/cognee_inputs"))
-    COGNEE_MCP_URL = os.getenv("COGNEE_MCP_URL", "http://localhost:8000")
 
-    def ingest_file(file_path):
-        print(f"Ingesting file: {file_path}")
+    async def run_cognify(text, filename):
         try:
-            # Assuming Cognee MCP has an ingestion endpoint or we use the MCP tool via HTTP if exposed
-            # For now, we simulate a POST to a hypothetical ingestion endpoint
-            with open(file_path, 'rb') as f:
-                response = requests.post(f"{COGNEE_MCP_URL}/ingest", files={'file': f})
-                response.raise_for_status()
-                print(f"Successfully ingested {file_path}")
+            logger.info(f"Ingesting {filename} via SDK...")
+            await cognee.add(text, dataset_name="default_shared")
+            await cognee.cognify()
+            logger.info(f"Successfully processed {filename}")
         except Exception as e:
-            print(f"Failed to ingest {file_path}: {e}")
+            logger.error(f"Failed to process {filename}: {e}")
 
-    print(f"Watching directory: {WATCH_DIR}")
-    while True:
-        for file_path in WATCH_DIR.glob("*"):
-            if file_path.is_file():
-                ingest_file(file_path)
-                file_path.unlink() # Delete after ingestion
-        time.sleep(10)
+    @app.post("/add")
+    async def add_file(file: UploadFile = File(...)):
+        content = await file.read()
+        text = content.decode("utf-8", errors="ignore")
+        asyncio.create_task(run_cognify(text, file.filename))
+        return {"status": "queued", "filename": file.filename}
+
+    @app.get("/health")
+    async def health():
+        return {"status": "ok"}
+
+    def watch_directory():
+        logger.info(f"Watching directory: {WATCH_DIR}")
+        while True:
+            try:
+                for item in WATCH_DIR.iterdir():
+                    if item.is_file() and not item.name.startswith("."):
+                        text = item.read_text(errors="ignore")
+                        # We use a synchronous bridge or run in loop
+                        loop = asyncio.new_event_loop()
+                        asyncio.set_event_loop(loop)
+                        loop.run_until_complete(run_cognify(text, item.name))
+                        item.unlink()
+            except Exception as e:
+                logger.error(f"Watcher error: {e}")
+            time.sleep(10)
+
+    if __name__ == "__main__":
+        # Start directory watcher in background thread
+        threading.Thread(target=watch_directory, daemon=True).start()
+        uvicorn.run(app, host="0.0.0.0", port=8000)
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -89,3 +161,15 @@ spec:
     requests:
       storage: 1Gi
   storageClassName: local-path
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingest-watcher
+  namespace: default
+spec:
+  selector:
+    app: ingest-watcher
+  ports:
+  - port: 8000
+    targetPort: 8000

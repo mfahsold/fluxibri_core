@@ -28,13 +28,6 @@ configMapGenerator:
       - open-webui-custom.js=open-webui-custom.js
       - open-webui-custom.css=open-webui-custom.css
 
-# Common labels
-commonLabels:
-  app: open-webui
-  app.kubernetes.io/name: open-webui
-  app.kubernetes.io/part-of: fluxibri
-  app.kubernetes.io/managed-by: kustomize
-
 # Images
 images:
   - name: open-webui

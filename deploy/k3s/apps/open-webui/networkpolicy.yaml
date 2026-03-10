@@ -42,9 +42,12 @@ spec:
         - protocol: TCP
           port: 53
 
-    # Allow to LiteLLM (same cluster)
+    # Allow to LiteLLM (llama-box-system namespace)
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llama-box-system
+          podSelector:
             matchLabels:
               app: litellm
       ports:
@@ -68,6 +71,27 @@ spec:
       ports:
         - protocol: TCP
           port: 8888
+
+    # Allow to Docling (mcp-system namespace) for document parsing
+    - to:
+        - namespaceSelector:
+            matchLabels:
+                kubernetes.io/metadata.name: mcp-system
+          podSelector:
+            matchLabels:
+                app.kubernetes.io/name: docling-serve
+      ports:
+        - protocol: TCP
+          port: 5001
+
+    # Allow to Ingest Service for document ingestion
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ingest-watcher
+      ports:
+        - protocol: TCP
+          port: 8000
 
     # Allow to Cognee MCP proxy for persistent memory integration
     - to:
