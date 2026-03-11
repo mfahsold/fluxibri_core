@@ -262,21 +262,25 @@ check_resources() {
     while read -r node_name cpu_percent mem_percent; do
         [[ -n "$node_name" ]] || continue
 
-        if (( cpu_percent > 80 )); then
-            if node_has_workstation_label "$node_name"; then
-                high_cpu_workstations=$((high_cpu_workstations + 1))
-                cpu_workstation_nodes+="${node_name} (${cpu_percent}%) "
-            else
-                high_cpu_infra=$((high_cpu_infra + 1))
+        if [[ "$cpu_percent" =~ ^[0-9]+$ ]]; then
+            if (( cpu_percent > 80 )); then
+                if node_has_workstation_label "$node_name"; then
+                    high_cpu_workstations=$((high_cpu_workstations + 1))
+                    cpu_workstation_nodes+="${node_name} (${cpu_percent}%) "
+                else
+                    high_cpu_infra=$((high_cpu_infra + 1))
+                fi
             fi
         fi
 
-        if (( mem_percent > 80 )); then
-            if node_has_workstation_label "$node_name"; then
-                high_mem_workstations=$((high_mem_workstations + 1))
-                mem_workstation_nodes+="${node_name} (${mem_percent}%) "
-            else
-                high_mem_infra=$((high_mem_infra + 1))
+        if [[ "$mem_percent" =~ ^[0-9]+$ ]]; then
+            if (( mem_percent > 80 )); then
+                if node_has_workstation_label "$node_name"; then
+                    high_mem_workstations=$((high_mem_workstations + 1))
+                    mem_workstation_nodes+="${node_name} (${mem_percent}%) "
+                else
+                    high_mem_infra=$((high_mem_infra + 1))
+                fi
             fi
         fi
     done < <(kubectl top nodes --no-headers 2>/dev/null | awk '{gsub("%","",$3); gsub("%","",$5); print $1, $3, $5}')

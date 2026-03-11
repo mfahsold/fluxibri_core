@@ -47,8 +47,15 @@ spec:
       nodeSelector:
         fluxibri.ai/gpu-type: amd-rocm
 
-      # Remove hostname affinity
-      # affinity: ...
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - codeai-fluxibriserver
 
       terminationGracePeriodSeconds: 30
 

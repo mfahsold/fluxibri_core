@@ -32,6 +32,8 @@ All notable changes to this project will be documented in this file.
 - **AGENTS.md**: Restructured into high-performance, machine-readable Markdown tables. Added 2026 Operational Baseline and Tiered Routing explanations.
 - **Node Resilience**: Identified high memory occupancy on `codeai-worker-amd64` (~77%) and triggered maintenance reboots for `codeai-fluxibriserver` and `codeai-esprimo-q958`.
 - **Inference Stability**: Explicitly pinned Cognee to high-capacity infrastructure nodes to prevent scheduling deadlocks on worker nodes.
+- **ROCm Worker Fix**: Updated `worker-rocm.yaml` affinity to use hostname labels, resolving a scheduling deadlock that affected GPU tier availability.
+- **Health Check Hardening**: Fixed syntax errors in `scripts/ops/cluster-doctor.sh` to handle `<unknown>` resource metrics gracefully.
 
 ### Changed
 
