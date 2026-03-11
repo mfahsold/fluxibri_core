@@ -1,0 +1,64 @@
+{
+  "version": "1.0.0",
+  "last_updated": "2026-03-11",
+  "project": "Fluxibri",
+  "mcp_fleet": [
+    {
+      "name": "cognee-mcp",
+      "namespace": "default",
+      "transport": "sse",
+      "endpoint": "http://cognee-mcp.default.svc.cluster.local:8000/sse",
+      "role": "memory",
+      "description": "GraphRAG memory backend"
+    },
+    {
+      "name": "mcp-filesystem",
+      "namespace": "default",
+      "transport": "stdio",
+      "method": "kubectl exec",
+      "replicas": 2,
+      "role": "io",
+      "description": "Local file system access"
+    },
+    {
+      "name": "mcp-searxng",
+      "namespace": "default",
+      "transport": "stdio",
+      "method": "kubectl exec",
+      "replicas": 2,
+      "role": "search",
+      "description": "Privacy-preserving web search"
+    },
+    {
+      "name": "mcp-fetch",
+      "namespace": "default",
+      "transport": "stdio",
+      "method": "kubectl exec",
+      "replicas": 3,
+      "role": "network",
+      "description": "Web content fetching"
+    },
+    {
+      "name": "mcp-sqlite",
+      "namespace": "default",
+      "transport": "stdio",
+      "method": "kubectl exec",
+      "replicas": 1,
+      "role": "database",
+      "description": "SQL database integration"
+    },
+    {
+      "name": "mcp-router",
+      "namespace": "default",
+      "transport": "stdio",
+      "method": "kubectl exec",
+      "replicas": 2,
+      "role": "routing",
+      "description": "Model and prompt routing"
+    }
+  ],
+  "agent_endpoints": {
+    "litellm": "http://litellm.llama-box-system.svc.cluster.local:4000/v1",
+    "openwebui": "http://openwebui.fluxibri.lan"
+  }
+}

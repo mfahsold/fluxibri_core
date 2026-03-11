@@ -6,6 +6,7 @@ metadata:
   labels:
     app: cognee-mcp
     app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/component: memory
 spec:
   replicas: 1
   strategy:
@@ -18,9 +19,24 @@ spec:
       labels:
         app: cognee-mcp
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - codeai-fluxibriserver
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "amd-rocm"
+        effect: "NoSchedule"
       containers:
       - name: cognee
         image: cognee/cognee-mcp:main
+        imagePullPolicy: IfNotPresent
         env:
         - name: TRANSPORT_MODE
           value: "sse"
@@ -35,7 +51,7 @@ spec:
         - name: LLM_PROVIDER
           value: "openai"
         - name: LLM_MODEL
-          value: "openai/gpt-4o-mini"
+          value: "eco"
         - name: LLM_MAX_TOKENS
           value: "16384"
         - name: STRUCTURED_OUTPUT_FRAMEWORK

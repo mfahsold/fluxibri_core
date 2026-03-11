@@ -21,6 +21,7 @@
 .PHONY: mcp-build mcp-deploy mcp-health mcp-logs mcp-test mcp-clean
 .PHONY: quick-deploy quick-restart quick-health quickstart dev dev-setup dev-check dev-deploy
 .PHONY: reconcile-config
+.PHONY: deploy-cognee undeploy-cognee
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
@@ -137,6 +138,16 @@ deploy-apps: ## Deploy all applications via unified kustomization
 	@echo "${GREEN}▶ Deploying all apps via unified kustomization...${RESET}"
 	@$(KUSTOMIZE) ./apps/ || true
 	@echo "${GREEN}✓ Applications deployed${RESET}"
+
+deploy-cognee: ## Deploy Cognee GraphRAG AI stack (MCP, user proxy, embedding, ingest pipeline)
+	@echo "${GREEN}▶ Deploying Cognee AI stack...${RESET}"
+	@$(KUSTOMIZE) ./core/cognee/
+	@echo "${GREEN}✓ Cognee deployed — verify with: kubectl get pods -n default -l app.kubernetes.io/part-of=cognee${RESET}"
+
+undeploy-cognee: ## Remove Cognee GraphRAG AI stack
+	@echo "${YELLOW}▶ Removing Cognee AI stack...${RESET}"
+	@kubectl delete -k ./core/cognee/ || true
+	@echo "${YELLOW}✓ Cognee removed${RESET}"
 
 # Deploy llama.cpp (llama-box) - canonical inference stack (current)
 deploy-llama: ## Deploy full llama-box model fleet (Eco, Performance, Distributed)
@@ -594,6 +605,9 @@ mcp-clean: ## Delete all MCP deployments
 	@echo "${YELLOW}Deleting MCP servers...${RESET}"
 	@$(KUBECTL) delete -k $(MCP_KUSTOMIZE) --ignore-not-found=true
 	@echo "${GREEN}✓ MCP servers removed${RESET}"
+
+agent-context: ## Show machine-readable cluster context for AI agents
+	@cat ./core/mcp-servers/mcp-fleet.json
 
 # DX unit: validate deploy-watch script (dry-run JSON output)
 test-deploy-watch: ## Run quick unit smoke against deploy-watch (no cluster changes)

@@ -13,6 +13,42 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-11] - Cluster Stabilization & Documentation Alignment
+
+### Added
+
+- Added `deploy/k3s/core/cognee/README.md` — 1-page deployment guide for the Cognee GraphRAG stack (components, deploy/remove commands, config table, SSE routing, storage warnings).
+- Added `deploy-cognee` and `undeploy-cognee` Makefile targets to `deploy/k3s/Makefile` for standard single-command Cognee deployment.
+- Added `app.kubernetes.io/component: memory` label to `cognee-mcp` deployment for consistent component discovery.
+
+### [2026-03-11] - Hardware Audit & AI Agent Optimization (SOTA 2026)
+
+#### Added
+- **Fleet Registry**: Added `deploy/k3s/core/mcp-servers/mcp-fleet.json` — A machine-readable JSON registry for all MCP servers and AI endpoints.
+- **Agent Context**: Added `make agent-context` to `deploy/k3s/Makefile` for one-shot retrieval of the cluster tool fleet.
+- **Node Hardening (Ops)**: Added `scripts/ops/harden-nodes.sh` to automate K3s resource reservations and eviction thresholds (using config-file strategy for stability).
+
+#### Changed
+- **AGENTS.md**: Restructured into high-performance, machine-readable Markdown tables. Added 2026 Operational Baseline and Tiered Routing explanations.
+- **Node Resilience**: Identified high memory occupancy on `codeai-worker-amd64` (~77%) and triggered maintenance reboots for `codeai-fluxibriserver` and `codeai-esprimo-q958`.
+- **Inference Stability**: Explicitly pinned Cognee to high-capacity infrastructure nodes to prevent scheduling deadlocks on worker nodes.
+
+### Changed
+
+- **AGENTS.md**: Bumped to v2.6.0 (March 2026). Updated deployed services block, operational baseline (pod count, namespace list, AI stack), and MCP deployment status table.
+- **README.md**: Removed stale broken links (`SYSTEM_OVERVIEW.md`, `COGNEE_IMPLEMENTATION_STATUS.md`). Replaced inline links with persona-based table. Added `deploy-cognee` to quickstart.
+- **CLUSTER_STATE.md**: Full rewrite to March 2026 — added Application Stack table with DNS endpoints, updated MCP fleet table, added Cognee to roadmap.
+- **DEVELOPER_QUICKSTART.md**: Added Open WebUI, Cognee, OpenManus, LiteLLM, n8n to service table. Fixed node count (7, not 7/8). Removed orphaned `cognee-graph-visualizer` reference.
+- `cognee-mcp.yaml`: Switched image to local registry (`registry.registry.svc.cluster.local:5000/cognee-mcp:main`), set `imagePullPolicy: IfNotPresent`, added `nodeAffinity` preferring infra nodes (`codeai-fluxibriserver`, `codeai-esprimo-q958`), fixed `LLM_MODEL` from `openai/gpt-4o-mini` to `eco`.
+
+### Removed
+
+- Deleted stale 0-replica deployments: `comfyui` (44d), `mcp-git` (62d) from `default` namespace.
+- Deleted 3 orphaned Pending PVCs with no consumers for 35–44 days: `comfyui-data`, `fluxibri-logs`, `fluxibri-model-cache`.
+- Deleted legacy duplicate `open-webui` from `llama-box-system` namespace.
+- Deleted legacy duplicate `mcp-searxng` from `search` namespace.
+- Archived `plans/replace_openbrain_with_cognee.md` → `archive/replace_openbrain_with_cognee_DONE_2026-03-11.md`.
+
 ## [2026-03-09] - Montage AI Rollout Ops Consolidation
 
 ### Added

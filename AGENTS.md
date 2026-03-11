@@ -1,11 +1,11 @@
  ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-02-07
-version: "2.5.1"
+updated: 2026-03-11
+version: "2.6.0"
  ---
 
-Fluxibri Agent Guidelines v2.5.1
+Fluxibri Agent Guidelines v2.6.0
 =================================
 
 > **The Red Thread:** Fluxibri documentation follows a strict "Single Source of Truth" pattern. Start at the root [README.md](README.md) for the high-level vision, then proceed here for architecture, and finally to [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for execution.
@@ -298,19 +298,82 @@ vi docs/...
 
  ---
 
-## 🏗️ Architecture (Current State - January 2026)
+## 🏗️ Architecture (Current State - March 2026)
 
 ### Cluster Topology (DRY - Single Definition)
 
 * **Configuration File:** `deploy/k3s/config-global.yaml`
 
+* **Currently Deployed Services (March 2026):**
+```
+Core Infrastructure:
+Registry        → registry.registry.svc.cluster.local:5000
+CoreDNS         → Cluster DNS
+Traefik         → Ingress controller (K3s built-in)
+metrics-server  → Resource metrics
+local-path-prov → Dynamic PV provisioning
+
+LLM Inference (llama.cpp Stack):
+llama-box-eco         → 0.5B CPU inference (pi-worker-1)
+llama-box-performance → 2B-VL Vision GPU (Jetson, KEDA scale-to-zero)
+llama-box-distributed → 32B RPC Coordinator (ROCm, KEDA scale-to-zero)
+llama-box-worker-*    → DaemonSet RPC workers per GPU type
+litellm               → Unified proxy + MCP injection (llama-box-system)
+
+AI Stack:
+Open WebUI v0.8.8     → Primary chat UI (default ns, 2 replicas)
+OpenManus Agent       → Task/planning agent (default ns)
+Cognee MCP            → GraphRAG memory backend (default ns)
+cognee-mcp-user-proxy → Multi-user SSE proxy for Cognee (default ns)
+Embedding Server      → Local sentence-transformer embeddings (default ns)
+Ingest Status API     → Real-time ingestion feedback (port 8090)
+
+MCP Servers (stdio via kubectl exec):
+mcp-filesystem  → 2 replicas
+mcp-fetch       → 3 replicas
+mcp-searxng     → 2 replicas (default ns)
+mcp-sqlite      → 1 replica
+mcp-router      → 2 replicas
+mcp-git         → ⚠ Scaled to 0 (image update pending)
+
+Observability:
+Prometheus      → kube-prometheus-stack (monitoring namespace)
+Grafana         → Dashboards + Alerting (monitoring namespace)
+Kepler          → Energy monitoring DaemonSet (kepler-system)
+
+Support Services:
+SearXNG         → Privacy-preserving web search (search namespace)
+n8n             → Workflow automation (llama-box-system namespace)
+Host Baseline   → DaemonSet resource monitoring (all nodes)
+
+Customer Projects:
+pxltshirt       → Customer deployment (pxltshirt namespace)
+```
+
+* **Planned / Future:**
+ - ⏳ Tekton → CI/CD pipelines
+ - ⏳ Netbird → Mesh networking
+
+* **Previously Removed/Archived:**
+ - ❌ EXO (MLX-only/Apple Silicon — incompatible hardware)
+ - ❌ KubeAI (replaced by llama.cpp)
+ - ❌ Ollama (replaced by llama.cpp)
+ - ❌ MCP Gateway (replaced by direct stdio transport)
+ - ❌ Redis Worker Queues (replaced by LiteLLM/KEDA)
+ - ❌ Custom Go Cascade Routing (replaced by LiteLLM)
+ - ❌ comfyui (removed 2026-03-11, 0 replicas)
+ - ❌ mcp-open-brain (replaced by cognee-mcp-user-proxy)
+
+ ---
+
 ```yaml
 # See config-global.yaml for full details
-8 Nodes Total:
- - 1 Control Plane (RPi5, ARM64)
- - 7 Workers:
-*  3 GPU Nodes (AMD ROCm, NVIDIA Tegra, Qualcomm Adreno)
-*  4 CPU Nodes (x86_64, ARM64)
+7 Nodes Total (codeai node retired 2026-03-09):
+ - 1 Control Plane (RPi5, ARM64 - raspillm8850)
+ - 6 Workers:
+   - 2 GPU Nodes (AMD ROCm @ fluxibriserver, NVIDIA Jetson @ codeaijetson-desktop)
+   - 1 Qualcomm Adreno (thinkpad-t14s-gen-6)
+   - 3 CPU/Eco Nodes (pi-worker-1, codeai-esprimo-q958, codeai-worker-amd64)
 # Live IPs/status: see deploy/k3s/CLUSTER_STATE.md (never hardcode IPs!)
 ```
 
@@ -363,23 +426,19 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 
  ---
 
-## 📊 Operational Baseline (January 2026 - ACTUAL STATE)
+## 📊 Operational Baseline (March 2026)
 
- - **Cluster footprint:** ~88 pods (full stack: registry, coredns, MCP servers, monitoring, kepler)
- - **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers)
- - **Workstation**: `codeai-thinkpad-t14s-gen-6` cleared of AI workloads for dedicated development.
- - **Eco Tier**: Migrated to `codeai-esprimo-q958` to relieve overheating `codeai-worker-amd64`.
- - **Namespaces:** 12 total (default, kube-system, registry, search, pxltshirt, monitoring, kepler, kepler-system, llama-box-system, gpu-operator-resources, kube-public, kube-node-lease)
- - **Storage:** All nodes healthy, control-plane at ~62% disk usage
- - **Maintenance:** Host baseline DaemonSet deployed (resource monitoring)
- - **Infrastructure**: Scratchpad EACCES fix implemented via LiteLLM system prompt.
- - **Inference**: Stable Anthropic IDs (`claude-3-5-sonnet-20241022`, etc.) mapped to internal tiers.
- - **Search**: Optimization for Claude Code (20250305 schema) in progress; MCP search prioritized in prompt.
- - **Observability:** Prometheus Operator + Grafana + Kepler deployed (monitoring stack operational)
- - **Performance:** CPU/mem/disk within normal ranges; no bottlenecks identified
- - **Security:** Basic pod security, secrets rotation automation ready (Priority 2 complete)
+ - **Cluster footprint:** ~95 pods across 12 namespaces
+ - **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers; `codeai` retired 2026-03-09)
+ - **Workstation differentiation:** `codeai-thinkpad-t14s-gen-6` and `codeai-worker-amd64` tagged `fluxibri.ai/workstation=true`; infra workloads prefer `codeai-fluxibriserver` and `codeai-esprimo-q958`
+ - **Namespaces:** default, kube-system, registry, search, pxltshirt, monitoring, kepler-system, llama-box-system, montage-ai, kube-public, kube-node-lease (11 active)
+ - **Storage:** local-path provisioner + NFS client; Cognee PVC on `codeai-fluxibriserver`
+ - **AI Stack:** Open WebUI v0.8.8 ✅ | Cognee GraphRAG ✅ | OpenManus ✅
+ - **Memory:** cognee-mcp-user-proxy operational; SSE path injected via LiteLLM
+ - **Inference:** Multi-tier llama.cpp fleet stable; eco active, perf/distributed KEDA scale-to-zero
+ - **Search:** SearXNG in `search` ns, mcp-searxng in `default` ns — both active
+ - **Observability:** Prometheus + Grafana + Kepler operational
  - **DRY/KISS:** Single-source config in `deploy/k3s/config-global.yaml`
- - **AI Integration:** MCP servers operational (filesystem, fetch, git, searxng, sqlite, router)
 
 * **llama.cpp Inference Fleet (January 2026):**
 
@@ -428,16 +487,16 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
     - **Primary Goal**: Maximum throughput, local isolation, and interactive tool usage.
     - **Routing**: `Agent -> kubectl exec -> mcp-pod (stdio)`.
 
-*Deployment Status (2026-03-06 - OPERATIONAL):*
- - ✅ **cognee-mcp-user-proxy** (1/1 pod): GraphRAG tools via **SSE**. Replaces legacy mcp-open-brain. Native user impersonation support.
- - ✅ **Unified Prompting**: SOTA 2026 system prompt in LiteLLM directs agents to use Eternal Memory efficiently.
- - ✅ **mcp-filesystem** (2/2 pods): 14 tools via **stdio**.
- - ✅ **mcp-fetch** (3/3 pods): Web fetching via **stdio**.
- - ✅ **mcp-git** (2/2 pods): Git operations via **stdio**.
- - ✅ **mcp-searxng** (2/2 pods): Local search via **stdio**.
- - ✅ **mcp-sqlite** (1/1 pod): DB queries via **stdio**.
- - ✅ **mcp-postgres** (1/1 pod): PostgreSQL via **stdio**.
- - Registry: TLS-enabled with CA-signed certificates
+*Deployment Status (2026-03-11 - OPERATIONAL):*
+ - ✅ **cognee-mcp** (1/1 pod): GraphRAG backend. Image: `cognee/cognee-mcp:main`.
+ - ✅ **cognee-mcp-user-proxy** (1/1 pod): SSE proxy with user impersonation + hybrid search. ConfigMap-backed (python:3.11-slim).
+ - ✅ **mcp-filesystem** (2/2 pods): stdio.
+ - ✅ **mcp-fetch** (3/3 pods): stdio.
+ - ✅ **mcp-searxng** (2/2 pods): stdio.
+ - ✅ **mcp-sqlite** (1/1 pod): stdio.
+ - ✅ **mcp-router** (2/2 pods): stdio.
+ - ⚠️ **mcp-git** (0/0 pods): Scaled to 0 — image update pending.
+ - Registry: TLS-enabled with CA-signed certificates.
 
 * **Why stdio instead of HTTP:**
  - ✅ MCP protocol is **designed for stdio** (JSON-RPC over pipes)
@@ -446,28 +505,45 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
  - ✅ Kubernetes-native - no custom gateway maintenance
  - ❌ HTTP wrappers add complexity, latency, protocol mismatch
 
-### Supported AI Agents
+### 🛠️ Service Registry (SOTA 2026)
 
-```yaml
-Agents:
- - GitHub Copilot (VSCode)
- - Claude CLI (claude / claude-local alias)
- - Claude / Anthropic API (Cline extension)
- - OpenAI Codex (Cursor, etc.)
- - Continue.dev
- - Any MCP-compatible client
+| Service | Environment | Access Path | Description |
+| :--- | :--- | :--- | :--- |
+| **Open WebUI** | Cluster | `openwebui.fluxibri.lan` | Primary Chat Interface |
+| **LiteLLM** | Cluster | `litellm.llama-box-system:4000` | Unified AI Model Proxy |
+| **Cognee** | Cluster | `cognee-mcp.default:8000` | GraphRAG Memory Backend |
+| **SearXNG** | Cluster | `searxng.search:8080` | Private Search Engine |
+| **Ingest API** | Cluster | `ingest-status-api.default:8090` | Document Ingestion Bus |
 
-Configuration:
- - Local inference: `claude-local` alias (ANTHROPIC_BASE_URL → LiteLLM)
- - MCP Servers: Direct stdio (clients) / SSE (cluster via LiteLLM)
-Backend:
- - Official Anthropic MCP servers
- - LiteLLM for local model routing (Cluster/Cloud)
-Authentication:
- - Local: sk-no-key-required (LiteLLM, no auth)
- - MCP: Kubernetes RBAC (via kubectl)
-Scaling: Independent per-service
-```
+### 🤖 Supported AI Agents
+
+| Agent | Transport | Configuration | Reliability |
+| :--- | :--- | :--- | :--- |
+| **Claude CLI** | `stdio` | `claude-local` alias | High |
+| **Cline (VSCode)** | `stdio` | `mcpServers` (Config) | High |
+| **GitHub Copilot** | `sse` / `stdio` | `settings.json` (MCP) | Medium |
+| **OpenManus** | `sse` | Native Injection | Experimental |
+
+### 🧭 Local Inference Aliases
+
+| Alias | Target | Use Case |
+| :--- | :--- | :--- |
+| `claude` | `api.anthropic.com` | Production / High Reasoning |
+| `claude-local` | `fluxibri:4000/v1` | Offline / Private Development |
+| `llm-eco` | `llama-box-eco:8080` | Low-power / Logic checks |
+
+### 📦 MCP Server Fleet
+
+| Server | Role | Transport | Replicas |
+| :--- | :--- | :--- | :--- |
+| **mcp-filesystem** | file i/o | `stdio` | 2 |
+| **mcp-searxng** | search | `stdio` | 2 |
+| **mcp-fetch** | fetch | `stdio` | 3 |
+| **mcp-sqlite** | database | `stdio` | 1 |
+| **mcp-router** | routing | `stdio` | 2 |
+| **cognee-mcp** | memory | `sse` | 1 |
+
+> **Note:** For a full machine-readable specification, see `deploy/k3s/core/mcp-servers/mcp-fleet.json`.
 
 * **Quick agent setup (root quickrefs):** For an immediate, concise setup for common agents see `.github/copilot-instructions.md` (GitHub Copilot) and `CLAUDE.md` (Claude / Cline). For full configuration examples, see `.github/copilot-instructions.md` and `docs/2_how-to/integrate/MCP_Gateway_Integration_Guide.md`.
 

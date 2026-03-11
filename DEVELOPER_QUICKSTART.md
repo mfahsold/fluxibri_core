@@ -104,13 +104,12 @@ For complete documentation, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-
 
 The cluster provides a persistent, graph-aware memory system powered by **Cognee GraphRAG**. 
 
-### Knowledge Graph Check
-To see what the cluster "remembers" about specific users and their context, use the graphical interface:
+### Knowledge Graph
+Cognee GraphRAG exposes its MCP API via the user proxy:
 ```bash
-# Access the interactive Cognee Graph Visualizer
-# Local compose: http://localhost:8001
-# Cluster: port-forward svc/cognee-graph-visualizer 8001:8001
-kubectl port-forward -n default svc/cognee-graph-visualizer 8001:8001
+# Check Cognee proxy health
+kubectl port-forward -n default svc/cognee-mcp-user-proxy 8010:8010
+curl http://localhost:8010/health
 ```
 
 ### Chat with AI (Open WebUI)
@@ -347,7 +346,7 @@ Each service can have:
 
 ## LLM Inference with llama.cpp
 
-**Status: PRODUCTION** - 7/8 worker nodes operational (January 2026).
+**Status: PRODUCTION** - 7 nodes operational (March 2026, `codeai` retired).
 
 ### Architecture
 
@@ -792,12 +791,18 @@ Use Service DNS for in-cluster access. For external access, use port-forwarding 
 
 | Service | Namespace | In-cluster access | Config source |
 | :--- | :--- | :--- | :--- |
+| **Open WebUI** | default | `http://open-webui.default.svc:8080` | `deploy/k3s/apps/open-webui/` |
+| **OpenManus Agent** | default | Internal | `deploy/k3s/apps/openmanus/` |
+| **Cognee MCP** | default | `http://cognee-mcp.default.svc:8000` | `deploy/k3s/core/cognee/` |
+| **Cognee User Proxy** | default | `http://cognee-mcp-user-proxy.default.svc:8010` | `deploy/k3s/core/cognee/` |
+| **Ingest Status API** | default | `http://ingest-status-api.default.svc:8090` | `deploy/k3s/core/cognee/` |
+| **LiteLLM (unified)** | llama-box-system | `http://litellm.llama-box-system.svc:4000` | `deploy/k3s/llama-box/` |
 | **LLM Eco** | llama-box-system | `http://llama-box-api-eco.llama-box-system.svc:8080` | `deploy/k3s/llama-box/` |
 | **LLM Performance** | llama-box-system | `http://llama-box-api-performance.llama-box-system.svc:8080` | `deploy/k3s/llama-box/` |
 | **LLM Distributed** | llama-box-system | `http://llama-box-api-distributed.llama-box-system.svc:8080` | `deploy/k3s/llama-box/` |
 | **SearXNG** | search | `http://searxng.search.svc:8080` | `deploy/k3s/apps/search/` |
-| **Grafana** | monitoring | `http://monitoring-grafana.monitoring.svc:80` | `deploy/k3s/monitoring/` |
-| **Prometheus** | monitoring | `http://monitoring-...-prometheus.monitoring.svc:9090` | `deploy/k3s/monitoring/` |
+| **n8n** | llama-box-system | port-forward svc/n8n 5678:5678 | `deploy/k3s/apps/n8n/` |
+| **Grafana** | monitoring | port-forward svc/monitoring-grafana 3000:80 | `deploy/k3s/monitoring/` |
 | **MCP Router** | default | `http://mcp-router.default.svc:8200` | `deploy/k3s/core/mcp-servers/` |
 
 ---
