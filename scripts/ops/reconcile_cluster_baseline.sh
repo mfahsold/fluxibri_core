@@ -84,6 +84,15 @@ run_labels() {
     fi
 }
 
+run_config_validation() {
+    log "Running enhanced configuration validation..."
+    if [[ "$MODE" == "apply" ]]; then
+        bash "$REPO_ROOT/scripts/ops/enhanced/validate_config_schema.sh" "$CONFIG_PATH" "strict"
+    else
+        bash "$REPO_ROOT/scripts/ops/enhanced/validate_config_schema.sh" "$CONFIG_PATH" "warn"
+    fi
+}
+
 run_registry_check() {
     local control_plane_ip
     control_plane_ip="$(kubectl get nodes -l node-role.kubernetes.io/control-plane -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}' 2>/dev/null || true)"
@@ -189,6 +198,7 @@ run_preflight() {
 main() {
     log "mode: $MODE"
     run_preflight
+    run_config_validation
     run_labels
     run_registry_check
     run_registry_distribution

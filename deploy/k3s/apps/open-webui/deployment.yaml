@@ -96,6 +96,8 @@ spec:
           value: "true"
         - name: RAG_WEB_SEARCH_ENGINE
           value: "searxng"
+        - name: SEARXNG_QUERY_URL
+          value: "http://searxng.search.svc.cluster.local:8080/search?q=<query>"
         - name: MCP_SERVERS
           valueFrom:
             configMapKeyRef:

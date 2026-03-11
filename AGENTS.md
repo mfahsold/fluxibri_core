@@ -495,7 +495,7 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
  - ✅ **mcp-searxng** (2/2 pods): stdio.
  - ✅ **mcp-sqlite** (1/1 pod): stdio.
  - ✅ **mcp-router** (2/2 pods): stdio.
- - ⚠️ **mcp-git** (0/0 pods): Scaled to 0 — image update pending.
+ - ✅ **mcp-git** (2/2 pods): stdio. Official Anthropic implementation.
  - Registry: TLS-enabled with CA-signed certificates.
 
 * **Why stdio instead of HTTP:**

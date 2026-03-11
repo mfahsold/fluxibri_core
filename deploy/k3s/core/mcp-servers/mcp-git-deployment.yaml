@@ -148,9 +148,8 @@ spec:
               mountPath: /home/mcp
       containers:
         - name: mcp-git
-          image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-git@sha256:d0a9b3d8b32150b2b816f3d0bb93486dd0c4980f3c32561000d1446558e91660
-          imagePullPolicy: IfNotPresent
-          command: ["/bin/sh", "-c", "sleep infinity"]
+          image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-git:latest
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 5001
@@ -215,7 +214,7 @@ spec:
       volumes:
         - name: workspace
           hostPath:
-            path: /home/<user>/fluxibri_core
+            path: /home/codeai/fluxibri_core
             type: Directory
         - name: git-credentials
           secret:

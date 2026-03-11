@@ -111,10 +111,25 @@ check_pods() {
 
         if [ "$FIX_MODE" == "--fix" ]; then
             info "Attempting to fix failing pods..."
+            # Clean up Evicted pods
+            info "  Cleaning up Evicted pods..."
+            kubectl get pods -A | grep Evicted | awk '{print $1, $2}' | while read ns pod; do
+                kubectl delete pod -n "$ns" "$pod" 2>/dev/null || true
+            done
+            
+            # Clean up stuck Terminating pods
+            info "  Cleaning up stuck Terminating pods..."
+            kubectl get pods -A | grep Terminating | awk '{print $1, $2}' | while read ns pod; do
+                kubectl delete pod -n "$ns" "$pod" --grace-period=0 --force 2>/dev/null || true
+            done
+
             # Delete pods in ImagePullBackOff (they'll be recreated)
             kubectl get pods -A -o json | jq -r '.items[] | select(.status.phase != "Running" and .status.phase != "Succeeded") | "\(.metadata.namespace) \(.metadata.name)"' | while read ns pod; do
-                if kubectl get pod -n "$ns" "$pod" -o jsonpath='{.status.containerStatuses[0].state.waiting.reason}' 2>/dev/null | grep -q "ImagePullBackOff"; then
-                    echo "  Deleting pod $ns/$pod (ImagePullBackOff)..."
+                if kubectl get pod -n "$ns" "$pod" -o jsonpath='{.status.containerStatuses[0].state.waiting.reason}' 2>/dev/null | grep -q "ImagePullBackOff\|ErrImagePull"; then
+                    echo "  Deleting pod $ns/$pod (ImagePullBackOff/ErrImagePull)..."
+                    kubectl delete pod -n "$ns" "$pod" --grace-period=0 --force 2>/dev/null || true
+                elif kubectl get pod -n "$ns" "$pod" -o jsonpath='{.status.containerStatuses[0].state.waiting.reason}' 2>/dev/null | grep -q "CrashLoopBackOff"; then
+                    echo "  Deleting pod $ns/$pod (CrashLoopBackOff)..."
                     kubectl delete pod -n "$ns" "$pod" --grace-period=0 --force 2>/dev/null || true
                 fi
             done
