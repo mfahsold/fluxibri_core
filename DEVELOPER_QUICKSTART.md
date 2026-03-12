@@ -102,7 +102,14 @@ For complete documentation, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-
 
 ## Eternal Memory (Agent Persistence via Cognee)
 
-The cluster provides a persistent, graph-aware memory system powered by **Cognee GraphRAG**. 
+The cluster provides a persistent, graph-aware memory system powered by- **Inference**: High-resource tiers (`perf`, `distributed`) use KEDA scale-to-zero. Initial requests may take 10-30s during cold start.
+- **Memory**: Cognee GraphRAG is active; visualizer at `cognee.fluxibri.lan`.
+ses its MCP API via the user proxy:
+```bash
+# Check Cognee proxy health
+kubectl port-forward -n default svc/cognee-mcp-user-proxy 8010:8010
+curl http://localhost:8010/health
+```
 
 ### Knowledge Graph
 Cognee GraphRAG exposes its MCP API via the user proxy:

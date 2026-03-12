@@ -139,6 +139,11 @@ deploy-apps: ## Deploy all applications via unified kustomization
 	@$(KUSTOMIZE) ./apps/ || true
 	@echo "${GREEN}✓ Applications deployed${RESET}"
 
+bootstrap-openwebui: ## Automated organization setup (admin, users, groups)
+	@echo "${GREEN}▶ Bootstrapping Open WebUI organization...${RESET}"
+	@python3 ../../scripts/api/bootstrap_org.py
+	@echo "${GREEN}✓ Organization bootstrapped${RESET}"
+
 deploy-cognee: ## Deploy Cognee GraphRAG AI stack (MCP, user proxy, embedding, ingest pipeline)
 	@echo "${GREEN}▶ Deploying Cognee AI stack...${RESET}"
 	@$(KUSTOMIZE) ./core/cognee/

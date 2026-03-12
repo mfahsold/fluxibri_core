@@ -17,6 +17,20 @@ spec:
     - host: chat.fluxibri.lan
       http:
         paths:
+          - path: /api/ingest
+            pathType: Prefix
+            backend:
+              service:
+                name: ingest-status-api
+                port:
+                  number: 8090
+          - path: /media
+            pathType: Prefix
+            backend:
+              service:
+                name: static-assets
+                port:
+                  number: 80
           - path: /
             pathType: Prefix
             backend:
@@ -27,6 +41,20 @@ spec:
     - host: openwebui.fluxibri.lan
       http:
         paths:
+          - path: /api/ingest
+            pathType: Prefix
+            backend:
+              service:
+                name: ingest-status-api
+                port:
+                  number: 8090
+          - path: /media
+            pathType: Prefix
+            backend:
+              service:
+                name: static-assets
+                port:
+                  number: 80
           - path: /
             pathType: Prefix
             backend:
@@ -35,9 +63,8 @@ spec:
                 port:
                   number: 8080
 
-  # TLS (optional - requires cert-manager)
-  # tls:
-  #   - secretName: open-webui-tls
-  #     hosts:
-  #       - chat.fluxibri.lan
-  #       - openwebui.fluxibri.lan
+  tls:
+    - secretName: fluxibri-wildcard-tls
+      hosts:
+        - chat.fluxibri.lan
+        - openwebui.fluxibri.lan

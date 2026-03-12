@@ -32,4 +32,4 @@ configMapGenerator:
 images:
   - name: open-webui
     newName: ghcr.io/open-webui/open-webui
-    newTag: v0.8.8
+    newTag: v0.8.10

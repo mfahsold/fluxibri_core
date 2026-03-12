@@ -84,7 +84,7 @@ Last updated: **2026-03-11**
 
 | Service | Namespace | DNS / Access | Deploy Path |
 | :--- | :--- | :--- | :--- |
-| **Open WebUI v0.8.8** | default | `http://open-webui.default.svc:8080` | `deploy/k3s/apps/open-webui/` |
+| **Open WebUI v0.8.10** | default | `http://open-webui.default.svc:8080` | `deploy/k3s/apps/open-webui/` |
 | **OpenManus Agent** | default | Internal (no public svc) | `deploy/k3s/apps/openmanus/` |
 | **Cognee MCP** | default | `http://cognee-mcp.default.svc:8000` | `deploy/k3s/core/cognee/` |
 | **Cognee User Proxy** | default | `http://cognee-mcp-user-proxy.default.svc:8010` | `deploy/k3s/core/cognee/` |

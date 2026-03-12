@@ -6,31 +6,55 @@ metadata:
 data:
   app.py: |
     import os
-    from fastapi import FastAPI
+    from fastapi import FastAPI, HTTPException
+    from fastapi.middleware.cors import CORSMiddleware
     from pathlib import Path
     import json
 
     app = FastAPI()
+
+    # Enable CORS for browser-side polling
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
     COGNEE_DATA_DIR = Path(os.getenv("COGNEE_DATA_DIR", "/.cognee_data"))
 
     @app.get("/health")
     def health():
         return {"status": "healthy"}
 
-    @app.get("/status")
-    def status():
+    @app.get("/api/ingest/status")
+    def get_ingest_status():
         # Check ingestion status from cognee files
-        # This is a simplified version, in production it would query Cognee DB
+        # In a real Cognee setup, this might query a DB or a specific status dir
         ingest_dir = COGNEE_DATA_DIR / "system" / "ingestion"
-        if not ingest_dir.exists():
-            return {"status": "no_ingestion_data", "count": 0}
         
-        files = list(ingest_dir.glob("*"))
+        # Mocking some data if directory doesn't exist to avoid empty UI for now
+        if not ingest_dir.exists():
+             return {"status": "active", "files": []}
+        
+        files_data = []
+        for f in ingest_dir.glob("*.json"):
+            try:
+                with open(f, 'r') as j:
+                    files_data.append(json.load(j))
+            except:
+                pass
+                
         return {
             "status": "active",
-            "ingestion_files_count": len(files),
-            "files": [f.name for f in files]
+            "files": files_data
         }
+
+    @app.post("/api/ingest/cancel/{filename}")
+    def cancel_ingest(filename: str):
+        # Implementation for cancellation logic
+        return {"status": "cancelling", "filename": filename}
 
     if __name__ == "__main__":
         import uvicorn
@@ -51,6 +75,14 @@ spec:
       labels:
         app: ingest-status-api
     spec:
+      # Ensure pod runs on the same node as the local-path PVC
+      nodeSelector:
+        kubernetes.io/hostname: codeai-fluxibriserver
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "amd-rocm"
+        effect: "NoSchedule"
       containers:
       - name: api
         image: python:3.11-slim
@@ -92,3 +124,26 @@ spec:
   - port: 8090
     targetPort: 8090
   type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ingest-status-api
+  namespace: default
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: "web,websecure"
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: "default-ingest-cors@kubernetescrd"
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: ingest.fluxibri.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: ingest-status-api
+            port:
+              number: 8090

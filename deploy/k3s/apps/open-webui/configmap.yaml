@@ -17,6 +17,8 @@ data:
   ENABLE_RAG_WEB_SEARCH: "true"
   ENABLE_IMAGE_GENERATION: "false"
   ENABLE_OAUTH: "false"
+  ENABLE_OLLAMA_API: "false"
+  OLLAMA_BASE_URL: ""
 
   # Performance tuning
   UVICORN_WORKERS: "2"

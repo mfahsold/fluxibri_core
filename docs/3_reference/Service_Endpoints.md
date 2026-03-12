@@ -81,6 +81,35 @@ curl -v http://cognee-mcp-user-proxy.default.svc.cluster.local:8010/sse
 | **Database** | `postgres-n8n.llama-box-system.svc.cluster.local:5432` | - | Postgres backend |
 | **Legacy** | `llama-box-api-eco.llama-box-system.svc.cluster.local:8080` | - | Alias to Eco |
 
+### Local Access from Outside Cluster
+
+**Important:** The internal DNS names (like `llama-box-api-eco.llama-box-system.svc.cluster.local:8080`) only work from within the Kubernetes cluster, not from your local machine.
+
+To access services from your local machine, use the **NodePort service** instead:
+
+```bash
+# Eco service (0.5B CPU model)
+http://<any-node-ip>:30080
+
+# Example with control plane IP
+http://192.168.1.12:30080
+
+# Available node IPs:
+# - 192.168.1.12 (raspillm8850 - control plane)
+# - 192.168.1.157 (codeai-esprimo-q958)
+# - 192.168.1.179 (codeai-fluxibriserver)
+# - 192.168.1.237 (codeai-thinkpad-t14s-gen-6)
+# - 192.168.1.37 (codeai-worker-amd64)
+# - 192.168.1.105 (codeaijetson-desktop)
+# - 192.168.1.219 (pi-worker-1)
+```
+
+**Why this works:**
+- `llama-box-api-eco` is a ClusterIP service (only accessible within cluster)
+- `llama-box-api-external` is a NodePort service with `nodePort: 30080`
+- The NodePort service routes to the eco deployment when it's running
+- NodePort services are accessible from any node's IP address on the specified port
+
 **OpenAI-compatible API paths:**
 
 - Health: `GET /health`

@@ -1,0 +1,166 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: "11"
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"open-webui","app.kubernetes.io/component":"frontend","app.kubernetes.io/name":"open-webui"},"name":"open-webui","namespace":"default"},"spec":{"replicas":2,"selector":{"matchLabels":{"app":"open-webui"}},"strategy":{"rollingUpdate":{"maxSurge":0,"maxUnavailable":1},"type":"RollingUpdate"},"template":{"metadata":{"labels":{"app":"open-webui"}},"spec":{"affinity":{"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"podAffinityTerm":{"labelSelector":{"matchExpressions":[{"key":"app","operator":"In","values":["open-webui"]}]},"topologyKey":"kubernetes.io/hostname"},"weight":100}]}},"containers":[{"env":[{"name":"OPENAI_API_BASE_URL","valueFrom":{"configMapKeyRef":{"key":"openai-api-base-url","name":"open-webui-config"}}},{"name":"OPENAI_API_KEY","valueFrom":{"configMapKeyRef":{"key":"openai-api-key","name":"open-webui-config"}}},{"name":"WEBUI_AUTH","value":"true"},{"name":"WEBUI_SECRET_KEY","valueFrom":{"secretKeyRef":{"key":"secret-key","name":"open-webui-secret","optional":true}}},{"name":"ENABLE_RAG_WEB_SEARCH","value":"true"},{"name":"RAG_WEB_SEARCH_ENGINE","value":"searxng"},{"name":"SEARXNG_QUERY_URL","value":"http://searxng.search.svc.cluster.local:8080/search?q=\u003cquery\u003e"},{"name":"MCP_SERVERS","valueFrom":{"configMapKeyRef":{"key":"MCP_SERVERS","name":"open-webui-config"}}}],"image":"ghcr.io/open-webui/open-webui:v0.8.10","imagePullPolicy":"IfNotPresent","livenessProbe":{"failureThreshold":3,"httpGet":{"path":"/health","port":8080},"initialDelaySeconds":30,"periodSeconds":10,"timeoutSeconds":5},"name":"open-webui","ports":[{"containerPort":8080,"name":"http","protocol":"TCP"}],"readinessProbe":{"failureThreshold":3,"httpGet":{"path":"/health","port":8080},"initialDelaySeconds":10,"periodSeconds":10,"timeoutSeconds":5},"resources":{"limits":{"cpu":2,"memory":"4Gi"},"requests":{"cpu":"500m","memory":"1Gi"}},"securityContext":{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":false,"runAsNonRoot":true,"runAsUser":1000},"volumeMounts":[{"mountPath":"/app/backend/data","name":"data"},{"mountPath":"/app/backend/open_webui/static/loader.js","name":"custom-ux","subPath":"open-webui-custom.js"},{"mountPath":"/app/backend/open_webui/static/custom.css","name":"custom-ux","subPath":"open-webui-custom.css"}]}],"securityContext":{"fsGroup":1000},"serviceAccountName":"open-webui","volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"open-webui-data"}},{"configMap":{"name":"open-webui-custom-ux"},"name":"custom-ux"}]}}}}
+  creationTimestamp: "2026-03-11T18:00:40Z"
+  generation: 11
+  labels:
+    app: open-webui
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/name: open-webui
+  name: open-webui
+  namespace: default
+  resourceVersion: "11750146"
+  uid: e4340e4d-6c3f-474d-a2fa-cbdc7d83c192
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 2
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: open-webui
+  strategy:
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/restartedAt: "2026-03-12T10:33:32+01:00"
+      labels:
+        app: open-webui
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - open-webui
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+      containers:
+      - env:
+        - name: OPENAI_API_BASE_URL
+          valueFrom:
+            configMapKeyRef:
+              key: openai-api-base-url
+              name: open-webui-config
+        - name: OPENAI_API_KEY
+          valueFrom:
+            configMapKeyRef:
+              key: openai-api-key
+              name: open-webui-config
+        - name: WEBUI_AUTH
+          value: "true"
+        - name: WEBUI_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              key: secret-key
+              name: open-webui-secret
+              optional: true
+        - name: ENABLE_RAG_WEB_SEARCH
+          value: "true"
+        - name: RAG_WEB_SEARCH_ENGINE
+          value: searxng
+        - name: SEARXNG_QUERY_URL
+          value: http://searxng.search.svc.cluster.local:8080/search?q=<query>
+        - name: MCP_SERVERS
+          valueFrom:
+            configMapKeyRef:
+              key: MCP_SERVERS
+              name: open-webui-config
+        - name: ENABLE_SIGNUP
+          value: "true"
+        image: ghcr.io/open-webui/open-webui:v0.8.10
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        name: open-webui
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        resources:
+          limits:
+            cpu: "2"
+            memory: 4Gi
+          requests:
+            cpu: 500m
+            memory: 1Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: true
+          runAsUser: 1000
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /app/backend/data
+          name: data
+        - mountPath: /app/backend/open_webui/static/loader.js
+          name: custom-ux
+          subPath: open-webui-custom.js
+        - mountPath: /app/backend/open_webui/static/custom.css
+          name: custom-ux
+          subPath: open-webui-custom.css
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        fsGroup: 1000
+      serviceAccount: open-webui
+      serviceAccountName: open-webui
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: open-webui-data
+      - configMap:
+          defaultMode: 420
+          name: open-webui-custom-ux
+        name: custom-ux
+status:
+  availableReplicas: 2
+  conditions:
+  - lastTransitionTime: "2026-03-11T18:01:03Z"
+    lastUpdateTime: "2026-03-11T18:01:03Z"
+    message: Deployment has minimum availability.
+    reason: MinimumReplicasAvailable
+    status: "True"
+    type: Available
+  - lastTransitionTime: "2026-03-11T18:00:40Z"
+    lastUpdateTime: "2026-03-12T09:34:23Z"
+    message: ReplicaSet "open-webui-7588976f79" has successfully progressed.
+    reason: NewReplicaSetAvailable
+    status: "True"
+    type: Progressing
+  observedGeneration: 11
+  readyReplicas: 2
+  replicas: 2
+  updatedReplicas: 2

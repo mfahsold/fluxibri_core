@@ -1,0 +1,68 @@
+/* Fluxibri Open WebUI Custom UX Elements (K3s) */
+
+.fluxibri-modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fluxibri-modal {
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 500px;
+    text-align: center;
+    box-shadow: 0 24px 48px rgba(0,0,0,0.5);
+}
+
+#fluxibri-toasts {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 1000001;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 12px;
+}
+
+.fluxibri-toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    background: rgba(30,41,59,0.95);
+    border-left: 4px solid #3b82f6;
+    color: white;
+    opacity: 0;
+    transform: translateX(20px);
+    transition: all 0.3s ease;
+}
+
+.fluxibri-toast.visible {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.fluxibri-toast-success { border-left-color: #10b981; }
+.fluxibri-toast-warning { border-left-color: #f59e0b; }
+
+.fluxibri-btn {
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+}
+
+.fluxibri-btn-primary {
+    background: #3b82f6;
+    color: white;
+}

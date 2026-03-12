@@ -34,8 +34,8 @@ spec:
         value: "amd-rocm"
         effect: "NoSchedule"
       containers:
-      - name: visualizer
-        image: registry.registry.svc.cluster.local:5000/fluxibri/cognee-graph-visualizer:latest
+      - name: cognee-graph-visualizer
+        image: 192.168.1.12:30500/fluxibri/cognee-graph-visualizer:latest
         imagePullPolicy: Always
         env:
         - name: COGNEE_API_URL

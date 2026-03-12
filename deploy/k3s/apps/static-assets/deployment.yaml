@@ -68,6 +68,13 @@ spec:
         image: nginx:alpine
         ports:
         - containerPort: 80
+        resources:
+          requests:
+             cpu: "20m"
+             memory: "32Mi"
+          limits:
+             cpu: "100m"
+             memory: "64Mi"
         volumeMounts:
         - name: media-volume
           mountPath: /usr/share/nginx/html/media

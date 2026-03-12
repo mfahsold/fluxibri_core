@@ -264,3 +264,9 @@ spec:
     ports:
     - protocol: UDP
       port: 53
+  - to: []  # Allow egress to any destination (internet)
+    ports:
+    - protocol: TCP
+      port: 443
+    - protocol: TCP
+      port: 80
