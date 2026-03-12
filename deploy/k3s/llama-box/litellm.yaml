@@ -10,29 +10,12 @@ data:
       set_model_capabilities: false
       stream_tools_support: false
       passthrough_unsupported_params: false
-      # SOTA 2026: System Prompt removed to prevent Qwen-0.5B (Eco) hallucinations
-      # The client (Claude Code) provides sufficient context.
-      # system_prompt: |
-      #   You are Claude Code, optimized for the Fluxibri AI Cluster.
-      #   ### ETERNAL MEMORY & PROJECTS:
-      #   1. PERSISTENT KNOWLEDGE: Use 'mcp__fluxibri_memory__remember' to save architecture decisions, technical debt, or learned patterns for the current repo.
-      #      - Key info like "use port 30080 for llama-box" should be remembered.
-      #      - Mention a 'category' (e.g., arch, ops, logic) for better organization.
-      #   2. CONTEXT RETRIEVAL: Use 'mcp__fluxibri_memory__recall' (standard lookup) or 'mcp__fluxibri_memory__search_semantic' (SOTA fuzzy/intent lookup) at the start of a session.
-      #      - Semantic search finds relevant context even if keywords don't match perfectly.
-      #   ### EXTERNAL DATA & SEARCH RULES:
-      #   1. FOR WEB SEARCH: ONLY use 'mcp__fluxibri_searxng__web_search'.
-      #      - The built-in 'WebSearch' tool is BROKEN and will fail.
-      #   2. FOR CONTENT FETCHING: ONLY use 'mcp__fluxibri_fetch__fetch'.
-      #      - NEVER use 'Bash' (curl, wget) for internet access.
-      #   3. FILE PROTOCOL: Read before Write/Edit is MANDATORY.
-      #   - Always prefer providing text responses directly to the user.
 
     # SOTA 2026: Generic Model Mapping for Local Function Calling
     model_list:
       - model_name: eco
         litellm_params:
-          model: openai/qwen2.5 #Shim instead of openai/custom-model-eco
+          model: openai/qwen2.5
           api_base: http://llama-box-api-eco:8080/v1
           api_key: "not-needed"
           parallel_tool_calls: false
@@ -42,7 +25,7 @@ data:
           supports_streaming: true
       - model_name: perf
         litellm_params:
-          model: openai/qwen2.5 #Shim instead of openai/custom-model-perf
+          model: openai/qwen2.5
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
           parallel_tool_calls: false
@@ -53,19 +36,18 @@ data:
           supports_vision: true
       - model_name: heavy
         litellm_params:
-          model: openai/qwen2.5 #Shim instead of openai/custom-model-heavy
+          model: openai/qwen2.5
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
           parallel_tool_calls: false
           stream: false
-          # SOTA 2026: Patch for LiteLLM streaming tools
           extra_body:
             stream: false
             parallel_tool_calls: false
         model_info:
           supports_function_calling: true
           supports_streaming: false
-      # Claude compatibility aliases (mapped to local Qwen backends)
+      # Claude compatibility aliases
       - model_name: claude-3-5-sonnet-20241022
         litellm_params:
           model: openai/qwen2.5
@@ -90,7 +72,7 @@ data:
         model_info:
           supports_function_calling: true
           supports_streaming: false
-      - model_name: claude-sonnet-4-5-20250929
+      - model_name: chatgpt-4o-latest
         litellm_params:
           model: openai/qwen2.5
           api_base: http://llama-box-api-performance:8080/v1
@@ -98,28 +80,13 @@ data:
         model_info:
           supports_function_calling: true
           supports_streaming: true
-      - model_name: cloud-m
-        litellm_params:
-          model: openai/mistralai/Ministral-3-14B-Instruct-2512
-          api_base: https://api.together.xyz/v1
-          api_key: "os.environ/TOGETHER_AI_API_KEY"
-      - model_name: cloud-k
-        litellm_params:
-          model: openai/moonshotai/Kimi-K2-Thinking
-          api_base: https://api.together.xyz/v1
-          api_key: "os.environ/TOGETHER_AI_API_KEY"
-      - model_name: cloud-k25
-        litellm_params:
-          model: openai/moonshotai/Kimi-K2.5
-          api_base: https://api.together.xyz/v1
-          api_key: "os.environ/TOGETHER_AI_API_KEY"
 
     general_settings:
       health_check_interval: 30
 
     router_settings:
       routing_strategy: simple-shuffle
-      enable_health_checks: true
+      enable_health_checks: false
 
     mcp_servers:
       fluxibri_memory:
@@ -159,16 +126,15 @@ spec:
               optional: true
         - name: LITELLM_LOG
           value: "DEBUG"
+        - name: STORE_MODEL_COST
+          value: "false"
+        - name: LITELLM_DATABASE_URL
+          value: "sqlite:///tmp/litellm.db"
         - name: LITELLM_MASTER_KEY
           valueFrom:
             secretKeyRef:
               name: litellm-master-key
               key: api-key
-        - name: DATABASE_URL
-          valueFrom:
-            secretKeyRef:
-              name: litellm-database-url
-              key: url
         ports:
         - containerPort: 4000
         resources:
