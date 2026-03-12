@@ -533,7 +533,8 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
 
 | Service | Environment | Access Path | Description |
 | :--- | :--- | :--- | :--- |
-| **Open WebUI** | Cluster | `openwebui.fluxibri.lan` | Primary Chat Interface |
+ | **Open WebUI v0.8.10** | default | `http://open-webui.default.svc:8080` | `openwebui.fluxibri.lan` |
+ | **Cognee Graph Visualizer** | default | `http://cognee-graph-visualizer.default.svc:8001` | `cognee.fluxibri.lan` |
 | **LiteLLM** | Cluster | `litellm.llama-box-system:4000` | Unified AI Model Proxy |
 | **Cognee** | Cluster | `cognee-mcp.default:8000` | GraphRAG Memory Backend |
 | **SearXNG** | Cluster | `searxng.search:8080` | Private Search Engine |
