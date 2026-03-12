@@ -16,6 +16,21 @@ import multiprocessing as mp
 from queue import Empty
 from pathlib import Path
 from datetime import datetime
+from pydantic import BaseModel, Field
+from typing import Optional
+
+class IngestionTask(BaseModel):
+    """
+    Represents an ingestion task in the Cognee Knowledge Graph.
+    Used for tracking document processing status for the LLM.
+    """
+    task_id: str = Field(..., description="Unique ID for the ingestion task (usually filename)")
+    filename: str = Field(..., description="Original filename")
+    status: str = Field(..., description="Current status: PENDING, PARSING, COGNIFYING, COMPLETED, FAILED")
+    percentage: float = Field(default=0.0, description="Processing percentage")
+    owner: str = Field(default="anonymous", description="User ID who uploaded the file")
+    updated_at: str = Field(default_factory=lambda: datetime.now().isoformat())
+    error: Optional[str] = None
 
 # Configure multiprocessing to use spawn instead of fork (critical for LanceDB fork-safety)
 try:
@@ -260,7 +275,28 @@ def remove_cancel_signal(filename):
         cancel_file.unlink()
 
 
-async def await_with_status_heartbeat(filename, coro, stage, substage, percentage, heartbeat_label):
+async def update_cognee_task(filename, status, owner, percentage=0.0, error=None):
+    """Register ingestion task metadata in the Cognee Knowledge Graph."""
+    try:
+        import cognee
+        task = IngestionTask(
+            task_id=filename,
+            filename=filename,
+            status=status,
+            percentage=float(percentage),
+            owner=owner,
+            updated_at=datetime.now().isoformat(),
+            error=error
+        )
+        # Add the task metadata to the user's dataset
+        await cognee.add(task, dataset_name=f"user_{owner}")
+        # We don't trigger cognify() here for every status update to save resources,
+        # but the final completion will trigger it.
+    except Exception as e:
+        logger.warning(f"Could not update Cognee task metadata for {filename}: {e}")
+
+
+async def await_with_status_heartbeat(filename, coro, stage, substage, percentage, heartbeat_label, owner="anonymous"):
     """Await an async stage while emitting periodic status updates for transparency."""
     task = asyncio.create_task(coro)
     started = time.time()
@@ -281,17 +317,18 @@ async def await_with_status_heartbeat(filename, coro, stage, substage, percentag
                 log_entry = f"{heartbeat_label} läuft seit {int(elapsed)}s..."
                 last_log_entry = now
 
-            write_status(
-                filename,
-                "processing",
-                percentage=percentage,
-                details={
-                    "stage": stage,
-                    "substage": substage,
-                    f"{substage}_elapsed_s": round(elapsed, 1),
-                },
-                log_entry=log_entry,
-            )
+                write_status(
+                    filename,
+                    "processing",
+                    percentage=percentage,
+                    details={
+                        "stage": stage,
+                        "substage": substage,
+                        f"{substage}_elapsed_s": round(elapsed, 1),
+                    },
+                    log_entry=log_entry,
+                )
+                await update_cognee_task(filename, f"IN_PROGRESS: {stage}", owner, percentage=percentage)
         except asyncio.CancelledError:
             raise CancelledByUserError("Abgebrochen durch Benutzer")
 
@@ -303,6 +340,7 @@ async def process_file(file_path: Path):
     start_time = time.time()
     logger.info(f"Starting pipeline for: {filename} (owner={owner}, dataset={user_dataset})")
     write_status(filename, "processing", percentage=5, details={"stage": "init", "owner": owner, "dataset": user_dataset})
+    await update_cognee_task(filename, "STARTING", owner, percentage=5.0)
 
     text_content = ""
     try:
@@ -391,6 +429,7 @@ async def process_file(file_path: Path):
                 substage="cognee_add_inflight",
                 percentage=60,
                 heartbeat_label="Vektorisierung",
+                owner=owner,
             )
 
             logger.info("🔀 Cognifying (Graph Building)...")
@@ -406,6 +445,7 @@ async def process_file(file_path: Path):
                 substage="cognee_cognify_inflight",
                 percentage=85,
                 heartbeat_label="Knowledge-Graph-Mapping",
+                owner=owner,
             )
             i_dur = time.time() - i_start
             logger.info(f"✨ Ingested to Cognee in {i_dur:.2f}s")
@@ -422,11 +462,12 @@ async def process_file(file_path: Path):
             error_msg = f"Cognee Error: {str(e_cog)}"
 
         remove_cancel_signal(filename)
-
+    
         if success:
             dur = time.time() - start_time
             logger.info(f"🏁 {filename} processed in {dur:.2f}s.")
             write_status(filename, "ingested", percentage=100, details={"total_duration": dur})
+            await update_cognee_task(filename, "COMPLETED", owner, percentage=100.0)
             processed_dir = UPLOAD_DIR / "processed"
             processed_dir.mkdir(exist_ok=True)
             if (processed_dir / filename).exists(): (processed_dir / filename).unlink()
@@ -439,6 +480,7 @@ async def process_file(file_path: Path):
         dur = time.time() - start_time
         logger.info(f"🛑 Processing cancelled for {filename} after {dur:.2f}s")
         write_status(filename, "failed", error=str(e), details={"total_duration": dur}, log_entry="Vorgang durch Benutzer abgebrochen.")
+        await update_cognee_task(filename, "CANCELLED", owner, error=str(e))
         failed_dir = UPLOAD_DIR / "failed"
         failed_dir.mkdir(exist_ok=True)
         if file_path.exists():
@@ -450,6 +492,7 @@ async def process_file(file_path: Path):
         dur = time.time() - start_time
         logger.error(f"❌ Error processing {filename} after {dur:.2f}s: {e}")
         write_status(filename, "failed", error=str(e), details={"total_duration": dur})
+        await update_cognee_task(filename, "FAILED", owner, error=str(e))
         failed_dir = UPLOAD_DIR / "failed"
         failed_dir.mkdir(exist_ok=True)
         if (failed_dir / filename).exists(): (failed_dir / filename).unlink()

@@ -1,11 +1,11 @@
  ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-03-11
-version: "2.6.0"
+updated: 2026-03-12
+version: "2.7.0"
  ---
 
-Fluxibri Agent Guidelines v2.6.0
+Fluxibri Agent Guidelines v2.7.0
 =================================
 
 > **The Red Thread:** Fluxibri documentation follows a strict "Single Source of Truth" pattern. Start at the root [README.md](README.md) for the high-level vision, then proceed here for architecture, and finally to [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for execution.
@@ -333,8 +333,9 @@ Docling               → Layout-aware document parsing service (default ns)
 MCP Servers (stdio via kubectl exec):
 mcp-filesystem  → 2 replicas
 mcp-fetch       → 3 replicas
-mcp-searxng     → 2 replicas (default ns)
-mcp-sqlite      → 1 replica
+mcp-searxng         → 2 replicas (default ns)
+mcp-knowledge-monitor → 1 replica (default ns)
+mcp-sqlite          → 1 replica
 mcp-router      → 2 replicas
 mcp-git         → ⚠ Scaled to 0 (image update pending)
 
@@ -443,15 +444,16 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Root Cause**: Intermittent CoreDNS failures on RPi5 control plane or node-local DNS issues.
 - **Workaround**: Use ClusterIP `10.43.173.243` or NodePort `192.168.1.12:30500` in manifests.
 
-### 2. KEDA Cold Start Latency
+### 2. KEDA Cold Start Latency (Resolved 2026-03-12)
+- **Status**: ✅ **RESOLVED**
 - **Symptom**: 500/Timeout errors when first selecting `perf` or `distributed` models.
 - **Root Cause**: Deployment is scaled to zero; backend initialization takes ~15-30s.
-- **Action**: Wait 30 seconds after tier selection for pod readiness.
+- **Fix**: Standardized LiteLLM timeouts to 60s for GPU tiers.
 
-### 3. Open WebUI Ollama Loop
+### 3. Open WebUI Ollama Loop (Resolved 2026-03-11)
+- **Status**: ✅ **RESOLVED**
 - **Symptom**: 500/506 errors on `/ollama/api/version`.
-- **Root Cause**: Open WebUI attempts to proxy its own internal API.
-- **Fix**: Force `ENABLE_OLLAMA_API="false"` and `OLLAMA_BASE_URL=""` in deployment env-vars.
+- **Fix**: Force `ENABLE_OLLAMA_API="false"` in deployment.
 
 ### 4. External Connectivity (Resolved 2026-03-12)
 - **Status**: ✅ **RESOLVED**
@@ -581,7 +583,29 @@ Fluxibri employs two distinct paths for Model Context Protocol (MCP) integration
 | **mcp-fetch** | fetch | `stdio` | 3 |
 | **mcp-sqlite** | database | `stdio` | 1 |
 | **mcp-router** | routing | `stdio` | 2 |
+| **mcp-knowledge-monitor** | ingestion tracking | `sse` | 1 |
 | **cognee-mcp** | memory | `sse` | 1 |
+
+### 🚀 Environment Setup Automation (SOTA 2026)
+
+Open WebUI setup is standardized through a REST-driven automation approach to ensure consistent environment state across cluster deployments.
+
+* **Pattern: REST-Driven Configuration**
+  - **Goal**: Zero manual setup in the Admin panel.
+  - **Tool**: `scripts/ops/automate-open-webui-setup.py`
+  - **Mechanism**: Bootstraps an Admin JWT using the cluster's `WEBUI_SECRET_KEY` and configures connections (LiteLLM), models, and UI branding via `/api/v1/configs/*` endpoints.
+
+* **Canonical API Endpoints (v0.8.x):**
+  - **OpenAI Connectivity**: `POST /openai/config/update`
+  - **Ollama Connectivity**: `POST /ollama/config/update`
+  - **Model Defaults**: `POST /api/v1/configs/models`
+  - **UI Branding**: `POST /api/v1/settings`
+
+* **Why REST over ENV:**
+  - ✅ Handles complex structures (lists of URLs/Keys)
+  - ✅ Provides immediate feedback (verification)
+  - ✅ Persistent across database-only updates
+  - ✅ Allows for dynamic tool/function registration
 
 > **Note:** For a full machine-readable specification, see `deploy/k3s/core/mcp-servers/mcp-fleet.json`.
 
@@ -630,6 +654,9 @@ alias claude-local='ANTHROPIC_BASE_URL=http://litellm.llama-box-system.svc.clust
  - `sqlite/query` - Execute SQL queries
  - `sqlite/backup` - Backup database
  - `sqlite/schema` - Inspect schema
+
+* **Knowledge & Ingestion Tracking (MCP):**
+ - `check_knowledge_readiness` - Checks status of background document processing in Cognee.
 
 ### Configuration Examples
 
@@ -1578,8 +1605,8 @@ git push
 
  ---
 
-* **Last Updated:** 2026-01-26
-* **Version:** 2.2.0 (Stabilization & Harmonization Edition)
-* **Cluster Status:** Harmonized, 8 nodes, all healthy
+* **Last Updated:** 2026-03-12
+* **Version:** 2.7.0 (Stability & Connectivity Edition)
+* **Cluster Status:** Harmonized, 7 nodes, all healthy
 * **LLM Stack:** llama.cpp (migriert von EXO)
-* **Next Review:** 2026-02-26
+* **Next Review:** 2026-04-12

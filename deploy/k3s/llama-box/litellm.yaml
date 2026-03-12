@@ -30,6 +30,7 @@ data:
           api_key: "not-needed"
           parallel_tool_calls: false
           stream: true
+          timeout: 60
         model_info:
           supports_function_calling: true
           supports_streaming: true
@@ -41,6 +42,7 @@ data:
           api_key: "not-needed"
           parallel_tool_calls: false
           stream: false
+          timeout: 60
           extra_body:
             stream: false
             parallel_tool_calls: false
@@ -91,6 +93,8 @@ data:
     mcp_servers:
       fluxibri_memory:
         url: "http://cognee-mcp-user-proxy.default.svc.cluster.local:8010/sse"
+      fluxibri_knowledge_monitor:
+        url: "http://mcp-knowledge-monitor.default.svc.cluster.local:8000/sse"
 
 ---
 apiVersion: apps/v1

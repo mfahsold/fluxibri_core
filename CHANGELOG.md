@@ -13,18 +13,18 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
-## [2026-03-12] - Cognee Access & Visualization Patch
+## [2026-03-12] - Backend Stability & Connectivity (v1.6.0)
 
 ### Added
-- **Ingestion Pipeline Harmonization**: Deployed the production ingestion stack including **Docling** (layout-aware parsing), real-time `ingest-watcher`, and the `ingest-status-api`.
-- **UI Progress Dashboard**: Redesigned Open WebUI sidebar integration with live toast notifications for document processing status.
-- **Diagnostic Tool**: Added `scripts/diag/check-cognee-access.sh` for client-side DNS and connectivity verification.
-- **Network Resilience**: Added `cognee-graph-visualizer-allow` NetworkPolicy to permit Traefik traffic to the visualizer.
+- **Network Resilience**: Added `docling-allow` (ingress) and `ingest-watcher-egress` NetworkPolicies to resolve "Connection refused" errors in the document pipeline.
+- **Frontend v1.6.0**: Updated `open-webui-custom.js` with finalized `FluxibriNotificationCenter` and streamlined branding (removed broken logo URIs).
 
 ### Fixed
-- **Storage Harmonization**: Unified fragmented `open-webui-data` and `cognee-inputs` PVCs into a single shared volume on `codeai-fluxibriserver` to eliminate 404s and processing loops.
-- **Cognee Visualizer**: Patched `app.py` via ConfigMap to resolve `ValueError` (relative paths) and `IsADirectoryError` (file/directory conflict).
-- **External Access**: Resolved "Connection Refused" issues by correcting local DNS resolution guidance in `scripts/diag/` and project documentation.
+- **Docling Ingestion**: Restored end-to-end document processing by bypassing `default-deny-all` blocks.
+- **LiteLLM / KEDA**: Standardized request timeouts to 60s for `perf` and `heavy` tiers to accommodate 15-30s cold-start latencies.
+- **Branding URI**: Eliminated "Ungültige URI" browser console errors by reverting to local asset paths.
+
+## [2026-03-12] - Cognee Access & Visualization Patch (v1.5.8)
 
 ## [2026-03-11] - Cluster Stabilization & Documentation Alignment
 
