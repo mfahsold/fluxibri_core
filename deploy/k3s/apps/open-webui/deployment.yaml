@@ -22,6 +22,13 @@ spec:
         app: open-webui
     spec:
       serviceAccountName: open-webui
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "amd-rocm"
+        effect: "NoSchedule"
+      nodeSelector:
+        kubernetes.io/hostname: codeai-fluxibriserver
       securityContext:
         fsGroup: 1000
       affinity:

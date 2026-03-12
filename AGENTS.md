@@ -327,6 +327,8 @@ Cognee MCP            → GraphRAG memory backend (default ns)
 cognee-mcp-user-proxy → Multi-user SSE proxy for Cognee (default ns)
 Embedding Server      → Local sentence-transformer embeddings (default ns)
 Ingest Status API     → Real-time ingestion feedback (port 8090)
+Ingest Watcher        → Docling-powered ingestion pipeline (default ns)
+Docling               → Layout-aware document parsing service (default ns)
 
 MCP Servers (stdio via kubectl exec):
 mcp-filesystem  → 2 replicas
@@ -451,7 +453,20 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Root Cause**: Open WebUI attempts to proxy its own internal API.
 - **Fix**: Force `ENABLE_OLLAMA_API="false"` and `OLLAMA_BASE_URL=""` in deployment env-vars.
 
-### 4. Namespace Metadata Consistency
+### 4. External Connectivity (Resolved 2026-03-12)
+- **Status**: ✅ **RESOLVED**
+- **Symptom**: `cognee.fluxibri.lan` connection refused or 500 errors.
+- **Root Causes**:
+  1. DNS mismatch (resolving to retired node or NFS server).
+  2. NetworkPolicy blocking Traefik Ingress traffic.
+  3. Cognee visualizer hardcoded relative paths and directory conflicts.
+- **Fixes**:
+  - Pointed `cognee.fluxibri.lan` to `.12` in workstation `/etc/hosts`.
+  - Applied `cognee-graph-visualizer-allow` NetworkPolicy.
+  - Patched `app.py` via ConfigMap to use absolute paths and handle parent directories correctly.
+- **Verification**: `curl` to `https://cognee.fluxibri.lan/graphs/anonymous` returns 200 OK.
+
+### 5. Namespace Metadata Consistency
 - **Symptom**: NetworkPolicies fail to allow Traefik/Ingress traffic.
 - **Root Cause**: `kube-system` missing `name: kube-system` label.
 - **Fix**: Use `kubernetes.io/metadata.name: kube-system` in all selective NetPols.

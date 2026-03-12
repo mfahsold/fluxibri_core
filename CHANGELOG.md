@@ -13,6 +13,19 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+## [2026-03-12] - Cognee Access & Visualization Patch
+
+### Added
+- **Ingestion Pipeline Harmonization**: Deployed the production ingestion stack including **Docling** (layout-aware parsing), real-time `ingest-watcher`, and the `ingest-status-api`.
+- **UI Progress Dashboard**: Redesigned Open WebUI sidebar integration with live toast notifications for document processing status.
+- **Diagnostic Tool**: Added `scripts/diag/check-cognee-access.sh` for client-side DNS and connectivity verification.
+- **Network Resilience**: Added `cognee-graph-visualizer-allow` NetworkPolicy to permit Traefik traffic to the visualizer.
+
+### Fixed
+- **Storage Harmonization**: Unified fragmented `open-webui-data` and `cognee-inputs` PVCs into a single shared volume on `codeai-fluxibriserver` to eliminate 404s and processing loops.
+- **Cognee Visualizer**: Patched `app.py` via ConfigMap to resolve `ValueError` (relative paths) and `IsADirectoryError` (file/directory conflict).
+- **External Access**: Resolved "Connection Refused" issues by correcting local DNS resolution guidance in `scripts/diag/` and project documentation.
+
 ## [2026-03-11] - Cluster Stabilization & Documentation Alignment
 
 ### Added

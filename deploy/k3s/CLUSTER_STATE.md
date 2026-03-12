@@ -3,13 +3,14 @@
 > **Single source of truth for live node IPs, endpoints, and fleet status.**
 > Never duplicate this data elsewhere — link to this file.
 
-Last updated: **2026-03-11**
+Last updated: **2026-03-12**
 
 ## Current Operator Status
 
 - Canonical baseline path: `make -C deploy/k3s reconcile-config`
 - Baseline verification: `scripts/ops/push-registry-config.sh --check` → `7 OK, 0 failed`
 - Cluster health gate: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`
+- Cognee Access Test: `scripts/diag/check-cognee-access.sh` → ✅ Resolved
 
 > High CPU/memory on nodes labeled `fluxibri.ai/workstation=true` is **informational** (interactive developer load), not a cluster-baseline failure.
 
@@ -88,8 +89,11 @@ Last updated: **2026-03-11**
 | **OpenManus Agent** | default | Internal (no public svc) | `deploy/k3s/apps/openmanus/` |
 | **Cognee MCP** | default | `http://cognee-mcp.default.svc:8000` | `deploy/k3s/core/cognee/` |
 | **Cognee User Proxy** | default | `http://cognee-mcp-user-proxy.default.svc:8010` | `deploy/k3s/core/cognee/` |
+| **Cognee Visualizer** | default | `https://cognee.fluxibri.lan` | `deploy/k3s/core/cognee/` |
 | **Embedding Server** | default | `http://embedding-server.default.svc:8080` | `deploy/k3s/core/cognee/` |
-| **Ingest Status API** | default | `http://ingest-status-api.default.svc:8090` | `deploy/k3s/core/cognee/` |
+| **Ingest Status API** | default | `https://ingest.fluxibri.lan` | `deploy/k3s/core/cognee/` |
+| **Ingest Watcher** | default | Background Service | `deploy/k3s/core/cognee/` |
+| **Docling Service** | default | `http://docling.default.svc:5001` | `deploy/k3s/core/cognee/` |
 | **SearXNG** | search | `http://searxng.search.svc:8080` | `deploy/k3s/apps/search/` |
 | **LiteLLM Proxy** | llama-box-system | `http://litellm.llama-box-system.svc:4000` | `deploy/k3s/llama-box/` |
 | **n8n** | llama-box-system | port-forward svc/n8n | `deploy/k3s/apps/n8n/` |

@@ -8,6 +8,7 @@ resources:
   - resources/pvc.yaml
   - resources/ingest-status-api.yaml
   - resources/ingest-watcher.yaml
+  - resources/docling-deployment.yaml
   - resources/middlewares.yaml
   - resources/embedding-server.yaml
   - cognee-ui.yaml

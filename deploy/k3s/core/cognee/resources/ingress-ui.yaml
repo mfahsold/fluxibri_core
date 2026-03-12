@@ -4,8 +4,7 @@ metadata:
   name: cognee-ui
   namespace: default
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: "web,websecure"
-    traefik.ingress.kubernetes.io/router.tls: "true"
+    kubernetes.io/ingress.class: traefik
 spec:
   ingressClassName: traefik
   rules:
