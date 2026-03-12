@@ -5,14 +5,10 @@ metadata:
   labels:
     app: open-webui
   annotations:
-    # Traefik configuration
     traefik.ingress.kubernetes.io/router.entrypoints: "web,websecure"
     traefik.ingress.kubernetes.io/router.tls: "true"
-    # Optional: cert-manager for automated HTTPS
-    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
 spec:
   ingressClassName: traefik
-
   rules:
     - host: chat.fluxibri.lan
       http:
@@ -62,9 +58,19 @@ spec:
                 name: open-webui
                 port:
                   number: 8080
-
+    - host: cognee.fluxibri.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: cognee-graph-visualizer
+                port:
+                  number: 8001
   tls:
     - secretName: fluxibri-wildcard-tls
       hosts:
         - chat.fluxibri.lan
         - openwebui.fluxibri.lan
+        - cognee.fluxibri.lan
