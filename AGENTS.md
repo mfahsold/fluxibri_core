@@ -434,7 +434,31 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
  - **Namespaces:** default, kube-system, registry, search, pxltshirt, monitoring, kepler-system, llama-box-system, montage-ai, kube-public, kube-node-lease (11 active)
  - **Storage:** local-path provisioner + NFS client; Cognee PVC on `codeai-fluxibriserver`
  - **AI Stack:** Open WebUI v0.8.8 ✅ | Cognee GraphRAG ✅ | OpenManus ✅
- - **Memory:** cognee-mcp-user-proxy operational; SSE path injected via LiteLLM
+## 🛑 Blocker Audit & Status (March 2026)
+
+### 1. Registry DNS Flakiness
+- **Symptom**: `ErrImagePull` on specific nodes (e.g., `codeai-fluxibriserver`).
+- **Root Cause**: Intermittent CoreDNS failures on RPi5 control plane or node-local DNS issues.
+- **Workaround**: Use ClusterIP `10.43.173.243` or NodePort `192.168.1.12:30500` in manifests.
+
+### 2. KEDA Cold Start Latency
+- **Symptom**: 500/Timeout errors when first selecting `perf` or `distributed` models.
+- **Root Cause**: Deployment is scaled to zero; backend initialization takes ~15-30s.
+- **Action**: Wait 30 seconds after tier selection for pod readiness.
+
+### 3. Open WebUI Ollama Loop
+- **Symptom**: 500/506 errors on `/ollama/api/version`.
+- **Root Cause**: Open WebUI attempts to proxy its own internal API.
+- **Fix**: Force `ENABLE_OLLAMA_API="false"` and `OLLAMA_BASE_URL=""` in deployment env-vars.
+
+### 4. Namespace Metadata Consistency
+- **Symptom**: NetworkPolicies fail to allow Traefik/Ingress traffic.
+- **Root Cause**: `kube-system` missing `name: kube-system` label.
+- **Fix**: Use `kubernetes.io/metadata.name: kube-system` in all selective NetPols.
+
+---
+**Current Build Status**: v1.5.5 Stable | Ingress Healthy ✅ | Cognee Online ✅
+ operational; SSE path injected via LiteLLM
  - **Inference:** Multi-tier llama.cpp fleet stable; eco active, perf/distributed KEDA scale-to-zero
  - **Search:** SearXNG in `search` ns, mcp-searxng in `default` ns — both active
  - **Observability:** Prometheus + Grafana + Kepler operational
