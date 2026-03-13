@@ -337,7 +337,7 @@ mcp-searxng         → 2 replicas (default ns)
 mcp-knowledge-monitor → 1 replica (default ns)
 mcp-sqlite          → 1 replica
 mcp-router      → 2 replicas
-mcp-git         → ⚠ Scaled to 0 (image update pending)
+mcp-git         → 2 replicas
 
 Observability:
 Prometheus      → kube-prometheus-stack (monitoring namespace)
@@ -438,7 +438,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
  - **Storage:** local-path provisioner + NFS client; Cognee PVC on `codeai-fluxibriserver`
  - **AI Stack:** Open WebUI v0.8.10 ✅ | Cognee GraphRAG ✅ | OpenManus ✅
  - **AI Stack Health Command:** `make -C deploy/k3s ai-health` → calls `scripts/ops/check-ai-stack-health.sh`
- - **Known non-functional:** `mcp-git` (placeholder SSH credentials), `twingate-connector` (scaled to 0, missing token)
+ - **Known non-functional:** `twingate-connector` (scaled to 0, missing token)
 ## 🛑 Blocker Audit & Status (March 2026)
 
 ### 1. Registry DNS Flakiness
@@ -481,7 +481,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Symptom**: `mcp-git` deployment had 2 replicas but 0 pods; `FailedCreate: must specify requests.cpu for: setup-git`
 - **Root Cause**: `setup-git` init container had no `resources.requests` — violated `default-quota` ResourceQuota.
 - **Fix**: Added `requests: cpu: 10m, memory: 32Mi` + `limits: cpu: 100m, memory: 64Mi` to `setup-git` initContainer in `mcp-git-deployment.yaml`.
-- **Note**: Pods now start but CrashLoop due to placeholder SSH credentials (`cGxhY2Vob2xkZXI=`). This is pre-existing configuration debt.
+- **Follow-up fix**: Switched the main container to the same keepalive stdio pattern used by the other MCP pods (`sleep infinity`) and replaced the live placeholder secret with a valid local ed25519 key plus `known_hosts`, restoring successful MCP `initialize` handshakes via `kubectl exec`.
 
 ### 7. mcp-sqlite Stuck ContainerCreating — Orphaned PVC (Resolved 2026-03-13)
 - **Status**: ✅ **RESOLVED**

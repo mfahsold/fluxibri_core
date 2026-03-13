@@ -17,11 +17,9 @@ resources:
   - server-distributed.yaml
   # - worker.yaml (Replaced by specialized variants)
   - worker-cpu.yaml
-  - worker-legacy.yaml
   - worker-intel.yaml
   - worker-tegra.yaml
   - worker-rocm.yaml
-  - worker-adreno.yaml
   - worker-qualcomm.yaml
   - services.yaml
 
@@ -64,10 +62,6 @@ patches:
     target:
       kind: DaemonSet
       name: llama-box-worker-rocm
-  - path: patches/common-tolerations.yaml
-    target:
-      kind: DaemonSet
-      name: llama-box-worker-adreno
 
   # Qwen 2.5 32B RPC Model Update (Apply to all)
   # (Note: specialized workers may already include these args, but patching ensures consistency)

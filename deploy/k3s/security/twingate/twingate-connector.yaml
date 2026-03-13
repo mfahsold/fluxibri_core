@@ -122,7 +122,7 @@ metadata:
     fluxibri.ai/zero-trust: "true"
     app: twingate-connector
 spec:
-  replicas: 1  # Single replica on control plane (always on)
+  replicas: 0  # Keep disabled until real Twingate tokens are provisioned
   selector:
     matchLabels:
       app: twingate-connector

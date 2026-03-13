@@ -18,17 +18,25 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- **`mcp-git` quota violation resolved**: `setup-git` initContainer was missing `resources.requests.cpu` and `resources.requests.memory`, causing all pods to fail with `FailedCreate: failed quota: default-quota`. Added `requests: {cpu: 10m, memory: 32Mi}` + `limits: {cpu: 100m, memory: 64Mi}` to `mcp-git-deployment.yaml`. Pods now start (CrashLoop due to pre-existing placeholder SSH credentials is separate/known debt).
+- **`mcp-git` fully restored**: `setup-git` initContainer was missing `resources.requests.cpu` and `resources.requests.memory`, causing all pods to fail with `FailedCreate: failed quota: default-quota`. Added `requests: {cpu: 10m, memory: 32Mi}` + `limits: {cpu: 100m, memory: 64Mi}` to `mcp-git-deployment.yaml`, then aligned the deployment with the repo's stdio transport model by switching the main container to a keepalive command. Replaced the live placeholder SSH secret with a valid local ed25519 key plus `known_hosts`. Result: `mcp-git` now runs `2/2` and responds to MCP `initialize` over `kubectl exec`.
 
 - **`mcp-sqlite` orphaned PVC recovered**: `codeai-thinkpad-t14s-gen-6` re-joined the cluster, clearing its local-path storage. The 65-day-old PVC (`pvc-99ef...`) still referenced the deleted storage path, locking `mcp-sqlite` in `ContainerCreating` for 102+ minutes. Fix: force-deleted pod, patched `pvc-protection` finalizer off PVC, deleted PVC, re-applied kustomize → fresh PVC `Bound`, pod `1/1 Running`.
 
 - **`embedding-server` rolling update unblocked**: A pending pod had been stuck for 13h+ because `codeai-fluxibriserver` was at 95% CPU requests (7635m/8000m) and the default `RollingUpdate` strategy (`maxSurge=1, maxUnavailable=0`) requires creating the new pod before deleting the old one. Changed deployment strategy to `type: Recreate` in `embedding-server.yaml` (correct for single-replica, CPU-bound, single-node deployments). Synced missing pod template labels (`app.kubernetes.io/part-of: fluxibri`, `fluxibri.ai/component: cognee`). Deleted old pod to trigger Recreate cycle.
+
+- **Kepler migration completed**: Removed the legacy Helm-managed `kepler-system/kepler` DaemonSet that was holding host port `9102` on the amd64 worker nodes. The canonical `kepler/kepler-exporter` DaemonSet now schedules and runs `2/2`.
+
+- **Redundant Qualcomm worker fleets removed**: Deleted the duplicate `llama-box-worker-adreno` and `llama-box-worker-legacy` DaemonSets, which were unschedulable because `llama-box-worker-qualcomm` already occupied RPC host ports `50051/50052` on the single Snapdragon node and the specialized worker fleet already covers the active hardware classes.
 
 - **Twingate CrashLoop silenced**: `twingate-connector` had been crashing 867+ times over 2+ days due to missing `TWINGATE_ACCESS_TOKEN`. Scaled deployment to 0 replicas to stop log pollution and wasted scheduler/kubelet resources. Re-enable by provisioning the token secret and scaling back to 1.
 
 ### Changed
 
 - **`deploy/k3s/Makefile`**: Added `ai-health` Make target that invokes `scripts/ops/check-ai-stack-health.sh` for a one-command AI stack health snapshot. Usage: `make -C deploy/k3s ai-health`.
+
+- **`deploy/k3s/llama-box/kustomization.yaml`**: Removed the redundant `worker-adreno.yaml` and `worker-legacy.yaml` resources so future reconciliations keep only the active specialized worker fleets.
+
+- **`deploy/k3s/security/twingate/twingate-connector.yaml`**: Pinned `replicas: 0` in git so the cluster no longer drifts back into a CrashLoop until valid Twingate tokens are provisioned.
 
 ### Documentation
 

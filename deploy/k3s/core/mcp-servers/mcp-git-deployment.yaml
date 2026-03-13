@@ -157,6 +157,7 @@ spec:
         - name: mcp-git
           image: registry.registry.svc.cluster.local:5000/fluxibri/mcp-git:latest
           imagePullPolicy: Always
+          command: ["/bin/sh", "-c", "sleep infinity"]
           ports:
             - name: http
               containerPort: 5001

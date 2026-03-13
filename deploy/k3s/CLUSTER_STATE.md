@@ -24,13 +24,9 @@ Last updated: **2026-03-13**
 
 | Issue | Root Cause | Status |
 | :--- | :--- | :--- |
-| `kepler/kepler-exporter-*` pending (2 pods) | Port conflict with legacy `kepler-system` DaemonSet; migration in-progress | ⚠️ Legacy `kepler-system` still operational |
-| `llama-box-worker-adreno` pending | `hostPort: 50051/50052` conflict on `codeai-thinkpad-t14s-gen-6` (node re-joined 2026-03-13) | ⚠️ Other RPC workers active |
-| `llama-box-worker-legacy-*` pending (2 pods) | Legacy hardware nodes removed from fleet | ⚠️ Intentionally pending; no action needed |
-| `mcp-git` CrashLoopBackOff | SSH credentials are placeholder values; service non-functional until real keys are provisioned | ⚠️ Configure `mcp-git-credentials` secret with valid SSH key + known_hosts |
 | `twingate-connector` scaled to 0 | Missing `TWINGATE_ACCESS_TOKEN` env var; was crashing 867+ times | ⏸ Scaled down 2026-03-13; re-enable when credentials are available |
 
-> **Resolved 2026-03-13:** `mcp-sqlite` orphaned PVC (thinkpad re-joined, path lost) → deleted + recreated; `embedding-server` stuck rolling update (CPU saturation on `codeai-fluxibriserver`) → `Recreate` strategy applied + pod cycled; `mcp-git` quota violation (`setup-git` init container missing `requests.cpu`/`requests.memory`) → resource requests added.
+> **Resolved 2026-03-13:** `mcp-sqlite` orphaned PVC (thinkpad re-joined, path lost) → deleted + recreated; `embedding-server` stuck rolling update (CPU saturation on `codeai-fluxibriserver`) → `Recreate` strategy applied + pod cycled; `mcp-git` quota violation (`setup-git` init container missing `requests.cpu`/`requests.memory`) → resource requests added; `mcp-git` CrashLoopBackOff → switched to keepalive stdio pod pattern and provisioned live SSH key + known_hosts secret; `kepler` migration completed by removing legacy `kepler-system` DaemonSet; duplicate `llama-box-worker-adreno` and `llama-box-worker-legacy` DaemonSets removed in favor of the healthy `llama-box-worker-qualcomm` fleet.
 
 ---
 
@@ -147,7 +143,7 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 | **mcp-searxng** | stdio (kubectl exec) | — | ✅ Active (2 replicas) |
 | **mcp-sqlite** | stdio (kubectl exec) | — | ✅ Active |
 | **mcp-router** | stdio (kubectl exec) | — | ✅ Active |
-| **mcp-git** | stdio (kubectl exec) | — | ⚠️ CrashLoopBackOff — placeholder SSH credentials; configure `mcp-git-credentials` secret |
+| **mcp-git** | stdio (kubectl exec) | — | ✅ Active (2 replicas) |
 
 > **LiteLLM SSE path:** `Enduser → Open WebUI → LiteLLM → cognee-mcp-user-proxy (SSE :8010) → cognee-mcp (:8000)`
 > **Direct stdio path:** `Agent → kubectl exec → mcp-pod`
