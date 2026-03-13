@@ -57,6 +57,7 @@ metadata:
     fluxibri.ai/zero-trust: "true"
     fluxibri.ai/managed-by: "policy-generator"
 data:
+  network-name: "REPLACE_WITH_TWINGATE_NETWORK"
   # Service definitions - No hardcoded IPs
   services.yaml: |
     services:
@@ -150,21 +151,22 @@ spec:
       containers:
       - name: twingate-connector
         image: twingate/connector:latest
-        command: ["/connectord"]
-        args: [
-          "--controller-url", "https://api.twingate.com"
-        ]
         env:
+        - name: TWINGATE_NETWORK
+          valueFrom:
+            configMapKeyRef:
+              name: twingate-config
+              key: network-name
         - name: TWINGATE_ACCESS_TOKEN
           valueFrom:
             secretKeyRef:
               name: twingate-secrets
-              key: api-token
+              key: access-token
         - name: TWINGATE_REFRESH_TOKEN
           valueFrom:
             secretKeyRef:
               name: twingate-secrets
-              key: api-token
+              key: refresh-token
         - name: TWINGATE_CONNECTOR_TOKEN
           valueFrom:
             secretKeyRef:
@@ -177,18 +179,6 @@ spec:
           limits:
             cpu: 500m
             memory: 1Gi
-        livenessProbe:
-          httpGet:
-            path: /health
-            port: 8080
-          initialDelaySeconds: 30
-          periodSeconds: 10
-        readinessProbe:
-          httpGet:
-            path: /ready
-            port: 8080
-          initialDelaySeconds: 5
-          periodSeconds: 5
 
 ---
 apiVersion: v1
@@ -200,7 +190,8 @@ metadata:
     fluxibri.ai/zero-trust: "true"
 type: Opaque
 stringData:
-  api-token: "REPLACE_WITH_TWINGATE_API_TOKEN"
+  access-token: "REPLACE_WITH_TWINGATE_ACCESS_TOKEN"
+  refresh-token: "REPLACE_WITH_TWINGATE_REFRESH_TOKEN"
   connector-token: "REPLACE_WITH_TWINGATE_CONNECTOR_TOKEN"
 
 ---

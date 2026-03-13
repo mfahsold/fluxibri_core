@@ -60,11 +60,21 @@ spec:
       - name: twingate-connector
         image: twingate/connector:latest
         env:
-        - name: TWINGATE_API_TOKEN
+        - name: TWINGATE_NETWORK
+          valueFrom:
+            configMapKeyRef:
+              name: twingate-config
+              key: network-name
+        - name: TWINGATE_ACCESS_TOKEN
           valueFrom:
             secretKeyRef:
               name: twingate-secrets
-              key: api-token
+              key: access-token
+        - name: TWINGATE_REFRESH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: twingate-secrets
+              key: refresh-token
         - name: TWINGATE_CONNECTOR_TOKEN
           valueFrom:
             secretKeyRef:
@@ -88,6 +98,8 @@ kind: ConfigMap
 metadata:
   name: twingate-config
   namespace: twingate
+data:
+  network-name: "your-twingate-network"
 data:
   # Service definitions - No hardcoded IPs
   services.yaml: |
@@ -400,7 +412,8 @@ kubectl create namespace twingate
 
 # 2. Create secrets
 kubectl create secret generic twingate-secrets \
-  --from-literal=api-token="$TWINGATE_API_TOKEN" \
+  --from-literal=access-token="$TWINGATE_ACCESS_TOKEN" \
+  --from-literal=refresh-token="$TWINGATE_REFRESH_TOKEN" \
   --from-literal=connector-token="$TWINGATE_CONNECTOR_TOKEN" \
   -n twingate
 
