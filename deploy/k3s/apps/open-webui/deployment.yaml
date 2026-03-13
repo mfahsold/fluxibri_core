@@ -44,6 +44,35 @@ spec:
                   - open-webui
               topologyKey: kubernetes.io/hostname
 
+      initContainers:
+      - name: prepare-static-assets
+        image: ghcr.io/open-webui/open-webui:v0.8.10
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/sh", "-lc"]
+        args:
+        - |
+          set -eu
+          mkdir -p /work/static
+          cp -a /app/backend/open_webui/static/. /work/static/
+          cp /ux/open-webui-custom.js /work/static/loader.js
+          cp /ux/open-webui-custom.css /work/static/custom.css
+          chown -R 1000:1000 /work/static
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        volumeMounts:
+        - name: static-workdir
+          mountPath: /work/static
+        - name: custom-ux
+          mountPath: /ux
+
       containers:
       - name: open-webui
         image: ghcr.io/open-webui/open-webui:v0.8.10
@@ -93,6 +122,10 @@ spec:
               key: openai-api-key
         - name: WEBUI_AUTH
           value: "true"
+        - name: ENABLE_OLLAMA_API
+          value: "false"
+        - name: OLLAMA_BASE_URL
+          value: ""
         - name: WEBUI_SECRET_KEY
           valueFrom:
             secretKeyRef:
@@ -113,16 +146,14 @@ spec:
         volumeMounts:
         - name: data
           mountPath: /app/backend/data
-        - name: custom-ux
-          mountPath: /app/backend/open_webui/static/loader.js
-          subPath: open-webui-custom.js
-        - name: custom-ux
-          mountPath: /app/backend/open_webui/static/custom.css
-          subPath: open-webui-custom.css
+        - name: static-workdir
+          mountPath: /app/backend/open_webui/static
       volumes:
       - name: data
         persistentVolumeClaim:
           claimName: open-webui-data
+      - name: static-workdir
+        emptyDir: {}
       - name: custom-ux
         configMap:
           name: open-webui-custom-ux
