@@ -75,11 +75,6 @@ spec:
             secretKeyRef:
               name: twingate-secrets
               key: refresh-token
-        - name: TWINGATE_CONNECTOR_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: twingate-secrets
-              key: connector-token
         resources:
           requests:
             cpu: 100m
@@ -414,7 +409,6 @@ kubectl create namespace twingate
 kubectl create secret generic twingate-secrets \
   --from-literal=access-token="$TWINGATE_ACCESS_TOKEN" \
   --from-literal=refresh-token="$TWINGATE_REFRESH_TOKEN" \
-  --from-literal=connector-token="$TWINGATE_CONNECTOR_TOKEN" \
   -n twingate
 
 # 3. Deploy Twingate

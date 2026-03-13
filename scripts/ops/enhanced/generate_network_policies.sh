@@ -640,11 +640,6 @@ spec:
             secretKeyRef:
               name: twingate-secrets
               key: refresh-token
-        - name: TWINGATE_CONNECTOR_TOKEN
-          valueFrom:
-            secretKeyRef:
-              name: twingate-secrets
-              key: connector-token
         resources:
           requests:
             cpu: 100m
@@ -653,21 +648,6 @@ spec:
             cpu: 500m
             memory: 1Gi
 
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: twingate-secrets
-  namespace: twingate
-  labels:
-    fluxibri.ai/zero-trust: "true"
-type: Opaque
-stringData:
-  access-token: "REPLACE_WITH_TWINGATE_ACCESS_TOKEN"
-  refresh-token: "REPLACE_WITH_TWINGATE_REFRESH_TOKEN"
-  connector-token: "REPLACE_WITH_TWINGATE_CONNECTOR_TOKEN"
-
----
 # Network Policy for Twingate namespace
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
