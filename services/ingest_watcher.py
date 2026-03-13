@@ -432,7 +432,7 @@ async def process_file(file_path: Path):
                 owner=owner,
             )
 
-            logger.info("🔀 Cognifying (Graph Building)...")
+            logger.info(f"🔀 Cognifying dataset {user_dataset} (Graph Building)...")
             write_status(filename, "processing", percentage=75, details={"stage": "cognifying", "substage": "cognify_started"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
 
             if is_cancelled_sync(filename):
@@ -440,7 +440,7 @@ async def process_file(file_path: Path):
 
             await await_with_status_heartbeat(
                 filename,
-                cognee.cognify(),
+                cognee.cognify(datasets=[user_dataset]),
                 stage="cognifying",
                 substage="cognee_cognify_inflight",
                 percentage=85,

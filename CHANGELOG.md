@@ -14,6 +14,12 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-13] - Cognee Scoped Cognify Fix
+
+### Fixed
+
+- **`FileNotFoundError` during `cognee.cognify()` after document upload**: The ingest-watcher called `cognee.cognify()` without a `datasets` argument, causing it to process *all* datasets for the user — including stale entries in the SQLite/LanceDB store that referenced `.txt` blobs no longer present on disk (written by prior `IngestionTask` status-tracking `add()` calls between watcher restarts). Fixed by scoping the call to the current document's dataset: `cognee.cognify(datasets=[user_dataset])`. Applied to both `services/ingest_watcher.py` (source of truth) and the embedded ConfigMap in `deploy/k3s/core/cognee/resources/ingest-watcher.yaml`. Rolled out and verified live on 2026-03-13.
+
 ## [2026-03-13] - Ingestion & UI Model Setup Hotfixes
 
 ### Fixed
