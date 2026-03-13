@@ -170,10 +170,34 @@ else
   K3S_TOKEN="$(ssh "${SSH_OPTS[@]}" "$CONTROL_PLANE_TARGET" "sudo cat /var/lib/rancher/k3s/server/node-token")"
 fi
 
-echo "[STEP] Install/join k3s-agent on worker"
-JOIN_CMD="curl -sfL https://get.k3s.io | sudo -E env K3S_URL='${K3S_URL}' K3S_TOKEN='${K3S_TOKEN}' sh -s - agent"
+echo "[STEP] Re-onboarding cleanup (node-passwd + stale node object)"
+NODE_NAME_REMOTE="$(ssh "${SSH_OPTS[@]}" "$NODE_TARGET" 'hostnamectl --static 2>/dev/null || hostname')"
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  echo "DRY-RUN: ssh ${NODE_TARGET} \"curl -sfL https://get.k3s.io | sudo -E env K3S_URL='${K3S_URL}' K3S_TOKEN='<redacted>' sh -s - agent\""
+  echo "DRY-RUN: remove node-passwd entry for ${NODE_NAME_REMOTE} from control-plane"
+  echo "DRY-RUN: kubectl delete node ${NODE_NAME_REMOTE} --ignore-not-found"
+else
+  # Remove stale node-passwd entry (k3s >= v1.29 uses a Kubernetes Secret)
+  ssh "${SSH_OPTS[@]}" "$CONTROL_PLANE_TARGET" \
+    "kubectl -n kube-system delete secret \"node-password.k3s-\$(echo '${NODE_NAME_REMOTE}' | tr '[:upper:]' '[:lower:]')\" --ignore-not-found 2>/dev/null || true; \
+     sudo sed -i '/$(echo "${NODE_NAME_REMOTE}" | sed 's/[.\[\*^$]/\\&/g')/Id' /var/lib/rancher/k3s/server/cred/node-passwd 2>/dev/null || true; \
+     kubectl delete node '${NODE_NAME_REMOTE}' --ignore-not-found 2>/dev/null || true"
+  # Remove stale local node password so k3s generates a fresh one
+  ssh "${SSH_OPTS[@]}" "$NODE_TARGET" "sudo rm -f /etc/rancher/node/password"
+fi
+
+echo "[STEP] Ensure curl is available on worker"
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  echo "DRY-RUN: install curl on ${NODE_TARGET} if missing"
+else
+  ssh "${SSH_OPTS[@]}" "$NODE_TARGET" \
+    'command -v curl >/dev/null 2>&1 || sudo apt-get install -y curl'
+fi
+
+echo "[STEP] Install/join k3s-agent on worker"
+# Use 'sudo env' (not 'sudo -E') for compatibility with sudo-rs and restricted sudoers
+JOIN_CMD="curl -sfL https://get.k3s.io | sudo env K3S_URL='${K3S_URL}' K3S_TOKEN='${K3S_TOKEN}' sh -s - agent"
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  echo "DRY-RUN: ssh ${NODE_TARGET} \"curl -sfL https://get.k3s.io | sudo env K3S_URL='${K3S_URL}' K3S_TOKEN='<redacted>' sh -s - agent\""
 else
   ssh "${SSH_OPTS[@]}" "$NODE_TARGET" "$JOIN_CMD"
 fi
@@ -195,7 +219,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   exit 0
 fi
 
-NODE_NAME="$(ssh "${SSH_OPTS[@]}" "$NODE_TARGET" "hostnamectl --static 2>/dev/null || hostname")"
+NODE_NAME="$NODE_NAME_REMOTE"
 echo "[INFO] Expected Kubernetes node name: $NODE_NAME"
 
 attempt=0

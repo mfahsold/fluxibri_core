@@ -68,7 +68,6 @@ require_bin bash
 require_bin kubectl
 require_bin make
 require_bin jq
-require_bin rg
 require_bin curl
 
 [[ -n "$CONFIG_PATH" ]] || CONFIG_PATH="$REPO_ROOT/deploy/k3s/config-global.yaml"
