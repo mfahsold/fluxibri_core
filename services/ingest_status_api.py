@@ -3,7 +3,7 @@ import os
 import json
 import logging
 from pathlib import Path
-from flask import Flask, jsonify, abort
+from flask import Flask, jsonify, abort, redirect
 from flask_cors import CORS
 from datetime import datetime, timezone
 
@@ -56,6 +56,10 @@ def _with_live_fields(data):
 
     return enriched
 
+
+@app.route('/', methods=['GET'])
+def root():
+    return redirect('/api/ingest/status')
 
 @app.route('/health', methods=['GET'])
 def health():
