@@ -1555,6 +1555,17 @@ Applied subtraction-bias correction from AGENTS.md:
 <!-- Truncated for brevity in this file; full changelog previously archived -->
 ## Unreleased
 
+## [2026-03-13] - Reboot Forensics Tooling & Ingest Reference Refresh
+
+### Added
+
+- **Reboot forensics analyzer**: Added `scripts/ops/analyze-reboot-forensics.sh` to summarize crash signatures (GPU lockups, panic/oops, OOM, watchdog, thermal, storage I/O) from `/var/log/fluxibri/boot-forensics/` snapshots.
+
+### Changed
+
+- **Ops script index**: Updated `scripts/ops/README.md` with canonical reboot-forensics setup/analyze workflow.
+- **Cognee reference accuracy**: Updated `docs/3_reference/Cognee_Environment_Variables.md` to reflect current local stack defaults (LiteLLM alias routing + current embedding endpoint/dimensions) and documented `vector-only` ingest success semantics (`details.graph_status=failed_vector_only`).
+
 ## [2026-03-13] - Ingestion & UI Model Setup Hotfixes
 
 ### Fixed

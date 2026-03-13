@@ -1,7 +1,7 @@
 ---
 title: "Cognee Environment Variables Reference"
 summary: "Complete reference for all Cognee configuration options aligned with official best practices"
-updated: 2026-03-06
+updated: 2026-03-13
 ---
 
 # Cognee Environment Variables Reference
@@ -15,14 +15,14 @@ This document provides a complete reference for configuring Cognee in the Fluxib
 | **Transport** | `TRANSPORT_MODE` | `sse` | Server-Sent Events for MCP |
 | **Multi-User** | `ENABLE_BACKEND_ACCESS_CONTROL` | `true` | Dataset-level isolation |
 | **LLM** | `LLM_PROVIDER` | `openai` | Via LiteLLM proxy |
-| **LLM** | `LLM_MODEL` | `openai/gpt-4o-mini` | Routed to local model |
+| **LLM** | `LLM_MODEL` | `heavy` (runtime → `openai/heavy`) | Routed via LiteLLM alias normalization |
 | **LLM** | `LLM_BASE_URL` | `http://litellm:4000/v1` | Local inference |
 | **LLM** | `LLM_MAX_TOKENS` | `16384` | Token window |
 | **LLM** | `STRUCTURED_OUTPUT_FRAMEWORK` | `instructor` | LiteLLM-native extraction |
 | **Embedding** | `EMBEDDING_PROVIDER` | `openai` | Via LiteLLM |
-| **Embedding** | `EMBEDDING_MODEL` | `text-embedding-3-large` | 3072 dimensions |
+| **Embedding** | `EMBEDDING_MODEL` | `text-embedding-3-small` | 1024 dimensions |
 | **Embedding** | `EMBEDDING_ENDPOINT` | `http://litellm:4000/v1` | Local routing |
-| **Embedding** | `EMBEDDING_DIMENSIONS` | `3072` | Vector size |
+| **Embedding** | `EMBEDDING_DIMENSIONS` | `1024` | Vector size |
 | **Embedding** | `EMBEDDING_BATCH_SIZE` | `36` | Batch optimization |
 | **Vector DB** | `VECTOR_DB_PROVIDER` | `lancedb` | File-based vector store |
 | **Vector DB** | `VECTOR_DATASET_DATABASE_HANDLER` | `lancedb` | Multi-user isolation |
@@ -77,7 +77,7 @@ GRAPH_DATASET_DATABASE_HANDLER: kuzu      # Isolates graph datasets
 LLM_PROVIDER: openai               # Compatible with LiteLLM proxy
 LLM_BASE_URL: http://litellm:4000/v1  # Local inference endpoint
 LLM_API_KEY: sk-no-key-required    # No auth required for local
-LLM_MODEL: openai/gpt-4o-mini      # LiteLLM model routing
+LLM_MODEL: heavy                   # Alias normalized to openai/heavy at runtime
 
 # Generation Settings
 LLM_MAX_TOKENS: 16384              # Maximum output tokens
@@ -90,7 +90,8 @@ STRUCTURED_OUTPUT_FRAMEWORK: instructor  # Enables structured extraction
 - Required for knowledge graph extraction
 
 **Model Routing:**
-- `gpt-4o-mini` → Routed to local Qwen2.5-Coder-3B (via LiteLLM config)
+- `eco` / `perf` / `heavy` → Routed to local llama-box tiers via LiteLLM
+- `ingest-watcher` normalizes bare aliases to provider-qualified IDs (`openai/<alias>`) for reliable LiteLLM provider resolution
 - No external API calls (fully local)
 
 ---
@@ -100,11 +101,11 @@ STRUCTURED_OUTPUT_FRAMEWORK: instructor  # Enables structured extraction
 ```yaml
 # Provider Settings
 EMBEDDING_PROVIDER: openai
-EMBEDDING_MODEL: openai/text-embedding-3-large
-EMBEDDING_ENDPOINT: http://litellm:4000/v1
+EMBEDDING_MODEL: text-embedding-3-small
+EMBEDDING_ENDPOINT: http://embedding-server.default.svc.cluster.local:8000/v1
 
 # Vector Settings
-EMBEDDING_DIMENSIONS: 3072         # text-embedding-3-large dimension
+EMBEDDING_DIMENSIONS: 1024         # text-embedding-3-small dimension
 EMBEDDING_MAX_TOKENS: 8191         # Input token limit
 EMBEDDING_BATCH_SIZE: 36           # Batch processing optimization
 ```
@@ -250,6 +251,15 @@ ONTOLOGY_FILE_PATH: /path/to/ontology.owl
 
 ## Environment-Specific Configurations
 
+## Ingestion Stability Semantics
+
+`ingest-watcher` differentiates full graph success from vector-only success:
+
+- **Full success**: Status is `ingested` and graph extraction completed.
+- **Vector-only success**: Status is `ingested` with `details.graph_status=failed_vector_only` when `cognee.add()` succeeds but `cognify()` fails on strict `KnowledgeGraph` schema validation.
+
+This keeps semantic/vector retrieval available even when local graph extraction produces transient schema mismatches.
+
 ### Development (Current)
 
 ```yaml
@@ -285,10 +295,10 @@ docker exec fluxibri-cognee-mcp env | grep -E "LLM_|EMBEDDING_|DB_|VECTOR_|GRAPH
 
 # Expected output includes:
 # DB_PROVIDER=sqlite
-# EMBEDDING_DIMENSIONS=3072
+# EMBEDDING_DIMENSIONS=1024
 # EMBEDDING_PROVIDER=openai
 # GRAPH_DATABASE_PROVIDER=kuzu
-# LLM_MODEL=openai/gpt-4o-mini
+# LLM_MODEL=heavy
 # STRUCTURED_OUTPUT_FRAMEWORK=instructor
 # VECTOR_DB_PROVIDER=lancedb
 ```
@@ -325,5 +335,5 @@ See [tests/cognee/test_multi_user_isolation.py](../../tests/cognee/test_multi_us
 
 ---
 
-**Last Updated:** 2026-03-06  
+**Last Updated:** 2026-03-13  
 **Cognee Version:** cognee/cognee-mcp:main (2026-02-22)

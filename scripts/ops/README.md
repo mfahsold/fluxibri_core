@@ -19,6 +19,8 @@ This folder contains operational scripts for cluster management.
 |--------|---------|
 | `harmonize-claude.sh` | Canonical Claude CLI harmonization across nodes (`claude-local`, MCP settings, terminal profile, cleanup legacy `claude-cluster` artifacts) |
 | `cluster-doctor.sh` | Diagnose cluster health issues |
+| `setup-reboot-forensics.sh` | Configure persistent journald + boot-forensics snapshots on workstation nodes |
+| `analyze-reboot-forensics.sh` | Analyze latest reboot forensics snapshot for crash signatures |
 | `reconcile_cluster_baseline.sh` | Canonical cluster baseline reconcile and drift check |
 | `push-registry-config.sh` | Align registry `hosts.toml` config on all nodes |
 | `safe-cluster-shutdown.sh` | Dry-run-first cluster shutdown planning and execution |
@@ -59,3 +61,20 @@ bash scripts/ops/harmonize-claude.sh --check
 Scripts referencing KubeAI/Ollama/EXO have been archived to `docs/7_archive/deprecated-2026-01-20/scripts/`.
 
 - `cluster-harmonize.sh` is kept only as a compatibility wrapper and delegates to `harmonize-claude.sh`.
+
+## Reboot Forensics (Workstation Stability)
+
+For workstation nodes with sporadic unexpected reboots, use the canonical capture + analysis flow:
+
+```bash
+# One-time setup (root)
+sudo bash scripts/ops/setup-reboot-forensics.sh
+
+# Inspect current setup
+sudo bash scripts/ops/setup-reboot-forensics.sh --status
+
+# Analyze latest captured snapshot
+bash scripts/ops/analyze-reboot-forensics.sh
+```
+
+This captures previous/current boot journals on every startup into `/var/log/fluxibri/boot-forensics/` and provides a quick signature summary (GPU lockups, OOM, watchdog, thermal, I/O errors).
