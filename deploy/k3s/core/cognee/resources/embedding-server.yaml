@@ -65,6 +65,7 @@ metadata:
   name: embedding-server
   namespace: default
 spec:
+  progressDeadlineSeconds: 7200
   replicas: 1
   selector:
     matchLabels:
@@ -74,6 +75,13 @@ spec:
       labels:
         app: embedding-server
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: codeai-fluxibriserver
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "amd-rocm"
+        effect: "NoSchedule"
       containers:
       - name: embedding-server
         image: python:3.11-slim
@@ -83,6 +91,27 @@ spec:
           value: "intfloat/multilingual-e5-large-instruct"
         ports:
         - containerPort: 8000
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          periodSeconds: 10
+          failureThreshold: 360
+          timeoutSeconds: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          periodSeconds: 10
+          failureThreshold: 6
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          periodSeconds: 30
+          failureThreshold: 3
+          timeoutSeconds: 3
         volumeMounts:
         - name: config
           mountPath: /app

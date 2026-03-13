@@ -119,6 +119,9 @@ apply_targeted_manifests() {
         "$REPO_ROOT/deploy/k3s/core/mcp-servers/mcp-router.yaml"
         "$REPO_ROOT/deploy/k3s/core/mcp-servers/mcp-searxng.yaml"
         "$REPO_ROOT/deploy/k3s/core/cognee/cognee-mcp-user-proxy.yaml"
+        "$REPO_ROOT/deploy/k3s/core/cognee/resources/docling-deployment.yaml"
+        "$REPO_ROOT/deploy/k3s/core/cognee/resources/ingest-status-api.yaml"
+        "$REPO_ROOT/deploy/k3s/core/cognee/resources/ingest-watcher.yaml"
     )
 
     for manifest in "${manifests[@]}"; do
@@ -130,6 +133,9 @@ apply_targeted_manifests() {
     kubectl -n default rollout status deployment/mcp-router --timeout=180s >/dev/null
     kubectl -n default rollout status deployment/mcp-searxng --timeout=180s >/dev/null
     kubectl -n default rollout status deployment/cognee-mcp-user-proxy --timeout=180s >/dev/null
+    kubectl -n default rollout status deployment/docling --timeout=180s >/dev/null
+    kubectl -n default rollout status deployment/ingest-status-api --timeout=180s >/dev/null
+    kubectl -n default rollout status deployment/ingest-watcher --timeout=180s >/dev/null
 }
 
 check_deployment_nodes() {

@@ -1,9 +1,9 @@
- ---
+---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-03-12
+updated: 2026-03-13
 version: "2.7.0"
- ---
+---
 
 Fluxibri Agent Guidelines v2.7.0
 =================================
@@ -625,6 +625,21 @@ alias claude-local='ANTHROPIC_BASE_URL=http://litellm.llama-box-system.svc.clust
 | :--- | :--- | :--- |
 | `claude` | `api.anthropic.com` (Claude Max) | Default — full capabilities |
 | `claude-local` | LiteLLM → llama-box | Offline / cost-free / privacy |
+
+* **Node harmonization modes (canonical script):**
+
+```bash
+# Canonical rollout
+bash scripts/ops/harmonize-claude.sh
+
+# Dry-run drift check (no writes)
+bash scripts/ops/harmonize-claude.sh --check
+```
+
+* **Terminal profile contract (managed):**
+ - File: `~/.fluxibri-terminal.sh`
+ - Loader: one-time `~/.bashrc` insertion by harmonizer
+ - Purpose: deterministic operator shell defaults (history tuning, `kubectl` shortcuts, pager behavior)
 
 ### Available MCP Server Tools
 

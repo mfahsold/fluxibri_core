@@ -1,7 +1,7 @@
 ---
 title: "Developer Quickstart"
 summary: "Quick guide for new developers to get started with the Fluxibri stack"
-updated: 2026-03-07
+updated: 2026-03-13
 ---
 
 # Fluxibri Developer Quickstart
@@ -80,6 +80,32 @@ make -C deploy/k3s deploy-llama-eco
 
 `reconcile-config` is the canonical idempotent safety step before broader K3s operations. It checks baseline drift instead of assuming the cluster is still aligned.
 
+## Terminal & Claude Harmonization (Cluster Nodes)
+
+For consistent operator shells and Claude CLI behavior across all nodes, use the canonical harmonizer:
+
+```bash
+# Canonical rollout (recommended)
+bash scripts/ops/harmonize-claude.sh
+
+# Preview drift only (dry-run)
+bash scripts/ops/harmonize-claude.sh --check
+```
+
+What gets standardized:
+
+- `claude-local` alias pointing to LiteLLM (`ANTHROPIC_BASE_URL=http://litellm.llama-box-system.svc.cluster.local:4000`)
+- `~/.claude/settings.json` MCP configuration
+- Managed shell profile at `~/.fluxibri-terminal.sh` with cluster-oriented defaults (`k` aliases, pager/history tuning)
+- Cleanup of legacy `claude-cluster` artifacts
+
+Post-run on active sessions:
+
+```bash
+source ~/.bashrc
+claude-local --model eco
+```
+
 ## Inference Model Fleet
 
 The recommended way to access the model fleet is via the **LiteLLM Unified Proxy**. This proxy provides a single OpenAI-compatible entry point and manages routing between tiers.
@@ -90,6 +116,8 @@ The recommended way to access the model fleet is via the **LiteLLM Unified Proxy
 | **Eco** | `eco` | `litellm:4000` | Local Compose: balanced extraction/reasoning (3B); Cluster: simple extraction (0.5B) |
 | **Performance** | `perf` | `litellm:4000` | Fast standard logic, vision-capable (2B-VL) |
 | **Heavy** | `heavy` | `litellm:4000` | Sharded deep reasoning (32B) |
+
+> **Live cluster note (2026-03-12):** `perf` currently needs a warm replica for reliable first-token latency. The old KEDA Prometheus queries target `fluxibri_orchestrator_active_requests` and `fluxibri_energy_profile_active`, but both metrics are absent in the live LiteLLM-first path.
 
 **Persona quick guide:**
 - **Beginner / Product User:** Use `eco` via LiteLLM (`litellm:4000`) and keep defaults.
@@ -102,9 +130,12 @@ For complete documentation, see [docs/2_how-to/dev/LLM_API_USAGE.md](docs/2_how-
 
 ## Eternal Memory (Agent Persistence via Cognee)
 
-The cluster provides a persistent, graph-aware memory system powered by- **Inference**: High-resource tiers (`perf`, `distributed`) use KEDA scale-to-zero. Initial requests may take 10-30s during cold start.
-- **Memory**: Cognee GraphRAG is active; visualizer at `cognee.fluxibri.lan`.
-ses its MCP API via the user proxy:
+The cluster provides a persistent, graph-aware memory system:
+
+- **Inference:** High-resource tiers (`perf`, `distributed`) can still incur 10-30s cold starts if the live cluster has drifted away from the warm `perf` policy.
+- **Memory:** Cognee GraphRAG is active; visualizer at `cognee.fluxibri.lan`.
+
+Cognee exposes its MCP API via the user proxy:
 ```bash
 # Check Cognee proxy health
 kubectl port-forward -n default svc/cognee-mcp-user-proxy 8010:8010
@@ -121,7 +152,7 @@ curl http://localhost:8010/health
 
 ### Chat with AI (Open WebUI)
 
-Fluxibri provides a modern web-based chat interface via **Open WebUI v0.8.8**:
+Fluxibri provides a modern web-based chat interface via **Open WebUI v0.8.10**:
 
 ```bash
 # Kubernetes deployment (recommended)
@@ -140,6 +171,7 @@ docker compose --profile ui up -d open-webui
 - **Streaming Responses**: Real-time token streaming
 - **RAG/Web Search**: Retrieval-augmented generation with local SearXNG
 - **Multi-User**: Team workspace with shared model access
+- **Live Status Dock**: Global UX surface for model discovery, MCP tool reachability, ingest activity, and cold-start hints without patching chat internals
 
 For detailed setup and troubleshooting, see [Open WebUI Deployment Guide](docs/2_how-to/deploy/Open_WebUI_Deployment.md).
 
@@ -160,7 +192,7 @@ Fluxibri utilizes a sophisticated ingestion chain (Docling + Cognee) with real-t
 
 - **Developer Guide**: [DEVELOPER_INGESTION.md](docs/2_how-to/ingestion/DEVELOPER_INGESTION.md)
 - **Monitoring**: Host port `8090` (Ingest Status API) or `fluxibri-ingest.py list`.
-- **Customization**: UX logic resides in `deploy/compose/assets/ux/`.
+- **Customization**: K3s shadow assets live in `deploy/k3s/apps/open-webui/`; Compose shadow assets live in `deploy/compose/assets/ux/`.
 
 
 ## Prerequisites

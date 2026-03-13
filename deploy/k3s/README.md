@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri K3s Cluster - Infrastructure as Code"
-updated: 2026-02-07
+updated: 2026-03-12
 ---
 
 # Fluxibri K3s Cluster - Infrastructure as Code
@@ -42,6 +42,7 @@ make validate
 - **DRY MCP stack:** Use `deploy/k3s/core/mcp-servers/kustomization.yaml` (legacy MCP YAMLs are archived in `core/mcp-servers/archive/`).
 - **Node labels:** `make labels` reads from `config-global.yaml` via `scripts/ops/apply_node_labels_from_config.sh` to stay hardware-agnostic.
 - **Baseline reconcile:** `make reconcile-config` is the canonical idempotent path for label drift correction, KEDA baseline reconciliation, and workstation-placement checks.
+- **Perf tier reliability:** the repo keeps `perf` warm by policy; if the live cluster still shows `0` replicas, re-apply `deploy/k3s/llama-box/` after reconcile because the old KEDA trigger metrics are currently absent.
 - **Validate before apply:** `kubectl apply -k <path> --dry-run=client` + `make validate` to catch drift.
 - **Archive instead of delete:** Move old manifests to `archive/` to avoid accidental apply while preserving history.
 
@@ -143,5 +144,7 @@ make status           # Show cluster status
 - **Grafana**: [http://grafana.fluxibri.lan](http://grafana.fluxibri.lan)
 - **Prometheus**: [http://prometheus.fluxibri.lan](http://prometheus.fluxibri.lan)
 - **Open WebUI**: [http://openwebui.fluxibri.lan](http://openwebui.fluxibri.lan)
+
+> **Open WebUI UX note:** the cluster deployment now includes a live status dock for ingest activity and connectivity checks via the shadow assets in `deploy/k3s/apps/open-webui/`.
 
 See [CLUSTER_STATE.md](./CLUSTER_STATE.md) for more details.

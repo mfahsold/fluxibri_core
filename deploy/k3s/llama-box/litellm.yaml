@@ -79,6 +79,28 @@ data:
           model: openai/qwen2.5
           api_base: http://llama-box-api-performance:8080/v1
           api_key: "not-needed"
+          parallel_tool_calls: false
+          stream: true
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
+      - model_name: gpt-4o-mini
+        litellm_params:
+          model: openai/qwen2.5
+          api_base: http://llama-box-api-eco:8080/v1
+          api_key: "not-needed"
+          parallel_tool_calls: false
+          stream: true
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
+      - model_name: openai/gpt-4o-mini
+        litellm_params:
+          model: openai/qwen2.5
+          api_base: http://llama-box-api-eco:8080/v1
+          api_key: "not-needed"
+          parallel_tool_calls: false
+          stream: true
         model_info:
           supports_function_calling: true
           supports_streaming: true
@@ -133,7 +155,7 @@ spec:
         - name: STORE_MODEL_COST
           value: "false"
         - name: LITELLM_DATABASE_URL
-          value: "sqlite:///tmp/litellm.db"
+          value: "sqlite:////tmp/litellm.db"
         - name: LITELLM_MASTER_KEY
           valueFrom:
             secretKeyRef:

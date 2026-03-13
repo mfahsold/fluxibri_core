@@ -232,3 +232,31 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: embedding-server-allow
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      app: embedding-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ingest-watcher
+      ports:
+        - protocol: TCP
+          port: 8000
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cognee-mcp
+      ports:
+        - protocol: TCP
+          port: 8000

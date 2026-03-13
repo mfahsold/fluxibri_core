@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-03-11
+updated: 2026-03-12
 ---
 
 ## Fluxibri Core
@@ -74,6 +74,7 @@ make -C deploy/k3s deploy-cognee    # Cognee GraphRAG + ingest pipeline
 
 - **Memory**: Cognee GraphRAG with multi-user isolation deployed and running.
 - **Inference**: Multi-tier `llama.cpp` fleet — Eco (0.5B), Performance (2B-VL), Distributed (32B).
-- **UI**: Open WebUI v0.8.8 with shadow-mounted custom JS/CSS (update-safe).
+- **UI**: Open WebUI v0.8.10 with shadow-mounted custom JS/CSS and a live status dock for ingest + connectivity cues.
 - **Search**: SearXNG (privacy-preserving) integrated via MCP.
 - **Agents**: OpenManus agent on cluster; MCP servers for filesystem, search, fetch, SQLite.
+- **Connectivity**: `perf` tier currently relies on a warm-pod policy because the legacy KEDA trigger metrics are absent in the live LiteLLM-first path.

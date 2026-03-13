@@ -28,6 +28,34 @@ claude-local --model eco   # explicit tier
 > **Setup:** Run `scripts/ops/harmonize-claude.sh` to install the alias on all nodes.
 > The alias sets `ANTHROPIC_BASE_URL=http://litellm.llama-box-system.svc.cluster.local:4000`.
 
+### Harmonization Modes (SOTA 2026)
+
+Use the minimal contract:
+
+```bash
+# Apply canonical harmonization
+bash scripts/ops/harmonize-claude.sh
+
+# Dry-run (no remote changes)
+bash scripts/ops/harmonize-claude.sh --check
+```
+
+### Managed Terminal Profile
+
+The harmonizer writes a managed shell profile to `~/.fluxibri-terminal.sh` and sources it from `~/.bashrc`.
+
+Included defaults:
+- Better history behavior (`HISTCONTROL=ignoreboth:erasedups`, `histappend`)
+- Non-blocking CLI output (`LESS=-FRX`, `KUBECTL_PAGER=''`)
+- Cluster shortcuts (`k`, `kgp`, `kgs`, `kgn`, `kdp`, `klog`)
+
+After rollout on an active shell:
+
+```bash
+source ~/.bashrc
+claude-local --model eco
+```
+
 ## Core Commands for Development
 
 ### Building and Testing

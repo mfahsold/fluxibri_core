@@ -16,7 +16,10 @@ spec:
         serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
         metricName: fluxibri_energy_profile_active
         query: |
-          # Scale to 1 if energy profile is Performance (1)
+          # Scale to 1 if energy profile is Performance (1).
+          # NOTE 2026-03-12: this metric is currently absent in the live cluster
+          # because the energy scheduler is not yet scraped by Prometheus.
+          # Interactive reliability therefore depends on minReplicaCount=1.
           max(fluxibri_energy_profile_active)
         threshold: '0.9'
     - type: prometheus # Request-based trigger
@@ -24,6 +27,9 @@ spec:
         serverAddress: http://prometheus.monitoring.svc.cluster.local:9090
         metricName: fluxibri_orchestrator_active_requests
         threshold: '1'
+        # NOTE 2026-03-12: the LiteLLM-first path bypasses the legacy orchestrator,
+        # so this query returns an empty vector in the live cluster. Keep perf warm
+        # until a real LiteLLM/KEDA request metric is exposed.
         query: sum(fluxibri_orchestrator_active_requests{tier="performance"})
 ---
 apiVersion: keda.sh/v1alpha1
