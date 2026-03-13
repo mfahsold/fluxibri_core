@@ -52,6 +52,8 @@ spec:
           value: "openai"
         - name: LLM_MODEL
           value: "heavy"
+        - name: LLM_INSTRUCTOR_MODE
+          value: "tool_call"
         - name: OPENAI_BASE_URL
           value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
         - name: OPENAI_API_BASE
@@ -155,6 +157,7 @@ data:
     DOCLING_URL = os.environ.get("DOCLING_URL", "http://docling:5001")
     POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 30))
     DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 15))
+    MAX_RESUME_RETRIES = int(os.environ.get("MAX_RESUME_RETRIES", 3))
     DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
     ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
 
@@ -642,6 +645,18 @@ data:
                 # Only resume jobs that were interrupted mid-processing
                 if data.get("status") in ("processing", "cancelling"):
                     filename = data.get("filename")
+    
+                    # Guard against infinite retry loops
+                    retry_count = data.get("resume_retry_count", 0)
+                    if retry_count >= MAX_RESUME_RETRIES:
+                        logger.warning(f"⛔ Max resume retries ({MAX_RESUME_RETRIES}) exhausted for {filename}, marking failed permanently.")
+                        data["status"] = "failed"
+                        data["error"] = f"Max resume retries ({MAX_RESUME_RETRIES}) exhausted; manual intervention required."
+                        data["updated_at"] = datetime.now().isoformat()
+                        with open(status_file, 'w') as f:
+                            json.dump(data, f, indent=2)
+                        continue
+                    data["resume_retry_count"] = retry_count + 1
     
                     # Search for the file in common locations
                     file_found = False
