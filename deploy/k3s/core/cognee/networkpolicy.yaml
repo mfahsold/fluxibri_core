@@ -152,6 +152,8 @@ spec:
     - Ingress
     - Egress
   ingress:
+    # Intentionally restrict to ingress-controller traffic.
+    # Browser requests hit /api/ingest via Traefik, not direct pod-to-service calls.
     - from:
         - namespaceSelector:
             matchLabels:

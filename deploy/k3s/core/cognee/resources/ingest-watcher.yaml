@@ -33,6 +33,12 @@ spec:
           value: "30"
         - name: DOCLING_HEARTBEAT_INTERVAL
           value: "15"
+        - name: DOCLING_REQUEST_TIMEOUT_S
+          value: "1200"
+        - name: DOCLING_RETRY_ATTEMPTS
+          value: "3"
+        - name: DOCLING_RETRY_BACKOFF_S
+          value: "2"
         - name: ORG_DATASET_NAME
           value: "org_shared"
         - name: DEFAULT_INGEST_USER
@@ -157,6 +163,9 @@ data:
     DOCLING_URL = os.environ.get("DOCLING_URL", "http://docling:5001")
     POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 30))
     DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 15))
+    DOCLING_REQUEST_TIMEOUT_S = int(os.environ.get("DOCLING_REQUEST_TIMEOUT_S", 1200))
+    DOCLING_RETRY_ATTEMPTS = max(1, int(os.environ.get("DOCLING_RETRY_ATTEMPTS", 3)))
+    DOCLING_RETRY_BACKOFF_S = max(1, int(os.environ.get("DOCLING_RETRY_BACKOFF_S", 2)))
     MAX_RESUME_RETRIES = int(os.environ.get("MAX_RESUME_RETRIES", 3))
     DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
     ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
@@ -262,34 +271,45 @@ data:
     def _docling_convert_worker(file_path, docling_url, result_queue):
         """Runs Docling conversion in a child process so cancellation can terminate the request wait."""
         started = time.time()
-        try:
-            with open(file_path, "rb") as source_file:
-                response = requests.post(
-                    f"{docling_url}/v1/convert/file",
-                    files={"files": source_file},
-                    timeout=1200,
-                )
-    
-            duration = time.time() - started
-            if response.status_code != 200:
-                result_queue.put({
-                    "ok": False,
-                    "error": f"Docling failed (HTTP {response.status_code}): {response.text}",
-                    "duration": duration,
-                })
-                return
-    
-            result_queue.put({
-                "ok": True,
-                "result": response.json(),
-                "duration": duration,
-            })
-        except Exception as error:
-            result_queue.put({
-                "ok": False,
-                "error": f"Docling request error: {error}",
-                "duration": time.time() - started,
-            })
+        last_error = None
+
+        for attempt in range(1, DOCLING_RETRY_ATTEMPTS + 1):
+            try:
+                with open(file_path, "rb") as source_file:
+                    response = requests.post(
+                        f"{docling_url}/v1/convert/file",
+                        files={"files": source_file},
+                        timeout=DOCLING_REQUEST_TIMEOUT_S,
+                    )
+
+                duration = time.time() - started
+                if response.status_code == 200:
+                    result_queue.put({
+                        "ok": True,
+                        "result": response.json(),
+                        "duration": duration,
+                    })
+                    return
+
+                # Retry only on transient server-side failures; fail fast on client-side 4xx.
+                last_error = f"Docling failed (HTTP {response.status_code}): {response.text}"
+                if response.status_code < 500 or attempt == DOCLING_RETRY_ATTEMPTS:
+                    break
+
+            except requests.RequestException as error:
+                last_error = f"Docling request error: {error}"
+                if attempt == DOCLING_RETRY_ATTEMPTS:
+                    break
+
+            sleep_s = DOCLING_RETRY_BACKOFF_S * attempt
+            logger.warning("Docling transient failure (attempt %s/%s), retry in %ss", attempt, DOCLING_RETRY_ATTEMPTS, sleep_s)
+            time.sleep(sleep_s)
+
+        result_queue.put({
+            "ok": False,
+            "error": last_error or "Docling conversion failed",
+            "duration": time.time() - started,
+        })
     
     
     def parse_with_docling_interruptible(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None):
