@@ -216,14 +216,14 @@ deploy-iac: ## Deploy IaC components (cleanup CronJob, baseline DaemonSet)
 # Full Stack Deployment (SOTA - production ready)
 # ==============================================================================
 
-deploy: predeploy deploy-core deploy-iac deploy-llama-box deploy-kepler deploy-apps ## Deploy full stack (core + apps + inference)
+deploy: predeploy deploy-core deploy-iac deploy-llama-box deploy-kepler deploy-apps mcp-deploy deploy-cognee ## Deploy full stack (core + apps + inference)
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@echo "${GREEN}✓ Full Fluxibri Stack Deployed${RESET}"
 	@echo "${GREEN}═══════════════════════════════════════${RESET}"
 	@$(MAKE) status
 	@$(MAKE) smoke-llama-box
 
-dev: predeploy labels gpu-support deploy-core deploy-iac deploy-apps ## One-command dev bootstrap (INFERENCE_MODE=single|rpc)
+dev: predeploy labels gpu-support deploy-core deploy-iac deploy-apps mcp-deploy deploy-cognee ## One-command dev bootstrap (INFERENCE_MODE=single|rpc)
 	@echo "${GREEN}Deploying developer stack (INFERENCE_MODE=${INFERENCE_MODE:-single})...${RESET}"
 	@if [ "${INFERENCE_MODE}" = "rpc" ]; then \
 		$(MAKE) deploy-llama-box-rpc; \
@@ -242,7 +242,7 @@ deploy-all: deploy deploy-zrok ## Deploy everything including optional services
 bootstrap: reconcile-config gpu-support dns-resilience ## Bootstrap new cluster baseline (labels + KEDA + GPU + DNS)
 	@echo "${GREEN}✓ Cluster bootstrap complete${RESET}"
 
-bootstrap-full: registries reconcile-config gpu-support namespaces-crds deploy-core deploy-iac deploy-llama-box deploy-apps secrets-apply-dev ## Bootstrap end-to-end (registry, baseline, GPU, core/apps, dev secrets)
+bootstrap-full: registries reconcile-config gpu-support namespaces-crds deploy-core deploy-iac deploy-llama-box deploy-apps mcp-deploy deploy-cognee secrets-apply-dev ## Bootstrap end-to-end (registry, baseline, GPU, core/apps, dev secrets)
 	@echo "${GREEN}✓ Full bootstrap (dev flow) complete${RESET}"
 
 registries: ## Deploy hosts.toml to all nodes (SOTA: bypasses K3s registries.yaml bug)

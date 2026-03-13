@@ -112,32 +112,6 @@ run_registry_distribution() {
     fi
 }
 
-apply_targeted_manifests() {
-    local manifest
-    local manifests=(
-        "$REPO_ROOT/deploy/k3s/core/mcp-servers/mcp-fetch-deployment.yaml"
-        "$REPO_ROOT/deploy/k3s/core/mcp-servers/mcp-router.yaml"
-        "$REPO_ROOT/deploy/k3s/core/mcp-servers/mcp-searxng.yaml"
-        "$REPO_ROOT/deploy/k3s/core/cognee/cognee-mcp-user-proxy.yaml"
-        "$REPO_ROOT/deploy/k3s/core/cognee/resources/docling-deployment.yaml"
-        "$REPO_ROOT/deploy/k3s/core/cognee/resources/ingest-status-api.yaml"
-        "$REPO_ROOT/deploy/k3s/core/cognee/resources/ingest-watcher.yaml"
-    )
-
-    for manifest in "${manifests[@]}"; do
-        kubectl apply -f "$manifest" >/dev/null
-        log "applied $(realpath --relative-to="$REPO_ROOT" "$manifest")"
-    done
-
-    kubectl -n default rollout status deployment/mcp-fetch --timeout=180s >/dev/null
-    kubectl -n default rollout status deployment/mcp-router --timeout=180s >/dev/null
-    kubectl -n default rollout status deployment/mcp-searxng --timeout=180s >/dev/null
-    kubectl -n default rollout status deployment/cognee-mcp-user-proxy --timeout=180s >/dev/null
-    kubectl -n default rollout status deployment/docling --timeout=180s >/dev/null
-    kubectl -n default rollout status deployment/ingest-status-api --timeout=180s >/dev/null
-    kubectl -n default rollout status deployment/ingest-watcher --timeout=180s >/dev/null
-}
-
 check_deployment_nodes() {
     local namespace=$1
     local selector=$2
@@ -209,12 +183,7 @@ main() {
     run_registry_check
     run_registry_distribution
     run_keda
-
-    if [[ "$MODE" == "apply" ]]; then
-        apply_targeted_manifests
-    fi
-
-    run_workstation_exclusion_checks
+run_workstation_exclusion_checks
     run_nonrunning_pod_check
     log "cluster baseline is aligned"
 }
