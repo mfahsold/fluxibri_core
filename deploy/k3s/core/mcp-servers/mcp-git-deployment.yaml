@@ -140,6 +140,13 @@ spec:
               chmod 700 /home/mcp/.ssh
               chmod 600 /home/mcp/.ssh/id_rsa
               chmod 644 /home/mcp/.ssh/known_hosts
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
           volumeMounts:
             - name: git-credentials
               mountPath: /etc/mcp-git

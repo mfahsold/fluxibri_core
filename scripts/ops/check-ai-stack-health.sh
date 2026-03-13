@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Minimal, operator-focused health snapshot for Open WebUI + Cognee ingest path.
+# Operator-focused health snapshot: Open WebUI + Cognee ingest path + cluster anomalies.
 # Usage: bash scripts/ops/check-ai-stack-health.sh
+# Optional env: SINCE=30m (default 20m)
 
 NS=default
 SINCE=${SINCE:-20m}
@@ -43,6 +44,16 @@ kubectl logs -n "$NS" deployment/ingest-watcher --since="$SINCE" --tail=300 | \
 echo
 echo "== Ingest status API recent activity (last ${SINCE}) =="
 kubectl logs -n "$NS" deployment/ingest-status-api --since="$SINCE" --tail=80 | tail -40
+
+echo
+echo "== Cluster anomaly check (non-Running/non-Completed pods) =="
+ANOMALIES=$(kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded 2>/dev/null | \
+  grep -v "Completed\|NAME" || true)
+if [ -n "$ANOMALIES" ]; then
+  echo "$ANOMALIES"
+else
+  echo "(none)"
+fi
 
 echo
 echo "Health snapshot complete."

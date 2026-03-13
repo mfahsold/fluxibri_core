@@ -3,19 +3,34 @@
 > **Single source of truth for live node IPs, endpoints, and fleet status.**
 > Never duplicate this data elsewhere — link to this file.
 
-Last updated: **2026-03-12**
+Last updated: **2026-03-13**
 
 ## Current Operator Status
 
 - Canonical baseline path: `make -C deploy/k3s reconcile-config`
 - Baseline verification: `scripts/ops/push-registry-config.sh --check` → `7 OK, 0 failed`
-- Cluster health gate: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`
+	- Cluster health gate: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`
+	- AI stack health gate: `make -C deploy/k3s ai-health` (calls `scripts/ops/check-ai-stack-health.sh`)
 - Cognee Access Test: `scripts/diag/check-cognee-access.sh` → ✅ Resolved
 - Perf connectivity audit: LiteLLM still reports `OpenAIException - Connection error` for `perf` when the tier sits at `0` replicas.
 - KEDA metric audit: `sum(fluxibri_orchestrator_active_requests{tier="performance"})` and `max(fluxibri_energy_profile_active)` currently return empty vectors in Prometheus, so the live ScaledObject stays inactive.
 - Current mitigation: keep the `perf` tier warm by policy (`minReplicaCount: 1` in repo) until a real LiteLLM-side request metric is exposed and scraped.
 
 > High CPU/memory on nodes labeled `fluxibri.ai/workstation=true` is **informational** (interactive developer load), not a cluster-baseline failure.
+
+---
+
+## Known Non-Critical Issues (2026-03-13)
+
+| Issue | Root Cause | Status |
+| :--- | :--- | :--- |
+| `kepler/kepler-exporter-*` pending (2 pods) | Port conflict with legacy `kepler-system` DaemonSet; migration in-progress | ⚠️ Legacy `kepler-system` still operational |
+| `llama-box-worker-adreno` pending | `hostPort: 50051/50052` conflict on `codeai-thinkpad-t14s-gen-6` (node re-joined 2026-03-13) | ⚠️ Other RPC workers active |
+| `llama-box-worker-legacy-*` pending (2 pods) | Legacy hardware nodes removed from fleet | ⚠️ Intentionally pending; no action needed |
+| `mcp-git` CrashLoopBackOff | SSH credentials are placeholder values; service non-functional until real keys are provisioned | ⚠️ Configure `mcp-git-credentials` secret with valid SSH key + known_hosts |
+| `twingate-connector` scaled to 0 | Missing `TWINGATE_ACCESS_TOKEN` env var; was crashing 867+ times | ⏸ Scaled down 2026-03-13; re-enable when credentials are available |
+
+> **Resolved 2026-03-13:** `mcp-sqlite` orphaned PVC (thinkpad re-joined, path lost) → deleted + recreated; `embedding-server` stuck rolling update (CPU saturation on `codeai-fluxibriserver`) → `Recreate` strategy applied + pod cycled; `mcp-git` quota violation (`setup-git` init container missing `requests.cpu`/`requests.memory`) → resource requests added.
 
 ---
 
@@ -53,21 +68,7 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 
 > 🚨 **Developer Warning**: Do NOT install `dnsmasq` or manual DNS overrides on the K3s cluster nodes (e.g., `codeai-thinkpad-t14s-gen-6` or `raspillm8850`), as this conflicts with the K3s `node-cache` (Port 53) and breaks intra-cluster resolving. Just rely on the centralized UniFi DNS.
 
----
-
-## Networking & DNS Architecture (SOTA 2026)
-
-**To remove friction and ambiguity:** the network layer relies on the **UniFi Cloud Gateway Ultra (UCG Ultra)**, which serves as the physical router (usually `192.168.1.1`). 
-
-**DNS Resolution (`*.fluxibri.lan`):**
-DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on Kubernetes nodes. It is resolved centrally by UniFi.
-- **UniFi Local DNS routing:** Configured under `Settings -> Routing -> DNS -> DNS Records`.
-- **Target:** A Wildcard `A Record` for `*.fluxibri.lan` points to `192.168.1.12` (the `raspillm8850` control-plane/Ingress node).
-- By routing `*.fluxibri.lan` to `192.168.1.12`, all subdomains (e.g. `openwebui.fluxibri.lan`, `cognee.fluxibri.lan`) automatically reach the Traefik Ingress Controller in K3s.
-
-> 🚨 **Developer Warning**: Do NOT install `dnsmasq` or manual DNS overrides on the K3s cluster nodes (e.g., `codeai-thinkpad-t14s-gen-6` or `raspillm8850`), as this conflicts with the K3s `node-cache` (Port 53) and breaks intra-cluster resolving. Just rely on the centralized UniFi DNS.
-
-## Node Harmonization Snapshot (2026-03-09)
+## Node Harmonization Snapshot (2026-03-13)
 
 | Node | OS | Kernel | Harmonization Note |
 | :--- | :--- | :--- | :--- |
@@ -77,7 +78,7 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 | `codeai-fluxibriserver` | Ubuntu 24.04.3 | `6.17.0-14-generic` | Best-aligned AMD64/GPU node |
 | `codeai-esprimo-q958` | Ubuntu 24.04.3 | `6.17.0-14-generic` | Eco compute |
 | `codeai-worker-amd64` | Ubuntu 24.04.4 | `6.17.0-14-generic` | Daily-driver, avoid for infra |
-| `codeai-thinkpad-t14s-gen-6` | Ubuntu 25.10 | `6.19.0-13-qcom-x1e` | Qualcomm enablement |
+| `codeai-thinkpad-t14s-gen-6` | Ubuntu 25.10 | `6.16.0-27-qcom-x1e` | Qualcomm enablement; re-joined 2026-03-13 |
 
 ---
 
@@ -146,7 +147,7 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 | **mcp-searxng** | stdio (kubectl exec) | — | ✅ Active (2 replicas) |
 | **mcp-sqlite** | stdio (kubectl exec) | — | ✅ Active |
 | **mcp-router** | stdio (kubectl exec) | — | ✅ Active |
-| **mcp-git** | stdio (kubectl exec) | — | ⚠️ Scaled to 0 (image update pending) |
+| **mcp-git** | stdio (kubectl exec) | — | ⚠️ CrashLoopBackOff — placeholder SSH credentials; configure `mcp-git-credentials` secret |
 
 > **LiteLLM SSE path:** `Enduser → Open WebUI → LiteLLM → cognee-mcp-user-proxy (SSE :8010) → cognee-mcp (:8000)`
 > **Direct stdio path:** `Agent → kubectl exec → mcp-pod`

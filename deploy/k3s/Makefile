@@ -13,7 +13,7 @@
 .PHONY: bootstrap bootstrap-full registries registries-check registries-dry-run
 .PHONY: namespaces-crds install-keda install-jobset
 .PHONY: secrets-apply-dev secrets-apply-prod
-.PHONY: status health cluster-doctor get-url audit benchmark validate diff metrics
+.PHONY: status health ai-health cluster-doctor get-url audit benchmark validate diff metrics
 .PHONY: smoke-llama-box smoke-android-emulator test-deploy-watch
 .PHONY: clean-failed clean-all restart-llama-box
 .PHONY: registry-status registry-cleanup
@@ -390,6 +390,10 @@ health: ## Run comprehensive health checks (via cluster-doctor.sh)
 		echo ""; \
 		$(KUBECTL) get pods -A | grep -v "Running\|Completed" || echo "${GREEN}✓ All pods healthy${RESET}"; \
 	fi
+
+ai-health: ## Run AI stack health snapshot (Open WebUI, Docling, Cognee, ingest pipeline)
+	@echo "${GREEN}Running AI stack health checks...${RESET}"
+	@bash "$(ROOT)/scripts/ops/check-ai-stack-health.sh"
 
 cluster-doctor: health ## Alias for health check
 	@echo "${YELLOW}1. Node Health:${RESET}"

@@ -14,6 +14,28 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-13] - Stack Health Audit & Operational Hardening
+
+### Fixed
+
+- **`mcp-git` quota violation resolved**: `setup-git` initContainer was missing `resources.requests.cpu` and `resources.requests.memory`, causing all pods to fail with `FailedCreate: failed quota: default-quota`. Added `requests: {cpu: 10m, memory: 32Mi}` + `limits: {cpu: 100m, memory: 64Mi}` to `mcp-git-deployment.yaml`. Pods now start (CrashLoop due to pre-existing placeholder SSH credentials is separate/known debt).
+
+- **`mcp-sqlite` orphaned PVC recovered**: `codeai-thinkpad-t14s-gen-6` re-joined the cluster, clearing its local-path storage. The 65-day-old PVC (`pvc-99ef...`) still referenced the deleted storage path, locking `mcp-sqlite` in `ContainerCreating` for 102+ minutes. Fix: force-deleted pod, patched `pvc-protection` finalizer off PVC, deleted PVC, re-applied kustomize → fresh PVC `Bound`, pod `1/1 Running`.
+
+- **`embedding-server` rolling update unblocked**: A pending pod had been stuck for 13h+ because `codeai-fluxibriserver` was at 95% CPU requests (7635m/8000m) and the default `RollingUpdate` strategy (`maxSurge=1, maxUnavailable=0`) requires creating the new pod before deleting the old one. Changed deployment strategy to `type: Recreate` in `embedding-server.yaml` (correct for single-replica, CPU-bound, single-node deployments). Synced missing pod template labels (`app.kubernetes.io/part-of: fluxibri`, `fluxibri.ai/component: cognee`). Deleted old pod to trigger Recreate cycle.
+
+- **Twingate CrashLoop silenced**: `twingate-connector` had been crashing 867+ times over 2+ days due to missing `TWINGATE_ACCESS_TOKEN`. Scaled deployment to 0 replicas to stop log pollution and wasted scheduler/kubelet resources. Re-enable by provisioning the token secret and scaling back to 1.
+
+### Changed
+
+- **`deploy/k3s/Makefile`**: Added `ai-health` Make target that invokes `scripts/ops/check-ai-stack-health.sh` for a one-command AI stack health snapshot. Usage: `make -C deploy/k3s ai-health`.
+
+### Documentation
+
+- **`deploy/k3s/CLUSTER_STATE.md`**: Updated to 2026-03-13. Added `Known Non-Critical Issues` table. Fixed duplicate Networking section. Corrected `codeai-thinkpad-t14s-gen-6` kernel version (`6.16.0-27-qcom-x1e`). Updated `mcp-git` fleet status. Added AI health gate command.
+
+- **`AGENTS.md`**: Updated Operational Baseline to current state (v0.8.10, 100 pods, 13 namespaces). Added blocker audit entries #6–9 for the issues found and resolved today.
+
 ## [2026-03-13] - Workstation GPU Stability (corrected)
 
 ### Fixed

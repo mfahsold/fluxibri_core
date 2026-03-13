@@ -67,6 +67,8 @@ metadata:
 spec:
   progressDeadlineSeconds: 7200
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: embedding-server
@@ -74,6 +76,8 @@ spec:
     metadata:
       labels:
         app: embedding-server
+        app.kubernetes.io/part-of: fluxibri
+        fluxibri.ai/component: cognee
     spec:
       nodeSelector:
         kubernetes.io/hostname: codeai-fluxibriserver

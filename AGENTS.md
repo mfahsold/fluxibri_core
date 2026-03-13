@@ -431,12 +431,14 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 
 ## 📊 Operational Baseline (March 2026)
 
- - **Cluster footprint:** ~95 pods across 12 namespaces
+ - **Cluster footprint:** ~100 pods across 13 namespaces
  - **Nodes:** 7 nodes, all Ready (1 control-plane + 6 workers; `codeai` retired 2026-03-09)
- - **Workstation differentiation:** `codeai-thinkpad-t14s-gen-6` and `codeai-worker-amd64` tagged `fluxibri.ai/workstation=true`; infra workloads prefer `codeai-fluxibriserver` and `codeai-esprimo-q958`
- - **Namespaces:** default, kube-system, registry, search, pxltshirt, monitoring, kepler-system, llama-box-system, montage-ai, kube-public, kube-node-lease (11 active)
+ - **Workstation differentiation:** `codeai-thinkpad-t14s-gen-6` (re-joined 2026-03-13) and `codeai-worker-amd64` tagged `fluxibri.ai/workstation=true`; infra workloads prefer `codeai-fluxibriserver` and `codeai-esprimo-q958`
+ - **Namespaces:** default, kube-system, registry, search, pxltshirt, monitoring, kepler-system, kepler, llama-box-system, montage-ai, twingate, cert-manager, kube-public, kube-node-lease (active)
  - **Storage:** local-path provisioner + NFS client; Cognee PVC on `codeai-fluxibriserver`
- - **AI Stack:** Open WebUI v0.8.8 ✅ | Cognee GraphRAG ✅ | OpenManus ✅
+ - **AI Stack:** Open WebUI v0.8.10 ✅ | Cognee GraphRAG ✅ | OpenManus ✅
+ - **AI Stack Health Command:** `make -C deploy/k3s ai-health` → calls `scripts/ops/check-ai-stack-health.sh`
+ - **Known non-functional:** `mcp-git` (placeholder SSH credentials), `twingate-connector` (scaled to 0, missing token)
 ## 🛑 Blocker Audit & Status (March 2026)
 
 ### 1. Registry DNS Flakiness
@@ -473,6 +475,31 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Root Cause**: `kube-system` missing `name: kube-system` label.
 - **Fix**: Use `kubernetes.io/metadata.name: kube-system` in all selective NetPols.
 
+
+### 6. mcp-git Pods Missing — Quota Violation (Resolved 2026-03-13)
+- **Status**: ✅ **RESOLVED**
+- **Symptom**: `mcp-git` deployment had 2 replicas but 0 pods; `FailedCreate: must specify requests.cpu for: setup-git`
+- **Root Cause**: `setup-git` init container had no `resources.requests` — violated `default-quota` ResourceQuota.
+- **Fix**: Added `requests: cpu: 10m, memory: 32Mi` + `limits: cpu: 100m, memory: 64Mi` to `setup-git` initContainer in `mcp-git-deployment.yaml`.
+- **Note**: Pods now start but CrashLoop due to placeholder SSH credentials (`cGxhY2Vob2xkZXI=`). This is pre-existing configuration debt.
+
+### 7. mcp-sqlite Stuck ContainerCreating — Orphaned PVC (Resolved 2026-03-13)
+- **Status**: ✅ **RESOLVED**
+- **Symptom**: `mcp-sqlite` stuck `ContainerCreating` for 102+ minutes; `FailedMount: path does not exist`
+- **Root Cause**: `codeai-thinkpad-t14s-gen-6` re-joined cluster (AGE: 98m); local-path storage directory was cleared on the node.
+- **Fix**: Force-deleted pod + patched finalizer off PVC → deleted PVC + re-applied kustomize → fresh PVC `Bound` on new local-path volume.
+
+### 8. embedding-server Rolling Update Stuck (Resolved 2026-03-13)
+- **Status**: ✅ **RESOLVED**
+- **Symptom**: New pod pending 13h+ (`Insufficient cpu`). `codeai-fluxibriserver` at 95% CPU requests (7635m/8000m). `maxSurge=1, maxUnavailable=0` couldn't create new pod before deleting old.
+- **Fix**: Changed `strategy.type: Recreate` in `embedding-server.yaml` (appropriate for single-replica, single-node deployments), added missing template labels, deleted old pod to trigger Recreate cycle.
+
+### 9. Twingate CrashLoopBackOff ~867 Restarts (Resolved 2026-03-13)
+- **Status**: ✅ **SCALED DOWN** (not a fix — credentials still missing)
+- **Symptom**: `twingate-connector` pods crashing continuously for 2+ days (`none of ["TWINGATE_ACCESS_TOKEN", "ACCESS_TOKEN"] are set`).
+- **Root Cause**: Deployment created without setting the required auth token secret.
+- **Action**: Scaled to 0 to stop log pollution and wasted scheduler cycles.
+- **Re-enable**: Set `TWINGATE_ACCESS_TOKEN` in deployment env and scale back to 1.
 ---
 **Current Build Status**: v1.5.5 Stable | Ingress Healthy ✅ | Cognee Online ✅
  operational; SSE path injected via LiteLLM
