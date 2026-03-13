@@ -1,10 +1,10 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.6.3 (Calm UI / Notification Refactor)
+ * Version: v1.6.4 (Auth-guard: skip polls when unauthenticated)
  */
 
 (function() {
-    const UX_VERSION = 'v1.6.3';
+    const UX_VERSION = 'v1.6.4';
     const INGEST_API_URL = '/api/ingest/status';
     const MODELS_API_URL = '/api/models';
     const TOOLS_API_URL = '/api/v1/tools/';
@@ -63,16 +63,22 @@
         return toast;
     };
 
-    const safeFetchJson = async (url, timeout = 8000) => {
+    const getAuthToken = () => {
+        const raw = localStorage.getItem('token');
+        if (!raw) return null;
+        return raw.startsWith('"') ? JSON.parse(raw) : raw;
+    };
+
+    const safeFetchJson = async (url, timeout = 8000, requireAuth = true) => {
+        const token = getAuthToken();
+        // Skip silently when the user hasn't logged in yet to avoid 401 floods.
+        if (requireAuth && !token) return null;
+
         const controller = new AbortController();
         const id = window.setTimeout(() => controller.abort(), timeout);
         try {
             const headers = { Accept: 'application/json' };
-            const rawToken = localStorage.getItem('token');
-            if (rawToken) {
-                const token = rawToken.startsWith('"') ? JSON.parse(rawToken) : rawToken;
-                headers['Authorization'] = `Bearer ${token}`;
-            }
+            if (token) headers['Authorization'] = `Bearer ${token}`;
             const response = await fetch(url, {
                 method: 'GET',
                 credentials: 'same-origin',
@@ -204,6 +210,7 @@
     const pollModels = async () => {
         try {
             const payload = await safeFetchJson(MODELS_API_URL);
+            if (payload === null) return; // unauthenticated — try again next cycle
             const ids = (payload.data || []).map((item) => item.id).filter(Boolean);
             state.modelsOnline = ids.length > 0;
             state.modelAliases = ids;
@@ -213,6 +220,7 @@
     const pollTools = async () => {
         try {
             const payload = await safeFetchJson(TOOLS_API_URL);
+            if (payload === null) return; // unauthenticated — try again next cycle
             state.toolsOnline = Array.isArray(payload) ? payload.length >= 0 : true;
         } catch (error) { state.toolsOnline = false; warn('Tools fetch failed', error); }
     };
