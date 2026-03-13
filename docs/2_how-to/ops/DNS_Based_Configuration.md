@@ -51,7 +51,7 @@ curl https://grafana.fluxibri.lan/api/health
 ```
 
 **DNS Infrastructure:**
-- **dnsmasq** in K3s provides wildcard `*.fluxibri.lan` resolution
+- **UniFi UCG Ultra** provides centralized wildcard `*.fluxibri.lan` resolution
 - **mDNS/Avahi** provides `*.local` names on LAN
 - **Headscale** provides VPN-stable DNS names
 
@@ -103,7 +103,7 @@ curl -k "${K3S_URL}/api/v1/nodes"
 ├─────────────────────────────────────────────────────────────────────┤
 │                                                                     │
 │  1. DNS Names (PREFERRED)                                           │
-│     ├── llama-box.fluxibri.lan   → dnsmasq wildcard                │
+│     ├── llama-box.fluxibri.lan   → UniFi UCG Local DNS             │
 │     ├── control-plane.local       → mDNS/Avahi                      │
 │     └── *.svc.cluster.local      → Kubernetes CoreDNS              │
 │                                                                     │
@@ -195,21 +195,16 @@ find scripts -name "*.sh" -exec sed -i 's/192\.168\.1\.12/\${K3S_CONTROL_PLANE_I
 
 ## DNS Infrastructure Details
 
-### dnsmasq (Wildcard DNS)
+### UniFi Local DNS (Wildcard DNS)
 
-Located at `deploy/k3s/core/networking/dnsmasq.yaml`:
+**Centralized DNS configuration** (replaces legacy in-cluster dnsmasq and local `/etc/hosts` changes):
 
-```yaml
-data:
-  dnsmasq.conf: |
-    # Wildcard DNS for fluxibri.lan domain
-    address=/fluxibri.lan/<CONTROL_PLANE_IP>
-```
+To update or configure DNS:
+1. Open your UniFi Controller UI (e.g. `192.168.1.1`).
+2. Go to **Settings -> Routing -> DNS -> DNS Records**.
+3. Create an `A Record` for Name: `*.fluxibri.lan` pointing to Target: `192.168.1.12` (or your active Ingress Node IP).
 
-**To update the cluster IP:**
-1. Edit `.env`: Change `K3S_CONTROL_PLANE_IP`
-2. Update dnsmasq ConfigMap
-3. Restart dnsmasq pods
+> 🚨 **Warning**: Never install local `dnsmasq` directly on the cluster nodes (like `raspillm8850` or `codeai-thinkpad-t14s-gen-6`), as it conflicts with the Kubernetes `node-cache` which strictly requires Port 53.
 
 ### Testing DNS Resolution
 
@@ -227,8 +222,7 @@ kubectl run -it --rm debug --image=busybox -- nslookup llama-box-server.llama-bo
 ### DNS Not Resolving
 
 ```bash
-# Check if dnsmasq is running
-kubectl get pods -n kube-system -l app=dnsmasq
+
 
 # Check DNS from local machine
 dig @<CONTROL_PLANE_IP> llama-box.fluxibri.lan

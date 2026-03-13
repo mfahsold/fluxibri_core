@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core — keep this in root"
-updated: 2026-03-09
+updated: 2026-03-13
 ---
 
 # Changelog
@@ -13,6 +13,64 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## [2026-03-13] - Network & DNS Simplification
+
+### Changed
+
+- **Unified DNS Resolution**: Replaced fragile in-cluster `dnsmasq` architecture with robust centralized DNS via UniFi Cloud Gateway Ultra.
+- **Node-Cache Conflict Resolved**: Documented strict prohibition of local `dnsmasq` on K3s nodes to prevent Port 53 conflicts with Kubernetes `node-cache`.
+- **Open WebUI Ingress Routing**: Fixed `open-webui-allow` NetworkPolicy to allow external ingress node port routing (`ipBlock` 0.0.0.0/0).
+- **Cluster State & DNS Ops Docs**: Overhauled `deploy/k3s/CLUSTER_STATE.md` and `docs/2_how-to/ops/DNS_Based_Configuration.md` to reflect SOTA 2026 UniFi setup.
+
+## [2026-03-13] - Claude Harmonization Modes & Terminal Profile Standardization
+
+### Added
+
+- **Dry-run harmonization checks**: Added `--check` to `scripts/ops/harmonize-claude.sh` to report per-node drift without mutating remote files.
+- **Managed terminal profile rollout**: Standardized `~/.fluxibri-terminal.sh` deployment and one-time `.bashrc` loader insertion on all cluster nodes.
+
+### Changed
+
+- **Lean harmonization interface**: Reduced `scripts/ops/harmonize-claude.sh` to one canonical apply path (default/`--full`) plus optional `--check` to avoid mode complexity.
+- **Shell defaults for operators**: The canonical harmonization path enforces consistent history, pager, and `kubectl` helper behavior across nodes.
+- **Docs alignment**: Updated operational and onboarding docs (`scripts/ops/README.md`, `DEVELOPER_QUICKSTART.md`, `CLAUDE.md`, `AGENTS.md`) to the minimal apply/check contract.
+
+## [2026-03-12] - Ingest Pipeline Hardening (K3s)
+
+### Added
+
+- **Watcher resilience controls**: Added Docling timeout/retry/backoff controls in `deploy/k3s/core/cognee/resources/ingest-watcher.yaml` to reduce transient conversion failures under load.
+- **Baseline drift protection**: Extended `scripts/ops/reconcile_cluster_baseline.sh` so `docling`, `ingest-status-api`, and `ingest-watcher` manifests are part of targeted reconciliation.
+
+### Changed
+
+- **Docling service envelope**: Increased memory profile and hardened startup/readiness behavior in `deploy/k3s/core/cognee/resources/docling-deployment.yaml`.
+- **LiteLLM compatibility**: Set `parallel_tool_calls: false` for `chatgpt-4o-latest` alias in `deploy/k3s/llama-box/litellm.yaml`.
+
+### Known Issues
+
+- End-to-end ingestion can still fail in Cognee stage with `Instructor does not support multiple tool calls, use List[Model] instead`; Docling parsing itself is no longer the primary blocker.
+
+## [2026-03-12] - Optimizing UI & Refining Connectivity (v1.6.1)
+
+### Added
+
+- **Open WebUI UX v1.6.1**: Added a non-invasive live status dock in `deploy/k3s/apps/open-webui/open-webui-custom.js` + `.css` showing model discovery, MCP tool reachability, ingest activity, and first-token cold-start guidance.
+
+### Fixed
+
+- **Registry DNS mirror bug** (`push-registry-config.sh`): The `certs.d/registry.registry.svc.cluster.local:5000/hosts.toml` entry was generated with `server = "http://registry.registry.svc.cluster.local:5000"`, so containerd still needed cluster-internal DNS to pull images — causing `ImagePullBackOff` on the Jetson node (and any node with flaky CoreDNS). Fixed `generate_hosts_toml` to accept an explicit server-endpoint override; the DNS-named mirror now uses `server = "http://10.43.173.243:5000"` (ClusterIP). Deployed to all 7 nodes cluster-wide; `llama-box-performance` pod on `codeaijetson-desktop` recovered immediately (`1/1 Running` in ~14 s).
+
+### Changed
+
+- **KEDA diagnostics**: Documented directly in `deploy/k3s/llama-box/keda.yaml` that the live `perf` scaler currently depends on warm `minReplicaCount=1`, because both Prometheus trigger queries return empty vectors in the LiteLLM-first path.
+- **Status docs refreshed**: Updated cluster/operator docs so the current `perf` tier connectivity issue, warm-pod expectation, and UI connectivity cues are visible from the main entry points.
+
+### Fixed
+
+- **UI signal quality**: Replaced the minimal sidebar-only injection with a safer global status surface that does not hook into Open WebUI's chat DOM but still exposes ingest and backend health clearly.
+
 ## [2026-03-12] - Backend Stability & Connectivity (v1.6.0)
 
 ### Added

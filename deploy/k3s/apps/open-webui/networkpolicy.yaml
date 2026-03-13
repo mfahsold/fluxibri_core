@@ -15,11 +15,11 @@ spec:
 
   # Ingress: Allow from Traefik and local traffic
   ingress:
-    # Allow from Traefik
+    # Allow from Traefik (using correct label)
     - from:
         - namespaceSelector:
             matchLabels:
-              name: kube-system
+              kubernetes.io/metadata.name: kube-system
       ports:
         - protocol: TCP
           port: 8080
@@ -27,6 +27,14 @@ spec:
     # Allow from any pod (Open WebUI discovery)
     - from:
         - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080
+          
+    # Allow external node port access (from LAN)
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
       ports:
         - protocol: TCP
           port: 8080

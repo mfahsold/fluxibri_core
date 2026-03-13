@@ -11,6 +11,9 @@ Last updated: **2026-03-12**
 - Baseline verification: `scripts/ops/push-registry-config.sh --check` → `7 OK, 0 failed`
 - Cluster health gate: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`
 - Cognee Access Test: `scripts/diag/check-cognee-access.sh` → ✅ Resolved
+- Perf connectivity audit: LiteLLM still reports `OpenAIException - Connection error` for `perf` when the tier sits at `0` replicas.
+- KEDA metric audit: `sum(fluxibri_orchestrator_active_requests{tier="performance"})` and `max(fluxibri_energy_profile_active)` currently return empty vectors in Prometheus, so the live ScaledObject stays inactive.
+- Current mitigation: keep the `perf` tier warm by policy (`minReplicaCount: 1` in repo) until a real LiteLLM-side request metric is exposed and scraped.
 
 > High CPU/memory on nodes labeled `fluxibri.ai/workstation=true` is **informational** (interactive developer load), not a cluster-baseline failure.
 
@@ -36,6 +39,34 @@ Last updated: **2026-03-12**
 
 ---
 
+---
+
+## Networking & DNS Architecture (SOTA 2026)
+
+**To remove friction and ambiguity:** the network layer relies on the **UniFi Cloud Gateway Ultra (UCG Ultra)**, which serves as the physical router (usually `192.168.1.1`). 
+
+**DNS Resolution (`*.fluxibri.lan`):**
+DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on Kubernetes nodes. It is resolved centrally by UniFi.
+- **UniFi Local DNS routing:** Configured under `Settings -> Routing -> DNS -> DNS Records`.
+- **Target:** A Wildcard `A Record` for `*.fluxibri.lan` points to `192.168.1.12` (the `raspillm8850` control-plane/Ingress node).
+- By routing `*.fluxibri.lan` to `192.168.1.12`, all subdomains (e.g. `openwebui.fluxibri.lan`, `cognee.fluxibri.lan`) automatically reach the Traefik Ingress Controller in K3s.
+
+> 🚨 **Developer Warning**: Do NOT install `dnsmasq` or manual DNS overrides on the K3s cluster nodes (e.g., `codeai-thinkpad-t14s-gen-6` or `raspillm8850`), as this conflicts with the K3s `node-cache` (Port 53) and breaks intra-cluster resolving. Just rely on the centralized UniFi DNS.
+
+---
+
+## Networking & DNS Architecture (SOTA 2026)
+
+**To remove friction and ambiguity:** the network layer relies on the **UniFi Cloud Gateway Ultra (UCG Ultra)**, which serves as the physical router (usually `192.168.1.1`). 
+
+**DNS Resolution (`*.fluxibri.lan`):**
+DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on Kubernetes nodes. It is resolved centrally by UniFi.
+- **UniFi Local DNS routing:** Configured under `Settings -> Routing -> DNS -> DNS Records`.
+- **Target:** A Wildcard `A Record` for `*.fluxibri.lan` points to `192.168.1.12` (the `raspillm8850` control-plane/Ingress node).
+- By routing `*.fluxibri.lan` to `192.168.1.12`, all subdomains (e.g. `openwebui.fluxibri.lan`, `cognee.fluxibri.lan`) automatically reach the Traefik Ingress Controller in K3s.
+
+> 🚨 **Developer Warning**: Do NOT install `dnsmasq` or manual DNS overrides on the K3s cluster nodes (e.g., `codeai-thinkpad-t14s-gen-6` or `raspillm8850`), as this conflicts with the K3s `node-cache` (Port 53) and breaks intra-cluster resolving. Just rely on the centralized UniFi DNS.
+
 ## Node Harmonization Snapshot (2026-03-09)
 
 | Node | OS | Kernel | Harmonization Note |
@@ -57,7 +88,7 @@ Last updated: **2026-03-12**
 | Tier | Model | Deployment | Target Hardware | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | RPi5 (`pi-worker-1`) | ✅ Active |
-| **Performance** | Qwen2-VL 2B | `llama-box-performance` | NVIDIA Jetson (CUDA) | ✅ Standby (KEDA) |
+| **Performance** | Qwen2-VL 2B | `llama-box-performance` | NVIDIA Jetson (CUDA) | ⚠️ Warm-pod policy expected; live KEDA object still inactive |
 | **Distributed** | Qwen 2.5 32B | `llama-box-distributed` | AMD ROCm Head + Mesh | ✅ Standby (KEDA) |
 
 **Access (in-cluster):**
@@ -68,6 +99,8 @@ Last updated: **2026-03-12**
 | Performance | `http://llama-box-api-performance.llama-box-system.svc:8080` |
 | Distributed | `http://llama-box-api-distributed.llama-box-system.svc:8080` |
 | **LiteLLM (unified)** | `http://litellm.llama-box-system.svc:4000` |
+
+> **Operator note:** as of 2026-03-12, the `perf` tier endpoint is present in LiteLLM model discovery but can still be unreachable until the warm replica policy is re-applied to the live cluster.
 
 ## Worker DaemonSets
 
