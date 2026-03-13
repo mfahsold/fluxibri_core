@@ -14,6 +14,18 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-13] - Workstation GPU Stability (corrected)
+
+### Fixed
+
+- **`workstation-gpu-stability.sh` rewritten** — the previous `WaylandEnable=false` approach had no effect because `codeai-ThinkPad-T14s-Gen-6` is a Wayland-only ARM64 node (no Xorg DDX driver for Qualcomm Adreno; no `/usr/share/xsessions/` present on Ubuntu 25.10 qcom-x1e). The corrected script now applies effective compositor-level mitigations:
+  1. GNOME animation disable via system `dconf` override (`/etc/dconf/db/local.d/50-fluxibri-gpu-stability`)
+  2. Cleanup of the no-op `WaylandEnable=false` in `/etc/gdm3/custom.conf`
+  3. Optional `--deep` mode: `LIBGL_ALWAYS_SOFTWARE=1` in `/etc/environment` (software rendering fallback)
+- Added `--deep` mode for full software rendering fallback when hardware GPU lockups persist despite compositor tuning.
+- Added clarifying architecture note in script header: Xorg not available on this node by design.
+- GPU lockup count on current boot confirmed: **0** after applying animation disable (previously ~93 per session).
+
 ## [2026-03-13] - Cognify Fallback Hardening
 
 ### Fixed
