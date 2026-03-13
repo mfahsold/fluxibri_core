@@ -63,6 +63,9 @@ if os.environ.get("OPENAI_API_KEY") and not os.environ.get("LLM_API_KEY"):
 if os.environ.get("LLM_API_KEY") and not os.environ.get("OPENAI_API_KEY"):
     os.environ["OPENAI_API_KEY"] = os.environ["LLM_API_KEY"]
 
+if not os.environ.get("STRUCTURED_OUTPUT_FRAMEWORK"):
+    os.environ["STRUCTURED_OUTPUT_FRAMEWORK"] = "instructor"
+
 model_name = os.environ.get("LLM_MODEL")
 provider_name = (os.environ.get("LLM_PROVIDER") or "").strip().lower()
 if model_name and "/" not in model_name and provider_name == "openai":
@@ -456,15 +459,43 @@ async def process_file(file_path: Path):
             if is_cancelled_sync(filename):
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
 
-            await await_with_status_heartbeat(
-                filename,
-                cognee.cognify(datasets=[user_dataset]),
-                stage="cognifying",
-                substage="cognee_cognify_inflight",
-                percentage=85,
-                heartbeat_label="Knowledge-Graph-Mapping",
-                owner=owner,
-            )
+            active_model = os.environ.get("LLM_MODEL") or "openai/heavy"
+            retry_models = [active_model]
+            if active_model != "openai/perf":
+                retry_models.append("openai/perf")
+
+            last_cognify_error = None
+            for attempt, retry_model in enumerate(retry_models, start=1):
+                os.environ["LLM_MODEL"] = retry_model
+                try:
+                    if attempt > 1:
+                        logger.warning("♻️ Retrying cognify with fallback model %s", retry_model)
+                        write_status(
+                            filename,
+                            "processing",
+                            percentage=82,
+                            details={"stage": "cognifying", "substage": "cognify_retry"},
+                            log_entry=f"Schema-Retry mit Modell {retry_model}...",
+                        )
+
+                    await await_with_status_heartbeat(
+                        filename,
+                        cognee.cognify(datasets=[user_dataset]),
+                        stage="cognifying",
+                        substage="cognee_cognify_inflight",
+                        percentage=85,
+                        heartbeat_label="Knowledge-Graph-Mapping",
+                        owner=owner,
+                    )
+                    last_cognify_error = None
+                    break
+                except Exception as retry_error:
+                    last_cognify_error = retry_error
+                    logger.warning("⚠️ Cognify attempt %s with model %s failed: %s", attempt, retry_model, retry_error)
+
+            if last_cognify_error is not None:
+                raise last_cognify_error
+
             i_dur = time.time() - i_start
             logger.info(f"✨ Ingested to Cognee in {i_dur:.2f}s")
             # Final peek before completion

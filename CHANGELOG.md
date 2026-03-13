@@ -14,6 +14,13 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-13] - Cognify Fallback Hardening
+
+### Fixed
+
+- **Cognee graph-extraction resilience during ingestion**: Hardened `ingest-watcher` cognify path with model fallback retries (`openai/heavy` → `openai/perf`) when strict `KnowledgeGraph` schema validation fails, instead of failing after the first model path.
+- **Structured output defaulting**: Added runtime default `STRUCTURED_OUTPUT_FRAMEWORK=instructor` in ingest watcher startup to enforce consistent structured extraction behavior.
+
 ## [2026-03-13] - Ingest Watcher LiteLLM Provider Normalization
 
 ### Fixed
