@@ -20,7 +20,7 @@
 .PHONY: build-app build-setup rollout-watch logs-service logs-prometheus logs-kepler
 .PHONY: mcp-build mcp-deploy mcp-health mcp-logs mcp-test mcp-clean
 .PHONY: quick-deploy quick-restart quick-health quickstart dev dev-setup dev-check dev-deploy
-.PHONY: reconcile-config
+.PHONY: reconcile-config onboard-node
 .PHONY: deploy-cognee undeploy-cognee
 
 # Colors for output
@@ -273,6 +273,16 @@ reconcile-config: ## Reconcile cluster baseline idempotently (labels, KEDA, stat
 	@echo "${GREEN}Reconciling cluster baseline...${RESET}"
 	@bash $(ROOT)/scripts/ops/reconcile_cluster_baseline.sh --apply --config $(CONFIG_GLOBAL)
 	@echo "${GREEN}✓ Cluster baseline reconciled${RESET}"
+
+onboard-node: ## Onboard a worker node via SSH (usage: make onboard-node NODE=<name|ip> [USER=<ssh-user>] [CONTROL_PLANE=<name|ip>])
+	@if [ -z "$(NODE)" ]; then \
+		echo "${RED}NODE is required. Example: make onboard-node NODE=codeai-thinkpad-t14s-gen-6${RESET}"; \
+		exit 1; \
+	fi
+	@EXTRA_ARGS=""; \
+	if [ -n "$(USER)" ]; then EXTRA_ARGS="$$EXTRA_ARGS --user $(USER)"; fi; \
+	if [ -n "$(CONTROL_PLANE)" ]; then EXTRA_ARGS="$$EXTRA_ARGS --control-plane $(CONTROL_PLANE)"; fi; \
+	bash $(ROOT)/scripts/ops/onboard-k3s-worker.sh --node $(NODE) --config $(CONFIG_GLOBAL) $$EXTRA_ARGS
 
 gpu-support: ## Deploy GPU device plugins
 	@echo "${GREEN}Deploying GPU device plugins...${RESET}"

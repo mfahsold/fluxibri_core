@@ -152,67 +152,21 @@ deploy/k3s/node-baseline/validate-node-baseline.sh
 
 ## 4. Node Onboarding Automation (Bootstrap)
 
-### Workflow for New Node
+The canonical onboarding workflow now lives in:
 
-```
-1. Physical/Cloud setup → Node boots with Ubuntu/Debian
-2. Initial SSH access → Run bootstrap script
-3. Configure baseline → Users, packages, K3s
-4. Join cluster → kubectl get nodes shows node Ready
-5. Deploy workloads → Services can schedule on node
-```
+- `docs/2_how-to/setup/Multi_Node_Setup.md`
+- `scripts/ops/onboard-k3s-worker.sh`
 
-### Bootstrap Script Structure
+Use that script-first path to avoid duplicated onboarding logic and stale placeholder values in multiple documents.
 
-**File:** `scripts/bootstrap-node.sh`
+Minimal workflow:
 
 ```bash
-#!/bin/bash
-# Bootstrap a new node to join the cluster
+# Script-first onboarding
+bash scripts/ops/onboard-k3s-worker.sh --node <name-or-ip>
 
-set -e
-
-NODE_IP="${1:?Usage: bootstrap-node.sh <IP>}"
-NODE_USER="${2:-cpu-worker}"
-
-echo "🚀 Bootstrapping node $NODE_IP as $NODE_USER..."
-
-# Phase 1: Validate access
-echo "[1/5] Validating SSH access..."
-ssh "$NODE_USER@$NODE_IP" "echo OK" || exit 1
-
-# Phase 2: Install baseline
-echo "[2/5] Installing baseline packages..."
-ssh "$NODE_USER@$NODE_IP" << 'EOF'
-curl -fsSL https://raw.githubusercontent.com/fluxibri/fluxibri-core/main/scripts/install-baseline-packages.sh | bash
-EOF
-
-# Phase 3: Configure user accounts
-echo "[3/5] Configuring user accounts..."
-ssh "$NODE_USER@$NODE_IP" << 'EOF'
-curl -fsSL https://raw.githubusercontent.com/fluxibri/fluxibri-core/main/scripts/setup-user-accounts.sh | bash
-EOF
-
-# Phase 4: Join K3s cluster
-echo "[4/5] Joining K3s cluster..."
-K3S_TOKEN=$(ssh <user>@<CONTROL_PLANE_IP> "sudo cat /var/lib/rancher/k3s/server/node-token")
-K3S_URL="https://<CONTROL_PLANE_IP>:6443"
-ssh "$NODE_USER@$NODE_IP" << EOF
-curl -sfL https://get.k3s.io | \
-  K3S_URL=$K3S_URL \
-  K3S_TOKEN=$K3S_TOKEN \
-  sh -s - agent
-EOF
-
-# Phase 5: Validate
-echo "[5/5] Validating node..."
-sleep 10
-READY=$(kubectl get node $(ssh "$NODE_USER@$NODE_IP" hostname) -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')
-if [ "$READY" = "True" ]; then
-  echo "✅ Node ready!"
-else
-  echo "⚠️  Node not ready yet, check: kubectl describe node ..."
-fi
+# Optional Make shortcut
+make -C deploy/k3s onboard-node NODE=<name-or-ip>
 ```
 
 ## 5. Consistency Audit & Monitoring

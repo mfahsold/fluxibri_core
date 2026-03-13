@@ -23,6 +23,7 @@ This folder contains operational scripts for cluster management.
 | `analyze-reboot-forensics.sh` | Analyze latest reboot forensics snapshot for crash signatures |
 | `workstation-gpu-stability.sh` | Apply/revert workstation GUI GPU mitigation (force Xorg fallback) |
 | `reconcile_cluster_baseline.sh` | Canonical cluster baseline reconcile and drift check |
+| `onboard-k3s-worker.sh` | Script-first worker onboarding via SSH (token fetch, join, Ready verification) |
 | `push-registry-config.sh` | Align registry `hosts.toml` config on all nodes |
 | `safe-cluster-shutdown.sh` | Dry-run-first cluster shutdown planning and execution |
 | `copy-secret-to-namespaces.sh` | Copy secrets across namespaces |

@@ -17,7 +17,7 @@ updated: 2026-03-09
 
 ### Setup & Installation
 
-- [Multi-Node Setup](setup/Multi_Node_Setup.md) - Cluster expansion
+- [Multi-Node Setup](setup/Multi_Node_Setup.md) - Canonical worker onboarding
 - [Private Registry](setup/Private_Registry_Configuration.md)
 - [DNS Configuration](setup/DNS_Configuration_Guide.md)
 

@@ -10,7 +10,7 @@ Guides for initial cluster setup, hardware provisioning, and core services insta
 
 ## 🚀 Core Setup
 
-- [Multi-Node Setup](Multi_Node_Setup.md) - Join worker nodes to the control plane
+- [Multi-Node Setup](Multi_Node_Setup.md) - Canonical worker onboarding (script-first)
 - [DNS Configuration](DNS_Configuration_Guide.md) - Local and external DNS setup
 - [Private Registry](Private_Registry_Configuration.md) - Setup local container registry
 
