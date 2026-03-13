@@ -1,14 +1,16 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.6.4 (Auth-guard: skip polls when unauthenticated)
+ * Version: v1.7.0 (Persistent diagnostics + resilient logging)
  */
 
 (function() {
-    const UX_VERSION = 'v1.6.4';
+    const UX_VERSION = 'v1.7.0';
     const INGEST_API_URL = '/api/ingest/status';
     const MODELS_API_URL = '/api/models';
     const TOOLS_API_URL = '/api/v1/tools/';
     const COLD_START_HINT_KEY = 'fluxibri_cold_start_hint_v2';
+    const EVENT_LOG_KEY = 'fluxibri_ui_event_log_v1';
+    const EVENT_LOG_MAX = 300;
     const POLL_INTERVAL_MS = 10000;
 
     const state = {
@@ -18,10 +20,92 @@
         modelsOnline: false,
         modelAliases: [],
         lastSync: null,
+        eventLog: [],
+        syncCount: 0,
+        lastErrorByCode: {},
+        lastWarningText: '',
     };
 
-    const log = (...args) => console.log('[Fluxibri]', ...args);
-    const warn = (...args) => console.warn('[Fluxibri]', ...args);
+    const safeString = (value) => {
+        if (typeof value === 'string') return value;
+        if (value instanceof Error) return value.message;
+        try { return JSON.stringify(value); } catch (_) { return String(value); }
+    };
+
+    const loadEventLog = () => {
+        try {
+            const raw = localStorage.getItem(EVENT_LOG_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            state.eventLog = Array.isArray(parsed) ? parsed.slice(-EVENT_LOG_MAX) : [];
+        } catch (_) {
+            state.eventLog = [];
+        }
+    };
+
+    const persistEventLog = () => {
+        try {
+            localStorage.setItem(EVENT_LOG_KEY, JSON.stringify(state.eventLog.slice(-EVENT_LOG_MAX)));
+        } catch (_) {
+            // Best-effort only; do not block UX on storage quota/privacy mode.
+        }
+    };
+
+    const pushEvent = (level, code, message, meta = {}) => {
+        const entry = {
+            ts: new Date().toISOString(),
+            level,
+            code,
+            message,
+            path: window.location.pathname,
+            meta,
+        };
+        state.eventLog.push(entry);
+        if (state.eventLog.length > EVENT_LOG_MAX) state.eventLog = state.eventLog.slice(-EVENT_LOG_MAX);
+        persistEventLog();
+
+        if (level === 'warn' || level === 'error') {
+            state.lastWarningText = message;
+        }
+
+        const printer = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
+        printer('[Fluxibri]', code, message, meta);
+        return entry;
+    };
+
+    const log = (message, meta = {}, code = 'ui.info') => pushEvent('info', code, safeString(message), meta);
+    const warn = (message, meta = {}, code = 'ui.warn') => pushEvent('warn', code, safeString(message), meta);
+    const errorLog = (message, meta = {}, code = 'ui.error') => pushEvent('error', code, safeString(message), meta);
+
+    const reportFault = (code, err, context = {}, cooldownMs = 45000) => {
+        const message = safeString(err);
+        const now = Date.now();
+        const prev = state.lastErrorByCode[code];
+        const isDuplicate = prev && prev.message === message && (now - prev.at) < cooldownMs;
+        if (isDuplicate) return;
+        state.lastErrorByCode[code] = { message, at: now };
+        warn(message, context, code);
+    };
+
+    const exposeDiagnostics = () => {
+        window.fluxibriDiagnostics = {
+            version: UX_VERSION,
+            getLogs: () => [...state.eventLog],
+            clearLogs: () => {
+                state.eventLog = [];
+                persistEventLog();
+            },
+            downloadLogs: () => {
+                const blob = new Blob([JSON.stringify(state.eventLog, null, 2)], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `fluxibri-ui-log-${Date.now()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(a.href);
+            },
+        };
+    };
 
     const ensureToastContainer = () => {
         let container = document.getElementById('fluxibri-toasts');
@@ -36,6 +120,9 @@
     const showToast = (message, type = 'info', duration = 5000) => {
         const container = ensureToastContainer();
         const toast = document.createElement('div');
+        const resolvedDuration = duration === undefined || duration === null
+            ? (type === 'error' ? 0 : type === 'warning' ? 12000 : 5000)
+            : duration;
         
         // Use clean SVG icons to prevent OS emoji rendering issues (no double X)
         const svgIcons = {
@@ -51,14 +138,19 @@
             <span class="fluxibri-toast-text">${message}</span>
         `;
 
+        pushEvent(type === 'error' ? 'error' : type === 'warning' ? 'warn' : 'info', 'ui.toast', safeString(message), {
+            type,
+            duration: resolvedDuration,
+        });
+
         container.appendChild(toast);
         requestAnimationFrame(() => toast.classList.add('visible'));
 
-        if (duration > 0) {
+        if (resolvedDuration > 0) {
             setTimeout(() => {
                 toast.classList.remove('visible');
                 setTimeout(() => toast.remove(), 300);
-            }, duration);
+            }, resolvedDuration);
         }
         return toast;
     };
@@ -198,7 +290,9 @@
 
         if (note) {
             const timestamp = state.lastSync ? new Date(state.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
-            note.textContent = `Node Sync: ${timestamp}`;
+            note.textContent = state.lastWarningText
+                ? `Node Sync: ${timestamp} | Last warn: ${state.lastWarningText.slice(0, 90)}`
+                : `Node Sync: ${timestamp}`;
         }
 
         if (ingestPill) {
@@ -209,20 +303,34 @@
 
     const pollModels = async () => {
         try {
+            const wasOnline = state.modelsOnline;
             const payload = await safeFetchJson(MODELS_API_URL);
             if (payload === null) return; // unauthenticated — try again next cycle
             const ids = (payload.data || []).map((item) => item.id).filter(Boolean);
             state.modelsOnline = ids.length > 0;
             state.modelAliases = ids;
-        } catch (error) { state.modelsOnline = false; warn('Models fetch failed', error); }
+            if (wasOnline !== state.modelsOnline) {
+                log(`Models state changed: ${state.modelsOnline ? 'online' : 'offline'}`, { count: ids.length }, 'poll.models.state');
+            }
+        } catch (error) {
+            state.modelsOnline = false;
+            reportFault('poll.models.error', error, { url: MODELS_API_URL });
+        }
     };
 
     const pollTools = async () => {
         try {
+            const wasOnline = state.toolsOnline;
             const payload = await safeFetchJson(TOOLS_API_URL);
             if (payload === null) return; // unauthenticated — try again next cycle
             state.toolsOnline = Array.isArray(payload) ? payload.length >= 0 : true;
-        } catch (error) { state.toolsOnline = false; warn('Tools fetch failed', error); }
+            if (wasOnline !== state.toolsOnline) {
+                log(`Tools state changed: ${state.toolsOnline ? 'online' : 'offline'}`, { array: Array.isArray(payload) }, 'poll.tools.state');
+            }
+        } catch (error) {
+            state.toolsOnline = false;
+            reportFault('poll.tools.error', error, { url: TOOLS_API_URL });
+        }
     };
 
     const pollIngestionStatus = async () => {
@@ -245,7 +353,10 @@
             state._lastFailedCount = failedCount;
             
             state.ingestActive = newActive;
-        } catch (error) { state.ingestActive = 0; warn('Ingest poll failed'); }
+        } catch (error) {
+            state.ingestActive = 0;
+            reportFault('poll.ingest.error', error, { url: INGEST_API_URL });
+        }
     };
 
     const sync = async () => {
@@ -255,6 +366,14 @@
         await Promise.allSettled([pollModels(), pollTools(), pollIngestionStatus()]);
 
         state.lastSync = Date.now();
+        state.syncCount += 1;
+        if (state.syncCount % 6 === 0) {
+            log('UI sync heartbeat', {
+                modelsOnline: state.modelsOnline,
+                toolsOnline: state.toolsOnline,
+                ingestActive: state.ingestActive,
+            }, 'ui.heartbeat');
+        }
         renderStatusDock();
     };
 
@@ -264,7 +383,24 @@
     });
 
     const bootstrap = () => {
-        log(`Loading Custom UX ${UX_VERSION}...`);
+        loadEventLog();
+        exposeDiagnostics();
+
+        window.addEventListener('error', (event) => {
+            errorLog(event.message || 'Unhandled window error', {
+                filename: event.filename,
+                line: event.lineno,
+                column: event.colno,
+            }, 'browser.error');
+        });
+
+        window.addEventListener('unhandledrejection', (event) => {
+            errorLog('Unhandled promise rejection', {
+                reason: safeString(event.reason),
+            }, 'browser.unhandledrejection');
+        });
+
+        log(`Loading Custom UX ${UX_VERSION}...`, {}, 'ui.bootstrap');
         removeOldBrainNode();
         ensureStatusDock();
         
