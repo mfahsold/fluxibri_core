@@ -14,6 +14,16 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-13] - Ingestion & UI Model Setup Hotfixes
+
+### Fixed
+
+- **Open WebUI SQLite Cache**: Addressed a critical bug where Open WebUI caches LLM keys (`OPENAI_API_KEY`) internally in its v0.8.x SQLite DB on first boot, completely ignoring Kubernetes ConfigMap updates thereafter. Forced initialization using `automate-open-webui-setup.py` directly on the pod to set `sk-no-key-required` and map Litellm globally, restoring the LLM model dropdown for the user.
+
+- **Cognee/Instructor Parsing Error**: Identified `Instructor does not support multiple tool calls` error causing document ingestion pipeline failures when routing to `gpt-4o-mini` (which mapped to `eco` tier Qwen 0.5B). Changed `LLM_MODEL` in `ingest-watcher.yaml` to `heavy` tier for guaranteed structural compliance.
+
+- **Watcher Race Condition**: Mitigated an issue where `ingest-watcher` encountered `Connection refused` (via CNI race) when instantly starting sub-processes connecting to `docling` upon pod boot. Flushed the `/app/uploads/.status` queue back to pending to restore ingestion.
+
 ## [2026-03-13] - GitOps Standardization & Open WebUI Polish
 
 ### Changed
@@ -1525,6 +1535,16 @@ Applied subtraction-bias correction from AGENTS.md:
 
 <!-- Truncated for brevity in this file; full changelog previously archived -->
 ## Unreleased
+
+## [2026-03-13] - Ingestion & UI Model Setup Hotfixes
+
+### Fixed
+
+- **Open WebUI SQLite Cache**: Addressed a critical bug where Open WebUI caches LLM keys (`OPENAI_API_KEY`) internally in its v0.8.x SQLite DB on first boot, completely ignoring Kubernetes ConfigMap updates thereafter. Forced initialization using `automate-open-webui-setup.py` directly on the pod to set `sk-no-key-required` and map Litellm globally, restoring the LLM model dropdown for the user.
+
+- **Cognee/Instructor Parsing Error**: Identified `Instructor does not support multiple tool calls` error causing document ingestion pipeline failures when routing to `gpt-4o-mini` (which mapped to `eco` tier Qwen 0.5B). Changed `LLM_MODEL` in `ingest-watcher.yaml` to `heavy` tier for guaranteed structural compliance.
+
+- **Watcher Race Condition**: Mitigated an issue where `ingest-watcher` encountered `Connection refused` (via CNI race) when instantly starting sub-processes connecting to `docling` upon pod boot. Flushed the `/app/uploads/.status` queue back to pending to restore ingestion.
 
 ## [2026-03-13] - GitOps Standardization & Open WebUI Polish
 
