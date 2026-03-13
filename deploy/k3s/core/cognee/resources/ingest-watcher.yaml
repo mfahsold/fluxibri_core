@@ -38,8 +38,15 @@ spec:
         - name: DEFAULT_INGEST_USER
           value: "anonymous"
         - name: LLM_API_KEY
-          value: "sk-no-key-required"
+          valueFrom:
+            secretKeyRef:
+              name: litellm-master-key
+              key: api-key
         - name: LLM_BASE_URL
+          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+        - name: LLM_ENDPOINT
+          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+        - name: LLM_API_BASE
           value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
         - name: LLM_PROVIDER
           value: "openai"
@@ -47,8 +54,13 @@ spec:
           value: "openai/gpt-4o-mini"
         - name: OPENAI_BASE_URL
           value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+        - name: OPENAI_API_BASE
+          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
         - name: OPENAI_API_KEY
-          value: "sk-no-key-required"
+          valueFrom:
+            secretKeyRef:
+              name: litellm-master-key
+              key: api-key
         - name: EMBEDDING_PROVIDER
           value: "openai"
         - name: EMBEDDING_MODEL
@@ -145,6 +157,18 @@ data:
     DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 15))
     DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
     ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
+
+    canonical_llm_base = os.environ.get("OPENAI_BASE_URL") or os.environ.get("LLM_BASE_URL")
+    if canonical_llm_base:
+        if not os.environ.get("OPENAI_API_BASE"):
+            os.environ["OPENAI_API_BASE"] = canonical_llm_base
+        if not os.environ.get("LLM_API_BASE"):
+            os.environ["LLM_API_BASE"] = canonical_llm_base
+
+    if os.environ.get("OPENAI_API_KEY") and not os.environ.get("LLM_API_KEY"):
+        os.environ["LLM_API_KEY"] = os.environ["OPENAI_API_KEY"]
+    if os.environ.get("LLM_API_KEY") and not os.environ.get("OPENAI_API_KEY"):
+        os.environ["OPENAI_API_KEY"] = os.environ["LLM_API_KEY"]
     
     # Supported formats
     SUPPORTED_FORMATS = {'.pdf', '.docx', '.txt', '.md', '.csv'}
@@ -460,7 +484,8 @@ data:
                     )
                     text_content = result.get("content") or result.get("text") or ""
                     if not text_content and "document" in result:
-                        text_content = str(result["document"])
+                        doc = result["document"]
+                        text_content = doc.get("md_content") or doc.get("text_content") or doc.get("markdown") or str(doc)
                     logger.info(f"✅ Parsed {filename} in {p_dur:.2f}s ({len(text_content)} chars)")
     
                     # Content Peek after parsing

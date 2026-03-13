@@ -1,12 +1,12 @@
 ---
 title: "Open WebUI Deployment Guide"
-summary: "Complete guide to deploying Open WebUI v0.8.8 with LiteLLM backend on K3s and Docker Compose"
-updated: 2026-01-30
+summary: "Complete guide to deploying Open WebUI v0.8.10 with LiteLLM backend on K3s and Docker Compose"
+updated: 2026-03-12
 ---
 
 # Open WebUI Deployment Guide
 
-This guide covers deploying **Open WebUI v0.8.8** as a production-ready chat interface for Fluxibri's distributed inference stack.
+This guide covers deploying **Open WebUI v0.8.10** as a production-ready chat interface for Fluxibri's distributed inference stack.
 
 ## Overview
 
@@ -30,7 +30,7 @@ Open WebUI replaces the CLI-based `fluxibri ask` command with a modern, multi-us
         ┌────────────────────┐
         │  Open WebUI        │
         │  (Svelte/FastAPI)  │
-        │  v0.8.8            │
+        │  v0.8.10           │
         └────────┬───────────┘
                  │ HTTP (internal)
                  ▼
@@ -202,6 +202,17 @@ Each model routes to the corresponding tier:
 - **perf**: 2B with vision (Qwen-2B-VL)
 - **heavy**: 32B distributed reasoning (Qwen-32B)
 
+> **Live cluster note (2026-03-12):** the `perf` tier currently depends on a warm replica policy for reliable first-token latency. The legacy KEDA Prometheus triggers still point at metrics that are absent in the LiteLLM-first path.
+
+### Shadow UX Assets
+
+Fluxibri uses update-safe static mounts for global UI elements:
+
+- **K3s:** `deploy/k3s/apps/open-webui/open-webui-custom.js` and `open-webui-custom.css`
+- **Compose:** `deploy/compose/assets/ux/open-webui-custom.js` and `open-webui-custom.css`
+
+These assets are intentionally limited to global UI surfaces such as status cards, ingest feedback, and links. Chat-internal behavior should stay in native Open WebUI tools/functions.
+
 ### Persistent Storage
 
 #### Kubernetes
@@ -225,6 +236,11 @@ DATABASE_URL: postgresql://user:pass@postgres:5432/openwebui
 - **Backup**: Use `docker volume inspect` or tar-based backup
 
 ## Security Configuration
+
+## Operational Notes
+
+- **Read-only asset warnings:** startup log lines such as `Read-only file system: /app/backend/open_webui/static/loader.js` are expected when shadow assets are mounted over Open WebUI's static files.
+- **Connectivity cue:** the built-in Fluxibri status dock surfaces model discovery, MCP tool reachability, and ingest activity directly in the UI, without modifying the inner chat DOM.
 
 ### Authentication
 

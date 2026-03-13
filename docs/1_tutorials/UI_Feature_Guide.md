@@ -1,7 +1,7 @@
 ---
 title: "UI Feature Guide - Fluxibri AI für Enduser"
 summary: "Schritt-für-Schritt Anleitung: Wie du alle Features in der Benutzeroberfläche findest und nutzt"
-updated: 2026-03-09
+updated: 2026-03-12
 ---
 
 # 🎨 Fluxibri AI - Feature Guide für Enduser
@@ -15,6 +15,22 @@ updated: 2026-03-09
 ---
 
 ## 🚀 Was du in der UI sofort siehst
+
+### 0️⃣ **Live-Status-Karte (unten links)**
+
+Seit **v1.6.1** zeigt Fluxibri dauerhaft eine kompakte Status-Karte an.
+
+**Dort siehst du sofort:**
+- **LiteLLM models** → Modellkatalog erreichbar
+- **MCP tools** → Tools/Memory-Pfad antwortet
+- **Ingest loop** → Ob gerade Dokumente verarbeitet werden
+- **Tier aliases** → Ob `eco`, `perf`, `heavy` im Modellpfad sichtbar sind
+
+**Warum das wichtig ist:**
+- Du erkennst schneller, ob ein Problem gerade **UI**, **Backend** oder **Dokument-Pipeline** betrifft.
+- Wenn `perf` oder `heavy` kalt starten, erinnert dich die Karte daran, dass der **erste Token** etwas länger dauern kann.
+
+💡 **Tipp:** Die Karte greift **nicht** in den Chat ein. Sie ist bewusst global gehalten, damit Open WebUI updatesicher bleibt.
 
 ### 1️⃣ **Willkommens-Banner (Info-Box oben)**
 
@@ -90,6 +106,7 @@ Falls du neu bist, führt dich die **Fluxibri Tour** (4 Schritte) direkt zu den 
 - Während der Verarbeitung: Animierter Fortschrittsbalken im Toast.
 - Nach Abschluss: **"✅ Dokument fertig verarbeitet"**.
 - In der Antwort: **"X Quellen abgerufen"**.
+- Zusätzlich unten links: **Ingest loop = 1 active** (oder mehr), solange die Pipeline arbeitet.
 
 **Expert-Modus (v1.3+):**
 - **Original-Dateinamen:** Upload-UUIDs werden ausgeblendet; im Toast erscheint der echte Dateiname.

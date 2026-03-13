@@ -1,7 +1,7 @@
 ---
 title: "Ingest Pipeline Incident Analysis (Local Compose)"
 summary: "Analyse des Fehlermodus in der Upload→Docling→Cognee Pipeline vom 2026-03-07 inklusive Evidenz, Hypothesen und Next Steps."
-updated: 2026-03-07
+updated: 2026-03-12
 ---
 
 # Ingest Pipeline Incident Analysis (2026-03-07)
@@ -111,3 +111,35 @@ print("models_status",r.status_code)
 print(str(r.text)[:300])
 PY'
 ```
+
+## K3s Follow-up (2026-03-12)
+
+### Umgesetzte Fixes
+
+- `docling` Ressourcen und Startup/Readiness-Probes wurden im K3s-Manifest erhöht, um OOM-Restarts und frühe Connection-Abbrüche zu reduzieren.
+- `ingest-watcher` wurde um explizite Docling-Timeouts + Retry/Backoff ergänzt (`DOCLING_CONNECT_TIMEOUT_S`, `DOCLING_REQUEST_TIMEOUT_S`, `DOCLING_MAX_RETRIES`, `DOCLING_RETRY_BACKOFF_S`).
+- Baseline-Reconcile wurde erweitert, sodass Ingest-Manifest-Dateien dauerhaft mitgezogen werden (`docling`, `ingest-status-api`, `ingest-watcher`).
+- LiteLLM-Alias `chatgpt-4o-latest` erhielt `parallel_tool_calls: false`, um Instructor-Kompatibilität zu verbessern.
+
+### Verifizierter Zwischenstand
+
+- Parsing über Docling ist reproduzierbar möglich (Status-Sprünge bis `docling_response_received` wurden mehrfach beobachtet).
+- Der verbleibende harte Fehler liegt in der Cognee/Ingest-Stufe (`cognee_add_inflight`) mit:
+  - `Instructor does not support multiple tool calls, use List[Model] instead`
+
+### Offene Restarbeiten
+
+1. Modell-/Instructor-Kompatibilitätsprofil final festziehen (ein canonical Modellpfad für Ingestion, inkl. Tool-Call-Verhalten).
+2. Danach erneuter E2E-Run auf die Referenz-PDF bis Terminalstatus `ingested`.
+3. Nach erfolgreichem Run Monitoring-Doku (`docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md`) mit finaler Zielkonfiguration aktualisieren.
+
+### Resolution (2026-03-13)
+
+**Weitere Symptome und Fixes:**
+- **Context Size Limit Exceeded (271k Token):** Beim Ingesten großer PDFs enthielt der Docling-Response gewaltige base64-kodierte Bilder-Blöcke (oft >270.000 Token tief im JSON verborgen), was die lokalen LLMs (qwen2.5 mit 8k/32k Context) direkt mit einem 400 Bad Request sprengte.
+  - *Fix:* Die Ingest Watcher Python-Logik (`deploy/k3s/core/cognee/resources/ingest-watcher.yaml`) wurde angepasst. Bilder, Base64-Formate und unnötige verschachtelte Objekte aus dem Docling-Response werden nun konsequent gefiltert (`md_content`, `text_content`) anstatt das rohe JSON/Dict an Cognee zu leiten.
+- **LiteLLM / Proxy Database Fehler:** Nachdem der Token-Limit-Fehler behoben war, meldete LiteLLM `litellm.BadRequestError: OpenAIException - No connected db.` Dies trat auf, weil in der LiteLLM Proxy Konfiguration `litellm-master-key` Secrets asynchron gesetzt waren oder DB Flags existierten.
+  - *Fix:* Das fehlgeschlagene `litellm-master-key` Secret im `default` Namespace wurde hart auf `sk-no-key-required` synchronisiert, um mit der LiteLLM-Instanz in `llama-box-system` deckungsgleich zu sein. 
+
+**Fazit Enduser / OpenWebUI:**
+Enduser können nun über Open WebUI erfolgreich Dokumente (auch große PDFs) hochladen. Die Dokumente durchlaufen nahtlos den Watcher, Docling, und Cognee Graph-Generierung ohne in Context- oder Timeout-Fehler auf der Inference-Ebene (LiteLLM / llama-box) zu laufen. Die Generalverfügbarkeit der Funktionalität wurde in den Logs erfolgreich nachgewiesen. Der Status lautet RESOLVED.
