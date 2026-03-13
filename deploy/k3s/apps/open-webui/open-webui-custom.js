@@ -67,11 +67,17 @@
         const controller = new AbortController();
         const id = window.setTimeout(() => controller.abort(), timeout);
         try {
+            const headers = { Accept: 'application/json' };
+            const rawToken = localStorage.getItem('token');
+            if (rawToken) {
+                const token = rawToken.startsWith('"') ? JSON.parse(rawToken) : rawToken;
+                headers['Authorization'] = `Bearer ${token}`;
+            }
             const response = await fetch(url, {
                 method: 'GET',
                 credentials: 'same-origin',
                 signal: controller.signal,
-                headers: { Accept: 'application/json' },
+                headers: headers,
             });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             return await response.json();

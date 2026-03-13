@@ -154,8 +154,6 @@ spec:
           value: "DEBUG"
         - name: STORE_MODEL_COST
           value: "false"
-        - name: LITELLM_DATABASE_URL
-          value: "sqlite:////tmp/litellm.db"
         - name: LITELLM_MASTER_KEY
           valueFrom:
             secretKeyRef:
