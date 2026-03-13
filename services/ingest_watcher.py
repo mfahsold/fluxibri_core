@@ -51,6 +51,24 @@ DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 15
 DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
 ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
 
+canonical_llm_base = os.environ.get("OPENAI_BASE_URL") or os.environ.get("LLM_BASE_URL")
+if canonical_llm_base:
+    if not os.environ.get("OPENAI_API_BASE"):
+        os.environ["OPENAI_API_BASE"] = canonical_llm_base
+    if not os.environ.get("LLM_API_BASE"):
+        os.environ["LLM_API_BASE"] = canonical_llm_base
+
+if os.environ.get("OPENAI_API_KEY") and not os.environ.get("LLM_API_KEY"):
+    os.environ["LLM_API_KEY"] = os.environ["OPENAI_API_KEY"]
+if os.environ.get("LLM_API_KEY") and not os.environ.get("OPENAI_API_KEY"):
+    os.environ["OPENAI_API_KEY"] = os.environ["LLM_API_KEY"]
+
+model_name = os.environ.get("LLM_MODEL")
+provider_name = (os.environ.get("LLM_PROVIDER") or "").strip().lower()
+if model_name and "/" not in model_name and provider_name == "openai":
+    os.environ["LLM_MODEL"] = f"openai/{model_name}"
+    logger.info("🔧 Normalized LLM_MODEL to %s for LiteLLM provider resolution", os.environ["LLM_MODEL"])
+
 # Supported formats
 SUPPORTED_FORMATS = {'.pdf', '.docx', '.txt', '.md', '.csv'}
 

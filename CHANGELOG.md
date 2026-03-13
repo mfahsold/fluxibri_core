@@ -14,6 +14,12 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-13] - Ingest Watcher LiteLLM Provider Normalization
+
+### Fixed
+
+- **`model=heavy` provider resolution failure in Cognee ingestion**: `ingest-watcher` now normalizes bare aliases (`eco`/`perf`/`heavy`) to provider-qualified LiteLLM names (`openai/<alias>`) when `LLM_PROVIDER=openai`. This prevents `litellm.BadRequestError: LLM Provider NOT provided` during `cognee.add()` and allows the pipeline to continue into graph extraction.
+
 ## [2026-03-13] - Cognee Scoped Cognify Fix
 
 ### Fixed
