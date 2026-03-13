@@ -57,7 +57,7 @@ metadata:
     fluxibri.ai/zero-trust: "true"
     fluxibri.ai/managed-by: "policy-generator"
 data:
-  network-name: "REPLACE_WITH_TWINGATE_NETWORK"
+  network-name: "nightflystudios"
   # Service definitions - No hardcoded IPs
   services.yaml: |
     services:
