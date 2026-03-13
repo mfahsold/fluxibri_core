@@ -1,254 +1,309 @@
-/* Fluxibri Open WebUI Custom UX Elements (K3s) - v1.6.2 */
+/**
+ * Fluxibri Open WebUI Custom Styles
+ * Version: v1.6.3 (Calm UI / Notification Refactor)
+ */
 
+/* =========================================================================
+   1. Theme Variables & Base Resets
+   ========================================================================= */
 :root {
-    --fluxibri-surface: rgba(15, 23, 42, 0.9);
-    --fluxibri-surface-soft: rgba(30, 41, 59, 0.82);
-    --fluxibri-border: rgba(148, 163, 184, 0.18);
-    --fluxibri-text: #e2e8f0;
-    --fluxibri-muted: #94a3b8;
-    --fluxibri-primary: #60a5fa;
-    --fluxibri-success: #34d399;
-    --fluxibri-warning: #fbbf24;
-    --fluxibri-danger: #fb7185;
+  --fx-bg: rgba(17, 24, 39, 0.95);
+  --fx-border: rgba(55, 65, 81, 0.6);
+  --fx-text: #F3F4F6;
+  --fx-text-muted: #9CA3AF;
+  --fx-accent: #3B82F6;
+  --fx-radius: 12px;
+  --fx-radius-lg: 16px;
+  --fx-blur: 16px;
+  --fx-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px inset var(--fx-border);
+  --fx-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-#fluxibri-toasts {
-    position: fixed;
-    right: 24px;
-    bottom: 24px;
-    z-index: 1000001;
-    display: flex;
-    flex-direction: column-reverse;
-    gap: 12px;
-    width: min(360px, calc(100vw - 32px));
-    pointer-events: none;
-}
-
-.fluxibri-toast {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 13px 16px;
-    border-radius: 14px;
-    font-size: 13px;
-    line-height: 1.45;
-    color: var(--fluxibri-text);
-    background: var(--fluxibri-surface);
-    border: 1px solid var(--fluxibri-border);
-    border-left: 4px solid var(--fluxibri-primary);
-    box-shadow: 0 18px 40px rgba(2, 6, 23, 0.36);
-    backdrop-filter: blur(14px);
-    opacity: 0;
-    transform: translate3d(0, 12px, 0);
-    transition: opacity 0.28s ease, transform 0.28s ease;
-    pointer-events: auto;
-}
-
-.fluxibri-toast.visible {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-}
-
-.fluxibri-toast-info { border-left-color: var(--fluxibri-primary); }
-.fluxibri-toast-success { border-left-color: var(--fluxibri-success); }
-.fluxibri-toast-warning { border-left-color: var(--fluxibri-warning); }
-.fluxibri-toast-error { border-left-color: var(--fluxibri-danger); }
-.fluxibri-toast-loading { border-left-color: #818cf8; }
-
-.fluxibri-toast-icon { flex: 0 0 auto; margin-top: 1px; font-size: 15px; }
-.fluxibri-toast-text { min-width: 0; }
-
-.fluxibri-sidebar-card {
-    display: grid;
-    gap: 10px;
-    padding: 12px;
-    border-radius: 16px;
-    background: linear-gradient(160deg, rgba(37, 99, 235, 0.16), rgba(15, 23, 42, 0.88));
-    border: 1px solid rgba(96, 165, 250, 0.2);
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.18);
-}
-
-.fluxibri-sidebar-link {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    color: inherit;
-    text-decoration: none;
-}
-
-.fluxibri-sidebar-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
-    background: rgba(96, 165, 250, 0.18);
-    font-size: 18px;
-}
-
-.fluxibri-sidebar-copy { display: grid; min-width: 0; gap: 3px; flex: 1 1 auto; }
-.fluxibri-sidebar-copy strong { font-size: 13px; font-weight: 700; color: #fff; }
-.fluxibri-sidebar-copy small { color: var(--fluxibri-muted); font-size: 11px; line-height: 1.35; }
-
-.fluxibri-inline-pill {
-    flex: 0 0 auto;
-    padding: 4px 8px;
-    border-radius: 999px;
-    background: rgba(148, 163, 184, 0.12);
-    color: var(--fluxibri-text);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.fluxibri-inline-pill.is-busy { background: rgba(251, 191, 36, 0.16); color: #fde68a; }
-
-/* Status Dock Placement */
+/* =========================================================================
+   2. Status Dock Container (Bottom Right)
+   ========================================================================= */
 .fluxibri-status-dock {
-    position: fixed;
-    right: 24px;
-    bottom: 120px; /* Move to bottom right above input */
-    z-index: 1000000;
-    width: 320px;
-    pointer-events: none;
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 320px;
+  z-index: 9999;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--fx-text);
+  pointer-events: none; /* Let clicks pass through empty space */
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.fluxibri-status-dock * {
+  pointer-events: auto; /* Re-enable clicks on content */
+  box-sizing: border-box;
+}
+
+/* Base Card Style */
 .fluxibri-status-card {
-    pointer-events: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 16px;
-    border-radius: 18px;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(15, 23, 42, 0.82));
-    border: 1px solid var(--fluxibri-border);
-    box-shadow: 0 24px 48px rgba(2, 6, 23, 0.34);
-    backdrop-filter: blur(16px);
-    overflow: hidden;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: var(--fx-bg);
+  backdrop-filter: blur(var(--fx-blur));
+  -webkit-backdrop-filter: blur(var(--fx-blur));
+  border: 1px solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+  box-shadow: var(--fx-shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.fluxibri-dock-content {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    transition: opacity 0.2s, max-height 0.3s;
-    max-height: 500px;
-    opacity: 1;
-}
-
-/* Minimized State */
-.fluxibri-status-dock.minimized .fluxibri-dock-content {
-    max-height: 0;
-    opacity: 0;
-    margin: 0;
-    padding: 0;
-    pointer-events: none;
-    gap: 0;
-}
-.fluxibri-status-dock.minimized .fluxibri-status-card {
-    gap: 0;
-    padding: 12px 16px;
-}
-
+/* Header Area (Always visible) */
 .fluxibri-status-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s ease;
 }
 
 .fluxibri-status-header h3 {
-    margin: 2px 0 0;
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--fluxibri-text);
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--fx-text);
 }
 
 .fluxibri-eyebrow {
-    margin: 0;
-    color: var(--fluxibri-primary);
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+  margin: 0 0 2px 0;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fx-text-muted);
+  font-weight: 600;
 }
 
 .fluxibri-version-pill {
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: rgba(96, 165, 250, 0.12);
-    color: var(--fluxibri-primary);
-    font-size: 10px;
-    font-weight: 700;
-    margin-right: 4px;
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--fx-text-muted);
+  margin-right: 8px;
 }
 
 .fluxibri-toggle-btn {
-    appearance: none;
-    border: none;
-    background: rgba(255,255,255,0.05);
-    color: #fff;
-    padding: 4px 8px;
-    font-size: 10px;
-    font-weight: 700;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: background 0.2s;
+  background: none;
+  border: none;
+  color: var(--fx-text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
 }
-.fluxibri-toggle-btn:hover { background: rgba(255,255,255,0.15); }
+
+.fluxibri-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--fx-text);
+}
+
+/* Expanded Content Area */
+.fluxibri-dock-content {
+  padding: 0 16px 16px 16px;
+  max-height: 400px;
+  opacity: 1;
+  transform: translateY(0);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: top;
+}
+
+/* Minimized State */
+.fluxibri-status-dock.minimized {
+  width: 220px;
+}
+
+.fluxibri-status-dock.minimized .fluxibri-status-header {
+  border-bottom-color: transparent;
+  padding: 10px 14px;
+}
+
+.fluxibri-status-dock.minimized .fluxibri-dock-content {
+  max-height: 0;
+  opacity: 0;
+  padding: 0 16px;
+  transform: translateY(-10px);
+  pointer-events: none;
+}
+
+/* =========================================================================
+   3. Sidebar (The Brain) Link Integration
+   ========================================================================= */
+.fluxibri-sidebar-card {
+  margin-top: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: var(--fx-radius);
+  transition: all 0.2s ease;
+}
+
+.fluxibri-sidebar-card:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.fluxibri-sidebar-link {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  text-decoration: none;
+  color: var(--fx-text);
+  gap: 12px;
+}
+
+.fluxibri-sidebar-icon {
+  font-size: 18px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+}
+
+.fluxibri-sidebar-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.fluxibri-sidebar-copy strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.fluxibri-sidebar-copy small {
+  font-size: 11px;
+  color: var(--fx-text-muted);
+}
+
+/* =========================================================================
+   4. Status Grid & Indicators
+   ========================================================================= */
+.mt-2 { margin-top: 12px; }
 
 .fluxibri-status-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 .fluxibri-status-pill {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: var(--fluxibri-surface-soft);
-    border: 1px solid rgba(148, 163, 184, 0.14);
-    color: var(--fluxibri-text);
-    font-size: 11px;
-    font-weight: 600;
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: var(--fx-radius);
+  font-size: 11px;
+  color: var(--fx-text-muted);
+  gap: 8px;
+  border: 1px solid transparent;
 }
 
 .fluxibri-status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: rgba(148, 163, 184, 0.8);
-    box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.12);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6B7280;
+  box-shadow: 0 0 0 2px rgba(107, 114, 128, 0.2);
 }
 
-.fluxibri-status-pill.is-online .fluxibri-status-dot { background: var(--fluxibri-success); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14); }
-.fluxibri-status-pill.is-warning .fluxibri-status-dot { background: var(--fluxibri-warning); box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.14); }
-.fluxibri-status-pill.is-offline .fluxibri-status-dot { background: var(--fluxibri-danger); box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.14); }
+.is-online .fluxibri-status-dot { background: #10B981; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2); }
+.is-online { color: #E5E7EB; }
+
+.is-warning .fluxibri-status-dot { background: #F59E0B; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2); }
+.is-warning { color: #E5E7EB; }
+
+.is-offline .fluxibri-status-dot { background: #EF4444; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2); }
+.is-offline { color: #E5E7EB; }
+
+.fluxibri-inline-pill {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--fx-text-muted);
+}
+
+.fluxibri-inline-pill.is-busy {
+  background: #F59E0B;
+  color: #000;
+  font-weight: 600;
+}
 
 .fluxibri-status-note {
-    margin: 0;
-    font-size: 11px;
-    line-height: 1.4;
-    color: var(--fluxibri-muted);
+  margin: 0;
+  font-size: 10px;
+  color: var(--fx-text-muted);
+  text-align: right;
+  font-family: var(--fx-font-mono);
 }
-.mt-2 { margin-top: 8px; }
 
-@media (max-width: 900px) {
-    .fluxibri-status-dock {
-        right: 16px;
-        top: 16px;
-        width: 280px;
-    }
-    #fluxibri-toasts {
-        right: 16px;
-        bottom: 120px;
-    }
+/* =========================================================================
+   5. Calm Toast Notifications (Refactored)
+   ========================================================================= */
+#fluxibri-toasts {
+  position: fixed;
+  bottom: 80px; /* Above the dock */
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 10000;
+  pointer-events: none;
+  max-width: 320px;
+}
+
+.fluxibri-toast {
+  background: var(--fx-bg);
+  backdrop-filter: blur(var(--fx-blur));
+  -webkit-backdrop-filter: blur(var(--fx-blur));
+  border: 1px solid var(--fx-border);
+  color: var(--fx-text);
+  border-radius: 8px;
+  padding: 10px 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: flex-start; /* Align with multi-line text */
+  gap: 10px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  
+  /* Initial state for animation */
+  opacity: 0;
+  transform: translateX(20px) scale(0.95);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: auto;
+}
+
+.fluxibri-toast.visible {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+
+.fluxibri-toast-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px; /* Optical alignment with text */
+}
+
+.fluxibri-toast-text {
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+/* Calm Colors */
+.fluxibri-toast-info .fluxibri-toast-icon { color: #3B82F6; }
+.fluxibri-toast-success .fluxibri-toast-icon { color: #10B981; }
+.fluxibri-toast-warning .fluxibri-toast-icon { color: #F59E0B; }
+.fluxibri-toast-error .fluxibri-toast-icon { color: #EF4444; border-color: rgba(239, 68, 68, 0.3); }
+
+/* Remove old brain styling from left column if residue exists */
+#fluxibri-sidebar-brain {
+  display: none !important;
 }

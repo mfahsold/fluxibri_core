@@ -1,14 +1,14 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.6.2 (Unified Status Dock)
+ * Version: v1.6.3 (Calm UI / Notification Refactor)
  */
 
 (function() {
-    const UX_VERSION = 'v1.6.2';
+    const UX_VERSION = 'v1.6.3';
     const INGEST_API_URL = '/api/ingest/status';
     const MODELS_API_URL = '/api/models';
     const TOOLS_API_URL = '/api/v1/tools/';
-    const COLD_START_HINT_KEY = 'fluxibri_cold_start_hint_v1';
+    const COLD_START_HINT_KEY = 'fluxibri_cold_start_hint_v2';
     const POLL_INTERVAL_MS = 10000;
 
     const state = {
@@ -19,8 +19,6 @@
         modelAliases: [],
         lastSync: null,
     };
-
-    const lastStatusMap = new Map();
 
     const log = (...args) => console.log('[Fluxibri]', ...args);
     const warn = (...args) => console.warn('[Fluxibri]', ...args);
@@ -38,10 +36,18 @@
     const showToast = (message, type = 'info', duration = 5000) => {
         const container = ensureToastContainer();
         const toast = document.createElement('div');
-        const icons = { info: 'ℹ️', success: '✅', warning: '⚠️', error: '❌', loading: '⏳' };
+        
+        // Use clean SVG icons to prevent OS emoji rendering issues (no double X)
+        const svgIcons = {
+            info: `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg>`,
+            success: `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"></path></svg>`,
+            warning: `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0zM12 9v4M12 17h.01"></path></svg>`,
+            error: `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M15 9l-6 6M9 9l6 6"></path></svg>`
+        };
+        
         toast.className = `fluxibri-toast fluxibri-toast-${type}`;
         toast.innerHTML = `
-            <span class="fluxibri-toast-icon">${icons[type] || icons.info}</span>
+            <span class="fluxibri-toast-icon">${svgIcons[type] || svgIcons.info}</span>
             <span class="fluxibri-toast-text">${message}</span>
         `;
 
@@ -51,10 +57,9 @@
         if (duration > 0) {
             setTimeout(() => {
                 toast.classList.remove('visible');
-                setTimeout(() => toast.remove(), 320);
+                setTimeout(() => toast.remove(), 300);
             }, duration);
         }
-
         return toast;
     };
 
@@ -95,7 +100,7 @@
 
         dock = document.createElement('section');
         dock.id = 'fluxibri-status-dock';
-        dock.className = 'fluxibri-status-dock minimized'; // Start minimized to improve usability
+        dock.className = 'fluxibri-status-dock minimized';
         dock.innerHTML = `
             <div class="fluxibri-status-card">
                 <div class="fluxibri-status-header">
@@ -146,11 +151,10 @@
         `;
 
         document.body.appendChild(dock);
-        // Expose toggle manually
         setTimeout(() => {
             const btn = document.getElementById('fluxibri-dock-toggle');
             if (btn) {
-                btn.addEventListener('click', () => { toggleDock() });
+                btn.addEventListener('click', toggleDock);
                 btn.style.pointerEvents = 'auto';
             }
         }, 100);
@@ -212,30 +216,22 @@
             const payload = await safeFetchJson(INGEST_API_URL);
             const files = Array.isArray(payload.files) ? payload.files : [];
             state.ingestFiles = files;
-            state.ingestActive = files.filter((file) => file.is_live || file.status === 'processing' || file.status === 'cancelling').length;
+            const newActive = files.filter((f) => f.is_live || f.status === 'processing' || f.status === 'cancelling').length;
             
-            files.forEach((file) => {
-                const previous = lastStatusMap.get(file.filename);
-                const current = file.status;
-                const visibleName = file.display_name || file.filename;
-                if (previous !== current) {
-                    if (current === 'processing' && previous !== 'processing') {
-                        showToast(`⏳ Ingest: ${visibleName}`, 'loading', 7000);
-                    } else if (current === 'ingested') {
-                        showToast(`✅ Memory updated: ${visibleName}`, 'success', 9000);
-                    } else if (current === 'failed') {
-                        showToast(`❌ Ingest failed: ${visibleName}`, 'error', 12000);
-                    }
-                    lastStatusMap.set(file.filename, current);
-                }
-            });
+            // SOTA Calm AI: Only toast on major state changes, don't spam per file.
+            if (state.ingestActive > 0 && newActive === 0) {
+                showToast('Knowledge graph ingestion fully completed.', 'success', 4000);
+            }
+            
+            const failedCount = files.filter(f => f.status === 'failed').length;
+            if (failedCount > (state._lastFailedCount || 0)) {
+                // If a new failure occurs, show ONE grouped toast
+                showToast(`There are ${failedCount} failed ingestion tasks. Check dashboard.`, 'error', 6000);
+            }
+            state._lastFailedCount = failedCount;
+            
+            state.ingestActive = newActive;
         } catch (error) { state.ingestActive = 0; warn('Ingest poll failed'); }
-    };
-
-    const maybeShowColdStartHint = () => {
-        if (window.localStorage.getItem(COLD_START_HINT_KEY)) return;
-        window.localStorage.setItem(COLD_START_HINT_KEY, 'shown');
-        showToast('⚠️ Wait ~15s for the first token if a GPU Tier is cold.', 'warning', 9000);
     };
 
     const sync = async () => {
@@ -257,7 +253,13 @@
         log(`Loading Custom UX ${UX_VERSION}...`);
         removeOldBrainNode();
         ensureStatusDock();
-        maybeShowColdStartHint();
+        
+        // Show silent cold start hint once per session
+        if (!window.sessionStorage.getItem(COLD_START_HINT_KEY)) {
+            window.sessionStorage.setItem(COLD_START_HINT_KEY, 'shown');
+            showToast('Cluster ready. GPU tiers may need ~15s to wake from sleep.', 'info', 7000);
+        }
+        
         sync();
 
         observer.observe(document.body, { childList: true, subtree: true });
