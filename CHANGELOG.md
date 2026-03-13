@@ -14,6 +14,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-13] - GitOps Standardization & Open WebUI Polish
+
+### Changed
+
+- **Declarative Deployments**: Shifted cluster baselining (`reconcile_cluster_baseline.sh`) entirely to declarative Kustomize & `Makefile` targets. Eradicated imperative `kubectl apply` loops.
+- **Removed Legacy Shims**: Deleted obsolete backward-compat scripts (`cluster-harmonize.sh`, `push-registries.sh`) to eliminate drift and "addition bias".
+- **Open WebUI "Calm UI"**: Simplified the `open-webui-custom.js` loader and `.css`. Removed noisy, repetitive "Cognee Knowledge loading..." toasts in favor of discrete, centralized status indicators.
+
 ## [2026-03-13] - Network & DNS Simplification
 
 ### Changed
@@ -1517,6 +1525,14 @@ Applied subtraction-bias correction from AGENTS.md:
 
 <!-- Truncated for brevity in this file; full changelog previously archived -->
 ## Unreleased
+
+## [2026-03-13] - GitOps Standardization & Open WebUI Polish
+
+### Changed
+
+- **Declarative Deployments**: Shifted cluster baselining (`reconcile_cluster_baseline.sh`) entirely to declarative Kustomize & `Makefile` targets. Eradicated imperative `kubectl apply` loops.
+- **Removed Legacy Shims**: Deleted obsolete backward-compat scripts (`cluster-harmonize.sh`, `push-registries.sh`) to eliminate drift and "addition bias".
+- **Open WebUI "Calm UI"**: Simplified the `open-webui-custom.js` loader and `.css`. Removed noisy, repetitive "Cognee Knowledge loading..." toasts in favor of discrete, centralized status indicators.
 
 - Hardened KEDA and storage diagnostics for the K3s cluster path:
   - fixed llama-box KEDA Prometheus triggers to use the active in-cluster `prometheus.monitoring.svc.cluster.local:9090` service instead of the stale `monitoring-kube-prometheus-prometheus` endpoint
