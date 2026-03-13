@@ -606,6 +606,7 @@ Open WebUI setup is standardized through a REST-driven automation approach to en
   - ✅ Provides immediate feedback (verification)
   - ✅ Persistent across database-only updates
   - ✅ Allows for dynamic tool/function registration
+  - 🚨 **CRITICAL OPERATIONAL TRAP**: Open WebUI (v0.8+) caches connection credentials (`OPENAI_API_KEY`, `OPENAI_API_BASE_URL`) directly in its internal SQLite database upon first boot. **Updating the Kubernetes ConfigMap later will be ignored!** You must run `kubectl exec -it deployment/open-webui -n default -- python /tmp/setup.py` (after copying the modified `automate-open-webui-setup.py` to `/tmp/setup.py`) to actively overwrite these cached database values via API.
 
 > **Note:** For a full machine-readable specification, see `deploy/k3s/core/mcp-servers/mcp-fleet.json`.
 

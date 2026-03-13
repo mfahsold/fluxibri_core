@@ -19,7 +19,7 @@ WEBUI_URL = "http://localhost:8080"
 DB_PATH = "/app/backend/data/webui.db"
 SECRET_KEY = os.environ.get("WEBUI_SECRET_KEY", "fluxibri-open-webui-secret-key-2026")
 LITELLM_URL = "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
-LITELLM_KEY = "66ad1aeb284562c34a4031cfd44152b0ff50bff19185d3f6d0a65e60c67a20f7"
+LITELLM_KEY = "sk-no-key-required"
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("webui-automation")
