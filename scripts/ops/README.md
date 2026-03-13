@@ -21,6 +21,7 @@ This folder contains operational scripts for cluster management.
 | `cluster-doctor.sh` | Diagnose cluster health issues |
 | `setup-reboot-forensics.sh` | Configure persistent journald + boot-forensics snapshots on workstation nodes |
 | `analyze-reboot-forensics.sh` | Analyze latest reboot forensics snapshot for crash signatures |
+| `workstation-gpu-stability.sh` | Apply/revert workstation GUI GPU mitigation (force Xorg fallback) |
 | `reconcile_cluster_baseline.sh` | Canonical cluster baseline reconcile and drift check |
 | `push-registry-config.sh` | Align registry `hosts.toml` config on all nodes |
 | `safe-cluster-shutdown.sh` | Dry-run-first cluster shutdown planning and execution |
@@ -78,3 +79,20 @@ bash scripts/ops/analyze-reboot-forensics.sh
 ```
 
 This captures previous/current boot journals on every startup into `/var/log/fluxibri/boot-forensics/` and provides a quick signature summary (GPU lockups, OOM, watchdog, thermal, I/O errors).
+
+## Workstation GPU Mitigation
+
+If reboot forensics repeatedly show `msm_dpu`/`hangcheck` GPU lockups around `gnome-shell`, apply the conservative workstation mitigation:
+
+```bash
+# Apply (root)
+sudo bash scripts/ops/workstation-gpu-stability.sh
+
+# Check current state
+bash scripts/ops/workstation-gpu-stability.sh --status
+
+# Revert
+sudo bash scripts/ops/workstation-gpu-stability.sh --revert
+```
+
+The mitigation forces Xorg login by setting `WaylandEnable=false` in `/etc/gdm3/custom.conf`. This is reversible and intended for workstation stability only.

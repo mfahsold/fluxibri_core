@@ -1560,6 +1560,7 @@ Applied subtraction-bias correction from AGENTS.md:
 ### Added
 
 - **Reboot forensics analyzer**: Added `scripts/ops/analyze-reboot-forensics.sh` to summarize crash signatures (GPU lockups, panic/oops, OOM, watchdog, thermal, storage I/O) from `/var/log/fluxibri/boot-forensics/` snapshots.
+- **Workstation GPU mitigation script**: Added `scripts/ops/workstation-gpu-stability.sh` with `apply/status/revert` modes to force Xorg fallback (`WaylandEnable=false`) on reboot-prone workstation nodes.
 
 ### Changed
 
