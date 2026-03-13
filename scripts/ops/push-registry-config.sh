@@ -98,6 +98,30 @@ capabilities = ["pull", "resolve", "push"]
 EOF
 }
 
+is_local_node_ip() {
+    local target_ip="$1"
+    ip -o -4 addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | grep -Fxq "$target_ip"
+}
+
+deploy_hosts_toml_local() {
+    local registry_dir="$1"
+    local desired_content="$2"
+
+    local target_dir="/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_dir}"
+    local target_file="${target_dir}/hosts.toml"
+    local tmp_file
+    tmp_file="$(mktemp)"
+
+    printf '%s\n' "$desired_content" > "$tmp_file"
+    sudo mkdir -p "$target_dir"
+    if sudo test -f "$target_file" && sudo cmp -s "$tmp_file" "$target_file"; then
+        rm -f "$tmp_file"
+        return 0
+    fi
+    sudo install -m 0644 "$tmp_file" "$target_file"
+    rm -f "$tmp_file"
+}
+
 deploy_to_node() {
     local node_name="$1"
     local node_ip="$2"
@@ -108,6 +132,7 @@ deploy_to_node() {
     local server_endpoint="${5:-$registry_endpoint}"
     local registry_dir="$registry_endpoint"
     local ssh_user desired_content ssh_target
+    local tmp_error
 
     ssh_user="$(node_ssh_user "$node_name")"
     ssh_target="$(node_ssh_target "$node_name")"
@@ -123,6 +148,17 @@ deploy_to_node() {
         return 0
     fi
 
+    # Local fast-path avoids brittle self-SSH during fresh node setup.
+    if is_local_node_ip "$node_ip"; then
+        if deploy_hosts_toml_local "$registry_dir" "$desired_content"; then
+            echo -e "${GREEN}  ${node_name}: registry config aligned (local)${NC}"
+            return 0
+        fi
+        echo -e "${RED}  ${node_name}: local sudo failed (check sudo rights/password)${NC}"
+        return 1
+    fi
+
+    tmp_error="$(mktemp)"
     if ssh "${SSH_OPTS[@]}" "$ssh_target" "
         set -euo pipefail
         target_dir='/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_dir}'
@@ -137,13 +173,21 @@ EOFTOML
             exit 0
         fi
         sudo install -m 0644 \"\$tmp_file\" \"\$target_file\"
-    " 2>/dev/null
+    " 2>"$tmp_error"
     then
+        rm -f "$tmp_error"
         echo -e "${GREEN}  ${node_name}: registry config aligned${NC}"
         return 0
     fi
 
-    echo -e "${RED}  ${node_name}: failed to align registry config or SSH access${NC}"
+    if grep -qi 'Permission denied (publickey' "$tmp_error"; then
+        echo -e "${RED}  ${node_name}: SSH key auth failed (${ssh_target})${NC}"
+    elif grep -qi 'sudo: .*password' "$tmp_error" || grep -qi 'a terminal is required' "$tmp_error"; then
+        echo -e "${RED}  ${node_name}: sudo requires interactive auth${NC}"
+    else
+        echo -e "${RED}  ${node_name}: failed to align registry config${NC}"
+    fi
+    rm -f "$tmp_error"
     return 1
 }
 
@@ -162,13 +206,15 @@ check_node_config() {
     tmp_output="$(mktemp)"
     tmp_error="$(mktemp)"
 
-    if ssh "${SSH_OPTS[@]}" "$ssh_target" \
+    if is_local_node_ip "$node_ip"; then
+        actual="$(sudo cat "/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_endpoint}/hosts.toml" 2>/dev/null || true)"
+    elif ssh "${SSH_OPTS[@]}" "$ssh_target" \
         "sudo cat '/var/lib/rancher/k3s/agent/etc/containerd/certs.d/${registry_endpoint}/hosts.toml' 2>/dev/null" \
         >"$tmp_output" 2>"$tmp_error"; then
         actual="$(cat "$tmp_output")"
     else
         status=$?
-        if [[ $status -eq 255 ]]; then
+        if [[ $status -eq 255 ]] || grep -qi 'Permission denied (publickey' "$tmp_error"; then
             rm -f "$tmp_output" "$tmp_error"
             echo -e "${RED}  ${node_name} (${node_ip}) [${registry_endpoint}]: SSH access failed${NC}"
             return 1
