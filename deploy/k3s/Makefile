@@ -410,7 +410,11 @@ audit: ## Run cluster drift audit (v2026)
 
 benchmark: ## Run extensive cluster/inference benchmarks (CPU, RAM, Disk, GPU, Net)
 	@echo "${GREEN}▶ Starting extensive cluster benchmarking...${RESET}"
-	@python3 $(ROOT)/scripts/test/benchmark_cluster.py
+	@python3 $(ROOT)/scripts/bench/llm_inference_benchmark.py --tier eco --iterations 1
+
+ingest-benchmark: ## Run E2E ingest benchmark
+	@echo "${GREEN}▶ Starting E2E ingest benchmark...${RESET}"
+	@python3 $(ROOT)/scripts/bench/e2e_ingest_benchmark.py --runs 3
 
 health: ## Run comprehensive health checks (via cluster-doctor.sh)
 	@echo "${GREEN}Running health checks...${RESET}"
