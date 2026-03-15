@@ -10,6 +10,10 @@ data:
       set_model_capabilities: false
       stream_tools_support: false
       passthrough_unsupported_params: false
+      default_fallbacks: ["perf", "eco"]
+      fallbacks:
+        - {"heavy": ["perf", "eco"]}
+        - {"openai/heavy": ["openai/perf", "openai/eco"]}
 
     # SOTA 2026: Generic Model Mapping for Local Function Calling
     model_list:
@@ -23,7 +27,29 @@ data:
         model_info:
           supports_function_calling: true
           supports_streaming: true
+      - model_name: openai/eco
+        litellm_params:
+          model: openai/qwen2.5
+          api_base: http://llama-box-api-eco:8080/v1
+          api_key: "not-needed"
+          parallel_tool_calls: false
+          stream: true
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
       - model_name: perf
+        litellm_params:
+          model: openai/qwen2.5
+          api_base: http://llama-box-api-performance:8080/v1
+          api_key: "not-needed"
+          parallel_tool_calls: false
+          stream: true
+          timeout: 60
+        model_info:
+          supports_function_calling: true
+          supports_streaming: true
+          supports_vision: true
+      - model_name: openai/perf
         litellm_params:
           model: openai/qwen2.5
           api_base: http://llama-box-api-performance:8080/v1
@@ -110,7 +136,13 @@ data:
 
     router_settings:
       routing_strategy: simple-shuffle
-      enable_health_checks: false
+      enable_health_checks: true
+      enable_pre_call_checks: true
+      num_retries: 3
+      retry_after: 2
+      allowed_fails: 2
+      cooldown_time: 30
+      timeout: 90
 
     mcp_servers:
       fluxibri_memory:

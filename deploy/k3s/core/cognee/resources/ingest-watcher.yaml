@@ -35,6 +35,30 @@ spec:
           value: "15"
         - name: DOCLING_REQUEST_TIMEOUT_S
           value: "1200"
+        - name: DOCLING_MODE
+          value: "async"
+        - name: DOCLING_ASYNC_POLL_INTERVAL_S
+          value: "5"
+        - name: DOCLING_ASYNC_STATUS_TIMEOUT_S
+          value: "3600"
+        - name: DOCLING_ASYNC_RESULT_RETRIES
+          value: "4"
+        - name: DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S
+          value: "2"
+        - name: DOCLING_CONVERT_DOCUMENT_TIMEOUT_S
+          value: "1800"
+        - name: DOCLING_MAX_FILE_BYTES
+          value: "60000000"
+        - name: DOCLING_INCREMENTAL_MIN_FILE_BYTES
+          value: "15000000"
+        - name: DOCLING_INCREMENTAL_PAGE_WINDOW
+          value: "8"
+        - name: DOCLING_INCREMENTAL_MAX_WINDOWS
+          value: "160"
+        - name: FILE_LOCK_STALE_SECONDS
+          value: "7200"
+        - name: LOG_ERROR_MAX_CHARS
+          value: "2000"
         - name: DOCLING_RETRY_ATTEMPTS
           value: "3"
         - name: DOCLING_RETRY_BACKOFF_S
@@ -58,6 +82,20 @@ spec:
           value: "openai"
         - name: LLM_MODEL
           value: "heavy"
+        - name: COGNIFY_MODEL_PRIMARY
+          value: "openai/perf"
+        - name: COGNIFY_MODEL_FALLBACK
+          value: "openai/heavy"
+        - name: COGNIFY_RETRY_BASE_BACKOFF_S
+          value: "2"
+        - name: COGNIFY_RETRY_MAX_BACKOFF_S
+          value: "20"
+        - name: HEAVY_HEALTH_URL
+          value: "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/health"
+        - name: HEAVY_HEALTH_TIMEOUT_S
+          value: "2"
+        - name: HEAVY_CIRCUIT_OPEN_S
+          value: "120"
         - name: LLM_INSTRUCTOR_MODE
           value: "tool_call"
         - name: OPENAI_BASE_URL
@@ -75,6 +113,10 @@ spec:
           value: "text-embedding-3-small"
         - name: EMBEDDING_ENDPOINT
           value: "http://embedding-server.default.svc.cluster.local:8000/v1"
+        - name: EMBEDDING_DIMENSIONS
+          value: "1024"
+        - name: EMBEDDING_PREFLIGHT_TIMEOUT_S
+          value: "10"
         - name: DB_PROVIDER
           value: "sqlite"
         - name: DB_PATH
@@ -97,11 +139,11 @@ spec:
           value: "/.cognee_data/cache"
         resources:
           requests:
-            cpu: "200m"
-            memory: "512Mi"
+                        cpu: "400m"
+                        memory: "1Gi"
           limits:
-            cpu: "1"
-            memory: "2Gi"
+                        cpu: "2"
+                        memory: "4Gi"
         volumeMounts:
         - name: scripts
           mountPath: /scripts
@@ -137,15 +179,19 @@ data:
     """
     
     import os
+    import re
+    import shutil
     import time
+    import uuid
     import json
     import logging
     import requests
     import asyncio
+    import random
     import multiprocessing as mp
-    from queue import Empty
+    from queue import Empty, Full
     from pathlib import Path
-    from datetime import datetime
+    from datetime import datetime, timezone
     
     # Configure multiprocessing to use spawn instead of fork (critical for LanceDB fork-safety)
     try:
@@ -154,8 +200,44 @@ data:
         pass
     
     # Configure logging
-    logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
-    logger = logging.getLogger("ingest_watcher")
+    LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+    LOG_FORMAT = os.environ.get("LOG_FORMAT", "json").lower()
+
+    class JsonFormatter(logging.Formatter):
+        """Render log records as compact JSON for easier aggregation."""
+        def format(self, record):
+            payload = {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "level": record.levelname,
+                "logger": record.name,
+                "event": getattr(record, "event_name", record.getMessage()),
+                "message": record.getMessage(),
+            }
+            event_fields = getattr(record, "event_fields", None)
+            if isinstance(event_fields, dict):
+                payload.update(event_fields)
+            if record.exc_info:
+                payload["exception"] = self.formatException(record.exc_info)
+            return json.dumps(payload, ensure_ascii=True)
+
+    def configure_logging():
+        logger_obj = logging.getLogger("ingest_watcher")
+        logger_obj.handlers.clear()
+        logger_obj.setLevel(getattr(logging, LOG_LEVEL, logging.INFO))
+        logger_obj.propagate = False
+
+        handler = logging.StreamHandler()
+        if LOG_FORMAT == "json":
+            handler.setFormatter(JsonFormatter())
+        else:
+            handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
+        logger_obj.addHandler(handler)
+        return logger_obj
+
+    logger = configure_logging()
+
+    def log_event(level, event_name, **fields):
+        logger.log(level, event_name, extra={"event_name": event_name, "event_fields": fields})
     
     # Configuration
     UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
@@ -164,11 +246,42 @@ data:
     POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 30))
     DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 15))
     DOCLING_REQUEST_TIMEOUT_S = int(os.environ.get("DOCLING_REQUEST_TIMEOUT_S", 1200))
+    DOCLING_READY_TIMEOUT_S = int(os.environ.get("DOCLING_READY_TIMEOUT_S", 180))
+    DOCLING_HEALTHCHECK_TIMEOUT_S = max(1, int(os.environ.get("DOCLING_HEALTHCHECK_TIMEOUT_S", 5)))
+    DOCLING_HEALTHCHECK_INTERVAL_S = max(1, int(os.environ.get("DOCLING_HEALTHCHECK_INTERVAL_S", 2)))
     DOCLING_RETRY_ATTEMPTS = max(1, int(os.environ.get("DOCLING_RETRY_ATTEMPTS", 3)))
     DOCLING_RETRY_BACKOFF_S = max(1, int(os.environ.get("DOCLING_RETRY_BACKOFF_S", 2)))
+    DOCLING_MODE = os.environ.get("DOCLING_MODE", "async").strip().lower()
+    DOCLING_ASYNC_POLL_INTERVAL_S = max(1, int(os.environ.get("DOCLING_ASYNC_POLL_INTERVAL_S", 5)))
+    DOCLING_ASYNC_STATUS_TIMEOUT_S = max(
+        DOCLING_REQUEST_TIMEOUT_S,
+        int(os.environ.get("DOCLING_ASYNC_STATUS_TIMEOUT_S", max(DOCLING_REQUEST_TIMEOUT_S, 3600))),
+    )
+    DOCLING_ASYNC_RESULT_RETRIES = max(1, int(os.environ.get("DOCLING_ASYNC_RESULT_RETRIES", 4)))
+    DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S = max(1, int(os.environ.get("DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S", 2)))
+    DOCLING_CONVERT_DOCUMENT_TIMEOUT_S = int(os.environ.get("DOCLING_CONVERT_DOCUMENT_TIMEOUT_S", 0))
+    DOCLING_MAX_FILE_BYTES = int(os.environ.get("DOCLING_MAX_FILE_BYTES", 60000000))
+    DOCLING_INCREMENTAL_MIN_FILE_BYTES = int(os.environ.get("DOCLING_INCREMENTAL_MIN_FILE_BYTES", 15000000))
+    DOCLING_INCREMENTAL_PAGE_WINDOW = max(1, int(os.environ.get("DOCLING_INCREMENTAL_PAGE_WINDOW", 8)))
+    DOCLING_INCREMENTAL_MAX_WINDOWS = max(1, int(os.environ.get("DOCLING_INCREMENTAL_MAX_WINDOWS", 160)))
     MAX_RESUME_RETRIES = int(os.environ.get("MAX_RESUME_RETRIES", 3))
+    FILE_LOCK_STALE_SECONDS = max(30, int(os.environ.get("FILE_LOCK_STALE_SECONDS", 7200)))
+    LOG_ERROR_MAX_CHARS = max(256, int(os.environ.get("LOG_ERROR_MAX_CHARS", 2000)))
+    EMBEDDING_PREFLIGHT_TIMEOUT_S = max(1, int(os.environ.get("EMBEDDING_PREFLIGHT_TIMEOUT_S", 10)))
     DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
     ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
+    EMBEDDING_ENDPOINT = os.environ.get("EMBEDDING_ENDPOINT", "http://embedding-server.default.svc.cluster.local:8000/v1").rstrip("/")
+    EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "text-embedding-3-small")
+    EMBEDDING_DIMENSIONS_EXPECTED = int(os.environ.get("EMBEDDING_DIMENSIONS", "1024"))
+    COGNIFY_MODEL_PRIMARY = os.environ.get("COGNIFY_MODEL_PRIMARY", "").strip()
+    COGNIFY_MODEL_FALLBACK = os.environ.get("COGNIFY_MODEL_FALLBACK", "").strip()
+    COGNIFY_RETRY_BASE_BACKOFF_S = max(0.5, float(os.environ.get("COGNIFY_RETRY_BASE_BACKOFF_S", 2)))
+    COGNIFY_RETRY_MAX_BACKOFF_S = max(COGNIFY_RETRY_BASE_BACKOFF_S, float(os.environ.get("COGNIFY_RETRY_MAX_BACKOFF_S", 20)))
+    HEAVY_HEALTH_URL = os.environ.get("HEAVY_HEALTH_URL", "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/health").strip()
+    HEAVY_HEALTH_TIMEOUT_S = max(1, int(os.environ.get("HEAVY_HEALTH_TIMEOUT_S", 2)))
+    HEAVY_CIRCUIT_OPEN_S = max(10, int(os.environ.get("HEAVY_CIRCUIT_OPEN_S", 120)))
+
+    HEAVY_CIRCUIT_OPEN_UNTIL = 0.0
 
     canonical_llm_base = os.environ.get("OPENAI_BASE_URL") or os.environ.get("LLM_BASE_URL")
     if canonical_llm_base:
@@ -189,10 +302,252 @@ data:
     provider_name = (os.environ.get("LLM_PROVIDER") or "").strip().lower()
     if model_name and "/" not in model_name and provider_name == "openai":
         os.environ["LLM_MODEL"] = f"openai/{model_name}"
-        logger.info("🔧 Normalized LLM_MODEL to %s for LiteLLM provider resolution", os.environ["LLM_MODEL"])
+        log_event(logging.INFO, "llm.model.normalized", normalized_model=os.environ["LLM_MODEL"], llm_provider=provider_name)
     
     # Supported formats
     SUPPORTED_FORMATS = {'.pdf', '.docx', '.txt', '.md', '.csv'}
+
+
+    def compact_error(error_value):
+        """Keep error payloads readable and bounded for logs/status files."""
+        raw = str(error_value or "")
+        normalized = " ".join(raw.split())
+        if len(normalized) <= LOG_ERROR_MAX_CHARS:
+            return normalized
+        return f"{normalized[:LOG_ERROR_MAX_CHARS]}...<truncated>"
+
+
+    def detect_failure_code(error_value):
+        """Classify common failure modes for easier alerting and troubleshooting."""
+        text = str(error_value or "")
+        lowered = text.lower()
+
+        if "embedding dimension contract violation" in lowered:
+            return "embedding_dimension_contract_violation"
+
+        if "list should have at least" in lowered and "validation error for lancedatapoint" in lowered:
+            match = re.search(r"at least\s+(\d+)\s+items.*not\s+(\d+)", text, flags=re.IGNORECASE)
+            if match:
+                return f"embedding_dimension_mismatch_{match.group(2)}_to_{match.group(1)}"
+            return "embedding_dimension_mismatch"
+
+        if "connection error" in lowered and "model group" in lowered:
+            return "llm_connection_error"
+
+        if "task not found" in lowered:
+            return "docling_async_task_not_found"
+
+        return "unclassified_failure"
+
+
+    def is_heavy_model_alias(model_name):
+        normalized = str(model_name or "").strip().lower()
+        return normalized in {"heavy", "openai/heavy"} or normalized.endswith("/heavy")
+
+
+    def build_cognify_retry_models(default_model):
+        """Build deterministic model retry order with dedupe and guaranteed safe fallback."""
+        candidates = []
+        for candidate in [
+            COGNIFY_MODEL_PRIMARY,
+            COGNIFY_MODEL_FALLBACK,
+            default_model,
+            "openai/perf",
+            "perf",
+        ]:
+            value = str(candidate or "").strip()
+            if value and value not in candidates:
+                candidates.append(value)
+        return candidates
+
+
+    def heavy_path_available(run_id, filename, model_name):
+        """Simple circuit breaker + health probe for the heavy tier."""
+        global HEAVY_CIRCUIT_OPEN_UNTIL
+
+        if not is_heavy_model_alias(model_name):
+            return True
+
+        now_s = time.time()
+        if now_s < HEAVY_CIRCUIT_OPEN_UNTIL:
+            remaining = round(HEAVY_CIRCUIT_OPEN_UNTIL - now_s, 1)
+            log_event(
+                logging.WARNING,
+                "cognify.heavy.circuit_open",
+                filename=filename,
+                run_id=run_id,
+                model=model_name,
+                cooldown_remaining_s=remaining,
+            )
+            return False
+
+        try:
+            response = requests.get(HEAVY_HEALTH_URL, timeout=HEAVY_HEALTH_TIMEOUT_S)
+            if response.status_code < 400:
+                return True
+
+            HEAVY_CIRCUIT_OPEN_UNTIL = now_s + HEAVY_CIRCUIT_OPEN_S
+            log_event(
+                logging.WARNING,
+                "cognify.heavy.health_unhealthy",
+                filename=filename,
+                run_id=run_id,
+                model=model_name,
+                status_code=response.status_code,
+                circuit_open_s=HEAVY_CIRCUIT_OPEN_S,
+            )
+            return False
+        except Exception as health_error:
+            HEAVY_CIRCUIT_OPEN_UNTIL = now_s + HEAVY_CIRCUIT_OPEN_S
+            log_event(
+                logging.WARNING,
+                "cognify.heavy.health_failed",
+                filename=filename,
+                run_id=run_id,
+                model=model_name,
+                circuit_open_s=HEAVY_CIRCUIT_OPEN_S,
+                error=compact_error(health_error),
+                error_class=health_error.__class__.__name__,
+            )
+            return False
+
+
+    def cognify_backoff_seconds(attempt):
+        base = min(COGNIFY_RETRY_MAX_BACKOFF_S, COGNIFY_RETRY_BASE_BACKOFF_S * (2 ** max(0, attempt - 1)))
+        jitter = random.uniform(0.0, min(1.0, base / 2.0))
+        return round(base + jitter, 2)
+
+
+    def _lock_path(filename: str) -> Path:
+        return STATUS_DIR / f"{filename}.lock"
+
+
+    def acquire_file_lock(filename: str, run_id: str):
+        """Acquire a per-file lock to prevent duplicate concurrent processing."""
+        STATUS_DIR.mkdir(parents=True, exist_ok=True)
+        lock_file = _lock_path(filename)
+        now_s = time.time()
+
+        if lock_file.exists():
+            try:
+                with open(lock_file, 'r') as handle:
+                    lock_payload = json.load(handle)
+            except Exception:
+                lock_payload = {"run_id": "unknown"}
+
+            age_s = max(0.0, now_s - lock_file.stat().st_mtime)
+            if age_s <= FILE_LOCK_STALE_SECONDS:
+                log_event(
+                    logging.INFO,
+                    "job.lock.already_active",
+                    filename=filename,
+                    run_id=run_id,
+                    active_run_id=lock_payload.get("run_id"),
+                    lock_age_s=round(age_s, 1),
+                )
+                return False
+
+            lock_file.unlink(missing_ok=True)
+            log_event(
+                logging.WARNING,
+                "job.lock.reclaimed_stale",
+                filename=filename,
+                run_id=run_id,
+                previous_run_id=lock_payload.get("run_id"),
+                stale_age_s=round(age_s, 1),
+            )
+
+        payload = {
+            "filename": filename,
+            "run_id": run_id,
+            "created_at": datetime.now().isoformat(),
+            "pid": os.getpid(),
+        }
+        tmp_lock_file = lock_file.with_suffix(".lock.tmp")
+        with open(tmp_lock_file, 'w') as handle:
+            json.dump(payload, handle)
+        os.replace(tmp_lock_file, lock_file)
+        return True
+
+
+    def release_file_lock(filename: str, run_id: str):
+        """Release per-file lock if it belongs to this run."""
+        lock_file = _lock_path(filename)
+        if not lock_file.exists():
+            return
+
+        try:
+            with open(lock_file, 'r') as handle:
+                lock_payload = json.load(handle)
+            owner_run_id = lock_payload.get("run_id")
+            if owner_run_id and owner_run_id != run_id:
+                log_event(
+                    logging.WARNING,
+                    "job.lock.release_skipped",
+                    filename=filename,
+                    run_id=run_id,
+                    owner_run_id=owner_run_id,
+                )
+                return
+        except Exception:
+            pass
+
+        lock_file.unlink(missing_ok=True)
+
+
+    def verify_embedding_contract(filename: str, run_id: str):
+        """Fail fast when embedding backend dimensions drift from configured contract."""
+        probe_url = f"{EMBEDDING_ENDPOINT}/embeddings"
+        payload = {
+            "model": EMBEDDING_MODEL,
+            "input": ["fluxibri-embedding-contract-probe"],
+        }
+        try:
+            response = requests.post(
+                probe_url,
+                json=payload,
+                timeout=EMBEDDING_PREFLIGHT_TIMEOUT_S,
+            )
+            response.raise_for_status()
+            body = response.json()
+            entries = body.get("data") or []
+            first_embedding = entries[0].get("embedding") if entries else None
+            actual_dimensions = len(first_embedding) if isinstance(first_embedding, list) else None
+            if actual_dimensions is None:
+                raise ValueError("embedding response missing data[0].embedding")
+
+            log_event(
+                logging.INFO,
+                "embedding.preflight.checked",
+                filename=filename,
+                run_id=run_id,
+                endpoint=EMBEDDING_ENDPOINT,
+                embedding_model=EMBEDDING_MODEL,
+                expected_dimensions=EMBEDDING_DIMENSIONS_EXPECTED,
+                actual_dimensions=actual_dimensions,
+            )
+
+            if actual_dimensions != EMBEDDING_DIMENSIONS_EXPECTED:
+                raise ValueError(
+                    "Embedding dimension contract violation: "
+                    f"expected {EMBEDDING_DIMENSIONS_EXPECTED}, got {actual_dimensions}. "
+                    "Check EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, and existing LanceDB schema. "
+                    "A schema rebuild or dataset reset may be required after dimension changes."
+                )
+        except Exception as error:
+            write_status(
+                filename,
+                "processing",
+                percentage=8,
+                details={
+                    "stage": "init",
+                    "substage": "embedding_contract_failed",
+                    "run_id": run_id,
+                    "failure_code": detect_failure_code(error),
+                },
+                log_entry="Embedding-Contract-Pruefung fehlgeschlagen.",
+            )
+            raise
     
     
     def resolve_owner(filename: str) -> str:
@@ -232,7 +587,7 @@ data:
         """Checks if a cancellation request exists for the file."""
         cancel_file = STATUS_DIR / f"{filename}.cancel"
         if cancel_file.exists():
-            logger.info(f"🛑 Cancellation signal detected for {filename}")
+            log_event(logging.INFO, "job.cancel.detected", filename=filename)
             return True
         return False
     
@@ -266,58 +621,389 @@ data:
             "docling_worker_rss_mb": rss_mb,
             "docling_worker_state": process_state,
         }
-    
-    
-    def _docling_convert_worker(file_path, docling_url, result_queue):
-        """Runs Docling conversion in a child process so cancellation can terminate the request wait."""
+
+
+    def _docling_healthcheck():
+        """Best-effort health check for the Docling service."""
+        try:
+            response = requests.get(
+                f"{DOCLING_URL}/health",
+                timeout=DOCLING_HEALTHCHECK_TIMEOUT_S,
+            )
+            if response.status_code == 200:
+                return True, None
+            return False, f"Docling health returned HTTP {response.status_code}"
+        except requests.RequestException as error:
+            return False, str(error)
+
+
+    def _wait_for_docling_ready_sync(max_wait_s):
+        """Wait until Docling health endpoint responds successfully."""
         started = time.time()
         last_error = None
 
+        while time.time() - started < max_wait_s:
+            healthy, last_error = _docling_healthcheck()
+            if healthy:
+                return True, round(time.time() - started, 1), None
+            time.sleep(DOCLING_HEALTHCHECK_INTERVAL_S)
+
+        return False, round(time.time() - started, 1), last_error
+
+
+    def wait_for_docling_ready(filename, file_size_bytes=0, heartbeat_callback=None):
+        """Block until Docling is healthy so watcher-side retries survive restarts."""
+        started = time.time()
+        last_error = None
+        last_heartbeat = 0.0
+        last_log_entry = 0.0
+        unavailable_logged = False
+
+        while True:
+            if is_cancelled_sync(filename):
+                raise CancelledByUserError("Abgebrochen durch Benutzer")
+
+            healthy, last_error = _docling_healthcheck()
+            if healthy:
+                waited_s = round(time.time() - started, 1)
+                if unavailable_logged:
+                    log_event(
+                        logging.INFO,
+                        "docling.ready.confirmed",
+                        filename=filename,
+                        waited_s=waited_s,
+                    )
+                return waited_s
+
+            if not unavailable_logged:
+                unavailable_logged = True
+                log_event(
+                    logging.WARNING,
+                    "docling.unavailable.detected",
+                    filename=filename,
+                    error=last_error,
+                )
+
+            elapsed = time.time() - started
+            if elapsed >= DOCLING_READY_TIMEOUT_S:
+                raise Exception(f"Docling unavailable after {DOCLING_READY_TIMEOUT_S}s: {last_error}")
+
+            now = time.time()
+            if heartbeat_callback and (now - last_heartbeat) >= DOCLING_HEARTBEAT_INTERVAL:
+                details = {
+                    "stage": "parsing",
+                    "substage": "docling_waiting_ready",
+                    "docling_ready_wait_s": round(elapsed, 1),
+                    "docling_health_error": last_error,
+                    "source_file_bytes": file_size_bytes,
+                }
+                log_entry = None
+                if (now - last_log_entry) >= 30:
+                    log_entry = f"Warte auf Docling-Recovery seit {int(elapsed)}s..."
+                    last_log_entry = now
+                heartbeat_callback(min(15, 5 + int(elapsed / 10)), details, log_entry)
+                last_heartbeat = now
+
+            time.sleep(DOCLING_HEALTHCHECK_INTERVAL_S)
+    
+    
+    def _build_docling_options(page_range=None):
+        """Build conservative conversion options to reduce memory pressure and improve determinism."""
+        options = {
+            "include_images": False,
+            "do_picture_description": False,
+            "do_chart_extraction": False,
+            "do_picture_classification": False,
+            "do_code_enrichment": False,
+            "do_formula_enrichment": False,
+        }
+        if DOCLING_CONVERT_DOCUMENT_TIMEOUT_S > 0:
+            options["document_timeout"] = DOCLING_CONVERT_DOCUMENT_TIMEOUT_S
+        if page_range:
+            options["page_range"] = page_range
+        return options
+
+
+    def _extract_docling_text(result_payload):
+        """Extract the best available text field from a Docling response."""
+        text_content = result_payload.get("content") or result_payload.get("text") or ""
+        if not text_content and "document" in result_payload:
+            document = result_payload.get("document")
+            if isinstance(document, dict):
+                text_content = document.get("md_content") or document.get("text_content") or document.get("markdown") or ""
+            elif document:
+                text_content = str(document)
+        return text_content or ""
+
+
+    def _extract_docling_page_count(result_payload):
+        """Return the number of pages represented in a Docling response if available."""
+        pages_raw = result_payload.get("pages")
+        if isinstance(pages_raw, list):
+            return len(pages_raw)
+        page_count = result_payload.get("page_count")
+        if isinstance(page_count, int) and page_count > 0:
+            return page_count
+        return None
+
+
+    def _should_use_incremental_pdf(file_path: Path, file_size_bytes: int) -> bool:
+        """Enable page-window parsing for large PDFs to lower peak Docling memory pressure."""
+        if file_path.suffix.lower() != ".pdf":
+            return False
+        if DOCLING_INCREMENTAL_PAGE_WINDOW <= 0:
+            return False
+        if DOCLING_INCREMENTAL_MIN_FILE_BYTES <= 0:
+            return True
+        return file_size_bytes >= DOCLING_INCREMENTAL_MIN_FILE_BYTES
+
+
+    def _safe_queue_put(result_queue, payload):
+        """Best-effort put to avoid blocking worker on progress updates."""
+        try:
+            result_queue.put(payload, timeout=0.2)
+        except Full:
+            pass
+
+
+    def _docling_convert_worker_sync(file_path, docling_url, options):
+        with open(file_path, "rb") as source_file:
+            response = requests.post(
+                f"{docling_url}/v1/convert/file",
+                files={"files": source_file},
+                data={"options": json.dumps(options)},
+                timeout=DOCLING_REQUEST_TIMEOUT_S,
+            )
+
+        if response.status_code != 200:
+            raise Exception(f"Docling failed (HTTP {response.status_code}): {response.text}")
+        return response.json()
+
+
+    def _docling_fetch_async_result(docling_url, task_id):
+        """Fetch async conversion result with retries for eventual-consistency backends."""
+        last_error = None
+        for attempt in range(1, DOCLING_ASYNC_RESULT_RETRIES + 1):
+            try:
+                result = requests.get(
+                    f"{docling_url}/v1/result/{task_id}",
+                    timeout=DOCLING_REQUEST_TIMEOUT_S,
+                )
+                if result.status_code == 200:
+                    if attempt > 1:
+                        log_event(
+                            logging.INFO,
+                            "docling.async.result.retry_succeeded",
+                            task_id=task_id,
+                            attempt=attempt,
+                        )
+                    return result.json()
+                last_error = f"Docling result failed (HTTP {result.status_code}): {result.text}"
+            except requests.RequestException as error:
+                last_error = f"Docling result request error: {error}"
+
+            if attempt < DOCLING_ASYNC_RESULT_RETRIES:
+                sleep_s = DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S * attempt
+                log_event(
+                    logging.WARNING,
+                    "docling.async.result.retry_scheduled",
+                    task_id=task_id,
+                    attempt=attempt,
+                    max_attempts=DOCLING_ASYNC_RESULT_RETRIES,
+                    sleep_s=sleep_s,
+                    error=last_error,
+                )
+                time.sleep(sleep_s)
+
+        raise Exception(last_error or f"Docling result retrieval failed (task_id={task_id})")
+
+
+    def _docling_convert_worker_async(file_path, docling_url, options, result_queue):
+        with open(file_path, "rb") as source_file:
+            submit = requests.post(
+                f"{docling_url}/v1/convert/file/async",
+                files={"files": source_file},
+                data={"options": json.dumps(options)},
+                timeout=max(60, min(DOCLING_REQUEST_TIMEOUT_S, 180)),
+            )
+
+        if submit.status_code != 200:
+            raise Exception(f"Docling async submit failed (HTTP {submit.status_code}): {submit.text}")
+
+        task = submit.json()
+        task_id = task.get("task_id")
+        if not task_id:
+            raise Exception(f"Docling async submit returned no task_id: {task}")
+
+        log_event(
+            logging.INFO,
+            "docling.async.task_submitted",
+            task_id=task_id,
+            task_status=task.get("task_status"),
+            task_position=task.get("task_position"),
+            docling_mode=DOCLING_MODE,
+        )
+
+        _safe_queue_put(result_queue, {
+            "kind": "progress",
+            "task_id": task_id,
+            "task_status": task.get("task_status"),
+            "task_position": task.get("task_position"),
+            "task_meta": task.get("task_meta"),
+            "poll_count": 0,
+        })
+
+        status_timeout = DOCLING_ASYNC_STATUS_TIMEOUT_S
+        poll_started = time.time()
+        poll_count = 0
+        last_status_payload = None
+        while True:
+            if (time.time() - poll_started) > status_timeout:
+                # One final status check before failing helps with race windows where completion is delayed.
+                try:
+                    final_poll = requests.get(
+                        f"{docling_url}/v1/status/poll/{task_id}",
+                        timeout=DOCLING_HEALTHCHECK_TIMEOUT_S,
+                    )
+                    if final_poll.status_code == 200:
+                        final_status_payload = final_poll.json()
+                        final_status = (final_status_payload.get("task_status") or "").strip().lower()
+                        if final_status in {"success", "partial_success", "done", "completed"}:
+                            log_event(
+                                logging.WARNING,
+                                "docling.async.poll.timeout_but_completed",
+                                task_id=task_id,
+                                poll_timeout_s=status_timeout,
+                                final_task_status=final_status_payload.get("task_status"),
+                            )
+                            return _docling_fetch_async_result(docling_url, task_id)
+                except Exception:
+                    pass
+
+                last_status = (last_status_payload or {}).get("task_status")
+                raise Exception(
+                    f"Docling async polling timeout after {status_timeout}s (task_id={task_id}, last_status={last_status})"
+                )
+
+            poll = requests.get(
+                f"{docling_url}/v1/status/poll/{task_id}",
+                timeout=DOCLING_HEALTHCHECK_TIMEOUT_S,
+            )
+            if poll.status_code != 200:
+                raise Exception(f"Docling status poll failed (HTTP {poll.status_code}): {poll.text}")
+
+            status_payload = poll.json()
+            last_status_payload = status_payload
+            task_status = (status_payload.get("task_status") or "").strip().lower()
+            poll_count += 1
+            _safe_queue_put(result_queue, {
+                "kind": "progress",
+                "task_id": task_id,
+                "task_status": status_payload.get("task_status"),
+                "task_position": status_payload.get("task_position"),
+                "task_meta": status_payload.get("task_meta"),
+                "error_message": status_payload.get("error_message"),
+                "poll_count": poll_count,
+                "worker_elapsed_s": round(time.time() - poll_started, 1),
+            })
+
+            if task_status in {"success", "partial_success", "done", "completed"}:
+                return _docling_fetch_async_result(docling_url, task_id)
+
+            if task_status in {"failure", "failed", "error"}:
+                raise Exception(status_payload.get("error_message") or f"Docling task failed ({task_status})")
+
+            time.sleep(DOCLING_ASYNC_POLL_INTERVAL_S)
+
+
+    def _docling_convert_worker(file_path, docling_url, result_queue, options=None):
+        """Runs Docling conversion in a child process so cancellation can terminate the request wait."""
+        started = time.time()
+        last_error = None
+        options = options or _build_docling_options()
+
         for attempt in range(1, DOCLING_RETRY_ATTEMPTS + 1):
             try:
-                with open(file_path, "rb") as source_file:
-                    response = requests.post(
-                        f"{docling_url}/v1/convert/file",
-                        files={"files": source_file},
-                        timeout=DOCLING_REQUEST_TIMEOUT_S,
-                    )
+                if DOCLING_MODE == "sync":
+                    result_payload = _docling_convert_worker_sync(file_path, docling_url, options)
+                else:
+                    result_payload = _docling_convert_worker_async(file_path, docling_url, options, result_queue)
 
                 duration = time.time() - started
-                if response.status_code == 200:
-                    result_queue.put({
-                        "ok": True,
-                        "result": response.json(),
-                        "duration": duration,
-                    })
-                    return
-
-                # Retry only on transient server-side failures; fail fast on client-side 4xx.
-                last_error = f"Docling failed (HTTP {response.status_code}): {response.text}"
-                if response.status_code < 500 or attempt == DOCLING_RETRY_ATTEMPTS:
-                    break
+                _safe_queue_put(result_queue, {
+                    "kind": "result",
+                    "ok": True,
+                    "result": result_payload,
+                    "duration": duration,
+                })
+                return
 
             except requests.RequestException as error:
                 last_error = f"Docling request error: {error}"
-                if attempt == DOCLING_RETRY_ATTEMPTS:
-                    break
+            except Exception as error:
+                if DOCLING_MODE == "async" and "Task not found" in str(error):
+                    try:
+                        log_event(
+                            logging.WARNING,
+                            "docling.async.task_missing.fallback_sync",
+                            attempt=attempt,
+                            error=str(error),
+                        )
+                        result_payload = _docling_convert_worker_sync(file_path, docling_url, options)
+                        duration = time.time() - started
+                        _safe_queue_put(result_queue, {
+                            "kind": "result",
+                            "ok": True,
+                            "result": result_payload,
+                            "duration": duration,
+                        })
+                        return
+                    except Exception as fallback_error:
+                        last_error = f"{error}; sync fallback failed: {fallback_error}"
+                else:
+                    last_error = str(error)
+
+            if attempt == DOCLING_RETRY_ATTEMPTS:
+                break
 
             sleep_s = DOCLING_RETRY_BACKOFF_S * attempt
-            logger.warning("Docling transient failure (attempt %s/%s), retry in %ss", attempt, DOCLING_RETRY_ATTEMPTS, sleep_s)
+            ready, waited_s, health_error = _wait_for_docling_ready_sync(min(DOCLING_READY_TIMEOUT_S, sleep_s + 30))
+            log_event(
+                logging.WARNING,
+                "docling.retry.scheduled",
+                attempt=attempt,
+                max_attempts=DOCLING_RETRY_ATTEMPTS,
+                sleep_s=sleep_s,
+                last_error=last_error,
+                docling_ready=ready,
+                docling_ready_wait_s=waited_s,
+                docling_health_error=health_error,
+                docling_mode=DOCLING_MODE,
+            )
+            if not ready:
+                last_error = f"{last_error}; Docling health wait failed: {health_error}"
             time.sleep(sleep_s)
 
-        result_queue.put({
+        _safe_queue_put(result_queue, {
+            "kind": "result",
             "ok": False,
             "error": last_error or "Docling conversion failed",
             "duration": time.time() - started,
         })
     
     
-    def parse_with_docling_interruptible(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None):
+    def parse_with_docling_interruptible(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None, docling_options=None):
         """Parses with Docling but allows immediate cancellation and emits wait heartbeats."""
-        result_queue = mp.Queue(maxsize=1)
+        wait_for_docling_ready(
+            filename,
+            file_size_bytes=file_size_bytes,
+            heartbeat_callback=heartbeat_callback,
+        )
+
+        result_queue = mp.Queue(maxsize=32)
         process = mp.Process(
             target=_docling_convert_worker,
-            args=(str(file_path), DOCLING_URL, result_queue),
+            args=(str(file_path), DOCLING_URL, result_queue, docling_options),
             daemon=True,
         )
         process.start()
@@ -325,6 +1011,8 @@ data:
         wait_started = time.time()
         last_heartbeat = 0.0
         last_log_entry = 0.0
+        last_async_signature = None
+        last_async_log_entry = 0.0
     
         while True:
             if is_cancelled_sync(filename):
@@ -334,6 +1022,77 @@ data:
     
             try:
                 payload = result_queue.get(timeout=0.5)
+                if payload.get("kind") == "progress":
+                    if heartbeat_callback:
+                        elapsed = time.time() - wait_started
+                        task_meta = payload.get("task_meta") or {}
+                        task_status = payload.get("task_status")
+                        task_position = payload.get("task_position")
+                        poll_count = payload.get("poll_count")
+                        error_message = payload.get("error_message")
+                        num_docs = task_meta.get("num_docs")
+                        num_processed = task_meta.get("num_processed")
+                        progress = min(35, 10 + int(elapsed / 8))
+                        if isinstance(num_docs, int) and num_docs > 0 and isinstance(num_processed, int):
+                            progress = min(35, 10 + int((num_processed / num_docs) * 25))
+
+                        heartbeat_details = {
+                            "stage": "parsing",
+                            "substage": "docling_async_polling",
+                            "parsing_elapsed_s": round(elapsed, 1),
+                            "docling_task_id": payload.get("task_id"),
+                            "docling_task_status": task_status,
+                            "docling_task_position": task_position,
+                            "docling_task_meta": task_meta,
+                            "docling_task_poll_count": poll_count,
+                            "docling_task_error": error_message,
+                            "docling_worker_elapsed_s": payload.get("worker_elapsed_s"),
+                            "source_file_bytes": file_size_bytes,
+                        }
+
+                        now = time.time()
+                        async_signature = json.dumps({
+                            "task_status": task_status,
+                            "task_position": task_position,
+                            "task_meta": task_meta,
+                            "error_message": error_message,
+                        }, sort_keys=True, default=str)
+                        log_entry = None
+                        if async_signature != last_async_signature or (now - last_async_log_entry) >= 30:
+                            docs_summary = None
+                            if isinstance(num_docs, int):
+                                docs_summary = f"{num_processed or 0}/{num_docs}"
+                            pieces = [
+                                f"Docling async status={task_status or 'unknown'}",
+                                f"poll={poll_count or 0}",
+                            ]
+                            if docs_summary:
+                                pieces.append(f"docs={docs_summary}")
+                            if task_position is not None:
+                                pieces.append(f"queue={task_position}")
+                            if error_message:
+                                pieces.append(f"error={error_message}")
+                            log_entry = " | ".join(pieces)
+                            log_event(
+                                logging.INFO,
+                                "docling.async.poll.progress",
+                                filename=filename,
+                                task_id=payload.get("task_id"),
+                                task_status=task_status,
+                                task_position=task_position,
+                                task_poll_count=poll_count,
+                                num_docs=num_docs,
+                                num_processed=num_processed,
+                                num_succeeded=task_meta.get("num_succeeded"),
+                                num_failed=task_meta.get("num_failed"),
+                                error_message=error_message,
+                                parsing_elapsed_s=round(elapsed, 1),
+                            )
+                            last_async_signature = async_signature
+                            last_async_log_entry = now
+
+                        heartbeat_callback(progress, heartbeat_details, log_entry)
+                    continue
                 break
             except Empty:
                 if not process.is_alive() and result_queue.empty():
@@ -357,7 +1116,16 @@ data:
                     if (now - last_log_entry) >= 30:
                         log_entry = f"Docling verarbeitet Datei seit {int(elapsed)}s..."
                         last_log_entry = now
-    
+                        log_event(
+                            logging.INFO,
+                            "docling.parse.in_progress",
+                            filename=filename,
+                            parsing_elapsed_s=round(elapsed, 1),
+                            docling_worker_alive=heartbeat_details.get("docling_worker_alive"),
+                            docling_worker_rss_mb=heartbeat_details.get("docling_worker_rss_mb"),
+                            docling_mode=DOCLING_MODE,
+                        )
+
                     heartbeat_callback(progress, heartbeat_details, log_entry)
                     last_heartbeat = now
     
@@ -367,8 +1135,140 @@ data:
             raise Exception(payload.get("error", "Docling conversion failed"))
     
         return payload.get("result", {}), payload.get("duration", 0)
-    
-    def write_status(filename, status, percentage=0, error=None, details=None, log_entry=None, snippet=None):
+
+
+    def parse_with_docling_incremental(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None):
+        """Parse large PDFs in Docling page windows to reduce peak parser pressure."""
+        combined_fragments = []
+        total_duration = 0.0
+        current_page = 1
+        processed_pages = 0
+        known_total_pages = None
+        window_index = 0
+
+        while window_index < DOCLING_INCREMENTAL_MAX_WINDOWS:
+            if is_cancelled_sync(filename):
+                raise CancelledByUserError("Abgebrochen durch Benutzer")
+
+            window_index += 1
+            window_start = current_page
+            window_end = current_page + DOCLING_INCREMENTAL_PAGE_WINDOW - 1
+            window_details = {
+                "stage": "parsing",
+                "substage": "docling_incremental_window_start",
+                "docling_incremental": True,
+                "docling_page_window_start": window_start,
+                "docling_page_window_end": window_end,
+                "docling_page_window_index": window_index,
+                "docling_page_window_size": DOCLING_INCREMENTAL_PAGE_WINDOW,
+                "docling_incremental_processed_pages": processed_pages,
+                "docling_incremental_detected_pages": known_total_pages,
+                "source_file_bytes": file_size_bytes,
+            }
+            log_event(
+                logging.INFO,
+                "docling.incremental.window.started",
+                filename=filename,
+                window_index=window_index,
+                window_start=window_start,
+                window_end=window_end,
+                detected_total_pages=known_total_pages,
+            )
+            if heartbeat_callback:
+                heartbeat_callback(
+                    min(35, 10 + window_index),
+                    window_details,
+                    f"Docling Seitenfenster {window_start}-{window_end} gestartet...",
+                )
+
+            def on_window_heartbeat(progress, details, log_entry=None):
+                if not heartbeat_callback:
+                    return
+                merged_details = dict(details or {})
+                merged_details.update({
+                    "docling_incremental": True,
+                    "docling_page_window_start": window_start,
+                    "docling_page_window_end": window_end,
+                    "docling_page_window_index": window_index,
+                    "docling_page_window_size": DOCLING_INCREMENTAL_PAGE_WINDOW,
+                    "docling_incremental_processed_pages": processed_pages,
+                    "docling_incremental_detected_pages": known_total_pages,
+                })
+                mapped_progress = progress
+                if isinstance(known_total_pages, int) and known_total_pages > 0:
+                    parsed_in_window = max(0.0, (progress - 10) / 25.0)
+                    simulated_pages = processed_pages + int(round(parsed_in_window * DOCLING_INCREMENTAL_PAGE_WINDOW))
+                    mapped_progress = min(39, 10 + int((min(known_total_pages, simulated_pages) / known_total_pages) * 25))
+                heartbeat_callback(mapped_progress, merged_details, log_entry)
+
+            result, window_duration = parse_with_docling_interruptible(
+                file_path,
+                filename,
+                file_size_bytes=file_size_bytes,
+                heartbeat_callback=on_window_heartbeat,
+                docling_options=_build_docling_options(page_range=[window_start, window_end]),
+            )
+            total_duration += window_duration
+
+            window_text = _extract_docling_text(result).strip()
+            if window_text:
+                combined_fragments.append(window_text)
+
+            window_page_count = _extract_docling_page_count(result)
+            raw_page_count = result.get("page_count")
+            if isinstance(raw_page_count, int) and raw_page_count > 0 and (
+                not isinstance(window_page_count, int) or raw_page_count > window_page_count
+            ):
+                known_total_pages = raw_page_count
+
+            if isinstance(window_page_count, int) and window_page_count > 0:
+                processed_pages += window_page_count
+            elif window_text:
+                processed_pages = max(processed_pages, window_end)
+
+            log_event(
+                logging.INFO,
+                "docling.incremental.window.completed",
+                filename=filename,
+                window_index=window_index,
+                window_start=window_start,
+                window_end=window_end,
+                extracted_chars=len(window_text),
+                window_page_count=window_page_count,
+                total_processed_pages=processed_pages,
+                detected_total_pages=known_total_pages,
+                window_duration_s=round(window_duration, 2),
+            )
+
+            reached_end = False
+            if isinstance(known_total_pages, int) and known_total_pages > 0 and window_end >= known_total_pages:
+                reached_end = True
+            elif isinstance(window_page_count, int):
+                reached_end = window_page_count < DOCLING_INCREMENTAL_PAGE_WINDOW
+            elif not window_text:
+                reached_end = True
+            else:
+                # Without page metadata we stop conservatively after the first successful window.
+                reached_end = True
+
+            if reached_end:
+                break
+
+            current_page += DOCLING_INCREMENTAL_PAGE_WINDOW
+
+        else:
+            raise Exception(
+                f"Docling incremental parse exceeded {DOCLING_INCREMENTAL_MAX_WINDOWS} windows without reaching document end"
+            )
+
+        return {
+            "content": "\n\n".join(fragment for fragment in combined_fragments if fragment),
+            "page_count": known_total_pages or processed_pages,
+            "incremental": True,
+            "docling_window_count": window_index,
+        }, total_duration
+
+    def write_status(filename, status, percentage=0, error=None, details=None, log_entry=None, snippet=None, reset_details=False, reset_history=False):
         """Writes status JSON for the Ingest Status API/Plugin."""
         try:
             STATUS_DIR.mkdir(parents=True, exist_ok=True)
@@ -380,7 +1280,8 @@ data:
                 try:
                     with open(status_file, 'r') as f:
                         existing_data = json.load(f)
-                except: pass
+                except Exception:
+                    existing_data = {}
             
             # Extract display name (original filename) if not already set
             # Open WebUI pattern: UUID_original.pdf
@@ -396,10 +1297,11 @@ data:
                 "display_name": display_name,
                 "status": status,
                 "percentage": percentage,
+                "pct": percentage,
                 "error": error,
                 "updated_at": datetime.now().isoformat(),
-                "details": existing_data.get("details", {}),
-                "history": existing_data.get("history", [])
+                "details": {} if reset_details else existing_data.get("details", {}),
+                "history": [] if reset_history else existing_data.get("history", [])
             }
             
             if details:
@@ -413,11 +1315,24 @@ data:
                 })
                 # Keep only last 20 entries
                 data["history"] = data["history"][-20:]
+
+            # Keep a top-level substage alias for fast external polling scripts.
+            details_dict = data.get("details") if isinstance(data.get("details"), dict) else {}
+            data["substage"] = details_dict.get("substage")
     
-            with open(status_file, 'w') as f:
+            tmp_status_file = status_file.with_suffix(".status.json.tmp")
+            with open(tmp_status_file, 'w') as f:
                 json.dump(data, f, indent=2)
+            os.replace(tmp_status_file, status_file)
         except Exception as e:
-            logger.error(f"Failed to write status for {filename}: {e}")
+            log_event(
+                logging.ERROR,
+                "status.write.failed",
+                filename=filename,
+                status=status,
+                error=compact_error(e),
+                error_class=e.__class__.__name__,
+            )
     
     def remove_cancel_signal(filename):
         """Cleanup the cancel sentinel file."""
@@ -464,44 +1379,90 @@ data:
     
     async def process_file(file_path: Path):
         filename = file_path.name
+        run_id = str(uuid.uuid4())
+        if not acquire_file_lock(filename, run_id):
+            return
+
         owner = resolve_owner(filename)
         user_dataset = dataset_for_user(owner)
         start_time = time.time()
-        logger.info(f"Starting pipeline for: {filename} (owner={owner}, dataset={user_dataset})")
-        write_status(filename, "processing", percentage=5, details={"stage": "init", "owner": owner, "dataset": user_dataset})
+        log_event(logging.INFO, "pipeline.started", filename=filename, owner=owner, dataset=user_dataset, run_id=run_id)
+        write_status(
+            filename,
+            "processing",
+            percentage=5,
+            details={"stage": "init", "owner": owner, "dataset": user_dataset, "run_id": run_id},
+            log_entry="Pipeline gestartet.",
+            reset_details=True,
+        )
     
         text_content = ""
         try:
             if is_cancelled_sync(filename):
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
+
+            verify_embedding_contract(filename, run_id)
+            write_status(
+                filename,
+                "processing",
+                percentage=10,
+                details={
+                    "stage": "init",
+                    "substage": "embedding_contract_ok",
+                    "run_id": run_id,
+                    "embedding_dimensions": EMBEDDING_DIMENSIONS_EXPECTED,
+                },
+                log_entry="Embedding-Contract geprueft.",
+            )
     
             # 1. Parsing Stage
             if file_path.suffix.lower() in {'.pdf', '.docx'}:
                 file_size_bytes = file_path.stat().st_size
+                if DOCLING_MAX_FILE_BYTES > 0 and file_size_bytes > DOCLING_MAX_FILE_BYTES:
+                    raise Exception(
+                        f"Datei zu gross fuer sicheren Parse-Pfad ({file_size_bytes} Bytes > {DOCLING_MAX_FILE_BYTES} Bytes)."
+                    )
+                use_incremental_docling = _should_use_incremental_pdf(file_path, file_size_bytes)
                 write_status(
                     filename,
                     "processing",
                     percentage=10,
                     details={
                         "stage": "parsing",
-                        "substage": "docling_request_started",
+                        "substage": "docling_incremental_preparing" if use_incremental_docling else "docling_request_started",
+                        "docling_incremental": use_incremental_docling,
                         "source_file_bytes": file_size_bytes,
                     },
-                    log_entry="Layout-Analyse gestartet (Docling)...",
+                    log_entry="Layout-Analyse gestartet (Docling, inkrementell)..." if use_incremental_docling else "Layout-Analyse gestartet (Docling)...",
                 )
     
                 def on_docling_heartbeat(progress, details, log_entry=None):
                     write_status(filename, "processing", percentage=progress, details=details, log_entry=log_entry)
     
-                result, p_dur = parse_with_docling_interruptible(
-                    file_path,
-                    filename,
-                    file_size_bytes=file_size_bytes,
-                    heartbeat_callback=on_docling_heartbeat,
-                )
+                if use_incremental_docling:
+                    log_event(
+                        logging.INFO,
+                        "docling.incremental.enabled",
+                        filename=filename,
+                        file_size_bytes=file_size_bytes,
+                        page_window=DOCLING_INCREMENTAL_PAGE_WINDOW,
+                        min_file_bytes=DOCLING_INCREMENTAL_MIN_FILE_BYTES,
+                    )
+                    result, p_dur = parse_with_docling_incremental(
+                        file_path,
+                        filename,
+                        file_size_bytes=file_size_bytes,
+                        heartbeat_callback=on_docling_heartbeat,
+                    )
+                else:
+                    result, p_dur = parse_with_docling_interruptible(
+                        file_path,
+                        filename,
+                        file_size_bytes=file_size_bytes,
+                        heartbeat_callback=on_docling_heartbeat,
+                    )
                 if result:
-                    pages_raw = result.get("pages")
-                    page_count = len(pages_raw) if isinstance(pages_raw, list) else result.get("page_count")
+                    page_count = _extract_docling_page_count(result)
                     write_status(
                         filename,
                         "processing",
@@ -511,14 +1472,23 @@ data:
                             "substage": "docling_response_received",
                             "parse_duration_s": round(p_dur, 2),
                             "detected_pages": page_count,
+                            "docling_incremental": bool(result.get("incremental")),
+                            "docling_window_count": result.get("docling_window_count"),
                         },
                         log_entry=f"Dokumenten-Struktur erfolgreich extrahiert ({p_dur:.1f}s).",
                     )
-                    text_content = result.get("content") or result.get("text") or ""
-                    if not text_content and "document" in result:
-                        doc = result["document"]
-                        text_content = doc.get("md_content") or doc.get("text_content") or doc.get("markdown") or str(doc)
-                    logger.info(f"✅ Parsed {filename} in {p_dur:.2f}s ({len(text_content)} chars)")
+                    text_content = _extract_docling_text(result)
+                    log_event(
+                        logging.INFO,
+                        "docling.parse.succeeded",
+                        filename=filename,
+                        owner=owner,
+                        dataset=user_dataset,
+                        parse_duration_s=round(p_dur, 2),
+                        incremental=bool(result.get("incremental")),
+                        docling_window_count=result.get("docling_window_count"),
+                        extracted_chars=len(text_content),
+                    )
     
                     # Content Peek after parsing
                     if text_content:
@@ -526,9 +1496,9 @@ data:
                         snippet = clean_peek[:80] + "..." if len(clean_peek) > 80 else clean_peek
                         write_status(filename, "processing", percentage=45, details={"extracted_chars": len(text_content)}, log_entry="Text analysiert, bereite Vektorisierung vor...", snippet=snippet)
             else:
-                logger.info(f"📄 Reading {filename} as plain text...")
+                log_event(logging.INFO, "text.read.started", filename=filename, owner=owner, dataset=user_dataset)
                 text_content = file_path.read_text(errors='ignore')
-                logger.info(f"✅ Read {len(text_content)} chars")
+                log_event(logging.INFO, "text.read.completed", filename=filename, owner=owner, dataset=user_dataset, extracted_chars=len(text_content))
                 if text_content:
                     clean_peek = " ".join(text_content[:200].split())
                     snippet = clean_peek[:80] + "..." if len(clean_peek) > 80 else clean_peek
@@ -543,7 +1513,7 @@ data:
             write_status(filename, "processing", percentage=50, details={"stage": "ingesting", "chars": len(text_content)})
     
             # 2. Ingestion Stage
-            logger.info(f"🧠 Ingesting to Cognee...")
+            log_event(logging.INFO, "cognee.ingest.started", filename=filename, owner=owner, dataset=user_dataset, extracted_chars=len(text_content))
             write_status(filename, "processing", percentage=55, details={"stage": "ingesting"}, log_entry="Text-Vektorisierung und semantisches Chunking...")
             i_start = time.time()
             try:
@@ -560,23 +1530,35 @@ data:
                     heartbeat_label="Vektorisierung",
                 )
     
-                logger.info(f"🔀 Cognifying dataset {user_dataset} (Graph Building)...")
+                log_event(logging.INFO, "cognee.cognify.started", filename=filename, owner=owner, dataset=user_dataset)
                 write_status(filename, "processing", percentage=75, details={"stage": "cognifying", "substage": "cognify_started"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
     
                 if is_cancelled_sync(filename):
                     raise CancelledByUserError("Abgebrochen durch Benutzer")
     
                 active_model = os.environ.get("LLM_MODEL") or "openai/heavy"
-                retry_models = [active_model]
-                if active_model != "openai/perf":
-                    retry_models.append("openai/perf")
+                retry_models = build_cognify_retry_models(active_model)
 
                 last_cognify_error = None
                 for attempt, retry_model in enumerate(retry_models, start=1):
+                    if not heavy_path_available(run_id, filename, retry_model):
+                        last_cognify_error = Exception(
+                            f"Heavy tier unavailable (circuit open) for model={retry_model}"
+                        )
+                        continue
+
                     os.environ["LLM_MODEL"] = retry_model
                     try:
                         if attempt > 1:
-                            logger.warning("♻️ Retrying cognify with fallback model %s", retry_model)
+                            log_event(
+                                logging.WARNING,
+                                "cognee.cognify.retry",
+                                filename=filename,
+                                owner=owner,
+                                dataset=user_dataset,
+                                attempt=attempt,
+                                model=retry_model,
+                            )
                             write_status(
                                 filename,
                                 "processing",
@@ -596,14 +1578,64 @@ data:
                         last_cognify_error = None
                         break
                     except Exception as retry_error:
+                        failure_code = detect_failure_code(retry_error)
                         last_cognify_error = retry_error
-                        logger.warning("⚠️ Cognify attempt %s with model %s failed: %s", attempt, retry_model, retry_error)
+
+                        if failure_code == "llm_connection_error" and is_heavy_model_alias(retry_model):
+                            global HEAVY_CIRCUIT_OPEN_UNTIL
+                            HEAVY_CIRCUIT_OPEN_UNTIL = max(HEAVY_CIRCUIT_OPEN_UNTIL, time.time() + HEAVY_CIRCUIT_OPEN_S)
+                            log_event(
+                                logging.WARNING,
+                                "cognify.heavy.circuit_opened",
+                                filename=filename,
+                                owner=owner,
+                                dataset=user_dataset,
+                                run_id=run_id,
+                                model=retry_model,
+                                circuit_open_s=HEAVY_CIRCUIT_OPEN_S,
+                            )
+
+                        log_event(
+                            logging.WARNING,
+                            "cognee.cognify.attempt_failed",
+                            filename=filename,
+                            owner=owner,
+                            dataset=user_dataset,
+                            run_id=run_id,
+                            attempt=attempt,
+                            model=retry_model,
+                            failure_code=failure_code,
+                            error=compact_error(retry_error),
+                            error_class=retry_error.__class__.__name__,
+                        )
+
+                        if attempt < len(retry_models):
+                            backoff_s = cognify_backoff_seconds(attempt)
+                            log_event(
+                                logging.INFO,
+                                "cognee.cognify.retry_backoff",
+                                filename=filename,
+                                owner=owner,
+                                dataset=user_dataset,
+                                run_id=run_id,
+                                attempt=attempt,
+                                next_model=retry_models[attempt],
+                                backoff_s=backoff_s,
+                            )
+                            await asyncio.sleep(backoff_s)
 
                 if last_cognify_error is not None:
                     raise last_cognify_error
 
                 i_dur = time.time() - i_start
-                logger.info(f"✨ Ingested to Cognee in {i_dur:.2f}s")
+                log_event(
+                    logging.INFO,
+                    "cognee.ingest.completed",
+                    filename=filename,
+                    owner=owner,
+                    dataset=user_dataset,
+                    ingest_duration_s=round(i_dur, 2),
+                )
                 # Final peek before completion
                 last_peek = " ".join(text_content[-300:].split())
                 final_snippet = "..." + last_peek[-120:] if len(last_peek) > 120 else last_peek
@@ -612,43 +1644,102 @@ data:
             except CancelledByUserError:
                 raise
             except Exception as e_cog:
-                logger.error(f"💥 Cognee SDK Error: {e_cog}")
+                failure_code = detect_failure_code(e_cog)
+                log_event(
+                    logging.ERROR,
+                    "cognee.ingest.failed",
+                    filename=filename,
+                    owner=owner,
+                    dataset=user_dataset,
+                    run_id=run_id,
+                    failure_code=failure_code,
+                    error=compact_error(e_cog),
+                    error_class=e_cog.__class__.__name__,
+                )
                 success = False
-                error_msg = f"Cognee Error: {str(e_cog)}"
+                error_msg = f"Cognee Error: {compact_error(e_cog)}"
     
             remove_cancel_signal(filename)
     
             if success:
                 dur = time.time() - start_time
-                logger.info(f"🏁 {filename} processed in {dur:.2f}s.")
-                write_status(filename, "ingested", percentage=100, details={"total_duration": dur})
+                log_event(
+                    logging.INFO,
+                    "pipeline.completed",
+                    filename=filename,
+                    owner=owner,
+                    dataset=user_dataset,
+                    run_id=run_id,
+                    total_duration_s=round(dur, 2),
+                )
+                write_status(filename, "ingested", percentage=100, details={"total_duration": dur, "run_id": run_id})
                 processed_dir = UPLOAD_DIR / "processed"
                 processed_dir.mkdir(exist_ok=True)
-                if (processed_dir / filename).exists(): (processed_dir / filename).unlink()
-                file_path.rename(processed_dir / filename)
+                processed_target = processed_dir / filename
+                if processed_target.exists():
+                    processed_target.unlink()
+                if file_path.exists():
+                    shutil.copy2(file_path, processed_target)
             else:
                 raise Exception(error_msg)
     
         except CancelledByUserError as e:
             remove_cancel_signal(filename)
             dur = time.time() - start_time
-            logger.info(f"🛑 Processing cancelled for {filename} after {dur:.2f}s")
-            write_status(filename, "failed", error=str(e), details={"total_duration": dur}, log_entry="Vorgang durch Benutzer abgebrochen.")
+            log_event(
+                logging.INFO,
+                "pipeline.cancelled",
+                filename=filename,
+                owner=owner,
+                dataset=user_dataset,
+                run_id=run_id,
+                total_duration_s=round(dur, 2),
+            )
+            write_status(
+                filename,
+                "failed",
+                error=compact_error(e),
+                details={"total_duration": dur, "run_id": run_id, "failure_code": "cancelled_by_user"},
+                log_entry="Vorgang durch Benutzer abgebrochen.",
+            )
             failed_dir = UPLOAD_DIR / "failed"
             failed_dir.mkdir(exist_ok=True)
             if file_path.exists():
-                if (failed_dir / filename).exists():
-                    (failed_dir / filename).unlink()
-                file_path.rename(failed_dir / filename)
+                failed_target = failed_dir / filename
+                if failed_target.exists():
+                    failed_target.unlink()
+                shutil.copy2(file_path, failed_target)
         except Exception as e:
             remove_cancel_signal(filename)
             dur = time.time() - start_time
-            logger.error(f"❌ Error processing {filename} after {dur:.2f}s: {e}")
-            write_status(filename, "failed", error=str(e), details={"total_duration": dur})
+            failure_code = detect_failure_code(e)
+            log_event(
+                logging.ERROR,
+                "pipeline.failed",
+                filename=filename,
+                owner=owner,
+                dataset=user_dataset,
+                run_id=run_id,
+                failure_code=failure_code,
+                total_duration_s=round(dur, 2),
+                error=compact_error(e),
+                error_class=e.__class__.__name__,
+            )
+            write_status(
+                filename,
+                "failed",
+                error=compact_error(e),
+                details={"total_duration": dur, "run_id": run_id, "failure_code": failure_code},
+            )
             failed_dir = UPLOAD_DIR / "failed"
             failed_dir.mkdir(exist_ok=True)
-            if (failed_dir / filename).exists(): (failed_dir / filename).unlink()
-            file_path.rename(failed_dir / filename)
+            failed_target = failed_dir / filename
+            if failed_target.exists():
+                failed_target.unlink()
+            if file_path.exists():
+                shutil.copy2(file_path, failed_target)
+        finally:
+            release_file_lock(filename, run_id)
     
     
     def resume_interrupted_files():
@@ -669,7 +1760,13 @@ data:
                     # Guard against infinite retry loops
                     retry_count = data.get("resume_retry_count", 0)
                     if retry_count >= MAX_RESUME_RETRIES:
-                        logger.warning(f"⛔ Max resume retries ({MAX_RESUME_RETRIES}) exhausted for {filename}, marking failed permanently.")
+                        log_event(
+                            logging.WARNING,
+                            "resume.max_retries_exhausted",
+                            filename=filename,
+                            retry_count=retry_count,
+                            max_resume_retries=MAX_RESUME_RETRIES,
+                        )
                         data["status"] = "failed"
                         data["error"] = f"Max resume retries ({MAX_RESUME_RETRIES}) exhausted; manual intervention required."
                         data["updated_at"] = datetime.now().isoformat()
@@ -686,8 +1783,10 @@ data:
                             file_found = True
                             # Move file back to /uploads if it was archived
                             if search_dir != UPLOAD_DIR:
-                                file_path.rename(UPLOAD_DIR / filename)
-                                logger.info(f"🔄 Restored {filename} from {search_dir.name} for reprocessing")
+                                restored_target = UPLOAD_DIR / filename
+                                if not restored_target.exists():
+                                    shutil.copy2(file_path, restored_target)
+                                log_event(logging.INFO, "resume.file_restored", filename=filename, source_dir=search_dir.name)
     
                             # Reset status to pending for reprocessing, but mark as resumed
                             data["status"] = "pending_resume"
@@ -701,7 +1800,7 @@ data:
                             with open(status_file, 'w') as f:
                                 json.dump(data, f, indent=2)
                             resumed.append(filename)
-                            logger.info(f"✅ Resumed job: {filename}")
+                            log_event(logging.INFO, "resume.job_marked", filename=filename, new_status="pending_resume")
                             break
     
                     if not file_found:
@@ -711,19 +1810,34 @@ data:
                         data["updated_at"] = datetime.now().isoformat()
                         with open(status_file, 'w') as f:
                             json.dump(data, f, indent=2)
-                        logger.warning(f"⚠️ Orphaned job (file not found): {filename}")
+                        log_event(logging.WARNING, "resume.job_orphaned", filename=filename)
     
             except Exception as e:
-                logger.error(f"Error scanning resume candidate {status_file}: {e}")
+                log_event(
+                    logging.ERROR,
+                    "resume.scan_failed",
+                    status_file=str(status_file),
+                    error=str(e),
+                    error_class=e.__class__.__name__,
+                )
     
         if resumed:
-            logger.info(f"🔄 Resumed {len(resumed)} interrupted job(s): {resumed}")
+            log_event(logging.INFO, "resume.jobs_detected", resumed_count=len(resumed), resumed_files=resumed)
         return resumed
     
     
     async def main():
-        logger.info("👀 Fluxibri Ingest Watcher started.")
-        logger.info(f"📁 Watching: {UPLOAD_DIR}")
+        log_event(
+            logging.INFO,
+            "watcher.started",
+            upload_dir=str(UPLOAD_DIR),
+            status_dir=str(STATUS_DIR),
+            poll_interval_s=POLL_INTERVAL,
+            docling_url=DOCLING_URL,
+            docling_timeout_s=DOCLING_REQUEST_TIMEOUT_S,
+            log_format=LOG_FORMAT,
+            log_level=LOG_LEVEL,
+        )
     
         # Ensure directories
         STATUS_DIR.mkdir(parents=True, exist_ok=True)
@@ -731,8 +1845,9 @@ data:
         (UPLOAD_DIR / "failed").mkdir(exist_ok=True)
     
         # Resume any interrupted jobs from previous watcher instance
-        logger.info("🔄 Checking for interrupted jobs from previous watcher instance...")
+        log_event(logging.INFO, "resume.scan_started")
         resumed_files = resume_interrupted_files()
+        log_event(logging.INFO, "resume.scan_completed", resumed_count=len(resumed_files))
     
         while True:
             # Look for new files and resume pending jobs
@@ -761,4 +1876,4 @@ data:
         try:
             asyncio.run(main())
         except KeyboardInterrupt:
-            logger.info("Bye!")
+            log_event(logging.INFO, "watcher.stopped")
