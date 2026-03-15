@@ -36,13 +36,19 @@ DEFAULT_PROMPTS = {
 MODEL_MAP = {
     "eco": "eco",
     "perf": "perf",
-    "heavy": "heavy"
+    "heavy": "perf"
+}
+
+SERVICE_MAP = {
+    "eco": "http://localhost:30080",
+    "perf": "http://localhost:30080",
+    "heavy": "http://localhost:30080"
 }
 
 
 def get_service_url(tier: str) -> str:
     """Get the URL for the specified tier."""
-    return f"{LITELLM_URL}/v1/chat/completions"
+    return f"{SERVICE_MAP.get(tier, SERVICE_MAP['eco'])}/v1/chat/completions"
 
 
 def query_prometheus(query: str) -> Optional[float]:
