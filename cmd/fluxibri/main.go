@@ -2074,6 +2074,7 @@ func RunE() error {
 	rootCmd.AddCommand(commands.NewHardwareCommand(runMonitorTUI))
 	rootCmd.AddCommand(commands.NewDeploymentCommand())
 	rootCmd.AddCommand(commands.NewClusterCommand())
+	rootCmd.AddCommand(commands.NewWebUICommand())
 
 	// doctor: diagnostics and optional auto-fix
 	rootCmd.AddCommand(doctorCmd())

@@ -1,15 +1,17 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.7.0 (Persistent diagnostics + resilient logging)
+ * Version: v1.8.0 (Identity-aware UX + resilient logging)
  */
 
 (function() {
-    const UX_VERSION = 'v1.7.0';
+    const UX_VERSION = 'v1.8.0';
     const INGEST_API_URL = '/api/ingest/status';
     const MODELS_API_URL = '/api/models';
     const TOOLS_API_URL = '/api/v1/tools/';
+    const ME_API_URL = '/api/v1/users/me';
     const COLD_START_HINT_KEY = 'fluxibri_cold_start_hint_v2';
     const EVENT_LOG_KEY = 'fluxibri_ui_event_log_v1';
+    const IDENTITY_CACHE_KEY = 'fluxibri_identity_ctx_v1';
     const EVENT_LOG_MAX = 300;
     const POLL_INTERVAL_MS = 10000;
 
@@ -24,12 +26,98 @@
         syncCount: 0,
         lastErrorByCode: {},
         lastWarningText: '',
+        lastKnownFileId: null,
+        identity: {
+            id: null,
+            name: null,
+            email: null,
+            role: 'user',
+            groups: [],
+            source: 'unknown',
+            lastSync: null,
+        },
+    };
+
+    const FILE_ID_PATTERN = /\/api\/v1\/files\/([0-9a-fA-F-]{36})(?=\/|$)/;
+    const NULL_FILE_PATTERN = /\/api\/v1\/files\/null(?=\/|$)/;
+    const LAST_FILE_ID_STORAGE_KEY = 'fluxibri_last_file_id';
+    const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    const rememberFileIdFromUrl = (url) => {
+        if (!url) return;
+        const match = String(url).match(FILE_ID_PATTERN);
+        if (match && match[1]) {
+            state.lastKnownFileId = match[1];
+            try { localStorage.setItem(LAST_FILE_ID_STORAGE_KEY, match[1]); } catch (_) {}
+        }
+    };
+
+    const rewriteNullFileUrl = (url) => {
+        const raw = String(url || '');
+        if (!NULL_FILE_PATTERN.test(raw)) return raw;
+        if (!state.lastKnownFileId) {
+            reportFault('file.null_request_no_context', 'Detected /api/v1/files/null request without known file id', { url: raw }, 10000);
+            return raw;
+        }
+        const rewritten = raw.replace('/api/v1/files/null', `/api/v1/files/${state.lastKnownFileId}`);
+        warn('Rewrote null file request to last known file id', { from: raw, to: rewritten, fileId: state.lastKnownFileId }, 'file.null_request_rewritten');
+        return rewritten;
+    };
+
+    const installFileRequestGuards = () => {
+        if (window.__fluxibriFileGuardInstalled) return;
+        window.__fluxibriFileGuardInstalled = true;
+
+        const nativeFetch = window.fetch.bind(window);
+        window.fetch = async (input, init) => {
+            let url = typeof input === 'string' ? input : input?.url;
+            let headers = init?.headers;
+            if (url) {
+                rememberFileIdFromUrl(url);
+                const rewritten = rewriteNullFileUrl(url);
+                if (rewritten !== url) {
+                    if (typeof input === 'string') {
+                        input = rewritten;
+                    } else if (input instanceof Request) {
+                        input = new Request(rewritten, input);
+                    }
+                    url = rewritten;
+                }
+
+                const isApiPath = url.startsWith('/api/') || url.startsWith(window.location.origin + '/api/');
+                if (isApiPath) {
+                    headers = {
+                        ...(headers || {}),
+                        ...getIdentityHeaders(),
+                    };
+                    init = {
+                        ...(init || {}),
+                        headers,
+                    };
+                }
+            }
+            return nativeFetch(input, init);
+        };
+
+        const nativeOpen = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function(method, url, async, user, password) {
+            rememberFileIdFromUrl(url);
+            const rewritten = rewriteNullFileUrl(url);
+            return nativeOpen.call(this, method, rewritten, async, user, password);
+        };
     };
 
     const safeString = (value) => {
         if (typeof value === 'string') return value;
         if (value instanceof Error) return value.message;
         try { return JSON.stringify(value); } catch (_) { return String(value); }
+    };
+
+    const createRequestId = () => {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+        }
+        return `ui-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
     };
 
     const loadEventLog = () => {
@@ -90,6 +178,7 @@
         window.fluxibriDiagnostics = {
             version: UX_VERSION,
             getLogs: () => [...state.eventLog],
+            getIdentity: () => ({ ...state.identity }),
             clearLogs: () => {
                 state.eventLog = [];
                 persistEventLog();
@@ -161,24 +250,149 @@
         return raw.startsWith('"') ? JSON.parse(raw) : raw;
     };
 
+    const decodeJwtPayload = (token) => {
+        if (!token || typeof token !== 'string') return null;
+        const parts = token.split('.');
+        if (parts.length < 2) return null;
+        try {
+            const payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+            const padLen = payload.length % 4;
+            const padded = padLen ? payload + '='.repeat(4 - padLen) : payload;
+            return JSON.parse(atob(padded));
+        } catch (_) {
+            return null;
+        }
+    };
+
+    const normalizeGroups = (groups) => {
+        if (Array.isArray(groups)) {
+            return groups.map((g) => (typeof g === 'string' ? g.trim() : String(g || '').trim())).filter(Boolean);
+        }
+        if (typeof groups === 'string') {
+            return groups.split(/[;,\s]+/).map((g) => g.trim()).filter(Boolean);
+        }
+        return [];
+    };
+
+    const buildIdentityFromJwt = () => {
+        const payload = decodeJwtPayload(getAuthToken());
+        if (!payload) return null;
+        const userId = payload.id || payload.user_id || payload.sub || null;
+        if (!userId) return null;
+        return {
+            id: userId,
+            name: payload.name || payload.username || null,
+            email: payload.email || null,
+            role: payload.role || 'user',
+            groups: normalizeGroups(payload.groups || payload.group || payload.teams || payload.org_roles),
+            source: 'jwt',
+            lastSync: Date.now(),
+        };
+    };
+
+    const persistIdentity = (identity) => {
+        if (!identity || !identity.id) return;
+        state.identity = {
+            ...state.identity,
+            ...identity,
+        };
+        try {
+            localStorage.setItem(IDENTITY_CACHE_KEY, JSON.stringify(state.identity));
+        } catch (_) {}
+    };
+
+    const restoreIdentity = () => {
+        try {
+            const raw = localStorage.getItem(IDENTITY_CACHE_KEY);
+            if (raw) {
+                const cached = JSON.parse(raw);
+                if (cached && cached.id) {
+                    state.identity = {
+                        ...state.identity,
+                        ...cached,
+                        source: cached.source || 'cache',
+                    };
+                }
+            }
+        } catch (_) {}
+
+        const fromJwt = buildIdentityFromJwt();
+        if (fromJwt) {
+            persistIdentity(fromJwt);
+        }
+    };
+
+    const getIdentityHeaders = () => {
+        const headers = {};
+        if (state.identity.id) headers['X-User-ID'] = String(state.identity.id);
+        if (state.identity.role) headers['X-User-Role'] = String(state.identity.role);
+        if (Array.isArray(state.identity.groups) && state.identity.groups.length > 0) {
+            headers['X-User-Groups'] = state.identity.groups.join(',');
+        }
+        return headers;
+    };
+
+    const pollIdentity = async () => {
+        const token = getAuthToken();
+        if (!token) return;
+        try {
+            const payload = await safeFetchJson(ME_API_URL, 5000, true);
+            if (payload === null) return;
+            const data = payload.data || payload;
+            if (data && (data.id || data.user_id)) {
+                persistIdentity({
+                    id: data.id || data.user_id,
+                    name: data.name || data.username || null,
+                    email: data.email || null,
+                    role: data.role || state.identity.role || 'user',
+                    groups: normalizeGroups(data.groups || data.group_ids || data.group_names),
+                    source: 'api',
+                    lastSync: Date.now(),
+                });
+            }
+        } catch (err) {
+            const fromJwt = buildIdentityFromJwt();
+            if (fromJwt) {
+                persistIdentity(fromJwt);
+            }
+            reportFault('poll.identity.error', err, { url: ME_API_URL }, 30000);
+        }
+    };
+
     const safeFetchJson = async (url, timeout = 8000, requireAuth = true) => {
         const token = getAuthToken();
         // Skip silently when the user hasn't logged in yet to avoid 401 floods.
         if (requireAuth && !token) return null;
 
+        const requestId = createRequestId();
+        const startedAt = performance.now();
         const controller = new AbortController();
         const id = window.setTimeout(() => controller.abort(), timeout);
         try {
             const headers = { Accept: 'application/json' };
             if (token) headers['Authorization'] = `Bearer ${token}`;
+            headers['X-Request-Id'] = requestId;
+            headers['X-Fluxibri-Client'] = 'open-webui-custom';
             const response = await fetch(url, {
                 method: 'GET',
                 credentials: 'same-origin',
                 signal: controller.signal,
                 headers: headers,
             });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            return await response.json();
+            const latencyMs = Math.round(performance.now() - startedAt);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status} (request_id=${requestId}, latency_ms=${latencyMs})`);
+            }
+            const payload = await response.json();
+            if (payload && typeof payload === 'object') {
+                payload.__fluxibri = {
+                    requestId,
+                    latencyMs,
+                    path: url,
+                    status: response.status,
+                };
+            }
+            return payload;
         } finally {
             clearTimeout(id);
         }
@@ -279,6 +493,8 @@
 
         const ingestLabel = state.ingestActive > 0 ? `${state.ingestActive} active` : 'idle';
         const tierAliases = ['eco', 'perf', 'heavy'].filter((alias) => state.modelAliases.includes(alias));
+        const activeFiles = state.ingestFiles.filter((file) => file.is_live || file.status === 'processing' || file.status === 'cancelling');
+        const primaryActive = activeFiles[0] || null;
         
         setPillState('models', state.modelsOnline ? 'online' : 'offline', state.modelsOnline ? 'LiteLLM online' : 'LiteLLM offline');
         setPillState('tools', state.toolsOnline ? 'online' : 'warning', state.toolsOnline ? 'MCP reachable' : 'MCP pending');
@@ -290,9 +506,25 @@
 
         if (note) {
             const timestamp = state.lastSync ? new Date(state.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
-            note.textContent = state.lastWarningText
-                ? `Node Sync: ${timestamp} | Last warn: ${state.lastWarningText.slice(0, 90)}`
-                : `Node Sync: ${timestamp}`;
+            if (primaryActive) {
+                const label = (primaryActive.display_name || primaryActive.filename || 'job').slice(0, 28);
+                const pct = typeof primaryActive.percentage === 'number' ? `${primaryActive.percentage}%` : null;
+                const step = primaryActive.current_step || primaryActive.status || 'processing';
+                const taskStatus = primaryActive.details?.docling_task_status;
+                const historyMessage = primaryActive.latest_history_message;
+                const parts = [`Node Sync: ${timestamp}`, `Ingest: ${label}`, `${step}${pct ? ` ${pct}` : ''}`];
+                if (taskStatus) parts.push(`Docling ${taskStatus}`);
+                if (historyMessage) parts.push(historyMessage.slice(0, 72));
+                if (state.identity.id) parts.push(`Identity ${state.identity.role || 'user'}:${String(state.identity.id).slice(0, 12)}`);
+                note.textContent = parts.join(' | ');
+            } else {
+                note.textContent = state.lastWarningText
+                    ? `Node Sync: ${timestamp} | Last warn: ${state.lastWarningText.slice(0, 90)}`
+                    : `Node Sync: ${timestamp}`;
+                if (state.identity.id && !state.lastWarningText) {
+                    note.textContent += ` | Identity ${state.identity.role || 'user'}:${String(state.identity.id).slice(0, 12)}`;
+                }
+            }
         }
 
         if (ingestPill) {
@@ -309,6 +541,9 @@
             const ids = (payload.data || []).map((item) => item.id).filter(Boolean);
             state.modelsOnline = ids.length > 0;
             state.modelAliases = ids;
+            if (payload.__fluxibri && payload.__fluxibri.latencyMs > 1500) {
+                warn('Slow models API response detected', payload.__fluxibri, 'poll.models.slow');
+            }
             if (wasOnline !== state.modelsOnline) {
                 log(`Models state changed: ${state.modelsOnline ? 'online' : 'offline'}`, { count: ids.length }, 'poll.models.state');
             }
@@ -324,6 +559,9 @@
             const payload = await safeFetchJson(TOOLS_API_URL);
             if (payload === null) return; // unauthenticated — try again next cycle
             state.toolsOnline = Array.isArray(payload) ? payload.length >= 0 : true;
+            if (payload.__fluxibri && payload.__fluxibri.latencyMs > 1500) {
+                warn('Slow tools API response detected', payload.__fluxibri, 'poll.tools.slow');
+            }
             if (wasOnline !== state.toolsOnline) {
                 log(`Tools state changed: ${state.toolsOnline ? 'online' : 'offline'}`, { array: Array.isArray(payload) }, 'poll.tools.state');
             }
@@ -338,6 +576,9 @@
             const payload = await safeFetchJson(INGEST_API_URL);
             const files = Array.isArray(payload.files) ? payload.files : [];
             state.ingestFiles = files;
+            if (payload.__fluxibri && payload.__fluxibri.latencyMs > 1500) {
+                warn('Slow ingest API response detected', payload.__fluxibri, 'poll.ingest.slow');
+            }
             const newActive = files.filter((f) => f.is_live || f.status === 'processing' || f.status === 'cancelling').length;
             
             // SOTA Calm AI: Only toast on major state changes, don't spam per file.
@@ -363,7 +604,7 @@
         removeOldBrainNode();
         ensureStatusDock();
 
-        await Promise.allSettled([pollModels(), pollTools(), pollIngestionStatus()]);
+        await Promise.allSettled([pollIdentity(), pollModels(), pollTools(), pollIngestionStatus()]);
 
         state.lastSync = Date.now();
         state.syncCount += 1;
@@ -385,6 +626,21 @@
     const bootstrap = () => {
         loadEventLog();
         exposeDiagnostics();
+        restoreIdentity();
+
+        // Restore file ID context from previous session so the very first
+        // /api/v1/files/null request can be rewritten without a 404.
+        if (!state.lastKnownFileId) {
+            try {
+                const storedId = localStorage.getItem(LAST_FILE_ID_STORAGE_KEY);
+                if (storedId && UUID_PATTERN.test(storedId)) {
+                    state.lastKnownFileId = storedId;
+                    log('Restored file ID context from storage', { fileId: storedId }, 'file.restore_context');
+                }
+            } catch (_) {}
+        }
+
+        installFileRequestGuards();
 
         window.addEventListener('error', (event) => {
             errorLog(event.message || 'Unhandled window error', {

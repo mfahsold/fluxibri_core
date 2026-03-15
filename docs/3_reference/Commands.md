@@ -76,6 +76,43 @@ fluxibri cluster status
 
 ---
 
+## Open WebUI Operations
+
+### `fluxibri webui status`
+
+Shows Open WebUI deployment/service/ingress state in the target namespace.
+
+```bash
+# Check Open WebUI health primitives
+fluxibri webui status
+```
+
+### `fluxibri webui setup`
+
+Runs the canonical Open WebUI REST setup script inside the live Open WebUI pod.
+
+```bash
+# Apply OpenAI/LiteLLM and model defaults inside Open WebUI
+fluxibri webui setup
+```
+
+### `fluxibri webui bootstrap-org`
+
+Bootstraps identity, roles, and groups via declarative JSON spec.
+
+```bash
+# Use default bootstrap profile
+fluxibri webui bootstrap-org
+
+# Use explicit identity spec + admin credentials
+fluxibri webui bootstrap-org \
+	--spec ./examples/openwebui-identity-spec.json \
+	--admin-email admin@fluxibri.lan \
+	--admin-password '<secret>'
+```
+
+---
+
 ## Energy Management
 
 ### `fluxibri energy set`

@@ -16,6 +16,16 @@ Use **read-only shadow mounts** for assets that load globally across the entire 
     *   `deploy/k3s/apps/open-webui/configmap.yaml` (Defines the scripts)
     *   `deploy/k3s/apps/open-webui/deployment.yaml` (Mounts the files as `subPath` into `/app/backend/open_webui/static/loader.js` and `custom.css`)
 
+### Pattern A.1: Identity Context Bridge (Roles + Groups)
+The global custom payload now resolves user identity from Open WebUI session state and propagates stable headers on same-origin API requests.
+
+*   **Headers propagated:** `X-User-ID`, `X-User-Role`, `X-User-Groups`
+*   **Sources (fallback order):**
+  1. `/api/v1/users/me` (authoritative)
+  2. JWT token claims in `localStorage.token`
+  3. Cached identity context (`fluxibri_identity_ctx_v1`)
+*   **Why this matters:** downstream components (for example `cognee-mcp-user-proxy`) can enforce role/group aware policy without brittle DOM hooks.
+
 ### Pattern B: Native Functions & Tools (The API/Chat Layer)
 Use **Open WebUI's native API & Functions/Tools engine** for anything interacting with the chat window or external APIs.
 *   **What goes here:** Custom buttons *inside* the chat, interactive charts, specific tool invocations (like searching the local cluster or executing python code), and system prompt overrides.
@@ -47,6 +57,10 @@ For fresh cluster deployments, use the automated bootstrap script to set up the 
 ```bash
 # Run the bootstrap script
 python3 scripts/api/bootstrap_org.py
+
+# Or use Fluxibri CLI wrappers
+fluxibri webui setup
+fluxibri webui bootstrap-org
 ```
 
 ### What the script does:
@@ -55,6 +69,28 @@ python3 scripts/api/bootstrap_org.py
 3.  **Registration**: Sign up the admin and 5 standard users.
 4.  **Organization**: Creates `Research_Team` and `Dev_Team` groups and assigns users.
 5.  **Security Lockdown**: Sets `enable_signup: false` to prevent unauthorized manual registrations.
+
+### Declarative Identity Spec (Recommended)
+
+`bootstrap_org.py` supports `--spec` to define users/groups in one JSON file:
+
+```json
+{
+  "users": [
+    {"name": "Alice", "email": "alice@fluxibri.lan", "password": "<secret>", "role": "admin"},
+    {"name": "Bob", "email": "bob@fluxibri.lan", "password": "<secret>", "role": "user"}
+  ],
+  "groups": [
+    {"name": "Research_Team", "description": "Analysts", "members": ["alice@fluxibri.lan", "bob@fluxibri.lan"]}
+  ]
+}
+```
+
+Usage:
+
+```bash
+python3 scripts/api/bootstrap_org.py --spec ./identity-spec.json
+```
 
 ## Troubleshooting
 

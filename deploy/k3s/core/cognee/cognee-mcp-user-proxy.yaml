@@ -40,6 +40,11 @@ data:
     REQUEST_TIMEOUT = float(os.getenv("PROXY_TIMEOUT_SECONDS", "120"))
     ORG_DATASET = os.getenv("ORG_DATASET_NAME", "org_shared")
     ADMIN_ROLE = "admin"
+    ADMIN_GROUPS = {
+        value.strip().lower()
+        for value in os.getenv("ADMIN_GROUPS", "admins,knowledge_admins").split(",")
+        if value.strip()
+    }
     
     REQUESTS_TOTAL = Counter(
         "cognee_proxy_requests_total",
@@ -86,18 +91,39 @@ data:
     
     def _role_from_payload(payload: dict) -> str:
         return str(payload.get("role", "user"))
+
+
+    def _normalize_groups(values: Any) -> list[str]:
+        if isinstance(values, str):
+            values = [part.strip() for part in values.replace(";", ",").split(",")]
+        if not isinstance(values, list):
+            return []
+        normalized: list[str] = []
+        for item in values:
+            text = str(item).strip().lower()
+            if text:
+                normalized.append(text)
+        return list(dict.fromkeys(normalized))
+
+
+    def _groups_from_payload(payload: dict) -> list[str]:
+        for key in ("groups", "group", "teams", "org_roles", "group_ids", "group_names"):
+            if key in payload:
+                return _normalize_groups(payload.get(key))
+        return []
     
     
-    def resolve_user_context(request: Request) -> tuple[str, str]:
-        """Resolve (user_id, role) from request headers/JWT.
-    
-        Returns (user_id, role) where role is 'admin' or 'user'.
+    def resolve_user_context(request: Request) -> tuple[str, str, list[str]]:
+        """Resolve (user_id, role, groups) from request headers/JWT.
+
+        Returns (user_id, role, groups) where role is typically 'admin' or 'user'.
         """
         explicit = request.headers.get("X-User-ID")
         if explicit:
             USER_MAPPED.labels(source="x-user-id").inc()
             role = request.headers.get("X-User-Role", "user")
-            return explicit, role
+            groups = _normalize_groups(request.headers.get("X-User-Groups", ""))
+            return explicit, role, groups
     
         openwebui_header = request.headers.get(USER_ID_HEADER)
         if openwebui_header:
@@ -106,7 +132,8 @@ data:
             auth = request.headers.get("Authorization", "")
             payload = _decode_jwt(auth)
             role = _role_from_payload(payload) if payload else "user"
-            return openwebui_header, role
+            groups = _groups_from_payload(payload) if payload else []
+            return openwebui_header, role, groups
     
         auth = request.headers.get("Authorization", "")
         payload = _decode_jwt(auth)
@@ -114,16 +141,24 @@ data:
             uid = _user_id_from_payload(payload)
             if uid:
                 USER_MAPPED.labels(source="authorization-jwt").inc()
-                return uid, _role_from_payload(payload)
+                return uid, _role_from_payload(payload), _groups_from_payload(payload)
     
         USER_MAPPED.labels(source="default").inc()
-        return DEFAULT_USER_ID, "user"
+        return DEFAULT_USER_ID, "user", []
     
     
     def resolve_user_id(request: Request) -> str:
         """Legacy compat: resolve only user_id."""
-        uid, _ = resolve_user_context(request)
+        uid, _, _ = resolve_user_context(request)
         return uid
+
+
+    def can_write_org_dataset(role: str, groups: list[str]) -> bool:
+        if role == ADMIN_ROLE:
+            return True
+        if not groups:
+            return False
+        return any(group in ADMIN_GROUPS for group in groups)
     
     
     def user_dataset_name(user_id: str) -> str:
@@ -163,10 +198,12 @@ data:
     async def sse_proxy(request: Request):
         start = time.perf_counter()
         req_id = str(uuid.uuid4())
-        user_id = resolve_user_id(request)
+        user_id, role, groups = resolve_user_context(request)
     
         upstream_headers = {
             "X-User-ID": user_id,
+            "X-User-Role": role,
+            "X-User-Groups": ",".join(groups),
             "X-Request-ID": req_id,
             "Accept": request.headers.get("accept", "text/event-stream"),
         }
@@ -374,11 +411,11 @@ data:
         endpoint_label = f"/{path}" if path else "/"
         method_label = request.method
         req_id = str(uuid.uuid4())
-        user_id, role = resolve_user_context(request)
+        user_id, role, groups = resolve_user_context(request)
         body = await request.body()
     
-        # Org-dataset write protection: only admins may write to org_shared
-        if _is_write_to_org_dataset(path, body) and role != ADMIN_ROLE:
+        # Org-dataset write protection: admins or members of ADMIN_GROUPS may write to org_shared
+        if _is_write_to_org_dataset(path, body) and not can_write_org_dataset(role, groups):
             return JSONResponse(
                 {"error": "Forbidden: only admins can write to the organization knowledge base"},
                 status_code=403,
@@ -386,6 +423,8 @@ data:
     
         upstream_headers = {
             "X-User-ID": user_id,
+            "X-User-Role": role,
+            "X-User-Groups": ",".join(groups),
             "X-Request-ID": req_id,
         }
         if request.headers.get("content-type"):
@@ -462,11 +501,11 @@ spec:
         command: ["sh", "-c", "pip install fastapi uvicorn httpx pyjwt prometheus-client && python /app/proxy.py"]
         resources:
           requests:
-            cpu: "100m"
-            memory: "128Mi"
+            cpu: "200m"
+            memory: "256Mi"
           limits:
-            cpu: "500m"
-            memory: "512Mi"
+            cpu: "1500m"
+            memory: "1Gi"
         env:
         - name: COGNEE_MCP_UPSTREAM
           value: "http://cognee-mcp.default.svc.cluster.local:8000"
@@ -480,6 +519,8 @@ spec:
           value: "120"
         - name: ORG_DATASET_NAME
           value: "org_shared"
+                - name: ADMIN_GROUPS
+                    value: "admins,knowledge_admins"
         ports:
         - containerPort: 8010
         readinessProbe:
@@ -488,6 +529,23 @@ spec:
             port: 8010
           initialDelaySeconds: 15
           periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8010
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 3
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8010
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 60
         volumeMounts:
         - name: config
           mountPath: /app

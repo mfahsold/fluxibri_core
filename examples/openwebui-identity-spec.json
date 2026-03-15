@@ -1,0 +1,45 @@
+{
+  "users": [
+    {
+      "name": "Admin_Fluxibri",
+      "email": "admin@fluxibri.lan",
+      "password": "OpenWebUi_Admin_2026!",
+      "role": "admin"
+    },
+    {
+      "name": "Research_User_01",
+      "email": "research1@fluxibri.lan",
+      "password": "Pass_Research_01_2026!",
+      "role": "user"
+    },
+    {
+      "name": "Dev_User_01",
+      "email": "dev1@fluxibri.lan",
+      "password": "Pass_Dev_01_2026!",
+      "role": "user"
+    }
+  ],
+  "groups": [
+    {
+      "name": "Research_Team",
+      "description": "Analysts and researchers",
+      "members": [
+        "research1@fluxibri.lan"
+      ]
+    },
+    {
+      "name": "Dev_Team",
+      "description": "Developers and operators",
+      "members": [
+        "dev1@fluxibri.lan"
+      ]
+    },
+    {
+      "name": "knowledge_admins",
+      "description": "May write shared org dataset",
+      "members": [
+        "admin@fluxibri.lan"
+      ]
+    }
+  ]
+}
