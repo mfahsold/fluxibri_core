@@ -19,10 +19,9 @@ resources:
   - networkpolicy.yaml
   - rbac.yaml
 
-generatorOptions:
-  disableNameSuffixHash: true
-
 configMapGenerator:
+  # Keep hash suffix enabled so custom UX changes update the referenced
+  # ConfigMap name in the Deployment template and trigger a new rollout.
   - name: open-webui-custom-ux
     files:
       - open-webui-custom.js=open-webui-custom.js

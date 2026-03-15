@@ -16,6 +16,24 @@ Use **read-only shadow mounts** for assets that load globally across the entire 
     *   `deploy/k3s/apps/open-webui/configmap.yaml` (Defines the scripts)
     *   `deploy/k3s/apps/open-webui/deployment.yaml` (Mounts the files as `subPath` into `/app/backend/open_webui/static/loader.js` and `custom.css`)
 
+### Pattern A.2: Drift-Safe Versioning (Frictionless Ops)
+
+To prevent repo-vs-cluster UX version drift, Fluxibri uses hash-suffixed generated ConfigMaps for custom UX assets.
+
+*   **Mechanism:** `configMapGenerator` hash suffix is enabled in `deploy/k3s/apps/open-webui/kustomization.yaml`.
+*   **Result:** when `open-webui-custom.js` or `open-webui-custom.css` changes, the generated ConfigMap name changes, the Deployment template reference is updated, and Kubernetes performs a rollout automatically.
+*   **Operational commands:**
+
+```bash
+# Check for repo-vs-cluster UX drift
+make -C deploy/k3s openwebui-ux-check
+
+# Sync canonical kustomization and wait for rollout
+make -C deploy/k3s openwebui-ux-sync
+```
+
+This is the recommended path instead of ad-hoc `kubectl apply -f` on individual files.
+
 ### Pattern A.1: Identity Context Bridge (Roles + Groups)
 The global custom payload now resolves user identity from Open WebUI session state and propagates stable headers on same-origin API requests.
 

@@ -14,6 +14,23 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-15] - OpenWebUI UX Drift Stabilization
+
+### Fixed
+
+- **Custom UX version drift removed from runtime path**: enabled hash-suffixed generated ConfigMaps for `open-webui-custom-ux` in `deploy/k3s/apps/open-webui/kustomization.yaml`, so UX asset changes now update Deployment configMap references and trigger rollout automatically.
+
+### Added
+
+- **Canonical drift automation script**: added `scripts/ops/openwebui-ux-sync.sh` for repo-vs-cluster UX version check and sync.
+- **Ops Make targets** in `deploy/k3s/Makefile`:
+  - `openwebui-ux-check`
+  - `openwebui-ux-sync`
+
+### Documentation
+
+- Updated `scripts/ops/README.md` and `docs/4_explanation/OpenWebUI_Customization_SOTA.md` with the drift-safe OpenWebUI UX workflow.
+
 ## [2026-03-15] - Open WebUI Identity Abstraction + CLI Integration
 
 ### Added

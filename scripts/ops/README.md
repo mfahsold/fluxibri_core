@@ -31,6 +31,29 @@ This folder contains operational scripts for cluster management.
 | `deploy-energy-manager.sh` | Deploy energy management components |
 | `fix-nftables-dnat.sh` | Fix NFTables DNAT rules |
 | `audit_gdpr.sh` | GDPR compliance audit |
+| `openwebui-ux-sync.sh` | Detect/sync OpenWebUI UX version drift (repo vs cluster) |
+
+## Open WebUI UX Drift Control
+
+To keep UI versioning frictionless and avoid stale `subPath` mounts in running pods, use the canonical UX drift workflow:
+
+```bash
+# Check repo-vs-cluster UX version (non-mutating)
+bash scripts/ops/openwebui-ux-sync.sh --check
+
+# Sync custom UX assets via kustomize and verify rollout
+bash scripts/ops/openwebui-ux-sync.sh --sync
+```
+
+Equivalent Make targets:
+
+```bash
+make -C deploy/k3s openwebui-ux-check
+make -C deploy/k3s openwebui-ux-sync
+```
+
+Best-practice note:
+- `deploy/k3s/apps/open-webui/kustomization.yaml` keeps configMap hash suffixes enabled for generated custom UX assets. This makes UX asset changes mutate the Deployment template reference and trigger a safe rollout automatically.
 
 ## Dynamic Storage Hardening
 

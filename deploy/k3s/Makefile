@@ -23,6 +23,7 @@
 .PHONY: quick-deploy quick-restart quick-health quickstart dev dev-setup dev-check dev-deploy
 .PHONY: reconcile-config onboard-node storage-optimize storage-optimize-check
 .PHONY: deploy-cognee undeploy-cognee
+.PHONY: openwebui-ux-check openwebui-ux-sync
 
 # Colors for output
 GREEN  := $(shell tput -Txterm setaf 2 2>/dev/null || echo '')
@@ -158,6 +159,12 @@ bootstrap-openwebui: ## Automated organization setup (admin, users, groups)
 	@echo "${GREEN}▶ Bootstrapping Open WebUI organization...${RESET}"
 	@python3 ../../scripts/api/bootstrap_org.py
 	@echo "${GREEN}✓ Organization bootstrapped${RESET}"
+
+openwebui-ux-check: ## Check OpenWebUI custom UX version drift (repo vs cluster)
+	@bash $(ROOT)/scripts/ops/openwebui-ux-sync.sh --check --namespace default --deployment open-webui --kustomize-dir $(CURDIR)/apps/open-webui
+
+openwebui-ux-sync: predeploy ## Sync OpenWebUI custom UX assets and verify rollout
+	@bash $(ROOT)/scripts/ops/openwebui-ux-sync.sh --sync --namespace default --deployment open-webui --kustomize-dir $(CURDIR)/apps/open-webui
 
 deploy-cognee: ## Deploy Cognee GraphRAG AI stack (MCP, user proxy, embedding, ingest pipeline)
 	@echo "${GREEN}▶ Deploying Cognee AI stack...${RESET}"
