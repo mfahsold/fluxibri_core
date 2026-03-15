@@ -45,6 +45,16 @@ spec:
           value: "4"
         - name: DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S
           value: "2"
+        - name: DOCLING_DEEP_LOG_MODE
+          value: "balanced"
+        - name: DOCLING_PROGRESS_LOG_INTERVAL_S
+          value: "30"
+        - name: DOCLING_PROGRESS_META_LOG_INTERVAL_S
+          value: "90"
+        - name: DOCLING_INCLUDE_STATUS_PAYLOAD
+          value: "false"
+        - name: STATUS_SNIPPET_MAX_CHARS
+          value: "0"
         - name: DOCLING_CONVERT_DOCUMENT_TIMEOUT_S
           value: "1800"
         - name: DOCLING_MAX_FILE_BYTES
@@ -259,6 +269,11 @@ data:
     )
     DOCLING_ASYNC_RESULT_RETRIES = max(1, int(os.environ.get("DOCLING_ASYNC_RESULT_RETRIES", 4)))
     DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S = max(1, int(os.environ.get("DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S", 2)))
+    DOCLING_DEEP_LOG_MODE = os.environ.get("DOCLING_DEEP_LOG_MODE", "balanced").strip().lower()
+    DOCLING_PROGRESS_LOG_INTERVAL_S = max(5, int(os.environ.get("DOCLING_PROGRESS_LOG_INTERVAL_S", 30)))
+    DOCLING_PROGRESS_META_LOG_INTERVAL_S = max(DOCLING_PROGRESS_LOG_INTERVAL_S, int(os.environ.get("DOCLING_PROGRESS_META_LOG_INTERVAL_S", 90)))
+    DOCLING_INCLUDE_STATUS_PAYLOAD = os.environ.get("DOCLING_INCLUDE_STATUS_PAYLOAD", "false").strip().lower() in {"1", "true", "yes", "on"}
+    STATUS_SNIPPET_MAX_CHARS = max(0, int(os.environ.get("STATUS_SNIPPET_MAX_CHARS", 0)))
     DOCLING_CONVERT_DOCUMENT_TIMEOUT_S = int(os.environ.get("DOCLING_CONVERT_DOCUMENT_TIMEOUT_S", 0))
     DOCLING_MAX_FILE_BYTES = int(os.environ.get("DOCLING_MAX_FILE_BYTES", 60000000))
     DOCLING_INCREMENTAL_MIN_FILE_BYTES = int(os.environ.get("DOCLING_INCREMENTAL_MIN_FILE_BYTES", 15000000))
@@ -306,6 +321,60 @@ data:
     
     # Supported formats
     SUPPORTED_FORMATS = {'.pdf', '.docx', '.txt', '.md', '.csv'}
+
+
+    def _sanitize_task_meta(task_meta):
+        """Keep task metadata compact and safe for frequent structured logs."""
+        if not isinstance(task_meta, dict):
+            return {}
+
+        allowed = {
+            "num_docs",
+            "num_processed",
+            "num_succeeded",
+            "num_failed",
+            "submitted_at",
+            "started_at",
+            "finished_at",
+            "queue_name",
+            "worker_id",
+        }
+        clean = {}
+        for key, value in task_meta.items():
+            if key not in allowed:
+                continue
+            if isinstance(value, (str, int, float, bool)) or value is None:
+                clean[key] = value
+            else:
+                clean[key] = str(value)
+        return clean
+
+
+    def _should_emit_poll_progress(mode, status_changed, meta_changed, now, last_log_ts):
+        if mode == "verbose":
+            return True
+        if mode == "off":
+            return status_changed and (now - last_log_ts) >= 1
+        if status_changed:
+            return True
+        if meta_changed and (now - last_log_ts) >= DOCLING_PROGRESS_META_LOG_INTERVAL_S:
+            return True
+        return (now - last_log_ts) >= DOCLING_PROGRESS_LOG_INTERVAL_S
+
+
+    def _status_payload_snapshot(payload):
+        if not DOCLING_INCLUDE_STATUS_PAYLOAD:
+            return None
+        if not isinstance(payload, dict):
+            return None
+        snapshot = {}
+        for key in ["task_status", "task_position", "error_message"]:
+            if key in payload:
+                snapshot[key] = payload.get(key)
+        task_meta = _sanitize_task_meta(payload.get("task_meta"))
+        if task_meta:
+            snapshot["task_meta"] = task_meta
+        return snapshot
 
 
     def compact_error(error_value):
@@ -818,7 +887,13 @@ data:
         raise Exception(last_error or f"Docling result retrieval failed (task_id={task_id})")
 
 
-    def _docling_convert_worker_async(file_path, docling_url, options, result_queue):
+    def _docling_convert_worker_async(file_path, source_filename, run_id, docling_url, options, result_queue):
+        source_file_bytes = 0
+        try:
+            source_file_bytes = int(os.path.getsize(file_path))
+        except Exception:
+            source_file_bytes = 0
+
         with open(file_path, "rb") as source_file:
             submit = requests.post(
                 f"{docling_url}/v1/convert/file/async",
@@ -838,6 +913,9 @@ data:
         log_event(
             logging.INFO,
             "docling.async.task_submitted",
+            filename=source_filename,
+            run_id=run_id,
+            source_file_bytes=source_file_bytes,
             task_id=task_id,
             task_status=task.get("task_status"),
             task_position=task.get("task_position"),
@@ -851,12 +929,21 @@ data:
             "task_position": task.get("task_position"),
             "task_meta": task.get("task_meta"),
             "poll_count": 0,
+            "run_id": run_id,
+            "filename": source_filename,
+            "source_file_bytes": source_file_bytes,
         })
 
         status_timeout = DOCLING_ASYNC_STATUS_TIMEOUT_S
         poll_started = time.time()
         poll_count = 0
         last_status_payload = None
+        last_task_status = (task.get("task_status") or "").strip().lower()
+        last_task_position = task.get("task_position")
+        last_task_meta_signature = json.dumps(_sanitize_task_meta(task.get("task_meta") or {}), sort_keys=True, default=str)
+        last_progress_log_at = 0.0
+        last_status_change_at = poll_started
+        queue_wait_s = None
         while True:
             if (time.time() - poll_started) > status_timeout:
                 # One final status check before failing helps with race windows where completion is delayed.
@@ -895,19 +982,95 @@ data:
             status_payload = poll.json()
             last_status_payload = status_payload
             task_status = (status_payload.get("task_status") or "").strip().lower()
+            task_position = status_payload.get("task_position")
+            task_meta = _sanitize_task_meta(status_payload.get("task_meta") or {})
+            task_meta_signature = json.dumps(task_meta, sort_keys=True, default=str)
+            status_changed = task_status != last_task_status
+            position_changed = task_position != last_task_position
+            meta_changed = task_meta_signature != last_task_meta_signature
             poll_count += 1
+
+            now = time.time()
+            worker_elapsed_s = round(now - poll_started, 1)
+            if queue_wait_s is None and task_status == "started":
+                queue_wait_s = worker_elapsed_s
+            if status_changed:
+                phase_duration_s = round(now - last_status_change_at, 1)
+                log_event(
+                    logging.INFO,
+                    "docling.async.status.transition",
+                    filename=source_filename,
+                    run_id=run_id,
+                    task_id=task_id,
+                    from_status=last_task_status or "unknown",
+                    to_status=task_status,
+                    phase_duration_s=phase_duration_s,
+                    queue_wait_s=queue_wait_s,
+                    task_position=task_position,
+                    task_poll_count=poll_count,
+                    task_meta=task_meta,
+                    source_file_bytes=source_file_bytes,
+                )
+                last_status_change_at = now
+
+            if _should_emit_poll_progress(
+                DOCLING_DEEP_LOG_MODE,
+                status_changed or position_changed,
+                meta_changed,
+                now,
+                last_progress_log_at,
+            ):
+                log_event(
+                    logging.INFO,
+                    "docling.async.status.progress",
+                    filename=source_filename,
+                    run_id=run_id,
+                    task_id=task_id,
+                    task_status=task_status,
+                    task_position=task_position,
+                    task_poll_count=poll_count,
+                    worker_elapsed_s=worker_elapsed_s,
+                    queue_wait_s=queue_wait_s,
+                    status_changed=status_changed,
+                    position_changed=position_changed,
+                    meta_changed=meta_changed,
+                    task_meta=task_meta,
+                    status_snapshot=_status_payload_snapshot(status_payload),
+                    source_file_bytes=source_file_bytes,
+                )
+                last_progress_log_at = now
+
             _safe_queue_put(result_queue, {
                 "kind": "progress",
                 "task_id": task_id,
                 "task_status": status_payload.get("task_status"),
-                "task_position": status_payload.get("task_position"),
-                "task_meta": status_payload.get("task_meta"),
+                "task_position": task_position,
+                "task_meta": task_meta,
                 "error_message": status_payload.get("error_message"),
                 "poll_count": poll_count,
-                "worker_elapsed_s": round(time.time() - poll_started, 1),
+                "worker_elapsed_s": worker_elapsed_s,
+                "run_id": run_id,
+                "filename": source_filename,
+                "source_file_bytes": source_file_bytes,
             })
 
+            last_task_status = task_status
+            last_task_position = task_position
+            last_task_meta_signature = task_meta_signature
+
             if task_status in {"success", "partial_success", "done", "completed"}:
+                log_event(
+                    logging.INFO,
+                    "docling.async.task_finished",
+                    filename=source_filename,
+                    run_id=run_id,
+                    task_id=task_id,
+                    final_status=task_status,
+                    worker_elapsed_s=worker_elapsed_s,
+                    queue_wait_s=queue_wait_s,
+                    task_poll_count=poll_count,
+                    source_file_bytes=source_file_bytes,
+                )
                 return _docling_fetch_async_result(docling_url, task_id)
 
             if task_status in {"failure", "failed", "error"}:
@@ -916,7 +1079,7 @@ data:
             time.sleep(DOCLING_ASYNC_POLL_INTERVAL_S)
 
 
-    def _docling_convert_worker(file_path, docling_url, result_queue, options=None):
+    def _docling_convert_worker(file_path, source_filename, run_id, docling_url, result_queue, options=None):
         """Runs Docling conversion in a child process so cancellation can terminate the request wait."""
         started = time.time()
         last_error = None
@@ -927,7 +1090,7 @@ data:
                 if DOCLING_MODE == "sync":
                     result_payload = _docling_convert_worker_sync(file_path, docling_url, options)
                 else:
-                    result_payload = _docling_convert_worker_async(file_path, docling_url, options, result_queue)
+                    result_payload = _docling_convert_worker_async(file_path, source_filename, run_id, docling_url, options, result_queue)
 
                 duration = time.time() - started
                 _safe_queue_put(result_queue, {
@@ -992,7 +1155,7 @@ data:
         })
     
     
-    def parse_with_docling_interruptible(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None, docling_options=None):
+    def parse_with_docling_interruptible(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None, docling_options=None, run_id=None):
         """Parses with Docling but allows immediate cancellation and emits wait heartbeats."""
         wait_for_docling_ready(
             filename,
@@ -1003,7 +1166,7 @@ data:
         result_queue = mp.Queue(maxsize=32)
         process = mp.Process(
             target=_docling_convert_worker,
-            args=(str(file_path), DOCLING_URL, result_queue, docling_options),
+            args=(str(file_path), filename, run_id, DOCLING_URL, result_queue, docling_options),
             daemon=True,
         )
         process.start()
@@ -1041,6 +1204,7 @@ data:
                             "substage": "docling_async_polling",
                             "parsing_elapsed_s": round(elapsed, 1),
                             "docling_task_id": payload.get("task_id"),
+                            "run_id": payload.get("run_id") or run_id,
                             "docling_task_status": task_status,
                             "docling_task_position": task_position,
                             "docling_task_meta": task_meta,
@@ -1077,6 +1241,7 @@ data:
                                 logging.INFO,
                                 "docling.async.poll.progress",
                                 filename=filename,
+                                run_id=payload.get("run_id") or run_id,
                                 task_id=payload.get("task_id"),
                                 task_status=task_status,
                                 task_position=task_position,
@@ -1137,7 +1302,7 @@ data:
         return payload.get("result", {}), payload.get("duration", 0)
 
 
-    def parse_with_docling_incremental(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None):
+    def parse_with_docling_incremental(file_path: Path, filename: str, file_size_bytes=0, heartbeat_callback=None, run_id=None):
         """Parse large PDFs in Docling page windows to reduce peak parser pressure."""
         combined_fragments = []
         total_duration = 0.0
@@ -1207,6 +1372,7 @@ data:
                 file_size_bytes=file_size_bytes,
                 heartbeat_callback=on_window_heartbeat,
                 docling_options=_build_docling_options(page_range=[window_start, window_end]),
+                run_id=run_id,
             )
             total_duration += window_duration
 
@@ -1307,11 +1473,17 @@ data:
             if details:
                 data["details"].update(details)
             
+            safe_snippet = snippet
+            if not STATUS_SNIPPET_MAX_CHARS:
+                safe_snippet = None
+            elif isinstance(snippet, str) and len(snippet) > STATUS_SNIPPET_MAX_CHARS:
+                safe_snippet = snippet[:STATUS_SNIPPET_MAX_CHARS]
+
             if log_entry:
                 data["history"].append({
                     "timestamp": datetime.now().isoformat(),
                     "message": log_entry,
-                    "snippet": snippet # Content peek
+                    "snippet": safe_snippet # Content peek
                 })
                 # Keep only last 20 entries
                 data["history"] = data["history"][-20:]
@@ -1423,6 +1595,17 @@ data:
                         f"Datei zu gross fuer sicheren Parse-Pfad ({file_size_bytes} Bytes > {DOCLING_MAX_FILE_BYTES} Bytes)."
                     )
                 use_incremental_docling = _should_use_incremental_pdf(file_path, file_size_bytes)
+                source_profile = "large" if use_incremental_docling else "standard"
+                log_event(
+                    logging.INFO,
+                    "docling.parse.planned",
+                    filename=filename,
+                    run_id=run_id,
+                    source_file_bytes=file_size_bytes,
+                    source_profile=source_profile,
+                    docling_incremental=use_incremental_docling,
+                    page_window=DOCLING_INCREMENTAL_PAGE_WINDOW if use_incremental_docling else None,
+                )
                 write_status(
                     filename,
                     "processing",
@@ -1453,6 +1636,7 @@ data:
                         filename,
                         file_size_bytes=file_size_bytes,
                         heartbeat_callback=on_docling_heartbeat,
+                        run_id=run_id,
                     )
                 else:
                     result, p_dur = parse_with_docling_interruptible(
@@ -1460,6 +1644,7 @@ data:
                         filename,
                         file_size_bytes=file_size_bytes,
                         heartbeat_callback=on_docling_heartbeat,
+                        run_id=run_id,
                     )
                 if result:
                     page_count = _extract_docling_page_count(result)

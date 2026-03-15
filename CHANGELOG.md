@@ -14,6 +14,31 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-15] - Deep Docling Progress Observability
+
+### Added
+
+- **Configurable deep Docling poll logging** in `deploy/k3s/core/cognee/resources/ingest-watcher.yaml` with new runtime knobs:
+  - `DOCLING_DEEP_LOG_MODE` (`off|balanced|verbose`, default `balanced`)
+  - `DOCLING_PROGRESS_LOG_INTERVAL_S` (default `30`)
+  - `DOCLING_PROGRESS_META_LOG_INTERVAL_S` (default `90`)
+  - `DOCLING_INCLUDE_STATUS_PAYLOAD` (default `false`)
+
+- **Run/file-correlated async transition telemetry** for Docling tasks:
+  - `docling.async.status.transition` (phase changes with phase duration, queue wait, poll count)
+  - `docling.async.status.progress` (structured periodic status snapshots with change flags)
+  - `docling.async.task_finished` (final status timing summary)
+
+- **Pre-parse planning event for large uploads** via `docling.parse.planned`, including source file size, incremental decision, and page-window strategy.
+
+- **fluxibri.lan dashboard now exposes Prometheus UI**: updated `deploy/k3s/apps/dashboard/splash-screen.yaml` to include a direct Prometheus entrypoint alongside Grafana for faster operator navigation.
+
+### Changed
+
+- **Status history snippet handling is now configurable**: watcher honors `STATUS_SNIPPET_MAX_CHARS` (default `0`) to disable snippets by default and prevent accidental content leakage in status files.
+
+- **Docling async progress payloads now carry correlation fields** (`run_id`, `filename`, `source_file_bytes`) through worker-to-parent queue updates for clearer end-to-end tracing.
+
 ## [2026-03-15] - OpenWebUI UX Drift Stabilization
 
 ### Fixed

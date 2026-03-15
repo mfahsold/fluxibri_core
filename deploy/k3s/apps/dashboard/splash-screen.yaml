@@ -215,7 +215,7 @@ data:
                 <button class="copy" data-cmd="kubectl get pods -n llama-box-system -l app=llama-box -o wide">Copy</button>
               </li>
             </ul>
-            <p class="subtitle">Dashboards: <a class="link" href="https://grafana.fluxibri.lan" target="_blank" rel="noreferrer">Grafana</a> (GPU & nodes), Traefik & k8s metrics.</p>
+            <p class="subtitle">Dashboards: <a class="link" href="https://grafana.fluxibri.lan" target="_blank" rel="noreferrer">Grafana</a> (GPU & nodes) und <a class="link" href="https://prometheus.fluxibri.lan" target="_blank" rel="noreferrer">Prometheus</a> (Raw Metrics, Targets, Alerts), plus Traefik & k8s metrics.</p>
           </div>
 
           <div class="card">
