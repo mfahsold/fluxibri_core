@@ -22,26 +22,31 @@ spec:
     name: http
 
 ---
-# Performance Tier (2B-VL, GPU)
+# External NodePort Service (for cluster-external access)
+# Points to eco-server for lightweight external access
 apiVersion: v1
 kind: Service
 metadata:
-  name: llama-box-api-performance
+  name: llama-box-api-external
   namespace: llama-box-system
   labels:
     app.kubernetes.io/name: llama-box
-    app.kubernetes.io/component: api-performance
+    app.kubernetes.io/component: api-external
 spec:
+  type: NodePort
   selector:
     app: llama-box
-    component: performance-server
+    component: eco-server
   ports:
   - port: 8080
     targetPort: 8080
+    nodePort: 30080
     name: http
 
 ---
 # Distributed Tier (32B, RPC)
+# NOTE: No distributed-server deployment exists currently
+# Pointing to performance-server as fallback until distributed is redeployed
 apiVersion: v1
 kind: Service
 metadata:
@@ -53,7 +58,7 @@ metadata:
 spec:
   selector:
     app: llama-box
-    component: distributed-server
+    component: performance-server
   ports:
   - port: 8080
     targetPort: 8080
@@ -63,7 +68,8 @@ spec:
     name: metrics
 
 ---
-# Legacy/Default Service (points to Distributed for backward compatibility)
+# Legacy/Default Service (points to Performance for backward compatibility)
+# NOTE: Changed from distributed-server to performance-server
 apiVersion: v1
 kind: Service
 metadata:
@@ -75,7 +81,7 @@ metadata:
 spec:
   selector:
     app: llama-box
-    component: distributed-server
+    component: performance-server
   ports:
   - port: 8080
     targetPort: 8080

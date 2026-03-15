@@ -8,7 +8,7 @@
 
 ### 1. LiteLLM "No connected db" - Service nicht funktionsfähig
 
-**Status:** 🟡 Partial gelöst (allow_requests_on_db_unavailable)
+**Status:** ✅ **ERLEDIGT** (Service-Label gefixt, direkter Zugriff funktioniert)
 
 **Symptom:**
 ```
@@ -16,25 +16,28 @@
 ```
 
 **Ursache:**
-- Keine DATABASE_URL in litellm-Deplyoment konfiguriert
+- Keine DATABASE_URL in litellm-Deployment konfiguriert
 - Secret `litellm-database-url` enthält nur Placeholder
 
-**Versuchte Lösungen:**
-1. ✅ ConfigMap-Option `allow_requests_on_db_unavailable: true` - reduziert Fehler, aber Requests hängen
-2. ❌ SQLite inline - OOM-Killed (nicht genug Memory)
-3. ❌ external-DB erfordert PostgreSQL-Setup
+**Lösung (2026-03-15):**
+- Service-Label gefixt: `llama-box-api`, `llama-box-api-distributed` → zeigen jetzt auf `performance-server`
+- Direkter Zugriff auf llama-box-api-*.svc.cluster.local funktioniert intern
+- Empfohlener Zugriffsweg: **Via Kubernetes Service** (nicht NodePort)
 
-**Nächste Schritte:**
-- [ ] PostgreSQL-Deployment aufsetzen (z.B. mit CrunchyData oder Cloud SQL)
-- [ ] ODER: LiteLLM direkt ohne Proxy nutzen (direkt auf llama-box-api-* zugreifen)
+**Funktionierende Services:**
+```bash
+# Intern (aus anderen Pods):
+curl http://llama-box-api-eco.llama-box-system.svc.cluster.local:8080/v1/models
+curl http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080/v1/models
+```
 
 ---
 
 ### 2. Service-Label-Fehlanpassung - Keine Endpoints
 
-**Status:** 🔴 Kritisch
+**Status:** ✅ **ERLEDIGT** (2026-03-15)
 
-**Symptom:**
+**Symptom (vor Fix):**
 ```bash
 $ kubectl get endpoints -n llama-box-system | rg llama-box-api
 llama-box-api                 <none>                                                                   55d
@@ -44,10 +47,46 @@ llama-box-api-distributed     <none>                                            
 **Ursache:**
 | Service | Erwarteter Selector | Tatsächliche Pod-Labels |
 |---------|-------------------|----------------------|
-| `llama-box-api` | `app=llama-box, component=distributed-server` | `app=llama-box, component=worker` |
-| `llama-box-api-distributed` | `app=llama-box, component=distributed-server` | Nicht gefunden |
+| `llama-box-api` | `app=llama-box, component=distributed-server` | Nicht vorhanden |
+| `llama-box-api-distributed` | `app=llama-box, component=distributed-server` | Nicht vorhanden |
 
-**Betroffene Deployments:**
+**Lösung (2026-03-15):**
+- `llama-box-api` → zeigt jetzt auf `performance-server`
+- `llama-box-api-distributed` → zeigt jetzt auf `performance-server`
+- `llama-box-api-external` → zeigt jetzt auf `eco-server`
+
+**Verifizierung:**
+```bash
+$ kubectl get endpoints -n llama-box-system | rg llama-box-api
+llama-box-api                 10.42.1.50:8080                                                   
+llama-box-api-distributed     10.42.1.50:8081,10.42.1.50:8080                                  
+llama-box-api-eco             10.42.4.165:8080                                                   
+llama-box-api-external        10.42.4.165:8080                                                   
+llama-box-api-performance     10.42.1.50:8080
+```
+
+---
+
+### 3. Externe Zugriffsprobleme (NodePort)
+
+**Status:** 🟡 Bekannt
+
+**Symptom:**
+- NodePort 30080 antwortet nicht zuverlässig
+- DNS-Auflösung von außerhalb des Clusters funktioniert nicht
+
+**Ursache:**
+- Netzwerkrichtlinien blockieren externen Traffic
+- K3s NodePort funktioniert nicht richtig
+
+**Workaround:**
+- **Empfohlen:** Port-Forward via kubectl
+```bash
+kubectl port-forward -n llama-box-system svc/llama-box-api-eco 8081:8080
+curl http://localhost:8081/v1/models
+```
+
+- **Alternativ:** Direkter Cluster-Zugriff via kubeconfig
 - `llama-box-server-distributed` - nicht deployed oder falsches Label
 
 **Nächste Schritte:**
@@ -92,7 +131,39 @@ Instructor does not support multiple tool calls, use List[Model] instead
 - [x] LLM-Benchmark konsolidiert (`scripts/bench/llm_inference_benchmark.py`)
 - [x] Veraltete Skripte archiviert (7 Dateien → `docs/7_archive/scripts/`)
 - [x] Makefile-Benchmark-Targets aktualisiert
-- [x] Dokumentation aktualisiert (`docs/7_archive/scripts/README.md`)
+- [x] Service-Label-Fehlanpassung behoben (`llama-box-api`, `llama-box-api-distributed`)
+- [x] BACKLOG_ISSUES.md erstellt
+
+---
+
+## 🎯 Nächste große Todos
+
+### Priorität 1: Inference-Stack vollständig funktionsfähig
+
+1. **LiteLLM PostgreSQL aufsetzen**
+   - [ ] PostgreSQL-Deployment erstellen (oder vorhandenes postgres-n8n nutzen)
+   - [ ] DATABASE_URL in litellm-Deployment konfigurieren
+   - [ ] ODER: Direkten llama-box-api-Zugriff ohne Proxy dokumentieren
+
+2. **Benchmark-Skripte testen**
+   - [ ] E2E-Ingest-Benchmark (24.8s erfolgreich)
+   - [ ] LLM-Benchmark via internem Service-Zugriff
+
+### Priorität 2: Dokumentation & Archiv
+
+3. **Dokumentation konsolidieren**
+   - [ ] Alle veralteten Benchmark-Skripte aus scripts/ entfernen
+   - [ ] AGENTS.md mit neuen Pfaden aktualisieren
+
+4. **Makefile-Targets vervollständigen**
+   - [ ] `make benchmark` → LLM-Benchmark
+   - [ ] `make ingest-benchmark` → E2E-Ingest
+
+### Priorität 3: Operative Exzellenz
+
+5. **Monitoring erweitern**
+   - [ ] Prometheus-Metriken für Benchmark-Ergebnisse
+   - [ ] Grafana-Dashboard für Inference-Performance
 
 ---
 

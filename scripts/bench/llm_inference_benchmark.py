@@ -40,10 +40,26 @@ MODEL_MAP = {
 }
 
 SERVICE_MAP = {
-    "eco": "http://localhost:30080",
-    "perf": "http://localhost:30080",
-    "heavy": "http://localhost:30080"
+    "eco": "http://llama-box-api-eco.llama-box-system.svc.cluster.local:8080",
+    "perf": "http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080",
+    "heavy": "http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080"
 }
+
+USE_CLUSTER_ACCESS = os.environ.get("KUBECTL_ACTIVE", "false").lower() == "true"
+
+if USE_CLUSTER_ACCESS:
+    SERVICE_MAP = {
+        "eco": "http://llama-box-api-eco.llama-box-system.svc.cluster.local:8080",
+        "perf": "http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080",
+        "heavy": "http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080"
+    }
+else:
+    NODE_IP = os.environ.get("NODE_IP", "192.168.1.219")
+    SERVICE_MAP = {
+        "eco": os.environ.get("LLAMA_BOX_ECO_URL", f"http://{NODE_IP}:30080"),
+        "perf": os.environ.get("LLAMA_BOX_PERF_URL", f"http://{NODE_IP}:30080"),
+        "heavy": os.environ.get("LLAMA_BOX_HEAVY_URL", f"http://{NODE_IP}:30080")
+    }
 
 
 def get_service_url(tier: str) -> str:
