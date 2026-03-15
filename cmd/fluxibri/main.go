@@ -2338,6 +2338,64 @@ func RunE() error {
 	rootCmd.AddCommand(pullCmd)
 
 	// env helpers
+	// model: local model cache management (pull / list / remove)
+	modelCacheDir := func() string {
+		if d := viper.GetString("MODEL_CACHE"); d != "" {
+			return d
+		}
+		return "."
+	}
+	modelCmd := &cobra.Command{Use: "model", Short: "Manage locally cached models"}
+	modelCmd.AddCommand(&cobra.Command{
+		Use:   "pull <url>",
+		Short: "Download a model from a URL into MODEL_CACHE",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			src := args[0]
+			dir := modelCacheDir()
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return err
+			}
+			name := filepath.Base(strings.SplitN(src, "?", 2)[0])
+			dest := filepath.Join(dir, name)
+			if _, err := modelpull.Pull(src, dest, "", "", false, nil); err != nil {
+				return err
+			}
+			fmt.Println(name)
+			return nil
+		},
+	})
+	modelCmd.AddCommand(&cobra.Command{
+		Use:   "list",
+		Short: "List models in MODEL_CACHE",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir := modelCacheDir()
+			entries, err := os.ReadDir(dir)
+			if os.IsNotExist(err) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			for _, e := range entries {
+				if !e.IsDir() {
+					fmt.Println(e.Name())
+				}
+			}
+			return nil
+		},
+	})
+	modelCmd.AddCommand(&cobra.Command{
+		Use:   "remove <name>",
+		Short: "Remove a model from MODEL_CACHE",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return os.Remove(filepath.Join(modelCacheDir(), args[0]))
+		},
+	})
+	rootCmd.AddCommand(modelCmd)
+
+	// env helpers
 	envCmd := &cobra.Command{Use: "env", Short: "Environment helpers"}
 	envCmd.AddCommand(envShowCmd)
 	envExampleCmd := &cobra.Command{Use: "example", Short: "Write/update .env.local.example",
