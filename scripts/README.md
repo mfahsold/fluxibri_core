@@ -42,6 +42,16 @@ bash scripts/ops/cluster-doctor.sh
 bash scripts/ops/cluster-doctor.sh --fix
 ```
 
+### `scripts/ops/harden-nodes.sh`
+
+Canonical kubelet storage/GC hardening path (dynamic, config-driven node resolution).
+
+```bash
+bash scripts/ops/harden-nodes.sh --check
+bash scripts/ops/harden-nodes.sh --apply
+bash scripts/ops/harden-nodes.sh --apply --node codeai-worker-amd64
+```
+
 ### `scripts/bootstrap/verify-setup.sh`
 
 Quick verification for a developer machine after local setup.

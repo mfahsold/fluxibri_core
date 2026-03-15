@@ -7,8 +7,10 @@ resources:
   - networkpolicy.yaml
   - resources/pvc.yaml
   - resources/ingest-status-api.yaml
+  - resources/ingest-status-api-hpa.yaml
   - resources/ingest-watcher.yaml
   - resources/docling-deployment.yaml
+  - resources/cognee-mcp-user-proxy-hpa.yaml
   - resources/middlewares.yaml
   - resources/embedding-server.yaml
   - cognee-ui.yaml

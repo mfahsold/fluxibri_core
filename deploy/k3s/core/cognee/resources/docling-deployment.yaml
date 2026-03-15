@@ -31,10 +31,10 @@ spec:
         resources:
           requests:
             cpu: "200m"
-            memory: "2Gi"
+            memory: "4Gi"
           limits:
-            cpu: "2"
-            memory: "12Gi"
+            cpu: "6"
+            memory: "24Gi"
         readinessProbe:
           httpGet:
             path: /health

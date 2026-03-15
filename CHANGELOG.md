@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
-summary: "Canonical changelog for Fluxibri Core — keep this in root"
-updated: 2026-03-13
+summary: "Canonical changelog for Fluxibri Core - keep this in root"
+updated: 2026-03-14
 ---
 
 # Changelog
@@ -13,6 +13,188 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## [2026-03-15] - Open WebUI Identity Abstraction + CLI Integration
+
+### Added
+
+- **New Fluxibri CLI command group for Open WebUI operations**: added `fluxibri webui` with:
+  - `fluxibri webui status` (deployment/service/ingress snapshot)
+  - `fluxibri webui setup` (runs canonical in-pod REST setup automation)
+  - `fluxibri webui bootstrap-org` (identity/group/role bootstrap from declarative JSON)
+
+- **Declarative Open WebUI identity example**: added `examples/openwebui-identity-spec.json` as a reusable users/groups seed file.
+
+### Changed
+
+- **Open WebUI custom UX made identity-aware**: `open-webui-custom.js` now resolves identity from `/api/v1/users/me` with JWT/cache fallback and propagates stable headers (`X-User-ID`, `X-User-Role`, `X-User-Groups`) on same-origin API calls.
+
+- **Cognee user proxy now supports group-aware authorization**: `cognee-mcp-user-proxy` forwards identity headers upstream and extends org-dataset write policy to allow either admin role or membership in configurable admin groups (`ADMIN_GROUPS`).
+
+- **Open WebUI org bootstrap made configurable**: `scripts/api/bootstrap_org.py` now supports CLI flags (`--base-url`, `--admin-*`, `--spec`, `--skip-signup-toggle`) and declarative user/group provisioning.
+
+### Documentation
+
+- Updated CLI reference and Open WebUI customization explanation with the new `fluxibri webui` workflows and identity-spec pattern.
+
+## [2026-03-14] - Ingest Pipeline Hardening Follow-up (Robustness + Idempotency)
+
+### Fixed
+
+- **Docling async timeout resilience improved**: watcher now separates async status timeout from request timeout via `DOCLING_ASYNC_STATUS_TIMEOUT_S` (default `3600`) and performs a final completion check before declaring timeout failure. This reduces false-negative failures for long-running PDF parses.
+
+- **Docling async result retrieval hardened**: added bounded result-fetch retries (`DOCLING_ASYNC_RESULT_RETRIES`, `DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S`) after successful async status. This mitigates transient eventual-consistency gaps between `/v1/status/poll/{task_id}` and `/v1/result/{task_id}`.
+
+- **Status writes made crash-safe and idempotent**: watcher now persists status JSON atomically (temp file + `os.replace`) to avoid partial/corrupt `.status.json` files on pod interruption.
+
+- **Status API stale-entry quarantine added**: `ingest-status-api` now computes `is_quarantined` for active-state entries without heartbeat beyond `INGEST_STATUS_QUARANTINE_SECONDS` (default `900`) and hides them from `/api/ingest/status` by default. Operators can include quarantined entries explicitly via `?include_quarantined=true`.
+
+- **Status compatibility aliases added for tooling**: watcher now emits top-level `pct` and `substage` fields in status payloads in addition to existing `percentage` and `details.substage`, improving compatibility with lightweight operational scripts.
+
+- **Resume restoration made non-destructive**: interrupted-job restoration now copies artifacts back into `/app/uploads` instead of moving from archive folders, preserving forensic artifacts and reducing accidental data loss during resume.
+
+- **Per-file processing locks added for stronger idempotency**: watcher now creates `/app/uploads/.status/<filename>.lock` with stale-lock reclaim (`FILE_LOCK_STALE_SECONDS`, default `7200`) to prevent duplicate concurrent processing of the same upload.
+
+- **Watcher failure logging made actionable and bounded**: pipeline events now include `run_id` correlation and classified `failure_code` values (for example `llm_connection_error`, `embedding_dimension_mismatch_*`) while truncating oversized error payloads via `LOG_ERROR_MAX_CHARS` (default `2000`).
+
+- **Embedding dimension contract preflight added**: watcher now validates embedding output dimensions at run start (`EMBEDDING_ENDPOINT` + `EMBEDDING_MODEL` probe vs `EMBEDDING_DIMENSIONS`) and fails fast with `embedding_dimension_contract_violation` before parse/cognify when drift is detected.
+
+- **Embedding server metadata + projection support improved**: local embedding server now exposes dimensions in `/health` and `/v1/models`, and supports OpenAI-style `dimensions` requests for safe down-projection (rejects impossible up-projection).
+
+- **LiteLLM route resilience hardened for ingest workloads**: enabled `enable_health_checks` + `enable_pre_call_checks` with bounded retries/cooldown in K3s `litellm.yaml` to reduce transient heavy-route connection failures.
+
+- **Dev overcommit profile for ingest compute enabled**: raised CPU limits for `embedding-server` and `docling` (to `6` vCPU each) while keeping low CPU requests, allowing higher burst throughput in the development cluster without reducing scheduler flexibility.
+
+- **Cognee stack resources broadly raised for robustness**: increased requests/limits on `ingest-watcher`, `ingest-status-api`, `cognee-mcp`, and `cognee-mcp-user-proxy` to reduce throttling during concurrent ingest and query load.
+
+- **Adaptive scaling enabled for stateless ingest endpoints**: added HPA (`autoscaling/v2`) for `ingest-status-api` and `cognee-mcp-user-proxy` with CPU/memory targets and conservative scale-down stabilization to improve burst handling without scale flapping.
+
+- **Health probes hardened across Cognee services**: added missing startup/liveness/readiness probes to `cognee-mcp`, `cognee-mcp-user-proxy`, and `ingest-status-api` for faster failure detection and safer rollouts.
+
+### Changed
+
+- **Watcher runtime controls extended** in `deploy/k3s/core/cognee/resources/ingest-watcher.yaml`:
+  - `DOCLING_ASYNC_STATUS_TIMEOUT_S=3600`
+  - `DOCLING_ASYNC_RESULT_RETRIES=4`
+  - `DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S=2`
+
+### Documentation
+
+- **Ingest operations documentation refreshed**: `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` updated for the current K3s runtime path with canonical diagnostics (`kubectl`), idempotency behavior, status-directory contract (`/app/uploads/.status`), and the new hardening environment variables.
+
+- **Stale-status quarantine behavior documented**: `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` now documents `is_quarantined`, `quarantine_reason`, default list filtering, and operator override using `include_quarantined=true`.
+
+- **Long-running ingest transparency analysis documented**: Added a dedicated section in `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` describing why long async Docling runs can still feel like a black box (sparse `task_meta`, coarse progress bands, retry task handovers), what signals are trustworthy today, and interim operational guidance.
+
+## [2026-03-14] - Ingestion Reliability Hardening (Docling Async + Deep Progress)
+
+### Fixed
+
+- **Docling conversion flow refactored to async polling mode in watcher**: `deploy/k3s/core/cognee/resources/ingest-watcher.yaml` now supports `DOCLING_MODE=async` and uses `/v1/convert/file/async` + `/v1/status/poll/{task_id}` + `/v1/result/{task_id}` in the child worker. This removes the previous opaque long-running sync request behavior and makes retries more deterministic.
+
+- **Incremental parser runtime hotfix**: fixed a function-scope regression where `parse_with_docling_incremental` was nested and not visible at runtime, causing `NameError` and immediate pipeline failure on large PDFs.
+
+- **Open WebUI file preview stability restored**: watcher now keeps original upload files in `/app/backend/data/uploads` and copies artifacts to `processed/` or `failed/` instead of moving them. This prevents `GET /api/v1/files/<id>/content` 404 for files still referenced by Open WebUI.
+
+- **Large PDF parsing now uses incremental page windows**: the watcher now switches large PDFs to Docling `page_range` windows (`DOCLING_INCREMENTAL_PAGE_WINDOW`, default `8`) once `DOCLING_INCREMENTAL_MIN_FILE_BYTES` is exceeded. Instead of a single monolithic parse, the watcher iterates bounded page batches and merges extracted text, reducing peak parser pressure and giving clearer per-window progress.
+
+- **In-flight parse visibility improved**: watcher now propagates async Docling task metadata (`task_id`, `task_status`, `task_position`, `task_meta`) into status heartbeats while parsing. This enables deeper live insight than the former "request inflight" blind spot.
+
+- **Structured progress event parity improved**: `docling.parse.in_progress` now logs `docling_worker_rss_mb` consistently (previously mismatched key path produced missing RSS values in logs).
+
+- **Safe input-size guard introduced**: watcher now enforces configurable `DOCLING_MAX_FILE_BYTES` before PDF/DOCX parsing (default `60000000`). Oversized documents fail fast with an explicit error instead of entering high-risk parse paths that previously drove memory pressure spikes.
+
+### Changed
+
+- **Docling parsing defaults hardened for lower memory pressure**: conversion options are now explicitly built in watcher with conservative defaults (`include_images=false`, `do_picture_description=false`, `do_chart_extraction=false`, `do_picture_classification=false`, `do_code_enrichment=false`, `do_formula_enrichment=false`) plus optional `document_timeout` via `DOCLING_CONVERT_DOCUMENT_TIMEOUT_S`.
+
+- **Watcher deployment now exposes new runtime controls**:
+  - `DOCLING_MODE=async`
+  - `DOCLING_ASYNC_POLL_INTERVAL_S=5`
+  - `DOCLING_CONVERT_DOCUMENT_TIMEOUT_S=1800`
+  - `DOCLING_MAX_FILE_BYTES=60000000`
+  - `DOCLING_INCREMENTAL_MIN_FILE_BYTES=15000000`
+  - `DOCLING_INCREMENTAL_PAGE_WINDOW=8`
+  - `DOCLING_INCREMENTAL_MAX_WINDOWS=160`
+
+### Operational Notes
+
+- **Known systemic issue remains**: very large PDFs can still be expensive in Docling CPU/RAM even with async polling and page-window batching; the new path lowers peak pressure, but worst-case OCR/layout documents can still be slow across many windows.
+
+- **Remaining transparency gap**: Docling's async `task_meta` is still effectively empty in current runtime responses, so per-page completion must be approximated from watcher-side page windows rather than from native Docling progress counters.
+
+- **Next mitigation track**: add bounded multi-job backpressure and archive/cleanup handling for stale failed status files so the UI only warns on current failures.
+
+## [2026-03-14] - Cluster Themes Follow-up (Scheduling + Observability)
+
+### Fixed
+
+- **ROCm worker scheduling unblocked**: `llama-box-worker-rocm` requested `hugepages-2Mi: 1Gi` while the only eligible node (`codeai-fluxibriserver`) had `512Mi` allocatable. Adjusted requests/limits to `512Mi` in `deploy/k3s/llama-box/worker-rocm.yaml` and re-applied via `kubectl apply -k deploy/k3s/llama-box/`. Result: DaemonSet moved from `DESIRED=0`/pending failures to `DESIRED=1, READY=1`.
+
+- **SearXNG Prometheus scrape noise disabled**: `search/searxng` exposed `/stats` as HTML but was marked for pod/service scraping, causing recurring `unsupported Content-Type` errors in Prometheus. Set `prometheus.io/scrape: "false"` in `deploy/k3s/apps/search/searxng.yaml` and rolled deployment.
+
+- **Stale SearXNG target cache cleared in Prometheus**: after annotation rollback, Prometheus still retained down targets for old SearXNG pod IPs (`10.42.2.180`, `10.42.2.185`) under `kubernetes-pods` with `/stats`. Restarted `deployment/prometheus` in `monitoring`; verification via `/api/v1/targets` showed old IP and `/stats` markers removed.
+
+- **node-exporter probe flaps reduced (dev laptop hotspot)**: `monitoring-prometheus-node-exporter` used aggressive probe defaults (`timeoutSeconds: 1`, `periodSeconds: 10`, `failureThreshold: 3`) and showed intermittent readiness timeouts on `codeai-worker-amd64`. Applied low-risk runtime hardening on the DaemonSet to `timeoutSeconds: 3`, `periodSeconds: 15`, `failureThreshold: 5` for liveness/readiness, then rolled out cluster-wide (`7/7 Ready`, `0` restarts on new pods).
+
+- **Monitoring workflow consolidated (DRY/KISS)**: Added canonical Make targets `deploy-monitoring`, `monitoring-node-exporter-harden`, and `monitoring-node-exporter-harden-check` in `deploy/k3s/Makefile` to avoid ad-hoc runtime command drift. Updated `deploy/k3s/core/monitoring/README.md` to reference existing repo-native paths and removed stale references to non-existent `scripts/utils/monitoring_sync.sh` and `values.tmpl.yaml` workflow.
+
+### Investigated
+
+- **Monitoring instability hotspot narrowed**: `monitoring-prometheus-node-exporter-dvqfh` on `codeai-worker-amd64` still has high historical restart count (`1787`) but is currently `Running/Ready`; recent warnings are intermittent probe timeouts, not continuous crashloop.
+
+- **Warning stream remains dominated by historical aggregates**: Most current tail entries are older `ImageGCFailed`/`FreeDiskSpaceFailed` aggregates plus prior hugepages scheduling events; no new critical cross-namespace outage pattern observed after rollouts.
+
+## [2026-03-13] - Cluster Stability Follow-up (Quota + Disk GC)
+
+### Fixed
+
+- **`model-storage-init` quota compliance restored**: Added missing `resources.requests` (`cpu: 10m`, `memory: 32Mi`) and `resources.limits` (`cpu: 100m`, `memory: 128Mi`) for container `setup` in `deploy/k3s/apps/shared-storage/model-storage-setup.yaml`. Recreated the job and verified successful completion (`SuccessfulCreate` + `Completed`).
+
+- **Dynamic kubelet storage hardening path introduced**: Refactored `scripts/ops/harden-nodes.sh` to a config-driven, non-hardcoded operator script using `deploy/k3s/config-global.yaml` node resolution. Added check/apply modes and percentage-based disk pressure controls (`eviction-hard` on `nodefs/imagefs`, `eviction-minimum-reclaim`, `image-gc-high/low-threshold`) written to `/etc/rancher/k3s/config.yaml.d/30-fluxibri-storage-gc.yaml`.
+
+- **`codeai-worker-amd64` storage hardening applied live**: Executed the new path on the affected node and verified `k3s-agent` active with the new kubelet config loaded.
+
+- **Control-plane included in storage hardening**: Applied dynamic storage/GC config on `raspillm8850` (`k3s` service), completing homogeneous rollout of `/etc/rancher/k3s/config.yaml.d/30-fluxibri-storage-gc.yaml` across all 7 nodes.
+
+- **Blocked node rollout recovered (`codeai-esprimo-q958`, `codeai-thinkpad-t14s-gen-6`)**: Restored SSH reachability by injecting the active ed25519 key via `kubectl debug ... chroot /host`. On ThinkPad, OpenSSH server was not installed; installed `openssh-server`, enabled `ssh`, and validated port 22 + key login.
+
+- **`harden-nodes.sh` false-positive apply fixed**: Script now uses non-interactive `sudo -n` and fails explicitly when remote privilege escalation is unavailable (instead of reporting success).
+
+### Changed
+
+- **`deploy/k3s/Makefile`**: Added `storage-optimize-check` and `storage-optimize` targets to expose the canonical storage/GC tuning flow.
+- **`scripts/ops/README.md`**: Added dynamic storage hardening usage and behavior notes.
+
+### Operational Cleanup
+
+- **Aggressive node cleanup completed on hot paths**:
+  - `codeai-worker-amd64`: removed obsolete `exo-models`, removed stale Buildx containers/volumes, pruned Docker images.
+  - `pi-worker-1`: removed obsolete `exo-models`, removed stale `ollama` + `buildkit` directories, pruned local Docker state.
+  - `pi-worker-1` final sweep: removed lingering Buildx BuildKit containers (`buildx_buildkit_fluxibri-test-scan6`, `buildx_buildkit_fluxibri7`) and their state volumes.
+  - `codeai-worker-amd64` model cache quick-win: removed stale duplicate `qwen2.5-3b-instruct-q4_k_m.gguf.tmp` (~1.9GiB) while retaining the active `.gguf` artifact.
+- **Measured impact**:
+  - `codeai-worker-amd64` root FS improved from ~88% used to ~75% used (`~55Gi` free → `~112Gi` free).
+  - `pi-worker-1` root FS improved from ~65% used to ~52% used (`~40Gi` free → `~54Gi` free).
+
+### Investigated
+
+- **`codeai-worker-amd64` `FreeDiskSpaceFailed` warning**: Node remains `DiskPressure=False` but kubelet image GC continues warning due to low reclaimable image bytes. Baseline cleanup executed (CRI prune, journal vacuum, apt cache clean). Primary footprint remains under `/var/lib/docker` and model/cache paths; further reduction requires explicit lifecycle cleanup decisions for active Docker volumes and cache retention.
+- **Remaining anonymous Docker volume on `codeai-worker-amd64` validated as active**: The volume is mounted by `local-registry` at `/var/lib/registry`; deletion was intentionally skipped to avoid service/data impact.
+- **Warning trend check (post-cleanup)**: Follow-up snapshots showed no fresh critical regressions; remaining warning entries are primarily older aggregated events plus known hugepages scheduling constraints.
+
+### Documentation
+
+- **`AGENTS.md` blocker audit updated**: Added status entry for model-storage-init resolution and ongoing disk-GC risk tracking, and aligned Twingate state with observed runtime (`1/1 Running`).
+
+## [2026-03-13] - PRD Alignment Refresh (Open WebUI + Cognee)
+
+### Documentation
+
+- **`docs/6_business/Product_Requirements_Document.md`**: Updated PRD status snapshot to 2026-03-13 with a focused Open WebUI/Cognee implementation alignment section against product goals (achieved baseline vs remaining Phase-2 retrieval gaps).
+- **`docs/6_business/Product_Requirements_Document.md`**: Added a compact PRD alignment matrix for Product Surface, Memory Engine, Ingestion, Multi-user isolation, and open retrieval/back-end hardening items.
+- **`docs/6_business/Product_Requirements_Document.md`**: Corrected Phase-1 cluster wording to reflect the current active 7-node footprint after planned node retirement.
+- **`AGENTS.md`**: Harmonized Open WebUI version reference in the March 2026 deployed-services section to `v0.8.10` for internal documentation consistency.
 
 ## [2026-03-13] - Stack Health Audit & Operational Hardening
 

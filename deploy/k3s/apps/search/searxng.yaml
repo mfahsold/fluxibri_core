@@ -131,9 +131,7 @@ spec:
         app.kubernetes.io/name: searxng
         app.kubernetes.io/component: search-engine
       annotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "8080"
-        prometheus.io/path: "/stats"
+        prometheus.io/scrape: "false"
     spec:
       containers:
       - name: searxng
@@ -206,8 +204,7 @@ metadata:
     app.kubernetes.io/name: searxng
     app.kubernetes.io/component: search-engine
   annotations:
-    prometheus.io/scrape: "true"
-    prometheus.io/port: "8080"
+    prometheus.io/scrape: "false"
 spec:
   type: ClusterIP
   selector:

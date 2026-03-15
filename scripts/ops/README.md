@@ -19,6 +19,7 @@ This folder contains operational scripts for cluster management.
 |--------|---------|
 | `harmonize-claude.sh` | Canonical Claude CLI harmonization across nodes (`claude-local`, MCP settings, terminal profile, cleanup legacy `claude-cluster` artifacts) |
 | `cluster-doctor.sh` | Diagnose cluster health issues |
+| `harden-nodes.sh` | Dynamic kubelet storage/GC hardening (eviction + image GC thresholds, config-driven nodes, check/apply modes) |
 | `setup-reboot-forensics.sh` | Configure persistent journald + boot-forensics snapshots on workstation nodes |
 | `analyze-reboot-forensics.sh` | Analyze latest reboot forensics snapshot for crash signatures |
 | `workstation-gpu-stability.sh` | Apply/revert workstation GUI GPU mitigation (force Xorg fallback) |
@@ -30,6 +31,28 @@ This folder contains operational scripts for cluster management.
 | `deploy-energy-manager.sh` | Deploy energy management components |
 | `fix-nftables-dnat.sh` | Fix NFTables DNAT rules |
 | `audit_gdpr.sh` | GDPR compliance audit |
+
+## Dynamic Storage Hardening
+
+Use the canonical storage tuning path to keep node disk usage usable for services under pressure.
+
+```bash
+# Dry-run/check all nodes from config-global.yaml
+bash scripts/ops/harden-nodes.sh --check
+
+# Apply all nodes
+bash scripts/ops/harden-nodes.sh --apply
+
+# Apply one node
+bash scripts/ops/harden-nodes.sh --apply --node codeai-worker-amd64
+```
+
+This writes kubelet args via `/etc/rancher/k3s/config.yaml.d/30-fluxibri-storage-gc.yaml` with percentage-based
+eviction/image-GC thresholds and restarts `k3s`/`k3s-agent` only on targeted nodes.
+
+Operational note:
+- `--apply` uses `sudo -n` and requires passwordless sudo for the target user.
+- If a node has SSH but no passwordless sudo, use `kubectl debug node/<name> -n kube-system -- chroot /host ...` as root fallback.
 
 ## Claude Harmonization Modes
 

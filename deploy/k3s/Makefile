@@ -7,6 +7,7 @@
 .PHONY: help info docs
 .PHONY: predeploy kube-guard labels gpu-support dns-resilience
 .PHONY: deploy deploy-all deploy-core deploy-apps deploy-iac
+.PHONY: deploy-monitoring monitoring-node-exporter-harden monitoring-node-exporter-harden-check
 .PHONY: deploy-llama deploy-llama-eco deploy-llama-perf deploy-llama-dist deploy-llama-box
 .PHONY: deploy-llama-box-rpc switch-llama-box-rpc switch-llama-box-single
 .PHONY: deploy-kepler deploy-zrok deploy-and-watch deploy-watch
@@ -20,7 +21,7 @@
 .PHONY: build-app build-setup rollout-watch logs-service logs-prometheus logs-kepler
 .PHONY: mcp-build mcp-deploy mcp-health mcp-logs mcp-test mcp-clean
 .PHONY: quick-deploy quick-restart quick-health quickstart dev dev-setup dev-check dev-deploy
-.PHONY: reconcile-config onboard-node
+.PHONY: reconcile-config onboard-node storage-optimize storage-optimize-check
 .PHONY: deploy-cognee undeploy-cognee
 
 # Colors for output
@@ -124,8 +125,7 @@ deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	@echo "${GREEN}[3/7] Deploying storage...${RESET}"
 	@$(KUSTOMIZE) ./core/storage/ || true
 	@echo "${GREEN}[4/7] Deploying monitoring...${RESET}"
-	@# Use a safe kustomize builder that tolerates missing optional assets (workspace / dry-run safe)
-	@python3 $(ROOT)/scripts/ci/kustomize_build_safe.py ./core/monitoring | $(KUBECTL) apply -f - || true
+	@$(MAKE) deploy-monitoring
 	@echo "${GREEN}[5/7] Deploying traefik...${RESET}"
 	@$(KUBECTL) apply -f ./core/traefik/ || true
 	@echo "${GREEN}[6/7] Deploying DNS resilience...${RESET}"
@@ -133,6 +133,21 @@ deploy-core: ## Deploy core infrastructure (monitoring, networking, storage)
 	@echo "${GREEN}[7/7] Deploying energy steering...${RESET}"
 	@$(KUBECTL) kustomize ./core/energy/ | $(KUBECTL) apply -f - || true
 	@echo "${GREEN}✓ Core infrastructure deployed${RESET}"
+
+deploy-monitoring: ## Deploy monitoring manifests and apply node-exporter probe hardening
+	@echo "${GREEN}Deploying monitoring manifests...${RESET}"
+	@# Use a safe kustomize builder that tolerates missing optional assets (workspace / dry-run safe)
+	@python3 $(ROOT)/scripts/ci/kustomize_build_safe.py ./core/monitoring | $(KUBECTL) apply -f - || true
+	@$(MAKE) monitoring-node-exporter-harden
+	@echo "${GREEN}✓ Monitoring deployed${RESET}"
+
+monitoring-node-exporter-harden: ## Apply low-risk probe hardening for monitoring-prometheus-node-exporter
+	@echo "${GREEN}Hardening node-exporter probes (timeout/period/failureThreshold)...${RESET}"
+	@$(KUBECTL) -n monitoring patch ds monitoring-prometheus-node-exporter --type='strategic' -p '{"spec":{"template":{"spec":{"containers":[{"name":"node-exporter","livenessProbe":{"timeoutSeconds":3,"periodSeconds":15,"failureThreshold":5},"readinessProbe":{"timeoutSeconds":3,"periodSeconds":15,"failureThreshold":5}}]}}}}' || true
+	@$(KUBECTL) -n monitoring rollout status ds/monitoring-prometheus-node-exporter --timeout=180s || true
+
+monitoring-node-exporter-harden-check: ## Show effective node-exporter probe settings
+	@$(KUBECTL) -n monitoring get ds monitoring-prometheus-node-exporter -o jsonpath='{.spec.template.spec.containers[0].livenessProbe.timeoutSeconds}{" "}{.spec.template.spec.containers[0].livenessProbe.periodSeconds}{" "}{.spec.template.spec.containers[0].livenessProbe.failureThreshold}{" | "}{.spec.template.spec.containers[0].readinessProbe.timeoutSeconds}{" "}{.spec.template.spec.containers[0].readinessProbe.periodSeconds}{" "}{.spec.template.spec.containers[0].readinessProbe.failureThreshold}{"\n"}'
 
 deploy-apps: ## Deploy all applications via unified kustomization
 	@echo "${GREEN}▶ Deploying all apps via unified kustomization...${RESET}"
@@ -283,6 +298,16 @@ onboard-node: ## Onboard a worker node via SSH (usage: make onboard-node NODE=<n
 	if [ -n "$(USER)" ]; then EXTRA_ARGS="$$EXTRA_ARGS --user $(USER)"; fi; \
 	if [ -n "$(CONTROL_PLANE)" ]; then EXTRA_ARGS="$$EXTRA_ARGS --control-plane $(CONTROL_PLANE)"; fi; \
 	bash $(ROOT)/scripts/ops/onboard-k3s-worker.sh --node $(NODE) --config $(CONFIG_GLOBAL) $$EXTRA_ARGS
+
+storage-optimize-check: ## Check dynamic kubelet storage/GC hardening status on nodes (option: NODE=<name|ip>)
+	@EXTRA_ARGS=""; \
+	if [ -n "$(NODE)" ]; then EXTRA_ARGS="$$EXTRA_ARGS --node $(NODE)"; fi; \
+	bash $(ROOT)/scripts/ops/harden-nodes.sh --check --config $(CONFIG_GLOBAL) $$EXTRA_ARGS
+
+storage-optimize: ## Apply dynamic kubelet storage/GC hardening on nodes (option: NODE=<name|ip>)
+	@EXTRA_ARGS=""; \
+	if [ -n "$(NODE)" ]; then EXTRA_ARGS="$$EXTRA_ARGS --node $(NODE)"; fi; \
+	bash $(ROOT)/scripts/ops/harden-nodes.sh --apply --config $(CONFIG_GLOBAL) $$EXTRA_ARGS
 
 gpu-support: ## Deploy GPU device plugins
 	@echo "${GREEN}Deploying GPU device plugins...${RESET}"

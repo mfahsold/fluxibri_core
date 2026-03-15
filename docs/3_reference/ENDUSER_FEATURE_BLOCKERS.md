@@ -1,7 +1,7 @@
 ---
 title: "Enduser Feature Blocker List - Was uns im Weg steht"
 summary: "Technische Impedimenta, Priorität, und genaue Fixes für jedes Feature"
-updated: 2026-03-09
+updated: 2026-03-14
 ---
 
 # 🚫 Enduser Feature Blocker List
@@ -24,6 +24,44 @@ updated: 2026-03-09
 | Document Q&A | RAG backend disconnect | MEDIUM | 2h | ✅ RESOLVED 2026-03-06 |
 | Knowledge Graph | Frontend not deployed | MEDIUM | 1h | 🔄 Planned |
 | Image Generation | ComfyUI not deployed | LOW | 4h | 🔄 Planned |
+
+---
+
+## K3s Ingestion Reliability (Current Operational Blockers)
+
+### Current Symptoms (March 2026)
+
+- Large PDF ingestion can run for 20+ minutes and intermittently hit timeout/retry loops.
+- During Docling long-runs, end users previously saw little live progress context ("processing" without deep phase detail).
+- Retry behavior improved, but parse complexity for very large files is still workload-dependent.
+
+### Root Causes
+
+- **Synchronous conversion path bottleneck**: blocking `POST /v1/convert/file` requests made watcher-side visibility coarse and encouraged timeout-retry ambiguity.
+- **High-variance document complexity**: page density, OCR/layout complexity, and rich media can drive nonlinear CPU/RAM behavior.
+- **No hard ingest size boundary** (historically): large uploads were accepted into the same parse path as small docs.
+
+### Mitigation State (Implemented)
+
+- Watcher now supports **async Docling conversion** (`/v1/convert/file/async` + poll/result endpoints).
+- Status heartbeats now include async task metadata (`task_id`, `task_status`, queue position, processing counters).
+- Conservative conversion options are applied by default to reduce memory-heavy enrichment paths.
+- Configurable max file size guard (`DOCLING_MAX_FILE_BYTES`) fails oversized files fast.
+- Large PDFs now switch to **incremental Docling page windows** (`page_range`) once they cross a configurable size threshold; extracted text is merged window-by-window instead of relying on one monolithic parse.
+
+### Remaining Structural Problems
+
+- Async mode improves resilience and observability, but does not alone guarantee low memory on pathological documents.
+- Incremental page-window parsing lowers peak pressure, but it is still serial inside one watcher job and can remain slow for very large/OCR-heavy documents.
+- Parallel ingest throughput is still constrained by single watcher replica + single Docling pod model.
+- Historical failed status files still produce stale UI failure toasts unless they are archived/cleaned up.
+- Native Docling async progress is still shallow because `task_meta` is effectively empty in current runtime responses.
+
+### Next Mitigation / Refactoring Track
+
+1. Add bounded concurrent workers with per-job memory budget and queue backpressure.
+2. Archive stale failed status files and teach the UI/API to distinguish historical failures from active regressions.
+3. Persist phase-level SLO metrics (parse time, retry count, memory peak, window count) for regression detection.
 
 ---
 

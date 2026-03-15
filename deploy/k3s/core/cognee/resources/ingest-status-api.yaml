@@ -29,15 +29,38 @@ spec:
           value: "/app/uploads"
         - name: PORT
           value: "8090"
+        - name: INGEST_STATUS_QUARANTINE_SECONDS
+          value: "900"
         ports:
         - containerPort: 8090
         resources:
           requests:
-            cpu: "50m"
-            memory: "64Mi"
+            cpu: "100m"
+            memory: "128Mi"
           limits:
-            cpu: "200m"
-            memory: "256Mi"
+            cpu: "500m"
+            memory: "512Mi"
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8090
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8090
+          periodSeconds: 30
+          timeoutSeconds: 3
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8090
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 60
         volumeMounts:
         - name: config
           mountPath: /app
@@ -62,25 +85,108 @@ data:
     #!/usr/bin/env python3
     import os
     import json
+    import time
+    import uuid
     import logging
     from pathlib import Path
-    from flask import Flask, jsonify, abort, redirect
+    from flask import Flask, jsonify, abort, redirect, request, g
     from flask_cors import CORS
     from datetime import datetime, timezone
-    
+
     # Configure logging
-    logging.basicConfig(level=logging.INFO, format='[%(asctime)s] %(levelname)s: %(message)s')
-    logger = logging.getLogger("ingest_status_api")
-    
+    LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+    LOG_FORMAT = os.environ.get("LOG_FORMAT", "json").lower()
+
+
+    class JsonFormatter(logging.Formatter):
+        """Render log records as compact JSON for easier aggregation."""
+
+        def format(self, record):
+            payload = {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "level": record.levelname,
+                "logger": record.name,
+                "event": getattr(record, "event_name", record.getMessage()),
+                "message": record.getMessage(),
+            }
+            event_fields = getattr(record, "event_fields", None)
+            if isinstance(event_fields, dict):
+                payload.update(event_fields)
+            if record.exc_info:
+                payload["exception"] = self.formatException(record.exc_info)
+            return json.dumps(payload, ensure_ascii=True)
+
+
+    def configure_logging():
+        logger_obj = logging.getLogger("ingest_status_api")
+        logger_obj.handlers.clear()
+        logger_obj.setLevel(getattr(logging, LOG_LEVEL, logging.INFO))
+        logger_obj.propagate = False
+
+        handler = logging.StreamHandler()
+        if LOG_FORMAT == "json":
+            handler.setFormatter(JsonFormatter())
+        else:
+            handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s: %(message)s'))
+        logger_obj.addHandler(handler)
+
+        # Suppress default Flask/Werkzeug request logging; structured request events are emitted separately.
+        werkzeug_logger = logging.getLogger("werkzeug")
+        werkzeug_logger.handlers.clear()
+        werkzeug_logger.disabled = True
+        return logger_obj
+
+
+    logger = configure_logging()
+
+
+    def log_event(level, event_name, **fields):
+        logger.log(level, event_name, extra={"event_name": event_name, "event_fields": fields})
+
+
     app = Flask(__name__)
     CORS(app)  # Enable CORS for OpenWebUI access
-    
+
     # Configuration
     UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/app/uploads"))
     STATUS_DIR = UPLOAD_DIR / ".status"
     STATUS_STALE_SECONDS = int(os.environ.get("INGEST_STATUS_STALE_SECONDS", 30))
-    
-    
+    STATUS_QUARANTINE_SECONDS = int(os.environ.get("INGEST_STATUS_QUARANTINE_SECONDS", 900))
+
+
+    def _bool_arg(value, default=False):
+      """Parse query bool values safely with a conservative default."""
+      if value is None:
+        return default
+      return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+    @app.before_request
+    def attach_request_context():
+        request_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
+        g.request_id = request_id
+        g.request_started = time.monotonic()
+
+
+    @app.after_request
+    def log_request_summary(response):
+        request_id = getattr(g, "request_id", "n/a")
+        started = getattr(g, "request_started", None)
+        duration_ms = round((time.monotonic() - started) * 1000.0, 1) if started else None
+        response.headers["X-Request-Id"] = request_id
+        log_event(
+            logging.INFO,
+            "http.request.completed",
+            request_id=request_id,
+            method=request.method,
+            path=request.path,
+            status_code=response.status_code,
+            duration_ms=duration_ms,
+            remote_addr=request.remote_addr,
+        )
+        return response
+
+
     def _to_datetime(value):
         """Parse ISO-8601 string into datetime (best effort)."""
         if not value or not isinstance(value, str):
@@ -93,8 +199,8 @@ data:
             return dt
         except Exception:
             return None
-    
-    
+
+
     def _with_live_fields(data):
         """Enrich raw status with derived, enduser-friendly live fields."""
         enriched = dict(data)
@@ -103,130 +209,217 @@ data:
         age_seconds = None
         if updated_dt:
             age_seconds = max(0.0, (now - updated_dt).total_seconds())
-    
+
         details = enriched.get("details") or {}
+        history = enriched.get("history") or []
         stage = details.get("stage")
         substage = details.get("substage")
         status_value = enriched.get("status")
-    
-        enriched['status_age_s'] = round(age_seconds, 1) if age_seconds is not None else None
-        enriched['is_live'] = bool(status_value in {'processing', 'cancelling', 'pending_resume'} and age_seconds is not None and age_seconds <= STATUS_STALE_SECONDS)
-        enriched['is_stale'] = bool(status_value in {'processing', 'cancelling', 'pending_resume'} and age_seconds is not None and age_seconds > STATUS_STALE_SECONDS)
-        enriched['current_step'] = substage or stage or 'unknown'
-        enriched['is_resuming'] = bool(status_value == 'pending_resume')
-    
+        latest_history = history[-1] if history else None
+        is_active_state = status_value in {"processing", "cancelling", "pending_resume"}
+
+        enriched["status_age_s"] = round(age_seconds, 1) if age_seconds is not None else None
+        enriched["is_live"] = bool(is_active_state and age_seconds is not None and age_seconds <= STATUS_STALE_SECONDS)
+        enriched["is_stale"] = bool(is_active_state and age_seconds is not None and age_seconds > STATUS_STALE_SECONDS)
+        enriched["is_quarantined"] = bool(
+          is_active_state
+          and age_seconds is not None
+          and age_seconds > STATUS_QUARANTINE_SECONDS
+        )
+        enriched["quarantine_reason"] = (
+          f"active_state_without_heartbeat_over_{STATUS_QUARANTINE_SECONDS}s"
+          if enriched["is_quarantined"]
+          else None
+        )
+        enriched["current_step"] = substage or stage or "unknown"
+        enriched["is_resuming"] = bool(status_value == "pending_resume")
+        enriched["latest_history_message"] = latest_history.get("message") if latest_history else None
+        enriched["latest_history_ts"] = latest_history.get("timestamp") if latest_history else None
         return enriched
-    
-    
+
+
     @app.route('/', methods=['GET'])
     def root():
         return redirect('/api/ingest/status')
 
+
     @app.route('/health', methods=['GET'])
     def health():
-        return jsonify({"status": "healthy", "status_dir": str(STATUS_DIR), "stale_after_s": STATUS_STALE_SECONDS})
-    
+      return jsonify({
+        "status": "healthy",
+        "status_dir": str(STATUS_DIR),
+        "stale_after_s": STATUS_STALE_SECONDS,
+        "quarantine_after_s": STATUS_QUARANTINE_SECONDS,
+      })
+
+
     @app.route('/api/ingest/status', methods=['GET'])
     def get_all_status():
         """Returns status of all files in the ingest-status directory."""
-        logger.info("🔍 Fetching all ingestion statuses...")
+        request_id = getattr(g, "request_id", "n/a")
+        include_quarantined = _bool_arg(request.args.get("include_quarantined"), default=False)
+        log_event(logging.INFO, "status.list.requested", request_id=request_id)
         if not STATUS_DIR.exists():
-            logger.warning(f"⚠️ Status directory not found: {STATUS_DIR}")
+            log_event(logging.WARNING, "status.dir.missing", request_id=request_id, status_dir=str(STATUS_DIR))
             return jsonify({"total_files": 0, "files": []})
-        
+
         files_status = []
         status_files = list(STATUS_DIR.glob("*.status.json"))
-        
-        for sf in status_files:
+        read_failures = 0
+
+        for status_file in status_files:
             try:
-                with open(sf, 'r') as f:
-                    data = json.load(f)
-                    files_status.append(_with_live_fields(data))
-            except Exception as e:
-                logger.error(f"❌ Failed to read status file {sf}: {e}")
-                
-        # Sort by updated_at descending
-        files_status.sort(key=lambda x: x.get('updated_at', ''), reverse=True)
-        
-        logger.info(f"✅ Returning {len(files_status)} status entries.")
+                with open(status_file, 'r') as handle:
+                    data = json.load(handle)
+                    enriched = _with_live_fields(data)
+                    if enriched.get("is_quarantined") and not include_quarantined:
+                        continue
+                    files_status.append(enriched)
+            except Exception as error:
+                read_failures += 1
+                log_event(
+                    logging.ERROR,
+                    "status.file.read_failed",
+                    request_id=request_id,
+                    status_file=str(status_file),
+                    error=str(error),
+                    error_class=error.__class__.__name__,
+                )
+
+        files_status.sort(key=lambda item: item.get("updated_at", ""), reverse=True)
+        log_event(
+            logging.INFO,
+            "status.list.returned",
+            request_id=request_id,
+            total_files=len(files_status),
+            read_failures=read_failures,
+            include_quarantined=include_quarantined,
+        )
         return jsonify({
             "total_files": len(files_status),
-            "files": files_status
+            "files": files_status,
+            "include_quarantined": include_quarantined,
+            "quarantine_after_s": STATUS_QUARANTINE_SECONDS,
         })
-    
+
+
     @app.route('/api/ingest/status/<path:filename>', methods=['GET'])
     def get_file_status(filename):
         """Returns status for a specific file."""
-        logger.info(f"🔍 Fetching status for: {filename}")
+        request_id = getattr(g, "request_id", "n/a")
+        log_event(logging.INFO, "status.file.requested", request_id=request_id, filename=filename)
         status_file = STATUS_DIR / f"{filename}.status.json"
         if not status_file.exists():
-            logger.warning(f"⚠️ Status file not found for {filename}")
+            log_event(logging.WARNING, "status.file.not_found", request_id=request_id, filename=filename)
             abort(404, description="Status for file not found")
-            
+
         try:
-            with open(status_file, 'r') as f:
-                data = json.load(f)
+            with open(status_file, 'r') as handle:
+                data = json.load(handle)
                 enriched = _with_live_fields(data)
-                logger.info(f"✅ Returning status for {filename}: {data.get('status')}")
+                log_event(
+                    logging.INFO,
+                    "status.file.returned",
+                    request_id=request_id,
+                    filename=filename,
+                    status=data.get("status"),
+                    is_live=enriched.get("is_live"),
+                    status_age_s=enriched.get("status_age_s"),
+                )
                 return jsonify(enriched)
-        except Exception as e:
-            logger.error(f"❌ Error reading status for {filename}: {e}")
+        except Exception as error:
+            log_event(
+                logging.ERROR,
+                "status.file.read_failed",
+                request_id=request_id,
+                filename=filename,
+                error=str(error),
+                error_class=error.__class__.__name__,
+            )
             abort(500, description="Error reading status file")
-    
+
+
     @app.route('/api/ingest/cancel/<path:filename>', methods=['POST'])
     def cancel_ingest(filename):
         """Signals cancellation for a specific file."""
-        logger.info(f"🛑 Received cancellation request for: {filename}")
+        request_id = getattr(g, "request_id", "n/a")
+        log_event(logging.INFO, "cancel.requested", request_id=request_id, filename=filename)
         status_file = STATUS_DIR / f"{filename}.status.json"
         cancel_file = STATUS_DIR / f"{filename}.cancel"
-        
-        # Create a sentinel file for the watcher instance
+
         try:
             cancel_file.touch()
-            logger.info(f"✅ Created cancel sentinel: {cancel_file.name}")
-            
-            # Try to update status file, but don't crash if it's currently locked/being written
+            log_event(logging.INFO, "cancel.sentinel.created", request_id=request_id, filename=filename, sentinel=cancel_file.name)
+
             if status_file.exists():
-                import time
-                for i in range(3): # Simple retry logic for race conditions
+                for retry_index in range(3):
                     try:
-                        with open(status_file, 'r+') as f:
-                            data = json.load(f)
-                            
-                            # Prevent race condition: don't mark as cancelling if already finished
+                        with open(status_file, 'r+') as handle:
+                            data = json.load(handle)
                             current_status = data.get("status")
                             if current_status in ("ingested", "failed", "orphaned"):
-                                logger.info(f"⏩ Job {filename} is already {current_status}. Skipping status update to 'cancelling'.")
+                                log_event(
+                                    logging.INFO,
+                                    "cancel.status.skip_terminal",
+                                    request_id=request_id,
+                                    filename=filename,
+                                    current_status=current_status,
+                                )
                                 break
-    
+
                             data["status"] = "cancelling"
                             data["updated_at"] = datetime.now().isoformat()
-                            if "history" not in data: data["history"] = []
+                            if "history" not in data:
+                                data["history"] = []
                             data["history"].append({
                                 "timestamp": datetime.now().isoformat(),
-                                "message": "Abbruch angefordert durch Benutzer."
+                                "message": "Abbruch angefordert durch Benutzer.",
                             })
-                            f.seek(0)
-                            json.dump(data, f, indent=2)
-                            f.truncate()
-                            logger.info(f"📝 Updated status to 'cancelling' for {filename}")
+                            handle.seek(0)
+                            json.dump(data, handle, indent=2)
+                            handle.truncate()
+                            log_event(logging.INFO, "cancel.status.updated", request_id=request_id, filename=filename, status="cancelling")
                             break
                     except json.JSONDecodeError:
-                        logger.warning(f"⚠️ Status file {filename} is busy or malformed, retrying...")
+                        log_event(logging.WARNING, "cancel.status.retry_decode", request_id=request_id, filename=filename, retry_index=retry_index + 1)
                         time.sleep(0.5)
-                    except Exception as ex:
-                        logger.error(f"⚠️ Non-fatal error updating status file for {filename}: {ex}")
+                    except Exception as update_error:
+                        log_event(
+                            logging.ERROR,
+                            "cancel.status.update_failed",
+                            request_id=request_id,
+                            filename=filename,
+                            error=str(update_error),
+                            error_class=update_error.__class__.__name__,
+                        )
                         break
-            
+
             return jsonify({"status": "cancelling_signaled", "filename": filename})
-        except Exception as e:
-            logger.error(f"❌ Error signaling cancellation for {filename}: {e}", exc_info=True)
-            abort(500, description=str(e))
-    
+        except Exception as error:
+            log_event(
+                logging.ERROR,
+                "cancel.failed",
+                request_id=request_id,
+                filename=filename,
+                error=str(error),
+                error_class=error.__class__.__name__,
+            )
+            logger.exception("cancel.failed.exception")
+            abort(500, description=str(error))
+
+
     if __name__ == '__main__':
         port = int(os.environ.get("PORT", 8010))
-        logger.info(f"🚀 Ingest Status API starting on port {port}")
-        logger.info(f"📂 Status directory: {STATUS_DIR}")
+        log_event(
+            logging.INFO,
+            "api.startup",
+            port=port,
+            status_dir=str(STATUS_DIR),
+            stale_after_s=STATUS_STALE_SECONDS,
+            quarantine_after_s=STATUS_QUARANTINE_SECONDS,
+            log_format=LOG_FORMAT,
+            log_level=LOG_LEVEL,
+        )
         app.run(host='0.0.0.0', port=port)
 ---
 apiVersion: v1

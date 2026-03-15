@@ -1,17 +1,18 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed, energy-aware AI infrastructure.
-updated: 2026-03-09
+updated: 2026-03-13
 ---
 
 ## 1. Executive Summary
 
-### Status Update (2026-03-07)
+### Status Update (2026-03-13)
 
-- Local rollout completed via Docker Compose (`ui` + `cognee` profiles) with all core services running.
-- Dependency modernization completed for active Go/Python components (including `mcp-go v0.45.0`, updated ML/runtime stack).
-- Business and technical docs synchronized with implementation state to keep planning and execution aligned.
-- K3s operations now use one canonical baseline-reconcile path before wider rollout or troubleshooting.
+- Open WebUI + Cognee stack is operational in K3s production mode (`open-webui`, `cognee-mcp`, `cognee-mcp-user-proxy`, `docling`, `embedding-server`, `ingest-status-api`, `ingest-watcher`).
+- Dual-path memory/tool routing is active and stabilized: stdio MCP pods for agent throughput plus SSE injection via LiteLLM for persistent memory.
+- Core enduser baseline is confirmed: upload -> parse -> ingest -> recall -> cross-document Q&A.
+- Recent blockers affecting Open WebUI/Cognee reliability (Ollama loop, connectivity, mcp-git quota, mcp-sqlite PVC) were resolved in the March hardening cycle.
+- Remaining gap items for Retrieval Phase 2 are unchanged: contextual retrieval, native hybrid reranking, and Postgres backend migration.
 
 **Product:** Fluxibri - A sovereign, distributed, energy-aware AI infrastructure platform for organizations that demand data control, sustainability, and independence from US cloud providers.
 
@@ -120,6 +121,26 @@ Explicit stop for the current phase:
 - no extra workflow builder around Docling/Cognee
 - no additional feature families until upload -> answer -> recall is stable and documented
 
+### 4.2.2 PRD Alignment Snapshot (2026-03-13)
+
+Current implementation status for Open WebUI + Cognee relative to this PRD:
+
+| Area | PRD Target | Status | Notes |
+| :--- | :--- | :--- | :--- |
+| Product Surface | Open WebUI as primary enduser UX | ✅ Achieved | Open WebUI is live as the canonical UI in K3s. |
+| Memory Engine | Cognee GraphRAG integrated via MCP SSE | ✅ Achieved | Cognee MCP + user proxy are operational in default namespace. |
+| Ingestion | Upload -> Docling parse -> ingest -> visible status -> QA | ✅ Achieved | Ingest watcher + status API provide the canonical pipeline and visibility. |
+| Multi-user isolation | Dataset-level access control | ✅ Achieved | `ENABLE_BACKEND_ACCESS_CONTROL` path is active in production stack. |
+| Advanced graph UX | Optional interactive graph exploration | 🟡 Partial | Visualizer exists; still optional and not baseline-critical. |
+| Retrieval quality uplift | Contextual retrieval + hybrid rerank | ⏳ Planned | Explicitly tracked as open Phase-2 retrieval enhancements. |
+| Data backend hardening | Postgres migration | ⏳ Planned | Still planned for Phase 2 (Q2 2026 target). |
+
+Priority order for closing remaining retrieval gaps:
+
+1. Contextual retrieval pre-chunk enrichment in ingestion path.
+2. Hybrid search with configurable reranking defaults.
+3. Postgres backend migration with production rollback playbook.
+
 ### 4.3 Sovereign Networking (Zero Trust)
 
 *Context: Traditional VPNs (Hub-and-Spoke) are bottlenecks. Mesh VPNs (Tailscale/WireGuard) provide Zero Trust networking with minimal configuration.*
@@ -157,7 +178,7 @@ Explicit stop for the current phase:
 ### Phase 1: Foundation (Completed - Mar 2026)
 *Goal: Stable, Sovereign, Distributed.*
 
-- [x] **K3s Cluster:** 8-node heterogeneous cluster (AMD64 + ARM64).
+- [x] **K3s Cluster:** Heterogeneous cluster baseline established (AMD64 + ARM64); active footprint currently 7 nodes after planned node retirement.
 - [x] **Distributed Inference:** `llama.cpp` RPC replacing KubeAI/EXO.
 - [x] **MCP Ecosystem:** Full implementation of Filesystem, Search, Git, and Memory servers (dual-path: stdio + SSE).
 - [x] **Unified CLI:** `fluxibri` Go binary for cluster management.

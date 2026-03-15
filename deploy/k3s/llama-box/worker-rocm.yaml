@@ -109,12 +109,12 @@ spec:
           requests:
              cpu: "100m"
              memory: "512Mi"
-             hugepages-2Mi: "1Gi"
+             hugepages-2Mi: "512Mi"
           limits:
             amd.com/gpu: 1
             cpu: "8"
             memory: "32Gi"
-            hugepages-2Mi: "1Gi"
+            hugepages-2Mi: "512Mi"
         imagePullPolicy: Always
 
         # Standalone llama-server instance on each GPU node

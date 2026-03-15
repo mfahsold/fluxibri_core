@@ -15,10 +15,51 @@ data:
     MODEL_NAME = os.environ.get("EMBEDDING_MODEL", "intfloat/multilingual-e5-large-instruct")
     print(f"Loading model: {MODEL_NAME}")
     model = SentenceTransformer(MODEL_NAME)
+    EMBEDDING_DIMENSIONS = int(model.get_sentence_embedding_dimension())
+
+    def _parse_requested_dimensions(payload):
+      """OpenAI-compatible optional projection to lower dimensions."""
+      requested = payload.get("dimensions")
+      if requested is None:
+        return EMBEDDING_DIMENSIONS
+
+      try:
+        requested_int = int(requested)
+      except Exception:
+        raise ValueError(f"Invalid dimensions value: {requested}")
+
+      if requested_int <= 0:
+        raise ValueError("dimensions must be > 0")
+      if requested_int > EMBEDDING_DIMENSIONS:
+        raise ValueError(
+          f"Requested dimensions {requested_int} exceed model output dimension {EMBEDDING_DIMENSIONS}"
+        )
+      return requested_int
 
     @app.get("/health")
     def health():
-        return jsonify({"status": "healthy", "model": MODEL_NAME})
+      return jsonify({
+        "status": "healthy",
+        "model": MODEL_NAME,
+        "dimensions": EMBEDDING_DIMENSIONS,
+      })
+
+    @app.get("/v1/models")
+    def list_models():
+      """Minimal OpenAI-compatible models endpoint for runtime preflight checks."""
+      return jsonify({
+        "object": "list",
+        "data": [
+          {
+            "id": MODEL_NAME,
+            "object": "model",
+            "owned_by": "fluxibri",
+            "metadata": {
+              "dimensions": EMBEDDING_DIMENSIONS,
+            },
+          }
+        ],
+      })
 
     @app.route("/v1/embeddings", methods=["POST"])
     def embeddings():
@@ -28,6 +69,7 @@ data:
             texts = data.get("input", [])
             if isinstance(texts, str):
                 texts = [texts]
+            output_dimensions = _parse_requested_dimensions(data)
             
             # For e5 models, prepend instruction if it's a query
             instructions = data.get("instructions", None)
@@ -39,6 +81,8 @@ data:
             
             # Generate embeddings
             embeddings_list = model.encode(texts, convert_to_tensor=False)
+            if output_dimensions != EMBEDDING_DIMENSIONS:
+                embeddings_list = [emb[:output_dimensions] for emb in embeddings_list]
             
             # Format as OpenAI response
             response_data = {
@@ -48,6 +92,7 @@ data:
                     for i, emb in enumerate(embeddings_list)
                 ],
                 "model": MODEL_NAME,
+                "dimensions": output_dimensions,
                 "usage": {"prompt_tokens": sum(len(t.split()) for t in texts), "total_tokens": 0}
             }
             
@@ -124,10 +169,10 @@ spec:
         resources:
           requests:
             memory: "2Gi"
-            cpu: "1"
+            cpu: "750m"
           limits:
-            memory: "4Gi"
-            cpu: "2"
+            memory: "8Gi"
+            cpu: "6"
       volumes:
       - name: config
         configMap:

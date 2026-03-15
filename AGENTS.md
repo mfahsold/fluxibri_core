@@ -321,7 +321,7 @@ llama-box-worker-*    → DaemonSet RPC workers per GPU type
 litellm               → Unified proxy + MCP injection (llama-box-system)
 
 AI Stack:
-Open WebUI v0.8.8     → Primary chat UI (default ns, 2 replicas)
+Open WebUI v0.8.10    → Primary chat UI (default ns, 2 replicas)
 OpenManus Agent       → Task/planning agent (default ns)
 Cognee MCP            → GraphRAG memory backend (default ns)
 cognee-mcp-user-proxy → Multi-user SSE proxy for Cognee (default ns)
@@ -495,11 +495,29 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Fix**: Changed `strategy.type: Recreate` in `embedding-server.yaml` (appropriate for single-replica, single-node deployments), added missing template labels, deleted old pod to trigger Recreate cycle.
 
 ### 9. Twingate CrashLoopBackOff ~867 Restarts (Resolved 2026-03-13)
-- **Status**: ✅ **SCALED DOWN** (not a fix — credentials still missing)
+- **Status**: ✅ **RESOLVED (runtime recovered)**
 - **Symptom**: `twingate-connector` pods crashing continuously for 2+ days (`none of ["TWINGATE_ACCESS_TOKEN", "ACCESS_TOKEN"] are set`).
 - **Root Cause**: Deployment created without setting the required auth token secret.
-- **Action**: Scaled to 0 to stop log pollution and wasted scheduler cycles.
-- **Re-enable**: Set `TWINGATE_ACCESS_TOKEN` in deployment env and scale back to 1.
+- **Action**: Initially scaled to 0 to stop log pollution and wasted scheduler cycles.
+- **Current State (2026-03-13)**: Deployment observed back at `1/1 Running` with `0` restarts in live checks.
+
+### 10. model-storage-init Quota Failures + worker-amd64 Disk GC Pressure (Updated 2026-03-13)
+- **Status**: 🟡 **PARTIALLY RESOLVED**
+- **Symptom A**: `job/model-storage-init` repeatedly emitted `FailedCreate` due to `llama-box-quota` (`must specify requests.cpu` / `requests.memory` for container `setup`).
+- **Fix A**: Added `resources.requests` (`cpu: 10m`, `memory: 32Mi`) and `resources.limits` (`cpu: 100m`, `memory: 128Mi`) to `deploy/k3s/apps/shared-storage/model-storage-setup.yaml`; recreated job and verified `Completed`.
+- **Symptom B**: `node/codeai-worker-amd64` still emits `FreeDiskSpaceFailed` (image GC could not free requested bytes) despite `DiskPressure=False`.
+- **Fix B (in progress)**: Rolled out dynamic kubelet storage hardening on `codeai-worker-amd64` via `scripts/ops/harden-nodes.sh` (new config file `/etc/rancher/k3s/config.yaml.d/30-fluxibri-storage-gc.yaml`) with percentage-based eviction and image-GC thresholds (`nodefs/imagefs 8%`, `image-gc-high=80`, `image-gc-low=65`) plus reclaim floor.
+- **Access blockers resolved**: `codeai-esprimo-q958` (SSH key mismatch) and `codeai-thinkpad-t14s-gen-6` (SSH daemon missing) were recovered via `kubectl debug` host-level repair; both nodes are now reachable via key-based SSH and have storage-GC config present.
+- **Aggressive cleanup executed (2026-03-13)**: Removed obsolete `/var/lib/exo-models` on hot nodes, removed stale `/var/lib/ollama` and `/var/lib/buildkit` on `pi-worker-1`, and aggressively pruned non-production Docker Buildx containers/volumes on `codeai-worker-amd64`.
+- **Current Analysis**: Nodes remain `Ready` and `DiskPressure=False`; `codeai-worker-amd64` root FS reduced from ~88% to ~75% used (55Gi → 112Gi free). `pi-worker-1` reduced from ~65% to ~52% used (40Gi → 54Gi free), and stale Buildx containers + state volumes were fully removed.
+- **High-ROI cleanup applied**: Removed stale model duplicate `qwen2.5-3b-instruct-q4_k_m.gguf.tmp` (~1.9GiB) from `/var/lib/llama-box-models/llama-box` on `codeai-worker-amd64`; model cache footprint dropped from ~22Gi to ~20Gi while keeping the canonical `.gguf` artifact intact.
+- **ROCm scheduling mismatch resolved**: `llama-box-worker-rocm` requested `hugepages-2Mi: 1Gi` while the target node only advertised `512Mi`. Updated worker manifest to `512Mi` and re-applied via kustomize; DaemonSet recovered to `DESIRED=1, READY=1`.
+- **SearXNG scrape-noise reduced**: Disabled pod/service Prometheus scrape annotations for `search/searxng` because `/stats` produced HTML and generated repeated unsupported content-type errors in Prometheus.
+- **Prometheus stale-target cache resolved**: Even after annotation fixes, Prometheus still retained down `kubernetes-pods` targets for removed SearXNG pod IPs (`10.42.2.180`, `10.42.2.185`) scraping `/stats`; a targeted `deployment/prometheus` restart cleared stale discovery cache and removed those residual targets from `/api/v1/targets`.
+- **node-exporter probe hardening applied (runtime)**: The hotspot pod on `codeai-worker-amd64` showed intermittent readiness timeouts with chart-default probe settings (`timeoutSeconds: 1`). Applied a low-risk DaemonSet patch to `timeoutSeconds: 3`, `periodSeconds: 15`, `failureThreshold: 5` for liveness/readiness; DaemonSet rolled out `7/7` and warning stream showed no fresh node-exporter probe failures immediately after rollout.
+- **Active volume validation**: The remaining anonymous Docker volume on `codeai-worker-amd64` is intentionally retained because it is mounted by `local-registry` at `/var/lib/registry`.
+- **Rollout Completion**: Dynamic storage hardening is now present on all 7 nodes (workers + control-plane `raspillm8850`).
+- **Next Action**: Optional final reclaim on `codeai-worker-amd64` via explicit model-cache retention policy in `/var/lib/llama-box-models` (registry volume is in active use and out of scope for deletion); continue evaluating only fresh warnings (last ~15 minutes) to avoid reacting to historical event aggregates.
 ---
 **Current Build Status**: v1.5.5 Stable | Ingress Healthy ✅ | Cognee Online ✅
  operational; SSE path injected via LiteLLM

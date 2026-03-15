@@ -13,7 +13,7 @@ Cognee provides **Eternal Memory** for the cluster — a multi-tenant knowledge 
 | :--- | :--- | :--- |
 | `cognee-mcp` | 8000 | GraphRAG backend (upstream `cognee/cognee-mcp:main`) |
 | `cognee-mcp-user-proxy` | 8010 | SSE proxy – LiteLLM injects as tool for every user |
-| `embedding-server` | 8080 | Local `sentence-transformers/all-MiniLM-L6-v2` embeddings |
+| `embedding-server` | 8000 | Local `intfloat/multilingual-e5-large-instruct` embeddings (1024 dims) |
 | `ingest-status-api` | 8090 | Real-time ingestion status (progress, errors) |
 | `ingest-watcher` | — | Watches `cognee-inputs-pvc`, triggers ingestion on new files |
 
@@ -46,7 +46,13 @@ All environment variables are set via Kubernetes Secrets and ConfigMaps:
 | `LLM_MODEL` | `cognee-mcp` env | `eco` / `perf` / `heavy` via LiteLLM |
 | `OPENAI_BASE_URL` | `cognee-mcp` env | Points to LiteLLM in `llama-box-system` |
 | `EMBEDDING_PROVIDER` | `cognee-mcp` env | `custom` — uses local embedding-server |
-| `CUSTOM_EMBEDDING_URL` | `cognee-mcp` env | `http://embedding-server.default.svc:8080/v1` |
+| `CUSTOM_EMBEDDING_URL` | `cognee-mcp` env | `http://embedding-server.default.svc.cluster.local:8000/v1` |
+| `EMBEDDING_DIMENSIONS` | `cognee-mcp` + `ingest-watcher` env | Must match embedding backend output dimension (`1024`) |
+
+Embedding contract best practice:
+
+- Keep `EMBEDDING_MODEL`, `EMBEDDING_ENDPOINT`, and `EMBEDDING_DIMENSIONS` aligned across `cognee-mcp` and `ingest-watcher`.
+- If dimension changes are intentional, rotate or rebuild the LanceDB dataset/schema before new ingests.
 
 > **Never hardcode** the LiteLLM or embedding service URLs — always reference `config-global.yaml` or the in-cluster DNS name.
 

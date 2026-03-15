@@ -1,68 +1,36 @@
 ---
 title: "Fluxibri Monitoring Manifests"
-summary: "IaC-first monitoring: Helm + kubectl + Kustomize with Sidecar dashboard/datasource sync."
+summary: "IaC-first monitoring: Kustomize + kubectl with Makefile-driven operations."
 updated: 2026-03-07
 ---
 
 # Fluxibri Monitoring Manifests
 
-Idempotent provisioning for Prometheus, Grafana, kube-state-metrics, and node-exporter on K3s.
+Idempotent provisioning for Prometheus and Grafana on K3s using existing repo-native components.
 
 ## Usage
 
-1. Sync the stack (renders Helm values from `.env`/`.env.local`, runs Helm, then applies Grafana assets):
+1. Deploy monitoring via canonical Make target:
 
   ```bash
-  ./scripts/utils/monitoring_sync.sh
+  make -C deploy/k3s deploy-monitoring
   ```
 
-Re-running the script reconciles existing resources without duplicating dashboards or datasources.
+This applies `deploy/k3s/core/monitoring/` and then hardens node-exporter probe settings.
 
-## Overriding Credentials
+2. Verify current node-exporter probe settings:
 
-Set a strong Grafana password by updating `FLUXIBRI_MON_GRAFANA_ADMIN_PASSWORD` in `.env.local` before running the sync script. The script will exit if the password is left unset.
+  ```bash
+  make -C deploy/k3s monitoring-node-exporter-harden-check
+  ```
 
-To expose Grafana beyond the cluster, set `FLUXIBRI_MON_GRAFANA_SERVICE_TYPE=NodePort` (or `LoadBalancer`) in `.env.local`. You can also control the allocated port via `FLUXIBRI_MON_GRAFANA_SERVICE_NODEPORT` (default: 30080). After re-running the sync script, Grafana is available at `http://<node-ip>:<nodePort>`.
+## Current Scope
 
-Optionally create a Kubernetes secret and point Grafana at it with `grafana.admin.existingSecret`.
+This folder is currently managed via direct manifests in:
 
-## Expected Layout
-
-- `values.tmpl.yaml` – **Single Source of Truth**. Template rendered via `envsubst` using `.env` / `.env.local` values.
-- `provisioning/datasources/fluxibri-prometheus.yaml` – Grafana datasource definition (single source of truth for name/UID/URL/default).
-- `kustomization.yaml` – Generates ConfigMaps for the datasource and the Fluxibri dashboard (`deploy/dashboards/fluxibri_cluster_overview.json` et al.).
-
-## Grafana Sidecar Workflow (DRY & Clean)
-
-We use the **Grafana Sidecar** pattern to automatically sync dashboards and datasources from Kubernetes ConfigMaps. This replaces the legacy init-container and CronJob approaches.
-
-### How it works
-1. **ConfigMaps**: Dashboards and Datasources are defined as ConfigMaps with specific labels:
-   - `grafana_dashboard=fluxibri` for dashboards.
-   - `grafana_datasource=fluxibri` for datasources.
-2. **Sidecars**: The Grafana pod runs two sidecar containers (`grafana-sc-dashboard` and `grafana-sc-datasources`) that watch for these ConfigMaps.
-3. **Sync**: When a ConfigMap is created or updated, the sidecar writes the file to the shared volume and triggers a hot reload of Grafana. `REQ_SKIP_INIT=false` is set in `values.tmpl.yaml` so reload happens even if files appear after Grafana starts.
-
-### Adding a new dashboard
-1. Drop the JSON file under `deploy/k3s/core/monitoring/`.
-2. Add a ConfigMap entry pointing at that file in `kustomization.yaml` with the label `grafana_dashboard: fluxibri`.
-3. Run `./scripts/utils/monitoring_sync.sh`.
-
-The sidecar will automatically pick it up.
-
-### Troubleshooting Sidecars
-
-If dashboards or datasources are missing, check the sidecar logs:
-
-```bash
-# Check Dashboard Sidecar
-kubectl logs -n monitoring -l app.kubernetes.io/name=grafana -c grafana-sc-dashboard
-
-# Check Datasource Sidecar
-kubectl logs -n monitoring -l app.kubernetes.io/name=grafana -c grafana-sc-datasources
-```
-
-**Note on Ports**: The datasource sidecar listens on port `8081` to avoid conflict with the dashboard sidecar (default `8080`). This is configured in `values.tmpl.yaml`.
+- `deploy/k3s/core/monitoring/kustomization.yaml`
+- `deploy/k3s/core/monitoring/prometheus-deployment.yaml`
+- `deploy/k3s/core/monitoring/grafana.yaml`
 
 ## Node-exporter networking
 
@@ -96,26 +64,8 @@ kubectl get daemonset monitoring-prometheus-node-exporter -n monitoring -o wide
 
 Grafana is also reachable through Traefik via `http(s)://grafana.fluxibri.lan` once the `monitoring-grafana` service is running. The ingress resources live in `deploy/k3s/core/monitoring/ingress-grafana.yaml`.
 
-## Prometheus best practices (heterogeneous clusters)
+## DRY/KISS Operations
 
-On mixed ARM64/AMD64 K3s clusters, pin the Prometheus server to a stable amd64 node and persist its TSDB:
-
-- Set in `.env.local` (picked up by `scripts/utils/monitoring_sync.sh`):
-
-```
-FLUXIBRI_MON_PROM_NODE_HOSTNAME=gpu-worker-amd
-FLUXIBRI_MON_PROM_STORAGE_CLASS=local-path
-FLUXIBRI_MON_PROM_STORAGE_SIZE=20Gi
-```
-
-- Reconcile the stack:
-
-```bash
-./scripts/utils/monitoring_sync.sh
-```
-
-This renders `values.tmpl.yaml` with a Prometheus `nodeSelector` and `storageSpec`, avoiding churn on Pi nodes and preventing data loss on restarts.
-
-## Alerting (opt-in, IaC)
-- Alertmanager is defined in `values.tmpl.yaml` but disabled by default (`FLUXIBRI_MON_ALERTMANAGER_ENABLED=false`).
-- To enable via IaC: set `FLUXIBRI_MON_ALERTMANAGER_ENABLED=true` (and receivers in `alertmanager.config`) and re-run `./scripts/utils/monitoring_sync.sh`.
+- Use `make -C deploy/k3s deploy-monitoring` for monitoring reconcile.
+- Use `make -C deploy/k3s monitoring-node-exporter-harden` for re-applying probe hardening after drift.
+- Use `make -C deploy/k3s monitoring-node-exporter-harden-check` for probe value verification.
