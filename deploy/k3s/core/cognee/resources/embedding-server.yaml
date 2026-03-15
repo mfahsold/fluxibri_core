@@ -111,7 +111,7 @@ metadata:
   namespace: default
 spec:
   progressDeadlineSeconds: 7200
-  replicas: 1
+  replicas: 0
   strategy:
     type: Recreate
   selector:

@@ -1,8 +1,11 @@
 ---
-title: "Ingest Pipeline Incident Analysis (Local Compose)"
-summary: "Analyse des Fehlermodus in der Upload→Docling→Cognee Pipeline vom 2026-03-07 inklusive Evidenz, Hypothesen und Next Steps."
-updated: 2026-03-12
+title: "Ingest Pipeline Incident Analysis (Local Compose) — ARCHIVED"
+summary: "ARCHIVED 2026-03-15. Resolved incident: Upload→Docling→Cognee pipeline failures from 2026-03-07. All action items closed. See Ingest_Pipeline_Monitoring.md for current operational status."
+updated: 2026-03-15
+archived: 2026-03-15
 ---
+
+> **Archived 2026-03-15.** All action items resolved. Current operational status and autoscale documentation live in `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md`.
 
 # Ingest Pipeline Incident Analysis (2026-03-07)
 
@@ -143,3 +146,42 @@ PY'
 
 **Fazit Enduser / OpenWebUI:**
 Enduser können nun über Open WebUI erfolgreich Dokumente (auch große PDFs) hochladen. Die Dokumente durchlaufen nahtlos den Watcher, Docling, und Cognee Graph-Generierung ohne in Context- oder Timeout-Fehler auf der Inference-Ebene (LiteLLM / llama-box) zu laufen. Die Generalverfügbarkeit der Funktionalität wurde in den Logs erfolgreich nachgewiesen. Der Status lautet RESOLVED.
+
+### Regression Follow-up (2026-03-15)
+
+Nach einem neuen K3s-Rerun wurde ein verbleibender Blocker verifiziert:
+
+- Parse-Stufe erfolgreich (`docling.async ... -> success`), aber Ingest bricht in `cognee_add_inflight` ab.
+- Primärer Fehlerpfad:
+  - `Instructor does not support multiple tool calls, use List[Model] instead`
+  - begleitet von heavy-tier routing pressure und Fallback auf `perf`.
+
+Mitigation, die bereits in den Runtime-Manifests umgesetzt wurde:
+
+- `LLM_INSTRUCTOR_MODE=""` (auto-detect) statt hartem `tool_call` in der Ingest-Watcher-Umgebung.
+- Präzisere Failure-Codes für Alerting und RCA (`instructor_tool_call_incompatible`, `llm_router_no_available_deployment`).
+
+Canonical ongoing status and operator workflow now live in:
+
+- `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md`
+
+### Regression Follow-up II (2026-03-15, Post-Rollout Validation)
+
+Nach erfolgreichem Rollout der Manifest-Änderung (`LLM_INSTRUCTOR_MODE=""`) wurde ein neuer Referenzlauf gestartet.
+
+Verifizierte Beobachtungen:
+
+- Parse erneut stabil (`docling.async ... -> success` nach ~70s).
+- Ingest wechselte in `cognifying` und blieb dort im Substage `cognee_cognify_inflight` hängen (`processing`, 85%).
+- Heartbeats liefen weiter (z. B. `cognee_cognify_inflight_elapsed_s > 390s`), aber ohne terminalen Abschluss.
+
+Parallel korrelierte LiteLLM-Fehlerbilder:
+
+- `Instructor does not support multiple tool calls, use List[Model] instead`
+- wiederholte Tool-Schema-Validation-Fehler (`KnowledgeGraph` payload fields missing)
+- wiederholte `litellm.Timeout: APITimeoutError` im Fallback-Pfad (sichtbar bis `eco`)
+
+Interpretation:
+
+- Der Hard-Fail bei Start wurde reduziert, aber die Root Cause ist nicht vollständig beseitigt.
+- Der aktuelle kritische Modus ist ein langlaufender Cognify-Retry/Timeout-Loop unter Tool-Call-/Schema-Inkompatibilität bei Modellfallback.

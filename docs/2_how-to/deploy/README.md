@@ -25,4 +25,5 @@ updated: 2026-01-15
 
 ## Operations
 
+- **[Ingest Pipeline Monitoring](Ingest_Pipeline_Monitoring.md)** — Status API, scale-to-zero autoscale, troubleshooting reference
 - **[Service Integration Troubleshooting](../ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md)**

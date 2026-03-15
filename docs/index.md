@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Documentation Hub"
 summary: "Official documentation - DRY/KISS principles"
-updated: 2026-03-07
+updated: 2026-03-15
 ---
 
 # Fluxibri Documentation Hub

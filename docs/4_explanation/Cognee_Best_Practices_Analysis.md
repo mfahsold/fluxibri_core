@@ -1,7 +1,7 @@
 ---
 title: "Cognee Best Practices Analysis & Improvement Plan"
 summary: "Research-based analysis of official Cognee recommendations vs. current implementation"
-updated: 2026-03-06
+updated: 2026-03-15
 ---
 
 # Cognee Best Practices Analysis
@@ -130,6 +130,16 @@ LLM_INSTRUCTOR_MODE: ""  # Auto-detects (e.g., "json_schema_mode" for GPT-4)
 - ✅ Enables structured knowledge extraction
 - ✅ LiteLLM compatibility layer for local models
 - ✅ Auto-detection of capabilities per model
+
+### Runtime note (K3s, March 2026)
+
+For mixed local tiers (`heavy` with fallback to `perf`/`eco`), forcing `LLM_INSTRUCTOR_MODE="tool_call"` can cause ingest failures when fallback models return plain text instead of tool payloads.
+
+Current operational recommendation:
+
+- Use `LLM_INSTRUCTOR_MODE=""` (auto-detect) for ingest watcher.
+- Keep LiteLLM `parallel_tool_calls: false` across local aliases.
+- Track failures with explicit codes (`instructor_tool_call_incompatible`, `llm_router_no_available_deployment`) in watcher logs/status.
 
 ---
 

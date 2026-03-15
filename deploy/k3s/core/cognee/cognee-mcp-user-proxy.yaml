@@ -519,8 +519,8 @@ spec:
           value: "120"
         - name: ORG_DATASET_NAME
           value: "org_shared"
-                - name: ADMIN_GROUPS
-                    value: "admins,knowledge_admins"
+        - name: ADMIN_GROUPS
+          value: "admins,knowledge_admins"
         ports:
         - containerPort: 8010
         readinessProbe:

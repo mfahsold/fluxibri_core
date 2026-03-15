@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-03-13
+updated: 2026-03-15
 version: "2.7.0"
 ---
 
@@ -517,7 +517,21 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **node-exporter probe hardening applied (runtime)**: The hotspot pod on `codeai-worker-amd64` showed intermittent readiness timeouts with chart-default probe settings (`timeoutSeconds: 1`). Applied a low-risk DaemonSet patch to `timeoutSeconds: 3`, `periodSeconds: 15`, `failureThreshold: 5` for liveness/readiness; DaemonSet rolled out `7/7` and warning stream showed no fresh node-exporter probe failures immediately after rollout.
 - **Active volume validation**: The remaining anonymous Docker volume on `codeai-worker-amd64` is intentionally retained because it is mounted by `local-registry` at `/var/lib/registry`.
 - **Rollout Completion**: Dynamic storage hardening is now present on all 7 nodes (workers + control-plane `raspillm8850`).
-- **Next Action**: Optional final reclaim on `codeai-worker-amd64` via explicit model-cache retention policy in `/var/lib/llama-box-models` (registry volume is in active use and out of scope for deletion); continue evaluating only fresh warnings (last ~15 minutes) to avoid reacting to historical event aggregates.
+- **Status (2026-03-15)**: ✅ **RESOLVED** — Disk pressure resolved; all nodes `Ready`, `DiskPressure=False`.
+
+### 11. Ingest Pipeline: Cognify Tool-Call Schema Incompatibility (Ongoing)
+- **Status**: 🟡 **KNOWN BEHAVIOR — mitigation in place**
+- **Symptom**: `cognee_cognify_inflight` stalls for 300–600s under model fallback pressure (`heavy → perf/eco`). Error: `Instructor does not support multiple tool calls, use List[Model] instead`.
+- **Root Cause**: Small local models (`perf`, `eco` tiers) respond with plain text instead of `tool_calls` JSON — breaks Cognee/Instructor contract.
+- **Mitigation**: `LLM_INSTRUCTOR_MODE=""` (auto-detect) + dedicated failure codes `instructor_tool_call_incompatible` / `llm_router_no_available_deployment` in watcher.
+- **Pending resolution**: Pin Cognee ingest path to `heavy` tier only; disable fallback to non-tool-call-capable tiers for ingest.
+- **Operational guidance**: See `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` → "Current Operational Status".
+
+### 12. Ingest Pipeline Scale-to-Zero Autoscale (Resolved 2026-03-15)
+- **Status**: ✅ **RESOLVED**
+- **Summary**: `docling` and `embedding-server` idle at `replicas: 0`; watcher-driven scale on demand.
+- **NetworkPolicy note**: K8s API ClusterIP `10.43.0.1:443` is DNAT'd to control-plane `:6443`; `allow-external-https` (port 443) does not cover this. Added explicit `allow-ingest-watcher-k8s-api` NetworkPolicy for port 6443.
+- **Validated**: `dependency.scale.requested` + `dependency.scale.ready` events confirmed in watcher logs; `docling` ready in ~15s after scale-up request.
 ---
 **Current Build Status**: v1.5.5 Stable | Ingress Healthy ✅ | Cognee Online ✅
  operational; SSE path injected via LiteLLM
@@ -1666,8 +1680,8 @@ git push
 
  ---
 
-* **Last Updated:** 2026-03-12
+* **Last Updated:** 2026-03-15
 * **Version:** 2.7.0 (Stability & Connectivity Edition)
 * **Cluster Status:** Harmonized, 7 nodes, all healthy
 * **LLM Stack:** llama.cpp (migriert von EXO)
-* **Next Review:** 2026-04-12
+* **Next Review:** 2026-04-15

@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core - keep this in root"
-updated: 2026-03-14
+updated: 2026-03-15
 ---
 
 # Changelog
@@ -13,6 +13,20 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## [2026-03-15] - Ingest Pipeline Documentation Restructure
+
+### Documentation
+
+- **`docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` fully restructured** (635 → 366 lines):
+  - Moved "Current Operational Status" to the top — operators see pipeline health immediately.
+  - Replaced scattered bullet-list "Why Monitoring Matters" and duplicated state/troubleshooting subsections with a clear section hierarchy: Status → Architecture → Monitoring API → Status Reference → Job States → Scale-to-Zero → Troubleshooting → Perf Baselines → Config.
+  - Removed the ~150-line local Docker Compose incident log (Phase 1/2/3 LiteLLM config-reload post-mortem) — fully covered in the archived incident file.
+  - Condensed "Interpreting Job States" from verbose prose into a single lookup table.
+  - Consolidated "Idempotency guarantees", "Embedding contract guardrail", and "Status directory contract" into a single "Runtime Guarantees" block.
+  - Condensed "Why long-running jobs feel like a black box" into a single callout note.
+  - Updated `docs/2_how-to/deploy/README.md`: added explicit link to `Ingest_Pipeline_Monitoring.md` under Operations.
+  - Updated `docs/index.md` front matter `updated` date to 2026-03-15.
 
 ## [2026-03-15] - Deep Docling Progress Observability
 
@@ -38,6 +52,23 @@ All notable changes to this project will be documented in this file.
 - **Status history snippet handling is now configurable**: watcher honors `STATUS_SNIPPET_MAX_CHARS` (default `0`) to disable snippets by default and prevent accidental content leakage in status files.
 
 - **Docling async progress payloads now carry correlation fields** (`run_id`, `filename`, `source_file_bytes`) through worker-to-parent queue updates for clearer end-to-end tracing.
+
+- **Dev sequential autoscaling introduced for heavy ingest dependencies**:
+  - `docling` and `embedding-server` now default to `replicas: 0` in K3s Cognee resources,
+  - `ingest-watcher` now auto-scales these dependencies to `1` before processing and waits for readiness,
+  - dependencies are scaled back to `0` after idle cooldown when no active ingest status remains,
+  - dedicated ServiceAccount + RBAC added for safe `deployments/scale` access,
+  - **NetworkPolicy `allow-ingest-watcher-k8s-api`** added: kube-proxy DNAT routes K8s ClusterIP port 443 → control-plane port 6443; the global `allow-external-https` (port 443) did not cover post-DNAT port 6443, so an explicit egress rule for the watcher pod was required,
+  - end-to-end autoscale validated live: `dependency.scale.requested` and `dependency.scale.ready` events confirmed in watcher logs for both `docling` (ready in ~15s) and `embedding-server`.
+
+- **`cognee-mcp-user-proxy.yaml` YAML indentation error fixed**: `ADMIN_GROUPS` env-var entry was double-indented inside `ORG_DATASET_NAME` block, causing a YAML parse error at line 520 and blocking full `kubectl apply -k deploy/k3s/core/cognee`.
+
+### Documentation
+
+- **Comprehensive documentation consolidation (2026-03-15)**:
+  - Updated `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md`: replaced stale point-in-time regression/snapshot sections with authoritative "Current Operational Status" and "Watcher-Driven Scale-to-Zero" sections; removed intermediate node-reserve snapshot table (stale data).
+  - Added scale-to-zero RBAC and NetworkPolicy context to `Ingest_Pipeline_Monitoring.md`.
+  - Archived `docs/5_development/Ingest_Pipeline_Incident_2026-03-07.md` → `docs/7_archive/ingest/Ingest_Pipeline_Incident_2026-03-07_archived_2026-03-15.md` (all action items closed; current status in monitoring doc).
 
 ## [2026-03-15] - OpenWebUI UX Drift Stabilization
 

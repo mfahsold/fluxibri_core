@@ -13,6 +13,7 @@ spec:
       labels:
         app: ingest-watcher
     spec:
+      serviceAccountName: ingest-watcher-autoscaler
       tolerations:
       - key: "gpu"
         operator: "Equal"
@@ -67,6 +68,26 @@ spec:
           value: "160"
         - name: FILE_LOCK_STALE_SECONDS
           value: "7200"
+        - name: DEV_AUTOSCALE_ENABLED
+          value: "true"
+        - name: DEV_AUTOSCALE_NAMESPACE
+          value: "default"
+        - name: DEV_AUTOSCALE_TARGETS
+          value: "docling,embedding-server"
+        - name: DEV_AUTOSCALE_UP_REPLICAS
+          value: "1"
+        - name: DEV_AUTOSCALE_DOWN_REPLICAS
+          value: "0"
+        - name: DEV_AUTOSCALE_SCALEUP_TIMEOUT_S
+          value: "360"
+        - name: DEV_AUTOSCALE_SCALEUP_POLL_S
+          value: "5"
+        - name: DEV_AUTOSCALE_IDLE_COOLDOWN_S
+          value: "180"
+        - name: DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE
+          value: "true"
+        - name: DEV_AUTOSCALE_ACTIVE_STATUSES
+          value: "processing,pending_resume,cancelling"
         - name: LOG_ERROR_MAX_CHARS
           value: "2000"
         - name: DOCLING_RETRY_ATTEMPTS
@@ -100,6 +121,10 @@ spec:
           value: "2"
         - name: COGNIFY_RETRY_MAX_BACKOFF_S
           value: "20"
+        - name: COGNEE_ADD_TIMEOUT_S
+          value: "900"
+        - name: COGNIFY_TIMEOUT_S
+          value: "1200"
         - name: HEAVY_HEALTH_URL
           value: "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/health"
         - name: HEAVY_HEALTH_TIMEOUT_S
@@ -107,7 +132,7 @@ spec:
         - name: HEAVY_CIRCUIT_OPEN_S
           value: "120"
         - name: LLM_INSTRUCTOR_MODE
-          value: "tool_call"
+          value: ""
         - name: OPENAI_BASE_URL
           value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
         - name: OPENAI_API_BASE
@@ -149,16 +174,16 @@ spec:
           value: "/.cognee_data/cache"
         resources:
           requests:
-                        cpu: "400m"
-                        memory: "1Gi"
+            cpu: "400m"
+            memory: "1Gi"
           limits:
-                        cpu: "2"
-                        memory: "4Gi"
+            cpu: "2"
+            memory: "4Gi"
         volumeMounts:
         - name: scripts
           mountPath: /scripts
         - name: uploads
-          mountPath: /app/uploads 
+          mountPath: /app/uploads
           subPath: uploads
         - name: cognee-data
           mountPath: /.cognee_data
@@ -292,6 +317,26 @@ data:
     COGNIFY_MODEL_FALLBACK = os.environ.get("COGNIFY_MODEL_FALLBACK", "").strip()
     COGNIFY_RETRY_BASE_BACKOFF_S = max(0.5, float(os.environ.get("COGNIFY_RETRY_BASE_BACKOFF_S", 2)))
     COGNIFY_RETRY_MAX_BACKOFF_S = max(COGNIFY_RETRY_BASE_BACKOFF_S, float(os.environ.get("COGNIFY_RETRY_MAX_BACKOFF_S", 20)))
+    COGNEE_ADD_TIMEOUT_S = max(60, int(os.environ.get("COGNEE_ADD_TIMEOUT_S", 900)))
+    COGNIFY_TIMEOUT_S = max(120, int(os.environ.get("COGNIFY_TIMEOUT_S", 1200)))
+    DEV_AUTOSCALE_ENABLED = os.environ.get("DEV_AUTOSCALE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+    DEV_AUTOSCALE_NAMESPACE = os.environ.get("DEV_AUTOSCALE_NAMESPACE", "default").strip() or "default"
+    DEV_AUTOSCALE_TARGETS = [
+        name.strip()
+        for name in os.environ.get("DEV_AUTOSCALE_TARGETS", "docling,embedding-server").split(",")
+        if name.strip()
+    ]
+    DEV_AUTOSCALE_UP_REPLICAS = max(1, int(os.environ.get("DEV_AUTOSCALE_UP_REPLICAS", 1)))
+    DEV_AUTOSCALE_DOWN_REPLICAS = max(0, int(os.environ.get("DEV_AUTOSCALE_DOWN_REPLICAS", 0)))
+    DEV_AUTOSCALE_SCALEUP_TIMEOUT_S = max(30, int(os.environ.get("DEV_AUTOSCALE_SCALEUP_TIMEOUT_S", 360)))
+    DEV_AUTOSCALE_SCALEUP_POLL_S = max(1, int(os.environ.get("DEV_AUTOSCALE_SCALEUP_POLL_S", 5)))
+    DEV_AUTOSCALE_IDLE_COOLDOWN_S = max(0, int(os.environ.get("DEV_AUTOSCALE_IDLE_COOLDOWN_S", 180)))
+    DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE = os.environ.get("DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE", "true").strip().lower() in {"1", "true", "yes", "on"}
+    DEV_AUTOSCALE_ACTIVE_STATUSES = {
+        value.strip()
+        for value in os.environ.get("DEV_AUTOSCALE_ACTIVE_STATUSES", "processing,pending_resume,cancelling").split(",")
+        if value.strip()
+    }
     HEAVY_HEALTH_URL = os.environ.get("HEAVY_HEALTH_URL", "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/health").strip()
     HEAVY_HEALTH_TIMEOUT_S = max(1, int(os.environ.get("HEAVY_HEALTH_TIMEOUT_S", 2)))
     HEAVY_CIRCUIT_OPEN_S = max(10, int(os.environ.get("HEAVY_CIRCUIT_OPEN_S", 120)))
@@ -321,6 +366,141 @@ data:
     
     # Supported formats
     SUPPORTED_FORMATS = {'.pdf', '.docx', '.txt', '.md', '.csv'}
+
+    K8S_TOKEN_PATH = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    K8S_CA_PATH = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    K8S_SERVICE_HOST = os.environ.get("KUBERNETES_SERVICE_HOST", "")
+    K8S_SERVICE_PORT = os.environ.get("KUBERNETES_SERVICE_PORT_HTTPS") or os.environ.get("KUBERNETES_SERVICE_PORT", "443")
+    _k8s_token_cache = None
+
+
+    def _k8s_api_available():
+        return bool(K8S_SERVICE_HOST and Path(K8S_TOKEN_PATH).exists() and Path(K8S_CA_PATH).exists())
+
+
+    def _k8s_read_token():
+        global _k8s_token_cache
+        if _k8s_token_cache is None:
+            _k8s_token_cache = Path(K8S_TOKEN_PATH).read_text(encoding="utf-8").strip()
+        return _k8s_token_cache
+
+
+    def _k8s_request(method, path, payload=None, timeout=10):
+        if not _k8s_api_available():
+            raise RuntimeError("Kubernetes API not reachable from watcher pod")
+        token = _k8s_read_token()
+        url = f"https://{K8S_SERVICE_HOST}:{K8S_SERVICE_PORT}{path}"
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        }
+        if payload is not None:
+            headers["Content-Type"] = "application/merge-patch+json"
+        response = requests.request(
+            method=method,
+            url=url,
+            headers=headers,
+            json=payload,
+            timeout=timeout,
+            verify=K8S_CA_PATH,
+        )
+        if response.status_code >= 300:
+            raise RuntimeError(f"K8s API {method} {path} failed: {response.status_code} {response.text[:300]}")
+        if response.content:
+            return response.json()
+        return {}
+
+
+    def _scale_deployment(deployment_name, replicas, run_id, filename, wait_ready=False):
+        namespace = DEV_AUTOSCALE_NAMESPACE
+        scale_path = f"/apis/apps/v1/namespaces/{namespace}/deployments/{deployment_name}/scale"
+        _k8s_request("PATCH", scale_path, payload={"spec": {"replicas": replicas}}, timeout=10)
+        log_event(
+            logging.INFO,
+            "dependency.scale.requested",
+            run_id=run_id,
+            filename=filename,
+            deployment=deployment_name,
+            replicas=replicas,
+            namespace=namespace,
+        )
+        if not wait_ready or replicas <= 0:
+            return
+
+        deadline = time.time() + DEV_AUTOSCALE_SCALEUP_TIMEOUT_S
+        deploy_path = f"/apis/apps/v1/namespaces/{namespace}/deployments/{deployment_name}"
+        while time.time() < deadline:
+            data = _k8s_request("GET", deploy_path, timeout=8)
+            status = data.get("status", {})
+            available = int(status.get("availableReplicas") or 0)
+            ready = int(status.get("readyReplicas") or 0)
+            if available >= replicas and ready >= replicas:
+                log_event(
+                    logging.INFO,
+                    "dependency.scale.ready",
+                    run_id=run_id,
+                    filename=filename,
+                    deployment=deployment_name,
+                    ready_replicas=ready,
+                    available_replicas=available,
+                )
+                return
+            time.sleep(DEV_AUTOSCALE_SCALEUP_POLL_S)
+        raise TimeoutError(
+            f"Dependency scale-up timeout for deployment={deployment_name} after {DEV_AUTOSCALE_SCALEUP_TIMEOUT_S}s"
+        )
+
+
+    def _has_active_status_entries(exclude_filename=None):
+        if not STATUS_DIR.exists():
+            return False
+        for status_file in STATUS_DIR.glob("*.status.json"):
+            filename = status_file.name.replace(".status.json", "")
+            if exclude_filename and filename == exclude_filename:
+                continue
+            try:
+                with open(status_file, 'r') as f:
+                    data = json.load(f)
+            except Exception:
+                continue
+            status_value = str(data.get("status") or "").strip()
+            if status_value in DEV_AUTOSCALE_ACTIVE_STATUSES:
+                return True
+        return False
+
+
+    def ensure_dependencies_ready_for_ingest(run_id, filename):
+        if not DEV_AUTOSCALE_ENABLED:
+            return
+        if not DEV_AUTOSCALE_TARGETS:
+            return
+        for deployment_name in DEV_AUTOSCALE_TARGETS:
+            _scale_deployment(
+                deployment_name=deployment_name,
+                replicas=DEV_AUTOSCALE_UP_REPLICAS,
+                run_id=run_id,
+                filename=filename,
+                wait_ready=True,
+            )
+
+
+    def maybe_scale_dependencies_down(run_id, filename, started_at):
+        if not DEV_AUTOSCALE_ENABLED or not DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE:
+            return
+        if DEV_AUTOSCALE_DOWN_REPLICAS >= DEV_AUTOSCALE_UP_REPLICAS:
+            return
+        if DEV_AUTOSCALE_IDLE_COOLDOWN_S > 0 and (time.time() - started_at) < DEV_AUTOSCALE_IDLE_COOLDOWN_S:
+            return
+        if _has_active_status_entries(exclude_filename=filename):
+            return
+        for deployment_name in DEV_AUTOSCALE_TARGETS:
+            _scale_deployment(
+                deployment_name=deployment_name,
+                replicas=DEV_AUTOSCALE_DOWN_REPLICAS,
+                run_id=run_id,
+                filename=filename,
+                wait_ready=False,
+            )
 
 
     def _sanitize_task_meta(task_meta):
@@ -391,6 +571,21 @@ data:
         text = str(error_value or "")
         lowered = text.lower()
 
+        if "stage timeout exceeded" in lowered:
+            return "pipeline_stage_timeout"
+
+        if "litellm.timeout" in lowered or "apitimeouterror" in lowered or "request timed out" in lowered:
+            return "llm_timeout"
+
+        if "validation errors for knowledgegraph" in lowered or ("field required" in lowered and "source_node_id" in lowered):
+            return "knowledgegraph_schema_validation_error"
+
+        if "instructor does not support multiple tool calls" in lowered:
+            return "instructor_tool_call_incompatible"
+
+        if "no deployments available for selected model" in lowered:
+            return "llm_router_no_available_deployment"
+
         if "embedding dimension contract violation" in lowered:
             return "embedding_dimension_contract_violation"
 
@@ -407,6 +602,15 @@ data:
             return "docling_async_task_not_found"
 
         return "unclassified_failure"
+
+
+    def should_degrade_graph_failure(failure_code):
+        """Allow vector-only completion for known graph-extraction compatibility failures."""
+        return failure_code in {
+            "instructor_tool_call_incompatible",
+            "knowledgegraph_schema_validation_error",
+            "llm_router_no_available_deployment",
+        }
 
 
     def is_heavy_model_alias(model_name):
@@ -428,6 +632,31 @@ data:
             if value and value not in candidates:
                 candidates.append(value)
         return candidates
+
+
+    def build_add_retry_profiles(default_model, default_instructor_mode):
+        """Build retry plan for add() with model and instructor-mode fallbacks."""
+        raw_profiles = [
+            (default_model, default_instructor_mode),
+            ("openai/heavy", default_instructor_mode),
+            (default_model, "json_schema_mode"),
+            ("openai/heavy", "json_schema_mode"),
+            ("openai/perf", "json_schema_mode"),
+        ]
+
+        profiles = []
+        seen = set()
+        for model_value, instructor_mode in raw_profiles:
+            model = str(model_value or "").strip()
+            if not model:
+                continue
+            mode = "" if instructor_mode is None else str(instructor_mode).strip()
+            key = (model, mode)
+            if key in seen:
+                continue
+            seen.add(key)
+            profiles.append({"model": model, "instructor_mode": mode})
+        return profiles
 
 
     def heavy_path_available(run_id, filename, model_name):
@@ -1513,7 +1742,7 @@ data:
             cancel_file.unlink()
     
     
-    async def await_with_status_heartbeat(filename, coro, stage, substage, percentage, heartbeat_label):
+    async def await_with_status_heartbeat(filename, coro, stage, substage, percentage, heartbeat_label, max_elapsed_s=None):
         """Await an async stage while emitting periodic status updates for transparency."""
         task = asyncio.create_task(coro)
         started = time.time()
@@ -1529,6 +1758,13 @@ data:
             except asyncio.TimeoutError:
                 now = time.time()
                 elapsed = now - started
+
+                if max_elapsed_s is not None and elapsed > max_elapsed_s:
+                    task.cancel()
+                    raise TimeoutError(
+                        f"Stage timeout exceeded: stage={stage}, substage={substage}, elapsed_s={round(elapsed, 1)}, limit_s={max_elapsed_s}"
+                    )
+
                 log_entry = None
                 if (now - last_log_entry) >= 30:
                     log_entry = f"{heartbeat_label} läuft seit {int(elapsed)}s..."
@@ -1552,6 +1788,7 @@ data:
     async def process_file(file_path: Path):
         filename = file_path.name
         run_id = str(uuid.uuid4())
+        autoscale_started_at = time.time()
         if not acquire_file_lock(filename, run_id):
             return
 
@@ -1572,6 +1809,8 @@ data:
         try:
             if is_cancelled_sync(filename):
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
+
+            ensure_dependencies_ready_for_ingest(run_id, filename)
 
             verify_embedding_contract(filename, run_id)
             write_status(
@@ -1701,19 +1940,98 @@ data:
             log_event(logging.INFO, "cognee.ingest.started", filename=filename, owner=owner, dataset=user_dataset, extracted_chars=len(text_content))
             write_status(filename, "processing", percentage=55, details={"stage": "ingesting"}, log_entry="Text-Vektorisierung und semantisches Chunking...")
             i_start = time.time()
+            graph_status = "completed"
+            graph_failure_code = None
             try:
                 if is_cancelled_sync(filename):
                     raise CancelledByUserError("Abgebrochen durch Benutzer")
     
                 import cognee
-                await await_with_status_heartbeat(
-                    filename,
-                    cognee.add(text_content, dataset_name=user_dataset),
-                    stage="ingesting",
-                    substage="cognee_add_inflight",
-                    percentage=60,
-                    heartbeat_label="Vektorisierung",
-                )
+                active_model = os.environ.get("LLM_MODEL") or "openai/heavy"
+                original_instructor_mode = os.environ.get("LLM_INSTRUCTOR_MODE", "")
+                add_retry_profiles = build_add_retry_profiles(active_model, original_instructor_mode)
+
+                last_add_error = None
+                for attempt, profile in enumerate(add_retry_profiles, start=1):
+                    retry_model = profile["model"]
+                    retry_mode = profile["instructor_mode"]
+                    os.environ["LLM_MODEL"] = retry_model
+                    os.environ["LLM_INSTRUCTOR_MODE"] = retry_mode
+
+                    if attempt > 1:
+                        log_event(
+                            logging.WARNING,
+                            "cognee.add.retry",
+                            filename=filename,
+                            owner=owner,
+                            dataset=user_dataset,
+                            run_id=run_id,
+                            attempt=attempt,
+                            model=retry_model,
+                            instructor_mode=retry_mode,
+                        )
+                        write_status(
+                            filename,
+                            "processing",
+                            percentage=58,
+                            details={
+                                "stage": "ingesting",
+                                "substage": "cognee_add_retry",
+                                "attempt": attempt,
+                                "model": retry_model,
+                                "instructor_mode": retry_mode,
+                            },
+                            log_entry=f"Vektorisierung-Retry mit Modell {retry_model}...",
+                        )
+
+                    try:
+                        await await_with_status_heartbeat(
+                            filename,
+                            cognee.add(text_content, dataset_name=user_dataset),
+                            stage="ingesting",
+                            substage="cognee_add_inflight",
+                            percentage=60,
+                            heartbeat_label="Vektorisierung",
+                            max_elapsed_s=COGNEE_ADD_TIMEOUT_S,
+                        )
+                        last_add_error = None
+                        break
+                    except Exception as add_error:
+                        failure_code = detect_failure_code(add_error)
+                        last_add_error = add_error
+                        log_event(
+                            logging.WARNING,
+                            "cognee.add.attempt_failed",
+                            filename=filename,
+                            owner=owner,
+                            dataset=user_dataset,
+                            run_id=run_id,
+                            attempt=attempt,
+                            model=retry_model,
+                            instructor_mode=retry_mode,
+                            failure_code=failure_code,
+                            error=compact_error(add_error),
+                            error_class=add_error.__class__.__name__,
+                        )
+
+                        if attempt < len(add_retry_profiles):
+                            backoff_s = cognify_backoff_seconds(attempt)
+                            log_event(
+                                logging.INFO,
+                                "cognee.add.retry_backoff",
+                                filename=filename,
+                                owner=owner,
+                                dataset=user_dataset,
+                                run_id=run_id,
+                                attempt=attempt,
+                                next_model=add_retry_profiles[attempt]["model"],
+                                next_instructor_mode=add_retry_profiles[attempt]["instructor_mode"],
+                                backoff_s=backoff_s,
+                            )
+                            await asyncio.sleep(backoff_s)
+
+                if last_add_error is not None:
+                    raise last_add_error
     
                 log_event(logging.INFO, "cognee.cognify.started", filename=filename, owner=owner, dataset=user_dataset)
                 write_status(filename, "processing", percentage=75, details={"stage": "cognifying", "substage": "cognify_started"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
@@ -1759,6 +2077,7 @@ data:
                             substage="cognee_cognify_inflight",
                             percentage=85,
                             heartbeat_label="Knowledge-Graph-Mapping",
+                            max_elapsed_s=COGNIFY_TIMEOUT_S,
                         )
                         last_cognify_error = None
                         break
@@ -1810,7 +2129,35 @@ data:
                             await asyncio.sleep(backoff_s)
 
                 if last_cognify_error is not None:
-                    raise last_cognify_error
+                    failure_code = detect_failure_code(last_cognify_error)
+                    if should_degrade_graph_failure(failure_code):
+                        graph_status = f"failed_{failure_code}"
+                        graph_failure_code = failure_code
+                        log_event(
+                            logging.WARNING,
+                            "cognee.cognify.degraded",
+                            filename=filename,
+                            owner=owner,
+                            dataset=user_dataset,
+                            run_id=run_id,
+                            failure_code=failure_code,
+                            error=compact_error(last_cognify_error),
+                            error_class=last_cognify_error.__class__.__name__,
+                        )
+                        write_status(
+                            filename,
+                            "processing",
+                            percentage=88,
+                            details={
+                                "stage": "cognifying",
+                                "substage": "graph_degraded_vector_only",
+                                "graph_status": graph_status,
+                                "failure_code": failure_code,
+                            },
+                            log_entry="Knowledge-Graph-Mapping degradiert; Vektor-Index bleibt aktiv.",
+                        )
+                    else:
+                        raise last_cognify_error
 
                 i_dur = time.time() - i_start
                 log_event(
@@ -1820,6 +2167,8 @@ data:
                     owner=owner,
                     dataset=user_dataset,
                     ingest_duration_s=round(i_dur, 2),
+                    graph_status=graph_status,
+                    graph_failure_code=graph_failure_code,
                 )
                 # Final peek before completion
                 last_peek = " ".join(text_content[-300:].split())
@@ -1857,7 +2206,17 @@ data:
                     run_id=run_id,
                     total_duration_s=round(dur, 2),
                 )
-                write_status(filename, "ingested", percentage=100, details={"total_duration": dur, "run_id": run_id})
+                write_status(
+                    filename,
+                    "ingested",
+                    percentage=100,
+                    details={
+                        "total_duration": dur,
+                        "run_id": run_id,
+                        "graph_status": graph_status,
+                        "graph_failure_code": graph_failure_code,
+                    },
+                )
                 processed_dir = UPLOAD_DIR / "processed"
                 processed_dir.mkdir(exist_ok=True)
                 processed_target = processed_dir / filename
@@ -1925,6 +2284,17 @@ data:
                 shutil.copy2(file_path, failed_target)
         finally:
             release_file_lock(filename, run_id)
+            try:
+                maybe_scale_dependencies_down(run_id, filename, autoscale_started_at)
+            except Exception as autoscale_err:
+                log_event(
+                    logging.WARNING,
+                    "dependency.scale_down.skipped",
+                    filename=filename,
+                    run_id=run_id,
+                    error=compact_error(autoscale_err),
+                    error_class=autoscale_err.__class__.__name__,
+                )
     
     
     def resume_interrupted_files():
@@ -2062,3 +2432,65 @@ data:
             asyncio.run(main())
         except KeyboardInterrupt:
             log_event(logging.INFO, "watcher.stopped")
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ingest-watcher-autoscaler
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ingest-watcher-autoscaler
+  namespace: default
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["get", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ingest-watcher-autoscaler
+  namespace: default
+subjects:
+  - kind: ServiceAccount
+    name: ingest-watcher-autoscaler
+    namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ingest-watcher-autoscaler
+---
+# Allow ingest-watcher to call the K8s API server.
+# kube-proxy DNAT translates 10.43.0.1:443 → <control-plane-ip>:6443 before
+# NetworkPolicy enforcement, so port 6443 must be explicitly allowed here;
+# the global allow-external-https (port 443) does not cover post-DNAT port 6443.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingest-watcher-k8s-api
+  namespace: default
+  labels:
+    fluxibri.ai/security: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app: ingest-watcher
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - port: 6443
+          protocol: TCP
+      to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32
+              - 127.0.0.0/8
