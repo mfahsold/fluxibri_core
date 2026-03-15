@@ -6,36 +6,60 @@
 
 ## 🔴 Kritische Blocker
 
-### 1. LiteLLM "No connected db" - Service nicht funktionsfähig
+### 1. LiteLLM funktioniert jetzt! ✅
 
-**Status:** ✅ **ERLEDIGT** (Service-Label gefixt, direkter Zugriff funktioniert)
+**Status:** ✅ **ERLEDIGT**
+
+- Service-Label gefixt
+- Performance und Heavy Tiers funktionieren
+- Direkter Zugriff via `http://llama-box-api-{performance,distributed}.llama-box-system.svc.cluster.local:8080`
+
+### 2. Eco Tier Performance Problem
+
+**Status:** 🟡 Bekannt - Workaround aktiv
 
 **Symptom:**
-```
-{"error":{"message":"No connected db.","type":"no_db_connection","param":null,"code":400}}
-```
+- LiteLLM Health-Check: eco service timeouts
+- `/v1/models` Request timed out nach 10+ Sekunden
 
-**Ursache:**
-- Keine DATABASE_URL in litellm-Deployment konfiguriert
-- Secret `litellm-database-url` enthält nur Placeholder
+**Root Cause:**
+- Das Qwen 0.5B Modell auf ARM64 (Raspberry Pi) braucht sehr lange für Prompt-Verarbeitung
+- Der Server kann keine neuen Anfragen annehmen, während er einen langen Prompt verarbeitet
+- Typische Latenz: >30 Sekunden für /v1/models
 
-**Lösung (2026-03-15):**
-- Service-Label gefixt: `llama-box-api`, `llama-box-api-distributed` → zeigen jetzt auf `performance-server`
-- Direkter Zugriff auf llama-box-api-*.svc.cluster.local funktioniert intern
-- Empfohlener Zugriffsweg: **Via Kubernetes Service** (nicht NodePort)
+**Workaround:**
+- Eco Tier wird in LiteLLM als Fallback behandelt
+- Perf und Heavy Tiers funktionieren zuverlässig
+- Empfohlener Zugriff: `perf` statt `eco`
 
-**Funktionierende Services:**
+**Funktionierende Tiers:**
 ```bash
-# Intern (aus anderen Pods):
-curl http://llama-box-api-eco.llama-box-system.svc.cluster.local:8080/v1/models
-curl http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080/v1/models
+# Performance (2B-VL): ~0.5s Latenz
+curl http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080/v1/chat/completions
+
+# Heavy (Distributed): ~2s Latenz  
+curl http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1/chat/completions
 ```
 
 ---
 
-### 2. Service-Label-Fehlanpassung - Keine Endpoints
+### 3. Netzwerkprobleme zwischen Nodes
 
-**Status:** ✅ **ERLEDIGT** (2026-03-15)
+**Status:** 🟡 Bekannt
+
+**Symptom:**
+- Verbindungsprobleme zwischen bestimmten Nodes (z.B. thinkpad ↔ pi-worker-1)
+- Ursache: K3s CNI-Issues oder Firewall-Regeln
+
+**Workaround:**
+- LiteLLM auf Workstation-Nodes schedulen
+- eco Deployment auf ARM64-Nodes mit besseren Netzwerk
+
+---
+
+### 4. Service-Label-Fehlanpassung
+
+**Status:** ✅ ERLEDIGT
 
 **Symptom (vor Fix):**
 ```bash

@@ -35,16 +35,10 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
             - matchExpressions:
-              - key: fluxibri.ai/architecture
+              - key: kubernetes.io/arch
                 operator: In
                 values:
                 - arm64
-              - key: fluxibri.ai/gpu-enabled
-                operator: In
-                values:
-                - "false"
-              - key: node-role.kubernetes.io/control-plane
-                operator: DoesNotExist
 
       initContainers:
       - name: download-model
