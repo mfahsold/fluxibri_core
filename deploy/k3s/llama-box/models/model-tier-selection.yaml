@@ -14,9 +14,12 @@ data:
   # =============================================================================
   
   # Eco Tier: CPU-only, low-power inference
-  # NOTE: 3B+ models require more RAM than available on current nodes
-  # Using tiny-v1 (0.5B) as fallback - works reliably
-  # TODO: Provision dedicated node with 32GB+ RAM for larger models
+  # RAM Analysis (2026-03-16):
+  # - 7B Q4: OOM (~4.5GB model + KV-cache)
+  # - 7B Q2: OOM (~2.8GB model + KV-cache)  
+  # - 3B Q4: OOM (~730MB model + KV-cache > available)
+  # - 0.5B: WORKS reliably (~400MB + KV-cache)
+  # CONCLUSION: Need 32GB+ node for 3B+ models
   eco: "tiny-v1"
   eco-model-file: "Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf"
   eco-ctx-size: "8192"
