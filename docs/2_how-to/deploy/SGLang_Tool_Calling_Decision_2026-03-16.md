@@ -1,7 +1,7 @@
 ---
-title: "Tool-Calling Runtime Decision: SGLang → vLLM ROCm (2026-03-16)"
+title: "Tool-Calling Runtime Decision: SGLang -> vLLM ROCm (2026-03-16)"
 summary: "Decision record: SGLang blocked (no gfx1100 ROCm image); pivot to vLLM ROCm for Cognee cognify tool-calling."
-updated: 2026-03-17
+updated: 2026-03-16
 ---
 
 # SGLang Tool-Calling Runtime Decision (2026-03-16)
@@ -89,6 +89,15 @@ ssh codeai@192.168.1.179 'docker run --rm \
 
 Expected: prints ROCm version string + `True` + `1`. If this succeeds → proceed with vLLM K8s manifest.
 
+Validation result (2026-03-16, fluxibriserver):
+
+```text
+hip= 7.0.51831-a3e329ad8
+cuda_available= True
+device_count= 1
+```
+
+Result: **PASS**. vLLM ROCm image is compatible with gfx1100 host.
 ### Options Summary (Updated)
 
 | Option | GPU compat | Effort | Decision |

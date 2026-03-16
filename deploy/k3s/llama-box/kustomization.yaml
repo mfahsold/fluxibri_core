@@ -17,6 +17,7 @@ resources:
   - server-performance.yaml
   - server-distributed.yaml
   - sglang-server.yaml  # SGLang for tool-calling (replaces llama.cpp for cognify)
+  - vllm-server.yaml    # vLLM ROCm fallback/pivot for gfx1100 hosts
   # - worker.yaml (Replaced by specialized variants)
   - worker-cpu.yaml
   - worker-intel.yaml

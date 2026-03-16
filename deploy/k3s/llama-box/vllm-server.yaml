@@ -1,0 +1,137 @@
+---
+# =============================================================================
+# vLLM Server - Tool-Calling Runtime (ROCm)
+# =============================================================================
+# Status: validated on gfx1100 host (codeai-fluxibriserver) via docker test.
+#
+# Before enabling replicas:
+# 1) Mirror source image into local registry:
+#    docker pull rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210
+#    docker tag rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210 \
+#      registry.registry.svc.cluster.local:5000/vllm-rocm:rocm7.0.0-v0.11.2
+#    docker push registry.registry.svc.cluster.local:5000/vllm-rocm:rocm7.0.0-v0.11.2
+# 2) Set replicas to 1 and validate /v1/models and /v1/chat/completions.
+# 3) Route cognify traffic to vLLM-only in LiteLLM.
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-server
+  namespace: llama-box-system
+  labels:
+    app: vllm
+    tier: toolcalling
+    app.kubernetes.io/name: vllm
+    app.kubernetes.io/component: toolcalling-server
+spec:
+  replicas: 0
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: vllm
+      tier: toolcalling
+  template:
+    metadata:
+      labels:
+        app: vllm
+        tier: toolcalling
+        app.kubernetes.io/name: vllm
+        app.kubernetes.io/component: toolcalling-server
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      priorityClassName: fluxibri-interactive
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - codeai-fluxibriserver
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "amd-rocm"
+        effect: "NoSchedule"
+      containers:
+      - name: vllm
+        image: registry.registry.svc.cluster.local:5000/vllm-rocm:rocm7.0.0-v0.11.2
+        imagePullPolicy: IfNotPresent
+        command: ["python3", "-m", "vllm.entrypoints.openai.api_server"]
+        args:
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "8000"
+        - "--model"
+        - "Qwen/Qwen3-8B"
+        - "--tensor-parallel-size"
+        - "1"
+        - "--gpu-memory-utilization"
+        - "0.85"
+        - "--max-model-len"
+        - "16384"
+        ports:
+        - containerPort: 8000
+          protocol: TCP
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "16Gi"
+            amd.com/gpu: "1"
+          limits:
+            cpu: "8"
+            memory: "32Gi"
+            amd.com/gpu: "1"
+        env:
+        - name: ROCR_VISIBLE_DEVICES
+          value: "0"
+        - name: HIP_VISIBLE_DEVICES
+          value: "0"
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 12
+      restartPolicy: Always
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vllm-server
+  namespace: llama-box-system
+  labels:
+    app: vllm
+    tier: toolcalling
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8000
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  selector:
+    app: vllm
+    tier: toolcalling

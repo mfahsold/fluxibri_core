@@ -50,14 +50,20 @@ Decision path is now documented in `SGLang_Tool_Calling_Decision_2026-03-16.md`.
 - Added `sglang-server` deployment manifest in `deploy/k3s/llama-box/sglang-server.yaml`.
 - Added manifest to `deploy/k3s/llama-box/kustomization.yaml`.
 - Bound scheduling to ROCm host (`codeai-fluxibriserver`) via affinity/toleration.
+- Validated vLLM ROCm image on target host (`codeai-fluxibriserver`):
+  - `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210`
+  - `torch.cuda.is_available() == True`
+  - `torch.cuda.device_count() == 1`
 
 **Open blockers:**
-- Image pull failures from external registry (GHCR 403) still block successful pod startup.
+- SGLang remains blocked for this hardware profile: official `lmsysorg/sglang` ROCm images target MI-series only (gfx942/gfx950), while cluster GPU is gfx1100 (RX 7900 XTX).
+- `ghcr.io/vllm-project/vllm-rocm` still returns 403 without credentials; DockerHub `rocm/vllm` remains the viable source.
 
 **Planned next actions:**
-- Build/mirror SGLang image into local registry and pin runtime to local digest.
+- Mirror `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` into local registry and pin runtime to local digest.
+- Add dedicated `vllm-server` deployment manifest and keep `sglang-server` at `replicas: 0`.
 - Validate end-to-end Cognee `cognify` success with tool-call schema compliance.
-- Route ingest tool-calling traffic to SGLang-only path (disable perf/eco fallback for cognify).
+- Route ingest tool-calling traffic to vLLM-only path (disable perf/eco fallback for cognify).
 
 ### Fixed: Ingress Conflict (2026-03-16)
 
