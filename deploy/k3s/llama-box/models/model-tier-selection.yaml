@@ -31,9 +31,10 @@ data:
   performance-mmproj-file: "mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
   performance-ctx-size: "2048"
   
-  # Heavy Tier: Distributed inference (RPC cluster)
-  # Options: heavy-v1 (Qwen3-30B-A3B), heavy-legacy (Qwen2.5-32B)
-  heavy: "heavy-v1"
-  heavy-model-file: "Qwen3-30B-A3B-Q4_K_M.gguf"
-  heavy-model-path: "/models/llama-box/"  # Prefix for distributed tier
+  # Heavy Tier: Tool-calling optimized (Qwen2.5-7B Q4 for Cognee cognify)
+  # NOTE: Qwen3 has tool-calling bugs with llama.cpp, Qwen2.5 is the "tool-calling champion" (0.933 F1)
+  # Using Q4 quantization for reliable tool-calling (Q2 is too aggressive ~50% success)
+  heavy: "eco-qwen2.5-7b-q4"
+  heavy-model-file: "Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+  heavy-model-path: "/models/llama-box/"
   heavy-ctx-size: "8192"

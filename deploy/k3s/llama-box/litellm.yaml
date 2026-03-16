@@ -66,12 +66,7 @@ data:
           model: openai/qwen2.5
           api_base: http://llama-box-api-distributed:8080/v1
           api_key: "not-needed"
-          parallel_tool_calls: false
-          stream: false
           timeout: 60
-          extra_body:
-            stream: false
-            parallel_tool_calls: false
         model_info:
           supports_function_calling: true
           supports_streaming: false
@@ -187,7 +182,7 @@ spec:
                 - "compute"
       containers:
       - name: litellm
-        image: ghcr.io/berriai/litellm:main-latest
+        image: ghcr.io/berriai/litellm:v1.82.0-stable
         args: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "1"]
         env:
         - name: TOGETHER_AI_API_KEY

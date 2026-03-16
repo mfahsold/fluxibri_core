@@ -2,7 +2,7 @@
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
 updated: 2026-03-16
-version: "2.8.0"
+version: "2.10.0"
 ---
 
 Fluxibri Agent Guidelines v2.7.0
@@ -48,7 +48,7 @@ Build an optimized local cluster for AI inference and applications with:
 
 **LLM Inference Stack (SOTA 2026):**
 
-* ***llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b7921`)
+* ***llama.cpp Server** (Deployment) - OpenAI-compatible API (Updated to `b8373`)
 * ***Claude CLI Integration** - Native `ANTHROPIC_BASE_URL` alias (`claude-local`) pointing to LiteLLM. No proxy layer.
 * ***Tiered Routing**: Unified IDs `eco` (0.5B), `perf` (2B-VL), `heavy` (Distributed).
 * ***Multi-arch Images** - AMD64 (ROCm, CUDA) + ARM64 via Docker Buildx Bake
@@ -104,6 +104,21 @@ Based on hands-on experimentation, these insights have been validated in product
 * ❌ Testing models without real workloads (cold start differs from warm)
 * ❌ Ignoring model GGUF URLs (they change frequently - use bartowski fork)
 * ❌ Hardcoding model names in deployments (use ConfigMap abstraction)
+* ❌ Using Qwen3 for tool-calling (has known bugs, use Qwen2.5)
+
+### Tool-Calling Model Selection (Critical)
+
+**Key Finding (2026-03-16):**
+- **Qwen3 has tool-calling bugs** - returns plain text instead of tool_calls JSON
+- **Qwen2.5 is the "tool-calling champion"** - 0.933 F1 benchmark
+- For Cognee cognify: Use Qwen2.5-7B (not Qwen3-30B)
+
+**Model Selection:**
+| Model | Tool-Calling | Use Case |
+|-------|-------------|----------|
+| Qwen2.5-7B | ✅ 0.933 F1 | Heavy tier (cognify) |
+| Qwen3-30B-A3B | ❌ Broken | NOT recommended |
+| Qwen2.5-0.5B | ❌ No | Eco tier only |
 
 **Cognitive Discipline: Anti-Addition-Bias (Subtraction Neglect)**
 
@@ -624,12 +639,30 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 
 ## Structural vs Workaround Analysis (2026-03-16)
 
-| Blocker | Workaround | Structural Solution |
-|---------|------------|---------------------|
-| Eco RAM | tiny-v1 (0.5B) | Add 32GB node / Q2 quant |
-| Tool-Calling | heavy warm (minReplicaCount=1) | Dedicated 8B tier |
-| HF URLs | Manual updates | Local model registry |
-| Cold Start | Keep replicas warm | Predictive scaling |
+| Blocker | Workaround | Structural Solution | Status |
+|---------|------------|---------------------|--------|
+| Eco RAM | tiny-v1 (0.5B) | Add 32GB node | ✅ Working |
+| Tool-Calling (#3357) | Qwen2.5-7B-Q2 | Use vLLM/SGLang instead of llama.cpp | ⚠️ In progress |
+| Qwen3 bugs | Use Qwen2.5 | Avoid Qwen3 with llama.cpp | ✅ Known |
+| HF URLs | Manual updates | Local model registry | 📋 Pending |
+
+### Tool-Calling Research (2026-03-16)
+
+**Benchmark Results (BFCL v4):**
+- Qwen3-14B: 0.971 F1 (best open model, needs vLLM/SGLang)
+- Qwen3-8B: 0.919 F1 (same)
+- Qwen2.5-7B-Q4: 0.753 F1 (works with llama.cpp)
+- Qwen2.5-7B-Q2: ~0.5 F1 (too aggressive)
+
+**LLM.cpp Compatibility Issues:**
+- Qwen3 has known bugs with llama.cpp autoparser
+- Tool-calling fails with "Instructor does not support multiple tool calls"
+- Solution: Use vLLM or SGLang instead of llama.cpp
+
+**Recommended Path Forward:**
+1. Deploy vLLM or SGLang with Qwen3-8B for tool-calling
+2. Keep llama.cpp for eco/perf tiers (non-tool-calling)
+3. Or: Download fresh Qwen2.5-7B-Q4 GGUF for llama.cpp
 
 **Goal**: Move from reactive workarounds to proactive architecture.
 ---
@@ -1671,6 +1704,77 @@ curl http://registry.registry.svc.cluster.local:5000/v2/_catalog
 ```
 
  ---
+
+## 🛠️ Operational Tasks (SOTA 2026)
+
+### SSH Access to Nodes
+
+```bash
+# SSH with key-based auth (required for operational tasks)
+ssh -i ~/.ssh/id_ed25519 <user>@<node-ip>
+
+# Common node IPs (see CLUSTER_STATE.md):
+# - fluxibriserver: 192.168.1.12
+# - pi-worker-1: 192.168.1.10
+# - control-plane: 192.168.1.12 (raspillm8850)
+
+# Example: Fix corrupted model file on fluxibriserver
+ssh -i ~/.ssh/id_ed25519 codeai@192.168.1.12 "sudo rm -f /var/lib/llama-box-models/llama-box/qwen2.5-7b-instruct-q4_k_m.gguf"
+```
+
+### Model File Management
+
+```bash
+# Check model files on a node
+kubectl exec -n llama-box-system deployment/llama-box-distributed -c init-model-cache -- ls -la /models/llama-box/
+
+# Or directly on host (requires SSH)
+ssh -i ~/.ssh/id_ed25519 codeai@192.168.1.12 "ls -la /var/lib/llama-box-models/llama-box/"
+
+# Remove corrupted/zero-byte files
+ssh -i ~/.ssh/id_ed25519 codeai@192.168.1.12 "sudo rm -f /var/lib/llama-box-models/llama-box/<corrupted-file.gguf>"
+
+# Download model from HuggingFace
+ssh -i ~/.ssh/id_ed25519 codeai@192.168.1.12 "cd /var/lib/llama-box-models/llama-box && wget -O <model>.gguf.tmp '<HF-URL>' && mv <model>.gguf.tmp <model>.gguf"
+```
+
+### Debugging Model Loading Issues
+
+```bash
+# Check which model is configured
+kubectl get configmap model-tier-selection -n llama-box-system -o jsonpath='{.data.heavy}'
+
+# Check heavy tier logs
+kubectl logs -n llama-box-system -l tier=distributed --tail=50
+
+# Check init container (model download)
+kubectl logs -n llama-box-system -l tier=distributed -c init-model-cache
+
+# Common errors:
+# - "tensor data is not within file bounds" = corrupted model file
+# - "model not found" = file path mismatch in ConfigMap
+```
+
+### Heavy Tier Deployment (Tool-Calling)
+
+```bash
+# 1. Ensure model exists on target node
+ssh -i ~/.ssh/id_ed25519 codeai@192.168.1.12 "ls -la /var/lib/llama-box-models/llama-box/Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+
+# 2. Apply ConfigMap changes
+kubectl apply -f deploy/k3s/llama-box/models/model-tier-selection.yaml
+
+# 3. Apply deployment changes
+kubectl apply -f deploy/k3s/llama-box/server-distributed.yaml
+
+# 4. Restart pod
+kubectl rollout restart deployment/llama-box-distributed -n llama-box-system
+
+# 5. Monitor
+kubectl logs -n llama-box-system -l tier=distributed -f
+```
+
+---
 
 ## 📖 Additional Resources
 

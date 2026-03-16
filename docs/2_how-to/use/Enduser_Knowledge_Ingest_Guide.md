@@ -100,8 +100,55 @@ View your knowledge as a graph:
 | Limitation | Workaround |
 |------------|------------|
 | Eco tier (0.5B) can't process complex queries | Use heavy tier |
-| Processing may fail if heavy tier cold | Heavy tier kept warm |
+| Processing may fail if heavy tier cold | Heavy tier kept warm (minReplicaCount=1) |
 | Limited context window | Split large documents |
+| Tool-calling incompatibility | See Known Issues |
+
+---
+
+## Known Issues (2026-03-16)
+
+### Issue 1: Cognify Tool-Calling Fails (BLOCKER #3357)
+
+**Symptom:** Document ingestion fails at ~60% with error:
+```
+Instructor does not support multiple tool calls, use List[Model] instead
+```
+
+**Root Cause:** 
+- Qwen3 has tool-calling bugs (returns plain text)
+- Q2 quantization too aggressive for tool-calling reliability
+- Need Q4 model for stable tool-calling
+
+**Current Status:**
+- Heavy tier now uses Qwen2.5-7B-Q2 (in progress: model download)
+- Need to download fresh Q4 model for reliable tool-calling
+
+**Workaround:**
+- Use smaller documents that may succeed with retry
+- Processing may take multiple attempts
+
+**Tracking:** GitHub Issue #3357
+
+---
+
+### Issue 2: NetworkPolicy Blocking Services
+
+**Symptom:** `connection refused` errors when watcher tries to call docling/embedding
+
+**Fix Applied (2026-03-16):**
+- Updated NetworkPolicy to allow egress to docling (5001), embedding (8000), k8s API (443)
+- Watcher now running on fluxibriserver with proper network access
+
+---
+
+### Issue 3: Zero-Byte Model Files
+
+**Symptom:** Model loading fails with "tensor data is not within file bounds"
+
+**Fix Applied (2026-03-16):**
+- Init container now cleans up zero-byte files before download
+- Model files must be re-downloaded if corrupted
 
 ---
 

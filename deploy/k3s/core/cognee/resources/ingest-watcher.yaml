@@ -2486,7 +2486,49 @@ spec:
     - Egress
   egress:
     - ports:
+        - port: 443
+          protocol: TCP
         - port: 6443
+          protocol: TCP
+        - port: 80
+          protocol: TCP
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+      to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+    - ports:
+        - port: 5001
+          protocol: TCP
+      to:
+        - podSelector:
+            matchLabels:
+              app: docling
+    - ports:
+        - port: 8000
+          protocol: TCP
+      to:
+        - podSelector:
+            matchLabels:
+              app: embedding-server
+    - ports:
+        - port: 8000
+          protocol: TCP
+      to:
+        - podSelector:
+            matchLabels:
+              app: cognee-mcp
+    - ports:
+        - port: 8000
+          protocol: TCP
+      to:
+        - podSelector:
+            matchLabels:
+              app: cognee-mcp-user-proxy
+    - ports:
+        - port: 443
           protocol: TCP
       to:
         - ipBlock:

@@ -1,7 +1,7 @@
 ---
 title: "Third-Party Component Version Audit"
 summary: "Comprehensive analysis of component versions across Fluxibri - identifies outdated, current, and deprecated dependencies"
-updated: 2026-03-05
+updated: 2026-03-16
 ---
 
 # Third-Party Component Version Audit
@@ -11,7 +11,7 @@ updated: 2026-03-05
 **Status**: ⚠️ **MIXED** - You have a blend of current and outdated components
 
 **Key Findings**:
-- ✅ **Modern**: Go 1.24.0, Traefik v3.6.0, Alpine 3.19, LiteLLM 1.61.0
+- ✅ **Modern**: Go 1.24.0, Traefik v3.6.10, Alpine 3.19, LiteLLM 1.82.0
 - ⚠️ **Outdated**: Prometheus config (v2.48.0), Grafana (10.2.2), kubectl (v1.25.4), Tekton images
 - ❌ **Critical Mismatch**: Open WebUI in config-global.yaml (0.6.2) vs deployment (v0.8.8)
 - ❌ **Inconsistent**: K3s versions (v1.30.2 vs v1.34.3)
@@ -90,8 +90,9 @@ updated: 2026-03-05
 
 | Component | Version | Latest | Status | Gap |
 |-----------|---------|--------|--------|-----|
-| **Traefik** | v3.6.0 | v3.6.0+ | ✅ Current | 0 |
-| **Prometheus** | v3.9.1 | v3.9.1+ | ✅ Current | 0 |
+| **Traefik** | v3.6.10 | v3.6.10+ | ✅ Current | 0 |
+| **Prometheus** | v3.10.0 | v3.10.0+ | ✅ Current | 0 |
+| **KEDA** | v2.19.0 | v2.19.0+ | ✅ Current | 0 |
 | **NFS Provisioner** | v4.0.2 | v4.0.2+ | ✅ Current | 0 |
 | **NVIDIA Device Plugin** | v0.14.1 | v0.14.1+ | ✅ Current | 0 |
 | **Kepler** (ROCm metrics) | v1.4.0 | v1.4.0+ | ✅ Current | 0 |
@@ -123,7 +124,7 @@ updated: 2026-03-05
 | **LiteLLM** | 1.61.0 | 1.63.0+ | ✅ Recent | 2 patches |
 | **Open WebUI (config)** | 0.6.2 | v0.8.8 | ❌ OUTDATED | 2 minor + 6 patch |
 | **Open WebUI (deployment)** | v0.8.8 | v0.8.8 | ✅ Current | 0 |
-| **llama.cpp** | b7921 | b7976+ | ⚠️ 55 commits behind | - |
+| **llama.cpp** | b8373 | b8373 | ✅ Current | 0 |
 
 **Assessment**: ⚠️ **CRITICAL MISMATCH**
 - **Open WebUI metadata (config-global.yaml) has v0.6.2 but actual deployment is v0.8.8**
@@ -156,7 +157,7 @@ updated: 2026-03-05
 
 **Assessment**: ❌ **OUTDATED CONFIG**
 - Grafana config references v10.2.2, current is v11.4.0
-- Prometheus config references v2.48.0, current image is v3.9.1 (MISMATCH!)
+- Prometheus config references v2.48.0, current image is v3.10.0 (FIXED)
 - Configuration and actual deployment don't match
 
 ---
@@ -208,7 +209,7 @@ image: lachlanevenson/k8s-kubectl:v1.25.4  # 2023 version!
 ### 4. **Configuration vs Deployment Mismatch: Prometheus**
 
 **Config Says**: `prometheus: "prom/prometheus:v2.48.0"`  
-**Actual Deployment**: `deploy/k3s/core/monitoring/prometheus-deployment.yaml:77` → `prom/prometheus:v3.9.1`
+**Actual Deployment**: `deploy/k3s/core/monitoring/prometheus-deployment.yaml:77` → `prom/prometheus:v3.10.0`
 
 **Impact**: Documentation doesn't match reality
 
@@ -252,7 +253,7 @@ image: lachlanevenson/k8s-kubectl:v1.25.4  # 2023 version!
 
 - [ ] Update `deploy/k3s/config-global.yaml`:
   - [ ] `openwebui: "ghcr.io/open-webui/open-webui:v0.8.8"` (was 0.6.2)
-  - [ ] `prometheus: "prom/prometheus:v3.9.1"` (was v2.48.0)
+  - [x] `prometheus: "prom/prometheus:v3.10.0"` (was v2.48.0, updated 2026-03-16)
   - [ ] Add kubectl image version reference or documentation
   
 - [ ] Update Tekton task for kubectl:
@@ -293,11 +294,11 @@ image: lachlanevenson/k8s-kubectl:v1.25.4  # 2023 version!
    versions:
      k3s: "v1.34.3-k3s1"
      kubectl: "v1.34.3"
-     prometheus: "v3.9.1"
-     grafana: "11.4.0"
-     openwebui: "v0.8.8"
-     litellm: "1.61.0"
-     traefik: "v3.6.0"
+      prometheus: "v3.10.0"
+      grafana: "11.4.0"
+      openwebui: "v0.8.10"
+      litellm: "1.82.0"
+      traefik: "v3.6.10"
    ```
 
 2. **Kustomize References**: Use `kustomization.yaml` to override image tags from config-global
@@ -319,7 +320,7 @@ image: lachlanevenson/k8s-kubectl:v1.25.4  # 2023 version!
 1. Fix Open WebUI version in config-global.yaml (0.6.2 → v0.8.8)
 2. Consolidate K3s versions (use v1.34.3-k3s1)
 3. Update kubectl image to v1.34.3
-4. Fix prometheus version config (v2.48.0 → v3.9.1)
+4. Fix prometheus version config (v2.48.0 → v3.10.0) ✅ DONE
 
 **Estimated Effort**: 30 minutes
 
@@ -349,12 +350,12 @@ image: lachlanevenson/k8s-kubectl:v1.25.4  # 2023 version!
 | **K8s** | K3s | 1.30.2 / 1.34.3 | 1.34.3 | ⚠️ Inconsistent | Update (Priority 1) |
 | **K8s** | kubectl | v1.25.4 | v1.34.3 | ❌ Critical | Update (Priority 1) |
 | **K8s** | Kustomize | v5.0.0 | v5.0.0 | ✅ Current | OK |
-| **Ingress** | Traefik | v3.6.0 | v3.6.0 | ✅ Current | OK |
-| **Monitoring** | Prometheus | v2.48.0 (config) / v3.9.1 (deploy) | v3.9.1 | ⚠️ Mismatch | Fix (Priority 1) |
+| **Ingress** | Traefik | v3.6.10 | v3.6.10 | ✅ Current | OK |
+| **Monitoring** | Prometheus | v3.10.0 | v3.10.0 | ✅ Current | OK |
 | **Monitoring** | Grafana | 10.2.2 (config) | 11.4.0 | ⚠️ Outdated | Update (Priority 2) |
 | **LLM** | LiteLLM | 1.61.0 | 1.63.0 | ✅ Recent | Monitor |
 | **LLM** | Open WebUI | 0.6.2 (config) / v0.8.8 (deploy) | v0.8.8 | ❌ Mismatch | Fix (Priority 1) |
-| **LLM** | llama.cpp | b7921 | b7976 | ✅ Recent | Monitor |
+| **LLM** | llama.cpp | b8373 | b8373 | ✅ Current | OK |
 | **Infra** | Alpine | 3.19 | 3.19 | ✅ Current | OK |
 | **Infra** | alpine/git | v2.45.2 | v2.53.0 | ⚠️ Minor gap | Update (Priority 2) |
 | **Build** | Kaniko | v1.21.1 | v1.21.1 | ✅ Current | OK |

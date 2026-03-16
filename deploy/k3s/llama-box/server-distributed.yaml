@@ -78,6 +78,10 @@ spec:
         command: ["/bin/sh", "-c"]
         args:
         - |
+          # Clean up zero-byte/corrupted files first
+          find /models/llama-box -name "*.gguf" -size 0 -delete 2>/dev/null || true
+          echo "[init] Cleaned up zero-byte files"
+          
           MODEL_ID=$(cat /etc/config/model-tier-selection/heavy)
           /scripts/download-model.sh "$MODEL_ID" /models/llama-box
         volumeMounts:
@@ -132,8 +136,8 @@ spec:
 
       containers:
       - name: llama-server
-        # Use custom-built llama.cpp image with RPC support enabled (b7921)
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-rpc
+        # Standard llama.cpp - no RPC needed for 7B
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:b8373
         imagePullPolicy: IfNotPresent
 
         command: ["/bin/sh", "-c"]
@@ -146,67 +150,29 @@ spec:
           MODEL_FULL_PATH="${MODEL_PATH}${MODEL_FILE}"
           
           echo "[server] Using model: ${MODEL_FULL_PATH}"
+          echo "[server] Single-instance mode (7B tool-calling model)"
           
-          # Discover RPC workers via headless service
-          RPC_SERVICE_NAME="${RPC_SERVICE:-llama-box-workers-fast-rocm}"
-          echo "[server] Resolving RPC workers from ${RPC_SERVICE_NAME} headless service..."
-
-          # Get all IPs for the workers - loop until at least 2 are found OR timeout, to ensure mesh forms
-          # In local clusters, IPs don't change often but pods might be restarting.
-          MAX_RETRIES=10
-          RETRY_COUNT=0
-          while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-            IPS=$(getent hosts "${RPC_SERVICE_NAME}.llama-box-system.svc.cluster.local" | awk '{print $1}' | sort -u)
-            echo "[server] Raw worker IPs: ${IPS:-<none>}"
-            echo "[server] RPC allowlist: ${RPC_ALLOWLIST:-<empty>}"
-            echo "[server] RPC denylist: ${RPC_DENYLIST:-<empty>}"
-            if [ -n "$RPC_ALLOWLIST" ]; then
-              FILTERED=""
-              for ip in $IPS; do
-                case ",$RPC_ALLOWLIST," in
-                  *",$ip,"*) FILTERED="$FILTERED $ip" ;;
-                esac
-              done
-              IPS=$(printf "%s\n" $FILTERED | sort -u)
-            fi
-            if [ -n "$RPC_DENYLIST" ]; then
-              FILTERED=""
-              for ip in $IPS; do
-                case ",$RPC_DENYLIST," in
-                  *",$ip,"*) : ;;
-                  *) FILTERED="$FILTERED $ip" ;;
-                esac
-              done
-              IPS=$(printf "%s\n" $FILTERED | sort -u)
-            fi
-            COUNT=$(echo "$IPS" | wc -w)
-            if [ "$COUNT" -gt 0 ]; then
-              echo "[server] Found $COUNT valid workers."
-              break
-            fi
-            echo "[server] Waiting for workers (attempt $RETRY_COUNT/$MAX_RETRIES)..."
-            sleep 3
-            RETRY_COUNT=$((RETRY_COUNT+1))
-          done
-
-          WORKERS=""
-          for ip in $IPS; do
-            if [ -z "$WORKERS" ]; then
-              WORKERS="$ip:50051"
-            else
-              WORKERS="$WORKERS,$ip:50051"
-            fi
-          done
-          echo "[server] RPC workers: ${WORKERS:-<none>}"
-
           mkdir -p /models/llama-box/logs
-
-          if [ -z "$WORKERS" ]; then
-            echo "[server] No workers found via DNS! Defaulting to local execution on CPU (Slow)."
-            exec /app/llama-server \
-              --host 0.0.0.0 \
-              --port 8080 \
-              --model ${MODEL_FULL_PATH} \
+          
+          # Single instance - no RPC needed for 7B model
+          exec /app/llama-server \
+            --host 0.0.0.0 \
+            --port 8080 \
+            --model ${MODEL_FULL_PATH} \
+            --n-gpu-layers 99 \
+            --ctx-size ${CTX_SIZE} \
+            --batch-size 4096 \
+            --ubatch-size 512 \
+            --no-warmup \
+            --chat-template qwen2 \
+            --jinja \
+            --log-prefix \
+            --log-verbosity 3 \
+            --log-timestamps \
+            --log-file /models/llama-box/logs/distributed.log \
+            --metrics \
+            --threads 4 \
+            -fa on \
               --n-gpu-layers 0 \
               --ctx-size ${CTX_SIZE} \
               --batch-size 4096 \
@@ -219,31 +185,7 @@ spec:
               --log-file /models/llama-box/logs/distributed.log \
               --metrics \
               --threads 4 \
-              --fit off
-          else
-            echo "[server] Starting llama-server with ${MODEL_FILE} (RPC: $WORKERS)..."
-            exec /app/llama-server \
-              --host 0.0.0.0 \
-              --port 8080 \
-              --model ${MODEL_FULL_PATH} \
-              --rpc $WORKERS \
-              --n-gpu-layers 99 \
-              --ctx-size ${CTX_SIZE} \
-              --cache-type-k q8_0 \
-              --cache-type-v q8_0 \
-              --batch-size 4096 \
-              --ubatch-size 512 \
-              --no-warmup \
-              --chat-template qwen2 \
-              --log-prefix \
-              --log-verbosity 3 \
-              --log-timestamps \
-              --log-file /models/llama-box/logs/distributed.log \
-              --metrics \
-              --threads 4 \
-              -fa on \
-              --fit off
-          fi
+              -fa on
         env:
         - name: HF_HOME
           value: /models/huggingface
@@ -257,12 +199,6 @@ spec:
           value: "3"
         - name: LLAMA_LOG_FILE
           value: /models/llama-box/logs/distributed.log
-        - name: RPC_ALLOWLIST
-          value: ""
-        - name: RPC_SERVICE
-          value: "llama-box-workers-fast-rocm"
-        - name: RPC_DENYLIST
-          value: "192.168.1.37"
         # Node identification
         - name: NODE_NAME
           valueFrom:
@@ -284,12 +220,10 @@ spec:
         resources:
           requests:
             cpu: "1"
-            memory: "12Gi"
-            hugepages-2Mi: "512Mi"
+            memory: "6Gi"
           limits:
             cpu: "4"
-            memory: "32Gi"
-            hugepages-2Mi: "512Mi"
+            memory: "10Gi"
 
         startupProbe:
           httpGet:
@@ -298,7 +232,7 @@ spec:
           initialDelaySeconds: 10
           periodSeconds: 10
           timeoutSeconds: 10
-          failureThreshold: 500 # Allow 5000 seconds (~83 min) for 32GB model load over mixed LAN
+          failureThreshold: 120 # Allow 20 minutes for 7B model load
 
         readinessProbe:
           httpGet:
@@ -321,15 +255,10 @@ spec:
         volumeMounts:
         - name: models
           mountPath: /models
-        - name: hugepages
-          mountPath: /dev/hugepages
         - name: model-tier-selection
           mountPath: /etc/config/model-tier-selection
 
       volumes:
-      - name: hugepages
-        emptyDir:
-          medium: HugePages
       - name: models
         hostPath:
           path: /var/lib/llama-box-models

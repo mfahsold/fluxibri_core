@@ -46,8 +46,8 @@ spec:
 
       containers:
       - name: llama-rpc
-        # Using the b7921 RPC image for Vulkan/iGPU support
-        image: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-rpc
+        # Using the b8373 RPC image for Vulkan/iGPU support
+        image: registry.registry.svc.cluster.local:5000/llama-cpp:b8373-rpc
         imagePullPolicy: IfNotPresent
         command: ["/app/rpc-server"]
         args:

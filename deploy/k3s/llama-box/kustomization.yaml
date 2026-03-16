@@ -79,7 +79,7 @@ patches:
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/image
-        value: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-rpc
+        value: registry.registry.svc.cluster.local:5000/llama-cpp:b8373-rpc
 
   # Use RPC-enabled image for CPU workers (others use specialized images)
   - target:
@@ -88,6 +88,6 @@ patches:
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/image
-        value: registry.registry.svc.cluster.local:5000/llama-cpp:b7921-rpc
+        value: registry.registry.svc.cluster.local:5000/llama-cpp:b8373-rpc
 
 # NOTE: GPU-specific patches are now integrated into worker-*.yaml files directly.

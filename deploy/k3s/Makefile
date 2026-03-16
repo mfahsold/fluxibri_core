@@ -336,18 +336,18 @@ namespaces-crds: ## Apply namespaces and CRDs (skips if overlays are absent)
 	@echo "${GREEN}Applying CRDs (if present)...${RESET}"
 	@$(KUSTOMIZE) ./core/crds/ || echo "  ${YELLOW}⚠ CRDs overlay missing or skipped${RESET}"
 
-install-keda: ## Install KEDA via Helm (pinned to 2.16.1 for K8s 1.31 compat)
-	@echo "${GREEN}Installing KEDA (Helm chart v2.16.1)...${RESET}"
+install-keda: ## Install KEDA via Helm (pinned to 2.19.0 for K8s 1.31+ compat)
+	@echo "${GREEN}Installing KEDA (Helm chart v2.19.0)...${RESET}"
 	@helm repo add kedacore https://kedacore.github.io/charts 2>/dev/null || true
 	@helm repo update
 	@helm upgrade --install keda kedacore/keda \
 		--namespace keda --create-namespace \
-		--version 2.16.1 \
+		--version 2.19.0 \
 		--set-json 'operator.affinity={"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"fluxibri.ai/workstation","operator":"DoesNotExist"}]}]}}}' \
 		--set-json 'metricsServer.affinity={"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"fluxibri.ai/workstation","operator":"DoesNotExist"}]}]}}}' \
 		--set-json 'webhooks.affinity={"nodeAffinity":{"requiredDuringSchedulingIgnoredDuringExecution":{"nodeSelectorTerms":[{"matchExpressions":[{"key":"fluxibri.ai/workstation","operator":"DoesNotExist"}]}]}}}' \
 		--wait --timeout 5m
-	@echo "${GREEN}✓ KEDA installed (v2.16.1, compatible with K8s 1.28-1.31)${RESET}"
+	@echo "${GREEN}✓ KEDA installed (v2.19.0, compatible with K8s 1.28-1.33)${RESET}"
 
 install-jobset: ## Install JobSet CRD (optional, needed for montage-ai cluster mode)
 	@echo "${GREEN}Installing JobSet CRD...${RESET}"

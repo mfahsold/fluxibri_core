@@ -194,7 +194,7 @@ imageVersions:
   n8n: "n8nio/n8n:1.77.0"
 
   # Monitoring
-  prometheus: "prom/prometheus:v3.9.1"
+  prometheus: "prom/prometheus:v3.10.0"
   grafana: "grafana/grafana:11.4.0"
   kepler: "quay.io/sustainable_computing_io/kepler:latest"
 
