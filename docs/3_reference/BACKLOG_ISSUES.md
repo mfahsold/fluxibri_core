@@ -16,29 +16,39 @@
 
 ### 2. Eco Tier Performance Problem
 
-**Status:** 🟡 Bekannt - Workaround aktiv
+**Status:** ✅ **ERLEDIGT**
 
-**Symptom:**
-- LiteLLM Health-Check: eco service timeouts
-- `/v1/models` Request timed out nach 10+ Sekunden
+**Symptom (behoben):**
+- Vorher: LiteLLM Health-Check: eco service timeouts
+- Vorher: `/v1/models` Request timed out nach 10+ Sekunden
 
-**Root Cause:**
-- Das Qwen 0.5B Modell auf ARM64 (Raspberry Pi) braucht sehr lange für Prompt-Verarbeitung
-- Der Server kann keine neuen Anfragen annehmen, während er einen langen Prompt verarbeitet
+**Root Cause (behoben):**
+- Das Qwen 0.5B Modell auf ARM64 (ThinkPad T14s) war zu langsam für Prompt-Verarbeitung
+- Der Server konnte keine neuen Anfragen annehmen, während er lange Prompts verarbeitete
 - Typische Latenz: >30 Sekunden für /v1/models
 
-**Workaround:**
-- Eco Tier wird in LiteLLM als Fallback behandelt
-- Perf und Heavy Tiers funktionieren zuverlässig
-- Empfohlener Zugriff: `perf` statt `eco`
+**Lösung (2026-03-16):**
+- Eco Tier Modell ersetzt durch **TinyLlama 1.1B** (669MB Q4_K_M)
+- Hartes Node-Pinning entfernt - adaptives Scheduling ermöglicht
+- Jetzt läuft auf beliebigen Knoten mit ausreichender CPU-Kapazität
+- Typische Latenz: <5 Sekunden für /v1/models und einfache Chat-Anfragen
 
 **Funktionierende Tiers:**
 ```bash
+# Eco (TinyLlama 1.1B): ~1-3s Latenz (adaptiv geplantes)
+curl http://llama-box-api-eco.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama", "messages": [{"role": "user", "content": "Hi"}], "max_tokens": 10}'
+
 # Performance (2B-VL): ~0.5s Latenz
-curl http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080/v1/chat/completions
+curl http://llama-box-api-performance.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama", "messages": [{"role": "user", "content": "Hi"}], "max_tokens": 10}'
 
 # Heavy (Distributed): ~2s Latenz  
-curl http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1/chat/completions
+curl http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model": "llama", "messages": [{"role": "user", "content": "Hi"}], "max_tokens": 10}'
 ```
 
 ---
@@ -149,8 +159,10 @@ Instructor does not support multiple tool calls, use List[Model] instead
 
 ---
 
-## ✅ Erledigte Tasks (2026-03-15)
+## ✅ Erledigte Tasks (2026-03-16)
 
+- [x] Eco Tier Modell ersetzt: Qwen 0.5B → TinyLlama 1.1B (669MB Q4_K_M)
+- [x] Hartes Node-Pinning entfernt von eco deployment (adaptives Scheduling)
 - [x] E2E-Ingest-Benchmark erstellt (`scripts/bench/e2e_ingest_benchmark.py`)
 - [x] LLM-Benchmark konsolidiert (`scripts/bench/llm_inference_benchmark.py`)
 - [x] Veraltete Skripte archiviert (7 Dateien → `docs/7_archive/scripts/`)
