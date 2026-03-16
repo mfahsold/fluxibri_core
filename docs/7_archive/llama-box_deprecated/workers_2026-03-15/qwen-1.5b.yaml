@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: llama-box-worker
+  namespace: llama-box-system
+spec:
+  template:
+    spec:
+      containers:
+      - name: llama-rpc
+        args:
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "50051"
+        - "--log-timestamps"
+        - "--metrics"
+        - "--model"
+        - "/models/llama-box/qwen2.5-0.5b-instruct-q4_k_m.gguf"

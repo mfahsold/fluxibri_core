@@ -7,11 +7,25 @@ metadata:
     app.kubernetes.io/component: model-registry
 data:
   # ===========================================================================
-  # Eco Tier: TinyLlama 1.1B (Fast, Low Power, ARM64/AMD64)
+  # Eco Tier: Qwen3-2B-Instruct (2B, Excellent Reasoning, Efficient)
   # ===========================================================================
-  eco-tinyllama: |
-    MODEL_FILE="tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf"
-    MODEL_URL="https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf"
+  eco-qwen3-2b: |
+    MODEL_FILE="Qwen3-2B-Instruct-Q4_K_M.gguf"
+    MODEL_URL="https://huggingface.co/Qwen/Qwen3-2B-Instruct-GGUF/resolve/main/Qwen3-2B-Instruct-Q4_K_M.gguf"
+
+  # ===========================================================================
+  # Eco Tier: Phi-3-mini-4k-instruct (Backup/Alternative)
+  # ===========================================================================
+  eco-phi3-mini: |
+    MODEL_FILE="Phi-3-mini-4k-instruct-Q4_K_M.gguf"
+    MODEL_URL="https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/Phi-3-mini-4k-instruct-Q4_K_M.gguf"
+
+  # ===========================================================================
+  # Eco Tier: Qwen2.5-3B-Instruct (Legacy)
+  # ===========================================================================
+  eco-qwen3b: |
+    MODEL_FILE="qwen2.5-3b-instruct-q4_k_m.gguf"
+    MODEL_URL="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf"
 
   # ===========================================================================
   # Eco Tier: DeepSeek R1 1.5B (Reasoning-focused, Efficient) - Evaluating
@@ -35,34 +49,48 @@ data:
     MODEL_URL="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
 
   # ===========================================================================
-  # Performance Tier: 2B VL Model (Performance/SST)
-  # ===========================================================================
-  performance-v2: |
-    MODEL_FILE="Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
-    MODEL_URL="https://huggingface.co/bartowski/Qwen2-VL-2B-Instruct-GGUF/resolve/main/Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
-
-  performance-v2-mmproj: |
-    MODEL_FILE="mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
-    MODEL_URL="https://huggingface.co/bartowski/Qwen2-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
-
-  # ===========================================================================
-  # Performance Tier (Legacy): 7B VL Model
+  # Performance Tier: Qwen2.5-VL-7B-Instruct (7B Vision, Strong Performance)
   # ===========================================================================
   performance-v1: |
     MODEL_FILE="Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"
     MODEL_URL="https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"
 
-    # Extra files (space separated pairs of "filename|url")
-    EXTRA_FILES="mmproj-BF16.gguf|https://huggingface.co/unsloth/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-BF16.gguf"
+  # ===========================================================================
+  # Performance Tier: Qwen2-VL-2B-Instruct (2B Vision, Efficient Alternative)
+  # ===========================================================================
+  performance-v2: |
+    MODEL_FILE="Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
+    MODEL_URL="https://huggingface.co/bartowski/Qwen2-VL-2B-Instruct-GGUF/resolve/main/Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
 
   # ===========================================================================
-  # Distributed Tier: 32B Model (Sharded Cluster)
+  # Performance Tier: MMProj for Vision Models
   # ===========================================================================
-  distributed-v1: |
+  performance-v2-mmproj: |
+    MODEL_FILE="mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
+    MODEL_URL="https://huggingface.co/bartowski/Qwen2-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
+
+  # ===========================================================================
+  # Heavy Tier: Qwen3-30B-A3B (MoE, 30B total, ~3.7B active, Excellent Efficiency)
+  # ===========================================================================
+  heavy-v1: |
+    MODEL_FILE="Qwen3-30B-A3B-Q4_K_M.gguf"
+    MODEL_URL="https://huggingface.co/Qwen/Qwen3-30B-A3B-GGUF/resolve/main/Qwen3-30B-A3B-Q4_K_M.gguf"
+
+  # ===========================================================================
+  # Heavy Tier: Qwen4-235B-A22B (MoE, 235B total, 22B active, Flagship) - Evaluating
+  # ===========================================================================
+  # heavy-v2: |
+  #   MODEL_FILE="Qwen4-235B-A22B-Q4_K_M.gguf"
+  #   MODEL_URL="https://huggingface.co/Qwen/Qwen4-235B-A22B-GGUF/resolve/main/Qwen4-235B-A22B-Q4_K_M.gguf"
+
+  # ===========================================================================
+  # Heavy Tier: Qwen2.5-32B-Instruct (32B Dense, Legacy) - Keeping for backup
+  # ===========================================================================
+  heavy-legacy: |
     MODEL_FILE="qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf"
     # Using EXTRA_FILES for shards 1-5 (first file defined above, 2-5 below)
     # Note: Shards must be explicit in EXTRA_FILES if not covered by MODEL_URL logic
     # Here we define the main file download via URL too if supported, or rely on manual
     MODEL_URL="https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF/resolve/main/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf"
-
-    EXTRA_FILES="qwen2.5-32b-instruct-q4_k_m-00002-of-00005.gguf|https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF/resolve/main/qwen2.5-32b-instruct-q4_k_m-00002-of-00005.gguf qwen2.5-32b-instruct-q4_k_m-00003-of-00005.gguf|https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF/resolve/main/qwen2.5-32b-instruct-q4_k_m-00003-of-00005.gguf qwen2.5-32b-instruct-q4_k_m-00004-of-00005.gguf|https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF/resolve/main/qwen2.5-32b-instruct-q4_k_m-00004-of-00005.gguf qwen2.5-32b-instruct-q4_k_m-00005-of-00005.gguf|https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF/resolve/main/qwen2.5-32b-instruct-q4_k_m-00005-of-00005.gguf"
+    
+    EXTRA_FILES="qwen2.5-32b-instruct-q4_k_m-00002-of-00005.gguf|https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF/resolve/main/qwen2.5-32b-instruct-q4_k_m-00002-of-00005.gguf qwen2.5-32b-instruct-q4_k_m-00003-of-00005.gguf|https://huggingface.co/Qwen/Qwen2.5-32B-Instruct-GGUF/resolve/main/qwen2.5-32b-insect-q4_k_m-00003-of-00005.gguf qwen2.5-32b-insect-q4_k_m-00004-of-00005.gguf|https://huggingface.co/Qwen/Qwen2.5-32B-Insect-GGVF/resolve/main/qwen2.5-32b-insect-q4_k_m-00005-of-00005.gguf"

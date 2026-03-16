@@ -12,6 +12,7 @@ namespace: llama-box-system
 resources:
   - models/model-registry.yaml
   - models/model-downloader.yaml
+  - models/model-tier-selection.yaml
   - server-eco.yaml
   - server-performance.yaml
   - server-distributed.yaml

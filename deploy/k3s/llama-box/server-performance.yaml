@@ -42,7 +42,11 @@ spec:
       initContainers:
       - name: download-model
         image: docker.io/library/alpine:3.19
-        command: ["/bin/sh", "/scripts/download-model.sh", "performance-v2", "/models"]
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          MODEL_ID=$(cat /etc/config/model-tier-selection/performance)
+          /scripts/download-model.sh "$MODEL_ID" /models
         volumeMounts:
         - name: models
           mountPath: /models
@@ -50,6 +54,8 @@ spec:
           mountPath: /scripts
         - name: model-config
           mountPath: /etc/config/models
+        - name: model-tier-selection
+          mountPath: /etc/config/model-tier-selection
         resources:
           requests:
             cpu: "100m"
@@ -59,7 +65,12 @@ spec:
             memory: "512Mi"
       - name: download-mmproj
         image: docker.io/library/alpine:3.19
-        command: ["/bin/sh", "/scripts/download-model.sh", "performance-v2-mmproj", "/models"]
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          MMBASE=$(cat /etc/config/model-tier-selection/performance)
+          MMPROJ="${MMBASE}-mmproj"
+          /scripts/download-model.sh "$MMPROJ" /models
         volumeMounts:
         - name: models
           mountPath: /models
@@ -67,6 +78,8 @@ spec:
           mountPath: /scripts
         - name: model-config
           mountPath: /etc/config/models
+        - name: model-tier-selection
+          mountPath: /etc/config/model-tier-selection
         resources:
           requests:
             cpu: "100m"
@@ -79,6 +92,25 @@ spec:
       - name: llama-server
         image: registry.registry.svc.cluster.local:5000/llama-cpp:b7991-cuda-jetson
         imagePullPolicy: Always
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          MODEL_FILE=$(cat /etc/config/model-tier-selection/performance-model-file)
+          MMPROJ_FILE=$(cat /etc/config/model-tier-selection/performance-mmproj-file)
+          CTX_SIZE=$(cat /etc/config/model-tier-selection/performance-ctx-size)
+          exec /app/llama-server \
+            --host 0.0.0.0 \
+            --port 8080 \
+            --model /models/${MODEL_FILE} \
+            --ctx-size ${CTX_SIZE} \
+            --mmproj /models/${MMPROJ_FILE} \
+            --batch-size 256 \
+            --ubatch-size 64 \
+            --n-gpu-layers 28 \
+            --jinja \
+            --flash-attn on \
+            --threads 4 \
+            --no-warmup
         env:
         - name: LD_LIBRARY_PATH
           value: "/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu/tegra:/usr/lib/aarch64-linux-gnu/tegra-egl:/usr/lib64:/usr/lib"
@@ -90,29 +122,6 @@ spec:
           value: "all"
         - name: NVIDIA_DRIVER_CAPABILITIES
           value: "compute,video,utility"
-        args:
-        - "--host"
-        - "0.0.0.0"
-        - "--port"
-        - "8080"
-        - "--model"
-        - "/models/Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
-        - "--ctx-size"
-        - "2048"
-        - "--mmproj"
-        - "/models/mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
-        - "--batch-size"
-        - "256"
-        - "--ubatch-size"
-        - "64"
-        - "--n-gpu-layers"
-        - "28"
-        - "--jinja"
-        - "--flash-attn"
-        - "on"
-        - "--threads"
-        - "4"
-        - "--no-warmup"
         ports:
         - containerPort: 8080
         resources:
@@ -137,6 +146,8 @@ spec:
         - name: cuda-libs
           mountPath: /usr/local/cuda
           readOnly: true
+        - name: model-tier-selection
+          mountPath: /etc/config/model-tier-selection
 
       volumes:
       - name: models
@@ -162,3 +173,6 @@ spec:
       - name: model-config
         configMap:
           name: model-registry
+      - name: model-tier-selection
+        configMap:
+          name: model-tier-selection

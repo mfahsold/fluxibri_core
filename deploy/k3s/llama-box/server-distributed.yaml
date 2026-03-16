@@ -75,7 +75,11 @@ spec:
       initContainers:
       - name: init-model-cache
         image: docker.io/library/alpine:3.19
-        command: ["/bin/sh", "/scripts/download-model.sh", "distributed-v1", "/models/llama-box"]
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          MODEL_ID=$(cat /etc/config/model-tier-selection/heavy)
+          /scripts/download-model.sh "$MODEL_ID" /models/llama-box
         volumeMounts:
         - name: models
           mountPath: /models
@@ -83,6 +87,8 @@ spec:
           mountPath: /scripts
         - name: model-config
           mountPath: /etc/config/models
+        - name: model-tier-selection
+          mountPath: /etc/config/model-tier-selection
         resources:
           requests:
             cpu: "10m"
@@ -94,25 +100,28 @@ spec:
       - name: download-model
         image: docker.io/library/alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
         command:
-        - /bin/sh
-        - -c
-        - |
-          set -e
-          MODEL_DIR="/models/llama-box"
-          # Check for shard 1 of 5 (Q4_K_M)
-          MODEL_FILE="qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf"
-
-          if [ -f "${MODEL_DIR}/${MODEL_FILE}" ]; then
-            echo "[init] Model shards already exist. Skipping."
-            exit 0
-          fi
-
-          echo "[init] Performance model (32B) shards not found!"
-          echo "[init] Please ensure all 5 shards are present in ${MODEL_DIR}"
-          exit 1
+          - /bin/sh
+          - -c
+          - |
+            set -e
+            MODEL_DIR="/models/llama-box"
+            MODEL_FILE=$(cat /etc/config/model-tier-selection/heavy-model-file)
+            MODEL_PATH=$(cat /etc/config/model-tier-selection/heavy-model-path)
+            
+            FULL_PATH="${MODEL_PATH}${MODEL_FILE}"
+            if [ -f "${FULL_PATH}" ]; then
+              echo "[init] Model already exists. Skipping download."
+              exit 0
+            fi
+            
+            echo "[init] Model not found: ${FULL_PATH}"
+            echo "[init] Please ensure model is present in ${MODEL_DIR}"
+            exit 1
         volumeMounts:
         - name: models
           mountPath: /models
+        - name: model-tier-selection
+          mountPath: /etc/config/model-tier-selection
         resources:
           requests:
             cpu: "100m"
@@ -130,6 +139,14 @@ spec:
         command: ["/bin/sh", "-c"]
         args:
         - |
+          # Load model configuration from ConfigMap
+          MODEL_FILE=$(cat /etc/config/model-tier-selection/heavy-model-file)
+          MODEL_PATH=$(cat /etc/config/model-tier-selection/heavy-model-path)
+          CTX_SIZE=$(cat /etc/config/model-tier-selection/heavy-ctx-size)
+          MODEL_FULL_PATH="${MODEL_PATH}${MODEL_FILE}"
+          
+          echo "[server] Using model: ${MODEL_FULL_PATH}"
+          
           # Discover RPC workers via headless service
           RPC_SERVICE_NAME="${RPC_SERVICE:-llama-box-workers-fast-rocm}"
           echo "[server] Resolving RPC workers from ${RPC_SERVICE_NAME} headless service..."
@@ -189,9 +206,9 @@ spec:
             exec /app/llama-server \
               --host 0.0.0.0 \
               --port 8080 \
-              --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
+              --model ${MODEL_FULL_PATH} \
               --n-gpu-layers 0 \
-              --ctx-size 8192 \
+              --ctx-size ${CTX_SIZE} \
               --batch-size 4096 \
               --ubatch-size 512 \
               --no-warmup \
@@ -204,14 +221,14 @@ spec:
               --threads 4 \
               --fit off
           else
-            echo "[server] Starting llama-server with 32B model (RPC: $WORKERS)..."
+            echo "[server] Starting llama-server with ${MODEL_FILE} (RPC: $WORKERS)..."
             exec /app/llama-server \
               --host 0.0.0.0 \
               --port 8080 \
-              --model /models/llama-box/qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf \
+              --model ${MODEL_FULL_PATH} \
               --rpc $WORKERS \
               --n-gpu-layers 99 \
-              --ctx-size 8192 \
+              --ctx-size ${CTX_SIZE} \
               --cache-type-k q8_0 \
               --cache-type-v q8_0 \
               --batch-size 4096 \
@@ -306,6 +323,8 @@ spec:
           mountPath: /models
         - name: hugepages
           mountPath: /dev/hugepages
+        - name: model-tier-selection
+          mountPath: /etc/config/model-tier-selection
 
       volumes:
       - name: hugepages
@@ -322,3 +341,6 @@ spec:
       - name: model-config
         configMap:
           name: model-registry
+      - name: model-tier-selection
+        configMap:
+          name: model-tier-selection

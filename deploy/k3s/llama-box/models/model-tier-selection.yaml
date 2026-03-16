@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: model-tier-selection
+  namespace: llama-box-system
+  labels:
+    app.kubernetes.io/component: model-tier-selection
+data:
+  # =============================================================================
+  # Model Tier Selection - Single Source of Truth
+  # =============================================================================
+  # To change a tier's model, update ONLY these values.
+  # Available models are defined in model-registry.yaml
+  # =============================================================================
+  
+  # Eco Tier: CPU-only, low-power inference
+  # Options: eco-qwen3-2b, eco-phi3-mini, eco-qwen3b, eco-v1, tiny-v1
+  # Note: Currently using tiny-v1 as Qwen3-2B requires HF auth
+  eco: "tiny-v1"
+  eco-model-file: "Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf"
+  eco-ctx-size: "8192"
+  
+  # Performance Tier: Vision-capable, GPU-accelerated (Jetson)
+  # Options: performance-v1 (7B), performance-v2 (2B-VL)
+  performance: "performance-v2"
+  performance-model-file: "Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
+  performance-mmproj-file: "mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
+  performance-ctx-size: "2048"
+  
+  # Heavy Tier: Distributed inference (RPC cluster)
+  # Options: heavy-v1 (Qwen3-30B-A3B), heavy-legacy (Qwen2.5-32B)
+  heavy: "heavy-v1"
+  heavy-model-file: "Qwen3-30B-A3B-Q4_K_M.gguf"
+  heavy-model-path: "/models/llama-box/"  # Prefix for distributed tier
+  heavy-ctx-size: "8192"
