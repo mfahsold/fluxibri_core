@@ -78,17 +78,17 @@ Based on hands-on experimentation, these insights have been validated in product
 |-----------|-------------|--------------|----------------|
 | **0.5B** | ~400MB | ❌ | Eco tier (CPU) |
 | **1-3B** | ~1-2GB | ⚠️ Weak | Needs 16GB+ node |
-| **7B Q4** | ~5-6GB | ✅ 0.933 F1 | Needs 32GB+ node |
-| **7B Q2** | ~2.8GB | ⚠️ Untested | OOM in practice |
-| **30B-A3B** | ~19GB | ✅ | Heavy tier (RPC) |
+| **7B Q4** | ~5-6GB | ✅ 0.753 F1 | Needs 32GB+ node |
+| **7B Q2** | ~2.8GB | ❌ ~50% fail | Too aggressive |
+| **30B-A3B** | ~19GB | ❌ Broken | Qwen3 has bugs with llama.cpp |
 
-**Key Insight**: Even with aggressive quantization (Q2), 7B models require more than 16GB RAM due to KV-cache overhead. 0.5B is the maximum viable size for 16GB nodes.
+**Key Insight**: Even with aggressive quantization (Q2), 7B models require more than 16GB RAM due to KV-cache overhead. 0.5B is the maximum viable size for 16GB nodes. Q2 is too aggressive for tool-calling (~50% failure rate).
 
 ### llama.cpp Tool-Calling
 
 * `--jinja` flag enables native tool-calling support
-* Qwen2.5 models have best tool-calling per parameter
-* llama.cpp b8368 (2026-03-15) has improved tool-calling (PR #9639, #12379 merged)
+* **Qwen2.5 models have best tool-calling with llama.cpp** (Qwen3 has bugs)
+* llama.cpp b8373 (2026-03-16) is latest stable
 * Tool-calling requires structured JSON output - small models fail this
 
 ### Cognee Ingest Pipeline
@@ -97,6 +97,7 @@ Based on hands-on experimentation, these insights have been validated in product
 * Heavy tier must be warm for reliable ingest
 * Fallback to small models breaks Instructor contract
 * Workaround: `minReplicaCount: 1` for heavy tier
+* **Current config: Qwen2.5-7B-Q4** (reliable tool-calling)
 
 ### Anti-Patterns to Avoid
 
@@ -109,16 +110,21 @@ Based on hands-on experimentation, these insights have been validated in product
 ### Tool-Calling Model Selection (Critical)
 
 **Key Finding (2026-03-16):**
-- **Qwen3 has tool-calling bugs** - returns plain text instead of tool_calls JSON
-- **Qwen2.5 is the "tool-calling champion"** - 0.933 F1 benchmark
-- For Cognee cognify: Use Qwen2.5-7B (not Qwen3-30B)
+- **Qwen3 has tool-calling bugs** - returns plain text instead of tool_calls JSON with llama.cpp
+- **Qwen2.5 is the "tool-calling champion"** - 0.753 F1 with llama.cpp Q4 quantization
+- For Cognee cognify: Use Qwen2.5-7B-Q4 (NOT Qwen3-30B)
 
 **Model Selection:**
-| Model | Tool-Calling | Use Case |
-|-------|-------------|----------|
-| Qwen2.5-7B | ✅ 0.933 F1 | Heavy tier (cognify) |
-| Qwen3-30B-A3B | ❌ Broken | NOT recommended |
+| Model | Tool-Calling | Notes |
+|-------|-------------|-------|
+| Qwen2.5-7B-Q4 | ✅ 0.753 F1 | Heavy tier (cognify) - CURRENT |
+| Qwen3-30B-A3B | ❌ Broken | NOT recommended with llama.cpp |
 | Qwen2.5-0.5B | ❌ No | Eco tier only |
+
+**Recommended Path Forward:**
+1. Deploy vLLM or SGLang with Qwen3-8B for better tool-calling
+2. Keep llama.cpp for eco/perf tiers (non-tool-calling)
+3. Or: Use Qwen2.5-7B-Q4 GGUF for llama.cpp (current config)
 
 **Cognitive Discipline: Anti-Addition-Bias (Subtraction Neglect)**
 
@@ -642,7 +648,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 | Blocker | Workaround | Structural Solution | Status |
 |---------|------------|---------------------|--------|
 | Eco RAM | tiny-v1 (0.5B) | Add 32GB node | ✅ Working |
-| Tool-Calling (#3357) | Qwen2.5-7B-Q2 | Use vLLM/SGLang instead of llama.cpp | ⚠️ In progress |
+| Tool-Calling (#3357) | Qwen2.5-7B-Q4 | Use vLLM/SGLang instead of llama.cpp | ✅ Applied (Q4) |
 | Qwen3 bugs | Use Qwen2.5 | Avoid Qwen3 with llama.cpp | ✅ Known |
 | HF URLs | Manual updates | Local model registry | 📋 Pending |
 
@@ -651,10 +657,10 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 **Benchmark Results (BFCL v4):**
 - Qwen3-14B: 0.971 F1 (best open model, needs vLLM/SGLang)
 - Qwen3-8B: 0.919 F1 (same)
-- Qwen2.5-7B-Q4: 0.753 F1 (works with llama.cpp)
+- Qwen2.5-7B-Q4: 0.753 F1 (works with llama.cpp) ← CURRENT
 - Qwen2.5-7B-Q2: ~0.5 F1 (too aggressive)
 
-**LLM.cpp Compatibility Issues:**
+**llama.cpp Compatibility Issues:**
 - Qwen3 has known bugs with llama.cpp autoparser
 - Tool-calling fails with "Instructor does not support multiple tool calls"
 - Solution: Use vLLM or SGLang instead of llama.cpp
@@ -662,7 +668,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 **Recommended Path Forward:**
 1. Deploy vLLM or SGLang with Qwen3-8B for tool-calling
 2. Keep llama.cpp for eco/perf tiers (non-tool-calling)
-3. Or: Download fresh Qwen2.5-7B-Q4 GGUF for llama.cpp
+3. Current: Qwen2.5-7B-Q4 GGUF deployed on heavy tier
 
 **Goal**: Move from reactive workarounds to proactive architecture.
 ---
