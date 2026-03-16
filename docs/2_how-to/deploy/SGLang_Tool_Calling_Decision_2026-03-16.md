@@ -104,27 +104,25 @@ Result: **PASS**. vLLM ROCm image is compatible with gfx1100 host.
 |--------|-----------|--------|----------|
 | SGLang upstream ROCm image | ❌ gfx942/gfx950 only | — | Blocked |
 | Build SGLang from source (AMDGPU_TARGETS=gfx1100) | ✅ | High (~2h build) | Fallback |
-| `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` | ✅ pending test | Low (9GB pull) | **Next step** |
+| `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` | ✅ validated | Low (9GB pull) | **Selected + rolled out** |
 | External API (Anthropic/OpenAI) via LiteLLM | ✅ | Zero infra | Emergency fallback |
 
-### Sprint 1 (Immediate)
+### Sprint 1 (Immediate) - Completed
 
-1. **Test** `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` on fluxibriserver (GPU detection test above).
-2. If GPU detected: pull and mirror to local registry → `registry.registry.svc.cluster.local:5000/vllm-rocm:rocm7.0.0-v0.11.2`.
-3. Create `deploy/k3s/llama-box/vllm-server.yaml` manifest (port, model, ROCm env vars, `amd.com/gpu: 1`).
-4. Validate `/v1/models` and chat-completions tool-call smoke test.
+1. Tested `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` on fluxibriserver (GPU detection PASS).
+2. Mirrored image to cluster registry via NodePort path (`192.168.1.12:30500/vllm-rocm:rocm7.0.0-v0.11.2`).
+3. Deployed `deploy/k3s/llama-box/vllm-server.yaml` (ROCm env, `amd.com/gpu: 1`) and verified rollout.
+4. Enabled stable startup defaults (`--generation-config vllm`) and confirmed `/health` readiness.
 
-### Sprint 2 (Short-Term)
+### Sprint 2 (Short-Term) - In Progress
 
-1. Update LiteLLM routing so `cognify` uses vLLM-only path (no perf/eco fallback for ingest).
-2. Add ingest canary test document with explicit pass/fail assertions.
-3. Add operational alerts for:
-  - vLLM pod availability
-   - Tool-call schema failure signatures in ingest logs
+1. LiteLLM routing updated so `openai/cognify` has explicit no-fallback policy.
+2. Ingest watcher pinned to `openai/cognify` (`COGNIFY_MODEL_FALLBACK` empty).
+3. Pending: end-to-end ingest canary proving no fallback to perf/eco and successful cognify completion.
 
 ### Sprint 3 (Medium-Term)
 
-1. Evaluate vLLM as alternative/fallback runtime for tool-calling.
+1. Resolve `deploy/k3s/llama-box` kustomize ingress resource conflict to restore full `kubectl apply -k` path.
 2. Add CI check for tool-call contract on selected heavy model/runtime.
 3. Consolidate runtime policy in one ConfigMap for ingest routing and fallback rules.
 
@@ -132,8 +130,8 @@ Result: **PASS**. vLLM ROCm image is compatible with gfx1100 host.
 
 The decision is considered implemented when all criteria are true:
 
-1. SGLang pod runs from local registry image on ROCm node.
-2. Health checks pass and endpoint serves OpenAI-compatible responses.
+1. vLLM pod runs on ROCm node and serves OpenAI-compatible responses.
+2. LiteLLM `openai/cognify` route is active with no implicit fallback.
 3. Cognee `cognify` completes without `Instructor` tool-call schema error.
 4. Ingest pipeline reaches graph mode without degraded fallback for test corpus.
 5. Docs and runbooks reflect final routing and rollback steps.

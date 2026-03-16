@@ -1,0 +1,26 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vllm-allow-external
+  namespace: llama-box-system
+  labels:
+    fluxibri.ai/security: network-policy
+    app.kubernetes.io/name: vllm
+spec:
+  podSelector:
+    matchLabels:
+      app: vllm
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 169.254.169.254/32
+    ports:
+    - protocol: TCP
+      port: 80
+    - protocol: TCP
+      port: 443

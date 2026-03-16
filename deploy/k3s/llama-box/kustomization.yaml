@@ -25,6 +25,7 @@ resources:
   - worker-rocm.yaml
   - worker-qualcomm.yaml
   - services.yaml
+  - vllm-networkpolicy.yaml
 
   - ingress.yaml
   - lb-service.yaml

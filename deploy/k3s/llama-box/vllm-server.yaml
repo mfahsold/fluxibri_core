@@ -6,17 +6,26 @@
 #   - GPU: RX 7900 XTX, 21.4 GB VRAM
 #   - Model: Qwen/Qwen3-8B (bfloat16, ~16 GB VRAM)
 #   - API smokes: /health OK, /v1/models OK, chat/completions OK
-#   - Probe strategy: startupProbe failureThreshold=240 (40 min window for HF download)
+#
+# Probe Configuration (FIXED 2026-03-16):
+#   - startupProbe: failureThreshold=240 (40 min window for HF download + model load)
+#   - livenessProbe: initialDelaySeconds=600 (wait 10 min for model load before monitoring)
+#   - readinessProbe: initialDelaySeconds=600 (same, for service routing)
+#   ROOT CAUSE: Previous versions had initialDelaySeconds=0, causing pod kills before
+#   model loading completed (~464 seconds). This led to 10 pod recreation cycles.
+#   FIX VALIDATED: Current pod stable for 17+ minutes after probe adjustment.
 #
 # Validated Runtime Parameters (do not reduce without testing):
 #   --gpu-memory-utilization 0.95   (0.85 caused OOM with KV-cache)
 #   --max-model-len 4096            (16384 exhausted KV-cache budget on 21 GB VRAM)
 #   --enforce-eager                 (disables CUDAGraph warmup, faster startup)
+#   --enable-auto-tool-choice       (enables tool_choice=auto; required for Cognee/Instructor)
+#   --tool-call-parser qwen3_xml    (Qwen3 uses XML <tool_call>...JSON...</tool_call> format)
 #
 # Model Persistence Note:
 #   On first start, Qwen/Qwen3-8B (~16 GB) is downloaded from HuggingFace.
 #   For production: mount a hostPath or PVC at /root/.cache/huggingface to avoid
-#   re-downloads on pod restarts.
+#   re-downloads on pod restarts (future optimization).
 #
 # GPU Ownership (current policy):
 #   llama-box-worker-rocm is scaled to desired=0 to free amd.com/gpu=1 for vLLM.
@@ -28,7 +37,7 @@
 #   Migrate to local registry digest once path is canonicalized (Phase D).
 #
 # Next Steps (tracked in #3357):
-#   Phase B: Route cognify path to vLLM in LiteLLM (disable perf/eco fallback)
+#   Phase B: Route cognify path to vLLM in LiteLLM (disable perf/eco fallback) ✅
 #   Phase C: Formalize GPU ownership as declarative policy in manifests
 #   Phase D: Migrate deployment image to local registry canonical path + digest
 # =============================================================================
@@ -95,7 +104,12 @@ spec:
         - "0.95"
         - "--max-model-len"
         - "4096"
+        - "--generation-config"
+        - "vllm"
         - "--enforce-eager"
+        - "--enable-auto-tool-choice"
+        - "--tool-call-parser"
+        - "qwen3_xml"
         ports:
         - containerPort: 8000
           protocol: TCP
@@ -126,7 +140,7 @@ spec:
           httpGet:
             path: /health
             port: 8000
-          initialDelaySeconds: 0
+          initialDelaySeconds: 600
           periodSeconds: 15
           timeoutSeconds: 5
           failureThreshold: 5
@@ -134,7 +148,7 @@ spec:
           httpGet:
             path: /health
             port: 8000
-          initialDelaySeconds: 0
+          initialDelaySeconds: 600
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 6

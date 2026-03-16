@@ -18,10 +18,12 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 |-------|--------|-------|
 | Upload | ✅ healthy | Open WebUI → `/app/uploads/` |
 | Docling parse | ✅ healthy | Auto-scaled from 0 at ingest start |
-| Cognee add | ✅ healthy | Progresses through `cognifying` |
-| Cognee cognify | ⚠️ intermittent stalls | Model fallback to small tiers breaks tool-call contract — see below |
+| Cognee add | ✅ healthy | Watcher deployment restarted with updated model retry logic |
+| Cognee cognify | 🟡 route pinned, E2E verification pending | `openai/cognify` now visible in authenticated LiteLLM `/v1/models`; fallback env empty |
 | Scale-to-zero autoscale | ✅ validated | `dependency.scale.requested`/`ready` events confirmed live |
 | Embedding server | ✅ healthy | Auto-scaled from 0 at ingest start |
+| vLLM runtime | ✅ running | `vllm-server` ready (Qwen3-8B, `/health` probes green) |
+| LiteLLM routing | ✅ updated | `default_fallbacks: []`, explicit `openai/cognify` route active |
 | Cognee Graph Visualizer | ✅ healthy | Fixed ingress conflict (2026-03-16) |
 
 ### Ingest Statistics (2026-03-16)
@@ -46,24 +48,25 @@ When `heavy` tier is unavailable and LiteLLM falls back to `perf` or `eco`, thos
 
 Decision path is now documented in `SGLang_Tool_Calling_Decision_2026-03-16.md`.
 
-**Completed work:**
-- Added `sglang-server` deployment manifest in `deploy/k3s/llama-box/sglang-server.yaml`.
-- Added manifest to `deploy/k3s/llama-box/kustomization.yaml`.
-- Bound scheduling to ROCm host (`codeai-fluxibriserver`) via affinity/toleration.
-- Validated vLLM ROCm image on target host (`codeai-fluxibriserver`):
-  - `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210`
-  - `torch.cuda.is_available() == True`
-  - `torch.cuda.device_count() == 1`
+**Completed work (rolled out):**
+- `vllm-server` deployed and restarted in `llama-box-system`; rollout reached `Available`.
+- `litellm` restarted with updated config:
+  - `default_fallbacks: []`
+  - explicit `openai/cognify` model entry
+  - explicit `{"openai/cognify": []}` fallback rule
+- `ingest-watcher` restarted with pinned cognify env:
+  - `COGNIFY_MODEL_PRIMARY=openai/cognify`
+  - `COGNIFY_MODEL_FALLBACK=` (empty)
+  - `LLM_MODEL=openai/cognify`
+- vLLM startup hardened with `--generation-config vllm` to avoid model-repo default override drift.
 
-**Open blockers:**
+**Current blockers:**
 - SGLang remains blocked for this hardware profile: official `lmsysorg/sglang` ROCm images target MI-series only (gfx942/gfx950), while cluster GPU is gfx1100 (RX 7900 XTX).
-- `ghcr.io/vllm-project/vllm-rocm` still returns 403 without credentials; DockerHub `rocm/vllm` remains the viable source.
+- `deploy/k3s/llama-box` kustomize apply currently fails due to a pre-existing ingress resource registration conflict; rollout workaround is targeted `kubectl apply -f` on changed manifests.
 
-**Planned next actions:**
-- Mirror `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` into local registry and pin runtime to local digest.
-- Add dedicated `vllm-server` deployment manifest and keep `sglang-server` at `replicas: 0`.
-- Validate end-to-end Cognee `cognify` success with tool-call schema compliance.
-- Route ingest tool-calling traffic to vLLM-only path (disable perf/eco fallback for cognify).
+**Pending validation:**
+- Run a fresh ingest and confirm no fallback to `openai/perf` in watcher add/cognify retries.
+- Verify cognify completion path under load (no prolonged `cognee_cognify_inflight` stalls).
 
 ### Fixed: Ingress Conflict (2026-03-16)
 

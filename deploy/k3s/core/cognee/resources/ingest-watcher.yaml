@@ -112,11 +112,11 @@ spec:
         - name: LLM_PROVIDER
           value: "openai"
         - name: LLM_MODEL
-          value: "heavy"
+          value: "openai/cognify"
         - name: COGNIFY_MODEL_PRIMARY
-          value: "openai/perf"
+          value: "openai/cognify"
         - name: COGNIFY_MODEL_FALLBACK
-          value: "openai/heavy"
+          value: ""
         - name: COGNIFY_RETRY_BASE_BACKOFF_S
           value: "2"
         - name: COGNIFY_RETRY_MAX_BACKOFF_S
@@ -619,14 +619,16 @@ data:
 
 
     def build_cognify_retry_models(default_model):
-        """Build deterministic model retry order with dedupe and guaranteed safe fallback."""
+        """Build deterministic model retry order with dedupe.
+
+        Keep this list explicit so the cognify path can be pinned to a dedicated
+        runtime without implicit perf-tier fallback.
+        """
         candidates = []
         for candidate in [
             COGNIFY_MODEL_PRIMARY,
             COGNIFY_MODEL_FALLBACK,
             default_model,
-            "openai/perf",
-            "perf",
         ]:
             value = str(candidate or "").strip()
             if value and value not in candidates:
@@ -636,13 +638,12 @@ data:
 
     def build_add_retry_profiles(default_model, default_instructor_mode):
         """Build retry plan for add() with model and instructor-mode fallbacks."""
-        raw_profiles = [
-            (default_model, default_instructor_mode),
-            ("openai/heavy", default_instructor_mode),
-            (default_model, "json_schema_mode"),
-            ("openai/heavy", "json_schema_mode"),
-            ("openai/perf", "json_schema_mode"),
-        ]
+        model_candidates = build_cognify_retry_models(default_model)
+
+        raw_profiles = []
+        for model_candidate in model_candidates:
+            raw_profiles.append((model_candidate, default_instructor_mode))
+            raw_profiles.append((model_candidate, "json_schema_mode"))
 
         profiles = []
         seen = set()
