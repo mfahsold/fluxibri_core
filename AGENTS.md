@@ -1,8 +1,8 @@
 ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-03-15
-version: "2.7.0"
+updated: 2026-03-16
+version: "2.8.0"
 ---
 
 Fluxibri Agent Guidelines v2.7.0
@@ -67,6 +67,43 @@ Build an optimized local cluster for AI inference and applications with:
 * Open source and transparent
 * Production-ready reliability
 * Cost-effective operation
+
+## 🧪 Battle-Tested Learnings (March 2026)
+
+Based on hands-on experimentation, these insights have been validated in production:
+
+### LLM Model Selection
+
+| Model Size | RAM Required | Tool-Calling | Recommendation |
+|-----------|-------------|--------------|----------------|
+| **0.5B** | ~400MB | ❌ | Eco tier (CPU) |
+| **1-3B** | ~1-2GB | ⚠️ Weak | Needs 16GB+ node |
+| **7B Q4** | ~5-6GB | ✅ 0.933 F1 | Needs 32GB+ node |
+| **7B Q2** | ~2.8GB | ⚠️ Untested | OOM in practice |
+| **30B-A3B** | ~19GB | ✅ | Heavy tier (RPC) |
+
+**Key Insight**: Even with aggressive quantization (Q2), 7B models require more than 16GB RAM due to KV-cache overhead. 0.5B is the maximum viable size for 16GB nodes.
+
+### llama.cpp Tool-Calling
+
+* `--jinja` flag enables native tool-calling support
+* Qwen2.5 models have best tool-calling per parameter
+* llama.cpp b8368 (2026-03-15) has improved tool-calling (PR #9639, #12379 merged)
+* Tool-calling requires structured JSON output - small models fail this
+
+### Cognee Ingest Pipeline
+
+* Cognify step requires tool-calling capable models
+* Heavy tier must be warm for reliable ingest
+* Fallback to small models breaks Instructor contract
+* Workaround: `minReplicaCount: 1` for heavy tier
+
+### Anti-Patterns to Avoid
+
+* ❌ Assuming Q2/Q3 quantization solves RAM issues (KV-cache still needs memory)
+* ❌ Testing models without real workloads (cold start differs from warm)
+* ❌ Ignoring model GGUF URLs (they change frequently - use bartowski fork)
+* ❌ Hardcoding model names in deployments (use ConfigMap abstraction)
 
 **Cognitive Discipline: Anti-Addition-Bias (Subtraction Neglect)**
 
@@ -162,6 +199,27 @@ Research shows humans systematically overlook subtractive solutions, favoring ad
 * Archive experiments to `archive/` directory
 * Consolidate docs, maintain single source per topic
 * ***Use Kustomize patches for external integrations** (non-invasive)
+
+### Issue Tracking & Iteration Workflow
+
+**Issue Types:**
+- `BLOCKER`: Critical issue blocking progress
+- `FEATURE`: New capability request
+- `CLEANUP`: Technical debt / legacy removal
+
+**Iteration Structure:**
+```
+Iteration Issue
+├── Sprint 1: Immediate (This Week)
+├── Sprint 2: Short-term (Next Week)
+└── Sprint 3: Medium-term (This Month)
+```
+
+**Key Issues (2026-03):**
+- #3356: Eco tier RAM insufficient (Workaround: tiny-v1)
+- #3357: Cognee requires tool-calling (Workaround: heavy warm)
+- #3358: Need 32GB+ node for 3B+ models
+- #3361: End-user UX documentation
 
 ### 5. 🚨 CRITICAL: Eliminate Hardcoded Values
 
@@ -316,12 +374,12 @@ local-path-prov → Dynamic PV provisioning
 LLM Inference (llama.cpp Stack - Model Tier Selection):
 llama-box-eco         → 0.5B CPU inference (Qwen2.5-0.5B, ConfigMap-driven)
 llama-box-performance → 2B-VL Vision GPU (Qwen2-VL-2B, KEDA scale-to-zero)
-llama-box-distributed → 30B-A3B RPC Coordinator (Qwen3-30B-A3B, KEDA scale-to-zero)
-llama-box-worker-*    → DaemonSet RPC workers per GPU type
+llama-box-distributed → 30B-A3B RPC Coordinator (Qwen3-30B-A3B, minReplicaCount=1)
 litellm               → Unified proxy + MCP injection (llama-box-system)
 
 Model Selection: Single source of truth in `model-tier-selection` ConfigMap
   → See `docs/2_how-to/guides/Model_Tier_Selection.md` for details
+  → See `docs/2_how-to/use/Enduser_Knowledge_Ingest_Guide.md` for user guide
 
 AI Stack:
 Open WebUI v0.8.10    → Primary chat UI (default ns, 2 replicas)
@@ -1723,7 +1781,8 @@ git push
  ---
 
 * **Last Updated:** 2026-03-16
-* **Version:** 2.7.0 (Stability & Connectivity Edition)
+* **Version:** 2.8.0 (RAM Investigation & UX Edition)
 * **Cluster Status:** Harmonized, 7 nodes, all healthy
 * **LLM Stack:** llama.cpp (migriert von EXO)
+* **Key Findings:** 0.5B is max for 16GB RAM, tool-calling requires 3B+
 * **Next Review:** 2026-04-15
