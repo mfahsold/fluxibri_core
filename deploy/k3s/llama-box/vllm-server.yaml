@@ -1,17 +1,36 @@
 ---
 # =============================================================================
-# vLLM Server - Tool-Calling Runtime (ROCm)
+# vLLM Server - Tool-Calling Runtime (ROCm / gfx1100)
 # =============================================================================
-# Status: validated on gfx1100 host (codeai-fluxibriserver) via docker test.
+# Status: OPERATIONAL (validated 2026-03-16, codeai-fluxibriserver, gfx1100)
+#   - GPU: RX 7900 XTX, 21.4 GB VRAM
+#   - Model: Qwen/Qwen3-8B (bfloat16, ~16 GB VRAM)
+#   - API smokes: /health OK, /v1/models OK, chat/completions OK
+#   - Probe strategy: startupProbe failureThreshold=240 (40 min window for HF download)
 #
-# Before enabling replicas:
-# 1) Mirror source image into local registry:
-#    docker pull rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210
-#    docker tag rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210 \
-#      registry.registry.svc.cluster.local:5000/vllm-rocm:rocm7.0.0-v0.11.2
-#    docker push registry.registry.svc.cluster.local:5000/vllm-rocm:rocm7.0.0-v0.11.2
-# 2) Set replicas to 1 and validate /v1/models and /v1/chat/completions.
-# 3) Route cognify traffic to vLLM-only in LiteLLM.
+# Validated Runtime Parameters (do not reduce without testing):
+#   --gpu-memory-utilization 0.95   (0.85 caused OOM with KV-cache)
+#   --max-model-len 4096            (16384 exhausted KV-cache budget on 21 GB VRAM)
+#   --enforce-eager                 (disables CUDAGraph warmup, faster startup)
+#
+# Model Persistence Note:
+#   On first start, Qwen/Qwen3-8B (~16 GB) is downloaded from HuggingFace.
+#   For production: mount a hostPath or PVC at /root/.cache/huggingface to avoid
+#   re-downloads on pod restarts.
+#
+# GPU Ownership (current policy):
+#   llama-box-worker-rocm is scaled to desired=0 to free amd.com/gpu=1 for vLLM.
+#   This must remain so until GPU-ownership policy is formalized (Phase C).
+#
+# Registry Note:
+#   Local registry push completed: 192.168.1.12:30500/vllm-rocm:rocm7.0.0-v0.11.2
+#   Deployment still uses upstream DockerHub image (imagePullPolicy: IfNotPresent).
+#   Migrate to local registry digest once path is canonicalized (Phase D).
+#
+# Next Steps (tracked in #3357):
+#   Phase B: Route cognify path to vLLM in LiteLLM (disable perf/eco fallback)
+#   Phase C: Formalize GPU ownership as declarative policy in manifests
+#   Phase D: Migrate deployment image to local registry canonical path + digest
 # =============================================================================
 apiVersion: apps/v1
 kind: Deployment
@@ -24,12 +43,9 @@ metadata:
     app.kubernetes.io/name: vllm
     app.kubernetes.io/component: toolcalling-server
 spec:
-  replicas: 0
+  replicas: 1
   strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+    type: Recreate
   selector:
     matchLabels:
       app: vllm
@@ -63,7 +79,7 @@ spec:
         effect: "NoSchedule"
       containers:
       - name: vllm
-        image: registry.registry.svc.cluster.local:5000/vllm-rocm:rocm7.0.0-v0.11.2
+        image: rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210
         imagePullPolicy: IfNotPresent
         command: ["python3", "-m", "vllm.entrypoints.openai.api_server"]
         args:
@@ -76,16 +92,17 @@ spec:
         - "--tensor-parallel-size"
         - "1"
         - "--gpu-memory-utilization"
-        - "0.85"
+        - "0.95"
         - "--max-model-len"
-        - "16384"
+        - "4096"
+        - "--enforce-eager"
         ports:
         - containerPort: 8000
           protocol: TCP
         resources:
           requests:
             cpu: "500m"
-            memory: "16Gi"
+            memory: "4Gi"
             amd.com/gpu: "1"
           limits:
             cpu: "8"
@@ -98,22 +115,29 @@ spec:
           value: "0"
         - name: HSA_OVERRIDE_GFX_VERSION
           value: "11.0.0"
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 240
         livenessProbe:
           httpGet:
             path: /health
             port: 8000
-          initialDelaySeconds: 60
-          periodSeconds: 10
+          initialDelaySeconds: 0
+          periodSeconds: 15
           timeoutSeconds: 5
-          failureThreshold: 6
+          failureThreshold: 5
         readinessProbe:
           httpGet:
             path: /health
             port: 8000
-          initialDelaySeconds: 30
-          periodSeconds: 5
-          timeoutSeconds: 3
-          failureThreshold: 12
+          initialDelaySeconds: 0
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
       restartPolicy: Always
 
 ---
