@@ -91,7 +91,7 @@ View your knowledge as a graph:
 
 - First query may take longer (cold start)
 - Heavy tier (distributed model) provides best results
-- Keep heavy tier warm for consistent performance
+- Keep heavy tier warm for consistent fallback behavior
 
 ---
 
@@ -115,20 +115,23 @@ View your knowledge as a graph:
 Instructor does not support multiple tool calls, use List[Model] instead
 ```
 
-**Root Cause:** 
-- Qwen3 has tool-calling bugs (returns plain text)
-- Q2 quantization too aggressive for tool-calling reliability
-- Need Q4 model for stable tool-calling
+**Root Cause:**
+- llama.cpp tool-calling can violate Cognee/Instructor schema requirements during `cognify`
+- fallback to smaller tiers (`perf`/`eco`) increases plain-text responses instead of strict `tool_calls` JSON
 
 **Current Status:**
-- Heavy tier now uses Qwen2.5-7B-Q2 (in progress: model download)
-- Need to download fresh Q4 model for reliable tool-calling
+- SGLang runtime manifest was added for tool-calling migration
+- rollout is currently blocked by external image pull failures (`GHCR 403`)
+- interim fallback remains llama.cpp heavy tier, but cognify can still stall
 
 **Workaround:**
-- Use smaller documents that may succeed with retry
-- Processing may take multiple attempts
+- retry ingest when heavy tier is healthy and warm
+- use vector retrieval as fallback when full graph build is delayed
+- monitor live status in `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md`
 
 **Tracking:** GitHub Issue #3357
+
+**Decision Record:** `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md`
 
 ---
 

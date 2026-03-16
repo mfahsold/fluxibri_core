@@ -6,6 +6,8 @@ This document describes the strategic migration of the Fluxibri project from **E
 
 **Current Status: PRODUCTION** - Single-node and RPC distributed modes stable with tiered service architecture.
 
+> Runtime policy update (2026-03-16): llama.cpp remains the active baseline runtime for eco/perf and heavy fallback. For Cognee `cognify` tool-calling workloads, a dedicated SGLang migration track is in progress due to structured tool-call schema incompatibility observed on llama.cpp for this workload class. See `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md` for the canonical decision and rollout plan.
+
 **Model Fleet Architecture**:
 
 | Service/Model | Tier | Mode | Notes |
@@ -509,5 +511,5 @@ curl $LLM_API/v1/chat/completions \
 ---
 
 Documentation created: 2026-01-19.
-Last updated: 2026-01-19.
-Status: Single-node and RPC distributed modes stable with patched images.
+Last updated: 2026-03-16.
+Status: Single-node and RPC distributed modes stable with patched images; SGLang tool-calling migration in progress for cognify workloads.

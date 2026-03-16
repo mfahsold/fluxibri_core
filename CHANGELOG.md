@@ -14,6 +14,28 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-16] - Tool-Calling Runtime Decision Documentation (SGLang Track)
+
+### Added
+
+- **Decision record for tool-calling runtime migration**: added `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md` as the canonical operational decision document for moving Cognee `cognify` tool-calling off llama.cpp toward SGLang.
+- Included explicit decision criteria, option analysis (llama.cpp / external API / vLLM / SGLang), acceptance criteria, rollback path, and sprinted follow-up task plan.
+
+### Changed
+
+- Updated `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` with an explicit **Tool-Calling Runtime Decision Status** section:
+  - what is completed,
+  - what remains blocked,
+  - what is planned next.
+- Updated `docs/2_how-to/deploy/README.md` to surface the new SGLang decision document under Operations.
+- Updated `AGENTS.md` blocker tracking for Issue #3357 to reflect concrete SGLang deployment progress and the remaining image supply-chain blocker (`GHCR 403`), plus the updated path-to-green.
+- Updated `docs/2_how-to/use/Enduser_Knowledge_Ingest_Guide.md` known-issues section to remove stale Q2/Q4 migration notes and align with active SGLang rollout status.
+- Updated `docs/2_how-to/guides/Model_Tier_Selection.md` to clarify scope (llama.cpp tier selection vs. cognify runtime), correct eco-tier "current" labeling, and add explicit reference to the SGLang decision doc.
+- Updated `.github/copilot-instructions.md` LLM stack quick reference from January-only llama.cpp framing to March 2026 runtime policy (llama.cpp active + SGLang migration track).
+- Updated `docs/3_reference/LLM_Inference_Stack_Guide.md` pointer doc to include the SGLang tool-calling decision record as canonical companion documentation.
+- Replaced `docs/1_tutorials/Enduser_Feature_Map.md` with a current K3s-aligned status map and removed stale docker-compose-era blocker guidance.
+- Updated `deploy/k3s/llama-box/MIGRATION.md` with a 2026-03 runtime policy note linking to the canonical SGLang tool-calling decision track.
+
 ## [2026-03-15] - Ingest Pipeline Documentation Restructure
 
 ### Documentation

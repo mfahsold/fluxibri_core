@@ -42,6 +42,23 @@ When `heavy` tier is unavailable and LiteLLM falls back to `perf` or `eco`, thos
 
 **Pending:** pin Cognee ingest path to `heavy` tier only; disable fallback for ingest workloads.
 
+### Tool-Calling Runtime Decision Status (2026-03-16)
+
+Decision path is now documented in `SGLang_Tool_Calling_Decision_2026-03-16.md`.
+
+**Completed work:**
+- Added `sglang-server` deployment manifest in `deploy/k3s/llama-box/sglang-server.yaml`.
+- Added manifest to `deploy/k3s/llama-box/kustomization.yaml`.
+- Bound scheduling to ROCm host (`codeai-fluxibriserver`) via affinity/toleration.
+
+**Open blockers:**
+- Image pull failures from external registry (GHCR 403) still block successful pod startup.
+
+**Planned next actions:**
+- Build/mirror SGLang image into local registry and pin runtime to local digest.
+- Validate end-to-end Cognee `cognify` success with tool-call schema compliance.
+- Route ingest tool-calling traffic to SGLang-only path (disable perf/eco fallback for cognify).
+
 ### Fixed: Ingress Conflict (2026-03-16)
 
 **Problem:** `cognee.fluxibri.lan` was defined in both `open-webui/ingress.yaml` and `cognee/resources/ingress-ui.yaml`, causing 500 errors.

@@ -87,9 +87,10 @@ Based on hands-on experimentation, these insights have been validated in product
 ### llama.cpp Tool-Calling
 
 * `--jinja` flag enables native tool-calling support
-* **Qwen2.5 models have best tool-calling with llama.cpp** (Qwen3 has bugs)
+* **Qwen2.5 models have best tool-calling within llama.cpp** (Qwen3 has bugs)
 * llama.cpp b8373 (2026-03-16) is latest stable
 * Tool-calling requires structured JSON output - small models fail this
+* For Cognee `cognify`, llama.cpp reliability is still insufficient; SGLang migration is the structural path
 
 ### Cognee Ingest Pipeline
 
@@ -97,7 +98,7 @@ Based on hands-on experimentation, these insights have been validated in product
 * Heavy tier must be warm for reliable ingest
 * Fallback to small models breaks Instructor contract
 * Workaround: `minReplicaCount: 1` for heavy tier
-* **Current config: Qwen2.5-7B-Q4** (reliable tool-calling)
+* **Current fallback config: Qwen2.5-7B-Q4** (improved but not fully reliable for cognify)
 
 ### Anti-Patterns to Avoid
 
@@ -117,14 +118,14 @@ Based on hands-on experimentation, these insights have been validated in product
 **Model Selection:**
 | Model | Tool-Calling | Notes |
 |-------|-------------|-------|
-| Qwen2.5-7B-Q4 | ✅ 0.753 F1 | Heavy tier (cognify) - CURRENT |
+| Qwen2.5-7B-Q4 | ✅ 0.753 F1 | Heavy tier fallback while SGLang rollout is in progress |
 | Qwen3-30B-A3B | ❌ Broken | NOT recommended with llama.cpp |
 | Qwen2.5-0.5B | ❌ No | Eco tier only |
 
 **Recommended Path Forward:**
 1. Deploy vLLM or SGLang with Qwen3-8B for better tool-calling
 2. Keep llama.cpp for eco/perf tiers (non-tool-calling)
-3. Or: Use Qwen2.5-7B-Q4 GGUF for llama.cpp (current config)
+3. Keep Qwen2.5-7B-Q4 GGUF only as interim fallback until SGLang is validated
 
 **Cognitive Discipline: Anti-Addition-Bias (Subtraction Neglect)**
 
@@ -636,9 +637,12 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Root Cause**: llama.cpp does NOT fully support structured tool-calling (Instructor library requirement)
 - **Testing (2026-03-16)**: Even Qwen2.5-7B-Q4 on heavy tier fails with same error
 - **Current Workaround**: minReplicaCount=1 for heavy tier keeps it warm; cognify still fails
-- **Structural Solution**: 
-  1. Deploy vLLM or SGLang with Qwen3-8B (true tool-calling support)
-  2. OR use external API (Anthropic/OpenAI) for cognify only
+- **Progress (2026-03-16)**: SGLang deployment manifest added at `deploy/k3s/llama-box/sglang-server.yaml` and included in llama-box kustomization.
+- **Active blocker**: external image pull failures (`GHCR 403`) prevent stable runtime startup on cluster nodes.
+- **Structural Solution**:
+  1. Build/mirror SGLang image to local registry and pin deployment image by digest
+  2. Route cognify path to SGLang-only runtime (no perf/eco fallback)
+  3. Keep external API (Anthropic/OpenAI) as emergency fallback only
 - **GitHub Issue**: #3357
 
 ---
@@ -648,7 +652,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 | Blocker | Workaround | Structural Solution | Status |
 |---------|------------|---------------------|--------|
 | Eco RAM | tiny-v1 (0.5B) | Add 32GB node | ✅ Working |
-| Tool-Calling (#3357) | minReplicaCount=1 | Use vLLM/SGLang instead of llama.cpp | 🔴 Ongoing |
+| Tool-Calling (#3357) | minReplicaCount=1 | SGLang rollout in progress; local image mirror pending | 🟡 In progress |
 | Qwen3 bugs | Use Qwen2.5 | Avoid Qwen3 with llama.cpp | ✅ Known |
 | HF URLs | Manual updates | Local model registry | 📋 Pending |
 
@@ -678,9 +682,10 @@ This is a fundamental limitation of llama.cpp's autoparser. The only solutions a
 - Solution: Use vLLM or SGLang instead of llama.cpp
 
 **Recommended Path Forward:**
-1. Deploy vLLM or SGLang with Qwen3-8B for tool-calling
-2. Keep llama.cpp for eco/perf tiers (non-tool-calling)
-3. Current: Qwen2.5-7B-Q4 GGUF deployed on heavy tier
+1. Complete SGLang local-registry image path and validate tool-calling with Qwen3-8B
+2. Route ingest `cognify` to SGLang-only path in LiteLLM (disable perf/eco fallback)
+3. Keep llama.cpp for eco/perf tiers (non-tool-calling)
+4. Current state: Qwen2.5-7B-Q4 GGUF remains active heavy fallback until SGLang passes acceptance tests
 
 **Goal**: Move from reactive workarounds to proactive architecture.
 ---

@@ -1,7 +1,7 @@
 ---
 title: "LLM Inference Stack Guide"
-summary: "Pointer to canonical llama.cpp distributed inference documentation"
-updated: 2026-01-19
+summary: "Pointer to canonical inference documentation (llama.cpp baseline + SGLang tool-calling migration)"
+updated: 2026-03-16
 ---
 
 ## LLM Inference Stack Guide
@@ -17,6 +17,7 @@ This document serves as a pointer to the authoritative LLM inference stack docum
 | Resource | Location | Description |
 | -------- | -------- | ----------- |
 | **Canonical Guide** | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) | Complete architecture, API, deployment, troubleshooting |
+| **Tool-Calling Decision** | [docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md](../../docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md) | Runtime decision and rollout plan for cognify tool-calling |
 | **RPC Testing** | [deploy/k3s/llama-box/RPC-TESTING.md](../../deploy/k3s/llama-box/RPC-TESTING.md) | Distributed inference testing procedures |
 | **Build Infrastructure** | [images/llama-cpp/README.md](../../images/llama-cpp/README.md) | Multi-arch container image builds |
 | **Cluster State** | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) | Current node and service status |
@@ -25,7 +26,9 @@ This document serves as a pointer to the authoritative LLM inference stack docum
 
 ## Current Stack
 
-**Engine:** llama.cpp (replaced EXO in January 2026)
+**Primary engine:** llama.cpp (replaced EXO in January 2026)
+
+**Tool-calling migration track:** SGLang for Cognee `cognify` workloads (rollout in progress).
 
 **Modes:**
 
@@ -47,6 +50,8 @@ curl "http://${LLM_API_HOST}/v1/models" | jq '.data[] | .id'
 ```
 
 For full API usage, see [docs/2_how-to/dev/LLM_API_USAGE.md](../2_how-to/dev/LLM_API_USAGE.md).
+
+For the current `cognify` blocker status and planned actions, see [docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md](../../docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md).
 
 ---
 
@@ -74,4 +79,4 @@ Archived EXO documentation is available in `docs/7_archive/`.
 
 ---
 
-Last updated: 2026-01-19.
+Last updated: 2026-03-16.

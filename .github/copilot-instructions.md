@@ -26,12 +26,18 @@ applyTo: "**/*.{go,py,sh}"
 - **DRY requirement (agents):** search for an existing canonical location before creating new files or duplicating docs/configs. Prefer references to a single source of truth — see `.clinerules/DRY_GUIDELINES.md`.
 - Follow `.clinerules/*` for coding & tests (table-driven, `t.Parallel()` where safe).
 
-## Current LLM Stack (January 2026)
+## Current LLM Stack (March 2026 Runtime Policy)
 
-**Engine:** llama.cpp (llama-box) with RPC distributed inference
+**Engines:** llama.cpp (active) + SGLang (tool-calling migration track)
+
+**Runtime policy:**
+- llama.cpp remains active for eco/perf and heavy fallback.
+- Cognee `cognify` tool-calling migration targets SGLang.
+- Current blocker: external image pull authorization failures from GHCR (`403`); local registry mirror is required.
 
 **Endpoints:**
-- **Internal:** `http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080`
+- **Primary internal entrypoint:** `http://litellm.llama-box-system.svc.cluster.local:4000/v1`
+- **llama.cpp distributed internal:** `http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080`
 - **External:** `<node-ip>:30080` (NodePort) or via Traefik ingress
 
 **Testing APIs:**
@@ -48,7 +54,9 @@ curl -X POST http://<node-ip>:30080/v1/chat/completions \
   -d '{"model":"<model-id>","messages":[{"role":"user","content":"Hello"}]}'
 ```
 
-**Documentation:** See [LLM_Inference_Stack_Guide.md](../docs/3_reference/LLM_Inference_Stack_Guide.md)
+**Documentation:**
+- [LLM_Inference_Stack_Guide.md](../docs/3_reference/LLM_Inference_Stack_Guide.md)
+- [SGLang_Tool_Calling_Decision_2026-03-16.md](../docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md)
 
 ## MCP servers (fast access)
 

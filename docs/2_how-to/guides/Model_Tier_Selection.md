@@ -1,12 +1,14 @@
 ---
 title: "Model Tier Selection Guide"
-summary: "How to configure and swap models for eco, performance, and heavy tiers"
+summary: "How to configure and swap llama.cpp models for eco, performance, and heavy tiers"
 updated: 2026-03-16
 ---
 
 # Model Tier Selection
 
 Fluxibri uses a centralized configuration system to manage model selections across three inference tiers. This makes it easy to swap models without editing multiple deployment files.
+
+> Scope note: This guide covers llama.cpp tier selection only. Cognee `cognify` tool-calling runtime migration status is tracked in `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md`.
 
 ## Architecture
 
@@ -40,11 +42,11 @@ Fluxibri uses a centralized configuration system to manage model selections acro
 
 | Model ID | Description | Size |
 |----------|-------------|------|
-| `eco-qwen3-2b` | **Current** - Qwen3 2B, excellent reasoning | ~1.5GB |
+| `eco-qwen3-2b` | Qwen3 2B, excellent reasoning | ~1.5GB |
 | `eco-phi3-mini` | Microsoft Phi-3 Mini | ~2.3GB |
 | `eco-qwen3b` | Qwen2.5 3B (legacy) | ~1.9GB |
 | `eco-v1` | Qwen2.5 1.5B | ~1GB |
-| `tiny-v1` | Qwen2.5 0.5B | ~400MB |
+| `tiny-v1` | **Current** - Qwen2.5 0.5B | ~400MB |
 
 ### Performance Tier (Vision-capable)
 
@@ -73,8 +75,8 @@ Change values:
 
 ```yaml
 data:
-  eco: "eco-qwen3-2b"           # Model ID from model-registry
-  eco-model-file: "Qwen3-2B-Instruct-Q4_K_M.gguf"
+  eco: "tiny-v1"                # Model ID from model-registry
+  eco-model-file: "Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf"
   eco-ctx-size: "8192"
 ```
 
@@ -141,8 +143,8 @@ kubectl rollout restart deployment/llama-box-eco -n llama-box-system
 
 | Key | Description | Example |
 |-----|-------------|---------|
-| `eco` | Model ID for eco tier | `eco-qwen3-2b` |
-| `eco-model-file` | GGUF filename | `Qwen3-2B-Instruct-Q4_K_M.gguf` |
+| `eco` | Model ID for eco tier | `tiny-v1` |
+| `eco-model-file` | GGUF filename | `Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf` |
 | `eco-ctx-size` | Context window size | `8192` |
 | `performance` | Model ID for perf tier | `performance-v2` |
 | `performance-model-file` | GGUF filename | `Qwen2-VL-2B-Instruct-Q4_K_M.gguf` |
@@ -152,6 +154,8 @@ kubectl rollout restart deployment/llama-box-eco -n llama-box-system
 | `heavy-model-file` | GGUF filename | `Qwen3-30B-A3B-Q4_K_M.gguf` |
 | `heavy-model-path` | Model directory prefix | `/models/llama-box/` |
 | `heavy-ctx-size` | Context window size | `8192` |
+
+> Important: `heavy-v1` is the current llama.cpp heavy tier selection, but this does not guarantee Cognee `cognify` tool-call schema compatibility. Track that runtime decision separately in `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md`.
 
 ## DRY Principle
 
