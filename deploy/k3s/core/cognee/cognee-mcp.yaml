@@ -18,6 +18,9 @@ spec:
     metadata:
       labels:
         app: cognee-mcp
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
     spec:
       affinity:
         nodeAffinity:
