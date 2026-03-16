@@ -632,17 +632,20 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **GitHub Issue**: #3356
 
 ### 14. Cognee Ingest Requires Tool-Calling (Ongoing)
-- **Status**: 🔴 **ONGOING - Partial Fix Applied**
+### 14. Cognee Ingest Requires Tool-Calling (Ongoing)
+- **Status**: 🔴 **ONGOING — SGLang blocked, pivot to vLLM ROCm**
 - **Symptom**: Cognify fails with "Instructor does not support multiple tool calls"
-- **Root Cause**: llama.cpp does NOT fully support structured tool-calling (Instructor library requirement)
-- **Testing (2026-03-16)**: Even Qwen2.5-7B-Q4 on heavy tier fails with same error
-- **Current Workaround**: minReplicaCount=1 for heavy tier keeps it warm; cognify still fails
-- **Progress (2026-03-16)**: SGLang deployment manifest added at `deploy/k3s/llama-box/sglang-server.yaml` and included in llama-box kustomization.
-- **Active blocker**: external image pull failures (`GHCR 403`) prevent stable runtime startup on cluster nodes.
+- **Root Cause**: llama.cpp does NOT produce structured `tool_calls` JSON (Instructor library requirement)
+- **Testing (2026-03-16)**: Even Qwen2.5-7B-Q4 on heavy tier (warm) fails with same error. Confirmed architectural, not cold-start.
+- **Current Workaround**: minReplicaCount=1 for heavy tier; cognify still fails regardless.
+- **SGLang Blocker (confirmed 2026-03-16)**: All `lmsysorg/sglang` ROCm images target MI300X/MI350X (gfx942/gfx950). Cluster GPU is RX 7900 XTX (gfx1100, RDNA3). Tag `v0.4.1-rocm` does not exist. No gfx1100-compatible prebuilt SGLang image found (500 tags scanned). `sglang-server` scaled to replicas: 0.
+- **Pivot**: vLLM ROCm `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` (generic ROCm 7.0 build, includes gfx1100 AMDGPU targets). Needs GPU detection test on fluxibriserver.
 - **Structural Solution**:
-  1. Build/mirror SGLang image to local registry and pin deployment image by digest
-  2. Route cognify path to SGLang-only runtime (no perf/eco fallback)
-  3. Keep external API (Anthropic/OpenAI) as emergency fallback only
+  1. Test `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` on fluxibriserver (GPU detection)
+  2. Mirror to local registry → create `vllm-server.yaml` manifest
+  3. Route cognify path to vLLM-only runtime (no perf/eco fallback)
+  4. Keep external API (Anthropic/OpenAI) as emergency fallback only
+- **Decision doc**: `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md`
 - **GitHub Issue**: #3357
 
 ---
@@ -652,7 +655,7 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 | Blocker | Workaround | Structural Solution | Status |
 |---------|------------|---------------------|--------|
 | Eco RAM | tiny-v1 (0.5B) | Add 32GB node | ✅ Working |
-| Tool-Calling (#3357) | minReplicaCount=1 | SGLang rollout in progress; local image mirror pending | 🟡 In progress |
+| Tool-Calling (#3357) | minReplicaCount=1 | SGLang blocked (gfx1100 ≠ mi30x/mi35x); pivot to vLLM ROCm rocm7.0 | 🟡 In progress |
 | Qwen3 bugs | Use Qwen2.5 | Avoid Qwen3 with llama.cpp | ✅ Known |
 | HF URLs | Manual updates | Local model registry | 📋 Pending |
 

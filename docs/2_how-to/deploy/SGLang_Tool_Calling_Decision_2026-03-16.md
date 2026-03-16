@@ -1,7 +1,7 @@
 ---
-title: "SGLang Tool-Calling Runtime Decision (2026-03-16)"
-summary: "Decision record and execution plan for moving Cognee cognify tool-calling from llama.cpp to SGLang."
-updated: 2026-03-16
+title: "Tool-Calling Runtime Decision: SGLang → vLLM ROCm (2026-03-16)"
+summary: "Decision record: SGLang blocked (no gfx1100 ROCm image); pivot to vLLM ROCm for Cognee cognify tool-calling."
+updated: 2026-03-17
 ---
 
 # SGLang Tool-Calling Runtime Decision (2026-03-16)
@@ -53,25 +53,64 @@ Instructor does not support multiple tool calls, use List[Model] instead
 
 ### Active Blockers
 
-1. Upstream image pull failures from GHCR (`403 Forbidden`) observed during pod startup.
-2. Mixed ReplicaSet history from iterative rollout testing can create noisy scheduling/pull diagnostics.
-3. End-to-end `cognify` validation is pending until image pull is solved.
+1. **SGLang ROCm image incompatibility (gfx1100 — RDNA3 consumer GPU):**
+  All available `lmsysorg/sglang` ROCm images target AMD Instinct MI-series only:
+  - `v0.5.x-rocmXXX-mi30x` → MI300X (gfx942), `v0.5.x-rocmXXX-mi35x` → MI350X (gfx950).
+  - Tag `v0.4.1-rocm` does **not exist** on DockerHub — `manifest unknown`.
+  - Cluster GPU (`codeai-fluxibriserver`) is AMD RX 7900 XTX (Navi 31, **gfx1100**, ROCm 7.1.0).
+  - Pages 1–5 (500 tags) scanned — **no gfx1100-compatible prebuilt SGLang ROCm image found**.
+  - Status: `sglang-server` deployment scaled to `replicas: 0`.
+
+2. CPU resource constraint on `codeai-fluxibriserver`: node at 99% CPU requests while llama-box-distributed is running. SGLang manifest corrected to `cpu: 500m` request (was `4`).
+
+3. GHCR authorization failures prevent pulling from `ghcr.io/vllm-project/vllm-rocm:latest` without credentials.
 
 ## Canonical Next Tasks
 
+## Decision Addendum: Pivot to vLLM ROCm (2026-03-16)
+
+**SGLang is not viable on the current hardware** due to the MI-series-only ROCm image constraint.
+
+### Revised Primary Path: vLLM ROCm
+
+`rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` on DockerHub is a generic ROCm 7.0.0 build
+(no `mi300`/`instinct` suffix — vLLM compiles `AMDGPU_TARGETS` to include gfx1100 RDNA3
+in non-instinct builds). Image size: ~9GB.
+
+### Validation Test (Sprint 1.3 — before any manifest change)
+
+```bash
+ssh codeai@192.168.1.179 'docker run --rm \
+  --device /dev/kfd --device /dev/dri \
+  --group-add render \
+  rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210 \
+  python3 -c "import torch; print(torch.version.hip, torch.cuda.is_available(), torch.cuda.device_count())"'
+```
+
+Expected: prints ROCm version string + `True` + `1`. If this succeeds → proceed with vLLM K8s manifest.
+
+### Options Summary (Updated)
+
+| Option | GPU compat | Effort | Decision |
+|--------|-----------|--------|----------|
+| SGLang upstream ROCm image | ❌ gfx942/gfx950 only | — | Blocked |
+| Build SGLang from source (AMDGPU_TARGETS=gfx1100) | ✅ | High (~2h build) | Fallback |
+| `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` | ✅ pending test | Low (9GB pull) | **Next step** |
+| External API (Anthropic/OpenAI) via LiteLLM | ✅ | Zero infra | Emergency fallback |
+
 ### Sprint 1 (Immediate)
 
-1. Mirror or build SGLang image into local registry.
-2. Pin deployment image to local registry digest/tag.
-3. Roll out cleanly and remove stale ReplicaSets/pods.
-4. Validate readiness/liveness + `/v1/models` and chat-completions tool-call smoke test.
+1. **Test** `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` on fluxibriserver (GPU detection test above).
+2. If GPU detected: pull and mirror to local registry → `registry.registry.svc.cluster.local:5000/vllm-rocm:rocm7.0.0-v0.11.2`.
+3. Create `deploy/k3s/llama-box/vllm-server.yaml` manifest (port, model, ROCm env vars, `amd.com/gpu: 1`).
+4. Validate `/v1/models` and chat-completions tool-call smoke test.
 
 ### Sprint 2 (Short-Term)
 
-1. Update LiteLLM routing so `cognify` uses SGLang-only path (no perf/eco fallback).
+1. Update LiteLLM routing so `cognify` uses vLLM-only path (no perf/eco fallback for ingest).
 2. Add ingest canary test document with explicit pass/fail assertions.
 3. Add operational alerts for:
-   - SGLang pod availability
+  - vLLM pod availability
    - Tool-call schema failure signatures in ingest logs
 
 ### Sprint 3 (Medium-Term)

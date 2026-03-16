@@ -6,6 +6,24 @@
 # - Better structured generation (JSON tool calls)
 # - RadixAttention for multi-turn conversations
 # - Used by xAI (Grok 3) and Microsoft Azure
+#
+# STATUS: BLOCKED — replicas set to 0
+# GH Issue: #3357
+#
+# Blocker (2026-03-16):
+#   lmsysorg/sglang ROCm images only support MI-series (gfx942/gfx950).
+#   Cluster GPU (codeai-fluxibriserver) is AMD RX 7900 XTX (gfx1100 / RDNA3).
+#   Tag v0.4.1-rocm does NOT exist on DockerHub.
+#   All available ROCm tags: v0.5.x-rocmXXX-mi30x (gfx942) / mi35x (gfx950).
+#
+# Resolution path:
+#   Option A: Build SGLang from source with AMDGPU_TARGETS=gfx1100 on fluxibriserver
+#             and push to local registry → update image: below.
+#   Option B: Switch to vLLM ROCm (has better RDNA3 consumer GPU support).
+#             Image: ghcr.io/vllm-project/vllm-rocm:latest or similar.
+#   Option C: Mirror a community-built gfx1100 image to local registry.
+#
+# Do NOT change replicas to 1 until a gfx1100-compatible image is available.
 # =============================================================================
 apiVersion: apps/v1
 kind: Deployment
@@ -18,7 +36,7 @@ metadata:
     app.kubernetes.io/name: sglang
     app.kubernetes.io/component: toolcalling-server
 spec:
-  replicas: 1
+  replicas: 0  # BLOCKED: see comment above
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -63,7 +81,10 @@ spec:
         effect: "NoSchedule"
       containers:
       - name: sglang
-        image: lmsysorg/sglang:v0.4.1-rocm
+        # TODO(#3357): Replace with gfx1100-compatible image once built/available.
+        # Option A: registry.registry.svc.cluster.local:5000/sglang:gfx1100-rocm710
+        # Option B: ghcr.io/vllm-project/vllm-rocm:latest (if switching to vLLM)
+        image: lmsysorg/sglang:v0.4.1-rocm  # PLACEHOLDER — this tag does not exist
         imagePullPolicy: IfNotPresent
         args:
         - "--model"
@@ -88,14 +109,20 @@ spec:
           protocol: TCP
         resources:
           requests:
-            cpu: "4"
+            cpu: "500m"
             memory: "16Gi"
+            amd.com/gpu: "1"
           limits:
             cpu: "8"
             memory: "32Gi"
+            amd.com/gpu: "1"
         env:
-        - name: CUDA_VISIBLE_DEVICES
+        - name: ROCR_VISIBLE_DEVICES
           value: "0"
+        - name: HIP_VISIBLE_DEVICES
+          value: "0"
+        - name: HSA_OVERRIDE_GFX_VERSION
+          value: "11.0.0"  # gfx1100 — required for some ROCm operations on RDNA3
         - name: SGLANG_USE-Ray
           value: "false"
         livenessProbe:

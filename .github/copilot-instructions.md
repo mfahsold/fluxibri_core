@@ -34,6 +34,7 @@ applyTo: "**/*.{go,py,sh}"
 - llama.cpp remains active for eco/perf and heavy fallback.
 - Cognee `cognify` tool-calling migration targets SGLang.
 - Current blocker: external image pull authorization failures from GHCR (`403`); local registry mirror is required.
+- Current blocker: `lmsysorg/sglang` ROCm images only support MI300X/MI350X (gfx942/gfx950); cluster GPU is gfx1100 (RDNA3). Pivot to `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` — needs GPU validation test first.
 
 **Endpoints:**
 - **Primary internal entrypoint:** `http://litellm.llama-box-system.svc.cluster.local:4000/v1`
