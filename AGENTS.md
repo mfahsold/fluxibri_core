@@ -313,12 +313,15 @@ Traefik         → Ingress controller (K3s built-in)
 metrics-server  → Resource metrics
 local-path-prov → Dynamic PV provisioning
 
-LLM Inference (llama.cpp Stack):
-llama-box-eco         → 0.5B CPU inference (pi-worker-1)
-llama-box-performance → 2B-VL Vision GPU (Jetson, KEDA scale-to-zero)
-llama-box-distributed → 32B RPC Coordinator (ROCm, KEDA scale-to-zero)
+LLM Inference (llama.cpp Stack - Model Tier Selection):
+llama-box-eco         → 0.5B CPU inference (Qwen2.5-0.5B, ConfigMap-driven)
+llama-box-performance → 2B-VL Vision GPU (Qwen2-VL-2B, KEDA scale-to-zero)
+llama-box-distributed → 30B-A3B RPC Coordinator (Qwen3-30B-A3B, KEDA scale-to-zero)
 llama-box-worker-*    → DaemonSet RPC workers per GPU type
 litellm               → Unified proxy + MCP injection (llama-box-system)
+
+Model Selection: Single source of truth in `model-tier-selection` ConfigMap
+  → See `docs/2_how-to/guides/Model_Tier_Selection.md` for details
 
 AI Stack:
 Open WebUI v0.8.10    → Primary chat UI (default ns, 2 replicas)
@@ -470,10 +473,17 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
   - Patched `app.py` via ConfigMap to use absolute paths and handle parent directories correctly.
 - **Verification**: `curl` to `https://cognee.fluxibri.lan/graphs/anonymous` returns 200 OK.
 
-### 5. Namespace Metadata Consistency
+### 5. Namespace Metadata Consistency (Resolved 2026-03-16)
+- **Status**: ✅ **RESOLVED**
 - **Symptom**: NetworkPolicies fail to allow Traefik/Ingress traffic.
 - **Root Cause**: `kube-system` missing `name: kube-system` label.
 - **Fix**: Use `kubernetes.io/metadata.name: kube-system` in all selective NetPols.
+
+### 6. Duplicate Ingress for cognee.fluxibri.lan (Resolved 2026-03-16)
+- **Status**: ✅ **RESOLVED**
+- **Symptom**: 500 errors when accessing `cognee.fluxibri.lan`.
+- **Root Cause**: `cognee.fluxibri.lan` defined in both `open-webui/ingress.yaml` and `cognee/resources/ingress-ui.yaml`.
+- **Fix**: Removed duplicate rule from `open-webui/ingress.yaml`, kept dedicated `cognee/resources/ingress-ui.yaml`.
 
 
 ### 6. mcp-git Pods Missing — Quota Violation (Resolved 2026-03-13)

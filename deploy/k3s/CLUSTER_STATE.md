@@ -3,7 +3,7 @@
 > **Single source of truth for live node IPs, endpoints, and fleet status.**
 > Never duplicate this data elsewhere — link to this file.
 
-Last updated: **2026-03-13**
+Last updated: **2026-03-16**
 
 ## Current Operator Status
 
@@ -11,10 +11,8 @@ Last updated: **2026-03-13**
 - Baseline verification: `scripts/ops/push-registry-config.sh --check` → `7 OK, 0 failed`
 	- Cluster health gate: `kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded`
 	- AI stack health gate: `make -C deploy/k3s ai-health` (calls `scripts/ops/check-ai-stack-health.sh`)
-- Cognee Access Test: `scripts/diag/check-cognee-access.sh` → ✅ Resolved
-- Perf connectivity audit: LiteLLM still reports `OpenAIException - Connection error` for `perf` when the tier sits at `0` replicas.
-- KEDA metric audit: `sum(fluxibri_orchestrator_active_requests{tier="performance"})` and `max(fluxibri_energy_profile_active)` currently return empty vectors in Prometheus, so the live ScaledObject stays inactive.
-- Current mitigation: keep the `perf` tier warm by policy (`minReplicaCount: 1` in repo) until a real LiteLLM-side request metric is exposed and scraped.
+- Cognee Access: ✅ Fixed ingress conflict
+- Model Tier Selection: ✅ ConfigMap-driven (see `docs/2_how-to/guides/Model_Tier_Selection.md`)
 
 > High CPU/memory on nodes labeled `fluxibri.ai/workstation=true` is **informational** (interactive developer load), not a cluster-baseline failure.
 
@@ -150,13 +148,15 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 
 ---
 
-## Benchmarks (2026-02-03)
+## Benchmarks (2026-03-16)
 
-| Tier | TTFT (s) | TPS | Reliability |
-| :--- | :--- | :--- | :--- |
-| **Eco (0.5B)** | 0.2s | 28.1 | 100% |
-| **Performance (2B-VL)** | 0.6s | 21.1 | 100% |
-| **Distributed (32B)** | 12.5s | 1.02 | 99% |
+| Tier | Model | TTFT (s) | TPS | Reliability |
+| :--- | :--- | :--- | :--- | :--- |
+| **Eco (0.5B)** | Qwen2.5-0.5B | 0.2s | 40.66 | 100% |
+| **Performance (2B-VL)** | Qwen2-VL-2B | 0.6s | 45.23 | 100% |
+| **Heavy (30B-A3B)** | Qwen3-30B-A3B | 1.1s | 44.53 | 100% |
+
+> **Note:** Model tier selection is now ConfigMap-driven. See `docs/2_how-to/guides/Model_Tier_Selection.md`
 
 ---
 

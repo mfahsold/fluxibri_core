@@ -58,19 +58,8 @@ spec:
                 name: open-webui
                 port:
                   number: 8080
-    - host: cognee.fluxibri.lan
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: cognee-graph-visualizer
-                port:
-                  number: 8001
   tls:
     - secretName: fluxibri-wildcard-tls
       hosts:
         - chat.fluxibri.lan
         - openwebui.fluxibri.lan
-        - cognee.fluxibri.lan

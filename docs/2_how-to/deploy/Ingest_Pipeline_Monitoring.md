@@ -1,7 +1,7 @@
 ---
 title: "Ingest Pipeline Monitoring"
 summary: "Operator reference for the Fluxibri ingest pipeline: status API, scale-to-zero autoscale, troubleshooting, and configuration."
-updated: 2026-03-15
+updated: 2026-03-16
 ---
 
 # Ingest Pipeline Monitoring
@@ -10,7 +10,7 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 
 ---
 
-## Current Operational Status (2026-03-15)
+## Current Operational Status (2026-03-16)
 
 ### Pipeline Health
 
@@ -22,6 +22,15 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 | Cognee cognify | ⚠️ intermittent stalls | Model fallback to small tiers breaks tool-call contract — see below |
 | Scale-to-zero autoscale | ✅ validated | `dependency.scale.requested`/`ready` events confirmed live |
 | Embedding server | ✅ healthy | Auto-scaled from 0 at ingest start |
+| Cognee Graph Visualizer | ✅ healthy | Fixed ingress conflict (2026-03-16) |
+
+### Ingest Statistics (2026-03-16)
+
+| Metric | Value |
+|--------|-------|
+| Total ingested files | 11 |
+| Successfully processed | 11 (100%) |
+| Graph mode | `graph_degraded_vector_only` (fallback) |
 
 ### Known Blocker: Cognify Tool-Call Schema Incompatibility
 
@@ -32,6 +41,12 @@ When `heavy` tier is unavailable and LiteLLM falls back to `perf` or `eco`, thos
 **Mitigation:** `LLM_INSTRUCTOR_MODE=""` (auto-detect) is set; failure codes `instructor_tool_call_incompatible` and `llm_router_no_available_deployment` make alerting precise. Treat a prolonged `cognee_cognify_inflight` stall as an active blocker — check `heavy` availability first, correlate `run_id` from the status file with LiteLLM logs.
 
 **Pending:** pin Cognee ingest path to `heavy` tier only; disable fallback for ingest workloads.
+
+### Fixed: Ingress Conflict (2026-03-16)
+
+**Problem:** `cognee.fluxibri.lan` was defined in both `open-webui/ingress.yaml` and `cognee/resources/ingress-ui.yaml`, causing 500 errors.
+
+**Fix:** Removed duplicate rule from `open-webui/ingress.yaml`, kept dedicated `cognee/resources/ingress-ui.yaml`.
 
 ### Stale Lock Noise
 
