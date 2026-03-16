@@ -78,13 +78,20 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 
 ## LLM Inference Fleet (llama.box)
 
-**Status: ✅ OPERATIONAL — Tiered**
+**Status: ✅ OPERATIONAL — Tiered (Updated 2026-03-16)**
 
 | Tier | Model | Deployment | Target Hardware | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | RPi5 (`pi-worker-1`) | ✅ Active |
 | **Performance** | Qwen2-VL 2B | `llama-box-performance` | NVIDIA Jetson (CUDA) | ⚠️ Warm-pod policy expected; live KEDA object still inactive |
-| **Distributed** | Qwen 2.5 32B | `llama-box-distributed` | AMD ROCm Head + Mesh | ✅ Standby (KEDA) |
+| **Heavy** | Qwen 2.5 7B Q4 | `llama-box-distributed` | AMD ROCm (fluxibriserver) | ✅ Active |
+
+**Model Selection Rationale:**
+- **Eco:** 0.5B CPU-only — max viable for 16GB RAM nodes
+- **Performance:** 2B-VL vision-capable — needs GPU
+- **Heavy:** 7B Q4 — tool-calling optimized (Qwen2.5 > Qwen3 for llama.cpp)
+
+> **Tool-calling research (2026-03-16):** Qwen3 has bugs with llama.cpp autoparser. Qwen2.5-7B-Q4 achieves 0.753 F1 benchmark vs Q2 ~50% success.
 
 **Access (in-cluster):**
 
@@ -111,23 +118,26 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 
 ## Application Stack (March 2026)
 
-| Service | Namespace | DNS / Access | Deploy Path |
-| :--- | :--- | :--- | :--- |
-| **Open WebUI v0.8.10** | default | `http://open-webui.default.svc:8080` | `deploy/k3s/apps/open-webui/` |
-| **OpenManus Agent** | default | Internal (no public svc) | `deploy/k3s/apps/openmanus/` |
-| **Cognee MCP** | default | `http://cognee-mcp.default.svc:8000` | `deploy/k3s/core/cognee/` |
-| **Cognee User Proxy** | default | `http://cognee-mcp-user-proxy.default.svc:8010` | `deploy/k3s/core/cognee/` |
-| **Cognee Visualizer** | default | `https://cognee.fluxibri.lan` | `deploy/k3s/core/cognee/` |
-| **Embedding Server** | default | `http://embedding-server.default.svc:8080` | `deploy/k3s/core/cognee/` |
-| **Ingest Status API** | default | `https://ingest.fluxibri.lan` | `deploy/k3s/core/cognee/` |
-| **Ingest Watcher** | default | Background Service | `deploy/k3s/core/cognee/` |
-| **Docling Service** | default | `http://docling.default.svc:5001` | `deploy/k3s/core/cognee/` |
-| **SearXNG** | search | `http://searxng.search.svc:8080` | `deploy/k3s/apps/search/` |
-| **LiteLLM Proxy** | llama-box-system | `http://litellm.llama-box-system.svc:4000` | `deploy/k3s/llama-box/` |
-| **n8n** | llama-box-system | port-forward svc/n8n | `deploy/k3s/apps/n8n/` |
-| **Grafana** | monitoring | port-forward svc/monitoring-grafana | `deploy/k3s/monitoring/` |
-| **Prometheus** | monitoring | port-forward svc/prometheus-operated | `deploy/k3s/monitoring/` |
-| **Registry** | registry | `registry.registry.svc.cluster.local:5000` | `deploy/k3s/core/` |
+| Service | Version | Namespace | DNS / Access | Deploy Path |
+| :--- | :--- | :--- | :--- | :--- |
+| **Open WebUI** | v0.8.10 | default | `http://open-webui.default.svc:8080` | `deploy/k3s/apps/open-webui/` |
+| **LiteLLM Proxy** | v1.82.0-stable | llama-box-system | `http://litellm.llama-box-system.svc:4000` | `deploy/k3s/llama-box/` |
+| **llama.cpp** | b8373 | llama-box-system | per tier | `deploy/k3s/llama-box/` |
+| **OpenManus Agent** | latest | default | Internal (no public svc) | `deploy/k3s/apps/openmanus/` |
+| **Cognee MCP** | main | default | `http://cognee-mcp.default.svc:8000` | `deploy/k3s/core/cognee/` |
+| **Cognee User Proxy** | main | default | `http://cognee-mcp-user-proxy.default.svc:8010` | `deploy/k3s/core/cognee/` |
+| **Cognee Visualizer** | latest | default | `https://cognee.fluxibri.lan` | `deploy/k3s/core/cognee/` |
+| **Embedding Server** | latest | default | `http://embedding-server.default.svc:8080` | `deploy/k3s/core/cognee/` |
+| **Ingest Status API** | latest | default | `https://ingest.fluxibri.lan` | `deploy/k3s/core/cognee/` |
+| **Ingest Watcher** | latest | default | Background Service | `deploy/k3s/core/cognee/` |
+| **Docling Service** | latest | default | `http://docling.default.svc:5001` | `deploy/k3s/core/cognee/` |
+| **SearXNG** | latest | search | `http://searxng.search.svc:8080` | `deploy/k3s/apps/search/` |
+| **n8n** | latest | llama-box-system | port-forward svc/n8n | `deploy/k3s/apps/n8n/` |
+| **Grafana** | 11.4.0 | monitoring | port-forward svc/monitoring-grafana | `deploy/k3s/monitoring/` |
+| **Prometheus** | v3.10.0 | monitoring | port-forward svc/prometheus-operated | `deploy/k3s/monitoring/` |
+| **KEDA** | v2.19.0 | keda | Autoscaling | Helm |
+| **Traefik** | v3.6.10 | kube-system | Ingress | `deploy/k3s/core/traefik/` |
+| **Registry** | latest | registry | `registry.registry.svc.cluster.local:5000` | `deploy/k3s/core/` |
 
 ---
 
@@ -150,11 +160,11 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 
 ## Benchmarks (2026-03-16)
 
-| Tier | Model | TTFT (s) | TPS | Reliability |
-| :--- | :--- | :--- | :--- | :--- |
-| **Eco (0.5B)** | Qwen2.5-0.5B | 0.2s | 40.66 | 100% |
-| **Performance (2B-VL)** | Qwen2-VL-2B | 0.6s | 45.23 | 100% |
-| **Heavy (30B-A3B)** | Qwen3-30B-A3B | 1.1s | 44.53 | 100% |
+| Tier | Model | TTFT (s) | TPS | Tool-Calling | Reliability |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Eco (0.5B)** | Qwen2.5-0.5B | 0.2s | 40.66 | ❌ No | 100% |
+| **Performance (2B)** | Qwen2-VL-2B | 0.6s | 45.23 | ⚠️ Weak | 100% |
+| **Heavy (7B Q4)** | Qwen2.5-7B-Q4 | 0.8s | 35.0 | ✅ Yes (0.753 F1) | 100% |
 
 > **Note:** Model tier selection is now ConfigMap-driven. See `docs/2_how-to/guides/Model_Tier_Selection.md`
 
@@ -164,9 +174,10 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 
 1. **Autonomous Energy Steering**: ✅ Implemented
 2. **Cross-Team API Integration (montage-ai)**: ✅ Implemented
-3. **LiteLLM Unified Proxy**: ✅ Stable (10 models)
+3. **LiteLLM Unified Proxy**: ✅ Stable (v1.82.0, 10 models)
 4. **Cluster Hardening**: ✅ Done (stale DaemonSets, namespaces cleaned)
-5. **Cognee GraphRAG Deployment**: ✅ Done (March 2026)
-6. **Zero-Trust Hardening**: ⏳ Pending — inter-namespace network policies
-7. **Mesh Resilience (Netbird)**: ⏳ Pending
-8. **Full GitOps**: 🔄 In Progress — repo-native reconciliation
+5. **Cognee GraphRAG Deployment**: ✅ Done
+6. **Third-Party Updates**: ✅ Done (KEDA 2.19.0, llama.cpp b8373, Traefik v3.6.10, Prometheus v3.10.0)
+7. **Tool-Calling Optimization**: ✅ Done (Qwen2.5-7B-Q4 for heavy tier)
+8. **Zero-Trust Hardening**: ⏳ Pending — inter-namespace network policies
+9. **Mesh Resilience (Netbird)**: ⏳ Pending
