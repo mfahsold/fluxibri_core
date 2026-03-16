@@ -16,6 +16,7 @@ resources:
   - server-eco.yaml
   - server-performance.yaml
   - server-distributed.yaml
+  - sglang-server.yaml  # SGLang for tool-calling (replaces llama.cpp for cognify)
   # - worker.yaml (Replaced by specialized variants)
   - worker-cpu.yaml
   - worker-intel.yaml

@@ -1,0 +1,138 @@
+---
+# =============================================================================
+# SGLang Server - Tool-Calling Optimized Inference
+# =============================================================================
+# SGLang provides superior tool-calling compared to llama.cpp
+# - Better structured generation (JSON tool calls)
+# - RadixAttention for multi-turn conversations
+# - Used by xAI (Grok 3) and Microsoft Azure
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sglang-server
+  namespace: llama-box-system
+  labels:
+    app: sglang
+    tier: toolcalling
+    app.kubernetes.io/name: sglang
+    app.kubernetes.io/component: toolcalling-server
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: sglang
+      tier: toolcalling
+  template:
+    metadata:
+      labels:
+        app: sglang
+        tier: toolcalling
+        app.kubernetes.io/name: sglang
+        app.kubernetes.io/component: toolcalling-server
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      priorityClassName: fluxibri-interactive
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - codeai-fluxibriserver
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "amd-rocm"
+        effect: "NoSchedule"
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
+      - key: "node-role.kubernetes.io/master"
+        operator: "Exists"
+        effect: "NoSchedule"
+      containers:
+      - name: sglang
+        image: lmsysorg/sglang:v0.4.1-rocm
+        imagePullPolicy: IfNotPresent
+        args:
+        - "--model"
+        - "Qwen/Qwen3-8B"
+        # GPU settings for ROCm
+        - "--tensor-parallel-size"
+        - "1"
+        - "--gpu-memory-utilization"
+        - "0.85"
+        # Context settings
+        - "--max-model-len"
+        - "16384"
+        # Server settings
+        - "--host"
+        - "0.0.0.0"
+        - "--port"
+        - "8080"
+        # Additional optimizations
+        - "--disable-log-requests"
+        ports:
+        - containerPort: 8080
+          protocol: TCP
+        resources:
+          requests:
+            cpu: "4"
+            memory: "16Gi"
+          limits:
+            cpu: "8"
+            memory: "32Gi"
+        env:
+        - name: CUDA_VISIBLE_DEVICES
+          value: "0"
+        - name: SGLANG_USE-Ray
+          value: "false"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+      restartPolicy: Always
+
+---
+# SGLang Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: sglang-server
+  namespace: llama-box-system
+  labels:
+    app: sglang
+    tier: toolcalling
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  selector:
+    app: sglang
+    tier: toolcalling
