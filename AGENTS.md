@@ -542,6 +542,38 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Summary**: `docling` and `embedding-server` idle at `replicas: 0`; watcher-driven scale on demand.
 - **NetworkPolicy note**: K8s API ClusterIP `10.43.0.1:443` is DNAT'd to control-plane `:6443`; `allow-external-https` (port 443) does not cover this. Added explicit `allow-ingest-watcher-k8s-api` NetworkPolicy for port 6443.
 - **Validated**: `dependency.scale.requested` + `dependency.scale.ready` events confirmed in watcher logs; `docling` ready in ~15s after scale-up request.
+
+### 13. Eco Tier RAM Insufficient for Tool-Calling Models (Ongoing)
+- **Status**: 🔴 **ONGOING - Workaround Applied**
+- **Symptom**: OOM when running Qwen2.5-7B (4.5GB) or Qwen2.5-3B (~2GB) on eco tier
+- **Root Cause**: Nodes have only 16GB RAM, models need 4-8GB + KV-cache overhead
+- **Current Workaround**: Using tiny-v1 (0.5B model) which works reliably
+- **Structural Solution Needed**: Add 32GB+ RAM node OR use aggressive Q2/Q3 quantization
+- **GitHub Issue**: #3356
+
+### 14. Cognee Ingest Requires Tool-Calling (Ongoing)
+- **Status**: 🔴 **ONGOING - Workaround Applied**
+- **Symptom**: Cognify stalls at 85% when heavy tier unavailable; "Instructor does not support multiple tool calls"
+- **Root Cause**: Small models (eco, perf) can't generate tool_calls JSON; Cognee/Instructor requires structured tool calls
+- **Current Workaround**: minReplicaCount=1 for heavy tier keeps it warm
+- **Structural Solution Needed**: 
+  1. Pin Cognee ingest to heavy tier only (disable fallback)
+  2. Add dedicated tool-calling tier (8B model on GPU)
+  3. Use Qwen3.5 when GGUF available
+- **GitHub Issue**: #3357
+
+---
+
+## Structural vs Workaround Analysis (2026-03-16)
+
+| Blocker | Workaround | Structural Solution |
+|---------|------------|---------------------|
+| Eco RAM | tiny-v1 (0.5B) | Add 32GB node / Q2 quant |
+| Tool-Calling | heavy warm (minReplicaCount=1) | Dedicated 8B tier |
+| HF URLs | Manual updates | Local model registry |
+| Cold Start | Keep replicas warm | Predictive scaling |
+
+**Goal**: Move from reactive workarounds to proactive architecture.
 ---
 **Current Build Status**: v1.5.5 Stable | Ingress Healthy ✅ | Cognee Online ✅
  operational; SSE path injected via LiteLLM
@@ -1690,7 +1722,7 @@ git push
 
  ---
 
-* **Last Updated:** 2026-03-15
+* **Last Updated:** 2026-03-16
 * **Version:** 2.7.0 (Stability & Connectivity Edition)
 * **Cluster Status:** Harmonized, 7 nodes, all healthy
 * **LLM Stack:** llama.cpp (migriert von EXO)
