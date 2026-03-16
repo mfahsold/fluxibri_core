@@ -14,6 +14,13 @@ data:
     MODEL_URL="https://huggingface.co/Qwen/Qwen3-2B-Instruct-GGUF/resolve/main/Qwen3-2B-Instruct-Q4_K_M.gguf"
 
   # ===========================================================================
+  # Eco Tier: Qwen2.5-7B-Instruct (7B, Tool-Calling Champion - 0.933 F1!)
+  # ===========================================================================
+  eco-qwen2.5-7b: |
+    MODEL_FILE="Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+    MODEL_URL="https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+
+  # ===========================================================================
   # Eco Tier: Phi-3-mini-4k-instruct (Backup/Alternative)
   # ===========================================================================
   eco-phi3-mini: |

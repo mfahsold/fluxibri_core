@@ -14,8 +14,9 @@ data:
   # =============================================================================
   
   # Eco Tier: CPU-only, low-power inference
-  # Options: eco-qwen3-2b, eco-phi3-mini, eco-qwen3b, eco-v1, tiny-v1
-  # Note: Currently using tiny-v1 as Qwen3-2B requires HF auth
+  # NOTE: 3B+ models require more RAM than available on current nodes
+  # Using tiny-v1 (0.5B) as fallback - works reliably
+  # TODO: Provision dedicated node with 32GB+ RAM for larger models
   eco: "tiny-v1"
   eco-model-file: "Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf"
   eco-ctx-size: "8192"
