@@ -84,7 +84,7 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 | :--- | :--- | :--- | :--- | :--- |
 | **Eco** | Qwen 2.5 0.5B | `llama-box-eco` | RPi5 (`pi-worker-1`) | ✅ Active |
 | **Performance** | Qwen2-VL 2B | `llama-box-performance` | NVIDIA Jetson (CUDA) | ⚠️ Warm-pod policy expected; live KEDA object still inactive |
-| **Heavy** | Qwen 2.5 7B Q4 | `llama-box-distributed` | AMD ROCm (fluxibriserver) | ✅ Active |
+| **Heavy** | Qwen 2.5 7B Q4 | `llama-box-distributed` | AMD ROCm (fluxibriserver) | ✅ Active (Q4 model loaded) |
 
 **Model Selection Rationale:**
 - **Eco:** 0.5B CPU-only — max viable for 16GB RAM nodes
@@ -92,6 +92,7 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 - **Heavy:** 7B Q4 — tool-calling optimized (Qwen2.5 > Qwen3 for llama.cpp)
 
 > **Tool-calling research (2026-03-16):** Qwen3 has bugs with llama.cpp autoparser. Qwen2.5-7B-Q4 achieves 0.753 F1 benchmark vs Q2 ~50% success.
+> **Critical fix (2026-03-16):** Model config key must match model-registry.yaml (`eco-qwen2.5-7b` not `eco-qwen2.5-7b-q4`)
 
 **Access (in-cluster):**
 
