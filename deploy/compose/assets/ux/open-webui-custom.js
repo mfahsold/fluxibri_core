@@ -1,10 +1,12 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.5.0 (Knowledge Visibility & v0.8.9 Expert Mode)
+ * Version: v1.8.0 (Tool-Calling Fix & Identity Error Handling)
  * Features:
  *   - Welcome modal + interactive tour (first-time users)
  *   - Document processing toast notifications (file upload feedback)
  *   - Dev-mode tour reset via ?reset_tour=1 URL param
+ *   - Improved identity error handling
+ *   - Failed task dashboard link
  */
 
 (function() {
@@ -15,7 +17,7 @@
         clearLoops++;
         if (clearLoops > 20) clearInterval(clearWarningIntervalId);
     }, 100);
-    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.4.1...');
+    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.8.0...');
 
     const TOUR_KEY = 'fluxibri_tour_v2'; // Bump version for changes
 
@@ -153,6 +155,30 @@
     const activeToasts = new Map(); // filename -> toastElement
     const completedFiles = new Set(); // remember completed to avoid duplicate success toasts
     let isFirstPoll = true;
+    let lastFailedCount = 0;
+    let identityErrorCount = 0;
+
+    // Poll identity API for error handling
+    const pollIdentity = async () => {
+        try {
+            const host = window.location.hostname || 'localhost';
+            const res = await fetch(`/api/v1/users/me`, {
+                credentials: 'include'
+            });
+            if (!res.ok && res.status === 400) {
+                identityErrorCount++;
+                if (identityErrorCount === 1) {
+                    FluxibriLogger.warn('Identity API returned 400 - possible session issue');
+                }
+                return false;
+            }
+            identityErrorCount = 0;
+            return true;
+        } catch (err) {
+            FluxibriLogger.debug('Identity poll error:', err);
+            return false;
+        }
+    };
 
     const pollIngestAPI = async () => {
         try {
@@ -162,6 +188,17 @@
             const data = await res.json();
             
             if (!data.files) return;
+
+            // Check for failed tasks and show notification
+            const failedCount = data.files.filter(f => f.status === 'failed').length;
+            if (failedCount > 0 && failedCount !== lastFailedCount) {
+                lastFailedCount = failedCount;
+                FluxibriLogger.warn(`Detected ${failedCount} failed ingestion tasks`);
+                // Only show toast once per new failure count
+                if (failedCount > 0) {
+                    showToast(`⚠️ ${failedCount} fehlgeschlagene Aufgaben. <a href="/workspace/knowledge" style="color:#60a5fa;text-decoration:underline;">Bibliothek anzeigen</a>`, 'warning', 10000);
+                }
+            }
 
             if (isFirstPoll) {
                 // Keep track of things already completed so we don't spam toasts on page reload
@@ -276,7 +313,7 @@
         const videoUrl = (typeof staticUrl === 'string' && staticUrl.trim() !== '') ? staticUrl : fallbackUrl;
 
         modal.innerHTML = `
-            <div class="fluxibri-cognee-badge">SOTA 2026 v1.5.0</div>
+            <div class="fluxibri-cognee-badge">Fluxibri v1.8.0</div>
             <h2>Willkommen bei Fluxibri AI</h2>
             <p>Dein Gedächtnis ist bereit. Was möchtest du heute entdecken?</p>
             <div class="fluxibri-cognee-card">
@@ -482,7 +519,7 @@
         link.id = 'fluxibri-custom-css';
         link.rel = 'stylesheet';
         link.type = 'text/css';
-        link.href = '/static/fluxibri/open-webui-custom.css?v=1.4.1';
+        link.href = '/static/fluxibri/open-webui-custom.css?v=1.8.0';
         document.head.appendChild(link);
         logDebug("Injected custom CSS link");
     };

@@ -32,9 +32,10 @@ data:
   performance-ctx-size: "2048"
   
   # Heavy Tier: Tool-calling optimized (Qwen2.5-7B Q4 for Cognee cognify)
-  # NOTE: Qwen3 has tool-calling bugs with llama.cpp, Qwen2.5 is the "tool-calling champion" (0.933 F1)
+  # NOTE: Qwen3 has tool-calling bugs with llama.cpp, Qwen2.5 is the "tool-calling champion" (0.753 F1)
   # Using Q4 quantization for reliable tool-calling (Q2 is too aggressive ~50% success)
-  heavy: "eco-qwen2.5-7b-q4"
+  # Key must match model-registry.yaml (eco-qwen2.5-7b, NOT eco-qwen2.5-7b-q4)
+  heavy: "eco-qwen2.5-7b"
   heavy-model-file: "Qwen2.5-7B-Instruct-Q4_K_M.gguf"
   heavy-model-path: "/models/llama-box/"
   heavy-ctx-size: "8192"
