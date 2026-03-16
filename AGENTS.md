@@ -631,14 +631,14 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **GitHub Issue**: #3356
 
 ### 14. Cognee Ingest Requires Tool-Calling (Ongoing)
-- **Status**: 🔴 **ONGOING - Workaround Applied**
-- **Symptom**: Cognify stalls at 85% when heavy tier unavailable; "Instructor does not support multiple tool calls"
-- **Root Cause**: Small models (eco, perf) can't generate tool_calls JSON; Cognee/Instructor requires structured tool calls
-- **Current Workaround**: minReplicaCount=1 for heavy tier keeps it warm
-- **Structural Solution Needed**: 
-  1. Pin Cognee ingest to heavy tier only (disable fallback)
-  2. Add dedicated tool-calling tier (8B model on GPU)
-  3. Use Qwen3.5 when GGUF available
+- **Status**: 🔴 **ONGOING - Partial Fix Applied**
+- **Symptom**: Cognify fails with "Instructor does not support multiple tool calls"
+- **Root Cause**: llama.cpp does NOT fully support structured tool-calling (Instructor library requirement)
+- **Testing (2026-03-16)**: Even Qwen2.5-7B-Q4 on heavy tier fails with same error
+- **Current Workaround**: minReplicaCount=1 for heavy tier keeps it warm; cognify still fails
+- **Structural Solution**: 
+  1. Deploy vLLM or SGLang with Qwen3-8B (true tool-calling support)
+  2. OR use external API (Anthropic/OpenAI) for cognify only
 - **GitHub Issue**: #3357
 
 ---
@@ -648,9 +648,21 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 | Blocker | Workaround | Structural Solution | Status |
 |---------|------------|---------------------|--------|
 | Eco RAM | tiny-v1 (0.5B) | Add 32GB node | ✅ Working |
-| Tool-Calling (#3357) | Qwen2.5-7B-Q4 | Use vLLM/SGLang instead of llama.cpp | ✅ Applied (Q4) |
+| Tool-Calling (#3357) | minReplicaCount=1 | Use vLLM/SGLang instead of llama.cpp | 🔴 Ongoing |
 | Qwen3 bugs | Use Qwen2.5 | Avoid Qwen3 with llama.cpp | ✅ Known |
 | HF URLs | Manual updates | Local model registry | 📋 Pending |
+
+### Key Finding (2026-03-16)
+
+**llama.cpp does NOT support tool-calling reliably.** Even Qwen2.5-7B-Q4 fails with:
+```
+Instructor does not support multiple tool calls, use List[Model] instead
+```
+
+This is a fundamental limitation of llama.cpp's autoparser. The only solutions are:
+1. Deploy vLLM or SGLang (proper tool-calling)
+2. Use external APIs (Anthropic/OpenAI) for cognify
+3. Accept degraded mode (embedding-only, no graph)
 
 ### Tool-Calling Research (2026-03-16)
 
