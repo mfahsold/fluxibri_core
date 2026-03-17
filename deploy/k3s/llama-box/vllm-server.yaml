@@ -17,7 +17,7 @@
 #
 # Validated Runtime Parameters (do not reduce without testing):
 #   --gpu-memory-utilization 0.95   (0.85 caused OOM with KV-cache)
-#   --max-model-len 4096            (16384 exhausted KV-cache budget on 21 GB VRAM)
+#   --max-model-len 8192            (increased 2026-03-17: 4096 too small for cognify ~5K-token docs; 16384 exhausts KV-cache budget)
 #   --enforce-eager                 (disables CUDAGraph warmup, faster startup)
 #   --enable-auto-tool-choice       (enables tool_choice=auto; required for Cognee/Instructor)
 #   --tool-call-parser qwen3_xml    (Qwen3 uses XML <tool_call>...JSON...</tool_call> format)
@@ -103,7 +103,7 @@ spec:
         - "--gpu-memory-utilization"
         - "0.95"
         - "--max-model-len"
-        - "4096"
+        - "8192"
         - "--generation-config"
         - "vllm"
         - "--enforce-eager"
