@@ -12,7 +12,16 @@ spec:
     matchLabels:
       app: vllm
   policyTypes:
+  - Ingress
   - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: litellm
+    ports:
+    - protocol: TCP
+      port: 8000
   egress:
   - to:
     - ipBlock:

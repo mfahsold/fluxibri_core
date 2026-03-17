@@ -17,7 +17,7 @@ This document serves as a pointer to the authoritative LLM inference stack docum
 | Resource | Location | Description |
 | -------- | -------- | ----------- |
 | **Canonical Guide** | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) | Complete architecture, API, deployment, troubleshooting |
-| **Tool-Calling Decision** | [docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md](../../docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md) | Runtime decision and rollout plan for cognify tool-calling |
+| **Tool-Calling Decision** | [docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md](../../docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md) | Runtime decision (vLLM selected) and rollout plan for cognify tool-calling |
 | **RPC Testing** | [deploy/k3s/llama-box/RPC-TESTING.md](../../deploy/k3s/llama-box/RPC-TESTING.md) | Distributed inference testing procedures |
 | **Build Infrastructure** | [images/llama-cpp/README.md](../../images/llama-cpp/README.md) | Multi-arch container image builds |
 | **Cluster State** | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) | Current node and service status |
@@ -28,7 +28,7 @@ This document serves as a pointer to the authoritative LLM inference stack docum
 
 **Primary engine:** llama.cpp (replaced EXO in January 2026)
 
-**Tool-calling migration track:** SGLang for Cognee `cognify` workloads (rollout in progress).
+**Tool-calling runtime track:** vLLM for Cognee `cognify` workloads (SGLang currently blocked on gfx1100 image availability).
 
 **Modes:**
 

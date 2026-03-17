@@ -460,14 +460,22 @@ async def process_file(file_path: Path):
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
 
             active_model = os.environ.get("LLM_MODEL") or "openai/heavy"
+            allow_secondary = os.environ.get("COGNIFY_ALLOW_SECONDARY", "false").strip().lower() in {"1", "true", "yes", "on"}
+            secondary_model = os.environ.get("COGNIFY_MODEL_SECONDARY", "").strip()
+            if not secondary_model:
+                # Backward compatibility for older env names.
+                secondary_model = os.environ.get("COGNIFY_MODEL_FALLBACK", "").strip()
+
             retry_models = []
-            for candidate in [
-                os.environ.get("COGNIFY_MODEL_PRIMARY", "").strip(),
-                os.environ.get("COGNIFY_MODEL_FALLBACK", "").strip(),
-                active_model,
-            ]:
+            for candidate in [os.environ.get("COGNIFY_MODEL_PRIMARY", "").strip()]:
                 if candidate and candidate not in retry_models:
                     retry_models.append(candidate)
+
+            if allow_secondary and secondary_model and secondary_model not in retry_models:
+                retry_models.append(secondary_model)
+
+            if active_model and active_model not in retry_models:
+                retry_models.append(active_model)
 
             last_cognify_error = None
             for attempt, retry_model in enumerate(retry_models, start=1):

@@ -1,14 +1,14 @@
 ---
-title: "Tool-Calling Runtime Decision: SGLang -> vLLM ROCm (2026-03-16)"
-summary: "Decision record: SGLang blocked (no gfx1100 ROCm image); pivot to vLLM ROCm for Cognee cognify tool-calling."
+title: "Tool-Calling Runtime Decision: vLLM ROCm (2026-03-16)"
+summary: "Decision record: vLLM ROCm is the selected runtime for Cognee cognify tool-calling; SGLang is blocked on gfx1100 image availability."
 updated: 2026-03-16
 ---
 
-# SGLang Tool-Calling Runtime Decision (2026-03-16)
+# vLLM Tool-Calling Runtime Decision (2026-03-16)
 
 ## Decision Summary
 
-For Cognee `cognify` workloads, Fluxibri will move from llama.cpp-based heavy-tier tool-calling to an SGLang-based runtime path.
+For Cognee `cognify` workloads, Fluxibri moves from llama.cpp-based heavy-tier tool-calling to a vLLM ROCm runtime path.
 
 This decision is driven by repeated `Instructor` schema incompatibility under llama.cpp during tool-call generation:
 
@@ -30,8 +30,8 @@ Instructor does not support multiple tool calls, use List[Model] instead
 |--------|------|------|----------|
 | Keep llama.cpp only | No new runtime | Tool-call contract still fails intermittently | Rejected |
 | Use external API only | Reliable tool-calling | Cost/privacy tradeoffs, external dependency | Fallback only |
-| Deploy vLLM | Strong tool-calling support | More VRAM/ops overhead on this cluster profile | Deferred |
-| Deploy SGLang | Strong structured generation, ROCm image availability, good fit for Qwen3-8B | New runtime path + image supply chain work | Selected |
+| Deploy vLLM | Strong tool-calling support, validated on gfx1100 | More VRAM/ops overhead on this cluster profile | Selected |
+| Deploy SGLang | Strong structured generation | Upstream ROCm images unavailable for gfx1100 | Blocked |
 
 ### Selection Criteria
 
@@ -44,12 +44,12 @@ Instructor does not support multiple tool calls, use List[Model] instead
 
 ### Completed
 
-- Added Kubernetes manifest for SGLang runtime:
-  - `deploy/k3s/llama-box/sglang-server.yaml`
-- Included SGLang manifest in llama-box Kustomization:
+- Added Kubernetes manifest for vLLM runtime:
+  - `deploy/k3s/llama-box/vllm-server.yaml`
+- Included vLLM manifest in llama-box Kustomization:
   - `deploy/k3s/llama-box/kustomization.yaml`
 - Bound deployment to ROCm-capable host (`codeai-fluxibriserver`) via node affinity + toleration.
-- Captured known blocker and mitigation path (local image build/mirror).
+- Captured SGLang blocker and retained fallback path documentation.
 
 ### Active Blockers
 
@@ -117,7 +117,7 @@ Result: **PASS**. vLLM ROCm image is compatible with gfx1100 host.
 ### Sprint 2 (Short-Term) - In Progress
 
 1. LiteLLM routing updated so `openai/cognify` has explicit no-fallback policy.
-2. Ingest watcher pinned to `openai/cognify` (`COGNIFY_MODEL_FALLBACK` empty).
+2. Ingest watcher pinned to `openai/cognify` (`COGNIFY_MODEL_SECONDARY` empty, `COGNIFY_ALLOW_SECONDARY=false`).
 3. Pending: end-to-end ingest canary proving no fallback to perf/eco and successful cognify completion.
 
 ### Sprint 3 (Medium-Term)
@@ -138,7 +138,7 @@ The decision is considered implemented when all criteria are true:
 
 ## Rollback Plan
 
-If SGLang rollout fails or regresses reliability:
+If vLLM rollout fails or regresses reliability:
 
 1. Route `cognify` back to llama.cpp heavy tier in LiteLLM.
 2. Keep `LLM_INSTRUCTOR_MODE=""` and current failure-code telemetry.
@@ -152,23 +152,23 @@ If SGLang rollout fails or regresses reliability:
 kubectl apply -k deploy/k3s/llama-box/
 
 # Check rollout state
-kubectl get pods -n llama-box-system -l app=sglang -o wide
-kubectl describe pod -n llama-box-system -l app=sglang
+kubectl get pods -n llama-box-system -l app=vllm -o wide
+kubectl describe pod -n llama-box-system -l app=vllm
 
 # Restart and observe
-kubectl rollout restart deployment/sglang-server -n llama-box-system
-kubectl logs -n llama-box-system deployment/sglang-server --tail=200
+kubectl rollout restart deployment/vllm-server -n llama-box-system
+kubectl logs -n llama-box-system deployment/vllm-server --tail=200
 ```
 
 ## Ownership and Tracking
 
 - Blocker: GitHub issue `#3357` (Cognee tool-calling incompatibility)
 - Runtime scope: `deploy/k3s/llama-box/`
-- Ops monitoring scope: ingest watcher + LiteLLM + SGLang runtime
+- Ops monitoring scope: ingest watcher + LiteLLM + vLLM runtime
 
 ## Related Documents
 
 - `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md`
-- `deploy/k3s/llama-box/sglang-server.yaml`
+- `deploy/k3s/llama-box/vllm-server.yaml`
 - `deploy/k3s/llama-box/kustomization.yaml`
 - `AGENTS.md`

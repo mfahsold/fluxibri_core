@@ -1,3 +1,92 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: ingest-watcher-cognify-config
+    namespace: default
+data:
+    LLM_MODEL: "openai/cognify"
+    COGNIFY_MODEL_PRIMARY: "openai/cognify"
+    COGNIFY_MODEL_SECONDARY: ""
+    COGNIFY_ALLOW_SECONDARY: "false"
+    COGNIFY_HEALTH_URL: "http://litellm.llama-box-system.svc.cluster.local:4000/health"
+    COGNIFY_PREFLIGHT_TIMEOUT_S: "5"
+    COGNIFY_RETRY_BASE_BACKOFF_S: "2"
+    COGNIFY_RETRY_MAX_BACKOFF_S: "20"
+    COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S: "35"
+    COGNIFY_ADD_MAX_ATTEMPTS: "4"
+    COGNIFY_TIMEOUT_S: "1200"
+    COGNEE_CALL_ISOLATION: "true"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: ingest-watcher-runtime-config
+    namespace: default
+data:
+    UPLOAD_DIR: "/app/uploads"
+    DOCLING_URL: "http://docling:5001"
+    POLL_INTERVAL: "30"
+    DOCLING_HEARTBEAT_INTERVAL: "15"
+    DOCLING_REQUEST_TIMEOUT_S: "1200"
+    DOCLING_MODE: "async"
+    DOCLING_ASYNC_POLL_INTERVAL_S: "5"
+    DOCLING_ASYNC_STATUS_TIMEOUT_S: "3600"
+    DOCLING_ASYNC_RESULT_RETRIES: "4"
+    DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S: "2"
+    DOCLING_DEEP_LOG_MODE: "balanced"
+    DOCLING_PROGRESS_LOG_INTERVAL_S: "30"
+    DOCLING_PROGRESS_META_LOG_INTERVAL_S: "90"
+    DOCLING_INCLUDE_STATUS_PAYLOAD: "false"
+    STATUS_SNIPPET_MAX_CHARS: "0"
+    DOCLING_CONVERT_DOCUMENT_TIMEOUT_S: "1800"
+    DOCLING_MAX_FILE_BYTES: "60000000"
+    DOCLING_INCREMENTAL_MIN_FILE_BYTES: "15000000"
+    DOCLING_INCREMENTAL_PAGE_WINDOW: "8"
+    DOCLING_INCREMENTAL_MAX_WINDOWS: "160"
+    FILE_LOCK_STALE_SECONDS: "7200"
+    DEV_AUTOSCALE_ENABLED: "true"
+    DEV_AUTOSCALE_NAMESPACE: "default"
+    DEV_AUTOSCALE_TARGETS: "docling,embedding-server"
+    DEV_AUTOSCALE_UP_REPLICAS: "1"
+    DEV_AUTOSCALE_DOWN_REPLICAS: "0"
+    DEV_AUTOSCALE_SCALEUP_TIMEOUT_S: "600"
+    DEV_AUTOSCALE_SCALEUP_POLL_S: "5"
+    DEV_AUTOSCALE_IDLE_COOLDOWN_S: "180"
+    DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE: "true"
+    DEV_AUTOSCALE_ACTIVE_STATUSES: "processing,pending_resume,cancelling"
+    LOG_ERROR_MAX_CHARS: "2000"
+    DOCLING_RETRY_ATTEMPTS: "3"
+    DOCLING_RETRY_BACKOFF_S: "2"
+    ORG_DATASET_NAME: "org_shared"
+    DEFAULT_INGEST_USER: "anonymous"
+    LLM_BASE_URL: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+    LLM_ENDPOINT: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+    LLM_API_BASE: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+    LLM_PROVIDER: "openai"
+    COGNEE_ADD_TIMEOUT_S: "900"
+    HEAVY_HEALTH_URL: "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/health"
+    HEAVY_HEALTH_TIMEOUT_S: "2"
+    HEAVY_CIRCUIT_OPEN_S: "120"
+    LLM_INSTRUCTOR_MODE: ""
+    OPENAI_BASE_URL: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+    OPENAI_API_BASE: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+    EMBEDDING_PROVIDER: "openai"
+    EMBEDDING_MODEL: "text-embedding-3-small"
+    EMBEDDING_ENDPOINT: "http://embedding-server.default.svc.cluster.local:8000/v1"
+    EMBEDDING_DIMENSIONS: "1024"
+    EMBEDDING_PREFLIGHT_TIMEOUT_S: "10"
+    LANCEDB_SCHEMA_AUTO_REPAIR: "true"
+    DB_PROVIDER: "sqlite"
+    DB_PATH: "/.cognee_data/cognee.db"
+    VECTOR_DB_PROVIDER: "lancedb"
+    VECTOR_DATASET_DATABASE_HANDLER: "lancedb"
+    GRAPH_DATABASE_PROVIDER: "kuzu"
+    GRAPH_DATASET_DATABASE_HANDLER: "kuzu"
+    STORAGE_BACKEND: "local"
+    DATA_ROOT_DIRECTORY: "/.cognee_data/data"
+    SYSTEM_ROOT_DIRECTORY: "/.cognee_data/system"
+    CACHE_ROOT_DIRECTORY: "/.cognee_data/cache"
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,153 +114,22 @@ spec:
       - name: watcher
         image: cognee/cognee-mcp:main
         command: ["sh", "-c", "/app/.venv/bin/python /scripts/watcher.py"]
+        envFrom:
+        - configMapRef:
+            name: ingest-watcher-cognify-config
+        - configMapRef:
+            name: ingest-watcher-runtime-config
         env:
-        - name: UPLOAD_DIR
-          value: "/app/uploads"
-        - name: DOCLING_URL
-          value: "http://docling:5001"
-        - name: POLL_INTERVAL
-          value: "30"
-        - name: DOCLING_HEARTBEAT_INTERVAL
-          value: "15"
-        - name: DOCLING_REQUEST_TIMEOUT_S
-          value: "1200"
-        - name: DOCLING_MODE
-          value: "async"
-        - name: DOCLING_ASYNC_POLL_INTERVAL_S
-          value: "5"
-        - name: DOCLING_ASYNC_STATUS_TIMEOUT_S
-          value: "3600"
-        - name: DOCLING_ASYNC_RESULT_RETRIES
-          value: "4"
-        - name: DOCLING_ASYNC_RESULT_RETRY_BACKOFF_S
-          value: "2"
-        - name: DOCLING_DEEP_LOG_MODE
-          value: "balanced"
-        - name: DOCLING_PROGRESS_LOG_INTERVAL_S
-          value: "30"
-        - name: DOCLING_PROGRESS_META_LOG_INTERVAL_S
-          value: "90"
-        - name: DOCLING_INCLUDE_STATUS_PAYLOAD
-          value: "false"
-        - name: STATUS_SNIPPET_MAX_CHARS
-          value: "0"
-        - name: DOCLING_CONVERT_DOCUMENT_TIMEOUT_S
-          value: "1800"
-        - name: DOCLING_MAX_FILE_BYTES
-          value: "60000000"
-        - name: DOCLING_INCREMENTAL_MIN_FILE_BYTES
-          value: "15000000"
-        - name: DOCLING_INCREMENTAL_PAGE_WINDOW
-          value: "8"
-        - name: DOCLING_INCREMENTAL_MAX_WINDOWS
-          value: "160"
-        - name: FILE_LOCK_STALE_SECONDS
-          value: "7200"
-        - name: DEV_AUTOSCALE_ENABLED
-          value: "true"
-        - name: DEV_AUTOSCALE_NAMESPACE
-          value: "default"
-        - name: DEV_AUTOSCALE_TARGETS
-          value: "docling,embedding-server"
-        - name: DEV_AUTOSCALE_UP_REPLICAS
-          value: "1"
-        - name: DEV_AUTOSCALE_DOWN_REPLICAS
-          value: "0"
-        - name: DEV_AUTOSCALE_SCALEUP_TIMEOUT_S
-          value: "360"
-        - name: DEV_AUTOSCALE_SCALEUP_POLL_S
-          value: "5"
-        - name: DEV_AUTOSCALE_IDLE_COOLDOWN_S
-          value: "180"
-        - name: DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE
-          value: "true"
-        - name: DEV_AUTOSCALE_ACTIVE_STATUSES
-          value: "processing,pending_resume,cancelling"
-        - name: LOG_ERROR_MAX_CHARS
-          value: "2000"
-        - name: DOCLING_RETRY_ATTEMPTS
-          value: "3"
-        - name: DOCLING_RETRY_BACKOFF_S
-          value: "2"
-        - name: ORG_DATASET_NAME
-          value: "org_shared"
-        - name: DEFAULT_INGEST_USER
-          value: "anonymous"
         - name: LLM_API_KEY
           valueFrom:
             secretKeyRef:
               name: litellm-master-key
               key: api-key
-        - name: LLM_BASE_URL
-          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
-        - name: LLM_ENDPOINT
-          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
-        - name: LLM_API_BASE
-          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
-        - name: LLM_PROVIDER
-          value: "openai"
-        - name: LLM_MODEL
-          value: "openai/cognify"
-        - name: COGNIFY_MODEL_PRIMARY
-          value: "openai/cognify"
-        - name: COGNIFY_MODEL_FALLBACK
-          value: ""
-        - name: COGNIFY_RETRY_BASE_BACKOFF_S
-          value: "2"
-        - name: COGNIFY_RETRY_MAX_BACKOFF_S
-          value: "20"
-        - name: COGNEE_ADD_TIMEOUT_S
-          value: "900"
-        - name: COGNIFY_TIMEOUT_S
-          value: "1200"
-        - name: HEAVY_HEALTH_URL
-          value: "http://llama-box-api-distributed.llama-box-system.svc.cluster.local:8080/health"
-        - name: HEAVY_HEALTH_TIMEOUT_S
-          value: "2"
-        - name: HEAVY_CIRCUIT_OPEN_S
-          value: "120"
-        - name: LLM_INSTRUCTOR_MODE
-          value: ""
-        - name: OPENAI_BASE_URL
-          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
-        - name: OPENAI_API_BASE
-          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
         - name: OPENAI_API_KEY
           valueFrom:
             secretKeyRef:
               name: litellm-master-key
               key: api-key
-        - name: EMBEDDING_PROVIDER
-          value: "openai"
-        - name: EMBEDDING_MODEL
-          value: "text-embedding-3-small"
-        - name: EMBEDDING_ENDPOINT
-          value: "http://embedding-server.default.svc.cluster.local:8000/v1"
-        - name: EMBEDDING_DIMENSIONS
-          value: "1024"
-        - name: EMBEDDING_PREFLIGHT_TIMEOUT_S
-          value: "10"
-        - name: DB_PROVIDER
-          value: "sqlite"
-        - name: DB_PATH
-          value: "/.cognee_data/cognee.db"
-        - name: VECTOR_DB_PROVIDER
-          value: "lancedb"
-        - name: VECTOR_DATASET_DATABASE_HANDLER
-          value: "lancedb"
-        - name: GRAPH_DATABASE_PROVIDER
-          value: "kuzu"
-        - name: GRAPH_DATASET_DATABASE_HANDLER
-          value: "kuzu"
-        - name: STORAGE_BACKEND
-          value: "local"
-        - name: DATA_ROOT_DIRECTORY
-          value: "/.cognee_data/data"
-        - name: SYSTEM_ROOT_DIRECTORY
-          value: "/.cognee_data/system"
-        - name: CACHE_ROOT_DIRECTORY
-          value: "/.cognee_data/cache"
         resources:
           requests:
             cpu: "400m"
@@ -222,6 +180,7 @@ data:
     import logging
     import requests
     import asyncio
+    import inspect
     import random
     import multiprocessing as mp
     from queue import Empty, Full
@@ -313,12 +272,21 @@ data:
     EMBEDDING_ENDPOINT = os.environ.get("EMBEDDING_ENDPOINT", "http://embedding-server.default.svc.cluster.local:8000/v1").rstrip("/")
     EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "text-embedding-3-small")
     EMBEDDING_DIMENSIONS_EXPECTED = int(os.environ.get("EMBEDDING_DIMENSIONS", "1024"))
+    SYSTEM_ROOT_DIRECTORY = Path(os.environ.get("SYSTEM_ROOT_DIRECTORY", "/.cognee_data/system"))
+    VECTOR_DB_PROVIDER = os.environ.get("VECTOR_DB_PROVIDER", "lancedb").strip().lower()
+    LANCEDB_SCHEMA_AUTO_REPAIR = os.environ.get("LANCEDB_SCHEMA_AUTO_REPAIR", "true").strip().lower() in {"1", "true", "yes", "on"}
     COGNIFY_MODEL_PRIMARY = os.environ.get("COGNIFY_MODEL_PRIMARY", "").strip()
-    COGNIFY_MODEL_FALLBACK = os.environ.get("COGNIFY_MODEL_FALLBACK", "").strip()
+    COGNIFY_MODEL_SECONDARY = os.environ.get("COGNIFY_MODEL_SECONDARY", "").strip()
+    COGNIFY_ALLOW_SECONDARY = os.environ.get("COGNIFY_ALLOW_SECONDARY", "false").strip().lower() in {"1", "true", "yes", "on"}
+    COGNIFY_HEALTH_URL = os.environ.get("COGNIFY_HEALTH_URL", "http://litellm.llama-box-system.svc.cluster.local:4000/health").strip()
+    COGNIFY_PREFLIGHT_TIMEOUT_S = max(1, int(os.environ.get("COGNIFY_PREFLIGHT_TIMEOUT_S", 5)))
     COGNIFY_RETRY_BASE_BACKOFF_S = max(0.5, float(os.environ.get("COGNIFY_RETRY_BASE_BACKOFF_S", 2)))
     COGNIFY_RETRY_MAX_BACKOFF_S = max(COGNIFY_RETRY_BASE_BACKOFF_S, float(os.environ.get("COGNIFY_RETRY_MAX_BACKOFF_S", 20)))
+    COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S = max(5.0, float(os.environ.get("COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S", 35)))
+    COGNIFY_ADD_MAX_ATTEMPTS = max(1, int(os.environ.get("COGNIFY_ADD_MAX_ATTEMPTS", 4)))
     COGNEE_ADD_TIMEOUT_S = max(60, int(os.environ.get("COGNEE_ADD_TIMEOUT_S", 900)))
     COGNIFY_TIMEOUT_S = max(120, int(os.environ.get("COGNIFY_TIMEOUT_S", 1200)))
+    COGNEE_CALL_ISOLATION = os.environ.get("COGNEE_CALL_ISOLATION", "true").strip().lower() in {"1", "true", "yes", "on"}
     DEV_AUTOSCALE_ENABLED = os.environ.get("DEV_AUTOSCALE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
     DEV_AUTOSCALE_NAMESPACE = os.environ.get("DEV_AUTOSCALE_NAMESPACE", "default").strip() or "default"
     DEV_AUTOSCALE_TARGETS = [
@@ -601,6 +569,13 @@ data:
         if "task not found" in lowered:
             return "docling_async_task_not_found"
 
+        if (
+            "lanceerror" in lowered
+            or "spill has sent an error" in lowered
+            or ("lance" in lowered and "query execution error" in lowered)
+        ):
+            return "graph_vector_store_io_error"
+
         return "unclassified_failure"
 
 
@@ -610,7 +585,85 @@ data:
             "instructor_tool_call_incompatible",
             "knowledgegraph_schema_validation_error",
             "llm_router_no_available_deployment",
+            "graph_vector_store_io_error",
         }
+
+
+    def _extract_lance_vector_dimension(schema_text):
+        match = re.search(r"fixed_size_list<item:\s*float>\[(\d+)\]", schema_text or "")
+        return int(match.group(1)) if match else None
+
+
+    async def ensure_lancedb_schema_alignment(run_id, filename):
+        """Quarantine stale LanceDB datasets whose vector dimension mismatches the configured embedding dimension."""
+        if not LANCEDB_SCHEMA_AUTO_REPAIR or VECTOR_DB_PROVIDER != "lancedb":
+            return
+
+        databases_root = SYSTEM_ROOT_DIRECTORY / "databases"
+        if not databases_root.exists():
+            return
+
+        try:
+            import lancedb
+        except Exception as import_error:
+            log_event(
+                logging.WARNING,
+                "lancedb.schema.guard.import_failed",
+                filename=filename,
+                run_id=run_id,
+                error=compact_error(import_error),
+            )
+            return
+
+        quarantined_paths = []
+        for db_path in sorted(databases_root.rglob("*.lance.db")):
+            observed_dimension = None
+            mismatch_detected = False
+            try:
+                connection = await lancedb.connect_async(str(db_path))
+                table_names = await connection.table_names()
+                for table_name in table_names:
+                    table = await connection.open_table(table_name)
+                    schema = await table.schema()
+                    observed_dimension = _extract_lance_vector_dimension(str(schema))
+                    if observed_dimension and observed_dimension != EMBEDDING_DIMENSIONS_EXPECTED:
+                        mismatch_detected = True
+                        break
+            except Exception as scan_error:
+                log_event(
+                    logging.WARNING,
+                    "lancedb.schema.guard.scan_failed",
+                    filename=filename,
+                    run_id=run_id,
+                    db_path=str(db_path),
+                    error=compact_error(scan_error),
+                )
+                continue
+
+            if mismatch_detected:
+                quarantine_path = db_path.with_name(
+                    f"{db_path.name}.dim{observed_dimension}_expected{EMBEDDING_DIMENSIONS_EXPECTED}.quarantine"
+                )
+                if quarantine_path.exists():
+                    shutil.rmtree(quarantine_path, ignore_errors=True)
+                shutil.move(str(db_path), str(quarantine_path))
+                quarantined_paths.append(
+                    {
+                        "db_path": str(db_path),
+                        "quarantine_path": str(quarantine_path),
+                        "observed_dimension": observed_dimension,
+                        "expected_dimension": EMBEDDING_DIMENSIONS_EXPECTED,
+                    }
+                )
+
+        if quarantined_paths:
+            log_event(
+                logging.WARNING,
+                "lancedb.schema.guard.quarantined",
+                filename=filename,
+                run_id=run_id,
+                quarantined_paths=quarantined_paths,
+            )
 
 
     def is_heavy_model_alias(model_name):
@@ -618,32 +671,49 @@ data:
         return normalized in {"heavy", "openai/heavy"} or normalized.endswith("/heavy")
 
 
+    def is_cognify_model_alias(model_name):
+        normalized = str(model_name or "").strip().lower()
+        return normalized in {"cognify", "openai/cognify"} or normalized.endswith("/cognify")
+
+
     def build_cognify_retry_models(default_model):
         """Build deterministic model retry order with dedupe.
 
-        Keep this list explicit so the cognify path can be pinned to a dedicated
-        runtime without implicit perf-tier fallback.
+        Primary-only is the default for schema-critical cognify runs.
+        Secondary can be explicitly enabled via COGNIFY_ALLOW_SECONDARY.
         """
         candidates = []
-        for candidate in [
-            COGNIFY_MODEL_PRIMARY,
-            COGNIFY_MODEL_FALLBACK,
-            default_model,
-        ]:
+        for candidate in [COGNIFY_MODEL_PRIMARY]:
             value = str(candidate or "").strip()
             if value and value not in candidates:
                 candidates.append(value)
+
+        if COGNIFY_ALLOW_SECONDARY:
+            value = str(COGNIFY_MODEL_SECONDARY or "").strip()
+            if value and value not in candidates:
+                candidates.append(value)
+
+        if not candidates:
+            value = str(default_model or "").strip()
+            if value:
+                candidates.append(value)
+
         return candidates
 
 
     def build_add_retry_profiles(default_model, default_instructor_mode):
         """Build retry plan for add() with model and instructor-mode fallbacks."""
         model_candidates = build_cognify_retry_models(default_model)
+        normalized_default_mode = "" if default_instructor_mode is None else str(default_instructor_mode).strip()
+        mode_candidates = [normalized_default_mode]
+        for fallback_mode in ["json_schema_mode", ""]:
+            if fallback_mode not in mode_candidates:
+                mode_candidates.append(fallback_mode)
 
         raw_profiles = []
         for model_candidate in model_candidates:
-            raw_profiles.append((model_candidate, default_instructor_mode))
-            raw_profiles.append((model_candidate, "json_schema_mode"))
+            for mode_candidate in mode_candidates:
+                raw_profiles.append((model_candidate, mode_candidate))
 
         profiles = []
         seen = set()
@@ -657,14 +727,38 @@ data:
                 continue
             seen.add(key)
             profiles.append({"model": model, "instructor_mode": mode})
-        return profiles
+
+        if not profiles:
+            return []
+
+        if len(profiles) >= COGNIFY_ADD_MAX_ATTEMPTS:
+            return profiles[:COGNIFY_ADD_MAX_ATTEMPTS]
+
+        expanded_profiles = []
+        idx = 0
+        while len(expanded_profiles) < COGNIFY_ADD_MAX_ATTEMPTS:
+            source = profiles[idx % len(profiles)]
+            expanded_profiles.append({
+                "model": source["model"],
+                "instructor_mode": source["instructor_mode"],
+            })
+            idx += 1
+        return expanded_profiles
 
 
     def heavy_path_available(run_id, filename, model_name):
-        """Simple circuit breaker + health probe for the heavy tier."""
+        """Simple circuit breaker + health probe for model-specific critical paths."""
         global HEAVY_CIRCUIT_OPEN_UNTIL
 
-        if not is_heavy_model_alias(model_name):
+        endpoint = None
+        event_prefix = "cognify.model"
+        if is_cognify_model_alias(model_name):
+            endpoint = COGNIFY_HEALTH_URL
+            event_prefix = "cognify.primary"
+        elif is_heavy_model_alias(model_name):
+            endpoint = HEAVY_HEALTH_URL
+            event_prefix = "cognify.heavy"
+        else:
             return True
 
         now_s = time.time()
@@ -672,26 +766,30 @@ data:
             remaining = round(HEAVY_CIRCUIT_OPEN_UNTIL - now_s, 1)
             log_event(
                 logging.WARNING,
-                "cognify.heavy.circuit_open",
+                f"{event_prefix}.circuit_open",
                 filename=filename,
                 run_id=run_id,
                 model=model_name,
+                endpoint=endpoint,
                 cooldown_remaining_s=remaining,
             )
             return False
 
         try:
-            response = requests.get(HEAVY_HEALTH_URL, timeout=HEAVY_HEALTH_TIMEOUT_S)
-            if response.status_code < 400:
+            response = requests.get(endpoint, timeout=HEAVY_HEALTH_TIMEOUT_S)
+            # For readiness gating we only care about route reachability.
+            # 4xx can be expected on auth-protected health endpoints.
+            if response.status_code < 500:
                 return True
 
             HEAVY_CIRCUIT_OPEN_UNTIL = now_s + HEAVY_CIRCUIT_OPEN_S
             log_event(
                 logging.WARNING,
-                "cognify.heavy.health_unhealthy",
+                f"{event_prefix}.health_unhealthy",
                 filename=filename,
                 run_id=run_id,
                 model=model_name,
+                endpoint=endpoint,
                 status_code=response.status_code,
                 circuit_open_s=HEAVY_CIRCUIT_OPEN_S,
             )
@@ -700,10 +798,11 @@ data:
             HEAVY_CIRCUIT_OPEN_UNTIL = now_s + HEAVY_CIRCUIT_OPEN_S
             log_event(
                 logging.WARNING,
-                "cognify.heavy.health_failed",
+                f"{event_prefix}.health_failed",
                 filename=filename,
                 run_id=run_id,
                 model=model_name,
+                endpoint=endpoint,
                 circuit_open_s=HEAVY_CIRCUIT_OPEN_S,
                 error=compact_error(health_error),
                 error_class=health_error.__class__.__name__,
@@ -711,10 +810,118 @@ data:
             return False
 
 
+    def reset_heavy_circuit(run_id, filename, owner=None, dataset=None):
+        """Clear stale heavy-tier circuit state when a downstream probe path is healthy again."""
+        global HEAVY_CIRCUIT_OPEN_UNTIL
+
+        if HEAVY_CIRCUIT_OPEN_UNTIL <= 0:
+            return
+
+        now_s = time.time()
+        if HEAVY_CIRCUIT_OPEN_UNTIL > now_s:
+            log_event(
+                logging.INFO,
+                "cognify.primary.circuit_reset_after_add",
+                filename=filename,
+                owner=owner,
+                dataset=dataset,
+                run_id=run_id,
+                cooldown_remaining_s=round(HEAVY_CIRCUIT_OPEN_UNTIL - now_s, 1),
+            )
+        HEAVY_CIRCUIT_OPEN_UNTIL = 0.0
+
+
+    def open_heavy_circuit(run_id, filename, model_name, owner=None, dataset=None):
+        """Open heavy-tier circuit after a connection-level heavy path failure."""
+        global HEAVY_CIRCUIT_OPEN_UNTIL
+
+        HEAVY_CIRCUIT_OPEN_UNTIL = max(HEAVY_CIRCUIT_OPEN_UNTIL, time.time() + HEAVY_CIRCUIT_OPEN_S)
+        log_event(
+            logging.WARNING,
+            "cognify.heavy.circuit_opened",
+            filename=filename,
+            owner=owner,
+            dataset=dataset,
+            run_id=run_id,
+            model=model_name,
+            circuit_open_s=HEAVY_CIRCUIT_OPEN_S,
+        )
+
+
     def cognify_backoff_seconds(attempt):
         base = min(COGNIFY_RETRY_MAX_BACKOFF_S, COGNIFY_RETRY_BASE_BACKOFF_S * (2 ** max(0, attempt - 1)))
         jitter = random.uniform(0.0, min(1.0, base / 2.0))
         return round(base + jitter, 2)
+
+
+    def cognify_route_preflight(run_id, filename, model_name, attempt, instructor_mode):
+        """Fast route connectivity check to avoid burning full add attempts during upstream outages."""
+        if not is_cognify_model_alias(model_name):
+            return True, None
+
+        api_base = (os.environ.get("OPENAI_API_BASE") or os.environ.get("LLM_API_BASE") or "").rstrip("/")
+        if not api_base:
+            return True, None
+
+        probe_url = f"{api_base}/models"
+        headers = {"Accept": "application/json"}
+        api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("LLM_API_KEY")
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        try:
+            response = requests.get(probe_url, headers=headers, timeout=COGNIFY_PREFLIGHT_TIMEOUT_S)
+            if response.status_code < 500:
+                log_event(
+                    logging.INFO,
+                    "cognee.add.preflight_ok",
+                    filename=filename,
+                    run_id=run_id,
+                    attempt=attempt,
+                    model=model_name,
+                    instructor_mode=instructor_mode,
+                    probe_url=probe_url,
+                    status_code=response.status_code,
+                    timeout_s=COGNIFY_PREFLIGHT_TIMEOUT_S,
+                )
+                return True, None
+
+            failure_code = "llm_connection_error"
+            log_event(
+                logging.WARNING,
+                "cognee.add.preflight_failed",
+                filename=filename,
+                run_id=run_id,
+                attempt=attempt,
+                model=model_name,
+                instructor_mode=instructor_mode,
+                probe_url=probe_url,
+                status_code=response.status_code,
+                timeout_s=COGNIFY_PREFLIGHT_TIMEOUT_S,
+                failure_code=failure_code,
+                failure_phase="preflight",
+            )
+            return False, failure_code
+        except Exception as preflight_error:
+            failure_code = detect_failure_code(preflight_error)
+            if failure_code == "unclassified_failure":
+                failure_code = "llm_connection_error"
+            log_event(
+                logging.WARNING,
+                "cognee.add.preflight_failed",
+                filename=filename,
+                run_id=run_id,
+                attempt=attempt,
+                model=model_name,
+                instructor_mode=instructor_mode,
+                probe_url=probe_url,
+                timeout_s=COGNIFY_PREFLIGHT_TIMEOUT_S,
+                failure_code=failure_code,
+                failure_phase="preflight",
+                error=compact_error(preflight_error),
+                error_class=preflight_error.__class__.__name__,
+            )
+            return False, failure_code
 
 
     def _lock_path(filename: str) -> Path:
@@ -1784,6 +1991,25 @@ data:
                 )
             except asyncio.CancelledError:
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
+
+
+    def _run_cognee_callable_sync(callable_obj, *args, **kwargs):
+        """Execute Cognee call in an isolated event loop when needed."""
+        result = callable_obj(*args, **kwargs)
+        if inspect.isawaitable(result):
+            return asyncio.run(result)
+        return result
+
+
+    async def run_cognee_callable(callable_obj, *args, **kwargs):
+        """Optionally isolate Cognee calls to avoid blocking the watcher event loop."""
+        if COGNEE_CALL_ISOLATION:
+            return await asyncio.to_thread(_run_cognee_callable_sync, callable_obj, *args, **kwargs)
+
+        result = callable_obj(*args, **kwargs)
+        if inspect.isawaitable(result):
+            return await result
+        return result
     
     
     async def process_file(file_path: Path):
@@ -1947,6 +2173,8 @@ data:
                 if is_cancelled_sync(filename):
                     raise CancelledByUserError("Abgebrochen durch Benutzer")
     
+                await ensure_lancedb_schema_alignment(run_id, filename)
+
                 import cognee
                 active_model = os.environ.get("LLM_MODEL") or "openai/heavy"
                 original_instructor_mode = os.environ.get("LLM_INSTRUCTOR_MODE", "")
@@ -1956,6 +2184,7 @@ data:
                 for attempt, profile in enumerate(add_retry_profiles, start=1):
                     retry_model = profile["model"]
                     retry_mode = profile["instructor_mode"]
+                    retry_endpoint = (os.environ.get("OPENAI_API_BASE") or os.environ.get("LLM_API_BASE") or "").rstrip("/")
                     os.environ["LLM_MODEL"] = retry_model
                     os.environ["LLM_INSTRUCTOR_MODE"] = retry_mode
 
@@ -1970,6 +2199,7 @@ data:
                             attempt=attempt,
                             model=retry_model,
                             instructor_mode=retry_mode,
+                            route_endpoint=retry_endpoint,
                         )
                         write_status(
                             filename,
@@ -1985,10 +2215,42 @@ data:
                             log_entry=f"Vektorisierung-Retry mit Modell {retry_model}...",
                         )
 
+                    preflight_ok, preflight_failure_code = cognify_route_preflight(
+                        run_id,
+                        filename,
+                        retry_model,
+                        attempt,
+                        retry_mode,
+                    )
+                    if not preflight_ok:
+                        last_add_error = Exception(
+                            f"cognify preflight failed for model={retry_model}, failure_code={preflight_failure_code}"
+                        )
+                        failure_code = preflight_failure_code or "llm_connection_error"
+                        if attempt < len(add_retry_profiles):
+                            backoff_s = max(cognify_backoff_seconds(attempt), COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S)
+                            log_event(
+                                logging.INFO,
+                                "cognee.add.retry_backoff",
+                                filename=filename,
+                                owner=owner,
+                                dataset=user_dataset,
+                                run_id=run_id,
+                                attempt=attempt,
+                                next_model=add_retry_profiles[attempt]["model"],
+                                next_instructor_mode=add_retry_profiles[attempt]["instructor_mode"],
+                                route_endpoint=retry_endpoint,
+                                backoff_s=backoff_s,
+                                failure_code=failure_code,
+                                failure_phase="preflight",
+                            )
+                            await asyncio.sleep(backoff_s)
+                        continue
+
                     try:
                         await await_with_status_heartbeat(
                             filename,
-                            cognee.add(text_content, dataset_name=user_dataset),
+                            run_cognee_callable(cognee.add, text_content, dataset_name=user_dataset),
                             stage="ingesting",
                             substage="cognee_add_inflight",
                             percentage=60,
@@ -2010,13 +2272,17 @@ data:
                             attempt=attempt,
                             model=retry_model,
                             instructor_mode=retry_mode,
+                            route_endpoint=retry_endpoint,
                             failure_code=failure_code,
+                            failure_phase="inflight",
                             error=compact_error(add_error),
                             error_class=add_error.__class__.__name__,
                         )
 
                         if attempt < len(add_retry_profiles):
                             backoff_s = cognify_backoff_seconds(attempt)
+                            if failure_code in {"llm_router_no_available_deployment", "llm_connection_error"}:
+                                backoff_s = max(backoff_s, COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S)
                             log_event(
                                 logging.INFO,
                                 "cognee.add.retry_backoff",
@@ -2027,12 +2293,20 @@ data:
                                 attempt=attempt,
                                 next_model=add_retry_profiles[attempt]["model"],
                                 next_instructor_mode=add_retry_profiles[attempt]["instructor_mode"],
+                                route_endpoint=retry_endpoint,
                                 backoff_s=backoff_s,
+                                failure_code=failure_code,
+                                failure_phase="inflight",
                             )
                             await asyncio.sleep(backoff_s)
 
                 if last_add_error is not None:
                     raise last_add_error
+
+                # Reset stale heavy/cognify circuit state after add path is healthy.
+                # This prevents a prior transient outage from forcing immediate
+                # circuit-open failures in the next cognify stage.
+                reset_heavy_circuit(run_id, filename, owner=owner, dataset=user_dataset)
     
                 log_event(logging.INFO, "cognee.cognify.started", filename=filename, owner=owner, dataset=user_dataset)
                 write_status(filename, "processing", percentage=75, details={"stage": "cognifying", "substage": "cognify_started"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
@@ -2073,7 +2347,7 @@ data:
 
                         await await_with_status_heartbeat(
                             filename,
-                            cognee.cognify(datasets=[user_dataset]),
+                            run_cognee_callable(cognee.cognify, datasets=[user_dataset]),
                             stage="cognifying",
                             substage="cognee_cognify_inflight",
                             percentage=85,
@@ -2087,17 +2361,12 @@ data:
                         last_cognify_error = retry_error
 
                         if failure_code == "llm_connection_error" and is_heavy_model_alias(retry_model):
-                            global HEAVY_CIRCUIT_OPEN_UNTIL
-                            HEAVY_CIRCUIT_OPEN_UNTIL = max(HEAVY_CIRCUIT_OPEN_UNTIL, time.time() + HEAVY_CIRCUIT_OPEN_S)
-                            log_event(
-                                logging.WARNING,
-                                "cognify.heavy.circuit_opened",
-                                filename=filename,
+                            open_heavy_circuit(
+                                run_id,
+                                filename,
+                                retry_model,
                                 owner=owner,
                                 dataset=user_dataset,
-                                run_id=run_id,
-                                model=retry_model,
-                                circuit_open_s=HEAVY_CIRCUIT_OPEN_S,
                             )
 
                         log_event(

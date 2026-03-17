@@ -124,13 +124,6 @@ spec:
         app.kubernetes.io/part-of: fluxibri
         fluxibri.ai/component: cognee
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: codeai-fluxibriserver
-      tolerations:
-      - key: "gpu"
-        operator: "Equal"
-        value: "amd-rocm"
-        effect: "NoSchedule"
       containers:
       - name: embedding-server
         image: python:3.11-slim
@@ -169,10 +162,10 @@ spec:
         resources:
           requests:
             memory: "2Gi"
-            cpu: "750m"
+            cpu: "250m"
           limits:
             memory: "8Gi"
-            cpu: "6"
+            cpu: "4"
       volumes:
       - name: config
         configMap:

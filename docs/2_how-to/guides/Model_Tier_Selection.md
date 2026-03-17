@@ -8,7 +8,7 @@ updated: 2026-03-16
 
 Fluxibri uses a centralized configuration system to manage model selections across three inference tiers. This makes it easy to swap models without editing multiple deployment files.
 
-> Scope note: This guide covers llama.cpp tier selection only. Cognee `cognify` tool-calling runtime migration status is tracked in `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md`.
+> Scope note: This guide covers llama.cpp tier selection only. Cognee `cognify` tool-calling runtime status (vLLM selected, SGLang blocked) is tracked in `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md`.
 
 ## Architecture
 

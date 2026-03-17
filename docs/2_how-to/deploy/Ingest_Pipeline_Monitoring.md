@@ -1,7 +1,7 @@
 ---
 title: "Ingest Pipeline Monitoring"
 summary: "Operator reference for the Fluxibri ingest pipeline: status API, scale-to-zero autoscale, troubleshooting, and configuration."
-updated: 2026-03-16
+updated: 2026-03-17
 ---
 
 # Ingest Pipeline Monitoring
@@ -10,7 +10,7 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 
 ---
 
-## Current Operational Status (2026-03-16)
+## Current Operational Status (2026-03-17)
 
 ### Pipeline Health
 
@@ -19,34 +19,63 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 | Upload | ✅ healthy | Open WebUI → `/app/uploads/` |
 | Docling parse | ✅ healthy | Auto-scaled from 0 at ingest start |
 | Cognee add | ✅ healthy | Watcher deployment restarted with updated model retry logic |
-| Cognee cognify | 🟡 route pinned, E2E verification pending | `openai/cognify` now visible in authenticated LiteLLM `/v1/models`; fallback env empty |
+| Cognee cognify | 🟡 partially validated | Lance dimension root cause resolved (guard deployed); latest canary blocked by vLLM context window (`ContextWindowExceededError: 5138 tokens > 4096 max`) |
 | Scale-to-zero autoscale | ✅ validated | `dependency.scale.requested`/`ready` events confirmed live |
-| Embedding server | ✅ healthy | Auto-scaled from 0 at ingest start |
-| vLLM runtime | ✅ running | `vllm-server` ready (Qwen3-8B, `/health` probes green) |
+| Embedding server | ✅ validated (scale-up) | Canary `canary_embedfix_1773739269.txt` reached `embedding_contract_ok` and completed with terminal status `ingested` |
+| vLLM runtime | 🟡 running but limited | `vllm-server` ready (Qwen3-8B, `/health` probes green); **max-model-len=4096 insufficient for cognify context** |
 | LiteLLM routing | ✅ updated | `default_fallbacks: []`, explicit `openai/cognify` route active |
 | Cognee Graph Visualizer | ✅ healthy | Fixed ingress conflict (2026-03-16) |
 
-### Ingest Statistics (2026-03-16)
+### Ingest Statistics (2026-03-17)
 
 | Metric | Value |
 |--------|-------|
-| Total ingested files | 11 |
-| Successfully processed | 11 (100%) |
-| Graph mode | `graph_degraded_vector_only` (fallback) |
+| Total ingested files | 12 |
+| Successfully processed | 12 (100%) |
+| Graph mode | Blocked on vLLM context window limit (vector path available) |
 
-### Known Blocker: Cognify Tool-Call Schema Incompatibility
+### Known Blocker A: Embedding Scale-up Scheduling Timeout (✅ Resolved 2026-03-17)
 
-When `heavy` tier is unavailable and LiteLLM falls back to `perf` or `eco`, those models respond with plain text instead of the `tool_calls` payload Cognee/Instructor expects. This stalls `cognee_cognify_inflight` for 300–600 s before timing out.
+Resolved by runtime alignment and timeout tuning (`DEV_AUTOSCALE_SCALEUP_TIMEOUT_S=600`).
 
-**Symptoms:** status stuck at ~85% with advancing `elapsed_s` heartbeat; LiteLLM logs show `Instructor does not support multiple tool calls, use List[Model] instead`.
+**Verification run:** `canary_embedfix_1773739269.txt`
+- Reached `embedding_contract_ok`
+- Progressed through ingest and cognify
+- Ended in terminal status `ingested`
 
-**Mitigation:** `LLM_INSTRUCTOR_MODE=""` (auto-detect) is set; failure codes `instructor_tool_call_incompatible` and `llm_router_no_available_deployment` make alerting precise. Treat a prolonged `cognee_cognify_inflight` stall as an active blocker — check `heavy` availability first, correlate `run_id` from the status file with LiteLLM logs.
+### Known Blocker B: Lance Vector Dimension Mismatch (✅ Resolved 2026-03-17)
 
-**Pending:** pin Cognee ingest path to `heavy` tier only; disable fallback for ingest workloads.
+**Root cause:** LanceDB tables created with `vector: fixed_size_list<item: float>[3072]` (LiteLLMEmbeddingEngine default prior to March 14), but `EMBEDDING_DIMENSIONS=1024` env set March 14 onwards. Pipeline generates 1024-dim vectors → merge_insert fails when writing to 3072-dim schema → DataFusion async spill panic in `merge_insert.rs:1348`.
+
+**Fix deployed:** Added `ensure_lancedb_schema_alignment()` guard function to `ingest-watcher.yaml`:
+- Detects schema dimension via regex (`fixed_size_list<item: float>\[(\d+)\]`)
+- Compares to EMBEDDING_DIMENSIONS env
+- Auto-quarantines stale DB and recreates with correct schema on first ingest
+- Verified via canary `canary_lancedbfix3_1773743182.txt`: post-guard tables now `[1024]` dimension ✅
+
+**Verification:** `/.cognee_data/system/databases/.../lance.db` schema inspection post-canary confirms `[1024]` dimension across all 4 tables (Entity_name, DocumentChunk_text, TextDocument_name, EntityType_name).
+
+### Known Blocker C: vLLM Context Window Limit (Current)
+
+**Symptom:** Cognify step fails with `ContextWindowExceededError: This model's maximum context length is 4096 tokens. However, your request has 5138 input tokens.`
+
+**Root cause:** vLLM deployment has `--max-model-len 4096` (hardcoded in `/deploy/k3s/llama-box/vllm-server.yaml` line 106). Cognify model group has empty fallback list (`cognify: []`). Medium-length documents (>2500 words) exceed 4096-token limit.
+
+**Example:** Test file `canary_lancedbfix3_1773743182.txt` (55 characters of extracted text) → 5138 tokens in cognify context → fails before graph construction.
+
+**Mitigation options:**
+1. Increase `--max-model-len` to 8192 or 16384 in vllm-server.yaml (high RAM cost on 32GB node)
+2. Implement context window fallback routing in LiteLLM (heavy → perf → eco automatic fallback)
+3. Implement sliding-window context reduction in cognify extraction
+
+**Current status:** Identified, awaiting remediation in follow-on session (post-Lance fix validation).
 
 ### Tool-Calling Runtime Decision Status (2026-03-16)
 
-Decision path is now documented in `SGLang_Tool_Calling_Decision_2026-03-16.md`.
+Decision path is now documented in `SGLang_Tool_Calling_Decision_2026-03-16.md` (vLLM selected; SGLang blocked on gfx1100 image availability).
+For broader design guidance across tool-calling, serving architecture, RAG ingestion,
+and ML image design, see
+`../../3_reference/Tool_Calling_Inference_RAG_Image_Best_Practices_2026.md`.
 
 **Completed work (rolled out):**
 - `vllm-server` deployed and restarted in `llama-box-system`; rollout reached `Available`.
@@ -54,9 +83,12 @@ Decision path is now documented in `SGLang_Tool_Calling_Decision_2026-03-16.md`.
   - `default_fallbacks: []`
   - explicit `openai/cognify` model entry
   - explicit `{"openai/cognify": []}` fallback rule
+  - compatibility alias `cognify` mapped to same vLLM backend (handles SDK model normalization)
 - `ingest-watcher` restarted with pinned cognify env:
+  - sourced via ConfigMap `ingest-watcher-cognify-config`
   - `COGNIFY_MODEL_PRIMARY=openai/cognify`
-  - `COGNIFY_MODEL_FALLBACK=` (empty)
+  - `COGNIFY_MODEL_SECONDARY=` (empty)
+  - `COGNIFY_ALLOW_SECONDARY=false`
   - `LLM_MODEL=openai/cognify`
 - vLLM startup hardened with `--generation-config vllm` to avoid model-repo default override drift.
 
@@ -65,7 +97,7 @@ Decision path is now documented in `SGLang_Tool_Calling_Decision_2026-03-16.md`.
 - `deploy/k3s/llama-box` kustomize apply currently fails due to a pre-existing ingress resource registration conflict; rollout workaround is targeted `kubectl apply -f` on changed manifests.
 
 **Pending validation:**
-- Run a fresh ingest and confirm no fallback to `openai/perf` in watcher add/cognify retries.
+- Run a fresh ingest and confirm retries remain on `openai/cognify` unless `COGNIFY_ALLOW_SECONDARY=true` is explicitly enabled.
 - Verify cognify completion path under load (no prolonged `cognee_cognify_inflight` stalls).
 
 ### Fixed: Ingress Conflict (2026-03-16)
@@ -226,7 +258,7 @@ done
 
 1. On `process_file()` entry, `ensure_dependencies_ready_for_ingest()` iterates `DEV_AUTOSCALE_TARGETS`.
 2. For each target at 0 replicas: PATCH `deployments/scale` → replicas=1. Emits `dependency.scale.requested`.
-3. Polls readiness up to `DEV_AUTOSCALE_SCALEUP_TIMEOUT_S` (default 360 s). On ready: emits `dependency.scale.ready`.
+3. Polls readiness up to `DEV_AUTOSCALE_SCALEUP_TIMEOUT_S` (default 600 s). On ready: emits `dependency.scale.ready`.
 4. After processing, `maybe_scale_dependencies_down()` checks for other active status entries. If idle for `DEV_AUTOSCALE_IDLE_COOLDOWN_S` (default 180 s), scales all targets back to 0.
 
 ### K8s Access Prerequisites
@@ -308,7 +340,7 @@ kubectl logs -n llama-box-system deployment/litellm --since=30m | \
   rg -i 'error|timeout|badrequest'
 ```
 
-**Common causes:** `heavy` tier unavailable (see [Known Blocker](#known-blocker-cognify-tool-call-schema-incompatibility)); LiteLLM auth error; embedding model offline.
+**Common causes:** graph vector-store IO failures (see [Known Blocker B](#known-blocker-b-graph-vector-store-io-failures-current)); LiteLLM auth error; embedding model offline.
 
 ### Cancelled Job Won't Restart
 
@@ -353,7 +385,7 @@ kubectl rollout restart deployment/ingest-watcher -n default
 
 ## Configuration Reference
 
-Set in `deploy/k3s/core/cognee/resources/ingest-watcher.yaml` and `ingest-status-api.yaml`.
+Set in `deploy/k3s/core/cognee/resources/ingest-watcher.yaml`, `ingest-watcher-cognify-config`, `ingest-watcher-runtime-config`, and `ingest-status-api.yaml`.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -377,11 +409,15 @@ Set in `deploy/k3s/core/cognee/resources/ingest-watcher.yaml` and `ingest-status
 | `FILE_LOCK_STALE_SECONDS` | `7200` | Reclaim threshold for stale processing locks |
 | `DEV_AUTOSCALE_ENABLED` | `true` | Enable watcher-driven dependency scale-up/down |
 | `DEV_AUTOSCALE_TARGETS` | `docling,embedding-server` | Deployments auto-started before ingest |
-| `DEV_AUTOSCALE_SCALEUP_TIMEOUT_S` | `360` | Max wait for dependency readiness after scale-up |
+| `DEV_AUTOSCALE_SCALEUP_TIMEOUT_S` | `600` | Max wait for dependency readiness after scale-up |
 | `DEV_AUTOSCALE_IDLE_COOLDOWN_S` | `180` | Idle dwell before scale-down to 0 |
 | `DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE` | `true` | Scale ingest dependencies to 0 when idle |
 | `STATUS_SNIPPET_MAX_CHARS` | `0` | Status-history snippet cap (0 = disabled) |
 | `LLM_INSTRUCTOR_MODE` | `""` | Instructor mode (`""` = auto-detect; recommended for mixed tiers) |
+| `COGNIFY_MODEL_PRIMARY` | `openai/cognify` | Primary model for cognify and add retries |
+| `COGNIFY_MODEL_SECONDARY` | `""` | Optional secondary model (used only when `COGNIFY_ALLOW_SECONDARY=true`) |
+| `COGNIFY_ALLOW_SECONDARY` | `false` | Enables secondary retries for controlled troubleshooting only |
+| `COGNIFY_HEALTH_URL` | `http://litellm.llama-box-system.svc.cluster.local:4000/health` | Reachability gate for cognify path (4xx tolerated; 5xx/timeouts treated as unavailable) |
 | `LOG_ERROR_MAX_CHARS` | `2000` | Max error payload length in logs/status |
 | `MAX_RESUME_RETRIES` | `3` | Restart-resume attempts per interrupted job |
 | `INGEST_STATUS_STALE_SECONDS` | `30` | Threshold for `is_stale=true` |
