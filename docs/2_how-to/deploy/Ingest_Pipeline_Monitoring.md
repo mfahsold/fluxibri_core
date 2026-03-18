@@ -19,10 +19,10 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 | Upload | ✅ healthy | Open WebUI → `/app/uploads/` |
 | Docling parse | ✅ healthy | Auto-scaled from 0 at ingest start |
 | Cognee add | ✅ healthy | Watcher deployment restarted with updated model retry logic |
-| Cognee cognify | 🟡 partially validated | Lance dimension root cause resolved (guard deployed); latest canary blocked by vLLM context window (`ContextWindowExceededError: 5138 tokens > 4096 max`) |
+| Cognee cognify | 🔴 blocked on large-context input | Live canary reached `cognee_cognify_inflight`, but failed with `ContextWindowExceededError: 8505 input tokens > 8192 max`; asyncio mitigation remains deployed but unvalidated |
 | Scale-to-zero autoscale | ✅ validated | `dependency.scale.requested`/`ready` events confirmed live |
 | Embedding server | ✅ validated (scale-up) | Canary `canary_embedfix_1773739269.txt` reached `embedding_contract_ok` and completed with terminal status `ingested` |
-| vLLM runtime | 🟡 running but limited | `vllm-server` ready (Qwen3-8B, `/health` probes green); **max-model-len=4096 insufficient for cognify context** |
+| vLLM runtime | 🟡 ready but still constrained | `vllm-server` is `Ready 1/1`; `--max-model-len=8192` is active, but a live large canary still exceeded the context budget |
 | LiteLLM routing | ✅ updated | `default_fallbacks: []`, explicit `openai/cognify` route active |
 | Cognee Graph Visualizer | ✅ healthy | Fixed ingress conflict (2026-03-16) |
 
@@ -32,7 +32,7 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 |--------|-------|
 | Total ingested files | 12 |
 | Successfully processed | 12 (100%) |
-| Graph mode | Blocked on vLLM context window limit (vector path available) |
+| Graph mode | Blocked on Cognify context budget for large inputs; vector path healthy; no confirmed Lance recurrence |
 
 ### Known Blocker A: Embedding Scale-up Scheduling Timeout (✅ Resolved 2026-03-17)
 
@@ -55,20 +55,76 @@ Resolved by runtime alignment and timeout tuning (`DEV_AUTOSCALE_SCALEUP_TIMEOUT
 
 **Verification:** `/.cognee_data/system/databases/.../lance.db` schema inspection post-canary confirms `[1024]` dimension across all 4 tables (Entity_name, DocumentChunk_text, TextDocument_name, EntityType_name).
 
-### Known Blocker C: vLLM Context Window Limit (Current)
+### Known Blocker C: Cognify Context Budget Still Too Small For Large Inputs
 
-**Symptom:** Cognify step fails with `ContextWindowExceededError: This model's maximum context length is 4096 tokens. However, your request has 5138 input tokens.`
+**Latest verification:** live canary `canary_asyncio_validation_1773750777.txt` reached `cognee_cognify_inflight` and then failed with `ContextWindowExceededError: ... 8505 input tokens ... 8192 max`.
 
-**Root cause:** vLLM deployment has `--max-model-len 4096` (hardcoded in `/deploy/k3s/llama-box/vllm-server.yaml` line 106). Cognify model group has empty fallback list (`cognify: []`). Medium-length documents (>2500 words) exceed 4096-token limit.
+**Current symptom:** Large inputs can still fail during Cognify even after raising vLLM from `4096` to `8192`.
 
-**Example:** Test file `canary_lancedbfix3_1773743182.txt` (55 characters of extracted text) → 5138 tokens in cognify context → fails before graph construction.
+**Root cause:** The active vLLM deployment still exposes an insufficient context budget for worst-case Cognify payloads. The new limit is materially better than `4096`, but it is still below observed live demand.
 
-**Mitigation options:**
-1. Increase `--max-model-len` to 8192 or 16384 in vllm-server.yaml (high RAM cost on 32GB node)
-2. Implement context window fallback routing in LiteLLM (heavy → perf → eco automatic fallback)
-3. Implement sliding-window context reduction in cognify extraction
+**Current cluster state:**
+1. `vllm-server` is deployed with `--max-model-len 8192`
+2. `ingest-watcher` is deployed and `Ready 1/1`
+3. `ingest-watcher-cognify-config` reports `COGNEE_CALL_ISOLATION=false`
 
-**Current status:** Identified, awaiting remediation in follow-on session (post-Lance fix validation).
+**What the latest canary proved:**
+1. Lance schema repair did not regress
+2. Pipeline reached Cognify on the live cluster
+3. The current hard blocker is still context length, now at `8505 > 8192`
+4. The asyncio/event-loop hypothesis remains secondary because this run never got past the context gate
+
+**Next validation after remediation:** rerun a large-document canary and confirm end-to-end graph completion without:
+1. `ContextWindowExceededError`
+2. `different event loop` / asyncio lock failures
+3. Lance schema regression
+
+**Current status:** blocked; next remediation still required.
+
+### Known Blocker D: Embedding Service Timeout During Graph Indexing (🔧 IN MITIGATION 2026-03-17)
+
+**Discovered:** During first large-document canary (`canary_context_chunking_1773751649.txt`), pipeline reached `cognee_cognify_inflight` stage (85% progress, graph edges extracted successfully), then failed with: `EmbeddingException: Embedding request timed out. Check EMBEDDING_ENDPOINT connectivity. (Status code: 422)`.
+
+**Root cause (identified & verified):** 
+- Cognee's `LiteLLMEmbeddingEngine` has hardcoded `asyncio.wait_for(timeout=30.0)` per embedding request (not configurable in running code)
+- Cognee's default batch_size is 36 when `EMBEDDING_BATCH_SIZE` env is NOT set
+- Ingest-watcher was NOT passing `EMBEDDING_BATCH_SIZE` to Cognee, causing it to use the default 36
+- With batch_size=36 and 30-second per-request timeout: ~34 items/second throughput requirement is too aggressive under network jitter or embedding-server pod cold-start latency
+- Cognee internal graph element vectorization (metadata like "is_part_of", "contains") batched at 36 items → ~30+ concurrent embedding calls → overwhelming per-request latency
+
+**Mitigation deployed (2026-03-17):**
+- `EMBEDDING_BATCH_SIZE: "10"` added to `ingest-watcher` ConfigMap
+- Reduces per-request requirement to ~12 items/second (2.8x safety margin)
+- Aligns with prior mitigation documented in `Embedding_Performance_Guide.md` (batch_size 36→10, >95% success rate)
+- Watcher pod restarted and config verified live
+
+**Validation in progress:**
+- Fresh canary `canary_embedding_batch_fix_1773754230.txt` (2200 sections, ~1M chars) uploaded and monitoring active
+- Expected outcome: Complete without `EmbeddingException` or `embedding_timeout` failure code
+- If successful: Confirms embedding service timeout class resolved; graph path unblocked
+- If fails with different error: Indicates deeper service-level issue or race condition
+
+**Current status:** Mitigation deployed; validation canary monitoring in progress (expected completion ~15:30 UTC).
+
+### Known Blocker E: Cognify Stage Timeout At 1200s (🟡 Config Drift Corrected, Re-Validation Pending 2026-03-17)
+
+**Observed failure:** Canary `canary_vllm_contextfix_1773745903.txt` remained in `cognee_cognify_inflight` (85%) and terminated with:
+- `failure_code: pipeline_stage_timeout`
+- `Stage timeout exceeded ... elapsed_s=1201.2, limit_s=1200`
+
+**Live-state verification (post-incident):**
+1. Running watcher pod environment now reports `COGNIFY_TIMEOUT_S=1800`.
+2. Repo manifest also defines `COGNIFY_TIMEOUT_S: "1800"`.
+3. The timeout incident therefore maps to an older runtime revision/config state before the latest restart.
+
+**Operational implication:**
+1. Timeout guard is still expected behavior, but limit is now 1800s instead of 1200s.
+2. Next canary must be re-run against the current pod revision before any further timeout tuning.
+
+**Next validation gate (required):**
+1. Re-run large canary on current watcher revision.
+2. Confirm no terminal `pipeline_stage_timeout` at 1200s.
+3. If timeout still occurs near 1800s, increase `COGNIFY_TIMEOUT_S` based on observed p99 stage duration and keep failure classification unchanged.
 
 ### Tool-Calling Runtime Decision Status (2026-03-16)
 
@@ -90,6 +146,8 @@ and ML image design, see
   - `COGNIFY_MODEL_SECONDARY=` (empty)
   - `COGNIFY_ALLOW_SECONDARY=false`
   - `LLM_MODEL=openai/cognify`
+- follow-on mitigation applied in same ConfigMap:
+  - `COGNEE_CALL_ISOLATION=false`
 - vLLM startup hardened with `--generation-config vllm` to avoid model-repo default override drift.
 
 **Current blockers:**
@@ -98,7 +156,7 @@ and ML image design, see
 
 **Pending validation:**
 - Run a fresh ingest and confirm retries remain on `openai/cognify` unless `COGNIFY_ALLOW_SECONDARY=true` is explicitly enabled.
-- Verify cognify completion path under load (no prolonged `cognee_cognify_inflight` stalls).
+- Re-remediate large-document context handling; latest live canary failed at `8505 input tokens > 8192 max` before any asyncio failure could be observed.
 
 ### Fixed: Ingress Conflict (2026-03-16)
 

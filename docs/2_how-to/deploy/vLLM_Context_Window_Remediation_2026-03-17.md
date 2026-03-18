@@ -36,6 +36,16 @@ Address [Blocker C](Ingest_Pipeline_Monitoring.md#known-blocker-c-vllm-context-w
 ### Deployment Status
 ✅ **ACTIVE** - vLLM pod restarted, pod running (1/1 Ready), health checks passing
 
+Cluster verification on 2026-03-17:
+- `kubectl -n llama-box-system get deployment vllm-server -o wide` → `READY 1/1`, `AVAILABLE 1`, age ~19h
+- Active manifest contains `--max-model-len 8192`
+- No recent context-window signatures observed in the latest inspected vLLM log tail
+
+Follow-up canary result on 2026-03-17:
+- `canary_asyncio_validation_1773750777.txt` reached live Cognify execution
+- failure moved from `4096`-class overflow to a larger but still failing payload: `8505 input tokens > 8192 max`
+- conclusion: the remediation improved headroom, but did **not** fully clear Blocker C for large inputs
+
 **Verification:**
 ```bash
 $ kubectl -n llama-box-system get deployment vllm-server -o jsonpath='{.status.readyReplicas}'
@@ -111,12 +121,26 @@ except RuntimeError as e:
 **Pros:** Proper architecture, stable  
 **Cons:** Major refactor required, time-intensive
 
+### Mitigation Applied
+
+The recommended short-term mitigation is now deployed in the working tree and active cluster ConfigMap:
+
+```yaml
+COGNEE_CALL_ISOLATION: "false"
+```
+
+Cluster verification on 2026-03-17:
+- `kubectl -n default get configmap ingest-watcher-cognify-config -o jsonpath='{.data.COGNEE_CALL_ISOLATION}'` → `false`
+- `kubectl -n default get deployment ingest-watcher -o wide` → `READY 1/1`
+
+This changes the next operational step from "apply mitigation" to "differentiate which blocker fires first on a fresh large-document canary".
+
 ### Recommendation
 
-**Immediate:** Apply Option A (disable COGNEE_CALL_ISOLATION) for validation
-- Test full graph completion with new vLLM max-model-len=8192
-- Confirm context window fix works when asyncio blocker isn't in the way
-- Monitor for any stability issues (fork vs spawn behavior)
+**Immediate:** Treat `8192` as an intermediate step, not a full fix
+- Latest live canary still failed on context length before any asyncio failure path could trigger
+- Re-evaluate `max-model-len` sizing versus VRAM budget or reduce Cognify input size before invocation
+- Keep monitoring for any stability issues (fork vs spawn behavior) once context overflow is removed
 
 **Follow-up:** Implement Option C or adopt Option B as permanent workaround
 - File GitHub issue for vLLM+ Cognee asyncio compatibility
@@ -124,10 +148,10 @@ except RuntimeError as e:
 
 ## Next Steps
 
-1. **[IMMEDIATE]** Modify COGNEE_CALL_ISOLATION setting
-   - File: `deploy/k3s/core/cognee/resources/ingest-watcher.yaml`
-   - Change: `COGNEE_CALL_ISOLATION: "false"`
-   - Redeploy and re-run canary
+1. **[IMMEDIATE]** Remediate the remaining context overflow
+   - Latest verified failure is `8505 input tokens > 8192 max`
+   - Choose between bigger context budget and pre-Cognify input reduction
+   - Re-run the same large canary afterwards
 
 2. **[Validation]** Run canary with 3-4KB document
    - Confirm graph completion (not degraded)
@@ -138,10 +162,10 @@ except RuntimeError as e:
    - Before/after COGNEE_CALL_ISOLATION change
    - Document impact of isolation mode on stability
 
-4. **[Documentation]** Update blockers status
+4. **[Documentation]** Update blockers status after the next remediation
    - Mark Lance issue: ✅ **RESOLVED**
-   - Mark vLLM context: ✅ **FIXED** (max-model-len=8192)
-   - Mark cognify asyncio: 🟡 **MITIGATED** (disabled COGNEE_CALL_ISOLATION)
+   - Mark vLLM context: ✅ **FIXED** only once large-input canary completes
+   - Mark cognify asyncio: validate only after context overflow no longer masks it
 
 ## References
 
@@ -153,5 +177,5 @@ except RuntimeError as e:
 ## Git Commit Status
 
 **File modified:** `deploy/k3s/llama-box/vllm-server.yaml`
-**Status:** Ready to commit once asyncio blocker is mitigated
+**Status:** Context remediation to `8192` deployed, but live large-input canary still fails at `8505 > 8192`
 **Commit message:** `fix(vllm): increase max-model-len from 4096 to 8192 for cognify support`

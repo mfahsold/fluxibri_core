@@ -83,7 +83,7 @@ Bewertung: PASS (nach letzter Korrektur)
 
 - COGNIFY_HEALTH_URL zeigt auf litellm health endpoint.
 - Health-Gate bewertet Reachability robust (4xx nicht als Ausfall), damit kein false circuit open durch auth-protected health.
-- run-cognee call isolation ist aktiv.
+- aktive Cluster-Konfiguration fuer Cognify-Isolation ist jetzt `COGNEE_CALL_ISOLATION=false` als Mitigation gegen den asyncio Event-Loop-Fehler.
 
 ### 4. Scale-to-zero / Scheduling Alignment
 
@@ -118,12 +118,12 @@ Bewertung: PARTIAL
 
 ### Hoch (Aktiv)
 
-1. **vLLM Context Window Limit (NEW - 2026-03-17)**
-   - Symptom: `ContextWindowExceededError: 5138 tokens > 4096 max` bei Cognify mit mittellangen Dokumenten
-   - Root Cause: Hardcoded `--max-model-len 4096` in vllm-server.yaml (Qwen3-8B-Instruct)
-   - Wirkung: Graph-Pfad blockiert bei >2500-wort-Dokumenten; Vector-Pfad kann aber noch teiltätigkeit leisten
-   - Optionen: (A) max-model-len auf 8192/16384 erhöhen, (B) Context-Fenster-Fallback in LiteLLM, (C) Text-Reduktion in cognify
-   - Status: Identifiziert, Remediation pending
+1. **Cognify Context Budget Still Insufficient (VERIFIED - 2026-03-17)**
+   - Live-Canary `canary_asyncio_validation_1773750777.txt` erreichte `cognee_cognify_inflight`, scheiterte dann aber an `ContextWindowExceededError`.
+   - Neuer beobachteter Wert: `8505 input tokens > 8192 max`.
+   - `COGNEE_CALL_ISOLATION=false` ist zwar aktiv, aber der Event-Loop-Pfad wurde in diesem Lauf nicht erreicht, weil der Kontextfehler frueher zuschlaegt.
+   - Wirkung: Hauptblocker bleibt Kontext-Laenge, nicht Isolation.
+   - Status: Verifiziert, weitere Remediation erforderlich.
 
 ### Mittel (Gelöst)
 
@@ -147,11 +147,11 @@ Bewertung: PARTIAL
 
 ## Empfohlene Massnahmen (in Reihenfolge)
 
-1. **vLLM max-model-len erhoehen (PRIORITY 1)**
-   - Erhoehen auf 8192 oder 16384 in `/deploy/k3s/llama-box/vllm-server.yaml` line 106
-   - Teste mit canary, die >2500-wort-PDF ladet
-   - RAM-Verbrauch Monitor auf fluxibriserver (derzeit 32GB node, capacity fuer +4-8GB KV-cache bei 8K context)
-   - Optional: Fallback-Routing zu smaller modellen implementieren statt global limit erhoehen
+1. **Cognify-Kontextbudget erneut remediieren (PRIORITY 1)**
+   - Live-Canary zeigt, dass `8192` fuer grosse Eingaben nicht reicht (`8505 > 8192`).
+   - Optionen: groesseres `max-model-len` mit VRAM-Revalidierung, aggressive Vorreduktion/Chunking vor Cognify oder explizite Context-Summarization.
+   - Danach denselben Gross-Canary erneut fahren.
+   - Event-Loop-Thema erst danach erneut bewerten, falls es ueberhaupt noch auftritt.
 
 2. **Embedding image hardening (PRIORITY 2)**
    - Multi-stage Build mit vorinstallierten Dependencies (torch, transformers, sentence-transformers)
@@ -175,7 +175,7 @@ Die Komponenten gelten als ideal abgestimmt, wenn alle Punkte erfuellt sind:
 
 ## Audit-Fazit
 
-**Gesamtbewertung: WEITGEHEND ABGESTIMMT → OPTIMAL (nach vLLM Context Fix)**
+**Gesamtbewertung: WEITGEHEND ABGESTIMMT, ABER NICHT OPTIMAL (Context-Budget weiter offen)**
 
 ### Starke Punkte
 - Routing (LiteLLM → vLLM) stabil und explizit konfiguriert
@@ -186,11 +186,11 @@ Die Komponenten gelten als ideal abgestimmt, wenn alle Punkte erfuellt sind:
 - **Lance Vector Dimension Mismatch aufgelöst (2026-03-17)** via Schema-Guard → graph path kein IO-blocker mehr
 
 ### Restrisiken (Priorität)
-- (P1) vLLM max-model-len=4096 ist Bottleneck fuer mittellange Dokumente → Erhoehung auf 8K/16K pending
+- (P1) `max-model-len=8192` reicht fuer grosse Cognify-Eingaben nicht; Live-Canary beobachtet `8505 > 8192`
 - (P2) embedding-server Container-Startverhalten noch nicht maximal deterministisch (runtime pip install)
 - (P3) Supply-Chain noch nicht vollstaendig digest-gepinnt
 
 ### Architektur-Status
-Die Architektur ist operativ **deutlich stabiler** als vor 2026-03-17. Lance IO-Fehlerklasse ist eliminiert (Guard deployed und verifiziert). Einzige aktuelle Blockade ist vLLM Context-Limit bei cognify, welche durch einfachen Parameter-Anpassung behoben werden kann.
+Die Architektur ist operativ **deutlich stabiler** als vor 2026-03-17. Lance IO-Fehlerklasse ist eliminiert, und der Pipeline-Pfad erreicht Cognify auf dem Live-Cluster. Der harte Restblocker ist jedoch weiterhin die Kontextlaenge: selbst mit 8K schlug der aktuelle Gross-Canary bei `8505` Tokens fehl.
 
-**Nächster Schritt (Priority 1):** vLLM max-model-len erhöhen → validates vollständige end-to-end graph completion ohne Degradation.
+**Nächster Schritt (Priority 1):** Kontextbudget oder Cognify-Inputreduktion remediieren und denselben Gross-Canary erneut fahren.

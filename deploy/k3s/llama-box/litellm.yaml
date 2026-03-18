@@ -156,6 +156,22 @@ data:
         model_info:
           supports_function_calling: true
           supports_streaming: true
+      # Embedding model — routes Cognee's internal LiteLLM calls directly to the
+      # local embedding-server so they never hit the LLM proxy.
+      - model_name: text-embedding-3-small
+        litellm_params:
+          model: openai/text-embedding-3-small
+          api_base: http://embedding-server.default.svc.cluster.local:8000/v1
+          api_key: "not-needed"
+        model_info:
+          mode: embedding
+      - model_name: openai/text-embedding-3-small
+        litellm_params:
+          model: openai/text-embedding-3-small
+          api_base: http://embedding-server.default.svc.cluster.local:8000/v1
+          api_key: "not-needed"
+        model_info:
+          mode: embedding
 
     general_settings:
       health_check_interval: 30

@@ -5,17 +5,22 @@ metadata:
     namespace: default
 data:
     LLM_MODEL: "openai/cognify"
+    LLM_MAX_TOKENS: "8192"
     COGNIFY_MODEL_PRIMARY: "openai/cognify"
     COGNIFY_MODEL_SECONDARY: ""
     COGNIFY_ALLOW_SECONDARY: "false"
+    COGNIFY_CHUNK_SIZE: "512"
+    COGNIFY_CHUNKS_PER_BATCH: "1"
+    COGNIFY_CONTEXT_TOKEN_LIMIT: "12000"
+    COGNIFY_EST_TOKENS_PER_CHAR: "0.25"
     COGNIFY_HEALTH_URL: "http://litellm.llama-box-system.svc.cluster.local:4000/health"
     COGNIFY_PREFLIGHT_TIMEOUT_S: "5"
     COGNIFY_RETRY_BASE_BACKOFF_S: "2"
     COGNIFY_RETRY_MAX_BACKOFF_S: "20"
     COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S: "35"
     COGNIFY_ADD_MAX_ATTEMPTS: "4"
-    COGNIFY_TIMEOUT_S: "1200"
-    COGNEE_CALL_ISOLATION: "true"
+    COGNIFY_TIMEOUT_S: "1800"
+    COGNEE_CALL_ISOLATION: "false"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -43,10 +48,10 @@ data:
     DOCLING_INCREMENTAL_MIN_FILE_BYTES: "15000000"
     DOCLING_INCREMENTAL_PAGE_WINDOW: "8"
     DOCLING_INCREMENTAL_MAX_WINDOWS: "160"
-    FILE_LOCK_STALE_SECONDS: "7200"
+    FILE_LOCK_STALE_SECONDS: "600"
     DEV_AUTOSCALE_ENABLED: "true"
     DEV_AUTOSCALE_NAMESPACE: "default"
-    DEV_AUTOSCALE_TARGETS: "docling,embedding-server"
+    DEV_AUTOSCALE_TARGETS: "docling"
     DEV_AUTOSCALE_UP_REPLICAS: "1"
     DEV_AUTOSCALE_DOWN_REPLICAS: "0"
     DEV_AUTOSCALE_SCALEUP_TIMEOUT_S: "600"
@@ -74,7 +79,9 @@ data:
     EMBEDDING_MODEL: "text-embedding-3-small"
     EMBEDDING_ENDPOINT: "http://embedding-server.default.svc.cluster.local:8000/v1"
     EMBEDDING_DIMENSIONS: "1024"
+    EMBEDDING_BATCH_SIZE: "10"
     EMBEDDING_PREFLIGHT_TIMEOUT_S: "10"
+    COGNEE_EMBED_REQUEST_TIMEOUT_S: "120"
     LANCEDB_SCHEMA_AUTO_REPAIR: "true"
     DB_PROVIDER: "sqlite"
     DB_PATH: "/.cognee_data/cognee.db"
@@ -264,9 +271,10 @@ data:
     DOCLING_INCREMENTAL_PAGE_WINDOW = max(1, int(os.environ.get("DOCLING_INCREMENTAL_PAGE_WINDOW", 8)))
     DOCLING_INCREMENTAL_MAX_WINDOWS = max(1, int(os.environ.get("DOCLING_INCREMENTAL_MAX_WINDOWS", 160)))
     MAX_RESUME_RETRIES = int(os.environ.get("MAX_RESUME_RETRIES", 3))
-    FILE_LOCK_STALE_SECONDS = max(30, int(os.environ.get("FILE_LOCK_STALE_SECONDS", 7200)))
+    FILE_LOCK_STALE_SECONDS = max(30, int(os.environ.get("FILE_LOCK_STALE_SECONDS", 600)))
     LOG_ERROR_MAX_CHARS = max(256, int(os.environ.get("LOG_ERROR_MAX_CHARS", 2000)))
     EMBEDDING_PREFLIGHT_TIMEOUT_S = max(1, int(os.environ.get("EMBEDDING_PREFLIGHT_TIMEOUT_S", 10)))
+    COGNEE_EMBED_REQUEST_TIMEOUT_S = max(30.0, float(os.environ.get("COGNEE_EMBED_REQUEST_TIMEOUT_S", 120.0)))
     DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
     ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
     EMBEDDING_ENDPOINT = os.environ.get("EMBEDDING_ENDPOINT", "http://embedding-server.default.svc.cluster.local:8000/v1").rstrip("/")
@@ -285,13 +293,17 @@ data:
     COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S = max(5.0, float(os.environ.get("COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S", 35)))
     COGNIFY_ADD_MAX_ATTEMPTS = max(1, int(os.environ.get("COGNIFY_ADD_MAX_ATTEMPTS", 4)))
     COGNEE_ADD_TIMEOUT_S = max(60, int(os.environ.get("COGNEE_ADD_TIMEOUT_S", 900)))
-    COGNIFY_TIMEOUT_S = max(120, int(os.environ.get("COGNIFY_TIMEOUT_S", 1200)))
+    COGNIFY_TIMEOUT_S = max(120, int(os.environ.get("COGNIFY_TIMEOUT_S", 1800)))
+    COGNIFY_CHUNK_SIZE = max(256, int(os.environ.get("COGNIFY_CHUNK_SIZE", 2048)))
+    COGNIFY_CHUNKS_PER_BATCH = max(1, int(os.environ.get("COGNIFY_CHUNKS_PER_BATCH", 1)))
+    COGNIFY_CONTEXT_TOKEN_LIMIT = max(1024, int(os.environ.get("COGNIFY_CONTEXT_TOKEN_LIMIT", 12000)))
+    COGNIFY_EST_TOKENS_PER_CHAR = max(0.05, float(os.environ.get("COGNIFY_EST_TOKENS_PER_CHAR", 0.25)))
     COGNEE_CALL_ISOLATION = os.environ.get("COGNEE_CALL_ISOLATION", "true").strip().lower() in {"1", "true", "yes", "on"}
     DEV_AUTOSCALE_ENABLED = os.environ.get("DEV_AUTOSCALE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
     DEV_AUTOSCALE_NAMESPACE = os.environ.get("DEV_AUTOSCALE_NAMESPACE", "default").strip() or "default"
     DEV_AUTOSCALE_TARGETS = [
         name.strip()
-        for name in os.environ.get("DEV_AUTOSCALE_TARGETS", "docling,embedding-server").split(",")
+        for name in os.environ.get("DEV_AUTOSCALE_TARGETS", "docling").split(",")
         if name.strip()
     ]
     DEV_AUTOSCALE_UP_REPLICAS = max(1, int(os.environ.get("DEV_AUTOSCALE_UP_REPLICAS", 1)))
@@ -340,6 +352,71 @@ data:
     K8S_SERVICE_HOST = os.environ.get("KUBERNETES_SERVICE_HOST", "")
     K8S_SERVICE_PORT = os.environ.get("KUBERNETES_SERVICE_PORT_HTTPS") or os.environ.get("KUBERNETES_SERVICE_PORT", "443")
     _k8s_token_cache = None
+    _embed_timeout_patch_applied = False
+
+
+    def patch_cognee_embed_timeout_for_runtime(run_id=None, filename=None):
+        global _embed_timeout_patch_applied
+        if _embed_timeout_patch_applied:
+            return
+        engine_path = Path(
+            "/app/.venv/lib/python3.12/site-packages/cognee/infrastructure/databases/vector/embeddings/LiteLLMEmbeddingEngine.py"
+        )
+        if not engine_path.exists():
+            log_event(
+                logging.WARNING,
+                "cognee.embed.timeout_patch.skipped",
+                run_id=run_id,
+                filename=filename,
+                reason="engine_file_missing",
+                path=str(engine_path),
+            )
+            return
+
+        try:
+            src = engine_path.read_text(encoding="utf-8")
+            desired = f"timeout={COGNEE_EMBED_REQUEST_TIMEOUT_S},"
+            if desired in src:
+                _embed_timeout_patch_applied = True
+                log_event(
+                    logging.INFO,
+                    "cognee.embed.timeout_patch.already_applied",
+                    run_id=run_id,
+                    filename=filename,
+                    timeout_s=COGNEE_EMBED_REQUEST_TIMEOUT_S,
+                )
+                return
+
+            needle = "timeout=30.0,"
+            if needle not in src:
+                log_event(
+                    logging.WARNING,
+                    "cognee.embed.timeout_patch.pattern_missing",
+                    run_id=run_id,
+                    filename=filename,
+                    timeout_s=COGNEE_EMBED_REQUEST_TIMEOUT_S,
+                )
+                return
+
+            engine_path.write_text(src.replace(needle, desired), encoding="utf-8")
+            _embed_timeout_patch_applied = True
+            log_event(
+                logging.INFO,
+                "cognee.embed.timeout_patch.applied",
+                run_id=run_id,
+                filename=filename,
+                timeout_s=COGNEE_EMBED_REQUEST_TIMEOUT_S,
+                path=str(engine_path),
+            )
+        except Exception as patch_err:
+            log_event(
+                logging.WARNING,
+                "cognee.embed.timeout_patch.failed",
+                run_id=run_id,
+                filename=filename,
+                timeout_s=COGNEE_EMBED_REQUEST_TIMEOUT_S,
+                error=truncate_error(patch_err),
+            )
 
 
     def _k8s_api_available():
@@ -542,8 +619,14 @@ data:
         if "stage timeout exceeded" in lowered:
             return "pipeline_stage_timeout"
 
+        if "embedding request timed out" in lowered or "embedding endpoint timed out" in lowered:
+            return "embedding_timeout"
+
         if "litellm.timeout" in lowered or "apitimeouterror" in lowered or "request timed out" in lowered:
             return "llm_timeout"
+
+        if "contextwindowexceedederror" in lowered or "maximum context length" in lowered:
+            return "llm_context_window_exceeded"
 
         if "validation errors for knowledgegraph" in lowered or ("field required" in lowered and "source_node_id" in lowered):
             return "knowledgegraph_schema_validation_error"
@@ -585,8 +668,33 @@ data:
             "instructor_tool_call_incompatible",
             "knowledgegraph_schema_validation_error",
             "llm_router_no_available_deployment",
+            "llm_context_window_exceeded",
             "graph_vector_store_io_error",
         }
+
+
+    def build_cognify_chunk_schedule(initial_chunk_size):
+        """Build a descending chunk-size schedule for context-window recovery attempts."""
+        candidates = [
+            max(128, int(initial_chunk_size)),
+            512,
+            384,
+            256,
+            192,
+            128,
+        ]
+        ordered_unique = []
+        for size in candidates:
+            if size not in ordered_unique:
+                ordered_unique.append(size)
+        return sorted(ordered_unique, reverse=True)
+
+
+    def estimate_cognify_tokens_for_chunk(chunk_size, chunks_per_batch, est_tokens_per_char):
+        """Estimate per-call token demand for one cognify request at a specific chunk schedule."""
+        # Account for prompt/tool-call overhead so we do not run too close to the hard context ceiling.
+        overhead_tokens = 1024
+        return int((chunk_size * chunks_per_batch * est_tokens_per_char) + overhead_tokens)
 
 
     def _extract_lance_vector_dimension(schema_text):
@@ -2037,9 +2145,37 @@ data:
             if is_cancelled_sync(filename):
                 raise CancelledByUserError("Abgebrochen durch Benutzer")
 
-            ensure_dependencies_ready_for_ingest(run_id, filename)
+            # Scale up dependencies in a thread so the event loop stays responsive.
+            # Synchronous time.sleep() inside _scale_deployment would otherwise block
+            # the entire asyncio event loop for up to DEV_AUTOSCALE_SCALEUP_TIMEOUT_S.
+            log_event(
+                logging.INFO,
+                "pipeline.init.deps_scaling",
+                filename=filename,
+                run_id=run_id,
+                targets=DEV_AUTOSCALE_TARGETS,
+                autoscale_enabled=DEV_AUTOSCALE_ENABLED,
+            )
+            t_deps_start = time.time()
+            await asyncio.to_thread(ensure_dependencies_ready_for_ingest, run_id, filename)
+            log_event(
+                logging.INFO,
+                "pipeline.init.deps_ready",
+                filename=filename,
+                run_id=run_id,
+                elapsed_s=round(time.time() - t_deps_start, 1),
+            )
 
-            verify_embedding_contract(filename, run_id)
+            log_event(
+                logging.INFO,
+                "pipeline.init.embedding_preflight",
+                filename=filename,
+                run_id=run_id,
+                endpoint=EMBEDDING_ENDPOINT,
+                model=EMBEDDING_MODEL,
+                expected_dimensions=EMBEDDING_DIMENSIONS_EXPECTED,
+            )
+            await asyncio.to_thread(verify_embedding_contract, filename, run_id)
             write_status(
                 filename,
                 "processing",
@@ -2176,6 +2312,7 @@ data:
                 await ensure_lancedb_schema_alignment(run_id, filename)
 
                 import cognee
+                patch_cognee_embed_timeout_for_runtime(run_id=run_id, filename=filename)
                 active_model = os.environ.get("LLM_MODEL") or "openai/heavy"
                 original_instructor_mode = os.environ.get("LLM_INSTRUCTOR_MODE", "")
                 add_retry_profiles = build_add_retry_profiles(active_model, original_instructor_mode)
@@ -2309,24 +2446,99 @@ data:
                 reset_heavy_circuit(run_id, filename, owner=owner, dataset=user_dataset)
     
                 log_event(logging.INFO, "cognee.cognify.started", filename=filename, owner=owner, dataset=user_dataset)
-                write_status(filename, "processing", percentage=75, details={"stage": "cognifying", "substage": "cognify_started"}, log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...")
+                write_status(
+                    filename,
+                    "processing",
+                    percentage=75,
+                    details={
+                        "stage": "cognifying",
+                        "substage": "cognify_started",
+                        "cognify_chunk_size": COGNIFY_CHUNK_SIZE,
+                        "cognify_chunks_per_batch": COGNIFY_CHUNKS_PER_BATCH,
+                    },
+                    log_entry="Knowledge Graph Mapping (Extraktion von Entitäten & Relationen)...",
+                )
     
                 if is_cancelled_sync(filename):
                     raise CancelledByUserError("Abgebrochen durch Benutzer")
     
                 active_model = os.environ.get("LLM_MODEL") or "openai/heavy"
                 retry_models = build_cognify_retry_models(active_model)
+                chunk_schedule = build_cognify_chunk_schedule(COGNIFY_CHUNK_SIZE)
+                estimated_input_tokens = int(len(text_content) * COGNIFY_EST_TOKENS_PER_CHAR)
+                per_chunk_estimates = {
+                    chunk_size: estimate_cognify_tokens_for_chunk(
+                        chunk_size,
+                        COGNIFY_CHUNKS_PER_BATCH,
+                        COGNIFY_EST_TOKENS_PER_CHAR,
+                    )
+                    for chunk_size in chunk_schedule
+                }
+                viable_chunk_schedule = [
+                    chunk_size
+                    for chunk_size in chunk_schedule
+                    if per_chunk_estimates.get(chunk_size, 0) <= COGNIFY_CONTEXT_TOKEN_LIMIT
+                ]
 
-                last_cognify_error = None
-                for attempt, retry_model in enumerate(retry_models, start=1):
-                    if not heavy_path_available(run_id, filename, retry_model):
-                        last_cognify_error = Exception(
-                            f"Heavy tier unavailable (circuit open) for model={retry_model}"
+                if estimated_input_tokens > COGNIFY_CONTEXT_TOKEN_LIMIT and not viable_chunk_schedule:
+                    estimated_failure = Exception(
+                        f"estimated token budget exceeded before cognify: estimated_tokens={estimated_input_tokens}, "
+                        f"limit={COGNIFY_CONTEXT_TOKEN_LIMIT}, chars={len(text_content)}"
+                    )
+                    failure_code = "llm_context_window_exceeded"
+                    if should_degrade_graph_failure(failure_code):
+                        graph_status = f"failed_{failure_code}"
+                        graph_failure_code = failure_code
+                        log_event(
+                            logging.WARNING,
+                            "cognee.cognify.skipped_context_guard",
+                            filename=filename,
+                            owner=owner,
+                            dataset=user_dataset,
+                            run_id=run_id,
+                            failure_code=failure_code,
+                            estimated_input_tokens=estimated_input_tokens,
+                            context_token_limit=COGNIFY_CONTEXT_TOKEN_LIMIT,
+                            est_tokens_per_char=COGNIFY_EST_TOKENS_PER_CHAR,
+                            per_chunk_estimates=per_chunk_estimates,
+                            chunk_schedule=chunk_schedule,
                         )
-                        continue
+                        write_status(
+                            filename,
+                            "processing",
+                            percentage=88,
+                            details={
+                                "stage": "cognifying",
+                                "substage": "graph_degraded_context_guard",
+                                "graph_status": graph_status,
+                                "failure_code": failure_code,
+                                "estimated_input_tokens": estimated_input_tokens,
+                                "context_token_limit": COGNIFY_CONTEXT_TOKEN_LIMIT,
+                                "per_chunk_estimates": per_chunk_estimates,
+                                "chunk_schedule": chunk_schedule,
+                            },
+                            log_entry="Knowledge-Graph-Mapping übersprungen (Kontextlimit); Vektor-Index bleibt aktiv.",
+                        )
+                        last_cognify_error = None
+                    else:
+                        last_cognify_error = estimated_failure
+                else:
+                    last_cognify_error = None
 
-                    os.environ["LLM_MODEL"] = retry_model
-                    try:
+                if viable_chunk_schedule:
+                    chunk_schedule = viable_chunk_schedule
+
+                if last_cognify_error is None and graph_failure_code is None:
+                    for attempt, retry_model in enumerate(retry_models, start=1):
+                        if not heavy_path_available(run_id, filename, retry_model):
+                            last_cognify_error = Exception(
+                                f"Heavy tier unavailable (circuit open) for model={retry_model}"
+                            )
+                            continue
+
+                        os.environ["LLM_MODEL"] = retry_model
+                        model_succeeded = False
+
                         if attempt > 1:
                             log_event(
                                 logging.WARNING,
@@ -2345,43 +2557,73 @@ data:
                                 log_entry=f"Schema-Retry mit Modell {retry_model}...",
                             )
 
-                        await await_with_status_heartbeat(
-                            filename,
-                            run_cognee_callable(cognee.cognify, datasets=[user_dataset]),
-                            stage="cognifying",
-                            substage="cognee_cognify_inflight",
-                            percentage=85,
-                            heartbeat_label="Knowledge-Graph-Mapping",
-                            max_elapsed_s=COGNIFY_TIMEOUT_S,
-                        )
-                        last_cognify_error = None
-                        break
-                    except Exception as retry_error:
-                        failure_code = detect_failure_code(retry_error)
-                        last_cognify_error = retry_error
+                        for chunk_index, active_chunk_size in enumerate(chunk_schedule, start=1):
+                            try:
+                                await await_with_status_heartbeat(
+                                    filename,
+                                    run_cognee_callable(
+                                        cognee.cognify,
+                                        datasets=[user_dataset],
+                                        chunk_size=active_chunk_size,
+                                        chunks_per_batch=COGNIFY_CHUNKS_PER_BATCH,
+                                    ),
+                                    stage="cognifying",
+                                    substage="cognee_cognify_inflight",
+                                    percentage=85,
+                                    heartbeat_label="Knowledge-Graph-Mapping",
+                                    max_elapsed_s=COGNIFY_TIMEOUT_S,
+                                )
+                                model_succeeded = True
+                                last_cognify_error = None
+                                break
+                            except Exception as retry_error:
+                                failure_code = detect_failure_code(retry_error)
+                                last_cognify_error = retry_error
 
-                        if failure_code == "llm_connection_error" and is_heavy_model_alias(retry_model):
-                            open_heavy_circuit(
-                                run_id,
-                                filename,
-                                retry_model,
-                                owner=owner,
-                                dataset=user_dataset,
-                            )
+                                if failure_code == "llm_connection_error" and is_heavy_model_alias(retry_model):
+                                    open_heavy_circuit(
+                                        run_id,
+                                        filename,
+                                        retry_model,
+                                        owner=owner,
+                                        dataset=user_dataset,
+                                    )
 
-                        log_event(
-                            logging.WARNING,
-                            "cognee.cognify.attempt_failed",
-                            filename=filename,
-                            owner=owner,
-                            dataset=user_dataset,
-                            run_id=run_id,
-                            attempt=attempt,
-                            model=retry_model,
-                            failure_code=failure_code,
-                            error=compact_error(retry_error),
-                            error_class=retry_error.__class__.__name__,
-                        )
+                                log_event(
+                                    logging.WARNING,
+                                    "cognee.cognify.attempt_failed",
+                                    filename=filename,
+                                    owner=owner,
+                                    dataset=user_dataset,
+                                    run_id=run_id,
+                                    attempt=attempt,
+                                    model=retry_model,
+                                    chunk_size=active_chunk_size,
+                                    failure_code=failure_code,
+                                    error=compact_error(retry_error),
+                                    error_class=retry_error.__class__.__name__,
+                                )
+
+                                if failure_code == "llm_context_window_exceeded" and chunk_index < len(chunk_schedule):
+                                    next_chunk_size = chunk_schedule[chunk_index]
+                                    log_event(
+                                        logging.INFO,
+                                        "cognee.cognify.chunk_downshift",
+                                        filename=filename,
+                                        owner=owner,
+                                        dataset=user_dataset,
+                                        run_id=run_id,
+                                        attempt=attempt,
+                                        model=retry_model,
+                                        failed_chunk_size=active_chunk_size,
+                                        next_chunk_size=next_chunk_size,
+                                    )
+                                    continue
+
+                                break
+
+                        if model_succeeded:
+                            break
 
                         if attempt < len(retry_models):
                             backoff_s = cognify_backoff_seconds(attempt)
@@ -2693,7 +2935,22 @@ data:
                             pass
     
                     if should_process:
-                        await process_file(item)
+                        try:
+                            await process_file(item)
+                        except BaseException as _loop_exc:
+                            # Guard against any exception escaping process_file (e.g. asyncio.CancelledError
+                            # raised before the inner try-block, or an unexpected BaseException subclass).
+                            # Re-raise CancelledError so the event loop can shut down cleanly.
+                            exc_class = _loop_exc.__class__.__name__
+                            log_event(
+                                logging.ERROR,
+                                "pipeline.loop.unhandled_exception",
+                                filename=item.name,
+                                error=compact_error(_loop_exc),
+                                error_class=exc_class,
+                            )
+                            if isinstance(_loop_exc, (KeyboardInterrupt, asyncio.CancelledError)):
+                                raise
             
             await asyncio.sleep(POLL_INTERVAL)
     

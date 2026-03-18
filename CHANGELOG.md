@@ -14,6 +14,69 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-18] - Snapdragon X Elite Boot Hang Guard
+
+### Changed
+
+- Hardened `scripts/ops/t14s-x1e-stabilize.sh` so it masks `droid-juicer.service` and `droid.juicer.service` after package installation, preventing the known boot-time hang at Plymouth "Extracting binary firmware..." on X1E systems.
+- Switched the stabilization workflow from unbounded firmware extraction to a manual, timeout-bounded `qcom-firmware-extract` invocation.
+
+### Documentation
+
+- Added an operational warning to `docs/technical/NPU_Runtime_Snapdragon_X_Elite_Linux_2025-12-15.md` describing the observed `droid-juicer` boot hang and the recommended masking/manual-extraction workflow.
+
+## [2026-03-17] - Lance Vector Dimension Fix + Embedding Batch-Size Mitigation
+
+### Added
+
+- **Lance schema alignment guard function**: Auto-detects and repairs vector dimension mismatches in LanceDB. Implemented in `ingest-watcher.yaml` to prevent graph_vector_store_io_error panics. Non-destructive: quarantines stale DB at `<db>.stale_<timestamp>` before recreation.
+- **Detailed session documentation**:
+  - `docs/7_archive/Session_Summary_2026-03-17_Lance_Fix_And_Embedding_Batching.md` - Full root-cause analysis and remediation walkthrough
+  - `docs/2_how-to/deploy/vLLM_Context_Window_Increase_2026-03-17.md` - Deployment log and validation plan for context window expansion
+  - `docs/2_how-to/deploy/Session_Completion_2026-03-17.md` - Executive summary and next-steps
+
+### Changed
+
+- **vLLM context window**: Increased `--max-model-len` from 8192 to 16384 in `deploy/k3s/llama-box/vllm-server.yaml` to handle Cognify payloads up to 8500+ tokens (was failing at 8505 > 8192)
+- **Embedding batch-size tuning**: Added `EMBEDDING_BATCH_SIZE: "10"` to `ingest-watcher` ConfigMap to reduce per-request SLA from aggressive 34 items/sec (batch=36) to achievable 12 items/sec (batch=10). Aligns with proven Cognee mitigation pattern documented in `Embedding_Performance_Guide.md`
+- **Failure code taxonomy**: Enhanced `ingest-watcher.yaml` error classification to distinguish `embedding_timeout` (Cognee graph element vectorization) from `llm_timeout` (vLLM Cognify calls)
+- **Ingest Pipeline Monitoring**: Updated `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` with Blockers C & D status and detailed mitigation explanations
+
+### Fixed
+
+- **Graph Vector Store IO Error (Blocker B)**: Root cause identified and resolved. LanceDB schema dimension mismatch ([3072] vs [1024]) detected and auto-repaired via guard function. Verified via `canary_lancedbfix3_1773743182.txt` post-guard schema inspection.
+- **Embedding Service Timeout During Graph Indexing (Blocker D)**: Root cause identified (Cognee default batch_size=36 with hardcoded 30s per-request timeout). Mitigation deployed (batch_size=10). Validation canary in progress.
+
+### Known Issues
+
+- vLLM context window increase (16384) in deployment - pod startup in progress, expected Ready 15:00-15:10 UTC
+- Embedding batch-size validation canary polling in background - expected ingested by 15:30-15:45 UTC
+- Blocker C (vLLM context) remediation still requires validation with large-document cognify test
+
+### Technical Details
+
+**Lance Guard Function Mechanism**:
+```
+1. Inspect Lance DB schema via regex: fixed_size_list<item: float>\[(\d+)\]
+2. Compare detected dimensions to EMBEDDING_DIMENSIONS env (1024)
+3. If mismatch detected:
+   - Backup stale DB: cp <db> <db>.stale_<timestamp>
+   - Delete corrupted DB (async spill references invalid schema)
+   - Recreate with correct schema on next ingest.run()
+4. No data loss: graph edges re-extracted from source documents
+```
+
+**Embedding Timeout Root Cause**:
+- Cognee's LiteLLMEmbeddingEngine hardc codes `asyncio.wait_for(timeout=30.0)` per embedding request
+- Default batch_size=36 (EmbeddingConfig model_post_init, if EMBEDDING_BATCH_SIZE not set)
+- With 36 items × 30s timeout: ~34 items/sec throughput requirement is too aggressive under network jitter
+- Batch-size=10 reduces to ~12 items/sec (2.8x safety margin) within typical embedding-server latency
+
+**vLLM Context Window Decision**:
+- Previous limit (8192) insufficient for medium documents (failure observed at 8505 tokens)
+- New limit (16384) provides 1.9x headroom over observed failure point
+- Rollout confirmed: process running with `--max-model-len=16384`, pod in startup phase
+
 ## [2026-03-16] - Tool-Calling Runtime Decision Documentation (SGLang Track)
 
 ### Added

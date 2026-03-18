@@ -102,7 +102,8 @@ data:
             return jsonify({"error": str(e)}), 500
 
     if __name__ == "__main__":
-        app.run(host="0.0.0.0", port=8000, debug=False)
+      # Handle concurrent embedding requests to avoid queue-induced client timeouts.
+      app.run(host="0.0.0.0", port=8000, debug=False, threaded=True)
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -111,7 +112,7 @@ metadata:
   namespace: default
 spec:
   progressDeadlineSeconds: 7200
-  replicas: 0
+  replicas: 2
   strategy:
     type: Recreate
   selector:
@@ -124,6 +125,16 @@ spec:
         app.kubernetes.io/part-of: fluxibri
         fluxibri.ai/component: cognee
     spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - codeai-thinkpad-t14s-gen-6
       containers:
       - name: embedding-server
         image: python:3.11-slim

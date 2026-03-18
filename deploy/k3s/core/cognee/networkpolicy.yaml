@@ -247,6 +247,9 @@ kind: NetworkPolicy
 metadata:
   name: embedding-server-allow
   namespace: default
+  labels:
+    app.kubernetes.io/part-of: fluxibri
+    fluxibri.ai/component: cognee
 spec:
   podSelector:
     matchLabels:
@@ -265,6 +268,16 @@ spec:
         - podSelector:
             matchLabels:
               app: cognee-mcp
+      ports:
+        - protocol: TCP
+          port: 8000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llama-box-system
+          podSelector:
+            matchLabels:
+              app: litellm
       ports:
         - protocol: TCP
           port: 8000

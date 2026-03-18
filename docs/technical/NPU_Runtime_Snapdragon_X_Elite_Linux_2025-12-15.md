@@ -1,12 +1,24 @@
 ---
 title: "Snapdragon X Elite NPU Runtime on Linux (Status)"
 summary: "What is realistically available on Ubuntu ARM64 today, and where a usable NPU runtime would come from"
-updated: 2026-03-05
+updated: 2026-03-18
 ---
 
 ## Field verification (2026-03-05)
 
 End-to-end recheck on `codeai-ThinkPad-T14s-Gen-6` succeeded after fixing the offline USB installer bug where `.deb` filenames were passed to `apt` without `./` prefix.
+
+## Operational note (2026-03-18)
+
+The packaged `droid-juicer.service` on Snapdragon X Elite hosts is not safe to leave on the normal boot path. On `codeai-ThinkPad-T14s-Gen-6`, the service sat in Plymouth at "Extracting binary firmware..." for more than 23 minutes during boot before the machine had to be recovered via GRUB.
+
+Recommended handling:
+
+- Keep `droid-juicer.service` and `droid.juicer.service` masked.
+- Run `qcom-firmware-extract` manually from a logged-in shell, not as a boot-time unit.
+- Use a timeout when testing extraction, because systems without a suitable source partition can stall for a long time.
+- Prefer the Lenovo/vendor firmware update path if manual extraction does not complete promptly.
+- On `Lenovo ThinkPad T14s Gen 6 (LCD)`, package version `qcom-firmware-extract 16` can false-negative with `error: Device is currently not supported` because its matcher only accepts `Lenovo ThinkPad T14s Gen 6` without the `(LCD)` suffix.
 
 - **Installer fix:** `INSTALL_OFFLINE_X1E.sh` now passes local files as `./<file>.deb`, avoiding package-name resolution errors.
 - **Kernel verified:** `6.19.0-10-qcom-x1e`
