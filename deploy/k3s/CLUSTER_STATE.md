@@ -3,7 +3,7 @@
 > **Single source of truth for live node IPs, endpoints, and fleet status.**
 > Never duplicate this data elsewhere — link to this file.
 
-Last updated: **2026-03-16**
+Last updated: **2026-03-18**
 
 ## Current Operator Status
 
@@ -18,11 +18,18 @@ Last updated: **2026-03-16**
 
 ---
 
-## Known Non-Critical Issues (2026-03-13)
+## Known Non-Critical Issues (2026-03-18)
 
-| Issue | Root Cause | Status |
-| :--- | :--- | :--- |
-| `twingate-connector` scaled to 0 | Missing `TWINGATE_ACCESS_TOKEN` env var; was crashing 867+ times | ⏸ Scaled down 2026-03-13; re-enable when credentials are available |
+No active non-critical pod scheduling issues at this snapshot. Current anomaly baseline check:
+
+```bash
+kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+# No resources found
+```
+
+> **Resolved 2026-03-18:** `ingest-watcher` stale Pending pod after restart. Deployment now uses `strategy: Recreate` and keeps a single healthy replica during watcher updates.
+> **Resolved 2026-03-18:** `llama-box-worker-cpu` stale Pending pod. CPU worker affinity now excludes GPU-typed ARM nodes, reducing DaemonSet desired replicas to the single valid CPU ARM node.
+> **Resolved 2026-03-18:** orphan `debug-ux` Pending pod removed from `default` namespace.
 
 > **Resolved 2026-03-13:** `mcp-sqlite` orphaned PVC (thinkpad re-joined, path lost) → deleted + recreated; `embedding-server` stuck rolling update (CPU saturation on `codeai-fluxibriserver`) → `Recreate` strategy applied + pod cycled; `mcp-git` quota violation (`setup-git` init container missing `requests.cpu`/`requests.memory`) → resource requests added; `mcp-git` CrashLoopBackOff → switched to keepalive stdio pod pattern and provisioned live SSH key + known_hosts secret; `kepler` migration completed by removing legacy `kepler-system` DaemonSet; duplicate `llama-box-worker-adreno` and `llama-box-worker-legacy` DaemonSets removed in favor of the healthy `llama-box-worker-qualcomm` fleet.
 

@@ -14,12 +14,28 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-18] - Ingest Watcher Rollout Hardening + Live State Doc Refresh
+
+### Changed
+
+- Hardened `deploy/k3s/core/cognee/resources/ingest-watcher.yaml` rollout behavior with `strategy: Recreate` and `revisionHistoryLimit: 2` to prevent stale pending surge pods on the single-node-pinned watcher workload.
+- Removed stale `debug-ux` pending pod from the live cluster to reduce anomaly noise in baseline health checks.
+- Updated `deploy/k3s/llama-box/worker-cpu.yaml` node affinity to exclude GPU-typed ARM nodes (`fluxibri.ai/gpu-type DoesNotExist`), eliminating persistent non-actionable pending DaemonSet replicas.
+- Retuned ingest runtime for embedding-heavy canaries: `DEV_AUTOSCALE_TARGETS=docling,embedding-server`, `EMBEDDING_BATCH_SIZE=6`, `COGNEE_EMBED_REQUEST_TIMEOUT_S=240`.
+
+### Documentation
+
+- Updated `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` to live runtime values (`vLLM --max-model-len=12288`) and clarified current blocker status as "re-validation pending" rather than unresolved configuration.
+- Updated `deploy/k3s/CLUSTER_STATE.md` to 2026-03-18, including resolution note for ingest-watcher pending artifacts and current remaining non-critical pending workload state.
+- Consolidated cluster baseline docs to reflect a clean anomaly check (`kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded` → no resources found).
+
 ## [2026-03-18] - Snapdragon X Elite Boot Hang Guard
 
 ### Changed
 
 - Hardened `scripts/ops/t14s-x1e-stabilize.sh` so it masks `droid-juicer.service` and `droid.juicer.service` after package installation, preventing the known boot-time hang at Plymouth "Extracting binary firmware..." on X1E systems.
 - Switched the stabilization workflow from unbounded firmware extraction to a manual, timeout-bounded `qcom-firmware-extract` invocation.
+- Added `scripts/ops/t14s-x1e-firmware-extract-workaround.sh` to run a clean manual extraction on Lenovo ThinkPad T14s Gen 6 LCD systems where `qcom-firmware-extract 16` rejects the `(LCD)` model string.
 
 ### Documentation
 

@@ -51,8 +51,8 @@ data:
     FILE_LOCK_STALE_SECONDS: "600"
     DEV_AUTOSCALE_ENABLED: "true"
     DEV_AUTOSCALE_NAMESPACE: "default"
-    DEV_AUTOSCALE_TARGETS: "docling"
-    DEV_AUTOSCALE_UP_REPLICAS: "1"
+    DEV_AUTOSCALE_TARGETS: "docling,embedding-server"
+    DEV_AUTOSCALE_UP_REPLICAS: "2"
     DEV_AUTOSCALE_DOWN_REPLICAS: "0"
     DEV_AUTOSCALE_SCALEUP_TIMEOUT_S: "600"
     DEV_AUTOSCALE_SCALEUP_POLL_S: "5"
@@ -79,9 +79,9 @@ data:
     EMBEDDING_MODEL: "text-embedding-3-small"
     EMBEDDING_ENDPOINT: "http://embedding-server.default.svc.cluster.local:8000/v1"
     EMBEDDING_DIMENSIONS: "1024"
-    EMBEDDING_BATCH_SIZE: "10"
-    EMBEDDING_PREFLIGHT_TIMEOUT_S: "10"
-    COGNEE_EMBED_REQUEST_TIMEOUT_S: "120"
+    EMBEDDING_BATCH_SIZE: "4"
+    EMBEDDING_PREFLIGHT_TIMEOUT_S: "120"
+    COGNEE_EMBED_REQUEST_TIMEOUT_S: "300"
     LANCEDB_SCHEMA_AUTO_REPAIR: "true"
     DB_PROVIDER: "sqlite"
     DB_PATH: "/.cognee_data/cognee.db"
@@ -101,6 +101,9 @@ metadata:
   namespace: default
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: ingest-watcher

@@ -51,6 +51,8 @@ spec:
                 operator: In
                 values:
                 - arm64
+              - key: fluxibri.ai/gpu-type
+                operator: DoesNotExist
               - key: fluxibri.ai/gpu-enabled
                 operator: In
                 values:

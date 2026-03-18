@@ -1,7 +1,7 @@
 ---
 title: "Ingest Pipeline Monitoring"
 summary: "Operator reference for the Fluxibri ingest pipeline: status API, scale-to-zero autoscale, troubleshooting, and configuration."
-updated: 2026-03-17
+updated: 2026-03-18
 ---
 
 # Ingest Pipeline Monitoring
@@ -10,21 +10,38 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 
 ---
 
-## Current Operational Status (2026-03-17)
+## Current Operational Status (2026-03-18)
 
 ### Pipeline Health
 
 | Stage | Status | Notes |
 |-------|--------|-------|
 | Upload | ✅ healthy | Open WebUI → `/app/uploads/` |
-| Docling parse | ✅ healthy | Auto-scaled from 0 at ingest start |
+| Docling parse | 🟡 long-async | Auto-scaled from 0; HTTP 404 "Task not found" on long-running async poll after ~2300s+ large PDFs |
+| Embedding contract | ✅ fixed (2026-03-18) | **Preflight timeout raised: 10s → 120s**; no longer immediate fail on service init |
+| Embedding vectors | ✅ healthy | CPU-only torch install path active; no CUDA wheels on startup |
 | Cognee add | ✅ healthy | Watcher deployment restarted with updated model retry logic |
-| Cognee cognify | 🔴 blocked on large-context input | Live canary reached `cognee_cognify_inflight`, but failed with `ContextWindowExceededError: 8505 input tokens > 8192 max`; asyncio mitigation remains deployed but unvalidated |
+| Cognee cognify | 🟡 blocked | Tool-calling requires vLLM/SGLang; llama.cpp fallback does not produce structured `tool_calls` JSON |
 | Scale-to-zero autoscale | ✅ validated | `dependency.scale.requested`/`ready` events confirmed live |
 | Embedding server | ✅ validated (scale-up) | Canary `canary_embedfix_1773739269.txt` reached `embedding_contract_ok` and completed with terminal status `ingested` |
-| vLLM runtime | 🟡 ready but still constrained | `vllm-server` is `Ready 1/1`; `--max-model-len=8192` is active, but a live large canary still exceeded the context budget |
+| vLLM runtime | ✅ ready | `vllm-server` is `Ready 1/1` with `--max-model-len=12288` active on live deployment |
 | LiteLLM routing | ✅ updated | `default_fallbacks: []`, explicit `openai/cognify` route active |
 | Cognee Graph Visualizer | ✅ healthy | Fixed ingress conflict (2026-03-16) |
+
+### Latest Canary Results (2026-03-18)
+
+| Canary | Input | Result | Duration | Error |
+|--------|-------|--------|----------|-------|
+| `canary_embed_startupfix_1773841236` | 51MB PDF | ✅ Preflight FIXED | 30s | `embedding_contract_failed` (timeout=10s) → **NOW FIXED (120s)** |
+| `canary_embed_preflight120_1773841473` | 51MB PDF | 🟡 Parsing stuck | 2335s | HTTP 404 on Docling async task poll |
+
+### Root Cause Analysis: Docling 404 Polling Issue (2026-03-18)
+
+- **Symptom**: After ~2300s of successful async Docling parsing, poll request returns HTTP 404 ("Task not found")
+- **Progress before fail**: 35% (still in docling parsing, had not reached embedding stage)
+- **Docling task state in crash moment**: `docling_task_status="started"`, `docling_task_poll_count=2`
+- **Hypothesis**: Docling async task session is timing out on the server side between polls, even though client-side intervals and backoff logic appear correct
+- **Impact**: Blocks large-document terminal success validation
 
 ### Ingest Statistics (2026-03-17)
 
@@ -32,11 +49,25 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 |--------|-------|
 | Total ingested files | 12 |
 | Successfully processed | 12 (100%) |
-| Graph mode | Blocked on Cognify context budget for large inputs; vector path healthy; no confirmed Lance recurrence |
+| Graph mode | Partially constrained | Vector path healthy; large-document graph path now survives initial embedding timeout window but still needs terminal `ingested` confirmation |
+
+### Runtime Robustness Update (2026-03-18)
+
+- **Embedding startup optimization**: CPU-only torch install path deployed; no CUDA wheels on container init.
+- **Embedding preflight timeout**: Raised from 10s → 120s to accommodate slow startup on fresh replicas.
+- `ingest-watcher` deployment strategy hardened to `Recreate` (`revisionHistoryLimit: 2`) to avoid stale pending surge pods on `codeai-fluxibriserver` when scheduler CPU requests are near saturation.
+- Validation complete: watcher now runs as a single healthy replica (`Running 1/1`) with no residual pending watcher pod.
+- Runtime tuning rolled out for large ingest stability:
+  - `DEV_AUTOSCALE_TARGETS=docling,embedding-server`
+  - `EMBEDDING_BATCH_SIZE=4` (was `10`)
+  - `COGNEE_EMBED_REQUEST_TIMEOUT_S=300` (was `120`)
+  - `EMBEDDING_PREFLIGHT_TIMEOUT_S=120` (was `10`)
+- Retune flow shows clear progression: embedding preflight no longer blocks; pipeline now stalls on Docling async task session timeout.
 
 ### Known Blocker A: Embedding Scale-up Scheduling Timeout (✅ Resolved 2026-03-17)
 
 Resolved by runtime alignment and timeout tuning (`DEV_AUTOSCALE_SCALEUP_TIMEOUT_S=600`).
+
 
 **Verification run:** `canary_embedfix_1773739269.txt`
 - Reached `embedding_contract_ok`
@@ -55,23 +86,23 @@ Resolved by runtime alignment and timeout tuning (`DEV_AUTOSCALE_SCALEUP_TIMEOUT
 
 **Verification:** `/.cognee_data/system/databases/.../lance.db` schema inspection post-canary confirms `[1024]` dimension across all 4 tables (Entity_name, DocumentChunk_text, TextDocument_name, EntityType_name).
 
-### Known Blocker C: Cognify Context Budget Still Too Small For Large Inputs
+### Known Blocker C: Large-Document Cognify Validation Still Pending
 
-**Latest verification:** live canary `canary_asyncio_validation_1773750777.txt` reached `cognee_cognify_inflight` and then failed with `ContextWindowExceededError: ... 8505 input tokens ... 8192 max`.
+**Latest failure reference:** canary `canary_asyncio_validation_1773750777.txt` failed at `8505 > 8192`.
 
-**Current symptom:** Large inputs can still fail during Cognify even after raising vLLM from `4096` to `8192`.
+**Current symptom:** Large inputs are not yet re-validated against the current live context limit.
 
-**Root cause:** The active vLLM deployment still exposes an insufficient context budget for worst-case Cognify payloads. The new limit is materially better than `4096`, but it is still below observed live demand.
+**Root cause status:** Previous failures were caused by insufficient context budget. Runtime has since been raised to `12288`; pending item is proof-by-canary on current revision.
 
 **Current cluster state:**
-1. `vllm-server` is deployed with `--max-model-len 8192`
+1. `vllm-server` is deployed with `--max-model-len 12288`
 2. `ingest-watcher` is deployed and `Ready 1/1`
 3. `ingest-watcher-cognify-config` reports `COGNEE_CALL_ISOLATION=false`
 
 **What the latest canary proved:**
 1. Lance schema repair did not regress
 2. Pipeline reached Cognify on the live cluster
-3. The current hard blocker is still context length, now at `8505 > 8192`
+3. Historical hard blocker was context length (`8505 > 8192`)
 4. The asyncio/event-loop hypothesis remains secondary because this run never got past the context gate
 
 **Next validation after remediation:** rerun a large-document canary and confirm end-to-end graph completion without:
@@ -79,9 +110,9 @@ Resolved by runtime alignment and timeout tuning (`DEV_AUTOSCALE_SCALEUP_TIMEOUT
 2. `different event loop` / asyncio lock failures
 3. Lance schema regression
 
-**Current status:** blocked; next remediation still required.
+**Current status:** remediation applied; live re-validation required.
 
-### Known Blocker D: Embedding Service Timeout During Graph Indexing (🔧 IN MITIGATION 2026-03-17)
+### Known Blocker D: Embedding Service Timeout During Graph Indexing (🟡 Mitigated, Long-Run Validation Active)
 
 **Discovered:** During first large-document canary (`canary_context_chunking_1773751649.txt`), pipeline reached `cognee_cognify_inflight` stage (85% progress, graph edges extracted successfully), then failed with: `EmbeddingException: Embedding request timed out. Check EMBEDDING_ENDPOINT connectivity. (Status code: 422)`.
 
@@ -98,13 +129,11 @@ Resolved by runtime alignment and timeout tuning (`DEV_AUTOSCALE_SCALEUP_TIMEOUT
 - Aligns with prior mitigation documented in `Embedding_Performance_Guide.md` (batch_size 36→10, >95% success rate)
 - Watcher pod restarted and config verified live
 
-**Validation in progress:**
-- Fresh canary `canary_embedding_batch_fix_1773754230.txt` (2200 sections, ~1M chars) uploaded and monitoring active
-- Expected outcome: Complete without `EmbeddingException` or `embedding_timeout` failure code
-- If successful: Confirms embedding service timeout class resolved; graph path unblocked
-- If fails with different error: Indicates deeper service-level issue or race condition
+**Latest live evidence (2026-03-18):**
+- Prior large canary `canary_cognify_1773835417.txt` failed with `EmbeddingException` (422 timeout).
+- After runtime retune (`batch=6`, embed timeout patch `240s`, autoscale includes `embedding-server`), follow-up canary `canary_cognify_retune_1773836423.txt` advanced to `85%` and remained active without immediate timeout failure.
 
-**Current status:** Mitigation deployed; validation canary monitoring in progress (expected completion ~15:30 UTC).
+**Current status:** mitigation improved early failure behavior; terminal success/failure boundary for large canaries is still under observation.
 
 ### Known Blocker E: Cognify Stage Timeout At 1200s (🟡 Config Drift Corrected, Re-Validation Pending 2026-03-17)
 

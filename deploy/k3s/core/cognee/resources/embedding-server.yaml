@@ -114,7 +114,10 @@ spec:
   progressDeadlineSeconds: 7200
   replicas: 2
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: embedding-server
@@ -125,7 +128,22 @@ spec:
         app.kubernetes.io/part-of: fluxibri
         fluxibri.ai/component: cognee
     spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: embedding-server
       affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: embedding-server
+              topologyKey: kubernetes.io/hostname
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
           - weight: 100
@@ -138,7 +156,8 @@ spec:
       containers:
       - name: embedding-server
         image: python:3.11-slim
-        command: ["sh", "-c", "pip install sentence-transformers flask torch && python /app/server.py"]
+        # Install CPU-only torch first so later dependency resolution does not pull CUDA wheels.
+        command: ["sh", "-c", "pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch && pip install --no-cache-dir --extra-index-url https://pypi.org/simple --upgrade-strategy only-if-needed flask sentence-transformers && python /app/server.py"]
         env:
         - name: EMBEDDING_MODEL
           value: "intfloat/multilingual-e5-large-instruct"

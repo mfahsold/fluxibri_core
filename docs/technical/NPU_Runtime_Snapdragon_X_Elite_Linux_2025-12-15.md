@@ -19,6 +19,7 @@ Recommended handling:
 - Use a timeout when testing extraction, because systems without a suitable source partition can stall for a long time.
 - Prefer the Lenovo/vendor firmware update path if manual extraction does not complete promptly.
 - On `Lenovo ThinkPad T14s Gen 6 (LCD)`, package version `qcom-firmware-extract 16` can false-negative with `error: Device is currently not supported` because its matcher only accepts `Lenovo ThinkPad T14s Gen 6` without the `(LCD)` suffix.
+- Local workaround in this repo: `scripts/ops/t14s-x1e-firmware-extract-workaround.sh` patches the matcher in a temporary copy of the extractor and can be used for a clean manual extraction run.
 
 - **Installer fix:** `INSTALL_OFFLINE_X1E.sh` now passes local files as `./<file>.deb`, avoiding package-name resolution errors.
 - **Kernel verified:** `6.19.0-10-qcom-x1e`
