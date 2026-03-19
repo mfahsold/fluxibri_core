@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core - keep this in root"
-updated: 2026-03-15
+updated: 2026-03-19
 ---
 
 # Changelog
@@ -13,6 +13,81 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## [2026-03-19] - Ingest Blocker Ledger Cleanup + Docling Async Resilience
+
+### Changed
+
+- Hardened Docling async task-loss handling in `deploy/k3s/core/cognee/resources/ingest-watcher.yaml`:
+  - classify poll 404 as `docling_async_task_not_found` (`"Docling status poll failed (HTTP 404)"`)
+  - retry async submission first on task-loss (`docling.async.task_missing.retry_async`)
+  - keep sync fallback only as final-attempt recovery path (`docling.async.task_missing.fallback_sync`)
+- Reduced watcher dependency warm-up target replicas from `2` to `1` (`DEV_AUTOSCALE_UP_REPLICAS=1`) to remove recurrent 5% init stalls caused by waiting for `embedding-server` `2/2` readiness.
+- Refined watcher autoscale targeting for text-based inputs: `.txt`, `.md`, and `.csv` now skip `docling` scale-up and only request dependencies actually needed for the ingest path.
+- Corrected the Open WebUI custom UX identity poller to use the current self-session endpoint `/api/v1/auths/` instead of the stale `/api/v1/users/me` path.
+- Corrected Cognee knowledge ownership routing for Open WebUI uploads: `ingest-status-api` now resolves the real `user_id` from `webui.db`, `ingest-watcher` consumes that lookup for new ingests, and the corresponding NetworkPolicies now allow the watcher-to-status-api path on `8090`.
+- Replaced the brittle empty Cognee graph page with a user-scoped knowledge workspace backed by Cognee's relational dataset inventory, and updated the Open WebUI dashboard links to open `/graphs/<user_id>` instead of always landing on `anonymous`.
+- Added a single-user alias fallback for `anonymous` in the Cognee visualizer, so legacy `/graphs/anonymous` tabs now resolve to the real Open WebUI workspace instead of rendering an empty page.
+- Re-homed the historical `user_anonymous` Cognee dataset onto the real Open WebUI user `81ce2305-2ec6-42ef-85b4-716e20a25eb4`, aligning existing knowledge with the personal retrieval path.
+
+### Validation
+
+- `canary-initlatency-fix-1773905668.txt` progressed `5% -> 55% -> 75% -> 85%` and reached terminal `ingested` within ~84s after autoscale tuning.
+- Prior 85% cognify hard-fail class remains mitigated (`ingested` with vector-only degrade instead of terminal failure).
+- Fresh large-PDF canary `canary-largepdf-cd1-1773906763.pdf` completed in ~123s without reproducing the historical context-pressure failure (`ContextWindowExceededError`) or `embedding_timeout`.
+- Follow-up text-only large-PDF canary `canary-largepdf-cd2-1773907190.pdf` remained in `docling_async_polling` for ~181s with no `docling_async_task_not_found` observed before manual stop.
+- Direct graph-path canary `canary-largegraph-d-1773907910.txt` reached `text.read -> cognee.add -> 85% cognify` and completed without `embedding_timeout`, closing Blocker D on current runtime.
+- Fresh autoscale probe `autoscale-probe2-1773908712.txt` verified that text-only inputs now request only `embedding-server` and no longer scale `docling`.
+- `GET /api/ingest/owner?filename=0fa32ac4-7cb2-44b9-bfe9-139a55990d88_Introduction_To_Computer_Science_-_WEB.pdf` now resolves the correct Open WebUI owner `81ce2305-2ec6-42ef-85b4-716e20a25eb4`.
+- `GET /api/graphs/81ce2305-2ec6-42ef-85b4-716e20a25eb4` now returns a single resolved personal workspace (`graph_id=0aabbcd2a80a560bb4afab79c7ae5ffe`, `node_count=40`, `edge_count=39`), and `/graphs/81ce2305-2ec6-42ef-85b4-716e20a25eb4` renders a populated workspace instead of `No graph data available`.
+- Fresh Wirtschaftsinformatik re-ingest `c07378b6-f8f0-4aea-a69a-886e1a409bb9_EinfhrungindieWirtschaftsinformatik5A_reingest_1773924415.pdf` completed terminal `ingested` for owner `81ce2305-2ec6-42ef-85b4-716e20a25eb4`; Docling succeeded in `55.1s`, and Cognify degraded cleanly to vector-only with `graph_failure_code=cognify_chunk_token_too_long`.
+- `GET /api/graphs/anonymous` now canonicalizes to `/graphs/81ce2305-2ec6-42ef-85b4-716e20a25eb4` and returns the same populated single-user workspace metadata as the canonical user-scoped path.
+- Owner-routing smoke canary `35718f02-29eb-4e3e-8c45-c12f861164a6_ownerlookup-smoke2.txt` logged `owner.lookup.resolved` for `81ce2305-2ec6-42ef-85b4-716e20a25eb4` and targeted dataset `user_81ce2305-2ec6-42ef-85b4-716e20a25eb4`.
+
+### Documentation
+
+- Updated `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` with a clean Blocker Ledger, historical vs active blocker separation, corrected timeout narrative (`420s`), and live canary evidence closing both blocker C and blocker D on the current runtime.
+- Updated `docs/1_tutorials/Enduser_Feature_Map.md`, `docs/2_how-to/use/Enduser_Knowledge_Ingest_Guide.md`, and `AGENTS.md` so local issue/documentation state now matches the closed `#3357` reality instead of the older SGLang-blocked narrative.
+- Rewrote `docs/4_explanation/MCP_vs_RAG_Architecture.md` into the current decision record for `Open WebUI Workspace Knowledge` vs `Cognee GraphRAG`, including updated community research, current native-function-calling caveats, and a clearer split between Fluxibri's canonical ingest path and Open WebUI's app-local knowledge collections.
+- Clarified in `docs/2_how-to/use/Enduser_Knowledge_Ingest_Guide.md` and `docs/1_tutorials/Enduser_Feature_Map.md` that chat uploads flow into Cognee, while `Workspace -> Knowledge` remains a separate Open WebUI-native feature for curated collections and model-local context packs.
+- Updated `docs/4_explanation/OpenWebUI_Customization_SOTA.md` to reflect the current Open WebUI self-session endpoint `/api/v1/auths/` used by Fluxibri's identity bridge.
+- Repaired the Cognee MCP proxy transport for Open WebUI by fixing `httpx` streamed send semantics and normalizing the upstream `Host` header to FastMCP's localhost allowlist.
+- Replaced the old Cognee visualization scaffold with a native Open WebUI tool that lists knowledge inventory, auto-previews the default dataset, runs live Cognee searches through the repaired MCP SSE path, and returns a direct graph link for the active user.
+- Added a curated Open WebUI preset `Fluxibri Knowledge Navigator` (`base_model_id=heavy`) with Cognee-oriented prompt suggestions plus native `toolIds`/`actionIds` wiring for the Fluxibri knowledge workflow.
+- Added a native Open WebUI action bundle `cognee_graph_panel` with deterministic `Knowledge Snapshot` and `Knowledge Graph` actions, so users can retrieve Cognee state or open the graph panel without relying on LLM tool-choice.
+- Refactored `deploy/compose/setup_openwebui.py` and `deploy/compose/install_tools.py` into idempotent upsert flows for Tools, Functions, and Model Presets, and removed hardcoded default admin credentials in favor of required environment variables.
+
+### Validation
+
+- Verified the repaired Cognee integration over the actual Open WebUI chat path: `/api/chat/completions` and `/api/v1/chat/completions` both executed `cognee_knowledge_access/show_my_knowledge_inventory` successfully with `tool_ids=["cognee_knowledge_access"]`.
+- Confirmed tool persistence across both `open-webui` replicas through the shared `open-webui-data` PVC-backed SQLite database.
+- Verified the curated `Fluxibri Knowledge Navigator` preset and the `cognee_graph_panel.snapshot` action in the live Open WebUI runtime; the native action path now returns an embedded UI component successfully via `/api/chat/actions/...`.
+
+---
+
+## [2026-03-18] - Base64 Token Sanitizer for Ingest Pipeline
+
+### Added
+
+- **`ingest-watcher`: Base64 token sanitizer** (`sanitize_text_for_cognify()`): 2-pass pre-processor that strips oversized non-whitespace tokens (≥ `BASE64_TOKEN_MIN_CHARS=256`) from extracted text before `cognee.add()`. Eliminates `ValueError: Input word … longer than chunking size` raised by cognee's `chunk_by_sentence()` on inline base64 payloads from PDF/DOCX embedded images.
+  - Pass 1: semantic data-URI pattern (`data:mime;base64,<payload>`)
+  - Pass 2: catch-all `\S{N,}` for any remaining oversized non-whitespace token
+  - New env vars in `ingest-watcher-runtime-config`: `SANITIZE_BASE64_TOKENS` (default `true`), `BASE64_TOKEN_MIN_CHARS` (default `256`), `BASE64_TOKEN_REPLACEMENT` (default `[binary_content_omitted]`)
+  - New log event: `text.sanitized.base64_tokens` (WARNING) with `replacements`, `max_token_length`, `min_chars` fields
+  - New status field: `sanitized_base64_tokens: N` in 50% progress JSON
+- **New failure code** `cognify_chunk_token_too_long`: added to `detect_failure_code()` and `should_degrade_graph_failure()`. Files that hit this error degrade to vector-only mode (`status="ingested"`) instead of hard-failing.
+
+### Fixed
+
+- `unclassified_failure` with `error_prefix: "Input word base64,iVBORw0…"` — now fully eliminated for new uploads. Files with embedded images now produce `status="ingested"` with vector index active.
+- `cognee_cognify_inflight` 85% long-stall path now exits deterministically: `COGNIFY_TIMEOUT_S` reduced to `420` and graph-stage failure taxonomy expanded so `embedding_timeout`, `llm_timeout`, `pipeline_stage_timeout`, and `llm_connection_error` degrade to vector-only completion instead of terminal job failure.
+- Re-enabled `COGNEE_CALL_ISOLATION=true` in runtime config to decouple long Cognee calls from the watcher event loop.
+
+### Documentation
+
+- Updated `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md`: Added Known Blocker F (resolved), canary validation table entry, before/after comparison, configuration reference, and new log event/status field documentation.
+
+---
 
 ## [2026-03-18] - Ingest Watcher Rollout Hardening + Live State Doc Refresh
 
