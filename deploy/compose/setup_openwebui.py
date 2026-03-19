@@ -21,7 +21,7 @@ from pathlib import Path
 import requests
 
 
-SCRIPT_DIR = Path(__file__).resolve().parent
+SCRIPT_DIR = Path(os.environ.get("SETUP_SCRIPT_DIR", Path(__file__).resolve().parent))
 OPENWEB_UI_URL = os.environ.get("OPENWEB_UI_URL", "http://localhost:3000").rstrip("/")
 ADMIN_NAME = os.environ.get("ADMIN_NAME", "Fluxibri Admin")
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
@@ -35,18 +35,6 @@ except ImportError:
     jwt = None
 
 TOOLS_CONFIG = [
-    {
-        "id": "secure_rag_rls",
-        "name": "Secure RAG RLS",
-        "file": "secure_rag_tool.py",
-        "description": "Search organization knowledge base with strict row-level security (RLS).",
-    },
-    {
-        "id": "web_search",
-        "name": "Web Search",
-        "file": "web_search_tool.py",
-        "description": "Search the web using SearXNG (privacy-preserving metasearch engine).",
-    },
     {
         "id": "cognee_knowledge_access",
         "name": "Cognee Knowledge Access",

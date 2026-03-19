@@ -121,6 +121,14 @@ class Pipe:
             }
         )
 
+    def _message_has_image(self, message: dict[str, Any]) -> bool:
+        content = message.get("content", "")
+        if isinstance(content, list):
+            for item in content:
+                if isinstance(item, dict) and item.get("type") == "image_url":
+                    return True
+        return False
+
     def _message_text(self, message: dict[str, Any]) -> str:
         content = message.get("content", "")
         if isinstance(content, str):
@@ -135,15 +143,16 @@ class Pipe:
             return "\n".join(part for part in parts if part).strip()
         return str(content).strip()
 
-    def _last_user_message(self, body: dict[str, Any]) -> str:
+    def _last_user_message(self, body: dict[str, Any]) -> tuple[str, bool]:
         messages = body.get("messages") or []
         for message in reversed(messages):
             if message.get("role") != "user":
                 continue
+            has_image = self._message_has_image(message)
             content = self._message_text(message)
-            if content:
-                return content
-        return ""
+            if content or has_image:
+                return content, has_image
+        return "", False
 
     def _recent_user_context(self, body: dict[str, Any]) -> str:
         messages = body.get("messages") or []
@@ -292,9 +301,21 @@ class Pipe:
             "Bitte formuliere die Frage konkreter oder stelle sicher, dass das relevante Buch bereits ingestiert wurde."
         )
 
+    def _image_not_supported_response(self) -> str:
+        return (
+            "Der Fluxibri Knowledge Navigator kann derzeit keine Bild-Eingaben verarbeiten. "
+            "Dieses Modell ist auf Text-basierte Retrieval-Augaben spezialisiert. "
+            "Bitte stellen Sie Ihre Frage als Text oder nutzen Sie ein Vision-Modell fuer Bildanalysen."
+        )
+
     async def pipe(self, body: dict, __user__: dict | None = None, __event_emitter__=None) -> str:
         user = __user__ or {}
-        last_user_message = self._last_user_message(body)
+        last_user_message, has_image = self._last_user_message(body)
+        
+        if has_image:
+            await self._emit_status(__event_emitter__, "Bild-Eingabe erkannt.", done=True)
+            return self._image_not_supported_response()
+        
         if not last_user_message:
             return "Ich habe keine Benutzerfrage erhalten."
 
