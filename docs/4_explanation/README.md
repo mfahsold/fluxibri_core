@@ -57,6 +57,7 @@ Fluxibri is designed around these core principles:
 - [How-To Guides](../2_how-to/README.md) - Implementation guides
 - [Tutorials](../1_tutorials/README.md) - Getting started
 - [Docling and Cognee Product Boundary](./Docling_Cognee_Product_Boundary.md) - Why the current UX stops at chat-first document intelligence
+- [Open WebUI Knowledge vs Cognee GraphRAG](./MCP_vs_RAG_Architecture.md) - Why Fluxibri keeps Cognee as the canonical memory plane while still using native Open WebUI capabilities where they fit
 
 ---
 

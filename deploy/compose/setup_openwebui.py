@@ -11,8 +11,11 @@ Performs holistic setup:
 from __future__ import annotations
 
 import os
+import sqlite3
 import sys
 import time
+import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -23,6 +26,13 @@ OPENWEB_UI_URL = os.environ.get("OPENWEB_UI_URL", "http://localhost:3000").rstri
 ADMIN_NAME = os.environ.get("ADMIN_NAME", "Fluxibri Admin")
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+WEBUI_SECRET_KEY = os.environ.get("WEBUI_SECRET_KEY", "")
+WEBUI_DB_PATH = os.environ.get("WEBUI_DB_PATH", "/app/backend/data/webui.db")
+
+try:
+    from jose import jwt
+except ImportError:
+    jwt = None
 
 TOOLS_CONFIG = [
     {
@@ -47,6 +57,12 @@ TOOLS_CONFIG = [
 
 FUNCTIONS_CONFIG = [
     {
+        "id": "fluxibri_knowledge_navigator_pipe",
+        "name": "Fluxibri Knowledge Navigator Pipe",
+        "file": "open-webui-functions/fluxibri_knowledge_navigator_pipe.py",
+        "description": "Retrieval-first Pipe model that always searches Cognee before answering.",
+    },
+    {
         "id": "cognee_graph_panel",
         "name": "Cognee Knowledge Actions",
         "file": "open-webui-functions/cognee_graph_panel_action.py",
@@ -57,11 +73,11 @@ FUNCTIONS_CONFIG = [
 MODEL_PRESETS = [
     {
         "id": "fluxibri_knowledge_navigator",
-        "base_model_id": "heavy",
+        "base_model_id": "fluxibri_knowledge_navigator_pipe",
         "name": "Fluxibri Knowledge Navigator",
         "meta": {
             "profile_image_url": "/static/favicon.png",
-            "description": "Curated Fluxibri preset for Cognee-backed inventory, deterministic snapshot and graph actions, and follow-up knowledge questions.",
+            "description": "Curated Fluxibri preset with enforced retrieval-first book search, plus deterministic snapshot and graph actions.",
             "capabilities": {
                 "citations": True,
                 "file_context": True,
@@ -85,7 +101,7 @@ MODEL_PRESETS = [
             ],
         },
         "params": {
-            "system_prompt": "Du bist ein Buchexperte mit Zugang zu einer Wissensdatenbank hochgeladener Fachbücher. Bei jeder Frage MUSS du: 1) Nur Wissen aus den Büchern verwenden (KEINE generischen Antworten), 2) Deine Antworten mit konkreten Zitaten oder Seitenangaben belegen, 3) Bei Fragen außerhalb der Bücher klar sagen: 'Das ist nicht in meinen Büchern beschrieben.' Dein Ziel: Präzise, belegte Antworten statt Halluzinationen.",
+            "system_prompt": "Dieser Preset nutzt einen Retrieval-First-Pipe-Pfad: erst Buchsuche, dann Antwort nur aus den Treffern.",
             "top_k": 10,
             "hybrid_search": True,
             "citation_style": "explicit_with_sources",
@@ -98,6 +114,48 @@ def require_admin_credentials() -> None:
     missing = [name for name, value in (("ADMIN_EMAIL", ADMIN_EMAIL), ("ADMIN_PASSWORD", ADMIN_PASSWORD)) if not value]
     if missing:
         raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
+
+
+def has_admin_credentials() -> bool:
+    return bool(ADMIN_EMAIL and ADMIN_PASSWORD)
+
+
+def bootstrap_admin_token() -> str | None:
+    if jwt is None:
+        print("⚠️ python-jose is unavailable; cannot bootstrap an admin token.")
+        return None
+    if not WEBUI_SECRET_KEY:
+        print("⚠️ WEBUI_SECRET_KEY is missing; cannot bootstrap an admin token.")
+        return None
+    if not Path(WEBUI_DB_PATH).exists():
+        print(f"⚠️ Open WebUI database not found at {WEBUI_DB_PATH}; cannot bootstrap an admin token.")
+        return None
+
+    try:
+        connection = sqlite3.connect(WEBUI_DB_PATH)
+        cursor = connection.cursor()
+        cursor.execute("SELECT id, email, name, role FROM user WHERE role='admin' LIMIT 1")
+        admin_user = cursor.fetchone()
+        connection.close()
+    except sqlite3.Error as exc:
+        print(f"⚠️ Failed to read Open WebUI database for bootstrap token: {exc}")
+        return None
+
+    if not admin_user:
+        print("⚠️ No admin user found in Open WebUI database.")
+        return None
+
+    user_id, email, name, role = admin_user
+    payload = {
+        "id": user_id,
+        "email": email,
+        "name": name,
+        "role": role,
+        "exp": datetime.now(timezone.utc) + timedelta(hours=1),
+        "jti": str(uuid.uuid4()),
+    }
+    print(f"🔐 Bootstrapping Open WebUI admin token for {email}...")
+    return jwt.encode(payload, WEBUI_SECRET_KEY, algorithm="HS256")
 
 
 def headers(token: str) -> dict[str, str]:
@@ -230,10 +288,30 @@ def upsert_function(token: str, spec: dict) -> bool:
 
     if response.status_code in (200, 201):
         print(f"✅ Function '{spec['name']}' {verb}.")
+        ensure_function_active(spec["id"])
         return True
 
     print(f"⚠️ Function '{spec['name']}' failed ({response.status_code}): {response.text[:400]}")
     return False
+
+
+def ensure_function_active(function_id: str) -> None:
+    db_path = Path(WEBUI_DB_PATH)
+    if not db_path.exists():
+        return
+
+    try:
+        connection = sqlite3.connect(db_path)
+        cursor = connection.cursor()
+        cursor.execute(
+            "UPDATE function SET is_active = 1 WHERE id = ?",
+            (function_id,),
+        )
+        connection.commit()
+        connection.close()
+        print(f"✅ Function '{function_id}' marked active in local Open WebUI DB.")
+    except sqlite3.Error as exc:
+        print(f"⚠️ Could not force function '{function_id}' active in local DB: {exc}")
 
 
 def upsert_model(token: str, spec: dict) -> bool:
@@ -279,16 +357,14 @@ def upsert_model(token: str, spec: dict) -> bool:
 
 
 def main() -> None:
-    try:
-        require_admin_credentials()
-    except RuntimeError as exc:
-        print(f"❌ {exc}")
-        sys.exit(1)
-
     if not wait_for_ready(OPENWEB_UI_URL):
         sys.exit(1)
 
-    token = signup_admin()
+    if has_admin_credentials():
+        token = signup_admin()
+    else:
+        token = bootstrap_admin_token()
+
     if not token:
         print("❌ Could not obtain authentication token. Exiting.")
         sys.exit(1)

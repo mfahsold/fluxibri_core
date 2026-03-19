@@ -16,6 +16,14 @@ resources:
   - cognee-ui.yaml
   - resources/ingress-ui.yaml
 
+configMapGenerator:
+  - name: cognee-visualizer-patch
+    files:
+      - app.py=visualizer-app.py
+
+generatorOptions:
+  disableNameSuffixHash: true
+
 labels:
   - pairs:
       app.kubernetes.io/part-of: fluxibri

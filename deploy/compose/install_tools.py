@@ -1,113 +1,62 @@
 #!/usr/bin/env python3
 """
-Open WebUI Native Tools Installer
-Registers Secure RAG RLS and Web Search tools automatically
+Open WebUI Native Artifact Installer
+
+Upserts Fluxibri Tools, Functions, and curated Model Presets for an existing
+Open WebUI admin account.
 """
-import os
-import json
-import time
-import requests
-import sys
 
-OPENWEB_UI_URL = os.environ.get("OPENWEB_UI_URL", "http://localhost:3000")
-ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "mfahsold@googlemail.com")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "#D2f3R?_j$_#GbL")
+from setup_openwebui import (
+    FUNCTIONS_CONFIG,
+    MODEL_PRESETS,
+    OPENWEB_UI_URL,
+    TOOLS_CONFIG,
+    require_admin_credentials,
+    signin_admin,
+    upsert_function,
+    upsert_model,
+    upsert_tool,
+    wait_for_ready,
+)
 
-def get_admin_token():
-    """Get admin JWT token from Open WebUI"""
+
+def main() -> None:
+    print("🔧 Open WebUI Native Artifact Installer\n")
+
     try:
-        resp = requests.post(
-            f"{OPENWEB_UI_URL}/api/v1/auths/signin",
-            json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD},
-            timeout=5
-        )
-        if resp.status_code == 200:
-            return resp.json().get("token")
-        else:
-            print(f"❌ Login failed: {resp.status_code}")
-            return None
-    except Exception as e:
-        print(f"❌ Login error: {e}")
-        return None
+        require_admin_credentials()
+    except RuntimeError as exc:
+        print(f"❌ {exc}")
+        raise SystemExit(1) from exc
 
-def install_tool(token, tool_id, tool_name, tool_content, description):
-    """Install a native Python tool in Open WebUI"""
-    try:
-        resp = requests.post(
-            f"{OPENWEB_UI_URL}/api/v1/tools/create",
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json"
-            },
-            json={
-                "id": tool_id,
-                "name": tool_name,
-                "meta": {"description": description},
-                "content": tool_content
-            },
-            timeout=10
-        )
-        
-        if resp.status_code in [200, 201]:
-            print(f"✅ Tool '{tool_name}' installed successfully")
-            return True
-        else:
-            print(f"⚠️ Tool '{tool_name}' status {resp.status_code}: {resp.text[:200]}")
-            return False
-    
-    except Exception as e:
-        print(f"❌ Installation error for '{tool_name}': {e}")
-        return False
+    if not wait_for_ready(OPENWEB_UI_URL, timeout=30):
+        raise SystemExit(1)
 
-def main():
-    print("🔧 Open WebUI Native Tools Installer\n")
-    
-    # Try to connect to Open WebUI
-    try:
-        requests.get(f"{OPENWEB_UI_URL}/health", timeout=3)
-        print(f"✅ Open WebUI is reachable at {OPENWEB_UI_URL}\n")
-    except:
-        print(f"❌ Cannot reach Open WebUI at {OPENWEB_UI_URL}")
-        print(f"   Make sure it's running: docker-compose -f deploy/compose/docker-compose.yml up -d")
-        sys.exit(1)
-    
-    # Get admin token
     print("🔐 Authenticating as admin...")
-    token = get_admin_token()
+    token = signin_admin()
     if not token:
-        sys.exit(1)
-    print(f"✅ Authenticated. Token: {token[:20]}...\n")
-    
-    # 1. Install Secure RAG RLS Tool
-    print("📚 Installing 'Secure RAG RLS' tool...")
-    with open("secure_rag_tool.py", "r") as f:
-        rag_tool_content = f.read()
-    
-    install_tool(
-        token,
-        "secure_rag_rls",
-        "Secure RAG RLS",
-        rag_tool_content,
-        "Search organization knowledge base with strict row-level security (RLS). Each user can only access public documents and their own private documents."
-    )
-    
-    # 2. Install Web Search Tool
-    print("\n🔍 Installing 'Web Search' tool (via SearXNG)...")
-    with open("web_search_tool.py", "r") as f:
-        web_search_content = f.read()
-    
-    install_tool(
-        token,
-        "web_search",
-        "Web Search",
-        web_search_content,
-        "Search the web using SearXNG (privacy-preserving metasearch engine). Aggregates results from Google, Bing, DuckDuckGo, and others without tracking."
-    )
-    
+        raise SystemExit(1)
+
+    print("\n🛠️ Upserting tools...")
+    for tool in TOOLS_CONFIG:
+        upsert_tool(token, tool)
+
+    print("\n⚡ Upserting functions...")
+    for function in FUNCTIONS_CONFIG:
+        upsert_function(token, function)
+
+    print("\n🧭 Upserting model presets...")
+    for model in MODEL_PRESETS:
+        upsert_model(token, model)
+
     print("\n✨ Installation complete!")
-    print("\nYou can now use these tools in Open WebUI:")
+    print("\nYou can now use these Open WebUI artifacts:")
     print("  1. @Secure RAG RLS - Search organization knowledge")
     print("  2. @Web Search - Search the internet privately")
+    print("  3. @Cognee Knowledge Access - Inspect Cognee knowledge and preview the default dataset")
+    print("  4. Cognee Knowledge Actions - Deterministic snapshot + graph actions inside chat")
+    print("  5. Fluxibri Knowledge Navigator - Curated preset binding the Cognee tool and graph action")
+
 
 if __name__ == "__main__":
     main()

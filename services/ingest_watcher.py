@@ -50,6 +50,10 @@ POLL_INTERVAL = int(os.environ.get("POLL_INTERVAL", 30))
 DOCLING_HEARTBEAT_INTERVAL = int(os.environ.get("DOCLING_HEARTBEAT_INTERVAL", 15))
 DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
 ORG_DATASET = os.environ.get("ORG_DATASET_NAME", "org_shared")
+OPENWEBUI_OWNER_LOOKUP_URL = os.environ.get(
+    "OPENWEBUI_OWNER_LOOKUP_URL",
+    "http://ingest-status-api.default.svc.cluster.local:8090/api/ingest/owner",
+).strip()
 
 canonical_llm_base = os.environ.get("OPENAI_BASE_URL") or os.environ.get("LLM_BASE_URL")
 if canonical_llm_base:
@@ -81,8 +85,9 @@ def resolve_owner(filename: str) -> str:
 
     Lookup order:
     1. .status/{filename}.owner  (written by upload API with user context)
-    2. UUID prefix in filename   (OpenWebUI pattern: {user_uuid}_{original})
-    3. DEFAULT_USER_ID fallback
+    2. OpenWebUI file lookup API  (maps file UUID prefix -> actual user UUID)
+    3. UUID prefix in filename    (fallback for manual UUID-prefixed uploads)
+    4. DEFAULT_USER_ID fallback
     """
     owner_file = STATUS_DIR / f"{filename}.owner"
     if owner_file.exists():
@@ -90,7 +95,29 @@ def resolve_owner(filename: str) -> str:
         if uid:
             return uid
 
-    # OpenWebUI names files as UUID_original.ext
+    if OPENWEBUI_OWNER_LOOKUP_URL:
+        try:
+            response = requests.get(
+                OPENWEBUI_OWNER_LOOKUP_URL,
+                params={"filename": filename},
+                timeout=5,
+            )
+            if response.status_code == 200:
+                payload = response.json() if response.content else {}
+                uid = str(payload.get("user_id") or "").strip()
+                if uid:
+                    logger.info("Resolved ingest owner via status-api: %s -> %s", filename, uid)
+                    return uid
+            elif response.status_code != 404:
+                logger.warning(
+                    "Owner lookup API returned %s for %s",
+                    response.status_code,
+                    filename,
+                )
+        except Exception as error:
+            logger.warning("Owner lookup API failed for %s: %s", filename, error)
+
+    # OpenWebUI stores files as {file_uuid}_{original}; retain UUID fallback for manual uploads.
     if "_" in filename:
         prefix = filename.split("_", 1)[0]
         # UUIDs are 36 chars (with dashes) or 32 chars (without)

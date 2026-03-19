@@ -1,14 +1,14 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.8.0 (Identity-aware UX + resilient logging)
+ * Version: v1.8.2 (user-scoped knowledge dashboard)
  */
 
 (function() {
-    const UX_VERSION = 'v1.8.0';
+    const UX_VERSION = 'v1.8.2';
     const INGEST_API_URL = '/api/ingest/status';
     const MODELS_API_URL = '/api/models';
     const TOOLS_API_URL = '/api/v1/tools/';
-    const ME_API_URL = '/api/v1/users/me';
+    const ME_API_URL = '/api/v1/auths/';
     const COLD_START_HINT_KEY = 'fluxibri_cold_start_hint_v2';
     const EVENT_LOG_KEY = 'fluxibri_ui_event_log_v1';
     const IDENTITY_CACHE_KEY = 'fluxibri_identity_ctx_v1';
@@ -332,6 +332,11 @@
         return headers;
     };
 
+    const graphDashboardUrl = () => {
+        const userId = state.identity.id ? encodeURIComponent(String(state.identity.id)) : 'anonymous';
+        return `https://cognee.fluxibri.lan/graphs/${userId}`;
+    };
+
     const pollIdentity = async () => {
         const token = getAuthToken();
         if (!token) return;
@@ -434,7 +439,7 @@
                 
                 <div class="fluxibri-dock-content">
                     <div class="fluxibri-sidebar-card">
-                        <a href="https://cognee.fluxibri.lan" target="_blank" rel="noreferrer" class="fluxibri-sidebar-link">
+                        <a id="fluxibri-brain-link" href="https://cognee.fluxibri.lan/graphs/anonymous" target="_blank" rel="noreferrer" class="fluxibri-sidebar-link">
                             <span class="fluxibri-sidebar-icon">🧠</span>
                             <span class="fluxibri-sidebar-copy">
                                 <strong>The Brain Dashboard</strong>
@@ -503,6 +508,11 @@
 
         const note = document.getElementById('fluxibri-status-note');
         const ingestPill = document.getElementById('fluxibri-sidebar-ingest-pill');
+        const brainLink = document.getElementById('fluxibri-brain-link');
+
+        if (brainLink) {
+            brainLink.href = graphDashboardUrl();
+        }
 
         if (note) {
             const timestamp = state.lastSync ? new Date(state.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';

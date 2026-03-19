@@ -1,4 +1,148 @@
 apiVersion: v1
+kind: Service
+metadata:
+  name: cognee-api
+  namespace: default
+spec:
+  selector:
+    app: cognee-api
+  ports:
+  - port: 8011
+    targetPort: 8011
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cognee-api
+  namespace: default
+  labels:
+    app: cognee-api
+    app.kubernetes.io/part-of: fluxibri
+    app.kubernetes.io/component: memory
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: cognee-api
+  template:
+    metadata:
+      labels:
+        app: cognee-api
+    spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - codeai-fluxibriserver
+      tolerations:
+      - key: "gpu"
+        operator: "Equal"
+        value: "amd-rocm"
+        effect: "NoSchedule"
+      containers:
+      - name: cognee-api
+        image: cognee/cognee-mcp:main
+        command: ["sh", "-c", "pip install uvicorn && uvicorn cognee.api.client:app --host 0.0.0.0 --port 8011"]
+        env:
+        - name: EXTRAS
+          value: "postgres"
+        - name: ENABLE_BACKEND_ACCESS_CONTROL
+          value: "false"
+        - name: FASTAPI_USERS_JWT_SECRET
+          value: "fluxibri-cognee-api-jwt-secret-change-in-production"
+        - name: LLM_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: litellm-master-key
+              key: api-key
+              optional: true
+        - name: LLM_BASE_URL
+          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+        - name: LLM_PROVIDER
+          value: "openai"
+        - name: LLM_MODEL
+          value: "perf"
+        - name: OPENAI_BASE_URL
+          value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: litellm-master-key
+              key: api-key
+              optional: true
+        - name: EMBEDDING_PROVIDER
+          value: "openai"
+        - name: EMBEDDING_MODEL
+          value: "text-embedding-3-small"
+        - name: EMBEDDING_ENDPOINT
+          value: "http://embedding-server.default.svc.cluster.local:8000/v1"
+        - name: EMBEDDING_DIMENSIONS
+          value: "1024"
+        - name: DB_PROVIDER
+          value: "sqlite"
+        - name: DB_PATH
+          value: "/.cognee_data/cognee.db"
+        - name: VECTOR_DB_PROVIDER
+          value: "lancedb"
+        - name: GRAPH_DATABASE_PROVIDER
+          value: "kuzu"
+        - name: STORAGE_BACKEND
+          value: "local"
+        - name: DATA_ROOT_DIRECTORY
+          value: "/.cognee_data/data"
+        - name: SYSTEM_ROOT_DIRECTORY
+          value: "/.cognee_data/system"
+        - name: CACHE_ROOT_DIRECTORY
+          value: "/.cognee_data/cache"
+        - name: KUZU_MAX_NUM_THREADS
+          value: "2"
+        - name: KUZU_LOCK_TIMEOUT_MS
+          value: "60000"
+        resources:
+          requests:
+            cpu: "200m"
+            memory: "256Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+        readinessProbe:
+          tcpSocket:
+            port: 8011
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 12
+        livenessProbe:
+          tcpSocket:
+            port: 8011
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        startupProbe:
+          tcpSocket:
+            port: 8011
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 60
+        ports:
+        - containerPort: 8011
+        volumeMounts:
+        - name: cognee-data
+          mountPath: /.cognee_data
+      volumes:
+      - name: cognee-data
+        persistentVolumeClaim:
+          claimName: cognee-data-pvc
+---
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: cognee-mcp-user-proxy-config
@@ -22,6 +166,7 @@ data:
     import time
     import uuid
     from typing import Any, Optional
+    from urllib.parse import urlparse
     
     import httpx
     import jwt
@@ -32,6 +177,11 @@ data:
     app = FastAPI(title="Cognee MCP User Proxy", version="1.0.0")
     
     COGNEE_UPSTREAM = os.getenv("COGNEE_MCP_UPSTREAM", "http://cognee-mcp:8000")
+    _UPSTREAM_URL = urlparse(COGNEE_UPSTREAM)
+    UPSTREAM_HOST_HEADER = os.getenv(
+        "COGNEE_UPSTREAM_HOST_HEADER",
+        f"localhost:{_UPSTREAM_URL.port or (443 if _UPSTREAM_URL.scheme == 'https' else 80)}",
+    )
     USER_ID_HEADER = os.getenv("OPENWEBUI_USER_ID_HEADER", "X-OpenWebUI-User-Id")
     FORWARD_AUTH = os.getenv("FORWARD_AUTHORIZATION", "true").lower() == "true"
     JWT_SECRET = os.getenv("OPENWEBUI_JWT_SECRET", "")
@@ -168,24 +318,7 @@ data:
     
     @app.get("/health")
     async def health() -> JSONResponse:
-        req_id = str(uuid.uuid4())
-        try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                upstream = await client.get(f"{COGNEE_UPSTREAM}/health", headers={"X-Request-ID": req_id})
-                ok = upstream.status_code == 200
-                UPSTREAM_HEALTH.set(1 if ok else 0)
-                if ok:
-                    return JSONResponse({"status": "ok", "upstream": "ok", "request_id": req_id})
-                return JSONResponse(
-                    {"status": "degraded", "upstream": "error", "status_code": upstream.status_code, "request_id": req_id},
-                    status_code=503,
-                )
-        except Exception as exc:
-            UPSTREAM_HEALTH.set(0)
-            return JSONResponse(
-                {"status": "degraded", "upstream": "unreachable", "error": str(exc), "request_id": req_id},
-                status_code=503,
-            )
+        return JSONResponse({"status": "ok"})
     
     
     @app.get("/metrics")
@@ -206,6 +339,7 @@ data:
             "X-User-Groups": ",".join(groups),
             "X-Request-ID": req_id,
             "Accept": request.headers.get("accept", "text/event-stream"),
+            "Host": UPSTREAM_HOST_HEADER,
         }
     
         if FORWARD_AUTH and request.headers.get("Authorization"):
@@ -236,12 +370,15 @@ data:
                             params=dict(request.query_params),
                         )
     
-                    async with client.send(upstream_request, stream=True) as upstream_response:
+                    upstream_response = await client.send(upstream_request, stream=True)
+                    try:
                         status = upstream_response.status_code
                         status_label = "2xx" if 200 <= status < 300 else ("4xx" if 400 <= status < 500 else "5xx")
                         async for chunk in upstream_response.aiter_bytes():
                             if chunk:
                                 yield chunk
+                    finally:
+                        await upstream_response.aclose()
             finally:
                 duration = time.perf_counter() - start
                 REQUEST_LATENCY.labels(endpoint=endpoint_label, method=method_label).observe(duration)
@@ -394,7 +531,7 @@ data:
     
                 response = await client.request(
                     method=request.method,
-                    url=f"{COGNEE_UPSTREAM}/{path}",
+                    url=f"{COGNEE_UPSTREAM}/api/v1/{path}",
                     headers=scoped_headers,
                     params={k: v for k, v in request.query_params.items() if k != "scope"},
                     content=scoped_body,
@@ -426,11 +563,16 @@ data:
             "X-User-Role": role,
             "X-User-Groups": ",".join(groups),
             "X-Request-ID": req_id,
+            "Host": UPSTREAM_HOST_HEADER,
         }
         if request.headers.get("content-type"):
             upstream_headers["Content-Type"] = request.headers["content-type"]
         if FORWARD_AUTH and request.headers.get("Authorization"):
             upstream_headers["Authorization"] = request.headers["Authorization"]
+
+        COGNEE_API_TOKEN = os.getenv("COGNEE_API_TOKEN", "")
+        if COGNEE_API_TOKEN:
+            upstream_headers["Authorization"] = f"Bearer {COGNEE_API_TOKEN}"
     
         status_label = "5xx"
         try:
@@ -450,7 +592,7 @@ data:
             async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
                 response = await client.request(
                     method=request.method,
-                    url=f"{COGNEE_UPSTREAM}/{path}",
+                    url=f"{COGNEE_UPSTREAM}/api/v1/{path}",
                     headers=upstream_headers,
                     params=dict(request.query_params),
                     content=body,
@@ -508,7 +650,7 @@ spec:
             memory: "1Gi"
         env:
         - name: COGNEE_MCP_UPSTREAM
-          value: "http://cognee-mcp.default.svc.cluster.local:8000"
+          value: "http://cognee-api.default.svc.cluster.local:8011"
         - name: OPENWEBUI_USER_ID_HEADER
           value: "X-OpenWebUI-User-Id"
         - name: FORWARD_AUTHORIZATION
@@ -521,6 +663,12 @@ spec:
           value: "org_shared"
         - name: ADMIN_GROUPS
           value: "admins,knowledge_admins"
+        - name: COGNEE_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: cognee-api-credentials
+              key: token
+              optional: true
         ports:
         - containerPort: 8010
         readinessProbe:

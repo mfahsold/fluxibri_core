@@ -40,6 +40,12 @@ spec:
         env:
         - name: COGNEE_API_URL
           value: "http://cognee-mcp:8000"
+        - name: COGNEE_RELATIONAL_DB_PATH
+          value: "/.cognee_data/cognee.db/cognee_db"
+        - name: OPENWEBUI_DB_PATH
+          value: "/app/openwebui-data/webui.db"
+        - name: LEGACY_ANONYMOUS_FALLBACK_DATASET
+          value: "user_anonymous"
         - name: DB_PROVIDER
           value: "sqlite"
         - name: DB_PATH
@@ -73,6 +79,9 @@ spec:
         - name: app-patch
           mountPath: /app/app.py
           subPath: app.py
+        - name: open-webui-data
+          mountPath: /app/openwebui-data
+          readOnly: true
       volumes:
       - name: cognee-data
         persistentVolumeClaim:
@@ -80,6 +89,9 @@ spec:
       - name: app-patch
         configMap:
           name: cognee-visualizer-patch
+      - name: open-webui-data
+        persistentVolumeClaim:
+          claimName: open-webui-data
 ---
 apiVersion: v1
 kind: Service

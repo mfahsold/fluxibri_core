@@ -15,6 +15,7 @@ import os
 import time
 import uuid
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 import httpx
 import jwt
@@ -25,6 +26,11 @@ from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, ge
 app = FastAPI(title="Cognee MCP User Proxy", version="1.0.0")
 
 COGNEE_UPSTREAM = os.getenv("COGNEE_MCP_UPSTREAM", "http://cognee-mcp:8000")
+_UPSTREAM_URL = urlparse(COGNEE_UPSTREAM)
+UPSTREAM_HOST_HEADER = os.getenv(
+    "COGNEE_UPSTREAM_HOST_HEADER",
+    f"localhost:{_UPSTREAM_URL.port or (443 if _UPSTREAM_URL.scheme == 'https' else 80)}",
+)
 USER_ID_HEADER = os.getenv("OPENWEBUI_USER_ID_HEADER", "X-OpenWebUI-User-Id")
 FORWARD_AUTH = os.getenv("FORWARD_AUTHORIZATION", "true").lower() == "true"
 JWT_SECRET = os.getenv("OPENWEBUI_JWT_SECRET", "")
@@ -162,6 +168,7 @@ async def sse_proxy(request: Request):
         "X-User-ID": user_id,
         "X-Request-ID": req_id,
         "Accept": request.headers.get("accept", "text/event-stream"),
+        "Host": UPSTREAM_HOST_HEADER,
     }
 
     if FORWARD_AUTH and request.headers.get("Authorization"):
@@ -192,12 +199,15 @@ async def sse_proxy(request: Request):
                         params=dict(request.query_params),
                     )
 
-                async with client.send(upstream_request, stream=True) as upstream_response:
+                upstream_response = await client.send(upstream_request, stream=True)
+                try:
                     status = upstream_response.status_code
                     status_label = "2xx" if 200 <= status < 300 else ("4xx" if 400 <= status < 500 else "5xx")
                     async for chunk in upstream_response.aiter_bytes():
                         if chunk:
                             yield chunk
+                finally:
+                    await upstream_response.aclose()
         finally:
             duration = time.perf_counter() - start
             REQUEST_LATENCY.labels(endpoint=endpoint_label, method=method_label).observe(duration)
@@ -380,6 +390,7 @@ async def passthrough(path: str, request: Request) -> Response:
     upstream_headers = {
         "X-User-ID": user_id,
         "X-Request-ID": req_id,
+        "Host": UPSTREAM_HOST_HEADER,
     }
     if request.headers.get("content-type"):
         upstream_headers["Content-Type"] = request.headers["content-type"]

@@ -18,6 +18,7 @@ resources:
   - configmap.yaml
   - networkpolicy.yaml
   - rbac.yaml
+  - open-webui-source-validator-cronjob.yaml
 
 configMapGenerator:
   # Keep hash suffix enabled so custom UX changes update the referenced

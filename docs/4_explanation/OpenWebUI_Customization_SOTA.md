@@ -39,7 +39,7 @@ The global custom payload now resolves user identity from Open WebUI session sta
 
 *   **Headers propagated:** `X-User-ID`, `X-User-Role`, `X-User-Groups`
 *   **Sources (fallback order):**
-  1. `/api/v1/users/me` (authoritative)
+  1. `/api/v1/auths/` (authoritative self-session endpoint in the current Open WebUI runtime)
   2. JWT token claims in `localStorage.token`
   3. Cached identity context (`fluxibri_identity_ctx_v1`)
 *   **Why this matters:** downstream components (for example `cognee-mcp-user-proxy`) can enforce role/group aware policy without brittle DOM hooks.

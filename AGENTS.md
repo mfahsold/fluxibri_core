@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Agent Guidelines (Harmonized Edition)"
 summary: "Single source of truth for AI agents - simplified, consolidated, SOTA 2026"
-updated: 2026-03-16
+updated: 2026-03-19
 version: "2.10.0"
 ---
 
@@ -118,14 +118,14 @@ Based on hands-on experimentation, these insights have been validated in product
 **Model Selection:**
 | Model | Tool-Calling | Notes |
 |-------|-------------|-------|
-| Qwen2.5-7B-Q4 | ✅ 0.753 F1 | Heavy tier fallback while SGLang rollout is in progress |
+| Qwen2.5-7B-Q4 | ✅ 0.753 F1 | Historical llama.cpp fallback; ingest is now pinned to vLLM `openai/cognify` |
 | Qwen3-30B-A3B | ❌ Broken | NOT recommended with llama.cpp |
 | Qwen2.5-0.5B | ❌ No | Eco tier only |
 
 **Recommended Path Forward:**
-1. Deploy vLLM or SGLang with Qwen3-8B for better tool-calling
-2. Keep llama.cpp for eco/perf tiers (non-tool-calling)
-3. Keep Qwen2.5-7B-Q4 GGUF only as interim fallback until SGLang is validated
+1. Keep ingest pinned to the validated vLLM `openai/cognify` route.
+2. Keep llama.cpp for eco/perf tiers where tool-calling is not required.
+3. Treat SGLang evaluation as optional future work, not an active ingest dependency.
 
 **Cognitive Discipline: Anti-Addition-Bias (Subtraction Neglect)**
 
@@ -239,7 +239,7 @@ Iteration Issue
 
 **Key Issues (2026-03):**
 - #3356: Eco tier RAM insufficient (Workaround: tiny-v1)
-- #3357: Cognee requires tool-calling (Workaround: heavy warm)
+- #3357: Cognee ingest tool-calling path pinned to vLLM (Closed 2026-03-19)
 - #3358: Need 32GB+ node for 3B+ models
 - #3361: End-user UX documentation
 
@@ -609,13 +609,13 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Rollout Completion**: Dynamic storage hardening is now present on all 7 nodes (workers + control-plane `raspillm8850`).
 - **Status (2026-03-15)**: ✅ **RESOLVED** — Disk pressure resolved; all nodes `Ready`, `DiskPressure=False`.
 
-### 11. Ingest Pipeline: Cognify Tool-Call Schema Incompatibility (Ongoing)
-- **Status**: 🟡 **KNOWN BEHAVIOR — mitigation in place**
-- **Symptom**: `cognee_cognify_inflight` stalls for 300–600s under model fallback pressure (`heavy → perf/eco`). Error: `Instructor does not support multiple tool calls, use List[Model] instead`.
-- **Root Cause**: Small local models (`perf`, `eco` tiers) respond with plain text instead of `tool_calls` JSON — breaks Cognee/Instructor contract.
-- **Mitigation**: `LLM_INSTRUCTOR_MODE=""` (auto-detect) + dedicated failure codes `instructor_tool_call_incompatible` / `llm_router_no_available_deployment` in watcher.
-- **Pending resolution**: Pin Cognee ingest path to `heavy` tier only; disable fallback to non-tool-call-capable tiers for ingest.
-- **Operational guidance**: See `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` → "Current Operational Status".
+### 11. Ingest Pipeline: Cognify Tool-Call Schema Incompatibility (Resolved 2026-03-19)
+- **Status**: ✅ **RESOLVED**
+- **Symptom**: Historical ingests could stall or fail in `cognee_cognify_inflight` with `Instructor does not support multiple tool calls, use List[Model] instead`.
+- **Root Cause**: Non-tool-call-capable fallback paths (`perf`/`eco`) could emit plain text instead of structured `tool_calls` JSON.
+- **Resolution**: Ingest is pinned to the `openai/cognify` vLLM route, secondary fallback is disabled, and the watcher exits deterministically when graph enrichment cannot complete.
+- **Validation**: Fresh canaries on 2026-03-19 closed the former tool-calling blocker and did not reproduce the old hard-fail path.
+- **Operational guidance**: See `docs/2_how-to/deploy/Ingest_Pipeline_Monitoring.md` for the current blocker ledger and residual runtime limits.
 
 ### 12. Ingest Pipeline Scale-to-Zero Autoscale (Resolved 2026-03-15)
 - **Status**: ✅ **RESOLVED**
@@ -631,45 +631,23 @@ pxltshirt       → Customer deployment (pxltshirt namespace)
 - **Structural Solution Needed**: Add 32GB+ RAM node OR use aggressive Q2/Q3 quantization
 - **GitHub Issue**: #3356
 
-### 14. Cognee Ingest Requires Tool-Calling (Ongoing)
-### 14. Cognee Ingest Requires Tool-Calling (Ongoing)
-- **Status**: 🔴 **ONGOING — SGLang blocked, pivot to vLLM ROCm**
-- **Symptom**: Cognify fails with "Instructor does not support multiple tool calls"
-- **Root Cause**: llama.cpp does NOT produce structured `tool_calls` JSON (Instructor library requirement)
-- **Testing (2026-03-16)**: Even Qwen2.5-7B-Q4 on heavy tier (warm) fails with same error. Confirmed architectural, not cold-start.
-- **Current Workaround**: minReplicaCount=1 for heavy tier; cognify still fails regardless.
-- **SGLang Blocker (confirmed 2026-03-16)**: All `lmsysorg/sglang` ROCm images target MI300X/MI350X (gfx942/gfx950). Cluster GPU is RX 7900 XTX (gfx1100, RDNA3). Tag `v0.4.1-rocm` does not exist. No gfx1100-compatible prebuilt SGLang image found (500 tags scanned). `sglang-server` scaled to replicas: 0.
-- **Pivot**: vLLM ROCm `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` (generic ROCm 7.0 build, includes gfx1100 AMDGPU targets). Needs GPU detection test on fluxibriserver.
-- **Structural Solution**:
-  1. Test `rocm/vllm:rocm7.0.0_vllm_0.11.2_20251210` on fluxibriserver (GPU detection)
-  2. Mirror to local registry → create `vllm-server.yaml` manifest
-  3. Route cognify path to vLLM-only runtime (no perf/eco fallback)
-  4. Keep external API (Anthropic/OpenAI) as emergency fallback only
-- **Decision doc**: `docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md`
-- **GitHub Issue**: #3357
-
----
-
-## Structural vs Workaround Analysis (2026-03-16)
+## Structural vs Workaround Analysis (2026-03-19)
 
 | Blocker | Workaround | Structural Solution | Status |
 |---------|------------|---------------------|--------|
 | Eco RAM | tiny-v1 (0.5B) | Add 32GB node | ✅ Working |
-| Tool-Calling (#3357) | minReplicaCount=1 | SGLang blocked (gfx1100 ≠ mi30x/mi35x); pivot to vLLM ROCm rocm7.0 | 🟡 In progress |
+| Tool-Calling (#3357) | Pin ingest to `openai/cognify` | vLLM route validated; fallback disabled for ingest path | ✅ Closed |
 | Qwen3 bugs | Use Qwen2.5 | Avoid Qwen3 with llama.cpp | ✅ Known |
 | HF URLs | Manual updates | Local model registry | 📋 Pending |
 
-### Key Finding (2026-03-16)
+### Key Finding (2026-03-19)
 
-**llama.cpp does NOT support tool-calling reliably.** Even Qwen2.5-7B-Q4 fails with:
+**llama.cpp does NOT support tool-calling reliably for Cognify ingest.** Historical failures included:
 ```
 Instructor does not support multiple tool calls, use List[Model] instead
 ```
 
-This is a fundamental limitation of llama.cpp's autoparser. The only solutions are:
-1. Deploy vLLM or SGLang (proper tool-calling)
-2. Use external APIs (Anthropic/OpenAI) for cognify
-3. Accept degraded mode (embedding-only, no graph)
+This limitation is now operationally avoided by pinning ingest to the vLLM-backed `openai/cognify` route. `llama.cpp` remains appropriate for eco/perf chat paths, but not for Cognify ingest.
 
 ### Tool-Calling Research (2026-03-16)
 
@@ -684,11 +662,10 @@ This is a fundamental limitation of llama.cpp's autoparser. The only solutions a
 - Tool-calling fails with "Instructor does not support multiple tool calls"
 - Solution: Use vLLM or SGLang instead of llama.cpp
 
-**Recommended Path Forward:**
-1. Complete SGLang local-registry image path and validate tool-calling with Qwen3-8B
-2. Route ingest `cognify` to SGLang-only path in LiteLLM (disable perf/eco fallback)
-3. Keep llama.cpp for eco/perf tiers (non-tool-calling)
-4. Current state: Qwen2.5-7B-Q4 GGUF remains active heavy fallback until SGLang passes acceptance tests
+**Current Direction:**
+1. Keep ingest pinned to the validated vLLM route.
+2. Keep llama.cpp for eco/perf tiers where tool-calling is not required.
+3. Treat SGLang as optional future exploration, not an active blocker for ingest.
 
 **Goal**: Move from reactive workarounds to proactive architecture.
 ---

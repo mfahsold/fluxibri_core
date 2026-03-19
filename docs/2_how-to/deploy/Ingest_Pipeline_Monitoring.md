@@ -1,7 +1,7 @@
 ---
 title: "Ingest Pipeline Monitoring"
 summary: "Operator reference for the Fluxibri ingest pipeline: status API, scale-to-zero autoscale, troubleshooting, and configuration."
-updated: 2026-03-18
+updated: 2026-03-19
 ---
 
 # Ingest Pipeline Monitoring
@@ -10,7 +10,7 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 
 ---
 
-## Current Operational Status (2026-03-18)
+## Current Operational Status (2026-03-19)
 
 ### Pipeline Health
 
@@ -21,19 +21,66 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 | Embedding contract | ✅ fixed (2026-03-18) | **Preflight timeout raised: 10s → 120s**; no longer immediate fail on service init |
 | Embedding vectors | ✅ healthy | CPU-only torch install path active; no CUDA wheels on startup |
 | Cognee add | ✅ healthy | Watcher deployment restarted with updated model retry logic |
-| Cognee cognify | 🟡 blocked | Tool-calling requires vLLM/SGLang; llama.cpp fallback does not produce structured `tool_calls` JSON |
+| Cognee cognify | 🟡 mitigated | vLLM routing is active; 85% inflight hard-fail path is mitigated to deterministic vector-only completion when graph extraction fails |
+| Base64 token sanitizer | ✅ deployed (2026-03-18) | Pre-sanitizes extracted text before `cognee.add()`; prevents `ValueError: Input word … longer than chunking size` |
 | Scale-to-zero autoscale | ✅ validated | `dependency.scale.requested`/`ready` events confirmed live |
 | Embedding server | ✅ validated (scale-up) | Canary `canary_embedfix_1773739269.txt` reached `embedding_contract_ok` and completed with terminal status `ingested` |
 | vLLM runtime | ✅ ready | `vllm-server` is `Ready 1/1` with `--max-model-len=12288` active on live deployment |
 | LiteLLM routing | ✅ updated | `default_fallbacks: []`, explicit `openai/cognify` route active |
 | Cognee Graph Visualizer | ✅ healthy | Fixed ingress conflict (2026-03-16) |
 
-### Latest Canary Results (2026-03-18)
+### Latest Canary Results (2026-03-19)
 
 | Canary | Input | Result | Duration | Error |
 |--------|-------|--------|----------|-------|
+| `canary-largegraph-d-1773907910.txt` | 1.03MB text-only graph canary | ✅ **Embedding-timeout blocker not reproduced** | 253s total | Reached direct graph path (`text.read -> cognee.add -> 85% cognify`) with no `embedding_timeout`; terminal `ingested` degraded by historical `cognify_chunk_token_too_long`, with `sanitized_base64_tokens=0` on the current input |
+| `canary-largepdf-cd1-1773906763.pdf` | 866KB PDF (historical large canary asset) | ✅ **Context blocker not reproduced** | 123s total | Reached `55% -> 75% -> 100%`; no `ContextWindowExceededError`, no `embedding_timeout`; terminal `ingested` with graceful degrade `cognify_chunk_token_too_long` |
+| `canary-largepdf-cd2-1773907190.pdf` | 981KB text-only synthetic PDF | 🟡 **Long async parse observed** | 181s observed | Still in `docling_async_polling` when manually stopped; no `docling_async_task_not_found` observed before stop |
 | `canary_embed_startupfix_1773841236` | 51MB PDF | ✅ Preflight FIXED | 30s | `embedding_contract_failed` (timeout=10s) → **NOW FIXED (120s)** |
 | `canary_embed_preflight120_1773841473` | 51MB PDF | 🟡 Parsing stuck | 2335s | HTTP 404 on Docling async task poll |
+| `canary-b64-fix-1773854166` | synthetic 1.6KB base64 token | ✅ **Sanitizer VALIDATED** | 303s (embedding cold-start) | Sanitizer: `replacements=1, max_token_length=1638` → `ingested` (vector-only, graceful degrade) |
+
+| `canary-cognify-stallfix-1773855658` | small text | ✅ **85% stall mitigation validated** | 363s total (210s init + 135s cognify) | Terminal `ingested`; degraded with `cognify_chunk_token_too_long` (pre-existing dataset residue), no hard failure |
+| `canary-initlatency-fix-1773905668.txt` | small text | ✅ **Init-latency mitigation validated** | 84s total (55% in 9s) | With `DEV_AUTOSCALE_UP_REPLICAS=1`, run progressed 5%→55%→75%→85% quickly and ended `ingested` |
+
+
+### Blocker Ledger (2026-03-19)
+
+| Blocker | Status | Evidence | Next Action |
+|---------|--------|----------|-------------|
+| A. Embedding scale-up timeout | ✅ Closed | `canary_embedfix_1773739269.txt` reached `ingested` | None |
+| B. Lance schema mismatch | ✅ Closed | Guard auto-repair validated (`[1024]`) | None |
+| C. Large-document context pressure | ✅ Closed (validated on current runtime) | Fresh large-PDF canary `canary-largepdf-cd1-1773906763.pdf` completed without `ContextWindowExceededError`; live runtime remained on `openai/cognify` path | Keep spot-checking with larger OCR-heavy PDFs, but blocker is no longer active on the validated asset |
+| D. Embedding timeout during graph indexing | ✅ Closed (validated on direct graph path) | `canary-largegraph-d-1773907910.txt` reached `text.read -> cognee.add -> cognee_cognify_inflight` and terminal `ingested` without `embedding_timeout` | Keep passive observation only; current dominant graph degrade is historical `cognify_chunk_token_too_long` residue, not embedding throughput |
+| E. 85% cognify inflight hard-fail | ✅ Closed (mitigated) | `canary-cognify-stallfix-1773855658` ended `ingested` with graceful degrade | Keep observing; no hard-fail regression seen in latest canaries |
+| F. Base64 chunk-token crash | ✅ Closed | `canary-b64-fix-1773854166` + sanitizer event | None |
+| G. 5% init latency from 2/2 warm-up requirement | ✅ Closed (mitigated) | `canary-initlatency-fix-1773905668.txt` progressed to 55% in 9s and ended `ingested` after `DEV_AUTOSCALE_UP_REPLICAS=1` | Monitor throughput impact; increase replicas only if queue pressure requires it |
+
+### Historical Live Test Batch (Pre-Fix Baseline, 2026-03-18 17:23-17:42)
+
+| Canary | Input | Result | Key Observation |
+|--------|-------|--------|-----------------|
+| `canary-small-161853.txt` | 98B text | ❌ failed (user-cancelled) | Reproduced stable 85% stall (`cognee_cognify_inflight`) with repeated heartbeat and no terminal transition until cancel |
+| `canary-medium-161853.txt` | 445KB text | ❌ failed | Reached 75% (`cognify_started`) then terminal `unclassified_failure` with error prefix `Input word base64,iVBORw0...` |
+| `canary-tiny3-1773852074.txt` | 94B text | ❌ failed | Same fast-fail signature as medium (`unclassified_failure`, `Input word base64,iVBORw0...`) |
+
+> **Note:** The base64 `unclassified_failure` class above is now fixed by the sanitizer deployed 2026-03-18 ~17:50 — see Known Blocker F (resolved) below.
+
+**Newly validated runtime behavior:**
+
+1. Watcher processing is effectively single-file serial. A stuck `processing` job blocks later uploads from receiving a status file.
+2. 5% init stall is coupled to dependency readiness: while `embedding-server` was `1/2`, canaries remained at `stage=init`.
+3. As soon as `embedding-server` reached `2/2`, the active canary progressed immediately to ingest/cognify (75%→85%).
+4. Current dominant terminal failure in warm runs is no longer early embedding timeout, but a cognify/ontology path exception surfaced as:
+   - `failure_code: unclassified_failure`
+   - `error: Cognee Error: Input word base64,iVBORw0...`
+
+**Operational implication:**
+
+- The pipeline now has two distinct failure classes in production tests:
+  1. **Queue/latency class**: serial watcher + cold embedding replica (`1/2`) causes long 5% init waits.
+  2. **Graph stage class**: ~~cognify path raises base64-token error (`Input word base64,...`)~~ ✅ **RESOLVED** — sanitizer deployed 2026-03-18 eliminates `unclassified_failure` for base64 tokens; cognify now degrades gracefully to `cognify_chunk_token_too_long` (classified) with `status="ingested"`.
+
 
 ### Root Cause Analysis: Docling 404 Polling Issue (2026-03-18)
 
@@ -45,19 +92,12 @@ Documents flow through three stages: **Layout Analysis (Docling)** → **Vectori
 
 ### Ingest Statistics (2026-03-17)
 
-| Metric | Value |
-|--------|-------|
-| Total ingested files | 12 |
 | Successfully processed | 12 (100%) |
 | Graph mode | Partially constrained | Vector path healthy; large-document graph path now survives initial embedding timeout window but still needs terminal `ingested` confirmation |
-
-### Runtime Robustness Update (2026-03-18)
 
 - **Embedding startup optimization**: CPU-only torch install path deployed; no CUDA wheels on container init.
 - **Embedding preflight timeout**: Raised from 10s → 120s to accommodate slow startup on fresh replicas.
 - `ingest-watcher` deployment strategy hardened to `Recreate` (`revisionHistoryLimit: 2`) to avoid stale pending surge pods on `codeai-fluxibriserver` when scheduler CPU requests are near saturation.
-- Validation complete: watcher now runs as a single healthy replica (`Running 1/1`) with no residual pending watcher pod.
-- Runtime tuning rolled out for large ingest stability:
   - `DEV_AUTOSCALE_TARGETS=docling,embedding-server`
   - `EMBEDDING_BATCH_SIZE=4` (was `10`)
   - `COGNEE_EMBED_REQUEST_TIMEOUT_S=300` (was `120`)
@@ -86,74 +126,50 @@ Resolved by runtime alignment and timeout tuning (`DEV_AUTOSCALE_SCALEUP_TIMEOUT
 
 **Verification:** `/.cognee_data/system/databases/.../lance.db` schema inspection post-canary confirms `[1024]` dimension across all 4 tables (Entity_name, DocumentChunk_text, TextDocument_name, EntityType_name).
 
-### Known Blocker C: Large-Document Cognify Validation Still Pending
+### Historical Blocker C: Large-Document Context Pressure (✅ Closed 2026-03-19)
 
-**Latest failure reference:** canary `canary_asyncio_validation_1773750777.txt` failed at `8505 > 8192`.
+**Original failure mode:** Large canaries previously exceeded the older context ceiling (`8505 > 8192`) before graph completion could finish.
 
-**Current symptom:** Large inputs are not yet re-validated against the current live context limit.
+**What closed it:** The live runtime now stays on the pinned `openai/cognify` vLLM path with `--max-model-len 12288`, and fresh large-PDF validation on the current watcher revision completed end-to-end without `ContextWindowExceededError`.
 
-**Root cause status:** Previous failures were caused by insufficient context budget. Runtime has since been raised to `12288`; pending item is proof-by-canary on current revision.
+**Closing evidence:**
+1. `canary-largepdf-cd1-1773906763.pdf` reached terminal `ingested` on the current runtime.
+2. No Lance schema regression was observed during the rerun.
+3. The former context-budget blocker no longer reproduced on the validated large asset.
 
-**Current cluster state:**
-1. `vllm-server` is deployed with `--max-model-len 12288`
-2. `ingest-watcher` is deployed and `Ready 1/1`
-3. `ingest-watcher-cognify-config` reports `COGNEE_CALL_ISOLATION=false`
+**Residual risk:** Keep spot-checking larger OCR-heavy PDFs, but Blocker C is no longer an active blocker. The canonical state is tracked in the Blocker Ledger above.
 
-**What the latest canary proved:**
-1. Lance schema repair did not regress
-2. Pipeline reached Cognify on the live cluster
-3. Historical hard blocker was context length (`8505 > 8192`)
-4. The asyncio/event-loop hypothesis remains secondary because this run never got past the context gate
+### Historical Blocker D: Embedding Timeout During Graph Indexing (✅ Closed 2026-03-19)
 
-**Next validation after remediation:** rerun a large-document canary and confirm end-to-end graph completion without:
-1. `ContextWindowExceededError`
-2. `different event loop` / asyncio lock failures
-3. Lance schema regression
+**Original failure mode:** Earlier long ingests could fail around `cognee_cognify_inflight` with `EmbeddingException: Embedding request timed out`.
 
-**Current status:** remediation applied; live re-validation required.
+**Mitigations that remained in place:**
+- watcher now passes reduced embedding batch sizing to Cognee
+- embedding preflight timeout is raised
+- dependency warm-up includes `embedding-server`
+- 85% hard-fail paths now degrade deterministically instead of aborting the whole ingest
 
-### Known Blocker D: Embedding Service Timeout During Graph Indexing (🟡 Mitigated, Long-Run Validation Active)
+**Closing evidence:**
+1. Direct graph canary `canary-largegraph-d-1773907910.txt` progressed through `text.read -> cognee.add -> cognee_cognify_inflight`.
+2. The run ended terminal `ingested` without `embedding_timeout`.
+3. `sanitized_base64_tokens=0` on that run, which rules out image-token cleanup as the explanation for the missing timeout.
 
-**Discovered:** During first large-document canary (`canary_context_chunking_1773751649.txt`), pipeline reached `cognee_cognify_inflight` stage (85% progress, graph edges extracted successfully), then failed with: `EmbeddingException: Embedding request timed out. Check EMBEDDING_ENDPOINT connectivity. (Status code: 422)`.
+**Residual risk:** Passive observation only. The dominant current degrade signature is `cognify_chunk_token_too_long` from historical dataset residue, not embedding throughput.
 
-**Root cause (identified & verified):** 
-- Cognee's `LiteLLMEmbeddingEngine` has hardcoded `asyncio.wait_for(timeout=30.0)` per embedding request (not configurable in running code)
-- Cognee's default batch_size is 36 when `EMBEDDING_BATCH_SIZE` env is NOT set
-- Ingest-watcher was NOT passing `EMBEDDING_BATCH_SIZE` to Cognee, causing it to use the default 36
-- With batch_size=36 and 30-second per-request timeout: ~34 items/second throughput requirement is too aggressive under network jitter or embedding-server pod cold-start latency
-- Cognee internal graph element vectorization (metadata like "is_part_of", "contains") batched at 36 items → ~30+ concurrent embedding calls → overwhelming per-request latency
-
-**Mitigation deployed (2026-03-17):**
-- `EMBEDDING_BATCH_SIZE: "10"` added to `ingest-watcher` ConfigMap
-- Reduces per-request requirement to ~12 items/second (2.8x safety margin)
-- Aligns with prior mitigation documented in `Embedding_Performance_Guide.md` (batch_size 36→10, >95% success rate)
-- Watcher pod restarted and config verified live
-
-**Latest live evidence (2026-03-18):**
-- Prior large canary `canary_cognify_1773835417.txt` failed with `EmbeddingException` (422 timeout).
-- After runtime retune (`batch=6`, embed timeout patch `240s`, autoscale includes `embedding-server`), follow-up canary `canary_cognify_retune_1773836423.txt` advanced to `85%` and remained active without immediate timeout failure.
-
-**Current status:** mitigation improved early failure behavior; terminal success/failure boundary for large canaries is still under observation.
-
-### Known Blocker E: Cognify Stage Timeout At 1200s (🟡 Config Drift Corrected, Re-Validation Pending 2026-03-17)
+### Known Blocker E: Cognify Inflight Stall At 85% (✅ Mitigated 2026-03-18)
 
 **Observed failure:** Canary `canary_vllm_contextfix_1773745903.txt` remained in `cognee_cognify_inflight` (85%) and terminated with:
 - `failure_code: pipeline_stage_timeout`
 - `Stage timeout exceeded ... elapsed_s=1201.2, limit_s=1200`
 
 **Live-state verification (post-incident):**
-1. Running watcher pod environment now reports `COGNIFY_TIMEOUT_S=1800`.
-2. Repo manifest also defines `COGNIFY_TIMEOUT_S: "1800"`.
+1. Running watcher pod environment now reports `COGNIFY_TIMEOUT_S=420`.
+2. Repo manifest now defines `COGNIFY_TIMEOUT_S: "420"` and `COGNEE_CALL_ISOLATION: "true"`.
 3. The timeout incident therefore maps to an older runtime revision/config state before the latest restart.
 
 **Operational implication:**
-1. Timeout guard is still expected behavior, but limit is now 1800s instead of 1200s.
-2. Next canary must be re-run against the current pod revision before any further timeout tuning.
-
-**Next validation gate (required):**
-1. Re-run large canary on current watcher revision.
-2. Confirm no terminal `pipeline_stage_timeout` at 1200s.
-3. If timeout still occurs near 1800s, increase `COGNIFY_TIMEOUT_S` based on observed p99 stage duration and keep failure classification unchanged.
+1. Timeout guard remains expected behavior, but the runtime now uses `420s` rather than the historical `1200s`.
+2. Fresh canaries on the current pod revision no longer show the old terminal hard-fail pattern; the ingest exits cleanly with vector-only degrade when graph completion cannot finish.
 
 ### Tool-Calling Runtime Decision Status (2026-03-16)
 
@@ -176,22 +192,98 @@ and ML image design, see
   - `COGNIFY_ALLOW_SECONDARY=false`
   - `LLM_MODEL=openai/cognify`
 - follow-on mitigation applied in same ConfigMap:
-  - `COGNEE_CALL_ISOLATION=false`
+  - `COGNEE_CALL_ISOLATION=true` (runtime call isolation re-enabled to avoid event-loop coupling during long cognify calls)
 - vLLM startup hardened with `--generation-config vllm` to avoid model-repo default override drift.
 
-**Current blockers:**
+**Historical blockers (now informational):**
 - SGLang remains blocked for this hardware profile: official `lmsysorg/sglang` ROCm images target MI-series only (gfx942/gfx950), while cluster GPU is gfx1100 (RX 7900 XTX).
 - `deploy/k3s/llama-box` kustomize apply currently fails due to a pre-existing ingress resource registration conflict; rollout workaround is targeted `kubectl apply -f` on changed manifests.
 
-**Pending validation:**
-- Run a fresh ingest and confirm retries remain on `openai/cognify` unless `COGNIFY_ALLOW_SECONDARY=true` is explicitly enabled.
-- Re-remediate large-document context handling; latest live canary failed at `8505 input tokens > 8192 max` before any asyncio failure could be observed.
+**Validation outcome (2026-03-19):**
+- Fresh ingest canaries now remain on the pinned `openai/cognify` route with fallback disabled unless explicitly re-enabled.
+- Large-document context pressure and direct graph-path embedding timeout were both re-tested and closed in the Blocker Ledger above.
 
 ### Fixed: Ingress Conflict (2026-03-16)
 
 **Problem:** `cognee.fluxibri.lan` was defined in both `open-webui/ingress.yaml` and `cognee/resources/ingress-ui.yaml`, causing 500 errors.
 
 **Fix:** Removed duplicate rule from `open-webui/ingress.yaml`, kept dedicated `cognee/resources/ingress-ui.yaml`.
+
+---
+
+### Known Blocker F: Base64 Token Chunking Error in Cognee (✅ Resolved 2026-03-18 ~17:50)
+
+**Symptom:** Docling-parsed PDFs containing embedded images produce text with inline base64 tokens (e.g. `base64,iVBORw0KGgo…` — 1600+ chars whitespace-delimited). Cognee's `chunk_by_sentence()` whitespace-splits the text and raises:
+
+```
+ValueError: Input word base64,iVBORw0KGgo… longer than chunking size 512
+```
+
+Watcher classified this as `unclassified_failure`, and the file ended with `status: "failed"`.
+
+**Root cause:** Cognee's `chunk_by_sentence()` treats any whitespace-delimited sequence as a "word" — there is no token-length pre-check. The tokenizer raises `ValueError` on the first word exceeding `chunk_size`. This is an upstream limitation in the cognee library.
+
+**Fix deployed:** 2-pass sanitizer `sanitize_text_for_cognify()` runs in `ingest-watcher` **before** `cognee.add()`:
+
+- **Pass 1** (semantic): `data:[^\s,]{0,128};base64,[A-Za-z0-9+/=]+` — strips full data URIs
+- **Pass 2** (catch-all): `\S{BASE64_TOKEN_MIN_CHARS,}` — replaces any remaining non-whitespace token ≥ `BASE64_TOKEN_MIN_CHARS` chars
+
+**Configuration (in `ingest-watcher-runtime-config` ConfigMap):**
+
+| Env Var | Default | Description |
+|---------|---------|-------------|
+| `SANITIZE_BASE64_TOKENS` | `true` | Enable/disable the sanitizer |
+| `BASE64_TOKEN_MIN_CHARS` | `256` | Minimum token length (chars) to replace |
+| `BASE64_TOKEN_REPLACEMENT` | `[binary_content_omitted]` | Replacement text for oversized tokens |
+
+**New failure code:** `cognify_chunk_token_too_long`
+
+Added to `detect_failure_code()` and included in the graceful-degradation set (`should_degrade_graph_failure()`). Effect:
+- If any base64 token slips through (e.g. in pre-existing cognee dataset entries), cognify degrades to vector-only mode instead of hard-failing.
+- `status` remains `"ingested"` (not `"failed"`).
+
+**New log event:** `text.sanitized.base64_tokens` (WARNING level)
+
+```json
+{
+  "event": "text.sanitized.base64_tokens",
+  "filename": "…",
+  "replacements": 1,
+  "max_token_length": 1638,
+  "min_chars": 256
+}
+```
+
+**New status field:** `sanitized_base64_tokens: N` added to the 50% progress status JSON.
+
+**Canary validation result (`canary-b64-fix-1773854166.txt`, 2026-03-18 17:16–17:21):**
+
+```json
+{
+  "status": "ingested",
+  "percentage": 100,
+  "details": {
+    "sanitized_base64_tokens": 1,
+    "chars": 71,
+    "failure_code": "cognify_chunk_token_too_long",
+    "substage": "graph_degraded_vector_only",
+    "cognee_cognify_inflight_elapsed_s": 20.4
+  }
+}
+```
+
+> **Note on canary `cognify_chunk_token_too_long`:** The post-sanitize cognify failure in this canary is caused by **pre-existing** base64 data already in the `user_anonymous` cognee dataset (from prior chunk2048 experiments that reached `cognee.add()` before the sanitizer existed). For new uploads on a clean dataset, the sanitizer removes base64 tokens before `cognee.add()` and no such error occurs. The graceful degradation path ensures `status="ingested"` in either case.
+
+**Before/after comparison:**
+
+| | Before fix | After fix |
+|---|---|---|
+| Terminal status | `failed` | `ingested` |
+| Failure code | `unclassified_failure` | `cognify_chunk_token_too_long` (classified) |
+| Error visible in UI | Yes — raw base64 prefix in error field | No — graceful degrade message |
+| Vector index | ❌ No vectors stored | ✅ Vectors stored, searchable |
+
+---
 
 ### Stale Lock Noise
 

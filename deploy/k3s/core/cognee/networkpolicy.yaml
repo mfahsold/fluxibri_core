@@ -138,6 +138,13 @@ spec:
         - protocol: TCP
           port: 8000
     - to:
+        - podSelector:
+            matchLabels:
+              app: ingest-status-api
+      ports:
+        - protocol: TCP
+          port: 8090
+    - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: llama-box-system
@@ -159,11 +166,15 @@ spec:
     - Egress
   ingress:
     # Intentionally restrict to ingress-controller traffic.
-    # Browser requests hit /api/ingest via Traefik, not direct pod-to-service calls.
+    # Browser requests hit /api/ingest via Traefik, and ingest-watcher resolves
+    # Open WebUI file ownership through this API for user-scoped dataset routing.
     - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
+        - podSelector:
+            matchLabels:
+              app: ingest-watcher
       ports:
         - protocol: TCP
           port: 8090

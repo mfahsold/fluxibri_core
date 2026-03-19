@@ -1,6 +1,6 @@
 /**
  * Fluxibri Open WebUI Custom UX Payload
- * Version: v1.8.0 (Tool-Calling Fix & Identity Error Handling)
+ * Version: v1.8.2 (user-scoped knowledge dashboard)
  * Features:
  *   - Welcome modal + interactive tour (first-time users)
  *   - Document processing toast notifications (file upload feedback)
@@ -17,7 +17,7 @@
         clearLoops++;
         if (clearLoops > 20) clearInterval(clearWarningIntervalId);
     }, 100);
-    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.8.0...');
+    console.log('[Fluxibri] Console cleared. Loading Custom UX v1.8.2...');
 
     const TOUR_KEY = 'fluxibri_tour_v2'; // Bump version for changes
 
@@ -157,12 +157,18 @@
     let isFirstPoll = true;
     let lastFailedCount = 0;
     let identityErrorCount = 0;
+    let currentUserId = null;
+
+    const brainGraphUrl = () => {
+        const host = window.location.hostname || 'localhost';
+        const userId = currentUserId ? encodeURIComponent(String(currentUserId)) : 'anonymous';
+        return `http://${host}:8002/graphs/${userId}`;
+    };
 
     // Poll identity API for error handling
     const pollIdentity = async () => {
         try {
-            const host = window.location.hostname || 'localhost';
-            const res = await fetch(`/api/v1/users/me`, {
+            const res = await fetch(`/api/v1/auths/`, {
                 credentials: 'include'
             });
             if (!res.ok && res.status === 400) {
@@ -171,6 +177,15 @@
                     FluxibriLogger.warn('Identity API returned 400 - possible session issue');
                 }
                 return false;
+            }
+            const payload = await res.json().catch(() => null);
+            const data = payload?.data || payload || {};
+            if (data && (data.id || data.user_id)) {
+                currentUserId = String(data.id || data.user_id);
+                const liveBrainLink = document.querySelector('#fluxibri-sidebar-brain a');
+                if (liveBrainLink) {
+                    liveBrainLink.href = brainGraphUrl();
+                }
             }
             identityErrorCount = 0;
             return true;
@@ -377,9 +392,7 @@
             }, 100);
         });
         document.getElementById('fluxibri-view-graph').addEventListener('click', () => {
-             const host = window.location.hostname || 'localhost';
-             // Navigation to actual graph view, not just root
-             window.open(`http://${host}:8002/graphs/anonymous`, '_blank');
+             window.open(brainGraphUrl(), '_blank');
         });
     };
 
@@ -562,9 +575,8 @@
                 brainLink.id = 'fluxibri-sidebar-brain';
                 brainLink.className = 'fluxibri-sidebar-item'; 
                 
-                const host = window.location.hostname || 'localhost';
                 brainLink.innerHTML = `
-                    <a href="http://${host}:8002/graphs/anonymous" target="_blank" class="flex gap-3 px-3 py-2 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition shadow-sm" style="margin: 4px 12px; border: 1px solid rgba(59,130,246,0.3); background: rgba(59,130,246,0.08); text-decoration: none !important;">
+                    <a href="${brainGraphUrl()}" target="_blank" class="flex gap-3 px-3 py-2 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition shadow-sm" style="margin: 4px 12px; border: 1px solid rgba(59,130,246,0.3); background: rgba(59,130,246,0.08); text-decoration: none !important;">
                         <span class="flex-shrink-0 text-lg">🧠</span>
                         <span class="flex-grow truncate font-semibold" style="font-size: 13px;">The Brain (Graph)</span>
                     </a>

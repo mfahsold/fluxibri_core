@@ -1,367 +1,233 @@
 ---
-title: "MCP vs Embedded RAG: Architecture Decision"
-summary: "Analysis of two knowledge storage approaches and recommendation for Fluxibri"
-updated: 2026-03-05
+title: "Open WebUI Knowledge vs Cognee GraphRAG"
+summary: "Current Fluxibri decision record for built-in Open WebUI knowledge, Cognee, and the chat retrieval path"
+updated: 2026-03-19
 ---
 
-# MCP vs Embedded RAG: Architecture Decision
+# Open WebUI Knowledge vs Cognee GraphRAG
 
-> **Current State (März 2026):** Fluxibri has TWO competing knowledge systems. This document analyzes which approach is best and proposes a unified strategy.
+This document replaces the older "embedded RAG vs MCP Open Brain" framing.
 
----
+Fluxibri no longer has two directly competing knowledge backends. We now have two different knowledge surfaces with different jobs:
 
-## Current Architecture (Status Quo - PROBLEMATIC)
+- Open WebUI's built-in Workspace Knowledge and RAG features
+- Fluxibri's Docling -> Cognee ingest and memory plane
 
-### System 1: OpenWebUI Embedded RAG (pgvector)
+The real architecture question is therefore not "which one exists", but "which one should be the system of record for uploaded user knowledge".
 
-```
-User Upload → OpenWebUI File Input
-    ↓
-ingest-watcher → Chunk text (200 char)
-    ↓
-LiteLLM /embeddings → Qwen 0.5B vectors
-    ↓
-PostgreSQL pgvector → Storage & Vector Search
-    ↓
-OpenWebUI RAG Tool → Context retrieval in chats
-```
+## Decision Summary
 
-**Characteristics:**
-- ✅ **Fast:** Local pgvector, no network overhead
-- ✅ **Simple:** Integrated into OpenWebUI, no external tools
-- ❌ **Limited:** Only accessible within OpenWebUI chats
-- ❌ **Isolated:** Knowledge trapped in OpenWebUI database
-- ❌ **Single-user:** No org-level knowledge sharing
+Fluxibri keeps **Cognee as the canonical knowledge system** for uploaded documents, cross-session memory, and operator-visible ingest state.
 
-### System 2: MCP Open Brain (PostgreSQL + pgvector)
+Open WebUI's built-in Knowledge remains useful, but as a **complementary app-local RAG surface**, not as the primary system of record for Fluxibri uploads.
 
-```
-Any MCP Client → mcp-open-brain via SSE/stdio
-    ↓
-remember(content) → Store memory
-    ↓
-recall(query) → Vector search
-    ↓
-PostgreSQL pgvector → Persistent storage
-    ↓
-Used by: LiteLLM + MCP Clients (Claude, GitHub Copilot, etc.)
-```
+In practice:
 
-**Characteristics:**
-- ✅ **Universal:** Accessible to ALL MCP clients (not just OpenWebUI)
-- ✅ **Persistent:** Eternal Memory across sessions
-- ✅ **Org-aware:** Multi-user knowledge sharing (RLS)
-- ✅ **Standardized:** MCP protocol (Anthropic standard)
-- ❌ **Slower:** Network call required (8080 SSE)
-- ❌ **Not integrated:** OpenWebUI doesn't naturally use it
+- **Use Cognee** for chat uploads, personal knowledge workspaces, graph-aware retrieval, cross-session memory, and operator-managed ingest.
+- **Use Open WebUI Workspace Knowledge** for small curated collections, model-bound reference packs, and "inject this document into this model" workflows.
 
-### Problem: DUPLICATION & COMPLEXITY
+## Why This Question Keeps Coming Up
+
+Open WebUI has become much stronger here than older Fluxibri documents suggested:
+
+- Models can now wrap prompts, Knowledge Collections, Tools, and default toggles in one preset.
+- Native function calling includes built-in knowledge tools such as `query_knowledge_bases`, `list_knowledge_bases`, and `view_knowledge_file`.
+- Full-context mode can inject an entire attached document on every turn.
+
+So the natural question is: why not just use that and delete everything around Cognee?
+
+The answer is that these two systems optimize for different scopes.
+
+## Current Fluxibri Knowledge Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│ TWO SEPARATE EMBEDDINGS SYSTEMS                             │
-├─────────────────────────────────────────────────────────────┤
-│                                                              │
-│ OpenWebUI RAG            ┃  MCP Open Brain                  │
-│ ├─ pgvector (local)      ┃  ├─ pgvector (local)             │
-│ ├─ Document storage      ┃  ├─ Memory storage              │
-│ ├─ Chunk + Embed         ┃  ├─ Remember/Recall            │
-│ ├─ Search scope: Chat    ┃  ├─ Search scope: Global       │
-│ └─ Users: Alice/Bob      ┃  └─ Users: Cross-system        │
-│                          ┃                                  │
-│ VIOLATES DRY:            ┃  VIOLATES KISS:                 │
-│ - Same CPU embedding 2x  ┃  - Doubled complexity          │
-│ - Same pgvector 2x       ┃  - Maintenance burden          │
-│ - Separate vector DBs    ┃  - User confusion              │
-│                                                              │
-└─────────────────────────────────────────────────────────────┘
+Open WebUI chat upload
+  -> shared upload volume
+  -> ingest-watcher
+  -> Docling extraction
+  -> embedding-server
+  -> Cognee add/cognify
+  -> user-scoped dataset
+  -> accessed through:
+     - Fluxibri Knowledge Navigator
+     - Cognee Knowledge Access tool
+     - Knowledge Snapshot / Knowledge Graph actions
+     - Cognee visualizer
+     - Cognee MCP / user proxy
 ```
 
----
-
-## Three Proposed Solutions
-
-### Option 1: OpenWebUI-Native RAG (KEEP CURRENT)
-
-**Approach:** Enhance pgvector RAG in OpenWebUI, abandon MCP Open Brain
+In parallel, Open WebUI still offers its own native knowledge surface:
 
 ```
-User Upload 
-  → ingest-watcher 
-  → LiteLLM embeddings 
-  → pgvector in OpenWebUI
-  → Chat context
+Workspace -> Knowledge
+  -> Open WebUI file processing / vector store
+  -> model-attached knowledge collections
+  -> accessed through:
+     - traditional RAG injection
+     - native knowledge tools
+     - full-context attachment mode
 ```
 
-**Pros:**
-- ✅ Fastest (local pgvector)
-- ✅ Simplest (no external calls)
-- ✅ Already implemented
+These are complementary surfaces, not identical ones.
 
-**Cons:**
-- ❌ Knowledge isolated in OpenWebUI
-- ❌ No CLI/Copilot access to documents
-- ❌ Not scalable to multi-app ecosystem
-- ❌ Contradicts Fluxibri design (local-first, shared cluster)
+## What the Open WebUI Docs and Community Now Show
 
-**Recommendation:** ❌ **NOT RECOMMENDED** - Locks knowledge in one app
+### 1. Built-in Knowledge is good, but it is app-local by design
 
----
+Open WebUI describes Workspace Knowledge as a built-in memory bank for the application and lets admins manage knowledge bases directly in the UI. Model presets can bind prompts, Knowledge Collections, and Tools together, which makes it very good for curated app-level workflows.
 
-### Option 2: MCP-Centric RAG (RECOMMENDED)
+This is elegant when Open WebUI itself is the center of gravity.
 
-**Approach:** Use mcp-open-brain as THE knowledge store, expose via OpenWebUI MCP tool integration
+### 2. Native mode changes the behavior significantly
 
-```
-User Upload 
-  → ingest-watcher 
-  → LiteLLM embeddings 
-  → mcp-open-brain remember(doc) ← MCP Call
-  → PostgreSQL pgvector (single store)
-  → Query via mcp-open-brain recall() ← from OpenWebUI & any MCP client
-  → ALL apps access same knowledge
-```
+Open WebUI now documents an important behavior change:
 
-**Architecture:**
+- with **Native Function Calling**, attached knowledge is **not auto-injected**
+- the model must actively call the knowledge tools
+- full-context mode is the exception, because it injects the entire document every turn
 
-```
-OpenWebUI
-├─ Display UI
-├─ Accept uploads
-└─ MCP Tool: "Search Open Brain"  ← Call mcp-open-brain
-    │
-    ↓ MCP SSE Call
-    
-mcp-open-brain (Single Source of Truth)
-├─ remember() - Store documents
-├─ recall() - Vector search
-└─ PostgreSQL pgvector (shared, one DB)
-    
-Available to:
-├─ OpenWebUI (via MCP Tool)
-├─ Claude CLI (via MCP)
-├─ GitHub Copilot (via MCP)
-├─ Custom scripts (via Python client)
-└─ Any MCP-compatible client
-```
+That matters a lot for Fluxibri, because we already saw the same class of problem in our own logs: a raw `heavy` chat loaded the tool module but did not actually call the knowledge tool, answered generically, and stored no `sources`.
 
-**Pros:**
-- ✅ **DRY:** Single knowledge store (one pgvector DB)
-- ✅ **Universal:** All tools access same memory
-- ✅ **Scalable:** Cluster-wide knowledge
-- ✅ **Standard:** MCP protocol (future-proof)
-- ✅ **Aligned:** Matches Fluxibri "shared cluster" vision
+So simply moving our knowledge into Open WebUI's built-in Knowledge would not automatically make retrieval deterministic. In native mode, we would still depend on the model choosing to retrieve.
 
-**Cons:**
-- ⚠️ Need OpenWebUI MCP tool integration (new development)
-- ⚠️ Network latency (SSE call, ~100ms overhead)
-- ⚠️ Requires ingest-watcher refactoring
+### 3. Community reports still show operational friction around Knowledge Collections
 
-**Recommendation:** ✅ **STRONGLY RECOMMENDED** - Best long-term architecture
+Recent GitHub discussions and issues show that Open WebUI's Knowledge/RAG path is powerful, but not friction-free in multi-file and external-vector-db setups:
 
----
+- Discussion #9870: API calls against a knowledge collection produced poor answers and invented citations in one reported setup.
+- Issue #17700: selecting single files from a knowledge base returned "No source found" while the whole knowledge base worked.
+- Discussion #10282: delete/recreate flows with external pgvector left duplicate residue and blocked re-upload.
+- Issue #18689: intermittent `collection_name` mismatch caused some knowledge-base files to become inaccessible for authorized non-admin users.
+- Issue #13190: query generation could still happen in unexpected ways even with bypass settings enabled.
 
-### Option 3: Hybrid (SHORT-TERM COMPROMISE)
+These are not reasons to avoid the feature entirely. They are reasons not to make it the only canonical storage layer for Fluxibri's document workflow.
 
-**Approach:** Keep both systems, but disable pgvector RAG in OpenWebUI, fetch from MCP Open Brain only
+## Why Fluxibri Keeps Cognee as the System of Record
 
-```
-Immediate Actions:
-├─ Remove: RAG_EMBEDDING_ENGINE from OpenWebUI
-├─ Remove: ingest-watcher writes to pgvector
-├─ Add: OpenWebUI "Ask Documents" button → mcp-open-brain recall()
-├─ Add: ingest-watcher calls mcp-open-brain remember()
-└─ Keep: Both systems for gradual migration
+### 1. Scope and reuse
 
-Result:
-├─ Single source of truth (mcp-open-brain)
-├─ Minimal disruptive changes
-├─ Can backfill historical documents later
-└─ Smooth transition period
-```
+Cognee is a cluster service, not just a chat feature.
 
-**Pros:**
-- ✅ Quick implementation (1-2 hours)
-- ✅ No current OpenWebUI MCP integration needed
-- ✅ Incremental migration path
+- Open WebUI can use it.
+- The visualizer can use it.
+- MCP clients can use it.
+- Operator tooling and canaries can inspect it.
 
-**Cons:**
-- ⚠️ Still uses two DBs (temporary)
-- ⚠️ Not ideal long-term
+That is a better fit for Fluxibri's "shared cluster capability" than an app-local knowledge store alone.
 
-**Recommendation:** ✂️ **ACCEPTABLE FOR NOW** - Fast path to DRY principle
+### 2. Explicit multi-user dataset semantics
 
----
+Cognee's current model is dataset-scoped and multi-user-aware:
 
-## Implementation Roadmap
+- per-user isolation
+- dataset-level permissions
+- explicit ownership routing
+- graph store plus vector store
+- search across one or more readable datasets
 
-### Phase 1 (THIS WEEK): Hybrid Approach
-- [ ] Disable pgvector RAG in OpenWebUI (set `RAG_EMBEDDING_ENGINE: "disabled"`)
-- [ ] Modify ingest-watcher to call `mcp-open-brain.remember()` instead of direct pgvector insert
-- [ ] Test: Upload document → should reach mcp-open-brain
-- [ ] Manual test: Recall knowledge via `mcp-open-brain.recall()`
+That aligns with the owner-routing and personal workspace work we have already completed in Fluxibri.
 
-### Phase 2 (NEXT WEEK): MCP Tool Integration
-- [ ] Add MCP Tool: `search_documents` to mcp-open-brain
-- [ ] Register tool in OpenWebUI via `MCP_SERVERS` env var
-- [ ] Test: Chat "What is in my uploaded documents?"
-- [ ] Verify: mcp-open-brain tool is called automatically
+### 3. Operator visibility and failure handling
 
-### Phase 3 (FUTURE): Full MCP-Centric
-- [ ] Remove pgvector RAG from OpenWebUI entirely
-- [ ] Migrate all clients to MCP Open Brain
-- [ ] Archive old pgvector schema
-- [ ] One knowledge store to rule them all 👑
+Our ingest path is not just "store chunks somewhere". It includes:
 
----
+- Docling extraction with async recovery
+- autoscaling dependencies
+- ingest status files and live API
+- owner lookup from Open WebUI
+- graceful degrade paths for graph failures
+- canary validation and blocker tracking
 
-## Configuration Examples
+Open WebUI's built-in Knowledge is not designed to expose that full operational surface. Cognee plus our watcher/status tooling is.
 
-### Option 2A: Via ingest-watcher → mcp-open-brain (RECOMMENDED)
+### 4. Product value beyond plain RAG
 
-**Modified ingest-watcher.py:**
+Cognee is not only a vector index. It gives us:
 
-```python
-# Instead of: INSERT INTO pgvector_chunks
-# Do this:
+- graph-aware retrieval
+- graph visualization
+- cross-session memory patterns
+- dataset inventory and search
+- external client integration via MCP
 
-import requests
+If we flattened everything into Open WebUI Knowledge, we would lose part of the platform value we already built around.
 
-def store_embedding(doc_name, chunk_text, embedding_vector):
-    """Store in mcp-open-brain via remember()"""
-    
-    response = requests.post(
-        "http://mcp-open-brain:8080/",
-        json={
-            "jsonrpc": "2.0",
-            "id": "doc-ingestion",
-            "method": "tools/call",
-            "params": {
-                "name": "remember",
-                "arguments": {
-                    "content": f"Document: {doc_name}\n{chunk_text}",
-                    "tags": ["document", "openwebui"],
-                    "org_id": "default_org"
-                }
-            }
-        },
-        timeout=30
-    )
-    
-    if response.status_code == 200:
-        logger.info(f"✅ Stored in Open Brain: {doc_name}")
-    else:
-        logger.error(f"❌ Failed to store: {response.text}")
-```
+### 5. Deterministic UX can be layered on top
 
-### Option 2B: Via OpenWebUI MCP Tool
+Because model-chosen retrieval is not guaranteed, Fluxibri now prefers a mixed UX:
 
-**OpenWebUI environment config:**
+- deterministic actions for inventory and graph access
+- curated model presets for knowledge work
+- explicit tools for model-driven retrieval when the model is capable
 
-```yaml
-environment:
-  # Remove old RAG
-  RAG_EMBEDDING_ENGINE: "disabled"
-  RAG_OPENAI_API_BASE_URL: "disabled"
-  
-  # Add MCP Server registration
-  MCP_SERVERS: |
-    {
-      "open-brain": {
-        "url": "http://mcp-open-brain:8080/sse",
-        "description": "Fluxibri shared knowledge store",
-        "tools": [
-          "remember",
-          "recall",
-          "search_semantic"
-        ]
-      }
-    }
-```
+This gives us better control than relying on one implicit chat feature alone.
 
-**OpenWebUI system prompt:**
+## Where Open WebUI Workspace Knowledge Still Fits
 
-```
-You are the Fluxibri AI Assistant.
+Open WebUI's built-in Knowledge is still the right tool when you want:
 
-When users ask about uploaded documents, always use the "recall" tool 
-from the Open Brain to search the knowledge store.
+- a small curated collection attached to one model or one team workflow
+- full-context injection of short reference documents
+- quick app-local experiments without standing up a broader ingest pipeline
+- an Open WebUI-only deployment where cluster-wide reuse is not required
 
-When users provide new information to remember, suggest using the 
-"remember" tool to store it for future reference.
+In Fluxibri terms, this is a **convenience and packaging layer**, not the canonical memory plane.
 
-Example:
-User: "What was in my document about sustainability?"
-You: "Let me search Open Brain for that..."
-  → calls recall(query="sustainability")
-  → gets [matching chunks]
-  → answers with context
+## Recommended Combined Pattern for Fluxibri
 
-All knowledge is stored in Fluxibri's shared Open Brain system.
-```
+### Canonical memory plane
 
----
+- Open WebUI upload
+- ingest-watcher
+- Docling
+- embedding-server
+- Cognee datasets
+- accessed through Fluxibri actions, tools, visualizer, and MCP
 
-## Decision Matrix
+### Optional convenience plane
 
-| Criterion | Option 1<br/>(pgvector) | Option 2<br/>(MCP-Centric) | Option 3<br/>(Hybrid) |
-|-----------|:---:|:---:|:---:|
-| **DRY Compliance** | ❌ Duplicated | ✅ Single source | ✅ Single source |
-| **Implementation Effort** | ✅ Already done | ⚠️ Medium (MCP tool) | ✅ Quick (2h) |
-| **Universal Access** | ❌ OpenWebUI only | ✅ All MCP clients | ✅ All MCP clients |
-| **Performance** | ✅ Fast (local) | ⚠️ +100ms latency | ⚠️ +100ms latency |
-| **Scalability** | ❌ Single app | ✅ Cluster-wide | ✅ Cluster-wide |
-| **Maturity** | ✅ Stable | ⚠️ Under development | ✅ Stable |
-| **Long-term Viability** | ❌ Dead-end | ✅ SOTA | ✅ Bridge |
+- Workspace -> Knowledge
+- small curated collections
+- model presets with attached reference material
+- full-context documents for style guides or short specs
 
----
+### Rule of thumb
 
-## RECOMMENDATION
+If losing or duplicating the data would create operator confusion, it belongs in Cognee.
 
-### For Fluxibri (March 2026)
+If the content is just a model-local helper pack for one UI workflow, Open WebUI Knowledge is fine.
 
-**Best Path: Option 3 (Hybrid) → Option 2 (MCP-Centric)**
+## Practical Implication for Users
 
-1. **TODAY:** Implement Hybrid approach
-   - Stop pgvector writes in OpenWebUI
-   - Wire ingest-watcher → mcp-open-brain
-   - Timeline: 1-2 hours
-   - Risk: Low
+When a user uploads a file in Fluxibri chat, the intended primary path is:
 
-2. **NEXT SPRINT:** Complete MCP Tool integration
-   - Register mcp-open-brain in OpenWebUI MCP_SERVERS
-   - Add search_documents tool
-   - Timeline: 3-5 hours
-   - Risk: Medium (new feature)
+`Open WebUI upload -> Fluxibri ingest pipeline -> Cognee`
 
-3. **FUTURE:** Deprecate pgvector RAG
-   - Archive old system
-   - Full MCP-centric architecture
-   - Timeline: When confidence is high
+That is why the recommended retrieval path today is:
 
-### Rationale
+- `Fluxibri Knowledge Navigator`
+- `Knowledge Snapshot`
+- `Knowledge Graph`
+- `Cognee Knowledge Access`
 
-✅ **Aligns with SOTA 2026:**
-- MCP is Anthropic standard (future-proof)
-- Cluster-wide knowledge is Fluxibri vision
-- Matches "shared cluster" architecture
+The built-in Workspace Knowledge feature is separate and should not be assumed to be the same backing store as Cognee.
 
-✅ **DRY Principle:**
-- One pgvector database
-- One embedding service
-- One knowledge API
+## References
 
-✅ **Practical:**
-- Quick win (Option 3)
-- Progressive enhancement (Option 2)
-- No breaking changes
+Official docs:
 
----
+- Open WebUI Knowledge: https://docs.openwebui.com/features/workspace/knowledge/
+- Open WebUI RAG: https://docs.openwebui.com/features/rag/
+- Open WebUI Models: https://docs.openwebui.com/features/ai-knowledge/models/
+- Open WebUI Agentic Search: https://docs.openwebui.com/features/chat-conversations/web-search/agentic-search/
+- Cognee search: https://docs.cognee.ai/core-concepts/main-operations/search
+- Cognee multi-user mode: https://docs.cognee.ai/core-concepts/multi-user-mode/multi-user-mode-overview
+- Cognee MCP overview: https://docs.cognee.ai/how-to-guides/deployment/mcp
 
-## Next Steps
+Community examples referenced while evaluating this decision:
 
-1. Implement Option 3 (Hybrid) - Start today
-2. Create ticket: "OpenWebUI MCP Tool Integration"
-3. Update AGENTS.md with this decision
-4. Archive old pgvector RAG documentation
-
+- Open WebUI discussion #9870: https://github.com/open-webui/open-webui/discussions/9870
+- Open WebUI issue #17700: https://github.com/open-webui/open-webui/issues/17700
+- Open WebUI discussion #10282: https://github.com/open-webui/open-webui/discussions/10282
+- Open WebUI issue #18689: https://github.com/open-webui/open-webui/issues/18689
+- Open WebUI issue #13190: https://github.com/open-webui/open-webui/issues/13190

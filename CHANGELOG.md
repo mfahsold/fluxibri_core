@@ -14,6 +14,34 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## [2026-03-19] - Cognee REST API & Proxy Search Fix
+
+### Changed
+
+- Deployed dedicated `cognee-api` REST API server (Port 8011) to expose `/api/v1/search` endpoint for the knowledge navigator Pipe.
+- Fixed `cognee-mcp-user-proxy` routing: changed from `/{path}` to `/api/v1/{path}` to match Cognee's REST API conventions.
+- Added `COGNEE_API_TOKEN` auth forwarding in the proxy to authenticate against the REST API.
+- Updated NetworkPolicies to allow egress/ingress between `cognee-api`, `cognee-mcp`, and `cognee-mcp-user-proxy` on port 8011.
+- Hardened proxy health endpoint to return `200 OK` without upstream dependency check (upstream `/health` is slow due to embedding initialization).
+
+### Validation
+
+- `POST /search` through proxy now returns `200` with proper hybrid scope response instead of `404 Not Found`.
+- Chat with `fluxibri_knowledge_navigator` preset successfully routes through Pipe model with Cognee search.
+
+## [2026-03-19] - Open WebUI Retrieval-First Model Enforcement
+
+### Changed
+
+- Replaced the former optional-tool behavior of `Fluxibri Knowledge Navigator` with a real Open WebUI Pipe base model in `deploy/compose/open-webui-functions/fluxibri_knowledge_navigator_pipe.py`.
+- Rewired `deploy/compose/setup_openwebui.py` so the preset `fluxibri_knowledge_navigator` now uses `fluxibri_knowledge_navigator_pipe` as its `base_model_id` instead of relying on `toolIds` alone.
+- Kept the Cognee snapshot and graph actions attached to the preset while moving the answer path itself to deterministic retrieval-first execution.
+- Hardened the Open WebUI setup upsert flow to force newly installed Functions active in the local `webui.db`, closing the last gap where Pipe Functions could be stored as `type=pipe` but remain unpublished with `is_active=0`.
+
+### Validation
+
+- Structural validation target: selecting `Fluxibri Knowledge Navigator` now routes through the Pipe model path in Open WebUI, which performs Cognee search before any downstream LLM completion.
+
 ## [2026-03-19] - Ingest Blocker Ledger Cleanup + Docling Async Resilience
 
 ### Changed

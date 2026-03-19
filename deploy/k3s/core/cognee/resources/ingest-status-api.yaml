@@ -31,6 +31,8 @@ spec:
           value: "8090"
         - name: INGEST_STATUS_QUARANTINE_SECONDS
           value: "900"
+        - name: OPENWEBUI_DB_PATH
+          value: "/app/openwebui-data/webui.db"
         ports:
         - containerPort: 8090
         resources:
@@ -67,6 +69,9 @@ spec:
         - name: uploads
           mountPath: /app/uploads 
           subPath: uploads
+        - name: uploads
+          mountPath: /app/openwebui-data
+          readOnly: true
       volumes:
       - name: config
         configMap:
@@ -87,6 +92,7 @@ data:
     import json
     import time
     import uuid
+    import sqlite3
     import logging
     from pathlib import Path
     from flask import Flask, jsonify, abort, redirect, request, g
@@ -152,6 +158,7 @@ data:
     STATUS_DIR = UPLOAD_DIR / ".status"
     STATUS_STALE_SECONDS = int(os.environ.get("INGEST_STATUS_STALE_SECONDS", 30))
     STATUS_QUARANTINE_SECONDS = int(os.environ.get("INGEST_STATUS_QUARANTINE_SECONDS", 900))
+    OPENWEBUI_DB_PATH = Path(os.environ.get("OPENWEBUI_DB_PATH", "/app/openwebui-data/webui.db"))
 
 
     def _bool_arg(value, default=False):
@@ -238,6 +245,65 @@ data:
         return enriched
 
 
+    def _extract_prefixed_uuid(filename):
+        if not filename or "_" not in filename:
+            return None
+        prefix = filename.split("_", 1)[0].strip()
+        if len(prefix) in (32, 36):
+            return prefix
+        return None
+
+
+    def _lookup_openwebui_file(filename):
+        if not OPENWEBUI_DB_PATH.exists():
+            return None
+
+        file_id = _extract_prefixed_uuid(filename)
+        upload_path = f"/app/backend/data/uploads/{filename}"
+
+        try:
+            conn = sqlite3.connect(str(OPENWEBUI_DB_PATH))
+            conn.row_factory = sqlite3.Row
+            try:
+                cursor = conn.cursor()
+                if file_id:
+                    cursor.execute(
+                        """
+                        SELECT id, user_id, filename, path, created_at
+                        FROM file
+                        WHERE id = ? OR path = ?
+                        ORDER BY created_at DESC
+                        LIMIT 1
+                        """,
+                        (file_id, upload_path),
+                    )
+                else:
+                    cursor.execute(
+                        """
+                        SELECT id, user_id, filename, path, created_at
+                        FROM file
+                        WHERE path = ?
+                        ORDER BY created_at DESC
+                        LIMIT 1
+                        """,
+                        (upload_path,),
+                    )
+                row = cursor.fetchone()
+                return dict(row) if row else None
+            finally:
+                conn.close()
+        except Exception as error:
+            log_event(
+                logging.ERROR,
+                "owner.lookup.db_failed",
+                filename=filename,
+                db_path=str(OPENWEBUI_DB_PATH),
+                error=str(error),
+                error_class=error.__class__.__name__,
+            )
+            return None
+
+
     @app.route('/', methods=['GET'])
     def root():
         return redirect('/api/ingest/status')
@@ -248,9 +314,48 @@ data:
       return jsonify({
         "status": "healthy",
         "status_dir": str(STATUS_DIR),
+        "openwebui_db_path": str(OPENWEBUI_DB_PATH),
         "stale_after_s": STATUS_STALE_SECONDS,
         "quarantine_after_s": STATUS_QUARANTINE_SECONDS,
       })
+
+
+    @app.route('/api/ingest/owner', methods=['GET'])
+    def get_owner_for_file():
+        """Resolve the real Open WebUI user for an uploaded filename."""
+        request_id = getattr(g, "request_id", "n/a")
+        filename = (request.args.get("filename") or "").strip()
+        if not filename:
+            log_event(logging.WARNING, "owner.lookup.missing_filename", request_id=request_id)
+            abort(400, description="filename query parameter is required")
+
+        record = _lookup_openwebui_file(filename)
+        if not record or not record.get("user_id"):
+            log_event(
+                logging.WARNING,
+                "owner.lookup.not_found",
+                request_id=request_id,
+                filename=filename,
+                db_path=str(OPENWEBUI_DB_PATH),
+            )
+            abort(404, description="Open WebUI file owner not found")
+
+        payload = {
+            "user_id": record["user_id"],
+            "file_id": record.get("id"),
+            "openwebui_filename": record.get("filename"),
+            "openwebui_path": record.get("path"),
+            "source": "openwebui-file-table",
+        }
+        log_event(
+            logging.INFO,
+            "owner.lookup.returned",
+            request_id=request_id,
+            filename=filename,
+            user_id=record["user_id"],
+            file_id=record.get("id"),
+        )
+        return jsonify(payload)
 
 
     @app.route('/api/ingest/status', methods=['GET'])
