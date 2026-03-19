@@ -3,7 +3,7 @@
 > **Single source of truth for live node IPs, endpoints, and fleet status.**
 > Never duplicate this data elsewhere — link to this file.
 
-Last updated: **2026-03-18**
+Last updated: **2026-03-19**
 
 ## Current Operator Status
 
@@ -133,6 +133,7 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 | **llama.cpp** | b8373 | llama-box-system | per tier | `deploy/k3s/llama-box/` |
 | **OpenManus Agent** | latest | default | Internal (no public svc) | `deploy/k3s/apps/openmanus/` |
 | **Cognee MCP** | main | default | `http://cognee-mcp.default.svc:8000` | `deploy/k3s/core/cognee/` |
+| **Cognee REST API** | main | default | `http://cognee-api.default.svc:8011` | `deploy/k3s/core/cognee/` |
 | **Cognee User Proxy** | main | default | `http://cognee-mcp-user-proxy.default.svc:8010` | `deploy/k3s/core/cognee/` |
 | **Cognee Visualizer** | latest | default | `https://cognee.fluxibri.lan` | `deploy/k3s/core/cognee/` |
 | **Embedding Server** | latest | default | `http://embedding-server.default.svc:8080` | `deploy/k3s/core/cognee/` |

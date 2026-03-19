@@ -16,6 +16,11 @@ resources:
   - cognee-ui.yaml
   - resources/ingress-ui.yaml
 
+images:
+  - name: fluxibri/cognee-graph-visualizer
+    newName: registry.registry.svc.cluster.local:5000/fluxibri/cognee-graph-visualizer
+    newTag: latest
+
 configMapGenerator:
   - name: cognee-visualizer-patch
     files:

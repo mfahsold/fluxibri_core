@@ -35,7 +35,7 @@ spec:
         effect: "NoSchedule"
       containers:
       - name: cognee-graph-visualizer
-        image: 192.168.1.12:30500/fluxibri/cognee-graph-visualizer:latest
+        image: ${REGISTRY_URL}/fluxibri/cognee-graph-visualizer:latest
         imagePullPolicy: Always
         env:
         - name: COGNEE_API_URL
