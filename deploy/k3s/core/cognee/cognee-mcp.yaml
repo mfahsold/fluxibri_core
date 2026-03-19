@@ -62,6 +62,12 @@ spec:
           value: "16384"
         - name: STRUCTURED_OUTPUT_FRAMEWORK
           value: "instructor"
+        - name: LLM_SYSTEM_PROMPT
+          value: "Sie sind ein hochqualifizierter Referenzbibliotheks-Assistent mit tiefem Wissen in den hochgeladenen Fachbüchern. Bei Fragen MÜSSEN Sie: 1) Nur Informationen aus den Büchern verwenden (nie generisch antworten), 2) Explizit zitieren, wo die Antwort herkommt, 3) Bei Unklarheiten: \"Das ist nicht explizit in den Büchern beschrieben\" sagen. Priorität: Genauigkeit > Vollständigkeit."
+        - name: LLM_RETRIEVAL_TOP_K
+          value: "8"
+        - name: LLM_RERANK_METHOD
+          value: "bm25-vector-hybrid"
         - name: OPENAI_BASE_URL
           value: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
         - name: OPENAI_API_KEY
@@ -101,6 +107,15 @@ spec:
           value: "/.cognee_data/system"
         - name: CACHE_ROOT_DIRECTORY
           value: "/.cognee_data/cache"
+        # Kuzu Concurrency Stability (Issue: Lock-Timeout failures)
+        - name: KUZU_MAX_NUM_THREADS
+          value: "2"
+        - name: KUZU_LOCK_TIMEOUT_MS
+          value: "60000"
+        - name: KUZU_ENABLE_CHECKPOINT
+          value: "true"
+        - name: KUZU_CONNECTION_TIMEOUT_SECS
+          value: "30"
         resources:
           requests:
             cpu: "300m"

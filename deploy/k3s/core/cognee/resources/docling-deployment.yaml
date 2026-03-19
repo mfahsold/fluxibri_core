@@ -28,6 +28,14 @@ spec:
         env:
         - name: DOCLING_SERVE_MAX_SYNC_WAIT
           value: "1200"
+        - name: DOCLING_PIPELINE_NAME
+          value: "table,pdf-layout,image,math,formula"
+        - name: DOCLING_FORMAT_FALLBACK
+          value: "md"
+        - name: DOCLING_INCLUDE_CODE_SNIPPETS
+          value: "true"
+        - name: DOCLING_ENABLE_DETR_SEGMENTATION
+          value: "true"
         resources:
           requests:
             cpu: "200m"

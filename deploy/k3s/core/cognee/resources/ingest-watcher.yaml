@@ -19,8 +19,8 @@ data:
     COGNIFY_RETRY_MAX_BACKOFF_S: "20"
     COGNIFY_DEPLOYMENT_COOLDOWN_WAIT_S: "35"
     COGNIFY_ADD_MAX_ATTEMPTS: "4"
-    COGNIFY_TIMEOUT_S: "1800"
-    COGNEE_CALL_ISOLATION: "false"
+    COGNIFY_TIMEOUT_S: "420"
+    COGNEE_CALL_ISOLATION: "true"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -52,7 +52,7 @@ data:
     DEV_AUTOSCALE_ENABLED: "true"
     DEV_AUTOSCALE_NAMESPACE: "default"
     DEV_AUTOSCALE_TARGETS: "docling,embedding-server"
-    DEV_AUTOSCALE_UP_REPLICAS: "2"
+    DEV_AUTOSCALE_UP_REPLICAS: "1"
     DEV_AUTOSCALE_DOWN_REPLICAS: "0"
     DEV_AUTOSCALE_SCALEUP_TIMEOUT_S: "600"
     DEV_AUTOSCALE_SCALEUP_POLL_S: "5"
@@ -60,10 +60,14 @@ data:
     DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE: "true"
     DEV_AUTOSCALE_ACTIVE_STATUSES: "processing,pending_resume,cancelling"
     LOG_ERROR_MAX_CHARS: "2000"
+    SANITIZE_BASE64_TOKENS: "true"
+    BASE64_TOKEN_MIN_CHARS: "256"
+    BASE64_TOKEN_REPLACEMENT: "[binary_content_omitted]"
     DOCLING_RETRY_ATTEMPTS: "3"
     DOCLING_RETRY_BACKOFF_S: "2"
     ORG_DATASET_NAME: "org_shared"
     DEFAULT_INGEST_USER: "anonymous"
+    OPENWEBUI_OWNER_LOOKUP_URL: "http://ingest-status-api.default.svc.cluster.local:8090/api/ingest/owner"
     LLM_BASE_URL: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
     LLM_ENDPOINT: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
     LLM_API_BASE: "http://litellm.llama-box-system.svc.cluster.local:4000/v1"
@@ -276,6 +280,9 @@ data:
     MAX_RESUME_RETRIES = int(os.environ.get("MAX_RESUME_RETRIES", 3))
     FILE_LOCK_STALE_SECONDS = max(30, int(os.environ.get("FILE_LOCK_STALE_SECONDS", 600)))
     LOG_ERROR_MAX_CHARS = max(256, int(os.environ.get("LOG_ERROR_MAX_CHARS", 2000)))
+    SANITIZE_BASE64_TOKENS = os.environ.get("SANITIZE_BASE64_TOKENS", "true").strip().lower() in {"1", "true", "yes", "on"}
+    BASE64_TOKEN_MIN_CHARS = max(64, int(os.environ.get("BASE64_TOKEN_MIN_CHARS", 256)))
+    BASE64_TOKEN_REPLACEMENT = os.environ.get("BASE64_TOKEN_REPLACEMENT", "[binary_content_omitted]").strip() or "[binary_content_omitted]"
     EMBEDDING_PREFLIGHT_TIMEOUT_S = max(1, int(os.environ.get("EMBEDDING_PREFLIGHT_TIMEOUT_S", 10)))
     COGNEE_EMBED_REQUEST_TIMEOUT_S = max(30.0, float(os.environ.get("COGNEE_EMBED_REQUEST_TIMEOUT_S", 120.0)))
     DEFAULT_USER_ID = os.environ.get("DEFAULT_INGEST_USER", "anonymous")
@@ -517,12 +524,13 @@ data:
         return False
 
 
-    def ensure_dependencies_ready_for_ingest(run_id, filename):
+    def ensure_dependencies_ready_for_ingest(run_id, filename, dependency_targets=None):
         if not DEV_AUTOSCALE_ENABLED:
             return
-        if not DEV_AUTOSCALE_TARGETS:
+        targets = DEV_AUTOSCALE_TARGETS if dependency_targets is None else list(dependency_targets)
+        if not targets:
             return
-        for deployment_name in DEV_AUTOSCALE_TARGETS:
+        for deployment_name in targets:
             _scale_deployment(
                 deployment_name=deployment_name,
                 replicas=DEV_AUTOSCALE_UP_REPLICAS,
@@ -532,7 +540,7 @@ data:
             )
 
 
-    def maybe_scale_dependencies_down(run_id, filename, started_at):
+    def maybe_scale_dependencies_down(run_id, filename, started_at, dependency_targets=None):
         if not DEV_AUTOSCALE_ENABLED or not DEV_AUTOSCALE_SCALE_DOWN_ON_IDLE:
             return
         if DEV_AUTOSCALE_DOWN_REPLICAS >= DEV_AUTOSCALE_UP_REPLICAS:
@@ -541,7 +549,8 @@ data:
             return
         if _has_active_status_entries(exclude_filename=filename):
             return
-        for deployment_name in DEV_AUTOSCALE_TARGETS:
+        targets = DEV_AUTOSCALE_TARGETS if dependency_targets is None else list(dependency_targets)
+        for deployment_name in targets:
             _scale_deployment(
                 deployment_name=deployment_name,
                 replicas=DEV_AUTOSCALE_DOWN_REPLICAS,
@@ -549,6 +558,16 @@ data:
                 filename=filename,
                 wait_ready=False,
             )
+
+
+    def dependency_targets_for_file(file_path: Path):
+        """Only scale dependencies required for the current source type."""
+        if not DEV_AUTOSCALE_TARGETS:
+            return []
+        suffix = file_path.suffix.lower()
+        if suffix in {".pdf", ".docx"}:
+            return list(DEV_AUTOSCALE_TARGETS)
+        return [name for name in DEV_AUTOSCALE_TARGETS if name != "docling"]
 
 
     def _sanitize_task_meta(task_meta):
@@ -614,6 +633,67 @@ data:
         return f"{normalized[:LOG_ERROR_MAX_CHARS]}...<truncated>"
 
 
+    def sanitize_text_for_cognify(text):
+        """Strip oversized tokens that trigger upstream chunking errors.
+
+        Cognee's sentence chunker raises:
+            ValueError: Input word {word} longer than chunking size {maximum_size}
+        for any whitespace-delimited token longer than the configured chunk_size.
+
+        Two-pass strategy:
+          Pass 1 (semantic): data URI blobs  data:mime/type;base64,<payload>.
+                             Replaced as a unit before the catch-all fires so the
+                             replacement string itself is never re-scanned.
+          Pass 2 (catch-all): any non-whitespace sequence >= BASE64_TOKEN_MIN_CHARS.
+                              Handles bare base64,<payload> prefixes, long hex blobs,
+                              oversized URLs and any content breaching chunk-size.
+
+        The \b-based regex approach is intentionally NOT used because base64
+        strings contain '+' and '/' (non-word chars) that create spurious
+        boundaries, causing the pattern to silently miss the payload tail.
+        """
+        if not SANITIZE_BASE64_TOKENS:
+            return text, {"enabled": False, "replacements": 0, "max_token_length": 0}
+
+        raw = str(text or "")
+        if not raw:
+            return raw, {"enabled": True, "replacements": 0, "max_token_length": 0}
+
+        replacements = 0
+        max_token_length = 0
+
+        def _replace_if_oversized(m):
+            nonlocal replacements, max_token_length
+            token = m.group(0) or ""
+            if len(token) < BASE64_TOKEN_MIN_CHARS:
+                return token
+            max_token_length = max(max_token_length, len(token))
+            replacements += 1
+            return BASE64_TOKEN_REPLACEMENT
+
+        # Pass 1: full data URI blobs  data:mime/type;base64,<payload>
+        sanitized = re.sub(
+            r"data:[^\s,]{0,128};base64,[A-Za-z0-9+/=]+",
+            _replace_if_oversized,
+            raw,
+            flags=re.IGNORECASE,
+        )
+
+        # Pass 2: catch-all  any non-whitespace sequence >= threshold
+        sanitized = re.sub(
+            r"\S{" + str(BASE64_TOKEN_MIN_CHARS) + r",}",
+            _replace_if_oversized,
+            sanitized,
+        )
+
+        return sanitized, {
+            "enabled": True,
+            "replacements": replacements,
+            "max_token_length": max_token_length,
+            "min_chars": BASE64_TOKEN_MIN_CHARS,
+        }
+
+
     def detect_failure_code(error_value):
         """Classify common failure modes for easier alerting and troubleshooting."""
         text = str(error_value or "")
@@ -630,6 +710,9 @@ data:
 
         if "contextwindowexceedederror" in lowered or "maximum context length" in lowered:
             return "llm_context_window_exceeded"
+
+        if "input word" in lowered and "longer than chunking size" in lowered:
+            return "cognify_chunk_token_too_long"
 
         if "validation errors for knowledgegraph" in lowered or ("field required" in lowered and "source_node_id" in lowered):
             return "knowledgegraph_schema_validation_error"
@@ -652,7 +735,7 @@ data:
         if "connection error" in lowered and "model group" in lowered:
             return "llm_connection_error"
 
-        if "task not found" in lowered:
+        if "task not found" in lowered or "docling status poll failed (http 404)" in lowered:
             return "docling_async_task_not_found"
 
         if (
@@ -673,6 +756,11 @@ data:
             "llm_router_no_available_deployment",
             "llm_context_window_exceeded",
             "graph_vector_store_io_error",
+            "cognify_chunk_token_too_long",
+            "embedding_timeout",
+            "llm_timeout",
+            "pipeline_stage_timeout",
+            "llm_connection_error",
         }
 
 
@@ -1172,8 +1260,9 @@ data:
     
         Lookup order:
         1. .status/{filename}.owner  (written by upload API with user context)
-        2. UUID prefix in filename   (OpenWebUI pattern: {user_uuid}_{original})
-        3. DEFAULT_USER_ID fallback
+        2. OpenWebUI file lookup API  (maps file UUID prefix -> actual user UUID)
+        3. UUID prefix in filename    (fallback for manual UUID-prefixed uploads)
+        4. DEFAULT_USER_ID fallback
         """
         owner_file = STATUS_DIR / f"{filename}.owner"
         if owner_file.exists():
@@ -1181,7 +1270,45 @@ data:
             if uid:
                 return uid
     
-        # OpenWebUI names files as UUID_original.ext
+        owner_lookup_url = (os.environ.get("OPENWEBUI_OWNER_LOOKUP_URL") or "").strip()
+        if owner_lookup_url:
+            try:
+                response = requests.get(
+                    owner_lookup_url,
+                    params={"filename": filename},
+                    timeout=5,
+                )
+                if response.status_code == 200:
+                    payload = response.json() if response.content else {}
+                    uid = str(payload.get("user_id") or "").strip()
+                    if uid:
+                        log_event(
+                            logging.INFO,
+                            "owner.lookup.resolved",
+                            filename=filename,
+                            owner=uid,
+                            source="ingest-status-api",
+                        )
+                        return uid
+                elif response.status_code != 404:
+                    log_event(
+                        logging.WARNING,
+                        "owner.lookup.unexpected_status",
+                        filename=filename,
+                        status_code=response.status_code,
+                        source="ingest-status-api",
+                    )
+            except Exception as error:
+                log_event(
+                    logging.WARNING,
+                    "owner.lookup.failed",
+                    filename=filename,
+                    error=str(error),
+                    error_class=error.__class__.__name__,
+                    source="ingest-status-api",
+                )
+
+        # OpenWebUI stores files as {file_uuid}_{original}; retain UUID fallback for manual uploads.
         if "_" in filename:
             prefix = filename.split("_", 1)[0]
             # UUIDs are 36 chars (with dashes) or 32 chars (without)
@@ -1652,27 +1779,47 @@ data:
             except requests.RequestException as error:
                 last_error = f"Docling request error: {error}"
             except Exception as error:
-                if DOCLING_MODE == "async" and "Task not found" in str(error):
-                    try:
+                error_text = str(error)
+                error_lower = error_text.lower()
+                is_async_task_missing = DOCLING_MODE == "async" and (
+                    "task not found" in error_lower
+                    or "docling status poll failed (http 404)" in error_lower
+                )
+
+                if is_async_task_missing:
+                    if attempt < DOCLING_RETRY_ATTEMPTS:
+                        last_error = (
+                            f"{error_text}; async task disappeared (likely poll race or backend eviction), "
+                            "retrying with fresh async submission"
+                        )
                         log_event(
                             logging.WARNING,
-                            "docling.async.task_missing.fallback_sync",
+                            "docling.async.task_missing.retry_async",
                             attempt=attempt,
-                            error=str(error),
+                            max_attempts=DOCLING_RETRY_ATTEMPTS,
+                            error=error_text,
                         )
-                        result_payload = _docling_convert_worker_sync(file_path, docling_url, options)
-                        duration = time.time() - started
-                        _safe_queue_put(result_queue, {
-                            "kind": "result",
-                            "ok": True,
-                            "result": result_payload,
-                            "duration": duration,
-                        })
-                        return
-                    except Exception as fallback_error:
-                        last_error = f"{error}; sync fallback failed: {fallback_error}"
+                    else:
+                        try:
+                            log_event(
+                                logging.WARNING,
+                                "docling.async.task_missing.fallback_sync",
+                                attempt=attempt,
+                                error=error_text,
+                            )
+                            result_payload = _docling_convert_worker_sync(file_path, docling_url, options)
+                            duration = time.time() - started
+                            _safe_queue_put(result_queue, {
+                                "kind": "result",
+                                "ok": True,
+                                "result": result_payload,
+                                "duration": duration,
+                            })
+                            return
+                        except Exception as fallback_error:
+                            last_error = f"{error_text}; sync fallback failed: {fallback_error}"
                 else:
-                    last_error = str(error)
+                    last_error = error_text
 
             if attempt == DOCLING_RETRY_ATTEMPTS:
                 break
@@ -2127,6 +2274,7 @@ data:
         filename = file_path.name
         run_id = str(uuid.uuid4())
         autoscale_started_at = time.time()
+        dependency_targets = dependency_targets_for_file(file_path)
         if not acquire_file_lock(filename, run_id):
             return
 
@@ -2156,11 +2304,11 @@ data:
                 "pipeline.init.deps_scaling",
                 filename=filename,
                 run_id=run_id,
-                targets=DEV_AUTOSCALE_TARGETS,
+                targets=dependency_targets,
                 autoscale_enabled=DEV_AUTOSCALE_ENABLED,
             )
             t_deps_start = time.time()
-            await asyncio.to_thread(ensure_dependencies_ready_for_ingest, run_id, filename)
+            await asyncio.to_thread(ensure_dependencies_ready_for_ingest, run_id, filename, dependency_targets)
             log_event(
                 logging.INFO,
                 "pipeline.init.deps_ready",
@@ -2300,7 +2448,30 @@ data:
             if not text_content or len(text_content.strip()) < 10:
                 raise Exception("No usable text extracted")
     
-            write_status(filename, "processing", percentage=50, details={"stage": "ingesting", "chars": len(text_content)})
+            text_content, sanitize_stats = sanitize_text_for_cognify(text_content)
+            if sanitize_stats.get("replacements", 0) > 0:
+                log_event(
+                    logging.WARNING,
+                    "text.sanitized.base64_tokens",
+                    filename=filename,
+                    owner=owner,
+                    dataset=user_dataset,
+                    run_id=run_id,
+                    replacements=sanitize_stats.get("replacements"),
+                    max_token_length=sanitize_stats.get("max_token_length"),
+                    min_chars=sanitize_stats.get("min_chars"),
+                )
+
+            write_status(
+                filename,
+                "processing",
+                percentage=50,
+                details={
+                    "stage": "ingesting",
+                    "chars": len(text_content),
+                    "sanitized_base64_tokens": sanitize_stats.get("replacements", 0),
+                },
+            )
     
             # 2. Ingestion Stage
             log_event(logging.INFO, "cognee.ingest.started", filename=filename, owner=owner, dataset=user_dataset, extracted_chars=len(text_content))
@@ -2607,7 +2778,12 @@ data:
                                     error_class=retry_error.__class__.__name__,
                                 )
 
-                                if failure_code == "llm_context_window_exceeded" and chunk_index < len(chunk_schedule):
+                                if failure_code in {
+                                    "llm_context_window_exceeded",
+                                    "llm_timeout",
+                                    "embedding_timeout",
+                                    "llm_connection_error",
+                                } and chunk_index < len(chunk_schedule):
                                     next_chunk_size = chunk_schedule[chunk_index]
                                     log_event(
                                         logging.INFO,
@@ -2620,6 +2796,7 @@ data:
                                         model=retry_model,
                                         failed_chunk_size=active_chunk_size,
                                         next_chunk_size=next_chunk_size,
+                                        failure_code=failure_code,
                                     )
                                     continue
 
@@ -2800,7 +2977,7 @@ data:
         finally:
             release_file_lock(filename, run_id)
             try:
-                maybe_scale_dependencies_down(run_id, filename, autoscale_started_at)
+                maybe_scale_dependencies_down(run_id, filename, autoscale_started_at, dependency_targets)
             except Exception as autoscale_err:
                 log_event(
                     logging.WARNING,
