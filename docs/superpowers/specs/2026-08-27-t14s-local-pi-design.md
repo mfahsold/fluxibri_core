@@ -20,6 +20,13 @@ Auf dem ThinkPad T14s entsteht eine vom Fluxibri-Cluster und von Configula getre
 
 Die Umsetzung übernimmt die Prinzipien des Referenzartikels, aktualisiert jedoch dessen inzwischen überholte Paketnamen, Modellgeneration und manuelle llama.cpp-Anbindung. Docker Compose und LiteLLM liegen nicht im Anfragepfad.
 
+### Umsetzungsnachtrag vom 28. August 2026
+
+Die vor der Installation vorgeschriebene Releaseprüfung hat zwei sicherheitsrelevante Anpassungen ergeben:
+
+- Pi `0.84.3` ist zwar das aktuelle npm-Release, scheitert aber gemäß dem reproduzierbaren Upstreamfehler `earendil-works/pi#8620` beim Laden von Extensions, die Pi-Module importieren. Ausgewählt wird deshalb die neueste Version, die einen echten Minimal-Extension-Smoke besteht; aktuell ist das `0.84.2`. Ein Upgrade erfolgt erst nach demselben bestandenen Gate, nicht durch einen Symlink-Workaround.
+- Das offizielle Gondolin-Beispiel sperrt Netzwerkverkehr nicht standardmäßig und weist Pfade außerhalb des Workspace lediglich in den Gastroot um. Das eingecheckte, source-matched Profil setzt deshalb `sandbox.netEnabled` auf `false`, ergänzt als Defense-in-depth eine leere HTTP-Allowlist sowie eine strikte Pfad-/Symlink-Policy und testet alle sieben Werkzeuge einschließlich Pis `user_bash`-Pfad. Es bleibt als abgeleiteter Fork auf den exakten Pi-Tag rückverfolgbar.
+
 `fluxibri_core` ist die versionierte Quelle für lokale **und** Cluster-Inferenz. Diese Ausbaustufe dokumentiert und implementiert den lokalen Workstation-Pfad umfassend, ohne den laufenden Clusterpfad umzubauen. Hostzustand wird aus eingecheckten, secret-freien Templates und einem idempotenten Operationsskript erzeugt.
 
 ## Ziele
@@ -160,7 +167,7 @@ Ein Profil wird nur übernommen, wenn Backend-Tests, Modellantworten und Tool-Ca
 
 ## Pi-Konfiguration
 
-Vor Installation werden die neuesten stabilen Releases aufgelöst. Pi-Version, npm-`dist.integrity`, zugehöriger Git-Tag/Commit sowie Gondolin-Version und Integrität werden zuerst in ein Lock-/Installationsmanifest geschrieben. Erst danach wird Pi explizit als `@earendil-works/pi-coding-agent@<aufgelöste-version>` mit deaktivierten npm-Lifecycle-Skripten installiert. Zum Designzeitpunkt ist Pi `0.84.3`; eine neuere Version darf nur nach demselben Prüf- und Pinning-Schritt verwendet werden. Die Gondolin-Beispielintegration stammt aus genau dem zum Pi-Release passenden Quelltag, nicht aus einem beweglichen `main`.
+Vor Installation werden die neuesten stabilen Releases aufgelöst. Pi-Version, npm-`dist.integrity`, zugehöriger Git-Tag/Commit sowie Gondolin-Version und Integrität werden zuerst in ein Lock-/Installationsmanifest geschrieben. Erst danach wird Pi explizit als `@earendil-works/pi-coding-agent@<aufgelöste-version>` mit deaktivierten npm-Lifecycle-Skripten installiert. Zum Designzeitpunkt ist Pi `0.84.3` der aktuelle, aber wegen seines Extension-Importfehlers abgelehnte Kandidat; `0.84.2` ist die erwartete Auswahl und muss lokal denselben Smoke bestehen. Eine neuere Version darf nur nach bestandener Extensionprobe und demselben Pinning-Schritt verwendet werden. Die Gondolin-Beispielintegration stammt aus genau dem ausgewählten Pi-Quelltag, nicht aus einem beweglichen `main`.
 
 Globale Pi-Einstellungen enthalten:
 
@@ -188,9 +195,9 @@ Das vertrauenswürdige Profil führt Pi und seine eingebauten Werkzeuge auf dem 
 
 ### `pi-safe`
 
-Das sichere Profil verwendet ein eigenes, leeres `PI_CODING_AGENT_DIR` unter Fluxibri-Benutzerdaten. Seine Settings enthalten keine Pakete oder automatisch geladenen Extensions, setzen `defaultProjectTrust` auf `never`, und der Launcher setzt zusätzlich `--no-approve`. Dadurch werden weder globale Ressourcen des normalen Pi-Profils noch projektlokale `.pi`-Ressourcen geladen. Nur die gepinnte Gondolin-Extension wird explizit per `-e` eingebunden.
+Das sichere Profil verwendet ein eigenes, leeres `PI_CODING_AGENT_DIR` unter Fluxibri-Benutzerdaten. Seine Settings enthalten keine Pakete oder automatisch geladenen Extensions, setzen `defaultProjectTrust` auf `never`, und der Launcher setzt zusätzlich `--no-approve --no-extensions`. Dadurch werden weder globale Ressourcen des normalen Pi-Profils noch projektlokale `.pi`-Ressourcen geladen. Nur die gepinnte Gondolin-Extension wird explizit per `-e` eingebunden.
 
-Gondolin ersetzt alle sieben eingebauten Dateisystem- und Shell-Werkzeuge und führt sie in einer lokalen QEMU-Micro-VM aus. Nur das aktuelle Arbeitsverzeichnis wird schreibbar als `/workspace` gemountet. Das VM-Netzwerk ist im sicheren Profil standardmäßig gesperrt; die Modellverbindung läuft weiterhin vom Pi-Hostprozess über Loopback.
+Gondolin ersetzt alle sieben eingebauten Dateisystem- und Shell-Werkzeuge und führt sie in einer lokalen QEMU-Micro-VM aus. Nur das aktuelle Arbeitsverzeichnis wird schreibbar als `/workspace` gemountet. Eine source-matched, versionierte Härtung verwirft absolute Pfade außerhalb des Host-CWD, relative `..`- und Symlink-Escapes und setzt zugleich `sandbox: { netEnabled: false }` sowie `createHttpHooks({ allowedHosts: [] })`; insbesondere bleiben auch `grep` und Pis `user_bash`-Pfad VM-basiert. Das VM-Netzwerk ist im sicheren Profil standardmäßig gesperrt; die Modellverbindung läuft weiterhin vom Pi-Hostprozess über Loopback.
 
 Wichtige Grenze: Pi und zusätzliche Extensions laufen weiterhin auf dem Host. Deshalb lädt `pi-safe` ausschließlich die geprüften, für dieses Profil freigegebenen Extensions. Browser- und Audio-Werkzeuge sind dort zunächst deaktiviert. Ein Escape-Test für `read`, `write`, `edit`, `bash`, `grep`, `find` und `ls` ist Teil der Abnahme.
 
