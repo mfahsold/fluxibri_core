@@ -2056,6 +2056,10 @@ Applied subtraction-bias correction from AGENTS.md:
 <!-- Truncated for brevity in this file; full changelog previously archived -->
 ## Unreleased
 
+### Added
+
+- Added the approved design specification for the T14s local Pi agent harness using Qwen3.8-27B, native llama.cpp routing, measured CPU/Vulkan offload, local memory extensions, and an isolated Gondolin profile.
+
 ## [2026-03-13] - Reboot Forensics Tooling & Ingest Reference Refresh
 
 ### Added
