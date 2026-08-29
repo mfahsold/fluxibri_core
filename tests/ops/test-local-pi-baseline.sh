@@ -19,7 +19,7 @@ cleanup_test_tmp() {
     rm -rf -- "$TEST_TMP"
 }
 trap cleanup_test_tmp EXIT
-TEST_REPO="$TEST_TMP/repository"
+TEST_REPO="$TEST_TMP/current repository"
 TEST_COMPARATOR="$TEST_REPO/scripts/checks/compare-local-pi-baseline.sh"
 
 mkdir -p "$TEST_REPO/scripts/checks"
@@ -70,7 +70,7 @@ evidence_names() {
             "$stem.log" \
             "$stem.sha256"
     done
-    printf '%s\n' starting-sha
+    printf '%s\n' capture-repo-root starting-sha
 }
 
 reseal_baseline() {
@@ -101,10 +101,11 @@ reseal_baseline() {
 
 seal_baseline() {
     local baseline=$1
-    local selected_name=$2
-    local selected_exit=$3
-    local selected_log=$4
-    shift 4
+    local capture_repo_root=$2
+    local selected_name=$3
+    local selected_exit=$4
+    local selected_log=$5
+    shift 5
     local -a selected_command=("$@")
     local stem
 
@@ -120,25 +121,25 @@ seal_baseline() {
             : > "$baseline/$stem.log"
         fi
     done
+    printf '%s\n' "$capture_repo_root" > "$baseline/capture-repo-root"
     printf '%s\n' "$ANCESTOR_SHA" > "$baseline/starting-sha"
     reseal_baseline "$baseline"
 }
 
 BASELINE_COUNTER=0
-new_baseline() {
-    local selected_name=$1
-    local selected_exit=$2
-    local selected_log=$3
-    shift 3
-
+new_baseline_from_root() {
+    local capture_repo_root=$1
+    shift
     BASELINE_COUNTER=$((BASELINE_COUNTER + 1))
     CREATED_BASELINE="$TEST_TMP/baseline-$BASELINE_COUNTER"
     seal_baseline \
         "$CREATED_BASELINE" \
-        "$selected_name" \
-        "$selected_exit" \
-        "$selected_log" \
+        "$capture_repo_root" \
         "$@"
+}
+
+new_baseline() {
+    new_baseline_from_root "$TEST_REPO" "$@"
 }
 
 COMPARE_OUTPUT=
@@ -196,6 +197,17 @@ NORMALIZED_CURRENT=$'\033[32mERROR at 2027-01-02T03:04:05+02:00 duration=99s /tm
 KLOG_BASELINE=$'[CHECK] Data Sovereignty... E0828 20:08:16.097141    4893 memcache.go:265] "Unhandled Error"\n'
 KLOG_CURRENT=$'[CHECK] Data Sovereignty... E0828 20:46:42.190294     154 memcache.go:265] "Unhandled Error"'
 KLOG_FATAL_CURRENT=$'[CHECK] Data Sovereignty... F0828 21:17:03.000111    9876 memcache.go:265] "Unhandled Error"'
+ALTERNATE_REPO_ROOT='/opt/fluxibri-baseline-checkout'
+REPO_ERROR_ONE='deploy/k3s/apps/optional'
+REPO_ERROR_TWO='deploy/k3s/core'
+REPO_ROOT_BASELINE=$(printf \
+    "ERROR: invalid repository path '%s/%s'\nERROR: missing repository path '%s/%s'\n" \
+    "$ALTERNATE_REPO_ROOT" "$REPO_ERROR_ONE" \
+    "$ALTERNATE_REPO_ROOT" "$REPO_ERROR_TWO")
+REPO_ROOT_CURRENT=$(printf \
+    "ERROR: invalid repository path '%s/%s'\nERROR: missing repository path '%s/%s'" \
+    "$TEST_REPO" "$REPO_ERROR_ONE" \
+    "$TEST_REPO" "$REPO_ERROR_TWO")
 
 new_baseline make-validate 1 "$NORMALIZED_BASELINE" "${ERROR_COMMAND[@]}"
 capture_compare env \
@@ -203,6 +215,155 @@ capture_compare env \
     "$TEST_COMPARATOR" "$CREATED_BASELINE" make-validate -- \
     "${ERROR_COMMAND[@]}"
 assert_pass 'identical normalized error'
+
+new_baseline_from_root \
+    "$ALTERNATE_REPO_ROOT" \
+    k3s-diff 1 "$REPO_ROOT_BASELINE" "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="$REPO_ROOT_CURRENT" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_pass 'identical repository-relative errors from different checkout roots'
+
+CURRENT_PREFIX_CAPTURE_ROOT="$TEST_REPO/captured repository"
+new_baseline_from_root \
+    "$CURRENT_PREFIX_CAPTURE_ROOT" \
+    k3s-diff 1 \
+    "ERROR: prefixed repository path '$CURRENT_PREFIX_CAPTURE_ROOT/$REPO_ERROR_TWO'" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="ERROR: prefixed repository path '$TEST_REPO/$REPO_ERROR_TWO'" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_pass 'current checkout root may prefix capture checkout root'
+
+CAPTURE_PREFIX_CURRENT_ROOT="$TEST_TMP"
+new_baseline_from_root \
+    "$CAPTURE_PREFIX_CURRENT_ROOT" \
+    k3s-diff 1 \
+    "ERROR: prefixed repository path '$CAPTURE_PREFIX_CURRENT_ROOT/$REPO_ERROR_TWO'" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="ERROR: prefixed repository path '$TEST_REPO/$REPO_ERROR_TWO'" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_pass 'capture checkout root may prefix current checkout root'
+
+SPACE_CAPTURE_REPO_ROOT='/opt/fluxibri baseline checkout'
+new_baseline_from_root \
+    "$SPACE_CAPTURE_REPO_ROOT" \
+    k3s-diff 1 \
+    "ERROR: spaced repository path '$SPACE_CAPTURE_REPO_ROOT/$REPO_ERROR_TWO'" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="ERROR: spaced repository path '$TEST_REPO/$REPO_ERROR_TWO'" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_pass 'capture and current checkout roots may contain spaces'
+
+new_baseline_from_root \
+    "$ALTERNATE_REPO_ROOT" \
+    k3s-diff 1 \
+    "ERROR: foreign current checkout path '$TEST_REPO/$REPO_ERROR_TWO'" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="ERROR: foreign current checkout path '$TEST_REPO/$REPO_ERROR_TWO'" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_fail_with \
+    'baseline log does not normalize a referenced current checkout root' \
+    'new error fingerprint'
+
+new_baseline_from_root \
+    "$ALTERNATE_REPO_ROOT" \
+    k3s-diff 1 \
+    "ERROR: foreign capture checkout path '$ALTERNATE_REPO_ROOT/$REPO_ERROR_TWO'" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="ERROR: foreign capture checkout path '$ALTERNATE_REPO_ROOT/$REPO_ERROR_TWO'" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_fail_with \
+    'current log does not normalize a referenced capture checkout root' \
+    'new error fingerprint'
+
+new_baseline_from_root \
+    "$ALTERNATE_REPO_ROOT" \
+    k3s-diff 1 \
+    "ERROR: single repository path '$ALTERNATE_REPO_ROOT/$REPO_ERROR_TWO'" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="ERROR: single repository path '$TEST_REPO/$REPO_ERROR_TWO'" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_pass 'single repository-relative path from different checkout roots'
+
+BACKSLASH_CAPTURE_REPO_ROOT='/opt/fluxibri\baseline'
+new_baseline_from_root \
+    "$BACKSLASH_CAPTURE_REPO_ROOT" \
+    k3s-diff 1 \
+    "ERROR: escaped repository path '$BACKSLASH_CAPTURE_REPO_ROOT/$REPO_ERROR_TWO'" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="ERROR: escaped repository path '$TEST_REPO/$REPO_ERROR_TWO'" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_pass 'literal capture root survives awk option escaping'
+
+EXTERNAL_COLLISION_ROOT='/srv/foreign-checkout'
+EXTERNAL_COLLISION_BASELINE=$(printf \
+    "ERROR: invalid repository path '%s/%s'\nERROR: missing repository path '%s/%s'\n" \
+    "$EXTERNAL_COLLISION_ROOT" "$REPO_ERROR_ONE" \
+    "$EXTERNAL_COLLISION_ROOT" "$REPO_ERROR_TWO")
+new_baseline_from_root \
+    "$ALTERNATE_REPO_ROOT" \
+    k3s-diff 1 "$EXTERNAL_COLLISION_BASELINE" "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="$REPO_ROOT_CURRENT" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_fail_with \
+    'external suffix collision is not a repository root' \
+    'new error fingerprint'
+
+new_baseline_from_root \
+    "$ALTERNATE_REPO_ROOT" \
+    k3s-diff 1 \
+    "$REPO_ROOT_BASELINE"$'\nERROR: embedded repository root /cache'"$ALTERNATE_REPO_ROOT/$REPO_ERROR_TWO" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="$REPO_ROOT_CURRENT"$'\nERROR: embedded repository root /cache'"$TEST_REPO/$REPO_ERROR_TWO" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_fail_with \
+    'embedded repository-root substring is not a rooted path token' \
+    'new error fingerprint'
+
+new_baseline_from_root \
+    "$ALTERNATE_REPO_ROOT" \
+    k3s-diff 1 \
+    "$REPO_ROOT_BASELINE"$'\nERROR: repository path '"$ALTERNATE_REPO_ROOT/deploy/k3s/expected" \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="$REPO_ROOT_CURRENT"$'\nERROR: repository path '"$TEST_REPO/deploy/k3s/changed" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_fail_with \
+    'changed repository-relative error remains visible' \
+    'new error fingerprint'
+
+new_baseline_from_root \
+    "$ALTERNATE_REPO_ROOT" \
+    k3s-diff 1 \
+    "$REPO_ROOT_BASELINE"$'\nERROR: external path /var/lib/fluxibri/baseline-state' \
+    "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="$REPO_ROOT_CURRENT"$'\nERROR: external path /srv/lib/fluxibri/current-state' \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" k3s-diff -- \
+    "${ERROR_COMMAND[@]}"
+assert_fail_with \
+    'changed external absolute path remains visible' \
+    'new error fingerprint'
 
 new_baseline gdpr 1 "$KLOG_BASELINE" "${ERROR_COMMAND[@]}"
 capture_compare env \
@@ -314,6 +475,15 @@ assert_fail_with \
 
 new_baseline make-validate 0 '' "${TRUE_COMMAND[@]}"
 chmod 0755 "$CREATED_BASELINE"
+rm "$CREATED_BASELINE/capture-repo-root"
+chmod 0555 "$CREATED_BASELINE"
+capture_compare \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" make-validate -- \
+    "${TRUE_COMMAND[@]}"
+assert_fail_with 'missing capture repository root' 'baseline evidence set mismatch'
+
+new_baseline make-validate 0 '' "${TRUE_COMMAND[@]}"
+chmod 0755 "$CREATED_BASELINE"
 rm "$CREATED_BASELINE/starting-sha"
 chmod 0555 "$CREATED_BASELINE"
 capture_compare \
@@ -348,7 +518,58 @@ assert_fail_with \
     'non-ancestor starting SHA' \
     'starting SHA is not an ancestor of current HEAD'
 
+INVALID_CAPTURE_REPO_ROOTS=(
+    ''
+    'relative/repository'
+    '/'
+    '/trailing/slash/'
+    '//empty-leading-component'
+    '/empty//component'
+    '/dot/./component'
+    '/dotdot/../component'
+    $'/control/\tcomponent'
+)
+invalid_root_index=0
+for invalid_capture_repo_root in "${INVALID_CAPTURE_REPO_ROOTS[@]}"; do
+    invalid_root_index=$((invalid_root_index + 1))
+    new_baseline make-validate 0 '' "${TRUE_COMMAND[@]}"
+    chmod 0644 "$CREATED_BASELINE/capture-repo-root"
+    printf '%s\n' "$invalid_capture_repo_root" > \
+        "$CREATED_BASELINE/capture-repo-root"
+    reseal_baseline "$CREATED_BASELINE"
+    capture_compare \
+        "$TEST_COMPARATOR" "$CREATED_BASELINE" make-validate -- \
+        "${TRUE_COMMAND[@]}"
+    assert_fail_with \
+        "invalid capture repository root $invalid_root_index" \
+        'invalid capture repository root'
+done
+
+new_baseline make-validate 0 '' "${TRUE_COMMAND[@]}"
+chmod 0644 "$CREATED_BASELINE/capture-repo-root"
+printf '%s' "$TEST_REPO" > "$CREATED_BASELINE/capture-repo-root"
+reseal_baseline "$CREATED_BASELINE"
+capture_compare \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" make-validate -- \
+    "${TRUE_COMMAND[@]}"
+assert_fail_with \
+    'unterminated capture repository root line' \
+    'invalid capture repository root'
+
+new_baseline make-validate 0 '' "${TRUE_COMMAND[@]}"
+chmod 0644 "$CREATED_BASELINE/capture-repo-root"
+printf '%s\n%s\n' "$TEST_REPO" '/second/root' > \
+    "$CREATED_BASELINE/capture-repo-root"
+reseal_baseline "$CREATED_BASELINE"
+capture_compare \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" make-validate -- \
+    "${TRUE_COMMAND[@]}"
+assert_fail_with \
+    'multiple capture repository root lines' \
+    'invalid capture repository root'
+
 for tampered_path in \
+    capture-repo-root \
     make-validate.command \
     make-validate.exit \
     make-validate.log \
@@ -413,7 +634,8 @@ MKDOCS_COMMAND=(
     baseline-mkdocs
     "$MKDOCS_BASELINE/mkdocs-site"
 )
-seal_baseline "$MKDOCS_BASELINE" mkdocs 7 '' "${MKDOCS_COMMAND[@]}"
+seal_baseline \
+    "$MKDOCS_BASELINE" "$TEST_REPO" mkdocs 7 '' "${MKDOCS_COMMAND[@]}"
 capture_compare \
     "$TEST_COMPARATOR" "$MKDOCS_BASELINE" mkdocs -- \
     "${MKDOCS_COMMAND[@]}"
@@ -447,7 +669,8 @@ chmod 0755 "$SIGNAL_BIN/chmod"
 BASELINE_COUNTER=$((BASELINE_COUNTER + 1))
 SIGNAL_BASELINE="$TEST_TMP/baseline-$BASELINE_COUNTER"
 SIGNAL_COMMAND=(bash -c true)
-seal_baseline "$SIGNAL_BASELINE" mkdocs 0 '' "${SIGNAL_COMMAND[@]}"
+seal_baseline \
+    "$SIGNAL_BASELINE" "$TEST_REPO" mkdocs 0 '' "${SIGNAL_COMMAND[@]}"
 capture_compare env \
     PATH="$SIGNAL_BIN:$PATH" \
     REAL_CHMOD="$(command -v chmod)" \
