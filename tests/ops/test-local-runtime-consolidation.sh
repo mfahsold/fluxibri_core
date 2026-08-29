@@ -96,6 +96,15 @@ expect_fail_with \
     'PENDING: resolved Compose contains n8n-data'
 
 reset_fixture
+cat > "$FIXTURE_ROOT/deploy/compose/docker-compose.declaration.yaml" <<'YAML'
+volumes:
+  n8n-data:
+YAML
+expect_fail_with \
+    'unused n8n declaration in an additional Compose manifest' \
+    'PENDING: deploy/compose/docker-compose.declaration.yaml declares n8n-data'
+
+reset_fixture
 sed -i \
     's#127.0.0.1:18080:8080#127.0.0.1:${LEGACY_LLAMA_BOX_PORT:-18080}:8080#' \
     "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"

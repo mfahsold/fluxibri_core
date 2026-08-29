@@ -195,6 +195,7 @@ NORMALIZED_BASELINE=$'\033[31mERROR at 2026-08-28T20:00:00Z duration=12ms /tmp/b
 NORMALIZED_CURRENT=$'\033[32mERROR at 2027-01-02T03:04:05+02:00 duration=99s /tmp/current-token request-id=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\033[0m'
 KLOG_BASELINE=$'[CHECK] Data Sovereignty... E0828 20:08:16.097141    4893 memcache.go:265] "Unhandled Error"\n'
 KLOG_CURRENT=$'[CHECK] Data Sovereignty... E0828 20:46:42.190294     154 memcache.go:265] "Unhandled Error"'
+KLOG_FATAL_CURRENT=$'[CHECK] Data Sovereignty... F0828 21:17:03.000111    9876 memcache.go:265] "Unhandled Error"'
 
 new_baseline make-validate 1 "$NORMALIZED_BASELINE" "${ERROR_COMMAND[@]}"
 capture_compare env \
@@ -209,6 +210,15 @@ capture_compare env \
     "$TEST_COMPARATOR" "$CREATED_BASELINE" gdpr -- \
     "${ERROR_COMMAND[@]}"
 assert_pass 'inline Kubernetes request prefix normalization'
+
+new_baseline gdpr 1 "$KLOG_BASELINE" "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="$KLOG_FATAL_CURRENT" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" gdpr -- \
+    "${ERROR_COMMAND[@]}"
+assert_fail_with \
+    'Kubernetes log severity change' \
+    'new error fingerprint'
 
 new_baseline make-validate 1 \
     $'ERROR: stable failure\nFATAL: retired failure\n' \

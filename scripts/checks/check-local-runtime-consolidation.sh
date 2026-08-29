@@ -107,9 +107,12 @@ do
     fi
 done
 
-if rg -q -- '^[[:space:]]{2}n8n-data:[[:space:]]*$' "$COMPOSE_FILE"; then
-    record_pending "$COMPOSE_REL declares n8n-data"
-fi
+for compose_manifest in "${COMPOSE_MANIFESTS[@]}"; do
+    if rg -q -- '^[[:space:]]{2}n8n-data:[[:space:]]*$' "$compose_manifest"; then
+        manifest_relative=${compose_manifest#"$REPO_ROOT"/}
+        record_pending "$manifest_relative declares n8n-data"
+    fi
+done
 
 COMPOSE_FILE_ARGS=()
 for compose_manifest in "${COMPOSE_MANIFESTS[@]}"; do

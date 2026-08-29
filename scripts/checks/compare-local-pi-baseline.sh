@@ -256,7 +256,7 @@ normalize_log() {
         -e 's#duration=[0-9]+(ms|s|m)#duration=<DURATION>#g' \
         -e 's|/tmp/[^[:space:]]+|/tmp/<TMP>|g' \
         -e 's|([Rr]equest[-_ ]?[Ii][Dd][=:][[:space:]]*)[0-9A-Fa-f-]+|\1<K8S_REQUEST_ID>|g' \
-        -e 's|[IWEF][0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+[[:space:]]+[0-9]+[[:space:]]+|<K8S_REQUEST_ID> |g' \
+        -e 's|([IWEF])[0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]+[[:space:]]+[0-9]+[[:space:]]+|\1<K8S_LOG_CONTEXT> |g' \
         "$1"
 }
 
