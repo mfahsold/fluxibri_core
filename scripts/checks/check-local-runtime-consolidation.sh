@@ -57,6 +57,8 @@ for dependency in rg docker awk find sort env; do
         exit 2
     }
 done
+DOCKER_BIN=$(command -v docker)
+DETERMINISTIC_COMPOSE_PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 COMPOSE_REL='deploy/compose/docker-compose.yml'
 INVENTORY_REL='docs/3_reference/Local_Runtime_Consolidation_Inventory.md'
@@ -72,18 +74,24 @@ INVENTORY_FILE="$REPO_ROOT/$INVENTORY_REL"
     exit 2
 }
 
-mapfile -t COMPOSE_MANIFESTS < <(
+COMPOSE_MANIFESTS=("$COMPOSE_FILE")
+mapfile -t ADDITIONAL_COMPOSE_MANIFESTS < <(
     find "$REPO_ROOT/deploy/compose" \
         -maxdepth 1 \
         -type f \
-        \( -name '*.yml' -o -name '*.yaml' \) \
+        \( \
+            -name 'docker-compose*.yml' -o \
+            -name 'docker-compose*.yaml' -o \
+            -name 'compose*.yml' -o \
+            -name 'compose*.yaml' \
+        \) \
+        ! -path "$COMPOSE_FILE" \
+        ! -name 'litellm-config.yaml' \
+        ! -name 'searxng-settings.yml' \
         -print |
         sort
 )
-(( ${#COMPOSE_MANIFESTS[@]} > 0 )) || {
-    printf 'ERROR: no YAML Compose manifests found under deploy/compose\n' >&2
-    exit 2
-}
+COMPOSE_MANIFESTS+=("${ADDITIONAL_COMPOSE_MANIFESTS[@]}")
 
 PENDING=()
 record_pending() {
@@ -103,13 +111,18 @@ if rg -q -- '^[[:space:]]{2}n8n-data:[[:space:]]*$' "$COMPOSE_FILE"; then
     record_pending "$COMPOSE_REL declares n8n-data"
 fi
 
+COMPOSE_FILE_ARGS=()
+for compose_manifest in "${COMPOSE_MANIFESTS[@]}"; do
+    COMPOSE_FILE_ARGS+=(-f "$compose_manifest")
+done
+
 COMPOSE=(
-    env -i
-    "HOME=${HOME:-/nonexistent}"
-    "PATH=$PATH"
-    docker compose
+    /usr/bin/env -i
+    HOME=/nonexistent
+    "PATH=$DETERMINISTIC_COMPOSE_PATH"
+    "$DOCKER_BIN" compose
     --env-file /dev/null
-    -f "$COMPOSE_FILE"
+    "${COMPOSE_FILE_ARGS[@]}"
 )
 if ! PROFILES_OUTPUT=$("${COMPOSE[@]}" config --profiles 2>/dev/null); then
     printf 'ERROR: docker compose config --profiles failed\n' >&2
