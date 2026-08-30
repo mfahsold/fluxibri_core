@@ -11,6 +11,7 @@ Usage:
   python3 scripts/checks/lint_k8s_manifests.py [paths...]
   python3 scripts/checks/lint_k8s_manifests.py --fix-hint
   python3 scripts/checks/lint_k8s_manifests.py --warn-only
+  python3 scripts/checks/lint_k8s_manifests.py --syntax-only [paths...]
 """
 
 import argparse
@@ -58,9 +59,23 @@ def load_ignore_list():
     return lines
 
 
+def display_path(filepath):
+    """Return a stable repository-relative path when possible.
+
+    The CLI accepts arbitrary paths, including temporary files outside this
+    repository, so a failed ``relative_to`` must not hide a parse diagnostic.
+    """
+    if not filepath.is_absolute():
+        return str(filepath)
+    try:
+        return str(filepath.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(filepath)
+
+
 def should_skip(filepath, extra_ignores):
     """Check if a file should be excluded from linting."""
-    rel = str(filepath.relative_to(REPO_ROOT)) if filepath.is_absolute() else str(filepath)
+    rel = display_path(filepath)
 
     for pattern in EXCLUDE_PATTERNS:
         if pattern in rel:
@@ -211,6 +226,18 @@ def lint_file(filepath, fix_hint=False):
     return issues
 
 
+def check_yaml_syntax(filepath):
+    """Parse every YAML document without applying Kubernetes policy checks."""
+    try:
+        with open(filepath) as source:
+            list(yaml.safe_load_all(source))
+    except yaml.YAMLError as exc:
+        return [("FAIL", f"YAML parse error: {exc}")]
+    except Exception as exc:
+        return [("FAIL", f"Read error: {exc}")]
+    return []
+
+
 def collect_files(paths):
     """Collect YAML files from given paths (files or directories)."""
     files = []
@@ -232,6 +259,8 @@ def main():
                         help="Show suggestions for fixing issues")
     parser.add_argument("--warn-only", action="store_true",
                         help="Exit 0 even on FAIL (for initial rollout)")
+    parser.add_argument("--syntax-only", action="store_true",
+                        help="Parse YAML only; skip workload policy checks")
     args = parser.parse_args()
 
     extra_ignores = load_ignore_list()
@@ -247,8 +276,9 @@ def main():
         if should_skip(filepath, extra_ignores):
             continue
 
-        issues = lint_file(filepath, args.fix_hint)
-        rel_path = filepath.relative_to(REPO_ROOT) if filepath.is_absolute() else filepath
+        issues = (check_yaml_syntax(filepath) if args.syntax_only
+                  else lint_file(filepath, args.fix_hint))
+        rel_path = display_path(filepath)
         total_files += 1
 
         if not issues:

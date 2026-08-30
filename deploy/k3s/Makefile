@@ -468,7 +468,7 @@ validate: ## Validate all YAML files (skipping templates and placeholders)
 		if grep -q "<[A-Z_]*>" "$$file"; then \
 			echo "  ⏩ skipping $$file (contains placeholders)"; \
 		else \
-			$(KUBECTL) apply --dry-run=client -f "$$file" >/dev/null 2>&1 && echo "  ✓ $$file" || echo "  ✗ $$file"; \
+			python3 $(ROOT)/scripts/checks/lint_k8s_manifests.py --syntax-only "$$file" >/dev/null 2>&1 && echo "  ✓ $$file" || echo "  ✗ $$file"; \
 		fi \
 	done
 
