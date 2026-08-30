@@ -1,290 +1,86 @@
 ---
-title: "MCP Integration Test Guide - Open WebUI + Cognee + SearXNG"
-summary: "Quick verification that all MCP servers are connected and working"
-updated: 2026-03-06
+title: "MCP Integration Test Guide"
+summary: "Current boundary checks for local Compose and the Cluster-owned end-user MCP path"
+updated: 2026-08-30
 est_time: "10 minutes"
 ---
 
 # MCP Integration Test Guide
 
-**Goal:** Verify that Open WebUI can access both Cognee and SearXNG MCP servers  
-**Status:** ✅ Configuration deployed (2026-03-06)  
-**Services:** Open WebUI + Cognee MCP + SearXNG MCP
+## Scope and current contract
 
----
+This guide deliberately does **not** certify an end-user MCP integration on a
+local Compose host. The local `ui` profile provides Open WebUI and built-in
+document RAG through `embedding-server`; it does not register `MCP_SERVERS`,
+SearXNG, Cognee, web search, or persistent memory in Open WebUI. The local
+`cognee` profile retains backend components for operator work only.
 
-## ✅ Configuration Status
+Web search, GraphRAG, and persistent-memory tools are Cluster-owned end-user
+capabilities. Treat their availability as unverified until the configured
+Cluster has an explicit, current acceptance record. Read
+[the deployment guide](../deploy/Open_WebUI_Deployment.md) and
+[`deploy/k3s/CLUSTER_STATE.md`](../../../deploy/k3s/CLUSTER_STATE.md) before
+making a user-facing claim.
 
-### What Was Configured (2026-03-06)
+## Verify the local UI boundary
 
-```yaml
-# deploy/compose/docker-compose.yml - open-webui service
-environment:
-  # Web Search Enabled
-  ENABLE_RAG_WEB_SEARCH: "true"
-  RAG_WEB_SEARCH_ENGINE: "searxng"
-  SEARXNG_QUERY_URL: "http://searxng:8080/search?q=<query>"
-  
-  # MCP Servers (2 servers connected)
-  MCP_SERVERS: '{
-    "cognee": {
-      "url": "http://cognee-mcp-user-proxy:8010/sse"
-    },
-    "searxng-mcp": {
-      "url": "http://mcp-searxng:8082/sse"
-    }
-  }'
-```
-
-**Services:**
-- ✅ Open WebUI: Port 3000 (healthy)
-- ✅ Cognee MCP: Port 8010/sse (via user-context proxy)
-- ✅ SearXNG MCP: Port 8082/sse (direct connection)
-- ✅ LiteLLM: Port 4000 (model routing)
-
----
-
-## 🧪 Test 1: Verify Open WebUI is Running
+From the repository root, render the configuration first:
 
 ```bash
-# Check container status
-docker compose ps open-webui
-# Should show: "Up" and "(healthy)"
-
-# Test HTTP endpoint
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/
-# Should return: 200
-
-# Check logs for errors
-docker compose logs open-webui --tail 20 | grep -v "ollama-disabled"
-# Should NOT see ERROR or CRITICAL (Ollama errors are expected)
+docker compose -f deploy/compose/docker-compose.yml config --quiet
+docker compose -f deploy/compose/docker-compose.yml --profile ui config --format json \
+  | jq -e '.services["open-webui"].depends_on["embedding-server"].condition == "service_healthy"'
+docker compose -f deploy/compose/docker-compose.yml --dry-run --profile ui up -d open-webui
 ```
 
-**Expected:** Open WebUI responds on port 3000 without errors
+The dry-run plan must include `embedding-server`. It must not start
+`cognee-mcp-user-proxy`, `mcp-searxng`, or `cognee-mcp` for the `ui` target.
+This is a configuration check only; it does not prove that a model backend,
+document upload, or container health is ready.
 
----
-
-## 🧪 Test 2: Verify MCP Servers Are Accessible
-
-### 2.1 Check Cognee MCP
-```bash
-# Test SSE endpoint
-curl -N http://localhost:8010/sse 2>&1 | head -3
-# Should see: "data:" output (SSE stream)
-
-# Check if container is running
-docker compose ps cognee-mcp-user-proxy
-# Should show: "Up"
-```
-
-### 2.2 Check SearXNG MCP
-```bash
-# Test SSE endpoint
-curl -N http://localhost:8082/sse 2>&1 | head -3
-# Should see: "data:" output (SSE stream)
-
-# Check if container is running
-docker compose ps mcp-searxng
-# Should show: "Up" and "(healthy)"
-```
-
-**Expected:** Both MCP servers respond via SSE
-
----
-
-## 🧪 Test 3: Open WebUI MCP Discovery
-
-### Via Browser (Manual Test)
-
-1. **Open browser:** http://localhost:3000
-
-2. **Login/Signup:**
-   - First user becomes admin
-   - Create account if needed
-
-3. **Check Settings → Functions:**
-   - Should see MCP-discovered functions
-   - Look for: "cognee", "searxng-mcp"
-
-4. **Check for Web Search Toggle:**
-   - Start a new chat
-   - Look for "Web Search" button/toggle
-   - Enable it
-
-### Via Logs (Automated Check)
+To inspect the explicit Cognee backend profile without claiming a UI tool
+connection:
 
 ```bash
-# Check if Open WebUI discovered MCP servers
-docker compose logs open-webui 2>&1 | grep -i "mcp\|function"
-# Should show MCP server initialization
-
-# Check if web search engine is configured
-docker compose exec open-webui env | grep SEARCH
-# Should show:
-#   ENABLE_RAG_WEB_SEARCH=true
-#   RAG_WEB_SEARCH_ENGINE=searxng
-#   SEARXNG_QUERY_URL=http://searxng:8080/search?q=<query>
+docker compose -f deploy/compose/docker-compose.yml --profile cognee config --services
 ```
 
-**Expected:** Open WebUI discovers MCP functions
+## Cluster acceptance checklist
 
----
-
-## 🧪 Test 4: End-to-End Web Search
-
-### Manual Test (via Open WebUI)
-
-1. Open http://localhost:3000
-2. Start new chat
-3. Enable "Web Search" (if toggle is visible)
-4. Ask: **"What are the latest AI developments in 2026?"**
-5. Check response:
-   - Should include recent information
-   - Should NOT say "I don't have access to current information"
-
-### Fallback Test (if UI toggle missing)
+Run this only against the intended Cluster context and only after the local
+configuration boundary above is understood:
 
 ```bash
-# Test SearXNG directly
-curl "http://localhost:8888/search?q=kubernetes+best+practices+2026&format=json" | jq '.results[0:3]'
-# Should return: Array of search results
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
 ```
 
-**Expected:** Web search returns current results
+Any subsequent `reconcile-config` is mutating and requires the documented
+operator approval. A Cluster MCP acceptance must record, at minimum:
 
----
+1. the exact Cluster context and manifest revision;
+2. selected user identity and isolation evidence;
+3. a web-search tool result and a negative test without its backend;
+4. persistent-memory behavior across a new chat, including its retention
+   boundary; and
+5. rollback evidence for the affected services.
 
-## 🧪 Test 5: Memory/Recall (Cognee)
+Until that record exists, report the tool path as unaccepted rather than
+"deployed", "healthy", or "available".
 
-### Manual Test
+## Troubleshooting
 
-1. **Conversation 1:**
-   - Say: "I'm Alice and I work as a software engineer"
-   - LLM acknowledges
+| Observation | Correct next check |
+|---|---|
+| Local UI has no web-search toggle or persistent memory | Expected. Do not add removed Compose environment variables; use the accepted Cluster path. |
+| Local document RAG fails | Inspect the `embedding-server` dependency, `ENABLE_RAG`, and the direct embedding endpoint. |
+| A Cluster tool fails | Check the current Cluster state, its service health, identity/isolation evidence, and the deployment revision. |
+| Old instructions mention `MCP_SERVERS` or `ENABLE_RAG_WEB_SEARCH` in Compose Open WebUI | Treat them as historical and route to this guide and the canonical deployment guide. |
 
-2. **Wait 30 seconds**
+## Related documentation
 
-3. **Conversation 2 (New Chat):**
-   - Click "+ New Chat"
-   - Ask: "What's my job?"
-   - Should answer: "You're a software engineer" (from Cognee memory)
-
-### Fallback Test (if not working)
-
-```bash
-# Test Cognee API directly
-curl -X POST http://localhost:8000/datasets/default/add_raw_data \
-  -H "Content-Type: application/json" \
-  -d '{"data": "Alice is a software engineer"}'
-
-# Then search
-curl -X POST http://localhost:8000/datasets/default/search \
-  -H "Content-Type: application/json" \
-  -d '{"query": "What is Alice job?"}'
-# Should return: Reference to "software engineer"
-```
-
-**Expected:** System recalls information across conversations
-
----
-
-## ❌ Known Issues & Workarounds
-
-### Issue 1: "Web search not working"
-**Symptom:** No toggle in UI, or web search disabled  
-**Fix:**
-```bash
-# Verify env vars are set
-docker compose config | grep -A5 "MCP_SERVERS"
-# Should show both cognee and searxng-mcp
-
-# Restart Open WebUI
-docker compose restart open-webui
-```
-
-### Issue 2: "Cognee memory not working"
-**Symptom:** System doesn't remember across chats  
-**Fix:**
-```bash
-# Check if cognee-mcp-user-proxy is running
-docker compose ps cognee-mcp-user-proxy
-
-# Check logs
-docker compose logs cognee-mcp-user-proxy --tail 20
-
-# Restart stack
-docker compose restart open-webui cognee-mcp-user-proxy
-```
-
-### Issue 3: "MCP servers not discovered"
-**Symptom:** No functions visible in Open WebUI  
-**Fix:**
-```bash
-# Check MCP_SERVERS format (must be valid JSON)
-docker compose exec open-webui env | grep MCP_SERVERS
-
-# Restart Open WebUI
-docker compose restart open-webui
-
-# Wait 30 seconds for discovery
-sleep 30
-```
-
----
-
-## ✅ Success Criteria
-
-**All Tests Passing:**
-```
-✅ Open WebUI running (port 3000, healthy)
-✅ Cognee MCP accessible (port 8010/sse)
-✅ SearXNG MCP accessible (port 8082/sse)
-✅ Web search returns results
-✅ Memory recalls across conversations
-✅ No ERROR/CRITICAL in logs (except Ollama disabled)
-```
-
-**User Experience:**
-```
-✅ Enduser can search the web in chat
-✅ Enduser's information is remembered
-✅ No configuration needed in UI (works out-of-the-box)
-```
-
----
-
-## 📚 Related Documentation
-
-- `/docs/1_tutorials/Enduser_Feature_Map.md` - What features are available
-- `/docs/3_reference/ENDUSER_FEATURE_BLOCKERS.md` - Technical fixes for blockers
-- `/docs/2_how-to/deploy/3-Hour-Feature-Quickstart.md` - Implementation guide
-
----
-
-## 🔧 Debugging Commands
-
-```bash
-# Full stack status
-docker compose ps
-
-# Check all MCP endpoints
-curl -N http://localhost:8010/sse 2>&1 | head -3  # Cognee
-curl -N http://localhost:8082/sse 2>&1 | head -3  # SearXNG
-
-# Check Open WebUI configuration
-docker compose exec open-webui env | grep -E "MCP|SEARCH|RAG"
-
-# View logs (all services)
-docker compose logs --tail=50 open-webui
-docker compose logs --tail=50 cognee-mcp-user-proxy
-docker compose logs --tail=50 mcp-searxng
-
-# Restart problematic service
-docker compose restart open-webui
-```
-
----
-
-**Test Duration:** 10 minutes  
-**Last Verified:** 2026-03-06  
-**Status:** Configuration deployed, ready for testing ✅
+- [Open WebUI deployment](../deploy/Open_WebUI_Deployment.md)
+- [Local application/Compose contract](../../../deploy/compose/README.md)
+- [Supported runtimes](../../3_reference/Supported_Runtimes.md)
+- [Cluster state](../../../deploy/k3s/CLUSTER_STATE.md)

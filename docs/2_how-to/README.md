@@ -1,59 +1,40 @@
 ---
-title: "How-To Guides Index"
-summary: "Task-oriented guides for solving specific problems in Fluxibri"
-updated: 2026-03-09
+title: "How-To Guides"
+summary: "Current task-oriented entry points for Fluxibri's supported runtime profiles"
+updated: 2026-08-30
 ---
 
-**Task-oriented** guides to solve specific problems.
+# How-To Guides
 
-## 📁 Categories
+Choose the runtime owner before following a task guide. Fluxibri has two
+runtime families—Local and Cluster—and three profiles; a local workflow is
+not a substitute for a Cluster operation.
 
-### Operations
+## Start with the owning profile
 
-- [Operations Master Index](ops/README.md) - Master troubleshooting and ops index
-- [K3s Health Check](ops/HEALTH_CHECK_GUIDE.md)
-- [Bare Metal Optimization](ops/Bare_Metal_Optimization_Quick_Start.md)
-- [SSH Troubleshooting](ops/SSH_Troubleshooting_Quick_Reference.md)
+| Need | Current guide |
+|---|---|
+| Choose a profile and set up a development checkout | [Developer Quickstart](../../DEVELOPER_QUICKSTART.md) |
+| Compare Local and Cluster ownership | [Supported Runtimes](../3_reference/Supported_Runtimes.md) |
+| Work on the native Pi plus loopback llama.cpp contract | [Local Workstation Inference](../3_reference/Local_Workstation_Inference.md) |
+| Run the local application stack or its UI | [Open WebUI Deployment](deploy/Open_WebUI_Deployment.md) and the [Compose README](../../deploy/compose/README.md) |
+| Deploy or operate shared K3s services | [Canonical Deployment](deploy/CANONICAL_DEPLOYMENT.md) and current [Cluster State](../../deploy/k3s/CLUSTER_STATE.md) |
+| Build or package a Cluster service | [Advanced Build and Deployment Boundaries](dev/Advanced_Build_Workflows.md) |
+| Check the user-facing MCP boundary | [MCP Integration Test Guide](testing/MCP_Integration_Test_Guide.md) |
 
-### Setup & Installation
+## Runtime boundary at a glance
 
-- [Multi-Node Setup](setup/Multi_Node_Setup.md) - Canonical worker onboarding
-- [Private Registry](setup/Private_Registry_Configuration.md)
-- [DNS Configuration](setup/DNS_Configuration_Guide.md)
+- **Native workstation** is the private, loopback-only Pi and llama.cpp path.
+  Its current implementation status is partial; do not present its design or
+  pending lifecycle commands as a runnable installation.
+- **Local Compose** is the application and integration surface. The `ui`
+  profile provides Open WebUI and built-in document RAG. The `cognee` profile
+  is backend-only and does not make web search or persistent-memory tools
+  available in the local UI.
+- **Cluster K3s** owns shared services and accepted end-user integrations.
+  Read current state and validate the selected context before any mutation.
 
-### Deployment
-
-- [Canonical Deployment Guide](deploy/CANONICAL_DEPLOYMENT.md) - The single definitive path
-- [Service Quickstarts](deploy/SERVICE_QUICKSTARTS.md) - SearXNG, Open WebUI, ComfyUI
-- [Service Endpoints](../3_reference/Service_Endpoints.md) - URLs and Ports
-
-### Networking
-
-- [Traefik Ingress](networking/Traefik_Ingress_Quick_Start.md)
-- [DNS Configuration](setup/DNS_Configuration_Guide.md)
-
-### Development
-
-- [Development Guides Index](dev/README.md)
-- [LLM API Usage](dev/LLM_API_USAGE.md)
-- [MCP Servers Integration](dev/MCP_Servers.md)
-
-### Usage
-
-- [Docling + Cognee Enduser Flow](use/Docling_Cognee_Enduser_Flow.md)
-
-### Setup
-
-- [Private Registry](setup/Private_Registry_Configuration.md)
-- [MCP Search Integration](setup/MCP_Search_Integration.md)
-- [Node Baseline Consistency](setup/Node_Baseline_Consistency.md)
-
-### Guides
-
-- [Configuration System](guides/Configuration_System.md)
-- [Model Management](guides/Model_Management.md)
-- [Smoke Tests](guides/SmokeTests.md)
-
----
+Specialized pages that do not state a current owner and verification boundary
+are historical or exploratory context, not an alternative operational path.
 
 **Back to:** [Documentation Hub](../index.md)

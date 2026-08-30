@@ -1,52 +1,51 @@
 ---
 title: "Documentation Sources of Truth"
-summary: "Canonical map of documentation for the Fluxibri project."
-updated: 2026-03-09
+summary: "Canonical ownership map for local, Compose, and Cluster documentation"
+updated: 2026-08-30
 ---
 
-## 🗺️ Project Navigation
+# Documentation Sources of Truth
 
-| Topic | Canonical File |
-| :------- | :------- |
-| **Agent Guidelines** | [AGENTS.md](../../AGENTS.md) |
-| **Architecture** | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| **Developer Onboarding** | [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) |
-| **Runtime Support** | [docs/3_reference/Supported_Runtimes.md](../3_reference/Supported_Runtimes.md) |
-| **Runtime Narrative Owner** | [docs/3_reference/Supported_Runtimes.md](../3_reference/Supported_Runtimes.md) |
-| **Cluster State (IPs, Nodes)** | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
-| **Global Config (Registry, Tiers)** | [deploy/k3s/config-global.yaml](../../deploy/k3s/config-global.yaml) |
-| **Service Endpoints** | [docs/3_reference/Service_Endpoints.md](../3_reference/Service_Endpoints.md) |
+Each fact has one owner. Other documents link to it instead of copying changing values.
 
-## 🏗️ Infrastructure & Deployment
+## Project and runtime ownership
 
-| Component | Canonical Location |
-| :------- | :------- |
-| **Deployment Guide** | [docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md](../2_how-to/deploy/CANONICAL_DEPLOYMENT.md) |
-| **Resource Management** | [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](../4_explanation/architecture/RESOURCE_MANAGEMENT.md) |
-| **LLM Stack (llama-box)** | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) |
-| **Claude Local Integration** | [CLAUDE.md](../../CLAUDE.md) |
-| **MCP Servers** | [AGENTS.md](../../AGENTS.md#mcp-servers---official-anthropic-open-source-updated-2026-01-06) |
-| **GPU Setup** | [deploy/k3s/README.md](../../deploy/k3s/README.md#gpu-support) |
+| Topic | Canonical source |
+|---|---|
+| Project outcome and entry paths | [README.md](../../README.md) |
+| Architecture and boundary diagram | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| Agent policy | [AGENTS.md](../../AGENTS.md) |
+| Developer onboarding | [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) |
+| Runtime family/profile matrix | [Supported_Runtimes.md](../3_reference/Supported_Runtimes.md) |
+| Native workstation contract and status | [Local_Workstation_Inference.md](../3_reference/Local_Workstation_Inference.md) |
+| Local application stack | [deploy/compose/README.md](../../deploy/compose/README.md) |
+| Cluster architecture | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) |
+| Live nodes, IPs, endpoints, workloads | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
+| Cluster configuration | [deploy/k3s/config-global.yaml](../../deploy/k3s/config-global.yaml) |
+| Inference API selection | [LLM_API_USAGE.md](../2_how-to/dev/LLM_API_USAGE.md) |
+| Measured tuning | [LLM_Performance_Tuning.md](../3_reference/LLM_Performance_Tuning.md) |
 
-## 🧪 Development & Operations
+## Rules
 
-| Task | Canonical Location |
-| :------- | :------- |
-| **LLM API Usage** | [docs/2_how-to/dev/LLM_API_USAGE.md](../2_how-to/dev/LLM_API_USAGE.md) |
-| **Bare Metal Tuning** | [docs/2_how-to/ops/Bare_Metal_Optimization_Quick_Start.md](../2_how-to/ops/Bare_Metal_Optimization_Quick_Start.md) |
-| **Hybrid Workflow** | [docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md](../2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md) |
-| **Validation Path (Local + Cluster)** | [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) |
+- Do not copy node counts, IPs, active endpoints, or workload health out of `CLUSTER_STATE.md`.
+- Do not call a planned native component installed or verified before its acceptance evidence exists.
+- Do not transfer model IDs, context sizes, or benchmark values between native, Compose, and Cluster profiles.
+- Use repository-relative links and commands that exist at the documented scope.
+- Root validation commands are root targets; cluster validation commands use `make -C deploy/k3s ...`.
+- Optional profiles must be named. In particular, Compose `ui` does not imply `cognee` capabilities.
+- Active documentation may link to an archive index for history, but must not use an archived page as its operational source.
+- `docs/.index_manifest.json` is generated inventory, not a manually curated runtime index.
 
-## 📦 Archival Policy
+## Update checklist
 
-**Archival Rules (DRY/KISS):**
-- Files older than 6 months that are superseded by new architecture must be moved to [docs/7_archive/](../7_archive/).
-- Prefix archived files with the date of archival: `docs/7_archive/YYYY-MM-DD-filename.md`.
-- **CRITICAL:** Remove **ALL** references to archived files in active documentation paths (docs/2_how-to, docs/3_reference, docs/4_explanation).
-- Active documentation must not require GitHub Actions workflows; GitHub-hosted CI is not part of the supported Fluxibri path. Prefer local-first validation and optional cluster-native automation references instead.
+When runtime behavior changes:
 
-**Ownership & Maintenance (Canonical Paths):**
-- **Runtime Narrative:** Owned by `Supported_Runtimes.md` + `ARCHITECTURE.md`. Single version across all deployment guides.
-- **LLM Stack:** Owned by `LLM_Inference_Stack_Guide.md`. Architectural changes require updates in this file + AGENTS.md.
-- **Deployment Commands:** Owned by `CANONICAL_DEPLOYMENT.md` + `Commands.md`. CLI syntax changes in both files.
-- **No Duplication:** Use cross-references, not copies. Do not cite archive documents from active paths—point to active canonical instead.
+1. Update its canonical owner.
+2. Update `Supported_Runtimes.md` only if family/profile/status/ownership changes.
+3. Update `README.md`, `ARCHITECTURE.md`, and `llms.txt` only if entry paths or product boundaries change.
+4. Update `mkdocs.yml` when a canonical page must become navigable.
+5. Run the static documentation contract, link checks, and strict MkDocs build.
+
+## Archival policy
+
+Archive only genuinely superseded material under `docs/7_archive/` with a dated name and historical framing. Do not bulk-delete archives, do not create `-v2`/`-old` active variants, and do not retain two active owners for one subject.

@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Command Reference"
 summary: "Consolidated reference for all fluxibri CLI commands"
-updated: 2026-03-05
+updated: 2026-08-30
 ---
 
 # Fluxibri Command Reference
@@ -15,7 +15,7 @@ Choose the right command pattern for your situation:
 
 | Pattern | When to Use | Example |
 | :--- | :--- | :--- |
-| `fluxibri` | Binary available in PATH | `fluxibri deployment deploy` |
+| `fluxibri` | Binary available in PATH | `fluxibri deployment deploy <service> --build` |
 | `go run ./cmd/fluxibri` | Development (no binary) | `go run ./cmd/fluxibri cluster status` |
 
 ---
@@ -24,28 +24,42 @@ Choose the right command pattern for your situation:
 
 ### `fluxibri deployment deploy`
 
-Unified deployment command that handles building multi-arch images, pushing to the cluster registry, and applying Kustomize manifests.
+The CLI can build/push images and also implements imperative apply modes. Only
+the build-only form is a supported entrypoint in the current operator policy:
 
 ```bash
-# Build, push, and deploy a service
-fluxibri deployment deploy <service-name>
-
 # Build and push ONLY
 fluxibri deployment deploy <service-name> --build
 
-# Deploy ONLY (skip build/push)
-fluxibri deployment deploy <service-name> --apply
+# The existing --apply option is not the canonical Cluster apply path because
+# it bypasses the required K3s context/validate/diff sequence.
 
 # Specify a variant (e.g., rocm for AMD GPUs)
-fluxibri deployment deploy llama-cpp --variant rocm
+fluxibri deployment deploy llama-cpp --build --variant rocm
 ```
+
+For any Cluster mutation, use the K3s Makefile in this order instead:
+
+```bash
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
+make -C deploy/k3s reconcile-config
+make -C deploy/k3s health
+```
+
+`reconcile-config` is mutating. A service-specific rollout requires an
+approved declarative K3s target or change contract; do not use the CLI default
+or `--apply` mode as a substitute.
 
 ### `fluxibri deployment undeploy`
 
-Removes a service from the cluster using its kustomization manifests.
+This command removes a service through an imperative cluster action. It is not
+a canonical rollout/rollback path until it has the same explicit K3s
+preflight, diff, approval, and rollback contract.
 
 ```bash
-# Remove a service from the cluster
+# Technical command reference only; do not use without an approved change path
 fluxibri deployment undeploy <service-name>
 ```
 
@@ -150,17 +164,26 @@ python3 scripts/fluxibri-ingest.py upload <file_path>
 
 ---
 
-## Infrastructure Commands (Legacy/Internal)
+## Cluster operations
 
 ### `make` (deploy/k3s)
 
-The `Makefile` in `deploy/k3s` remains the primary tool for core infrastructure deployment.
+The K3s Makefile owns Cluster operations, but a deployment target is never a
+standalone first command. Inspect context, validate, and review the diff before
+the explicitly mutating reconciliation step:
 
 ```bash
-cd deploy/k3s
-make deploy-core    # Deploy essential services
-make health         # Comprehensive cluster diagnosis
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
+make -C deploy/k3s reconcile-config
+make -C deploy/k3s health
 ```
+
+`reconcile-config` is mutating. `deploy-core` and other scoped targets may be
+used only after this sequence and an approved declarative change contract; do
+not treat them as a generic primary deployment shortcut. See
+[Canonical build and Cluster reconciliation](../2_how-to/deploy/CANONICAL_DEPLOYMENT.md).
 
 ---
 

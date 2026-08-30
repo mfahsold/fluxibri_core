@@ -1,7 +1,7 @@
 ---
 title: "Configuration Management Guide"
 summary: "How to manage environment variables and cluster-wide configuration in Fluxibri."
-updated: 2026-01-26
+updated: 2026-08-30
 ---
 
 ## Overview
@@ -32,13 +32,17 @@ The single source of truth for the cluster is **`deploy/k3s/config-global.yaml`*
 
 ### Scaling / Resource Tiers
 
-To change the resource allocation for a tier (e.g., `gpu` or `medium`), update the values in `config-global.yaml` and run:
+To change the resource allocation for a tier (e.g., `gpu` or `medium`), update the values in `config-global.yaml`. Verify the selected context and rendered intent before the explicit mutating reconcile step:
 
 ```bash
-make reconcile-config
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
+make -C deploy/k3s reconcile-config
+make -C deploy/k3s health
 ```
 
-This will update the corresponding ConfigMaps and manifests across the cluster.
+`reconcile-config` is mutating: it runs `reconcile_cluster_baseline.sh --apply` and can update corresponding ConfigMaps and manifests across the cluster. Run it only after the preceding context, validation, and diff review.
 
 ### Updating LLM Models (Fleet of 4)
 

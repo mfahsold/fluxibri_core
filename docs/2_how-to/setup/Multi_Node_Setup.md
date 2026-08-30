@@ -1,7 +1,7 @@
 ---
 title: "Multi-Node Cluster Setup"
 summary: "Canonical operational onboarding for adding worker nodes to the Fluxibri K3s control plane"
-updated: 2026-03-13
+updated: 2026-08-30
 ---
 
 # Multi-Node Cluster Setup
@@ -127,7 +127,7 @@ ssh-keygen -t ed25519 -C "$(hostname)" -N "" -f ~/.ssh/id_ed25519
 ssh-copy-id -i ~/.ssh/id_ed25519.pub codeai@<control-plane-ip>
 ```
 
-### `make reconcile-config` fails with "missing required binary"
+### `make -C deploy/k3s reconcile-config` fails with "missing required binary"
 
 If you see `error: missing required binary: rg` the reconcile script had a stale dependency. Ensure you are on the latest main commit (`git pull`).
 

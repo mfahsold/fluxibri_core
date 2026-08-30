@@ -224,6 +224,8 @@ NORMALIZED_CURRENT=$'\033[32mERROR at 2027-01-02T03:04:05+02:00 duration=99s /tm
 KLOG_BASELINE=$'[CHECK] Data Sovereignty... E0828 20:08:16.097141    4893 memcache.go:265] "Unhandled Error"\n'
 KLOG_CURRENT=$'[CHECK] Data Sovereignty... E0828 20:46:42.190294     154 memcache.go:265] "Unhandled Error"'
 KLOG_FATAL_CURRENT=$'[CHECK] Data Sovereignty... F0828 21:17:03.000111    9876 memcache.go:265] "Unhandled Error"'
+KLOG_TRANSPORT_BASELINE=$'E0828 20:08:16.097141    4893 memcache.go:265] "Unhandled Error" err="dial tcp 100.106.27.79:6443: socket: operation not permitted"\n'
+KLOG_TRANSPORT_CURRENT=$'E0828 20:46:42.190294     154 memcache.go:265] "Unhandled Error" err="dial tcp 100.106.27.79:6443: i/o timeout"'
 ALTERNATE_REPO_ROOT='/opt/fluxibri-baseline-checkout'
 REPO_ERROR_ONE='deploy/k3s/apps/optional'
 REPO_ERROR_TWO='deploy/k3s/core'
@@ -398,6 +400,13 @@ capture_compare env \
     "$TEST_COMPARATOR" "$CREATED_BASELINE" gdpr -- \
     "${ERROR_COMMAND[@]}"
 assert_pass 'inline Kubernetes request prefix normalization'
+
+new_baseline gdpr 1 "$KLOG_TRANSPORT_BASELINE" "${ERROR_COMMAND[@]}"
+capture_compare env \
+    CURRENT_ERRORS="$KLOG_TRANSPORT_CURRENT" \
+    "$TEST_COMPARATOR" "$CREATED_BASELINE" gdpr -- \
+    "${ERROR_COMMAND[@]}"
+assert_pass 'Kubernetes transport-unavailable normalization'
 
 new_baseline gdpr 1 "$KLOG_BASELINE" "${ERROR_COMMAND[@]}"
 capture_compare env \

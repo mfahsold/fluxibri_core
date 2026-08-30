@@ -12,27 +12,30 @@ data:
   # To change a tier's model, update ONLY these values.
   # Available models are defined in model-registry.yaml
   # =============================================================================
-  
+
   # Eco Tier: CPU-only, low-power inference
   # RAM Analysis (2026-03-16):
   # - 7B Q4: OOM (~4.5GB model + KV-cache)
-  # - 7B Q2: OOM (~2.8GB model + KV-cache)  
+  # - 7B Q2: OOM (~2.8GB model + KV-cache)
   # - 3B Q4: OOM (~730MB model + KV-cache > available)
   # - 0.5B: WORKS reliably (~400MB + KV-cache)
   # CONCLUSION: Need 32GB+ node for 3B+ models
   eco: "tiny-v1"
   eco-model-file: "Qwen_Qwen2.5-0.5B-Instruct-GGUF_qwen2.5-0.5b-instruct-q4_k_m.gguf"
   eco-ctx-size: "8192"
-  
+
   # Performance Tier: Vision-capable, GPU-accelerated (Jetson)
   # Options: performance-v1 (7B), performance-v2 (2B-VL)
   performance: "performance-v2"
   performance-model-file: "Qwen2-VL-2B-Instruct-Q4_K_M.gguf"
   performance-mmproj-file: "mmproj-Qwen2-VL-2B-Instruct-f16.gguf"
   performance-ctx-size: "2048"
-  
+
   # Heavy Tier: Tool-calling optimized (Qwen2.5-7B Q4 for Cognee cognify)
-  # NOTE: Qwen3 has tool-calling bugs with llama.cpp, Qwen2.5 is the "tool-calling champion" (0.753 F1)
+  # Historical note (2026-03-16): Qwen3-30B-A3B failed through the then-current
+  # llama.cpp Cognee cognify/tool route; this is not a blanket result for Qwen3,
+  # newer parsers, or the native workstation runtime. Qwen2.5 scored 0.753 F1
+  # in that specific acceptance.
   # Using Q4 quantization for reliable tool-calling (Q2 is too aggressive ~50% success)
   # Key must match model-registry.yaml (eco-qwen2.5-7b, NOT eco-qwen2.5-7b-q4)
   heavy: "eco-qwen2.5-7b"

@@ -22,6 +22,58 @@ required_assets=(
     scripts/checks/check-local-pi-assets.sh
 )
 
+documentation_fixture_paths=(
+    .env.example
+    .github/copilot-instructions.md
+    AGENTS.md
+    ARCHITECTURE.md
+    CHANGELOG.md
+    CLAUDE.md
+    DEVELOPER_QUICKSTART.md
+    README.md
+    deploy/compose/docker-compose.yml
+    deploy/k3s/CLUSTER_STATE.md
+    deploy/k3s/llama-box/models/model-tier-selection.yaml
+    docs/1_tutorials/Enduser_Feature_Map.md
+    docs/1_tutorials/UI_Feature_Guide.md
+    docs/1_tutorials/quickstart_tldr.md
+    docs/2_how-to/deploy/Open_WebUI_Deployment.md
+    docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md
+    docs/2_how-to/deploy/SERVICE_QUICKSTARTS.md
+    docs/2_how-to/deployment/Phase_1_Execution_Plan.md
+    docs/2_how-to/dev/DX_Quick_Reference.md
+    docs/2_how-to/dev/Advanced_Build_Workflows.md
+    docs/2_how-to/dev/Environment_Setup.md
+    docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md
+    docs/2_how-to/dev/LLM_API_USAGE.md
+    docs/2_how-to/dev/README.md
+    docs/2_how-to/integrate/MCP_Gateway_Integration_Guide.md
+    docs/2_how-to/ops/GitOps_Disaster_Recovery.md
+    docs/2_how-to/ops/Configuration_Management.md
+    docs/2_how-to/ops/PHASE3_HARDENING_RUNBOOK.md
+    docs/2_how-to/ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md
+    docs/2_how-to/ops/PV_Energy_Integration_Rollout.md
+    docs/2_how-to/ops/Zero_Trust_Networking_Guide.md
+    docs/2_how-to/setup/Node_Baseline_Consistency.md
+    docs/2_how-to/testing/MCP_Integration_Test_Guide.md
+    docs/3_reference/K3S_HARDENING_GUIDE.md
+    docs/3_reference/Commands.md
+    docs/3_reference/LLM_Inference_Stack_Guide.md
+    docs/3_reference/LLM_Performance_Tuning.md
+    docs/3_reference/Local_Workstation_Inference.md
+    docs/3_reference/Supported_Runtimes.md
+    docs/4_explanation/Why_Local_First.md
+    docs/4_explanation/Local_CI_Registry_Concept.md
+    docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md
+    docs/5_development/Documentation_Sources.md
+    docs/5_development/Project_Definition_of_Done.md
+    docs/6_business/Product_Requirements_Document.md
+    docs/index.md
+    docs/cluster-deploy.md
+    llms.txt
+    mkdocs.yml
+)
+
 missing_assets=()
 for relative_path in "${required_assets[@]}"; do
     if [[ ! -f "$REPO_ROOT/$relative_path" ]]; then
@@ -83,8 +135,22 @@ reset_fixture() {
         "$FIXTURE_ROOT/integrations/pi/README.md"
 }
 
+reset_documentation_fixture() {
+    local relative_path
+
+    reset_fixture
+    for relative_path in "${documentation_fixture_paths[@]}"; do
+        mkdir -p "$FIXTURE_ROOT/$(dirname "$relative_path")"
+        cp "$REPO_ROOT/$relative_path" "$FIXTURE_ROOT/$relative_path"
+    done
+}
+
 run_checker() {
     "$CHECKER" --root "$FIXTURE_ROOT"
+}
+
+run_documentation_checker() {
+    "$CHECKER" docs "$FIXTURE_ROOT"
 }
 
 expect_pass() {
@@ -114,6 +180,44 @@ expect_fail_with() {
 
     set +e
     output=$(run_checker 2>&1)
+    status=$?
+    set -e
+    if [[ $status -eq 0 ]]; then
+        fail "$label: expected nonzero exit"
+    fi
+    [[ "$output" == *"$expected"* ]] || {
+        printf '%s\n' "$output" >&2
+        fail "$label: missing diagnostic: $expected"
+    }
+}
+
+expect_documentation_pass() {
+    local label=$1
+    local output
+    local status
+
+    set +e
+    output=$(run_documentation_checker 2>&1)
+    status=$?
+    set -e
+    if [[ $status -ne 0 ]]; then
+        printf '%s\n' "$output" >&2
+        fail "$label: expected exit 0, got $status"
+    fi
+    [[ "$output" == *'PASS: local Pi assets satisfy the static contract'* ]] || {
+        printf '%s\n' "$output" >&2
+        fail "$label: missing deterministic PASS diagnostic"
+    }
+}
+
+expect_documentation_fail_with() {
+    local label=$1
+    local expected=$2
+    local output
+    local status
+
+    set +e
+    output=$(run_documentation_checker 2>&1)
     status=$?
     set -e
     if [[ $status -eq 0 ]]; then
@@ -344,5 +448,212 @@ reset_fixture
 printf '\nMaintenance window: 12:30\n' >> \
     "$FIXTURE_ROOT/integrations/pi/README.md"
 expect_pass 'clock notation is not a documented endpoint'
+
+reset_documentation_fixture
+expect_documentation_pass 'canonical documentation and Compose contract'
+
+reset_documentation_fixture
+sed -i 's/| `extended` |/| `extended-deferred-disabled` |/' \
+    "$FIXTURE_ROOT/docs/3_reference/Local_Workstation_Inference.md"
+expect_documentation_fail_with \
+    'invented extended profile identifier' \
+    'Local_Workstation_Inference must use the actual extended profile identifier'
+
+reset_documentation_fixture
+printf '\nCurrent 7-node cluster status.\n' >> "$FIXTURE_ROOT/README.md"
+expect_documentation_fail_with \
+    'static current node count' \
+    'active documentation must delegate current node counts to CLUSTER_STATE.md'
+
+reset_documentation_fixture
+sed -i '0,/^make -C deploy\/k3s validate$/s//make -C deploy\/k3s reconcile-config/' \
+    "$FIXTURE_ROOT/DEVELOPER_QUICKSTART.md"
+expect_documentation_fail_with \
+    'cluster command ordering' \
+    'cluster workflow must inspect context, validate, diff, then explicitly reconcile'
+
+reset_documentation_fixture
+sed -i 's/reconcile-config.*mutating/reconcile-config is read-only/' \
+    "$FIXTURE_ROOT/AGENTS.md"
+expect_documentation_fail_with \
+    'reconcile mutation classification' \
+    'reconcile-config must be labelled as mutating'
+
+reset_documentation_fixture
+sed -i '0,/profiles: \["ui"\]/s//profiles: ["cognee"]/' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+expect_documentation_fail_with \
+    'Open WebUI profile drift' \
+    'Compose open-webui must belong to the ui profile'
+
+reset_documentation_fixture
+sed -i 's/ENABLE_RAG: "true"/ENABLE_RAG: "false"/' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+expect_documentation_fail_with \
+    'built-in document RAG disabled' \
+    'Compose ui must keep built-in document RAG on the embedding server'
+
+reset_documentation_fixture
+sed -i '/^    depends_on:/,/^    networks:/ { /^      embedding-server:/,+1d }' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+expect_documentation_fail_with \
+    'built-in document RAG dependency missing' \
+    'Compose ui must start the embedding server before Open WebUI'
+
+reset_documentation_fixture
+sed -i '/^      DEFAULT_SYSTEM_PROMPT: |/i\      MCP_SERVERS: '\''{"cognee":{"url":"http://cognee-mcp-user-proxy:8010/sse"}}'\''' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+expect_documentation_fail_with \
+    'inactive Cognee tool registration' \
+    'Compose ui must not register inactive Cognee or SearXNG tools'
+
+reset_documentation_fixture
+sed -i '/"content":/c\            "content": "Cognee ist optional. Web-Suche und persistente Memory sind immer verfügbar.",' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+expect_documentation_fail_with \
+    'misleading local UI banner' \
+    'Compose UI copy must mark web search and persistent memory unavailable in the local ui profile'
+
+reset_documentation_fixture
+sed -i 's/Sie ist nicht Teil des lokalen `ui`-Profils\. Nutze sie erst über die abgenommene Cluster-Integration\./Sie ist immer verfügbar./' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+sed -i 's/Sie ist nicht Teil des lokalen `ui`-Profils\. Ohne eine abgenommene Cluster-Integration behaupte ich keine chatübergreifende Erinnerung\./Sie ist immer verfügbar. Cognee ist optional./' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+expect_documentation_fail_with \
+    'misleading local UI prompt' \
+    'Compose UI copy must mark web search and persistent memory unavailable in the local ui profile'
+
+reset_documentation_fixture
+sed -i '0,/profiles: \["cognee"\]/s//profiles: ["ui"]/' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+expect_documentation_fail_with \
+    'search backend exposed through ui' \
+    'Compose cognee profile must render successfully'
+
+reset_documentation_fixture
+sed -i '/mcp-searxng:/,/profiles:/ s/profiles: \["cognee"\]/profiles: ["ui"]/' \
+    "$FIXTURE_ROOT/deploy/compose/docker-compose.yml"
+expect_documentation_fail_with \
+    'search MCP missing from cognee profile' \
+    'Compose ui profile must render successfully'
+
+reset_documentation_fixture
+sed -i 's/The local `cognee` profile retains backend services only; it does not register web search or persistent Cognee memory in Open WebUI\. Those end-user capabilities are accepted only through configured Cluster services\./The local `cognee` profile registers web search and persistent Cognee memory in Open WebUI./' \
+    "$FIXTURE_ROOT/docs/2_how-to/deploy/Open_WebUI_Deployment.md"
+expect_documentation_fail_with \
+    'local Cognee UI integration claim' \
+    'Open WebUI docs must mark the local Cognee profile as backend-only'
+
+reset_documentation_fixture
+sed -i 's/The local `cognee` profile does not register a memory tool in Open WebUI\./The local `cognee` profile registers persistent memory in Open WebUI./' \
+    "$FIXTURE_ROOT/docs/1_tutorials/Enduser_Feature_Map.md"
+expect_documentation_fail_with \
+    'end-user map local Cognee claim' \
+    'Enduser Feature Map must not advertise local Cognee UI tools'
+
+reset_documentation_fixture
+sed -i 's/it does not register `MCP_SERVERS`,/it registers `MCP_SERVERS`,/' \
+    "$FIXTURE_ROOT/docs/2_how-to/testing/MCP_Integration_Test_Guide.md"
+expect_documentation_fail_with \
+    'MCP guide local registration claim' \
+    'MCP integration guide must preserve the local UI boundary'
+
+reset_documentation_fixture
+sed -i 's/starts backend components only; it does not add user-facing/adds user-facing/' \
+    "$FIXTURE_ROOT/docs/1_tutorials/UI_Feature_Guide.md"
+expect_documentation_fail_with \
+    'UI feature guide local Cognee claim' \
+    'UI Feature Guide must not advertise local Cognee UI tools'
+
+reset_documentation_fixture
+sed -i 's/It intentionally does not register/It automatically registers/' \
+    "$FIXTURE_ROOT/docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md"
+expect_documentation_fail_with \
+    'conceptual architecture local MCP claim' \
+    'Conceptual architecture must preserve the local UI tool boundary'
+
+reset_documentation_fixture
+sed -i 's/There is currently no supported, repository-owned PVC sync entrypoint\./A supported repository-owned PVC sync entrypoint is available./' \
+    "$FIXTURE_ROOT/docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md"
+expect_documentation_fail_with \
+    'removed sync script presented as available' \
+    'Canonical deployment docs must mark the missing PVC sync entrypoint as pending'
+
+reset_documentation_fixture
+sed -i 's#scripts/ops/push-registry-config\.sh#scripts/ops/push-registries.sh#' \
+    "$FIXTURE_ROOT/docs/4_explanation/Local_CI_Registry_Concept.md"
+expect_documentation_fail_with \
+    'removed registry client entrypoint' \
+    'registry architecture must name the implemented client configuration entrypoint'
+
+reset_documentation_fixture
+printf '\nAuth for Pushing: Only the CI pipeline/admins push.\n' >> \
+    "$FIXTURE_ROOT/docs/4_explanation/Local_CI_Registry_Concept.md"
+expect_documentation_fail_with \
+    'unimplemented registry push authorization claim' \
+    'registry architecture must not claim unimplemented push authorization'
+
+reset_documentation_fixture
+sed -i 's/go run \.\/cmd\/fluxibri deployment deploy <service> --build/go run .\/cmd\/fluxibri deployment deploy <service>/' \
+    "$FIXTURE_ROOT/docs/2_how-to/dev/Advanced_Build_Workflows.md"
+expect_documentation_fail_with \
+    'default CLI apply presented as canonical' \
+    'CLI documentation must not present the default deployment command as a canonical Cluster apply path: docs/2_how-to/dev/Advanced_Build_Workflows.md'
+
+reset_documentation_fixture
+printf '\nmake -C deploy/k3s deploy-core\n' >> \
+    "$FIXTURE_ROOT/docs/3_reference/Commands.md"
+expect_documentation_fail_with \
+    'direct K3s deployment target presented as primary' \
+    'command reference must not present a direct K3s deployment target as a primary path'
+
+reset_documentation_fixture
+printf '\n[stale deploy helper](../../../scripts/deploy.sh)\n' >> \
+    "$FIXTURE_ROOT/docs/2_how-to/dev/Advanced_Build_Workflows.md"
+expect_documentation_fail_with \
+    'missing deployment script link' \
+    'active documentation must not link to removed deployment helper scripts'
+
+reset_documentation_fixture
+printf '\nSEARXNG_QUERY_URL=http://searxng/search?q=<query>\n' >> \
+    "$FIXTURE_ROOT/docs/2_how-to/ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md"
+expect_documentation_fail_with \
+    'retired SearXNG environment activation' \
+    'retired integration records must not revive removed SearXNG activation paths'
+
+reset_documentation_fixture
+sed -i 's/Historical \/ non-operational\./Current operational runbook./' \
+    "$FIXTURE_ROOT/docs/2_how-to/ops/PHASE3_HARDENING_RUNBOOK.md"
+expect_documentation_fail_with \
+    'historical hardening record presented as active' \
+    'retired integration record must be marked non-operational: docs/2_how-to/ops/PHASE3_HARDENING_RUNBOOK.md'
+
+reset_documentation_fixture
+printf '\n## Unreleased\n\n### Added\n\n- stale duplicate\n' >> \
+    "$FIXTURE_ROOT/CHANGELOG.md"
+expect_documentation_fail_with \
+    'duplicate unreleased heading' \
+    'CHANGELOG.md must have exactly one active Unreleased heading'
+
+reset_documentation_fixture
+printf '\n# NOTE: Qwen3 has tool-calling bugs with llama.cpp\n' >> \
+    "$FIXTURE_ROOT/deploy/k3s/llama-box/models/model-tier-selection.yaml"
+expect_documentation_fail_with \
+    'broad Qwen3 tool-calling claim' \
+    'cluster model documentation must scope the historical Qwen3 observation narrowly'
+
+reset_documentation_fixture
+printf '\nNetbird Mesh: Already deployed for internal node-to-node communication.\n' >> \
+    "$FIXTURE_ROOT/docs/2_how-to/ops/Zero_Trust_Networking_Guide.md"
+expect_documentation_fail_with \
+    'active Netbird deployment claim' \
+    'Zero Trust documentation must not claim Netbird is currently deployed'
+
+reset_documentation_fixture
+printf '\nmake reconcile-config\n' >> \
+    "$FIXTURE_ROOT/docs/2_how-to/ops/Configuration_Management.md"
+expect_documentation_fail_with \
+    'root cluster make target' \
+    'documentation must not advertise nonexistent root cluster Make targets'
 
 printf 'PASS: local Pi asset tests\n'

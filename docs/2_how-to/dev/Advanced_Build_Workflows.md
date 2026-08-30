@@ -1,107 +1,73 @@
 ---
-title: "Developer One-Stop Guide"
-summary: "The single entry point for building, deploying, and debugging on Fluxibri."
-updated: 2026-01-13
+title: "Advanced Build and Deployment Boundaries"
+summary: "Current supported build entrypoints and historical treatment of unaccepted automation"
+updated: 2026-08-30
 ---
 
-# Advanced Build & Deployment Workflows
+# Advanced Build and Deployment Boundaries
 
-This guide covers advanced and experimental workflows, including in-cluster CI with Tekton.
-**For most development tasks, use the [Developer Quickstart](../../../DEVELOPER_QUICKSTART.md).**
+This page distinguishes supported entrypoints from exploratory automation.
+It is not evidence that a CI pipeline, registry endpoint, or Cluster service is
+currently running. Read [`deploy/k3s/CLUSTER_STATE.md`](../../../deploy/k3s/CLUSTER_STATE.md)
+for dynamic Cluster facts.
 
----
+## Supported image build and push entrypoint
 
-## 1. Experimental: In-Cluster CI (Tekton)
-
-We are testing **Tekton** running *inside* the cluster to build code automatically. This is currently used for automated nightly builds.
-
-### Triggering a Build Manually (Alpha)
-
-If you want to test the in-cluster builder:
+The repository-owned CLI command builds and pushes an image when invoked with
+`--build`:
 
 ```bash
-# From the root of the repo
-kubectl create -f manual_pipelinerun.yaml
+go run ./cmd/fluxibri deployment deploy <service> --build
 ```
 
-### Monitoring Progress
+It is not the canonical Cluster apply path. The CLI's default and `--apply`
+modes invoke an imperative `kubectl apply` without the required K3s
+context/validate/diff sequence.
 
-To see the build progress:
+For a Cluster change, use the scoped K3s Makefile and only continue to the
+explicitly approved mutation after context, validation, and diff review:
 
 ```bash
-# List runs
-kubectl get pipelineruns -n ci
-
-# Watch logs (replace <run-name> with the name from above)
-kubectl logs -n ci -f -l tekton.dev/pipelineRun=<run-name> --all-containers
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
+make -C deploy/k3s reconcile-config
+make -C deploy/k3s health
 ```
 
-**Note on Performance:**
+`reconcile-config` is mutating. A service-specific rollout needs its own
+approved declarative K3s target or change contract; do not substitute the CLI
+apply mode for one.
 
-Build tasks are configured with **High Performance** tier resources (8 CPU / 16Gi Memory Burst).
+## Registry client configuration
 
----
-
-## 2. Infrastructure Basics
-
-### Registry (Where images live)
-
-* **Internal URL (CI):** `registry.registry.svc.cluster.local:5000`
-* **Why HTTP?** See [Local CI Registry Concept](../../4_explanation/Local_CI_Registry_Concept.md)
-* **Troubleshooting:** If you see `ImagePullBackOff` or `x509: certificate signed by unknown authority`:
-  * Run: `bash scripts/ops/push-registries.sh`
-  * This forces all nodes to trust the insecure local registry.
-
-### Kustomize: Important Note
-
-When defining image overrides in `kustomization.yaml`, the `name` field **must exactly match** the image reference in your `deployment.yaml`.
-
-* **Wrong:** Deployment has `my-app:latest`, Kustomization has `name: my-app`.
-* **Right:** Deployment has `my-app`, Kustomization has `name: my-app`.
-* **Right:** Deployment has `example.com/app:v1`, Kustomization has `name: example.com/app`.
-
-If they don't match, Kustomize ignores the override (silently!) and your specialized image won't be deployed.
-
-### Repository Cloning (Private Repo)
-
-* **Method:** SSH
-* **Key:** `~/.ssh/id_rsa` (Host) -> `github-ssh-key` (Secret in `ci` namespace)
-* **Git URL:** `git@github.com:<user>/fluxibri_core.git`
-
-### Storage (Where data lives)
-
-* **StorageClass:** `local-path`
-* **How to use:** Just requests a PVC with `storageClassName: local-path`. It will be provisioned on the node running the pod.
-
-### Networking (How to reach apps)
-
-* **ClusterIP:** Stable internal IP.
-* **NodePort:** Open a port on any cluster node (e.g., 30000-32767).
-* **Ingress:** Use Traefik IngressRoute. See [Traefik Quick Start](../networking/Traefik_Ingress_Quick_Start.md).
-
----
-
-## 3. Common Advanced Tasks
-
-### How do I check cluster health?
+`scripts/ops/push-registry-config.sh` is the implemented registry-client
+configuration entrypoint. Start with its non-mutating checks:
 
 ```bash
-make health
+bash scripts/ops/push-registry-config.sh --check
+bash scripts/ops/push-registry-config.sh --dry-run
 ```
 
-*(Runs a script to check nodes, pods, and core services)*
+Only use a write mode after confirming the target nodes and the current
+registry state. It generates containerd `hosts.toml` client configuration; it
+does not make an unverified registry or deployment healthy.
 
-### How do I build locally (without Tekton)?
+## Historical and experimental automation
 
-```bash
-# Canonical way: unified deploy script
-./scripts/deploy.sh <service> --build
-```
+Earlier revisions described manual Tekton PipelineRuns, a legacy registry
+helper, fixed cluster sizing, and copied SSH-secret instructions. Those are
+not current operational contracts. Do not recreate their paths or infer that
+nightly CI is enabled from their presence in old documentation.
 
----
+Any future Cluster-native CI must have an owned manifest, explicit trigger,
+credential boundary, health/rollback evidence, and an accepted operator
+runbook before it becomes a supported workflow.
 
-### Other Resources
+## Related documentation
 
-* **Concepts:** `docs/4_explanation/`
-* **Architecture:** `AGENTS.md` (The "Bible" for AI Agents and Humans)
-* **Troubleshooting:** `docs/2_how-to/troubleshooting/`
+- [Developer Quickstart](../../../DEVELOPER_QUICKSTART.md)
+- [Local workstation inference](../../3_reference/Local_Workstation_Inference.md)
+- [Supported runtimes](../../3_reference/Supported_Runtimes.md)
+- [Canonical deployment](../deploy/CANONICAL_DEPLOYMENT.md)
+- [Local registry architecture](../../4_explanation/Local_CI_Registry_Concept.md)

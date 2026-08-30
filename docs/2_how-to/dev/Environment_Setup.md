@@ -1,7 +1,7 @@
 ---
 title: "Environment Setup"
 summary: "Bridge page for environment setup links; canonical setup is maintained in Developer Quickstart."
-updated: 2026-03-07
+updated: 2026-08-30
 ---
 
 # Environment Setup
@@ -16,8 +16,8 @@ This page exists to preserve historical links.
 
 - [Prerequisites](../../../DEVELOPER_QUICKSTART.md#prerequisites)
 - [Environment Variables & Keys](../../../DEVELOPER_QUICKSTART.md#configuration-management)
-- [Local Compose Startup](../../../DEVELOPER_QUICKSTART.md#tldr---local-first-wenn-kein-cluster-verf%C3%BCgbar)
-- [Cluster Startup](../../../DEVELOPER_QUICKSTART.md#tldr---one-command-dev-cluster)
+- [Local Compose Startup](../../../DEVELOPER_QUICKSTART.md#local-applications-with-compose)
+- [Cluster Startup](../../../DEVELOPER_QUICKSTART.md#k3s-cluster)
 
 For runtime boundaries and supported modes:
 

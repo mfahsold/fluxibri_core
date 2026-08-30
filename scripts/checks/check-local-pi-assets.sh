@@ -10,27 +10,37 @@ fail() {
 }
 
 usage() {
-    printf 'Usage: %s [--root REPOSITORY_ROOT|REPOSITORY_ROOT]\n' "${0##*/}" >&2
+    printf 'Usage: %s [docs [REPOSITORY_ROOT]|--root REPOSITORY_ROOT|REPOSITORY_ROOT]\n' "${0##*/}" >&2
 }
 
 SCRIPT_REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+CHECK_DOCUMENTATION=false
 case $# in
     0)
         REPO_ROOT=$SCRIPT_REPO_ROOT
+        CHECK_DOCUMENTATION=true
         ;;
     1)
-        [[ $1 != -* ]] || {
+        if [[ $1 == 'docs' ]]; then
+            REPO_ROOT=$SCRIPT_REPO_ROOT
+            CHECK_DOCUMENTATION=true
+        elif [[ $1 != -* ]]; then
+            REPO_ROOT=$1
+        else
             usage
             exit 2
-        }
-        REPO_ROOT=$1
+        fi
         ;;
     2)
-        [[ $1 == '--root' ]] || {
+        if [[ $1 == '--root' ]]; then
+            REPO_ROOT=$2
+        elif [[ $1 == 'docs' ]]; then
+            REPO_ROOT=$2
+            CHECK_DOCUMENTATION=true
+        else
             usage
             exit 2
-        }
-        REPO_ROOT=$2
+        fi
         ;;
     *)
         usage
@@ -415,5 +425,430 @@ for settings_file in "$LOCAL_SETTINGS" "$SAFE_SETTINGS"; do
         "$settings_file" >/dev/null || \
         fail 'Pi compaction must match the stable 4096/8192 contract'
 done
+
+if [[ $CHECK_DOCUMENTATION == true ]]; then
+    documentation_files=(
+        .env.example
+        README.md
+        ARCHITECTURE.md
+        CHANGELOG.md
+        DEVELOPER_QUICKSTART.md
+        AGENTS.md
+        CLAUDE.md
+        .github/copilot-instructions.md
+        docs/3_reference/Local_Workstation_Inference.md
+        docs/3_reference/Supported_Runtimes.md
+        docs/3_reference/LLM_Inference_Stack_Guide.md
+        docs/3_reference/Commands.md
+        docs/1_tutorials/Enduser_Feature_Map.md
+        docs/1_tutorials/UI_Feature_Guide.md
+        docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md
+        docs/5_development/Documentation_Sources.md
+        docs/index.md
+        docs/cluster-deploy.md
+        docs/3_reference/LLM_Performance_Tuning.md
+        docs/2_how-to/dev/LLM_API_USAGE.md
+        docs/4_explanation/Why_Local_First.md
+        docs/4_explanation/Local_CI_Registry_Concept.md
+        docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md
+        docs/6_business/Product_Requirements_Document.md
+        docs/2_how-to/dev/DX_Quick_Reference.md
+        docs/2_how-to/dev/Advanced_Build_Workflows.md
+        docs/2_how-to/deploy/Open_WebUI_Deployment.md
+        docs/2_how-to/testing/MCP_Integration_Test_Guide.md
+        docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md
+        docs/2_how-to/deploy/SERVICE_QUICKSTARTS.md
+        docs/2_how-to/deployment/Phase_1_Execution_Plan.md
+        docs/2_how-to/dev/Environment_Setup.md
+        docs/2_how-to/dev/README.md
+        docs/2_how-to/integrate/MCP_Gateway_Integration_Guide.md
+        docs/2_how-to/ops/GitOps_Disaster_Recovery.md
+        docs/2_how-to/ops/Configuration_Management.md
+        docs/2_how-to/ops/PHASE3_HARDENING_RUNBOOK.md
+        docs/2_how-to/ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md
+        docs/2_how-to/ops/PV_Energy_Integration_Rollout.md
+        docs/2_how-to/setup/Node_Baseline_Consistency.md
+        docs/3_reference/K3S_HARDENING_GUIDE.md
+        docs/5_development/Project_Definition_of_Done.md
+        deploy/compose/docker-compose.yml
+        deploy/k3s/CLUSTER_STATE.md
+        deploy/k3s/llama-box/models/model-tier-selection.yaml
+        llms.txt
+        mkdocs.yml
+    )
+    for documentation_path in "${documentation_files[@]}"; do
+        [[ -f "$REPO_ROOT/$documentation_path" ]] || \
+            fail "required local/cluster documentation is missing: $documentation_path"
+    done
+
+    SUPPORTED_RUNTIMES="$REPO_ROOT/docs/3_reference/Supported_Runtimes.md"
+    LOCAL_WORKSTATION="$REPO_ROOT/docs/3_reference/Local_Workstation_Inference.md"
+    STACK_GUIDE="$REPO_ROOT/docs/3_reference/LLM_Inference_Stack_Guide.md"
+    QUICKSTART="$REPO_ROOT/DEVELOPER_QUICKSTART.md"
+    OPEN_WEBUI_GUIDE="$REPO_ROOT/docs/2_how-to/deploy/Open_WebUI_Deployment.md"
+    ENDUSER_FEATURE_MAP="$REPO_ROOT/docs/1_tutorials/Enduser_Feature_Map.md"
+    MCP_INTEGRATION_GUIDE="$REPO_ROOT/docs/2_how-to/testing/MCP_Integration_Test_Guide.md"
+    UI_FEATURE_GUIDE="$REPO_ROOT/docs/1_tutorials/UI_Feature_Guide.md"
+    CONCEPTUAL_ARCHITECTURE="$REPO_ROOT/docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md"
+    PHASE3_HARDENING_RUNBOOK="$REPO_ROOT/docs/2_how-to/ops/PHASE3_HARDENING_RUNBOOK.md"
+    SERVICE_TROUBLESHOOTING="$REPO_ROOT/docs/2_how-to/ops/SERVICE_INTEGRATION_TROUBLESHOOTING.md"
+    ADVANCED_WORKFLOWS="$REPO_ROOT/docs/2_how-to/dev/Advanced_Build_Workflows.md"
+    CANONICAL_DEPLOYMENT="$REPO_ROOT/docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md"
+    LOCAL_CI_REGISTRY="$REPO_ROOT/docs/4_explanation/Local_CI_Registry_Concept.md"
+    COMMAND_REFERENCE="$REPO_ROOT/docs/3_reference/Commands.md"
+    API_GUIDE="$REPO_ROOT/docs/2_how-to/dev/LLM_API_USAGE.md"
+    COMPOSE_FILE="$REPO_ROOT/deploy/compose/docker-compose.yml"
+    PRD_FILE="$REPO_ROOT/docs/6_business/Product_Requirements_Document.md"
+
+    mapfile -t runtime_families < <(
+        sed -n 's/^## Runtime family: //p' "$SUPPORTED_RUNTIMES"
+    )
+    [[ ${runtime_families[*]} == $'Local\nCluster' ]] || \
+        fail 'Supported_Runtimes must contain exactly the Local and Cluster runtime families'
+    for profile_name in native-workstation compose-apps cluster-k3s; do
+        grep -Fqx "### Profile: $profile_name" "$SUPPORTED_RUNTIMES" || \
+            fail "Supported_Runtimes is missing profile: $profile_name"
+    done
+
+    for required_term in loopback stable pi-local pi-safe rollback; do
+        grep -Fq "$required_term" "$LOCAL_WORKSTATION" || \
+            fail "Local_Workstation_Inference is missing contract term: $required_term"
+    done
+    grep -Eq '^\|[[:space:]]*`extended`[[:space:]]*\|.*(disabled|deferred)' \
+        "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must use the actual extended profile identifier'
+    grep -Eiq '`extended`.*(disabled.*deferred|deferred.*disabled)' \
+        "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must mark extended disabled and deferred'
+    if grep -Fq 'extended-deferred-disabled' "$LOCAL_WORKSTATION"; then
+        fail 'Local_Workstation_Inference must use the actual extended profile identifier'
+    fi
+    grep -Eiq '`inventory-legacy`.*(mutates|writes|creates).*(private|Fluxibri)|\b(mutates|writes|creates).*[` ]inventory-legacy.*(private|Fluxibri)' \
+        "$LOCAL_WORKSTATION" || \
+        fail 'inventory-legacy must disclose its private Fluxibri state mutation'
+    grep -Eiq '`inventory-legacy --dry-run`.*read-only|read-only.*`inventory-legacy --dry-run`' \
+        "$LOCAL_WORKSTATION" || \
+        fail 'inventory-legacy --dry-run must be documented as fully read-only'
+    grep -Fq 'implementation-status: partial' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must expose the partial implementation status'
+    grep -Fq 'Router/launcher: pending' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must keep router and launcher work pending'
+    grep -Fq 'Systemd/runtime installation: pending' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must keep systemd and runtime installation pending'
+
+    grep -Fq 'Local_Workstation_Inference.md' "$STACK_GUIDE" || \
+        fail 'LLM_Inference_Stack_Guide must link the native local runtime'
+    grep -Fq '../../deploy/compose/README.md' "$STACK_GUIDE" || \
+        fail 'LLM_Inference_Stack_Guide must link the Compose application stack'
+    grep -Fq '../../deploy/k3s/CLUSTER_STATE.md' "$STACK_GUIDE" || \
+        fail 'LLM_Inference_Stack_Guide must link the dynamic cluster state'
+
+    if grep -Eiq '(native|systemd).{0,48}(unsupported|not supported)|(unsupported|not supported).{0,48}(native|systemd)' \
+        "$SUPPORTED_RUNTIMES" "$STACK_GUIDE"; then
+        fail 'active runtime documentation must not call the native systemd runtime unsupported'
+    fi
+    dynamic_status_docs=(
+        README.md
+        ARCHITECTURE.md
+        DEVELOPER_QUICKSTART.md
+        AGENTS.md
+        CLAUDE.md
+        docs/2_how-to/deployment/Phase_1_Execution_Plan.md
+        docs/2_how-to/ops/GitOps_Disaster_Recovery.md
+        docs/2_how-to/ops/PV_Energy_Integration_Rollout.md
+        docs/2_how-to/ops/Zero_Trust_Networking_Guide.md
+        docs/2_how-to/setup/Node_Baseline_Consistency.md
+        docs/3_reference/K3S_HARDENING_GUIDE.md
+        docs/3_reference/Supported_Runtimes.md
+        docs/6_business/Product_Requirements_Document.md
+    )
+    dynamic_status_paths=()
+    for documentation_path in "${dynamic_status_docs[@]}"; do
+        dynamic_status_paths+=("$REPO_ROOT/$documentation_path")
+    done
+    if grep -Eiq \
+        '((current|currently|active|existing|running|all).{0,48}[0-9]+[ -]?(node|nodes|Knoten))|([0-9]+[ -]?(node|nodes|Knoten).{0,48}(current|currently|active|existing|running))' \
+        "${dynamic_status_paths[@]}"; then
+        fail 'active documentation must delegate current node counts to CLUSTER_STATE.md'
+    fi
+    root_target_docs=(
+        "$REPO_ROOT/README.md"
+        "$REPO_ROOT/DEVELOPER_QUICKSTART.md"
+        "$REPO_ROOT/AGENTS.md"
+        "$REPO_ROOT/CLAUDE.md"
+        "$REPO_ROOT/.github/copilot-instructions.md"
+        "$REPO_ROOT/docs/2_how-to/ops/Configuration_Management.md"
+        "$REPO_ROOT/docs/cluster-deploy.md"
+    )
+    if grep -Eq '(^|[[:space:]])make (validate|diff|deploy-core|reconcile-config)([[:space:]#]|$)' \
+        "${root_target_docs[@]}"; then
+        fail 'documentation must not advertise nonexistent root cluster Make targets'
+    fi
+
+    grep -Fq 'claude-local -> Cluster LiteLLM' "$REPO_ROOT/CLAUDE.md" || \
+        fail 'CLAUDE.md must define claude-local as the Cluster LiteLLM path'
+    grep -Fq 'pi-local -> native workstation llama.cpp' "$REPO_ROOT/CLAUDE.md" || \
+        fail 'CLAUDE.md must define pi-local as the native workstation path'
+    grep -Fq 'native-workstation' "$REPO_ROOT/docs/6_business/Product_Requirements_Document.md" || \
+        fail 'the PRD must include the native workstation product path'
+    grep -Eiq '`ui`.*(built-in|integrated).*(document|RAG)|built-in.*(document|RAG).*`ui`' \
+        "$OPEN_WEBUI_GUIDE" || \
+        fail 'Open WebUI docs must describe built-in document RAG in the ui profile'
+    grep -Fq 'The local `cognee` profile retains backend services only; it does not register web search or persistent Cognee memory in Open WebUI.' \
+        "$OPEN_WEBUI_GUIDE" || \
+        fail 'Open WebUI docs must mark the local Cognee profile as backend-only'
+    grep -Eiq '(accepted only|only).{0,80}(Cluster|cluster)|(Cluster|cluster).{0,80}(accepted only|only)' \
+        "$OPEN_WEBUI_GUIDE" || \
+        fail 'Open WebUI docs must route end-user search and memory to the accepted Cluster path'
+    grep -Fq 'The local `cognee` profile does not register a memory tool in Open WebUI.' \
+        "$ENDUSER_FEATURE_MAP" || \
+        fail 'Enduser Feature Map must not advertise local Cognee UI tools'
+    grep -Fq 'Cluster-owned end-user capabilities' "$ENDUSER_FEATURE_MAP" || \
+        fail 'Enduser Feature Map must route advanced knowledge features to the Cluster path'
+    grep -Fq 'it does not register `MCP_SERVERS`' "$MCP_INTEGRATION_GUIDE" || \
+        fail 'MCP integration guide must preserve the local UI boundary'
+    grep -Fq 'Cluster-owned end-user' "$MCP_INTEGRATION_GUIDE" || \
+        fail 'MCP integration guide must route end-user tools to the Cluster path'
+    grep -Fq 'starts backend components only; it does not add user-facing' \
+        "$UI_FEATURE_GUIDE" || \
+        fail 'UI Feature Guide must not advertise local Cognee UI tools'
+    grep -Fq 'It intentionally does not register' "$CONCEPTUAL_ARCHITECTURE" || \
+        fail 'Conceptual architecture must preserve the local UI tool boundary'
+    grep -Fq 'There is currently no supported, repository-owned PVC sync entrypoint.' \
+        "$CANONICAL_DEPLOYMENT" || \
+        fail 'Canonical deployment docs must mark the missing PVC sync entrypoint as pending'
+    grep -Fq 'scripts/ops/push-registry-config.sh' \
+        "$REPO_ROOT/docs/4_explanation/Local_CI_Registry_Concept.md" || \
+        fail 'registry architecture must name the implemented client configuration entrypoint'
+    if grep -Fq 'scripts/ops/push-registries.sh' \
+        "$REPO_ROOT/docs/4_explanation/Local_CI_Registry_Concept.md"; then
+        fail 'registry architecture must not advertise the removed registry client entrypoint'
+    fi
+    grep -Fq 'does **not** configure registry' "$LOCAL_CI_REGISTRY" || \
+        fail 'registry architecture must disclose the missing registry authentication contract'
+    if grep -Eiq 'Only the CI pipeline/admins push|Auth for Pushing' "$LOCAL_CI_REGISTRY"; then
+        fail 'registry architecture must not claim unimplemented push authorization'
+    fi
+    for cli_documentation in "$ADVANCED_WORKFLOWS" "$CANONICAL_DEPLOYMENT" "$LOCAL_CI_REGISTRY" "$COMMAND_REFERENCE"; do
+        if grep -Eq '^[[:space:]]*(go run \./cmd/)?fluxibri deployment deploy [^[:space:]]+[[:space:]]*$' \
+            "$cli_documentation"; then
+            fail "CLI documentation must not present the default deployment command as a canonical Cluster apply path: ${cli_documentation#"$REPO_ROOT"/}"
+        fi
+    done
+    if grep -Eq '^[[:space:]]*make -C deploy/k3s (deploy|deploy-core|deploy-apps)([[:space:]]*(#.*)?)?$' \
+        "$COMMAND_REFERENCE"; then
+        fail 'command reference must not present a direct K3s deployment target as a primary path'
+    fi
+    for historical_record in "$PHASE3_HARDENING_RUNBOOK" "$SERVICE_TROUBLESHOOTING"; do
+        grep -Fq 'Historical / non-operational.' "$historical_record" || \
+            fail "retired integration record must be marked non-operational: ${historical_record#"$REPO_ROOT"/}"
+    done
+    if grep -Eq 'SEARXNG_QUERY_URL|--profile open-brain|ingress-searxng\.yaml' \
+        "$PHASE3_HARDENING_RUNBOOK" "$SERVICE_TROUBLESHOOTING"; then
+        fail 'retired integration records must not revive removed SearXNG activation paths'
+    fi
+    if rg -n --glob '*.md' '\]\([^)]*scripts/(deploy|ops/fluxibri-sync)\.sh' \
+        "$REPO_ROOT/docs" >/dev/null; then
+        fail 'active documentation must not link to removed deployment helper scripts'
+    fi
+    grep -Fq 'Local workstation inference' "$REPO_ROOT/llms.txt" || \
+        fail 'llms.txt must map the native workstation reference'
+    grep -Fq 'Local Workstation Inference: 3_reference/Local_Workstation_Inference.md' \
+        "$REPO_ROOT/mkdocs.yml" || \
+        fail 'MkDocs navigation must expose local workstation inference'
+
+    for required_heading in \
+        '## Prerequisites' \
+        '## Configuration management' \
+        '## Distributed Buildx (Cluster Build Pool)' \
+        '## Native workstation: current checkpoint' \
+        '## Local applications with Compose' \
+        '## K3s cluster'; do
+        grep -Fqx "$required_heading" "$QUICKSTART" || \
+            fail "Developer Quickstart is missing actionable section: $required_heading"
+    done
+
+    stale_fragments=(
+        '#tldr---local-first-wenn-kein-cluster-verf%C3%BCgbar'
+        '#tldr---one-command-dev-cluster'
+        'AGENTS.md#ai-agent-integration'
+        '#step-1-deploy-kepler)'
+    )
+    for stale_fragment in "${stale_fragments[@]}"; do
+        if grep -Fq "$stale_fragment" \
+            "$REPO_ROOT/docs/1_tutorials/quickstart_tldr.md" \
+            "$REPO_ROOT/docs/2_how-to/dev/Environment_Setup.md" \
+            "$REPO_ROOT/docs/2_how-to/integrate/MCP_Gateway_Integration_Guide.md" \
+            "$REPO_ROOT/docs/2_how-to/ops/PV_Energy_Integration_Rollout.md"; then
+            fail "active documentation contains a stale fragment link: $stale_fragment"
+        fi
+    done
+
+    cluster_workflow_docs=(
+        README.md
+        AGENTS.md
+        DEVELOPER_QUICKSTART.md
+        docs/2_how-to/dev/Advanced_Build_Workflows.md
+        docs/2_how-to/deploy/Open_WebUI_Deployment.md
+        docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md
+        docs/2_how-to/dev/DX_Quick_Reference.md
+        docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md
+        docs/2_how-to/ops/Configuration_Management.md
+        docs/3_reference/Commands.md
+        docs/3_reference/Supported_Runtimes.md
+        docs/cluster-deploy.md
+        docs/4_explanation/Local_CI_Registry_Concept.md
+    )
+    for documentation_path in "${cluster_workflow_docs[@]}"; do
+        documentation_file="$REPO_ROOT/$documentation_path"
+        context_line=$(grep -nEm1 '^[[:space:]]*kubectl config current-context[[:space:]]*$' \
+            "$documentation_file" | cut -d: -f1 || true)
+        validate_line=$(grep -nEm1 '^[[:space:]]*make -C deploy/k3s validate[[:space:]]*$' \
+            "$documentation_file" | cut -d: -f1 || true)
+        diff_line=$(grep -nEm1 '^[[:space:]]*make -C deploy/k3s diff[[:space:]]*$' \
+            "$documentation_file" | cut -d: -f1 || true)
+        reconcile_line=$(grep -nEm1 '^[[:space:]]*make -C deploy/k3s reconcile-config[[:space:]]*$' \
+            "$documentation_file" | cut -d: -f1 || true)
+        health_line=$(grep -nEm1 '^[[:space:]]*make -C deploy/k3s health[[:space:]]*$' \
+            "$documentation_file" | cut -d: -f1 || true)
+        if [[ -z $context_line || -z $validate_line || -z $diff_line || \
+              -z $reconcile_line || -z $health_line ]] || \
+            ! ((context_line < validate_line && validate_line < diff_line && \
+                diff_line < reconcile_line && reconcile_line < health_line)); then
+            fail "cluster workflow must inspect context, validate, diff, then explicitly reconcile: $documentation_path"
+        fi
+        if ! grep -Eiq \
+            'reconcile-config.{0,100}(mutating|mutation|mutiert)|\b(mutating|mutation|mutiert).{0,100}reconcile-config' \
+            "$documentation_file"; then
+            fail "reconcile-config must be labelled as mutating: $documentation_path"
+        fi
+    done
+
+    compose_workflow_docs=(
+        README.md
+        DEVELOPER_QUICKSTART.md
+        docs/2_how-to/deploy/Open_WebUI_Deployment.md
+        docs/2_how-to/dev/DX_Quick_Reference.md
+        docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md
+        docs/2_how-to/dev/LLM_API_USAGE.md
+        docs/3_reference/Supported_Runtimes.md
+    )
+    for documentation_path in "${compose_workflow_docs[@]}"; do
+        documentation_file="$REPO_ROOT/$documentation_path"
+        config_line=$(grep -nEm1 '^[[:space:]]*docker compose.*config --quiet[[:space:]]*$' \
+            "$documentation_file" | cut -d: -f1 || true)
+        up_line=$(grep -nEm1 '^[[:space:]]*docker compose.*up([[:space:]]|$)' \
+            "$documentation_file" | cut -d: -f1 || true)
+        if [[ -z $config_line || -z $up_line ]] || ! ((config_line < up_line)); then
+            fail "Compose workflow must render config before up: $documentation_path"
+        fi
+    done
+
+    command -v docker >/dev/null 2>&1 || \
+        fail 'docker is required for documentation Compose contract validation'
+    docker compose version >/dev/null 2>&1 || \
+        fail 'docker compose is required for documentation Compose contract validation'
+    compose_ui_json=$(docker compose -f "$COMPOSE_FILE" --profile ui \
+        config --format json 2>/dev/null) || \
+        fail 'Compose ui profile must render successfully'
+    compose_cognee_json=$(docker compose -f "$COMPOSE_FILE" --profile cognee \
+        config --format json 2>/dev/null) || \
+        fail 'Compose cognee profile must render successfully'
+    jq -e '.services["open-webui"].profiles == ["ui"]' \
+        <<<"$compose_ui_json" >/dev/null || \
+        fail 'Compose open-webui must belong to the ui profile'
+    jq -e '.services["embedding-server"] != null and
+        .services["open-webui"].environment.ENABLE_RAG == "true" and
+        .services["open-webui"].environment.RAG_OPENAI_API_BASE_URL == "http://embedding-server:8000/v1"' \
+        <<<"$compose_ui_json" >/dev/null || \
+        fail 'Compose ui must keep built-in document RAG on the embedding server'
+    jq -e '.services["open-webui"].depends_on["embedding-server"].condition == "service_healthy"' \
+        <<<"$compose_ui_json" >/dev/null || \
+        fail 'Compose ui must start the embedding server before Open WebUI'
+    jq -e '.services.searxng == null and .services["mcp-searxng"] == null and
+        .services["cognee-mcp"] == null and .services["cognee-mcp-user-proxy"] == null and
+        .services["ingest-status-api"] == null and
+        (.services["open-webui"].depends_on | has("cognee-mcp-user-proxy") | not) and
+        (.services["open-webui"].environment | has("MCP_SERVERS") | not) and
+        (.services["open-webui"].environment | has("SEARXNG_QUERY_URL") | not)' \
+        <<<"$compose_ui_json" >/dev/null || \
+        fail 'Compose ui must not register inactive Cognee or SearXNG tools'
+    jq -e '.services.searxng != null and .services["mcp-searxng"] != null and
+        .services["cognee-mcp"] != null' <<<"$compose_cognee_json" >/dev/null || \
+        fail 'Compose cognee profile must provide search and persistent memory backends'
+    jq -e '.services["open-webui"].environment as $environment |
+        def unavailable_local_cognee_copy:
+            test("(?i)web[- ]?suche.{0,220}(nicht teil|nicht verfügbar|cluster)") and
+            test("(?i)(persistente?.{0,40}(cognee-)?memory|memory|erinnerung).{0,220}(nicht teil|nicht verfügbar|cluster)");
+        ($environment.WEBUI_BANNERS | unavailable_local_cognee_copy) and
+        ($environment.DEFAULT_SYSTEM_PROMPT | unavailable_local_cognee_copy)' \
+        <<<"$compose_ui_json" >/dev/null || \
+        fail 'Compose UI copy must mark web search and persistent memory unavailable in the local ui profile'
+
+    compose_ui_plan=$(docker compose -f "$COMPOSE_FILE" --dry-run --profile ui \
+        up -d open-webui 2>&1) || \
+        fail 'Compose ui startup plan must render successfully'
+    grep -Eiq 'embedding-server|fluxibri-embedding-server-local' <<<"$compose_ui_plan" || \
+        fail 'Compose ui startup plan must include the embedding server'
+
+    unreleased_heading_count=$(grep -Ec '^#{1,2} Unreleased$' \
+        "$REPO_ROOT/CHANGELOG.md" || true)
+    [[ $unreleased_heading_count -eq 1 ]] || \
+        fail 'CHANGELOG.md must have exactly one active Unreleased heading'
+
+    grep -Fq 'kubectl apply -k deploy/k3s/apps/open-webui' "$OPEN_WEBUI_GUIDE" || \
+        fail 'Open WebUI guide must include the actual targeted K3s deploy command'
+    grep -Eiq 'integrations/pi/models\.json.{0,100}(planned|pending)|(planned|pending).{0,100}integrations/pi/models\.json' \
+        "$API_GUIDE" || \
+        fail 'LLM API guide must mark integrations/pi/models.json as planned'
+
+    grep -Fq 'bash scripts/ops/audit_gdpr.sh' "$REPO_ROOT/AGENTS.md" || \
+        fail 'AGENTS.md must retain the GDPR audit gate'
+    grep -Fq 'SECURITY.md' "$REPO_ROOT/AGENTS.md" || \
+        fail 'AGENTS.md must map the security owner'
+    grep -Fq 'SECURITY.md' "$REPO_ROOT/llms.txt" || \
+        fail 'llms.txt must map the security owner'
+
+    if grep -Eq '^(LITELLM_ENDPOINT|DEFAULT_MODEL|MCP_MEMORY_ENABLED|MCP_SEARCH_ENABLED|BUILD_DRIVER)=' \
+        "$REPO_ROOT/.env.example"; then
+        fail '.env.example must not publish unused local stack variables'
+    fi
+    if grep -Eq 'Status Update \(2026-08-30\)|Current implementation status|Current - Q1 2026|0 problem pods|10-model configuration|local inference without proxy complexity' \
+        "$PRD_FILE"; then
+        fail 'the PRD must not masquerade dynamic cluster observations as current requirements'
+    fi
+    grep -Eiq 'claude-local.{0,100}Cluster LiteLLM|Cluster LiteLLM.{0,100}claude-local' \
+        "$PRD_FILE" || \
+        fail 'the PRD must route claude-local through Cluster LiteLLM'
+
+    if grep -Eq 'validate-baseline|init-baseline|make -C deploy/k3s add-node|scripts/audit-cluster-consistency\.sh|deploy/k3s/node-baseline/' \
+        "$REPO_ROOT/docs/2_how-to/setup/Node_Baseline_Consistency.md"; then
+        fail 'Node baseline documentation must use implemented operator contracts'
+    fi
+    if grep -Eq '/home/codeai/fluxibri_core|ssh [^[:space:]]+@192\.168\.' \
+        "$REPO_ROOT/docs/2_how-to/ops/GitOps_Disaster_Recovery.md"; then
+        fail 'disaster recovery documentation must not copy a live machine checkout or SSH endpoint'
+    fi
+    if grep -Eq 'Status:.*Production-Ready|Kubernetes 1\.34\.x|^## ✅ Implementation Status' \
+        "$REPO_ROOT/docs/3_reference/K3S_HARDENING_GUIDE.md"; then
+        fail 'K3s hardening documentation must not present an old snapshot as current state'
+    fi
+    if grep -Fq 'Qwen3 has bugs with llama.cpp autoparser' \
+        "$REPO_ROOT/deploy/k3s/CLUSTER_STATE.md"; then
+        fail 'CLUSTER_STATE must scope the historical Qwen3 tool-calling incident narrowly'
+    fi
+    if grep -Fq 'Qwen3 has tool-calling bugs with llama.cpp' \
+        "$REPO_ROOT/deploy/k3s/llama-box/models/model-tier-selection.yaml"; then
+        fail 'cluster model documentation must scope the historical Qwen3 observation narrowly'
+    fi
+    if grep -Eiq 'Netbird Mesh.*Already deployed|Already deployed.*Netbird Mesh' \
+        "$REPO_ROOT/docs/2_how-to/ops/Zero_Trust_Networking_Guide.md"; then
+        fail 'Zero Trust documentation must not claim Netbird is currently deployed'
+    fi
+    if grep -Fq '5_development/Ingest_Pipeline_Incident_2026-03-07.md' \
+        "$REPO_ROOT/mkdocs.yml"; then
+        fail 'MkDocs navigation must not reference the removed ingest incident page'
+    fi
+fi
 
 printf 'PASS: local Pi assets satisfy the static contract\n'

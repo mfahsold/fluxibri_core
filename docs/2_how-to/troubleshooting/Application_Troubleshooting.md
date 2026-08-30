@@ -1,7 +1,7 @@
 ---
 title: "Application Troubleshooting Guide"
 summary: "Diagnosing and fixing common application deployment issues on Fluxibri"
-updated: 2026-01-20
+updated: 2026-08-30
 ---
 
 # Application Troubleshooting Guide
@@ -32,6 +32,8 @@ kubectl describe pod <pod-name> -n <namespace>
 ```
 
 **Common causes:**
+
+The scheduler messages below are synthetic examples. Their `0/7` counts illustrate message structure only and must not be read as current topology; use `deploy/k3s/CLUSTER_STATE.md` and `kubectl get nodes` for current state.
 
 #### Insufficient CPU/Memory
 ```

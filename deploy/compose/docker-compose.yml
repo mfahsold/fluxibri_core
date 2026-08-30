@@ -158,7 +158,7 @@ services:
             "id": "features",
             "type": "info",
             "title": "Verfügbare Features",
-            "content": "📄 Dokumente hochladen • 🔍 Web-Suche • 🧠 Wissens-Speicher • 💬 Multi-Dokument Q&A",
+            "content": "📄 Built-in Dokument-RAG • 🔍 Web-Suche und 🧠 persistente Cognee-Memory sind nicht Teil des lokalen ui-Profils; nutze dafür erst die abgenommene Cluster-Integration",
             "dismissible": true,
             "timestamp": 1709740800
           }
@@ -174,10 +174,6 @@ services:
       ENABLE_OPEN_TERMINAL: "true"
       ENABLE_CODE_INTERPRETER: "true"
       PYODIDE_PATH: "/app/backend/data/pyodide"
-
-      # Web Search Configuration (Blocker #1 - FIXED)
-      RAG_WEB_SEARCH_ENGINE: "searxng"
-      SEARXNG_QUERY_URL: "http://searxng:8080/search?q=<query>"
 
       # Document Q&A (RAG) Configuration (Blocker #3 - ENABLED 2026-03-06)
       ENABLE_RAG: "true"
@@ -197,28 +193,17 @@ services:
 
         📄 **Dokumente analysieren**: Lade PDFs, Word-Dokumente oder Text-Dateien hoch (Button unten) und stelle Fragen dazu.
 
-        🔍 **Web-Suche**: Ich kann aktuelle Informationen aus dem Internet suchen (privatsphäre-geschützt via SearXNG).
+        🔍 **Web-Suche**: Sie ist nicht Teil des lokalen `ui`-Profils. Nutze sie erst über die abgenommene Cluster-Integration.
 
-        🧠 **Wissens-Speicher**: Wichtige Informationen werden automatisch gespeichert und über Chats hinweg erinnert (via Cognee).
+        🧠 **Persistente Memory**: Sie ist nicht Teil des lokalen `ui`-Profils. Ohne eine abgenommene Cluster-Integration behaupte ich keine chatübergreifende Erinnerung.
 
         💬 **Natürliche Konversation**: Stelle mir Fragen in natürlicher Sprache - ich verstehe Deutsch und viele andere Sprachen.
 
         **Tipp**: Du kannst mehrere Dokumente gleichzeitig hochladen und übergreifende Fragen stellen!
 
-      # ============================================================================
-      # MARCH 2026: HYBRID RAG IMPLEMENTATION (OpenWebUI + Cognee)
-      # ============================================================================
-      # Document Q&A: OpenWebUI's built-in RAG for immediate file upload experience
-      # Long-term Memory: Cognee MCP for persistent knowledge graph and cross-conversation recall
-      # This hybrid approach provides both instant document Q&A and persistent memory
-
-      # Use Docling as the OCR/Extraction engine if configured via pipeline
-      DOCLING_URL: "http://docling:5001"
-
-      # MCP Server Registration (2026-03-06): Cognee + SearXNG
-      # - cognee: Knowledge graph, memory, document Q&A (via user-context proxy)
-      # - searxng-mcp: Privacy-preserving web search (direct SSE connection)
-      MCP_SERVERS: '{"cognee": {"url": "http://cognee-mcp-user-proxy:8010/sse"}, "searxng-mcp": {"url": "http://mcp-searxng:8082/sse"}}'
+      # Document Q&A is Open WebUI's own RAG path. Cognee, Docling, and SearXNG
+      # remain in the separate `cognee` backend profile until their end-user
+      # integration has a dedicated acceptance test.
 
 
       # Performance
@@ -241,8 +226,8 @@ services:
     depends_on:
       litellm:
         condition: service_healthy
-      cognee-mcp-user-proxy:
-        condition: service_started
+      embedding-server:
+        condition: service_healthy
 
     networks:
       - fluxibri-local
@@ -270,7 +255,10 @@ services:
 
 
   # ============================================================================
-  # COGNEE PROFILE (The Cognitive Memory Engine)
+  # COGNEE BACKEND PROFILE
+  #
+  # These services do not automatically register tools in the `ui` profile.
+  # Their end-user integration remains Cluster-owned until independently accepted.
   # ============================================================================
 
   # 4. SearXNG - Privacy-Preserving Web Search
@@ -390,7 +378,7 @@ services:
     image: fluxibri/cognee-mcp-user-proxy:latest
     container_name: fluxibri-cognee-mcp-user-proxy
     restart: unless-stopped
-    profiles: ["ui", "cognee"]
+    profiles: ["cognee"]
     environment:
       - COGNEE_MCP_UPSTREAM=http://cognee-mcp:8000
       - OPENWEBUI_USER_ID_HEADER=X-OpenWebUI-User-Id
@@ -402,6 +390,9 @@ services:
       - "8010:8010"
     networks:
       - fluxibri-local
+    depends_on:
+      cognee-mcp:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
       interval: 30s
@@ -440,7 +431,7 @@ services:
     image: python:3.11-slim
     container_name: fluxibri-ingest-status-api
     restart: unless-stopped
-    profiles: ["ui", "cognee"]
+    profiles: ["cognee"]
     ports:
       - "8090:8010" # Map host 8090 to container 8010
     environment:

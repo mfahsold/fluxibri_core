@@ -1,105 +1,40 @@
 ---
-title: "LLM Performance Tuning Guide"
-summary: "Canonical reference for optimizing llama.cpp (llama-box) inference on Fluxibri hardware"
-updated: 2026-02-06
+title: "LLM Performance Tuning"
+summary: "Runtime-specific measurement policy for native workstation and K3s llama.cpp profiles"
+updated: 2026-08-30
 ---
 
+# LLM Performance Tuning
 
-## LLM Performance Tuning Guide
+Performance settings belong to the hardware and runtime where they were measured. Never copy a cluster result into the native workstation profile, or the reverse, without repeating correctness and resource tests.
 
-This document documents the optimal configurations for the Fluxibri inference tiers, established through rigorous benchmarking and iterative testing.
+## Native Snapdragon X1E workstation
 
-> **Note:** For architecture and deployment details, see [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md).
+The local acceptance matrix starts with the `stable` 16K profile and the pinned Qwen3.8 GGUF. The `extended-deferred-disabled` profile is not measured or activatable in Phase A.
 
----
+| Order | Backend | GPU layers | Flash Attention | K cache | V cache | Purpose |
+|---:|---|---:|---|---|---|---|
+| 1 | CPU | 0 | off | F16 | F16 | correctness reference |
+| 2 | Vulkan | measured | off | F16 | F16 | backend correctness and partial-offload baseline |
+| 3 | Vulkan | measured | on | F16 | F16 | isolated Flash Attention comparison |
+| 4 | Vulkan | selected | selected | optionally Q8_0 | F16 | candidate steady profile |
 
-## 1. Distributed Tier (Qwen 2.5 32B)
+Each candidate must pass backend tests, exact model/context checks, a normal response, tool-call roundtrips, available-memory floor, swap-growth ceiling, and repeated benchmark samples. Partial offload is valid; maximum layer offload is not an objective by itself. Quantized V cache remains excluded until the Adreno failure mode is independently resolved and retested.
 
-**Status:** Production (High Performance)
-**Hardware:** AMD RX 7900 XTX (Coordinator + Worker 1)
-**Backend:** llama.cpp RPC
+Results will be written only after the host build/model Tasks and benchmark Task are complete. At this checkpoint there are no accepted X1E throughput numbers.
 
-### Optimal Configuration (Feb 2026)
+See [Local Workstation Inference](Local_Workstation_Inference.md) for pins and status.
 
-Through [Experiment Series 7](../../docs/7_archive/status/llama-box-distributed-tuning_2026-02-05.md), we achieved **~187 t/s prompt processing** and **~24 t/s generation** (up from ~0.7 t/s baseline).
+## K3s cluster
 
-| Parameter | Value | Reason |
-| :--- | :--- | :--- |
-| **`--n-gpu-layers`** | `99` | **Full Offload**. Forces all layers to GPU, bypassing CPU bottlenecks and RPC latency for layer splits. |
-| **`--threads`** | `4` | **Optimal CPU**. Reducing threads from 16 to 4 lowered coordinator overhead significantly. |
-| **`--ctx-size`** | `8192` | **Full Context**. Enabled by Q8_0 KV cache saving VRAM. |
-| **KV Cache** | `-ctk q8_0 -ctv q8_0` | **Quantized Cache**. Reduces VRAM usage, allowing full 8k context on 24GB VRAM. |
-| **Flash Attention** | `-fa on` | **Speed**. Massive boost to prompt processing speed (~187 t/s). |
-| **Batch Size** | `4096` | Max tokens per batch (logical). |
-| **Ubatch Size** | `512` | Physical batch size for GPU execution. |
+Cluster tuning, service arguments, and RPC procedures are owned by:
 
-### Configuration Snippet (`server-distributed.yaml`)
+- [llama-box migration guide](../../deploy/k3s/llama-box/MIGRATION.md)
+- [RPC testing](../../deploy/k3s/llama-box/RPC-TESTING.md)
+- [dynamic cluster state](../../deploy/k3s/CLUSTER_STATE.md)
 
-The distributed server uses a shell entrypoint to resolve worker IPs. The optimal arguments are passed to the `exec` command:
+Query the current model and endpoint before benchmarking. Archived experiment reports may explain earlier decisions but are not current configuration.
 
-```bash
-exec /app/llama-server \
-  --rpc $WORKERS \
-  --n-gpu-layers 99 \
-  --ctx-size 8192 \
-  --batch-size 4096 \
-  --ubatch-size 512 \
-  --threads 4 \
-  -fa on \
-  -ctk q8_0 \
-  -ctv q8_0 \
-  # ... other args
-```
+## Minimum report
 
----
-
-## 2. Benchmarking & Validation
-
-To verify performance improvements, use the provided Python benchmark script or `curl`.
-
-### Using `distributed_inference_api.py`
-
-This script (located in `examples/`) provides a quick health and performance check.
-
-```bash
-python examples/distributed_inference_api.py
-```
-
-### Using raw `curl` (Port Forwarding)
-
-```bash
-# 1. Port forward the distributed tier
-kubectl port-forward -n llama-box-system svc/llama-box-api-distributed 8080:8080
-
-# 2. Run completion benchmark
-curl -X POST http://localhost:8080/completion \
-  -d '{"prompt": "Write a short story about AI.", "n_predict": 200}' \
-  | jq .timings
-```
-
----
-
-## 3. General Principles
-
-### ROCm Optimization
-
-- **Flash Attention (`-fa on`)**: Essential for RDNA3 GPUs. Drastically improves prompt processing.
-- **Full Offload**: If model fits in VRAM, use `--n-gpu-layers 99`. Partial offload introduces significant PCIe/RAM latency.
-
-### CPU / RPC Optimization
-
-- **Thread Count**: More is not better. For coordinator nodes, **4 threads** often outperforms 8 or 16 due to reduced context switching and contention.
-- **Topology**: Ensure high-bandwidth availability. For RPC, homogeneous shards (all ROCm or all CUDA) prevent "slowest link" throttling.
-
----
-
-## 3. History & Benchmarks
-
-| Date | Experiment | Prompt t/s | Gen t/s | Key Change |
-| :--- | :--- | :--- | :--- | :--- |
-| **2026-02-05** | Baseline (Mixed) | ~5.0 | ~0.7 | Initial RPC setup |
-| **2026-02-05** | Homogeneous | ~5.0 | ~2.0 | Isolated ROCm worker |
-| **2026-02-05** | Threads=4 | ~7.0 | ~3.9 | Tuning CPU threads |
-| **2026-02-05** | **Final (Exp 7)** | **~187.2** | **~24.2** | **Full Offload + FA + Q8 Cache** |
-
-*Detailed logs available in [archive/status/llama-box-distributed-tuning_2026-02-05.md](../../docs/7_archive/status/llama-box-distributed-tuning_2026-02-05.md).*
+Record the commit/model digest, backend, context, batch/ubatch, thread count, GPU layers, cache types, prompt tokens/second, generation tokens/second, peak RSS, available memory, swap delta, temperature, and correctness result. A faster candidate that fails tool calls or resource limits is rejected.

@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core - keep this in root"
-updated: 2026-03-19
+updated: 2026-08-30
 ---
 
 # Changelog
@@ -13,6 +13,41 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## Local Pi inference checkpoint
+
+### Added
+
+- Added the approved design specification for the T14s local Pi agent harness using Qwen3.8-27B, native llama.cpp routing, measured CPU/Vulkan offload, local memory extensions, and an isolated Gondolin profile.
+- Added pinned, secret-free Pi/llama.cpp/model contracts, static acceptance checks, an idempotent local operator foundation, and immutable legacy-startup inventory/provenance for the native workstation path.
+- Added the canonical Local Workstation Inference reference and root `llms.txt` map.
+
+### Changed
+
+- Consolidated the retired local Compose startup surface into the lean application stack without deleting model or persistent application data.
+- Reframed the runtime architecture as Local (`native-workstation`, `compose-apps`) and Cluster (`cluster-k3s`), with all dynamic topology delegated to `deploy/k3s/CLUSTER_STATE.md`.
+- Harmonized README, architecture, developer, agent, API, performance, Open WebUI, product, and Definition-of-Done documentation around separate developer-agent and end-user paths.
+- Scoped the historical Qwen3/Cognee tool-calling failure to its tested model/backend combination instead of treating it as a blanket model-family ban.
+- Made the local Compose `ui` profile a deliberately bounded Open WebUI path:
+  built-in document RAG depends on `embedding-server`, while Cognee/MCP/web
+  search/persistent-memory end-user tools remain Cluster-owned pending explicit
+  acceptance.
+- Made offline K3s validation fail closed, corrected the affected Kustomize
+  references, and made unavoidable non-offline/placeholder inputs explicit
+  skips rather than silent successes.
+- Replaced active legacy RAG, Cognee, SearXNG, Open Brain, CI, and hardening
+  runbooks with current canonical routes or clearly labelled historical,
+  non-operational bridges.
+
+### Validation
+
+- Added fixture coverage for the local UI tool boundary, retired activation
+  paths, registry-client entrypoint, documentation contracts, and fail-closed
+  offline K3s rendering.
+
+### Pending
+
+- Native router/launchers, user service, host dependency installation, llama.cpp build, model materialization, runtime acceptance/benchmarks, extensions, and Gondolin safe-profile activation remain future tasks; this checkpoint does not claim an installed runtime.
 
 ## [2026-03-19] - Cognee REST API & Proxy Search Fix
 
@@ -1010,11 +1045,11 @@ All notable changes to this project will be documented in this file.
   - `pkg/config/config.go`: Entfernt 8 deprecated LocalAI/Ollama Funktionen (LocalAIURL, LocalAIModel, LocalAITimeout, LocalAIEnabled, OllamaURL, OllamaModel, OllamaTimeout, OllamaEnabled)
   - Diese Funktionen waren seit Migration zu llama.cpp (2026-01-26) deprecated und returnierten nur noch leere Werte/false
   - Reduziert Code-Komplexität und eliminiert tote Code-Pfade
-  
+
 - **✅ Deployment Cleanup: Obsolete Manifests entfernt**
   - `deploy/k3s/overlays/dev/patches/image-patch.yaml` (deprecated, ersetzt durch kustomize images transformer)
   - `deploy/k3s/core/monitoring/provisioning/datasources/loki-audit.config.yaml` (deprecated, verschoben)
-  
+
 - **✅ Documentation Cleanup: Obsolete Archive-Pointer entfernt**
   - `docs/7_archive/DEPLOYMENT_STATUS_LOCAL_COMPOSE.md` (nur Pointer auf datierte Version)
   - `docs/7_archive/DEPLOYMENT_SUMMARY_2026-03-05.md` (konsolidiert in ARCHITECTURE_STATUS)
@@ -1232,8 +1267,8 @@ All notable changes to this project will be documented in this file.
 
 ### Why (DRY Principle)
 
-**Problem:** Status-Snapshots im Root violieren "Single Source of Truth"  
-**Solution:** Snapshots → Archive, aktuelle Info → Kanonische Docs  
+**Problem:** Status-Snapshots im Root violieren "Single Source of Truth"
+**Solution:** Snapshots → Archive, aktuelle Info → Kanonische Docs
 **Impact:** Reduzierte Cognitive Load für neue Contributors
 
 **Anti-Addition-Bias:** Diese Aufräumaktion ist SUBTRAKTION, keine Addition - wir entfernen Redundanz und Verwirrung.
@@ -1253,20 +1288,20 @@ All notable changes to this project will be documented in this file.
     - `RAG_DOCUMENT_CHUNK_SIZE: "500"`
     - `RAG_DOCUMENT_OVERLAP: "100"`
     - `RAG_OPENAI_API_BASE_URL: "http://litellm:4000/v1"`
-  
+
 ### Changed
 
 - **✅ Architecture: Hybrid RAG Implementation**
   - Updated docker-compose.yml from "MCP-Centric Only" to "Hybrid RAG"
   - Rationale: OpenWebUI RAG for instant file upload + Cognee MCP for persistent memory
   - This provides both immediate document Q&A and long-term knowledge graph
-  
+
 - **✅ Documentation Updates**
   - Updated `docs/3_reference/ENDUSER_FEATURE_BLOCKERS.md`:
     - Blocker #1 (Web Search): ⏳ Ready → ✅ RESOLVED
     - Blocker #2 (Memory): ⏳ Ready → ✅ RESOLVED
     - Blocker #3 (Document Q&A): ⏳ Ready → ✅ RESOLVED
-  
+
 ### Fixed
 
 - **✅ All 3 Core Features Now Working**
@@ -1294,7 +1329,7 @@ All notable changes to this project will be documented in this file.
     - Where to find them in Open WebUI UI
     - Which components power each feature
     - What's blocked and why
-  
+
 - **✅ Developer-Focused Blocker List: Exact Fixes for Each Feature**
   - `docs/3_reference/ENDUSER_FEATURE_BLOCKERS.md` - Technical impedimenta with solutions:
     - **BLOCKER #1 (30min)**: MCP_SERVERS env var for web search
@@ -1320,7 +1355,7 @@ All notable changes to this project will be documented in this file.
     - `OpenWebUI_OfficeQA.md` ↔️ Feature Map § 4 (File Upload & Document Q&A)
     - `OpenWebUI_File_Upload_Setup.md` ↔️ Blocker #3 (RAG Configuration)
     - `OPENWEBUI_USER_GUIDE.md` ↔️ Feature Map (unified guide)
-  
+
   - **Result**: Reduced from 5 scattered docs → 2 integrated docs (Feature Map + Blockers)
   - Created consolidation index: `docs/7_archive/consolidated_webui_docs_2026-03-06/README.md`
   - Benefits: Easier to maintain, single source of truth, clearer feature status
@@ -1345,21 +1380,21 @@ Applied subtraction-bias correction from AGENTS.md:
   - **LLM Configuration Enhancements**:
     - Added `LLM_MAX_TOKENS=16384` for explicit token window control
     - Added `STRUCTURED_OUTPUT_FRAMEWORK=instructor` for LiteLLM-native structured extraction (required for knowledge graph generation)
-  
+
   - **Embedding Configuration (NEW)**: Full local routing via LiteLLM
     - `EMBEDDING_PROVIDER=openai` (routed through LiteLLM proxy)
     - `EMBEDDING_MODEL=openai/text-embedding-3-large` (3072 dimensions)
     - `EMBEDDING_ENDPOINT=http://litellm:4000/v1` (local inference)
     - `EMBEDDING_DIMENSIONS=3072`, `EMBEDDING_MAX_TOKENS=8191`, `EMBEDDING_BATCH_SIZE=36`
-  
+
   - **Explicit Database Providers**: Make defaults explicit and auditable
     - `VECTOR_DB_PROVIDER=lancedb` (file-based vector store)
     - `GRAPH_DATABASE_PROVIDER=kuzu` (analytics-optimized graph)
-  
+
   - **Multi-User Dataset Handlers (NEW)**: Guarantees dataset isolation
     - `VECTOR_DATASET_DATABASE_HANDLER=lancedb` (isolates vector datasets per user)
     - `GRAPH_DATASET_DATABASE_HANDLER=kuzu` (isolates graph datasets per user)
-  
+
   - **Storage Backend Abstraction (NEW)**: Future-proof configuration
     - `STORAGE_BACKEND=local` (explicit filesystem backend)
     - `DATA_ROOT_DIRECTORY=/.cognee_data/data` (user data)
@@ -1409,15 +1444,15 @@ Applied subtraction-bias correction from AGENTS.md:
     - `DEPLOYMENT_STATUS_LOCAL_COMPOSE.md` → `docs/7_archive/`
     - `ALICE_MODEL_ACCESS_FIX.md` → `docs/7_archive/fixes/` (problem resolved)
     - `OPEN_WEBUI_READY_FOR_DEPLOY.md` → `docs/7_archive/deployment/` (already deployed)
-  
+
   - **Archived Legacy Config Files**: Moved 2 legacy config files to archive
     - `.env.example.legacy-2026-03-05` → `docs/7_archive/config/`
     - `deploy/k3s/apps/immich/immich-diy.yaml.backup` → `docs/7_archive/deployment/`
-  
+
   - **Removed Empty Directories**: Cleaned up 2 unused empty directories
     - `backups/` (empty, not used by repo)
     - `general/` (empty, orphaned mkdocs references)
-  
+
   - **Fixed mkdocs.yml**: Removed dead links to non-existent `general/` files
     - Commented out "General" section (roadmap.md, backlog.md, status files)
     - Commented out Status section referencing missing files
@@ -1458,7 +1493,7 @@ Applied subtraction-bias correction from AGENTS.md:
   - **SECURITY.md**: Updated from "RLS (PostgreSQL)" to "Multi-User Isolation (Cognee)", removed test_rls_deployment.py references
   - **deploy/compose/README.md**: Updated service list and documentation links to reflect Cognee deployment
   - **README.md**: Updated red thread to reference COGNEE_IMPLEMENTATION_STATUS.md instead of outdated ARCHITECTURE_STATUS files
-  
+
 ### Removed
 
 - **OPEN_WEBUI_IMPLEMENTATION_STATUS.md**: Archived to [docs/7_archive/OPEN_WEBUI_IMPLEMENTATION_STATUS_2026-03-05.md](docs/7_archive/OPEN_WEBUI_IMPLEMENTATION_STATUS_2026-03-05.md) (deprecated, references old open-brain architecture)
@@ -1637,8 +1672,8 @@ Applied subtraction-bias correction from AGENTS.md:
 
 - **✅ Complete Local Docker Compose Deployment** (2026-03-05)
   - All 6 core services deployed and healthy: Open WebUI, LiteLLM, llama-box, PostgreSQL/pgvector, MCP Open Brain, Docling
-  - Created [DEPLOYMENT_SUMMARY_2026_03_05.md](DEPLOYMENT_SUMMARY_2026_03_05.md) with comprehensive status report
-  - Created [DEPLOYMENT_STATUS_LOCAL_COMPOSE.md](DEPLOYMENT_STATUS_LOCAL_COMPOSE.md) with full technical documentation
+  - Created a deployment summary (historical file no longer retained)
+  - Created the [archived local-Compose status record](docs/7_archive/DEPLOYMENT_STATUS_LOCAL_COMPOSE_2026-03-05.md)
   - All services passing health checks and connectivity tests
 
 - **✅ Row-Level Security (RLS) Fully Verified** (2026-03-05)
@@ -1912,7 +1947,7 @@ Applied subtraction-bias correction from AGENTS.md:
 ### Added
 
 - Canonical External Access Discovery: Added [scripts/ops/get-service-url.sh](scripts/ops/get-service-url.sh) to automatically detect and report URLs (Ingress, NodePort, LoadBalancer) for any service.
-- Automatic URL Reporting: Integrated discovery logic into [scripts/deploy.sh](scripts/deploy.sh) to provide immediate feedback after deployment.
+- Automatic URL Reporting: Historical `scripts/deploy.sh` integrated discovery logic to provide immediate feedback after deployment.
 - Tiered Access in Makefile: Added `make get-url SERVICE=<name>` to [deploy/k3s/Makefile](deploy/k3s/Makefile).
 - Generalization of Inference App: Renamed `qwen-image-layered` to [inference-image-layered](deploy/k3s/apps/inference-image-layered) to maintain model neutrality.
 - Multi-Tier Model serving architecture:
@@ -2054,12 +2089,6 @@ Applied subtraction-bias correction from AGENTS.md:
 - ✅ Single inference endpoint aligned to Exo across active configs
 
 <!-- Truncated for brevity in this file; full changelog previously archived -->
-## Unreleased
-
-### Added
-
-- Added the approved design specification for the T14s local Pi agent harness using Qwen3.8-27B, native llama.cpp routing, measured CPU/Vulkan offload, local memory extensions, and an isolated Gondolin profile.
-
 ## [2026-03-13] - Reboot Forensics Tooling & Ingest Reference Refresh
 
 ### Added

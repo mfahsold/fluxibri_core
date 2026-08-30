@@ -1,82 +1,42 @@
 ---
 title: "LLM Inference Stack Guide"
-summary: "Pointer to canonical inference documentation (llama.cpp baseline + SGLang tool-calling migration)"
-updated: 2026-03-16
+summary: "Routing map to the canonical native, Compose, and K3s inference documentation"
+updated: 2026-08-30
 ---
 
-## LLM Inference Stack Guide
+# LLM Inference Stack Guide
 
-> **Canonical Documentation:** [MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md)
+Fluxibri has one inference documentation map and three profiles inside two runtime families. This page routes readers to the owner of each contract; it does not duplicate live configuration or topology.
 
-This document serves as a pointer to the authoritative LLM inference stack documentation.
+| Path | Contract owner | Current role |
+|---|---|---|
+| Native Local | [Local_Workstation_Inference.md](Local_Workstation_Inference.md) | Pi plus loopback llama.cpp; partial implementation |
+| Compose Apps | [deploy/compose/README.md](../../deploy/compose/README.md) | lean local application and integration surface |
+| Cluster | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) | K3s inference architecture and operations |
+| Cluster live state | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) | dynamic topology, endpoints, and workload status |
 
----
+## Interaction paths
 
-## Quick Reference
+```text
+Developer -> pi-local / pi-safe -> 127.0.0.1 llama.cpp -> pinned workstation model
 
-| Resource | Location | Description |
-| -------- | -------- | ----------- |
-| **Canonical Guide** | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) | Complete architecture, API, deployment, troubleshooting |
-| **Tool-Calling Decision** | [docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md](../../docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md) | Runtime decision (vLLM selected) and rollout plan for cognify tool-calling |
-| **RPC Testing** | [deploy/k3s/llama-box/RPC-TESTING.md](../../deploy/k3s/llama-box/RPC-TESTING.md) | Distributed inference testing procedures |
-| **Build Infrastructure** | [images/llama-cpp/README.md](../../images/llama-cpp/README.md) | Multi-arch container image builds |
-| **Cluster State** | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) | Current node and service status |
-
----
-
-## Current Stack
-
-**Primary engine:** llama.cpp (replaced EXO in January 2026)
-
-**Tool-calling runtime track:** vLLM for Cognee `cognify` workloads (SGLang currently blocked on gfx1100 image availability).
-
-**Modes:**
-
-- **Single-Node** (Production) - Each worker runs full model
-- **RPC Distributed** (Stable) - Coordinator distributes layers across workers
-
-**API Endpoints:**
-
-- Internal: Service DNS or dynamic discovery
-- External: Via NodePort or Ingress (cluster-specific)
-
-**Quick Test:**
-
-```bash
-# Discover in-cluster endpoint
-LLM_API_HOST=$(kubectl get svc -n llama-box-system llama-box-api -o jsonpath='{.spec.clusterIP}:{.spec.ports[0].port}')
-curl "http://${LLM_API_HOST}/health"
-curl "http://${LLM_API_HOST}/v1/models" | jq '.data[] | .id'
+End user -> Open WebUI -> Compose adapter or Cluster LiteLLM -> application/RAG fleet
 ```
 
-For full API usage, see [docs/2_how-to/dev/LLM_API_USAGE.md](../2_how-to/dev/LLM_API_USAGE.md).
+The native path is not LiteLLM and does not expose the model to the LAN. The Compose path is not the host-native Pi runtime. The Cluster path is the only owner of current fleet tiering and live topology.
 
-For the current `cognify` blocker status and planned actions, see [docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md](../../docs/2_how-to/deploy/SGLang_Tool_Calling_Decision_2026-03-16.md).
+## Status discipline
 
----
+- Native contracts and operator foundations exist, but router/launcher, systemd installation, host build/download, benchmarks, and extensions are pending.
+- Compose supports only the profiles declared in its README; `ui` includes built-in document RAG through its health-gated `embedding-server` dependency. The local `cognee` profile is backend-only; web search and persistent Cognee memory remain accepted Cluster capabilities until a dedicated end-to-end UI acceptance exists.
+- Cluster status must be read from `CLUSTER_STATE.md`, never copied into this page.
+- Model identities and performance values are queried or read from each runtime's canonical configuration; they are not transferred between runtimes without measurement.
 
-## Why This Redirect?
+## API and tuning references
 
-Per DRY principle, LLM stack documentation is maintained in a single canonical location:
+- [LLM API Usage](../2_how-to/dev/LLM_API_USAGE.md)
+- [LLM Performance Tuning](LLM_Performance_Tuning.md)
+- [RPC testing](../../deploy/k3s/llama-box/RPC-TESTING.md)
+- [Container build infrastructure](../../images/llama-cpp/README.md)
 
-- **[MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md)** - The authoritative source
-
-This avoids:
-
-- Documentation drift between multiple files
-- Conflicting information
-- Maintenance burden of updating multiple locations
-
----
-
-## Historical Note
-
-Prior to January 2026, the project used EXO (exolabs/exo) with vLLM for distributed inference.
-EXO v0.3.0+ became MLX-only (Apple Silicon), making it incompatible with our heterogeneous cluster.
-The migration to llama.cpp is documented in MIGRATION.md.
-
-Archived EXO documentation is available in `docs/7_archive/`.
-
----
-
-Last updated: 2026-03-16.
+Historical EXO and superseded runtime experiments remain in `docs/7_archive/` and are not active instructions.
