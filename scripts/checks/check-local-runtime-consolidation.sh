@@ -61,12 +61,20 @@ DOCKER_BIN=$(command -v docker)
 DETERMINISTIC_COMPOSE_PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 COMPOSE_REL='deploy/compose/docker-compose.yml'
+LITELLM_REL='deploy/compose/litellm-config.yaml'
 INVENTORY_REL='docs/3_reference/Local_Runtime_Consolidation_Inventory.md'
+LIVE_SETUP_REL='docs/5_development/Development_Environment_Setup.md'
+ARCHIVED_SETUP_REL='docs/7_archive/2026-08-28-Development_Environment_Setup.md'
 COMPOSE_FILE="$REPO_ROOT/$COMPOSE_REL"
+LITELLM_FILE="$REPO_ROOT/$LITELLM_REL"
 INVENTORY_FILE="$REPO_ROOT/$INVENTORY_REL"
 
 [[ -f "$COMPOSE_FILE" ]] || {
     printf 'ERROR: missing exact Compose manifest: %s\n' "$COMPOSE_REL" >&2
+    exit 2
+}
+[[ -f "$LITELLM_FILE" ]] || {
+    printf 'ERROR: missing LiteLLM route configuration: %s\n' "$LITELLM_REL" >&2
     exit 2
 }
 [[ -f "$INVENTORY_FILE" ]] || {
@@ -102,10 +110,33 @@ for legacy_path in \
     deploy/compose/entrypoint-openwebui.sh \
     deploy/compose/init-models.py
 do
+    if [[ -e "$REPO_ROOT/$legacy_path" || -L "$REPO_ROOT/$legacy_path" ]]; then
+        record_pending "$legacy_path still exists"
+    fi
     if rg -q -F -- "${legacy_path##*/}" "${COMPOSE_MANIFESTS[@]}"; then
         record_pending "$legacy_path is referenced by a Compose manifest"
     fi
 done
+
+if [[ -e "$REPO_ROOT/$LIVE_SETUP_REL" || -L "$REPO_ROOT/$LIVE_SETUP_REL" ]]; then
+    record_pending "$LIVE_SETUP_REL still exists"
+fi
+if [[ ! -f "$REPO_ROOT/$ARCHIVED_SETUP_REL" ]]; then
+    record_pending "missing $ARCHIVED_SETUP_REL"
+fi
+
+# The compatibility file intentionally exposes four llama-backed aliases. An
+# alias migration must update this contract together with its application smokes.
+EXPECTED_LITELLM_ALIAS_ROUTES=4
+ACTIVE_LITELLM_ROUTE_COUNT=$(awk '
+    /^[[:space:]]+api_base:[[:space:]]+http:\/\/llama-box:8080\/v1[[:space:]]*$/ {
+        count++
+    }
+    END { print count + 0 }
+' "$LITELLM_FILE")
+if [[ $ACTIVE_LITELLM_ROUTE_COUNT -ne $EXPECTED_LITELLM_ALIAS_ROUTES ]]; then
+    record_pending "$LITELLM_REL must contain exactly $EXPECTED_LITELLM_ALIAS_ROUTES active api_base routes to http://llama-box:8080/v1 (found $ACTIVE_LITELLM_ROUTE_COUNT)"
+fi
 
 for compose_manifest in "${COMPOSE_MANIFESTS[@]}"; do
     if rg -q -- '^[[:space:]]{2}n8n-data:[[:space:]]*$' "$compose_manifest"; then
@@ -151,8 +182,26 @@ if ! RESOLVED_COMPOSE=$("${COMPOSE[@]}" "${PROFILE_ARGS[@]}" config 2>/dev/null)
     exit 2
 fi
 
+for legacy_path in \
+    deploy/compose/entrypoint-openwebui.sh \
+    deploy/compose/init-models.py
+do
+    if rg -q -F -- "${legacy_path##*/}" <<< "$RESOLVED_COMPOSE"; then
+        record_pending "resolved Compose references $legacy_path"
+    fi
+done
+
 if rg -q -x -- 'n8n-data' <<< "$VOLUMES_OUTPUT"; then
     record_pending 'resolved Compose contains n8n-data'
+fi
+
+RAW_LLAMA_BINDING='      - "127.0.0.1:${LEGACY_LLAMA_BOX_PORT:-18080}:8080"'
+RAW_LLAMA_BINDING_COUNT=$(awk -v expected="$RAW_LLAMA_BINDING" '
+    $0 == expected { count++ }
+    END { print count + 0 }
+' "$COMPOSE_FILE")
+if [[ $RAW_LLAMA_BINDING_COUNT -ne 1 ]]; then
+    record_pending 'llama-box raw binding must be exactly 127.0.0.1:${LEGACY_LLAMA_BOX_PORT:-18080}:8080'
 fi
 
 if ! rg -q -x -- 'llama-box' <<< "$SERVICES_OUTPUT"; then
@@ -216,6 +265,20 @@ if ! rg -q -F -- 'replacement: native-workstation' "$INVENTORY_FILE"; then
 fi
 if ! rg -q -F -- 'cluster-action: none' "$INVENTORY_FILE"; then
     record_pending 'inventory missing cluster-action: none'
+fi
+REMOVED_STATUS_COUNT=$(awk '
+    $0 == "- status: removed" { count++ }
+    END { print count + 0 }
+' "$INVENTORY_FILE")
+if [[ $REMOVED_STATUS_COUNT -ne 3 ]]; then
+    record_pending 'inventory missing completed removal status'
+fi
+ARCHIVED_STATUS_COUNT=$(awk '
+    $0 == "- status: archived" { count++ }
+    END { print count + 0 }
+' "$INVENTORY_FILE")
+if [[ $ARCHIVED_STATUS_COUNT -ne 1 ]]; then
+    record_pending 'inventory missing completed archive status'
 fi
 
 if (( ${#PENDING[@]} > 0 )); then

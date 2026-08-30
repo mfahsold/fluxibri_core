@@ -1,6 +1,6 @@
-# Fluxibri Local Runtime - Lean Baseline
-# Minimal single-machine development stack
-# For full features, use K3s cluster mode (see docs/3_reference/Supported_Runtimes.md)
+# Fluxibri Local App/Integration Compatibility Profile
+# Optional single-machine application stack; native Pi + llama.cpp is independent.
+# For runtime ownership, see docs/3_reference/Supported_Runtimes.md.
 
 services:
   # LiteLLM Proxy - Unified gateway for local inference
@@ -36,14 +36,14 @@ services:
     extra_hosts:
       - "embedding-server:host-gateway"
 
-  # llama-box Server - Single CPU inference backend (Eco tier)
-  # Image built locally from images/llama-cpp/Dockerfile
+  # Temporary llama-box compatibility backend for Compose application smokes.
+  # Native Pi never uses this service; LiteLLM keeps the internal llama-box:8080 path.
   llama-box:
     image: fluxibri-llama-box:local
     container_name: fluxibri-llama-box-local
     restart: unless-stopped
     ports:
-      - "${LLAMA_BOX_PORT:-8080}:8080"
+      - "127.0.0.1:${LEGACY_LLAMA_BOX_PORT:-18080}:8080"
     deploy:
       resources:
         limits:
@@ -122,19 +122,19 @@ services:
       # This ensures OpenWebUI can discover available models.
       OPENAI_API_BASE_URL: "http://litellm:4000/v1"
       OPENAI_API_KEY: "sk-no-key-required"
-      
+
       # CRITICAL FIX: Disable Ollama provider completely
       # Open WebUI tries to connect to Ollama by default - we use LiteLLM instead
       # Setting this to false prevents connection errors in logs
       ENABLE_OLLAMA_API: "false"
       OLLAMA_BASE_URL: ""  # Empty string to fully disable Ollama
-      
+
       # Authentication
       WEBUI_AUTH: "true"
       WEBUI_SECRET_KEY: "sk-fluxibri-dev-secret-change-in-production"
       WEBUI_SIGNUP_ALLOWED: "true"  # Allow user registration (testing)
       USER_PERMISSIONS_WORKSPACE_MODELS_ACCESS: "true"
-      
+
       # UI Branding & Features Visibility
       WEBUI_NAME: "Fluxibri AI"
       WEBUI_URL: "http://localhost:3000"
@@ -145,40 +145,40 @@ services:
       # Using wildcard for development stability, but explicit origins for backend logic
       WEBUI_CORS_ALLOWED_ORIGINS: "http://localhost:3000;http://127.0.0.1:3000"
       BACKEND_CORS_ALLOWED_ORIGINS: "http://localhost:3000;http://127.0.0.1:3000"
-      
+
       ENABLE_COMMUNITY_SHARING: "false"  # Private deployment
       DEFAULT_USER_ROLE: "user"
       SHOW_ADMIN_DETAILS: "true"
-      
+
       # Feature Banners (JSON array of banners to show in UI)
       # Helps endusers discover available features
       WEBUI_BANNERS: |
         [
           {
             "id": "features",
-            "type": "info", 
+            "type": "info",
             "title": "Verfügbare Features",
             "content": "📄 Dokumente hochladen • 🔍 Web-Suche • 🧠 Wissens-Speicher • 💬 Multi-Dokument Q&A",
             "dismissible": true,
             "timestamp": 1709740800
           }
         ]
-      
+
       # Features
       ENABLE_RAG_WEB_SEARCH: "false"  # Mitigation 2026-03-07: disable tool-call path incompatible with local llama-box tool_choice handling
       ENABLE_IMAGE_GENERATION: "false"
       ENABLE_OAUTH: "false"
       FILE_UPLOAD_DIR: "/app/backend/data/uploads"  # Phase 2: Shared with Cognee pipeline
-      
+
       # MARCH 2026: Expert Mode / Open Terminal Features (v0.8.9)
       ENABLE_OPEN_TERMINAL: "true"
       ENABLE_CODE_INTERPRETER: "true"
       PYODIDE_PATH: "/app/backend/data/pyodide"
-      
+
       # Web Search Configuration (Blocker #1 - FIXED)
       RAG_WEB_SEARCH_ENGINE: "searxng"
       SEARXNG_QUERY_URL: "http://searxng:8080/search?q=<query>"
-      
+
       # Document Q&A (RAG) Configuration (Blocker #3 - ENABLED 2026-03-06)
       ENABLE_RAG: "true"
       RAG_EMBEDDING_ENGINE: "openai"
@@ -189,20 +189,20 @@ services:
       # Direct embedding endpoint to avoid LiteLLM router cooldown/notfound on batch ingest
       RAG_OPENAI_API_BASE_URL: "http://embedding-server:8000/v1"
       RAG_OPENAI_API_KEY: "sk-no-key-required"
-      
+
       # System Prompt: Clear feature communication for endusers
       # Explains available capabilities upfront
       DEFAULT_SYSTEM_PROMPT: |
         Ich bin dein Fluxibri AI Assistant mit folgenden Fähigkeiten:
-        
+
         📄 **Dokumente analysieren**: Lade PDFs, Word-Dokumente oder Text-Dateien hoch (Button unten) und stelle Fragen dazu.
-        
+
         🔍 **Web-Suche**: Ich kann aktuelle Informationen aus dem Internet suchen (privatsphäre-geschützt via SearXNG).
-        
+
         🧠 **Wissens-Speicher**: Wichtige Informationen werden automatisch gespeichert und über Chats hinweg erinnert (via Cognee).
-        
+
         💬 **Natürliche Konversation**: Stelle mir Fragen in natürlicher Sprache - ich verstehe Deutsch und viele andere Sprachen.
-        
+
         **Tipp**: Du kannst mehrere Dokumente gleichzeitig hochladen und übergreifende Fragen stellen!
 
       # ============================================================================
@@ -211,25 +211,25 @@ services:
       # Document Q&A: OpenWebUI's built-in RAG for immediate file upload experience
       # Long-term Memory: Cognee MCP for persistent knowledge graph and cross-conversation recall
       # This hybrid approach provides both instant document Q&A and persistent memory
-      
+
       # Use Docling as the OCR/Extraction engine if configured via pipeline
       DOCLING_URL: "http://docling:5001"
-      
+
       # MCP Server Registration (2026-03-06): Cognee + SearXNG
       # - cognee: Knowledge graph, memory, document Q&A (via user-context proxy)
       # - searxng-mcp: Privacy-preserving web search (direct SSE connection)
       MCP_SERVERS: '{"cognee": {"url": "http://cognee-mcp-user-proxy:8010/sse"}, "searxng-mcp": {"url": "http://mcp-searxng:8082/sse"}}'
 
-      
+
       # Performance
       UVICORN_WORKERS: "1"
       REQUEST_TIMEOUT: "600"
       MODEL_QUEUE_SIZE: "50"
       USER_AGENT: "fluxibri-open-webui-local/0.8.9"
-      
+
       # Observability
       DEBUG: "false"
-    
+
     volumes:
       - open-webui-data:/app/backend/data
       - uploads-data:/app/backend/data/uploads  # Phase 2: Shared with Cognee pipeline
@@ -237,16 +237,16 @@ services:
       - ./assets/ux/:/app/backend/open_webui/static/fluxibri/:ro
       - ./assets/ux/loader-stub.js:/app/backend/open_webui/static/loader.js:ro
       - ./assets/ux/custom-stub.css:/app/backend/open_webui/static/custom.css:ro
-    
+
     depends_on:
       litellm:
         condition: service_healthy
       cognee-mcp-user-proxy:
         condition: service_started
-    
+
     networks:
       - fluxibri-local
-    
+
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 30s
@@ -333,10 +333,10 @@ services:
       # 🔌 Transport Settings
       - TRANSPORT_MODE=sse
       - EXTRAS=postgres
-      
+
       # 👥 Multi-User Mode (Dataset-level isolation)
       - ENABLE_BACKEND_ACCESS_CONTROL=true
-      
+
       # 🧠 LLM Configuration (via LiteLLM local proxy)
       - LLM_API_KEY=sk-no-key-required
       - LLM_BASE_URL=http://litellm:4000/v1
@@ -344,11 +344,11 @@ services:
       - LLM_MODEL=openai/gpt-4o-mini  # Stable structured-output label mapped locally via LiteLLM
       - LLM_MAX_TOKENS=16384
       - STRUCTURED_OUTPUT_FRAMEWORK=instructor  # LiteLLM-native structured extraction
-      
+
       # OpenAI Client compatibility (OpenAI Python SDK v1.x uses OPENAI_BASE_URL, not OPENAI_API_BASE)
       - OPENAI_BASE_URL=http://litellm:4000/v1
       - OPENAI_API_KEY=sk-no-key-required
-      
+
       # 🔢 Embedding Configuration (direct embedding-server for local stability)
       - EMBEDDING_PROVIDER=openai
       - EMBEDDING_MODEL=text-embedding-3-small
@@ -357,19 +357,19 @@ services:
       - EMBEDDING_MAX_TOKENS=8191
       # Reduced from 36 to prevent LiteLLM disconnect on large documents
       - EMBEDDING_BATCH_SIZE=10
-      
+
       # 🗄️ Relational Database
       - DB_PROVIDER=sqlite
       - DB_PATH=/.cognee_data/cognee.db
-      
+
       # 📐 Vector Database (file-based, multi-user capable)
       - VECTOR_DB_PROVIDER=lancedb
       - VECTOR_DATASET_DATABASE_HANDLER=lancedb  # Multi-user dataset isolation
-      
+
       # 🕸️ Graph Database (file-based, analytics-optimized)
       - GRAPH_DATABASE_PROVIDER=kuzu
       - GRAPH_DATASET_DATABASE_HANDLER=kuzu  # Multi-user dataset isolation
-      
+
       # 📂 Storage Layout (local filesystem)
       - STORAGE_BACKEND=local
       - DATA_ROOT_DIRECTORY=/.cognee_data/data
@@ -537,18 +537,16 @@ volumes:
     driver: local
   uploads-data:
     driver: local
-  n8n-data:
-    driver: local
 
 networks:
   fluxibri-local:
     driver: bridge
 
 # ==============================================================================
-# Lean Baseline - What's Included
+# Local App/Integration Compatibility Profile
 # ==============================================================================
 # ✅ LiteLLM Proxy (unified gateway)
-# ✅ llama-box Server (single CPU backend, Eco tier)
+# ✅ temporary llama-box compatibility backend (loopback host port 18080)
 # ✅ Open WebUI (chat interface)
 #
 # For full features, deploy to K3s cluster:

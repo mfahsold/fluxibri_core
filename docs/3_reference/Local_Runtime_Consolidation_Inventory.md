@@ -7,47 +7,48 @@ updated: 2026-08-28
 # Local Runtime Consolidation Inventory
 
 This inventory separates the native workstation runtime from the K3s cluster
-runtime. It records decisions only; Task 6 performs the pending removals and the
-documentation link proof. No item in this inventory authorizes a cluster change.
+runtime. Task 6 executed only the repository cleanup proven below. No item in
+this inventory authorizes a running-container, named-volume, host, or cluster
+change.
 
 ## Remove in the workstation consolidation
 
 ### `deploy/compose/entrypoint-openwebui.sh`
 
-- status: remove-now (execution pending Task 6)
-- evidence: no exact Compose manifest references this legacy entrypoint
+- status: removed
+- evidence: no raw or fully resolved Compose manifest referenced this legacy entrypoint before deletion
 - replacement: native-workstation
 - rollback: restore the file from the consolidation parent commit
-- verification: run `bash scripts/checks/check-local-runtime-consolidation.sh`
+- verification: require the path to remain absent and run `bash scripts/checks/check-local-runtime-consolidation.sh`
 - cluster-action: none
 
 ### `deploy/compose/init-models.py`
 
-- status: remove-now (execution pending Task 6)
-- evidence: no exact Compose manifest references this legacy initializer
+- status: removed
+- evidence: no raw or fully resolved Compose manifest referenced this legacy initializer before deletion
 - replacement: native-workstation
 - rollback: restore the file from the consolidation parent commit
-- verification: run `bash scripts/checks/check-local-runtime-consolidation.sh`
+- verification: require the path to remain absent and run `bash scripts/checks/check-local-runtime-consolidation.sh`
 - cluster-action: none
 
 ### Compose volume `n8n-data`
 
-- status: remove-now (execution pending Task 6)
-- evidence: declared in `deploy/compose/docker-compose.yml` but unused by resolved services
+- status: removed
+- evidence: the declaration had no service mount in raw or fully resolved Compose configuration
 - replacement: none; n8n remains outside the consolidated workstation stack
 - rollback: restore the volume declaration from the consolidation parent commit
-- verification: require no raw or resolved `n8n-data` Compose volume
+- verification: require no raw or resolved `n8n-data` Compose volume; no named volume was deleted
 - cluster-action: none
 
-## Archive after link proof
+## Archived after link proof
 
 ### `docs/5_development/Development_Environment_Setup.md`
 
-- status: archive-after-task-6-link-proof
-- evidence: superseded setup guide; inbound-link proof is deliberately deferred to Task 6
-- replacement: canonical workstation runtime documentation
-- rollback: move the archived document back to its original path
-- verification: prove no live inbound links before archiving in Task 6
+- status: archived
+- evidence: the final pre-move search found no active inbound documentation link outside the inventory and approved implementation plan
+- replacement: `docs/7_archive/2026-08-28-Development_Environment_Setup.md`; canonical workstation guidance is maintained by the local runtime documentation set
+- rollback: move the byte-identical archived snapshot back to its original path if historical tooling proves to depend on it
+- verification: require the live path absent, the archive path present, and Git to detect a history-preserving rename
 - cluster-action: none
 
 ## Retain for compatibility until smoke migration
@@ -55,10 +56,10 @@ documentation link proof. No item in this inventory authorizes a cluster change.
 ### Compose `llama-box` service
 
 - status: retain-compatibility
-- evidence: current application smoke paths still target the Compose service
+- evidence: current LiteLLM application routes still target the internal Compose DNS endpoint `llama-box:8080`
 - replacement: native-workstation
-- rollback: keep the Compose service as the compatibility fallback
-- verification: migrate application smokes before removing the service
+- rollback: keep the Compose service and its loopback-only host publication as the compatibility fallback
+- verification: require exactly `127.0.0.1:${LEGACY_LLAMA_BOX_PORT:-18080}:8080` on the host while preserving internal `llama-box:8080`; migrate application smokes before removal
 - cluster-action: none
 
 ### `deploy/compose/litellm-config.yaml`
@@ -67,7 +68,7 @@ documentation link proof. No item in this inventory authorizes a cluster change.
 - evidence: Compose LiteLLM routes still name the `llama-box` backend
 - replacement: native-workstation
 - rollback: retain the current route file until migrated smokes pass
-- verification: exercise the migrated application smokes before removal
+- verification: exercise the migrated application smokes against a safe native-host adapter before removal
 - cluster-action: none
 
 ## Retain
