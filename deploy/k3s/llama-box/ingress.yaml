@@ -50,26 +50,3 @@ spec:
       X-Request-Timeout: "300"
     customResponseHeaders:
       X-Served-By: "fluxibri-llama-box"
-
----
-# =============================================================================
-# NodePort Service for External Access (fallback)
-# =============================================================================
-apiVersion: v1
-kind: Service
-metadata:
-  name: llama-box-api-external
-  namespace: llama-box-system
-  labels:
-    app.kubernetes.io/name: llama-box
-    app.kubernetes.io/component: api-external
-spec:
-  selector:
-    app: llama-box
-    component: server
-  ports:
-  - port: 8080
-    targetPort: 8080
-    nodePort: 30080
-    name: http
-  type: NodePort

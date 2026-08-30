@@ -20,6 +20,8 @@ KUBECTL_LOG="$TEST_TMP/kubectl.log"
 mkdir -p \
     "$FIXTURE_K3S/rendered" \
     "$FIXTURE_K3S/manifests" \
+    "$FIXTURE_K3S/apps/optional" \
+    "$FIXTURE_K3S/apps/immich" \
     "$FIXTURE_ROOT/scripts/checks" \
     "$FAKE_BIN"
 cp "$REPO_ROOT/deploy/k3s/Makefile" "$FIXTURE_K3S/Makefile"
@@ -30,6 +32,13 @@ cat > "$FIXTURE_K3S/rendered/kustomization.yaml" <<'YAML'
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 YAML
+
+for skipped_target in apps apps/optional apps/immich; do
+    cat > "$FIXTURE_K3S/$skipped_target/kustomization.yaml" <<'YAML'
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+YAML
+done
 
 cat > "$FIXTURE_K3S/manifests/good.yaml" <<'YAML'
 apiVersion: v1
@@ -63,6 +72,10 @@ set -euo pipefail
 printf '%s\n' "$*" >> "${KUBECTL_LOG:?}"
 case "${1-}" in
     kustomize)
+        if [[ ${KUBECTL_FAIL_PATH:-} == "${2-}" ]]; then
+            printf 'simulated kustomize render failure: %s\n' "${2-}" >&2
+            exit 88
+        fi
         exit 0
         ;;
     apply)
@@ -85,9 +98,9 @@ output=$(env \
 status=$?
 set -e
 
-[[ $status -eq 0 ]] || {
+[[ $status -ne 0 ]] || {
     printf '%s\n' "$output" >&2
-    fail "validate changed its compatible aggregate exit status: $status"
+    fail 'validate accepted an invalid individual YAML manifest'
 }
 
 [[ -f $KUBECTL_LOG ]] || fail 'validate did not invoke kubectl kustomize'
@@ -113,6 +126,15 @@ fi
     printf '%s\n' "$output" >&2
     fail 'placeholder skip reporting changed'
 }
+for skipped_target in \
+    '  ⏩ skipping kustomize ./apps (soft-deprecated all-app aggregate)' \
+    '  ⏩ skipping kustomize ./apps/immich (requires Helm chart rendering; not offline)' \
+    '  ⏩ skipping kustomize ./apps/optional (contains the Helm-backed Immich app)'; do
+    [[ "$output" == *"$skipped_target"* ]] || {
+        printf '%s\n' "$output" >&2
+        fail "validate did not report its explicit offline skip: $skipped_target"
+    }
+done
 
 set +e
 absolute_valid_output=$(python3 "$REPO_ROOT/scripts/checks/lint_k8s_manifests.py" \
@@ -140,4 +162,37 @@ set -e
     fail 'syntax-only crashed instead of reporting an absolute external path error'
 }
 
-printf 'PASS: K3s validate performs individual YAML syntax checks offline\n'
+rm "$FIXTURE_K3S/manifests/invalid.yaml"
+
+set +e
+kustomize_failure_output=$(env \
+    PATH="$FAKE_BIN:$PATH" \
+    KUBECTL_LOG="$KUBECTL_LOG" \
+    KUBECTL_FAIL_PATH='./rendered' \
+    make -C "$FIXTURE_K3S" validate 2>&1)
+kustomize_failure_status=$?
+set -e
+
+[[ $kustomize_failure_status -ne 0 ]] || {
+    printf '%s\n' "$kustomize_failure_output" >&2
+    fail 'validate accepted a failed kustomize render'
+}
+[[ "$kustomize_failure_output" == *'  ✗ (kustomize) ./rendered'* ]] || {
+    printf '%s\n' "$kustomize_failure_output" >&2
+    fail 'validate did not identify the failed kustomize render'
+}
+
+set +e
+success_output=$(env \
+    PATH="$FAKE_BIN:$PATH" \
+    KUBECTL_LOG="$KUBECTL_LOG" \
+    make -C "$FIXTURE_K3S" validate 2>&1)
+success_status=$?
+set -e
+
+[[ $success_status -eq 0 ]] || {
+    printf '%s\n' "$success_output" >&2
+    fail "validate rejected a fully valid offline fixture: $success_status"
+}
+
+printf 'PASS: K3s validate fails closed for offline render and syntax errors\n'

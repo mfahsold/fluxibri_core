@@ -454,23 +454,43 @@ cluster-doctor: health ## Alias for health check
 
 validate: ## Validate all YAML files (skipping templates and placeholders)
 	@echo "${GREEN}Validating manifests...${RESET}"
-	@# 1. Validate Kustomize targets
-	@find . -name "kustomization.yaml" -exec dirname {} \; | sort -u | grep -v "/archive" | while read dir; do \
-		if grep -q "<[A-Z_]*>" $$dir/* 2>/dev/null; then \
-			echo "  ⏩ skipping kustomize $$dir (contains placeholders)"; \
-		else \
-			kubectl kustomize $$dir --load-restrictor=LoadRestrictionsNone > /dev/null 2>&1 && echo "  ✓ (kustomize) $$dir" || echo "  ✗ (kustomize) $$dir"; \
-		fi \
-	done
-	@# 2. Validate individual YAML files
-	@find . -name "*.yaml" -type f ! -path "*/templates/*" ! -path "*/archive/*" ! -name "kustomization.yaml" ! -name "*.config.yaml" ! -name "*.patch.yaml" ! -name "*.crd.yaml" ! -path "*/node_modules/*" ! -path "*/.git/*" | \
-	while read file; do \
+	@set -u; \
+	failed=0; \
+	kustomize_targets=$$(mktemp); \
+	manifest_files=$$(mktemp); \
+	trap 'rm -f "$$kustomize_targets" "$$manifest_files"' EXIT HUP INT TERM; \
+	find . -name "kustomization.yaml" -exec dirname {} \; | sort -u | grep -v "/archive" > "$$kustomize_targets" || true; \
+	while IFS= read -r dir; do \
+		case "$$dir" in \
+			./apps) \
+				echo "  ⏩ skipping kustomize $$dir (soft-deprecated all-app aggregate)" ;; \
+			./apps/immich) \
+				echo "  ⏩ skipping kustomize $$dir (requires Helm chart rendering; not offline)" ;; \
+			./apps/optional) \
+				echo "  ⏩ skipping kustomize $$dir (contains the Helm-backed Immich app)" ;; \
+			*) \
+				if grep -q "<[A-Z_]*>" "$$dir"/* 2>/dev/null; then \
+					echo "  ⏩ skipping kustomize $$dir (contains placeholders)"; \
+				elif $(KUBECTL) kustomize "$$dir" --load-restrictor=LoadRestrictionsNone > /dev/null 2>&1; then \
+					echo "  ✓ (kustomize) $$dir"; \
+				else \
+					echo "  ✗ (kustomize) $$dir"; \
+					failed=1; \
+				fi ;; \
+		esac; \
+	done < "$$kustomize_targets"; \
+	find . -name "*.yaml" -type f ! -path "*/templates/*" ! -path "*/archive/*" ! -name "kustomization.yaml" ! -name "*.config.yaml" ! -name "*.patch.yaml" ! -name "*.crd.yaml" ! -path "*/node_modules/*" ! -path "*/.git/*" > "$$manifest_files"; \
+	while IFS= read -r file; do \
 		if grep -q "<[A-Z_]*>" "$$file"; then \
 			echo "  ⏩ skipping $$file (contains placeholders)"; \
+		elif python3 $(ROOT)/scripts/checks/lint_k8s_manifests.py --syntax-only "$$file" >/dev/null 2>&1; then \
+			echo "  ✓ $$file"; \
 		else \
-			python3 $(ROOT)/scripts/checks/lint_k8s_manifests.py --syntax-only "$$file" >/dev/null 2>&1 && echo "  ✓ $$file" || echo "  ✗ $$file"; \
-		fi \
-	done
+			echo "  ✗ $$file"; \
+			failed=1; \
+		fi; \
+	done < "$$manifest_files"; \
+	exit "$$failed"
 
 diff: ## Show what would be applied (dry-run)
 	@echo "${YELLOW}Dry-run: Core Infrastructure${RESET}"
