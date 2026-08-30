@@ -67,23 +67,65 @@ done
     exit 2
 }
 
-for dependency in git sha256sum stat find sort awk sed timeout realpath; do
+for dependency in git sha256sum stat find sort awk sed timeout realpath id; do
     command -v "$dependency" >/dev/null 2>&1 || {
         printf 'ERROR: required command not found: %s\n' "$dependency" >&2
         exit 2
     }
 done
 
+CURRENT_UID=$(id -u)
+[[ $CURRENT_UID =~ ^[0-9]+$ ]] || \
+    fail 'unable to determine current user ID'
+
+require_current_owner() {
+    local path=$1
+    local label=$2
+    local detail=${3:-}
+    local owner
+
+    [[ ! -L $path ]] || fail "$label must not be a symbolic link"
+    owner=$(stat -c '%u' -- "$path") || \
+        fail "unable to inspect $label owner"
+    if [[ $owner != "$CURRENT_UID" ]]; then
+        if [[ -n $detail ]]; then
+            fail "$label owner must match current user: $detail"
+        fi
+        fail "$label owner must match current user"
+    fi
+}
+
+BASELINE_PARENT=${BASELINE%/*}
+[[ -n $BASELINE_PARENT ]] || BASELINE_PARENT=/
+[[ -d "$BASELINE_PARENT" && ! -L "$BASELINE_PARENT" ]] || \
+    fail "baseline parent missing or not a directory: $BASELINE_PARENT"
+require_current_owner "$BASELINE_PARENT" 'baseline parent directory'
+[[ $(stat -c '%a' -- "$BASELINE_PARENT") == 700 ]] || \
+    fail 'baseline parent directory mode must be 0700'
+
 MANIFEST="$BASELINE/manifest.sha256"
 ANCHOR="${BASELINE}.manifest.sha256"
 ANCHOR_PATTERN='^([0-9a-f]{64})  (.+)$'
 
+[[ -d "$BASELINE" && ! -L "$BASELINE" ]] || \
+    fail "baseline missing or not a directory: $BASELINE"
+require_current_owner "$BASELINE" 'baseline directory'
+CANONICAL_BASELINE=$(realpath -e -- "$BASELINE")
+[[ $CANONICAL_BASELINE == "$BASELINE" ]] || \
+    fail 'baseline path must be canonical and must not traverse a symlink'
+[[ $(stat -c '%a' -- "$BASELINE") == 555 ]] || \
+    fail 'baseline directory mode must be 0555'
+
 [[ -f "$ANCHOR" && ! -L "$ANCHOR" ]] || \
     fail "external manifest anchor missing or not a regular file: $ANCHOR"
-[[ $(stat -c '%a' "$ANCHOR") == 444 ]] || \
+require_current_owner "$ANCHOR" 'external manifest anchor'
+[[ $(stat -c '%a' -- "$ANCHOR") == 444 ]] || \
     fail 'external manifest anchor mode must be 0444'
 [[ -f "$MANIFEST" && ! -L "$MANIFEST" ]] || \
     fail "manifest missing or not a regular file: $MANIFEST"
+require_current_owner "$MANIFEST" 'baseline manifest'
+[[ $(stat -c '%a' -- "$MANIFEST") == 444 ]] || \
+    fail 'baseline manifest mode must be 0444'
 
 mapfile -t ANCHOR_LINES < "$ANCHOR"
 if (( ${#ANCHOR_LINES[@]} != 1 )) || \
@@ -98,21 +140,19 @@ ACTUAL_MANIFEST_HASH=$(sha256sum "$MANIFEST" | awk '{print $1}')
 [[ $ACTUAL_MANIFEST_HASH == "$ANCHOR_HASH" ]] || \
     fail 'external manifest anchor verification failed'
 
-[[ -d "$BASELINE" && ! -L "$BASELINE" ]] || \
-    fail "baseline missing or not a directory: $BASELINE"
-CANONICAL_BASELINE=$(realpath -e -- "$BASELINE")
-[[ $CANONICAL_BASELINE == "$BASELINE" ]] || \
-    fail 'baseline path must be canonical and must not traverse a symlink'
-[[ $(stat -c '%a' "$BASELINE") == 555 ]] || \
-    fail 'baseline directory mode must be 0555'
-[[ $(stat -c '%a' "$MANIFEST") == 444 ]] || \
-    fail 'baseline manifest mode must be 0444'
 [[ -d "$BASELINE/mkdocs-site" && ! -L "$BASELINE/mkdocs-site" ]] || \
     fail 'mkdocs-site must be a directory'
-[[ $(stat -c '%a' "$BASELINE/mkdocs-site") == 555 ]] || \
+require_current_owner "$BASELINE/mkdocs-site" 'mkdocs-site'
+[[ $(stat -c '%a' -- "$BASELINE/mkdocs-site") == 555 ]] || \
     fail 'mkdocs-site mode must be 0555'
 [[ -z $(find "$BASELINE/mkdocs-site" -mindepth 1 -print -quit) ]] || \
     fail 'mkdocs-site must be empty before comparison'
+CANONICAL_MKDOCS_SITE=$(realpath -e -- "$BASELINE/mkdocs-site") || \
+    fail 'mkdocs-site path must remain canonical'
+[[ $CANONICAL_MKDOCS_SITE == "$CANONICAL_BASELINE/mkdocs-site" ]] || \
+    fail 'mkdocs-site path must remain canonical'
+MKDOCS_SITE_IDENTITY=$(stat -c '%d:%i' -- "$BASELINE/mkdocs-site") || \
+    fail 'unable to inspect mkdocs-site identity'
 
 EVIDENCE_NAMES=()
 EXPECTED_TOP_LEVEL=()
@@ -125,25 +165,36 @@ done
 EVIDENCE_NAMES+=(capture-repo-root starting-sha)
 EXPECTED_TOP_LEVEL+=(capture-repo-root manifest.sha256 mkdocs-site starting-sha)
 
-mapfile -t ACTUAL_TOP_LEVEL < <(
-    find "$BASELINE" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort
-)
-mapfile -t EXPECTED_TOP_LEVEL_SORTED < <(
-    printf '%s\n' "${EXPECTED_TOP_LEVEL[@]}" | sort
-)
-if (( ${#ACTUAL_TOP_LEVEL[@]} != ${#EXPECTED_TOP_LEVEL_SORTED[@]} )); then
-    fail 'baseline evidence set mismatch'
-fi
-for (( index = 0; index < ${#EXPECTED_TOP_LEVEL_SORTED[@]}; index++ )); do
-    [[ ${ACTUAL_TOP_LEVEL[index]} == "${EXPECTED_TOP_LEVEL_SORTED[index]}" ]] || \
+validate_top_level_evidence_set() {
+    local index
+    local -a actual_top_level=()
+    local -a expected_top_level_sorted=()
+
+    mapfile -t actual_top_level < <(
+        find -P "$BASELINE" -xdev -mindepth 1 -maxdepth 1 \
+            -printf '%f\n' | sort
+    )
+    mapfile -t expected_top_level_sorted < <(
+        printf '%s\n' "${EXPECTED_TOP_LEVEL[@]}" | sort
+    )
+    if (( ${#actual_top_level[@]} != ${#expected_top_level_sorted[@]} )); then
         fail 'baseline evidence set mismatch'
-done
+    fi
+    for (( index = 0; index < ${#expected_top_level_sorted[@]}; index++ )); do
+        [[ ${actual_top_level[index]} == "${expected_top_level_sorted[index]}" ]] || \
+            fail 'baseline evidence set mismatch'
+    done
+}
+
+validate_top_level_evidence_set
 
 for evidence_name in "${EVIDENCE_NAMES[@]}"; do
     evidence_path="$BASELINE/$evidence_name"
     [[ -f "$evidence_path" && ! -L "$evidence_path" ]] || \
         fail "baseline evidence is not a regular file: $evidence_name"
-    [[ $(stat -c '%a' "$evidence_path") == 444 ]] || \
+    require_current_owner \
+        "$evidence_path" 'baseline evidence' "$evidence_name"
+    [[ $(stat -c '%a' -- "$evidence_path") == 444 ]] || \
         fail "baseline evidence mode must be 0444: $evidence_name"
 done
 
@@ -164,6 +215,74 @@ if ! (
 ); then
     fail 'baseline manifest integrity failure'
 fi
+
+recheck_owned_seal() {
+    local current_canonical_baseline
+    local current_canonical_mkdocs_site
+    local current_mkdocs_site_identity
+    local evidence_name
+    local evidence_path
+
+    [[ -d "$BASELINE_PARENT" && ! -L "$BASELINE_PARENT" ]] || \
+        fail "baseline parent missing or not a directory: $BASELINE_PARENT"
+    require_current_owner "$BASELINE_PARENT" 'baseline parent directory'
+    [[ $(stat -c '%a' -- "$BASELINE_PARENT") == 700 ]] || \
+        fail 'baseline parent directory mode must be 0700'
+
+    [[ -f "$ANCHOR" && ! -L "$ANCHOR" ]] || \
+        fail "external manifest anchor missing or not a regular file: $ANCHOR"
+    require_current_owner "$ANCHOR" 'external manifest anchor'
+    [[ $(stat -c '%a' -- "$ANCHOR") == 444 ]] || \
+        fail 'external manifest anchor mode must be 0444'
+
+    [[ -d "$BASELINE" && ! -L "$BASELINE" ]] || \
+        fail "baseline missing or not a directory: $BASELINE"
+    require_current_owner "$BASELINE" 'baseline directory'
+    current_canonical_baseline=$(realpath -e -- "$BASELINE") || \
+        fail 'baseline path must be canonical and must not traverse a symlink'
+    [[ $current_canonical_baseline == "$CANONICAL_BASELINE" && \
+        $current_canonical_baseline == "$BASELINE" ]] || \
+        fail 'baseline path must be canonical and must not traverse a symlink'
+    [[ $(stat -c '%a' -- "$BASELINE") == 555 ]] || \
+        fail 'baseline directory mode must be 0555'
+    validate_top_level_evidence_set
+
+    [[ -f "$MANIFEST" && ! -L "$MANIFEST" ]] || \
+        fail "manifest missing or not a regular file: $MANIFEST"
+    require_current_owner "$MANIFEST" 'baseline manifest'
+    [[ $(stat -c '%a' -- "$MANIFEST") == 444 ]] || \
+        fail 'baseline manifest mode must be 0444'
+
+    [[ -d "$BASELINE/mkdocs-site" && ! -L "$BASELINE/mkdocs-site" ]] || \
+        fail 'mkdocs-site must be a directory'
+    require_current_owner "$BASELINE/mkdocs-site" 'mkdocs-site'
+    current_canonical_mkdocs_site=$(realpath -e -- \
+        "$BASELINE/mkdocs-site") || \
+        fail 'mkdocs-site path must remain canonical'
+    [[ $current_canonical_mkdocs_site == "$CANONICAL_MKDOCS_SITE" ]] || \
+        fail 'mkdocs-site path must remain canonical'
+    current_mkdocs_site_identity=$(stat -c '%d:%i' -- \
+        "$BASELINE/mkdocs-site") || \
+        fail 'unable to inspect mkdocs-site identity'
+    [[ $current_mkdocs_site_identity == "$MKDOCS_SITE_IDENTITY" ]] || \
+        fail 'mkdocs-site identity changed during comparison'
+    [[ $(stat -c '%a' -- "$BASELINE/mkdocs-site") == 555 ]] || \
+        fail 'mkdocs-site mode must be 0555'
+    [[ -z $(find "$BASELINE/mkdocs-site" -mindepth 1 -print -quit) ]] || \
+        fail 'mkdocs-site must be empty before comparison'
+
+    for evidence_name in "${EVIDENCE_NAMES[@]}"; do
+        evidence_path="$BASELINE/$evidence_name"
+        [[ -f "$evidence_path" && ! -L "$evidence_path" ]] || \
+            fail "baseline evidence is not a regular file: $evidence_name"
+        require_current_owner \
+            "$evidence_path" 'baseline evidence' "$evidence_name"
+        [[ $(stat -c '%a' -- "$evidence_path") == 444 ]] || \
+            fail "baseline evidence mode must be 0444: $evidence_name"
+    done
+}
+
+recheck_owned_seal
 
 CAPTURE_REPO_ROOT_FILE="$BASELINE/capture-repo-root"
 mapfile -t CAPTURE_REPO_ROOT_LINES < "$CAPTURE_REPO_ROOT_FILE"
@@ -229,11 +348,34 @@ BASELINE_EXIT=${EXIT_LINES[0]}
 TEMP_DIR=$(mktemp -d)
 MKDOCS_MANAGED=0
 
+verify_mkdocs_site_identity() {
+    local site="$BASELINE/mkdocs-site"
+    local canonical_site
+    local identity
+    local owner
+
+    [[ -d "$site" && ! -L "$site" ]] || return 1
+    canonical_site=$(realpath -e -- "$site") || return 1
+    [[ $canonical_site == "$CANONICAL_MKDOCS_SITE" ]] || return 1
+    identity=$(stat -c '%d:%i' -- "$site") || return 1
+    [[ $identity == "$MKDOCS_SITE_IDENTITY" ]] || return 1
+    owner=$(stat -c '%u' -- "$site") || return 1
+    [[ $owner == "$CURRENT_UID" ]]
+}
+
 restore_mkdocs_site() {
     local site="$BASELINE/mkdocs-site"
-    chmod -R u+rwX "$site" 2>/dev/null || return 1
-    find "$site" -mindepth 1 -depth -delete 2>/dev/null || return 1
+
+    verify_mkdocs_site_identity || return 1
+    find -P "$site" -xdev -type d \
+        -exec chmod u+rwx -- {} + 2>/dev/null || return 1
+    verify_mkdocs_site_identity || return 1
+    find -P "$site" -xdev -mindepth 1 -depth \
+        -delete 2>/dev/null || return 1
+    verify_mkdocs_site_identity || return 1
     chmod 0555 "$site" 2>/dev/null || return 1
+    verify_mkdocs_site_identity || return 1
+    [[ $(stat -c '%a' -- "$site") == 555 ]] || return 1
 }
 
 cleanup() {
@@ -255,7 +397,9 @@ trap 'exit 143' TERM
 
 if [[ $NAME == mkdocs ]]; then
     MKDOCS_MANAGED=1
+    verify_mkdocs_site_identity || fail 'unable to prepare mkdocs-site'
     chmod 0755 "$BASELINE/mkdocs-site" || fail 'unable to prepare mkdocs-site'
+    verify_mkdocs_site_identity || fail 'unable to prepare mkdocs-site'
 fi
 
 CURRENT_LOG="$TEMP_DIR/current.log"
@@ -270,6 +414,22 @@ set -e
 if (( MKDOCS_MANAGED == 1 )); then
     restore_mkdocs_site || fail 'unable to restore mkdocs-site'
     MKDOCS_MANAGED=0
+fi
+
+recheck_owned_seal
+mapfile -t CURRENT_ANCHOR_LINES < "$ANCHOR"
+if (( ${#CURRENT_ANCHOR_LINES[@]} != 1 )) || \
+    [[ ${CURRENT_ANCHOR_LINES[0]} != "${ANCHOR_LINES[0]}" ]]; then
+    fail 'external manifest anchor verification failed'
+fi
+ACTUAL_MANIFEST_HASH=$(sha256sum "$MANIFEST" | awk '{print $1}')
+[[ $ACTUAL_MANIFEST_HASH == "$ANCHOR_HASH" ]] || \
+    fail 'external manifest anchor verification failed'
+if ! (
+    cd "$BASELINE"
+    sha256sum -c manifest.sha256 >/dev/null 2>&1
+); then
+    fail 'baseline manifest integrity failure'
 fi
 
 normalize_log() {
