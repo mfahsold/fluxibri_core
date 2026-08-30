@@ -1,7 +1,7 @@
 ---
 title: "T14s Local Pi Core Implementation Plan"
 summary: "TDD-Plan für den kanonischen nativen Fluxibri-Workstation-Stack, sicheren Pi-Betrieb und belegten Rückbau ersetzter lokaler Artefakte."
-updated: 2026-08-28
+updated: 2026-08-30
 status: approved
 ---
 
@@ -52,14 +52,18 @@ Das Operationsskript leitet alle Laufzeitpfade deterministisch ab:
 
 ```text
 CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fluxibri/pi-agent.env
+RUNTIME_ENV_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fluxibri/pi-agent-runtime.env
 DATA_ROOT=${XDG_DATA_HOME:-$HOME/.local/share}/fluxibri/pi
 CACHE_ROOT=${XDG_CACHE_HOME:-$HOME/.cache}/fluxibri/pi
 STATE_ROOT=${XDG_STATE_HOME:-$HOME/.local/state}/fluxibri/pi
+BASELINE_ROOT=${XDG_STATE_HOME:-$HOME/.local/state}/fluxibri/local-pi-baselines/088f418ee340a41bd9298902de9af458ae8cac40
+BASELINE_ANCHOR=${BASELINE_ROOT}.manifest.sha256
 LLAMA_SRC=${CACHE_ROOT}/sources/llama.cpp/deae5ee133a3c4c56fbd46c17c8c2103af3bd643
 BUILD_DIR=${CACHE_ROOT}/build/llama.cpp/deae5ee133a3c4c56fbd46c17c8c2103af3bd643-vulkan
 LLAMA_INSTALL=${DATA_ROOT}/llama.cpp/deae5ee133a3c4c56fbd46c17c8c2103af3bd643
 LLAMA_SERVER=${LLAMA_INSTALL}/bin/llama-server
 MODELS_DIR=${DATA_ROOT}/models/llama.cpp
+LLAMA_CACHE=${CACHE_ROOT}/llama.cpp/model-cache
 PI_PREFIX=${DATA_ROOT}/pi/0.84.2
 PI_BIN=${PI_PREFIX}/bin/pi
 USER_BIN=${HOME}/.local/bin
@@ -68,28 +72,35 @@ PI_LOCAL_LAUNCHER=${USER_BIN}/pi-local
 PI_SAFE_LAUNCHER=${USER_BIN}/pi-safe
 LOCAL_AGENT_DIR=${HOME}/.pi/agent
 LOCAL_SETTINGS=${LOCAL_AGENT_DIR}/settings.json
+LOCAL_MODELS=${LOCAL_AGENT_DIR}/models.json
 LOCAL_PROMPT=${LOCAL_AGENT_DIR}/APPEND_SYSTEM.md
 SAFE_AGENT_DIR=${DATA_ROOT}/safe-agent
 SAFE_SETTINGS=${SAFE_AGENT_DIR}/settings.json
+SAFE_MODELS=${SAFE_AGENT_DIR}/models.json
 GONDOLIN_ROOT=${DATA_ROOT}/gondolin
 GONDOLIN_RELEASES=${GONDOLIN_ROOT}/releases
 GONDOLIN_CURRENT=${GONDOLIN_ROOT}/current
 GONDOLIN_ENTRYPOINT=${GONDOLIN_CURRENT}/index.ts
+SAFE_ACTIVATION_RECEIPTS=${STATE_ROOT}/safe/activation-receipts
 USER_UNIT=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/fluxibri-local-llama.service
 LLAMA_BASE_URL=http://127.0.0.1:8080
 ```
 
-`FLUXIBRI_LOCAL_LLAMA_HOST=127.0.0.1` und `FLUXIBRI_LOCAL_LLAMA_PORT=8080` sind harte Phase-A-Invarianten; jeder abweichende Wert wird vor einem Prozessstart verworfen. `FLUXIBRI_LOCAL_BUILD_JOBS=12`, `FLUXIBRI_LOCAL_DEVICE=none`, `FLUXIBRI_LOCAL_GPU_LAYERS=0`, `FLUXIBRI_LOCAL_BATCH_SIZE=2048` und `FLUXIBRI_LOCAL_UBATCH_SIZE=512` sind explizite Stable-Defaults. CPU ist die aktive Referenz; Vulkanwerte werden erst nach dem Sweep in die Hostkonfiguration geschrieben. Stable und Extended liegen typisiert in `config/local/pi-agent-profiles.json`; Extended ist bis zur bestandenen Lastprobe `enabled: false`.
+Bei `install` werden `DATA_ROOT`, `CACHE_ROOT` und `STATE_ROOT` nach Prüfung aller vorhandenen Pfadkomponenten einmal kanonisch als absolute, symlinkfreie Pfade aufgelöst. Die sanitierte Runtime-Env bindet genau diese Bytes als `FLUXIBRI_LOCAL_DATA_ROOT`, `FLUXIBRI_LOCAL_CACHE_ROOT` und `FLUXIBRI_LOCAL_STATE_ROOT`. Launcher und Unit leiten sie im User-Manager weder aus `HOME` noch aus `XDG_*` neu ab.
+
+`FLUXIBRI_LOCAL_LLAMA_HOST=127.0.0.1` und `FLUXIBRI_LOCAL_LLAMA_PORT=8080` sind harte Phase-A-Invarianten; jeder abweichende Wert wird vor einem Prozessstart verworfen. `FLUXIBRI_LOCAL_BUILD_JOBS=12`, `FLUXIBRI_LOCAL_DEVICE=none`, `FLUXIBRI_LOCAL_GPU_LAYERS=0`, `FLUXIBRI_LOCAL_BATCH_SIZE=2048` und `FLUXIBRI_LOCAL_UBATCH_SIZE=512` sind explizite Stable-Defaults. CPU ist die aktive Referenz; Vulkanwerte werden erst nach dem Sweep in die Hostkonfiguration geschrieben. Stable und Extended liegen typisiert in `config/local/pi-agent-profiles.json`; Phase A akzeptiert ausschließlich Stable mit 16.384 Tokens. Extended bleibt `enabled: false` und ist bis zu einer separaten, atomaren, profilbezogenen Renderung und Verifikation des `models.json`-Katalogs außerhalb dieser Iteration deferred.
 
 ## Commit- und Indexprotokoll
 
-Vor jedem Commit werden ausschließlich die im Task genannten Pfade mit exakten Pathspecs gestaged, `git diff --cached --name-only` auf fremde Dateien geprüft, `images/llama-cpp/build` explizit ausgeschlossen, `git diff --cached --check` ausgeführt und die Pre-commit-Hooks auf genau diesen Pfaden gestartet. Zusätzlich werden die neun in Task 0 erfassten Pflichtgates erneut ausgeführt: Ein grünes Baselinegate muss grün bleiben; ein zuvor rotes Gate muss entweder grün werden oder `scripts/checks/compare-local-pi-baseline.sh /tmp/fluxibri-local-pi-baseline NAME -- COMMAND...` ohne neuen normalisierten Fehlerfingerprint bestehen. Exitcodes und aktuelle Logs werden am Commit vermerkt. Breite Befehle wie `git add -A`, `git add .` oder ein Verzeichnis-Pathspec sind verboten. Automatische Hook-Fixes werden erneut mit denselben exakten Dateipfaden gestaged.
+Vor jedem Commit werden ausschließlich die im Task genannten Pfade mit exakten Pathspecs gestaged, `git diff --cached --name-only` auf fremde Dateien geprüft, `images/llama-cpp/build` explizit ausgeschlossen, `git diff --cached --check` ausgeführt und die Pre-commit-Hooks auf genau diesen Pfaden gestartet. Zusätzlich werden die neun in Task 0 erfassten Pflichtgates erneut ausgeführt: Ein grünes Baselinegate muss grün bleiben; ein zuvor rotes Gate muss entweder grün werden oder `scripts/checks/compare-local-pi-baseline.sh "${BASELINE_ROOT}" NAME -- COMMAND...` ohne neuen normalisierten Fehlerfingerprint bestehen. Der Comparator validiert vor jedem Lauf Starting-SHA, internes Manifest, externen Anchor, Eigentümer und Versiegelungsmodi. Exitcodes und aktuelle Logs werden am Commit vermerkt. Breite Befehle wie `git add -A`, `git add .` oder ein Verzeichnis-Pathspec sind verboten. Automatische Hook-Fixes werden erneut mit denselben exakten Dateipfaden gestaged.
 
 ## Task 0: Unveränderliche Repository-Baseline vor der ersten Implementierungsänderung erfassen
 
 **Files:**
-- Generate outside Git: `/tmp/fluxibri-local-pi-baseline/starting-sha`
-- Generate outside Git: `/tmp/fluxibri-local-pi-baseline/{make-validate,make-diff,make-precommit,k3s-validate,k3s-diff,gdpr,mkdocs,go-local,compose-config}.{command,exit,log,sha256}`
+- Generate outside Git: `${BASELINE_ROOT}/starting-sha`
+- Generate outside Git: `${BASELINE_ROOT}/{make-validate,make-diff,make-precommit,k3s-validate,k3s-diff,gdpr,mkdocs,go-local,compose-config}.{command,exit,log,sha256}`
+- Generate outside Git: `${BASELINE_ROOT}/manifest.sha256`
+- Generate outside Git: `${BASELINE_ANCHOR}`
 
 **Step 1: Assert the isolated worktree starts clean**
 
@@ -99,7 +110,9 @@ Expected: keine Ausgabe. Die Benutzerdatei `images/llama-cpp/build` befindet sic
 
 **Step 2: Capture exact commands, exit codes, raw logs and hashes**
 
-In einer Bash mit `set -euo pipefail` wird `/tmp/fluxibri-local-pi-baseline` ausschließlich mit `mkdir` erzeugt; existiert es bereits, muss `starting-sha` exakt dem aktuellen `git rev-parse HEAD` entsprechen, andernfalls wird abgebrochen. Eine `capture_gate NAME COMMAND...`-Funktion speichert die mit `%q` serialisierte Commandline, Exitcode, vollständiges `stdout+stderr` und `sha256sum` des Logs. Jeder Prozess erhält `timeout --foreground 300s`.
+Historischer Ausführungshinweis: Die erste Erfassung lag flüchtig unter `/tmp/fluxibri-local-pi-baseline` und wurde später gelöscht. Sie wird nicht als weiterhin vorhandenes Original dargestellt. Der dauerhafte Beleg wurde deterministisch aus einem sauberen Checkout des unveränderlichen Startcommits `088f418ee340a41bd9298902de9af458ae8cac40` mit denselben neun Befehlen rekonstruiert und als rekonstruierte Baseline gekennzeichnet.
+
+Eine Bash mit `set -euo pipefail` erzeugt zunächst einen privaten Stagingbaum neben `${BASELINE_ROOT}`. Existieren `${BASELINE_ROOT}` oder `${BASELINE_ANCHOR}` bereits, werden sie ausschließlich validiert und niemals ersetzt. Eine `capture_gate NAME COMMAND...`-Funktion speichert die mit `%q` serialisierte Commandline, Exitcode, vollständiges `stdout+stderr` und `sha256sum` des Logs. Jeder Prozess erhält `timeout --foreground 300s`. Nach der Erfassung enthält `manifest.sha256` den kanonisch sortierten Digest jedes Belegs; `${BASELINE_ANCHOR}` bindet außerhalb des Baselinebaums dessen Manifestdigest und Startcommit. Der vollständige Baum wird create-exclusive publiziert. Der Baseline-Elternpfad gehört explizit dem aufrufenden Benutzer und bleibt `0700`; `${BASELINE_ROOT}` sowie jedes darin angelegte Verzeichnis einschließlich `mkdocs-site` sind benutzereigen und danach `0555`. Alle Evidenzdateien, Starting-SHA, internes Manifest und externer Anchor sind benutzereigen und `0444`.
 
 Exakt diese Gates werden erfasst:
 
@@ -110,12 +123,12 @@ make-precommit             make precommit
 k3s-validate               make -C deploy/k3s validate
 k3s-diff                   make -C deploy/k3s diff
 gdpr                       bash scripts/ops/audit_gdpr.sh
-mkdocs                     mkdocs build --strict --site-dir /tmp/fluxibri-local-pi-baseline/mkdocs-site
+mkdocs                     mkdocs build --strict --site-dir ${BASELINE_ROOT}/mkdocs-site
 go-local                   go test ./pkg/envcompose ./cmd/fluxibri/commands/...
 compose-config             docker compose -f deploy/compose/docker-compose.yml config --quiet
 ```
 
-Expected: der Snapshot bleibt außerhalb Git. Nicht-grüne bekannte Baselines werden mit ihrem wirklichen Exitcode festgehalten, nie in Erfolg umgedeutet.
+Expected: der rekonstruierte, create-exclusive Snapshot bleibt dauerhaft außerhalb Git. Nicht-grüne bekannte Baselines werden mit ihrem wirklichen Exitcode festgehalten, nie in Erfolg umgedeutet. Ein anderer Eigentümer, Modus, Startcommit, Manifest- oder Anchordigest macht den Beleg unbrauchbar und wird nicht automatisch repariert.
 
 **Step 3: Record known observations without weakening comparison**
 
@@ -143,7 +156,7 @@ assert_file_contains "docs/3_reference/Local_Runtime_Consolidation_Inventory.md"
 assert_file_contains "docs/3_reference/Local_Runtime_Consolidation_Inventory.md" "cluster-action: none"
 ```
 
-Ein zweiter Test erzeugt Fixture-Baselines und beweist für `compare-local-pi-baseline.sh`: identischer Fehler besteht, weggefallener Fehler besteht, neue Fehlerzeile scheitert, geänderte Commandline scheitert, ursprünglich grünes Gate muss grün bleiben und fehlendes/anders gehashtes Starting-SHA scheitert.
+Ein zweiter Test erzeugt Fixture-Baselines und beweist für `compare-local-pi-baseline.sh`: identischer Fehler besteht, weggefallener Fehler besteht, neue Fehlerzeile scheitert, geänderte Commandline scheitert, ursprünglich grünes Gate muss grün bleiben und fehlendes/anders gehashtes Starting-SHA, Manifest, externer Anchor, falscher Eigentümer oder abweichende `0444`-/`0555`-Modi scheitern.
 
 **Step 2: Verify RED**
 
@@ -252,7 +265,7 @@ FLUXIBRI_LOCAL_MAX_SWAP_GROWTH_MIB=512
 
 XDG-Pfade werden im Skript aus `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` und `HOME` abgeleitet und nicht in dieser Datei fest verdrahtet.
 
-Die Pi-Settings halten nur Upstream-Felder. Das lokale Profil setzt `defaultProvider: "llama.cpp"`, `defaultModel: "Qwen3.8-27B-UD-Q4_K_M"`, alle sieben `defaultTools`, Trust `ask`, `enableInstallTelemetry: false`, Provider-Retries `0` und Compaction 4096/8192. Das Safe-Profil setzt dieselben Provider-/Modell-/Toolwerte, Trust `never`, keine Packages/Extensions/Themes/Skills und dieselben Compactionwerte. Beide Launcher exportieren `LLAMA_BASE_URL=http://127.0.0.1:8080`, `PI_OFFLINE=1` und `PI_TELEMETRY=0`. Ein eigener Providerfallback wird nur ergänzt, wenn `/props` und `pi --list-models` die effektive Kontextgröße nachweislich falsch melden.
+Die Pi-Settings halten nur Upstream-Felder. Das lokale Profil setzt `defaultProvider: "llama.cpp"`, `defaultModel: "Qwen3.8-27B-UD-Q4_K_M"`, alle sieben `defaultTools`, Trust `ask`, `enableInstallTelemetry: false`, Provider-Retries `0` und Compaction 4096/8192. Das Safe-Profil setzt dieselben Provider-/Modell-/Toolwerte, Trust `never`, keine Packages/Extensions/Themes/Skills und dieselben Compactionwerte. Beide Launcher exportieren `LLAMA_BASE_URL=http://127.0.0.1:8080`, `PI_OFFLINE=1` und `PI_TELEMETRY=0`. Task 4 ergänzt ein statisches, verwaltetes `models.json`: Pis nativer llama.cpp-Provider darf beim allerersten Offline-Start nicht von einem zuvor online persistierten dynamischen Katalog abhängen; `/props` bleibt der Laufzeitbeweis für die tatsächlich geladene Kontextgröße.
 
 **Step 4: Implement the static validator**
 
@@ -316,9 +329,11 @@ CACHE_HOME="${XDG_CACHE_HOME:-${HOME}/.cache}"
 STATE_HOME="${XDG_STATE_HOME:-${HOME}/.local/state}"
 ```
 
-Öffentliche Subcommands: `preflight`, `inventory-legacy`, `resolve-lock`, `install-deps`, `build-llama`, `download-model`, `install`, `start`, `stop`, `status`, `benchmark`, `test`, `retire-legacy`, `rollback`. Mutierende Befehle unterstützen `--dry-run`; nur `install-deps --apply` darf Root über `sudo apt-get` verlangen. `inventory-legacy` erfasst systemd-User-Units, User-Crontab und Desktop-Autostart mit Schema `{schemaVersion,capturedAt,host,entries:[{type,id,source,enabled,active,contentSha256}]}`. Es erzeugt `${STATE_ROOT}/legacy-autostart.json` atomisch mit Create-exclusive-Semantik und überschreibt bei späteren Läufen niemals den Originalzustand; es validiert nur dessen Host und Schema. `retire-legacy` kennt keine geratenen Unitnamen: Es darf ausschließlich einen inventarisierten, aktuell noch byteidentischen Eintrag deaktivieren. Dateien unter `/home/codeai/pi-agent` werden nie gelöscht. `rollback` stoppt/deaktiviert den neuen User-Service, restauriert nur eigene Backups, setzt einen von Fluxibri verwalteten Gondolin-`current`-Link auf den zuvor protokollierten verifizierten Release zurück und reaktiviert exakt den inventarisierten früheren Autostart.
+Öffentliche Subcommands: `preflight`, `inventory-legacy`, `resolve-lock`, `install-deps`, `build-llama`, `download-model`, `install`, `start`, `stop`, `status`, `benchmark`, `test`, `retire-legacy`, `rollback`. Task 12 ergänzt `install-safe` und `activate-safe`. Mutierende Befehle unterstützen `--dry-run`; nur `install-deps --apply` darf Root über `sudo apt-get` verlangen.
 
-Managed Files werden über temporäre Datei im Zielverzeichnis, `cmp`, Backup fremder Datei und atomisches `mv` installiert. Kein `eval`, kein `source` beliebiger Projektdateien, keine unbekannten Konfigurationskeys.
+`inventory-legacy` erfasst systemd-User-Units, User-Crontab und Desktop-Autostart mit Schema 2 `{schemaVersion,capturedAt,host,entries:[{type,id,source,launchCommand,enabled,active,contentPath,contentSha256}]}`. Die vollständige Ausgabe von `systemctl --user cat` einschließlich Basis-Unit und Drop-ins wird unmittelbar vor und nach der maßgeblichen effektiven `ExecStart`-Abfrage aufgenommen und muss bytegleich bleiben; auch die vorgelagerte effektive Probe muss dieselbe eindeutig aufgelöste Kommandozeile liefern. Diese muss exakt als `launchCommand` aus dem versiegelten Snapshot auflösbar sein. Desktop-`Exec` und Crontab-`@reboot` werden entsprechend an einen stabilen, inhaltsadressierten Snapshot gebunden. Alle `contentPath`-Sidecars und `${STATE_ROOT}/legacy-autostart.json` werden Create-exclusive publiziert; ein vorhandenes Inventar wird vollständig gegen Host, exaktes Schema, Sidecar-Hash und Kommando-/Enablement-Bindung validiert und niemals umgeschrieben. `retire-legacy` kennt keine geratenen Unitnamen: Es darf ausschließlich einen inventarisierten, aktuell noch byteidentischen Eintrag deaktivieren. Dateien unter `/home/codeai/pi-agent` werden nie gelöscht. `rollback` stoppt/deaktiviert den neuen User-Service, restauriert nur eigene Backups und reaktiviert exakt den inventarisierten früheren Autostart. Einen von Fluxibri verwalteten Gondolin-`current`-Link darf es nur auf einen zuvor protokollierten, unveränderten Release mit bereits vorhandener passender externer Operatorquittung zurücksetzen; aus internen Releasedateien darf es keine Quittung erzeugen.
+
+Jedes Managed Target wird unter einem zielbezogenen `flock` serialisiert; nach dem Öffnen werden Lockpfad und Dateideskriptor erneut auf dieselbe Inode-Identität gebunden. Quell- und Zielstand werden vor der Publikation über stabile Identitäts-, Modus-, Hash- und `cmp`-Prüfungen gebunden. Noch vor der ersten Target-Publikation versiegelt ein Create-exclusive Origin-Intent den Zustand `installer-created` oder `preexisting`; bei vorbestehenden Targets wird selbst bei bereits byteidentischem Inhalt ein inhalts- und modusgebundenes Backup samt Metadaten erhalten. Der finale Ownership-Ledger verwendet Schema 2 mit unveränderlicher Origin-Provenienz, wird beim ersten Mal Create-exclusive publiziert und bei Updates nur per atomarem Exchange-CAS ersetzt; konkurrierend verdrängte Bytes werden geprüft, wiederhergestellt oder für eine konkrete Recovery erhalten. Ein Wiederanlauf nach Abbruch akzeptiert nur den versiegelten Ursprung oder den bereits geplanten Managed-Stand. Symlinkpfade, manipulierte Intents, Ledger oder Backups sowie nicht auflösbare Rennen brechen geschlossen ab; eine vorbestehende hardverlinkte Konfiguration wird vor einer Modusverschärfung atomisch neu materialisiert, damit kein fremder Inode-Name mitverändert wird. Kein `eval`, kein `source` beliebiger Projektdateien, keine unbekannten Konfigurationskeys.
 
 **Step 4: Verify GREEN and refactor**
 
@@ -336,40 +351,56 @@ git commit -m "feat: add idempotent local Pi operator"
 ## Task 4: Router- und Pi-Launcher mit deterministischem Modelllebenszyklus
 
 **Files:**
+- Create: `integrations/pi/models.json`
 - Create: `integrations/pi/bin/fluxibri-local-llama`
 - Create: `integrations/pi/bin/pi-local`
 - Create: `integrations/pi/bin/pi-safe`
+- Modify: `scripts/checks/check-local-pi-assets.sh`
 - Modify: `scripts/ops/local-pi.sh`
+- Modify: `tests/ops/test-local-pi-assets.sh`
 - Modify: `tests/ops/test-local-pi.sh`
 
 **Step 1: Write failing router lifecycle tests**
 
-Fake-`curl` liefert nacheinander `starting`, Modellliste, anderes geladenes Modell, `loading`, `loaded`. Assertions:
+Fake-`curl`, Fake-`systemctl` und ein argv-protokollierendes Fake-Pi bilden einen vollständig kalten ersten Offline-Start ab. Assertions:
 
 1. Router wird nur über `http://127.0.0.1:8080` angesprochen; jeder andere effektive Host wird vor dem Serviceaufruf verworfen.
 2. `/models?reload=1` wird vor Load abgefragt.
-3. Ein fremdes geladenes Modell wird zuerst über `/models/unload` entladen.
-4. Exakt die gepinnte ID wird über `/models/load` geladen.
-5. Pi startet erst nach `status.value == loaded`.
-6. Timeout, inaktiver/fehlgeschlagener systemd-User-Service, fehlende ID und zweites geladenes Modell brechen mit unterschiedlicher Diagnose ab.
+3. Ein fremdes geladenes, schlafendes, ladendes oder herunterladendes Modell wird nach seinem unmittelbar zugeordneten unadressierten `/props`-Beweis über `/models/unload` angehalten; nach der erfolgreichen POST-Antwort wird `/models` bis `unloaded` beziehungsweise zum Verschwinden der ID gepollt.
+4. Exakt die Router-ID `Qwen3.8-27B-UD-Q4_K_M` wird über `/models/load` geladen; weder Source-ID noch Dateiendung sind als Inferenz-ID zulässig.
+5. Nach der erfolgreichen POST-Antwort wird weiter gepollt, bis ausschließlich diese ID `status.value == "loaded"` meldet. `status.failed == true`, `exit_code`, unerwartete Zustände, Timeout oder ein währenddessen fehlgeschlagener User-Service brechen konkret ab.
+6. Unmittelbar vor **jedem einzelnen** `POST /models/unload` und `POST /models/load` muss ein eigenes unadressiertes `GET /props` exakt die Routerrolle `role == "router"`, `max_instances == 1` und `models_autoload == false` belegen; dazwischen darf kein weiterer Routeraufruf liegen. Ein einmaliger Check pro Lifecycle genügt nicht. Der Fake-Call-Log prüft diese Paarung für mehrere fremde Unload-Ziele und den anschließenden Load. Single-Model-Server, abweichende Instanzgrenze oder Autoload brechen vor der jeweiligen Mutation ab.
+7. `GET /props?model=Qwen3.8-27B-UD-Q4_K_M&autoload=false` muss nach dem Lifecycle separat den exakten Modellpfad und `n_ctx == 16384` belegen; ein bloß grünes `/health` genügt nicht als Router-/Modellbeweis.
+8. `LLAMA_CACHE` zeigt ausschließlich auf `${CACHE_ROOT}/llama.cpp/model-cache`; llama.cpp erhält `--offline` und den am gepinnten Commit unterstützten kanonischen Alias `--no-ui`.
+9. Ein leeres erstes `PI_CODING_AGENT_DIR` erhält das verwaltete `models.json`; `PI_OFFLINE=1 pi --list-models` findet ohne vorherigen `models-store.json` genau `llama.cpp/Qwen3.8-27B-UD-Q4_K_M`.
+10. Pis Parser kennt keinen `--`-Sentinel. Ausschließlich `pi-local` entfernt deshalb seinen eigenen Trenner, übergibt seine Benutzerargumente zuerst und hängt `--offline --provider llama.cpp --model Qwen3.8-27B-UD-Q4_K_M` zuletzt an. Ein literales `--` erreicht Pi nie.
+11. `PI_TELEMETRY=0` und `PI_OFFLINE=1` stehen im protokollierten Pi-Prozessenvironment.
+12. Der bisherige Credential-Key-Gate bleibt fail-closed: Nur `providers["llama.cpp"].apiKey == "local"` in genau diesem versionierten `integrations/pi/models.json` ist als notwendiger, nicht geheimer Verfügbarkeitsmarker zulässig. Jeder andere Wert, ein weiteres `apiKey`-/`headers`-/`authHeader`-Feld, Credentialfelder an einem anderen JSON-Pfad oder credentialartige Felder in allen übrigen verwalteten Assets müssen den Test weiterhin fehlschlagen lassen.
+13. Der öffentliche Phase-A-Launcher `pi-safe` akzeptiert ausschließlich einen interaktiven Aufruf mit null Argumenten. Jedes Argument – insbesondere `-e`/`--extension`, Provider/Modell, Agent-Verzeichnis sowie Package-, Skill-, Theme-, Session- oder Trust-Override – scheitert vor Receiptprüfung und bevor Fake-Pi irgendeinen Aufruf protokolliert.
 
 **Step 2: Verify RED**
 
-Run: `bash tests/ops/test-local-pi.sh router`
+Run: `bash tests/ops/test-local-pi-assets.sh && bash tests/ops/test-local-pi.sh router`
 
-Expected: FAIL, Launcher fehlen.
+Expected: beide einzeln ausgeführt FAIL: statischer Modellkatalog und Launcher fehlen.
 
 **Step 3: Implement `fluxibri-local-llama`**
 
-Der Launcher validiert, dass das Modelldirectory exakt das gepinnte aktive GGUF enthält, und führt ohne `--model` ausschließlich den Router aus:
+Der Launcher validiert die drei beim Installieren gebundenen absoluten Roots, leitet Server, Modelldirectory und Cache ausschließlich daraus ab, prüft das exakt gepinnte aktive GGUF, erzeugt den isolierten `LLAMA_CACHE` mit privaten Rechten und führt ohne `--model` ausschließlich den Router aus. `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME` und `XDG_STATE_HOME` werden nicht ausgewertet:
 
 ```bash
+LLAMA_SERVER="${FLUXIBRI_LOCAL_DATA_ROOT}/llama.cpp/deae5ee133a3c4c56fbd46c17c8c2103af3bd643/bin/llama-server"
+MODELS_DIR="${FLUXIBRI_LOCAL_DATA_ROOT}/models/llama.cpp"
+LLAMA_CACHE="${FLUXIBRI_LOCAL_CACHE_ROOT}/llama.cpp/model-cache"
+export LLAMA_CACHE
 exec "${LLAMA_SERVER}" \
   --host "${FLUXIBRI_LOCAL_LLAMA_HOST}" \
   --port "${FLUXIBRI_LOCAL_LLAMA_PORT}" \
   --models-dir "${MODELS_DIR}" \
   --no-models-autoload \
   --models-max 1 \
+  --offline \
+  --no-ui \
   --parallel 1 \
   --jinja \
   --ctx-size "${FLUXIBRI_LOCAL_CONTEXT_SIZE}" \
@@ -380,26 +411,87 @@ exec "${LLAMA_SERVER}" \
   --n-gpu-layers "${FLUXIBRI_LOCAL_GPU_LAYERS}"
 ```
 
-Das lokale Router-Modell ist der Dateiname ohne `.gguf`: `Qwen3.8-27B-UD-Q4_K_M`. Threads, Batch/Ubatch und Backendwerte kommen aus derselben validierten Environment-Konfiguration. Kein `--server-tools all`; Pi steuert Tool-Calls.
+Das lokale Router-Modell ist exakt der Dateiname ohne `.gguf`: `Qwen3.8-27B-UD-Q4_K_M`. Die Download-Source-ID `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M` darf an dieser Stelle nicht verwendet werden. Threads, Batch/Ubatch und Backendwerte kommen aus derselben validierten Environment-Konfiguration. Kein `--server-tools all`; Pi steuert Tool-Calls. Die Flags und die Router-API entsprechen dem [gepinnten offiziellen llama.cpp-Serververtrag](https://github.com/ggml-org/llama.cpp/blob/deae5ee133a3c4c56fbd46c17c8c2103af3bd643/tools/server/README.md#using-multiple-models).
 
-**Step 4: Implement `pi-local`**
+**Step 4: Add the managed static Pi model catalog**
 
-Der User-Service besitzt den Routerprozess. `pi-local` startet ihn bei Bedarf über `systemctl --user start`, prüft den Unitzustand und den tatsächlichen Socket ausschließlich auf `127.0.0.1:8080`, wartet auf Router-Health, führt Reload/Unload/Load/Poll aus und startet das gepinnte Pi-Binary mit `LLAMA_BASE_URL`, llama.cpp Provider/Modell sowie `PI_OFFLINE=1`. Project Trust bleibt aktiv. Argumente nach `--` werden bytegenau an Pi weitergereicht.
+`integrations/pi/models.json` ist die secret-freie, statische Erststartquelle und wird von `local-pi.sh install` atomisch sowohl nach `${LOCAL_MODELS}` als auch `${SAFE_MODELS}` installiert:
 
-**Step 5: Implement fail-closed `pi-safe`**
+```json
+{
+  "providers": {
+    "llama.cpp": {
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "local",
+      "models": [
+        {
+          "id": "Qwen3.8-27B-UD-Q4_K_M",
+          "name": "Qwen3.8 27B UD-Q4_K_M (local)",
+          "reasoning": false,
+          "input": ["text"],
+          "contextWindow": 16384,
+          "maxTokens": 4096,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 },
+          "compat": {
+            "supportsDeveloperRole": false,
+            "supportsReasoningEffort": false,
+            "supportsUsageInStreaming": true
+          }
+        }
+      ]
+    }
+  }
+}
+```
 
-In diesem Task ist `pi-safe` absichtlich nur ein fail-closed Gate: Es prüft eigenes leeres `PI_CODING_AGENT_DIR` und verlangt `${GONDOLIN_CURRENT}/verification.json`. Vor jedem Start löst es `current` ohne Symlinkescape auf, akzeptiert nur einen direkten Release unter `${GONDOLIN_RELEASES}` und prüft dort den Beleg. Dieser enthält Package-/Lock-/Guestasset-Hashes sowie den SHA-256 eines kanonisch sortierten Manifests aller übrigen Dateien im installierten Baum. `pi-safe` berechnet diesen Tree-Digest neu und vergleicht ihn konstantzeitnah; fehlender, fremd platzierter oder abweichender Beleg beendet sich mit `safe profile is not verified`. Erst Task 12 erzeugt und aktiviert einen vollständig geprüften Release. Zu keinem Zeitpunkt kann der noch ungehärtete Upstreamcode als Safe-Profil starten.
+Der Assetchecker verlangt genau einen Provider, genau eine Modell-ID, Loopback `/v1`, Stable-Kontext/Reserve und Übereinstimmung mit Lock, Profilen und Settings. Pis Verfügbarkeitsprüfung verlangt für einen statischen lokalen Provider einen konfigurierten Schlüsselwert. Deshalb wird die bisher pauschale Credential-Key-Sperre nicht global gelockert, sondern um genau eine pfad- und wertgebundene Ausnahme erweitert: `integrations/pi/models.json` darf ausschließlich an `providers["llama.cpp"].apiKey` den Literalwert `local` enthalten. Dieser Dummywert ist kein Secret und darf weder interpoliert noch als Shellkommando ausgedrückt werden. Negative Fixtures beweisen, dass `secret`, `$ENV`, `!command`, zusätzliche Credentialfelder und derselbe Dummywert an jedem anderen Ort weiter scheitern. Das folgt Pis [offiziellem `models.json`-Vertrag](https://github.com/earendil-works/pi/blob/914cf1472e715297caa30db4b9535d534a9eb718/packages/coding-agent/docs/models.md) und verhindert zugleich, dass der [im Offline-Modus unterbundene Katalogrefresh](https://github.com/earendil-works/pi/blob/914cf1472e715297caa30db4b9535d534a9eb718/packages/coding-agent/docs/environment-variables.md) einen leeren ersten Start erzeugt.
 
-**Step 6: Verify GREEN**
+**Step 5: Implement `pi-local`**
 
-Run: `bash tests/ops/test-local-pi.sh router && bash tests/ops/test-local-pi.sh safe`
+Der User-Service besitzt den Routerprozess. `pi-local` startet ihn bei Bedarf über `systemctl --user start`, prüft Unitzustand und den tatsächlichen Socket ausschließlich auf `127.0.0.1:8080`, wartet auf Router-Health und verarbeitet danach den Modelllebenszyklus als asynchronen Zustandsautomaten:
 
-Expected: PASS inklusive Call-Reihenfolge und No-Fallback-Nachweis.
+```text
+GET /models?reload=1
+for each other active ID:
+  GET /props -> exact router role, max_instances=1, models_autoload=false
+  immediately POST /models/unload -> poll GET /models until unloaded/absent
+if target is unloaded:
+  GET /props -> exact router role, max_instances=1, models_autoload=false
+  immediately POST /models/load -> poll GET /models until loaded
+GET /props?model=Qwen3.8-27B-UD-Q4_K_M&autoload=false -> exact path and n_ctx
+assert exactly one loaded/sleeping model and exact target ID
+```
 
-**Step 7: Commit**
+Der unadressierte Props-Check wird für jede einzelne Mutation neu ausgeführt; sein direkt nächster Routeraufruf ist genau der zugehörige POST. Er ist vom späteren modelladressierten Pfad-/Kontextbeweis getrennt. Jeder Poll prüft zugleich `status.failed`, `exit_code`, HTTP-/JSON-Schemafehler, Deadline und `systemctl --user is-active`. Erst danach startet das gepinnte Pi-Binary. Weil Pis [Argumentparser keinen `--`-Zweig besitzt](https://github.com/earendil-works/pi/blob/914cf1472e715297caa30db4b9535d534a9eb718/packages/coding-agent/src/cli/args.ts), lautet die effektive Reihenfolge für `pi-local`:
 
 ```bash
-git add integrations/pi/bin/fluxibri-local-llama integrations/pi/bin/pi-local integrations/pi/bin/pi-safe scripts/ops/local-pi.sh tests/ops/test-local-pi.sh
+exec env \
+  LLAMA_BASE_URL=http://127.0.0.1:8080 \
+  PI_OFFLINE=1 \
+  PI_TELEMETRY=0 \
+  "${PI_BIN}" "${forwarded_argv[@]}" \
+  --offline --provider llama.cpp --model Qwen3.8-27B-UD-Q4_K_M
+```
+
+Der Launcher-Trenner selbst wird nicht weitergereicht. Project Trust bleibt im lokalen Profil aktiv.
+
+**Step 6: Implement fail-closed `pi-safe`**
+
+In diesem Task ist `pi-safe` absichtlich nur ein fail-closed Gate. Noch vor jeder Receipt- oder Releaseprüfung verlangt es exakt `"$#" == 0`; Phase A erlaubt nur den interaktiven Aufruf ohne Argumente und leitet keinerlei Benutzerargument an Pi weiter. Danach prüft es sein eigenes `PI_CODING_AGENT_DIR`, löst `current` ohne Symlinkescape ausschließlich auf einen direkten Release unter `${GONDOLIN_RELEASES}` auf und berechnet dessen kanonischen Tree-Digest neu. Ein Manifest oder `verification.json` innerhalb dieses vom Release selbst kontrollierten Baums ist niemals eine Aktivierungsberechtigung. Zusätzlich muss `${SAFE_ACTIVATION_RECEIPTS}/${TREE_DIGEST}.json` als reguläre, nicht verlinkte Datei außerhalb des Releasebaums existieren, dem aufrufenden Benutzer gehören, Modus `0600` besitzen und Releasepfad, Tree-Digest, Lock-Digests sowie den Hash eines bestandenen Abnahmeberichts binden. Elternverzeichnisse müssen benutzereigen und höchstens `0700` sein. Fehlender, falsch platzierter, zu offener, fremder oder inhaltlich abweichender Beleg beendet sich mit `safe profile is not activated`. Erst Task 12 besitzt den expliziten Operatorbefehl, der nach vollständiger Abnahme eine solche Quittung atomisch erzeugt; bis dahin bleibt `pi-safe` geschlossen. Eine spätere sichere Extensionoberfläche bleibt in GitHub-Issue `#3367` zurückgestellt.
+
+Der Test beweist insbesondere, dass ein Release mit selbst erzeugtem `verification.json`, aber ohne externe Quittung nicht startet. Auch eine Quittung innerhalb des Releasebaums, für einen anderen Digest, mit falschem Reporthash oder unsicheren Besitz-/Modusdaten bleibt geschlossen. Separate Injectionfixtures reichen einzeln `-e`, `--extension`, Provider-/Modell-, Agentverzeichnis-, Package-/Skill-/Theme-, Session- und Trust-Overrides ein und verlangen jeweils Exit vor dem ersten Fake-Pi-Aufruf.
+
+**Step 7: Verify GREEN**
+
+Run: `bash tests/ops/test-local-pi-assets.sh && bash scripts/checks/check-local-pi-assets.sh && bash tests/ops/test-local-pi.sh router && bash tests/ops/test-local-pi.sh safe`
+
+Expected: PASS inklusive Offline-Erststart, exakter argv-/Call-Reihenfolge mit je einem unmittelbar benachbarten unadressierten `/props` vor jedem POST, asynchroner Fehlerzustände, `pi-safe`-Zero-Args-/Injectiongrenze und externer Receipt-Grenze.
+
+**Step 8: Commit**
+
+```bash
+git add integrations/pi/models.json integrations/pi/bin/fluxibri-local-llama integrations/pi/bin/pi-local integrations/pi/bin/pi-safe scripts/checks/check-local-pi-assets.sh scripts/ops/local-pi.sh tests/ops/test-local-pi-assets.sh tests/ops/test-local-pi.sh
 git commit -m "feat: add deterministic local Pi launchers"
 ```
 
@@ -414,7 +506,20 @@ git commit -m "feat: add deterministic local Pi launchers"
 
 **Step 1: Write failing integration tests**
 
-Prüfen, dass das Unit-Template nur die Tokens `@CONFIG_FILE@`, `@LLAMA_LAUNCHER@`, `@DATA_ROOT@`, `@CACHE_ROOT@` und `@STATE_ROOT@` enthält. Der Installer ersetzt sie mit den vollständig aufgelösten XDG-Pfaden und lehnt Zeilenumbrüche/Steuerzeichen ab. Die gerenderte Unit liest exakt die aktive Configdatei, überschreibt Loopback nicht, stoppt sauber und erlaubt nur die notwendigen Schreibpfade. Make muss diese Ziele delegieren:
+Die `service`-Suite beginnt mit RED-Fixtures für die tatsächlichen systemd-259-Grenzen:
+
+1. Das Template enthält `@RUNTIME_ENV_FILE@` exakt in `EnvironmentFile=` und `ReadOnlyPaths=`; `@LLAMA_LAUNCHER@` steht genau einmal in `ExecStart=`, `@DATA_ROOT@` und `@STATE_ROOT@` stehen je genau einmal in `ReadOnlyPaths=`, `@CACHE_ROOT@` genau einmal in `ReadWritePaths=`. Jede andere Kardinalität, ein unbekannter Token oder ein Token im falschen Kontext scheitert.
+2. Der Renderer tokenisiert das Originaltemplate einmal und ersetzt nicht rekursiv. Eingefügte Werte mit Leerzeichen, `\`, `"`, `$`, `%` oder einer tokenartig aussehenden Zeichenfolge bleiben genau ein Pfadargument; `%` wird gegen systemd-Specifierexpansion und `$` im `ExecStart=`-Kontext gegen Environmentexpansion escaped. Newline, NUL, sonstige Steuerzeichen, relative Pfade und Symlinkkomponenten scheitern vor dem Schreiben.
+3. Die rohe `${CONFIG_FILE}` darf nie als `EnvironmentFile=` erscheinen. Stattdessen entsteht atomisch die benutzereigene `0600`-Datei `${RUNTIME_ENV_FILE}` mit ausschließlich `FLUXIBRI_LOCAL_DATA_ROOT`, `FLUXIBRI_LOCAL_CACHE_ROOT`, `FLUXIBRI_LOCAL_STATE_ROOT`, `FLUXIBRI_LOCAL_LLAMA_HOST`, `FLUXIBRI_LOCAL_LLAMA_PORT`, `FLUXIBRI_LOCAL_CONTEXT_SIZE`, `FLUXIBRI_LOCAL_THREADS`, `FLUXIBRI_LOCAL_PARALLEL`, `FLUXIBRI_LOCAL_DEVICE`, `FLUXIBRI_LOCAL_GPU_LAYERS`, `FLUXIBRI_LOCAL_FLASH_ATTN`, `FLUXIBRI_LOCAL_K_CACHE`, `FLUXIBRI_LOCAL_V_CACHE`, `FLUXIBRI_LOCAL_BATCH_SIZE`, `FLUXIBRI_LOCAL_UBATCH_SIZE` und `FLUXIBRI_LOCAL_MODEL_FILE`. Die drei Rootwerte sind die einmal beim Installieren kanonisch aufgelösten absoluten Pfade. Werte werden nach den `EnvironmentFile=`-Regeln für doppelt quotierte Einzeiler escaped; Build-, Download-, Compaction- und Abnahmefelder sowie unbekannte Variablen gelangen nicht in den Serviceprozess.
+4. Vor der ersten Dateimutation prüft eine read-only Vorstufe `systemd-analyze --user verify` auf der temporär gerenderten Datei, den tatsächlichen `UnitPath` des laufenden User-Managers sowie `LoadState`, `FragmentPath` und `DropInPaths` der gleichnamigen User-Unit. Das kanonische Elternverzeichnis von `${USER_UNIT}` muss im Manager-Unit-Suchpfad liegen und der Name nach Reload genau dorthin auflösbar sein; ein nur im aufrufenden Shell-`XDG_CONFIG_HOME` sichtbarer Pfad ist unzulässig. `not-found` ist zulässig; eine bereits geladene Unit ist nur dann zulässig, wenn ihr Fragment exakt `${USER_UNIT}` ist, keine Drop-ins wirken und der vorhandene Owner-Ledger diese Datei als aktuellen Fluxibri-Managed-Stand belegt. Fremdes Fragment, fremde gleichnamige Unit, Drop-in, Manager-Suchpfadabweichung oder nicht belegter Bestand brechen ab, bevor Runtime-Env, Unit, Ledger oder andere Targets geschrieben werden. Nach atomischer Installation und `daemon-reload` muss `systemctl --user show` zusätzlich den exakten Launcher als effektives `ExecStart`, genau `${RUNTIME_ENV_FILE}` als verpflichtendes Environmentfile sowie die erwarteten Read-only-/Read-write-Pfade melden.
+5. Ohne `--enable` bleibt jeder vorgefundene Enable-Zustand unverändert. Mit `--enable` ist `systemctl --user enable` die einzige zusätzliche Aktion; `--now`, `start`, `restart`, `try-restart`, `reenable` und jede `loginctl ... linger`-Operation sind in Installationspfaden verboten. Ein bereits laufender Dienst wird nicht neu gestartet; die Ausgabe weist auf den erforderlichen ausdrücklichen Neustart hin.
+6. Vor einer Enable-Mutation werden `UnitFileState` und die vorhandenen benutzerspezifischen Enable-Symlinks stabil erfasst. Die unveränderliche Installationsprovenienz unterscheidet vorbestehende Aktivierung von exakt den durch Fluxibri neu erzeugten Links. Rollback erhält Vorbestehendes und entfernt nur protokollierte, noch zielidentische Fluxibri-Links; ein pauschales `systemctl --user disable` ist verboten, weil es auch manuelle Links entfernen kann.
+7. Die Unit erlaubt unter `ProtectSystem=strict` und `ProtectHome=read-only` exakt `ReadOnlyPaths=${RUNTIME_ENV_FILE} ${DATA_ROOT} ${STATE_ROOT}` sowie ausschließlich `ReadWritePaths=${CACHE_ROOT}`. Weder `${CONFIG_FILE}`, `${HOME}`, `${DATA_ROOT}`, `${STATE_ROOT}` noch ein Elternpfad wird schreibbar freigegeben.
+8. Template und effektive Unit setzen zusätzlich exakt `CapabilityBoundingSet=` (leer), `RestrictSUIDSGID=yes`, `SystemCallFilter=~@mount`, `UMask=0077`, `StandardOutput=journal` und `StandardError=journal`. `PrivateDevices` darf weder im Template noch in Drop-ins gesetzt sein und bleibt effektiv `no`, weil llama.cpp für Vulkan/DRM die Hostgeräte benötigt. Weitere spekulative Sandboxoptionen gehören nicht in diesen Task.
+9. Ein RED- und späterer Host-Smoke leert die `XDG_*`-Werte des User-Managers beziehungsweise setzt sie absichtlich abweichend, während dessen `UnitPath` weiterhin die kanonische Unit enthält. Effektives `EnvironmentFiles`, `ReadOnlyPaths`, `ReadWritePaths` und der argv-/Environment-Mitschnitt des Launchers müssen bytegleich dieselben drei gebundenen Roots verwenden und denselben Installationsbaum starten. Ein Manager-`UnitPath`, der `${USER_UNIT}` nicht auflösen kann, muss dagegen vor jeder Mutation scheitern.
+10. Make deklariert alle Ziele `.PHONY`, delegiert exakt einen dokumentierten Operatorbefehl und hängt keine versteckten Flags an. Insbesondere mutiert `local-pi-check` keinen Hostzustand und `local-pi-install` aktiviert oder startet den Dienst nicht.
+
+Make muss diese Ziele bereitstellen:
 
 ```text
 local-pi-preflight local-pi-install local-pi-start local-pi-stop
@@ -423,28 +528,72 @@ local-pi-status local-pi-benchmark local-pi-test local-pi-check
 
 **Step 2: Verify RED**
 
-Run: `bash tests/ops/test-local-pi.sh service`
+Run:
 
-Expected: FAIL.
+```bash
+bash tests/ops/test-local-pi.sh service
+make -n local-pi-preflight local-pi-install local-pi-start local-pi-stop local-pi-status local-pi-benchmark local-pi-test local-pi-check
+```
 
-**Step 3: Add the unit and Make targets**
+Expected: `service` FAIL auf fehlendem Template/Renderer; Make FAIL auf mindestens einem noch fehlenden Ziel.
 
-Die User-Unit verwendet `Restart=on-failure`, `KillSignal=SIGINT`, `TimeoutStopSec`, `NoNewPrivileges`, `PrivateTmp`, `ProtectSystem=strict`, `ProtectHome=read-only`, eine begrenzte `TasksMax` und gerenderte `ReadWritePaths`. Kein Systemservice, kein LAN-Bind, keine Secrets.
+**Step 3: Implement one-pass rendering and the sanitized runtime environment**
 
-`local-pi.sh install` installiert Unit, Launcher, Settings und Prompt, führt `systemctl --user daemon-reload` aus und aktiviert den Dienst nur mit explizitem `--enable`.
+`local-pi.sh` parst die Userkonfiguration weiterhin selbst ohne `source` oder `eval`, validiert Profil-/Lockinvarianten und rendert danach zwei getrennte Kontexte:
 
-**Step 4: Verify GREEN**
+- `render_unit_path` erzeugt genau ein systemd-gequotetes absolutes Pfadargument, escaped `%` als `%%` und im `ExecStart=`-Kontext zusätzlich `$` als `$$`.
+- `render_environment_value` erzeugt genau einen doppelt quotierten `EnvironmentFile=`-Wert und escaped `\`, `"`, `$` und Backtick gemäß systemd 259.
+- `render_unit_template` liest das Template in Text-/Tokenabschnitte, ordnet jeden Token genau einer Direktive und einem Renderer zu und schreibt eingefügte Bytes niemals erneut durch die Tokensuche.
+
+`${RUNTIME_ENV_FILE}` wird aus einer festen Launcher-Allowlist sortiert gerendert und wie andere Managed Files atomisch installiert. Die kanonischen Rootwerte werden einmal erzeugt und sowohl in diese Datei als auch in die Unit-Sandboxdirektiven eingesetzt; ein Bytevergleich verhindert divergierende Pfade. Die Unit referenziert diese abgeleitete Datei ohne optionales `-`-Präfix; die rohe, auch für Build/Operatoraufgaben verwendete `${CONFIG_FILE}` bleibt außerhalb des Serviceenvironments.
+
+**Step 4: Add and verify the effective user unit**
+
+Die User-Unit verwendet `Restart=on-failure`, `KillSignal=SIGINT`, `TimeoutStopSec`, `NoNewPrivileges=yes`, `PrivateTmp=yes`, `ProtectSystem=strict`, `ProtectHome=read-only`, `CapabilityBoundingSet=` (leer), `RestrictSUIDSGID=yes`, `SystemCallFilter=~@mount`, `UMask=0077`, `StandardOutput=journal`, `StandardError=journal`, eine begrenzte `TasksMax`, die exakten `ReadOnlyPaths`/`ReadWritePaths` und `WantedBy=default.target`. `PrivateDevices` bleibt ausdrücklich ungesetzt und effektiv `no`, damit Vulkan/DRM erreichbar ist. Kein Systemservice, kein LAN-Bind, keine Secrets und keine weiteren spekulativen Sandboxoptionen. Alle Pfade sind vollständig gerendert; Unitdirektiven versuchen nicht, Werte aus der Environmentdatei in Pfadoptionen zu interpolieren.
+
+Vor jeder Publikation prüft `local-pi.sh install` read-only den temporären Render, den tatsächlichen `UnitPath` des laufenden User-Managers und den bereits geladenen Namensraum. Der Manager muss den kanonischen Zielpfad auflösen können; nur eine nicht vorhandene Unit oder das unveränderte eigene Fragment ohne Drop-ins darf fortfahren. Jede Suchpfad-, Fragment- oder Drop-in-Abweichung scheitert vor der ersten Dateimutation. Danach installiert es Runtime-Env, Unit, Launcher, Settings und Prompt atomisch und führt `systemctl --user daemon-reload` aus. Anschließend wird der **effektiv geladene** Vertrag über `FragmentPath`, `DropInPaths`, `ExecStart`, `EnvironmentFiles`, `ReadOnlyPaths`, `ReadWritePaths`, Capability-Grenze, SUID/SGID-Sperre, Mount-Syscallfilter, UMask, Journalausgabe und `PrivateDevices=no` erneut vollständig verifiziert; die drei Rootwerte müssen dabei bytegleich Runtime-Env, Sandboxpfade und Launcher-Environment binden. Erst ein ausdrückliches `--enable` darf `systemctl --user enable fluxibri-local-llama.service` ausführen; auch dann erfolgen weder Start noch Restart. Linger wird nur diagnostisch gelesen und niemals verändert.
+
+Die Enable-Provenienz wird vor und nach dieser optionalen Mutation create-exclusiv gebunden. Bei vorbestehendem `enabled` übernimmt Fluxibri keine Eigentümerschaft. Bei vorbestehendem `disabled` protokolliert es nur neu hinzugekommene Symlinks mit Pfad und Linkziel. Rollback verlangt unveränderte Provenienz und Zielidentität, entfernt ausschließlich diese Links und lässt konkurrierend geänderte oder fremde Links unangetastet mit konkreter Diagnose. Eine Wiederholung darf den ersten Ursprungszustand nicht umschreiben.
+
+**Step 5: Add exact Make delegation**
+
+Die `.PHONY`-Rezepte delegieren ohne Nebenwirkung oder implizite Flags:
+
+```make
+.PHONY: local-pi-preflight local-pi-install local-pi-start local-pi-stop local-pi-status local-pi-benchmark local-pi-test local-pi-check
+local-pi-preflight: ; @bash scripts/ops/local-pi.sh preflight
+local-pi-install: ; @bash scripts/ops/local-pi.sh install
+local-pi-start: ; @bash scripts/ops/local-pi.sh start
+local-pi-stop: ; @bash scripts/ops/local-pi.sh stop
+local-pi-status: ; @bash scripts/ops/local-pi.sh status
+local-pi-benchmark: ; @bash scripts/ops/local-pi.sh benchmark
+local-pi-test: ; @bash scripts/ops/local-pi.sh test
+local-pi-check:
+	@bash -n scripts/ops/local-pi.sh
+	@bash -n integrations/pi/bin/fluxibri-local-llama
+	@bash -n integrations/pi/bin/pi-local
+	@bash -n integrations/pi/bin/pi-safe
+	@bash tests/ops/test-local-pi-assets.sh
+	@bash scripts/checks/check-local-pi-assets.sh
+	@bash tests/ops/test-local-pi.sh
+```
+
+Die ersten sieben Ziele bleiben feste 1:1-Delegationen ohne frei interpolierte `ARGS`. `local-pi-check` ist bewusst die einzige Aggregation: vier getrennte `bash -n`-Aufrufe für Operator und drei Launcher, Assettest und realer Assetchecker sowie die vollständigen Operator-Fixturetests. Deren `service`-Fall rendert die Unit mit isolierten XDG-Pfaden und lässt sie durch `systemd-analyze --user verify` prüfen; Fake-`systemctl` verhindert Hostmutationen.
+
+**Step 6: Verify GREEN**
 
 Run:
 
 ```bash
-XDG_CONFIG_HOME="$(mktemp -d)/config" XDG_DATA_HOME="$(mktemp -d)/data" XDG_CACHE_HOME="$(mktemp -d)/cache" bash tests/ops/test-local-pi.sh service
+case_root="$(mktemp -d)"
+XDG_CONFIG_HOME="${case_root}/config" XDG_DATA_HOME="${case_root}/data" XDG_CACHE_HOME="${case_root}/cache" XDG_STATE_HOME="${case_root}/state" bash tests/ops/test-local-pi.sh service
 make local-pi-check
+git diff --check
 ```
 
-Expected: Unit valide; alle statischen und Fixturetests PASS.
+Expected: Unit und effektive Eigenschaften valide; Escape-, Injection-, Pre-publication-Fremdunit-/Drop-in-, Enable-/Rollback- und No-auto-start-Fixtures sowie alle statischen Tests PASS. Jedes Vorprüfungs-Fixture belegt einen byteidentischen Dateisystemzustand vor und nach dem erwarteten Fehler. Der Test prüft mit Fake-`systemctl`, Fake-`systemd-analyze` und temporären XDG-Pfaden; er aktiviert, startet, stoppt oder verändert keinen echten User-Service.
 
-**Step 5: Commit**
+**Step 7: Commit**
 
 ```bash
 git add infra/systemd/fluxibri-local-llama.service.in Makefile scripts/ops/README.md scripts/ops/local-pi.sh tests/ops/test-local-pi.sh
@@ -531,7 +680,7 @@ Erweitere `scripts/checks/check-local-pi-assets.sh` um Assertions:
 ```text
 Supported_Runtimes enthält exakt die Familien Local und Cluster
 Local enthält die Profile native-workstation und compose-apps
-Local_Workstation_Inference enthält loopback, stable, extended, pi-local, pi-safe, rollback
+Local_Workstation_Inference enthält loopback, stable, extended-deferred-disabled, pi-local, pi-safe, rollback
 LLM_Inference_Stack_Guide verlinkt Local, Compose und Cluster
 aktive Doku enthält keine statische Cluster-Nodezahl
 aktive Doku behauptet nicht mehr, native systemd-Runtimes seien unsupported
@@ -548,7 +697,7 @@ Expected: FAIL auf den alten Dokumenten.
 - Reference: stabiler Runtimevertrag, Configkeys/XDG, API/Port, Locks, Backendprofile, Trust-/Egressgrenzen, Status-/Test-/Rollback-Semantik; keine duplizierte Schrittfolge.
 - How-to: `preflight -> resolve-lock -> install-deps -> build-llama -> download-model -> install -> start -> test`; Auswahl native/Compose/Cluster; Safe-Profil; Fehlersuche.
 - Runtime-Matrix: zwei Familien, drei Profile, Status und Zuständigkeit. Compose ist App-/Integrationsebene; Clusterstatus wird nur aus `deploy/k3s/CLUSTER_STATE.md` bezogen.
-- Performance: X1E CPU/Vulkan-Matrix, F16 V cache, 16K zuerst, keine ungeprüften Clusterwerte übertragen.
+- Performance: X1E CPU/Vulkan-Matrix, F16 V cache, Phase A ausschließlich Stable 16K, Extended deaktiviert/deferred, keine ungeprüften Clusterwerte übertragen.
 - Local-first: Daten lokal-by-default; explizite Websuche ist kontrollierter Egress und kein Offlineversprechen.
 
 **Step 3: Verify GREEN**
@@ -557,7 +706,7 @@ Run:
 
 ```bash
 bash scripts/checks/check-local-pi-assets.sh
-mkdocs build --strict --site-dir /tmp/fluxibri-local-pi-baseline/mkdocs-site
+mkdocs build --strict --site-dir /tmp/fluxibri-local-pi-mkdocs-site
 git diff --check
 ```
 
@@ -722,7 +871,7 @@ Expected: FAIL.
 
 `resolve-lock` vergleicht npm version/integrity/gitHead, Git-Tagcommit und Hugging-Face-Metadaten mit `runtime.lock.json`. Für jeden temporär installierten Kandidaten startet der Test exakt dessen veröffentlichtes `bin/pi` mit `--no-extensions -e tests/fixtures/local-pi/minimal-import-extension.ts --print "extension-smoke"`; die Extension importiert aus `@earendil-works/pi-coding-agent` und schreibt einen Marker in ein temporäres Verzeichnis. Nur Exit 0 plus Marker erlaubt die Auswahl. Damit kann der bei 0.84.3 nicht betroffene modulare `dist/cli.js`-Pfad den Regressionstest nicht fälschlich bestehen. Jede Metadatenabweichung ist ein harter Fehler mit Updateanweisung.
 
-Pi wird in einen staging Prefix installiert und erst nach `pi --version`, `pi --help` und dem gebündelten-CLI-Extension-Smoke atomisch aktiviert. Gondolin wird in diesem Task weder installiert noch aktiviert; `pi-safe` bleibt durch seinen fehlenden `.verified`-Marker geschlossen. Keine Lifecycle-Skripte laufen ohne explizite, quellengeprüfte Ausnahme.
+Pi wird in einen staging Prefix installiert und erst nach `pi --version`, `pi --help`, dem gebündelten-CLI-Extension-Smoke sowie einem Erststart-Smoke mit leerem Agentverzeichnis, verwaltetem `models.json`, `PI_OFFLINE=1` und `--list-models` atomisch aktiviert. Der Smoke muss exakt `llama.cpp/Qwen3.8-27B-UD-Q4_K_M` auflösen, ohne `models-store.json` oder Netzwerkzugriff vorauszusetzen. Gondolin wird in diesem Task weder installiert noch aktiviert; `pi-safe` bleibt ohne externe Operatorquittung unter `${SAFE_ACTIVATION_RECEIPTS}` geschlossen. Keine Lifecycle-Skripte laufen ohne explizite, quellengeprüfte Ausnahme.
 
 Das GGUF wird aus der offiziellen Revision mit `curl --continue-at - --fail --location` geladen. Bytes und SHA-256 müssen exakt passen.
 
@@ -760,7 +909,7 @@ git commit -m "feat: install pinned Pi and Qwen runtime"
 Der Check benötigt explizite Teiltests und JSON-Ergebnisfelder:
 
 ```text
-router_loopback health model_count cold_load chat_completion
+router_loopback health router_props exact_model_id offline_first_start model_count cold_load chat_completion
 tool_read tool_write tool_edit tool_bash tool_grep tool_find tool_ls
 tool_roundtrip no_tool_response session_resume session_tree manual_compaction auto_compaction
 memory_floor swap_growth warm_runtime
@@ -774,9 +923,9 @@ Expected: FAIL oder Script fehlt.
 
 **Step 3: Implement API and Pi acceptance harness**
 
-Der Test arbeitet in einem temporären Gitrepo mit eindeutigem Marker und erzwingt jeden Tooltyp. Er liest Pi-JSON/JSONL statt Terminalfarben zu parsen. Ein Kaltstart stoppt den Dienst, startet Router, lädt exakt ein Modell und misst Zeit/RSS. Eine 12K-Input/1K-Output-Probe sowie ein 20-Turn-Agentlauf prüfen Auto-Compaction vor `contextWindow-reserveTokens`.
+Der Test arbeitet in einem temporären Gitrepo mit eindeutigem Marker und erzwingt jeden Tooltyp. Er liest Pi-JSON/JSONL statt Terminalfarben zu parsen. Ein Kaltstart stoppt den Dienst, leert ausschließlich ein testlokales Pi-Agentverzeichnis, startet den Router offline, lädt exakt `Qwen3.8-27B-UD-Q4_K_M` und misst Zeit/RSS. Vor dem Chat beweisen `PI_OFFLINE=1 pi --list-models` aus dem statischen `models.json` sowie `/props?model=Qwen3.8-27B-UD-Q4_K_M&autoload=false` Providerauflösung, exakten Modellpfad und den aktiven 16K-Kontext. Eine 12K-Input/1K-Output-Probe sowie ein 20-Turn-Agentlauf prüfen Auto-Compaction vor `contextWindow-reserveTokens`.
 
-Akzeptanzgrenzen: mindestens 1.5 GiB `MemAvailable`, maximal 512 MiB zusätzliche Swapbelegung, nach Warmup im Mittel <1 MiB/s Swap-I/O, kein Exit 137, kein NaN/Parsermarker. 32K bleibt gesperrt, bis dieselben Grenzen separat bestehen.
+Akzeptanzgrenzen: mindestens 1.5 GiB `MemAvailable`, maximal 512 MiB zusätzliche Swapbelegung, nach Warmup im Mittel <1 MiB/s Swap-I/O, kein Exit 137, kein NaN/Parsermarker. Phase A akzeptiert ausschließlich Stable 16K. Extended/32K bleibt deaktiviert und außerhalb dieser Iteration, bis ein separater Arbeitsumfang den profilabhängigen `models.json`-Katalog atomisch rendert und dessen Konsistenz und Umschaltung eigenständig testet.
 
 **Step 4: Run acceptance**
 
@@ -810,6 +959,8 @@ git commit -m "test: verify local Pi agent runtime"
 - Create: `integrations/pi/gondolin/path-policy.test.ts`
 - Modify: `scripts/ops/local-pi.sh`
 - Modify: `tests/ops/test-local-pi.sh`
+- Generated outside Git: `${STATE_ROOT}/safe/reports/<TREE_DIGEST>.json`
+- Generated outside Git: `${SAFE_ACTIVATION_RECEIPTS}/<TREE_DIGEST>.json`
 
 **Step 1: Write failing escape tests**
 
@@ -821,19 +972,50 @@ Run: `node --test integrations/pi/gondolin/path-policy.test.ts && bash scripts/c
 
 Expected: FAIL oder Script fehlt.
 
-**Step 3: Implement safe acceptance**
+**Step 3: Implement safe candidate build and acceptance**
 
 Prüfe `qemu-system-aarch64`, Version und KVM-Schreibbarkeit. Auf diesem Host fehlt `/dev/kvm`, daher muss TCG als explizit protokollierter Modus praktisch booten; es darf keine KVM-Erfolgsmeldung geben. Der gehärtete Fork setzt zugleich `sandbox: { netEnabled: false }` und `createHttpHooks({ allowedHosts: [] })` in `VM.create`, behält eine VM-eigene `grep`-Implementierung und verwirft absolute Pfade außerhalb des Host-CWD, relative `..`-Escapes sowie Symlinkescapes. `image-registry.lock.json` pinnt das Registry-Manifest und das ARM64-Guestasset `alpine-base:0.2.0` mit den oben genannten Hashes; der Installer lädt und prüft beide vor dem ersten Offline-Boot.
 
-Der Installer baut den vollständigen Fork samt Dependencies und Assets unter `${GONDOLIN_ROOT}/.staging-0.12.0-${BASHPID}`, testet exakt diesen Staging-Entry-Point und erzeugt darin zuletzt `verification.json` mit Package-/Lock-/Guest-/Testreport- und Tree-Digest. Aus Version und Digest entsteht ein unveränderlicher Releasepfad `${GONDOLIN_RELEASES}/0.12.0-${TREE_DIGEST}`. Erst wird der geprüfte Stagingbaum atomisch dorthin umbenannt; ein identischer vorhandener Release muss bytegleich sein, sonst wird abgebrochen. Danach erzeugt der Installer einen relativen temporären Symlink im selben `${GONDOLIN_ROOT}` und ersetzt `${GONDOLIN_CURRENT}` mit genau einem atomaren `rename(2)`/`mv -T` dieses Symlinks. Bis zu diesem letzten Rename zeigt `current` ohne Unterbrechung auf den vorigen verifizierten Release; ein Crash davor hinterlässt höchstens einen unreferenzierten neuen Release, nie einen fehlenden aktiven Baum. Die vorherige Linkauflösung wird als Rollbackpointer protokolliert, Releases werden in diesem Task nicht gelöscht. `pi-safe` löst `current` unter `${GONDOLIN_RELEASES}` auf, verifiziert denselben Digest bei jedem Start und führt dann `--no-approve --no-extensions -e ${GONDOLIN_ENTRYPOINT}` aus. Beweise, dass alle sieben Tools innerhalb `/workspace` funktionieren und außerhalb blockieren. Bei Gondolinfehler darf keine Hostoperation erfolgen.
+`install-safe` baut den vollständigen Fork samt Dependencies und Assets unter `${GONDOLIN_ROOT}/.staging-0.12.0-${BASHPID}`. Es erzeugt zuletzt ein internes `release-manifest.json` mit Package-, Lock-, Guestasset- und kanonischen Nutzdateihashes; der Tree-Digest umfasst alle Release-Nutzdateien, aber nicht dieses beschreibende Manifest. Aus Version und Digest entsteht der unveränderliche Releasepfad `${GONDOLIN_RELEASES}/0.12.0-${TREE_DIGEST}`. Der vollständige Stagingbaum wird atomisch dorthin umbenannt; ein identischer vorhandener Release muss bytegleich sein, sonst wird abgebrochen. Weder das interne Manifest noch ein vom Release mitgeliefertes `verification.json` dürfen `current` umschalten oder `pi-safe` freigeben.
 
-**Step 4: Verify**
+`test --safe-candidate RELEASE` löst `RELEASE` ohne Symlinkescape direkt unter `${GONDOLIN_RELEASES}` auf, rechnet Tree-/Manifest-/Lock-/Guesthashes neu und testet exakt diesen Entry-Point. Der Operator startet dafür ausschließlich fest codierte interne Candidate-Invocations; er ruft nicht den öffentlichen `pi-safe`-Launcher mit Argumenten auf und übernimmt keine zusätzlichen Benutzerargumente in Pi-argv. Der Test beweist alle sieben Tools innerhalb `/workspace`, blockierte absolute, `..`- und Symlinkescapes, geblocktes Gastnetz sowie nicht geladene globale/projektlokale Extensions. Nur bei vollständig grünen Tests veröffentlicht er atomisch einen benutzereigenen Abnahmebericht `${STATE_ROOT}/safe/reports/${TREE_DIGEST}.json` mit Modus `0600`; der Bericht enthält `status: "passed"`, Releasepfad, Tree-Digest, Runtime-/Image-Lock-Digests, einzelne Testergebnisse und Zeitstempel.
 
-Run: `./scripts/ops/local-pi.sh test --safe`
+**Step 4: Add the explicit external activation receipt**
 
-Expected: alle Escape- und Extension-Allowlisttests PASS. Andernfalls bleibt `pi-safe` deaktiviert und Phase A wird als teilweise blockiert dokumentiert; `pi-local` darf separat weiter funktionieren.
+`activate-safe --apply --release RELEASE --report REPORT` ist eine separate, ausdrückliche Operatoraktion. Sie akzeptiert nur einen unveränderten direkten Release und einen benutzereigenen, privaten, bestandenen Bericht außerhalb des Releasebaums, prüft sämtliche Digests erneut und schreibt dann `${SAFE_ACTIVATION_RECEIPTS}/${TREE_DIGEST}.json` atomisch als reguläre Datei mit Modus `0600` in ein benutzereigenes `0700`-Verzeichnis. Die Quittung besitzt exakt diese bindenden Felder:
 
-**Step 5: Commit**
+```json
+{
+  "schemaVersion": 1,
+  "releasePath": "<resolved direct release path>",
+  "treeSha256": "<64 lowercase hex>",
+  "releaseManifestSha256": "<64 lowercase hex>",
+  "runtimeLockSha256": "<64 lowercase hex>",
+  "imageRegistryLockSha256": "<64 lowercase hex>",
+  "acceptanceReportSha256": "<64 lowercase hex>",
+  "acceptedByUid": 1000,
+  "acceptedAt": "<UTC RFC3339>"
+}
+```
+
+Die Platzhalter oben bezeichnen validierte Laufzeitwerte, keine im Repository zu speichernden Literale. Erst nachdem die Quittung dauerhaft geschrieben und erneut gelesen wurde, ersetzt ein relativer temporärer Symlink im selben `${GONDOLIN_ROOT}` `${GONDOLIN_CURRENT}` mit genau einem atomaren `rename(2)`/`mv -T`. Ein Crash davor lässt `current` unverändert; ein Crash danach trifft bereits auf die passende externe Quittung. Die vorherige Linkauflösung wird als Rollbackpointer protokolliert. Releases und Quittungen werden in diesem Task nicht gelöscht.
+
+`pi-safe` verwirft jedes öffentliche Argument vor allen weiteren Prüfungen, löst bei argumentlosem interaktivem Aufruf `current` unter `${GONDOLIN_RELEASES}` auf, berechnet Tree- und Manifestsdigest bei jedem Start neu, prüft Besitz, Modus und alle Felder der externen Quittung und führt erst dann die feste interne Invocation `--no-approve --no-extensions -e ${GONDOLIN_ENTRYPOINT}` aus. Bei Release-, Receipt-, Gondolin- oder Policyfehler darf keine Hostoperation erfolgen. `rollback` darf den früheren `current`-Link nur wiederherstellen, wenn für dessen unveränderten Digest bereits eine passende externe Quittung existiert; es erzeugt niemals aus einem internen Manifest nachträglich Vertrauen. Weitere sichere Extensions oder argumentgesteuerte Safe-Aufrufe bleiben `#3367` vorbehalten.
+
+**Step 5: Verify candidate, activate explicitly, then verify the active profile**
+
+Run:
+
+```bash
+release="$(./scripts/ops/local-pi.sh install-safe --print-release)"
+report="$(./scripts/ops/local-pi.sh test --safe-candidate "${release}" --print-report)"
+./scripts/ops/local-pi.sh activate-safe --apply --release "${release}" --report "${report}"
+./scripts/ops/local-pi.sh test --safe
+```
+
+`test --safe` verwendet ebenfalls nur die kontrollierte feste interne Invocation und gibt keine Operatorargumente an den öffentlichen Launcher weiter. Expected: alle Escape-, Netzwerk-, Receipt-, Zero-Args-/Injection- und Extension-Allowlisttests PASS. Vor `activate-safe` muss `pi-safe` trotz internem Manifest geschlossen bleiben. Andernfalls bleibt `pi-safe` deaktiviert und Phase A wird als teilweise blockiert dokumentiert; `pi-local` darf separat weiter funktionieren.
+
+**Step 6: Commit**
 
 ```bash
 git add integrations/pi/gondolin/index.ts integrations/pi/gondolin/package.json integrations/pi/gondolin/package-lock.json integrations/pi/gondolin/image-registry.lock.json integrations/pi/gondolin/path-policy.ts integrations/pi/gondolin/path-policy.test.ts scripts/checks/check-pi-safe.sh tests/ops/test-gondolin-upstream.sh tests/fixtures/local-pi/malicious-extension.ts tests/ops/test-local-pi.sh scripts/ops/local-pi.sh
@@ -852,7 +1034,7 @@ git commit -m "test: enforce fail-closed Pi isolation"
 
 ```bash
 make local-pi-check
-./scripts/ops/local-pi.sh status --json | jq -e .
+./scripts/ops/local-pi.sh status --json | jq -e '.safe.activationReceipt.status == "valid" or .safe.status == "not-activated"'
 ./scripts/ops/local-pi.sh test
 ./scripts/ops/local-pi.sh test --safe
 docker compose -f deploy/compose/docker-compose.yml config --quiet
@@ -863,6 +1045,7 @@ git diff --check
 **Step 2: Run proportional repository gates**
 
 ```bash
+BASELINE_ROOT=${XDG_STATE_HOME:-$HOME/.local/state}/fluxibri/local-pi-baselines/088f418ee340a41bd9298902de9af458ae8cac40
 go test ./pkg/envcompose ./cmd/fluxibri/commands/...
 make validate
 make diff
@@ -870,11 +1053,11 @@ make precommit
 make -C deploy/k3s validate
 make -C deploy/k3s diff
 bash scripts/ops/audit_gdpr.sh
-mkdocs build --strict --site-dir /tmp/fluxibri-local-pi-baseline/mkdocs-site
+mkdocs build --strict --site-dir /tmp/fluxibri-local-pi-mkdocs-site
 docker compose -f deploy/compose/docker-compose.yml config --quiet
 ```
 
-Bekannte Baselinefehler werden nicht als neue Erfolge ausgegeben: Für jedes nicht-grüne Gate muss der Task-1-Comparator bei identischer Commandline und Task-0-Ausgangs-SHA beweisen, dass kein neuer normalisierter Fehlerfingerprint hinzugekommen ist. Performance-Modell-Registry/Manifest-Drift, bereits fehlerhafte Kustomizations, Helm-Flag-Diff und nicht erreichbarer Cluster bleiben so klar getrennt. Neue lokale Prüfungen müssen vollständig grün sein.
+Bekannte Baselinefehler werden nicht als neue Erfolge ausgegeben: Für jedes nicht-grüne Gate muss `scripts/checks/compare-local-pi-baseline.sh "${BASELINE_ROOT}" NAME -- COMMAND...` bei identischer Commandline und Task-0-Ausgangs-SHA beweisen, dass kein neuer normalisierter Fehlerfingerprint hinzugekommen ist. Der Comparator-MkDocs-Befehl bleibt dabei exakt `mkdocs build --strict --site-dir ${BASELINE_ROOT}/mkdocs-site`; der direkte, unabhängige MkDocs-Qualitätslauf oben schreibt ausschließlich nach `/tmp/fluxibri-local-pi-mkdocs-site` und niemals in den versiegelten Baum. Performance-Modell-Registry/Manifest-Drift, bereits fehlerhafte Kustomizations, Helm-Flag-Diff und nicht erreichbarer Cluster bleiben so klar getrennt. Neue lokale Prüfungen müssen vollständig grün sein.
 
 **Step 3: Two-stage review**
 
@@ -902,7 +1085,7 @@ Erst nach allen Gates und Reviews wird Host-Autostart konsolidiert:
 ./scripts/ops/local-pi.sh status --json | jq -e '.router.healthy == true and (.legacy.retired == true or .legacy.detected == false)'
 ```
 
-Dabei wird nur ein inventarisierter, unverändert wiedergefundener Autostarteintrag deaktiviert. Der Alt-Harness selbst bleibt als Rückweg erhalten. Scheitert ein Round-trip-Schritt, wird der ursprüngliche Autostartzustand wiederhergestellt und nicht committed/pushed, bis die Ursache geklärt ist.
+Dabei wird nur ein inventarisierter, unverändert wiedergefundener Autostarteintrag deaktiviert. Der Alt-Harness selbst bleibt als Rückweg erhalten. Falls ein Safe-Release aktiv ist, umfasst der Round-trip zusätzlich `current`: Der vorherige Release darf nur bei bereits vorhandener, weiterhin gültiger externer Operatorquittung wieder aktiviert werden; fehlt sie, muss `pi-safe` sichtbar `not-activated` bleiben. `rollback` darf weder ein internes `release-manifest.json` noch ein `verification.json` in eine Quittung umdeuten. Scheitert ein Round-trip-Schritt, wird der ursprüngliche Autostartzustand wiederhergestellt und nicht committed/pushed, bis die Ursache geklärt ist.
 
 **Step 6: Final commit and push**
 
