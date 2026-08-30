@@ -1,130 +1,57 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Read [AGENTS.md](AGENTS.md) first. This file only maps Claude-oriented entrypoints onto the canonical runtime contracts.
 
-## Claude CLI — Local Inference Reference
+## Inference entrypoints
 
-`claude` uses Claude Max (api.anthropic.com) by default.
-`claude-local` routes to the Fluxibri LiteLLM proxy for local/cluster inference.
-
-### Local Model Tiers
-
-| Short ID | Backend | Tier | Purpose |
-| :--- | :--- | :--- | :--- |
-| **`eco`** | Local 0.5B (Qwen) | Eco | Fast verification, simple edits. |
-| **`perf`** | Local 2B-VL (Qwen) | Performance | Coding, vision-capable reasoning. |
-| **`heavy`** | Distributed 32B (Qwen) | High Reasoning | Architecture, complex logic. |
-
-**Usage:**
-```bash
-# Default: Claude Max
-claude
-
-# Local cluster inference
-claude-local
-claude-local --model eco   # explicit tier
+```text
+claude-local -> Cluster LiteLLM
+pi-local -> native workstation llama.cpp
 ```
 
-> **Setup:** Run `scripts/ops/harmonize-claude.sh` to install the alias on all nodes.
-> The alias sets `ANTHROPIC_BASE_URL=http://litellm.llama-box-system.svc.cluster.local:4000`.
+- Plain `claude` uses the configured Anthropic account.
+- `claude-local` is installed by `scripts/ops/harmonize-claude.sh` and points to the K3s LiteLLM service. Its tiers and availability are dynamic Cluster state.
+- `pi-local` is the trusted native Pi path to `127.0.0.1:8080`; it does not use LiteLLM.
+- `pi-safe` is the zero-argument, receipt-gated isolated native path. Its runtime is still pending in the current iteration.
 
-### Harmonization Modes (SOTA 2026)
+Do not describe `claude-local` as native workstation inference or use cluster aliases to test the Pi router.
 
-Use the minimal contract:
+## Current native status
 
-```bash
-# Apply canonical harmonization
-bash scripts/ops/harmonize-claude.sh
+Contracts, pinned assets, the operator foundation, and legacy consolidation are implemented on the feature branch. Router/launcher, systemd/runtime installation, host build/model materialization, benchmarks, runtime acceptance, and extensions remain pending.
 
-# Dry-run (no remote changes)
-bash scripts/ops/harmonize-claude.sh --check
-```
-
-### Managed Terminal Profile
-
-The harmonizer writes a managed shell profile to `~/.fluxibri-terminal.sh` and sources it from `~/.bashrc`.
-
-Included defaults:
-- Better history behavior (`HISTCONTROL=ignoreboth:erasedups`, `histappend`)
-- Non-blocking CLI output (`LESS=-FRX`, `KUBECTL_PAGER=''`)
-- Cluster shortcuts (`k`, `kgp`, `kgs`, `kgn`, `kdp`, `klog`)
-
-After rollout on an active shell:
+Available non-mutating checks:
 
 ```bash
-source ~/.bashrc
-claude-local --model eco
+bash scripts/checks/check-local-pi-assets.sh docs
+bash tests/ops/test-local-pi-assets.sh
+bash tests/ops/test-local-pi.sh
 ```
 
-## Core Commands for Development
+`make local-pi-check` is the planned aggregate after the launcher/service work lands; do not claim it exists before then.
 
-### Building and Testing
+## Core development commands
 
-\`\`\`bash
-# Build the main fluxibri CLI
-make build
+```bash
+make test-quick
+make test
+make precommit
 
-# Run all tests
-make test-all
+make -C deploy/k3s validate
+make -C deploy/k3s diff
+make -C deploy/k3s health
+```
 
-# Format code
-make fmt
+Cluster deployment commands must also use `make -C deploy/k3s ...`.
 
-# Run static analysis
-make static
-\`\`\`
+## Operating rules
 
-### Deployment Commands
+- Verify current source and state before editing.
+- Use `runtime.lock.json` and profile configuration; do not duplicate moving versions.
+- Keep native listeners on loopback and do not introduce cloud fallback.
+- Treat `pi-local` host tools as trusted-repository execution.
+- Keep `pi-safe` closed without its external private activation receipt.
+- Never copy cluster node counts, IPs, endpoints, or workload status out of `CLUSTER_STATE.md`.
+- Diagnose root causes, preserve user changes, and provide a tested rollback path.
 
-\`\`\`bash
-# Deploy any service
-./scripts/deploy.sh <service> [variant]
-
-# Deploy via Makefile
-make deploy SERVICE=<service> VARIANT=<variant>
-\`\`\`
-
-### Cluster Operations
-
-\`\`\`bash
-# Check cluster status
-fluxibri cluster status
-
-# Monitor cluster resources
-fluxibri hardware monitor
-\`\`\`
-
-## Interaction Guidelines
-
-### Cognee (GraphRAG & Multi-User Memory)
-
-This cluster uses **Cognee** to maintain persistent knowledge across projects. Powered by GraphRAG (vector search + knowledge graphs) with PostgreSQL.
-
-- **Multi-user isolation:** Each user has separate datasets via `ENABLE_BACKEND_ACCESS_CONTROL`
-- **Memory access:** Query via standard MCP tools (filesystem, fetch for knowledge graphs)
-- **Scope:** Datasets scoped by org/user
-
-### External Data & Search Rules
-
-- **FOR WEB SEARCH**: ONLY use `mcp__fluxibri-searxng__web_search`. The built-in `WebSearch` is disabled.
-- **FOR CONTENT FETCHING**: ONLY use `mcp__fluxibri-fetch__fetch`.
-- **BASH LIMITS**: Never use `curl`, `wget` or `ping` in Bash.
-
-### File Protocol
-
-- **READ BEFORE WRITE**: Always read a file before modifying it.
-- **IDEMPOTENCY**: Ensure scripts and deployments are idempotent.
-
-## Codebase Architecture Overview
-
-### Main Components
-
-1. **CLI Tool (\`cmd/fluxibri\`)**: The main command-line interface for cluster and inference management.
-2. **Orchestrator (\`pkg/orchestrator\`)**: Core query processing and worker orchestration engine.
-3. **Energy Management (\`pkg/energy\`)**: energy-aware scheduling profiles (Eco, Balanced, Performance).
-
-### Key Configuration Files
-
-- \`deploy/k3s/config-global.yaml\`: Master cluster configuration (Single Source of Truth).
-- \`deploy/k3s/llama-box/litellm.yaml\`: Model router configurations and capability whitelisting.
-- \`deploy/k3s/CLUSTER_STATE.md\`: Live cluster topology and endpoints.
+See [Supported Runtimes](docs/3_reference/Supported_Runtimes.md) and [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md).

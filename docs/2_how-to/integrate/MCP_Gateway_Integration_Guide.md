@@ -1,7 +1,7 @@
 ---
 title: "MCP Gateway Integration Guide - SOTA 2026"
 summary: "Centralized Model Context Protocol server for all AI agents - single URL configuration"
-updated: 2026-01-05
+updated: 2026-08-30
 category: "how-to"
 tags: ["mcp", "ai-agents", "copilot", "claude", "integration", "sota-2026"]
 ---
@@ -518,7 +518,9 @@ securityContext:
 
 ## Performance
 
-### Benchmarks (7-node cluster)
+### Historical benchmark example (former 7-node topology)
+
+These figures are retained as a dated comparison shape, not as current capacity or topology. Re-measure against the node set in `deploy/k3s/CLUSTER_STATE.md` before making an operational decision.
 
 | Operation | Latency | Throughput |
 |-----------|---------|------------|
@@ -587,8 +589,8 @@ See `deploy/k3s/core/mcp-gateway/configmap.yaml` for full configuration.
 ## Further Reading
 
 - [MCP Specification](https://modelcontextprotocol.io/)
-- [Fluxibri Architecture](../4_explanation/architecture/)
-- [SOTA 2026 Best Practices](../../../AGENTS.md#ai-agent-integration)
+- [Fluxibri Architecture](../../4_explanation/architecture/)
+- [Fluxibri agent and MCP policy](../../../AGENTS.md#qwen-and-tool-calling-scope)
 
 ---
 

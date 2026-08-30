@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "defaultProfile": "stable",
+  "profiles": {
+    "stable": {
+      "type": "stable",
+      "enabled": true,
+      "llamaHost": "127.0.0.1",
+      "llamaPort": 8080,
+      "contextSize": 16384,
+      "contextReserve": 4096,
+      "contextKeep": 8192,
+      "threads": 10,
+      "buildJobs": 12,
+      "parallel": 1,
+      "device": "none",
+      "gpuLayers": 0,
+      "flashAttention": "off",
+      "kCache": "f16",
+      "vCache": "f16",
+      "batchSize": 2048,
+      "ubatchSize": 512,
+      "modelSourceId": "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M",
+      "modelId": "Qwen3.8-27B-UD-Q4_K_M",
+      "modelFile": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+      "minMemAvailableMiB": 1536,
+      "maxSwapGrowthMiB": 512
+    },
+    "extended": {
+      "type": "extended",
+      "enabled": false,
+      "inherits": "stable",
+      "contextSize": 32768,
+      "contextReserve": 8192,
+      "contextKeep": 16384,
+      "activationGate": "load-verification"
+    }
+  }
+}

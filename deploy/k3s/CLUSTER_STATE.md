@@ -59,7 +59,7 @@ kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeed
 
 ## Networking & DNS Architecture (SOTA 2026)
 
-**To remove friction and ambiguity:** the network layer relies on the **UniFi Cloud Gateway Ultra (UCG Ultra)**, which serves as the physical router (usually `192.168.1.1`). 
+**To remove friction and ambiguity:** the network layer relies on the **UniFi Cloud Gateway Ultra (UCG Ultra)**, which serves as the physical router (usually `192.168.1.1`).
 
 **DNS Resolution (`*.fluxibri.lan`):**
 DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on Kubernetes nodes. It is resolved centrally by UniFi.
@@ -96,9 +96,9 @@ DNS is **NOT** solved by individual `/etc/hosts` files or a local `dnsmasq` on K
 **Model Selection Rationale:**
 - **Eco:** 0.5B CPU-only — max viable for 16GB RAM nodes
 - **Performance:** 2B-VL vision-capable — needs GPU
-- **Heavy:** 7B Q4 — tool-calling optimized (Qwen2.5 > Qwen3 for llama.cpp)
+- **Heavy:** 7B Q4 — retained for the cluster route validated by the dated acceptance below
 
-> **Tool-calling research (2026-03-16):** Qwen3 has bugs with llama.cpp autoparser. Qwen2.5-7B-Q4 achieves 0.753 F1 benchmark vs Q2 ~50% success.
+> **Historical tool-calling observation (2026-03-16):** Qwen3-30B-A3B failed through the then-current llama.cpp Cognee `cognify`/tool route, while Qwen2.5-7B-Q4 performed better in that specific acceptance. This is not a blanket result for Qwen3, newer llama.cpp parsers, or the native workstation path.
 > **Critical fix (2026-03-16):** Model config key must match model-registry.yaml (`eco-qwen2.5-7b` not `eco-qwen2.5-7b-q4`)
 
 **Access (in-cluster):**

@@ -1,7 +1,7 @@
 ---
 title: "Adaptive Resource Quotas Concept"
 summary: "Conceptual overview of how Fluxibri manages heterogeneous resources through dynamic prioritization and quotas."
-updated: 2026-01-26
+updated: 2026-08-30
 ---
 
 # 🧠 Adaptive Resource Quotas Concept
@@ -60,7 +60,7 @@ To ensure that scheduling happens without bottlenecking at pull time, the cluste
 ## Implementation Flow (Canonical)
 
 1. **Global Configuration**: IPs and Registry settings in `deploy/k3s/config-global.yaml`.
-2. **IaC Deployment**: `make deploy-core` applies PriorityClasses and initial Quotas.
+2. **IaC Deployment**: `make -C deploy/k3s deploy-core` applies PriorityClasses and initial Quotas.
 3. **Hardware Affinity**: Kustomize patches map logic (`axera-models`) to physical IDs (`raspillm8850`) without hardcoding values in the base layer.
 
 ---

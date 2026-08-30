@@ -283,3 +283,6 @@ deploy/compose/models/*.gguf
 # Additional model formats to ensure coverage
 deploy/compose/models/*.bin
 deploy/compose/models/*.safetensors
+
+# Isolated agent worktrees (managed locally, never committed)
+.worktrees/

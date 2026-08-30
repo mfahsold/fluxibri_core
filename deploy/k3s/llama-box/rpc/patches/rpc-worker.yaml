@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
-  name: llama-box-worker
+  name: llama-box-worker-cpu
 spec:
   template:
     spec:

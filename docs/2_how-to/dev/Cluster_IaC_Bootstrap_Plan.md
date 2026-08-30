@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Cluster IaC Bootstrap Plan"
 summary: "Pragmatisches Dev-Setup heute, klarer Pfad zu SOTA-prod mit Secrets-Härtung"
-updated: 2026-02-04
+updated: 2026-08-30
 ---
 
 ## Ziel
@@ -19,7 +19,7 @@ Ein reproduzierbares, heterogenes (arm64/amd64/GPU) Cluster-Bootstrap-Verfahren,
 - **Secrets-Flow:**
   - **Dev:** unverschlüsselte Files unter `secrets/dev/` (gitignored), apply via `make secrets-apply-dev`.
   - **Prod-Pfad:** SOPS+age (Standard) unter `secrets/prod/` (tracked, verschlüsselt), apply via `make secrets-apply-prod`. SealedSecrets bleibt Fallback-Option.
-- **Validation:** `make validate` (dry-run) + `kubectl diff -k` optional, Smoke-Tests nach Deploy.
+- **Validation:** `make -C deploy/k3s validate` (dry-run) + `kubectl diff -k` optional, Smoke-Tests nach Deploy.
 
 ## Konkrete Gaps & Maßnahmen
 - **Registries:** Script/Make-Target, das `deploy/k3s/core/system/registries.yaml` auf alle Nodes pusht + k3s/k3s-agent neu startet.
@@ -29,7 +29,7 @@ Ein reproduzierbares, heterogenes (arm64/amd64/GPU) Cluster-Bootstrap-Verfahren,
 - **Namespaces/CRDs:** Sicherstellen, dass vor Core/Apps alle Namespaces und Traefik/Monitoring-CRDs angewendet werden.
 - **Storage:** StorageClasses/PVC-Templates aus config-global referenzieren (local-path, nfs-client, fast/ssd).
 - **Secrets:** Standardisieren auf `fluxibri-wildcard-tls` + Minimal-Secret-Katalog (registry, TLS, app creds). Dev: local apply, Prod: verschlüsselt.
-- **CI:** YAML-Validation (`make validate`) in CI; kein Decrypt in CI (nur Struktur-Checks).
+- **CI:** YAML-Validation (`make -C deploy/k3s validate`) in CI; kein Decrypt in CI (nur Struktur-Checks).
 
 ## Geplanter Makefile-Zuschnitt (Skizze)
 - `bootstrap-full`: `registries` → `labels` → `gpu-support` → `namespaces-crds` → `deploy-core` → `deploy-iac` → `deploy-apps` → optional `deploy-llama-box` → `secrets-apply-dev` (oder prod) → `status` → `smoke-llama-box`.

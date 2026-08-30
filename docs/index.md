@@ -1,71 +1,44 @@
 ---
 title: "Fluxibri Documentation Hub"
-summary: "Official documentation - DRY/KISS principles"
-updated: 2026-03-15
+summary: "Entry map for native workstation, local application, and K3s workflows"
+updated: 2026-08-30
 ---
 
 # Fluxibri Documentation Hub
 
-Welcome to **Fluxibri** - the distributed, energy-aware AI platform.
+Fluxibri is a local-first inference and application stack with one-machine and K3s operating profiles.
 
-## Quick Start
+## Choose a path
 
-| Goal | Guide |
-|------|-------|
-| **New Developer** | [Developer Quickstart](../DEVELOPER_QUICKSTART.md) (5 min) |
-| **Deploying Apps** | [Canonical Deployment Guide](2_how-to/deploy/CANONICAL_DEPLOYMENT.md) |
-| **Hardware Integration** | [Hardware Setup](2_how-to/deploy/hardware/README.md) |
-| **CLI Reference** | [CLI Reference](3_reference/Commands.md) |
-| **Hybrid Laptop** | [Hybrid Laptop Workflow](2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md) |
-| **AI Agents** | [AGENTS.md](../AGENTS.md) |
-| **Operations** | [Cluster State](../deploy/k3s/CLUSTER_STATE.md) |
+| Goal | Canonical guide |
+|---|---|
+| Native coding agent on one workstation | [Local Workstation Inference](3_reference/Local_Workstation_Inference.md) |
+| Local UI/application integration | [Compose application stack](../deploy/compose/README.md) |
+| Cluster operation | [Dynamic cluster state](../deploy/k3s/CLUSTER_STATE.md) |
+| Compare all supported profiles | [Supported Runtimes](3_reference/Supported_Runtimes.md) |
+| New developer onboarding | [Developer Quickstart](../DEVELOPER_QUICKSTART.md) |
+| AI-agent repository policy | [AGENTS.md](../AGENTS.md) |
 
-## Essential Commands
+The native Pi path is partially implemented: contracts, pins, operator foundations, and consolidation exist; the router/launcher, user service, host installation, runtime acceptance, and extensions are pending.
 
-```bash
-fluxibri deployment deploy <service>  # Build and deploy
-fluxibri cluster services  # List external URLs
-fluxibri cluster status    # Health summary
-fluxibri energy set eco    # Power saving
-```
-
-## Documentation Structure
+## Documentation structure
 
 | Section | Purpose |
-|---------|---------|
-| **[Tutorials](1_tutorials/)** | Learn by doing - step-by-step lessons |
-| **[How-To Guides](2_how-to/)** | Solve problems - task recipes |
-| **[Reference](3_reference/)** | Look it up - APIs, CLI, config |
-| **[Explanation](4_explanation/)** | Understand why - architecture, concepts |
-| **[Development](5_development/)** | Contributing - testing, code standards |
-| **[Business](6_business/)** | Strategy - PRD, use cases |
+|---|---|
+| [Tutorials](1_tutorials/) | learn through a guided scenario |
+| [How-to](2_how-to/) | complete an operational task |
+| [Reference](3_reference/) | inspect contracts, commands, and APIs |
+| [Explanation](4_explanation/) | understand architecture and trade-offs |
+| [Development](5_development/) | contribute and verify |
+| [Business](6_business/) | product scope and requirements |
 
-## Key Guides by Role
+## Core non-mutating checks
 
-### Developers
+```bash
+bash scripts/checks/check-local-pi-assets.sh docs
+docker compose -f deploy/compose/docker-compose.yml config --quiet
+make -C deploy/k3s validate
+make -C deploy/k3s diff
+```
 
-- [Developer Quickstart](../DEVELOPER_QUICKSTART.md)
-- [Build & Deploy](2_how-to/deploy/CANONICAL_DEPLOYMENT.md)
-- [Multi-Arch Build](3_reference/Cross_Platform_Build_Guide.md)
-
-### Operators
-
-- [Operations Master Index](2_how-to/ops/README.md)
-- [Cluster State](../deploy/k3s/CLUSTER_STATE.md)
-- [K3s Hardening Guide](3_reference/K3S_HARDENING_GUIDE.md)
-- [P0 Infrastructure Hardening](5_development/roadmap/P0_Infrastructure_Hardening.md)
-- [Project Definition of Done](5_development/Project_Definition_of_Done.md)
-
-### Services
-
-- [Service Quickstarts](2_how-to/deploy/SERVICE_QUICKSTARTS.md) (SearXNG, Open WebUI, ComfyUI)
-
-### AI Agents
-
-- [AGENTS.md](../AGENTS.md) - Complete architecture & workflows
-
-## Need Help?
-
-- Run `make help` for all available commands
-- Run `make cluster-doctor` for health diagnostics
-- Historical docs are available in [docs/7_archive/](7_archive/).
+The [documentation ownership map](5_development/Documentation_Sources.md) identifies the source of truth for every changing runtime fact. Historical material is in [the archive](7_archive/) and is not an active runbook.

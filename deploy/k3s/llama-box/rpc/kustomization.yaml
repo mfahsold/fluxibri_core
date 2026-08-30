@@ -3,7 +3,7 @@ kind: Kustomization
 
 resources:
   - ../server-distributed.yaml
-  - ../worker.yaml
+  - ../worker-cpu.yaml
   - ../services.yaml
 
 namespace: llama-box-system
@@ -12,7 +12,7 @@ patches:
   - path: patches/rpc-worker.yaml
     target:
       kind: DaemonSet
-      name: llama-box-worker
+      name: llama-box-worker-cpu
   - path: patches/rpc-coordinator.yaml
     target:
       kind: Deployment

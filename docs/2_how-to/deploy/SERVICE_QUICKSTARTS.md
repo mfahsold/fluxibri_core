@@ -1,7 +1,7 @@
 ---
 title: "Service Deployment Quickstarts"
 summary: "Concise setup pointers for core services with canonical deployment flow"
-updated: 2026-01-23
+updated: 2026-08-30
 ---
 
 
@@ -11,13 +11,16 @@ This guide is intentionally **short**. It points to the canonical deployment flo
 
 ## Canonical Deployment (all services)
 
-Use the unified deploy script:
+Use the Fluxibri CLI only to build and push an image:
 
 ```bash
-./scripts/deploy.sh <service>
+go run ./cmd/fluxibri deployment deploy <service> --build
 ```
 
-Full details: [docs/2_how-to/deploy/CANONICAL_DEPLOYMENT.md](CANONICAL_DEPLOYMENT.md)
+For a Cluster mutation, do not use the CLI default or `--apply` modes. Inspect
+the context, validate, review the diff, and use an approved scoped K3s Make
+target or declarative change contract. Full details:
+[Canonical Deployment](CANONICAL_DEPLOYMENT.md).
 
 ## Core Services (where to configure)
 

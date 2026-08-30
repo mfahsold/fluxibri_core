@@ -1,7 +1,7 @@
 ---
 title: "Cluster Deploy"
 summary: "Compatibility entrypoint for cluster deployment documentation"
-updated: 2026-03-09
+updated: 2026-08-30
 ---
 
 # Cluster deploy
@@ -16,10 +16,14 @@ Canonical deployment guidance lives here:
 
 Use this file as a stable reference target for cross-team issues and handover notes.
 
-For cluster operators, the first canonical command is now:
+For cluster operators, inspect the selected context, validate, and review the diff before the explicit mutating baseline reconcile:
 
 ```bash
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
 make -C deploy/k3s reconcile-config
+make -C deploy/k3s health
 ```
 
-This reconciles the baseline before larger deploy or bootstrap actions.
+`reconcile-config` is mutating and runs the baseline apply path. It follows the read-only checks above and precedes larger deploy or bootstrap actions.

@@ -1,7 +1,7 @@
 ---
 title: "User Roles & Personas"
 summary: "Die 3 grundlegenden Userarten in Fluxibri: Admins, Devs und fachliche Enduser."
-updated: 2026-03-07
+updated: 2026-08-30
 ---
 
 # User Roles & Personas
@@ -24,7 +24,7 @@ Wir unterscheiden in Fluxibri drei grundlegende Zielgruppen (Userarten). Diese U
 - **Tools/UI:**
   - GitHub Copilot / Cline / Cursor.
   - Development Environments (VS Code).
-  - Terminal Automation (`make deploy-core`, GitOps).
+  - Terminal automation (`make -C deploy/k3s deploy-core`, GitOps).
 - **Anleitungen:** `DEVELOPER_QUICKSTART.md`, `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`.
 - **Operativ:** Workflow über PRs, Commit-Regeln, lokale Deployments und Testing.
 

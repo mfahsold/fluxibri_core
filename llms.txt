@@ -1,0 +1,40 @@
+# Fluxibri Core: curated agent documentation map
+
+Use this file to choose the canonical source before loading broader documentation.
+
+## Project
+
+- Outcome and entry paths: README.md
+- Architecture and ownership boundaries: ARCHITECTURE.md
+- Agent policy: AGENTS.md
+- Security policy and vulnerability reporting: SECURITY.md
+- Developer workflow: DEVELOPER_QUICKSTART.md
+- Documentation ownership: docs/5_development/Documentation_Sources.md
+
+## Runtimes
+
+- Supported runtime families and profiles: docs/3_reference/Supported_Runtimes.md
+- Local workstation inference: docs/3_reference/Local_Workstation_Inference.md
+- Local Compose applications: deploy/compose/README.md
+- LLM inference routing map: docs/3_reference/LLM_Inference_Stack_Guide.md
+- LLM API selection: docs/2_how-to/dev/LLM_API_USAGE.md
+- Runtime-specific performance policy: docs/3_reference/LLM_Performance_Tuning.md
+
+## Cluster
+
+- Dynamic cluster state, nodes, IPs, endpoints, and workload status: deploy/k3s/CLUSTER_STATE.md
+- Stable cluster configuration: deploy/k3s/config-global.yaml
+- Cluster inference architecture: deploy/k3s/llama-box/MIGRATION.md
+- Cluster operations: deploy/k3s/Makefile
+
+## Native Pi implementation
+
+- Approved design: docs/superpowers/specs/2026-08-27-t14s-local-pi-design.md
+- Implementation plan and task status: docs/superpowers/plans/2026-08-28-t14s-local-pi-core.md
+- Pinned runtime assets: integrations/pi/runtime.lock.json and integrations/pi/README.md
+- Secret-free profiles: config/local/pi-agent-profiles.json
+- Operator: scripts/ops/local-pi.sh
+- Static contract: scripts/checks/check-local-pi-assets.sh
+- GDPR audit gate: scripts/ops/audit_gdpr.sh
+
+Current checkpoint: contracts, pins, operator foundation, and legacy consolidation are implemented. Router/launcher, systemd/runtime installation, host build/model, acceptance benchmarks, extensions, and safe activation remain pending.

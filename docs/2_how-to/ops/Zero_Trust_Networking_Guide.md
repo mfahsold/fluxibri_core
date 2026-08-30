@@ -9,7 +9,7 @@ This guide implements Zero Trust networking principles for Fluxibri using Kubern
 ### ✅ Existing Zero Trust Components
 
 1. **Network Policies**: Comprehensive zero-trust networking with explicit allow rules
-2. **Netbird Mesh**: Already deployed for internal node-to-node communication
+2. **Netbird Mesh**: Planned resilience work; manifests alone do not prove a deployed mesh. Confirm any future rollout through `deploy/k3s/CLUSTER_STATE.md`.
 3. **Pod Security Standards**: Restricted profiles applied cluster-wide
 4. **RBAC**: Proper role-based access control
 
@@ -104,19 +104,19 @@ data:
         protocol: "tcp"
         port: 6443  # Kubernetes API
         target: "kubernetes.default.svc.cluster.local"
-        
+
       - name: "fluxibri-monitoring"
         description: "Monitoring dashboard access"
         protocol: "tcp"
         port: 3000  # Grafana
         target: "grafana.monitoring.svc.cluster.local"
-        
+
       - name: "fluxibri-registry"
         description: "Container registry access"
         protocol: "tcp"
         port: 5000
         target: "registry.registry.svc.cluster.local"
-        
+
       - name: "fluxibri-llama-box"
         description: "LLM inference access"
         protocol: "tcp"
@@ -135,7 +135,7 @@ data:
           - "fluxibri-monitoring"
           - "fluxibri-registry"
           - "fluxibri-llama-box"
-          
+
       - name: "developers"
         description: "Development access"
         users:
@@ -143,7 +143,7 @@ data:
         services:
           - "fluxibri-monitoring"
           - "fluxibri-llama-box"
-          
+
       - name: "monitoring"
         description: "Monitoring-only access"
         users:
@@ -164,7 +164,7 @@ data:
 generate_network_policies() {
     local namespace="$1"
     local policy_type="$2"  # ingress|egress|both
-    
+
     # Generate policies based on service discovery
     kubectl get services -n "$namespace" -o json | \
     jq -r '.items[] | select(.spec.type == "ClusterIP") | .metadata.name' | \
@@ -468,7 +468,7 @@ spec:
         severity: warning
       annotations:
         summary: "Unauthorized access attempt detected"
-        
+
     - alert: NetworkPolicyViolation
       expr: increase(kube_networkpolicy_denied_connections_total[5m]) > 0
       for: 1m
@@ -476,7 +476,7 @@ spec:
         severity: critical
       annotations:
         summary: "Network policy violation detected"
-        
+
     - alert: ServiceMeshFailure
       expr: istio_request_total{response_code!~"2.."} > 0
       for: 2m

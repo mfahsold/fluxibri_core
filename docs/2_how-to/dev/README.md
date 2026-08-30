@@ -1,25 +1,43 @@
 ---
 title: "Developer Workflow Hub"
-summary: "Entry point for all development documentation - fast access to setup, patterns, workflows"
-updated: 2026-02-04
+summary: "Current entry points for native workstation, Compose, and K3s development"
+updated: 2026-08-30
 ---
 
 # Developer Workflow Hub
 
-> [!TIP]
-> **Single Source of Truth:** For the canonical build/deploy/setup workflow, always refer to [DEVELOPER_QUICKSTART.md](../../../DEVELOPER_QUICKSTART.md).
+Start with the runtime profile that owns the change. The [Developer
+Quickstart](../../../DEVELOPER_QUICKSTART.md) is the canonical onboarding and
+repository-development loop; this page is a short routing bridge.
 
-## 🎯 Developer Paths
+## Choose the current path
 
-| Task | Guide |
-| :--- | :--- |
-| **I'm starting fresh!** | [Developer Quickstart](../../../DEVELOPER_QUICKSTART.md) |
-| **I need the full setup guide** | [Developer Quickstart](../../../DEVELOPER_QUICKSTART.md) |
-| **Mode A (Worker) vs Mode B (Laptop)** | [Hybrid Laptop Workflow](HYBRID_LAPTOP_WORKFLOW.md) |
-| **MCP AI Server Setup** | [MCP Servers Guide](MCP_Servers.md) |
-| **Distributed Buildx (Cluster Pool)** | [Developer Quickstart](../../../DEVELOPER_QUICKSTART.md#distributed-buildx-cluster-build-pool) |
-| **Multi-Arch Builds** | Multi-Arch Build Guide |
-| **Git & Contribution Rules** | Git Workflow Guide |
+| Task | Current guide |
+|---|---|
+| Select the intended runtime profile | [Supported Runtimes](../../3_reference/Supported_Runtimes.md) |
+| Set up a checkout and follow the standard development loop | [Developer Quickstart](../../../DEVELOPER_QUICKSTART.md) |
+| Work on private Pi and loopback llama.cpp contracts | [Local Workstation Inference](../../3_reference/Local_Workstation_Inference.md) |
+| Develop the local application/UI surface | [Open WebUI Deployment](../deploy/Open_WebUI_Deployment.md) and the [Compose README](../../../deploy/compose/README.md) |
+| Build or package a Cluster service | [Advanced Build and Deployment Boundaries](Advanced_Build_Workflows.md) |
+| Deploy a Cluster service | [Canonical Deployment](../deploy/CANONICAL_DEPLOYMENT.md) |
+| Verify the user-facing MCP boundary | [MCP Integration Test Guide](../testing/MCP_Integration_Test_Guide.md) |
 
----
-*Legacy documentation has been archived to [docs/7_archive/](../7_archive/). If you miss a file, check there first.*
+## Keep the boundaries explicit
+
+- `native-workstation` is a host-native, loopback-only coding-agent path. Its
+  router, user service, host build, model materialization, and acceptance work
+  remain pending; design artifacts are not runtime success evidence.
+- `compose-apps` owns local application development. Its `ui` profile includes
+  Open WebUI and built-in document RAG. Local Cognee components are
+  backend-only, so do not add retired UI MCP or web-search configuration.
+- `cluster-k3s` owns shared services, fleet operations, and accepted end-user
+  integrations. Consult [Cluster State](../../../deploy/k3s/CLUSTER_STATE.md)
+  rather than copied topology, endpoints, or health claims.
+
+Cluster mutation begins only after the selected context, render validation,
+and diff review. Use `make -C deploy/k3s ...`; root-level deployment aliases
+are not supported contracts.
+
+Older specialized pages may be useful as historical context, but are not
+operational instructions unless they explicitly align with the current guides
+above.

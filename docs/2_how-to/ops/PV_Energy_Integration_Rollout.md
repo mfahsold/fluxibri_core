@@ -1,7 +1,7 @@
 ---
 title: "PV Energy Integration Rollout"
 summary: "Complete guide for integrating solar power + battery monitoring with K3s workload scheduling"
-updated: 2026-01-08
+updated: 2026-08-30
 ---
 
 # PV Energy Integration Rollout
@@ -28,9 +28,9 @@ updated: 2026-01-08
   - Network connectivity between monitoring system and K3s cluster
 
 - **Software:**
-  - K3s cluster running (all 7 nodes)
+  - K3s cluster running with the current topology from [`deploy/k3s/CLUSTER_STATE.md`](../../../deploy/k3s/CLUSTER_STATE.md)
   - Prometheus + Grafana deployed (see [Monitoring Quick Start](Metrics_Monitoring_Quick_Start.md))
-  - Kepler installed (see [Kepler Setup](#step-1-deploy-kepler))
+  - Kepler installed (see [Kepler Setup](#step-1-deploy-kepler-energy-monitoring))
 
 - **Access:**
   - SSH to control plane (<CONTROL_PLANE_IP>)
@@ -45,16 +45,10 @@ updated: 2026-01-08
 **Kepler** tracks per-pod energy consumption using eBPF.
 
 ```bash
-# Install Kepler operator
-kubectl apply -f https://raw.githubusercontent.com/sustainable-computing-io/kepler-operator/main/config/install.yaml
+# From the repository root, after kube-context, validation, and diff review
+make -C deploy/k3s deploy-kepler
 
-# Wait for operator ready
-kubectl wait --for=condition=available deployment/kepler-operator -n kepler --timeout=300s
-
-# Deploy Kepler DaemonSet
-kubectl apply -f deploy/k3s/monitoring/kepler-daemonset.yaml
-
-# Verify Kepler running on all 7 nodes
+# Verify Kepler coverage against the current eligible node set
 kubectl get pods -n kepler -l app=kepler
 ```
 
@@ -63,8 +57,10 @@ kubectl get pods -n kepler -l app=kepler
 NAME           READY   STATUS    RESTARTS   AGE
 kepler-abc12   1/1     Running   0          30s
 kepler-def34   1/1     Running   0          30s
-... (7 pods total)
+... (one Ready pod per currently eligible AMD64-capable host)
 ```
+
+Compare DaemonSet desired/ready counts with the eligible node inventory discovered from Kubernetes and [`CLUSTER_STATE.md`](../../../deploy/k3s/CLUSTER_STATE.md); do not copy a fixed pod count into an acceptance check.
 
 **Verify metrics:**
 ```bash

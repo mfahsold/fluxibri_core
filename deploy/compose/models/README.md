@@ -1,31 +1,23 @@
-# Models (Compose Local)
+# Models for the Compose compatibility profile
 
-Dieses Verzeichnis enthält die lokalen GGUF-Modelle für `deploy/compose/docker-compose.yml`.
+This directory is a bind-mount input for the temporary Compose llama-box. The
+manifest currently expects:
 
-## Standardmodell (empfohlen)
-
-- `qwen2.5-3b-instruct-q4_k_m.gguf`
-
-Download im aktuellen Ordner:
-
-```bash
-wget https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf
+```text
+qwen2.5-3b-instruct-q4_k_m.gguf
 ```
 
-## Fallback (kleiner, schneller, geringere Qualität)
+Qwen2.5-3B is a compatibility artifact for legacy application smokes. It is
+not the canonical local quality model, and this document does not make a
+freshness, digest, or runtime-verification claim for it.
 
-- `qwen2.5-0.5b-instruct-q8_0.gguf`
+The native workstation contract is
+[`integrations/pi/runtime.lock.json`](../../../integrations/pi/runtime.lock.json).
+It pins the selected model, repository revision, filename, size, SHA-256, and
+llama.cpp commit. Use `scripts/ops/local-pi.sh` for that runtime; Pi does not read
+this Compose model directory.
 
-```bash
-wget https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q8_0.gguf
-```
-
-## Für verschiedene Personas
-
-- **Einsteiger:** Beim Standardmodell bleiben und nur `docker compose up -d` nutzen.
-- **Developer:** Für bessere Extraktion/RAG das 3B-Modell verwenden.
-- **Operator:** Bei RAM-/Thermikdruck temporär auf 0.5B wechseln.
-
-## Wenn der Dateiname abweicht
-
-Modellpfad in `../docker-compose.yml` unter `llama-box -> command -> --model` anpassen.
+Do not make an ad-hoc filename change in `docker-compose.yml`. If an application
+smoke must use another compatibility model, update the manifest, documentation,
+and verification evidence together in a reviewed change. Do not commit GGUF
+artifacts to Git.

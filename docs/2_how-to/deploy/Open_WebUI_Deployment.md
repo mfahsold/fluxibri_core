@@ -1,485 +1,116 @@
 ---
-title: "Open WebUI Deployment Guide"
-summary: "Complete guide to deploying Open WebUI v0.8.10 with LiteLLM backend on K3s and Docker Compose"
-updated: 2026-03-12
+title: "Open WebUI Deployment"
+summary: "Deploy the Open WebUI interface through the explicit Compose UI profile or the K3s application stack"
+updated: 2026-08-30
 ---
 
-# Open WebUI Deployment Guide
+# Open WebUI Deployment
 
-This guide covers deploying **Open WebUI v0.8.10** as a production-ready chat interface for Fluxibri's distributed inference stack.
+Open WebUI is the end-user interface. It is not the native Pi coding-agent path and does not own llama.cpp model lifecycle on the workstation.
 
-## Overview
+## Capability boundary
 
-Open WebUI replaces the CLI-based `fluxibri ask` command with a modern, multi-user web interface that supports:
+The `ui` profile provides Open WebUI and built-in document RAG through its health-gated `embedding-server` dependency. The local `cognee` profile retains backend services only; it does not register web search or persistent Cognee memory in Open WebUI. Those end-user capabilities are accepted only through configured Cluster services.
 
-- **Model Discovery**: Auto-discovers all available inference tiers (eco/perf/heavy)
-- **Streaming Chat**: Real-time response streaming via OpenAI-compatible API
-- **RAG Integration**: Retrieval-augmented generation with SearXNG web search
-- **Persistent Storage**: SQLite (default) or PostgreSQL for conversation history
-- **Model Switching**: Switch between inference tiers in conversation UI
-- **Secure Auth**: Built-in user authentication
+| Surface | `ui` profile | Configured Cluster services |
+|---|---|---|
+| Chat and model discovery | yes | yes |
+| Conversation persistence | yes | yes |
+| File upload and built-in document RAG | yes, through `embedding-server` | yes |
+| GraphRAG ingestion | no | yes, after service acceptance |
+| Web search and persistent memory tools | no | yes, when configured, healthy, and accepted |
 
-## Architecture
+Never infer an optional integration's availability from the Open WebUI container being healthy.
 
-```
-┌─────────────────────────────────────────────┐
-│         Web Browser / Client                 │
-└────────────────┬────────────────────────────┘
-                 │ HTTPS
-                 ▼
-        ┌────────────────────┐
-        │  Open WebUI        │
-        │  (Svelte/FastAPI)  │
-        │  v0.8.10           │
-        └────────┬───────────┘
-                 │ HTTP (internal)
-                 ▼
-     ┌───────────────────────────┐
-     │  LiteLLM Router           │
-     │  (OpenAI-compatible API)  │
-     └─────────┬─────────────────┘
-               │
-      ┌────────┴────────┬────────────┐
-      ▼                 ▼            ▼
-  [Eco Tier]    [Perf Tier]   [Distributed Tier]
-  0.5B CPU      2B VL GPU      32B RPC
-```
+## Docker Compose
 
-## Kubernetes (K3s) Deployment
-
-### Prerequisites
-
-1. **K3s cluster running**: Verify with `kubectl cluster-info`
-2. **LiteLLM deployed**: `kubectl get deployment -n llama-box-system litellm`
-3. **Storage provisioner**: Local-path provisioner for PVCs (built-in with K3s)
-4. **Ingress controller**: Traefik (built-in with K3s)
-
-### Deploy to K3s
+Validate and start the lean inference core, then opt into UI:
 
 ```bash
-# Apply the complete Open WebUI stack
-kubectl apply -k deploy/k3s/apps/open-webui/
-
-# Verify deployment
-kubectl get pods -l app=open-webui
-kubectl get pvc open-webui-data
-kubectl get ingress open-webui
-```
-
-### Verify Deployment
-
-```bash
-# Check pod status (should show 2 replicas)
-kubectl get pods -l app=open-webui -w
-
-# View logs
-kubectl logs -f -l app=open-webui
-
-# Test health endpoint
-kubectl port-forward svc/open-webui 8080:8080
-curl http://localhost:8080/health
-
-# Test model discovery
-curl http://localhost:8080/v1/models
-```
-
-### Access Open WebUI
-
-| Method | URL | Notes |
-|--------|-----|-------|
-| **Ingress** | https://chat.fluxibri.lan | Requires DNS resolution |
-| **Port-forward** | http://localhost:8080 | Temporary, for testing |
-| **NodePort** | http://<node-ip>:30888 | For external access |
-
-#### Troubleshooting Access
-
-If `chat.fluxibri.lan` doesn't resolve:
-
-```bash
-# Option 1: Update /etc/hosts
-echo "<CONTROL_PLANE_IP> chat.fluxibri.lan" | sudo tee -a /etc/hosts
-
-# Option 2: Use port-forward
-kubectl port-forward -n default svc/open-webui 3000:8080
-# Then visit http://localhost:3000
-```
-
-## Docker Compose Deployment
-
-### Prerequisites
-
-1. **Docker & Docker Compose**: Installed and running
-2. **LiteLLM service**: Running on port 4000
-3. **Minimum resources**: 2 CPU, 4GB RAM available
-
-### Deploy Locally
-
-```bash
-# From repository root
-cd deploy/compose/
+cd deploy/compose
+docker compose config --quiet
+docker compose up -d litellm llama-box
 docker compose --profile ui up -d open-webui
-
-# Or deploy full stack (includes LiteLLM)
-docker compose up -d litellm llama-box  # Minimal local core
-
-# Verify
-docker compose ps open-webui
+docker compose ps
 ```
 
-### Access Local Instance
-
-```
-http://localhost:3000
-```
-
-### View Logs
+The local `cognee` profile starts backend components for operator work, but does not make its tools available in Open WebUI:
 
 ```bash
-docker compose logs -f open-webui
-docker compose logs -f litellm
+docker compose --profile ui --profile cognee up -d
+docker compose --profile ui --profile cognee ps
 ```
 
-### Persistence
+Environment, ports, images, and health checks are owned by [deploy/compose/README.md](../../../deploy/compose/README.md) and `docker-compose.yml`; do not copy them into a second configuration recipe.
 
-Conversation data stored in Docker volume `open-webui-data`:
+To stop only the UI while retaining the core:
 
 ```bash
-# Inspect volume
-docker volume inspect open-webui-data
-
-# Backup
-docker run --rm -v open-webui-data:/data -v $(pwd):/backup \
-  alpine tar czf /backup/open-webui-backup.tar.gz /data
-
-# Restore
-docker run --rm -v open-webui-data:/data -v $(pwd):/backup \
-  alpine tar xzf /backup/open-webui-backup.tar.gz -C /
+docker compose stop open-webui
 ```
 
-## Configuration
+Use `docker compose down` only when you intend to stop the whole local application stack. Do not add `--volumes` to routine shutdown or rollback.
 
-### Environment Variables
+## K3s
 
-**Kubernetes** (ConfigMap: `open-webui-config`):
-
-```yaml
-OPENAI_API_BASE_URL: http://litellm.llama-box-system.svc.cluster.local:4000/v1
-OPENAI_API_KEY: sk-no-key-required
-WEBUI_AUTH: "true"
-ENABLE_RAG_WEB_SEARCH: "true"
-RAG_WEB_SEARCH_ENGINE: searxng
-```
-
-**Docker Compose** (`.env`):
+Read [CLUSTER_STATE.md](../../../deploy/k3s/CLUSTER_STATE.md) and inspect the current context before mutation. Validate the desired cluster state:
 
 ```bash
-OPENAI_API_BASE_URL=http://litellm:4000/v1
-WEBUI_AUTH=true
-ENABLE_RAG_WEB_SEARCH=true
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
+make -C deploy/k3s reconcile-config
+kubectl apply -k deploy/k3s/apps/open-webui
+make -C deploy/k3s health
 ```
 
-### Model Discovery
-
-Open WebUI automatically discovers available models from LiteLLM:
+`reconcile-config` is the mutating baseline apply step. The following `kubectl apply -k` is the actual targeted Open WebUI mutation; the K3s Makefile has no dedicated `deploy-openwebui` target. The canonical manifests are under `deploy/k3s/apps/open-webui/`. After apply, discover workload and Service state dynamically:
 
 ```bash
-# Models exposed by LiteLLM
-curl http://litellm:4000/v1/models | jq .
-
-# Expected response
-{
-  "object": "list",
-  "data": [
-    {"id": "eco", "object": "model", ...},
-    {"id": "perf", "object": "model", ...},
-    {"id": "heavy", "object": "model", ...}
-  ]
-}
+kubectl get deployment,service,pod -l app=open-webui
+kubectl logs -l app=open-webui --tail=100
 ```
 
-Each model routes to the corresponding tier:
-- **eco**: 0.5B local optimized (Qwen-0.5B)
-- **perf**: 2B with vision (Qwen-2B-VL)
-- **heavy**: 32B distributed reasoning (Qwen-32B)
-
-> **Live cluster note (2026-03-12):** the `perf` tier currently depends on a warm replica policy for reliable first-token latency. The legacy KEDA Prometheus triggers still point at metrics that are absent in the LiteLLM-first path.
-
-### Shadow UX Assets
-
-Fluxibri uses update-safe static mounts for global UI elements:
-
-- **K3s:** `deploy/k3s/apps/open-webui/open-webui-custom.js` and `open-webui-custom.css`
-- **Compose:** `deploy/compose/assets/ux/open-webui-custom.js` and `open-webui-custom.css`
-
-These assets are intentionally limited to global UI surfaces such as status cards, ingest feedback, and links. Chat-internal behavior should stay in native Open WebUI tools/functions.
-
-### Persistent Storage
-
-#### Kubernetes
-
-- **Storage Class**: `local-path` (built-in)
-- **Volume Size**: 10Gi
-- **Mount Point**: `/app/backend/data`
-- **Database**: SQLite (default)
-
-Upgrade to PostgreSQL for production HA:
-
-```yaml
-# Add to deployment.env
-DATABASE_URL: postgresql://user:pass@postgres:5432/openwebui
-```
-
-#### Docker Compose
-
-- **Volume**: `open-webui-data` (Docker managed)
-- **Database**: SQLite in volume
-- **Backup**: Use `docker volume inspect` or tar-based backup
-
-## Security Configuration
-
-## Operational Notes
-
-- **Read-only asset warnings:** startup log lines such as `Read-only file system: /app/backend/open_webui/static/loader.js` are expected when shadow assets are mounted over Open WebUI's static files.
-- **Connectivity cue:** the built-in Fluxibri status dock surfaces model discovery, MCP tool reachability, and ingest activity directly in the UI, without modifying the inner chat DOM.
-
-### Authentication
-
-Open WebUI includes built-in authentication:
+Use a temporary port-forward for diagnosis rather than documenting a fixed node address:
 
 ```bash
-# Enable auth (default)
-WEBUI_AUTH=true
-
-# First user becomes admin (no registration needed)
-# Visit /auth/signup on first access
+kubectl port-forward service/open-webui 8080:8080
 ```
 
-**Kubernetes Secret** (optional hardened mode):
+## Configuration and secrets
 
-```bash
-kubectl create secret generic open-webui-secret \
-  --from-literal=secret-key=$(openssl rand -base64 32)
+- Compose configuration comes from its declared environment contract and profiles.
+- K3s configuration comes from ConfigMaps/Secrets and the canonical cluster configuration.
+- API keys, OAuth credentials, database URLs, and admin bootstrap credentials never belong in this guide or `.env.example` defaults.
+- Discover model IDs from the configured LiteLLM API; do not hardcode fleet inventory.
+- Keep shadow UI assets read-only and chat-internal behavior in native Open WebUI tools/functions.
 
-# Reference in deployment
-env:
-  - name: WEBUI_SECRET_KEY
-    valueFrom:
-      secretKeyRef:
-        name: open-webui-secret
-        key: secret-key
-```
+## Verification
 
-### Network Policy
+Verify each enabled layer independently:
 
-**Kubernetes** (included):
+1. Open WebUI health and login surface.
+2. Model discovery through the selected Compose or Cluster LiteLLM path.
+3. A streaming chat completion.
+4. With `ui`: upload a test document and verify built-in document retrieval through `embedding-server`.
+5. Only on the accepted Cluster path: web search, GraphRAG ingestion, persistent recall, and user isolation.
+6. Logs for new actionable errors.
 
-```yaml
-# Allow ingress from Traefik
-# Allow egress to LiteLLM (port 4000)
-# Allow DNS (port 53)
-# Allow external HTTPS/HTTP
-```
+## Backup and rollback
 
-Verify with:
+Before a Compose upgrade, inventory the declared volumes with `docker compose config --volumes`, stop Open WebUI, and create a verified snapshot of `open-webui-data` and `uploads-data` with the site's approved volume-backup tool. Start the UI only after the backup is readable; if no restore-tested backup path exists, stop the upgrade.
 
-```bash
-kubectl get networkpolicy open-webui-allow
-```
+For K3s, use the [Backup and Recovery runbook](../ops/Robustness_Robustness_Runbook.md#backup-and-recovery) to verify the backup object and perform a named restore. Use `kubectl rollout history deployment/open-webui` and `kubectl rollout undo deployment/open-webui` for manifest/image rollback; that does not restore PVC data. Never delete a volume/PVC as a routine repair. After rollback or restore, verify login, model discovery, document retrieval, and only then optional Cognee integrations.
 
-### RBAC
+## Troubleshooting
 
-**Kubernetes** (included):
+| Symptom | Check |
+|---|---|
+| UI unavailable | container/pod, Service, and UI logs |
+| No models | selected LiteLLM health, credentials, `/v1/models` |
+| Chat works but built-in document retrieval fails | `embedding-server`, `ENABLE_RAG`, and the direct RAG endpoint |
+| Built-in RAG works but no search/persistent memory | expected in local Compose; use only the accepted Cluster integration for those tools |
+| Missing history | declared volume/PVC and database permissions |
+| Cluster-only failure | current `CLUSTER_STATE.md`, kube-context, K3s diff |
 
-```bash
-# ServiceAccount created
-kubectl get serviceaccount open-webui
-
-# Role allows reading ConfigMaps
-kubectl get role open-webui
-```
-
-## Monitoring & Troubleshooting
-
-### Health Checks
-
-```bash
-# Kubernetes
-kubectl exec <pod-name> -c open-webui -- curl http://localhost:8080/health
-
-# Docker Compose
-docker-compose exec open-webui curl http://localhost:8080/health
-
-# Expected: 200 OK
-```
-
-### Resource Usage
-
-```bash
-# Kubernetes
-kubectl top pod -l app=open-webui
-
-# Docker Compose
-docker stats open-webui
-```
-
-### Common Issues
-
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| Pods stuck in ImagePullBackOff | Image pull failed | Check image registry: `docker pull ghcr.io/open-webui/open-webui:v0.8.8` |
-| 502 Bad Gateway | LiteLLM unreachable | Verify LiteLLM health: `curl http://litellm:4000/health` |
-| Models not appearing | Model discovery failed | Check LiteLLM `/v1/models` endpoint |
-| No persistence | PVC bind failed | Check storage provisioner: `kubectl get storageclass` |
-| Slow responses | Resource limits exceeded | Increase `resources.limits` in deployment |
-
-## Scaling
-
-### Kubernetes
-
-```bash
-# Scale replicas
-kubectl scale deployment open-webui --replicas=3
-
-# Auto-scaling (with KEDA)
-kubectl apply -f deploy/k3s/apps/open-webui/patches/hpa.yaml
-```
-
-### Docker Compose
-
-```bash
-# Set replicas in docker-compose.override.yml
-services:
-  open-webui:
-    deploy:
-      replicas: 2
-```
-
-## Updates
-
-### Kubernetes
-
-```bash
-# Update image version
-kubectl set image deployment/open-webui \
-  open-webui=ghcr.io/open-webui/open-webui:v0.9.0
-
-# Verify rollout
-kubectl rollout status deployment/open-webui
-```
-
-### Docker Compose
-
-```bash
-# Update image in docker-compose.yml
-docker compose pull open-webui
-docker compose --profile ui up -d open-webui
-```
-
-## Backup & Recovery
-
-### Kubernetes
-
-```bash
-# Backup conversation database
-kubectl exec <pod-name> -c open-webui -- \
-  tar czf - /app/backend/data | gzip > backup.tar.gz
-
-# Restore
-kubectl cp backup.tar.gz <pod-name>:/tmp/
-kubectl exec <pod-name> -c open-webui -- \
-  tar xzf /tmp/backup.tar.gz -C /
-```
-
-### Docker Compose
-
-```bash
-# Backup volume
-docker run --rm -v open-webui-data:/data \
-  -v $(pwd):/backup alpine \
-  tar czf /backup/openwebui-backup.tar.gz /data
-
-# List backed up content
-tar tzf openwebui-backup.tar.gz | head -20
-
-# Restore (destroys current data)
-docker volume rm open-webui-data
-docker run --rm -v open-webui-data:/data \
-  -v $(pwd):/backup alpine \
-  tar xzf /backup/openwebui-backup.tar.gz -C /
-```
-
-## Migration from `fluxibri ask`
-
-### Before (CLI-based)
-
-```bash
-fluxibri ask "What is the cluster status?"
-```
-
-### After (Web Interface)
-
-1. **Access**: Navigate to https://chat.fluxibri.lan (or local http://localhost:3000)
-2. **Select Model**: Choose from dropdown (eco/perf/heavy)
-3. **Type Message**: Enter your question in the chat box
-4. **Get Response**: Streaming responses with model selection per-message
-
-### Benefits
-
-| Feature | `fluxibri ask` | Open WebUI |
-|---------|---|---|
-| Multi-user access | ❌ | ✅ Yes |
-| Conversation history | ❌ | ✅ Yes (persistent) |
-| Model switching mid-conversation | ❌ | ✅ Yes |
-| Web-based (no CLI required) | ❌ | ✅ Yes |
-| RAG/web search | ❌ | ✅ Yes (with SearXNG) |
-| Real-time streaming | ✅ | ✅ Yes |
-| Shared workspace | ❌ | ✅ Yes (multi-user) |
-
-## Advanced Configuration
-
-### Custom Model Capabilities
-
-Edit LiteLLM config to expose custom models:
-
-```bash
-kubectl edit configmap litellm-routes-config -n llama-box-system
-```
-
-Models appear in Open WebUI automatically after LiteLLM restart.
-
-### RAG with Custom Documents
-
-1. Upload documents via Open WebUI File Manager
-2. Documents automatically indexed into vector DB
-3. Enable web search for current web data
-4. Query returns augmented responses with sources
-
-### OAuth Integration (Optional)
-
-For team deployments, configure OAuth:
-
-```yaml
-env:
-  - name: OAUTH_PROVIDERS
-    value: "google,github,keycloak"
-  - name: ENABLE_OAUTH
-    value: "true"
-```
-
-See [Open WebUI docs](https://docs.openwebui.com/) for provider-specific setup.
-
-## References
-
-- [Open WebUI GitHub](https://github.com/open-webui/open-webui)
-- [Open WebUI Documentation](https://docs.openwebui.com/)
-- [LiteLLM Model Router](https://docs.litellm.ai/)
-- [Kubernetes Deployment Best Practices](https://kubernetes.io/docs/concepts/configuration/overview/)
-
-## Support
-
-For issues or questions:
-
-1. Check [Open WebUI GitHub Issues](https://github.com/open-webui/open-webui/issues)
-2. Review [LiteLLM documentation](https://docs.litellm.ai/)
-3. Check cluster logs: `kubectl logs -l app=open-webui`
-4. See [Troubleshooting](#troubleshooting) section above
+See [Supported Runtimes](../../3_reference/Supported_Runtimes.md) for profile selection.

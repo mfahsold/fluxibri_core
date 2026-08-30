@@ -1,30 +1,28 @@
 ---
 title: "Fluxibri Product Requirements Document"
 summary: Requirements and scope for Fluxibri's sovereign, distributed, energy-aware AI infrastructure.
-updated: 2026-03-13
+updated: 2026-08-30
 ---
 
 ## 1. Executive Summary
 
-### Status Update (2026-03-13)
+### Scope and evidence ownership
 
-- Open WebUI + Cognee stack is operational in K3s production mode (`open-webui`, `cognee-mcp`, `cognee-mcp-user-proxy`, `docling`, `embedding-server`, `ingest-status-api`, `ingest-watcher`).
-- Dual-path memory/tool routing is active and stabilized: stdio MCP pods for agent throughput plus SSE injection via LiteLLM for persistent memory.
-- Core enduser baseline is confirmed: upload -> parse -> ingest -> recall -> cross-document Q&A.
-- Recent blockers affecting Open WebUI/Cognee reliability (Ollama loop, connectivity, mcp-git quota, mcp-sqlite PVC) were resolved in the March hardening cycle.
-- Remaining gap items for Retrieval Phase 2 are unchanged: contextual retrieval, native hybrid reranking, and Postgres backend migration.
+This PRD records product requirements and durable delivery checkpoints; it is not a live cluster dashboard. Current K3s topology, endpoints, model inventory, and workload health are owned by [`deploy/k3s/CLUSTER_STATE.md`](../../deploy/k3s/CLUSTER_STATE.md). Dated observations below are explicitly historical evidence.
+
+The native `native-workstation` path has approved contracts, pinned assets, an operator foundation, and legacy-runtime consolidation. Router/launcher, systemd/runtime installation, host build/model materialization, acceptance benchmarks, extensions, and safe activation remain pending.
 
 **Product:** Fluxibri - A sovereign, distributed, energy-aware AI infrastructure platform for organizations that demand data control, sustainability, and independence from US cloud providers.
 
-**Vision:** Enable "Hummingbird Flocks" – decentralized, energy-efficient clusters of heterogeneous hardware (Servers, Laptops, Edge Devices) that collaborate to provide production-grade AI services (RAG, Inference, Agents) completely offline or via secure mesh networking.
+**Vision:** Enable "Hummingbird Flocks" – decentralized, energy-efficient clusters of heterogeneous hardware (Servers, Laptops, Edge Devices) that collaborate to provide production-grade AI services (RAG, Inference, Agents) offline by default or through an operator-approved network boundary. A self-hosted mesh is a planned capability, not a current platform dependency.
 
 **Core Value Proposition:**
 
-1. **Sovereignty:** 100% self-hosted runtime by default; mesh networking via Netbird; Open WebUI as primary UX, n8n for automation, ComfyUI for multimodal.
+1. **Sovereignty:** 100% self-hosted runtime by default; Open WebUI as primary UX, n8n for automation, and ComfyUI for multimodal. Netbird-based mesh networking remains a planned requirement.
 2. **Sustainability:** Energy-aware scheduling that prefers renewable power and adapts to node join/leave.
-3. **Simplicity:** "Git clone to inference" in <15 minutes for local mode, cluster deployment via unified CLI.
+3. **Simplicity:** A clear profile-specific path from clone to verification. The time target excludes first-time large-model download, native compilation, and hardware acceptance benchmarks.
 4. **Efficiency:** Shared, cluster-wide model cache; Anti-Addition-Bias design principle (minimal defaults, explicit opt-in for heavy services).
-5. **Flexibility:** Dual-runtime support - K3s cluster (primary) for production, Docker Compose (lean baseline) for development.
+5. **Flexibility:** Two runtime families: Local (`native-workstation` and `compose-apps`) and Cluster (`cluster-k3s`).
 
 **Platform Policy Clarification:**
 
@@ -43,23 +41,34 @@ updated: 2026-03-13
 
 ## 3. Core Architecture
 
-The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architecture:
+The following five pillars are product architecture targets, not a live service
+inventory. A checked delivery item records a bounded implementation or dated
+acceptance milestone; it does not make a capability available in every runtime
+profile. For current Cluster facts use `CLUSTER_STATE.md`; for the local UI
+boundary use the runtime references.
+
+The Fluxibri stack is designed around five pillars:
 
 1.  **Compute & Inference (llama-box + LiteLLM):**
     *   **Distributed Inference:** `llama.cpp` (RPC) engine pooling consumer devices (AMD64/ARM64) into a unified cluster.
-    *   **Unified Gateway:** **LiteLLM** handles request routing, MCP tool injection (SSE) for "Eternal Memory", and Anthropic-compatible API.
+    *   **Unified Gateway:** **LiteLLM** is the intended request-routing and
+        compatibility layer. Any MCP tool path requires its own accepted
+        Cluster integration; it is not inferred from this product target.
     *   **Tiered Resources:** Distinct service tiers (`eco` 0.5B, `perf` 2B-VL vision, `distributed` 32B+) optimized for energy vs. capability.
-    *   **Dual-Runtime:** K3s cluster (primary, full features) + Docker Compose (lean baseline, development only).
+    *   **Runtime Profiles:** native Pi + loopback llama.cpp for the workstation; Compose for local applications; K3s for shared fleet services.
 
 2.  **Agency & Context (MCP Ecosystem):**
-    *   **Model Context Protocol (MCP):** Full implementation of Anthropic's open standard.
-    *   **Dual-Path Integration:**
-        *   **Direct (stdio):** Agents (Claude Code, VS Code) connect directly to tool pods (`mcp-filesystem`, `mcp-git`, `mcp-searxng`) via `kubectl exec` for high-throughput Interactive sessions.
-        *   **Server-Side (SSE):** LiteLLM injects "Memory" and "Search" tools into *every* model call via persistent connections to MCP servers, enabling cross-session state ("Eternal Memory").
-    *   **Privacy-First Search:** `mcp-searxng` provides locally-hosted, anonymized web research.
+    *   **Model Context Protocol (MCP):** An integration standard under
+        evaluation. There is no general local Compose user-facing MCP contract.
+    *   **Potential integration paths:** direct agent-to-Cluster tools and
+        server-side services may be designed and accepted independently. Tool
+        injection, persistent memory, and cross-session state are not baseline
+        guarantees.
+    *   **Privacy-first search:** a future Cluster-owned capability requiring
+        explicit security, ownership, and end-to-end acceptance evidence.
 
 3.  **Networking & Security (Zero Trust Mesh):**
-    *   **Netbird Mesh:** Self-hosted WireGuard mesh with OIDC integration. Provides flat, encrypted per-node connectivity across LAN, Wi-Fi, and Cloud.
+    *   **Planned Netbird Mesh:** A future self-hosted WireGuard mesh with OIDC integration should provide encrypted per-node connectivity across approved networks.
     *   **Kubernetes-Native:** K3s clustering with localized Ingress (Traefik) and internal Service discovery.
 
 4.  **Energy & Scheduling (Kepler + Energy Steering):**
@@ -68,9 +77,14 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
     *   **Carbon Awareness:** Workload placement bias towards low-carbon windows.
 
 5.  **Document Intelligence, Memory & Storage (Docling + Cognee):**
-    *   **Docling:** Extracts structure and text from uploaded documents so endusers can ask questions against PDFs and office files instead of raw blobs.
-    *   **Cognee:** Battle-proven OSS GraphRAG engine (13k+ GitHub stars, peer-reviewed arXiv:2505.24478) combining vector search + knowledge graphs. Provides enterprise multi-user mode (dataset-level isolation, granular permissions) integrated into Open WebUI via MCP SSE protocol.
-    *   **Enduser Surface:** The rounded Phase-1 feature set is upload -> parse -> ingest -> recall -> cross-document Q&A -> source-backed answers. Graph exploration is a useful extension, but not the mandatory product baseline.
+    *   **Document RAG:** Local Compose supports built-in document RAG through
+        its health-gated embedding dependency.
+    *   **Cognee / GraphRAG:** Candidate Cluster-owned technology subject to a
+        fresh lifecycle, isolation, and end-to-end acceptance review. It does
+        not expose local user-facing tools by default.
+    *   **Enduser Surface:** Upload, parse, ingest, recall, and
+        cross-document Q&A are product targets. Graph exploration is optional;
+        advanced capabilities are not a mandatory local baseline.
     *   **Model Cache:** RWX shared `/models` artifact store (NFS) for "download once, run everywhere" efficiency.
 
 
@@ -83,7 +97,9 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 **Requirements:**
 
 - [x] **llama-box Cluster:** Distributed inference engine pooling all available VRAM/RAM across the cluster.
-- [x] **Claude CLI Local Integration:** Native `claude-local` alias using ANTHROPIC_BASE_URL for seamless local/cloud switching.
+- [x] **Claude CLI Cluster Integration:** `claude-local` routes through Cluster LiteLLM using the Anthropic-compatible API contract; it is not the native Pi path.
+- [x] **Native Workstation Contracts:** Pinned Pi/llama.cpp/model assets, stable 16K profile, operator provenance, and rollback inventory are defined and tested statically.
+- [ ] **Native Workstation Runtime:** Router/launcher, user service, host build/model materialization, runtime acceptance, extensions, and `pi-safe` activation are not yet complete.
 - [x] **Shared Model Cache:** Cluster-wide shared storage for heavy model artifacts (e.g. GGUF) so models are fetched once and reused.
 - [ ] **Dynamic Partitioning:** llama-box automatically splits large models (70B+) across multiple small nodes (e.g., 3x Mac Minis) without manual sharding.
 - [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1) running on the distributed cluster.
@@ -104,7 +120,7 @@ The Fluxibri stack is built on five pillars, updated for the 2026 SOTA architect
 - [ ] **Interactive Graph UI:** Optional graph exploration for advanced users; not a release blocker for the core enduser experience.
 - [ ] **Contextual Retrieval:** Ingestion pipeline that prepends document context to chunks (Anthropic method) before cognifying.
 - [ ] **Hybrid Search:** Cognee's native hybrid search (GraphRAG + Vector) with configurable reranking.
-- [ ] **Postgres Backend:** Migration from SQLite to Postgres for production-grade performance (Phase 2 Q2 2026).
+- [ ] **Postgres Backend:** Migration from SQLite to Postgres with a tested rollback path in a future retrieval phase.
 
 ### 4.2.1 Persona-complete feature boundary
 
@@ -121,19 +137,19 @@ Explicit stop for the current phase:
 - no extra workflow builder around Docling/Cognee
 - no additional feature families until upload -> answer -> recall is stable and documented
 
-### 4.2.2 PRD Alignment Snapshot (2026-03-13)
+### 4.2.2 Historical PRD alignment evidence (2026-03-13)
 
-Current implementation status for Open WebUI + Cognee relative to this PRD:
+The following table records what was observed on 2026-03-13. It is retained as historical delivery evidence and must not be used as current workload status; use `deploy/k3s/CLUSTER_STATE.md` and runtime checks for that.
 
 | Area | PRD Target | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Product Surface | Open WebUI as primary enduser UX | ✅ Achieved | Open WebUI is live as the canonical UI in K3s. |
-| Memory Engine | Cognee GraphRAG integrated via MCP SSE | ✅ Achieved | Cognee MCP + user proxy are operational in default namespace. |
-| Ingestion | Upload -> Docling parse -> ingest -> visible status -> QA | ✅ Achieved | Ingest watcher + status API provide the canonical pipeline and visibility. |
-| Multi-user isolation | Dataset-level access control | ✅ Achieved | `ENABLE_BACKEND_ACCESS_CONTROL` path is active in production stack. |
-| Advanced graph UX | Optional interactive graph exploration | 🟡 Partial | Visualizer exists; still optional and not baseline-critical. |
-| Retrieval quality uplift | Contextual retrieval + hybrid rerank | ⏳ Planned | Explicitly tracked as open Phase-2 retrieval enhancements. |
-| Data backend hardening | Postgres migration | ⏳ Planned | Still planned for Phase 2 (Q2 2026 target). |
+| Product Surface | Open WebUI as primary enduser UX | Recorded achieved | Open WebUI was observed as the canonical K3s UI. |
+| Memory Engine | Cognee GraphRAG integrated via MCP SSE | Recorded achieved | Cognee MCP and the user proxy were observed in the default namespace. |
+| Ingestion | Upload -> Docling parse -> ingest -> visible status -> QA | Recorded achieved | The watcher and status API were observed providing the intended pipeline. |
+| Multi-user isolation | Dataset-level access control | Recorded achieved | The access-control path was exercised in the dated acceptance. |
+| Advanced graph UX | Optional interactive graph exploration | Recorded partial | The visualizer existed but was not baseline-critical. |
+| Retrieval quality uplift | Contextual retrieval + hybrid rerank | Planned | Remained an open retrieval enhancement. |
+| Data backend hardening | Postgres migration | Planned | Remained an open backend-hardening requirement. |
 
 Priority order for closing remaining retrieval gaps:
 
@@ -178,22 +194,23 @@ Priority order for closing remaining retrieval gaps:
 ### Phase 1: Foundation (Completed - Mar 2026)
 *Goal: Stable, Sovereign, Distributed.*
 
-- [x] **K3s Cluster:** Heterogeneous cluster baseline established (AMD64 + ARM64); active footprint currently 7 nodes after planned node retirement.
+- [x] **K3s Cluster:** Heterogeneous AMD64 + ARM64 baseline established; current topology is owned by `deploy/k3s/CLUSTER_STATE.md`.
 - [x] **Distributed Inference:** `llama.cpp` RPC replacing KubeAI/EXO.
 - [x] **MCP Ecosystem:** Full implementation of Filesystem, Search, Git, and Memory servers (dual-path: stdio + SSE).
 - [x] **Unified CLI:** `fluxibri` Go binary for cluster management.
-- [x] **Dual-Runtime Support:** Docker Compose lean baseline for local development alongside K3s production mode.
+- [x] **Runtime Family Contract:** Local and Cluster families have canonical ownership; Compose remains the lean local application baseline.
+- [ ] **Native Local Completion:** The `native-workstation` runtime remains an in-progress Phase-2 deliverable.
 - [x] **Anti-Addition-Bias:** Base/Optional service separation, curated configuration, secret externalization.
-- [x] **Claude CLI Integration:** Native `claude-local` alias for local inference without proxy complexity.
+- [x] **Claude CLI Integration:** `claude-local` is the Cluster LiteLLM alias; native workstation inference belongs to `pi-local`.
 
-### Phase 2: Operational Intelligence (Current - Q1 2026)
+### Phase 2: Operational Intelligence
 *Goal: Autonomous, Energy-Aware, Production-Ready.*
 
 - [x] **Energy Steering:** Automated PID loop using Kepler metrics to switch between Eco/Perf modes.
 - [x] **Cross-Team Integration:** montage-ai namespace with LiteLLM virtual key auth and dedicated workers.
-- [x] **Cluster Hardening:** Cleanup of duplicate DaemonSets, stuck services, stale namespaces; 0 problem pods.
-- [x] **LiteLLM Unified Proxy:** Stable 10-model configuration with validated config schema and health checks.
-- [x] **Component Update Cycle (Mar 2026):** Active requirement files and runtime dependencies upgraded to latest stable versions; local rollout validated.
+- [x] **Cluster Hardening Controls:** Declarative cleanup, placement, and health-verification paths exist; current pod state remains dynamic.
+- [x] **LiteLLM Unified Proxy:** Versioned configuration and health checks exist; current model inventory remains in the dynamic cluster owner.
+- [x] **Historical Component Update Cycle (Mar 2026):** The dated rollout recorded a dependency refresh; future currency must be re-verified.
 - [x] **Baseline Reconcile Path:** Canonical preflight + baseline reconciliation introduced for labels, KEDA placement, and stateless core service placement.
 - [ ] **Resilient Mesh:** Netbird integration for peer-to-peer RPC reliability (replacing standard K3s networking where needed).
 - [ ] **GitOps:** Tekton pipelines for automated multi-arch builds.
@@ -209,7 +226,7 @@ Priority order for closing remaining retrieval gaps:
 
 | Metric            | Target                                      |
 | :---------------- | :------------------------------------------ |
-| **Setup Time**    | < 5 min (Local Compose), < 15 min (Cluster) |
+| **Setup Time**    | < 5 min for a cached Compose core; native first build/model download and cluster bootstrap are measured separately |
 | **Sovereignty**   | 0 External Runtime Dependencies             |
 | **Latency (P95)** | < 500ms (Retrieval), < 20ms/tok (Inference) |
 | **Energy**        | > 50% Solar Self-Consumption for Batch Jobs |
@@ -228,7 +245,7 @@ Systematic preference for simplification over addition. Default to minimal basel
 ## 8. Anti-Goals (What we are NOT)
 
 - ❌ **Not a SaaS Wrapper:** We don't just wrap OpenAI APIs. We run models locally.
-- ❌ **Not Feature-Complete Locally:** Local mode is intentionally minimal - use cluster for full capabilities.
+- ❌ **Not One Monolithic Local Stack:** Native agent and Compose applications remain explicit profiles; optional application features require their declared profile.
 - ❌ **Not a General Purpose K8s Distro:** We are hyper-optimized for AI workloads.
 
 ---

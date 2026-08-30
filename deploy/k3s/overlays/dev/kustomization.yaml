@@ -4,7 +4,7 @@ kind: Kustomization
 namespace: montage-ai
 
 resources:
-  - ../../montage-ai
+  - ../../apps/montage-ai
   - patches/servicemonitor.yaml
 
 # Minimal KISS overlay: prefer image transformer over a full container patch

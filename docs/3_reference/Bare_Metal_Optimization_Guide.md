@@ -1,7 +1,7 @@
 ---
 title: "Bare Metal Cluster Optimization Guide"
 summary: "Comprehensive guide for maximizing performance and minimizing power consumption in Fluxibri K3s cluster"
-updated: 2026-01-04
+updated: 2026-08-30
 ---
 
 # Bare Metal Cluster Optimization Guide
@@ -502,7 +502,7 @@ echo auto | sudo tee /sys/class/drm/card0/power_dpm_force_performance_level
 
 After optimization, verify:
 
-- [ ] All 7 nodes in "Ready" state
+- [ ] Every node declared in [`deploy/k3s/CLUSTER_STATE.md`](../../deploy/k3s/CLUSTER_STATE.md) is in `Ready` state
 - [ ] K3s version consistent across cluster
 - [ ] CPU governors persistent after reboot
 - [ ] CPU performance within 15-40% improvement

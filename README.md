@@ -1,80 +1,76 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-03-12
+updated: 2026-08-30
 ---
 
-## Fluxibri Core
+# Fluxibri Core
 
-### Sovereign, Sustainable, Distributed AI Infrastructure
+Fluxibri is a sovereign inference and application stack for one workstation or a heterogeneous K3s fleet. It separates the trusted developer-agent loop from end-user applications while sharing strict local-first, reproducible, and rollback-aware operating principles.
 
-Fluxibri is a sustainable, local-first AI platform. **Open WebUI** is the primary end-user interface; **Cognee GraphRAG** provides bulletproof, multi-tenant memory. Optimized for ARM64, AMD64, and heterogeneous edge hardware.
+## Choose an entry path
 
-## 🚀 The Red Thread (How to use this Repo)
+| Outcome | Runtime profile | Entry point | Current status |
+|---|---|---|---|
+| Private coding agent on one workstation | `native-workstation` | [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md) | contracts, pins, operator foundation, and consolidation implemented; runtime pending |
+| Local UI and application integration | `compose-apps` | [Compose README](deploy/compose/README.md) | lean core; optional profiles explicit |
+| Shared inference, applications, and operations | `cluster-k3s` | [Cluster state](deploy/k3s/CLUSTER_STATE.md) | active; live state is dynamic |
 
-| Step | What | Why |
-| :--- | :--- | :--- |
-| 1 | **[AGENTS.md](AGENTS.md)** | Architecture, philosophy, DRY/KISS/SOTA rules |
-| 2 | **[DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md)** | Build, deploy, debug |
-| 3 | **[deploy/k3s/CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md)** | Live node map and service endpoints |
-| 4 | **[deploy/compose/README.md](deploy/compose/README.md)** | Local Docker development (no Kubernetes) |
+### Native local
 
-## 🌍 Vision
+```bash
+# Read-only contract and operator checks available at this checkpoint
+bash scripts/checks/check-local-pi-assets.sh docs
+bash scripts/ops/local-pi.sh preflight
+```
 
-- **Unified UX**: Open WebUI as the single, polished entry point.
-- **Eternal Memory**: Cognee GraphRAG — vector + knowledge graph with multi-tenant dataset isolation (GDPR).
-- **Sustainable**: Carbon-aware scheduling (Kepler) + distributed inference (`llama.cpp` RPC).
-- **Hybrid Intelligence**: Switch between local models and cloud-hosted reasoning via LiteLLM.
+The target path is `pi-local`/`pi-safe` to a loopback llama.cpp router and a pinned Qwen3.8 model. Router/launcher, systemd installation, dependency/build/model materialization, runtime acceptance, and extensions are still pending. Do not treat the design or operator command surface as a completed installation.
 
-## 🚀 Quick Start
-
-### Option 1: Local Development (Docker Compose)
+### Local applications
 
 ```bash
 cd deploy/compose
-docker compose --profile ui --profile cognee up -d
-
-# Verify
-docker compose ps
-curl http://localhost:8000/health  # Cognee MCP
-
-# Access
-# Open WebUI: http://localhost:3000
+docker compose config --quiet
+docker compose up -d litellm llama-box
+docker compose --profile ui up -d open-webui
 ```
 
-### Option 2: Cluster Deployment (K3s, 7 Nodes)
+The `ui` profile adds Open WebUI and built-in document RAG through the health-gated default embedding server. The `cognee` profile retains backend components, but it does not register web search or persistent-memory tools in Open WebUI. Those end-user capabilities are accepted only on the configured Cluster path. Compose does not manage native Pi state.
+
+### Cluster
 
 ```bash
-# Setup kubeconfig (once — resolve IP from deploy/k3s/CLUSTER_STATE.md)
-ssh codeai@192.168.1.12 'sudo cat /etc/rancher/k3s/k3s.yaml' | \
-  sed 's/127.0.0.1/192.168.1.12/g' | \
-  sed 's|certificate-authority-data:|insecure-skip-tls-verify: true\n    #certificate-authority-data:|' \
-  > ~/.kube/config
-
-# Reconcile baseline then deploy
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
 make -C deploy/k3s reconcile-config
-make -C deploy/k3s deploy-core
-make -C deploy/k3s deploy-cognee    # Cognee GraphRAG + ingest pipeline
+make -C deploy/k3s health
 ```
 
-📚 See [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for full cluster setup.
+Read [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) before any deployment. `reconcile-config` is the mutating baseline apply step and follows context, validation, and diff review. Node count, IPs, endpoints, models, and workload health are intentionally not duplicated here.
 
-**For AI agent setup** (GitHub Copilot, Claude CLI, Cline): [AGENTS.md](AGENTS.md) and [.github/copilot-instructions.md](.github/copilot-instructions.md).
+## Architecture in one view
 
-### 👨‍💻 Quick-Start by Persona
+```text
+Developer -> pi-local / pi-safe -> 127.0.0.1 llama.cpp -> workstation model
 
-| Persona | Entry Point | Key Feature |
-| :--- | :--- | :--- |
-| **Admin** | [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) | Node topology, fleet status |
-| **Dev** | [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) | Build, deploy, debug |
-| **Enduser** | [UI Feature Guide](docs/1_tutorials/UI_Feature_Guide.md) | Chat, memory, search |
+End user -> Open WebUI -> Compose adapter or Cluster LiteLLM -> app/RAG fleet
+```
 
----
+`claude-local` is the Cluster LiteLLM integration. `pi-local` is the native workstation integration. They are deliberately different contracts.
 
-## 🏗️ Technical Highlights (March 2026)
+## Principles
 
-- **Memory**: Cognee GraphRAG with multi-user isolation deployed and running.
-- **Inference**: Multi-tier `llama.cpp` fleet — Eco (0.5B), Performance (2B-VL), Distributed (32B).
-- **UI**: Open WebUI v0.8.10 with shadow-mounted custom JS/CSS and a live status dock for ingest + connectivity cues.
-- **Search**: SearXNG (privacy-preserving) integrated via MCP.
-- **Agents**: OpenManus agent on cluster; MCP servers for filesystem, search, fetch, SQLite.
-- **Connectivity**: `perf` tier currently relies on a warm-pod policy because the legacy KEDA trigger metrics are absent in the live LiteLLM-first path.
+- Local data and inference by default; egress only through explicit, documented actions.
+- One source of truth for changing facts and no copied cluster topology.
+- Pinned artifacts, idempotent operators, fail-closed trust boundaries, and evidence-based status.
+- Measure correctness and resource safety before optimizing tokens per second.
+- Prefer subtraction and consolidation over parallel legacy paths.
+
+## Documentation
+
+- [Architecture](ARCHITECTURE.md)
+- [Developer Quickstart](DEVELOPER_QUICKSTART.md)
+- [Supported Runtimes](docs/3_reference/Supported_Runtimes.md)
+- [LLM Inference Map](docs/3_reference/LLM_Inference_Stack_Guide.md)
+- [Agent Guidelines](AGENTS.md)
+- [Curated agent map](llms.txt)

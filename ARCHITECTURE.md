@@ -1,80 +1,65 @@
 ---
 title: "Fluxibri Architecture"
-updated: 2026-03-06
+updated: 2026-08-30
 ---
 
 # Fluxibri Architecture
 
-Distributed, energy-aware AI platform for sovereign inference on heterogeneous edge hardware. Supports **local Docker** (single machine) and **K3s cluster** (8 nodes) modes.
+Fluxibri owns two runtime families—Local and Cluster—and three supported profiles. The split prevents a laptop agent, local application stack, and shared fleet from silently sharing process ownership or mutable state.
 
-## Overview
+## Interaction architecture
 
-The primary interaction loop is: **End User -> Open WebUI -> LiteLLM -> (Models & Cognee GraphRAG/MCP)**. 
-Clients (like Open WebUI, n8n, Claude CLI) connect to the **LiteLLM** proxy (port 4000) for unified routing, which automatically injects conversational context using **Cognee**.
+```text
+                                  LOCAL FAMILY
 
-## 3-Tier Inference
+Developer -> pi-local ----------> loopback llama.cpp router -> pinned GGUF
+             host tools                     |
+Developer -> pi-safe  -> Gondolin guest -----+
 
-| Tier | Service | Model | Hardware | Use Case |
-| :--- | :--- | :--- | :--- | :--- |
-| **Eco** | `llama-box-api-eco` | Qwen 0.5B | CPU | Fast verification |
-| **Performance** | `llama-box-api-performance` | Qwen 2B-VL | GPU | Coding + vision |
-| **Heavy** | `llama-box-api-distributed` | Qwen 32B | Multi-node RPC | Deep reasoning |
+End user -> Open WebUI -> Compose LiteLLM/llama-box -> optional cognee apps
 
-Heavy tier uses distributed RPC inference: 32B model split across nodes via llama.cpp.
+                                 CLUSTER FAMILY
 
-## Polyglot Design
+End user / app -> Open WebUI or API -> Cluster LiteLLM -> inference/RAG fleet
+Operator ---------------------------> K3s control and observability
+```
 
-- **Go:** Cluster tooling, `fluxibri` CLI, energy scheduling, device plugins
-- **Python:** AI logic, RAG, MCP, embeddings, parsers (Docling)
+The native workstation path and Compose application path are independent profiles within Local. The Cluster family owns distributed services. Current topology and service health live only in [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md).
 
-Domains communicate over standard network boundaries (SSE, REST, JSON-RPC/stdio).
+## Runtime responsibilities
 
-## MCP Integration (Model Context Protocol)
+| Profile | Owns | Does not own |
+|---|---|---|
+| `native-workstation` | Pi, private XDG state, loopback router, one pinned workstation model, future user unit | LiteLLM, Open WebUI, cluster tiers |
+| `compose-apps` | local application adapters, lean backend, optional `ui`/`cognee` profiles | Pi launchers, Pi sessions, native user unit |
+| `cluster-k3s` | shared inference, LiteLLM, applications, storage, networking, scheduling, observability | native workstation state |
 
-Two paths for tool access:
+## Native workstation trust model
 
-- **Server-Side (SSE):** LiteLLM injects tools (memory) automatically
-- **Client-Side (stdio):** High-throughput agents via `kubectl exec`
+`pi-local` runs Pi tools on the host and is limited to trusted repositories. `pi-safe` is designed for untrusted workspaces and remains fail-closed until an independently verified Gondolin release has a private external activation receipt. llama.cpp binds only to `127.0.0.1`, admits one model, and runs offline after explicit artifact installation.
 
-## Knowledge Engine
+At this checkpoint only contracts, pins, operator foundations, and legacy consolidation are implemented. The router/launcher, service, host runtime, model materialization, benchmarks, and safe activation are pending.
 
-**Cognee GraphRAG** provides persistent memory combining:
-- Vector search (semantic similarity)
-- Knowledge graphs (entity relationships)
-- Multi-user isolation (dataset-level via `ENABLE_BACKEND_ACCESS_CONTROL`)
-- Interactive visualization (cognee-graph-visualizer service)
+## Application and knowledge path
 
-**Security:** Row-Level Security enforced at database layer (not LLM system prompt).
+Open WebUI is the end-user surface. The Compose `ui` profile provides built-in document RAG through its health-gated embedding-server dependency. The Compose `cognee` profile retains backend components but does not automatically register an end-user UI integration. Web search, GraphRAG, and persistent Cognee memory are accepted only on the configured Cluster application path. Cognee, Docling, storage, and model routing retain their own component contracts.
 
-## Energy Steering
+## Cluster architecture
 
-**Kepler** tracks per-pod energy consumption. Prometheus + Grafana provide dashboards. Steering logic biases workload placement toward renewable power windows.
+K3s uses declarative manifests, centralized configuration, service discovery, and profile-specific placement. `deploy/k3s/config-global.yaml` owns stable cluster configuration. `deploy/k3s/CLUSTER_STATE.md` owns all dynamic node, IP, endpoint, model, and health facts. Validate and diff through `make -C deploy/k3s`.
 
-## Ingestion Loop & Resource Guardrails
+## Cross-cutting rules
 
-Document processing follows a high-concurrency pipeline: 
-1. **Upload:** File lands in shared volume.
-2. **Parsing:** `docling` extracts text (8GB RAM required for textbooks).
-3. **Ingestion:** `cognee` builds the knowledge graph.
-4. **Feedback:** Background poller provides real-time status in the UI.
-
-To prevent system-wide instability during heavy OCR tasks, `docling` is limited to 1 CPU and **12GB** memory with a **1200s** (20 min) processing timeout (Shadow Timeout guardrail).
-
-## Extensibility: Hybrid UX Strategy
-
-We strictly separate global UI modifications from chat logic to ensure update-safety:
-- **Global UI (Static Mounts):** Modals, tours, and background trackers are mounted as read-only files (`loader.js`) over Open WebUI static assets.
-- **Chat Layer (Tools/Functions):** Content *inside* the chat stream (like graph visualizations) is handled by native Python tools.
-
-## Infrastructure
-
-- K3s cluster with CoreDNS, local registry, NFS-backed model cache
-- Kustomize overlays for dev/prod
-- NetworkPolicies and restricted pod security
+- Configuration and artifact identities are versioned; credentials and generated host state are not.
+- Network boundaries, optional egress, and authentication are explicit.
+- Runtime status comes from tests and observed state, never roadmap prose.
+- Rollback restores only recorded owned changes and preserves foreign or concurrent state.
+- Benchmarks are hardware/profile-specific and include correctness and memory bounds.
 
 ## References
 
-- [Conceptual Architecture](docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md)
-- [Live Cluster State](deploy/k3s/CLUSTER_STATE.md)
-- [Developer Quickstart](DEVELOPER_QUICKSTART.md)
-- [Resource Management](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md)
+- [Supported Runtimes](docs/3_reference/Supported_Runtimes.md)
+- [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md)
+- [Compose Applications](deploy/compose/README.md)
+- [Cluster llama-box architecture](deploy/k3s/llama-box/MIGRATION.md)
+- [Documentation ownership](docs/5_development/Documentation_Sources.md)

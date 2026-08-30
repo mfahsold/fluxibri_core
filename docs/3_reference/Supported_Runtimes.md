@@ -1,311 +1,80 @@
 ---
-title: "Supported Runtimes - Fluxibri"
-summary: "Canonical reference for validated deployment modes and their characteristics"
-updated: 2026-03-09
+title: "Supported Runtimes"
+summary: "Canonical Local and Cluster runtime families, profiles, ownership, and status"
+updated: 2026-08-30
 ---
 
 # Supported Runtimes
 
-**Single Source of Truth** for Fluxibri deployment modes, validated commands, and runtime characteristics.
+Fluxibri has exactly two runtime families: **Local** and **Cluster**. Profiles inside a family solve different jobs; they are not competing copies of the whole platform.
 
-## Overview
+| Family | Profile | Primary user | Status | Canonical owner |
+|---|---|---|---|---|
+| Local | `native-workstation` | developer/agent | partial implementation | [Local Workstation Inference](Local_Workstation_Inference.md) |
+| Local | `compose-apps` | application developer/end user | lean active baseline | [Compose README](../../deploy/compose/README.md) |
+| Cluster | `cluster-k3s` | operator/team | active; status is dynamic | [CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
 
-Fluxibri supports **two deployment runtimes** with different characteristics and use cases:
+## Runtime family: Local
 
-| Runtime | Priority | Status | Target Environment | Use Case |
-|---------|----------|--------|-------------------|----------|
-| **Docker Compose Local** | **Local-First (Current)** | ✅ Active Baseline | Single-machine development | Lightweight dev, offline work, testing |
-| **K3s Cluster** | Full-Feature Mode | ✅ Production | 8-node distributed cluster | Full feature set, HA, multi-node inference |
+Local means one machine and no dependency on a reachable Kubernetes control plane. The native endpoint is loopback-only. Compose publishes the host ports declared in `docker-compose.yml`; access control therefore belongs to the Compose environment, host firewall, and operator-selected network boundary rather than an assumed private default.
 
-## Design Principles
+### Profile: native-workstation
 
-Following research on **Subtraction Neglect** ([Klotz et al., Nature 2021](https://doi.org/10.1038/s41586-021-03380-y)):
+Host-native Pi plus a loopback-only llama.cpp router. It prioritizes a current quality model on workstation RAM and permits measured CPU/Vulkan partial offload. The contracts, pins, operator foundation, and rollback inventory exist; router/launcher, user service, host installation, model materialization, benchmarks, and extensions are still pending.
 
-* **Local-First Development**: Start minimal in Docker Compose when cluster is unavailable
-* **Lean Local Baseline**: Docker Compose provides only essential services (LiteLLM proxy + 1 llama.cpp backend)
-* **Cluster for Full Capabilities**: Use K3s mode for multi-tier inference, MCP memory, observability, and autoscaling
-* **Clear Boundaries**: Runtime-specific features documented explicitly below
+Use this profile for trusted coding-agent work once its end-to-end acceptance is complete. `pi-local` is the trusted host path; `pi-safe` is the separately activated isolated path. See [Local Workstation Inference](Local_Workstation_Inference.md) for the exact status and safety contract.
 
-## Runtime Matrix
+### Profile: compose-apps
 
-### Docker Compose Local Mode (Local-First)
+Docker Compose is the application/integration surface. Its default services include LiteLLM, one temporary llama-box compatibility backend, and the embedding server. The `ui` profile adds Open WebUI with built-in document RAG and starts the embedding server as a health-gated dependency. The `cognee` profile retains SearXNG and Cognee backend components, but it does not register their tools in Open WebUI. Compose does not own the native Pi process, user service, workstation model lock, or Pi sessions.
 
-**Status**: ✅ **Active Minimal Baseline** (development-first)
-
-**Architecture**:
-- Single Docker Compose stack
-- **Lean MVP**: LiteLLM proxy + 1 llama.cpp backend only
-- Open WebUI optional via profile (`ui`)
-- No observability, no MCP SSE, no distributed inference
-
-**Entry Points**:
 ```bash
-# Start minimal local core
 cd deploy/compose
+docker compose config --quiet
 docker compose up -d litellm llama-box
-
-# Optional local UI
 docker compose --profile ui up -d open-webui
+docker compose --profile cognee up -d
 ```
 
-**Services Available**:
-- ✅ LiteLLM Proxy (port 4000, local-only)
-- ✅ llama-box Server (single instance, CPU-only)
-- ⚠️ Open WebUI (optional via `--profile ui`)
-- ❌ MCP Memory (SSE not supported - use cluster)
-- ❌ MCP Search/Git/Fetch servers (use cluster)
-- ❌ Prometheus/Grafana/Kepler (use cluster)
-- ❌ Multi-tier inference (use cluster)
+The `ui` profile supports immediate file upload and built-in document RAG through `embedding-server`. Do not infer web search or persistent cross-chat memory from either local Compose profile: the `cognee` profile is backend-only until an end-to-end UI acceptance exists. Those end-user capabilities belong to the Cluster family.
 
-**Configuration**:
-- **Location**: `deploy/compose/.env` (local overrides)
-- **Compose File**: `deploy/compose/docker-compose.yml`
-- **Model Path**: `${PWD}/models` (bind mount)
+## Runtime family: Cluster
 
-**Validated Commands**:
+### Profile: cluster-k3s
+
+K3s owns multi-node inference, shared application services, observability, scheduling, and cluster-facing integrations. Topology, nodes, IPs, endpoints, and live workload state change over time and are documented only in [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md).
+
+Run cluster operations from the repository root through the K3s Makefile:
+
 ```bash
-# Health check
-curl http://localhost:4000/health
-
-# List models
-curl http://localhost:4000/v1/models
-
-# Chat completion
-curl -X POST http://localhost:4000/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{"model":"eco","messages":[{"role":"user","content":"Test"}]}'
-
-# Stop stack
-docker compose down
-```
-
-**When to Use**:
-- Quick local development
-- Testing LiteLLM configuration changes
-- Offline work (no cluster access)
-- Learning/experimentation
-
-**When NOT to Use**:
-- Production deployments → Use Cluster
-- Multi-node inference → Use Cluster
-- Heavy applications at scale → Use Cluster
-- Observability/monitoring → Use Cluster
-- MCP SSE (Eternal Memory) → Use Cluster
-
----
-
-### K3s Cluster Mode (Full-Feature)
-
-**Status**: ✅ **Production-Ready** (canonical full implementation)
-
-**Architecture**:
-- 8 nodes (1 control plane + 7 workers)
-- Multi-tier inference: Eco (0.5B), Performance (2B-VL), Distributed (32B RPC)
-- Full observability: Prometheus, Grafana, Kepler energy monitoring
-- MCP servers: Memory (SSE), SearXNG, Git, Fetch (stdio)
-
-**Entry Points**:
-```bash
-# Reconcile cluster baseline first
+kubectl config current-context
+make -C deploy/k3s validate
+make -C deploy/k3s diff
 make -C deploy/k3s reconcile-config
-
-# Deploy full cluster stack
-make deploy-core        # Core infrastructure
-make deploy-apps        # Optional applications
-make deploy-llama-box   # Inference fleet
-
-# Or via fluxibri CLI
-fluxibri deployment deploy llama-box
-fluxibri deployment deploy mcp-servers
+make -C deploy/k3s health
 ```
 
-**Services Available**:
-- ✅ LiteLLM Proxy (unified gateway)
-- ✅ llama-box Server (Eco/Performance/Distributed tiers)
-- ✅ llama-box Worker (RPC DaemonSet)
-- ✅ MCP Memory (Eternal Memory, SSE transport)
-- ✅ MCP Search (SearXNG local search)
-- ✅ MCP Git, Fetch, Filesystem, SQLite
-- ✅ Open WebUI (optional)
-- ✅ n8n workflow automation (optional)
-- ✅ ComfyUI (optional)
-- ✅ Prometheus + Grafana + Kepler
-- ✅ Registry (local artifact storage)
+`reconcile-config` is a mutating apply step (`reconcile_cluster_baseline.sh --apply`), not validation. Run it only after context, current-state, validation, and diff review. Other mutating deployment targets, including `deploy-core`, also live under `make -C deploy/k3s ...`.
 
-**Configuration**:
-- **Location**: `deploy/k3s/config-global.yaml` (single source of truth)
-- **Manifests**: `deploy/k3s/` (Kustomize-based)
-- **Documentation**: `DEVELOPER_QUICKSTART.md` (cluster deployment workflow)
+`claude-local` names the Cluster LiteLLM integration. It is not an alias for the native `pi-local` workstation path.
 
-**Operator Baseline Contract**:
-- `make -C deploy/k3s reconcile-config` is the canonical idempotent baseline path before broader deploy or recovery work.
-- `deploy/k3s/pre-flight-check.sh` fails fast on unresolved placeholders, node-label drift, or missing baseline control-plane components.
-- Stateless central services and KEDA control-plane components should not run on workstation nodes by default.
-- `local-path`-pinned infrastructure that still anchors to workstation-adjacent nodes is explicit migration debt, not an invisible normal state.
+## Selection guide
 
-**Operator Caveat**:
-- If baseline reconciliation or preflight fails, stop and fix the baseline cause first instead of continuing with partial `kubectl apply` sequences.
+| Need | Choose |
+|---|---|
+| Private coding-agent loop on one approved workstation | `native-workstation` after runtime acceptance |
+| Local UI or integration development | `compose-apps` with only the required profiles |
+| Shared services, fleet inference, GraphRAG, observability, or scheduling | `cluster-k3s` |
 
-**Validated Commands**:
-```bash
-# Health checks
-kubectl get nodes
-kubectl get pods -A
-make health
+Switching profiles is an explicit operator decision. Stop or verify conflicting listeners first; never assume similarly named model aliases or ports mean equivalent behavior.
 
-# Inference API
-curl http://litellm.llama-box-system.svc.cluster.local:4000/v1/models
+## Unsupported families
 
-# Monitoring
-make metrics
-kubectl port-forward -n monitoring svc/grafana 3000:3000
-```
+Docker Swarm, upstream Kubernetes variants, and ad-hoc native daemons are not additional supported families. The managed native user service belongs to `native-workstation`; arbitrary systemd installations do not.
 
-**When to Use**:
-- Production workloads
-- Multi-node distributed inference
-- High availability requirements
-- Full observability and energy monitoring
-- MCP server integration
-- Heavy applications (Open WebUI, ComfyUI, n8n)
+## Related documentation
 
----
-
-## Migration Paths
-
-### From Local to Cluster
-
-**Prerequisites**:
-```bash
-# 1. Ensure kubeconfig is set up (see DEVELOPER_QUICKSTART.md)
-kubectl cluster-info
-
-# 2. Stop local stack
-cd deploy/compose && docker compose down
-```
-
-**Deploy to Cluster**:
-```bash
-# Full deployment
-make deploy-core
-make deploy-llama-box
-
-# Verify
-kubectl get pods -n llama-box-system
-curl http://litellm.llama-box-system.svc.cluster.local:4000/v1/models
-```
-
-**Configuration Changes**:
-- Local: `http://localhost:4000` → Cluster: `http://litellm.llama-box-system.svc.cluster.local:4000`
-- Local: `deploy/compose/.env` → Cluster: `deploy/k3s/config-global.yaml`
-- Local: `docker compose` commands → Cluster: `kubectl apply -k` or Make targets
-
-### From Cluster to Local (Fallback)
-
-**When Cluster Unavailable**:
-```bash
-# Start minimal local baseline
-cd deploy/compose
-docker compose up -d
-
-# Verify
-curl http://localhost:4000/health
-```
-
-**Limitations**:
-- Only basic inference available
-- No distributed RPC
-- No observability
-- No MCP Memory (SSE)
-- No heavy apps
-
-**Recommended**: Fix cluster access instead of prolonged local-only work.
-
----
-
-## Canonical Entry Points
-
-**One True Starting Point per Runtime**:
-
-| Runtime | Entry Point | Command |
-|---------|-------------|---------|
-| **Cluster** | `make -C deploy/k3s reconcile-config` | From repo root, reconciles the canonical K3s baseline before further deploy work |
-| **Local** | `docker compose up -d litellm llama-box` | From `deploy/compose/`, starts lean local core |
-
-**Deprecated/Non-Canonical**:
-- ❌ `scripts/bootstrap/quickstart.sh` (outdated, soft-deprecated)
-- ❌ Direct `kubectl apply -f` (use `kubectl apply -k` with Kustomize)
-- ❌ `fluxibri deploy` (command is now `fluxibri deployment deploy`)
-
----
-
-## Troubleshooting
-
-### Local Mode Issues
-
-**Problem**: Container fails to start
-```bash
-# Check logs
-docker compose logs -f litellm
-docker compose logs -f llama-box
-
-# Restart
-docker compose restart
-```
-
-**Problem**: Port 4000 already in use
-```bash
-# Find process
-sudo lsof -i :4000
-
-# Kill or change port in .env
-PORT=4001 docker compose up -d
-```
-
-### Cluster Mode Issues
-
-**Problem**: Pod stuck in ImagePullBackOff
-```bash
-# Check registry
-make registry-status
-
-# Verify image exists
-curl "http://${REGISTRY_URL}/v2/_catalog"
-```
-
-**Problem**: Service not accessible
-```bash
-# Check pod status
-kubectl get pods -n llama-box-system
-
-# Check logs
-kubectl logs -f -n llama-box-system -l app=litellm
-```
-
----
-
-## Future Considerations
-
-**Potential Runtime Additions** (not currently supported):
-
-- ⏳ **Docker Swarm Mode**: Multi-node alternative to K3s (deferred)
-- ⏳ **Systemd Services**: Native Linux services (complexity not justified)
-- ⏳ **Kubernetes (upstream)**: Full K8s instead of K3s (overkill for 8 nodes)
-
-**Decision**: Maintain only **2 runtimes** (Cluster + Local) per Anti-Addition-Bias principle.
-
----
-
-## Related Documentation
-
-- **Architecture**: `docs/4_explanation/architecture/ARCHITECTURE_CONCEPTUAL.md`
-- **Cluster Setup**: `DEVELOPER_QUICKSTART.md`
-- **Cluster State**: `deploy/k3s/CLUSTER_STATE.md`
-- **Service Endpoints**: `docs/3_reference/Service_Endpoints.md`
-- **LLM Stack**: `docs/3_reference/LLM_Inference_Stack_Guide.md`
-
----
-
-**Last Updated**: 2026-03-05
-**Maintainer**: Fluxibri Core Team
-**Validation**: Cluster mode production-ready, Local mode baseline validated
+- [LLM inference map](LLM_Inference_Stack_Guide.md)
+- [Hybrid laptop workflow](../2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md)
+- [LLM API usage](../2_how-to/dev/LLM_API_USAGE.md)
+- [Documentation ownership](../5_development/Documentation_Sources.md)

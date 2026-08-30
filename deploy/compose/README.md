@@ -1,121 +1,73 @@
 ---
-title: "Fluxibri Runtime Modes (Minimal)"
-summary: "Local-first Start mit Docker Compose und klarer Übergang in den Cluster-Modus"
-updated: 2026-03-05
+title: "Local App/Integration Compatibility Profile"
+summary: "Optional Compose applications around the native workstation and K3s inference runtimes"
+updated: 2026-08-29
 ---
 
-## Fluxibri - 2 Betriebsmodi (abstrahiert)
+# Local App/Integration Compatibility Profile
 
-Fluxibri hat bewusst nur zwei Modi:
+`deploy/compose/docker-compose.yml` is an optional application and integration
+profile. It is not the canonical workstation inference runtime and it does not
+replace the K3s cluster stack.
 
-1. **Local-first (Docker Compose, minimal)** ✅ **ACTIVE & TESTED (2026-03-05)**
-2. **Cluster (K3s, volle Features)**
+## Runtime ownership
 
-> **See Also**: [ARCHITECTURE_STATUS_2026_03_05.md](../../ARCHITECTURE_STATUS_2026_03_05.md) for complete status including Option 3 Auto-Ingestion. Supersedes previous DEPLOYMENT_STATUS and DEPLOYMENT_SUMMARY documents.
+| Path | Purpose | Host endpoint | Lifecycle |
+| :--- | :--- | :--- | :--- |
+| Native Pi + llama.cpp | Canonical local workstation inference | `127.0.0.1:8080` | `scripts/ops/local-pi.sh` and `integrations/pi/runtime.lock.json` |
+| Compose llama-box + LiteLLM | Temporary application-smoke compatibility | llama-box on `127.0.0.1:${LEGACY_LLAMA_BOX_PORT:-18080}` | Retain until UI and Cognee smokes use the native adapter |
+| K3s inference | Cluster services and distributed inference | Cluster-owned | `deploy/k3s/`; unchanged by local consolidation |
 
-## Modus A: Local-first (jetzt relevant)
+Pi never connects to the Compose llama-box. Inside the Compose network,
+LiteLLM deliberately continues to use `http://llama-box:8080/v1`; only the host
+publication moved to the dedicated loopback compatibility port.
 
-Ziel: System **minimal** lokal starten, ohne Cluster.
+## Validate without starting containers
 
-### Enthalten (Minimum)
+From the repository root:
 
-- `litellm` (Gateway): `http://localhost:4000`
-- `llama-box` (Inference): `http://localhost:8080`
+```bash
+docker compose -f deploy/compose/docker-compose.yml config --quiet
+docker compose -f deploy/compose/docker-compose.yml config --services
+docker compose -f deploy/compose/docker-compose.yml config --profiles
+docker compose -f deploy/compose/docker-compose.yml config --volumes
+bash scripts/checks/check-local-runtime-consolidation.sh
+```
 
-### Optional
+These commands resolve repository configuration only. They do not start a
+container or remove a volume.
 
-- `open-webui` nur bei Bedarf (Profile `ui`)
+## Explicit compatibility use
 
-## Quick Start (minimal in Docker)
-
-### 1) Modell bereitstellen
-
-Siehe `models/README.md`.
-
-### 2) llama-box Image lokal bauen
+Use this path only for an application integration that still depends on the
+Compose LiteLLM route:
 
 ```bash
 cd deploy/compose
-docker build -t fluxibri-llama-box:local -f ../../images/llama-cpp/Dockerfile ../../images/llama-cpp
-```
-
-### 3) Nur Core starten (ohne UI)
-
-```bash
 docker compose up -d litellm llama-box
 ```
 
-### 4) Prüfen
-
-```bash
-curl http://localhost:4000/health
-curl http://localhost:4000/v1/models
-```
-
-### 5) Test-Request
-
-```bash
-curl -X POST http://localhost:4000/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -d '{"model":"eco","messages":[{"role":"user","content":"Hallo"}]}'
-```
-
-## Optional: UI dazunehmen
+Optional application groups remain profile-gated:
 
 ```bash
 docker compose --profile ui up -d open-webui
+docker compose --profile cognee up -d
 ```
 
-Dann: `http://localhost:3000`
+Inspect every published port before running this profile on a shared host.
+Stopping the profile with `docker compose down` does not authorize deleting
+named volumes.
 
-## Stoppen
+## Model contract
 
-```bash
-docker compose down
-```
+The Compose llama-box still expects its compatibility GGUF under `models/`.
+That model is not the canonical workstation quality model. See
+[`models/README.md`](models/README.md) and the immutable native runtime contract
+in [`../../integrations/pi/runtime.lock.json`](../../integrations/pi/runtime.lock.json).
 
----
+## Retirement condition
 
-## Testing & Verification (2026-03-06)
-
-**Full deployment verified with automated test suite:**
-
-- **Multi-User Isolation**: Cognee GraphRAG test suite at [tests/cognee/test_multi_user_isolation.py](../../tests/cognee/test_multi_user_isolation.py)
-  - Dataset-level isolation working: Alice ↔ Bob data separation ✅
-  - Server-side context injection via `cognee-mcp-user-proxy` ✅
-  - Multi-user mode enforcement confirmed ✅
-
-- **Service Health Checks**: All 8 services healthy
-  - Open WebUI ✅ (http://localhost:3000)
-  - LiteLLM ✅ (http://localhost:4000)
-  - llama-box ✅ (http://localhost:8080)
-  - Cognee MCP ✅ (http://localhost:8000)
-  - Cognee User Proxy ✅ (http://localhost:8010)
-  - Cognee Graph Visualizer ✅ (http://localhost:8001)
-  - SearXNG Web Search ✅ (http://localhost:8888, MCP on port 8082)
-  - Docling ✅ (cluster service)
-
-- **Deployment Documentation**:
-  - Implementation status: [COGNEE_IMPLEMENTATION_STATUS.md](../../COGNEE_IMPLEMENTATION_STATUS.md)
-  - Architecture overview: [SYSTEM_OVERVIEW.md](../../SYSTEM_OVERVIEW.md)
-  - MCP integration: [MCP_User_Context_Integration.md](../../docs/2_how-to/integrate/MCP_User_Context_Integration.md)
-
----
-
----
-
-## Modus B: Cluster (später)
-
-Ziel: volle Fluxibri-Funktionalität.
-
-### Zusätzlich im Cluster
-
-- Multi-Tier Inference (`eco`, `perf`, `heavy/distributed`)
-- MCP-Server (Memory/Search/Git/Fetch)
-- Observability (Prometheus/Grafana/Kepler)
-- Auto-Scaling (KEDA)
-
-### Einstieg
-
-- `DEVELOPER_QUICKSTART.md`
-- `docs/3_reference/Supported_Runtimes.md`
+Remove Compose llama-box and `litellm-config.yaml` only after Open WebUI and
+Cognee application smokes pass against a safe native-host adapter. The decision
+and rollback evidence live in
+[`../../docs/3_reference/Local_Runtime_Consolidation_Inventory.md`](../../docs/3_reference/Local_Runtime_Consolidation_Inventory.md).

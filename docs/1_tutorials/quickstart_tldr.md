@@ -1,7 +1,7 @@
 ---
 title: "Quickstart TL;DR"
 summary: "Bridge page for legacy quickstart links; points to the canonical Developer Quickstart."
-updated: 2026-03-07
+updated: 2026-08-30
 ---
 
 # Quickstart TL;DR
@@ -14,9 +14,9 @@ This page exists to preserve historical links.
 
 ## Fast Path
 
-For local-first startup, use the TL;DR section in:
+For the local developer-agent checkpoint, use:
 
-- [Developer Quickstart](../../DEVELOPER_QUICKSTART.md#tldr---local-first-wenn-kein-cluster-verf%C3%BCgbar)
+- [Developer Quickstart: Native workstation](../../DEVELOPER_QUICKSTART.md#native-workstation-current-checkpoint)
 
 For runtime mode differences, use:
 
