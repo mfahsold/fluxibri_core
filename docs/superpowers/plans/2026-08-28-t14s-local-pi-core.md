@@ -3,6 +3,7 @@ title: "T14s Local Pi Core Implementation Plan"
 summary: "TDD-Plan für den kanonischen nativen Fluxibri-Workstation-Stack, sicheren Pi-Betrieb und belegten Rückbau ersetzter lokaler Artefakte."
 updated: 2026-08-31
 status: in-progress
+checkpoint: "2026-08-31 – Tasks 0–8 und 14 auf origin/main integriert; Task 5 Commit b84b9b99b (User-Service-Schicht, Process-Receipt-Vertrag, gehärtete D-Bus-Verifikation) gemergt. Tasks 9–13 erfordern Host-Hardware; pending."
 ---
 
 # T14s Local Pi Core Implementation Plan

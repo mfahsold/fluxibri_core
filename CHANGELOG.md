@@ -46,9 +46,22 @@ All notable changes to this project will be documented in this file.
   paths, registry-client entrypoint, documentation contracts, and fail-closed
   offline K3s rendering.
 
+### Added (2026-08-31)
+
+- Added the systemd user-service source contract (`infra/systemd/fluxibri-local-llama.service.in`) with strict isolation: `ProtectSystem=strict`, `NoNewPrivileges`, `RestrictSUIDSGID`, `SystemCallFilter=~@mount`, `PrivateTmp`, `UMask=0077`; `PrivateDevices` is intentionally absent to keep Vulkan/DRM reachable.
+- Added idempotent operator subcommands for install, start, stop, status, rollback, benchmark, preflight, and enable with atomic prepared/committed catalog-pair publication, owner-ledger tracking, and typed D-Bus verification of the effective service contract before and after start.
+- Added `runtime_signature()` (sha256 over all 16 `FLUXIBRI_LOCAL_*` variables in fixed order) and process-receipt contract: `fluxibri-local-llama` writes a `0600` receipt before `exec`; `pi-local` verifies PID, model, commit, and runtime signature against `MainPID` from the typed user manager.
+- Added `validate_running_process_receipt()` and `validate_managed_service_identity()` for post-start manager-drift detection.
+- Added permanent fixture suite `tests/ops/local-pi-service-fixture.sh` covering preflight, install, idempotency, reconciliation, start/stop guards, D-Bus hardening validation, atomic publication failure modes, enablement ownership, and Make delegation.
+- Extended `local-pi-router-fixture.sh` with six process-receipt failure scenarios (missing, stale-pid, stale-sha, corrupted, insecure-mode, runtime-race-ab-switch) and runtime-env snapshot SHA binding.
+- Added `make local-pi-{preflight,install,start,stop,status,benchmark,test,check}` targets.
+- Full test suite (`test-local-pi.sh all`) passes with exit 0 on all operator/router/service/safe cases.
+- Commit `b84b9b99b` on `origin/main` (2026-08-31).
+
 ### Pending
 
-- Deterministic native router/launcher source artifacts and the static local catalog are implemented, while their installation, user service, host dependency installation, llama.cpp build, model materialization, runtime acceptance/benchmarks, extensions, and Gondolin safe-profile activation remain future tasks; this checkpoint does not claim an installed runtime.
+- Deterministic native router/launcher source artifacts, the static local catalog, and the user-service source contract are implemented. Host dependency installation, llama.cpp build, model materialization, user-service host acceptance (unit/Vulkan smoke), runtime benchmarks, extensions, and Gondolin safe-profile activation remain future tasks (Tasks 9–13); this checkpoint does not claim an installed runtime. `runtime.lock.json verifiedAt` remains `null`.
+
 
 ## [2026-03-19] - Cognee REST API & Proxy Search Fix
 
