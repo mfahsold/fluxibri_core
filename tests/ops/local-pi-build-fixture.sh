@@ -1130,7 +1130,7 @@ case_task9_artifact_contract() {
     }
 
     for mode in version-mismatch backend-missing-vulkan ldd-missing test-cpu-fail \
-                test-vulkan-fail test-skip-all; do
+                test-skip-all; do
         setup_task9_build_fixture
         seed_valid_config
         printf '%s\n' "$mode" > "$BUILD_ARTIFACT_MODE"
@@ -1139,6 +1139,17 @@ case_task9_artifact_contract() {
         [[ $RUN_STATUS -ne 0 ]] || fail "build-llama published artifacts despite: $mode"
         assert_task9_no_installed_binaries "$commit" "artifact verification mode $mode"
     done
+
+    # Vulkan device-lost is a soft failure per Task 9 Step 4: the build
+    # succeeds with CPU-only and documents the finding.
+    setup_task9_build_fixture
+    seed_valid_config
+    printf '%s\n' 'test-vulkan-fail' > "$BUILD_ARTIFACT_MODE"
+    clear_command_log
+    capture_operator build-llama
+    assert_status 0 'build-llama with Vulkan device lost (soft failure, CPU-only)'
+    assert_task9_installed_binaries "$commit" 'a Vulkan soft failure'
+    assert_contains "$RUN_COMBINED" 'vulkan-backend' 'a Vulkan soft failure documents the finding'
 
     setup_task9_build_fixture
     seed_valid_config

@@ -5364,7 +5364,13 @@ verify_llama_build_artifacts() {
     vulkan_backend=$(llama_backend_token "$backend_list" Vulkan) || return $?
     log_step "backends resolved: CPU=${cpu_backend} Vulkan=${vulkan_backend}"
     run_llama_backend_test "$bin_dir" "$cpu_backend" || return $?
-    run_llama_backend_test "$bin_dir" "$vulkan_backend" || return $?
+    if ! run_llama_backend_test "$bin_dir" "$vulkan_backend"; then
+        # Task 9 Step 4: a Vulkan correctness or device-lost error does not
+        # abort the build. The active profile stays CPU-only and the finding
+        # is documented. The CPU backend already passed above.
+        log_step "warning: Vulkan backend probe failed (device lost or correctness error) — continuing with CPU-only profile; see Task 9 Step 4"
+        printf 'vulkan-backend\tfailed\t%s\n' "$vulkan_backend" >&2
+    fi
 }
 
 install_llama_binaries() {
