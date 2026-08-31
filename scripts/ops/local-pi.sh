@@ -130,6 +130,47 @@ declare -Ar CONFIG_MAX_VALUES=(
     [FLUXIBRI_LOCAL_MAX_SWAP_GROWTH_MIB]=1048576
 )
 
+# A moving branch, tag, or `latest` is never an artifact identity. The pinned
+# upstream repository is a validated protocol constant, exactly like the native
+# loopback binding; the commit itself comes only from runtime.lock.json.
+LLAMA_CPP_UPSTREAM_REPOSITORY='https://github.com/ggml-org/llama.cpp.git'
+# The staged /usr/local/bin/glslc wrapper discards shader flags. It is never
+# selected and never removed, so the distribution compiler is pinned by its
+# absolute path instead of being discovered through PATH.
+LEGACY_SHADER_COMPILER='/usr/local/bin/glslc'
+DEFAULT_SHADER_COMPILER='/usr/bin/glslc'
+
+declare -ar BUILD_DEPENDENCY_PACKAGES=(
+    build-essential
+    cmake
+    ninja-build
+    git
+    curl
+    jq
+    glslc
+    libvulkan-dev
+    vulkan-tools
+    glslang-tools
+    qemu-system-arm
+    qemu-utils
+)
+
+declare -ar LLAMA_BUILD_TARGETS=(
+    llama-server
+    llama-cli
+    llama-bench
+    test-backend-ops
+)
+
+# ggml-vulkan generates its shaders with exactly these glslc target arguments.
+# The pinned build proves the distribution compiler honours them before CMake
+# is ever invoked.
+declare -ar SHADER_COMPILER_PROBE_ARGUMENTS=(
+    -fshader-stage=compute
+    --target-env=vulkan1.2
+    -O
+)
+
 print_error() {
     printf 'local-pi: %s\n' "$*" >&2
 }
@@ -153,8 +194,8 @@ print_help() {
         '  preflight                    Report host prerequisites without changing the host' \
         '  inventory-legacy [--dry-run] Capture the original user autostart state once' \
         '  resolve-lock                 Verify upstream pins (not yet implemented)' \
-        '  install-deps                 Install build dependencies (not yet implemented)' \
-        '  build-llama                  Build pinned llama.cpp (not yet implemented)' \
+        '  install-deps [--apply]       Install pinned build dependencies (dry run without --apply)' \
+        '  build-llama                  Clone, build, verify, and install the pinned llama.cpp' \
         '  download-model               Download the pinned GGUF (not yet implemented)' \
         '  install [--dry-run|--enable] Install tracked local Pi configuration assets' \
         '  start [--dry-run]            Start the local llama.cpp user service' \
@@ -4983,6 +5024,414 @@ command_rollback() {
     ' "$INVENTORY_FILE"
 }
 
+llama_source_root() {
+    printf '%s/sources/llama.cpp' "$BOUND_CACHE_ROOT"
+}
+
+llama_build_dir() {
+    printf '%s/build/llama.cpp/%s-vulkan' "$BOUND_CACHE_ROOT" "$LLAMA_COMMIT"
+}
+
+llama_install_bin_dir() {
+    printf '%s/llama.cpp/%s/bin' "$BOUND_DATA_ROOT" "$LLAMA_COMMIT"
+}
+
+resolve_llama_source_pin() {
+    local repository
+    local commit
+
+    [[ -f $RUNTIME_LOCK && ! -L $RUNTIME_LOCK ]] || \
+        runtime_error "runtime lock is unavailable: $RUNTIME_LOCK" || return $?
+    repository=$(jq -r '.llamaCpp.repository' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read the pinned llama.cpp repository from: $RUNTIME_LOCK" || return $?
+    commit=$(jq -r '.llamaCpp.commit' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read the pinned llama.cpp commit from: $RUNTIME_LOCK" || return $?
+    [[ $repository == "$LLAMA_CPP_UPSTREAM_REPOSITORY" ]] || \
+        runtime_error "pinned llama.cpp repository is not the official upstream: $repository" || return $?
+    [[ $commit =~ ^[0-9a-f]{40}$ ]] || \
+        runtime_error "pinned llama.cpp commit is not a full object id: $commit" || return $?
+    LLAMA_REPOSITORY=$repository
+    LLAMA_COMMIT=$commit
+}
+
+resolve_shader_compiler() {
+    # PATH discovery would select the staged /usr/local/bin/glslc wrapper on
+    # this host, so the verified distribution compiler is pinned absolutely.
+    # FLUXIBRI_LOCAL_GLSLC exists only so hermetic verification can name an
+    # absolute substitute; the default is the pinned distribution path.
+    local candidate=${FLUXIBRI_LOCAL_GLSLC:-$DEFAULT_SHADER_COMPILER}
+
+    [[ $candidate == /* ]] || \
+        runtime_error "shader compiler must be an absolute path: $candidate" || return $?
+    [[ $candidate != "$LEGACY_SHADER_COMPILER" ]] || \
+        runtime_error "refusing the known-broken shader compiler wrapper: $candidate" || return $?
+    ensure_no_symlink_components "$candidate" || return $?
+    [[ -f $candidate && ! -L $candidate ]] || \
+        runtime_error "shader compiler is unavailable: $candidate" || return $?
+    [[ -x $candidate ]] || \
+        runtime_error "shader compiler is not executable: $candidate" || return $?
+    SHADER_COMPILER=$candidate
+}
+
+verify_shader_compiler() {
+    local compiler=$1
+    local staging_root=${TMPDIR:-/tmp}
+    local probe_root
+    local shader
+    local spirv
+    local version_output
+    local command_status
+
+    ensure_no_symlink_components "$staging_root" || return $?
+    [[ -d $staging_root && ! -L $staging_root ]] || \
+        runtime_error "temporary staging root is unavailable or unsafe: $staging_root" || return $?
+    probe_root=$(mktemp -d "${staging_root}/fluxibri-shader-probe.XXXXXX") || \
+        runtime_error 'failed to create the shader compiler probe directory' || return $?
+    shader="${probe_root}/minimal.comp"
+    spirv="${probe_root}/minimal.spirv"
+
+    version_output=$("$compiler" --version 2>&1) || {
+        rm -rf -- "$probe_root"
+        runtime_error "shader compiler did not report a version: $compiler"
+        return 1
+    }
+    [[ -n $version_output ]] || {
+        rm -rf -- "$probe_root"
+        runtime_error "shader compiler reported an empty version: $compiler"
+        return 1
+    }
+    if ! printf '%s\n' '#version 450' 'layout(local_size_x = 1) in;' 'void main() {}' > "$shader"; then
+        rm -rf -- "$probe_root"
+        runtime_error "failed to stage the minimal shader probe: $shader"
+        return 1
+    fi
+    set +e
+    "$compiler" "${SHADER_COMPILER_PROBE_ARGUMENTS[@]}" "$shader" -o "$spirv"
+    command_status=$?
+    set -e
+    if [[ $command_status -ne 0 ]]; then
+        rm -rf -- "$probe_root"
+        runtime_error "shader compiler failed to compile a minimal shader with the llama.cpp target arguments: $compiler"
+        return 1
+    fi
+    if [[ ! -f $spirv || ! -s $spirv ]]; then
+        rm -rf -- "$probe_root"
+        runtime_error "shader compiler produced no SPIR-V output: $compiler"
+        return 1
+    fi
+    rm -rf -- "$probe_root" || \
+        runtime_error "failed to remove the shader compiler probe directory: $probe_root" || return $?
+}
+
+verify_llama_source_tree() {
+    local tree=$1
+    local expected_repository=$2
+    local expected_commit=$3
+    local remote_url
+    local head_commit
+    local status_output
+    local submodule_output
+
+    [[ -d $tree && ! -L $tree ]] || \
+        runtime_error "pinned llama.cpp source tree is unavailable: $tree" || return $?
+    [[ -d "$tree/.git" && ! -L "$tree/.git" ]] || \
+        runtime_error "pinned llama.cpp source tree is not a git checkout: $tree" || return $?
+    remote_url=$(git -C "$tree" config --get remote.origin.url) || \
+        runtime_error "failed to read the pinned llama.cpp source remote: $tree" || return $?
+    [[ $remote_url == "$expected_repository" ]] || \
+        runtime_error "pinned llama.cpp source tree remote does not match the runtime lock: $remote_url" || return $?
+    head_commit=$(git -C "$tree" rev-parse HEAD) || \
+        runtime_error "failed to read the pinned llama.cpp source HEAD: $tree" || return $?
+    [[ $head_commit == "$expected_commit" ]] || \
+        runtime_error "pinned llama.cpp source tree HEAD does not match the runtime lock: $head_commit" || return $?
+    status_output=$(git -C "$tree" status --porcelain) || \
+        runtime_error "failed to read the pinned llama.cpp source status: $tree" || return $?
+    [[ -z $status_output ]] || \
+        runtime_error "pinned llama.cpp source tree is dirty; it is never updated or overwritten: $tree" || return $?
+    [[ ! -e "$tree/.gitmodules" && ! -L "$tree/.gitmodules" ]] || \
+        runtime_error "pinned llama.cpp source tree declares unexpected submodules: $tree" || return $?
+    submodule_output=$(git -C "$tree" submodule status) || \
+        runtime_error "failed to read the pinned llama.cpp source submodules: $tree" || return $?
+    [[ -z $submodule_output ]] || \
+        runtime_error "pinned llama.cpp source tree contains unexpected submodules: $tree" || return $?
+}
+
+discard_llama_staging_tree() {
+    local staging=$1
+    local expected_parent=$2
+    local prefix=$3
+    local parent
+
+    [[ -e $staging || -L $staging ]] || return 0
+    ensure_no_symlink_components "$staging" || return $?
+    [[ -d $staging && ! -L $staging ]] || \
+        runtime_error "llama.cpp staging tree is not a directory: $staging" || return $?
+    parent=$(dirname -- "$staging") || \
+        runtime_error "failed to resolve the llama.cpp staging parent: $staging" || return $?
+    [[ $parent == "$expected_parent" ]] || \
+        runtime_error "refusing to remove a tree outside its pinned llama.cpp root: $staging" || return $?
+    [[ $(basename -- "$staging") == "$prefix"* ]] || \
+        runtime_error "refusing to remove an unrecognized llama.cpp staging tree: $staging" || return $?
+    rm -rf -- "$staging" || \
+        runtime_error "failed to remove the llama.cpp staging tree: $staging" || return $?
+    [[ ! -e $staging && ! -L $staging ]] || \
+        runtime_error "llama.cpp staging tree still exists after cleanup: $staging"
+}
+
+stage_llama_source_tree() {
+    local staging=$1
+    local repository=$2
+    local commit=$3
+
+    git clone --no-checkout -- "$repository" "$staging" || \
+        runtime_error "failed to clone the pinned llama.cpp repository: $repository" || return $?
+    git -C "$staging" checkout --detach "$commit" || \
+        runtime_error "failed to check out the pinned llama.cpp commit: $commit" || return $?
+    verify_llama_source_tree "$staging" "$repository" "$commit" || return $?
+}
+
+ensure_llama_source_tree() {
+    local repository=$1
+    local commit=$2
+    local source_root
+    local staging
+    local command_status
+
+    source_root=$(llama_source_root) || return $?
+    LLAMA_SRC="${source_root}/${commit}"
+    ensure_directory "$source_root" || return $?
+
+    if [[ -e $LLAMA_SRC || -L $LLAMA_SRC ]]; then
+        verify_llama_source_tree "$LLAMA_SRC" "$repository" "$commit" || return $?
+        printf 'llama-source\t%s\treused\n' "$LLAMA_SRC"
+        return 0
+    fi
+
+    staging="${source_root}/.staging-${commit}-${BASHPID}"
+    [[ ! -e $staging && ! -L $staging ]] || \
+        runtime_error "a llama.cpp staging tree already exists: $staging" || return $?
+    set +e
+    stage_llama_source_tree "$staging" "$repository" "$commit"
+    command_status=$?
+    set -e
+    if [[ $command_status -ne 0 ]]; then
+        discard_llama_staging_tree "$staging" "$source_root" '.staging-' || \
+            print_error "llama.cpp staging tree survived a failed materialization: $staging"
+        return "$command_status"
+    fi
+    if ! mv --no-copy --update=none-fail -T -- "$staging" "$LLAMA_SRC"; then
+        discard_llama_staging_tree "$staging" "$source_root" '.staging-' || \
+            print_error "llama.cpp staging tree survived a failed publication: $staging"
+        runtime_error "failed to publish the verified pinned llama.cpp source tree: $LLAMA_SRC"
+        return 1
+    fi
+    printf 'llama-source\t%s\tcloned\n' "$LLAMA_SRC"
+}
+
+configure_llama_build_tree() {
+    local build_dir=$1
+    local cache_file
+
+    ensure_directory "$build_dir" || return $?
+    cache_file="${build_dir}/CMakeCache.txt"
+    if [[ -e $cache_file || -L $cache_file ]]; then
+        [[ -f $cache_file && ! -L $cache_file ]] || \
+            runtime_error "llama.cpp build cache is not a regular file: $cache_file" || return $?
+        grep -Fxq "CMAKE_HOME_DIRECTORY:INTERNAL=${LLAMA_SRC}" "$cache_file" || \
+            runtime_error "llama.cpp build tree belongs to another source tree: $build_dir" || return $?
+    fi
+    cmake -S "${LLAMA_SRC}" -B "${build_dir}" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DGGML_NATIVE=ON \
+        -DGGML_VULKAN=ON \
+        -DVulkan_GLSLC_EXECUTABLE="${SHADER_COMPILER}" \
+        -DLLAMA_BUILD_SERVER=ON \
+        -DLLAMA_BUILD_TOOLS=ON \
+        -DLLAMA_BUILD_TESTS=ON || \
+        runtime_error "failed to configure the pinned llama.cpp build tree: $build_dir" || return $?
+    [[ -f $cache_file && ! -L $cache_file ]] || \
+        runtime_error "llama.cpp configure produced no build cache: $cache_file" || return $?
+    grep -Fxq "Vulkan_GLSLC_EXECUTABLE:FILEPATH=${SHADER_COMPILER}" "$cache_file" || \
+        runtime_error "llama.cpp build tree does not record the verified shader compiler: ${SHADER_COMPILER}" || return $?
+}
+
+build_llama_targets() {
+    local build_dir=$1
+    local build_jobs=${CONFIG_VALUES[FLUXIBRI_LOCAL_BUILD_JOBS]}
+
+    cmake --build "${build_dir}" --target "${LLAMA_BUILD_TARGETS[@]}" -j "${build_jobs}" || \
+        runtime_error "failed to build the pinned llama.cpp targets: ${LLAMA_BUILD_TARGETS[*]}" || return $?
+}
+
+llama_backend_token() {
+    local backend_list=$1
+    local family=$2
+    local token
+
+    token=$(printf '%s\n' "$backend_list" | awk -v family="$family" '
+        {
+            for (field = 1; field <= NF; field++) {
+                token = $field
+                sub(/:$/, "", token)
+                if (tolower(token) ~ ("^" tolower(family) "[0-9]*$")) {
+                    print token
+                    exit 0
+                }
+            }
+        }
+    ') || \
+        runtime_error "failed to resolve the $family backend from the llama.cpp backend list" || return $?
+    [[ -n $token ]] || \
+        runtime_error "llama.cpp backend list does not include the $family backend" || return $?
+    printf '%s' "$token"
+}
+
+run_llama_backend_test() {
+    local bin_dir=$1
+    local token=$2
+    local output
+
+    output=$("${bin_dir}/test-backend-ops" -b "$token" 2>&1) || \
+        runtime_error "test-backend-ops failed for backend ${token}: ${output}" || return $?
+    printf '%s\n' "$output" | awk -v token="$token" '
+        index($0, token) && index($0, "Skipping") == 0 && toupper($0) ~ /OK|PASS/ { found = 1 }
+        END { exit !found }
+    ' || \
+        runtime_error "test-backend-ops did not execute backend ${token}: ${output}" || return $?
+}
+
+verify_llama_build_artifacts() {
+    local build_dir=$1
+    local commit=$2
+    local bin_dir="${build_dir}/bin"
+    local version_output
+    local backend_list
+    local cpu_backend
+    local vulkan_backend
+    local commit_prefix=${commit:0:7}
+    local binary
+    local linkage
+
+    [[ -d $bin_dir && ! -L $bin_dir ]] || \
+        runtime_error "llama.cpp build produced no binary directory: $bin_dir" || return $?
+    for binary in "${LLAMA_BUILD_TARGETS[@]}"; do
+        [[ -f "${bin_dir}/${binary}" && ! -L "${bin_dir}/${binary}" && \
+           -x "${bin_dir}/${binary}" ]] || \
+            runtime_error "llama.cpp build did not produce an executable target: $binary" || return $?
+        linkage=$(ldd -- "${bin_dir}/${binary}") || \
+            runtime_error "failed to inspect the dynamic linkage of: $binary" || return $?
+        [[ $linkage != *'not found'* ]] || \
+            runtime_error "llama.cpp binary has unresolved shared libraries: $binary" || return $?
+    done
+
+    version_output=$("${bin_dir}/llama-cli" --version) || \
+        runtime_error 'llama-cli did not report a version' || return $?
+    [[ $version_output == *"$commit_prefix"* ]] || \
+        runtime_error "llama-cli version does not prove the pinned llama.cpp commit ${commit}: ${version_output}" || return $?
+
+    backend_list=$("${bin_dir}/llama-cli" --list-backends) || \
+        runtime_error 'llama-cli did not report the available backends' || return $?
+    cpu_backend=$(llama_backend_token "$backend_list" CPU) || return $?
+    vulkan_backend=$(llama_backend_token "$backend_list" Vulkan) || return $?
+    run_llama_backend_test "$bin_dir" "$cpu_backend" || return $?
+    run_llama_backend_test "$bin_dir" "$vulkan_backend" || return $?
+}
+
+install_llama_binaries() {
+    local build_dir=$1
+    local bin_dir
+    local install_root
+    local staging
+    local binary
+    local source_binary
+    local target_binary
+
+    bin_dir=$(llama_install_bin_dir) || return $?
+    install_root=$(dirname -- "$bin_dir") || \
+        runtime_error "failed to resolve the llama.cpp installation root: $bin_dir" || return $?
+    ensure_directory "$install_root" || return $?
+    staging="${install_root}/.staging-bin-${LLAMA_COMMIT}-${BASHPID}"
+    [[ ! -e $staging && ! -L $staging ]] || \
+        runtime_error "a llama.cpp installation staging tree already exists: $staging" || return $?
+    ensure_directory "$staging" || return $?
+
+    for binary in "${LLAMA_BUILD_TARGETS[@]}"; do
+        source_binary="${build_dir}/bin/${binary}"
+        target_binary="${staging}/${binary}"
+        if ! cp -- "$source_binary" "$target_binary" || \
+           ! chmod 0755 "$target_binary" || \
+           ! cmp -s -- "$source_binary" "$target_binary" || \
+           [[ ! -f $target_binary || -L $target_binary || ! -x $target_binary ]]; then
+            discard_llama_staging_tree "$staging" "$install_root" '.staging-bin-' || \
+                print_error "llama.cpp installation staging survived a failed copy: $staging"
+            runtime_error "failed to stage the verified llama.cpp binary: $binary"
+            return 1
+        fi
+    done
+
+    if [[ -e $bin_dir || -L $bin_dir ]]; then
+        if ! mv --exchange --no-copy -T -- "$staging" "$bin_dir"; then
+            discard_llama_staging_tree "$staging" "$install_root" '.staging-bin-' || \
+                print_error "llama.cpp installation staging survived a failed publication: $staging"
+            runtime_error "failed to exchange the pinned llama.cpp installation atomically: $bin_dir"
+            return 1
+        fi
+        discard_llama_staging_tree "$staging" "$install_root" '.staging-bin-' || return $?
+    elif ! mv --no-copy --update=none-fail -T -- "$staging" "$bin_dir"; then
+        discard_llama_staging_tree "$staging" "$install_root" '.staging-bin-' || \
+            print_error "llama.cpp installation staging survived a failed publication: $staging"
+        runtime_error "failed to publish the pinned llama.cpp installation: $bin_dir"
+        return 1
+    fi
+
+    for binary in "${LLAMA_BUILD_TARGETS[@]}"; do
+        printf 'llama-artifact\t%s/%s\tinstalled\n' "$bin_dir" "$binary"
+    done
+}
+
+command_install_deps() {
+    local apply=false
+
+    if [[ $# -eq 1 && $1 == --apply ]]; then
+        apply=true
+    elif [[ $# -ne 0 ]]; then
+        usage_error 'install-deps accepts only --apply' || return $?
+    fi
+
+    if [[ $apply == false ]]; then
+        printf 'build-dependency\t%s\n' "${BUILD_DEPENDENCY_PACKAGES[@]}"
+        return 0
+    fi
+
+    # Package installation is the only privileged operation in this phase, and
+    # it stays behind the explicit --apply gate.
+    if [[ $(id -u) -eq 0 ]]; then
+        apt-get install -y --no-install-recommends "${BUILD_DEPENDENCY_PACKAGES[@]}" || \
+            runtime_error 'failed to install the pinned build dependencies' || return $?
+    else
+        sudo -n -- apt-get install -y --no-install-recommends "${BUILD_DEPENDENCY_PACKAGES[@]}" || \
+            runtime_error 'failed to install the pinned build dependencies through sudo' || return $?
+    fi
+    printf 'build-dependency\tinstalled\n'
+}
+
+command_build_llama() {
+    local build_dir
+
+    [[ $# -eq 0 ]] || usage_error 'build-llama accepts no arguments' || return $?
+    resolve_bound_runtime_paths || return $?
+    resolve_llama_source_pin || return $?
+    resolve_shader_compiler || return $?
+    verify_shader_compiler "$SHADER_COMPILER" || return $?
+    ensure_llama_source_tree "$LLAMA_REPOSITORY" "$LLAMA_COMMIT" || return $?
+    build_dir=$(llama_build_dir) || return $?
+    configure_llama_build_tree "$build_dir" || return $?
+    build_llama_targets "$build_dir" || return $?
+    verify_llama_build_artifacts "$build_dir" "$LLAMA_COMMIT" || return $?
+    install_llama_binaries "$build_dir" || return $?
+    printf 'llama-build\t%s\n' "$build_dir"
+}
+
 future_command() {
     local command_name=$1
     shift
@@ -5030,7 +5479,9 @@ main() {
         stop) command_start_stop stop "$@" ;;
         status) command_status "$@" ;;
         rollback) command_rollback "$@" ;;
-        resolve-lock|install-deps|build-llama|download-model|benchmark|test|retire-legacy)
+        install-deps) command_install_deps "$@" ;;
+        build-llama) command_build_llama "$@" ;;
+        resolve-lock|download-model|benchmark|test|retire-legacy)
             future_command "$command_name" "$@"
             ;;
     esac

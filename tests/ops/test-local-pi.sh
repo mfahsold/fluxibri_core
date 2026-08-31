@@ -12,14 +12,14 @@ fail() {
 }
 
 if [[ $# -gt 1 ]]; then
-    printf 'Usage: %s [all|router|safe|service]\n' "${0##*/}" >&2
+    printf 'Usage: %s [all|router|safe|service|build]\n' "${0##*/}" >&2
     exit 2
 fi
 TEST_SUITE=${1:-all}
 case "$TEST_SUITE" in
-    all|router|safe|service) ;;
+    all|router|safe|service|build) ;;
     *)
-        printf 'Usage: %s [all|router|safe|service]\n' "${0##*/}" >&2
+        printf 'Usage: %s [all|router|safe|service|build]\n' "${0##*/}" >&2
         exit 2
         ;;
 esac
@@ -136,6 +136,16 @@ RUN_STDERR=
 RUN_COMBINED=
 RUN_STATUS=0
 SERVICE_SUITE_RUN_COUNT=0
+BUILD_GLSLC_ROOT=
+BUILD_GLSLC_PATH=
+BUILD_GLSLC_MODE=
+BUILD_GIT_FAILURE=
+BUILD_CMAKE_FAILURE=
+BUILD_APT_FAILURE=
+BUILD_ARTIFACT_MODE=
+BUILD_LOCK_SUBSTITUTE=
+BUILD_BROKEN_GLSLC_SENTINEL=
+BUILD_BINARY_TEMPLATE=
 
 write_passthrough_wrapper() {
     local command_name=$1
@@ -1003,6 +1013,16 @@ capture_operator() {
         FLUXIBRI_TEST_TASK5_MANAGER_PROPERTY_OVERRIDES="$TASK5_MANAGER_PROPERTY_OVERRIDES" \
         FLUXIBRI_TEST_TASK5_MANAGER_ENABLED_STATE="$TASK5_MANAGER_ENABLED_STATE" \
         FLUXIBRI_TEST_TASK5_MANAGER_ENABLE_LINK_ROOT="$TASK5_MANAGER_ENABLE_LINK_ROOT" \
+        FLUXIBRI_TEST_REPO_ROOT="$REPO_ROOT" \
+        FLUXIBRI_TEST_BUILD_GLSLC_MODE="$BUILD_GLSLC_MODE" \
+        FLUXIBRI_TEST_BUILD_GIT_FAILURE="$BUILD_GIT_FAILURE" \
+        FLUXIBRI_TEST_BUILD_CMAKE_FAILURE="$BUILD_CMAKE_FAILURE" \
+        FLUXIBRI_TEST_BUILD_APT_FAILURE="$BUILD_APT_FAILURE" \
+        FLUXIBRI_TEST_BUILD_ARTIFACT_MODE="$BUILD_ARTIFACT_MODE" \
+        FLUXIBRI_TEST_BUILD_LOCK_SUBSTITUTE="$BUILD_LOCK_SUBSTITUTE" \
+        FLUXIBRI_TEST_BUILD_BROKEN_GLSLC_SENTINEL="$BUILD_BROKEN_GLSLC_SENTINEL" \
+        FLUXIBRI_TEST_BUILD_BINARY_TEMPLATE="$BUILD_BINARY_TEMPLATE" \
+        FLUXIBRI_LOCAL_GLSLC="$BUILD_GLSLC_PATH" \
         /usr/bin/bash "$OPERATOR" "$@" \
         > "$RUN_STDOUT_FILE" 2> "$RUN_STDERR_FILE"
     RUN_STATUS=$?
@@ -2940,12 +2960,17 @@ case_mutator_dry_run_contract() {
     local before="$TEST_TMP/mutator-dry-before"
     local after="$TEST_TMP/mutator-dry-after"
     local -a future_mutators=(
-        install-deps
-        build-llama
         download-model
         benchmark
         test
         retire-legacy
+    )
+    # install-deps and build-llama are implemented by Task 9. Neither accepts
+    # --dry-run: install-deps reports its package list without --apply and
+    # build-llama is an explicit operator action with no dry-run form.
+    local -a implemented_mutators=(
+        install-deps
+        build-llama
     )
 
     case_start 'all pending local-stack mutators support non-mutating dry-run behavior'
@@ -2977,6 +3002,16 @@ case_mutator_dry_run_contract() {
         capture_operator "$command_name" --dry-run
         assert_nonzero_not_usage "$command_name --dry-run"
         assert_contains "${RUN_COMBINED,,}" 'not installed' "$command_name --dry-run"
+        snapshot_runtime "$after"
+        /usr/bin/cmp -s "$before" "$after" || fail "$command_name --dry-run mutated state"
+        assert_no_mutating_calls "$command_name --dry-run"
+    done
+
+    for command_name in "${implemented_mutators[@]}"; do
+        snapshot_runtime "$before"
+        clear_command_log
+        capture_operator "$command_name" --dry-run
+        assert_status 2 "$command_name --dry-run"
         snapshot_runtime "$after"
         /usr/bin/cmp -s "$before" "$after" || fail "$command_name --dry-run mutated state"
         assert_no_mutating_calls "$command_name --dry-run"
@@ -3251,14 +3286,14 @@ case_unimplemented_contract() {
     local after="$TEST_TMP/unimplemented-after"
     local -a commands=(
         resolve-lock
-        install-deps
-        build-llama
         download-model
         benchmark
         test
         retire-legacy
     )
 
+    # install-deps and build-llama are implemented by Task 9 and own their
+    # dedicated fake-command suite in tests/ops/local-pi-build-fixture.sh.
     case_start 'recognized future commands fail honestly as not installed'
     setup_case
     seed_valid_config
@@ -3299,6 +3334,10 @@ source "$REPO_ROOT/tests/ops/local-pi-router-fixture.sh"
 # legacy inventory fixture shared by the earlier operator tests.
 # shellcheck source=tests/ops/local-pi-service-fixture.sh
 source "$REPO_ROOT/tests/ops/local-pi-service-fixture.sh"
+# Task 9 owns a separate fake toolchain contract so host dependency
+# installation and the pinned llama.cpp build stay hermetic.
+# shellcheck source=tests/ops/local-pi-build-fixture.sh
+source "$REPO_ROOT/tests/ops/local-pi-build-fixture.sh"
 
 run_operator_suite() {
     case_start 'operator entrypoint exists before behavior cases run'
@@ -3380,12 +3419,14 @@ case "$TEST_SUITE" in
         run_router_suite
         run_safe_suite
         run_service_suite
+        run_build_suite
         [[ $SERVICE_SUITE_RUN_COUNT -eq 1 ]] || \
             fail 'all selector must run the service suite exactly once'
         ;;
     router) run_router_suite ;;
     safe) run_safe_suite ;;
     service) run_service_suite ;;
+    build) run_build_suite ;;
 esac
 
 printf 'PASS: local Pi operator behavior contract\n'
