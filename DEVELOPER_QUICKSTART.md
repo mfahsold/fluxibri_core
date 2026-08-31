@@ -41,7 +41,7 @@ Read [AGENTS.md](AGENTS.md), [Supported Runtimes](docs/3_reference/Supported_Run
 
 ## Native workstation: current checkpoint
 
-The current repository checkpoint implements contracts, pinned assets, the local operator foundation, and legacy-runtime inventory/consolidation. Router/launcher, user service, dependency installation, llama.cpp build, model download, runtime acceptance, benchmarks, extensions, and safe activation are pending.
+The current repository checkpoint implements contracts, pinned assets, the local operator foundation, legacy-runtime inventory/consolidation, the static local catalog, and deterministic router/launcher source artifacts. The source artifacts are not installed and do not prove a runnable router; user service, dependency installation, llama.cpp build, model download, runtime acceptance, benchmarks, extensions, and safe activation are pending.
 
 Run only the available read-only checks until those tasks land:
 
@@ -59,7 +59,7 @@ preflight -> resolve-lock -> install-deps -> build-llama -> download-model
           -> install -> start -> test
 ```
 
-That sequence describes the completed design, not the current executable milestone. Pending commands must not be presented as successful setup. Once accepted, `pi-local` will run trusted host tools against the loopback model; `pi-safe` will require a separately verified Gondolin receipt and zero user arguments.
+That sequence describes the completed design, not the current executable milestone. The catalog and launcher source contracts exist, but pending commands must not be presented as successful setup. Once the service/runtime is accepted, `pi-local` will run trusted host tools against the loopback model; `pi-safe` will require a separately verified Gondolin receipt and zero user arguments.
 
 Native configuration is secret-free and versioned under `config/local/` and `integrations/pi/`. Machine data is derived from private XDG config/data/cache/state roots outside Git.
 
@@ -123,7 +123,7 @@ The script creates or refreshes Docker contexts and the `fluxibri` builder; it i
 ```text
 claude              -> configured Anthropic account
 claude-local        -> Cluster LiteLLM
-pi-local            -> native workstation llama.cpp (pending launcher)
+pi-local            -> native workstation llama.cpp (source launcher; installation pending)
 pi-safe             -> isolated native workstation path (pending acceptance)
 ```
 

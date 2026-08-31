@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+IFS=$'\n\t'
+umask 077
+
+readonly LLAMA_COMMIT='deae5ee133a3c4c56fbd46c17c8c2103af3bd643'
+readonly MODEL_ID='Qwen3.8-27B-UD-Q4_K_M'
+readonly MODEL_FILE='Qwen3.8-27B-UD-Q4_K_M.gguf'
+
+die() {
+    printf 'fluxibri-local-llama: %s\n' "$*" >&2
+    exit 1
+}
+
+require_value() {
+    local name=$1
+
+    [[ -n ${!name-} ]] || die "missing required bound runtime value: $name"
+}
+
+require_absolute_directory() {
+    local name=$1
+    local path=${!name}
+    local component
+    local current=/
+    local resolved
+
+    [[ $path == /* && $path != / && $path != *$'\n'* && $path != *$'\r'* ]] || \
+        die "$name must be an absolute, non-root path"
+    [[ -d $path && ! -L $path ]] || die "$name is not a regular directory: $path"
+    IFS=/ read -r -a components <<< "${path#/}"
+    for component in "${components[@]}"; do
+        [[ -n $component && $component != . && $component != .. ]] || \
+            die "$name contains an unsafe path component"
+        current+="$component"
+        [[ ! -L $current ]] || die "$name contains a symlink component: $current"
+        current+=/
+    done
+    resolved=$(realpath -e -- "$path") || die "$name cannot be resolved"
+    [[ $resolved == "$path" ]] || die "$name is not a canonical bound path"
+}
+
+require_unsigned_integer() {
+    local name=$1
+    local value=${!name}
+
+    [[ $value =~ ^[0-9]+$ ]] || die "$name must be an unsigned integer"
+}
+
+require_path_beneath_root() {
+    local root=$1
+    local path=$2
+    local label=$3
+    local relative
+    local component
+    local current
+    local -a components
+
+    [[ $path == "$root/"* ]] || die "$label escapes its bound root"
+    relative=${path#"$root/"}
+    [[ -n $relative && $relative != *$'\n'* && $relative != *$'\r'* ]] || \
+        die "$label has an unsafe relative path"
+    IFS=/ read -r -a components <<< "$relative"
+    current=$root
+    for component in "${components[@]}"; do
+        [[ -n $component && $component != . && $component != .. ]] || \
+            die "$label has an unsafe path component"
+        current="${current}/${component}"
+        [[ ! -L $current ]] || die "$label contains a symlink component: $current"
+    done
+}
+
+require_regular_file_beneath_root() {
+    local root=$1
+    local path=$2
+    local label=$3
+    local executable=${4:-false}
+
+    require_path_beneath_root "$root" "$path" "$label"
+    [[ -f $path && ! -L $path ]] || die "$label is unavailable: $path"
+    if [[ $executable == true ]]; then
+        [[ -x $path ]] || die "$label is not executable: $path"
+    fi
+}
+
+require_directory_beneath_root() {
+    local root=$1
+    local path=$2
+    local label=$3
+
+    require_path_beneath_root "$root" "$path" "$label"
+    [[ -d $path && ! -L $path ]] || die "$label is unavailable: $path"
+}
+
+ensure_private_directory_beneath_root() {
+    local root=$1
+    local path=$2
+    local label=$3
+    local relative
+    local component
+    local current
+    local -a components
+
+    [[ $path == "$root/"* ]] || die "$label escapes its bound root"
+    relative=${path#"$root/"}
+    [[ -n $relative && $relative != *$'\n'* && $relative != *$'\r'* ]] || \
+        die "$label has an unsafe relative path"
+    IFS=/ read -r -a components <<< "$relative"
+    current=$root
+    for component in "${components[@]}"; do
+        [[ -n $component && $component != . && $component != .. ]] || \
+            die "$label has an unsafe path component"
+        current="${current}/${component}"
+        if [[ -e $current || -L $current ]]; then
+            [[ -d $current && ! -L $current ]] || \
+                die "$label contains an unsafe path component: $current"
+        else
+            mkdir -- "$current" || die "failed to create $label: $current"
+        fi
+    done
+    chmod 0700 -- "$path"
+}
+
+for required in \
+    FLUXIBRI_LOCAL_DATA_ROOT \
+    FLUXIBRI_LOCAL_CACHE_ROOT \
+    FLUXIBRI_LOCAL_STATE_ROOT \
+    FLUXIBRI_LOCAL_LLAMA_HOST \
+    FLUXIBRI_LOCAL_LLAMA_PORT \
+    FLUXIBRI_LOCAL_CONTEXT_SIZE \
+    FLUXIBRI_LOCAL_THREADS \
+    FLUXIBRI_LOCAL_PARALLEL \
+    FLUXIBRI_LOCAL_DEVICE \
+    FLUXIBRI_LOCAL_GPU_LAYERS \
+    FLUXIBRI_LOCAL_FLASH_ATTN \
+    FLUXIBRI_LOCAL_K_CACHE \
+    FLUXIBRI_LOCAL_V_CACHE \
+    FLUXIBRI_LOCAL_BATCH_SIZE \
+    FLUXIBRI_LOCAL_UBATCH_SIZE \
+    FLUXIBRI_LOCAL_MODEL_FILE; do
+    require_value "$required"
+done
+
+for root_name in \
+    FLUXIBRI_LOCAL_DATA_ROOT \
+    FLUXIBRI_LOCAL_CACHE_ROOT \
+    FLUXIBRI_LOCAL_STATE_ROOT; do
+    require_absolute_directory "$root_name"
+done
+
+[[ $FLUXIBRI_LOCAL_LLAMA_HOST == 127.0.0.1 ]] || \
+    die 'router host must be exactly 127.0.0.1'
+[[ $FLUXIBRI_LOCAL_LLAMA_PORT == 8080 ]] || \
+    die 'router port must be exactly 8080'
+[[ $FLUXIBRI_LOCAL_MODEL_FILE == "$MODEL_FILE" ]] || \
+    die "router model file must be exactly $MODEL_FILE"
+[[ $FLUXIBRI_LOCAL_PARALLEL == 1 ]] || die 'router parallelism must be exactly 1'
+[[ $FLUXIBRI_LOCAL_FLASH_ATTN == off ]] || die 'router flash attention must be off in stable'
+[[ $FLUXIBRI_LOCAL_K_CACHE == f16 && $FLUXIBRI_LOCAL_V_CACHE == f16 ]] || \
+    die 'router KV cache types must both be f16 in stable'
+
+for numeric_name in \
+    FLUXIBRI_LOCAL_CONTEXT_SIZE \
+    FLUXIBRI_LOCAL_THREADS \
+    FLUXIBRI_LOCAL_PARALLEL \
+    FLUXIBRI_LOCAL_GPU_LAYERS \
+    FLUXIBRI_LOCAL_BATCH_SIZE \
+    FLUXIBRI_LOCAL_UBATCH_SIZE; do
+    require_unsigned_integer "$numeric_name"
+done
+
+LLAMA_SERVER="${FLUXIBRI_LOCAL_DATA_ROOT}/llama.cpp/${LLAMA_COMMIT}/bin/llama-server"
+MODELS_DIR="${FLUXIBRI_LOCAL_DATA_ROOT}/models/llama.cpp"
+MODEL_PATH="${MODELS_DIR}/${MODEL_FILE}"
+LLAMA_CACHE="${FLUXIBRI_LOCAL_CACHE_ROOT}/llama.cpp/model-cache"
+
+require_regular_file_beneath_root \
+    "$FLUXIBRI_LOCAL_DATA_ROOT" "$LLAMA_SERVER" 'pinned llama-server' true
+require_directory_beneath_root \
+    "$FLUXIBRI_LOCAL_DATA_ROOT" "$MODELS_DIR" 'router models directory'
+require_regular_file_beneath_root \
+    "$FLUXIBRI_LOCAL_DATA_ROOT" "$MODEL_PATH" 'pinned router model'
+ensure_private_directory_beneath_root \
+    "$FLUXIBRI_LOCAL_CACHE_ROOT" "$LLAMA_CACHE" 'router cache'
+[[ -d $LLAMA_CACHE && ! -L $LLAMA_CACHE ]] || die "router cache is unsafe: $LLAMA_CACHE"
+export LLAMA_CACHE
+
+exec "$LLAMA_SERVER" \
+    --host "$FLUXIBRI_LOCAL_LLAMA_HOST" \
+    --port "$FLUXIBRI_LOCAL_LLAMA_PORT" \
+    --models-dir "$MODELS_DIR" \
+    --no-models-autoload \
+    --models-max 1 \
+    --offline \
+    --no-ui \
+    --parallel "$FLUXIBRI_LOCAL_PARALLEL" \
+    --jinja \
+    --ctx-size "$FLUXIBRI_LOCAL_CONTEXT_SIZE" \
+    --threads "$FLUXIBRI_LOCAL_THREADS" \
+    --batch-size "$FLUXIBRI_LOCAL_BATCH_SIZE" \
+    --ubatch-size "$FLUXIBRI_LOCAL_UBATCH_SIZE" \
+    --cache-type-k "$FLUXIBRI_LOCAL_K_CACHE" \
+    --cache-type-v "$FLUXIBRI_LOCAL_V_CACHE" \
+    --flash-attn "$FLUXIBRI_LOCAL_FLASH_ATTN" \
+    --device "$FLUXIBRI_LOCAL_DEVICE" \
+    --n-gpu-layers "$FLUXIBRI_LOCAL_GPU_LAYERS"

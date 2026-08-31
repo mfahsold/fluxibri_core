@@ -27,7 +27,7 @@ The native path is not LiteLLM and does not expose the model to the LAN. The Com
 
 ## Status discipline
 
-- Native contracts and operator foundations exist, but router/launcher, systemd installation, host build/download, benchmarks, and extensions are pending.
+- Native contracts, operator foundations, the static catalog, and deterministic router/launcher source artifacts exist, but source installation, systemd runtime, host build/download, benchmarks, and extensions are pending.
 - Compose supports only the profiles declared in its README; `ui` includes built-in document RAG through its health-gated `embedding-server` dependency. The local `cognee` profile is backend-only; web search and persistent Cognee memory remain accepted Cluster capabilities until a dedicated end-to-end UI acceptance exists.
 - Cluster status must be read from `CLUSTER_STATE.md`, never copied into this page.
 - Model identities and performance values are queried or read from each runtime's canonical configuration; they are not transferred between runtimes without measurement.

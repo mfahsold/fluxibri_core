@@ -11,7 +11,7 @@ This page owns the native `native-workstation` runtime contract. It is separate 
 
 ## Current implementation status
 
-The feature branch contains the contracts, pinned assets, the idempotent operator foundation, and the legacy-runtime inventory/consolidation work. It does **not** yet contain a runnable end-to-end inference installation.
+The repository contains the contracts, pinned assets, idempotent operator foundation, legacy-runtime inventory/consolidation work, static local model catalog, and deterministic router/launcher source artifacts. It does **not** yet contain a runnable end-to-end inference installation: no service or launcher has been installed, and no host runtime has been accepted.
 
 | Capability | Status |
 |---|---|
@@ -19,7 +19,7 @@ The feature branch contains the contracts, pinned assets, the idempotent operato
 | Static profiles and secret-free settings | implemented |
 | Operator preflight, inventory, dry-run, provenance, rollback foundation | implemented |
 | Compose legacy consolidation | implemented |
-| Router/launcher: pending | Task 4 |
+| Router/launcher contract: implemented | source assets; installation pending — Task 5 adds the service and committed local/safe catalog pair |
 | Systemd/runtime installation: pending | Tasks 5 and 9 |
 | Host dependency install, llama.cpp build, model download | pending |
 | Benchmarks, profile selection, local extensions, safe-profile activation | pending |
@@ -55,7 +55,7 @@ preflight -> resolve-lock -> install-deps -> build-llama -> download-model
           -> install -> start -> test
 ```
 
-Run it through `scripts/ops/local-pi.sh`. At this checkpoint only the operator foundation is implemented; launcher, service, dependency, build, download, and runtime-test stages remain pending. Never skip directly to `start` based on documentation alone.
+Run it through `scripts/ops/local-pi.sh`. The source catalog and launcher contracts are implemented, but the service, installation, dependency, build, download, and runtime-test stages remain pending. Never skip directly to `start` based on documentation alone.
 
 The future installed artifacts are derived from these roots:
 
@@ -72,15 +72,15 @@ The installer resolves and records canonical absolute roots. The future user man
 
 ### `pi-local`
 
-`pi-local` is the trusted workstation path. Pi and its built-in file and shell tools execute on the host, so use it only in repositories you trust. It will force the pinned local provider/model and offline catalog after any permitted user arguments. The launcher is pending at this checkpoint.
+`pi-local` is the trusted workstation path. Pi and its built-in file and shell tools execute on the host, so use it only in repositories you trust. Its tracked launcher starts and verifies the owned loopback router, converges the router to the pinned local model, removes its own `--` separator, and appends the forced offline provider/model arguments last. Task 5 will require the verified committed local/safe catalog pair before it can start either the service or Pi. It can only run after Task 5 installs that gate, the user service, and the launcher together; source presence is not a runtime claim.
 
 ### `pi-safe`
 
-`pi-safe` is the isolated path for untrusted projects. Phase A accepts zero arguments and must fail closed until Gondolin, the ARM64 guest, escape tests, and an external private operator activation receipt all match. A release cannot authorize itself. The launcher and safe runtime are pending at this checkpoint.
+`pi-safe` is the isolated path for untrusted projects. Its tracked Phase-A launcher accepts zero arguments only and remains fail closed without invoking Pi until Gondolin, the ARM64 guest, escape tests, and an external private operator activation receipt all match. Receipt and report each have to be exactly one JSON object with semantically valid UTC RFC3339 timestamps; an inconclusive release-tree traversal is rejected. A release cannot authorize itself. The safe runtime remains pending at this checkpoint.
 
 ## Network and data semantics
 
-Model inference, Pi sessions, indexes, and memories remain local by default. The router never binds to a LAN address. `PI_OFFLINE=1` prevents Pi catalog network access during normal operation.
+Model inference, Pi sessions, indexes, and memories remain local by default. The router never binds to a LAN address. Router lifecycle calls explicitly bypass inherited proxies, and `PI_OFFLINE=1` prevents Pi catalog network access during normal operation.
 
 Local-first is not a claim that every optional workflow is offline. Web search is controlled egress: it occurs only after an explicit tool invocation, uses the configured local search boundary, and must identify outbound dependencies. `pi-safe` starts with browser, audio, and unrestricted network extensions disabled.
 
@@ -89,7 +89,7 @@ Local-first is not a claim that every optional workflow is offline. Web search i
 - `status --json` distinguishes router, model, Pi, safe-profile, and legacy state; absence is not success.
 - `test` must prove cold router start, exact model identity, context size, inference, tool calls, resource bounds, and no cloud fallback before runtime verification can be recorded.
 - `inventory-legacy` captures immutable, content-addressed pre-existing startup state before retirement.
-- `rollback --dry-run` previews exact managed targets. Rollback restores only owner-ledger-backed files and the captured prior enablement state; it never guesses, deletes model data, or rewrites concurrent foreign changes.
+- `rollback --dry-run` previews exact managed targets. Actual restoration and enablement rollback are deferred; when implemented they may restore only owner-ledger-backed files and captured prior enablement, never guess, delete model data, or rewrite concurrent foreign changes.
 
 ## Related sources
 

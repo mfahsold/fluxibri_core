@@ -10,7 +10,7 @@ updated: 2026-08-30
 
 This PRD records product requirements and durable delivery checkpoints; it is not a live cluster dashboard. Current K3s topology, endpoints, model inventory, and workload health are owned by [`deploy/k3s/CLUSTER_STATE.md`](../../deploy/k3s/CLUSTER_STATE.md). Dated observations below are explicitly historical evidence.
 
-The native `native-workstation` path has approved contracts, pinned assets, an operator foundation, and legacy-runtime consolidation. Router/launcher, systemd/runtime installation, host build/model materialization, acceptance benchmarks, extensions, and safe activation remain pending.
+The native `native-workstation` path has approved contracts, pinned assets, an operator foundation, legacy-runtime consolidation, a static local model catalog, and deterministic router/launcher source artifacts. Systemd/runtime installation, host build/model materialization, acceptance benchmarks, extensions, and safe activation remain pending.
 
 **Product:** Fluxibri - A sovereign, distributed, energy-aware AI infrastructure platform for organizations that demand data control, sustainability, and independence from US cloud providers.
 
@@ -99,7 +99,7 @@ The Fluxibri stack is designed around five pillars:
 - [x] **llama-box Cluster:** Distributed inference engine pooling all available VRAM/RAM across the cluster.
 - [x] **Claude CLI Cluster Integration:** `claude-local` routes through Cluster LiteLLM using the Anthropic-compatible API contract; it is not the native Pi path.
 - [x] **Native Workstation Contracts:** Pinned Pi/llama.cpp/model assets, stable 16K profile, operator provenance, and rollback inventory are defined and tested statically.
-- [ ] **Native Workstation Runtime:** Router/launcher, user service, host build/model materialization, runtime acceptance, extensions, and `pi-safe` activation are not yet complete.
+- [ ] **Native Workstation Runtime:** User service, host build/model materialization, runtime acceptance, extensions, and `pi-safe` activation are not yet complete; committed router/launcher source artifacts are not a runnable installation.
 - [x] **Shared Model Cache:** Cluster-wide shared storage for heavy model artifacts (e.g. GGUF) so models are fetched once and reused.
 - [ ] **Dynamic Partitioning:** llama-box automatically splits large models (70B+) across multiple small nodes (e.g., 3x Mac Minis) without manual sharding.
 - [ ] **Reasoning Support:** First-class support for "Thinking Models" (DeepSeek-R1) running on the distributed cluster.

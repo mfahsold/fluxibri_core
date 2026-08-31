@@ -11,6 +11,19 @@ fail() {
     exit 1
 }
 
+if [[ $# -gt 1 ]]; then
+    printf 'Usage: %s [all|router|safe]\n' "${0##*/}" >&2
+    exit 2
+fi
+TEST_SUITE=${1:-all}
+case "$TEST_SUITE" in
+    all|router|safe) ;;
+    *)
+        printf 'Usage: %s [all|router|safe]\n' "${0##*/}" >&2
+        exit 2
+        ;;
+esac
+
 case_start() {
     printf 'CASE: %s\n' "$1"
 }
@@ -907,18 +920,22 @@ assert_atomic_move() {
     [[ ! -e $move_source ]] || fail "managed target staging residue remains: $move_source"
 }
 
-assert_future_assets_deferred() {
+assert_task5_assets_deferred() {
     local item
     local line
     local lower_line
+    local ledger
     local structured_count
     local -a future_sources=(
+        integrations/pi/models.json
         integrations/pi/bin/fluxibri-local-llama
         integrations/pi/bin/pi-local
         integrations/pi/bin/pi-safe
         infra/systemd/fluxibri-local-llama.service.in
     )
     local -a future_targets=(
+        "$TEST_HOME/.pi/agent/models.json"
+        "$TEST_DATA_HOME/fluxibri/pi/safe-agent/models.json"
         "$TEST_HOME/.local/bin/fluxibri-local-llama"
         "$TEST_HOME/.local/bin/pi-local"
         "$TEST_HOME/.local/bin/pi-safe"
@@ -929,23 +946,23 @@ assert_future_assets_deferred() {
         line=$(printf '%s\n' "$RUN_COMBINED" | /usr/bin/awk -v item="$item" 'index($0, item) { print; exit }')
         [[ -n $line ]] || {
             printf '%s\n' "$RUN_COMBINED" >&2
-            fail "install did not disclose unavailable future source: $item"
+            fail "install did not disclose deferred Task 5 asset: $item"
         }
         lower_line=${line,,}
-        if [[ $lower_line != *'not installed'* && \
-              $lower_line != *'missing source'* && \
-              $lower_line != *'source missing'* ]]; then
+        if [[ $lower_line != *'tracked source; host copy not installed (task 5 transaction pending)'* ]]; then
             printf '%s\n' "$line" >&2
-            fail "install ambiguously reported unavailable future source: $item"
+            fail "install ambiguously reported deferred Task 5 asset: $item"
         fi
     done
     for item in "${future_targets[@]}"; do
-        [[ ! -e $item ]] || fail "future target was fabricated without its tracked source: $item"
+        [[ ! -e $item ]] || fail "Task 5 target was fabricated before its integration transaction: $item"
+        ledger=$(owner_ledger_for "$item")
+        [[ ! -e $ledger ]] || fail "Task 5 target received a final owner ledger before its integration transaction: $item"
     done
     structured_count=$(printf '%s\n' "$RUN_COMBINED" | /usr/bin/awk -F '\t' \
-        '$1 == "future-source" && NF == 3 && $3 ~ /not installed/ { count++ } END { print count + 0 }')
+        '$1 == "future-asset" && NF == 3 && $3 == "tracked source; host copy not installed (Task 5 transaction pending)" { count++ } END { print count + 0 }')
     [[ $structured_count -eq ${#future_sources[@]} ]] || \
-        fail 'future-source disclosure is not emitted as actual tab-separated fields'
+        fail 'Task 5 asset disclosure is not emitted as actual tab-separated fields'
 }
 
 assert_managed_assets() {
@@ -1065,7 +1082,7 @@ case_install_dry_run_contract() {
         assert_contains "$RUN_COMBINED" "$target" 'install --dry-run'
         [[ ! -e $target ]] || fail "install --dry-run created target: $target"
     done
-    assert_future_assets_deferred
+    assert_task5_assets_deferred
     snapshot_runtime "$after"
     /usr/bin/cmp -s "$before" "$after" || fail 'install --dry-run changed the isolated HOME/XDG filesystem'
     assert_no_mutating_calls 'install --dry-run'
@@ -1095,7 +1112,7 @@ case_install_managed_contract() {
     local config_live_found=false
     local config_backup_found=false
 
-    case_start 'install is atomic, idempotent, backs up foreign files, and does not fabricate future assets'
+    case_start 'install is atomic, idempotent, backs up foreign files, and does not publish deferred grouped assets'
     setup_case
     config_target="$TEST_CONFIG_HOME/fluxibri/pi-agent.env"
     local_settings="$TEST_HOME/.pi/agent/settings.json"
@@ -1107,7 +1124,7 @@ case_install_managed_contract() {
     capture_operator install
     assert_status 0 'initial install'
     assert_managed_assets
-    assert_future_assets_deferred
+    assert_task5_assets_deferred
     for target in "${managed_targets[@]}"; do
         assert_atomic_move "$target"
     done
@@ -1117,7 +1134,7 @@ case_install_managed_contract() {
     capture_operator install
     assert_status 0 'idempotent install'
     assert_managed_assets
-    assert_future_assets_deferred
+    assert_task5_assets_deferred
     snapshot_runtime_logical_state "$second_snapshot"
     /usr/bin/cmp -s "$first_snapshot" "$second_snapshot" || {
         /usr/bin/diff -u "$first_snapshot" "$second_snapshot" >&2 || true
@@ -1162,7 +1179,7 @@ case_install_managed_contract() {
         fail 'install did not repair foreign prompt'
     /usr/bin/cmp -s "$REPO_ROOT/integrations/pi/settings/safe.json" "$safe_settings" || \
         fail 'install did not repair foreign safe settings'
-    assert_future_assets_deferred
+    assert_task5_assets_deferred
     assert_atomic_move "$config_target"
     for ((target_index = 1; target_index < ${#managed_targets[@]}; target_index++)); do
         target=${managed_targets[$target_index]}
@@ -1266,7 +1283,7 @@ case_install_managed_contract() {
         fail 'same foreign bytes with two modes did not produce two restorable backup identities'
     [[ ${backup_matches[0]%%$'\t'*} == 600 && ${backup_matches[1]%%$'\t'*} == 644 ]] || \
         fail 'foreign backup metadata did not preserve both observed modes'
-    case_pass 'install is atomic, idempotent, backs up foreign files, and does not fabricate future assets'
+    case_pass 'install is atomic, idempotent, backs up foreign files, and does not publish deferred grouped assets'
 }
 
 case_immutable_managed_origin_contract() {
@@ -2916,34 +2933,69 @@ case_unknown_command_contract() {
     case_pass 'unknown commands exit 2 before mutation'
 }
 
-case_start 'operator entrypoint exists before behavior cases run'
-[[ -x "$OPERATOR" ]] || fail "local Pi operator is missing or not executable: $OPERATOR"
-case_pass 'operator entrypoint exists before behavior cases run'
+# Kept separately so the legacy Task 3 ownership suite remains readable while
+# Task 4 exercises an independent, stateful router fixture.
+# shellcheck source=tests/ops/local-pi-router-fixture.sh
+source "$REPO_ROOT/tests/ops/local-pi-router-fixture.sh"
 
-case_help_contract
-case_preflight_contract
-case_preflight_manager_contract
-case_install_dry_run_contract
-case_install_managed_contract
-case_immutable_managed_origin_contract
-case_managed_origin_transaction_contract
-case_owner_update_cas_contract
-case_managed_path_and_staging_contract
-case_start_stop_contract
-case_mutator_dry_run_contract
-case_status_contract
-case_systemd_effective_inventory_contract
-case_systemd_snapshot_binding_contract
-case_legacy_wrapper_inventory_contract
-case_desktop_snapshot_race_contract
-case_inventory_contract
-case_inventory_fail_closed_contract
-case_inventory_schema_contract
-case_rollback_dry_run_contract
-case_rollback_owner_allowlist_contract
-case_invalid_config_contract
-case_numeric_bounds_and_profile_contract
-case_unimplemented_contract
-case_unknown_command_contract
+run_operator_suite() {
+    case_start 'operator entrypoint exists before behavior cases run'
+    [[ -x "$OPERATOR" ]] || fail "local Pi operator is missing or not executable: $OPERATOR"
+    case_pass 'operator entrypoint exists before behavior cases run'
+
+    case_help_contract
+    case_preflight_contract
+    case_preflight_manager_contract
+    case_install_dry_run_contract
+    case_install_managed_contract
+    case_immutable_managed_origin_contract
+    case_managed_origin_transaction_contract
+    case_owner_update_cas_contract
+    case_managed_path_and_staging_contract
+    case_start_stop_contract
+    case_mutator_dry_run_contract
+    case_status_contract
+    case_systemd_effective_inventory_contract
+    case_systemd_snapshot_binding_contract
+    case_legacy_wrapper_inventory_contract
+    case_desktop_snapshot_race_contract
+    case_inventory_contract
+    case_inventory_fail_closed_contract
+    case_inventory_schema_contract
+    case_rollback_dry_run_contract
+    case_rollback_owner_allowlist_contract
+    case_invalid_config_contract
+    case_numeric_bounds_and_profile_contract
+    case_unimplemented_contract
+    case_unknown_command_contract
+}
+
+run_router_suite() {
+    case_start 'router launcher assets exist before router behavior cases run'
+    [[ -x "$REPO_ROOT/integrations/pi/bin/fluxibri-local-llama" ]] || \
+        fail 'local llama launcher is missing or not executable'
+    [[ -x "$REPO_ROOT/integrations/pi/bin/pi-local" ]] || \
+        fail 'local Pi launcher is missing or not executable'
+    case_pass 'router launcher assets exist before router behavior cases run'
+    case_task4_router_launcher_contract
+}
+
+run_safe_suite() {
+    case_start 'safe launcher asset exists before safe behavior cases run'
+    [[ -x "$REPO_ROOT/integrations/pi/bin/pi-safe" ]] || \
+        fail 'safe Pi launcher is missing or not executable'
+    case_pass 'safe launcher asset exists before safe behavior cases run'
+    case_task4_safe_launcher_contract
+}
+
+case "$TEST_SUITE" in
+    all)
+        run_operator_suite
+        run_router_suite
+        run_safe_suite
+        ;;
+    router) run_router_suite ;;
+    safe) run_safe_suite ;;
+esac
 
 printf 'PASS: local Pi operator behavior contract\n'

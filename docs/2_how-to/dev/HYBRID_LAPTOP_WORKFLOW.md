@@ -23,9 +23,9 @@ preflight -> resolve-lock -> install-deps -> build-llama -> download-model
           -> install -> start -> test
 ```
 
-Use `scripts/ops/local-pi.sh` for every stage. At the current checkpoint only contracts, assets, legacy inventory/consolidation, and the operator foundation are implemented. Do not attempt the pending router, service, build, model, or runtime stages as if they were complete.
+Use `scripts/ops/local-pi.sh` for every stage. At the current checkpoint contracts, assets, legacy inventory/consolidation, the operator foundation, the static catalog, and router/launcher source artifacts are implemented. The source artifacts are not installed and do not prove a runnable router; do not attempt the pending service, build, model, or runtime stages as if they were complete.
 
-After full acceptance, `pi-local` will be the trusted host-tool path and `pi-safe` the receipt-gated isolated path. Both use only the loopback model server. Use `rollback --dry-run` before an actual rollback.
+After service/runtime acceptance, `pi-local` will be the trusted host-tool path and `pi-safe` the receipt-gated isolated path. Both use only the loopback model server. Use `rollback --dry-run` before an actual rollback.
 
 ## Local application path
 

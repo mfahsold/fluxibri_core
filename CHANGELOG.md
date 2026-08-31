@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file.
 
 - Added the approved design specification for the T14s local Pi agent harness using Qwen3.8-27B, native llama.cpp routing, measured CPU/Vulkan offload, local memory extensions, and an isolated Gondolin profile.
 - Added pinned, secret-free Pi/llama.cpp/model contracts, static acceptance checks, an idempotent local operator foundation, and immutable legacy-startup inventory/provenance for the native workstation path.
+- Added deterministic, source-only llama.cpp/Pi launchers: the trusted path proves an exclusive direct loopback router lifecycle before Pi starts, while the safe path stays receipt-gated and rejects inconclusive release verification.
 - Added the canonical Local Workstation Inference reference and root `llms.txt` map.
 
 ### Changed
@@ -47,7 +48,7 @@ All notable changes to this project will be documented in this file.
 
 ### Pending
 
-- Native router/launchers, user service, host dependency installation, llama.cpp build, model materialization, runtime acceptance/benchmarks, extensions, and Gondolin safe-profile activation remain future tasks; this checkpoint does not claim an installed runtime.
+- Deterministic native router/launcher source artifacts and the static local catalog are implemented, while their installation, user service, host dependency installation, llama.cpp build, model materialization, runtime acceptance/benchmarks, extensions, and Gondolin safe-profile activation remain future tasks; this checkpoint does not claim an installed runtime.
 
 ## [2026-03-19] - Cognee REST API & Proxy Search Fix
 

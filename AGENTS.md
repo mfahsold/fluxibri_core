@@ -16,7 +16,7 @@ Fluxibri has exactly two runtime families and three supported profiles:
 | Local | `compose-apps` | local application/integration stack | `deploy/compose/README.md` |
 | Cluster | `cluster-k3s` | shared inference, apps, scheduling, observability | `deploy/k3s/CLUSTER_STATE.md` |
 
-Current native checkpoint: design/contracts, pins, operator foundation, and legacy consolidation are implemented. Router/launcher, user service, host dependencies/build/model, runtime acceptance, benchmarks, extensions, and safe activation remain pending. Do not convert roadmap text into a completion claim.
+Current native checkpoint: design/contracts, pins, operator foundation, legacy consolidation, the static local model catalog, and deterministic router/launcher source artifacts are implemented. The launcher artifacts are neither installed nor evidence of a runnable router. User service, host dependencies/build/model, runtime acceptance, benchmarks, extensions, and safe activation remain pending. Do not convert roadmap text into a completion claim.
 
 ```text
 Developer -> pi-local / pi-safe -> 127.0.0.1 llama.cpp -> workstation model

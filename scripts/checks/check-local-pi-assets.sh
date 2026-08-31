@@ -54,6 +54,10 @@ REPO_ROOT=$(cd "$REPO_ROOT" && pwd)
 ENV_FILE="$REPO_ROOT/config/local/pi-agent.env.example"
 PROFILES_FILE="$REPO_ROOT/config/local/pi-agent-profiles.json"
 LOCK_FILE="$REPO_ROOT/integrations/pi/runtime.lock.json"
+MODEL_CATALOG="$REPO_ROOT/integrations/pi/models.json"
+LLAMA_LAUNCHER="$REPO_ROOT/integrations/pi/bin/fluxibri-local-llama"
+PI_LOCAL_LAUNCHER="$REPO_ROOT/integrations/pi/bin/pi-local"
+PI_SAFE_LAUNCHER="$REPO_ROOT/integrations/pi/bin/pi-safe"
 LOCAL_SETTINGS="$REPO_ROOT/integrations/pi/settings/local.json"
 SAFE_SETTINGS="$REPO_ROOT/integrations/pi/settings/safe.json"
 APPEND_SYSTEM="$REPO_ROOT/integrations/pi/APPEND_SYSTEM.md"
@@ -63,6 +67,10 @@ asset_files=(
     "$ENV_FILE"
     "$PROFILES_FILE"
     "$LOCK_FILE"
+    "$MODEL_CATALOG"
+    "$LLAMA_LAUNCHER"
+    "$PI_LOCAL_LAUNCHER"
+    "$PI_SAFE_LAUNCHER"
     "$LOCAL_SETTINGS"
     "$SAFE_SETTINGS"
     "$APPEND_SYSTEM"
@@ -71,6 +79,7 @@ asset_files=(
 json_files=(
     "$PROFILES_FILE"
     "$LOCK_FILE"
+    "$MODEL_CATALOG"
     "$LOCAL_SETTINGS"
     "$SAFE_SETTINGS"
 )
@@ -80,22 +89,18 @@ for asset_file in "${asset_files[@]}"; do
 done
 command -v jq >/dev/null 2>&1 || fail 'jq is required'
 
-for json_file in "${json_files[@]}"; do
-    jq empty "$json_file" >/dev/null 2>&1 || \
-        fail "invalid JSON: ${json_file#"$REPO_ROOT"/}"
-    jq -se 'length == 1 and (.[0] | type == "object")' \
-        "$json_file" >/dev/null 2>&1 || \
-        fail "JSON asset must contain exactly one top-level object: ${json_file#"$REPO_ROOT"/}"
-    jq -e '[
-        .. | objects | keys[] |
-        ascii_downcase |
-        gsub("[^a-z0-9]"; "") |
-        . as $key |
-        select(
+credential_like_json_key() {
+    jq -e '
+        def credential_key:
+            ascii_downcase |
+            gsub("[^a-z0-9]"; "") |
+            . as $key |
             ($key | endswith("apikey")) or
             ($key | endswith("privatekey")) or
             ($key | endswith("authorization")) or
             ($key | endswith("oauth")) or
+            ($key | endswith("authheader")) or
+            ($key | endswith("headers")) or
             ($key == "passwd") or
             ($key | endswith("password")) or
             ($key | endswith("credential")) or
@@ -103,10 +108,66 @@ for json_file in "${json_files[@]}"; do
             ($key == "token") or
             ($key | endswith("token")) or
             ($key == "secret") or
-            ($key | endswith("secret"))
-        )
-    ] | length == 0' "$json_file" >/dev/null || \
-        fail "credential-like JSON keys are forbidden: ${json_file#"$REPO_ROOT"/}"
+            ($key | endswith("secret"));
+        [
+            paths(objects) as $path |
+            getpath($path) | keys[] |
+            select(credential_key) |
+            $path + [.]
+        ]
+    ' "$1"
+}
+
+for json_file in "${json_files[@]}"; do
+    jq empty "$json_file" >/dev/null 2>&1 || \
+        fail "invalid JSON: ${json_file#"$REPO_ROOT"/}"
+    jq -se 'length == 1 and (.[0] | type == "object")' \
+        "$json_file" >/dev/null 2>&1 || \
+        fail "JSON asset must contain exactly one top-level object: ${json_file#"$REPO_ROOT"/}"
+    if [[ $json_file == "$MODEL_CATALOG" ]]; then
+        jq -e '(.providers | type == "object" and keys == ["llama.cpp"])' \
+            "$json_file" >/dev/null || \
+            fail 'local Pi model catalog must contain exactly one loopback provider'
+        credential_paths=$(credential_like_json_key "$json_file") || \
+            fail 'failed to inspect local Pi model catalog credential keys'
+        [[ $credential_paths == $'[\n  [\n    "providers",\n    "llama.cpp",\n    "apiKey"\n  ]\n]' ]] || \
+            fail "credential-like JSON keys are forbidden: ${json_file#"$REPO_ROOT"/}"
+        jq -e '.providers["llama.cpp"].apiKey == "local"' "$json_file" >/dev/null || \
+            fail 'local Pi catalog API key must be the literal value local'
+        jq -e '
+            .providers == {
+                "llama.cpp": {
+                    baseUrl: "http://127.0.0.1:8080/v1",
+                    api: "openai-completions",
+                    apiKey: "local",
+                    models: [{
+                        id: "Qwen3.8-27B-UD-Q4_K_M",
+                        name: "Qwen3.8 27B UD-Q4_K_M (local)",
+                        reasoning: false,
+                        input: ["text"],
+                        contextWindow: 16384,
+                        maxTokens: 4096,
+                        cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0},
+                        compat: {
+                            supportsDeveloperRole: false,
+                            supportsReasoningEffort: false,
+                            supportsUsageInStreaming: true
+                        }
+                    }]
+                }
+            }' "$json_file" >/dev/null || \
+            fail 'local Pi model catalog must contain exactly one loopback provider'
+    else
+        credential_paths=$(credential_like_json_key "$json_file") || \
+            fail "failed to inspect credential-like JSON keys: ${json_file#"$REPO_ROOT"/}"
+        [[ $credential_paths == '[]' ]] || \
+            fail "credential-like JSON keys are forbidden: ${json_file#"$REPO_ROOT"/}"
+    fi
+done
+
+for launcher in "$LLAMA_LAUNCHER" "$PI_LOCAL_LAUNCHER" "$PI_SAFE_LAUNCHER"; do
+    [[ -x "$launcher" && ! -L "$launcher" ]] || \
+        fail "local Pi launcher must be an executable regular file: ${launcher#"$REPO_ROOT"/}"
 done
 
 if grep -Eiq -- \
@@ -154,6 +215,12 @@ for documentation_file in "$APPEND_SYSTEM" "$README_FILE"; do
     grep -Fqi 'Runtime smokes are pending' "$documentation_file" || \
         fail 'documentation must state that runtime smokes are pending'
 done
+
+grep -Fq 'PI_CODING_AGENT_DIR=$HOME/.pi/agent' "$APPEND_SYSTEM" || \
+    fail 'APPEND_SYSTEM must document the forced Pi agent directory'
+if grep -Fq 'Launchers must export exactly' "$APPEND_SYSTEM"; then
+    fail 'APPEND_SYSTEM must not claim that all launcher environment is exhaustive'
+fi
 
 if grep -Eqi 'runtime smokes? (passed|complete|completed|succeeded)' \
     "$APPEND_SYSTEM" "$README_FILE"; then
@@ -461,6 +528,7 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
         docs/2_how-to/deployment/Phase_1_Execution_Plan.md
         docs/2_how-to/dev/Environment_Setup.md
         docs/2_how-to/dev/README.md
+        docs/2_how-to/guides/SmokeTests.md
         docs/2_how-to/integrate/MCP_Gateway_Integration_Guide.md
         docs/2_how-to/ops/GitOps_Disaster_Recovery.md
         docs/2_how-to/ops/Configuration_Management.md
@@ -473,6 +541,7 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
         deploy/compose/docker-compose.yml
         deploy/k3s/CLUSTER_STATE.md
         deploy/k3s/llama-box/models/model-tier-selection.yaml
+        docs/superpowers/specs/2026-08-27-t14s-local-pi-design.md
         llms.txt
         mkdocs.yml
     )
@@ -497,6 +566,10 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
     LOCAL_CI_REGISTRY="$REPO_ROOT/docs/4_explanation/Local_CI_Registry_Concept.md"
     COMMAND_REFERENCE="$REPO_ROOT/docs/3_reference/Commands.md"
     API_GUIDE="$REPO_ROOT/docs/2_how-to/dev/LLM_API_USAGE.md"
+    SMOKE_TESTS="$REPO_ROOT/docs/2_how-to/guides/SmokeTests.md"
+    DEVELOPER_HUB="$REPO_ROOT/docs/2_how-to/dev/README.md"
+    LOCAL_PI_SPEC="$REPO_ROOT/docs/superpowers/specs/2026-08-27-t14s-local-pi-design.md"
+    LLMS_MAP="$REPO_ROOT/llms.txt"
     COMPOSE_FILE="$REPO_ROOT/deploy/compose/docker-compose.yml"
     PRD_FILE="$REPO_ROOT/docs/6_business/Product_Requirements_Document.md"
 
@@ -531,10 +604,24 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
         fail 'inventory-legacy --dry-run must be documented as fully read-only'
     grep -Fq 'implementation-status: partial' "$LOCAL_WORKSTATION" || \
         fail 'Local_Workstation_Inference must expose the partial implementation status'
-    grep -Fq 'Router/launcher: pending' "$LOCAL_WORKSTATION" || \
-        fail 'Local_Workstation_Inference must keep router and launcher work pending'
+    grep -Fq 'Router/launcher contract: implemented' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must record the router/launcher source contract as implemented'
+    grep -Fq 'source assets; installation pending' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must distinguish source launchers from installation'
     grep -Fq 'Systemd/runtime installation: pending' "$LOCAL_WORKSTATION" || \
         fail 'Local_Workstation_Inference must keep systemd and runtime installation pending'
+    grep -Fq 'Task 5 will require the verified committed local/safe catalog pair' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must defer the verified catalog-pair gate to Task 5'
+    grep -Fq 'Actual restoration and enablement rollback are deferred' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must keep rollback apply deferred'
+    grep -Fq 'deterministic router/launcher source artifacts are implemented' "$LLMS_MAP" || \
+        fail 'llms.txt must record the implemented deterministic router/launcher source checkpoint'
+    grep -Fq 'deterministic router/launcher source contracts are' "$SMOKE_TESTS" || \
+        fail 'SmokeTests must distinguish implemented launcher sources from pending host installation'
+    grep -Fq 'deterministic router/launcher source contracts are implemented' "$DEVELOPER_HUB" || \
+        fail 'developer workflow hub must distinguish implemented launcher sources from pending host installation'
+    grep -Fq 'Task 4 prüft diese Quelle; erst Task 5 veröffentlicht' "$LOCAL_PI_SPEC" || \
+        fail 'approved local Pi design must preserve the Task 4 source and Task 5 pair boundary'
 
     grep -Fq 'Local_Workstation_Inference.md' "$STACK_GUIDE" || \
         fail 'LLM_Inference_Stack_Guide must link the native local runtime'
@@ -798,9 +885,13 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
 
     grep -Fq 'kubectl apply -k deploy/k3s/apps/open-webui' "$OPEN_WEBUI_GUIDE" || \
         fail 'Open WebUI guide must include the actual targeted K3s deploy command'
-    grep -Eiq 'integrations/pi/models\.json.{0,100}(planned|pending)|(planned|pending).{0,100}integrations/pi/models\.json' \
+    grep -Eiq 'integrations/pi/models\.json.{0,100}(tracked|repository asset|implemented)|(tracked|repository asset|implemented).{0,100}integrations/pi/models\.json' \
         "$API_GUIDE" || \
-        fail 'LLM API guide must mark integrations/pi/models.json as planned'
+        fail 'LLM API guide must describe integrations/pi/models.json as a tracked current asset'
+    if grep -Eiq 'integrations/pi/models\.json.{0,100}(planned|pending)|(planned|pending).{0,100}integrations/pi/models\.json' \
+        "$API_GUIDE"; then
+        fail 'LLM API guide must not describe integrations/pi/models.json as planned or pending'
+    fi
 
     grep -Fq 'bash scripts/ops/audit_gdpr.sh' "$REPO_ROOT/AGENTS.md" || \
         fail 'AGENTS.md must retain the GDPR audit gate'

@@ -17,7 +17,7 @@ Read [AGENTS.md](../AGENTS.md) and the nearest scoped instructions before changi
 
 ## Current native boundary
 
-Contracts, pins, operator foundations, and legacy consolidation exist. Router/launcher, user service, dependencies/build/model, runtime tests, benchmarks, extensions, and safe activation are pending. Do not generate documentation or code that treats pending stages as verified.
+Contracts, pins, operator foundations, legacy consolidation, the static local catalog, and deterministic router/launcher source artifacts exist. The source artifacts are not installed and do not prove a runnable router; user service, dependencies/build/model, runtime tests, benchmarks, extensions, and safe activation are pending. Do not generate documentation or code that treats pending stages as verified.
 
 ## Commands
 

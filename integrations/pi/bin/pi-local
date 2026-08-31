@@ -1,0 +1,391 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+IFS=$'\n\t'
+umask 077
+
+readonly PI_VERSION='0.84.2'
+readonly ROUTER_HOST='127.0.0.1'
+readonly ROUTER_PORT='8080'
+readonly ROUTER_BASE_URL="http://${ROUTER_HOST}:${ROUTER_PORT}"
+readonly MODEL_ID='Qwen3.8-27B-UD-Q4_K_M'
+readonly MODEL_FILE='Qwen3.8-27B-UD-Q4_K_M.gguf'
+readonly POLL_ATTEMPTS=30
+
+die() {
+    printf 'pi-local: %s\n' "$*" >&2
+    exit 1
+}
+
+require_value() {
+    local name=$1
+
+    [[ -n ${!name-} ]] || die "missing required bound runtime value: $name"
+}
+
+require_absolute_directory() {
+    local name=$1
+    local path=${!name}
+    local component
+    local current=/
+    local resolved
+
+    [[ $path == /* && $path != / && $path != *$'\n'* && $path != *$'\r'* ]] || \
+        die "$name must be an absolute, non-root path"
+    [[ -d $path && ! -L $path ]] || die "$name is not a regular directory: $path"
+    IFS=/ read -r -a components <<< "${path#/}"
+    for component in "${components[@]}"; do
+        [[ -n $component && $component != . && $component != .. ]] || \
+            die "$name contains an unsafe path component"
+        current+="$component"
+        [[ ! -L $current ]] || die "$name contains a symlink component: $current"
+        current+=/
+    done
+    resolved=$(realpath -e -- "$path") || die "$name cannot be resolved"
+    [[ $resolved == "$path" ]] || die "$name is not a canonical bound path"
+}
+
+require_unsigned_integer() {
+    local name=$1
+
+    [[ ${!name} =~ ^[0-9]+$ ]] || die "$name must be an unsigned integer"
+}
+
+require_regular_file_beneath_root() {
+    local root=$1
+    local path=$2
+    local label=$3
+    local relative
+    local component
+    local current
+    local -a components
+
+    [[ $path == "$root/"* ]] || die "$label escapes its bound root"
+    relative=${path#"$root/"}
+    [[ -n $relative && $relative != *$'\n'* && $relative != *$'\r'* ]] || \
+        die "$label has an unsafe relative path"
+    IFS=/ read -r -a components <<< "$relative"
+    current=$root
+    for component in "${components[@]}"; do
+        [[ -n $component && $component != . && $component != .. ]] || \
+            die "$label has an unsafe path component"
+        current="${current}/${component}"
+        [[ ! -L $current ]] || die "$label contains a symlink component: $current"
+    done
+    [[ -f $path && ! -L $path && -x $path ]] || die "$label is unavailable: $path"
+}
+
+ensure_service_active() {
+    systemctl --user is-active --quiet fluxibri-local-llama >/dev/null || \
+        die 'local llama.cpp user service is not active'
+}
+
+router_socket_is_exclusive_loopback() {
+    local socket_lines
+
+    socket_lines=$(ss -ltnH "sport = :${ROUTER_PORT}") || return 1
+    [[ -n $socket_lines ]] || return 1
+    awk -v endpoint="${ROUTER_HOST}:${ROUTER_PORT}" '
+        NF < 4 || $4 != endpoint { invalid = 1; next }
+        { count++ }
+        END { exit invalid == 0 && count == 1 ? 0 : 1 }
+    ' <<<"$socket_lines"
+}
+
+router_health_is_ready() {
+    curl --noproxy '*' --fail --silent --show-error --max-time 5 "${ROUTER_BASE_URL}/health" | \
+        jq -e 'type == "object"' >/dev/null
+}
+
+wait_for_router_ready() {
+    local attempt
+
+    for ((attempt = 1; attempt <= POLL_ATTEMPTS; attempt++)); do
+        if systemctl --user is-active --quiet fluxibri-local-llama >/dev/null && \
+            router_socket_is_exclusive_loopback && \
+            router_health_is_ready; then
+            return 0
+        fi
+        sleep 1
+    done
+    die 'local llama.cpp user service did not become ready before the startup deadline'
+}
+
+router_get() {
+    local route=$1
+
+    ensure_service_active
+    curl --noproxy '*' --fail --silent --show-error --max-time 5 "${ROUTER_BASE_URL}${route}"
+}
+
+router_post_model() {
+    local route=$1
+    local model_id=$2
+    local payload
+
+    payload=$(jq -cn --arg model "$model_id" '{model: $model}') || \
+        die 'failed to build a router model lifecycle request'
+    ensure_service_active
+    curl --noproxy '*' --fail --silent --show-error --max-time 5 \
+        --request POST \
+        --header 'Content-Type: application/json' \
+        --data "$payload" \
+        "${ROUTER_BASE_URL}${route}" |
+        jq -e '.success == true' >/dev/null || \
+        die "router rejected ${route} for model: $model_id"
+}
+
+validate_models_response() {
+    local response=$1
+
+    jq -e '
+        (.data | type == "array") and
+        all(.data[];
+            (.id | type == "string") and
+            (.status | type == "object") and
+            (.status.value as $status |
+                ["unloaded", "loaded", "sleeping", "loading", "downloading"] |
+                index($status) != null
+            ) and
+            ((.status.failed // false) == false) and
+            ((.status.exit_code // null) == null)
+        )
+    ' <<<"$response" >/dev/null || \
+        die 'router returned an invalid or failed model status'
+}
+
+assert_router_props() {
+    local response
+
+    response=$(router_get '/props') || die 'router properties are unavailable'
+    jq -e '
+        .role == "router" and
+        .max_instances == 1 and
+        .models_autoload == false
+    ' <<<"$response" >/dev/null || \
+        die 'router properties do not prove a single-instance no-autoload router'
+}
+
+model_status() {
+    local response=$1
+    local model_id=$2
+
+    jq -er --arg model_id "$model_id" '
+        [.data[] | select(.id == $model_id) | .status.value] as $values |
+        if ($values | length) == 0 then "absent"
+        elif ($values | length) == 1 then $values[0]
+        else error("model appears more than once")
+        end
+    ' <<<"$response"
+}
+
+wait_until_unloaded() {
+    local model_id=$1
+    local attempt
+    local response
+    local status
+
+    for ((attempt = 1; attempt <= POLL_ATTEMPTS; attempt++)); do
+        response=$(router_get '/models') || die 'router model poll failed during unload'
+        validate_models_response "$response"
+        status=$(model_status "$response" "$model_id") || \
+            die "router returned an ambiguous status for model: $model_id"
+        case "$status" in
+            absent|unloaded) return 0 ;;
+            loaded|sleeping|loading|downloading) sleep 1 ;;
+            *) die "router returned an unexpected unload state for $model_id: $status" ;;
+        esac
+    done
+    die "router timed out while unloading model: $model_id"
+}
+
+wait_until_target_loaded() {
+    local attempt
+    local response
+    local status
+
+    for ((attempt = 1; attempt <= POLL_ATTEMPTS; attempt++)); do
+        response=$(router_get '/models') || die 'router model poll failed during load'
+        validate_models_response "$response"
+        status=$(model_status "$response" "$MODEL_ID") || \
+            die "router returned an ambiguous status for model: $MODEL_ID"
+        case "$status" in
+            loaded)
+                LAST_MODELS_RESPONSE=$response
+                return 0
+                ;;
+            unloaded|sleeping|loading|downloading|absent) sleep 1 ;;
+            *) die "router returned an unexpected load state for $MODEL_ID: $status" ;;
+        esac
+    done
+    die "router timed out while loading model: $MODEL_ID"
+}
+
+assert_target_model_props() {
+    local response
+    local expected_path="${FLUXIBRI_LOCAL_DATA_ROOT}/models/llama.cpp/${MODEL_FILE}"
+
+    response=$(router_get "/props?model=${MODEL_ID}&autoload=false") || \
+        die 'router target model properties are unavailable'
+    jq -e --arg expected_path "$expected_path" '
+        .model_path == $expected_path and
+        .default_generation_settings.n_ctx == 16384
+    ' <<<"$response" >/dev/null || \
+        die 'router target model path or context differs from the stable profile'
+}
+
+assert_only_target_active() {
+    jq -e --arg model_id "$MODEL_ID" '
+        [
+            .data[] |
+            select(
+                .status.value == "loaded" or
+                .status.value == "sleeping" or
+                .status.value == "loading" or
+                .status.value == "downloading"
+            )
+        ] as $active |
+        ($active | length) == 1 and
+        $active[0].id == $model_id and
+        ($active[0].status.value == "loaded" or $active[0].status.value == "sleeping")
+    ' <<<"$LAST_MODELS_RESPONSE" >/dev/null || \
+        die 'router did not converge to exactly one active target model'
+}
+
+for required in \
+    FLUXIBRI_LOCAL_DATA_ROOT \
+    FLUXIBRI_LOCAL_CACHE_ROOT \
+    FLUXIBRI_LOCAL_STATE_ROOT \
+    FLUXIBRI_LOCAL_LLAMA_HOST \
+    FLUXIBRI_LOCAL_LLAMA_PORT \
+    FLUXIBRI_LOCAL_CONTEXT_SIZE \
+    FLUXIBRI_LOCAL_CONTEXT_RESERVE \
+    FLUXIBRI_LOCAL_THREADS \
+    FLUXIBRI_LOCAL_PARALLEL \
+    FLUXIBRI_LOCAL_DEVICE \
+    FLUXIBRI_LOCAL_GPU_LAYERS \
+    FLUXIBRI_LOCAL_FLASH_ATTN \
+    FLUXIBRI_LOCAL_K_CACHE \
+    FLUXIBRI_LOCAL_V_CACHE \
+    FLUXIBRI_LOCAL_BATCH_SIZE \
+    FLUXIBRI_LOCAL_UBATCH_SIZE \
+    FLUXIBRI_LOCAL_MODEL_FILE; do
+    require_value "$required"
+done
+
+for root_name in \
+    FLUXIBRI_LOCAL_DATA_ROOT \
+    FLUXIBRI_LOCAL_CACHE_ROOT \
+    FLUXIBRI_LOCAL_STATE_ROOT; do
+    require_absolute_directory "$root_name"
+done
+
+for numeric_name in \
+    FLUXIBRI_LOCAL_CONTEXT_SIZE \
+    FLUXIBRI_LOCAL_CONTEXT_RESERVE \
+    FLUXIBRI_LOCAL_THREADS \
+    FLUXIBRI_LOCAL_PARALLEL \
+    FLUXIBRI_LOCAL_GPU_LAYERS \
+    FLUXIBRI_LOCAL_BATCH_SIZE \
+    FLUXIBRI_LOCAL_UBATCH_SIZE; do
+    require_unsigned_integer "$numeric_name"
+done
+
+[[ $FLUXIBRI_LOCAL_LLAMA_HOST == "$ROUTER_HOST" ]] || \
+    die 'router host must be exactly 127.0.0.1'
+[[ $FLUXIBRI_LOCAL_LLAMA_PORT == "$ROUTER_PORT" ]] || \
+    die 'router port must be exactly 8080'
+[[ $FLUXIBRI_LOCAL_CONTEXT_SIZE == 16384 ]] || \
+    die 'router context must be exactly the stable 16384 tokens'
+[[ $FLUXIBRI_LOCAL_CONTEXT_RESERVE == 4096 ]] || \
+    die 'router reserve must be exactly the stable 4096 tokens'
+[[ $FLUXIBRI_LOCAL_PARALLEL == 1 ]] || die 'router parallelism must be exactly 1'
+[[ $FLUXIBRI_LOCAL_MODEL_FILE == "$MODEL_FILE" ]] || \
+    die "router model file must be exactly $MODEL_FILE"
+
+for command_name in curl jq systemctl ss sleep; do
+    command -v "$command_name" >/dev/null 2>&1 || die "required command is unavailable: $command_name"
+done
+
+[[ -n ${HOME-} && $HOME == /* && $HOME != *$'\n'* && $HOME != *$'\r'* ]] || \
+    die 'HOME must be an absolute path for the managed Pi agent directory'
+require_absolute_directory HOME
+PI_CODING_AGENT_DIR="${HOME}/.pi/agent"
+[[ -d "${HOME}/.pi" && ! -L "${HOME}/.pi" && -d $PI_CODING_AGENT_DIR && ! -L $PI_CODING_AGENT_DIR ]] || \
+    die 'managed Pi agent directory is unavailable; run local-pi install first'
+
+MODEL_CATALOG_TARGET="${PI_CODING_AGENT_DIR}/models.json"
+[[ -f $MODEL_CATALOG_TARGET && ! -L $MODEL_CATALOG_TARGET ]] || \
+    die 'managed local model catalog is unavailable; install the managed local catalog first'
+jq -e '
+    .providers["llama.cpp"].baseUrl == "http://127.0.0.1:8080/v1" and
+    .providers["llama.cpp"].api == "openai-completions" and
+    .providers["llama.cpp"].apiKey == "local" and
+    (.providers["llama.cpp"].models | length == 1) and
+    .providers["llama.cpp"].models[0].id == "Qwen3.8-27B-UD-Q4_K_M" and
+    .providers["llama.cpp"].models[0].contextWindow == 16384 and
+    .providers["llama.cpp"].models[0].maxTokens == 4096
+' "$MODEL_CATALOG_TARGET" >/dev/null || die 'managed local model catalog violates the stable contract'
+
+PI_BIN="${FLUXIBRI_LOCAL_DATA_ROOT}/pi/${PI_VERSION}/bin/pi"
+require_regular_file_beneath_root \
+    "$FLUXIBRI_LOCAL_DATA_ROOT" "$PI_BIN" 'pinned Pi executable'
+
+declare -a forwarded_argv=()
+for argument in "$@"; do
+    [[ $argument == -- ]] || forwarded_argv+=("$argument")
+done
+
+systemctl --user start fluxibri-local-llama || die 'failed to start the local llama.cpp user service'
+wait_for_router_ready
+
+models_response=$(router_get '/models?reload=1') || die 'router model list refresh failed'
+validate_models_response "$models_response"
+mapfile -t foreign_model_ids < <(jq -r --arg model_id "$MODEL_ID" '
+    .data[] |
+    select(.id != $model_id) |
+    select(.status.value == "loaded" or .status.value == "sleeping" or .status.value == "loading" or .status.value == "downloading") |
+    .id
+' <<<"$models_response")
+for foreign_model_id in "${foreign_model_ids[@]}"; do
+    assert_router_props
+    router_post_model '/models/unload' "$foreign_model_id"
+    wait_until_unloaded "$foreign_model_id"
+done
+
+models_response=$(router_get '/models') || die 'router model refresh failed after foreign unloads'
+validate_models_response "$models_response"
+target_status=$(model_status "$models_response" "$MODEL_ID") || \
+    die "router returned an ambiguous status for model: $MODEL_ID"
+
+case "$target_status" in
+    loaded)
+        LAST_MODELS_RESPONSE=$models_response
+        ;;
+    sleeping)
+        LAST_MODELS_RESPONSE=$models_response
+        ;;
+    loading|downloading)
+        wait_until_target_loaded
+        ;;
+    unloaded)
+        assert_router_props
+        router_post_model '/models/load' "$MODEL_ID"
+        wait_until_target_loaded
+        ;;
+    absent)
+        die "router did not discover the pinned target model: $MODEL_ID"
+        ;;
+    *) die "router returned an unexpected target state: $target_status" ;;
+esac
+
+assert_target_model_props
+assert_only_target_active
+
+exec env \
+    LLAMA_BASE_URL="$ROUTER_BASE_URL" \
+    PI_OFFLINE=1 \
+    PI_TELEMETRY=0 \
+    PI_CODING_AGENT_DIR="$PI_CODING_AGENT_DIR" \
+    "$PI_BIN" "${forwarded_argv[@]}" \
+    --offline --provider llama.cpp --model "$MODEL_ID"

@@ -37,4 +37,4 @@ Use this file to choose the canonical source before loading broader documentatio
 - Static contract: scripts/checks/check-local-pi-assets.sh
 - GDPR audit gate: scripts/ops/audit_gdpr.sh
 
-Current checkpoint: contracts, pins, operator foundation, and legacy consolidation are implemented. Router/launcher, systemd/runtime installation, host build/model, acceptance benchmarks, extensions, and safe activation remain pending.
+Current checkpoint: contracts, pins, operator foundation, legacy consolidation, and deterministic router/launcher source artifacts are implemented. Their Task 5 host installation, systemd/runtime integration, host build/model, acceptance benchmarks, extensions, and safe activation remain pending.

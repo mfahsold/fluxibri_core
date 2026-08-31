@@ -25,8 +25,10 @@ repository-development loop; this page is a short routing bridge.
 ## Keep the boundaries explicit
 
 - `native-workstation` is a host-native, loopback-only coding-agent path. Its
-  router, user service, host build, model materialization, and acceptance work
-  remain pending; design artifacts are not runtime success evidence.
+  deterministic router/launcher source contracts are implemented, while the
+  Task 5 host installation, user service, host build, model materialization,
+  and acceptance work remain pending; source artifacts are not runtime success
+  evidence.
 - `compose-apps` owns local application development. Its `ui` profile includes
   Open WebUI and built-in document RAG. Local Cognee components are
   backend-only, so do not add retired UI MCP or web-search configuration.

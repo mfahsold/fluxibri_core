@@ -11,7 +11,7 @@ Fluxibri is a sovereign inference and application stack for one workstation or a
 
 | Outcome | Runtime profile | Entry point | Current status |
 |---|---|---|---|
-| Private coding agent on one workstation | `native-workstation` | [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md) | contracts, pins, operator foundation, and consolidation implemented; runtime pending |
+| Private coding agent on one workstation | `native-workstation` | [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md) | contracts, pins, operator foundation, consolidation, and source launchers implemented; runtime pending |
 | Local UI and application integration | `compose-apps` | [Compose README](deploy/compose/README.md) | lean core; optional profiles explicit |
 | Shared inference, applications, and operations | `cluster-k3s` | [Cluster state](deploy/k3s/CLUSTER_STATE.md) | active; live state is dynamic |
 
@@ -23,7 +23,7 @@ bash scripts/checks/check-local-pi-assets.sh docs
 bash scripts/ops/local-pi.sh preflight
 ```
 
-The target path is `pi-local`/`pi-safe` to a loopback llama.cpp router and a pinned Qwen3.8 model. Router/launcher, systemd installation, dependency/build/model materialization, runtime acceptance, and extensions are still pending. Do not treat the design or operator command surface as a completed installation.
+The target path is `pi-local`/`pi-safe` to a loopback llama.cpp router and a pinned Qwen3.8 model. Router/launcher source artifacts are implemented, but systemd installation, dependency/build/model materialization, runtime acceptance, extensions, and safe activation are still pending. Do not treat the design or operator command surface as a completed installation.
 
 ### Local applications
 

@@ -38,7 +38,7 @@ The native workstation path and Compose application path are independent profile
 
 `pi-local` runs Pi tools on the host and is limited to trusted repositories. `pi-safe` is designed for untrusted workspaces and remains fail-closed until an independently verified Gondolin release has a private external activation receipt. llama.cpp binds only to `127.0.0.1`, admits one model, and runs offline after explicit artifact installation.
 
-At this checkpoint only contracts, pins, operator foundations, and legacy consolidation are implemented. The router/launcher, service, host runtime, model materialization, benchmarks, and safe activation are pending.
+At this checkpoint contracts, pins, operator foundations, legacy consolidation, the static local catalog, and deterministic router/launcher source artifacts are implemented. The source artifacts are not installed and do not prove a runnable router; user service, host runtime, model materialization, benchmarks, and safe activation remain pending.
 
 ## Application and knowledge path
 

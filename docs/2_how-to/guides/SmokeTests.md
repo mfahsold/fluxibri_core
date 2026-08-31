@@ -19,7 +19,7 @@ self-hosted operation and must not be inferred from a local result.
 | What changed | Run | What it proves |
 |---|---|---|
 | Native Pi assets, lock files, or runtime documentation | \`bash scripts/checks/check-local-pi-assets.sh docs\` and \`bash tests/ops/test-local-pi-assets.sh\` | Pinned assets, static documentation claims, Compose profile boundary, and supported operator surface |
-| Native Pi operator behavior | \`bash tests/ops/test-local-pi.sh\` | Fake-host lifecycle, provenance, dry-run, rollback, and fail-closed behavior; it does not install software on the laptop |
+| Native Pi operator behavior | \`bash tests/ops/test-local-pi.sh\` | Fake-host lifecycle, provenance, dry-run, rollback-dry-run contract, and fail-closed behavior; it does not install software on the laptop |
 | Baseline-comparator changes | \`bash tests/ops/test-local-pi-baseline.sh\` | Comparator fixtures and immutable-baseline handling |
 | Compose contract | \`bash scripts/checks/check-local-runtime-consolidation.sh\` and \`docker compose -f deploy/compose/docker-compose.yml config --quiet\` | Static Compose rendering and retired-local-runtime inventory |
 | K3s manifests | \`bash tests/ops/test-k3s-validate-offline.sh\` and \`make -C deploy/k3s validate\` | Offline Kustomize/YAML validation; supported placeholders and Helm-backed aggregates are reported as explicit skips |
@@ -48,10 +48,11 @@ for the supported profile and runtime contract.
 ## Native workstation boundary
 
 The native workstation path is deliberately partial at this checkpoint. The
-operator foundation is implemented, while router launch, systemd installation,
-host dependency installation, llama.cpp build, model download, and runtime
-acceptance remain pending. Its current status and the distinction from Compose
-and K3s are owned by [Local Workstation Inference](../../3_reference/Local_Workstation_Inference.md).
+operator foundation and deterministic router/launcher source contracts are
+implemented; their host installation, systemd integration, host dependency
+installation, llama.cpp build, model download, and runtime acceptance remain
+pending. Its current status and the distinction from Compose and K3s are owned
+by [Local Workstation Inference](../../3_reference/Local_Workstation_Inference.md).
 
 \`\`\`bash
 bash scripts/ops/local-pi.sh preflight

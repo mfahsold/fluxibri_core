@@ -19,7 +19,7 @@ Fluxibri is a local-first inference and application stack with one-machine and K
 | New developer onboarding | [Developer Quickstart](../DEVELOPER_QUICKSTART.md) |
 | AI-agent repository policy | [AGENTS.md](../AGENTS.md) |
 
-The native Pi path is partially implemented: contracts, pins, operator foundations, and consolidation exist; the router/launcher, user service, host installation, runtime acceptance, and extensions are pending.
+The native Pi path is partially implemented: contracts, pins, operator foundations, consolidation, the static catalog, and deterministic router/launcher source artifacts exist; source installation, user service, host installation, runtime acceptance, and extensions are pending.
 
 ## Documentation structure
 

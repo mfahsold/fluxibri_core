@@ -18,7 +18,7 @@ Do not describe `claude-local` as native workstation inference or use cluster al
 
 ## Current native status
 
-Contracts, pinned assets, the operator foundation, and legacy consolidation are implemented on the feature branch. Router/launcher, systemd/runtime installation, host build/model materialization, benchmarks, runtime acceptance, and extensions remain pending.
+Contracts, pinned assets, the operator foundation, legacy consolidation, the static local catalog, and deterministic router/launcher source artifacts are implemented. Systemd/runtime installation, host build/model materialization, benchmarks, runtime acceptance, extensions, and safe activation remain pending.
 
 Available non-mutating checks:
 

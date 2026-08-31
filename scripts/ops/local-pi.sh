@@ -121,7 +121,7 @@ print_help() {
         '  install-deps                 Install build dependencies (not installed in Task 3)' \
         '  build-llama                  Build pinned llama.cpp (not installed in Task 3)' \
         '  download-model               Download the pinned GGUF (not installed in Task 3)' \
-        '  install [--dry-run]          Install tracked Task 2 configuration assets' \
+        '  install [--dry-run]          Install tracked local Pi configuration assets' \
         '  start [--dry-run]            Start the local llama.cpp user service' \
         '  stop [--dry-run]             Stop the local llama.cpp user service' \
         '  status --json                Print read-only machine status' \
@@ -1672,7 +1672,8 @@ install_config_asset() {
 }
 
 report_future_assets() {
-    printf 'future-source\t%s\tnot installed (source missing)\n' \
+    printf 'future-asset\t%s\ttracked source; host copy not installed (Task 5 transaction pending)\n' \
+        'integrations/pi/models.json' \
         'integrations/pi/bin/fluxibri-local-llama' \
         'integrations/pi/bin/pi-local' \
         'integrations/pi/bin/pi-safe' \

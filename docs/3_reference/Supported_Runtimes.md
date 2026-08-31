@@ -20,7 +20,7 @@ Local means one machine and no dependency on a reachable Kubernetes control plan
 
 ### Profile: native-workstation
 
-Host-native Pi plus a loopback-only llama.cpp router. It prioritizes a current quality model on workstation RAM and permits measured CPU/Vulkan partial offload. The contracts, pins, operator foundation, and rollback inventory exist; router/launcher, user service, host installation, model materialization, benchmarks, and extensions are still pending.
+Host-native Pi plus a loopback-only llama.cpp router. It prioritizes a current quality model on workstation RAM and permits measured CPU/Vulkan partial offload. The contracts, pins, operator foundation, rollback inventory, static local catalog, and deterministic router/launcher source artifacts exist; source installation, user service, host installation, model materialization, benchmarks, and extensions are still pending.
 
 Use this profile for trusted coding-agent work once its end-to-end acceptance is complete. `pi-local` is the trusted host path; `pi-safe` is the separately activated isolated path. See [Local Workstation Inference](Local_Workstation_Inference.md) for the exact status and safety contract.
 

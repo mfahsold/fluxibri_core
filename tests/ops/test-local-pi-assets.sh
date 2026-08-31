@@ -15,6 +15,10 @@ required_assets=(
     config/local/pi-agent.env.example
     config/local/pi-agent-profiles.json
     integrations/pi/runtime.lock.json
+    integrations/pi/models.json
+    integrations/pi/bin/fluxibri-local-llama
+    integrations/pi/bin/pi-local
+    integrations/pi/bin/pi-safe
     integrations/pi/settings/local.json
     integrations/pi/settings/safe.json
     integrations/pi/APPEND_SYSTEM.md
@@ -47,6 +51,7 @@ documentation_fixture_paths=(
     docs/2_how-to/dev/HYBRID_LAPTOP_WORKFLOW.md
     docs/2_how-to/dev/LLM_API_USAGE.md
     docs/2_how-to/dev/README.md
+    docs/2_how-to/guides/SmokeTests.md
     docs/2_how-to/integrate/MCP_Gateway_Integration_Guide.md
     docs/2_how-to/ops/GitOps_Disaster_Recovery.md
     docs/2_how-to/ops/Configuration_Management.md
@@ -68,6 +73,7 @@ documentation_fixture_paths=(
     docs/5_development/Documentation_Sources.md
     docs/5_development/Project_Definition_of_Done.md
     docs/6_business/Product_Requirements_Document.md
+    docs/superpowers/specs/2026-08-27-t14s-local-pi-design.md
     docs/index.md
     docs/cluster-deploy.md
     llms.txt
@@ -109,6 +115,36 @@ jq -e '.defaultProjectTrust == "ask"' \
     "$REPO_ROOT/integrations/pi/settings/local.json" >/dev/null
 jq -e '.defaultProjectTrust == "never" and ((.packages // []) | length == 0)' \
     "$REPO_ROOT/integrations/pi/settings/safe.json" >/dev/null
+jq -e '
+    .providers == {
+        "llama.cpp": {
+            baseUrl: "http://127.0.0.1:8080/v1",
+            api: "openai-completions",
+            apiKey: "local",
+            models: [{
+                id: "Qwen3.8-27B-UD-Q4_K_M",
+                name: "Qwen3.8 27B UD-Q4_K_M (local)",
+                reasoning: false,
+                input: ["text"],
+                contextWindow: 16384,
+                maxTokens: 4096,
+                cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0},
+                compat: {
+                    supportsDeveloperRole: false,
+                    supportsReasoningEffort: false,
+                    supportsUsageInStreaming: true
+                }
+            }]
+        }
+    }' "$REPO_ROOT/integrations/pi/models.json" >/dev/null || \
+    fail 'local Pi model catalog must be the exact single-provider stable contract'
+
+for launcher in \
+    "$REPO_ROOT/integrations/pi/bin/fluxibri-local-llama" \
+    "$REPO_ROOT/integrations/pi/bin/pi-local" \
+    "$REPO_ROOT/integrations/pi/bin/pi-safe"; do
+    [[ -x "$launcher" ]] || fail "launcher is not executable: ${launcher#"$REPO_ROOT"/}"
+done
 
 TEST_TMP=$(mktemp -d)
 trap 'rm -rf -- "$TEST_TMP"' EXIT
@@ -118,13 +154,22 @@ reset_fixture() {
     rm -rf -- "$FIXTURE_ROOT"
     mkdir -p \
         "$FIXTURE_ROOT/config/local" \
-        "$FIXTURE_ROOT/integrations/pi/settings"
+        "$FIXTURE_ROOT/integrations/pi/settings" \
+        "$FIXTURE_ROOT/integrations/pi/bin"
     cp "$REPO_ROOT/config/local/pi-agent.env.example" \
         "$FIXTURE_ROOT/config/local/pi-agent.env.example"
     cp "$REPO_ROOT/config/local/pi-agent-profiles.json" \
         "$FIXTURE_ROOT/config/local/pi-agent-profiles.json"
     cp "$REPO_ROOT/integrations/pi/runtime.lock.json" \
         "$FIXTURE_ROOT/integrations/pi/runtime.lock.json"
+    cp "$REPO_ROOT/integrations/pi/models.json" \
+        "$FIXTURE_ROOT/integrations/pi/models.json"
+    cp "$REPO_ROOT/integrations/pi/bin/fluxibri-local-llama" \
+        "$FIXTURE_ROOT/integrations/pi/bin/fluxibri-local-llama"
+    cp "$REPO_ROOT/integrations/pi/bin/pi-local" \
+        "$FIXTURE_ROOT/integrations/pi/bin/pi-local"
+    cp "$REPO_ROOT/integrations/pi/bin/pi-safe" \
+        "$FIXTURE_ROOT/integrations/pi/bin/pi-safe"
     cp "$REPO_ROOT/integrations/pi/settings/local.json" \
         "$FIXTURE_ROOT/integrations/pi/settings/local.json"
     cp "$REPO_ROOT/integrations/pi/settings/safe.json" \
@@ -312,6 +357,42 @@ expect_fail_with \
     'credential-like JSON keys are forbidden: integrations/pi/runtime.lock.json'
 
 reset_fixture
+mutate_json integrations/pi/models.json '.providers["llama.cpp"].apiKey = "secret"'
+expect_fail_with \
+    'non-literal local provider marker' \
+    'local Pi catalog API key must be the literal value local'
+
+reset_fixture
+mutate_json integrations/pi/models.json '.providers["llama.cpp"].models[0].apiKey = "local"'
+expect_fail_with \
+    'credential marker at an untrusted path' \
+    'credential-like JSON keys are forbidden: integrations/pi/models.json'
+
+reset_fixture
+mutate_json integrations/pi/models.json '.providers["llama.cpp"].headers = {"Authorization": "local"}'
+expect_fail_with \
+    'provider headers' \
+    'credential-like JSON keys are forbidden: integrations/pi/models.json'
+
+reset_fixture
+mutate_json integrations/pi/runtime.lock.json '.pi.selected.authHeader = "local"'
+expect_fail_with \
+    'auth-header field outside the static catalog' \
+    'credential-like JSON keys are forbidden: integrations/pi/runtime.lock.json'
+
+reset_fixture
+mutate_json integrations/pi/runtime.lock.json '.pi.selected.headers = {"Authorization": "local"}'
+expect_fail_with \
+    'headers field outside the static catalog' \
+    'credential-like JSON keys are forbidden: integrations/pi/runtime.lock.json'
+
+reset_fixture
+mutate_json integrations/pi/models.json '.providers.other = .providers["llama.cpp"]'
+expect_fail_with \
+    'additional provider' \
+    'local Pi model catalog must contain exactly one loopback provider'
+
+reset_fixture
 mutate_json integrations/pi/runtime.lock.json \
     '.verification.tokenizer = "local" | .verification.tokenCount = 0'
 expect_pass 'non-credential token metadata keys'
@@ -451,6 +532,48 @@ expect_pass 'clock notation is not a documented endpoint'
 
 reset_documentation_fixture
 expect_documentation_pass 'canonical documentation and Compose contract'
+
+reset_documentation_fixture
+sed -i 's/deterministic router\/launcher source artifacts are implemented/router\/launcher source artifacts remain pending/' \
+    "$FIXTURE_ROOT/llms.txt"
+expect_documentation_fail_with \
+    'stale native checkpoint in llms map' \
+    'llms.txt must record the implemented deterministic router/launcher source checkpoint'
+
+reset_documentation_fixture
+sed -i 's/deterministic router\/launcher source contracts are/launcher source contracts remain/' \
+    "$FIXTURE_ROOT/docs/2_how-to/guides/SmokeTests.md"
+expect_documentation_fail_with \
+    'stale native checkpoint in smoke guide' \
+    'SmokeTests must distinguish implemented launcher sources from pending host installation'
+
+reset_documentation_fixture
+sed -i 's/Task 5 will require the verified committed local\/safe catalog pair/Task 5 will publish a catalog/' \
+    "$FIXTURE_ROOT/docs/3_reference/Local_Workstation_Inference.md"
+expect_documentation_fail_with \
+    'missing Task 5 catalog-pair gate disclosure' \
+    'Local_Workstation_Inference must defer the verified catalog-pair gate to Task 5'
+
+reset_documentation_fixture
+sed -i 's/Actual restoration and enablement rollback are deferred/Actual restoration and enablement rollback are available/' \
+    "$FIXTURE_ROOT/docs/3_reference/Local_Workstation_Inference.md"
+expect_documentation_fail_with \
+    'premature rollback-apply claim' \
+    'Local_Workstation_Inference must keep rollback apply deferred'
+
+reset_documentation_fixture
+sed -i '/PI_CODING_AGENT_DIR=\$HOME\/\.pi\/agent/d' \
+    "$FIXTURE_ROOT/integrations/pi/APPEND_SYSTEM.md"
+expect_documentation_fail_with \
+    'missing Pi agent-directory boundary' \
+    'APPEND_SYSTEM must document the forced Pi agent directory'
+
+reset_documentation_fixture
+sed -i 's/Task 4 prüft diese Quelle; erst Task 5 veröffentlicht/Task 4 publishes this source directly/' \
+    "$FIXTURE_ROOT/docs/superpowers/specs/2026-08-27-t14s-local-pi-design.md"
+expect_documentation_fail_with \
+    'stale source-only catalog design' \
+    'approved local Pi design must preserve the Task 4 source and Task 5 pair boundary'
 
 reset_documentation_fixture
 sed -i 's/| `extended` |/| `extended-deferred-disabled` |/' \

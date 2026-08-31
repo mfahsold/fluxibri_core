@@ -148,7 +148,7 @@ Der vorhandene CPU-Buildcache wird nicht wiederverwendet. OpenCL wird nicht zus�
 
 Pi verwendet den nativen llama.cpp-Routermodus. `llama-server` startet ohne festes `--model` und erhält ein konfigurierbares Modelldirectory, `--no-models-autoload`, `--models-max 1`, `--offline`, `--no-ui`, `--jinja`, Loopback-Bindung und genau einen parallelen Inferenzslot. `LLAMA_CACHE` zeigt auf einen privaten Pfad innerhalb des Fluxibri-XDG-Caches, sodass weder ein fremder Hostcache noch ein Netzwerkdownload den Start beeinflusst. Pi verbindet sich über den Provider `llama.cpp`.
 
-Ein versioniertes, verwaltetes Pi-`models.json` deklariert genau `llama.cpp/Qwen3.8-27B-UD-Q4_K_M` mit Loopback-`/v1`, 16.384 Kontext und 4.096 maximalen Ausgabetokens. Damit kann ein leeres Agentverzeichnis beim ersten Start unter `PI_OFFLINE=1` das Modell auflösen, obwohl Pi in diesem Modus keinen dynamischen Routerkatalog aktualisiert. Pis Provider-Verfügbarkeitsprüfung benötigt einen `apiKey`; ausschließlich der nicht geheime Literalmarker `providers["llama.cpp"].apiKey: "local"` ist erlaubt. Alle anderen Credentialwerte, Credentialfelder oder Ablageorte bleiben im statischen Gate verboten.
+Die versionierte Repositoryquelle `integrations/pi/models.json` deklariert genau `llama.cpp/Qwen3.8-27B-UD-Q4_K_M` mit Loopback-`/v1`, 16.384 Kontext und 4.096 maximalen Ausgabetokens. Task 4 prüft diese Quelle; erst Task 5 veröffentlicht die lokalen und sicheren Hostkopien als committed Paar und erlaubt damit einen ersten Start unter `PI_OFFLINE=1`, obwohl Pi in diesem Modus keinen dynamischen Routerkatalog aktualisiert. Pis Provider-Verfügbarkeitsprüfung benötigt einen `apiKey`; ausschließlich der nicht geheime Literalmarker `providers["llama.cpp"].apiKey: "local"` ist erlaubt. Alle anderen Credentialwerte, Credentialfelder oder Ablageorte bleiben im statischen Gate verboten.
 
 Der Launcher macht den Kaltstart deterministisch:
 
@@ -281,12 +281,12 @@ Die Implementierung verwendet eine einzige Fluxibri-Konfigurationsquelle und gen
 |---|---|
 | `config/local/pi-agent.env.example` | kanonische, secret-freie Defaults für Ports, Pfade, Kontext, Threads, Modellrepo und Quantisierung |
 | generiertes `pi-agent-runtime.env` | sanitierte, private Environmentdatei mit ausschließlich den validierten llama-Launcherfeldern |
-| `integrations/pi/models.json` | statischer Ein-Modell-Katalog für den deterministischen ersten Offline-Start; einziger erlaubter Dummy-Key ist `providers["llama.cpp"].apiKey: "local"` |
+| `integrations/pi/models.json` | getrackte statische Ein-Modell-Quelle; Task 5 veröffentlicht sie als lokales/sicheres Paar für den deterministischen ersten Offline-Start, einziger erlaubter Dummy-Key ist `providers["llama.cpp"].apiKey: "local"` |
 | `integrations/pi/` | versionierte Settings-, Prompt-, Gondolin- und Extension-Templates |
 | `infra/systemd/fluxibri-local-llama.service.in` | kontextsensitiv gerendertes User-Unit-Template für Loopback-Router mit enger Dateisystemfreigabe |
 | `scripts/ops/local-pi.sh` | idempotente Befehle für Preflight, Install, Start, Stop, Status, Test und Rollback |
-| generiertes `pi-local` | Gesundheitsprüfung, deterministisches Modellladen und Start des vertrauenswürdigen Pi-Profils |
-| generiertes `pi-safe` | separates Agent-Verzeichnis plus ausschließlich Gondolin-Toolrouting |
+| getracktes `pi-local`-Quellartefakt | Gesundheitsprüfung, deterministisches Modellladen und Startvertrag des vertrauenswürdigen Pi-Profils; Task 5 installiert den Launcher |
+| getracktes `pi-safe`-Quellartefakt | separates Agent-Verzeichnis und fail-closed Gondolin-Gate; Task 12 aktiviert erst den sicheren Pfad |
 | externe Safe-Aktivierungsquittung | benutzereigener Freigabebeleg außerhalb des Releasebaums für exakten Tree-, Lock- und Abnahmebericht-Digest |
 | Installationsmanifest | vorab gepinnte Versionen/Integritäten, Commit-IDs, Modellgröße und SHA-256 |
 | Extensiontests | Vertrags-, Sicherheits- und Fehlerfalltests für eigene TypeScript-Extensions |
