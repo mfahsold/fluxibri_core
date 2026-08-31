@@ -1978,7 +1978,12 @@ render_unit_template() {
         case "$line" in
             'EnvironmentFile=@RUNTIME_ENV_FILE@')
                 runtime_token_count=$((runtime_token_count + 1))
-                printf 'EnvironmentFile=%s\n' "$runtime_env_path" >> "$output"
+                if [[ $BOUND_RUNTIME_ENV_FILE == *' '* || $BOUND_RUNTIME_ENV_FILE == *'"'* || $BOUND_RUNTIME_ENV_FILE == *"'"* || $BOUND_RUNTIME_ENV_FILE == *'\'* || $BOUND_RUNTIME_ENV_FILE == *'$'* || $BOUND_RUNTIME_ENV_FILE == *'%'* || $BOUND_RUNTIME_ENV_FILE == *'`'* || $BOUND_RUNTIME_ENV_FILE == *$'\t'* ]]; then
+                    runtime_env_path=$(render_unit_path "$BOUND_RUNTIME_ENV_FILE" directive) || return $?
+                    printf 'EnvironmentFile=%s\n' "$runtime_env_path" >> "$output"
+                else
+                    printf 'EnvironmentFile=%s\n' "$BOUND_RUNTIME_ENV_FILE" >> "$output"
+                fi
                 ;;
             "$expected_exec")
                 launcher_token_count=$((launcher_token_count + 1))
