@@ -242,7 +242,7 @@ scan-localhost: ## Scan current branch (vs origin/main) for non-dev localhost:50
 
 fix-localhost: ## Replace non-dev localhost:5000 -> ${REGISTRY:-registry.registry.svc.cluster.local:5000} in changed deploy/k3s files and commit (single-dev helper)
 	@echo "▶ fix-localhost: applying safe replacements to changed deploy/k3s files (excludes overlays/dev)";
-	@bash -lc '\
+	@bash -c '\
 set -euo pipefail; \
 CHANGED=$$(git diff --name-only origin/main...HEAD | grep "^deploy/k3s/" || true); \
 if [ -z "$$CHANGED" ]; then echo "No changed deploy/k3s files in this branch."; exit 0; fi; \
