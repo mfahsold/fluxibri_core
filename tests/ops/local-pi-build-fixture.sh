@@ -70,18 +70,22 @@ expected_commit=$(/usr/bin/jq -r '.llamaCpp.commit' "$lock_file")
 
 case " $* " in
     *' --version '*|*' --version'*)
+        # Real llama.cpp prints its version to stderr, not stdout, so the
+        # fake must do the same. The verifier captures 2>&1; the fixture would
+        # hide the bug if it printed to stdout only.
         [[ $mode != version-mismatch ]] || {
-            printf 'version: 6999 (0000000)\n'
+            printf 'version: 6999 (0000000)\n' >&2
             exit 0
         }
-        printf 'version: 6999 (%s)\n' "${expected_commit:0:8}"
-        printf 'built with cc (Ubuntu 13.3.0) for aarch64-linux-gnu\n'
+        printf 'version: 6999 (%s)\n' "${expected_commit:0:8}" >&2
+        printf 'built with cc (Ubuntu 13.3.0) for aarch64-linux-gnu\n' >&2
         exit 0
         ;;
     *' --list-backends '*|*' --list-backends'*)
-        printf 'Available backends:\n'
-        printf '  CPU: fake cpu backend\n'
-        [[ $mode == backend-missing-vulkan ]] || printf '  Vulkan0: fake vulkan backend\n'
+        # Available backends are also reported on stderr in real builds.
+        printf 'Available backends:\n' >&2
+        printf '  CPU: fake cpu backend\n' >&2
+        [[ $mode == backend-missing-vulkan ]] || printf '  Vulkan0: fake vulkan backend\n' >&2
         exit 0
         ;;
 esac

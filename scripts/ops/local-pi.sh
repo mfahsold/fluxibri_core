@@ -5336,12 +5336,12 @@ verify_llama_build_artifacts() {
             runtime_error "llama.cpp binary has unresolved shared libraries: $binary" || return $?
     done
 
-    version_output=$("${bin_dir}/llama-cli" --version) || \
+    version_output=$("${bin_dir}/llama-cli" --version 2>&1) || \
         runtime_error 'llama-cli did not report a version' || return $?
     [[ $version_output == *"$commit_prefix"* ]] || \
         runtime_error "llama-cli version does not prove the pinned llama.cpp commit ${commit}: ${version_output}" || return $?
 
-    backend_list=$("${bin_dir}/llama-cli" --list-backends) || \
+    backend_list=$("${bin_dir}/llama-cli" --list-backends 2>&1) || \
         runtime_error 'llama-cli did not report the available backends' || return $?
     cpu_backend=$(llama_backend_token "$backend_list" CPU) || return $?
     vulkan_backend=$(llama_backend_token "$backend_list" Vulkan) || return $?
