@@ -58,6 +58,10 @@ All notable changes to this project will be documented in this file.
 - Full test suite (`test-local-pi.sh all`) passes with exit 0 on all operator/router/service/safe cases.
 - Commit `b84b9b99b` on `origin/main` (2026-08-31).
 
+### Fixed (2026-08-31)
+
+- Fixed `systemd-analyze --user verify` rejecting temp unit files with a leading dot in the basename: renamed mktemp templates in `scripts/ops/local-pi.sh` from `.fluxibri-runtime-env.XXXXXX` / `.fluxibri-user-unit.XXXXXX` to `fluxibri-runtime-env.XXXXXX` / `fluxibri-user-unit.XXXXXX` (23344ef6e).
+
 ### Pending
 
 - Deterministic native router/launcher source artifacts, the static local catalog, and the user-service source contract are implemented. Host dependency installation, llama.cpp build, model materialization, user-service host acceptance (unit/Vulkan smoke), runtime benchmarks, extensions, and Gondolin safe-profile activation remain future tasks (Tasks 9–13); this checkpoint does not claim an installed runtime. `runtime.lock.json verifiedAt` remains `null`.
