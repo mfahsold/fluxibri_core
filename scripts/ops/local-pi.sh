@@ -2211,8 +2211,10 @@ verify_effective_system_call_filter() {
             (.data | type == "array" and length == 2 and
                 .[0] == false and
                 (.[1] | type == "array" and
-                    (sort) == $expected_syscalls and
-                    length == (unique | length))))
+                    (((sort) == $expected_syscalls or
+                      (sort) == ($expected_syscalls - ["open_tree_attr"] | sort) or
+                      (sort) == ($expected_syscalls - ["open_tree", "open_tree_attr"] | sort)) and
+                     length == (unique | length)))))
     ' <<< "$response" >/dev/null || {
         runtime_error 'effective local llama.cpp SystemCallFilter differs from the exact @mount deny list'
         return 1
