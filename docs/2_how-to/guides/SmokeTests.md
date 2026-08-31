@@ -1,6 +1,6 @@
 ---
 title: "Local Contract Checks"
-updated: 2026-08-30
+updated: 2026-08-31
 ---
 
 # Local Contract Checks
@@ -18,8 +18,9 @@ self-hosted operation and must not be inferred from a local result.
 
 | What changed | Run | What it proves |
 |---|---|---|
-| Native Pi assets, lock files, or runtime documentation | \`bash scripts/checks/check-local-pi-assets.sh docs\` and \`bash tests/ops/test-local-pi-assets.sh\` | Pinned assets, static documentation claims, Compose profile boundary, and supported operator surface |
-| Native Pi operator behavior | \`bash tests/ops/test-local-pi.sh\` | Fake-host lifecycle, provenance, dry-run, rollback-dry-run contract, and fail-closed behavior; it does not install software on the laptop |
+| Native Pi assets, lock files, service template, or runtime documentation | \`bash scripts/checks/check-local-pi-assets.sh docs\` and \`bash tests/ops/test-local-pi-assets.sh\` | Pinned assets, static documentation claims, service-template boundary, Compose profile boundary, and supported operator surface |
+| Native Pi operator behavior | \`bash tests/ops/test-local-pi.sh\` | Fake-host lifecycle, rendered user-service contract, catalog-pair and enablement provenance, dry-run, narrow rollback, and fail-closed behavior; it does not install software on the laptop |
+| Native Pi aggregate | \`make local-pi-check\` | Read-only aggregate of native syntax, static-contract, and fake-host fixture checks; it does not install, enable, or start a real user service |
 | Baseline-comparator changes | \`bash tests/ops/test-local-pi-baseline.sh\` | Comparator fixtures and immutable-baseline handling |
 | Compose contract | \`bash scripts/checks/check-local-runtime-consolidation.sh\` and \`docker compose -f deploy/compose/docker-compose.yml config --quiet\` | Static Compose rendering and retired-local-runtime inventory |
 | K3s manifests | \`bash tests/ops/test-k3s-validate-offline.sh\` and \`make -C deploy/k3s validate\` | Offline Kustomize/YAML validation; supported placeholders and Helm-backed aggregates are reported as explicit skips |
@@ -48,20 +49,28 @@ for the supported profile and runtime contract.
 ## Native workstation boundary
 
 The native workstation path is deliberately partial at this checkpoint. The
-operator foundation and deterministic router/launcher source contracts are
-implemented; their host installation, systemd integration, host dependency
-installation, llama.cpp build, model download, and runtime acceptance remain
-pending. Its current status and the distinction from Compose and K3s are owned
-by [Local Workstation Inference](../../3_reference/Local_Workstation_Inference.md).
+operator foundation, deterministic router/launcher artifacts, and Task 5
+user-service source integration are implemented. The latter has a sanitized
+runtime file and a committed local/safe catalog-pair gate, but this is not
+evidence that a host service, model, or backend has passed acceptance. Host
+dependency installation, llama.cpp build, model download, benchmarks, and
+runtime acceptance remain pending. Its current status and the distinction from
+Compose and K3s are owned by [Local Workstation Inference](../../3_reference/Local_Workstation_Inference.md).
 
 \`\`\`bash
-bash scripts/ops/local-pi.sh preflight
-bash tests/ops/test-local-pi.sh
+make local-pi-preflight
+make local-pi-check
 \`\`\`
 
-\`preflight\` is read-only. Do not treat a listed future command such as
-\`start\` or \`test\` as proof that a runtime is installed; pending commands
-must report that state explicitly.
+\`preflight\` and \`local-pi-check\` are read-only. Do not use
+\`make local-pi-install\` as a smoke check: it is an explicit managed-asset
+publication, although it neither enables nor starts the user service. Direct
+\`install --enable\` is a separate opt-in and still does not start it;
+\`make local-pi-start\` and \`make local-pi-stop\` are separate explicit
+lifecycle actions. A bare \`status\` emits JSON and \`status --json\` remains
+compatible. \`rollback --apply\` only removes recorded Fluxibri-created enable
+links and never restores all managed assets. None of these source interfaces is
+proof that a runtime is installed or accepted.
 
 ## Full-suite status
 

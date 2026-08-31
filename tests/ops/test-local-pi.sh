@@ -12,14 +12,14 @@ fail() {
 }
 
 if [[ $# -gt 1 ]]; then
-    printf 'Usage: %s [all|router|safe]\n' "${0##*/}" >&2
+    printf 'Usage: %s [all|router|safe|service]\n' "${0##*/}" >&2
     exit 2
 fi
 TEST_SUITE=${1:-all}
 case "$TEST_SUITE" in
-    all|router|safe) ;;
+    all|router|safe|service) ;;
     *)
-        printf 'Usage: %s [all|router|safe]\n' "${0##*/}" >&2
+        printf 'Usage: %s [all|router|safe|service]\n' "${0##*/}" >&2
         exit 2
         ;;
 esac
@@ -112,6 +112,14 @@ FAKE_SYSTEMD_CAT_AFTER=
 FAKE_SYSTEMD_CAT_COUNT=
 FAKE_SYSTEMCTL_FAILURE_MODE=
 FAKE_CRONTAB_MODE=
+TASK5_MANAGER_UNIT_PATH=
+TASK5_MANAGER_LOAD_STATE=
+TASK5_MANAGER_FRAGMENT_PATH=
+TASK5_MANAGER_DROPIN_PATHS=
+TASK5_MANAGER_FAILURE_MODE=
+TASK5_MANAGER_PROPERTY_OVERRIDES=
+TASK5_MANAGER_ENABLED_STATE=
+TASK5_MANAGER_ENABLE_LINK_ROOT=
 UNRELATED_UNIT_ID=
 UNRELATED_UNIT_FILE=
 CORRUPT_STAGING_MODE=
@@ -127,6 +135,7 @@ RUN_STDOUT=
 RUN_STDERR=
 RUN_COMBINED=
 RUN_STATUS=0
+SERVICE_SUITE_RUN_COUNT=0
 
 write_passthrough_wrapper() {
     local command_name=$1
@@ -269,11 +278,11 @@ write_fake_commands() {
     for command_name in \
         awk basename bash cat cmake cut date diff dirname env find flock \
         free git head id jq node npm nproc od paste readlink realpath sed \
-        sort stat tail tr uname wc xargs; do
+        sort stat tail tr uname wc xargs iconv; do
         link_controlled_tool "$command_name"
     done
 
-    for command_name in chmod cp install ln mkdir mktemp mv rm tee touch truncate; do
+    for command_name in chmod cp install ln mkdir mktemp mv rm rmdir tee touch truncate; do
         write_passthrough_wrapper "$command_name" "/usr/bin/$command_name"
     done
 
@@ -290,6 +299,7 @@ set -euo pipefail
 
 action=
 unit=
+property=
 for argument in "$@"; do
     case "$argument" in
         start|stop|enable|disable|daemon-reload|is-active|is-enabled|list-unit-files|list-units|cat|show|show-environment)
@@ -298,16 +308,82 @@ for argument in "$@"; do
         *.service)
             unit=$argument
             ;;
+        --property=*)
+            property=${argument#--property=}
+            ;;
     esac
 done
 
 legacy_enabled=$(/usr/bin/cat "${FLUXIBRI_TEST_SYSTEMD_ENABLED_STATE:?}" 2>/dev/null || printf 'disabled')
 legacy_active=$(/usr/bin/cat "${FLUXIBRI_TEST_SYSTEMD_ACTIVE_STATE:?}" 2>/dev/null || printf 'inactive')
 failure_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_SYSTEMCTL_FAILURE_MODE:?}" 2>/dev/null || printf 'none')
+task5_unit='fluxibri-local-llama.service'
+task5_unit_file="${XDG_CONFIG_HOME:?}/systemd/user/${task5_unit}"
+task5_load_state=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_LOAD_STATE:?}" 2>/dev/null || printf 'not-found')
+task5_fragment_path=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_FRAGMENT_PATH:?}" 2>/dev/null || true)
+task5_dropin_paths=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_DROPIN_PATHS:?}" 2>/dev/null || true)
 
 if [[ $failure_mode == "$action" || ($failure_mode == manager && $action == show-environment) ]]; then
     printf 'injected systemctl %s failure\n' "$action" >&2
     exit 74
+fi
+
+if [[ $unit == "$task5_unit" || ( $action == daemon-reload && -f $task5_unit_file ) ]]; then
+    task5_unit_line() {
+        local key=$1
+
+        [[ -f $task5_unit_file && ! -L $task5_unit_file ]] || return 1
+        /usr/bin/sed -n "s/^${key}=//p" "$task5_unit_file"
+    }
+
+    case "$action" in
+        daemon-reload)
+            [[ -f $task5_unit_file && ! -L $task5_unit_file ]] || exit 75
+            printf 'loaded\n' > "${FLUXIBRI_TEST_TASK5_MANAGER_LOAD_STATE:?}"
+            printf '%s\n' "$task5_unit_file" > "${FLUXIBRI_TEST_TASK5_MANAGER_FRAGMENT_PATH:?}"
+            : > "${FLUXIBRI_TEST_TASK5_MANAGER_DROPIN_PATHS:?}"
+            exit 0
+            ;;
+        enable)
+            /usr/bin/mkdir -p "${FLUXIBRI_TEST_TASK5_MANAGER_ENABLE_LINK_ROOT:?}"
+            /usr/bin/ln -sfn "$task5_unit_file" \
+                "${FLUXIBRI_TEST_TASK5_MANAGER_ENABLE_LINK_ROOT:?}/${task5_unit}"
+            printf 'enabled\n' > "${FLUXIBRI_TEST_TASK5_MANAGER_ENABLED_STATE:?}"
+            exit 0
+            ;;
+        start|stop)
+            exit 0
+            ;;
+        is-active)
+            printf 'inactive\n'
+            exit 3
+            ;;
+        show)
+            case "$property" in
+                LoadState) printf '%s\n' "$task5_load_state" ;;
+                FragmentPath) printf '%s\n' "$task5_fragment_path" ;;
+                DropInPaths) printf '%s\n' "$task5_dropin_paths" ;;
+                UnitFileState) /usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_ENABLED_STATE:?}" ;;
+                ExecStart) task5_unit_line ExecStart ;;
+                EnvironmentFiles) task5_unit_line EnvironmentFile ;;
+                ReadOnlyPaths) task5_unit_line ReadOnlyPaths ;;
+                ReadWritePaths) task5_unit_line ReadWritePaths ;;
+                CapabilityBoundingSet) task5_unit_line CapabilityBoundingSet ;;
+                NoNewPrivileges) task5_unit_line NoNewPrivileges ;;
+                PrivateTmp) task5_unit_line PrivateTmp ;;
+                ProtectSystem) task5_unit_line ProtectSystem ;;
+                ProtectHome) task5_unit_line ProtectHome ;;
+                RestrictSUIDSGID) task5_unit_line RestrictSUIDSGID ;;
+                SystemCallFilter) task5_unit_line SystemCallFilter ;;
+                UMask) task5_unit_line UMask ;;
+                StandardOutput) task5_unit_line StandardOutput ;;
+                StandardError) task5_unit_line StandardError ;;
+                PrivateDevices) printf 'no\n' ;;
+                *) exit 76 ;;
+            esac
+            exit 0
+            ;;
+    esac
 fi
 
 case "$action" in
@@ -406,6 +482,203 @@ esac
 
 exit 0
 SYSTEMCTL
+
+    cat > "$FAKE_BIN/busctl" <<'BUSCTL'
+#!/usr/bin/env bash
+set -euo pipefail
+{
+    printf 'busctl'
+    for argument in "$@"; do
+        printf '\t%s' "$argument"
+    done
+    printf '\n'
+} >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
+
+failure_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}" 2>/dev/null || printf 'none')
+[[ $failure_mode != busctl ]] || exit 74
+
+action=
+interface=
+property=
+for argument in "$@"; do
+    case "$argument" in
+        call|get-property) action=$argument ;;
+        org.freedesktop.systemd1.Manager|org.freedesktop.systemd1.Service) interface=$argument ;;
+    esac
+done
+property=${!#}
+
+property_override() {
+    local requested=$1
+
+    /usr/bin/awk -F '\t' -v requested="$requested" '
+        $1 == requested {
+            print substr($0, length($1) + 2)
+            found = 1
+            exit 0
+        }
+        END { if (!found) exit 1 }
+    ' "${FLUXIBRI_TEST_TASK5_MANAGER_PROPERTY_OVERRIDES:?}"
+}
+
+mount_syscalls_json() {
+    /usr/bin/jq -nc '
+        [
+            "chroot", "fsconfig", "fsmount", "fsopen", "fspick", "mount",
+            "mount_setattr", "move_mount", "open_tree_attr", "pivot_root",
+            "umount", "umount2"
+        ]
+    '
+}
+
+service_property() {
+    local requested=$1
+    local expected_launcher="${HOME:?}/.local/bin/fluxibri-local-llama"
+
+    if [[ -s ${FLUXIBRI_TEST_TASK5_MANAGER_PROPERTY_OVERRIDES:?} ]] && \
+       property_override "$requested"; then
+        return 0
+    fi
+    case "$requested" in
+        ExecStart)
+            /usr/bin/jq -nc --arg launcher "$expected_launcher" '
+                {
+                    type: "a(sasbttttuii)",
+                    data: [[
+                        "/usr/bin/env",
+                        [
+                            "/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "LC_ALL=C",
+                            "FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT}",
+                            "FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT}",
+                            "FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT}",
+                            "FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST}",
+                            "FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT}",
+                            "FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE}",
+                            "FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS}",
+                            "FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL}",
+                            "FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE}",
+                            "FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS}",
+                            "FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN}",
+                            "FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE}",
+                            "FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE}",
+                            "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
+                            "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
+                            "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
+                            "--", $launcher
+                        ],
+                        false, 0, 0, 0, 0, 0, 0, 0
+                    ]]
+                }
+            '
+            ;;
+        EnvironmentFiles)
+            /usr/bin/jq -nc --arg path "${XDG_CONFIG_HOME:?}/fluxibri/pi-agent-runtime.env" \
+                '{type:"a(sb)",data:[[$path,false]]}'
+            ;;
+        ReadOnlyPaths)
+            /usr/bin/jq -nc \
+                --arg runtime_env "${XDG_CONFIG_HOME:?}/fluxibri/pi-agent-runtime.env" \
+                --arg data_root "${XDG_DATA_HOME:?}/fluxibri/pi" \
+                --arg state_root "${XDG_STATE_HOME:?}/fluxibri/pi" \
+                '{type:"as",data:[$runtime_env,$data_root,$state_root]}'
+            ;;
+        ReadWritePaths)
+            /usr/bin/jq -nc --arg cache_root "${XDG_CACHE_HOME:?}/fluxibri/pi" \
+                '{type:"as",data:[$cache_root]}'
+            ;;
+        Type) printf '%s\n' '{"type":"s","data":"simple"}' ;;
+        Restart) printf '%s\n' '{"type":"s","data":"on-failure"}' ;;
+        RestartUSec) printf '%s\n' '{"type":"t","data":2000000}' ;;
+        KillSignal) printf '%s\n' '{"type":"i","data":2}' ;;
+        TimeoutStopUSec) printf '%s\n' '{"type":"t","data":90000000}' ;;
+        TasksMax) printf '%s\n' '{"type":"t","data":128}' ;;
+        TasksAccounting|NoNewPrivileges|PrivateTmp|RestrictSUIDSGID)
+            printf '%s\n' '{"type":"b","data":true}'
+            ;;
+        ProtectSystem) printf '%s\n' '{"type":"s","data":"strict"}' ;;
+        ProtectHome) printf '%s\n' '{"type":"s","data":"read-only"}' ;;
+        CapabilityBoundingSet) printf '%s\n' '{"type":"t","data":0}' ;;
+        SystemCallFilter)
+            /usr/bin/jq -nc --argjson syscalls "$(mount_syscalls_json)" \
+                '{type:"(bas)",data:[false,$syscalls]}'
+            ;;
+        UMask) printf '%s\n' '{"type":"u","data":63}' ;;
+        StandardOutput|StandardError) printf '%s\n' '{"type":"s","data":"journal"}' ;;
+        UnsetEnvironment)
+            printf '%s\n' '{"type":"as","data":["LD_PRELOAD","LD_LIBRARY_PATH","LD_AUDIT","GLIBC_TUNABLES"]}'
+            ;;
+        PrivateDevices) printf '%s\n' '{"type":"b","data":false}' ;;
+        *) exit 76 ;;
+    esac
+}
+
+case "$action:$interface" in
+    call:org.freedesktop.systemd1.Manager)
+        printf '%s\n' '{"type":"o","data":["/org/freedesktop/systemd1/unit/fluxibri_2dlocal_2dllama_2eservice"]}'
+        ;;
+    get-property:org.freedesktop.systemd1.Manager)
+        [[ $property == UnitPath ]] || exit 76
+        printf '{"type":"as","data":'
+        /usr/bin/jq -Rsc 'split("\n") | map(select(length > 0))' \
+            < "${FLUXIBRI_TEST_TASK5_MANAGER_UNIT_PATH:?}"
+        printf '}\n'
+        ;;
+    get-property:org.freedesktop.systemd1.Service)
+        service_property "$property"
+        ;;
+    *) exit 77 ;;
+esac
+BUSCTL
+
+    cat > "$FAKE_BIN/systemd-analyze" <<'SYSTEMD_ANALYZE'
+#!/usr/bin/env bash
+set -euo pipefail
+{
+    printf 'systemd-analyze'
+    for argument in "$@"; do
+        printf '\t%s' "$argument"
+    done
+    printf '\n'
+} >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
+
+failure_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}" 2>/dev/null || printf 'none')
+case " $* " in
+    *' syscall-filter @mount '*)
+        printf '%s\n' \
+            '@mount' \
+            '    # Mounting and unmounting of file systems' \
+            '    chroot' \
+            '    fsconfig' \
+            '    fsmount' \
+            '    fsopen' \
+            '    fspick' \
+            '    mount' \
+            '    mount_setattr' \
+            '    move_mount' \
+            '    open_tree_attr' \
+            '    pivot_root' \
+            '    umount' \
+            '    umount2'
+        exit 0
+        ;;
+    *' unit-paths '*)
+        [[ $failure_mode != unit-paths ]] || exit 74
+        /usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_UNIT_PATH:?}"
+        exit 0
+        ;;
+    *' verify '*)
+        [[ $failure_mode != verify ]] || exit 74
+        candidate=${@: -1}
+        [[ -f $candidate && ! -L $candidate ]] || exit 75
+        # Template-token cardinality is validated by the renderer. Rendered
+        # operator paths may themselves contain token-like literal bytes such
+        # as @RUNTIME_ENV_FILE@ and must remain accepted as one argument.
+        exit 0
+        ;;
+esac
+
+exit 77
+SYSTEMD_ANALYZE
 
     cat > "$FAKE_BIN/crontab" <<'CRONTAB'
 #!/usr/bin/env bash
@@ -596,6 +869,8 @@ PGREP
 
     chmod 0755 \
         "$FAKE_BIN/systemctl" \
+        "$FAKE_BIN/busctl" \
+        "$FAKE_BIN/systemd-analyze" \
         "$FAKE_BIN/crontab" \
         "$FAKE_BIN/sha256sum" \
         "$FAKE_BIN/cmp" \
@@ -631,6 +906,14 @@ setup_case() {
     FAKE_SYSTEMD_CAT_COUNT="$CASE_ROOT/systemd-cat-count"
     FAKE_SYSTEMCTL_FAILURE_MODE="$CASE_ROOT/systemctl-failure-mode"
     FAKE_CRONTAB_MODE="$CASE_ROOT/crontab-mode"
+    TASK5_MANAGER_UNIT_PATH="$CASE_ROOT/task5-manager-unit-path"
+    TASK5_MANAGER_LOAD_STATE="$CASE_ROOT/task5-manager-load-state"
+    TASK5_MANAGER_FRAGMENT_PATH="$CASE_ROOT/task5-manager-fragment-path"
+    TASK5_MANAGER_DROPIN_PATHS="$CASE_ROOT/task5-manager-dropin-paths"
+    TASK5_MANAGER_FAILURE_MODE="$CASE_ROOT/task5-manager-failure-mode"
+    TASK5_MANAGER_PROPERTY_OVERRIDES="$CASE_ROOT/task5-manager-property-overrides"
+    TASK5_MANAGER_ENABLED_STATE="$CASE_ROOT/task5-manager-enabled-state"
+    TASK5_MANAGER_ENABLE_LINK_ROOT="$CASE_ROOT/task5-manager-enable-links"
     FAKE_UNIT="$TEST_CONFIG_HOME/systemd/user/$LEGACY_UNIT_ID"
     UNRELATED_UNIT_ID="unrelated-${CASE_NUMBER}-backup.service"
     UNRELATED_UNIT_FILE="$TEST_CONFIG_HOME/systemd/user/$UNRELATED_UNIT_ID"
@@ -658,6 +941,14 @@ setup_case() {
     printf 'none\n' > "$FAKE_SYSTEMCTL_FAILURE_MODE"
     printf 'normal\n' > "$FAKE_CRONTAB_MODE"
     printf 'none\n' > "$CORRUPT_STAGING_MODE"
+    printf '%s\n' "$TEST_CONFIG_HOME/systemd/user" > "$TASK5_MANAGER_UNIT_PATH"
+    printf 'not-found\n' > "$TASK5_MANAGER_LOAD_STATE"
+    : > "$TASK5_MANAGER_FRAGMENT_PATH"
+    : > "$TASK5_MANAGER_DROPIN_PATHS"
+    printf 'none\n' > "$TASK5_MANAGER_FAILURE_MODE"
+    : > "$TASK5_MANAGER_PROPERTY_OVERRIDES"
+    printf 'disabled\n' > "$TASK5_MANAGER_ENABLED_STATE"
+    /usr/bin/mkdir -p "$TASK5_MANAGER_ENABLE_LINK_ROOT"
     : > "$SOURCE_HASH_OVERRIDE"
     : > "$SOURCE_MUTATION_TARGET"
     : > "$FAKE_SYSTEMD_CAT_AFTER"
@@ -704,6 +995,14 @@ capture_operator() {
         FLUXIBRI_TEST_RACE_INVENTORY_SOURCE="$RACE_INVENTORY_SOURCE" \
         FLUXIBRI_TEST_RACE_OWNER_TARGET="$RACE_OWNER_TARGET" \
         FLUXIBRI_TEST_RACE_OWNER_SOURCE="$RACE_OWNER_SOURCE" \
+        FLUXIBRI_TEST_TASK5_MANAGER_UNIT_PATH="$TASK5_MANAGER_UNIT_PATH" \
+        FLUXIBRI_TEST_TASK5_MANAGER_LOAD_STATE="$TASK5_MANAGER_LOAD_STATE" \
+        FLUXIBRI_TEST_TASK5_MANAGER_FRAGMENT_PATH="$TASK5_MANAGER_FRAGMENT_PATH" \
+        FLUXIBRI_TEST_TASK5_MANAGER_DROPIN_PATHS="$TASK5_MANAGER_DROPIN_PATHS" \
+        FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE="$TASK5_MANAGER_FAILURE_MODE" \
+        FLUXIBRI_TEST_TASK5_MANAGER_PROPERTY_OVERRIDES="$TASK5_MANAGER_PROPERTY_OVERRIDES" \
+        FLUXIBRI_TEST_TASK5_MANAGER_ENABLED_STATE="$TASK5_MANAGER_ENABLED_STATE" \
+        FLUXIBRI_TEST_TASK5_MANAGER_ENABLE_LINK_ROOT="$TASK5_MANAGER_ENABLE_LINK_ROOT" \
         /usr/bin/bash "$OPERATOR" "$@" \
         > "$RUN_STDOUT_FILE" 2> "$RUN_STDERR_FILE"
     RUN_STATUS=$?
@@ -889,20 +1188,6 @@ assert_no_external_autostart_mutation() {
     fi
 }
 
-assert_no_auxiliary_mutation() {
-    local label=$1
-    local mutation_lines
-
-    mutation_lines=$(/usr/bin/awk -F '\t' '
-        $1 ~ /^(chmod|cp|install|ln|mkdir|mktemp|mv|rm|tee|touch|truncate|sudo)$/ { print }
-        $1 == "crontab" { print }
-    ' "$COMMAND_LOG")
-    if [[ -n $mutation_lines ]]; then
-        printf '%s\n' "$mutation_lines" >&2
-        fail "$label: performed a mutation in addition to the exact user-service call"
-    fi
-}
-
 assert_atomic_move() {
     local target=$1
     local move_source
@@ -920,49 +1205,87 @@ assert_atomic_move() {
     [[ ! -e $move_source ]] || fail "managed target staging residue remains: $move_source"
 }
 
-assert_task5_assets_deferred() {
-    local item
-    local line
-    local lower_line
-    local ledger
-    local structured_count
-    local -a future_sources=(
-        integrations/pi/models.json
-        integrations/pi/bin/fluxibri-local-llama
-        integrations/pi/bin/pi-local
-        integrations/pi/bin/pi-safe
-        infra/systemd/fluxibri-local-llama.service.in
-    )
-    local -a future_targets=(
-        "$TEST_HOME/.pi/agent/models.json"
-        "$TEST_DATA_HOME/fluxibri/pi/safe-agent/models.json"
-        "$TEST_HOME/.local/bin/fluxibri-local-llama"
-        "$TEST_HOME/.local/bin/pi-local"
+local_pi_install_targets() {
+    printf '%s\n' \
+        "$TEST_CONFIG_HOME/fluxibri/pi-agent.env" \
+        "$TEST_HOME/.pi/agent/settings.json" \
+        "$TEST_HOME/.pi/agent/APPEND_SYSTEM.md" \
+        "$TEST_DATA_HOME/fluxibri/pi/safe-agent/settings.json" \
+        "$TEST_HOME/.pi/agent/models.json" \
+        "$TEST_DATA_HOME/fluxibri/pi/safe-agent/models.json" \
+        "$TEST_CONFIG_HOME/fluxibri/pi-agent-runtime.env" \
+        "$TEST_CONFIG_HOME/systemd/user/fluxibri-local-llama.service" \
+        "$TEST_HOME/.local/bin/fluxibri-local-llama" \
+        "$TEST_HOME/.local/bin/pi-local" \
         "$TEST_HOME/.local/bin/pi-safe"
-        "$TEST_CONFIG_HOME/systemd/user/fluxibri-local-llama.service"
-    )
+}
 
-    for item in "${future_sources[@]}"; do
-        line=$(printf '%s\n' "$RUN_COMBINED" | /usr/bin/awk -v item="$item" 'index($0, item) { print; exit }')
-        [[ -n $line ]] || {
-            printf '%s\n' "$RUN_COMBINED" >&2
-            fail "install did not disclose deferred Task 5 asset: $item"
-        }
-        lower_line=${line,,}
-        if [[ $lower_line != *'tracked source; host copy not installed (task 5 transaction pending)'* ]]; then
-            printf '%s\n' "$line" >&2
-            fail "install ambiguously reported deferred Task 5 asset: $item"
-        fi
-    done
-    for item in "${future_targets[@]}"; do
-        [[ ! -e $item ]] || fail "Task 5 target was fabricated before its integration transaction: $item"
-        ledger=$(owner_ledger_for "$item")
-        [[ ! -e $ledger ]] || fail "Task 5 target received a final owner ledger before its integration transaction: $item"
-    done
-    structured_count=$(printf '%s\n' "$RUN_COMBINED" | /usr/bin/awk -F '\t' \
-        '$1 == "future-asset" && NF == 3 && $3 == "tracked source; host copy not installed (Task 5 transaction pending)" { count++ } END { print count + 0 }')
-    [[ $structured_count -eq ${#future_sources[@]} ]] || \
-        fail 'Task 5 asset disclosure is not emitted as actual tab-separated fields'
+assert_owned_managed_asset() {
+    local target=$1
+    local source=$2
+    local mode=$3
+    local ledger
+
+    [[ -f $target && ! -L $target ]] || fail "managed asset is not a regular file: $target"
+    [[ $(/usr/bin/stat -c '%a' "$target") == "$mode" ]] || \
+        fail "managed asset mode differs from its fixed contract: $target"
+    ledger=$(owner_ledger_for "$target")
+    [[ -f $ledger && ! -L $ledger && $(/usr/bin/stat -c '%a' "$ledger") == 600 ]] || \
+        fail "managed asset lacks a private owner ledger: $target"
+    /usr/bin/jq -e \
+        --arg target "$target" \
+        --arg source "$source" \
+        --arg mode "0$mode" '
+        .schemaVersion == 2 and
+        .managedBy == "fluxibri-local-pi" and
+        .target == $target and
+        .source == $source and
+        .mode == $mode
+        ' "$ledger" >/dev/null ||
+        fail "managed asset owner ledger does not bind the fixed contract: $target"
+}
+
+assert_task5_assets_realized() {
+    local runtime_env="$TEST_CONFIG_HOME/fluxibri/pi-agent-runtime.env"
+    local service_target="$TEST_CONFIG_HOME/systemd/user/fluxibri-local-llama.service"
+    local local_models="$TEST_HOME/.pi/agent/models.json"
+    local safe_models="$TEST_DATA_HOME/fluxibri/pi/safe-agent/models.json"
+    local local_launcher="$TEST_HOME/.local/bin/fluxibri-local-llama"
+    local pi_local_launcher="$TEST_HOME/.local/bin/pi-local"
+    local pi_safe_launcher="$TEST_HOME/.local/bin/pi-safe"
+    local expected_runtime_keys
+    local actual_runtime_keys
+
+    assert_owned_managed_asset "$local_models" 'integrations/pi/models.json' 644
+    assert_owned_managed_asset "$safe_models" 'integrations/pi/models.json' 644
+    assert_owned_managed_asset "$runtime_env" 'generated:pi-agent-runtime.env' 600
+    assert_owned_managed_asset "$service_target" 'infra/systemd/fluxibri-local-llama.service.in' 644
+    assert_owned_managed_asset "$local_launcher" 'integrations/pi/bin/fluxibri-local-llama' 755
+    assert_owned_managed_asset "$pi_local_launcher" 'integrations/pi/bin/pi-local' 755
+    assert_owned_managed_asset "$pi_safe_launcher" 'integrations/pi/bin/pi-safe' 755
+
+    /usr/bin/cmp -s "$REPO_ROOT/integrations/pi/models.json" "$local_models" ||
+        fail 'installed local model catalog differs from the tracked source'
+    /usr/bin/cmp -s "$REPO_ROOT/integrations/pi/models.json" "$safe_models" ||
+        fail 'installed safe model catalog differs from the tracked source'
+    /usr/bin/cmp -s "$REPO_ROOT/integrations/pi/bin/fluxibri-local-llama" "$local_launcher" ||
+        fail 'installed local llama launcher differs from the tracked source'
+    /usr/bin/cmp -s "$REPO_ROOT/integrations/pi/bin/pi-local" "$pi_local_launcher" ||
+        fail 'installed pi-local launcher differs from the tracked source'
+    /usr/bin/cmp -s "$REPO_ROOT/integrations/pi/bin/pi-safe" "$pi_safe_launcher" ||
+        fail 'installed pi-safe launcher differs from the tracked source'
+    expected_runtime_keys=$(printf '%s\n' \
+        FLUXIBRI_LOCAL_BATCH_SIZE FLUXIBRI_LOCAL_CACHE_ROOT \
+        FLUXIBRI_LOCAL_CONTEXT_SIZE FLUXIBRI_LOCAL_DATA_ROOT \
+        FLUXIBRI_LOCAL_DEVICE FLUXIBRI_LOCAL_FLASH_ATTN \
+        FLUXIBRI_LOCAL_GPU_LAYERS FLUXIBRI_LOCAL_K_CACHE \
+        FLUXIBRI_LOCAL_LLAMA_HOST FLUXIBRI_LOCAL_LLAMA_PORT \
+        FLUXIBRI_LOCAL_MODEL_FILE FLUXIBRI_LOCAL_PARALLEL \
+        FLUXIBRI_LOCAL_STATE_ROOT FLUXIBRI_LOCAL_THREADS \
+        FLUXIBRI_LOCAL_UBATCH_SIZE FLUXIBRI_LOCAL_V_CACHE)
+    actual_runtime_keys=$(/usr/bin/sed -n 's/^\([A-Z0-9_]*\)=.*/\1/p' "$runtime_env")
+    [[ $actual_runtime_keys == "$expected_runtime_keys" ]] ||
+        fail 'installed runtime environment does not expose the exact service allowlist'
 }
 
 assert_managed_assets() {
@@ -1019,6 +1342,8 @@ case_help_contract() {
             fail "help omitted public subcommand: $command_name"
         fi
     done
+    [[ $RUN_STDOUT != *'Task 3'* ]] ||
+        fail 'help retains stale Task 3 milestone wording'
     case_pass 'help lists the complete public command surface'
 }
 
@@ -1029,7 +1354,7 @@ case_preflight_contract() {
 
     case_start 'preflight is read-only, reports missing tools, and never invokes sudo'
     setup_case
-    snapshot_runtime "$before"
+    snapshot_runtime_logical_state "$before"
     clear_command_log
     capture_operator preflight
     [[ $RUN_STATUS -ne 0 ]] || fail 'preflight unexpectedly passed although ninja is absent from the controlled PATH'
@@ -1038,7 +1363,7 @@ case_preflight_contract() {
         printf '%s\n' "$RUN_COMBINED" >&2
         fail 'preflight did not name the missing ninja tool'
     }
-    snapshot_runtime "$after"
+    snapshot_runtime_logical_state "$after"
     /usr/bin/cmp -s "$before" "$after" || fail 'preflight changed the isolated HOME/XDG filesystem'
     assert_no_mutating_calls 'preflight'
     [[ ! -e $SUDO_SENTINEL ]] || fail 'preflight invoked sudo'
@@ -1048,12 +1373,12 @@ case_preflight_contract() {
 
     setup_case
     /usr/bin/rm -f "$FAKE_BIN/jq"
-    snapshot_runtime "$before"
+    snapshot_runtime_logical_state "$before"
     clear_command_log
     capture_operator preflight
     assert_status 1 'preflight missing jq'
     assert_contains "$RUN_COMBINED" $'missing-tool\tjq' 'preflight missing jq'
-    snapshot_runtime "$after"
+    snapshot_runtime_logical_state "$after"
     /usr/bin/cmp -s "$before" "$after" || fail 'preflight with jq absent changed isolated state'
     assert_no_mutating_calls 'preflight with jq absent'
     [[ ! -e $SUDO_SENTINEL ]] || fail 'preflight with jq absent invoked sudo'
@@ -1063,18 +1388,15 @@ case_preflight_contract() {
 case_install_dry_run_contract() {
     local before="$TEST_TMP/install-dry-run-before"
     local after="$TEST_TMP/install-dry-run-after"
+    local expected_targets="$TEST_TMP/install-dry-run-expected-targets"
+    local actual_targets="$TEST_TMP/install-dry-run-actual-targets"
     local target
     local -a targets=()
 
     case_start 'install --dry-run reports targets without writes'
     setup_case
-    targets=(
-        "$TEST_CONFIG_HOME/fluxibri/pi-agent.env"
-        "$TEST_HOME/.pi/agent/settings.json"
-        "$TEST_HOME/.pi/agent/APPEND_SYSTEM.md"
-        "$TEST_DATA_HOME/fluxibri/pi/safe-agent/settings.json"
-    )
-    snapshot_runtime "$before"
+    mapfile -t targets < <(local_pi_install_targets)
+    snapshot_runtime_logical_state "$before"
     clear_command_log
     capture_operator install --dry-run
     assert_status 0 'install --dry-run'
@@ -1082,8 +1404,19 @@ case_install_dry_run_contract() {
         assert_contains "$RUN_COMBINED" "$target" 'install --dry-run'
         [[ ! -e $target ]] || fail "install --dry-run created target: $target"
     done
-    assert_task5_assets_deferred
-    snapshot_runtime "$after"
+    printf '%s\n' "${targets[@]}" | LC_ALL=C /usr/bin/sort > "$expected_targets"
+    printf '%s\n' "$RUN_STDOUT" | /usr/bin/awk -F '\t' \
+        '$1 == "managed-file" && NF == 3 { print $2 }' | \
+        LC_ALL=C /usr/bin/sort > "$actual_targets"
+    if ! /usr/bin/cmp -s "$expected_targets" "$actual_targets"; then
+        /usr/bin/diff -u "$expected_targets" "$actual_targets" >&2 || true
+        printf 'install --dry-run stdout:\n%s\n' "$RUN_STDOUT" >&2
+        fail 'install --dry-run managed-file records are not the exact Task 5 target set'
+    fi
+    if printf '%s\n' "$RUN_STDOUT" | /usr/bin/awk -F '\t' '$1 == "future-asset" { found=1 } END { exit !found }'; then
+        fail 'install --dry-run retained a stale deferred-asset disclosure'
+    fi
+    snapshot_runtime_logical_state "$after"
     /usr/bin/cmp -s "$before" "$after" || fail 'install --dry-run changed the isolated HOME/XDG filesystem'
     assert_no_mutating_calls 'install --dry-run'
     case_pass 'install --dry-run reports targets without writes'
@@ -1100,6 +1433,8 @@ case_install_managed_contract() {
     local sentinel
     local backup_snapshot="$TEST_TMP/install-backup-first"
     local backup_second_snapshot="$TEST_TMP/install-backup-second"
+    local drift_before="$TEST_TMP/install-committed-drift-before"
+    local drift_after="$TEST_TMP/install-committed-drift-after"
     local -a managed_targets=()
     local -a sentinels=()
     local -a backup_matches=()
@@ -1112,19 +1447,19 @@ case_install_managed_contract() {
     local config_live_found=false
     local config_backup_found=false
 
-    case_start 'install is atomic, idempotent, backs up foreign files, and does not publish deferred grouped assets'
+    case_start 'install is atomic, idempotent, backs up foreign files, and publishes the complete grouped asset set'
     setup_case
     config_target="$TEST_CONFIG_HOME/fluxibri/pi-agent.env"
     local_settings="$TEST_HOME/.pi/agent/settings.json"
     local_prompt="$TEST_HOME/.pi/agent/APPEND_SYSTEM.md"
     safe_settings="$TEST_DATA_HOME/fluxibri/pi/safe-agent/settings.json"
-    managed_targets=("$config_target" "$local_settings" "$local_prompt" "$safe_settings")
+    mapfile -t managed_targets < <(local_pi_install_targets)
 
     clear_command_log
     capture_operator install
     assert_status 0 'initial install'
     assert_managed_assets
-    assert_task5_assets_deferred
+    assert_task5_assets_realized
     for target in "${managed_targets[@]}"; do
         assert_atomic_move "$target"
     done
@@ -1134,7 +1469,7 @@ case_install_managed_contract() {
     capture_operator install
     assert_status 0 'idempotent install'
     assert_managed_assets
-    assert_task5_assets_deferred
+    assert_task5_assets_realized
     snapshot_runtime_logical_state "$second_snapshot"
     /usr/bin/cmp -s "$first_snapshot" "$second_snapshot" || {
         /usr/bin/diff -u "$first_snapshot" "$second_snapshot" >&2 || true
@@ -1179,7 +1514,7 @@ case_install_managed_contract() {
         fail 'install did not repair foreign prompt'
     /usr/bin/cmp -s "$REPO_ROOT/integrations/pi/settings/safe.json" "$safe_settings" || \
         fail 'install did not repair foreign safe settings'
-    assert_task5_assets_deferred
+    assert_task5_assets_realized
     assert_atomic_move "$config_target"
     for ((target_index = 1; target_index < ${#managed_targets[@]}; target_index++)); do
         target=${managed_targets[$target_index]}
@@ -1266,10 +1601,6 @@ case_install_managed_contract() {
     /usr/bin/chmod 0644 "$local_settings"
     capture_operator install
     assert_status 0 'first foreign mode backup'
-    printf 'same-foreign-bytes-different-mode\n' > "$local_settings"
-    /usr/bin/chmod 0600 "$local_settings"
-    capture_operator install
-    assert_status 0 'second foreign mode backup'
     backup_root="$TEST_STATE_HOME/fluxibri/pi/managed-backups"
     mapfile -t backup_matches < <(
         /usr/bin/find "$backup_root" -mindepth 2 -maxdepth 2 -name owner.json -type f -print |
@@ -1279,11 +1610,30 @@ case_install_managed_contract() {
             done |
             LC_ALL=C /usr/bin/sort
     )
-    [[ ${#backup_matches[@]} -eq 2 ]] || \
-        fail 'same foreign bytes with two modes did not produce two restorable backup identities'
-    [[ ${backup_matches[0]%%$'\t'*} == 600 && ${backup_matches[1]%%$'\t'*} == 644 ]] || \
-        fail 'foreign backup metadata did not preserve both observed modes'
-    case_pass 'install is atomic, idempotent, backs up foreign files, and does not publish deferred grouped assets'
+    [[ ${#backup_matches[@]} -eq 1 && ${backup_matches[0]%%$'\t'*} == 644 ]] ||
+        fail 'first foreign mode backup did not seal the exact first-observed mode'
+    printf 'same-foreign-bytes-different-mode\n' > "$local_settings"
+    /usr/bin/chmod 0600 "$local_settings"
+    snapshot_runtime_logical_state "$drift_before"
+    clear_command_log
+    capture_operator install
+    [[ $RUN_STATUS -ne 0 ]] ||
+        fail 'committed Task 5 installation accepted a managed mode drift for re-publication'
+    assert_contains "${RUN_COMBINED,,}" 'ownership evidence' 'committed managed mode drift rejection'
+    snapshot_runtime_logical_state "$drift_after"
+    /usr/bin/cmp -s "$drift_before" "$drift_after" ||
+        fail 'committed Task 5 drift rejection changed managed state'
+    mapfile -t backup_matches < <(
+        /usr/bin/find "$backup_root" -mindepth 2 -maxdepth 2 -name owner.json -type f -print |
+            while IFS= read -r search_root; do
+                /usr/bin/jq -er --arg target "$local_settings" \
+                    'select(.target == $target) | [.mode, .backup] | @tsv' "$search_root" || true
+            done |
+            LC_ALL=C /usr/bin/sort
+    )
+    [[ ${#backup_matches[@]} -eq 1 && ${backup_matches[0]%%$'\t'*} == 644 ]] ||
+        fail 'committed Task 5 drift rejection altered its immutable first-install backup'
+    case_pass 'install is atomic, idempotent, backs up foreign files, and publishes the complete grouped asset set'
 }
 
 case_immutable_managed_origin_contract() {
@@ -1299,6 +1649,8 @@ case_immutable_managed_origin_contract() {
     local origin_mode
     local original_ledger="$TEST_TMP/immutable-origin-owner.json"
     local tampered_ledger="$TEST_TMP/immutable-origin-tampered.json"
+    local drift_before="$TEST_TMP/immutable-origin-drift-before"
+    local drift_after="$TEST_TMP/immutable-origin-drift-after"
     local -a fresh_targets=()
 
     case_start 'managed ownership records immutable exact first-install rollback provenance'
@@ -1306,12 +1658,7 @@ case_immutable_managed_origin_contract() {
     setup_case
     capture_operator install
     assert_status 0 'fresh ownership provenance install'
-    fresh_targets=(
-        "$TEST_CONFIG_HOME/fluxibri/pi-agent.env"
-        "$TEST_HOME/.pi/agent/settings.json"
-        "$TEST_HOME/.pi/agent/APPEND_SYSTEM.md"
-        "$TEST_DATA_HOME/fluxibri/pi/safe-agent/settings.json"
-    )
+    mapfile -t fresh_targets < <(local_pi_install_targets)
     for target in "${fresh_targets[@]}"; do
         ledger=$(owner_ledger_for "$target")
         /usr/bin/jq -e '
@@ -1382,12 +1729,15 @@ case_immutable_managed_origin_contract() {
 
     printf 'second-foreign-version\n' > "$settings_target"
     /usr/bin/chmod 0600 "$settings_target"
+    snapshot_runtime_logical_state "$drift_before"
+    clear_command_log
     capture_operator install
-    assert_status 0 'second foreign version replacement'
-    printf 'third-foreign-version\n' > "$settings_target"
-    /usr/bin/chmod 0644 "$settings_target"
-    capture_operator install
-    assert_status 0 'third foreign version replacement'
+    [[ $RUN_STATUS -ne 0 ]] ||
+        fail 'committed Task 5 installation accepted a foreign replacement of a managed asset'
+    assert_contains "${RUN_COMBINED,,}" 'ownership evidence' 'committed foreign replacement rejection'
+    snapshot_runtime_logical_state "$drift_after"
+    /usr/bin/cmp -s "$drift_before" "$drift_after" ||
+        fail 'committed Task 5 foreign replacement rejection changed managed state'
     /usr/bin/jq -e \
         --arg backup "$origin_backup" \
         --arg sha "$origin_sha" \
@@ -1397,9 +1747,12 @@ case_immutable_managed_origin_contract() {
         .origin.contentSha256 == $sha and
         .origin.mode == $mode
     ' "$settings_ledger" >/dev/null || \
-        fail 'later foreign replacements changed the immutable first-install origin'
+        fail 'committed foreign replacement changed the immutable first-install origin'
     /usr/bin/grep -qx 'first-preexisting-version' "$origin_backup" || \
-        fail 'later replacements changed immutable origin backup bytes'
+        fail 'committed foreign replacement changed immutable origin backup bytes'
+
+    /usr/bin/cp "$REPO_ROOT/integrations/pi/settings/local.json" "$settings_target"
+    /usr/bin/chmod 0644 "$settings_target"
 
     capture_operator inventory-legacy
     assert_status 0 'immutable origin rollback inventory fixture'
@@ -1507,41 +1860,36 @@ case_managed_origin_transaction_contract() {
     case_pass 'first origin is sealed before target publication and owner publication is create-exclusive'
 }
 
-case_owner_update_cas_contract() {
+case_committed_owner_ledger_rejection_contract() {
     local target
     local ledger
-    local previous_sha
-    local ledger_candidate="$TEST_TMP/previous-owner-ledger.json"
-    local competing_ledger="$TEST_TMP/competing-owner-update.json"
+    local competing_ledger="$TEST_TMP/competing-owner-ledger.json"
 
-    case_start 'owner-ledger updates preserve a concurrent replacement through atomic compare-and-swap'
+    case_start 'a committed transaction rejects and preserves a malformed owner ledger'
     setup_case
     seed_valid_config
     capture_operator install
-    assert_status 0 'owner update race fixture install'
+    assert_status 0 'committed owner-ledger fixture install'
 
     target="$TEST_HOME/.pi/agent/settings.json"
     ledger=$(owner_ledger_for "$target")
-    printf 'previous-valid-managed-settings\n' > "$target"
-    /usr/bin/chmod 0644 "$target"
-    previous_sha=$(/usr/bin/sha256sum "$target")
-    previous_sha=${previous_sha%% *}
-    /usr/bin/jq --arg sha "$previous_sha" '.contentSha256 = $sha' \
-        "$ledger" > "$ledger_candidate"
-    /usr/bin/chmod 0600 "$ledger_candidate"
-    /usr/bin/mv "$ledger_candidate" "$ledger"
-
     printf '%s\n' '{"schemaVersion":999,"owner":"concurrent-sentinel"}' > "$competing_ledger"
-    printf 'owner-update-before-exchange\n' > "$CORRUPT_STAGING_MODE"
-    RACE_OWNER_TARGET="$ledger"
-    RACE_OWNER_SOURCE="$competing_ledger"
+    /usr/bin/chmod 0600 "$competing_ledger"
+    /usr/bin/mv "$competing_ledger" "$ledger"
+
+    clear_command_log
     capture_operator install
-    [[ $RUN_STATUS -ne 0 ]] || fail 'owner update overwrote a ledger changed immediately before publication'
-    /usr/bin/cmp -s "$competing_ledger" "$ledger" || \
-        fail 'failed owner update did not restore the concurrent ledger bytes exactly'
-    [[ $(<"$SOURCE_HASH_OVERRIDE") == owner-update-raced ]] || \
-        fail 'owner update race fixture did not run at the publication boundary'
-    case_pass 'owner-ledger updates preserve a concurrent replacement through atomic compare-and-swap'
+    [[ $RUN_STATUS -ne 0 ]] ||
+        fail 'committed transaction accepted a malformed owner ledger'
+    assert_contains "${RUN_COMBINED,,}" 'ownership' 'committed malformed owner ledger rejection'
+    /usr/bin/jq -e '.schemaVersion == 999 and .owner == "concurrent-sentinel"' "$ledger" >/dev/null ||
+        fail 'committed transaction replaced a malformed owner ledger while rejecting it'
+    if /usr/bin/awk -F '\t' '$1 == "mv" { found=1 } END { exit !found }' "$COMMAND_LOG"; then
+        fail 'committed transaction published an asset while rejecting a malformed owner ledger'
+    fi
+    /usr/bin/cmp -s "$REPO_ROOT/integrations/pi/settings/local.json" "$target" ||
+        fail 'committed malformed owner-ledger rejection changed the managed target'
+    case_pass 'a committed transaction rejects and preserves a malformed owner ledger'
 }
 
 assert_exact_systemctl_call() {
@@ -1551,12 +1899,17 @@ assert_exact_systemctl_call() {
 
     while IFS= read -r call; do
         calls+=("$call")
-    done < <(/usr/bin/awk -F '\t' '$1 == "systemctl" { print }' "$COMMAND_LOG")
+    done < <(/usr/bin/awk -F '\t' '
+        $1 == "systemctl" && $2 == "--user" &&
+            $3 ~ /^(start|stop|enable|disable|restart|try-restart|reenable|daemon-reload)$/ {
+                print
+            }
+    ' "$COMMAND_LOG")
     [[ ${#calls[@]} -eq 1 ]] || {
         printf '%s\n' "${calls[@]-}" >&2
-        fail "$label: expected exactly one systemctl call"
+        fail "$label: expected exactly one mutating user-service lifecycle call"
     }
-    [[ ${calls[0]} == $'systemctl\t--user\t'"$expected_action"$'\tfluxibri-local-llama' ]] || {
+    [[ ${calls[0]} == $'systemctl\t--user\t'"$expected_action"$'\tfluxibri-local-llama.service' ]] || {
         printf '%s\n' "${calls[0]}" >&2
         fail "$label: unexpected systemctl argv"
     }
@@ -1566,37 +1919,53 @@ case_start_stop_contract() {
     local before="$TEST_TMP/start-stop-before"
     local after="$TEST_TMP/start-stop-after"
 
-    case_start 'start and stop delegate exact, idempotent user-service calls'
+    case_start 'start and stop require a committed verified user service before exact lifecycle calls'
     setup_case
     seed_valid_config
+    clear_command_log
+    capture_operator start
+    [[ $RUN_STATUS -ne 0 ]] || fail 'start accepted an uninstalled local user service'
+    /usr/bin/grep -Fq $'systemctl\t--user\tstart\tfluxibri-local-llama' "$COMMAND_LOG" &&
+        fail 'start reached a lifecycle action before the service contract was installed'
 
-    snapshot_runtime "$before"
+    setup_case
+    seed_valid_config
+    capture_operator install
+    assert_status 0 'start/stop fixture installation'
+
+    snapshot_runtime_logical_state "$before"
     clear_command_log
     capture_operator start
     assert_status 0 'start'
     assert_exact_systemctl_call start 'start'
-    assert_no_auxiliary_mutation 'start'
-    snapshot_runtime "$after"
-    /usr/bin/cmp -s "$before" "$after" || fail 'start changed HOME/XDG state in addition to the user-service call'
+    snapshot_runtime_logical_state "$after"
+    if ! /usr/bin/cmp -s "$before" "$after"; then
+        /usr/bin/diff -u "$before" "$after" >&2 || true
+        fail 'start changed persistent HOME/XDG state beyond lifecycle verification'
+    fi
 
-    snapshot_runtime "$before"
+    snapshot_runtime_logical_state "$before"
     clear_command_log
     capture_operator stop
     assert_status 0 'first stop'
     assert_exact_systemctl_call stop 'first stop'
-    assert_no_auxiliary_mutation 'first stop'
-    snapshot_runtime "$after"
-    /usr/bin/cmp -s "$before" "$after" || fail 'first stop changed HOME/XDG state in addition to the user-service call'
+    snapshot_runtime_logical_state "$after"
+    if ! /usr/bin/cmp -s "$before" "$after"; then
+        /usr/bin/diff -u "$before" "$after" >&2 || true
+        fail 'first stop changed persistent HOME/XDG state beyond lifecycle verification'
+    fi
 
-    snapshot_runtime "$before"
+    snapshot_runtime_logical_state "$before"
     clear_command_log
     capture_operator stop
     assert_status 0 'second stop'
     assert_exact_systemctl_call stop 'second stop'
-    assert_no_auxiliary_mutation 'second stop'
-    snapshot_runtime "$after"
-    /usr/bin/cmp -s "$before" "$after" || fail 'second stop changed HOME/XDG state in addition to the user-service call'
-    case_pass 'start and stop delegate exact, idempotent user-service calls'
+    snapshot_runtime_logical_state "$after"
+    if ! /usr/bin/cmp -s "$before" "$after"; then
+        /usr/bin/diff -u "$before" "$after" >&2 || true
+        fail 'second stop changed persistent HOME/XDG state beyond lifecycle verification'
+    fi
+    case_pass 'start and stop require a committed verified user service before exact lifecycle calls'
 }
 
 case_status_contract() {
@@ -1606,13 +1975,13 @@ case_status_contract() {
     local pi_version
     local pi_bin
 
-    case_start 'status --json is read-only and exposes router/model/pi/safe/legacy objects'
+    case_start 'bare status is read-only and exposes router/model/pi/safe/legacy objects'
     setup_case
     seed_valid_config
     snapshot_runtime "$before"
     clear_command_log
-    capture_operator status --json
-    assert_status 0 'status --json'
+    capture_operator status
+    assert_status 0 'bare status'
     if ! printf '%s\n' "$RUN_STDOUT" | /usr/bin/jq -e '
         type == "object" and
         (keys == ["legacy", "model", "pi", "router", "safe"]) and
@@ -1625,10 +1994,10 @@ case_status_contract() {
         (.legacy.inventory == false and .legacy.detected == false and .legacy.entries == 0)
     ' >/dev/null; then
         printf 'stdout:\n%s\nstderr:\n%s\n' "$RUN_STDOUT" "$RUN_STDERR" >&2
-        fail 'status --json did not produce the exact status object contract'
+        fail 'bare status did not produce the exact status object contract'
     fi
     snapshot_runtime "$after"
-    /usr/bin/cmp -s "$before" "$after" || fail 'status --json changed the isolated HOME/XDG filesystem'
+    /usr/bin/cmp -s "$before" "$after" || fail 'bare status changed the isolated HOME/XDG filesystem'
 
     model_file="$TEST_DATA_HOME/fluxibri/pi/models/llama.cpp/Qwen3.8-27B-UD-Q4_K_M.gguf"
     pi_version=$(/usr/bin/jq -r '.pi.selected.version' "$REPO_ROOT/integrations/pi/runtime.lock.json")
@@ -1656,7 +2025,7 @@ case_status_contract() {
         .legacy.detected == false and
         .legacy.entries == 0
     ' >/dev/null || fail 'status conflated an existing empty inventory with detected legacy entries'
-    case_pass 'status --json is read-only and exposes router/model/pi/safe/legacy objects'
+    case_pass 'bare status is read-only and exposes router/model/pi/safe/legacy objects'
 }
 
 case_systemd_effective_inventory_contract() {
@@ -2107,12 +2476,7 @@ case_rollback_dry_run_contract() {
         'X-GNOME-Autostart-enabled=false' \
         > "$FAKE_DESKTOP"
     printf '@reboot %s.changed\n' "$LEGACY_COMMAND" > "$FAKE_CRONTAB"
-    targets=(
-        "$TEST_CONFIG_HOME/fluxibri/pi-agent.env"
-        "$TEST_HOME/.pi/agent/settings.json"
-        "$TEST_HOME/.pi/agent/APPEND_SYSTEM.md"
-        "$TEST_DATA_HOME/fluxibri/pi/safe-agent/settings.json"
-    )
+    mapfile -t targets < <(local_pi_install_targets)
     snapshot_runtime "$before"
     clear_command_log
     capture_operator rollback --dry-run
@@ -2293,7 +2657,7 @@ case_managed_path_and_staging_contract() {
     local before="$TEST_TMP/path-before"
     local after="$TEST_TMP/path-after"
 
-    case_start 'managed targets reject symlink components, preserve config, and verify staging bytes'
+    case_start 'managed targets reject unsafe paths, preserve config, verify staging bytes, and fail closed after commit'
 
     setup_case
     TEST_CONFIG_HOME="$CASE_ROOT/xdg/config|segment"
@@ -2361,17 +2725,6 @@ case_managed_path_and_staging_contract() {
     snapshot_runtime "$after"
     /usr/bin/cmp -s "$before" "$after" || \
         fail 'late managed-target symlink was discovered only after earlier assets mutated'
-
-    setup_case
-    TEST_HOME="$CASE_ROOT/home\\escape"
-    /usr/bin/mkdir -p "$TEST_HOME"
-    snapshot_runtime "$before"
-    clear_command_log
-    capture_operator install
-    assert_status 2 'backslash path escape syntax'
-    snapshot_runtime "$after"
-    /usr/bin/cmp -s "$before" "$after" || fail 'backslash path syntax mutated isolated state'
-    assert_no_mutating_calls 'backslash path escape syntax'
 
     setup_case
     seed_valid_config
@@ -2522,15 +2875,20 @@ case_managed_path_and_staging_contract() {
     setup_case
     seed_valid_config
     capture_operator install
-    assert_status 0 'mode repair fixture install'
+    assert_status 0 'committed mode-drift fixture install'
     target="$TEST_HOME/.pi/agent/settings.json"
     /usr/bin/chmod 0600 "$target"
+    snapshot_runtime_logical_state "$before"
     clear_command_log
     capture_operator install
-    assert_status 0 'managed mode repair'
-    [[ $(/usr/bin/stat -c '%a' "$target") == 644 ]] || fail 'managed mode drift was not repaired'
-    assert_atomic_move "$target"
-    case_pass 'managed targets reject symlink components, preserve config, and verify staging bytes'
+    [[ $RUN_STATUS -ne 0 ]] || fail 'committed installation accepted a local-settings mode drift'
+    assert_contains "${RUN_COMBINED,,}" 'ownership evidence' 'committed mode drift rejection'
+    snapshot_runtime_logical_state "$after"
+    /usr/bin/cmp -s "$before" "$after" ||
+        fail 'committed local-settings mode drift rejection changed managed state'
+    [[ $(/usr/bin/stat -c '%a' "$target") == 600 ]] ||
+        fail 'committed local-settings mode drift rejection changed the externally modified target'
+    case_pass 'managed targets reject unsafe paths, preserve config, verify staging bytes, and fail closed after commit'
 }
 
 case_preflight_manager_contract() {
@@ -2590,7 +2948,7 @@ case_mutator_dry_run_contract() {
         retire-legacy
     )
 
-    case_start 'all Task 3 mutators support non-mutating dry-run behavior'
+    case_start 'all pending local-stack mutators support non-mutating dry-run behavior'
     setup_case
     seed_valid_config
     for command_name in start stop; do
@@ -2623,7 +2981,7 @@ case_mutator_dry_run_contract() {
         /usr/bin/cmp -s "$before" "$after" || fail "$command_name --dry-run mutated state"
         assert_no_mutating_calls "$command_name --dry-run"
     done
-    case_pass 'all Task 3 mutators support non-mutating dry-run behavior'
+    case_pass 'all pending local-stack mutators support non-mutating dry-run behavior'
 }
 
 case_inventory_fail_closed_contract() {
@@ -2933,10 +3291,14 @@ case_unknown_command_contract() {
     case_pass 'unknown commands exit 2 before mutation'
 }
 
-# Kept separately so the legacy Task 3 ownership suite remains readable while
+# Kept separately so the legacy ownership suite remains readable while
 # Task 4 exercises an independent, stateful router fixture.
 # shellcheck source=tests/ops/local-pi-router-fixture.sh
 source "$REPO_ROOT/tests/ops/local-pi-router-fixture.sh"
+# Task 5 uses a separate fake user-manager contract instead of changing the
+# legacy inventory fixture shared by the earlier operator tests.
+# shellcheck source=tests/ops/local-pi-service-fixture.sh
+source "$REPO_ROOT/tests/ops/local-pi-service-fixture.sh"
 
 run_operator_suite() {
     case_start 'operator entrypoint exists before behavior cases run'
@@ -2950,7 +3312,7 @@ run_operator_suite() {
     case_install_managed_contract
     case_immutable_managed_origin_contract
     case_managed_origin_transaction_contract
-    case_owner_update_cas_contract
+    case_committed_owner_ledger_rejection_contract
     case_managed_path_and_staging_contract
     case_start_stop_contract
     case_mutator_dry_run_contract
@@ -2978,6 +3340,7 @@ run_router_suite() {
         fail 'local Pi launcher is missing or not executable'
     case_pass 'router launcher assets exist before router behavior cases run'
     case_task4_router_launcher_contract
+    case_task5_pi_local_runtime_contract
 }
 
 run_safe_suite() {
@@ -2988,14 +3351,41 @@ run_safe_suite() {
     case_task4_safe_launcher_contract
 }
 
+run_service_suite() {
+    SERVICE_SUITE_RUN_COUNT=$((SERVICE_SUITE_RUN_COUNT + 1))
+    case_task5_user_unit_namespace_contract
+    case_task5_systemd_escaping_contract
+    case_task5_service_installation_contract
+    case_task5_service_idempotency_contract
+    case_task5_runtime_reconciliation_contract
+    case_task5_start_identity_contract
+    case_task5_effective_hardening_contract
+    case_task5_effective_manager_cardinality_contract
+    case_task5_catalog_pair_failure_recovery_contract
+    case_task5_catalog_pair_marker_race_contract
+    case_task5_committed_pair_cleanup_recovery_contract
+    case_task5_catalog_pair_ledger_privacy_contract
+    case_task5_enable_provenance_contract
+    case_task5_malformed_enable_preparation_contract
+    case_task5_enable_rollback_contract
+    case_task5_preexisting_enablement_contract
+    case_task5_unowned_enablement_state_contract
+    case_task5_disabled_links_enablement_contract
+    case_task5_make_delegation_contract
+}
+
 case "$TEST_SUITE" in
     all)
         run_operator_suite
         run_router_suite
         run_safe_suite
+        run_service_suite
+        [[ $SERVICE_SUITE_RUN_COUNT -eq 1 ]] || \
+            fail 'all selector must run the service suite exactly once'
         ;;
     router) run_router_suite ;;
     safe) run_safe_suite ;;
+    service) run_service_suite ;;
 esac
 
 printf 'PASS: local Pi operator behavior contract\n'

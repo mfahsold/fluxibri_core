@@ -1,7 +1,7 @@
 ---
 title: "LLM API Usage"
 summary: "Choose the native loopback API, Compose adapter, or Cluster LiteLLM API without mixing contracts"
-updated: 2026-08-30
+updated: 2026-08-31
 ---
 
 # LLM API Usage
@@ -17,9 +17,9 @@ Select the API from the runtime profile first.
 
 ## Native workstation
 
-The native router will expose exactly one pinned model at loopback. `integrations/pi/models.json` is now a tracked repository asset for the first offline Pi start; it contains one `llama.cpp` provider at `/v1`, one model ID, and the literal non-secret provider-availability marker `apiKey: "local"`. Task 5 will publish its local/safe host copies as one committed pair, never as two independently launchable files. That marker must not be reused for Compose or Cluster.
+The native router is designed to expose exactly one pinned model at loopback. `integrations/pi/models.json` is the tracked repository asset for the first offline Pi start; it contains one `llama.cpp` provider at `/v1`, one model ID, and the literal non-secret provider-availability marker `apiKey: "local"`. The Task 5 source installer publishes its local/safe host copies as one committed pair, never as two independently launchable files. That marker must not be reused for Compose or Cluster.
 
-The router/launcher source artifacts are implemented, but installation and runtime acceptance are still pending, so the following request is an acceptance shape, not a claim that the endpoint currently runs:
+The router/launcher and user-service source artifacts are implemented, but host installation and runtime acceptance are still pending, so the following request is an acceptance shape, not a claim that the endpoint currently runs:
 
 ```bash
 curl --noproxy '*' --fail-with-body http://127.0.0.1:8080/v1/models
@@ -28,7 +28,7 @@ curl --noproxy '*' --fail-with-body http://127.0.0.1:8080/v1/chat/completions \
   -d '{"model":"Qwen3.8-27B-UD-Q4_K_M","messages":[{"role":"user","content":"Reply with LOCAL_OK."}]}'
 ```
 
-`pi-local` owns normal trusted-agent use once Task 5 installs the service and launcher. `pi-safe` is intentionally fail-closed until Task 12 activates it. Direct curl is for acceptance and diagnosis; use `--noproxy '*'` so inherited proxy settings cannot redirect loopback traffic. Never change the native host away from `127.0.0.1`.
+`pi-local` owns normal trusted-agent use once the Task 5 source assets have been explicitly installed and the host runtime is accepted. `pi-safe` is intentionally fail-closed until Task 12 activates it. Direct curl is for acceptance and diagnosis; use `--noproxy '*'` so inherited proxy settings cannot redirect loopback traffic. Never change the native host away from `127.0.0.1`.
 
 ## Compose applications
 

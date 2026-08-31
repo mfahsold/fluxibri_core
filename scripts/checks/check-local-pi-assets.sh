@@ -58,6 +58,7 @@ MODEL_CATALOG="$REPO_ROOT/integrations/pi/models.json"
 LLAMA_LAUNCHER="$REPO_ROOT/integrations/pi/bin/fluxibri-local-llama"
 PI_LOCAL_LAUNCHER="$REPO_ROOT/integrations/pi/bin/pi-local"
 PI_SAFE_LAUNCHER="$REPO_ROOT/integrations/pi/bin/pi-safe"
+USER_SERVICE_TEMPLATE="$REPO_ROOT/infra/systemd/fluxibri-local-llama.service.in"
 LOCAL_SETTINGS="$REPO_ROOT/integrations/pi/settings/local.json"
 SAFE_SETTINGS="$REPO_ROOT/integrations/pi/settings/safe.json"
 APPEND_SYSTEM="$REPO_ROOT/integrations/pi/APPEND_SYSTEM.md"
@@ -71,6 +72,7 @@ asset_files=(
     "$LLAMA_LAUNCHER"
     "$PI_LOCAL_LAUNCHER"
     "$PI_SAFE_LAUNCHER"
+    "$USER_SERVICE_TEMPLATE"
     "$LOCAL_SETTINGS"
     "$SAFE_SETTINGS"
     "$APPEND_SYSTEM"
@@ -227,10 +229,30 @@ if grep -Eqi 'runtime smokes? (passed|complete|completed|succeeded)' \
     fail 'documentation must not claim completed runtime smokes'
 fi
 
+endpoint_host_pattern='(\[[[:xdigit:]:.]+\]|[[:alnum:].-]*[[:alpha:]][[:alnum:].-]*|([0-9]{1,3}\.){3}[0-9]{1,3})'
+endpoint_port_pattern='[0-9]{1,5}'
+endpoint_token_pattern="${endpoint_host_pattern}:${endpoint_port_pattern}(\$|[^[:alnum:].:_-])"
+endpoint_url_pattern="[[:alpha:]][[:alnum:]+.-]*://${endpoint_host_pattern}:${endpoint_port_pattern}"
+
+extract_endpoint_tokens() {
+    grep -Eo "$endpoint_token_pattern" | sed -E 's/[^0-9]+$//'
+}
+
 mapfile -t documented_endpoints < <(
-    grep -Eho '(\[[[:xdigit:]:.]+\]|[[:alnum:].-]*[[:alpha:]][[:alnum:].-]*|([0-9]{1,3}\.){3}[0-9]{1,3}):[0-9]{1,5}(\.([^0-9]|$)|[^0-9.]|$)' \
-        "${asset_files[@]}" |
-        sed -E 's/[^0-9]+$//' |
+    {
+        grep -Eho "$endpoint_url_pattern" "${asset_files[@]}" || true
+        grep -Ehi \
+            '^[[:space:]]*[[:alnum:]_]*(LISTEN|BIND|ENDPOINT|ADDRESS|ADDR|HOSTPORT)[[:alnum:]_]*[[:space:]]*[:=]' \
+            "${asset_files[@]}" |
+            sed -E 's/^[^:=]*[:=][[:space:]]*["'"'"']?//' |
+            extract_endpoint_tokens || true
+        grep -Ehi -- '--(listen|bind|endpoint|address|addr|hostport)(=|[[:space:]])' \
+            "${asset_files[@]}" |
+            grep -Ev '^[[:space:]]*#' |
+            sed -E 's/^.*--[^=[:space:]]+(=|[[:space:]])[[:space:]]*["'"'"']?//' |
+            extract_endpoint_tokens || true
+    } |
+        sed -E 's#^[[:alpha:]][[:alnum:]+.-]*://##; s/[^0-9]+$//' |
         sort -u || true
 )
 if ((${#documented_endpoints[@]} != 1)) || \
@@ -541,6 +563,7 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
         deploy/compose/docker-compose.yml
         deploy/k3s/CLUSTER_STATE.md
         deploy/k3s/llama-box/models/model-tier-selection.yaml
+        scripts/ops/README.md
         docs/superpowers/specs/2026-08-27-t14s-local-pi-design.md
         llms.txt
         mkdocs.yml
@@ -568,6 +591,7 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
     API_GUIDE="$REPO_ROOT/docs/2_how-to/dev/LLM_API_USAGE.md"
     SMOKE_TESTS="$REPO_ROOT/docs/2_how-to/guides/SmokeTests.md"
     DEVELOPER_HUB="$REPO_ROOT/docs/2_how-to/dev/README.md"
+    OPERATIONS_GUIDE="$REPO_ROOT/scripts/ops/README.md"
     LOCAL_PI_SPEC="$REPO_ROOT/docs/superpowers/specs/2026-08-27-t14s-local-pi-design.md"
     LLMS_MAP="$REPO_ROOT/llms.txt"
     COMPOSE_FILE="$REPO_ROOT/deploy/compose/docker-compose.yml"
@@ -604,22 +628,26 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
         fail 'inventory-legacy --dry-run must be documented as fully read-only'
     grep -Fq 'implementation-status: partial' "$LOCAL_WORKSTATION" || \
         fail 'Local_Workstation_Inference must expose the partial implementation status'
-    grep -Fq 'Router/launcher contract: implemented' "$LOCAL_WORKSTATION" || \
-        fail 'Local_Workstation_Inference must record the router/launcher source contract as implemented'
-    grep -Fq 'source assets; installation pending' "$LOCAL_WORKSTATION" || \
-        fail 'Local_Workstation_Inference must distinguish source launchers from installation'
-    grep -Fq 'Systemd/runtime installation: pending' "$LOCAL_WORKSTATION" || \
-        fail 'Local_Workstation_Inference must keep systemd and runtime installation pending'
-    grep -Fq 'Task 5 will require the verified committed local/safe catalog pair' "$LOCAL_WORKSTATION" || \
-        fail 'Local_Workstation_Inference must defer the verified catalog-pair gate to Task 5'
-    grep -Fq 'Actual restoration and enablement rollback are deferred' "$LOCAL_WORKSTATION" || \
-        fail 'Local_Workstation_Inference must keep rollback apply deferred'
-    grep -Fq 'deterministic router/launcher source artifacts are implemented' "$LLMS_MAP" || \
-        fail 'llms.txt must record the implemented deterministic router/launcher source checkpoint'
-    grep -Fq 'deterministic router/launcher source contracts are' "$SMOKE_TESTS" || \
-        fail 'SmokeTests must distinguish implemented launcher sources from pending host installation'
-    grep -Fq 'deterministic router/launcher source contracts are implemented' "$DEVELOPER_HUB" || \
-        fail 'developer workflow hub must distinguish implemented launcher sources from pending host installation'
+    grep -Fq 'Router/launcher contract | implemented source contract; `pi-local` validates the private runtime file and committed local/safe catalog pair before it reaches systemd or Pi' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must record the implemented router/launcher gate contract'
+    grep -Fq 'Systemd/runtime source integration: implemented' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must record the implemented systemd/runtime source integration'
+    grep -Fq 'Host installation and runtime acceptance: pending' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must keep host installation and runtime acceptance pending'
+    grep -Fq 'The verified committed local/safe catalog pair is required before pi-local starts the service or Pi.' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must require the verified catalog pair before pi-local starts'
+    grep -Fq 'Rollback --apply removes only recorded Fluxibri-created enable links; full asset restoration remains deferred.' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must bound rollback --apply to recorded enable links'
+    grep -Fq 'the Task 5 user-service source integration are implemented' "$LLMS_MAP" || \
+        fail 'llms.txt must record the implemented Task 5 user-service source integration'
+    grep -Fq 'user-service source integration are implemented' "$SMOKE_TESTS" || \
+        fail 'SmokeTests must distinguish implemented Task 5 source integration from pending host acceptance'
+    grep -Fq 'committed catalog-pair gate' "$DEVELOPER_HUB" || \
+        fail 'developer workflow hub must disclose the committed catalog-pair gate'
+    grep -Fq 'Task 5 source integration' "$OPERATIONS_GUIDE" || \
+        fail 'scripts/ops README must describe the Task 5 source integration boundary'
+    grep -Fzq $'A tracked source contract is not proof that this host has an\ninstalled service, model, or accepted llama.cpp runtime.' "$OPERATIONS_GUIDE" || \
+        fail 'scripts/ops README must distinguish source integration from host acceptance'
     grep -Fq 'Task 4 prüft diese Quelle; erst Task 5 veröffentlicht' "$LOCAL_PI_SPEC" || \
         fail 'approved local Pi design must preserve the Task 4 source and Task 5 pair boundary'
 

@@ -10,7 +10,35 @@ readonly ROUTER_PORT='8080'
 readonly ROUTER_BASE_URL="http://${ROUTER_HOST}:${ROUTER_PORT}"
 readonly MODEL_ID='Qwen3.8-27B-UD-Q4_K_M'
 readonly MODEL_FILE='Qwen3.8-27B-UD-Q4_K_M.gguf'
+readonly LLAMA_COMMIT='deae5ee133a3c4c56fbd46c17c8c2103af3bd643'
 readonly POLL_ATTEMPTS=30
+readonly RUNTIME_ENV_RELATIVE_PATH='fluxibri/pi-agent-runtime.env'
+readonly CATALOG_PAIR_NAMESPACE='fluxibri-local-pi/catalog-pair/v1'
+readonly CATALOG_SOURCE_ID='integrations/pi/models.json'
+readonly USER_UNIT_NAME='fluxibri-local-llama.service'
+readonly USER_UNIT_RELATIVE_PATH="systemd/user/${USER_UNIT_NAME}"
+readonly LLAMA_LAUNCHER_RELATIVE_PATH='.local/bin/fluxibri-local-llama'
+
+declare -ar RUNTIME_ENV_KEYS=(
+    FLUXIBRI_LOCAL_BATCH_SIZE
+    FLUXIBRI_LOCAL_CACHE_ROOT
+    FLUXIBRI_LOCAL_CONTEXT_SIZE
+    FLUXIBRI_LOCAL_DATA_ROOT
+    FLUXIBRI_LOCAL_DEVICE
+    FLUXIBRI_LOCAL_FLASH_ATTN
+    FLUXIBRI_LOCAL_GPU_LAYERS
+    FLUXIBRI_LOCAL_K_CACHE
+    FLUXIBRI_LOCAL_LLAMA_HOST
+    FLUXIBRI_LOCAL_LLAMA_PORT
+    FLUXIBRI_LOCAL_MODEL_FILE
+    FLUXIBRI_LOCAL_PARALLEL
+    FLUXIBRI_LOCAL_STATE_ROOT
+    FLUXIBRI_LOCAL_THREADS
+    FLUXIBRI_LOCAL_UBATCH_SIZE
+    FLUXIBRI_LOCAL_V_CACHE
+)
+
+declare -A RUNTIME_ENV_VALUES=()
 
 die() {
     printf 'pi-local: %s\n' "$*" >&2
@@ -75,8 +103,782 @@ require_regular_file_beneath_root() {
     [[ -f $path && ! -L $path && -x $path ]] || die "$label is unavailable: $path"
 }
 
+require_no_symlink_components() {
+    local path=$1
+    local label=$2
+    local remainder=${path#/}
+    local component
+    local current=
+
+    [[ $path == /* && $path != / && $path != *$'\n'* && $path != *$'\r'* ]] || \
+        die "$label must be an absolute, non-root path"
+    while [[ -n $remainder ]]; do
+        component=${remainder%%/*}
+        if [[ $remainder == */* ]]; then
+            remainder=${remainder#*/}
+        else
+            remainder=
+        fi
+        [[ -n $component && $component != . && $component != .. ]] || \
+            die "$label contains an unsafe path component"
+        current="${current}/${component}"
+        [[ ! -L $current ]] || die "$label contains a symlink component: $current"
+        if [[ -n $remainder && -e $current && ! -d $current ]]; then
+            die "$label has a non-directory parent component: $current"
+        fi
+    done
+}
+
+require_private_regular_file() {
+    local path=$1
+    local expected_mode=$2
+    local label=$3
+    local owner
+    local mode
+
+    require_no_symlink_components "$path" "$label"
+    [[ -f $path && ! -L $path ]] || die "$label is not a regular file: $path"
+    owner=$(stat -c '%u' -- "$path") || die "failed to read $label owner: $path"
+    mode=$(stat -c '%a' -- "$path") || die "failed to read $label mode: $path"
+    [[ $owner == "$EUID" && $mode == "$expected_mode" ]] || \
+        die "$label must be user-owned mode 0${expected_mode}: $path"
+}
+
+require_regular_file_mode() {
+    local path=$1
+    local expected_mode=$2
+    local label=$3
+    local mode
+
+    require_no_symlink_components "$path" "$label"
+    [[ -f $path && ! -L $path ]] || die "$label is not a regular file: $path"
+    mode=$(stat -c '%a' -- "$path") || die "failed to read $label mode: $path"
+    [[ $mode == "$expected_mode" ]] || die "$label must be mode 0${expected_mode}: $path"
+}
+
+require_owned_regular_file_mode() {
+    local path=$1
+    local expected_mode=$2
+    local label=$3
+    local owner
+
+    require_regular_file_mode "$path" "$expected_mode" "$label"
+    owner=$(stat -c '%u' -- "$path") || die "failed to read $label owner: $path"
+    [[ $owner == "$EUID" ]] || die "$label must be owned by the current user: $path"
+}
+
+require_private_directory() {
+    local path=$1
+    local label=$2
+    local owner
+    local mode
+
+    require_no_symlink_components "$path" "$label"
+    [[ -d $path && ! -L $path ]] || die "$label is not a regular directory: $path"
+    owner=$(stat -c '%u' -- "$path") || die "failed to read $label owner: $path"
+    mode=$(stat -c '%a' -- "$path") || die "failed to read $label mode: $path"
+    [[ $owner == "$EUID" && $mode == 700 ]] || \
+        die "$label must be user-owned mode 0700: $path"
+}
+
+sha256_file() {
+    local path=$1
+    local output
+    local digest
+
+    output=$(/usr/bin/sha256sum -- "$path") || die "failed to hash file: $path"
+    digest=${output%% *}
+    [[ ${digest:0:1} != $'\\' ]] || digest=${digest:1}
+    [[ $digest =~ ^[0-9a-f]{64}$ ]] || die "hash command returned malformed output for: $path"
+    printf '%s' "$digest"
+}
+
+sha256_text() {
+    local value=$1
+    local output
+    local digest
+
+    output=$(printf '%s' "$value" | /usr/bin/sha256sum) || die 'failed to hash text value'
+    digest=${output%% *}
+    [[ $digest =~ ^[0-9a-f]{64}$ ]] || die 'hash command returned malformed output for text value'
+    printf '%s' "$digest"
+}
+
+snapshot_regular_file() {
+    local path=$1
+    local sha_variable=$2
+    local mode_variable=$3
+    local identity_variable=$4
+    local identity_before
+    local identity_after
+    local digest
+    local mode
+    local stat_format='%a|%d|%i|%F|%h|%s|%u|%f|%y|%z'
+
+    require_no_symlink_components "$path" 'stable file snapshot'
+    [[ -f $path && ! -L $path ]] || die "stable snapshot source is not a regular file: $path"
+    identity_before=$(LC_ALL=C stat -c "$stat_format" -- "$path") || \
+        die "failed to read pre-hash file identity: $path"
+    digest=$(sha256_file "$path") || exit $?
+    identity_after=$(LC_ALL=C stat -c "$stat_format" -- "$path") || \
+        die "failed to read post-hash file identity: $path"
+    require_no_symlink_components "$path" 'stable file snapshot'
+    [[ -f $path && ! -L $path && $identity_before == "$identity_after" ]] || \
+        die "file changed while its stable snapshot was captured: $path"
+    mode=${identity_before%%|*}
+    [[ $mode =~ ^[0-7]{3,4}$ ]] || die "stable snapshot returned an invalid file mode: $path"
+    printf -v "$sha_variable" '%s' "$digest"
+    printf -v "$mode_variable" '%s' "$mode"
+    printf -v "$identity_variable" '%s' "$identity_before"
+}
+
+runtime_environment_value_is_safe() {
+    local value=$1
+
+    [[ $value != $'\xef\xbb\xbf'* && $value != *$'\n'* && $value != *$'\r'* && \
+       $value != *$'\t'* && ! $value =~ [[:cntrl:]] ]] || return 1
+    printf '%s' "$value" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1
+}
+
+render_runtime_environment_value() {
+    local value=$1
+    local index
+    local character
+    local rendered='"'
+
+    runtime_environment_value_is_safe "$value" || die 'runtime environment value is not safe UTF-8 text'
+    for ((index = 0; index < ${#value}; index++)); do
+        character=${value:index:1}
+        case "$character" in
+            $'\\') rendered+='\\' ;;
+            '"') rendered+='\"' ;;
+            '$') rendered+='\$' ;;
+            '`') rendered+='\`' ;;
+            *) rendered+="$character" ;;
+        esac
+    done
+    rendered+='"'
+    printf '%s' "$rendered"
+}
+
+decode_runtime_environment_value() {
+    local encoded=$1
+    local body
+    local decoded=
+    local canonical
+    local index=0
+    local character
+    local escaped
+
+    [[ ${#encoded} -ge 2 && ${encoded:0:1} == '"' && ${encoded: -1} == '"' ]] || \
+        die 'runtime environment value is not a double-quoted single-line assignment'
+    body=${encoded:1:${#encoded}-2}
+    while ((index < ${#body})); do
+        character=${body:index:1}
+        if [[ $character == $'\\' ]]; then
+            escaped=${body:index + 1:1}
+            [[ -n $escaped ]] || die 'runtime environment contains a trailing escape character'
+            if [[ $escaped == $'\\' ]]; then
+                decoded+=$'\\'
+            else
+                case "$escaped" in
+                    '"'|'$'|'`') decoded+="$escaped" ;;
+                    *) die 'runtime environment contains an unsupported escape sequence' ;;
+                esac
+            fi
+            index=$((index + 2))
+            continue
+        fi
+        case "$character" in
+            '"'|'$'|'`') die 'runtime environment contains a non-canonical quoted value' ;;
+        esac
+        [[ $character != $'\n' && $character != $'\r' && $character != $'\t' && \
+           ! $character =~ [[:cntrl:]] ]] || die 'runtime environment contains a control character'
+        decoded+="$character"
+        index=$((index + 1))
+    done
+    canonical=$(render_runtime_environment_value "$decoded") || exit $?
+    [[ $encoded == "$canonical" ]] || die 'runtime environment value is not canonically escaped'
+    printf '%s' "$decoded"
+}
+
+load_runtime_environment() {
+    local line
+    local key
+    local encoded
+    local decoded
+    local expected_key
+    local key_index=0
+    local before_sha
+    local before_mode
+    local before_identity
+    local after_sha
+    local after_mode
+    local after_identity
+
+    require_private_regular_file "$RUNTIME_ENV_FILE" 600 'managed runtime environment'
+    snapshot_regular_file "$RUNTIME_ENV_FILE" before_sha before_mode before_identity
+    RUNTIME_ENV_VALUES=()
+    while IFS= read -r line || [[ -n $line ]]; do
+        ((key_index < ${#RUNTIME_ENV_KEYS[@]})) || \
+            die 'managed runtime environment contains more than the exact allowlist'
+        [[ $line == *=* ]] || die 'managed runtime environment contains an invalid assignment'
+        key=${line%%=*}
+        encoded=${line#*=}
+        expected_key=${RUNTIME_ENV_KEYS[$key_index]}
+        [[ $key == "$expected_key" ]] || \
+            die "managed runtime environment key is not in exact sorted allowlist order: $key"
+        decoded=$(decode_runtime_environment_value "$encoded") || exit $?
+        RUNTIME_ENV_VALUES["$key"]=$decoded
+        key_index=$((key_index + 1))
+    done < "$RUNTIME_ENV_FILE"
+    [[ $key_index -eq ${#RUNTIME_ENV_KEYS[@]} ]] || \
+        die 'managed runtime environment does not contain the exact allowlist'
+    snapshot_regular_file "$RUNTIME_ENV_FILE" after_sha after_mode after_identity
+    [[ $before_sha == "$after_sha" && $before_mode == "$after_mode" && \
+       $before_identity == "$after_identity" ]] || \
+        die 'managed runtime environment changed while it was being parsed'
+    RUNTIME_ENV_FILE_SHA="$after_sha"
+}
+
+apply_runtime_environment() {
+    local inherited_name
+    local key
+
+    for inherited_name in "${!FLUXIBRI_LOCAL_@}"; do
+        unset "$inherited_name"
+    done
+    for key in "${RUNTIME_ENV_KEYS[@]}"; do
+        printf -v "$key" '%s' "${RUNTIME_ENV_VALUES[$key]}"
+    done
+}
+
+catalog_pair_id() {
+    local output
+    local digest
+
+    output=$(printf '%s\0' \
+        "$CATALOG_PAIR_NAMESPACE" "$MODEL_CATALOG_TARGET" "$SAFE_MODEL_CATALOG_TARGET" | /usr/bin/sha256sum) || \
+        die 'failed to derive local catalog-pair identity'
+    digest=${output%% *}
+    [[ $digest =~ ^[0-9a-f]{64}$ ]] || die 'local catalog-pair identity is malformed'
+    printf '%s' "$digest"
+}
+
+validate_managed_backup_origin() {
+    local ledger=$1
+    local target=$2
+    local label=$3
+    local target_id
+    local origin_state
+    local origin_backup
+    local origin_sha
+    local origin_mode
+    local bundle
+    local backup
+    local metadata
+    local backup_sha
+    local backup_mode
+    local backup_identity
+
+    origin_state=$(jq -er '.origin.state' "$ledger") || die "failed to read managed origin state: $ledger"
+    [[ $origin_state == installer-created ]] && return 0
+    origin_backup=$(jq -er '.origin.backup' "$ledger") || die "failed to read managed origin backup: $ledger"
+    origin_sha=$(jq -er '.origin.contentSha256' "$ledger") || die "failed to read managed origin hash: $ledger"
+    origin_mode=$(jq -er '.origin.mode' "$ledger") || die "failed to read managed origin mode: $ledger"
+    target_id=$(sha256_text "$target") || exit $?
+    bundle="${MANAGED_BACKUP_ROOT}/${target_id}-${origin_sha}-${origin_mode}.backup"
+    backup="${bundle}/original"
+    metadata="${bundle}/owner.json"
+    [[ $origin_backup == "$backup" ]] || \
+        die "managed origin backup pointer does not match target/hash/mode: $ledger"
+    require_no_symlink_components "$bundle" "$label ownership backup bundle"
+    require_no_symlink_components "$backup" "$label ownership backup"
+    require_no_symlink_components "$metadata" "$label ownership backup metadata"
+    [[ -d $bundle && ! -L $bundle && -f $backup && ! -L $backup && \
+       -f $metadata && ! -L $metadata ]] || die "$label ownership backup bundle is incomplete: $bundle"
+    snapshot_regular_file "$backup" backup_sha backup_mode backup_identity
+    [[ $backup_sha == "$origin_sha" && $backup_mode == "$origin_mode" ]] || \
+        die "$label ownership backup does not match its identity: $backup"
+    jq -se \
+        --arg target "$target" \
+        --arg backup "$backup" \
+        --arg content_sha "$origin_sha" \
+        --arg mode "$backup_mode" '
+        length == 1 and
+        (.[0] |
+            (keys == ["backup", "contentSha256", "managedBy", "mode", "purpose", "schemaVersion", "target"]) and
+            .schemaVersion == 1 and
+            .managedBy == "fluxibri-local-pi" and
+            .purpose == "foreign-file-backup" and
+            .target == $target and
+            .backup == $backup and
+            .contentSha256 == $content_sha and
+            .mode == $mode
+        )
+    ' "$metadata" >/dev/null || die "$label ownership backup metadata is invalid: $metadata"
+}
+
+validate_managed_owner_ledger() {
+    local ledger=$1
+    local target=$2
+    local expected_source=$3
+    local expected_mode=$4
+    local expected_sha=$5
+    local ledger_sha_variable=$6
+    local label=$7
+    local expected_ledger_mode="0${expected_mode}"
+    local ledger_before_sha
+    local ledger_before_mode
+    local ledger_before_identity
+    local ledger_after_sha
+    local ledger_after_mode
+    local ledger_after_identity
+    local target_from_ledger
+    local source_from_ledger
+    local content_sha
+    local recorded_mode
+    local expected_ledger
+    local target_id
+    local target_sha
+    local target_mode
+    local target_identity
+
+    require_private_regular_file "$ledger" 600 "$label ownership ledger"
+    snapshot_regular_file "$ledger" ledger_before_sha ledger_before_mode ledger_before_identity
+    jq -se \
+        --arg target "$target" \
+        --arg source "$expected_source" \
+        --arg mode "$expected_ledger_mode" '
+        length == 1 and
+        (.[0] |
+            (keys == ["contentSha256", "managedBy", "mode", "origin", "schemaVersion", "source", "target"]) and
+            .schemaVersion == 2 and
+            .managedBy == "fluxibri-local-pi" and
+            .target == $target and
+            .source == $source and
+            (.contentSha256 | type == "string" and test("^[0-9a-f]{64}$")) and
+            (.mode | type == "string" and test("^0[0-7]{3}$") and . == $mode) and
+            (.origin | keys == ["backup", "contentSha256", "mode", "state"]) and
+            (
+                (.origin.state == "installer-created" and
+                    .origin.backup == null and
+                    .origin.contentSha256 == null and
+                    .origin.mode == null)
+                or
+                (.origin.state == "preexisting" and
+                    (.origin.backup | type == "string" and length > 0 and
+                        test("^/[^\\r\\n\\t]*\\.backup/original$")) and
+                    (.origin.contentSha256 | type == "string" and test("^[0-9a-f]{64}$")) and
+                    (.origin.mode | type == "string" and test("^[0-7]{3,4}$")))
+            )
+        )
+    ' "$ledger" >/dev/null || die "$label ownership ledger does not match target or schema: $ledger"
+    target_from_ledger=$(jq -er '.target' "$ledger") || die "failed to read managed target from ownership record: $ledger"
+    source_from_ledger=$(jq -er '.source' "$ledger") || die "failed to read managed source from ownership record: $ledger"
+    content_sha=$(jq -er '.contentSha256' "$ledger") || die "failed to read managed hash from ownership record: $ledger"
+    recorded_mode=$(jq -er '.mode' "$ledger") || die "failed to read managed mode from ownership record: $ledger"
+    [[ $target_from_ledger == "$target" && $source_from_ledger == "$expected_source" && \
+       $recorded_mode == "$expected_ledger_mode" ]] || \
+        die "$label ownership ledger is outside the fixed contract: $ledger"
+    target_id=$(sha256_text "$target") || exit $?
+    expected_ledger="${MANAGED_STATE_ROOT}/${target_id}.json"
+    [[ $ledger == "$expected_ledger" ]] || \
+        die "$label ownership ledger filename does not match target: $ledger"
+    validate_managed_backup_origin "$ledger" "$target" "$label"
+    require_owned_regular_file_mode "$target" "$expected_mode" "$label target"
+    snapshot_regular_file "$target" target_sha target_mode target_identity
+    [[ $content_sha == "$target_sha" && $target_mode == "$expected_mode" && \
+       ( -z $expected_sha || $target_sha == "$expected_sha" ) ]] || \
+        die "$label target bytes or mode no longer match ownership evidence: $target"
+    snapshot_regular_file "$ledger" ledger_after_sha ledger_after_mode ledger_after_identity
+    [[ $ledger_before_sha == "$ledger_after_sha" && $ledger_before_mode == "$ledger_after_mode" && \
+       $ledger_before_identity == "$ledger_after_identity" ]] || \
+        die "$label ownership ledger changed while it was being validated: $ledger"
+    printf -v "$ledger_sha_variable" '%s' "$ledger_after_sha"
+}
+
+validate_committed_catalog_pair() {
+    local local_sha
+    local local_mode
+    local local_identity
+    local safe_sha
+    local safe_mode
+    local safe_identity
+    local local_ledger
+    local safe_ledger
+    local local_ledger_sha
+    local safe_ledger_sha
+    local marker_before_sha
+    local marker_before_mode
+    local marker_before_identity
+    local marker_after_sha
+    local marker_after_mode
+    local marker_after_identity
+
+    require_regular_file_mode "$MODEL_CATALOG_TARGET" 644 'managed local model catalog'
+    require_regular_file_mode "$SAFE_MODEL_CATALOG_TARGET" 644 'managed safe model catalog'
+    snapshot_regular_file "$MODEL_CATALOG_TARGET" local_sha local_mode local_identity
+    snapshot_regular_file "$SAFE_MODEL_CATALOG_TARGET" safe_sha safe_mode safe_identity
+    [[ $local_sha == "$safe_sha" && $local_mode == 644 && $safe_mode == 644 ]] || \
+        die 'managed local and safe model catalog hashes or modes differ'
+    /usr/bin/cmp -s -- "$MODEL_CATALOG_TARGET" "$SAFE_MODEL_CATALOG_TARGET" || \
+        die 'managed local and safe model catalog bytes differ'
+
+    require_private_directory "$CATALOG_PAIR_ROOT" 'catalog-pair root'
+    require_private_directory "$CATALOG_PAIR_DIRECTORY" 'catalog-pair directory'
+    [[ ! -e $CATALOG_PAIR_PREPARED && ! -L $CATALOG_PAIR_PREPARED ]] || \
+        die "catalog-pair is prepared but not committed: $CATALOG_PAIR_PREPARED"
+    require_private_regular_file "$CATALOG_PAIR_MARKER" 600 'catalog-pair committed marker'
+    snapshot_regular_file "$CATALOG_PAIR_MARKER" \
+        marker_before_sha marker_before_mode marker_before_identity
+
+    local_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$MODEL_CATALOG_TARGET").json"
+    safe_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$SAFE_MODEL_CATALOG_TARGET").json"
+    validate_managed_owner_ledger \
+        "$local_ledger" "$MODEL_CATALOG_TARGET" "$CATALOG_SOURCE_ID" 644 "$local_sha" \
+        local_ledger_sha 'catalog'
+    validate_managed_owner_ledger \
+        "$safe_ledger" "$SAFE_MODEL_CATALOG_TARGET" "$CATALOG_SOURCE_ID" 644 "$safe_sha" \
+        safe_ledger_sha 'catalog'
+    jq -se \
+        --arg pair_id "$CATALOG_PAIR_ID" \
+        --arg source_sha "$local_sha" \
+        --arg local_target "$MODEL_CATALOG_TARGET" \
+        --arg safe_target "$SAFE_MODEL_CATALOG_TARGET" \
+        --arg local_ledger "$local_ledger" \
+        --arg safe_ledger "$safe_ledger" \
+        --arg local_ledger_sha "$local_ledger_sha" \
+        --arg safe_ledger_sha "$safe_ledger_sha" '
+        length == 1 and
+        (.[0] |
+            (keys == ["managedBy", "members", "pairId", "purpose", "schemaVersion", "source", "state"]) and
+            .schemaVersion == 1 and
+            .managedBy == "fluxibri-local-pi" and
+            .purpose == "committed-local-safe-model-catalog-pair" and
+            .state == "committed" and
+            .pairId == $pair_id and
+            .source == {id: "integrations/pi/models.json", contentSha256: $source_sha} and
+            .members == [
+                {
+                    target: $local_target,
+                    contentSha256: $source_sha,
+                    mode: "0644",
+                    ledger: $local_ledger,
+                    ledgerContentSha256: $local_ledger_sha,
+                    ledgerMode: "0600"
+                },
+                {
+                    target: $safe_target,
+                    contentSha256: $source_sha,
+                    mode: "0644",
+                    ledger: $safe_ledger,
+                    ledgerContentSha256: $safe_ledger_sha,
+                    ledgerMode: "0600"
+                }
+            ]
+        )
+    ' "$CATALOG_PAIR_MARKER" >/dev/null || \
+        die "catalog-pair committed marker does not bind the current targets and ledgers: $CATALOG_PAIR_MARKER"
+    snapshot_regular_file "$CATALOG_PAIR_MARKER" \
+        marker_after_sha marker_after_mode marker_after_identity
+    [[ $marker_before_sha == "$marker_after_sha" && $marker_before_mode == "$marker_after_mode" && \
+       $marker_before_identity == "$marker_after_identity" ]] || \
+        die "catalog-pair committed marker changed while it was being validated: $CATALOG_PAIR_MARKER"
+}
+
+managed_owner_ledger_path() {
+    local target=$1
+    local target_id
+
+    target_id=$(sha256_text "$target") || exit $?
+    printf '%s/%s.json' "$MANAGED_STATE_ROOT" "$target_id"
+}
+
+manager_unit_property() {
+    local property=$1
+    local value
+
+    value=$(systemctl --user show "$USER_UNIT_NAME" --property="$property" --value) || \
+        die "failed to read local llama.cpp user-service property: $property"
+    [[ $value != *$'\n'* ]] || \
+        die "local llama.cpp user-service property is ambiguous: $property"
+    printf '%s' "$value"
+}
+
+manager_service_object_path() {
+    local response
+    local object_path
+
+    response=$(busctl --user --json=short call \
+        org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+        org.freedesktop.systemd1.Manager LoadUnit s "$USER_UNIT_NAME") || \
+        die 'failed to resolve the local llama.cpp user-service object through D-Bus'
+    object_path=$(jq -ser '
+        . as $responses |
+        (($responses | length == 1) and
+            ($responses[0] | type == "object" and keys == ["data", "type"] and .type == "o" and
+                (.data | type == "array" and length == 1 and
+                    (.[0] == "/org/freedesktop/systemd1/unit/fluxibri_2dlocal_2dllama_2eservice"))))
+        | if . then $responses[0].data[0] else error("unexpected LoadUnit response") end
+    ' <<< "$response") || die 'local llama.cpp user-service object response is malformed or ambiguous'
+    printf '%s' "$object_path"
+}
+
+manager_service_property_json() {
+    local property=$1
+    local object_path
+
+    object_path=$(manager_service_object_path) || exit $?
+    busctl --user --json=short get-property \
+        org.freedesktop.systemd1 "$object_path" \
+        org.freedesktop.systemd1.Service "$property"
+}
+
+effective_service_property_data_equals() {
+    local property=$1
+    local expected_type=$2
+    local expected_data=$3
+    local response
+
+    response=$(manager_service_property_json "$property") || \
+        die "failed to read typed effective user-service property: $property"
+    jq -se --arg expected_type "$expected_type" --argjson expected_data "$expected_data" '
+        length == 1 and
+        (.[0] | type == "object" and keys == ["data", "type"] and
+            .type == $expected_type and .data == $expected_data)
+    ' <<< "$response" >/dev/null || \
+        die "effective user-service property has an unexpected typed value: $property"
+}
+
+expected_service_exec_argv_json() {
+    jq -nc --arg launcher "$LLAMA_LAUNCHER" '
+        [
+            "/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "LC_ALL=C",
+            "FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT}",
+            "FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT}",
+            "FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT}",
+            "FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST}",
+            "FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT}",
+            "FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE}",
+            "FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS}",
+            "FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL}",
+            "FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE}",
+            "FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS}",
+            "FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN}",
+            "FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE}",
+            "FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE}",
+            "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
+            "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
+            "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
+            "--", $launcher
+        ]
+    '
+}
+
+expected_mount_syscalls_json() {
+    local syscall_filter
+
+    syscall_filter=$(systemd-analyze syscall-filter @mount) || \
+        die 'failed to resolve systemd @mount syscall group'
+    printf '%s\n' "$syscall_filter" |
+        awk 'NF == 1 && $1 !~ /^[@#]/ && $1 ~ /^[[:alnum:]_]+$/ { print $1 }' |
+        jq -Rsc '
+            split("\n") |
+            map(select(length > 0)) |
+            sort |
+            if length > 0 and length == (unique | length) then .
+            else error("invalid @mount syscall group") end
+        '
+}
+
+verify_effective_service_exec_start() {
+    local expected_argv
+    local response
+
+    expected_argv=$(expected_service_exec_argv_json) || exit $?
+    response=$(manager_service_property_json ExecStart) || \
+        die 'failed to read typed effective user-service ExecStart'
+    jq -se --argjson expected_argv "$expected_argv" '
+        length == 1 and
+        (.[0] | type == "object" and keys == ["data", "type"] and
+            .type == "a(sasbttttuii)" and
+            (.data | type == "array" and length == 1) and
+            (.data[0] | type == "array" and length == 10 and
+                .[0] == "/usr/bin/env" and
+                .[1] == $expected_argv and
+                .[2] == false and
+                all(.[3:][]; type == "number")))
+    ' <<< "$response" >/dev/null || \
+        die 'effective local llama.cpp ExecStart differs from the exact bounded argv contract'
+}
+
+verify_effective_system_call_filter() {
+    local expected_syscalls
+    local response
+
+    expected_syscalls=$(expected_mount_syscalls_json) || exit $?
+    response=$(manager_service_property_json SystemCallFilter) || \
+        die 'failed to read typed effective user-service SystemCallFilter'
+    jq -se --argjson expected_syscalls "$expected_syscalls" '
+        length == 1 and
+        (.[0] | type == "object" and keys == ["data", "type"] and
+            .type == "(bas)" and
+            (.data | type == "array" and length == 2 and
+                .[0] == false and
+                (.[1] | type == "array" and
+                    (sort) == $expected_syscalls and
+                    length == (unique | length))))
+    ' <<< "$response" >/dev/null || \
+        die 'effective local llama.cpp SystemCallFilter differs from the exact @mount deny list'
+}
+
+verify_manager_unit_path() {
+    local unit_paths
+
+    unit_paths=$(busctl --user --json=short get-property \
+        org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+        org.freedesktop.systemd1.Manager UnitPath) || \
+        die 'failed to query the running user manager UnitPath'
+    jq -se --arg expected "$USER_UNIT_PARENT" '
+        length == 1 and
+        (.[0] | type == "object" and keys == ["data", "type"] and
+            .type == "as" and
+            (.data | type == "array" and (index($expected) != null)))
+    ' <<< "$unit_paths" >/dev/null || \
+        die "running user manager UnitPath does not include the managed service parent: $USER_UNIT_PARENT"
+}
+
+validate_effective_managed_service_contract() {
+    local load_state
+    local fragment_path
+    local dropin_paths
+    local expected_environment_files
+    local expected_read_only_paths
+    local expected_read_write_paths
+    local expected_unset_environment
+
+    verify_manager_unit_path
+    load_state=$(manager_unit_property LoadState) || exit $?
+    fragment_path=$(manager_unit_property FragmentPath) || exit $?
+    dropin_paths=$(manager_unit_property DropInPaths) || exit $?
+    [[ $load_state == loaded ]] || \
+        die "local llama.cpp user-service is not loaded by the user manager: $load_state"
+    [[ $fragment_path == "$USER_UNIT" ]] || \
+        die "local llama.cpp user-service fragment is not the managed unit: $fragment_path"
+    [[ -z $dropin_paths ]] || \
+        die 'local llama.cpp user-service has unmanaged drop-ins'
+
+    expected_environment_files=$(jq -nc --arg path "$RUNTIME_ENV_FILE" '[[$path, false]]') || exit $?
+    expected_read_only_paths=$(jq -nc \
+        --arg runtime_env "$RUNTIME_ENV_FILE" \
+        --arg data_root "$FLUXIBRI_LOCAL_DATA_ROOT" \
+        --arg state_root "$FLUXIBRI_LOCAL_STATE_ROOT" \
+        '[$runtime_env, $data_root, $state_root]') || exit $?
+    expected_read_write_paths=$(jq -nc --arg cache_root "$FLUXIBRI_LOCAL_CACHE_ROOT" '[$cache_root]') || exit $?
+    expected_unset_environment='["LD_PRELOAD","LD_LIBRARY_PATH","LD_AUDIT","GLIBC_TUNABLES"]'
+
+    verify_effective_service_exec_start
+    effective_service_property_data_equals EnvironmentFiles 'a(sb)' "$expected_environment_files"
+    effective_service_property_data_equals ReadOnlyPaths as "$expected_read_only_paths"
+    effective_service_property_data_equals ReadWritePaths as "$expected_read_write_paths"
+    effective_service_property_data_equals Type s '"simple"'
+    effective_service_property_data_equals Restart s '"on-failure"'
+    effective_service_property_data_equals RestartUSec t 2000000
+    effective_service_property_data_equals KillSignal i 2
+    effective_service_property_data_equals TimeoutStopUSec t 90000000
+    effective_service_property_data_equals TasksMax t 128
+    effective_service_property_data_equals TasksAccounting b true
+    effective_service_property_data_equals NoNewPrivileges b true
+    effective_service_property_data_equals PrivateTmp b true
+    effective_service_property_data_equals ProtectSystem s '"strict"'
+    effective_service_property_data_equals ProtectHome s '"read-only"'
+    effective_service_property_data_equals CapabilityBoundingSet t 0
+    effective_service_property_data_equals RestrictSUIDSGID b true
+    verify_effective_system_call_filter
+    effective_service_property_data_equals UMask u 63
+    effective_service_property_data_equals StandardOutput s '"journal"'
+    effective_service_property_data_equals StandardError s '"journal"'
+    effective_service_property_data_equals UnsetEnvironment as "$expected_unset_environment"
+    effective_service_property_data_equals PrivateDevices b false
+}
+
+validate_managed_service_identity() {
+    local runtime_ledger
+    local unit_ledger
+    local launcher_ledger
+    local runtime_ledger_sha
+    local unit_ledger_sha
+    local launcher_ledger_sha
+
+    runtime_ledger=$(managed_owner_ledger_path "$RUNTIME_ENV_FILE") || exit $?
+    unit_ledger=$(managed_owner_ledger_path "$USER_UNIT") || exit $?
+    launcher_ledger=$(managed_owner_ledger_path "$LLAMA_LAUNCHER") || exit $?
+    validate_managed_owner_ledger \
+        "$runtime_ledger" "$RUNTIME_ENV_FILE" 'generated:pi-agent-runtime.env' 600 \
+        "$RUNTIME_ENV_FILE_SHA" runtime_ledger_sha 'runtime environment'
+    validate_managed_owner_ledger \
+        "$unit_ledger" "$USER_UNIT" 'infra/systemd/fluxibri-local-llama.service.in' 644 '' \
+        unit_ledger_sha 'user service'
+    validate_managed_owner_ledger \
+        "$launcher_ledger" "$LLAMA_LAUNCHER" 'integrations/pi/bin/fluxibri-local-llama' 755 '' \
+        launcher_ledger_sha 'llama launcher'
+
+    validate_effective_managed_service_contract
+}
+
+with_catalog_pair_lock() {
+    local lock_id
+    local lock_file
+    local lock_fd
+    local lock_owner
+    local lock_mode
+    local lock_identity
+    local descriptor_identity
+    local callback_status
+
+    require_no_symlink_components "$MANAGED_LOCK_ROOT" 'catalog-pair lock root'
+    if [[ -e $MANAGED_LOCK_ROOT || -L $MANAGED_LOCK_ROOT ]]; then
+        [[ -d $MANAGED_LOCK_ROOT && ! -L $MANAGED_LOCK_ROOT ]] || \
+            die "catalog-pair lock root is not a regular directory: $MANAGED_LOCK_ROOT"
+    else
+        mkdir -- "$MANAGED_LOCK_ROOT" || {
+            [[ -d $MANAGED_LOCK_ROOT && ! -L $MANAGED_LOCK_ROOT ]] || \
+                die "failed to create catalog-pair lock root: $MANAGED_LOCK_ROOT"
+        }
+    fi
+    lock_owner=$(stat -c '%u' -- "$MANAGED_LOCK_ROOT") || die 'failed to read catalog-pair lock root owner'
+    lock_mode=$(stat -c '%a' -- "$MANAGED_LOCK_ROOT") || die 'failed to read catalog-pair lock root mode'
+    [[ $lock_owner == "$EUID" && $lock_mode =~ ^[0-7]{3,4}$ && \
+       $((8#$lock_mode & 0022)) -eq 0 ]] || \
+        die "catalog-pair lock root is not safely owned or writable: $MANAGED_LOCK_ROOT"
+    lock_id=$(sha256_text "catalog-pair-${CATALOG_PAIR_ID}") || exit $?
+    lock_file="${MANAGED_LOCK_ROOT}/${lock_id}.lock"
+    require_no_symlink_components "$lock_file" 'catalog-pair lock'
+    if [[ -e $lock_file || -L $lock_file ]]; then
+        [[ -f $lock_file && ! -L $lock_file ]] || \
+            die "catalog-pair lock is not a regular file: $lock_file"
+    fi
+    exec {lock_fd}>> "$lock_file" || die "failed to open catalog-pair lock: $lock_file"
+    require_private_regular_file "$lock_file" 600 'catalog-pair lock'
+    flock -x "$lock_fd" || die "failed to acquire catalog-pair lock: $lock_file"
+    lock_identity=$(stat -Lc '%d:%i' -- "$lock_file") || die 'failed to identify catalog-pair lock path'
+    descriptor_identity=$(stat -Lc '%d:%i' -- "/proc/$$/fd/${lock_fd}") || \
+        die 'failed to identify catalog-pair lock descriptor'
+    [[ $lock_identity == "$descriptor_identity" ]] || \
+        die "catalog-pair lock path changed while acquiring it: $lock_file"
+    if "$@"; then
+        callback_status=0
+    else
+        callback_status=$?
+    fi
+    flock -u "$lock_fd" || die "failed to release catalog-pair lock: $lock_file"
+    exec {lock_fd}>&-
+    return "$callback_status"
+}
+
 ensure_service_active() {
-    systemctl --user is-active --quiet fluxibri-local-llama >/dev/null || \
+    systemctl --user is-active --quiet "$USER_UNIT_NAME" >/dev/null || \
         die 'local llama.cpp user service is not active'
 }
 
@@ -97,11 +899,70 @@ router_health_is_ready() {
         jq -e 'type == "object"' >/dev/null
 }
 
+runtime_signature() {
+    local key
+    for key in \
+        FLUXIBRI_LOCAL_DATA_ROOT \
+        FLUXIBRI_LOCAL_CACHE_ROOT \
+        FLUXIBRI_LOCAL_STATE_ROOT \
+        FLUXIBRI_LOCAL_LLAMA_HOST \
+        FLUXIBRI_LOCAL_LLAMA_PORT \
+        FLUXIBRI_LOCAL_CONTEXT_SIZE \
+        FLUXIBRI_LOCAL_THREADS \
+        FLUXIBRI_LOCAL_PARALLEL \
+        FLUXIBRI_LOCAL_DEVICE \
+        FLUXIBRI_LOCAL_GPU_LAYERS \
+        FLUXIBRI_LOCAL_FLASH_ATTN \
+        FLUXIBRI_LOCAL_K_CACHE \
+        FLUXIBRI_LOCAL_V_CACHE \
+        FLUXIBRI_LOCAL_BATCH_SIZE \
+        FLUXIBRI_LOCAL_UBATCH_SIZE \
+        FLUXIBRI_LOCAL_MODEL_FILE; do
+        printf '%s=%s\n' "$key" "${!key}"
+    done | sha256sum | awk '{print $1}'
+}
+
+validate_running_process_receipt() {
+    local receipt_file="${FLUXIBRI_LOCAL_CACHE_ROOT}/llama.cpp/process-receipt.json"
+    local main_pid_response
+    local main_pid
+    local expected_runtime_sig
+
+    main_pid_response=$(manager_service_property_json MainPID) || \
+        die 'failed to query local llama.cpp service MainPID from the user manager'
+    main_pid=$(jq -ser '
+        . as $responses |
+        (($responses | length == 1) and
+            ($responses[0] | type == "object" and keys == ["data", "type"] and .type == "u" and
+                ($responses[0].data | type == "number" and . > 0)))
+        | if . then ($responses[0].data | tostring) else empty end
+    ' <<< "$main_pid_response") || die 'local llama.cpp service MainPID is invalid or inactive'
+
+    require_private_regular_file "$receipt_file" 600 'local llama.cpp process receipt'
+    expected_runtime_sig=$(runtime_signature)
+
+    jq -se \
+        --arg pid "$main_pid" \
+        --arg model_file "$MODEL_FILE" \
+        --arg llama_commit "$LLAMA_COMMIT" \
+        --arg runtime_sig "$expected_runtime_sig" '
+        length == 1 and
+        (.[0] | type == "object" and
+            .schemaVersion == 1 and
+            .managedBy == "fluxibri-local-llama" and
+            (.pid | tostring) == $pid and
+            .modelFile == $model_file and
+            .llamaCommit == $llama_commit and
+            .runtimeSha256 == $runtime_sig)
+    ' "$receipt_file" >/dev/null || \
+        die 'running local llama.cpp process receipt is invalid, stale, or does not match active runtime configuration'
+}
+
 wait_for_router_ready() {
     local attempt
 
     for ((attempt = 1; attempt <= POLL_ATTEMPTS; attempt++)); do
-        if systemctl --user is-active --quiet fluxibri-local-llama >/dev/null && \
+        if systemctl --user is-active --quiet "$USER_UNIT_NAME" >/dev/null && \
             router_socket_is_exclusive_loopback && \
             router_health_is_ready; then
             return 0
@@ -252,24 +1113,106 @@ assert_only_target_active() {
         die 'router did not converge to exactly one active target model'
 }
 
-for required in \
-    FLUXIBRI_LOCAL_DATA_ROOT \
-    FLUXIBRI_LOCAL_CACHE_ROOT \
-    FLUXIBRI_LOCAL_STATE_ROOT \
-    FLUXIBRI_LOCAL_LLAMA_HOST \
-    FLUXIBRI_LOCAL_LLAMA_PORT \
-    FLUXIBRI_LOCAL_CONTEXT_SIZE \
-    FLUXIBRI_LOCAL_CONTEXT_RESERVE \
-    FLUXIBRI_LOCAL_THREADS \
-    FLUXIBRI_LOCAL_PARALLEL \
-    FLUXIBRI_LOCAL_DEVICE \
-    FLUXIBRI_LOCAL_GPU_LAYERS \
-    FLUXIBRI_LOCAL_FLASH_ATTN \
-    FLUXIBRI_LOCAL_K_CACHE \
-    FLUXIBRI_LOCAL_V_CACHE \
-    FLUXIBRI_LOCAL_BATCH_SIZE \
-    FLUXIBRI_LOCAL_UBATCH_SIZE \
-    FLUXIBRI_LOCAL_MODEL_FILE; do
+validate_managed_local_catalog_contract() {
+    jq -e '
+        .providers["llama.cpp"].baseUrl == "http://127.0.0.1:8080/v1" and
+        .providers["llama.cpp"].api == "openai-completions" and
+        .providers["llama.cpp"].apiKey == "local" and
+        (.providers["llama.cpp"].models | length == 1) and
+        .providers["llama.cpp"].models[0].id == "Qwen3.8-27B-UD-Q4_K_M" and
+        .providers["llama.cpp"].models[0].contextWindow == 16384 and
+        .providers["llama.cpp"].models[0].maxTokens == 4096
+    ' "$MODEL_CATALOG_TARGET" >/dev/null || die 'managed local model catalog violates the stable contract'
+}
+
+launch_with_validated_catalog_pair() {
+    local models_response
+    local target_status
+    local foreign_model_id
+    local -a foreign_model_ids=()
+
+    validate_committed_catalog_pair
+    validate_managed_local_catalog_contract
+    validate_managed_service_identity
+
+    PI_BIN="${FLUXIBRI_LOCAL_DATA_ROOT}/pi/${PI_VERSION}/bin/pi"
+    require_regular_file_beneath_root \
+        "$FLUXIBRI_LOCAL_DATA_ROOT" "$PI_BIN" 'pinned Pi executable'
+
+    systemctl --user start "$USER_UNIT_NAME" || die 'failed to start the local llama.cpp user service'
+    # The manager can change between the pre-start verification and start.
+    # This cannot make same-user D-Bus mutations atomic, but it prevents Pi
+    # from launching when the effective contract no longer matches afterward.
+    validate_managed_service_identity
+    wait_for_router_ready
+    validate_running_process_receipt
+
+    models_response=$(router_get '/models?reload=1') || die 'router model list refresh failed'
+    validate_models_response "$models_response"
+    mapfile -t foreign_model_ids < <(jq -r --arg model_id "$MODEL_ID" '
+        .data[] |
+        select(.id != $model_id) |
+        select(.status.value == "loaded" or .status.value == "sleeping" or .status.value == "loading" or .status.value == "downloading") |
+        .id
+    ' <<<"$models_response")
+    for foreign_model_id in "${foreign_model_ids[@]}"; do
+        assert_router_props
+        router_post_model '/models/unload' "$foreign_model_id"
+        wait_until_unloaded "$foreign_model_id"
+    done
+
+    models_response=$(router_get '/models') || die 'router model refresh failed after foreign unloads'
+    validate_models_response "$models_response"
+    target_status=$(model_status "$models_response" "$MODEL_ID") || \
+        die "router returned an ambiguous status for model: $MODEL_ID"
+
+    case "$target_status" in
+        loaded|sleeping)
+            LAST_MODELS_RESPONSE=$models_response
+            ;;
+        loading|downloading)
+            wait_until_target_loaded
+            ;;
+        unloaded)
+            assert_router_props
+            router_post_model '/models/load' "$MODEL_ID"
+            wait_until_target_loaded
+            ;;
+        absent)
+            die "router did not discover the pinned target model: $MODEL_ID"
+            ;;
+        *) die "router returned an unexpected target state: $target_status" ;;
+    esac
+
+    assert_target_model_props
+    assert_only_target_active
+
+    exec env \
+        LLAMA_BASE_URL="$ROUTER_BASE_URL" \
+        PI_OFFLINE=1 \
+        PI_TELEMETRY=0 \
+        PI_CODING_AGENT_DIR="$PI_CODING_AGENT_DIR" \
+        "$PI_BIN" "${forwarded_argv[@]}" \
+        --offline --provider llama.cpp --model "$MODEL_ID"
+}
+
+for command_name in awk busctl cmp curl flock iconv jq mkdir realpath sha256sum sleep ss stat systemctl systemd-analyze; do
+    command -v "$command_name" >/dev/null 2>&1 || die "required command is unavailable: $command_name"
+done
+
+[[ -n ${HOME-} && $HOME == /* && $HOME != *$'\n'* && $HOME != *$'\r'* ]] || \
+    die 'HOME must be an absolute path for the managed Pi agent directory'
+require_absolute_directory HOME
+CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME}/.config}"
+require_absolute_directory CONFIG_HOME
+RUNTIME_ENV_FILE="${CONFIG_HOME}/${RUNTIME_ENV_RELATIVE_PATH}"
+USER_UNIT="${CONFIG_HOME}/${USER_UNIT_RELATIVE_PATH}"
+USER_UNIT_PARENT="${CONFIG_HOME}/systemd/user"
+LLAMA_LAUNCHER="${HOME}/${LLAMA_LAUNCHER_RELATIVE_PATH}"
+load_runtime_environment
+apply_runtime_environment
+
+for required in "${RUNTIME_ENV_KEYS[@]}"; do
     require_value "$required"
 done
 
@@ -282,7 +1225,6 @@ done
 
 for numeric_name in \
     FLUXIBRI_LOCAL_CONTEXT_SIZE \
-    FLUXIBRI_LOCAL_CONTEXT_RESERVE \
     FLUXIBRI_LOCAL_THREADS \
     FLUXIBRI_LOCAL_PARALLEL \
     FLUXIBRI_LOCAL_GPU_LAYERS \
@@ -297,95 +1239,29 @@ done
     die 'router port must be exactly 8080'
 [[ $FLUXIBRI_LOCAL_CONTEXT_SIZE == 16384 ]] || \
     die 'router context must be exactly the stable 16384 tokens'
-[[ $FLUXIBRI_LOCAL_CONTEXT_RESERVE == 4096 ]] || \
-    die 'router reserve must be exactly the stable 4096 tokens'
 [[ $FLUXIBRI_LOCAL_PARALLEL == 1 ]] || die 'router parallelism must be exactly 1'
 [[ $FLUXIBRI_LOCAL_MODEL_FILE == "$MODEL_FILE" ]] || \
     die "router model file must be exactly $MODEL_FILE"
 
-for command_name in curl jq systemctl ss sleep; do
-    command -v "$command_name" >/dev/null 2>&1 || die "required command is unavailable: $command_name"
-done
-
-[[ -n ${HOME-} && $HOME == /* && $HOME != *$'\n'* && $HOME != *$'\r'* ]] || \
-    die 'HOME must be an absolute path for the managed Pi agent directory'
-require_absolute_directory HOME
 PI_CODING_AGENT_DIR="${HOME}/.pi/agent"
+require_no_symlink_components "$PI_CODING_AGENT_DIR" 'managed Pi agent directory'
 [[ -d "${HOME}/.pi" && ! -L "${HOME}/.pi" && -d $PI_CODING_AGENT_DIR && ! -L $PI_CODING_AGENT_DIR ]] || \
     die 'managed Pi agent directory is unavailable; run local-pi install first'
 
 MODEL_CATALOG_TARGET="${PI_CODING_AGENT_DIR}/models.json"
-[[ -f $MODEL_CATALOG_TARGET && ! -L $MODEL_CATALOG_TARGET ]] || \
-    die 'managed local model catalog is unavailable; install the managed local catalog first'
-jq -e '
-    .providers["llama.cpp"].baseUrl == "http://127.0.0.1:8080/v1" and
-    .providers["llama.cpp"].api == "openai-completions" and
-    .providers["llama.cpp"].apiKey == "local" and
-    (.providers["llama.cpp"].models | length == 1) and
-    .providers["llama.cpp"].models[0].id == "Qwen3.8-27B-UD-Q4_K_M" and
-    .providers["llama.cpp"].models[0].contextWindow == 16384 and
-    .providers["llama.cpp"].models[0].maxTokens == 4096
-' "$MODEL_CATALOG_TARGET" >/dev/null || die 'managed local model catalog violates the stable contract'
-
-PI_BIN="${FLUXIBRI_LOCAL_DATA_ROOT}/pi/${PI_VERSION}/bin/pi"
-require_regular_file_beneath_root \
-    "$FLUXIBRI_LOCAL_DATA_ROOT" "$PI_BIN" 'pinned Pi executable'
+SAFE_MODEL_CATALOG_TARGET="${FLUXIBRI_LOCAL_DATA_ROOT}/safe-agent/models.json"
+MANAGED_STATE_ROOT="${FLUXIBRI_LOCAL_STATE_ROOT}/managed-files"
+MANAGED_BACKUP_ROOT="${FLUXIBRI_LOCAL_STATE_ROOT}/managed-backups"
+MANAGED_LOCK_ROOT="${FLUXIBRI_LOCAL_STATE_ROOT}/managed-locks"
+CATALOG_PAIR_ROOT="${FLUXIBRI_LOCAL_STATE_ROOT}/catalog-pairs"
+CATALOG_PAIR_ID=$(catalog_pair_id)
+CATALOG_PAIR_DIRECTORY="${CATALOG_PAIR_ROOT}/${CATALOG_PAIR_ID}"
+CATALOG_PAIR_PREPARED="${CATALOG_PAIR_DIRECTORY}/prepared"
+CATALOG_PAIR_MARKER="${CATALOG_PAIR_DIRECTORY}/committed.json"
 
 declare -a forwarded_argv=()
 for argument in "$@"; do
     [[ $argument == -- ]] || forwarded_argv+=("$argument")
 done
 
-systemctl --user start fluxibri-local-llama || die 'failed to start the local llama.cpp user service'
-wait_for_router_ready
-
-models_response=$(router_get '/models?reload=1') || die 'router model list refresh failed'
-validate_models_response "$models_response"
-mapfile -t foreign_model_ids < <(jq -r --arg model_id "$MODEL_ID" '
-    .data[] |
-    select(.id != $model_id) |
-    select(.status.value == "loaded" or .status.value == "sleeping" or .status.value == "loading" or .status.value == "downloading") |
-    .id
-' <<<"$models_response")
-for foreign_model_id in "${foreign_model_ids[@]}"; do
-    assert_router_props
-    router_post_model '/models/unload' "$foreign_model_id"
-    wait_until_unloaded "$foreign_model_id"
-done
-
-models_response=$(router_get '/models') || die 'router model refresh failed after foreign unloads'
-validate_models_response "$models_response"
-target_status=$(model_status "$models_response" "$MODEL_ID") || \
-    die "router returned an ambiguous status for model: $MODEL_ID"
-
-case "$target_status" in
-    loaded)
-        LAST_MODELS_RESPONSE=$models_response
-        ;;
-    sleeping)
-        LAST_MODELS_RESPONSE=$models_response
-        ;;
-    loading|downloading)
-        wait_until_target_loaded
-        ;;
-    unloaded)
-        assert_router_props
-        router_post_model '/models/load' "$MODEL_ID"
-        wait_until_target_loaded
-        ;;
-    absent)
-        die "router did not discover the pinned target model: $MODEL_ID"
-        ;;
-    *) die "router returned an unexpected target state: $target_status" ;;
-esac
-
-assert_target_model_props
-assert_only_target_active
-
-exec env \
-    LLAMA_BASE_URL="$ROUTER_BASE_URL" \
-    PI_OFFLINE=1 \
-    PI_TELEMETRY=0 \
-    PI_CODING_AGENT_DIR="$PI_CODING_AGENT_DIR" \
-    "$PI_BIN" "${forwarded_argv[@]}" \
-    --offline --provider llama.cpp --model "$MODEL_ID"
+with_catalog_pair_lock launch_with_validated_catalog_pair

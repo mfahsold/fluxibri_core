@@ -170,10 +170,39 @@ for numeric_name in \
     require_unsigned_integer "$numeric_name"
 done
 
+for command_name in awk chmod jq mkdir mv realpath sha256sum stat; do
+    command -v "$command_name" >/dev/null 2>&1 || die "required command is unavailable: $command_name"
+done
+
+runtime_signature() {
+    local key
+    for key in \
+        FLUXIBRI_LOCAL_DATA_ROOT \
+        FLUXIBRI_LOCAL_CACHE_ROOT \
+        FLUXIBRI_LOCAL_STATE_ROOT \
+        FLUXIBRI_LOCAL_LLAMA_HOST \
+        FLUXIBRI_LOCAL_LLAMA_PORT \
+        FLUXIBRI_LOCAL_CONTEXT_SIZE \
+        FLUXIBRI_LOCAL_THREADS \
+        FLUXIBRI_LOCAL_PARALLEL \
+        FLUXIBRI_LOCAL_DEVICE \
+        FLUXIBRI_LOCAL_GPU_LAYERS \
+        FLUXIBRI_LOCAL_FLASH_ATTN \
+        FLUXIBRI_LOCAL_K_CACHE \
+        FLUXIBRI_LOCAL_V_CACHE \
+        FLUXIBRI_LOCAL_BATCH_SIZE \
+        FLUXIBRI_LOCAL_UBATCH_SIZE \
+        FLUXIBRI_LOCAL_MODEL_FILE; do
+        printf '%s=%s\n' "$key" "${!key}"
+    done | sha256sum | awk '{print $1}'
+}
+
 LLAMA_SERVER="${FLUXIBRI_LOCAL_DATA_ROOT}/llama.cpp/${LLAMA_COMMIT}/bin/llama-server"
 MODELS_DIR="${FLUXIBRI_LOCAL_DATA_ROOT}/models/llama.cpp"
 MODEL_PATH="${MODELS_DIR}/${MODEL_FILE}"
 LLAMA_CACHE="${FLUXIBRI_LOCAL_CACHE_ROOT}/llama.cpp/model-cache"
+PROCESS_RECEIPT_DIR="${FLUXIBRI_LOCAL_CACHE_ROOT}/llama.cpp"
+PROCESS_RECEIPT="${PROCESS_RECEIPT_DIR}/process-receipt.json"
 
 require_regular_file_beneath_root \
     "$FLUXIBRI_LOCAL_DATA_ROOT" "$LLAMA_SERVER" 'pinned llama-server' true
@@ -185,6 +214,32 @@ ensure_private_directory_beneath_root \
     "$FLUXIBRI_LOCAL_CACHE_ROOT" "$LLAMA_CACHE" 'router cache'
 [[ -d $LLAMA_CACHE && ! -L $LLAMA_CACHE ]] || die "router cache is unsafe: $LLAMA_CACHE"
 export LLAMA_CACHE
+
+ensure_private_directory_beneath_root \
+    "$FLUXIBRI_LOCAL_CACHE_ROOT" "$PROCESS_RECEIPT_DIR" 'router receipt directory'
+[[ -d $PROCESS_RECEIPT_DIR && ! -L $PROCESS_RECEIPT_DIR ]] || \
+    die "router receipt directory is unsafe: $PROCESS_RECEIPT_DIR"
+
+PROCESS_RECEIPT_TMP="${PROCESS_RECEIPT}.$$"
+RUNTIME_SIG=$(runtime_signature)
+
+jq -nc \
+    --arg schema_version 1 \
+    --arg managed_by "fluxibri-local-llama" \
+    --arg pid "$$" \
+    --arg model_file "$FLUXIBRI_LOCAL_MODEL_FILE" \
+    --arg llama_commit "$LLAMA_COMMIT" \
+    --arg runtime_sig "$RUNTIME_SIG" \
+    '{
+        schemaVersion: ($schema_version | tonumber),
+        managedBy: $managed_by,
+        pid: ($pid | tonumber),
+        modelFile: $model_file,
+        llamaCommit: $llama_commit,
+        runtimeSha256: $runtime_sig
+    }' > "$PROCESS_RECEIPT_TMP"
+chmod 0600 "$PROCESS_RECEIPT_TMP"
+mv -f "$PROCESS_RECEIPT_TMP" "$PROCESS_RECEIPT"
 
 exec "$LLAMA_SERVER" \
     --host "$FLUXIBRI_LOCAL_LLAMA_HOST" \

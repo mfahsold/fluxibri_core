@@ -865,3 +865,37 @@ deploy-llama-dist: ## Deploy only the Distributed-tier (32B model)
 benchmark-llama: ## Run quality and performance benchmarks against the fleet
 	kubectl run benchmark-$(shell date +%s) --image=python:3.10-slim --restart=Never -it --rm -- /bin/sh -c \
 	  "pip install requests && curl -sSL https://raw.githubusercontent.com/<user>/fluxibri_core/main/scripts/test/benchmark_fleet.py | python3"
+
+# Native workstation Pi / llama.cpp operator surface.  These targets never
+# imply lifecycle changes beyond the explicit operator verb they delegate.
+.PHONY: local-pi-preflight local-pi-install local-pi-start local-pi-stop local-pi-status local-pi-benchmark local-pi-test local-pi-check
+
+local-pi-preflight:
+	@bash scripts/ops/local-pi.sh preflight
+
+local-pi-install:
+	@bash scripts/ops/local-pi.sh install
+
+local-pi-start:
+	@bash scripts/ops/local-pi.sh start
+
+local-pi-stop:
+	@bash scripts/ops/local-pi.sh stop
+
+local-pi-status:
+	@bash scripts/ops/local-pi.sh status
+
+local-pi-benchmark:
+	@bash scripts/ops/local-pi.sh benchmark
+
+local-pi-test:
+	@bash scripts/ops/local-pi.sh test
+
+local-pi-check:
+	@bash -n scripts/ops/local-pi.sh
+	@bash -n integrations/pi/bin/fluxibri-local-llama
+	@bash -n integrations/pi/bin/pi-local
+	@bash -n integrations/pi/bin/pi-safe
+	@bash tests/ops/test-local-pi-assets.sh
+	@bash scripts/checks/check-local-pi-assets.sh
+	@bash tests/ops/test-local-pi.sh

@@ -18,17 +18,19 @@ Do not describe `claude-local` as native workstation inference or use cluster al
 
 ## Current native status
 
-Contracts, pinned assets, the operator foundation, legacy consolidation, the static local catalog, and deterministic router/launcher source artifacts are implemented. Systemd/runtime installation, host build/model materialization, benchmarks, runtime acceptance, extensions, and safe activation remain pending.
+Contracts, pinned assets, the operator foundation, legacy consolidation, the static local catalog, deterministic router/launcher artifacts, and the Task 5 user-service source contract are implemented. The source contract renders a sanitized runtime environment, installs a committed local/safe catalog pair, and makes `pi-local` fail closed without that pair. It is not evidence of an installed service, model, or accepted host runtime. Host build/model materialization, benchmarks, runtime acceptance, extensions, and safe activation remain pending.
 
 Available non-mutating checks:
 
 ```bash
+make local-pi-preflight
+make local-pi-check
 bash scripts/checks/check-local-pi-assets.sh docs
 bash tests/ops/test-local-pi-assets.sh
 bash tests/ops/test-local-pi.sh
 ```
 
-`make local-pi-check` is the planned aggregate after the launcher/service work lands; do not claim it exists before then.
+`make local-pi-preflight` and `make local-pi-check` are read-only. `make local-pi-install` is an explicit managed-file installation and neither enables nor starts the user service. Direct `bash scripts/ops/local-pi.sh install --enable` is the separate opt-in enable action and still does not start it; `make local-pi-start` and `make local-pi-stop` are separate lifecycle actions. `rollback --apply` only removes provenance-recorded Fluxibri-created enable links and does not restore all installed assets. See the canonical native guide for the complete operator contract.
 
 ## Core development commands
 

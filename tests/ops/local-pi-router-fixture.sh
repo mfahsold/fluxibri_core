@@ -31,7 +31,15 @@ setup_task4_router_fixture() {
     TASK4_REQUIRE_NO_PROXY=false
     TASK4_SAFE_PATH=
     TASK4_SAFE_FAKE_OWNER_PATH=
+    TASK5_ROUTER_RUNTIME_ENV="$TEST_CONFIG_HOME/fluxibri/pi-agent-runtime.env"
+    TASK5_ROUTER_USER_UNIT="$TEST_CONFIG_HOME/systemd/user/fluxibri-local-llama.service"
+    TASK5_ROUTER_LLAMA_LAUNCHER="$TEST_HOME/.local/bin/fluxibri-local-llama"
+    TASK5_ROUTER_MANAGER_LOAD_STATE="$CASE_ROOT/task5-router-manager-load-state"
+    TASK5_ROUTER_MANAGER_FRAGMENT_PATH="$CASE_ROOT/task5-router-manager-fragment-path"
+    TASK5_ROUTER_MANAGER_DROPIN_PATHS="$CASE_ROOT/task5-router-manager-dropin-paths"
+    TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES="$CASE_ROOT/task5-router-manager-property-overrides"
 
+    /usr/bin/rm -rf "$TASK4_CACHE_ROOT" "$TASK4_STATE_ROOT"
     /usr/bin/mkdir -p \
         "$TASK4_DATA_ROOT/pi/0.84.2/bin" \
         "$TASK4_DATA_ROOT/llama.cpp/deae5ee133a3c4c56fbd46c17c8c2103af3bd643/bin" \
@@ -41,11 +49,16 @@ setup_task4_router_fixture() {
         "$TASK4_AGENT_DIR" \
         "$(/usr/bin/dirname "$TASK4_PI_LOCAL_LAUNCHER")"
     /usr/bin/cp "$REPO_ROOT/integrations/pi/models.json" "$TASK4_AGENT_DIR/models.json"
+    /usr/bin/chmod 0644 "$TASK4_AGENT_DIR/models.json"
     /usr/bin/cp "$REPO_ROOT/integrations/pi/bin/pi-local" "$TASK4_PI_LOCAL_LAUNCHER"
     /usr/bin/chmod 0755 "$TASK4_PI_LOCAL_LAUNCHER"
     printf 'inactive\n' > "$TASK4_SERVICE_STATE"
     printf '0\n' > "$TASK4_REQUEST_COUNT"
     printf 'success\n' > "$TASK4_SCENARIO"
+    printf 'loaded\n' > "$TASK5_ROUTER_MANAGER_LOAD_STATE"
+    printf '%s\n' "$TASK5_ROUTER_USER_UNIT" > "$TASK5_ROUTER_MANAGER_FRAGMENT_PATH"
+    : > "$TASK5_ROUTER_MANAGER_DROPIN_PATHS"
+    : > "$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES"
     : > "$TASK4_ROUTER_LOG"
     : > "$TASK4_PI_LOG"
     : > "$TASK4_LLAMA_LOG"
@@ -110,18 +123,66 @@ set -euo pipefail
 
 action=
 unit=
+property=
 scenario=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
 for argument in "$@"; do
     case "$argument" in
-        start|is-active) [[ -n $action ]] || action=$argument ;;
+        show|start|is-active) [[ -n $action ]] || action=$argument ;;
+        --property=*) property=${argument#--property=} ;;
         fluxibri-local-llama|fluxibri-local-llama.service) unit=$argument ;;
     esac
 done
 [[ $unit == fluxibri-local-llama || $unit == fluxibri-local-llama.service ]] || exit 91
 case "$action" in
+    show)
+        case "$property" in
+            LoadState) /usr/bin/cat "${FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_LOAD_STATE:?}" ;;
+            FragmentPath) /usr/bin/cat "${FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_FRAGMENT_PATH:?}" ;;
+            DropInPaths) /usr/bin/cat "${FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_DROPIN_PATHS:?}" ;;
+            *) exit 93 ;;
+        esac
+        ;;
     start)
         case "$scenario" in
             cold-start|service-stalled) printf 'starting\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}" ;;
+            runtime-race-ab-switch)
+                /usr/bin/sed -i 's/^FLUXIBRI_LOCAL_THREADS="10"$/FLUXIBRI_LOCAL_THREADS="7"/' \
+                    "${FLUXIBRI_TEST_TASK5_ROUTER_RUNTIME_ENV:?}"
+                new_target_sha=$(/usr/bin/sha256sum "${FLUXIBRI_TEST_TASK5_ROUTER_RUNTIME_ENV:?}" | /usr/bin/awk '{print $1}')
+                ledger="${FLUXIBRI_TEST_TASK5_ROUTER_STATE_ROOT:?}/managed-files/$(printf '%s' "${FLUXIBRI_TEST_TASK5_ROUTER_RUNTIME_ENV:?}" | /usr/bin/sha256sum | /usr/bin/awk '{print $1}').json"
+                /usr/bin/jq --arg sha "$new_target_sha" '.contentSha256 = $sha' "$ledger" > "${ledger}.tmp" && /usr/bin/mv "${ledger}.tmp" "$ledger"
+                /usr/bin/chmod 0600 "$ledger"
+                printf 'active\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}"
+                ;;
+            missing-process-receipt)
+                /usr/bin/rm -f "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json"
+                printf 'active\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}"
+                ;;
+            stale-process-receipt-pid)
+                /usr/bin/jq '.pid = 9999' "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json" > "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json.tmp"
+                /usr/bin/mv "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json.tmp" "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json"
+                /usr/bin/chmod 0600 "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json"
+                printf 'active\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}"
+                ;;
+            stale-process-receipt-sha)
+                /usr/bin/jq '.runtimeSha256 = "0000000000000000000000000000000000000000000000000000000000000000"' "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json" > "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json.tmp"
+                /usr/bin/mv "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json.tmp" "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json"
+                /usr/bin/chmod 0600 "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json"
+                printf 'active\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}"
+                ;;
+            corrupted-process-receipt)
+                printf 'not-json\n' > "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json"
+                /usr/bin/chmod 0600 "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json"
+                printf 'active\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}"
+                ;;
+            insecure-process-receipt-mode)
+                /usr/bin/chmod 0644 "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}/llama.cpp/process-receipt.json"
+                printf 'active\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}"
+                ;;
+            post-start-manager-drift)
+                printf 'ProtectSystem\t{"type":"s","data":"full"}\n' > "${FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES:?}"
+                printf 'active\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}"
+                ;;
             *) printf 'active\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}" ;;
         esac
         ;;
@@ -146,6 +207,201 @@ case "$action" in
     *) exit 92 ;;
 esac
 SYSTEMCTL
+
+    cat > "$FAKE_BIN/busctl" <<'BUSCTL'
+#!/usr/bin/env bash
+set -euo pipefail
+{
+    printf 'busctl'
+    for argument in "$@"; do printf '\t%s' "$argument"; done
+    printf '\n'
+} >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
+
+action=
+interface=
+property=
+for argument in "$@"; do
+    case "$argument" in
+        call|get-property) action=$argument ;;
+        org.freedesktop.systemd1.Manager|org.freedesktop.systemd1.Service) interface=$argument ;;
+    esac
+done
+property=${!#}
+
+property_override() {
+    local requested=$1
+
+    /usr/bin/awk -F '\t' -v requested="$requested" '
+        $1 == requested {
+            print substr($0, length($1) + 2)
+            found = 1
+            exit 0
+        }
+        END { if (!found) exit 1 }
+    ' "${FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES:?}"
+}
+
+mount_syscalls_json() {
+    /usr/bin/jq -nc '
+        [
+            "chroot", "fsconfig", "fsmount", "fsopen", "fspick", "mount",
+            "mount_setattr", "move_mount", "open_tree_attr", "pivot_root",
+            "umount", "umount2"
+        ]
+    '
+}
+
+service_property() {
+    local requested=$1
+    local expected_launcher="${HOME:?}/.local/bin/fluxibri-local-llama"
+
+    if [[ -s ${FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES:?} ]] && \
+       property_override "$requested"; then
+        return 0
+    fi
+    case "$requested" in
+        ExecStart)
+            /usr/bin/jq -nc --arg launcher "$expected_launcher" '
+                {
+                    type: "a(sasbttttuii)",
+                    data: [[
+                        "/usr/bin/env",
+                        [
+                            "/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "LC_ALL=C",
+                            "FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT}",
+                            "FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT}",
+                            "FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT}",
+                            "FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST}",
+                            "FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT}",
+                            "FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE}",
+                            "FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS}",
+                            "FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL}",
+                            "FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE}",
+                            "FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS}",
+                            "FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN}",
+                            "FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE}",
+                            "FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE}",
+                            "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
+                            "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
+                            "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
+                            "--", $launcher
+                        ],
+                        false, 0, 0, 0, 0, 0, 0, 0
+                    ]]
+                }
+            '
+            ;;
+        EnvironmentFiles)
+            /usr/bin/jq -nc --arg path "${XDG_CONFIG_HOME:?}/fluxibri/pi-agent-runtime.env" \
+                '{type:"a(sb)",data:[[$path,false]]}'
+            ;;
+        ReadOnlyPaths)
+            /usr/bin/jq -nc \
+                --arg runtime_env "${XDG_CONFIG_HOME:?}/fluxibri/pi-agent-runtime.env" \
+                --arg data_root "${FLUXIBRI_TEST_TASK5_ROUTER_DATA_ROOT:?}" \
+                --arg state_root "${FLUXIBRI_TEST_TASK5_ROUTER_STATE_ROOT:?}" \
+                '{type:"as",data:[$runtime_env,$data_root,$state_root]}'
+            ;;
+        ReadWritePaths)
+            /usr/bin/jq -nc --arg cache_root "${FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT:?}" \
+                '{type:"as",data:[$cache_root]}'
+            ;;
+        Type) printf '%s\n' '{"type":"s","data":"simple"}' ;;
+        Restart) printf '%s\n' '{"type":"s","data":"on-failure"}' ;;
+        RestartUSec) printf '%s\n' '{"type":"t","data":2000000}' ;;
+        KillSignal) printf '%s\n' '{"type":"i","data":2}' ;;
+        TimeoutStopUSec) printf '%s\n' '{"type":"t","data":90000000}' ;;
+        TasksMax) printf '%s\n' '{"type":"t","data":128}' ;;
+        TasksAccounting|NoNewPrivileges|PrivateTmp|RestrictSUIDSGID)
+            printf '%s\n' '{"type":"b","data":true}'
+            ;;
+        ProtectSystem) printf '%s\n' '{"type":"s","data":"strict"}' ;;
+        ProtectHome) printf '%s\n' '{"type":"s","data":"read-only"}' ;;
+        CapabilityBoundingSet) printf '%s\n' '{"type":"t","data":0}' ;;
+        SystemCallFilter)
+            /usr/bin/jq -nc --argjson syscalls "$(mount_syscalls_json)" \
+                '{type:"(bas)",data:[false,$syscalls]}'
+            ;;
+        UMask) printf '%s\n' '{"type":"u","data":63}' ;;
+        StandardOutput|StandardError) printf '%s\n' '{"type":"s","data":"journal"}' ;;
+        UnsetEnvironment)
+            printf '%s\n' '{"type":"as","data":["LD_PRELOAD","LD_LIBRARY_PATH","LD_AUDIT","GLIBC_TUNABLES"]}'
+            ;;
+        PrivateDevices) printf '%s\n' '{"type":"b","data":false}' ;;
+        MainPID)
+            scenario=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
+            if [[ $scenario == inactive-main-pid ]]; then
+                printf '%s\n' '{"type":"u","data":0}'
+            else
+                printf '%s\n' '{"type":"u","data":4242}'
+            fi
+            ;;
+        *) exit 96 ;;
+    esac
+}
+
+scenario=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
+case "$action:$interface" in
+    call:org.freedesktop.systemd1.Manager)
+        if [[ $scenario == foreign-load-unit-object ]]; then
+            printf '%s\n' '{"type":"o","data":["/org/freedesktop/systemd1/unit/foreign_2eservice"]}'
+        else
+            printf '%s\n' '{"type":"o","data":["/org/freedesktop/systemd1/unit/fluxibri_2dlocal_2dllama_2eservice"]}'
+        fi
+        ;;
+    get-property:org.freedesktop.systemd1.Manager)
+        [[ $property == UnitPath ]] || exit 96
+        case "$scenario" in
+            unit-path-string-type)
+                printf '{"type":"s","data":"%s"}\n' "${XDG_CONFIG_HOME:?}/systemd/user"
+                ;;
+            unit-path-nested-object)
+                printf '{"type":"as","data":["/other"],"nested":{"type":"s","data":"%s"}}\n' \
+                    "${XDG_CONFIG_HOME:?}/systemd/user"
+                ;;
+            *)
+                /usr/bin/jq -nc --arg path "${XDG_CONFIG_HOME:?}/systemd/user" \
+                    '{type:"as",data:[$path]}'
+                ;;
+        esac
+        ;;
+    get-property:org.freedesktop.systemd1.Service)
+        service_property "$property"
+        ;;
+    *) exit 97 ;;
+esac
+BUSCTL
+
+    cat > "$FAKE_BIN/systemd-analyze" <<'SYSTEMD_ANALYZE'
+#!/usr/bin/env bash
+set -euo pipefail
+{
+    printf 'systemd-analyze'
+    for argument in "$@"; do printf '\t%s' "$argument"; done
+    printf '\n'
+} >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
+
+case " $* " in
+    *' syscall-filter @mount '*)
+        printf '%s\n' \
+            '@mount' \
+            '    # Mounting and unmounting of file systems' \
+            '    chroot' \
+            '    fsconfig' \
+            '    fsmount' \
+            '    fsopen' \
+            '    fspick' \
+            '    mount' \
+            '    mount_setattr' \
+            '    move_mount' \
+            '    open_tree_attr' \
+            '    pivot_root' \
+            '    umount' \
+            '    umount2'
+        ;;
+    *) exit 97 ;;
+esac
+SYSTEMD_ANALYZE
 
     cat > "$FAKE_BIN/ss" <<'SS'
 #!/usr/bin/env bash
@@ -390,7 +646,7 @@ case "$request" in
         ;;
     16)
         case "$scenario" in
-            success|cold-start|socket-delayed|health-delayed|status-failed|exit-code|unexpected|stalled|service-inactive)
+            success|runtime-race-ab-switch|missing-process-receipt|stale-process-receipt-pid|stale-process-receipt-sha|corrupted-process-receipt|insecure-process-receipt-mode|cold-start|socket-delayed|health-delayed|status-failed|exit-code|unexpected|stalled|service-inactive)
                 expect GET "$base/props"
                 printf '{"role":"router","max_instances":1,"models_autoload":false}\n'
                 ;;
@@ -408,7 +664,7 @@ case "$request" in
         ;;
     17)
         case "$scenario" in
-            success|cold-start|socket-delayed|health-delayed|status-failed|exit-code|unexpected|stalled|service-inactive)
+            success|runtime-race-ab-switch|missing-process-receipt|stale-process-receipt-pid|stale-process-receipt-sha|corrupted-process-receipt|insecure-process-receipt-mode|cold-start|socket-delayed|health-delayed|status-failed|exit-code|unexpected|stalled|service-inactive)
                 expect POST "$base/models/load" '{"model":"Qwen3.8-27B-UD-Q4_K_M"}'
                 if [[ $scenario == service-inactive ]]; then
                     printf 'inactive\n' > "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}"
@@ -426,7 +682,7 @@ case "$request" in
     18)
         expect GET "$base/models"
         case "$scenario" in
-            success|cold-start|socket-delayed|health-delayed)
+            success|runtime-race-ab-switch|missing-process-receipt|stale-process-receipt-pid|stale-process-receipt-sha|corrupted-process-receipt|insecure-process-receipt-mode|cold-start|socket-delayed|health-delayed)
                 emit_final_models loading
                 ;;
             status-failed)
@@ -445,7 +701,7 @@ case "$request" in
         esac
         ;;
     19)
-        if [[ $scenario == success || $scenario == cold-start || $scenario == socket-delayed || $scenario == health-delayed ]]; then
+        if [[ $scenario == success || $scenario == runtime-race-ab-switch || $scenario == missing-process-receipt || $scenario == stale-process-receipt-pid || $scenario == stale-process-receipt-sha || $scenario == corrupted-process-receipt || $scenario == insecure-process-receipt-mode || $scenario == cold-start || $scenario == socket-delayed || $scenario == health-delayed ]]; then
             expect GET "$base/models"
             emit_final_models loaded
         elif [[ $scenario == stalled ]]; then
@@ -470,13 +726,28 @@ case "$request" in
         ;;
 esac
 CURL
-    /usr/bin/chmod 0755 "$FAKE_BIN/systemctl" "$FAKE_BIN/ss" \
+    /usr/bin/chmod 0755 "$FAKE_BIN/systemctl" "$FAKE_BIN/busctl" "$FAKE_BIN/systemd-analyze" "$FAKE_BIN/ss" \
         "$FAKE_BIN/sleep" "$FAKE_BIN/curl"
+
+    seed_task5_router_runtime_contract
 }
 
 capture_task4_pi_local() {
     local scenario=$1
     shift
+
+    case "$TASK4_HOST" in
+        127.0.0.1) ;;
+        0.0.0.0)
+            # pi-local ignores inherited runtime values; exercise its host
+            # guard by changing the installed private runtime contract.
+            /usr/bin/sed -i \
+                's/^FLUXIBRI_LOCAL_LLAMA_HOST="127\.0\.0\.1"$/FLUXIBRI_LOCAL_LLAMA_HOST="0.0.0.0"/' \
+                "$TEST_CONFIG_HOME/fluxibri/pi-agent-runtime.env"
+            /usr/bin/chmod 0600 "$TEST_CONFIG_HOME/fluxibri/pi-agent-runtime.env"
+            ;;
+        *) fail "unsupported Task 4 runtime host fixture value: $TASK4_HOST" ;;
+    esac
 
     printf '%s\n' "$scenario" > "$TASK4_SCENARIO"
     : > "$TASK4_STDOUT"
@@ -484,7 +755,7 @@ capture_task4_pi_local() {
     set +e
     /usr/bin/env -i \
         HOME="${TASK4_HOME_OVERRIDE:-$TEST_HOME}" \
-        XDG_CONFIG_HOME="$CASE_ROOT/irrelevant-config" \
+        XDG_CONFIG_HOME="$TEST_CONFIG_HOME" \
         XDG_DATA_HOME="$CASE_ROOT/irrelevant-data" \
         XDG_CACHE_HOME="$CASE_ROOT/irrelevant-cache" \
         XDG_STATE_HOME="$CASE_ROOT/irrelevant-state" \
@@ -522,6 +793,271 @@ capture_task4_pi_local() {
         FLUXIBRI_TEST_TASK4_HEALTH_LOG="$TASK4_HEALTH_LOG" \
         FLUXIBRI_TEST_TASK4_REQUEST_COUNT="$TASK4_REQUEST_COUNT" \
         FLUXIBRI_TEST_TASK4_SCENARIO="$TASK4_SCENARIO" \
+        FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_LOAD_STATE="$TASK5_ROUTER_MANAGER_LOAD_STATE" \
+        FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_FRAGMENT_PATH="$TASK5_ROUTER_MANAGER_FRAGMENT_PATH" \
+        FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_DROPIN_PATHS="$TASK5_ROUTER_MANAGER_DROPIN_PATHS" \
+        FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES="$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES" \
+        FLUXIBRI_TEST_TASK5_ROUTER_DATA_ROOT="$TASK4_DATA_ROOT" \
+        FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT="$TASK4_CACHE_ROOT" \
+        FLUXIBRI_TEST_TASK5_ROUTER_STATE_ROOT="$TASK4_STATE_ROOT" \
+        FLUXIBRI_TEST_TASK5_ROUTER_RUNTIME_ENV="$TASK5_ROUTER_RUNTIME_ENV" \
+        FLUXIBRI_TEST_TASK4_ROUTER_LOG="$TASK4_ROUTER_LOG" \
+        FLUXIBRI_TEST_TASK4_REQUIRE_NO_PROXY="$TASK4_REQUIRE_NO_PROXY" \
+        FLUXIBRI_TEST_TASK4_MODEL_PATH="$TASK4_DATA_ROOT/models/llama.cpp/Qwen3.8-27B-UD-Q4_K_M.gguf" \
+        FLUXIBRI_TEST_TASK4_PI_LOG="$TASK4_PI_LOG" \
+        "$TASK4_PI_LOCAL_LAUNCHER" "$@" \
+        > "$TASK4_STDOUT" 2> "$TASK4_STDERR"
+    TASK4_STATUS=$?
+    set -e
+    TASK4_OUTPUT=$(<"$TASK4_STDOUT")
+    TASK4_ERROR=$(<"$TASK4_STDERR")
+    TASK4_COMBINED="$TASK4_OUTPUT"
+    [[ -z $TASK4_ERROR ]] || TASK4_COMBINED+=$'\n'"$TASK4_ERROR"
+}
+
+write_task5_router_owner_ledger() {
+    local target=$1
+    local source=$2
+    local mode=$3
+    local target_sha
+    local ledger
+
+    target_sha=$(/usr/bin/sha256sum "$target")
+    target_sha=${target_sha%% *}
+    ledger="$TASK4_STATE_ROOT/managed-files/$(printf '%s' "$target" | /usr/bin/sha256sum | /usr/bin/awk '{print $1}').json"
+    /usr/bin/mkdir -p "$(/usr/bin/dirname "$ledger")"
+    /usr/bin/jq -nc \
+        --arg target "$target" \
+        --arg source "$source" \
+        --arg target_sha "$target_sha" \
+        --arg mode "$mode" \
+        '{schemaVersion:2,managedBy:"fluxibri-local-pi",target:$target,source:$source,contentSha256:$target_sha,mode:$mode,origin:{state:"installer-created",backup:null,contentSha256:null,mode:null}}' \
+        > "$ledger"
+    /usr/bin/chmod 0600 "$ledger"
+    printf '%s' "$ledger"
+}
+
+seed_task4_process_receipt() {
+    local cache_root=${1:-$TASK4_CACHE_ROOT}
+    local pid=${2:-4242}
+    local model_file=${3:-Qwen3.8-27B-UD-Q4_K_M.gguf}
+    local llama_commit=${4:-deae5ee133a3c4c56fbd46c17c8c2103af3bd643}
+    local receipt_dir="${cache_root}/llama.cpp"
+    local receipt_file="${receipt_dir}/process-receipt.json"
+    local runtime_sig
+
+    /usr/bin/mkdir -p "$receipt_dir"
+    /usr/bin/chmod 0700 "$receipt_dir"
+
+    runtime_sig=$(
+        for key in \
+            FLUXIBRI_LOCAL_DATA_ROOT \
+            FLUXIBRI_LOCAL_CACHE_ROOT \
+            FLUXIBRI_LOCAL_STATE_ROOT \
+            FLUXIBRI_LOCAL_LLAMA_HOST \
+            FLUXIBRI_LOCAL_LLAMA_PORT \
+            FLUXIBRI_LOCAL_CONTEXT_SIZE \
+            FLUXIBRI_LOCAL_THREADS \
+            FLUXIBRI_LOCAL_PARALLEL \
+            FLUXIBRI_LOCAL_DEVICE \
+            FLUXIBRI_LOCAL_GPU_LAYERS \
+            FLUXIBRI_LOCAL_FLASH_ATTN \
+            FLUXIBRI_LOCAL_K_CACHE \
+            FLUXIBRI_LOCAL_V_CACHE \
+            FLUXIBRI_LOCAL_BATCH_SIZE \
+            FLUXIBRI_LOCAL_UBATCH_SIZE \
+            FLUXIBRI_LOCAL_MODEL_FILE; do
+            case "$key" in
+                FLUXIBRI_LOCAL_DATA_ROOT) printf '%s=%s\n' "$key" "$TASK4_DATA_ROOT" ;;
+                FLUXIBRI_LOCAL_CACHE_ROOT) printf '%s=%s\n' "$key" "$TASK4_CACHE_ROOT" ;;
+                FLUXIBRI_LOCAL_STATE_ROOT) printf '%s=%s\n' "$key" "$TASK4_STATE_ROOT" ;;
+                FLUXIBRI_LOCAL_LLAMA_HOST) printf '%s=%s\n' "$key" "127.0.0.1" ;;
+                FLUXIBRI_LOCAL_LLAMA_PORT) printf '%s=%s\n' "$key" "8080" ;;
+                FLUXIBRI_LOCAL_CONTEXT_SIZE) printf '%s=%s\n' "$key" "16384" ;;
+                FLUXIBRI_LOCAL_THREADS) printf '%s=%s\n' "$key" "10" ;;
+                FLUXIBRI_LOCAL_PARALLEL) printf '%s=%s\n' "$key" "1" ;;
+                FLUXIBRI_LOCAL_DEVICE) printf '%s=%s\n' "$key" "none" ;;
+                FLUXIBRI_LOCAL_GPU_LAYERS) printf '%s=%s\n' "$key" "0" ;;
+                FLUXIBRI_LOCAL_FLASH_ATTN) printf '%s=%s\n' "$key" "off" ;;
+                FLUXIBRI_LOCAL_K_CACHE) printf '%s=%s\n' "$key" "f16" ;;
+                FLUXIBRI_LOCAL_V_CACHE) printf '%s=%s\n' "$key" "f16" ;;
+                FLUXIBRI_LOCAL_BATCH_SIZE) printf '%s=%s\n' "$key" "2048" ;;
+                FLUXIBRI_LOCAL_UBATCH_SIZE) printf '%s=%s\n' "$key" "512" ;;
+                FLUXIBRI_LOCAL_MODEL_FILE) printf '%s=%s\n' "$key" "$model_file" ;;
+            esac
+        done | /usr/bin/sha256sum | /usr/bin/awk '{print $1}'
+    )
+
+    /usr/bin/jq -nc \
+        --arg schema_version 1 \
+        --arg managed_by "fluxibri-local-llama" \
+        --arg pid "$pid" \
+        --arg model_file "$model_file" \
+        --arg llama_commit "$llama_commit" \
+        --arg runtime_sig "$runtime_sig" \
+        '{
+            schemaVersion: ($schema_version | tonumber),
+            managedBy: $managed_by,
+            pid: ($pid | tonumber),
+            modelFile: $model_file,
+            llamaCommit: $llama_commit,
+            runtimeSha256: $runtime_sig
+        }' > "$receipt_file"
+    /usr/bin/chmod 0600 "$receipt_file"
+}
+
+seed_task5_router_runtime_contract() {
+    local runtime_env="$TASK5_ROUTER_RUNTIME_ENV"
+    local safe_catalog="$TASK4_DATA_ROOT/safe-agent/models.json"
+    local user_unit="$TASK5_ROUTER_USER_UNIT"
+    local llama_launcher="$TASK5_ROUTER_LLAMA_LAUNCHER"
+    local local_ledger
+    local safe_ledger
+    local source_sha
+    local local_ledger_sha
+    local safe_ledger_sha
+    local pair_id
+    local pair_directory
+
+    /usr/bin/mkdir -p \
+        "$TEST_CONFIG_HOME/fluxibri" \
+        "$TASK4_DATA_ROOT/safe-agent" \
+        "$(/usr/bin/dirname "$user_unit")" \
+        "$(/usr/bin/dirname "$llama_launcher")"
+    printf '%s\n' \
+        'FLUXIBRI_LOCAL_BATCH_SIZE="2048"' \
+        "FLUXIBRI_LOCAL_CACHE_ROOT=\"$TASK4_CACHE_ROOT\"" \
+        'FLUXIBRI_LOCAL_CONTEXT_SIZE="16384"' \
+        "FLUXIBRI_LOCAL_DATA_ROOT=\"$TASK4_DATA_ROOT\"" \
+        'FLUXIBRI_LOCAL_DEVICE="none"' \
+        'FLUXIBRI_LOCAL_FLASH_ATTN="off"' \
+        'FLUXIBRI_LOCAL_GPU_LAYERS="0"' \
+        'FLUXIBRI_LOCAL_K_CACHE="f16"' \
+        'FLUXIBRI_LOCAL_LLAMA_HOST="127.0.0.1"' \
+        'FLUXIBRI_LOCAL_LLAMA_PORT="8080"' \
+        'FLUXIBRI_LOCAL_MODEL_FILE="Qwen3.8-27B-UD-Q4_K_M.gguf"' \
+        'FLUXIBRI_LOCAL_PARALLEL="1"' \
+        "FLUXIBRI_LOCAL_STATE_ROOT=\"$TASK4_STATE_ROOT\"" \
+        'FLUXIBRI_LOCAL_THREADS="10"' \
+        'FLUXIBRI_LOCAL_UBATCH_SIZE="512"' \
+        'FLUXIBRI_LOCAL_V_CACHE="f16"' > "$runtime_env"
+    /usr/bin/chmod 0600 "$runtime_env"
+    /usr/bin/cp "$REPO_ROOT/integrations/pi/models.json" "$safe_catalog"
+    /usr/bin/chmod 0644 "$safe_catalog"
+    /usr/bin/sed \
+        -e "s|@RUNTIME_ENV_FILE@|${runtime_env}|g" \
+        -e "s|@LLAMA_LAUNCHER@|${llama_launcher}|g" \
+        -e "s|@DATA_ROOT@|${TASK4_DATA_ROOT}|g" \
+        -e "s|@STATE_ROOT@|${TASK4_STATE_ROOT}|g" \
+        -e "s|@CACHE_ROOT@|${TASK4_CACHE_ROOT}|g" \
+        "$REPO_ROOT/infra/systemd/fluxibri-local-llama.service.in" > "$user_unit"
+    /usr/bin/chmod 0644 "$user_unit"
+    /usr/bin/cp "$REPO_ROOT/integrations/pi/bin/fluxibri-local-llama" "$llama_launcher"
+    /usr/bin/chmod 0755 "$llama_launcher"
+
+    source_sha=$(/usr/bin/sha256sum "$TASK4_AGENT_DIR/models.json")
+    source_sha=${source_sha%% *}
+    local_ledger=$(write_task5_router_owner_ledger \
+        "$TASK4_AGENT_DIR/models.json" 'integrations/pi/models.json' 0644)
+    safe_ledger=$(write_task5_router_owner_ledger \
+        "$safe_catalog" 'integrations/pi/models.json' 0644)
+    write_task5_router_owner_ledger \
+        "$runtime_env" 'generated:pi-agent-runtime.env' 0600 >/dev/null
+    write_task5_router_owner_ledger \
+        "$user_unit" 'infra/systemd/fluxibri-local-llama.service.in' 0644 >/dev/null
+    write_task5_router_owner_ledger \
+        "$llama_launcher" 'integrations/pi/bin/fluxibri-local-llama' 0755 >/dev/null
+    local_ledger_sha=$(/usr/bin/sha256sum "$local_ledger")
+    local_ledger_sha=${local_ledger_sha%% *}
+    safe_ledger_sha=$(/usr/bin/sha256sum "$safe_ledger")
+    safe_ledger_sha=${safe_ledger_sha%% *}
+    pair_id=$(printf '%s\0' \
+        'fluxibri-local-pi/catalog-pair/v1' "$TASK4_AGENT_DIR/models.json" "$safe_catalog" |
+        /usr/bin/sha256sum | /usr/bin/awk '{print $1}')
+    pair_directory="$TASK4_STATE_ROOT/catalog-pairs/$pair_id"
+    /usr/bin/mkdir -p "$pair_directory"
+    /usr/bin/chmod 0700 "$TASK4_STATE_ROOT/catalog-pairs" "$pair_directory"
+    /usr/bin/jq -nc \
+        --arg pair_id "$pair_id" \
+        --arg source_sha "$source_sha" \
+        --arg local_target "$TASK4_AGENT_DIR/models.json" \
+        --arg safe_target "$safe_catalog" \
+        --arg local_ledger "$local_ledger" \
+        --arg safe_ledger "$safe_ledger" \
+        --arg local_ledger_sha "$local_ledger_sha" \
+        --arg safe_ledger_sha "$safe_ledger_sha" '
+        {
+            schemaVersion:1,
+            managedBy:"fluxibri-local-pi",
+            purpose:"committed-local-safe-model-catalog-pair",
+            state:"committed",
+            pairId:$pair_id,
+            source:{id:"integrations/pi/models.json",contentSha256:$source_sha},
+            members:[
+                {target:$local_target,contentSha256:$source_sha,mode:"0644",ledger:$local_ledger,ledgerContentSha256:$local_ledger_sha,ledgerMode:"0600"},
+                {target:$safe_target,contentSha256:$source_sha,mode:"0644",ledger:$safe_ledger,ledgerContentSha256:$safe_ledger_sha,ledgerMode:"0600"}
+            ]
+        }' > "$pair_directory/committed.json"
+    /usr/bin/chmod 0600 "$pair_directory/committed.json"
+    TASK5_ROUTER_PAIR_DIRECTORY="$pair_directory"
+    seed_task4_process_receipt
+}
+
+capture_task5_pi_local() {
+    local scenario=$1
+    shift
+
+    printf '%s\n' "$scenario" > "$TASK4_SCENARIO"
+    : > "$TASK4_STDOUT"
+    : > "$TASK4_STDERR"
+    set +e
+    /usr/bin/env -i \
+        HOME="$TEST_HOME" \
+        XDG_CONFIG_HOME="$TEST_CONFIG_HOME" \
+        XDG_DATA_HOME="$CASE_ROOT/hostile-data" \
+        XDG_CACHE_HOME="$CASE_ROOT/hostile-cache" \
+        XDG_STATE_HOME="$CASE_ROOT/hostile-state" \
+        PATH="$FAKE_BIN:/usr/bin:/bin" \
+        FLUXIBRI_LOCAL_DATA_ROOT="$CASE_ROOT/hostile-data-root" \
+        FLUXIBRI_LOCAL_CACHE_ROOT="$CASE_ROOT/hostile-cache-root" \
+        FLUXIBRI_LOCAL_STATE_ROOT="$CASE_ROOT/hostile-state-root" \
+        FLUXIBRI_LOCAL_LLAMA_HOST=0.0.0.0 \
+        FLUXIBRI_LOCAL_LLAMA_PORT=9999 \
+        FLUXIBRI_LOCAL_CONTEXT_SIZE=1 \
+        FLUXIBRI_LOCAL_CONTEXT_RESERVE=1 \
+        FLUXIBRI_LOCAL_THREADS=1 \
+        FLUXIBRI_LOCAL_PARALLEL=9 \
+        FLUXIBRI_LOCAL_DEVICE=hostile \
+        FLUXIBRI_LOCAL_GPU_LAYERS=9 \
+        FLUXIBRI_LOCAL_FLASH_ATTN=on \
+        FLUXIBRI_LOCAL_K_CACHE=q8_0 \
+        FLUXIBRI_LOCAL_V_CACHE=q8_0 \
+        FLUXIBRI_LOCAL_BATCH_SIZE=1 \
+        FLUXIBRI_LOCAL_UBATCH_SIZE=1 \
+        FLUXIBRI_LOCAL_MODEL_FILE=hostile.gguf \
+        PI_CODING_AGENT_DIR="$TASK4_IGNORED_AGENT_DIR" \
+        FLUXIBRI_TEST_COMMAND_LOG="$COMMAND_LOG" \
+        FLUXIBRI_TEST_CORRUPT_STAGING_MODE="$CORRUPT_STAGING_MODE" \
+        FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE="$SOURCE_HASH_OVERRIDE" \
+        FLUXIBRI_TEST_SOURCE_MUTATION_TARGET="$SOURCE_MUTATION_TARGET" \
+        FLUXIBRI_TEST_RACE_INVENTORY_TARGET="$RACE_INVENTORY_TARGET" \
+        FLUXIBRI_TEST_RACE_INVENTORY_SOURCE="$RACE_INVENTORY_SOURCE" \
+        FLUXIBRI_TEST_RACE_OWNER_TARGET="$RACE_OWNER_TARGET" \
+        FLUXIBRI_TEST_RACE_OWNER_SOURCE="$RACE_OWNER_SOURCE" \
+        FLUXIBRI_TEST_TASK4_SERVICE_STATE="$TASK4_SERVICE_STATE" \
+        FLUXIBRI_TEST_TASK4_READY_LOG="$TASK4_READY_LOG" \
+        FLUXIBRI_TEST_TASK4_SOCKET_LOG="$TASK4_SOCKET_LOG" \
+        FLUXIBRI_TEST_TASK4_HEALTH_LOG="$TASK4_HEALTH_LOG" \
+        FLUXIBRI_TEST_TASK4_REQUEST_COUNT="$TASK4_REQUEST_COUNT" \
+        FLUXIBRI_TEST_TASK4_SCENARIO="$TASK4_SCENARIO" \
+        FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_LOAD_STATE="$TASK5_ROUTER_MANAGER_LOAD_STATE" \
+        FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_FRAGMENT_PATH="$TASK5_ROUTER_MANAGER_FRAGMENT_PATH" \
+        FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_DROPIN_PATHS="$TASK5_ROUTER_MANAGER_DROPIN_PATHS" \
+        FLUXIBRI_TEST_TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES="$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES" \
+        FLUXIBRI_TEST_TASK5_ROUTER_DATA_ROOT="$TASK4_DATA_ROOT" \
+        FLUXIBRI_TEST_TASK5_ROUTER_CACHE_ROOT="$TASK4_CACHE_ROOT" \
+        FLUXIBRI_TEST_TASK5_ROUTER_STATE_ROOT="$TASK4_STATE_ROOT" \
+        FLUXIBRI_TEST_TASK5_ROUTER_RUNTIME_ENV="$TASK5_ROUTER_RUNTIME_ENV" \
         FLUXIBRI_TEST_TASK4_ROUTER_LOG="$TASK4_ROUTER_LOG" \
         FLUXIBRI_TEST_TASK4_REQUIRE_NO_PROXY="$TASK4_REQUIRE_NO_PROXY" \
         FLUXIBRI_TEST_TASK4_MODEL_PATH="$TASK4_DATA_ROOT/models/llama.cpp/Qwen3.8-27B-UD-Q4_K_M.gguf" \
@@ -600,7 +1136,7 @@ case_task4_router_launcher_contract() {
         "$TASK4_AGENT_DIR/models.json" || \
         fail 'Pi did not use the explicitly staged static model catalog'
     assert_contains "$TASK4_OUTPUT" 'llama.cpp/Qwen3.8-27B-UD-Q4_K_M' 'offline model catalog'
-    /usr/bin/grep -Fqx $'systemctl\t--user\tstart\tfluxibri-local-llama' "$COMMAND_LOG" || \
+    /usr/bin/grep -Fqx $'systemctl\t--user\tstart\tfluxibri-local-llama.service' "$COMMAND_LOG" || \
         fail 'pi-local did not start the owned router service'
     /usr/bin/grep -Fqx $'GET\thttp://127.0.0.1:8080/models?reload=1\t' "$TASK4_ROUTER_LOG" || \
         fail 'pi-local did not refresh the router model list'
@@ -661,6 +1197,7 @@ case_task4_router_launcher_contract() {
     setup_task4_router_fixture
     external_cache="$CASE_ROOT/external-cache"
     /usr/bin/mkdir -p "$external_cache"
+    /usr/bin/rm -rf "$TASK4_CACHE_ROOT/llama.cpp"
     /usr/bin/ln -s "$external_cache" "$TASK4_CACHE_ROOT/llama.cpp"
     capture_task4_llama
     [[ $TASK4_STATUS -ne 0 ]] || fail 'llama launcher followed a cache-path symlink'
@@ -731,9 +1268,152 @@ case_task4_router_launcher_contract() {
     /usr/bin/rm -f "$TASK4_AGENT_DIR/models.json"
     capture_task4_pi_local success --list-models
     [[ $TASK4_STATUS -ne 0 ]] || fail 'pi-local accepted a missing operator-installed model catalog'
-    assert_contains "$TASK4_COMBINED" 'install the managed local catalog first' 'missing managed model catalog'
+    assert_contains "$TASK4_COMBINED" 'managed local model catalog is not a regular file' \
+        'missing managed model catalog'
     [[ ! -s $TASK4_PI_LOG ]] || fail 'pi-local invoked Pi without an installed model catalog'
     case_pass 'router lifecycle is loopback-only, offline, and single-model'
+}
+
+case_task5_pi_local_runtime_contract() {
+    local scenario
+    local ledger
+
+    case_start 'pi-local accepts only a committed runtime environment and catalog pair before service start'
+    setup_task4_router_fixture
+    seed_task5_router_runtime_contract
+    capture_task5_pi_local success --list-models
+    [[ $TASK4_STATUS -eq 0 ]] || {
+        printf '%s\n' "$TASK4_COMBINED" >&2
+        fail 'pi-local did not load the installed bounded runtime environment'
+    }
+    /usr/bin/grep -Fqx "PI_CODING_AGENT_DIR=$TASK4_AGENT_DIR" "$TASK4_PI_LOG" ||
+        fail 'pi-local did not bind the installed local Pi agent directory'
+    /usr/bin/grep -Fq "$CASE_ROOT/hostile-data-root" "$TASK4_PI_LOG" &&
+        fail 'pi-local accepted hostile inherited runtime roots over the installed environment'
+
+    for scenario in foreign-fragment foreign-dropin missing-unit-ledger missing-launcher-ledger; do
+        setup_task4_router_fixture
+        case "$scenario" in
+            foreign-fragment)
+                printf '%s\n' "$CASE_ROOT/foreign-local-llama.service" > "$TASK5_ROUTER_MANAGER_FRAGMENT_PATH"
+                ;;
+            foreign-dropin)
+                printf '%s\n' "$CASE_ROOT/foreign-local-llama.conf" > "$TASK5_ROUTER_MANAGER_DROPIN_PATHS"
+                ;;
+            missing-unit-ledger)
+                ledger="$TASK4_STATE_ROOT/managed-files/$(printf '%s' "$TASK5_ROUTER_USER_UNIT" | /usr/bin/sha256sum | /usr/bin/awk '{print $1}').json"
+                /usr/bin/rm -f "$ledger"
+                ;;
+            missing-launcher-ledger)
+                ledger="$TASK4_STATE_ROOT/managed-files/$(printf '%s' "$TASK5_ROUTER_LLAMA_LAUNCHER" | /usr/bin/sha256sum | /usr/bin/awk '{print $1}').json"
+                /usr/bin/rm -f "$ledger"
+                ;;
+        esac
+        : > "$TASK4_PI_LOG"
+        clear_command_log
+        capture_task5_pi_local success --list-models
+        [[ $TASK4_STATUS -ne 0 ]] ||
+            fail "pi-local accepted an unauthenticated user-service identity: $scenario"
+        /usr/bin/grep -Fq $'systemctl\t--user\tstart' "$COMMAND_LOG" &&
+            fail "pi-local started an unauthenticated user-service identity: $scenario"
+        [[ ! -s $TASK4_PI_LOG ]] ||
+            fail "pi-local invoked Pi after accepting an unauthenticated user-service identity: $scenario"
+    done
+
+    for scenario in foreign-exec extra-environment-file foreign-read-only-path \
+        foreign-read-write-path weakened-hardening weakened-syscall-filter; do
+        setup_task4_router_fixture
+        case "$scenario" in
+            foreign-exec)
+                printf '%s\t%s\n' ExecStart \
+                    '{"type":"a(sasbttttuii)","data":[["/usr/bin/env",["/usr/bin/env","-i","PATH=/usr/bin:/bin","LC_ALL=C","--","/foreign/llama-launcher"],false,0,0,0,0,0,0,0]]}' \
+                    > "$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES"
+                ;;
+            extra-environment-file)
+                printf '%s\t%s\n' EnvironmentFiles \
+                    '{"type":"a(sb)","data":[["/foreign/runtime.env",false]]}' \
+                    > "$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES"
+                ;;
+            foreign-read-only-path)
+                printf '%s\t%s\n' ReadOnlyPaths \
+                    '{"type":"as","data":["/foreign/read-only"]}' \
+                    > "$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES"
+                ;;
+            foreign-read-write-path)
+                printf '%s\t%s\n' ReadWritePaths \
+                    '{"type":"as","data":["/foreign/read-write"]}' \
+                    > "$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES"
+                ;;
+            weakened-hardening)
+                printf '%s\t%s\n' NoNewPrivileges \
+                    '{"type":"b","data":false}' \
+                    > "$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES"
+                ;;
+            weakened-syscall-filter)
+                printf '%s\t%s\n' SystemCallFilter \
+                    '{"type":"(bas)","data":[false,[]]}' \
+                    > "$TASK5_ROUTER_MANAGER_PROPERTY_OVERRIDES"
+                ;;
+        esac
+        : > "$TASK4_PI_LOG"
+        clear_command_log
+        capture_task5_pi_local success --list-models
+        [[ $TASK4_STATUS -ne 0 ]] ||
+            fail "pi-local accepted a mismatched effective user-service contract: $scenario"
+        /usr/bin/grep -Fq $'systemctl\t--user\tstart' "$COMMAND_LOG" &&
+            fail "pi-local started a mismatched effective user-service contract: $scenario"
+        [[ ! -s $TASK4_PI_LOG ]] ||
+            fail "pi-local invoked Pi after accepting a mismatched effective user-service contract: $scenario"
+    done
+
+    setup_task4_router_fixture
+    seed_task5_router_runtime_contract
+    /usr/bin/mkdir -p "$TASK5_ROUTER_PAIR_DIRECTORY/prepared"
+    /usr/bin/chmod 0700 "$TASK5_ROUTER_PAIR_DIRECTORY/prepared"
+    : > "$TASK4_PI_LOG"
+    clear_command_log
+    capture_task5_pi_local success --list-models
+    [[ $TASK4_STATUS -ne 0 ]] || fail 'pi-local accepted a prepared catalog transaction'
+    /usr/bin/grep -Fq $'systemctl\t--user\tstart' "$COMMAND_LOG" &&
+        fail 'pi-local started a service while the catalog transaction was prepared'
+    [[ ! -s $TASK4_PI_LOG ]] ||
+        fail 'pi-local invoked Pi while the catalog transaction was prepared'
+    setup_task4_router_fixture
+    seed_task5_router_runtime_contract
+    : > "$TASK4_PI_LOG"
+    clear_command_log
+    capture_task5_pi_local runtime-race-ab-switch --list-models
+    [[ $TASK4_STATUS -ne 0 ]] || fail 'pi-local accepted an A/B runtime snapshot switch during startup'
+    [[ ! -s $TASK4_PI_LOG ]] ||
+        fail 'pi-local invoked Pi after an A/B runtime snapshot switch during startup'
+
+    for scenario in unit-path-string-type unit-path-nested-object foreign-load-unit-object; do
+        setup_task4_router_fixture
+        seed_task5_router_runtime_contract
+        : > "$TASK4_PI_LOG"
+        clear_command_log
+        capture_task5_pi_local "$scenario" --list-models
+        [[ $TASK4_STATUS -ne 0 ]] ||
+            fail "pi-local accepted an unverifiable manager schema: $scenario"
+        /usr/bin/grep -Fq $'systemctl\t--user\tstart' "$COMMAND_LOG" &&
+            fail "pi-local started a service with unverifiable manager schema: $scenario"
+        [[ ! -s $TASK4_PI_LOG ]] ||
+            fail "pi-local invoked Pi with unverifiable manager schema: $scenario"
+    done
+
+    for scenario in missing-process-receipt stale-process-receipt-pid stale-process-receipt-sha corrupted-process-receipt insecure-process-receipt-mode post-start-manager-drift; do
+        setup_task4_router_fixture
+        seed_task5_router_runtime_contract
+        : > "$TASK4_PI_LOG"
+        clear_command_log
+        capture_task5_pi_local "$scenario" --list-models
+        [[ $TASK4_STATUS -ne 0 ]] ||
+            fail "pi-local accepted an invalid process receipt or manager drift: $scenario"
+        [[ ! -s $TASK4_PI_LOG ]] ||
+            fail "pi-local invoked Pi after invalid process receipt or manager drift: $scenario"
+    done
+
+    case_pass 'pi-local accepts only a committed runtime environment and catalog pair before service start'
 }
 
 capture_task4_pi_safe() {

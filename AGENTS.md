@@ -16,7 +16,7 @@ Fluxibri has exactly two runtime families and three supported profiles:
 | Local | `compose-apps` | local application/integration stack | `deploy/compose/README.md` |
 | Cluster | `cluster-k3s` | shared inference, apps, scheduling, observability | `deploy/k3s/CLUSTER_STATE.md` |
 
-Current native checkpoint: design/contracts, pins, operator foundation, legacy consolidation, the static local model catalog, and deterministic router/launcher source artifacts are implemented. The launcher artifacts are neither installed nor evidence of a runnable router. User service, host dependencies/build/model, runtime acceptance, benchmarks, extensions, and safe activation remain pending. Do not convert roadmap text into a completion claim.
+Current native checkpoint: design/contracts, pins, operator foundation, legacy consolidation, the static local model catalog, deterministic router/launcher artifacts, and the Task 5 user-service source contract are implemented. The latter includes the rendered user-unit template, a sanitized runtime environment, a transactional local/safe catalog pair, and the strict `pi-local` gate. None of that is evidence that a host has installed or accepted a runnable router. Host dependencies/build/model materialization, end-to-end runtime acceptance, benchmarks, extensions, and safe activation remain pending. Do not convert source integration or roadmap text into a completion claim.
 
 ```text
 Developer -> pi-local / pi-safe -> 127.0.0.1 llama.cpp -> workstation model
@@ -65,8 +65,8 @@ Never duplicate node counts, IPs, endpoints, workload health, current model inve
 - `pi-local` runs built-in tools on the host and is only for trusted repositories.
 - `pi-safe` accepts zero user arguments in Phase A and fails closed without the exact external private activation receipt.
 - An internal release manifest cannot authorize itself.
-- The user service, when implemented, receives only a sanitized environment and must not rederive XDG paths.
-- Install, enable, start, retirement, and rollback are separate operator decisions.
+- The rendered user-service source contract receives only a sanitized environment and must not rederive XDG paths. Its host systemd/Vulkan effectiveness still requires separate acceptance evidence.
+- Install, enable, start, retirement, and rollback are separate operator decisions. `install` neither enables nor starts; only explicit `install --enable` may enable, and it still does not start. `rollback --apply` is deliberately narrow: it removes only recorded Fluxibri-created enable links, preserves pre-existing user enablement, and does not restore all installed assets.
 - CPU correctness precedes Vulkan/Flash Attention/offload tuning. F16 V cache remains the stable Adreno rule until tested otherwise.
 - Web search is controlled egress, not proof of an air-gapped workflow.
 
@@ -103,13 +103,14 @@ make test-quick
 make test
 make precommit
 
+make local-pi-check
 bash scripts/checks/check-local-pi-assets.sh docs
 bash tests/ops/test-local-pi-assets.sh
 bash tests/ops/test-local-pi.sh
 bash scripts/ops/audit_gdpr.sh
 ```
 
-The planned `make local-pi-check` aggregate is not available until launcher/service integration. Do not document it as current.
+`make local-pi-preflight` and `make local-pi-check` are read-only. The latter is the native source-contract aggregate; its fixture tests do not install or start a real user service.
 
 For cluster-only changes also run `make -C deploy/k3s validate` and `make -C deploy/k3s diff`. For Compose changes run `docker compose ... config --quiet`. For documentation run strict MkDocs and link/path checks.
 

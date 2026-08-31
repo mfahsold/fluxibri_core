@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Developer Quickstart"
 summary: "Outcome-first onboarding for native workstation, local application, and K3s profiles"
-updated: 2026-08-30
+updated: 2026-08-31
 ---
 
 # Fluxibri Developer Quickstart
@@ -41,15 +41,16 @@ Read [AGENTS.md](AGENTS.md), [Supported Runtimes](docs/3_reference/Supported_Run
 
 ## Native workstation: current checkpoint
 
-The current repository checkpoint implements contracts, pinned assets, the local operator foundation, legacy-runtime inventory/consolidation, the static local catalog, and deterministic router/launcher source artifacts. The source artifacts are not installed and do not prove a runnable router; user service, dependency installation, llama.cpp build, model download, runtime acceptance, benchmarks, extensions, and safe activation are pending.
+The current repository checkpoint implements contracts, pinned assets, the local operator foundation, legacy-runtime inventory/consolidation, the static local catalog, deterministic router/launcher artifacts, and the Task 5 user-service source contract. The source contract contains the rendered service template, sanitized runtime environment, transactional local/safe catalog pair, and `pi-local` fail-closed gate. It does not prove that this checkout's host has installed a service, materialized a model, or accepted a runnable router. Dependency installation, llama.cpp build, model download, runtime acceptance, benchmarks, extensions, and safe activation remain pending.
 
-Run only the available read-only checks until those tasks land:
+Run the available read-only source-contract checks before considering a host mutation:
 
 ```bash
+make local-pi-preflight
+make local-pi-check
 bash scripts/checks/check-local-pi-assets.sh docs
 bash tests/ops/test-local-pi-assets.sh
 bash tests/ops/test-local-pi.sh
-bash scripts/ops/local-pi.sh preflight
 ```
 
 The target lifecycle is:
@@ -59,7 +60,22 @@ preflight -> resolve-lock -> install-deps -> build-llama -> download-model
           -> install -> start -> test
 ```
 
-That sequence describes the completed design, not the current executable milestone. The catalog and launcher source contracts exist, but pending commands must not be presented as successful setup. Once the service/runtime is accepted, `pi-local` will run trusted host tools against the loopback model; `pi-safe` will require a separately verified Gondolin receipt and zero user arguments.
+That sequence describes the design, not a claim of host acceptance. The service integration is available as an explicit source-managed operation, but dependency/build/download and runtime-test stages remain pending. `pi-local` runs trusted host tools only after its generated private runtime file and committed local/safe catalog pair validate; `pi-safe` still requires a separately verified Gondolin receipt and zero user arguments.
+
+### Native operator surface
+
+The Make targets intentionally map one-to-one to the operator verbs:
+
+| Target | Contract |
+|---|---|
+| `make local-pi-preflight` | Read-only prerequisite report. |
+| `make local-pi-check` | Read-only syntax, static-contract, and fake-host fixture aggregate; it does not install or start a real service. |
+| `make local-pi-install` | Explicitly publishes managed native assets, but neither enables nor starts the user service. |
+| `make local-pi-start` / `make local-pi-stop` | Separate explicit `systemctl --user` lifecycle actions. |
+| `make local-pi-status` | Read-only bare JSON status. Direct `status --json` remains a compatible spelling. |
+| `make local-pi-benchmark` / `make local-pi-test` | Delegate to their explicit runtime stages, which are not yet installed or accepted. |
+
+`bash scripts/ops/local-pi.sh install --enable` is the supported explicit Fluxibri enable path; it still does not start or restart the service. `rollback --apply` is not a full uninstall or restoration command: it removes only recorded, still-identical Fluxibri-created enable links and preserves user enablement that already existed before Fluxibri acted. Use the [canonical native guide](docs/3_reference/Local_Workstation_Inference.md) for prerequisites and failure boundaries.
 
 Native configuration is secret-free and versioned under `config/local/` and `integrations/pi/`. Machine data is derived from private XDG config/data/cache/state roots outside Git.
 
@@ -123,7 +139,7 @@ The script creates or refreshes Docker contexts and the `fluxibri` builder; it i
 ```text
 claude              -> configured Anthropic account
 claude-local        -> Cluster LiteLLM
-pi-local            -> native workstation llama.cpp (source launcher; installation pending)
+pi-local            -> native workstation llama.cpp (strict source launcher; host acceptance pending)
 pi-safe             -> isolated native workstation path (pending acceptance)
 ```
 
@@ -140,12 +156,10 @@ make precommit
 Use component-specific tests while iterating, then the relevant full gates. For local runtime assets and shell behavior:
 
 ```bash
-bash -n scripts/ops/local-pi.sh
-bash tests/ops/test-local-pi-assets.sh
-bash tests/ops/test-local-pi.sh
+make local-pi-check
 ```
 
-`make local-pi-check` is planned as the aggregate after launcher/service integration; it is not an available root target at this checkpoint.
+`make local-pi-check` is read-only and uses isolated/fake-host fixtures for service behavior. It is not evidence that a real user service or model is running.
 
 ## Configuration management
 

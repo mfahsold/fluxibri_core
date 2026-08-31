@@ -22,17 +22,33 @@ MANAGED_STATE_ROOT="${STATE_ROOT}/managed-files"
 MANAGED_BACKUP_ROOT="${STATE_ROOT}/managed-backups"
 MANAGED_ORIGIN_ROOT="${STATE_ROOT}/managed-origins"
 MANAGED_LOCK_ROOT="${STATE_ROOT}/managed-locks"
+CATALOG_PAIR_ROOT="${STATE_ROOT}/catalog-pairs"
+ENABLE_PROVENANCE_ROOT="${STATE_ROOT}/enable-provenance"
 
 LOCAL_AGENT_DIR="${HOME}/.pi/agent"
 LOCAL_SETTINGS="${LOCAL_AGENT_DIR}/settings.json"
 LOCAL_PROMPT="${LOCAL_AGENT_DIR}/APPEND_SYSTEM.md"
+LOCAL_MODELS="${LOCAL_AGENT_DIR}/models.json"
 SAFE_AGENT_DIR="${DATA_ROOT}/safe-agent"
 SAFE_SETTINGS="${SAFE_AGENT_DIR}/settings.json"
+SAFE_MODELS="${SAFE_AGENT_DIR}/models.json"
+RUNTIME_ENV_FILE="${CONFIG_HOME}/fluxibri/pi-agent-runtime.env"
+USER_BIN="${HOME}/.local/bin"
+LLAMA_LAUNCHER="${USER_BIN}/fluxibri-local-llama"
+PI_LOCAL_LAUNCHER="${USER_BIN}/pi-local"
+PI_SAFE_LAUNCHER="${USER_BIN}/pi-safe"
+USER_UNIT="${CONFIG_HOME}/systemd/user/fluxibri-local-llama.service"
+USER_UNIT_NAME='fluxibri-local-llama.service'
 
 CONFIG_EXAMPLE="${REPO_ROOT}/config/local/pi-agent.env.example"
 LOCAL_SETTINGS_SOURCE="${REPO_ROOT}/integrations/pi/settings/local.json"
 LOCAL_PROMPT_SOURCE="${REPO_ROOT}/integrations/pi/APPEND_SYSTEM.md"
 SAFE_SETTINGS_SOURCE="${REPO_ROOT}/integrations/pi/settings/safe.json"
+MODELS_SOURCE="${REPO_ROOT}/integrations/pi/models.json"
+LLAMA_LAUNCHER_SOURCE="${REPO_ROOT}/integrations/pi/bin/fluxibri-local-llama"
+PI_LOCAL_LAUNCHER_SOURCE="${REPO_ROOT}/integrations/pi/bin/pi-local"
+PI_SAFE_LAUNCHER_SOURCE="${REPO_ROOT}/integrations/pi/bin/pi-safe"
+USER_UNIT_TEMPLATE="${REPO_ROOT}/infra/systemd/fluxibri-local-llama.service.in"
 RUNTIME_LOCK="${REPO_ROOT}/integrations/pi/runtime.lock.json"
 PROFILE_CATALOG="${REPO_ROOT}/config/local/pi-agent-profiles.json"
 
@@ -78,6 +94,25 @@ declare -ar CONFIG_KEYS=(
     FLUXIBRI_LOCAL_MAX_SWAP_GROWTH_MIB
 )
 
+declare -ar RUNTIME_ENV_KEYS=(
+    FLUXIBRI_LOCAL_BATCH_SIZE
+    FLUXIBRI_LOCAL_CACHE_ROOT
+    FLUXIBRI_LOCAL_CONTEXT_SIZE
+    FLUXIBRI_LOCAL_DATA_ROOT
+    FLUXIBRI_LOCAL_DEVICE
+    FLUXIBRI_LOCAL_FLASH_ATTN
+    FLUXIBRI_LOCAL_GPU_LAYERS
+    FLUXIBRI_LOCAL_K_CACHE
+    FLUXIBRI_LOCAL_LLAMA_HOST
+    FLUXIBRI_LOCAL_LLAMA_PORT
+    FLUXIBRI_LOCAL_MODEL_FILE
+    FLUXIBRI_LOCAL_PARALLEL
+    FLUXIBRI_LOCAL_STATE_ROOT
+    FLUXIBRI_LOCAL_THREADS
+    FLUXIBRI_LOCAL_UBATCH_SIZE
+    FLUXIBRI_LOCAL_V_CACHE
+)
+
 declare -A CONFIG_VALUES=()
 declare -A CONFIG_SEEN=()
 declare -Ar CONFIG_MAX_VALUES=(
@@ -117,18 +152,18 @@ print_help() {
         '  help                         Show this command reference' \
         '  preflight                    Report host prerequisites without changing the host' \
         '  inventory-legacy [--dry-run] Capture the original user autostart state once' \
-        '  resolve-lock                 Verify upstream pins (not installed in Task 3)' \
-        '  install-deps                 Install build dependencies (not installed in Task 3)' \
-        '  build-llama                  Build pinned llama.cpp (not installed in Task 3)' \
-        '  download-model               Download the pinned GGUF (not installed in Task 3)' \
-        '  install [--dry-run]          Install tracked local Pi configuration assets' \
+        '  resolve-lock                 Verify upstream pins (not yet implemented)' \
+        '  install-deps                 Install build dependencies (not yet implemented)' \
+        '  build-llama                  Build pinned llama.cpp (not yet implemented)' \
+        '  download-model               Download the pinned GGUF (not yet implemented)' \
+        '  install [--dry-run|--enable] Install tracked local Pi configuration assets' \
         '  start [--dry-run]            Start the local llama.cpp user service' \
         '  stop [--dry-run]             Stop the local llama.cpp user service' \
-        '  status --json                Print read-only machine status' \
-        '  benchmark                    Run benchmarks (not installed in Task 3)' \
-        '  test                         Run runtime acceptance (not installed in Task 3)' \
-        '  retire-legacy                Retire inventoried autostart (not installed in Task 3)' \
-        '  rollback --dry-run           Report owned files and immutable legacy state'
+        '  status [--json]              Print read-only machine status' \
+        '  benchmark                    Run benchmarks (not yet implemented)' \
+        '  test                         Run runtime acceptance (not yet implemented)' \
+        '  retire-legacy                Retire inventoried autostart (not yet implemented)' \
+        '  rollback --dry-run|--apply   Report or safely remove Fluxibri-created service enable links'
 }
 
 is_public_command() {
@@ -153,10 +188,6 @@ validate_absolute_root() {
     case "$value" in
         *'|'*)
             usage_error "$label contains unsupported tuple-delimiter syntax"
-            return 2
-            ;;
-        *\\*)
-            usage_error "$label contains unsupported escape syntax"
             return 2
             ;;
     esac
@@ -379,6 +410,10 @@ sha256_file() {
         return $?
     }
     digest=${output%% *}
+    # GNU sha256sum prefixes a record with a backslash when the filename
+    # itself contains a backslash. That marker is metadata, not part of the
+    # digest; retain the filename-bearing invocation for race fixtures.
+    [[ ${digest:0:1} != $'\\' ]] || digest=${digest:1}
     [[ $digest =~ ^[0-9a-f]{64}$ ]] || {
         runtime_error "hash command returned malformed output for: $1"
         return $?
@@ -448,13 +483,6 @@ ensure_no_symlink_components() {
 
     [[ $path == /* && $path != / ]] || \
         runtime_error "unsafe managed path: $path" || return $?
-    case "$path" in
-        *\\*)
-            runtime_error "managed path contains unsupported escape syntax: $path"
-            return $?
-            ;;
-    esac
-
     while [[ -n $remainder ]]; do
         component=${remainder%%/*}
         if [[ $remainder == */* ]]; then
@@ -488,6 +516,117 @@ ensure_directory() {
     ensure_no_symlink_components "$directory" || return $?
     [[ -d $directory && ! -L $directory ]] || \
         runtime_error "managed directory creation was not safe: $directory"
+}
+
+private_directory_is_safe() {
+    local directory=$1
+    local owner
+    local mode
+
+    ensure_no_symlink_components "$directory" || return $?
+    [[ -d $directory && ! -L $directory ]] || {
+        runtime_error "managed private directory is unavailable or unsafe: $directory"
+        return 1
+    }
+    owner=$(stat -c '%u' -- "$directory") || \
+        runtime_error "failed to read managed private-directory owner: $directory" || return $?
+    mode=$(stat -c '%a' -- "$directory") || \
+        runtime_error "failed to read managed private-directory mode: $directory" || return $?
+    [[ $owner == $(id -u) && $mode == 700 ]] || \
+        runtime_error "managed private directory must be user-owned mode 0700: $directory"
+}
+
+ensure_private_directory() {
+    local directory=$1
+
+    ensure_directory "$directory" || return $?
+    private_directory_is_safe "$directory"
+}
+
+is_utf8_text() {
+    local value=$1
+
+    [[ $value != $'\xef\xbb\xbf'* && $value != *$'\n'* && \
+       $value != *$'\r'* && $value != *$'\t'* ]] || return 1
+    [[ ! $value =~ [[:cntrl:]] ]] || return 1
+    printf '%s' "$value" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1
+}
+
+canonicalize_render_path() {
+    local label=$1
+    local value=$2
+    local canonical
+
+    validate_absolute_root "$label" "$value" || return $?
+    is_utf8_text "$value" || {
+        runtime_error "$label must be UTF-8 text without control characters"
+        return 1
+    }
+    ensure_no_symlink_components "$value" || return $?
+    canonical=$(realpath -m -- "$value") || {
+        runtime_error "failed to canonicalize $label: $value"
+        return 1
+    }
+    [[ $canonical == "$value" ]] || {
+        runtime_error "$label is not a canonical absolute path: $value"
+        return 1
+    }
+    printf '%s' "$canonical"
+}
+
+render_unit_path() {
+    local value=$1
+    local context=$2
+    local index
+    local character
+    local rendered='"'
+
+    [[ $context == directive || $context == exec ]] || {
+        runtime_error "invalid systemd path-rendering context: $context"
+        return 1
+    }
+    for ((index = 0; index < ${#value}; index++)); do
+        character=${value:index:1}
+        case "$character" in
+            '\') rendered+='\\' ;;
+            '"') rendered+='\"' ;;
+            '%') rendered+='%%' ;;
+            '$')
+                if [[ $context == exec ]]; then
+                    rendered+='$$'
+                else
+                    rendered+='$'
+                fi
+                ;;
+            *) rendered+="$character" ;;
+        esac
+    done
+    rendered+='"'
+    printf '%s' "$rendered"
+}
+
+render_environment_value() {
+    local value=$1
+    local index
+    local character
+    local rendered='"'
+
+    is_utf8_text "$value" || {
+        runtime_error 'runtime environment value must be UTF-8 text without control characters'
+        return 1
+    }
+    for ((index = 0; index < ${#value}; index++)); do
+        character=${value:index:1}
+        case "$character" in
+            '\') rendered+='\\' ;;
+            '"') rendered+='\"' ;;
+            '$') rendered+='\$' ;;
+            '`') rendered+='\`' ;;
+            *) rendered+="$character" ;;
+        esac
+    done
+    rendered+='"'
+    printf '%s' "$rendered"
 }
 
 owner_record_json() {
@@ -605,7 +744,7 @@ validate_owner_intent() {
             or
             (.origin.state == "preexisting" and
                 (.origin.backup | type == "string" and length > 0 and
-                    test("^/[^\\r\\n\\t\\\\]*\\.backup/original$")) and
+                    test("^/[^\\r\\n\\t]*\\.backup/original$")) and
                 (.origin.contentSha256 | type == "string" and test("^[0-9a-f]{64}$")) and
                 (.origin.mode | type == "string" and test("^[0-7]{3,4}$")))
         )
@@ -784,7 +923,7 @@ validate_owner_record() {
             or
             (.origin.state == "preexisting" and
                 (.origin.backup | type == "string" and length > 0 and
-                    test("^/[^\\r\\n\\t\\\\]*\\.backup/original$")) and
+                    test("^/[^\\r\\n\\t]*\\.backup/original$")) and
                 (.origin.contentSha256 | type == "string" and test("^[0-9a-f]{64}$")) and
                 (.origin.mode | type == "string" and test("^[0-7]{3,4}$")))
         )
@@ -846,6 +985,30 @@ managed_asset_contract() {
         "$SAFE_SETTINGS")
             source_id='integrations/pi/settings/safe.json'
             mode=0644
+            ;;
+        "$LOCAL_MODELS"|"$SAFE_MODELS")
+            source_id='integrations/pi/models.json'
+            mode=0644
+            ;;
+        "$RUNTIME_ENV_FILE")
+            source_id='generated:pi-agent-runtime.env'
+            mode=0600
+            ;;
+        "$USER_UNIT")
+            source_id='infra/systemd/fluxibri-local-llama.service.in'
+            mode=0644
+            ;;
+        "$LLAMA_LAUNCHER")
+            source_id='integrations/pi/bin/fluxibri-local-llama'
+            mode=0755
+            ;;
+        "$PI_LOCAL_LAUNCHER")
+            source_id='integrations/pi/bin/pi-local'
+            mode=0755
+            ;;
+        "$PI_SAFE_LAUNCHER")
+            source_id='integrations/pi/bin/pi-safe'
+            mode=0755
             ;;
         *)
             runtime_error "managed-file ownership target is outside the fixed allowlist: $target"
@@ -1671,13 +1834,1818 @@ install_config_asset() {
     printf 'managed-file\t%s\tpreserved\n' "$target"
 }
 
-report_future_assets() {
-    printf 'future-asset\t%s\ttracked source; host copy not installed (Task 5 transaction pending)\n' \
-        'integrations/pi/models.json' \
-        'integrations/pi/bin/fluxibri-local-llama' \
-        'integrations/pi/bin/pi-local' \
-        'integrations/pi/bin/pi-safe' \
-        'infra/systemd/fluxibri-local-llama.service.in'
+resolve_bound_runtime_paths() {
+    BOUND_DATA_ROOT=$(canonicalize_render_path FLUXIBRI_LOCAL_DATA_ROOT "$DATA_ROOT") || return $?
+    BOUND_CACHE_ROOT=$(canonicalize_render_path FLUXIBRI_LOCAL_CACHE_ROOT "$CACHE_ROOT") || return $?
+    BOUND_STATE_ROOT=$(canonicalize_render_path FLUXIBRI_LOCAL_STATE_ROOT "$STATE_ROOT") || return $?
+    BOUND_RUNTIME_ENV_FILE=$(canonicalize_render_path RUNTIME_ENV_FILE "$RUNTIME_ENV_FILE") || return $?
+    BOUND_USER_UNIT=$(canonicalize_render_path USER_UNIT "$USER_UNIT") || return $?
+    BOUND_LLAMA_LAUNCHER=$(canonicalize_render_path LLAMA_LAUNCHER "$LLAMA_LAUNCHER") || return $?
+    BOUND_USER_UNIT_PARENT=$(dirname -- "$BOUND_USER_UNIT") || \
+        runtime_error "failed to resolve user-service parent: $BOUND_USER_UNIT" || return $?
+    canonicalize_render_path USER_UNIT_PARENT "$BOUND_USER_UNIT_PARENT" >/dev/null || return $?
+}
+
+runtime_environment_value() {
+    local key=$1
+
+    case "$key" in
+        FLUXIBRI_LOCAL_DATA_ROOT) printf '%s' "$BOUND_DATA_ROOT" ;;
+        FLUXIBRI_LOCAL_CACHE_ROOT) printf '%s' "$BOUND_CACHE_ROOT" ;;
+        FLUXIBRI_LOCAL_STATE_ROOT) printf '%s' "$BOUND_STATE_ROOT" ;;
+        *)
+            [[ ${CONFIG_VALUES[$key]+present} ]] || {
+                runtime_error "runtime environment requested an unbound value: $key"
+                return 1
+            }
+            printf '%s' "${CONFIG_VALUES[$key]}"
+            ;;
+    esac
+}
+
+render_runtime_environment() {
+    local key
+    local value
+    local rendered
+
+    for key in "${RUNTIME_ENV_KEYS[@]}"; do
+        value=$(runtime_environment_value "$key") || return $?
+        rendered=$(render_environment_value "$value") || return $?
+        printf '%s=%s\n' "$key" "$rendered"
+    done
+}
+
+render_unit_template() {
+    local output=$1
+    local line
+    local runtime_env_path
+    local launcher_path
+    local data_root_path
+    local state_root_path
+    local cache_root_path
+    local runtime_token_count=0
+    local launcher_token_count=0
+    local data_token_count=0
+    local state_token_count=0
+    local cache_token_count=0
+    local required_static_line
+    local -a required_static_lines=(
+        '[Unit]'
+        'Description=Fluxibri local llama.cpp router'
+        '[Service]'
+        'Type=simple'
+        'UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT GLIBC_TUNABLES'
+        'Restart=on-failure'
+        'RestartSec=2s'
+        'KillSignal=SIGINT'
+        'TimeoutStopSec=90s'
+        'TasksMax=128'
+        'TasksAccounting=yes'
+        'NoNewPrivileges=yes'
+        'PrivateTmp=yes'
+        'ProtectSystem=strict'
+        'ProtectHome=read-only'
+        'CapabilityBoundingSet='
+        'RestrictSUIDSGID=yes'
+        'SystemCallFilter=~@mount'
+        'UMask=0077'
+        'StandardOutput=journal'
+        'StandardError=journal'
+        '[Install]'
+        'WantedBy=default.target'
+    )
+    local -A static_line_counts=()
+    local expected_exec='ExecStart=/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT} FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT} FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT} FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST} FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT} FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE} FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS} FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL} FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE} FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS} FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN} FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE} FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE} FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE} FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE} FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE} -- @LLAMA_LAUNCHER@'
+
+    [[ -f $USER_UNIT_TEMPLATE && ! -L $USER_UNIT_TEMPLATE ]] || \
+        runtime_error "local Pi user-service template is unavailable or unsafe: $USER_UNIT_TEMPLATE" || return $?
+    runtime_env_path=$(render_unit_path "$BOUND_RUNTIME_ENV_FILE" directive) || return $?
+    launcher_path=$(render_unit_path "$BOUND_LLAMA_LAUNCHER" exec) || return $?
+    data_root_path=$(render_unit_path "$BOUND_DATA_ROOT" directive) || return $?
+    state_root_path=$(render_unit_path "$BOUND_STATE_ROOT" directive) || return $?
+    cache_root_path=$(render_unit_path "$BOUND_CACHE_ROOT" directive) || return $?
+
+    : > "$output" || {
+        runtime_error "failed to initialize rendered user-service staging file: $output"
+        return 1
+    }
+    while IFS= read -r line || [[ -n $line ]]; do
+        case "$line" in
+            'EnvironmentFile=@RUNTIME_ENV_FILE@')
+                runtime_token_count=$((runtime_token_count + 1))
+                printf 'EnvironmentFile=%s\n' "$runtime_env_path" >> "$output"
+                ;;
+            "$expected_exec")
+                launcher_token_count=$((launcher_token_count + 1))
+                printf '%s%s\n' "${expected_exec%@LLAMA_LAUNCHER@}" "$launcher_path" >> "$output"
+                ;;
+            'ReadOnlyPaths=@RUNTIME_ENV_FILE@ @DATA_ROOT@ @STATE_ROOT@')
+                runtime_token_count=$((runtime_token_count + 1))
+                data_token_count=$((data_token_count + 1))
+                state_token_count=$((state_token_count + 1))
+                printf 'ReadOnlyPaths=%s %s %s\n' \
+                    "$runtime_env_path" "$data_root_path" "$state_root_path" >> "$output"
+                ;;
+            'ReadWritePaths=@CACHE_ROOT@')
+                cache_token_count=$((cache_token_count + 1))
+                printf 'ReadWritePaths=%s\n' "$cache_root_path" >> "$output"
+                ;;
+            ''|'[Unit]'|'[Service]'|'[Install]'|'Description=Fluxibri local llama.cpp router'|\
+            'Type=simple'|'Restart=on-failure'|'RestartSec=2s'|'KillSignal=SIGINT'|\
+            'TimeoutStopSec=90s'|'TasksMax=128'|'TasksAccounting=yes'|\
+            'NoNewPrivileges=yes'|'PrivateTmp=yes'|'ProtectSystem=strict'|\
+            'ProtectHome=read-only'|'CapabilityBoundingSet='|'RestrictSUIDSGID=yes'|\
+            'SystemCallFilter=~@mount'|'UMask=0077'|'StandardOutput=journal'|\
+            'StandardError=journal'|'WantedBy=default.target'|\
+            'UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT GLIBC_TUNABLES'|'#'*)
+                if [[ -n $line && $line != \#* ]]; then
+                    static_line_counts["$line"]=$(( ${static_line_counts[$line]:-0} + 1 ))
+                fi
+                printf '%s\n' "$line" >> "$output"
+                ;;
+            *)
+                runtime_error "user-service template contains an unallowlisted directive: $line"
+                return 1
+                ;;
+        esac
+    done < "$USER_UNIT_TEMPLATE"
+
+    [[ $runtime_token_count -eq 2 && $launcher_token_count -eq 1 && \
+       $data_token_count -eq 1 && $state_token_count -eq 1 && $cache_token_count -eq 1 ]] || {
+        runtime_error 'user-service template token cardinality is invalid'
+        return 1
+    }
+    for required_static_line in "${required_static_lines[@]}"; do
+        [[ ${static_line_counts[$required_static_line]:-0} -eq 1 ]] || {
+            runtime_error "user-service template static directive cardinality is invalid: $required_static_line"
+            return 1
+        }
+    done
+    [[ -f $output && ! -L $output ]] || {
+        runtime_error "rendered user-service staging file is unsafe: $output"
+        return 1
+    }
+}
+
+create_task5_artifacts() {
+    local runtime_output_variable=$1
+    local unit_output_variable=$2
+    local staging_root=${TMPDIR:-/tmp}
+    local generated_runtime_stage=
+    local generated_unit_stage=
+
+    resolve_bound_runtime_paths || return $?
+    ensure_no_symlink_components "$staging_root" || return $?
+    [[ -d $staging_root && ! -L $staging_root ]] || {
+        runtime_error "temporary staging root is unavailable or unsafe: $staging_root"
+        return 1
+    }
+    generated_runtime_stage=$(mktemp "${staging_root}/.fluxibri-runtime-env.XXXXXX") || \
+        runtime_error 'failed to create runtime environment staging file' || return $?
+    generated_unit_stage=$(mktemp "${staging_root}/.fluxibri-user-unit.XXXXXX") || {
+        rm -f -- "$generated_runtime_stage"
+        runtime_error 'failed to create user-service staging file'
+        return 1
+    }
+    if ! chmod 0600 "$generated_runtime_stage" "$generated_unit_stage" || \
+       ! render_runtime_environment > "$generated_runtime_stage" || \
+       ! render_unit_template "$generated_unit_stage"; then
+        rm -f -- "$generated_runtime_stage" "$generated_unit_stage"
+        return 1
+    fi
+    printf -v "$runtime_output_variable" '%s' "$generated_runtime_stage"
+    printf -v "$unit_output_variable" '%s' "$generated_unit_stage"
+}
+
+manager_unit_property() {
+    local property=$1
+
+    systemctl --user show "$USER_UNIT_NAME" --property="$property" --value
+}
+
+manager_service_object_path() {
+    local response
+    local object_path
+
+    response=$(busctl --user --json=short call \
+        org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+        org.freedesktop.systemd1.Manager LoadUnit s "$USER_UNIT_NAME") || {
+        runtime_error 'failed to resolve the local llama.cpp user-service object through D-Bus'
+        return 1
+    }
+    object_path=$(jq -ser '
+        . as $responses |
+        (($responses | length == 1) and
+            ($responses[0] | type == "object" and keys == ["data", "type"] and .type == "o" and
+                (.data | type == "array" and length == 1 and
+                    (.[0] == "/org/freedesktop/systemd1/unit/fluxibri_2dlocal_2dllama_2eservice"))))
+        | if . then $responses[0].data[0] else error("unexpected LoadUnit response") end
+    ' <<< "$response") || {
+        runtime_error 'local llama.cpp user-service object response is malformed or ambiguous'
+        return 1
+    }
+    printf '%s' "$object_path"
+}
+
+manager_service_property_json() {
+    local property=$1
+    local object_path
+
+    object_path=$(manager_service_object_path) || return $?
+    busctl --user --json=short get-property \
+        org.freedesktop.systemd1 "$object_path" \
+        org.freedesktop.systemd1.Service "$property"
+}
+
+effective_service_property_data_equals() {
+    local property=$1
+    local expected_type=$2
+    local expected_data=$3
+    local response
+
+    response=$(manager_service_property_json "$property") || {
+        runtime_error "failed to read typed effective user-service property: $property"
+        return 1
+    }
+    jq -se --arg expected_type "$expected_type" --argjson expected_data "$expected_data" '
+        length == 1 and
+        (.[0] | type == "object" and keys == ["data", "type"] and
+            .type == $expected_type and .data == $expected_data)
+    ' <<< "$response" >/dev/null || {
+        runtime_error "effective user-service property has an unexpected typed value: $property"
+        return 1
+    }
+}
+
+expected_service_exec_argv_json() {
+    jq -nc --arg launcher "$BOUND_LLAMA_LAUNCHER" '
+        [
+            "/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "LC_ALL=C",
+            "FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT}",
+            "FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT}",
+            "FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT}",
+            "FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST}",
+            "FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT}",
+            "FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE}",
+            "FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS}",
+            "FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL}",
+            "FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE}",
+            "FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS}",
+            "FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN}",
+            "FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE}",
+            "FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE}",
+            "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
+            "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
+            "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
+            "--", $launcher
+        ]
+    '
+}
+
+expected_mount_syscalls_json() {
+    local syscall_filter
+
+    syscall_filter=$(systemd-analyze syscall-filter @mount) || {
+        runtime_error 'failed to resolve systemd @mount syscall group'
+        return 1
+    }
+    printf '%s\n' "$syscall_filter" |
+        awk 'NF == 1 && $1 !~ /^[@#]/ && $1 ~ /^[[:alnum:]_]+$/ { print $1 }' |
+        jq -Rsc '
+            split("\n") |
+            map(select(length > 0)) |
+            sort |
+            if length > 0 and length == (unique | length) then .
+            else error("invalid @mount syscall group") end
+        '
+}
+
+verify_effective_service_exec_start() {
+    local expected_argv
+    local response
+
+    expected_argv=$(expected_service_exec_argv_json) || return $?
+    response=$(manager_service_property_json ExecStart) || {
+        runtime_error 'failed to read typed effective user-service ExecStart'
+        return 1
+    }
+    jq -se --argjson expected_argv "$expected_argv" '
+        length == 1 and
+        (.[0] | type == "object" and keys == ["data", "type"] and
+            .type == "a(sasbttttuii)" and
+            (.data | type == "array" and length == 1) and
+            (.data[0] | type == "array" and length == 10 and
+                .[0] == "/usr/bin/env" and
+                .[1] == $expected_argv and
+                .[2] == false and
+                all(.[3:][]; type == "number")))
+    ' <<< "$response" >/dev/null || {
+        runtime_error 'effective local llama.cpp ExecStart differs from the exact bounded argv contract'
+        return 1
+    }
+}
+
+verify_effective_system_call_filter() {
+    local expected_syscalls
+    local response
+
+    expected_syscalls=$(expected_mount_syscalls_json) || return $?
+    response=$(manager_service_property_json SystemCallFilter) || {
+        runtime_error 'failed to read typed effective user-service SystemCallFilter'
+        return 1
+    }
+    jq -se --argjson expected_syscalls "$expected_syscalls" '
+        length == 1 and
+        (.[0] | type == "object" and keys == ["data", "type"] and
+            .type == "(bas)" and
+            (.data | type == "array" and length == 2 and
+                .[0] == false and
+                (.[1] | type == "array" and
+                    (sort) == $expected_syscalls and
+                    length == (unique | length))))
+    ' <<< "$response" >/dev/null || {
+        runtime_error 'effective local llama.cpp SystemCallFilter differs from the exact @mount deny list'
+        return 1
+    }
+}
+
+verify_manager_unit_path() {
+    local unit_paths
+
+    unit_paths=$(busctl --user --json=short get-property \
+        org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+        org.freedesktop.systemd1.Manager UnitPath) || {
+        runtime_error 'failed to query the running user manager UnitPath'
+        return 1
+    }
+    jq -se --arg expected "$BOUND_USER_UNIT_PARENT" '
+        length == 1 and
+        (.[0] | type == "object" and keys == ["data", "type"] and
+            .type == "as" and
+            (.data | type == "array" and (index($expected) != null)))
+    ' <<< "$unit_paths" >/dev/null || {
+        runtime_error "running user manager UnitPath does not include the canonical service parent: $BOUND_USER_UNIT_PARENT"
+        return 1
+    }
+}
+
+preflight_user_unit_namespace() {
+    local rendered_unit=$1
+    local load_state
+    local fragment_path
+    local dropin_paths
+    local ledger
+
+    systemd-analyze --user verify "$rendered_unit" >/dev/null || {
+        runtime_error 'systemd user-service template verification failed before publication'
+        return 1
+    }
+    verify_manager_unit_path || return $?
+    manager_service_object_path >/dev/null || return $?
+    load_state=$(manager_unit_property LoadState) || {
+        runtime_error 'failed to read existing local llama.cpp unit load state'
+        return 1
+    }
+    fragment_path=$(manager_unit_property FragmentPath) || {
+        runtime_error 'failed to read existing local llama.cpp unit fragment path'
+        return 1
+    }
+    dropin_paths=$(manager_unit_property DropInPaths) || {
+        runtime_error 'failed to read existing local llama.cpp unit drop-in paths'
+        return 1
+    }
+    ensure_regular_target_or_absent "$USER_UNIT" || return $?
+    ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$USER_UNIT").json" || return $?
+    case "$load_state" in
+        not-found)
+            [[ -z $fragment_path && -z $dropin_paths ]] || {
+                runtime_error 'local llama.cpp user-service namespace is inconsistent or already occupied'
+                return 1
+            }
+            if [[ ! -e $USER_UNIT && ! -L $USER_UNIT ]]; then
+                return 0
+            fi
+            prepared_user_unit_recovery_is_safe "$ledger" || {
+                runtime_error 'local llama.cpp user-service is unregistered or not bound to a recoverable prepared catalog pair'
+                return 1
+            }
+            ;;
+        loaded)
+            [[ $fragment_path == "$BOUND_USER_UNIT" && -z $dropin_paths && \
+               -f $USER_UNIT && ! -L $USER_UNIT && -f $ledger && ! -L $ledger ]] || {
+                runtime_error 'local llama.cpp user-service is foreign, has drop-ins, or lacks Fluxibri ownership evidence'
+                return 1
+            }
+            validate_owner_record_current "$ledger" || return $?
+            ;;
+        *)
+            runtime_error "local llama.cpp user-service has an unsafe manager load state: $load_state"
+            return 1
+            ;;
+    esac
+}
+
+catalog_pair_id() {
+    local output
+    local digest
+
+    output=$(printf '%s\0' \
+        'fluxibri-local-pi/catalog-pair/v1' "$LOCAL_MODELS" "$SAFE_MODELS" | sha256sum) || {
+        runtime_error 'failed to derive local catalog-pair identity'
+        return 1
+    }
+    digest=${output%% *}
+    [[ $digest =~ ^[0-9a-f]{64}$ ]] || {
+        runtime_error 'local catalog-pair identity is malformed'
+        return 1
+    }
+    printf '%s' "$digest"
+}
+
+catalog_pair_paths() {
+    local pair_id_variable=$1
+    local pair_directory_variable=$2
+    local prepared_directory_variable=$3
+    local committed_marker_variable=$4
+    local resolved_pair_id
+    local resolved_pair_directory
+
+    resolved_pair_id=$(catalog_pair_id) || return $?
+    resolved_pair_directory="${CATALOG_PAIR_ROOT}/${resolved_pair_id}"
+    printf -v "$pair_id_variable" '%s' "$resolved_pair_id"
+    printf -v "$pair_directory_variable" '%s' "$resolved_pair_directory"
+    printf -v "$prepared_directory_variable" '%s' "${resolved_pair_directory}/prepared"
+    printf -v "$committed_marker_variable" '%s' "${resolved_pair_directory}/committed.json"
+}
+
+prepared_user_unit_recovery_is_safe() {
+    local ledger=$1
+    local pair_id
+    local pair_directory
+    local prepared_directory
+    local committed_marker
+    local source_sha
+
+    [[ -f $USER_UNIT && ! -L $USER_UNIT && -f $ledger && ! -L $ledger ]] || return 1
+    catalog_pair_paths pair_id pair_directory prepared_directory committed_marker || return $?
+    [[ ! -e $committed_marker && ! -L $committed_marker && \
+       -d $prepared_directory && ! -L $prepared_directory ]] || return 1
+    source_sha=$(sha256_file "$MODELS_SOURCE") || return $?
+    validate_owner_record_current "$ledger" || return $?
+    validate_prepared_catalog_pair "$prepared_directory" "$pair_id" "$source_sha"
+}
+
+with_local_pi_install_lock() {
+    local install_lock_key="local-pi-install-v1:${STATE_ROOT}"
+
+    with_managed_target_lock "$install_lock_key" "$@"
+}
+
+with_catalog_pair_lock() {
+    local pair_id
+
+    pair_id=$(catalog_pair_id) || return $?
+    with_managed_target_lock "catalog-pair-${pair_id}" "$@"
+}
+
+with_ordered_target_locks() {
+    local callback=$1
+    local target
+
+    shift
+    [[ $# -gt 0 ]] || {
+        runtime_error 'ordered target-lock invocation is incomplete'
+        return 1
+    }
+    target=$1
+    shift
+    if [[ $target == -- ]]; then
+        "$callback" "$@"
+        return $?
+    fi
+    with_managed_target_lock "$target" with_ordered_target_locks "$callback" "$@"
+}
+
+pair_private_file_is_safe() {
+    local path=$1
+    local expected_mode=$2
+    local owner
+    local mode
+
+    ensure_no_symlink_components "$path" || return $?
+    [[ -f $path && ! -L $path ]] || {
+        runtime_error "catalog-pair private state is not a regular file: $path"
+        return 1
+    }
+    owner=$(stat -c '%u' -- "$path") || return $?
+    mode=$(stat -c '%a' -- "$path") || return $?
+    [[ $owner == $(id -u) && $mode == "$expected_mode" ]] || {
+        runtime_error "catalog-pair private state has unsafe owner or mode: $path"
+        return 1
+    }
+}
+
+write_private_pair_record() {
+    local destination=$1
+    local content=$2
+    local existing
+    local parent
+    local staging
+
+    parent=$(dirname -- "$destination") || return $?
+    ensure_private_directory "$parent" || return $?
+    ensure_no_symlink_components "$destination" || return $?
+    if [[ -e $destination || -L $destination ]]; then
+        pair_private_file_is_safe "$destination" 600 || return $?
+        existing=$(<"$destination")
+        [[ $existing == "$content" ]] || {
+            runtime_error "catalog-pair private record conflicts with the sealed transaction: $destination"
+            return 1
+        }
+        return 0
+    fi
+    staging=$(mktemp "${parent}/.pair-record.XXXXXX") || {
+        runtime_error "failed to create catalog-pair private staging file: $destination"
+        return 1
+    }
+    if ! printf '%s\n' "$content" > "$staging" || ! chmod 0600 "$staging"; then
+        rm -f -- "$staging"
+        runtime_error "failed to write catalog-pair private record: $destination"
+        return 1
+    fi
+    ensure_no_symlink_components "$destination" || {
+        rm -f -- "$staging"
+        return 1
+    }
+    if ! ln -- "$staging" "$destination"; then
+        rm -f -- "$staging"
+        if [[ -e $destination && ! -L $destination ]]; then
+            pair_private_file_is_safe "$destination" 600 || return $?
+            existing=$(<"$destination")
+            [[ $existing == "$content" ]] && return 0
+        fi
+        runtime_error "failed to publish catalog-pair private record: $destination"
+        return 1
+    fi
+    rm -f -- "$staging" || {
+        runtime_error "failed to remove linked catalog-pair staging file: $staging"
+        return 1
+    }
+    pair_private_file_is_safe "$destination" 600
+}
+
+catalog_pair_prepared_json() {
+    local pair_id=$1
+    local source_sha=$2
+    local local_ledger=$3
+    local safe_ledger=$4
+
+    jq -nc \
+        --arg pair_id "$pair_id" \
+        --arg source_sha "$source_sha" \
+        --arg local_target "$LOCAL_MODELS" \
+        --arg safe_target "$SAFE_MODELS" \
+        --arg local_ledger "$local_ledger" \
+        --arg safe_ledger "$safe_ledger" \
+        '{
+            schemaVersion: 1,
+            managedBy: "fluxibri-local-pi",
+            purpose: "prepared-local-safe-model-catalog-pair",
+            pairId: $pair_id,
+            source: {
+                id: "integrations/pi/models.json",
+                contentSha256: $source_sha,
+                snapshot: "source/models.json"
+            },
+            members: [
+                {
+                    role: "local-model-catalog",
+                    target: $local_target,
+                    ledger: $local_ledger,
+                    expected: {contentSha256: $source_sha, mode: "0644"}
+                },
+                {
+                    role: "safe-model-catalog",
+                    target: $safe_target,
+                    ledger: $safe_ledger,
+                    expected: {contentSha256: $source_sha, mode: "0644"}
+                }
+            ]
+        }'
+}
+
+validate_prepared_catalog_pair() {
+    local prepared_directory=$1
+    local pair_id=$2
+    local source_sha=$3
+    local journal="${prepared_directory}/journal.json"
+    local snapshot="${prepared_directory}/source/models.json"
+    local local_ledger
+    local safe_ledger
+
+    ensure_private_directory "$prepared_directory" || return $?
+    pair_private_file_is_safe "$journal" 600 || return $?
+    pair_private_file_is_safe "$snapshot" 600 || return $?
+    local_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$LOCAL_MODELS").json" || return $?
+    safe_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$SAFE_MODELS").json" || return $?
+    jq -e \
+        --arg pair_id "$pair_id" \
+        --arg source_sha "$source_sha" \
+        --arg local_target "$LOCAL_MODELS" \
+        --arg safe_target "$SAFE_MODELS" \
+        --arg local_ledger "$local_ledger" \
+        --arg safe_ledger "$safe_ledger" '
+        (keys == ["managedBy", "members", "pairId", "purpose", "schemaVersion", "source"]) and
+        .schemaVersion == 1 and
+        .managedBy == "fluxibri-local-pi" and
+        .purpose == "prepared-local-safe-model-catalog-pair" and
+        .pairId == $pair_id and
+        .source == {
+            id: "integrations/pi/models.json",
+            contentSha256: $source_sha,
+            snapshot: "source/models.json"
+        } and
+        .members == [
+            {
+                role: "local-model-catalog",
+                target: $local_target,
+                ledger: $local_ledger,
+                expected: {contentSha256: $source_sha, mode: "0644"}
+            },
+            {
+                role: "safe-model-catalog",
+                target: $safe_target,
+                ledger: $safe_ledger,
+                expected: {contentSha256: $source_sha, mode: "0644"}
+            }
+        ]
+    ' "$journal" >/dev/null || {
+        runtime_error "catalog-pair prepared journal does not match its sealed transaction: $journal"
+        return 1
+    }
+    [[ $(sha256_file "$snapshot") == "$source_sha" && $(sha256_file "$MODELS_SOURCE") == "$source_sha" ]] || {
+        runtime_error 'catalog-pair prepared source snapshot no longer matches the tracked model catalog'
+        return 1
+    }
+    cmp -s -- "$snapshot" "$MODELS_SOURCE" || {
+        runtime_error 'catalog-pair prepared source snapshot bytes no longer match the tracked model catalog'
+        return 1
+    }
+}
+
+publish_prepared_catalog_pair() {
+    local pair_id=$1
+    local pair_directory=$2
+    local prepared_directory=$3
+    local committed_marker=$4
+    local source_sha=$5
+    local staging_directory=
+    local source_directory
+    local source_snapshot
+    local journal
+    local local_ledger
+    local safe_ledger
+    local journal_content
+    local publish_status
+
+    ensure_private_directory "$CATALOG_PAIR_ROOT" || return $?
+    ensure_private_directory "$pair_directory" || return $?
+    if [[ -e $prepared_directory || -L $prepared_directory ]]; then
+        [[ -d $prepared_directory && ! -L $prepared_directory ]] || {
+            runtime_error "catalog-pair prepared state is unsafe: $prepared_directory"
+            return 1
+        }
+        validate_prepared_catalog_pair "$prepared_directory" "$pair_id" "$source_sha"
+        return $?
+    fi
+    staging_directory=$(mktemp -d "${pair_directory}/.prepared-stage.XXXXXX") || {
+        runtime_error "failed to create catalog-pair prepared staging directory: $prepared_directory"
+        return 1
+    }
+    if ! chmod 0700 "$staging_directory"; then
+        rm -rf -- "$staging_directory"
+        runtime_error "failed to secure catalog-pair prepared staging directory: $prepared_directory"
+        return 1
+    fi
+    private_directory_is_safe "$staging_directory" || {
+        rm -rf -- "$staging_directory"
+        return 1
+    }
+    source_directory="${staging_directory}/source"
+    source_snapshot="${source_directory}/models.json"
+    journal="${staging_directory}/journal.json"
+    ensure_private_directory "$source_directory" || {
+        rm -rf -- "$staging_directory"
+        return 1
+    }
+    if ! cp -- "$MODELS_SOURCE" "$source_snapshot" || ! chmod 0600 "$source_snapshot"; then
+        rm -rf -- "$staging_directory"
+        runtime_error "failed to freeze catalog-pair source snapshot: $source_snapshot"
+        return 1
+    fi
+    pair_private_file_is_safe "$source_snapshot" 600 || {
+        rm -rf -- "$staging_directory"
+        return 1
+    }
+    [[ $(sha256_file "$source_snapshot") == "$source_sha" ]] || {
+        rm -rf -- "$staging_directory"
+        runtime_error 'catalog-pair source changed while its prepared snapshot was captured'
+        return 1
+    }
+    local_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$LOCAL_MODELS").json" || {
+        rm -rf -- "$staging_directory"
+        return 1
+    }
+    safe_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$SAFE_MODELS").json" || {
+        rm -rf -- "$staging_directory"
+        return 1
+    }
+    journal_content=$(catalog_pair_prepared_json "$pair_id" "$source_sha" "$local_ledger" "$safe_ledger") || {
+        rm -rf -- "$staging_directory"
+        return 1
+    }
+    write_private_pair_record "$journal" "$journal_content" || {
+        rm -rf -- "$staging_directory"
+        return 1
+    }
+    if [[ -e $committed_marker || -L $committed_marker ]]; then
+        rm -rf -- "$staging_directory"
+        runtime_error "catalog-pair committed marker appeared while preparing; refusing to overwrite it: $committed_marker"
+        return 1
+    fi
+    validate_prepared_catalog_pair "$staging_directory" "$pair_id" "$source_sha" || {
+        rm -rf -- "$staging_directory"
+        return 1
+    }
+    set +e
+    mv --no-clobber --no-copy -T -- "$staging_directory" "$prepared_directory" 2>/dev/null
+    publish_status=$?
+    set -e
+    if [[ ! -e $staging_directory && ! -L $staging_directory ]]; then
+        [[ $publish_status -eq 0 ]] || {
+            runtime_error "catalog-pair prepared publication has an unexpected status: $prepared_directory"
+            return 1
+        }
+        validate_prepared_catalog_pair "$prepared_directory" "$pair_id" "$source_sha"
+        return $?
+    fi
+    private_directory_is_safe "$staging_directory" || return $?
+    rm -rf -- "$staging_directory" || {
+        runtime_error "failed to remove uncommitted catalog-pair prepared staging directory: $staging_directory"
+        return 1
+    }
+    if [[ -d $prepared_directory && ! -L $prepared_directory ]]; then
+        validate_prepared_catalog_pair "$prepared_directory" "$pair_id" "$source_sha"
+        return $?
+    fi
+    runtime_error "failed to publish sealed catalog-pair prepared state: $prepared_directory"
+    return 1
+}
+
+catalog_pair_committed_json() {
+    local pair_id=$1
+    local source_sha=$2
+    local local_ledger=$3
+    local safe_ledger=$4
+    local local_ledger_sha=$5
+    local safe_ledger_sha=$6
+
+    jq -nc \
+        --arg pair_id "$pair_id" \
+        --arg source_sha "$source_sha" \
+        --arg local_target "$LOCAL_MODELS" \
+        --arg safe_target "$SAFE_MODELS" \
+        --arg local_ledger "$local_ledger" \
+        --arg safe_ledger "$safe_ledger" \
+        --arg local_ledger_sha "$local_ledger_sha" \
+        --arg safe_ledger_sha "$safe_ledger_sha" '
+        {
+            schemaVersion: 1,
+            managedBy: "fluxibri-local-pi",
+            purpose: "committed-local-safe-model-catalog-pair",
+            state: "committed",
+            pairId: $pair_id,
+            source: {id: "integrations/pi/models.json", contentSha256: $source_sha},
+            members: [
+                {
+                    target: $local_target,
+                    contentSha256: $source_sha,
+                    mode: "0644",
+                    ledger: $local_ledger,
+                    ledgerContentSha256: $local_ledger_sha,
+                    ledgerMode: "0600"
+                },
+                {
+                    target: $safe_target,
+                    contentSha256: $source_sha,
+                    mode: "0644",
+                    ledger: $safe_ledger,
+                    ledgerContentSha256: $safe_ledger_sha,
+                    ledgerMode: "0600"
+                }
+            ]
+        }'
+}
+
+publish_catalog_pair_commit() {
+    local pair_id=$1
+    local committed_marker=$2
+    local source_sha=$3
+    local local_ledger
+    local safe_ledger
+    local local_ledger_sha
+    local safe_ledger_sha
+    local committed_content
+
+    local_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$LOCAL_MODELS").json" || return $?
+    safe_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$SAFE_MODELS").json" || return $?
+    pair_private_file_is_safe "$local_ledger" 600 || return $?
+    pair_private_file_is_safe "$safe_ledger" 600 || return $?
+    validate_owner_record_current "$local_ledger" || return $?
+    validate_owner_record_current "$safe_ledger" || return $?
+    [[ $(sha256_file "$LOCAL_MODELS") == "$source_sha" && \
+       $(sha256_file "$SAFE_MODELS") == "$source_sha" && \
+       $(stat -c '%a' -- "$LOCAL_MODELS") == 644 && \
+       $(stat -c '%a' -- "$SAFE_MODELS") == 644 ]] || {
+        runtime_error 'catalog-pair targets do not match the sealed model catalog before commit'
+        return 1
+    }
+    cmp -s -- "$LOCAL_MODELS" "$SAFE_MODELS" || {
+        runtime_error 'catalog-pair targets differ before commit'
+        return 1
+    }
+    local_ledger_sha=$(sha256_file "$local_ledger") || return $?
+    safe_ledger_sha=$(sha256_file "$safe_ledger") || return $?
+    committed_content=$(catalog_pair_committed_json \
+        "$pair_id" "$source_sha" "$local_ledger" "$safe_ledger" \
+        "$local_ledger_sha" "$safe_ledger_sha") || return $?
+    write_private_pair_record "$committed_marker" "$committed_content"
+}
+
+validate_catalog_pair_commit_evidence() {
+    local prepared_policy=$1
+    local pair_id
+    local pair_directory
+    local prepared_directory
+    local committed_marker
+    local source_sha
+    local local_ledger
+    local safe_ledger
+    local local_ledger_sha
+    local safe_ledger_sha
+
+    [[ $prepared_policy == reject || $prepared_policy == allow ]] || {
+        runtime_error 'catalog-pair commit validation received an invalid prepared-state policy'
+        return 1
+    }
+    catalog_pair_paths pair_id pair_directory prepared_directory committed_marker || return $?
+    if [[ $prepared_policy == reject ]]; then
+        [[ ! -e $prepared_directory && ! -L $prepared_directory ]] || {
+            runtime_error "catalog-pair is prepared but not committed: $prepared_directory"
+            return 1
+        }
+    fi
+    pair_private_file_is_safe "$committed_marker" 600 || return $?
+    source_sha=$(sha256_file "$MODELS_SOURCE") || return $?
+    local_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$LOCAL_MODELS").json" || return $?
+    safe_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$SAFE_MODELS").json" || return $?
+    pair_private_file_is_safe "$local_ledger" 600 || return $?
+    pair_private_file_is_safe "$safe_ledger" 600 || return $?
+    validate_owner_record_current "$local_ledger" || return $?
+    validate_owner_record_current "$safe_ledger" || return $?
+    local_ledger_sha=$(sha256_file "$local_ledger") || return $?
+    safe_ledger_sha=$(sha256_file "$safe_ledger") || return $?
+    jq -e \
+        --arg pair_id "$pair_id" \
+        --arg source_sha "$source_sha" \
+        --arg local_target "$LOCAL_MODELS" \
+        --arg safe_target "$SAFE_MODELS" \
+        --arg local_ledger "$local_ledger" \
+        --arg safe_ledger "$safe_ledger" \
+        --arg local_ledger_sha "$local_ledger_sha" \
+        --arg safe_ledger_sha "$safe_ledger_sha" '
+        (keys == ["managedBy", "members", "pairId", "purpose", "schemaVersion", "source", "state"]) and
+        .schemaVersion == 1 and
+        .managedBy == "fluxibri-local-pi" and
+        .purpose == "committed-local-safe-model-catalog-pair" and
+        .state == "committed" and
+        .pairId == $pair_id and
+        .source == {id: "integrations/pi/models.json", contentSha256: $source_sha} and
+        .members == [
+            {
+                target: $local_target,
+                contentSha256: $source_sha,
+                mode: "0644",
+                ledger: $local_ledger,
+                ledgerContentSha256: $local_ledger_sha,
+                ledgerMode: "0600"
+            },
+            {
+                target: $safe_target,
+                contentSha256: $source_sha,
+                mode: "0644",
+                ledger: $safe_ledger,
+                ledgerContentSha256: $safe_ledger_sha,
+                ledgerMode: "0600"
+            }
+        ]
+    ' "$committed_marker" >/dev/null || {
+        runtime_error "catalog-pair committed marker does not bind the current targets and ledgers: $committed_marker"
+        return 1
+    }
+    [[ $(sha256_file "$LOCAL_MODELS") == "$source_sha" && \
+       $(sha256_file "$SAFE_MODELS") == "$source_sha" && \
+       $(stat -c '%a' -- "$LOCAL_MODELS") == 644 && \
+       $(stat -c '%a' -- "$SAFE_MODELS") == 644 ]] || {
+        runtime_error 'catalog-pair targets do not match the committed marker'
+        return 1
+    }
+    cmp -s -- "$LOCAL_MODELS" "$SAFE_MODELS" || {
+        runtime_error 'catalog-pair target bytes differ'
+        return 1
+    }
+}
+
+validate_committed_catalog_pair() {
+    validate_catalog_pair_commit_evidence reject
+}
+
+recover_completed_catalog_pair_prepared_state() {
+    local pair_id
+    local pair_directory
+    local prepared_directory
+    local committed_marker
+    local source_sha
+
+    catalog_pair_paths pair_id pair_directory prepared_directory committed_marker || return $?
+    [[ -e $committed_marker || -L $committed_marker ]] || return 0
+    [[ -e $prepared_directory || -L $prepared_directory ]] || return 0
+    source_sha=$(sha256_file "$MODELS_SOURCE") || return $?
+    [[ -d $prepared_directory && ! -L $prepared_directory ]] || {
+        runtime_error "catalog-pair prepared state is unsafe during committed cleanup recovery: $prepared_directory"
+        return 1
+    }
+    validate_prepared_catalog_pair "$prepared_directory" "$pair_id" "$source_sha" || return $?
+    validate_catalog_pair_commit_evidence allow || return $?
+    rm -rf -- "$prepared_directory" || {
+        runtime_error "failed to recover completed catalog-pair prepared state: $prepared_directory"
+        return 1
+    }
+    [[ ! -e $prepared_directory && ! -L $prepared_directory ]] || {
+        runtime_error "catalog-pair prepared state remains after committed cleanup recovery: $prepared_directory"
+        return 1
+    }
+}
+
+enable_provenance_paths() {
+    local root_variable=$1
+    local prepared_variable=$2
+    local committed_variable=$3
+    local identity
+    local resolved_root
+
+    identity=$(sha256_text "fluxibri-local-pi/user-service-enable/v1:${BOUND_USER_UNIT}") || return $?
+    resolved_root="${ENABLE_PROVENANCE_ROOT}/${identity}"
+    printf -v "$root_variable" '%s' "$resolved_root"
+    printf -v "$prepared_variable" '%s' "${resolved_root}/prepared.json"
+    printf -v "$committed_variable" '%s' "${resolved_root}/committed.json"
+}
+
+enable_link_text_is_safe() {
+    local value=$1
+
+    [[ -n $value && $value != *$'\n'* && $value != *$'\r'* && $value != *$'\t'* && \
+       ! $value =~ [[:cntrl:]] ]]
+}
+
+collect_user_enable_links_json() {
+    local listing=
+    local entries=
+    local link
+    local link_parent
+    local link_target
+    local resolved_target
+    local status=0
+
+    ensure_no_symlink_components "$BOUND_USER_UNIT_PARENT" || return $?
+    [[ -d $BOUND_USER_UNIT_PARENT && ! -L $BOUND_USER_UNIT_PARENT ]] || {
+        runtime_error "user-service parent is unavailable while capturing enablement: $BOUND_USER_UNIT_PARENT"
+        return 1
+    }
+    ensure_private_directory "$MANAGED_ORIGIN_ROOT" || return $?
+    listing=$(mktemp "${MANAGED_ORIGIN_ROOT}/.enable-links.XXXXXX") || {
+        runtime_error 'failed to create user-service enable-link listing stage'
+        return 1
+    }
+    entries=$(mktemp "${MANAGED_ORIGIN_ROOT}/.enable-link-entries.XXXXXX") || {
+        rm -f -- "$listing"
+        runtime_error 'failed to create user-service enable-link entry stage'
+        return 1
+    }
+    if ! find "$BOUND_USER_UNIT_PARENT" -xdev -type l -name "$USER_UNIT_NAME" -print0 > "$listing"; then
+        rm -f -- "$listing" "$entries"
+        runtime_error 'failed to enumerate user-service enable links'
+        return 1
+    fi
+    while IFS= read -r -d '' link; do
+        [[ $link == "${BOUND_USER_UNIT_PARENT}/"* ]] || {
+            status=1
+            runtime_error "user-service enable link escaped its managed parent: $link"
+            break
+        }
+        link_parent=$(dirname -- "$link") || {
+            status=1
+            runtime_error "failed to derive user-service enable-link parent: $link"
+            break
+        }
+        ensure_no_symlink_components "$link_parent" || {
+            status=1
+            break
+        }
+        link_target=$(readlink -- "$link") || {
+            status=1
+            runtime_error "failed to read user-service enable-link target: $link"
+            break
+        }
+        enable_link_text_is_safe "$link_target" || {
+            status=1
+            runtime_error "user-service enable link has an unsafe target: $link"
+            break
+        }
+        resolved_target=$(realpath -e -- "$link") || {
+            status=1
+            runtime_error "failed to resolve user-service enable link: $link"
+            break
+        }
+        [[ $resolved_target == "$BOUND_USER_UNIT" ]] || {
+            status=1
+            runtime_error "user-service enable link does not resolve to the Fluxibri unit: $link"
+            break
+        }
+        jq -nc --arg path "$link" --arg target "$link_target" '{path: $path, target: $target}' >> "$entries" || {
+            status=1
+            runtime_error 'failed to serialize user-service enable-link evidence'
+            break
+        }
+    done < "$listing"
+    if [[ $status -eq 0 ]]; then
+        jq -s '
+            sort_by(.path) as $links |
+            ($links | map(.path) | length) == ($links | map(.path) | unique | length) and
+            all($links[]; keys == ["path", "target"])
+            | if . then $links else error("duplicate enable-link path") end
+        ' "$entries" || status=$?
+    fi
+    rm -f -- "$listing" "$entries" || {
+        runtime_error 'failed to remove user-service enable-link capture staging files'
+        return 1
+    }
+    [[ $status -eq 0 ]] || return "$status"
+}
+
+capture_user_enablement_state_json() {
+    local unit_file_state
+    local links
+
+    unit_file_state=$(manager_unit_property UnitFileState) || {
+        runtime_error 'failed to read local llama.cpp user-service enablement state'
+        return 1
+    }
+    enable_link_text_is_safe "$unit_file_state" || {
+        runtime_error 'local llama.cpp user-service enablement state is unsafe'
+        return 1
+    }
+    links=$(collect_user_enable_links_json) || return $?
+    jq -nc --arg unit_file_state "$unit_file_state" --argjson links "$links" \
+        '{unitFileState: $unit_file_state, links: $links}'
+}
+
+validate_user_enablement_state_json() {
+    local state_json=$1
+
+    jq -e --arg parent "$BOUND_USER_UNIT_PARENT" '
+        type == "object" and
+        keys == ["links", "unitFileState"] and
+        (.unitFileState | type == "string" and length > 0 and
+            (test("[[:cntrl:]]") | not)) and
+        (.links | type == "array") and
+        all(.links[];
+            keys == ["path", "target"] and
+            (.path | type == "string" and startswith($parent + "/") and
+                (test("[[:cntrl:]]") | not)) and
+            (.target | type == "string" and length > 0 and
+                (test("[[:cntrl:]]") | not))) and
+        (.links == (.links | sort_by(.path))) and
+        ((.links | map(.path) | length) == (.links | map(.path) | unique | length))
+    ' <<< "$state_json" >/dev/null || {
+        runtime_error 'user-service enablement state is malformed'
+        return 1
+    }
+}
+
+expected_user_enable_link_path() {
+    printf '%s/default.target.wants/%s' "$BOUND_USER_UNIT_PARENT" "$USER_UNIT_NAME"
+}
+
+derive_created_enable_links() {
+    local before_json=$1
+    local after_json=$2
+    local expected_link
+
+    validate_user_enablement_state_json "$before_json" || return $?
+    validate_user_enablement_state_json "$after_json" || return $?
+    expected_link=$(expected_user_enable_link_path) || return $?
+    jq -e --arg expected_link "$expected_link" --argjson before "$before_json" --argjson after "$after_json" '
+        $before.unitFileState == "disabled" and
+        $before.links == [] and
+        $after.unitFileState == "enabled" and
+        ($after.links | length) == 1 and
+        $after.links[0].path == $expected_link
+        | if . then $after.links else error("unexpected enablement transition") end
+    ' -n || {
+        runtime_error 'systemd enablement did not produce the exact expected Fluxibri-owned link transition'
+        return 1
+    }
+}
+
+enable_provenance_prepared_json() {
+    local unit_sha=$1
+    local before_json=$2
+
+    jq -nc \
+        --arg unit_name "$USER_UNIT_NAME" \
+        --arg unit_path "$BOUND_USER_UNIT" \
+        --arg unit_sha "$unit_sha" \
+        --argjson before "$before_json" '
+        {
+            schemaVersion: 1,
+            managedBy: "fluxibri-local-pi",
+            purpose: "prepared-user-service-enable-provenance",
+            unit: {name: $unit_name, path: $unit_path, contentSha256: $unit_sha},
+            before: $before
+        }'
+}
+
+enable_provenance_committed_json() {
+    local unit_sha=$1
+    local before_json=$2
+    local after_json=$3
+    local created_links_json=$4
+
+    jq -nc \
+        --arg unit_name "$USER_UNIT_NAME" \
+        --arg unit_path "$BOUND_USER_UNIT" \
+        --arg unit_sha "$unit_sha" \
+        --argjson before "$before_json" \
+        --argjson after "$after_json" \
+        --argjson created_links "$created_links_json" '
+        {
+            schemaVersion: 1,
+            managedBy: "fluxibri-local-pi",
+            purpose: "user-service-enable-provenance",
+            unit: {name: $unit_name, path: $unit_path, contentSha256: $unit_sha},
+            before: $before,
+            after: $after,
+            createdLinks: $created_links
+        }'
+}
+
+validate_enable_provenance_prepared_file() {
+    local provenance=$1
+    local unit_ledger
+    local unit_sha
+
+    pair_private_file_is_safe "$provenance" 600 || return $?
+    unit_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$USER_UNIT").json" || return $?
+    validate_owner_record_current "$unit_ledger" || return $?
+    unit_sha=$(sha256_file "$USER_UNIT") || return $?
+    jq -e \
+        --arg unit_name "$USER_UNIT_NAME" \
+        --arg unit_path "$BOUND_USER_UNIT" \
+        --arg unit_sha "$unit_sha" \
+        --arg parent "$BOUND_USER_UNIT_PARENT" '
+        def valid_state:
+            type == "object" and
+            keys == ["links", "unitFileState"] and
+            (.unitFileState | type == "string" and length > 0 and
+                (test("[[:cntrl:]]") | not)) and
+            (.links | type == "array") and
+            all(.links[];
+                keys == ["path", "target"] and
+                (.path | type == "string" and startswith($parent + "/") and
+                    (test("[[:cntrl:]]") | not)) and
+                (.target | type == "string" and length > 0 and
+                    (test("[[:cntrl:]]") | not))) and
+            (.links == (.links | sort_by(.path))) and
+            ((.links | map(.path) | length) == (.links | map(.path) | unique | length));
+        (keys == ["before", "managedBy", "purpose", "schemaVersion", "unit"]) and
+        .schemaVersion == 1 and
+        .managedBy == "fluxibri-local-pi" and
+        .purpose == "prepared-user-service-enable-provenance" and
+        .unit == {name: $unit_name, path: $unit_path, contentSha256: $unit_sha} and
+        (.before | valid_state)
+    ' "$provenance" >/dev/null || {
+        runtime_error "user-service enablement preparation is malformed or no longer bound: $provenance"
+        return 1
+    }
+}
+
+validate_enable_provenance_file() {
+    local provenance=$1
+    local unit_ledger
+    local unit_sha
+
+    pair_private_file_is_safe "$provenance" 600 || return $?
+    unit_ledger="${MANAGED_STATE_ROOT}/$(sha256_text "$USER_UNIT").json" || return $?
+    validate_owner_record_current "$unit_ledger" || return $?
+    unit_sha=$(sha256_file "$USER_UNIT") || return $?
+    jq -e \
+        --arg unit_name "$USER_UNIT_NAME" \
+        --arg unit_path "$BOUND_USER_UNIT" \
+        --arg unit_sha "$unit_sha" \
+        --arg parent "$BOUND_USER_UNIT_PARENT" '
+        def valid_state:
+            type == "object" and
+            keys == ["links", "unitFileState"] and
+            (.unitFileState | type == "string" and length > 0 and
+                (test("[[:cntrl:]]") | not)) and
+            (.links | type == "array") and
+            all(.links[];
+                keys == ["path", "target"] and
+                (.path | type == "string" and startswith($parent + "/") and
+                    (test("[[:cntrl:]]") | not)) and
+                (.target | type == "string" and length > 0 and
+                    (test("[[:cntrl:]]") | not))) and
+            (.links == (.links | sort_by(.path))) and
+            ((.links | map(.path) | length) == (.links | map(.path) | unique | length));
+        (keys == ["after", "before", "createdLinks", "managedBy", "purpose", "schemaVersion", "unit"]) and
+        .schemaVersion == 1 and
+        .managedBy == "fluxibri-local-pi" and
+        .purpose == "user-service-enable-provenance" and
+        .unit == {name: $unit_name, path: $unit_path, contentSha256: $unit_sha} and
+        (.before | valid_state) and
+        (.after | valid_state) and
+        (.createdLinks | type == "array") and
+        (. as $record |
+            all($record.createdLinks[];
+                . as $created |
+                any($record.after.links[]; . == $created) and
+                (any($record.before.links[]; .path == $created.path) | not))) and
+        (. as $record |
+            ($record.after.links | length) == (($record.before.links + $record.createdLinks) | length) and
+            all($record.after.links[];
+                . as $after_link |
+                any($record.before.links[]; . == $after_link) or
+                any($record.createdLinks[]; . == $after_link))) and
+        (. as $record |
+            if $record.before.unitFileState == "disabled" then
+                $record.before.links == [] and
+                $record.after.unitFileState == "enabled" and
+                ($record.createdLinks | length) == 1 and
+                $record.createdLinks[0].path == ($parent + "/default.target.wants/" + $unit_name) and
+                $record.createdLinks == $record.after.links
+            else
+                $record.after == $record.before and $record.createdLinks == []
+            end)
+    ' "$provenance" >/dev/null || {
+        runtime_error "user-service enablement provenance is malformed or no longer bound: $provenance"
+        return 1
+    }
+}
+
+load_enable_provenance_before_state() {
+    local provenance=$1
+
+    jq -ce '.before' "$provenance"
+}
+
+publish_user_enablement_provenance() {
+    local prepared=$1
+    local committed=$2
+    local unit_sha=$3
+    local before_json=$4
+    local after_json=$5
+    local created_links_json=$6
+    local committed_content
+
+    committed_content=$(enable_provenance_committed_json \
+        "$unit_sha" "$before_json" "$after_json" "$created_links_json") || return $?
+    write_private_pair_record "$committed" "$committed_content" || return $?
+    validate_enable_provenance_file "$committed" || return $?
+    rm -f -- "$prepared" || {
+        runtime_error "failed to remove completed user-service enablement preparation: $prepared"
+        return 1
+    }
+    [[ ! -e $prepared && ! -L $prepared ]] || {
+        runtime_error "completed user-service enablement preparation remains: $prepared"
+        return 1
+    }
+}
+
+recover_user_enablement_provenance() {
+    local root=$1
+    local prepared=$2
+    local committed=$3
+    local current_state
+    local before_state
+    local unit_sha
+    local created_links
+
+    [[ -e $prepared || -L $prepared ]] || return 0
+    validate_enable_provenance_prepared_file "$prepared" || return $?
+    if [[ -e $committed || -L $committed ]]; then
+        validate_enable_provenance_file "$committed" || return $?
+        before_state=$(load_enable_provenance_before_state "$prepared") || {
+            runtime_error "user-service enablement preparation is unreadable: $prepared"
+            return 1
+        }
+        jq -e --argjson before "$before_state" '.before == $before' "$committed" >/dev/null || {
+            runtime_error 'user-service enablement preparation conflicts with immutable committed provenance'
+            return 1
+        }
+        rm -f -- "$prepared" || {
+            runtime_error "failed to recover completed user-service enablement preparation: $prepared"
+            return 1
+        }
+        return 0
+    fi
+    before_state=$(load_enable_provenance_before_state "$prepared") || {
+        runtime_error "user-service enablement preparation is unreadable: $prepared"
+        return 1
+    }
+    validate_user_enablement_state_json "$before_state" || return $?
+    current_state=$(capture_user_enablement_state_json) || return $?
+    if [[ $current_state == "$before_state" ]]; then
+        rm -f -- "$prepared" || {
+            runtime_error "failed to discard unapplied user-service enablement preparation: $prepared"
+            return 1
+        }
+        return 0
+    fi
+    created_links=$(derive_created_enable_links "$before_state" "$current_state") || return $?
+    unit_sha=$(sha256_file "$USER_UNIT") || return $?
+    publish_user_enablement_provenance \
+        "$prepared" "$committed" "$unit_sha" "$before_state" "$current_state" "$created_links"
+}
+
+ensure_user_service_enablement() {
+    local root
+    local prepared
+    local committed
+    local before_state
+    local after_state
+    local unit_sha
+    local prepared_content
+    local created_links
+    local unit_file_state
+
+    enable_provenance_paths root prepared committed || return $?
+    ensure_private_directory "$ENABLE_PROVENANCE_ROOT" || return $?
+    ensure_private_directory "$root" || return $?
+    recover_user_enablement_provenance "$root" "$prepared" "$committed" || return $?
+    if [[ -e $committed || -L $committed ]]; then
+        validate_enable_provenance_file "$committed" || return $?
+        validate_current_user_enablement_matches_provenance "$committed" || return $?
+        return 0
+    fi
+    before_state=$(capture_user_enablement_state_json) || return $?
+    validate_user_enablement_state_json "$before_state" || return $?
+    unit_file_state=$(jq -r '.unitFileState' <<< "$before_state") || return $?
+    case "$unit_file_state" in
+        disabled|enabled) ;;
+        *)
+            runtime_error "local llama.cpp user-service enablement state is not safely supported: $unit_file_state"
+            return 1
+            ;;
+    esac
+    if [[ $unit_file_state == disabled ]]; then
+        jq -e '.links == []' <<< "$before_state" >/dev/null || {
+            runtime_error 'disabled local llama.cpp user-service has preexisting enable links; refusing ambiguous enablement mutation'
+            return 1
+        }
+    fi
+    unit_sha=$(sha256_file "$USER_UNIT") || return $?
+    prepared_content=$(enable_provenance_prepared_json "$unit_sha" "$before_state") || return $?
+    write_private_pair_record "$prepared" "$prepared_content" || return $?
+    if [[ $unit_file_state == enabled ]]; then
+        publish_user_enablement_provenance \
+            "$prepared" "$committed" "$unit_sha" "$before_state" "$before_state" '[]'
+        return $?
+    fi
+    systemctl --user enable "$USER_UNIT_NAME" || {
+        runtime_error 'failed to enable the local llama.cpp user service'
+        return 1
+    }
+    after_state=$(capture_user_enablement_state_json) || return $?
+    created_links=$(derive_created_enable_links "$before_state" "$after_state") || return $?
+    publish_user_enablement_provenance \
+        "$prepared" "$committed" "$unit_sha" "$before_state" "$after_state" "$created_links"
+}
+
+validate_current_user_enablement_matches_provenance() {
+    local provenance=$1
+    local current_state
+
+    validate_enable_provenance_file "$provenance" || return $?
+    current_state=$(capture_user_enablement_state_json) || return $?
+    jq -e --argjson current "$current_state" '.after == $current' "$provenance" >/dev/null || {
+        runtime_error 'current user-service enablement no longer matches immutable Fluxibri provenance'
+        return 1
+    }
+}
+
+rollback_user_service_enablement() {
+    local root
+    local prepared
+    local committed
+    local link
+    local recorded_target
+    local current_target
+    local resolved_target
+    local link_parent
+    local rows
+    local -a root_entries=()
+
+    enable_provenance_paths root prepared committed || return $?
+    [[ -e $prepared || -L $prepared || -e $committed || -L $committed ]] || {
+        runtime_error 'no Fluxibri-owned user-service enablement provenance is installed'
+        return 1
+    }
+    recover_user_enablement_provenance "$root" "$prepared" "$committed" || return $?
+    [[ -e $committed || -L $committed ]] || {
+        runtime_error 'user-service enablement provenance did not reach a committed state'
+        return 1
+    }
+    private_directory_is_safe "$root" || return $?
+    shopt -s nullglob dotglob
+    root_entries=("$root"/*)
+    shopt -u nullglob dotglob
+    [[ ${#root_entries[@]} -eq 1 && ${root_entries[0]} == "$committed" ]] || {
+        runtime_error 'user-service enablement provenance contains unexpected records; refusing broad cleanup'
+        return 1
+    }
+    validate_current_user_enablement_matches_provenance "$committed" || return $?
+    rows=$(jq -r '.createdLinks[] | [.path, .target] | @tsv' "$committed") || {
+        runtime_error 'failed to read Fluxibri-created user-service enable links'
+        return 1
+    }
+    while IFS=$'\t' read -r link recorded_target; do
+        [[ -n $link ]] || continue
+        link_parent=$(dirname -- "$link") || {
+            runtime_error "failed to derive recorded enable-link parent: $link"
+            return 1
+        }
+        ensure_no_symlink_components "$link_parent" || return $?
+        [[ -L $link ]] || {
+            runtime_error "recorded Fluxibri user-service enable link is missing or no longer a symlink: $link"
+            return 1
+        }
+        current_target=$(readlink -- "$link") || {
+            runtime_error "failed to read recorded Fluxibri user-service enable link: $link"
+            return 1
+        }
+        [[ $current_target == "$recorded_target" ]] || {
+            runtime_error "recorded Fluxibri user-service enable link target changed: $link"
+            return 1
+        }
+        resolved_target=$(realpath -e -- "$link") || {
+            runtime_error "failed to resolve recorded Fluxibri user-service enable link: $link"
+            return 1
+        }
+        [[ $resolved_target == "$BOUND_USER_UNIT" ]] || {
+            runtime_error "recorded Fluxibri user-service enable link no longer resolves to the managed unit: $link"
+            return 1
+        }
+    done <<< "$rows"
+    if [[ -n $rows ]]; then
+        while IFS=$'\t' read -r link recorded_target; do
+            [[ -n $link ]] || continue
+            rm -f -- "$link" || {
+                runtime_error "failed to remove recorded Fluxibri user-service enable link: $link"
+                return 1
+            }
+            [[ ! -e $link && ! -L $link ]] || {
+                runtime_error "recorded Fluxibri user-service enable link remains after removal: $link"
+                return 1
+            }
+        done <<< "$rows"
+    fi
+    rm -f -- "$committed" || {
+        runtime_error "failed to remove completed Fluxibri user-service enablement provenance record: $committed"
+        return 1
+    }
+    [[ ! -e $committed && ! -L $committed ]] || {
+        runtime_error "completed Fluxibri user-service enablement provenance record remains: $committed"
+        return 1
+    }
+    rmdir -- "$root" || {
+        runtime_error "failed to remove empty Fluxibri user-service enablement provenance directory: $root"
+        return 1
+    }
+    [[ ! -e $root && ! -L $root ]] || {
+        runtime_error "empty Fluxibri user-service enablement provenance directory remains: $root"
+        return 1
+    }
+}
+
+verify_effective_user_unit() {
+    local expected_unit=${1:-}
+    local load_state
+    local fragment_path
+    local dropin_paths
+    local expected_environment_files
+    local expected_read_only_paths
+    local expected_read_write_paths
+    local expected_unset_environment
+
+    if [[ -n $expected_unit ]]; then
+        [[ -f $expected_unit && ! -L $expected_unit && -f $USER_UNIT && ! -L $USER_UNIT ]] || {
+            runtime_error 'rendered and installed local llama.cpp user-service files must both be regular files'
+            return 1
+        }
+        cmp -s -- "$expected_unit" "$USER_UNIT" || {
+            runtime_error 'installed local llama.cpp user-service differs from the verified rendered contract'
+            return 1
+        }
+    fi
+    load_state=$(manager_unit_property LoadState) || {
+        runtime_error 'failed to read effective local llama.cpp user-service load state'
+        return 1
+    }
+    fragment_path=$(manager_unit_property FragmentPath) || return $?
+    dropin_paths=$(manager_unit_property DropInPaths) || return $?
+    [[ $load_state == loaded && $fragment_path == "$BOUND_USER_UNIT" && -z $dropin_paths ]] || {
+        runtime_error 'effective local llama.cpp unit is not loaded from the bounded fragment without drop-ins'
+        return 1
+    }
+    expected_environment_files=$(jq -nc --arg path "$BOUND_RUNTIME_ENV_FILE" '[[$path, false]]') || return $?
+    expected_read_only_paths=$(jq -nc \
+        --arg runtime_env "$BOUND_RUNTIME_ENV_FILE" \
+        --arg data_root "$BOUND_DATA_ROOT" \
+        --arg state_root "$BOUND_STATE_ROOT" \
+        '[$runtime_env, $data_root, $state_root]') || return $?
+    expected_read_write_paths=$(jq -nc --arg cache_root "$BOUND_CACHE_ROOT" '[$cache_root]') || return $?
+    expected_unset_environment='["LD_PRELOAD","LD_LIBRARY_PATH","LD_AUDIT","GLIBC_TUNABLES"]'
+
+    verify_effective_service_exec_start || return $?
+    effective_service_property_data_equals EnvironmentFiles 'a(sb)' "$expected_environment_files" || return $?
+    effective_service_property_data_equals ReadOnlyPaths as "$expected_read_only_paths" || return $?
+    effective_service_property_data_equals ReadWritePaths as "$expected_read_write_paths" || return $?
+    effective_service_property_data_equals Type s '"simple"' || return $?
+    effective_service_property_data_equals Restart s '"on-failure"' || return $?
+    effective_service_property_data_equals RestartUSec t 2000000 || return $?
+    effective_service_property_data_equals KillSignal i 2 || return $?
+    effective_service_property_data_equals TimeoutStopUSec t 90000000 || return $?
+    effective_service_property_data_equals TasksMax t 128 || return $?
+    effective_service_property_data_equals TasksAccounting b true || return $?
+    effective_service_property_data_equals NoNewPrivileges b true || return $?
+    effective_service_property_data_equals PrivateTmp b true || return $?
+    effective_service_property_data_equals ProtectSystem s '"strict"' || return $?
+    effective_service_property_data_equals ProtectHome s '"read-only"' || return $?
+    effective_service_property_data_equals CapabilityBoundingSet t 0 || return $?
+    effective_service_property_data_equals RestrictSUIDSGID b true || return $?
+    verify_effective_system_call_filter || return $?
+    effective_service_property_data_equals UMask u 63 || return $?
+    effective_service_property_data_equals StandardOutput s '"journal"' || return $?
+    effective_service_property_data_equals StandardError s '"journal"' || return $?
+    effective_service_property_data_equals UnsetEnvironment as "$expected_unset_environment" || return $?
+    effective_service_property_data_equals PrivateDevices b false || return $?
+}
+
+validate_task5_managed_assets() {
+    local target
+    local target_id
+    local ledger
+    local -a targets=(
+        "$LOCAL_SETTINGS"
+        "$LOCAL_PROMPT"
+        "$SAFE_SETTINGS"
+        "$RUNTIME_ENV_FILE"
+        "$USER_UNIT"
+        "$LLAMA_LAUNCHER"
+        "$PI_LOCAL_LAUNCHER"
+        "$PI_SAFE_LAUNCHER"
+    )
+
+    for target in "${targets[@]}"; do
+        target_id=$(sha256_text "$target") || return $?
+        ledger="${MANAGED_STATE_ROOT}/${target_id}.json"
+        validate_owner_record_current "$ledger" || return $?
+    done
+}
+
+install_task5_non_catalog_assets() {
+    local runtime_stage=$1
+    local unit_stage=$2
+
+    install_config_asset "$CONFIG_EXAMPLE" 'config/local/pi-agent.env.example' "$CONFIG_FILE" || return $?
+    install_managed_asset "$LOCAL_SETTINGS_SOURCE" 'integrations/pi/settings/local.json' "$LOCAL_SETTINGS" 0644 || return $?
+    install_managed_asset "$LOCAL_PROMPT_SOURCE" 'integrations/pi/APPEND_SYSTEM.md' "$LOCAL_PROMPT" 0644 || return $?
+    install_managed_asset "$SAFE_SETTINGS_SOURCE" 'integrations/pi/settings/safe.json' "$SAFE_SETTINGS" 0644 || return $?
+    install_managed_asset "$runtime_stage" 'generated:pi-agent-runtime.env' "$RUNTIME_ENV_FILE" 0600 || return $?
+    install_managed_asset "$unit_stage" 'infra/systemd/fluxibri-local-llama.service.in' "$USER_UNIT" 0644 || return $?
+    install_managed_asset "$LLAMA_LAUNCHER_SOURCE" 'integrations/pi/bin/fluxibri-local-llama' "$LLAMA_LAUNCHER" 0755 || return $?
+    install_managed_asset "$PI_LOCAL_LAUNCHER_SOURCE" 'integrations/pi/bin/pi-local' "$PI_LOCAL_LAUNCHER" 0755 || return $?
+    install_managed_asset "$PI_SAFE_LAUNCHER_SOURCE" 'integrations/pi/bin/pi-safe' "$PI_SAFE_LAUNCHER" 0755
+}
+
+user_unit_stage_requires_reload() {
+    local unit_stage=$1
+    local compare_status
+
+    if [[ -e $USER_UNIT || -L $USER_UNIT ]]; then
+        [[ -f $USER_UNIT && ! -L $USER_UNIT ]] || {
+            runtime_error "installed local llama.cpp user-service is unsafe: $USER_UNIT"
+            return 1
+        }
+        if cmp -s -- "$unit_stage" "$USER_UNIT"; then
+            return 1
+        fi
+        compare_status=$?
+        [[ $compare_status -eq 1 ]] || {
+            runtime_error 'failed to compare the rendered and installed local llama.cpp user-service'
+            return 2
+        }
+        return 0
+    fi
+    return 0
+}
+
+apply_task5_transaction() {
+    local runtime_stage=$1
+    local unit_stage=$2
+    local pair_id
+    local pair_directory
+    local prepared_directory
+    local committed_marker
+    local source_sha
+    local catalog_snapshot
+    local unit_reload_required=false
+    local unit_reload_status
+
+    # The first namespace inspection happens before acquiring locks so an
+    # obviously foreign manager state never blocks peers. Repeat it here,
+    # immediately before any recovery or publication, to close that TOCTOU.
+    preflight_user_unit_namespace "$unit_stage" || return $?
+    # The launcher treats the three bound roots as an immutable runtime
+    # contract. DATA_ROOT and STATE_ROOT are realized by managed assets below;
+    # CACHE_ROOT has no file member of its own, so create and verify it before
+    # publishing a service that grants it as its only writable path.
+    ensure_private_directory "$BOUND_CACHE_ROOT" || return $?
+    source_sha=$(sha256_file "$MODELS_SOURCE") || return $?
+    catalog_pair_paths pair_id pair_directory prepared_directory committed_marker || return $?
+    if [[ -e $committed_marker || -L $committed_marker ]]; then
+        recover_completed_catalog_pair_prepared_state || return $?
+        validate_committed_catalog_pair || return $?
+        validate_task5_managed_assets || return $?
+        if user_unit_stage_requires_reload "$unit_stage"; then
+            unit_reload_required=true
+        else
+            unit_reload_status=$?
+            [[ $unit_reload_status -eq 1 ]] || return "$unit_reload_status"
+        fi
+        install_task5_non_catalog_assets "$runtime_stage" "$unit_stage" || return $?
+        validate_task5_managed_assets || return $?
+        if [[ $unit_reload_required == true ]]; then
+            systemctl --user daemon-reload || {
+                runtime_error 'failed to reload the local llama.cpp user service after reconciliation'
+                return 1
+            }
+        fi
+        verify_effective_user_unit "$unit_stage" || return $?
+        printf 'catalog-pair\t%s\tunchanged\n' "$pair_id"
+        return 0
+    fi
+    publish_prepared_catalog_pair \
+        "$pair_id" "$pair_directory" "$prepared_directory" "$committed_marker" "$source_sha" || return $?
+    catalog_snapshot="${prepared_directory}/source/models.json"
+    validate_prepared_catalog_pair "$prepared_directory" "$pair_id" "$source_sha" || return $?
+
+    install_task5_non_catalog_assets "$runtime_stage" "$unit_stage" || return $?
+    install_managed_asset "$catalog_snapshot" 'integrations/pi/models.json' "$LOCAL_MODELS" 0644 || return $?
+    install_managed_asset "$catalog_snapshot" 'integrations/pi/models.json' "$SAFE_MODELS" 0644 || return $?
+    validate_task5_managed_assets || return $?
+    systemctl --user daemon-reload || {
+        runtime_error 'failed to reload the local llama.cpp user service after installation'
+        return 1
+    }
+    verify_effective_user_unit "$unit_stage" || return $?
+    publish_catalog_pair_commit "$pair_id" "$committed_marker" "$source_sha" || return $?
+    ensure_private_directory "$prepared_directory" || return $?
+    rm -rf -- "$prepared_directory" || {
+        runtime_error "failed to remove completed catalog-pair prepared state: $prepared_directory"
+        return 1
+    }
+    [[ ! -e $prepared_directory && ! -L $prepared_directory ]] || {
+        runtime_error "completed catalog-pair prepared state remains: $prepared_directory"
+        return 1
+    }
+    validate_committed_catalog_pair || return $?
+    printf 'catalog-pair\t%s\tcommitted\n' "$pair_id"
+}
+
+task5_apply_with_target_locks() {
+    local runtime_stage=$1
+    local unit_stage=$2
+    local -a targets=(
+        "$CONFIG_FILE"
+        "$LOCAL_SETTINGS"
+        "$LOCAL_PROMPT"
+        "$SAFE_SETTINGS"
+        "$RUNTIME_ENV_FILE"
+        "$USER_UNIT"
+        "$LLAMA_LAUNCHER"
+        "$PI_LOCAL_LAUNCHER"
+        "$PI_SAFE_LAUNCHER"
+        "$LOCAL_MODELS"
+        "$SAFE_MODELS"
+    )
+    local -a ordered_targets=()
+
+    mapfile -t ordered_targets < <(printf '%s\n' "${targets[@]}" | LC_ALL=C sort)
+    with_ordered_target_locks apply_task5_transaction \
+        "${ordered_targets[@]}" -- "$runtime_stage" "$unit_stage"
+}
+
+task5_apply_with_pair_lock() {
+    with_catalog_pair_lock task5_apply_with_target_locks "$@"
+}
+
+task5_apply_with_install_lock() {
+    with_local_pi_install_lock task5_apply_with_pair_lock "$@"
+}
+
+enable_task5_user_service() {
+    local unit_stage=$1
+
+    preflight_user_unit_namespace "$unit_stage" || return $?
+    validate_committed_catalog_pair || return $?
+    validate_task5_managed_assets || return $?
+    verify_effective_user_unit "$unit_stage" || return $?
+    ensure_user_service_enablement
+}
+
+task5_enable_with_pair_lock() {
+    with_catalog_pair_lock enable_task5_user_service "$@"
+}
+
+task5_enable_with_install_lock() {
+    with_local_pi_install_lock task5_enable_with_pair_lock "$@"
+}
+
+rollback_task5_user_service_enablement() {
+    verify_manager_unit_path || return $?
+    validate_committed_catalog_pair || return $?
+    validate_task5_managed_assets || return $?
+    verify_effective_user_unit || return $?
+    rollback_user_service_enablement
+}
+
+task5_rollback_with_pair_lock() {
+    with_catalog_pair_lock rollback_task5_user_service_enablement
+}
+
+task5_rollback_with_install_lock() {
+    with_local_pi_install_lock task5_rollback_with_pair_lock
+}
+
+run_task5_user_service_lifecycle() {
+    local action=$1
+    local runtime_stage=
+    local unit_stage=
+    local command_status=0
+
+    create_task5_artifacts runtime_stage unit_stage || return $?
+    if preflight_user_unit_namespace "$unit_stage" && \
+       validate_committed_catalog_pair && \
+       validate_task5_managed_assets && \
+       verify_effective_user_unit "$unit_stage"; then
+        :
+    else
+        command_status=$?
+        rm -f -- "$runtime_stage" "$unit_stage" || true
+        return "$command_status"
+    fi
+    if systemctl --user "$action" "$USER_UNIT_NAME"; then
+        :
+    else
+        command_status=$?
+        rm -f -- "$runtime_stage" "$unit_stage" || true
+        runtime_error "failed to ${action} the verified local llama.cpp user service"
+        return "$command_status"
+    fi
+    rm -f -- "$runtime_stage" "$unit_stage" || {
+        runtime_error 'failed to remove local Pi lifecycle verification staging files'
+        return 1
+    }
+}
+
+task5_user_service_lifecycle_with_pair_lock() {
+    with_catalog_pair_lock run_task5_user_service_lifecycle "$@"
+}
+
+task5_user_service_lifecycle_with_install_lock() {
+    with_local_pi_install_lock task5_user_service_lifecycle_with_pair_lock "$@"
 }
 
 command_preflight() {
@@ -1687,6 +3655,7 @@ command_preflight() {
         awk
         basename
         bash
+        busctl
         cat
         chmod
         cmake
@@ -1702,6 +3671,7 @@ command_preflight() {
         git
         grep
         hostname
+        iconv
         jq
         ln
         mkdir
@@ -1713,6 +3683,7 @@ command_preflight() {
         sha256sum
         sort
         stat
+        systemd-analyze
         systemctl
     )
     local -a missing=()
@@ -1728,7 +3699,8 @@ command_preflight() {
     mv_help=$(mv --help 2>&1) || \
         runtime_error 'mv capability discovery failed' || return $?
     if ! grep -Fq -- '--exchange' <<< "$mv_help" || \
-       ! grep -Fq -- 'none-fail' <<< "$mv_help"; then
+       ! grep -Fq -- 'none-fail' <<< "$mv_help" || \
+       ! grep -Fq -- '--no-clobber' <<< "$mv_help"; then
         runtime_error 'mv lacks required atomic exchange/create-exclusive capabilities'
         return $?
     fi
@@ -1741,81 +3713,107 @@ command_preflight() {
 
 command_install() {
     local dry_run=false
+    local enable=false
+    local runtime_stage=
+    local unit_stage=
+    local command_status=0
     local source
-    local source_id
     local target
-    local mode
     local -a sources=(
         "$CONFIG_EXAMPLE"
         "$LOCAL_SETTINGS_SOURCE"
         "$LOCAL_PROMPT_SOURCE"
         "$SAFE_SETTINGS_SOURCE"
-    )
-    local -a source_ids=(
-        'config/local/pi-agent.env.example'
-        'integrations/pi/settings/local.json'
-        'integrations/pi/APPEND_SYSTEM.md'
-        'integrations/pi/settings/safe.json'
+        "$MODELS_SOURCE"
+        "$LLAMA_LAUNCHER_SOURCE"
+        "$PI_LOCAL_LAUNCHER_SOURCE"
+        "$PI_SAFE_LAUNCHER_SOURCE"
+        "$USER_UNIT_TEMPLATE"
     )
     local -a targets=(
         "$CONFIG_FILE"
         "$LOCAL_SETTINGS"
         "$LOCAL_PROMPT"
         "$SAFE_SETTINGS"
+        "$LOCAL_MODELS"
+        "$SAFE_MODELS"
+        "$RUNTIME_ENV_FILE"
+        "$USER_UNIT"
+        "$LLAMA_LAUNCHER"
+        "$PI_LOCAL_LAUNCHER"
+        "$PI_SAFE_LAUNCHER"
     )
-    local -a modes=(0600 0644 0644 0644)
     local index
 
-    if [[ $# -eq 1 && $1 == --dry-run ]]; then
-        dry_run=true
+    if [[ $# -eq 1 ]]; then
+        case "$1" in
+            --dry-run) dry_run=true ;;
+            --enable) enable=true ;;
+            *) usage_error 'install accepts only --dry-run or --enable' || return $? ;;
+        esac
     elif [[ $# -ne 0 ]]; then
-        usage_error 'install accepts only --dry-run' || return $?
+        usage_error 'install accepts only --dry-run or --enable' || return $?
     fi
 
     ensure_no_symlink_components "$MANAGED_STATE_ROOT" || return $?
     ensure_no_symlink_components "$MANAGED_BACKUP_ROOT" || return $?
     ensure_no_symlink_components "$MANAGED_ORIGIN_ROOT" || return $?
     ensure_no_symlink_components "$MANAGED_LOCK_ROOT" || return $?
+    ensure_no_symlink_components "$CATALOG_PAIR_ROOT" || return $?
+    ensure_no_symlink_components "$ENABLE_PROVENANCE_ROOT" || return $?
     for index in "${!sources[@]}"; do
         source=${sources[$index]}
-        target=${targets[$index]}
         [[ -f $source && ! -L $source ]] || \
             runtime_error "managed source is unavailable or unsafe: $source" || return $?
+    done
+    for target in "${targets[@]}"; do
         ensure_regular_target_or_absent "$target" || return $?
     done
 
     if [[ $dry_run == true ]]; then
-        for index in "${!sources[@]}"; do
-            source=${sources[$index]}
-            source_id=${source_ids[$index]}
-            target=${targets[$index]}
-            mode=${modes[$index]}
+        for target in "${targets[@]}"; do
             if [[ $target == "$CONFIG_FILE" && ( -e $target || -L $target ) ]]; then
                 printf 'managed-file\t%s\twould preserve and secure existing configuration\n' "$target"
             elif [[ $target == "$CONFIG_FILE" ]]; then
-                printf 'managed-file\t%s\twould seed from %s\n' "$target" "$source_id"
+                printf 'managed-file\t%s\twould seed from config/local/pi-agent.env.example\n' "$target"
             else
-                printf 'managed-file\t%s\twould install from %s\n' "$target" "$source_id"
+                printf 'managed-file\t%s\twould install as part of the local Pi transaction\n' "$target"
             fi
         done
-        report_future_assets
         return 0
     fi
 
-    for index in "${!sources[@]}"; do
-        source=${sources[$index]}
-        source_id=${source_ids[$index]}
-        target=${targets[$index]}
-        mode=${modes[$index]}
-        if [[ $target == "$CONFIG_FILE" ]]; then
-            with_managed_target_lock \
-                "$target" install_config_asset "$source" "$source_id" "$target" || return $?
-        else
-            with_managed_target_lock \
-                "$target" install_managed_asset "$source" "$source_id" "$target" "$mode" || return $?
+    create_task5_artifacts runtime_stage unit_stage || return $?
+    set +e
+    preflight_user_unit_namespace "$unit_stage"
+    command_status=$?
+    set -e
+    if [[ $command_status -ne 0 ]]; then
+        rm -f -- "$runtime_stage" "$unit_stage"
+        return "$command_status"
+    fi
+    set +e
+    task5_apply_with_install_lock "$runtime_stage" "$unit_stage"
+    command_status=$?
+    set -e
+    if [[ $command_status -ne 0 ]]; then
+        rm -f -- "$runtime_stage" "$unit_stage"
+        return "$command_status"
+    fi
+    if [[ $enable == true ]]; then
+        set +e
+        task5_enable_with_install_lock "$unit_stage"
+        command_status=$?
+        set -e
+        if [[ $command_status -ne 0 ]]; then
+            rm -f -- "$runtime_stage" "$unit_stage"
+            return "$command_status"
         fi
-    done
-    report_future_assets
+    fi
+    rm -f -- "$runtime_stage" "$unit_stage" || {
+        runtime_error 'failed to remove local Pi installation staging files'
+        return 1
+    }
 }
 
 validate_existing_inventory() {
@@ -2820,7 +4818,7 @@ command_start_stop() {
         printf 'user-service\tfluxibri-local-llama\twould %s\n' "$action"
         return 0
     fi
-    systemctl --user "$action" fluxibri-local-llama
+    task5_user_service_lifecycle_with_install_lock "$action"
 }
 
 boolean_json() {
@@ -2839,13 +4837,21 @@ command_status() {
     local legacy_detected=false
     local legacy_entries=0
 
-    [[ $# -eq 1 && $1 == --json ]] || usage_error 'status currently requires --json' || return $?
+    if [[ $# -eq 0 ]]; then
+        :
+    elif [[ $# -eq 1 && $1 == --json ]]; then
+        :
+    else
+        usage_error 'status accepts no arguments or --json'
+        return $?
+    fi
 
     model_file="${DATA_ROOT}/models/llama.cpp/${CONFIG_VALUES[FLUXIBRI_LOCAL_MODEL_FILE]}"
     pi_version=$(jq -er '.pi.selected.version' "$RUNTIME_LOCK") || \
         runtime_error 'runtime lock has no selected Pi version' || return $?
     pi_bin="${DATA_ROOT}/pi/${pi_version}/bin/pi"
-    # Task 3 has no verified model-download or Pi-install receipts yet. Mere
+    # The current local-stack phase has no verified model-download or Pi-install
+    # receipts yet. Mere
     # path existence, size, or executable mode is not installation evidence.
     # Safe-mode runtime verification is introduced only in Task 12. Tracked
     # settings alone must never be reported as a configured or verified sandbox.
@@ -2897,6 +4903,7 @@ command_status() {
 }
 
 command_rollback() {
+    local apply=false
     local ledger
     local target
     local entry
@@ -2910,14 +4917,20 @@ command_rollback() {
     local -a origin_lines=()
     local -A seen_targets=()
 
-    [[ $# -eq 1 && $1 == --dry-run ]] || {
-        if [[ $# -eq 0 || $1 == --apply ]]; then
-            runtime_error 'rollback --apply is not installed in Task 3'
-            return 1
-        fi
-        usage_error 'rollback accepts --dry-run in Task 3'
+    if [[ $# -eq 1 && $1 == --apply ]]; then
+        apply=true
+    elif [[ $# -eq 1 && $1 == --dry-run ]]; then
+        :
+    else
+        usage_error 'rollback accepts --dry-run or --apply'
         return $?
-    }
+    fi
+
+    if [[ $apply == true ]]; then
+        resolve_bound_runtime_paths || return $?
+        task5_rollback_with_install_lock
+        return $?
+    fi
 
     ensure_no_symlink_components "$MANAGED_STATE_ROOT" || return $?
     [[ -d $MANAGED_STATE_ROOT && ! -L $MANAGED_STATE_ROOT ]] || \
@@ -2975,12 +4988,12 @@ future_command() {
     shift
 
     if [[ $# -gt 1 ]]; then
-        usage_error "$command_name accepts only --dry-run in Task 3" || return $?
+        usage_error "$command_name accepts only --dry-run while this local-stack capability is pending" || return $?
     fi
     if [[ $# -eq 1 && $1 != --dry-run ]]; then
-        usage_error "$command_name accepts only --dry-run in Task 3" || return $?
+        usage_error "$command_name accepts only --dry-run while this local-stack capability is pending" || return $?
     fi
-    runtime_error "$command_name is recognized but not installed in Task 3"
+    runtime_error "$command_name is recognized but not installed in the current local-stack phase"
 }
 
 main() {

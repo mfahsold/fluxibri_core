@@ -21,6 +21,7 @@ required_assets=(
     integrations/pi/bin/pi-safe
     integrations/pi/settings/local.json
     integrations/pi/settings/safe.json
+    infra/systemd/fluxibri-local-llama.service.in
     integrations/pi/APPEND_SYSTEM.md
     integrations/pi/README.md
     scripts/checks/check-local-pi-assets.sh
@@ -36,8 +37,11 @@ documentation_fixture_paths=(
     DEVELOPER_QUICKSTART.md
     README.md
     deploy/compose/docker-compose.yml
+    deploy/docker/embedding-server/Dockerfile
     deploy/k3s/CLUSTER_STATE.md
     deploy/k3s/llama-box/models/model-tier-selection.yaml
+    infra/systemd/fluxibri-local-llama.service.in
+    scripts/ops/README.md
     docs/1_tutorials/Enduser_Feature_Map.md
     docs/1_tutorials/UI_Feature_Guide.md
     docs/1_tutorials/quickstart_tldr.md
@@ -155,7 +159,8 @@ reset_fixture() {
     mkdir -p \
         "$FIXTURE_ROOT/config/local" \
         "$FIXTURE_ROOT/integrations/pi/settings" \
-        "$FIXTURE_ROOT/integrations/pi/bin"
+        "$FIXTURE_ROOT/integrations/pi/bin" \
+        "$FIXTURE_ROOT/infra/systemd"
     cp "$REPO_ROOT/config/local/pi-agent.env.example" \
         "$FIXTURE_ROOT/config/local/pi-agent.env.example"
     cp "$REPO_ROOT/config/local/pi-agent-profiles.json" \
@@ -174,6 +179,8 @@ reset_fixture() {
         "$FIXTURE_ROOT/integrations/pi/settings/local.json"
     cp "$REPO_ROOT/integrations/pi/settings/safe.json" \
         "$FIXTURE_ROOT/integrations/pi/settings/safe.json"
+    cp "$REPO_ROOT/infra/systemd/fluxibri-local-llama.service.in" \
+        "$FIXTURE_ROOT/infra/systemd/fluxibri-local-llama.service.in"
     cp "$REPO_ROOT/integrations/pi/APPEND_SYSTEM.md" \
         "$FIXTURE_ROOT/integrations/pi/APPEND_SYSTEM.md"
     cp "$REPO_ROOT/integrations/pi/README.md" \
@@ -285,7 +292,25 @@ mutate_json() {
 }
 
 reset_fixture
+printf '\nencoded=endpoint-safe\nparser_probe=${encoded:0:1}\n' >> \
+    "$FIXTURE_ROOT/integrations/pi/bin/pi-local"
+expect_pass 'Bash parameter slices are not endpoint declarations'
+
+reset_fixture
+printf '\nLISTEN_ENDPOINT=0.0.0.0:9090\n' >> \
+    "$FIXTURE_ROOT/integrations/pi/bin/pi-local"
+expect_fail_with \
+    'non-loopback listener endpoint declaration' \
+    'the only documented host and port must be 127.0.0.1:8080'
+
+reset_fixture
 expect_pass 'canonical assets'
+
+reset_fixture
+rm -f "$FIXTURE_ROOT/infra/systemd/fluxibri-local-llama.service.in"
+expect_fail_with \
+    'missing local Pi user-service template' \
+    'required local Pi asset is missing: infra/systemd/fluxibri-local-llama.service.in'
 
 reset_fixture
 {
@@ -534,32 +559,53 @@ reset_documentation_fixture
 expect_documentation_pass 'canonical documentation and Compose contract'
 
 reset_documentation_fixture
-sed -i 's/deterministic router\/launcher source artifacts are implemented/router\/launcher source artifacts remain pending/' \
+sed -i 's/the Task 5 user-service source integration are implemented/the Task 5 user-service source integration remain pending/' \
     "$FIXTURE_ROOT/llms.txt"
 expect_documentation_fail_with \
-    'stale native checkpoint in llms map' \
-    'llms.txt must record the implemented deterministic router/launcher source checkpoint'
+    'stale Task 5 source checkpoint in llms map' \
+    'llms.txt must record the implemented Task 5 user-service source integration'
 
 reset_documentation_fixture
-sed -i 's/deterministic router\/launcher source contracts are/launcher source contracts remain/' \
+sed -i 's/user-service source integration are implemented/user-service source integration remain pending/' \
     "$FIXTURE_ROOT/docs/2_how-to/guides/SmokeTests.md"
 expect_documentation_fail_with \
-    'stale native checkpoint in smoke guide' \
-    'SmokeTests must distinguish implemented launcher sources from pending host installation'
+    'stale Task 5 source checkpoint in smoke guide' \
+    'SmokeTests must distinguish implemented Task 5 source integration from pending host acceptance'
 
 reset_documentation_fixture
-sed -i 's/Task 5 will require the verified committed local\/safe catalog pair/Task 5 will publish a catalog/' \
+sed -i 's/The verified committed local\/safe catalog pair is required before pi-local starts the service or Pi\./A catalog pair is useful before pi-local starts./' \
     "$FIXTURE_ROOT/docs/3_reference/Local_Workstation_Inference.md"
 expect_documentation_fail_with \
-    'missing Task 5 catalog-pair gate disclosure' \
-    'Local_Workstation_Inference must defer the verified catalog-pair gate to Task 5'
+    'missing committed catalog-pair gate disclosure' \
+    'Local_Workstation_Inference must require the verified catalog pair before pi-local starts'
 
 reset_documentation_fixture
-sed -i 's/Actual restoration and enablement rollback are deferred/Actual restoration and enablement rollback are available/' \
+sed -i 's/Rollback --apply removes only recorded Fluxibri-created enable links; full asset restoration remains deferred\./Rollback --apply restores all managed assets./' \
     "$FIXTURE_ROOT/docs/3_reference/Local_Workstation_Inference.md"
 expect_documentation_fail_with \
-    'premature rollback-apply claim' \
-    'Local_Workstation_Inference must keep rollback apply deferred'
+    'overbroad rollback-apply claim' \
+    'Local_Workstation_Inference must bound rollback --apply to recorded enable links'
+
+reset_documentation_fixture
+sed -i 's/Systemd\/runtime source integration: implemented/Systemd\/runtime source integration: pending/' \
+    "$FIXTURE_ROOT/docs/3_reference/Local_Workstation_Inference.md"
+expect_documentation_fail_with \
+    'pending Task 5 source integration claim' \
+    'Local_Workstation_Inference must record the implemented systemd/runtime source integration'
+
+reset_documentation_fixture
+sed -i 's/Host installation and runtime acceptance: pending/Host installation and runtime acceptance: implemented/' \
+    "$FIXTURE_ROOT/docs/3_reference/Local_Workstation_Inference.md"
+expect_documentation_fail_with \
+    'premature host runtime acceptance claim' \
+    'Local_Workstation_Inference must keep host installation and runtime acceptance pending'
+
+reset_documentation_fixture
+sed -i 's/Task 5 source integration/Task 5 host runtime acceptance/' \
+    "$FIXTURE_ROOT/scripts/ops/README.md"
+expect_documentation_fail_with \
+    'missing Task 5 source boundary in operator README' \
+    'scripts/ops README must describe the Task 5 source integration boundary'
 
 reset_documentation_fixture
 sed -i '/PI_CODING_AGENT_DIR=\$HOME\/\.pi\/agent/d' \

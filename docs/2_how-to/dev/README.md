@@ -1,7 +1,7 @@
 ---
 title: "Developer Workflow Hub"
 summary: "Current entry points for native workstation, Compose, and K3s development"
-updated: 2026-08-30
+updated: 2026-08-31
 ---
 
 # Developer Workflow Hub
@@ -25,10 +25,13 @@ repository-development loop; this page is a short routing bridge.
 ## Keep the boundaries explicit
 
 - `native-workstation` is a host-native, loopback-only coding-agent path. Its
-  deterministic router/launcher source contracts are implemented, while the
-  Task 5 host installation, user service, host build, model materialization,
-  and acceptance work remain pending; source artifacts are not runtime success
-  evidence.
+  deterministic router/launcher artifacts and Task 5 user-service source
+  contract are implemented, including the strict private runtime-file and
+  committed catalog-pair gate. Host dependency/build/model materialization and
+  runtime acceptance remain pending; source integration is not runtime success
+  evidence. `make local-pi-preflight` and `make local-pi-check` are read-only;
+  installation, enablement, start, stop, and narrow enable-link rollback remain
+  separate operator actions described in the canonical native guide.
 - `compose-apps` owns local application development. Its `ui` profile includes
   Open WebUI and built-in document RAG. Local Cognee components are
   backend-only, so do not add retired UI MCP or web-search configuration.

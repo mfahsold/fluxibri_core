@@ -34,7 +34,8 @@ Use this file to choose the canonical source before loading broader documentatio
 - Pinned runtime assets: integrations/pi/runtime.lock.json and integrations/pi/README.md
 - Secret-free profiles: config/local/pi-agent-profiles.json
 - Operator: scripts/ops/local-pi.sh
+- Native user-service template: infra/systemd/fluxibri-local-llama.service.in
 - Static contract: scripts/checks/check-local-pi-assets.sh
 - GDPR audit gate: scripts/ops/audit_gdpr.sh
 
-Current checkpoint: contracts, pins, operator foundation, legacy consolidation, and deterministic router/launcher source artifacts are implemented. Their Task 5 host installation, systemd/runtime integration, host build/model, acceptance benchmarks, extensions, and safe activation remain pending.
+Current checkpoint: contracts, pins, operator foundation, legacy consolidation, deterministic router/launcher artifacts, and the Task 5 user-service source integration are implemented. The source integration includes a sanitized private runtime file, transactional local/safe catalog pair, and `pi-local` fail-closed gate; it is not evidence that a host service, model, or runtime is installed or accepted. Host build/model materialization, acceptance benchmarks, extensions, and safe activation remain pending. The canonical operator semantics are in docs/3_reference/Local_Workstation_Inference.md: preflight/check are read-only; install does not enable/start; explicit `install --enable` does not start; start/stop are separate; bare status emits JSON (`--json` compatible); rollback applies only to Fluxibri-recorded enable links and never restores all assets.
