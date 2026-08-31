@@ -185,6 +185,10 @@ runtime_error() {
     return 1
 }
 
+log_step() {
+    printf '[%s] local-pi: %s\n' "$(date '+%H:%M:%S')" "$*" >&2
+}
+
 print_help() {
     printf '%s\n' \
         'Usage: local-pi.sh COMMAND [OPTIONS]' \
@@ -5303,6 +5307,7 @@ run_llama_backend_test() {
     local token=$2
     local output
 
+    log_step "probing backend ${token} with test-backend-ops -b ${token} (this may take 1-2 minutes) ..."
     output=$("${bin_dir}/test-backend-ops" -b "$token" 2>&1) || \
         runtime_error "test-backend-ops failed for backend ${token}: ${output}" || return $?
     printf '%s\n' "$output" | awk -v token="$token" '
@@ -5310,6 +5315,7 @@ run_llama_backend_test() {
         END { exit !found }
     ' || \
         runtime_error "test-backend-ops did not execute backend ${token}: ${output}" || return $?
+    log_step "backend ${token} probe passed"
 }
 
 verify_llama_build_artifacts() {
@@ -5336,11 +5342,14 @@ verify_llama_build_artifacts() {
             runtime_error "llama.cpp binary has unresolved shared libraries: $binary" || return $?
     done
 
+    log_step "verifying llama-cli version proves commit ${commit:0:12} ..."
     version_output=$("${bin_dir}/llama-cli" --version 2>&1) || \
         runtime_error 'llama-cli did not report a version' || return $?
     [[ $version_output == *"$commit_prefix"* ]] || \
         runtime_error "llama-cli version does not prove the pinned llama.cpp commit ${commit}: ${version_output}" || return $?
+    log_step "version check passed: ${version_output%%$'\n'*}"
 
+    log_step 'resolving available backends ...'
     if ! backend_list=$("${bin_dir}/llama-cli" --list-backends 2>&1); then
         if [[ $backend_list == *'invalid argument'* ]]; then
             # The pinned commit (deae5ee13) predates --list-backends. Fall back
@@ -5353,6 +5362,7 @@ verify_llama_build_artifacts() {
     fi
     cpu_backend=$(llama_backend_token "$backend_list" CPU) || return $?
     vulkan_backend=$(llama_backend_token "$backend_list" Vulkan) || return $?
+    log_step "backends resolved: CPU=${cpu_backend} Vulkan=${vulkan_backend}"
     run_llama_backend_test "$bin_dir" "$cpu_backend" || return $?
     run_llama_backend_test "$bin_dir" "$vulkan_backend" || return $?
 }
@@ -5439,16 +5449,24 @@ command_build_llama() {
     local build_dir
 
     [[ $# -eq 0 ]] || usage_error 'build-llama accepts no arguments' || return $?
+    log_step "resolving runtime paths and pinned source pin ..."
     resolve_bound_runtime_paths || return $?
     resolve_llama_source_pin || return $?
+    log_step "pinned source: ${LLAMA_REPOSITORY} @ ${LLAMA_COMMIT:0:12}"
     resolve_shader_compiler || return $?
     verify_shader_compiler "$SHADER_COMPILER" || return $?
+    log_step "ensuring pinned llama.cpp source tree ..."
     ensure_llama_source_tree "$LLAMA_REPOSITORY" "$LLAMA_COMMIT" || return $?
     build_dir=$(llama_build_dir) || return $?
+    log_step "configuring build tree ${build_dir} ..."
     configure_llama_build_tree "$build_dir" || return $?
+    log_step "building targets ${LLAMA_BUILD_TARGETS[*]} with -j ${CONFIG_VALUES[FLUXIBRI_LOCAL_BUILD_JOBS]} (this may take many minutes) ..."
     build_llama_targets "$build_dir" || return $?
+    log_step "verifying build artifacts ..."
     verify_llama_build_artifacts "$build_dir" "$LLAMA_COMMIT" || return $?
+    log_step "installing binaries atomically ..."
     install_llama_binaries "$build_dir" || return $?
+    log_step "build complete: ${build_dir}"
     printf 'llama-build\t%s\n' "$build_dir"
 }
 
