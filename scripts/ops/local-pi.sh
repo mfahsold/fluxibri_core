@@ -5148,8 +5148,20 @@ verify_llama_source_tree() {
         runtime_error "failed to read the pinned llama.cpp source status: $tree" || return $?
     [[ -z $status_output ]] || \
         runtime_error "pinned llama.cpp source tree is dirty; it is never updated or overwritten: $tree" || return $?
-    [[ ! -e "$tree/.gitmodules" && ! -L "$tree/.gitmodules" ]] || \
-        runtime_error "pinned llama.cpp source tree declares unexpected submodules: $tree" || return $?
+    # The pinned upstream commit keeps an empty .gitmodules file. The contract
+    # rejects declared submodules, not the mere presence of a file that
+    # declares none, so an empty or comment-only file stays acceptable while
+    # any [submodule] section is a hard failure.
+    if [[ -e "$tree/.gitmodules" || -L "$tree/.gitmodules" ]]; then
+        if [[ -L "$tree/.gitmodules" || ! -f "$tree/.gitmodules" ]]; then
+            runtime_error "pinned llama.cpp source tree has an unsafe .gitmodules: $tree"
+            return 1
+        fi
+        if grep -Eq '^[[:space:]]*\[[[:space:]]*submodule[[:space:]]' "$tree/.gitmodules"; then
+            runtime_error "pinned llama.cpp source tree declares unexpected submodules: $tree"
+            return 1
+        fi
+    fi
     submodule_output=$(git -C "$tree" submodule status) || \
         runtime_error "failed to read the pinned llama.cpp source submodules: $tree" || return $?
     [[ -z $submodule_output ]] || \

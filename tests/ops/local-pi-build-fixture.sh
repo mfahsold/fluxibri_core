@@ -588,6 +588,11 @@ seed_task9_source_tree() {
                 "$tree/.git/submodule-extra"
             printf '[submodule "ggml"]\n' > "$tree/.gitmodules"
             ;;
+        empty-gitmodules)
+            # Upstream llama.cpp keeps an empty .gitmodules file at the pinned
+            # commit. It declares no submodule, so the tree stays acceptable.
+            : > "$tree/.gitmodules"
+            ;;
         *)
             fail "unknown seeded source tree state: $state"
             ;;
@@ -1183,12 +1188,37 @@ case_task9_build_idempotency_contract() {
     case_pass 'a second build reuses the verified source tree and republishes the pinned binaries'
 }
 
+case_task9_empty_gitmodules_contract() {
+    local commit
+    local source_root
+
+    case_start 'an empty .gitmodules file declares no submodule and stays acceptable'
+    setup_task9_build_fixture
+    seed_valid_config
+    commit=$(task9_pinned_commit)
+    source_root=$(task9_source_root)
+    seed_task9_source_tree "$commit" empty-gitmodules
+    clear_command_log
+    capture_operator build-llama
+    assert_status 0 'build-llama with an empty .gitmodules file'
+    if /usr/bin/awk -F '\t' '$1 == "git" && $2 == "clone" { found = 1 } END { exit !found }' "$COMMAND_LOG"; then
+        fail 'build-llama cloned although a source tree with an empty .gitmodules was present'
+    fi
+    printf '%s\n' "$RUN_STDOUT" | /usr/bin/grep -Fq "$(printf 'llama-source\t%s/%s\treused' "$source_root" "$commit")" || {
+        printf '%s\n' "$RUN_STDOUT" >&2
+        fail 'build-llama did not reuse the source tree carrying an empty .gitmodules'
+    }
+    assert_task9_staging_residue 'an empty .gitmodules source tree'
+    case_pass 'an empty .gitmodules file declares no submodule and stays acceptable'
+}
+
 run_build_suite() {
     case_task9_install_deps_dry_run_contract
     case_task9_install_deps_apply_contract
     case_task9_shader_compiler_selection_contract
     case_task9_source_pin_contract
     case_task9_existing_source_tree_contract
+    case_task9_empty_gitmodules_contract
     case_task9_clone_failure_isolation_contract
     case_task9_cmake_contract
     case_task9_artifact_contract
