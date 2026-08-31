@@ -22,7 +22,8 @@ The repository contains the contracts, pinned assets, idempotent operator founda
 | Router/launcher contract | implemented source contract; `pi-local` validates the private runtime file and committed local/safe catalog pair before it reaches systemd or Pi; immediately before and after `systemctl --user start`, it validates managed runtime/unit/launcher identity and the exact typed effective service contract |
 | Systemd/runtime source integration: implemented | one-pass rendering, manager-namespace checks, typed D-Bus verification of the effective service contract, and explicit install/enable boundaries; no host installation or runtime acceptance claimed |
 | Host installation and runtime acceptance: pending | Host dependency/build/model materialization, unit/Vulkan smoke, and end-to-end acceptance evidence are still required |
-| Host dependency install, llama.cpp build, model download | pending |
+| Host dependency install and llama.cpp build | implemented source contract (`install-deps --apply`, `build-llama`) with fake-command coverage; the actual host clone and Vulkan build remain pending operator decisions |
+| Model download | pending |
 | Benchmarks, profile selection, local extensions, safe-profile activation | pending |
 
 Commands that belong to a pending row must fail explicitly or report `not installed`; documentation does not treat their presence in the operator interface as proof that the runtime works.
@@ -56,7 +57,7 @@ preflight -> resolve-lock -> install-deps -> build-llama -> download-model
           -> install -> start -> test
 ```
 
-Run it through `scripts/ops/local-pi.sh`. The source catalog, launcher, and user-service integration contracts are implemented; dependency, build, download, and runtime-test stages remain pending. The presence of `install` and `start` in the interface is not a claim that a particular host has passed them. Never skip directly to `start` based on documentation alone.
+Run it through `scripts/ops/local-pi.sh`. The source catalog, launcher, user-service integration, and dependency/build contracts are implemented; the actual host dependency install, clone and Vulkan build, model download, and runtime-test stages remain pending operator decisions. The presence of `install` and `start` in the interface is not a claim that a particular host has passed them. Never skip directly to `start` based on documentation alone.
 
 The installed artifacts are derived from these roots when an operator explicitly runs `install`:
 

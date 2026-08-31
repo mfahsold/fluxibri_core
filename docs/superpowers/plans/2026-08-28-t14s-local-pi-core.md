@@ -3,7 +3,7 @@ title: "T14s Local Pi Core Implementation Plan"
 summary: "TDD-Plan für den kanonischen nativen Fluxibri-Workstation-Stack, sicheren Pi-Betrieb und belegten Rückbau ersetzter lokaler Artefakte."
 updated: 2026-08-31
 status: in-progress
-checkpoint: "2026-08-31 – Tasks 0–8 und 14 auf origin/main integriert; Task 5 Commit b84b9b99b (User-Service-Schicht, Process-Receipt-Vertrag, gehärtete D-Bus-Verifikation) gemergt. Tasks 9–13 erfordern Host-Hardware; pending."
+checkpoint: "2026-08-31 – Tasks 0–8 und 14 auf origin/main integriert; Task 5 Commit b84b9b99b (User-Service-Schicht, Process-Receipt-Vertrag, gehärtete D-Bus-Verifikation). systemd-analyze-Tempdatei-Bug behoben (23344ef6e). Task 9 Quellvertrag implementiert: install-deps und build-llama mit Fake-Command-Suite (8acef89f6), test-local-pi.sh build exit 0. make local-pi-preflight auf dem T14s X1E grün nach Installation von ninja-build. Der eigentliche Host-Build (llama.cpp Clone/Vulkan-Build) sowie Tasks 10–13 bleiben Operatorentscheidungen; runtime.lock.json verifiedAt weiterhin null."
 ---
 
 # T14s Local Pi Core Implementation Plan

@@ -57,6 +57,12 @@ All notable changes to this project will be documented in this file.
 - Added `make local-pi-{preflight,install,start,stop,status,benchmark,test,check}` targets.
 - Full test suite (`test-local-pi.sh all`) passes with exit 0 on all operator/router/service/safe cases.
 - Commit `b84b9b99b` on `origin/main` (2026-08-31).
+- Added `install-deps` (Task 9): reports the twelve pinned build-dependency packages without mutating the host; package installation is the only privileged operation and stays behind an explicit `--apply` gate executed non-interactively (`sudo -n`).
+- Added `build-llama` (Task 9): reads repository and commit exclusively from `integrations/pi/runtime.lock.json`, materializes the pinned source tree via per-PID staging with detached checkout and verification of remote URL, `HEAD`, clean status and absence of unexpected submodules, then renames it atomically. An existing tree is reused only when the same checks pass and is never silently updated; failures remove only the new staging tree.
+- Added the pinned llama.cpp CMake contract (Ninja, `Release`, `GGML_NATIVE`, `GGML_VULKAN`, `LLAMA_BUILD_SERVER`/`TOOLS`/`TESTS`) with commit-named build trees and post-configure verification of the recorded shader compiler.
+- Added shader-compiler pinning: the broken staged `/usr/local/bin/glslc` wrapper is never selected or removed; `/usr/bin/glslc` is always addressed by absolute path and verified back through the CMake cache.
+- Added `tests/ops/local-pi-build-fixture.sh` (fake git/cmake/glslc/apt-get) and a new `build` selector in `tests/ops/test-local-pi.sh`.
+- Commit `8acef89f6` on `origin/main` (2026-08-31); `bash tests/ops/test-local-pi.sh build` exits 0 (9 cases).
 
 ### Fixed (2026-08-31)
 
@@ -64,7 +70,8 @@ All notable changes to this project will be documented in this file.
 
 ### Pending
 
-- Deterministic native router/launcher source artifacts, the static local catalog, and the user-service source contract are implemented. Host dependency installation, llama.cpp build, model materialization, user-service host acceptance (unit/Vulkan smoke), runtime benchmarks, extensions, and Gondolin safe-profile activation remain future tasks (Tasks 9–13); this checkpoint does not claim an installed runtime. `runtime.lock.json verifiedAt` remains `null`.
+- Deterministic native router/launcher source artifacts, the static local catalog, the user-service source contract, and the `install-deps` / `build-llama` source contract (Task 9) are implemented and covered by fake-command tests. The actual host dependency installation, llama.cpp clone and Vulkan build, model materialization, user-service host acceptance (unit/Vulkan smoke), runtime benchmarks, extensions, and Gondolin safe-profile activation remain future operator decisions (Tasks 9 host step, 10–13); this checkpoint does not claim an installed runtime. `runtime.lock.json verifiedAt` remains `null`.
+- `make local-pi-preflight` passes on the T14s X1E after installing the `ninja-build` package; it was the only missing tool of the 27 required.
 
 
 ## [2026-03-19] - Cognee REST API & Proxy Search Fix
