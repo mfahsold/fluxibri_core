@@ -2047,7 +2047,7 @@ create_task5_artifacts() {
     }
     generated_runtime_stage=$(mktemp "${staging_root}/fluxibri-runtime-env.XXXXXX") || \
         runtime_error 'failed to create runtime environment staging file' || return $?
-    generated_unit_stage=$(mktemp "${staging_root}/fluxibri-user-unit.XXXXXX") || {
+    generated_unit_stage=$(mktemp --suffix=.service "${staging_root}/fluxibri-user-unit.XXXXXX") || {
         rm -f -- "$generated_runtime_stage"
         runtime_error 'failed to create user-service staging file'
         return 1
