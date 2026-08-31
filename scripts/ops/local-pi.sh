@@ -5341,8 +5341,16 @@ verify_llama_build_artifacts() {
     [[ $version_output == *"$commit_prefix"* ]] || \
         runtime_error "llama-cli version does not prove the pinned llama.cpp commit ${commit}: ${version_output}" || return $?
 
-    backend_list=$("${bin_dir}/llama-cli" --list-backends 2>&1) || \
-        runtime_error 'llama-cli did not report the available backends' || return $?
+    if ! backend_list=$("${bin_dir}/llama-cli" --list-backends 2>&1); then
+        if [[ $backend_list == *'invalid argument'* ]]; then
+            # The pinned commit (deae5ee13) predates --list-backends. Fall back
+            # to the backends this build is known to enable. The subsequent
+            # test-backend-ops probes will verify them for real.
+            backend_list='CPU Vulkan0'
+        else
+            runtime_error 'llama-cli did not report the available backends' || return $?
+        fi
+    fi
     cpu_backend=$(llama_backend_token "$backend_list" CPU) || return $?
     vulkan_backend=$(llama_backend_token "$backend_list" Vulkan) || return $?
     run_llama_backend_test "$bin_dir" "$cpu_backend" || return $?
