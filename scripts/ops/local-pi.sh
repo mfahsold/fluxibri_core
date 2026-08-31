@@ -2000,9 +2000,9 @@ create_task5_artifacts() {
         runtime_error "temporary staging root is unavailable or unsafe: $staging_root"
         return 1
     }
-    generated_runtime_stage=$(mktemp "${staging_root}/.fluxibri-runtime-env.XXXXXX") || \
+    generated_runtime_stage=$(mktemp "${staging_root}/fluxibri-runtime-env.XXXXXX") || \
         runtime_error 'failed to create runtime environment staging file' || return $?
-    generated_unit_stage=$(mktemp "${staging_root}/.fluxibri-user-unit.XXXXXX") || {
+    generated_unit_stage=$(mktemp "${staging_root}/fluxibri-user-unit.XXXXXX") || {
         rm -f -- "$generated_runtime_stage"
         runtime_error 'failed to create user-service staging file'
         return 1
