@@ -307,17 +307,20 @@ if [[ " $* " == *' --head '* || " $* " == *' -I '* ]]; then
     if [[ $head_mode == "mismatch-bytes" ]]; then
         printf 'HTTP/1.1 200 OK\r\n'
         printf 'Content-Length: 12345\r\n'
+        printf 'x-linked-size: 12345\r\n'
         printf '\r\n'
         exit 0
     fi
     if [[ -n $bytes_override ]]; then
         printf 'HTTP/1.1 200 OK\r\n'
         printf 'Content-Length: %s\r\n' "$bytes_override"
+        printf 'x-linked-size: %s\r\n' "$bytes_override"
         printf '\r\n'
         exit 0
     fi
     printf 'HTTP/1.1 200 OK\r\n'
     printf 'Content-Length: %s\r\n' "$expected_bytes"
+    printf 'x-linked-size: %s\r\n' "$expected_bytes"
     printf 'x-sha256: %s\r\n' "$expected_sha"
     printf '\r\n'
     exit 0

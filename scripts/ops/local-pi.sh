@@ -5321,10 +5321,15 @@ FAST_PI
     fi
     # npm creates $staging/bin/pi via our fake; verify
     if [[ ! -f "$staging/bin/pi" ]]; then
-        # Some npm layouts use $staging/lib/node_modules/.../bin/pi - handle both
-        if [[ -f "$staging/lib/node_modules/@earendil-works/pi-coding-agent/bin/pi" ]]; then
+        local staged_pi_candidate=""
+        if [[ -f "$staging/node_modules/.bin/pi" ]]; then
+            staged_pi_candidate="$staging/node_modules/.bin/pi"
+        elif [[ -f "$staging/lib/node_modules/@earendil-works/pi-coding-agent/bin/pi" ]]; then
+            staged_pi_candidate="$staging/lib/node_modules/@earendil-works/pi-coding-agent/bin/pi"
+        fi
+        if [[ -n $staged_pi_candidate ]]; then
             mkdir -p -- "$staging/bin"
-            cp -- "$staging/lib/node_modules/@earendil-works/pi-coding-agent/bin/pi" "$staging/bin/pi" || {
+            cp -- "$staged_pi_candidate" "$staging/bin/pi" || {
                 rm -rf -- "$staging"
                 runtime_error "failed to expose staged Pi binary"
                 return 1
@@ -5816,11 +5821,11 @@ command_resolve_lock() {
     log_step "pinned Pi: @earendil-works/pi-coding-agent@${PI_VERSION} integrity ${PI_INTEGRITY:0:20}..."
     log_step "pinned model: ${MODEL_REPOSITORY}/${MODEL_FILE}@${MODEL_REVISION:0:12} ${MODEL_BYTES} bytes"
 
-    # npm registry check
-    log_step "querying npm registry for @earendil-works/pi-coding-agent ..."
+    # npm registry check — query the pinned version, not latest
+    log_step "querying npm registry for @earendil-works/pi-coding-agent@${PI_VERSION} ..."
     local npm_json
-    npm_json=$(npm view @earendil-works/pi-coding-agent --json 2>/dev/null) || {
-        runtime_error "failed to query npm registry for @earendil-works/pi-coding-agent"
+    npm_json=$(npm view "@earendil-works/pi-coding-agent@${PI_VERSION}" --json 2>/dev/null) || {
+        runtime_error "failed to query npm registry for @earendil-works/pi-coding-agent@${PI_VERSION}"
         return 1
     }
     local registry_version registry_integrity registry_git_head
@@ -5883,7 +5888,10 @@ command_resolve_lock() {
         return 1
     }
     local content_length
-    content_length=$(printf '%s\n' "$head_output" | grep -i "^Content-Length:" | tr -d '\r' | awk '{print $2}' | head -n 1)
+    content_length=$(printf '%s\n' "$head_output" | grep -i "^x-linked-size:" | tr -d '\r' | awk '{print $2}' | head -n 1)
+    if [[ -z $content_length ]]; then
+        content_length=$(printf '%s\n' "$head_output" | grep -i "^Content-Length:" | tr -d '\r' | awk '{print $2}' | head -n 1)
+    fi
     if [[ -z $content_length ]]; then
         runtime_error "Hugging Face response missing Content-Length for $hf_url; update $RUNTIME_LOCK"
         return 1
