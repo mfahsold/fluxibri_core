@@ -90,7 +90,7 @@ service_property() {
                             "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
                             "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
                             "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
-                            "--", $launcher
+                            $launcher
                         ],
                         false, 0, 0, 0, 0, 0, 0, 0
                     ]]
@@ -307,7 +307,7 @@ case "$action" in
             # systemctl show exposes resolved values, not the quoted source
             # syntax. Model the manager boundary explicitly so the service
             # contract can exercise roots containing systemd-special bytes.
-            ExecStart) printf '/usr/bin/env -i -- %s\n' "${HOME:?}/.local/bin/fluxibri-local-llama" ;;
+            ExecStart) printf '/usr/bin/env -i %s\n' "${HOME:?}/.local/bin/fluxibri-local-llama" ;;
             EnvironmentFiles) printf '%s\n' "${XDG_CONFIG_HOME:?}/fluxibri/pi-agent-runtime.env" ;;
             ReadOnlyPaths) printf '%s %s %s\n' \
                 "${XDG_CONFIG_HOME:?}/fluxibri/pi-agent-runtime.env" \
@@ -343,7 +343,7 @@ assert_exact_template_contract() {
 
     /usr/bin/grep -Fxq 'EnvironmentFile=@RUNTIME_ENV_FILE@' "$template" ||
         fail 'service template does not bind exactly the runtime environment file'
-    /usr/bin/grep -Fxq 'ExecStart=/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT} FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT} FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT} FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST} FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT} FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE} FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS} FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL} FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE} FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS} FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN} FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE} FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE} FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE} FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE} FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE} -- @LLAMA_LAUNCHER@' "$template" ||
+    /usr/bin/grep -Fxq 'ExecStart=/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT} FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT} FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT} FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST} FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT} FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE} FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS} FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL} FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE} FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS} FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN} FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE} FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE} FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE} FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE} FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE} @LLAMA_LAUNCHER@' "$template" ||
         fail 'service template does not use the bounded clean-exec contract'
     /usr/bin/grep -Fxq 'ReadOnlyPaths=@RUNTIME_ENV_FILE@ @DATA_ROOT@ @STATE_ROOT@' "$template" ||
         fail 'service template does not bind exactly the read-only runtime paths'
@@ -516,7 +516,7 @@ case_task5_systemd_escaping_contract() {
         "$service_target" || fail 'systemd read-only paths were not rendered as exact directive arguments'
     /usr/bin/grep -Fqx "ReadWritePaths=\"$expected_cache_path\"" "$service_target" ||
         fail 'systemd cache path was not rendered as one exact directive argument'
-    /usr/bin/grep -Fq " -- \"$expected_launcher_path\"" "$service_target" ||
+    /usr/bin/grep -Fq " \"$expected_launcher_path\"" "$service_target" ||
         fail 'systemd ExecStart launcher path was not rendered as one exact argument'
     /usr/bin/grep -Fq '@RUNTIME_ENV_FILE@' "$service_target" ||
         fail 'renderer recursively consumed a token-like literal path component'

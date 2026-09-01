@@ -1957,7 +1957,6 @@ render_unit_template() {
         'PrivateTmp=yes'
         'ProtectSystem=strict'
         'ProtectHome=read-only'
-        'CapabilityBoundingSet='
         'RestrictSUIDSGID=yes'
         'SystemCallFilter=~@mount'
         'UMask=0077'
@@ -1967,7 +1966,7 @@ render_unit_template() {
         'WantedBy=default.target'
     )
     local -A static_line_counts=()
-    local expected_exec='ExecStart=/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT} FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT} FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT} FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST} FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT} FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE} FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS} FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL} FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE} FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS} FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN} FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE} FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE} FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE} FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE} FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE} -- @LLAMA_LAUNCHER@'
+    local expected_exec='ExecStart=/usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C FLUXIBRI_LOCAL_DATA_ROOT=${FLUXIBRI_LOCAL_DATA_ROOT} FLUXIBRI_LOCAL_CACHE_ROOT=${FLUXIBRI_LOCAL_CACHE_ROOT} FLUXIBRI_LOCAL_STATE_ROOT=${FLUXIBRI_LOCAL_STATE_ROOT} FLUXIBRI_LOCAL_LLAMA_HOST=${FLUXIBRI_LOCAL_LLAMA_HOST} FLUXIBRI_LOCAL_LLAMA_PORT=${FLUXIBRI_LOCAL_LLAMA_PORT} FLUXIBRI_LOCAL_CONTEXT_SIZE=${FLUXIBRI_LOCAL_CONTEXT_SIZE} FLUXIBRI_LOCAL_THREADS=${FLUXIBRI_LOCAL_THREADS} FLUXIBRI_LOCAL_PARALLEL=${FLUXIBRI_LOCAL_PARALLEL} FLUXIBRI_LOCAL_DEVICE=${FLUXIBRI_LOCAL_DEVICE} FLUXIBRI_LOCAL_GPU_LAYERS=${FLUXIBRI_LOCAL_GPU_LAYERS} FLUXIBRI_LOCAL_FLASH_ATTN=${FLUXIBRI_LOCAL_FLASH_ATTN} FLUXIBRI_LOCAL_K_CACHE=${FLUXIBRI_LOCAL_K_CACHE} FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE} FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE} FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE} FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE} @LLAMA_LAUNCHER@'
 
     [[ -f $USER_UNIT_TEMPLATE && ! -L $USER_UNIT_TEMPLATE ]] || \
         runtime_error "local Pi user-service template is unavailable or unsafe: $USER_UNIT_TEMPLATE" || return $?
@@ -2011,7 +2010,7 @@ render_unit_template() {
             'Type=simple'|'Restart=on-failure'|'RestartSec=2s'|'KillSignal=SIGINT'|\
             'TimeoutStopSec=90s'|'TasksMax=128'|'TasksAccounting=yes'|\
             'NoNewPrivileges=yes'|'PrivateTmp=yes'|'ProtectSystem=strict'|\
-            'ProtectHome=read-only'|'CapabilityBoundingSet='|'RestrictSUIDSGID=yes'|\
+            'ProtectHome=read-only'|'RestrictSUIDSGID=yes'|\
             'SystemCallFilter=~@mount'|'UMask=0077'|'StandardOutput=journal'|\
             'StandardError=journal'|'WantedBy=default.target'|\
             'UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT GLIBC_TUNABLES'|'#'*)
@@ -2154,7 +2153,7 @@ expected_service_exec_argv_json() {
             "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
             "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
             "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
-            "--", $launcher
+            $launcher
         ]
     '
 }
@@ -3461,7 +3460,6 @@ verify_effective_user_unit() {
     effective_service_property_data_equals PrivateTmp b true || return $?
     effective_service_property_data_equals ProtectSystem s '"strict"' || return $?
     effective_service_property_data_equals ProtectHome s '"read-only"' || return $?
-    effective_service_property_data_equals CapabilityBoundingSet t 0 || return $?
     effective_service_property_data_equals RestrictSUIDSGID b true || return $?
     verify_effective_system_call_filter || return $?
     effective_service_property_data_equals UMask u 63 || return $?

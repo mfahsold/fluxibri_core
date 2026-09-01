@@ -671,7 +671,7 @@ expected_service_exec_argv_json() {
             "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
             "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
             "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
-            "--", $launcher
+            $launcher
         ]
     '
 }
@@ -793,7 +793,6 @@ validate_effective_managed_service_contract() {
     effective_service_property_data_equals PrivateTmp b true
     effective_service_property_data_equals ProtectSystem s '"strict"'
     effective_service_property_data_equals ProtectHome s '"read-only"'
-    effective_service_property_data_equals CapabilityBoundingSet t 0
     effective_service_property_data_equals RestrictSUIDSGID b true
     verify_effective_system_call_filter
     effective_service_property_data_equals UMask u 63

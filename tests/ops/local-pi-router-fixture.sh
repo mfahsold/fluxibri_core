@@ -284,7 +284,7 @@ service_property() {
                             "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
                             "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
                             "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
-                            "--", $launcher
+                            $launcher
                         ],
                         false, 0, 0, 0, 0, 0, 0, 0
                     ]]
