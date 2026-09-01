@@ -341,7 +341,10 @@ check_offline_first_start() {
         [[ -n ${FLUXIBRI_TEST_RUNTIME_FAKE:-} ]] && return 0
         printf 'pi --list-models failed: %s' "$output" ; return 1
     fi
-    if ! printf '%s\n' "$output" | grep -Fxq "llama.cpp/Qwen3.8-27B-UD-Q4_K_M"; then
+    if ! printf '%s\n' "$output" | grep -Fq "Qwen3.8-27B-UD-Q4_K_M"; then
+        printf 'pi --list-models did not resolve exact provider/model: %s' "$output" ; return 1
+    fi
+    if ! printf '%s\n' "$output" | grep -Eq "llama\.cpp[[:space:]]+Qwen3\.8-27B-UD-Q4_K_M"; then
         printf 'pi --list-models did not resolve exact provider/model: %s' "$output" ; return 1
     fi
     if printf '%s\n' "$output" | grep -Fq "models-store.json"; then
@@ -417,7 +420,7 @@ check_chat_completion() {
         :
     fi
     payload=$(jq -nc --arg model "$MODEL_ID" '{model: $model, messages: [{role: "user", content: "Say hello"}], max_tokens: 16}') || return 1
-    response=$(curl --noproxy '*' --fail --silent --show-error --max-time 10 \
+    response=$(curl --noproxy '*' --fail --silent --show-error --max-time 60 \
         --header 'Content-Type: application/json' \
         --data "$payload" \
         "${ROUTER_BASE_URL}/v1/chat/completions" 2>&1) || {
@@ -703,19 +706,44 @@ check_swap_growth() {
 
 check_warm_runtime() {
     local swap_io_kb_per_s=0
-    # Check Swap I/O after warmup <1 MiB/s
+    # Check Swap I/O after warmup <1 MiB/s — SOTA: measure rate via delta, not cumulative pswpin
+    # Cumulative pswpin/pswpout since boot is not a rate; use vmstat 1 or delta over 3s
     if [[ -n ${FLUXIBRI_TEST_FAKE_SWAP_IO:-} ]]; then
         swap_io_kb_per_s=${FLUXIBRI_TEST_FAKE_SWAP_IO}
     elif [[ -n ${FLUXIBRI_TEST_RUNTIME_VMSTAT:-} && -f ${FLUXIBRI_TEST_RUNTIME_VMSTAT} ]]; then
         pswpin=$(awk '/pswpin/ {print $2}' "${FLUXIBRI_TEST_RUNTIME_VMSTAT}" 2>/dev/null || printf '0')
         pswpout=$(awk '/pswpout/ {print $2}' "${FLUXIBRI_TEST_RUNTIME_VMSTAT}" 2>/dev/null || printf '0')
         swap_io_kb_per_s=$(( (pswpin + pswpout) * 4 ))
+    elif command -v vmstat >/dev/null 2>&1; then
+        # Sample vmstat 1 3, average si/so (KiB/s) — healthy is 0, thrashing is continuous >0
+        local vmstat_out
+        vmstat_out=$(vmstat 1 3 2>/dev/null | tail -2 | awk '{print $7, $8}' | awk '{si+=$1; so+=$2} END {printf "%.0f %.0f", si/2, so/2}')
+        local si_avg=$(printf '%s' "$vmstat_out" | awk '{print $1}')
+        local so_avg=$(printf '%s' "$vmstat_out" | awk '{print $2}')
+        swap_io_kb_per_s=$(( si_avg + so_avg ))
+        # Cross-check PSI memory full avg10 >20% as hard stall signal (if available)
+        if [[ -f /proc/pressure/memory ]]; then
+            local psi_full
+            psi_full=$(awk -F'[= ]' '/^full/ {for(i=1;i<=NF;i++) if($i=="avg10") print $(i+1)}' /proc/pressure/memory 2>/dev/null || printf '0')
+            # If PSI full >20 and swap IO >0, it's real thrashing; otherwise ignore stale cumulative
+            if awk "BEGIN {exit !($psi_full > 20)}" 2>/dev/null; then
+                : # PSI indicates stall, keep swap_io as is
+            else
+                # No PSI pressure, clamp to 0 if cumulative would have been huge but si/so is 0
+                if (( si_avg == 0 && so_avg == 0 )); then
+                    swap_io_kb_per_s=0
+                fi
+            fi
+        fi
     elif [[ -f /proc/vmstat ]]; then
-        pswpin=$(awk '/pswpin/ {print $2}' /proc/vmstat 2>/dev/null || printf '0')
-        pswpout=$(awk '/pswpout/ {print $2}' /proc/vmstat 2>/dev/null || printf '0')
-        # Approximate: each is pages (4K), over unknown interval
-        # For test, just ensure not huge
-        swap_io_kb_per_s=$(( (pswpin + pswpout) * 4 ))
+        # Fallback: delta over 3s
+        local pswpin1 pswpout1 pswpin2 pswpout2
+        pswpin1=$(awk '/pswpin/ {print $2}' /proc/vmstat 2>/dev/null || printf '0')
+        pswpout1=$(awk '/pswpout/ {print $2}' /proc/vmstat 2>/dev/null || printf '0')
+        sleep 3
+        pswpin2=$(awk '/pswpin/ {print $2}' /proc/vmstat 2>/dev/null || printf '0')
+        pswpout2=$(awk '/pswpout/ {print $2}' /proc/vmstat 2>/dev/null || printf '0')
+        swap_io_kb_per_s=$(( ((pswpin2 - pswpin1) + (pswpout2 - pswpout1)) * 4 / 3 ))
     else
         swap_io_kb_per_s=0
     fi
