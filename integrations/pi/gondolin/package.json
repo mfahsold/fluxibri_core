@@ -1,0 +1,13 @@
+{
+  "name": "@earendil-works/gondolin",
+  "version": "0.12.0",
+  "description": "Fluxibri hardened Gondolin fork for Pi safe profile",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "test": "node --test path-policy.test.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

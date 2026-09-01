@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "registryManifest": {
+    "commit": "628369764fcd2c987b4b99e5159ec90d4febe53a",
+    "sha256": "773fb07170789ebed362b0d9b5037e710750a294d6cdfd2d7476bf777afbd737"
+  },
+  "arm64Guest": {
+    "reference": "alpine-base:0.2.0",
+    "architecture": "arm64",
+    "buildId": "108a1836-bdf3-53f1-a4f1-7c65988152d1",
+    "sha256": "153f4994409c250ef80ee5c8ca1be194591fe9adf2ece1c2846027cbc188bdfd"
+  }
+}

@@ -1443,6 +1443,7 @@ case_help_contract() {
         build-llama
         download-model
         install
+        install-safe
         start
         stop
         status
@@ -1450,6 +1451,7 @@ case_help_contract() {
         test
         retire-legacy
         rollback
+        activate-safe
     )
 
     case_start 'help lists the complete public command surface'
@@ -3441,6 +3443,9 @@ source "$REPO_ROOT/tests/ops/local-pi-supply-chain-fixture.sh"
 # Task 11 owns the runtime acceptance harness for API, tool-calls, sessions and compaction.
 # shellcheck source=tests/ops/local-pi-runtime-fixture.sh
 source "$REPO_ROOT/tests/ops/local-pi-runtime-fixture.sh"
+# Task 12 owns the safe isolation harness for Gondolin VM, path escapes, and activation receipts.
+# shellcheck source=tests/ops/local-pi-safe-fixture.sh
+source "$REPO_ROOT/tests/ops/local-pi-safe-fixture.sh"
 
 run_operator_suite() {
     case_start 'operator entrypoint exists before behavior cases run'
@@ -3491,6 +3496,8 @@ run_safe_suite() {
         fail 'safe Pi launcher is missing or not executable'
     case_pass 'safe launcher asset exists before safe behavior cases run'
     case_task4_safe_launcher_contract
+    # Task 12 safe isolation: path policy, Gondolin VM, release, reports, receipts
+    run_safe_suite_extra
 }
 
 run_service_suite() {
