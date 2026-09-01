@@ -344,7 +344,7 @@ check_offline_first_start() {
     if ! printf '%s\n' "$output" | grep -Fq "Qwen3.8-27B-UD-Q4_K_M"; then
         printf 'pi --list-models did not resolve exact provider/model: %s' "$output" ; return 1
     fi
-    if ! printf '%s\n' "$output" | grep -Eq "llama\.cpp[[:space:]]+Qwen3\.8-27B-UD-Q4_K_M"; then
+    if ! printf '%s\n' "$output" | grep -Eq "llama\.cpp[[:space:]/]+Qwen3\.8-27B-UD-Q4_K_M"; then
         printf 'pi --list-models did not resolve exact provider/model: %s' "$output" ; return 1
     fi
     if printf '%s\n' "$output" | grep -Fq "models-store.json"; then
@@ -612,9 +612,9 @@ check_auto_compaction() {
     local probe_output
 
     # 12K-input/1K-output probe
-    # Generate 12K tokens ~ 48K chars (approx)
+    # Generate 12K tokens ~ 48K chars (approx) — avoid seq (not in minimal PATH)
     local big_input
-    big_input=$(printf 'a%.0s' $(seq 1 48000) 2>/dev/null || head -c 48000 /dev/zero | tr '\0' 'a')
+    big_input=$(head -c 48000 /dev/zero 2>/dev/null | tr '\0' 'a' || printf 'a%.0s' {1..48000})
     if [[ -n ${FLUXIBRI_TEST_RUNTIME_FAKE:-} ]]; then
         return 0
     fi
