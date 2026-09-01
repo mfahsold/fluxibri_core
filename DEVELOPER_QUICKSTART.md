@@ -1,7 +1,7 @@
 ---
 title: "Fluxibri Developer Quickstart"
 summary: "Outcome-first onboarding for native workstation, local application, and K3s profiles"
-updated: 2026-08-31
+updated: 2026-09-01
 ---
 
 # Fluxibri Developer Quickstart
@@ -147,19 +147,51 @@ Install or inspect `claude-local` with `scripts/ops/harmonize-claude.sh`; it is 
 
 ## Repository development loop
 
+The small trusted local standard path is `make verify-local` (~60-90s, offline, fail-fast: `test-unit` ~20s, `test-contract-native` ~20-30s with batch 512, `check-compose`/`check-k8s-offline`/`check-docs`/`check-hygiene` ~10s). Use `timeout 300 make verify-local` or `make verify-local --output-sync` for progress — `make verify-local 2>&1 | tail -20` will appear to hang until EOF because `go test` + `test-local-pi.sh` take 40-60s. For fast feedback use `make test-unit` (deterministic, `CGO_ENABLED=0`) or `make test-dev-changed` (stamp-based changed packages); `make verify-local-quick` (`test-contract-native` + `check-hygiene`) is the pre-push quick lane (~30-40s).
+
+Legacy aliases `make test-quick`/`make test`/`make precommit` remain for compatibility but are not the SOTA gate:
+
 ```bash
-make test-quick
-make test
+make test-unit
+make test-dev-changed
+timeout 300 make verify-local
+make verify-local-quick  # pre-push: test-contract-native + check-hygiene
 make precommit
 ```
 
 Use component-specific tests while iterating, then the relevant full gates. For local runtime assets and shell behavior:
 
 ```bash
-make local-pi-check
+make local-pi-check          # ~60s, 70+ CASE, offline fakes (read-only)
+timeout 60 bash tests/ops/test-local-pi.sh runtime   # 10s, single selector
 ```
 
-`make local-pi-check` is read-only and uses isolated/fake-host fixtures for service behavior. It is not evidence that a real user service or model is running.
+`make local-pi-check` is read-only and uses isolated/fake-host fixtures for service behavior. It is not evidence that a real user service or model is running. `make local-pi-check 2>&1 | tail -20` will appear to hang until the full 60s run completes — use `timeout 120 make local-pi-check` or `--output-sync`.
+
+### T14s local Pi
+
+T14s Gen 6 (X1E, 21N1) measured contract: `stable` 16K, `batch 512`/`ubatch 512`, `zram 4G`, `swappiness 10` via `99-z-fluxibri.conf`, F16 K/V cache, `device none`, `MinMemAvailable 1536 MiB`, `MaxSwapGrowth 512 MiB`. The `install` now renders `batch 512`; see [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md) for the full matrix.
+
+```bash
+timeout 300 make verify-local        # SOTA: test-unit → test-contract-native → check-compose/k8s/docs/hygiene
+timeout 120 make local-pi-check      # read-only aggregate, 70+ CASE
+timeout 60 bash tests/ops/test-local-pi.sh runtime   # 10s isolated selector
+timeout 60 bash tests/ops/test-local-pi.sh safe      # 10s
+```
+
+Isolated runtime smoke (requires host `install` + `start`; no `sudo`, no network fetch — `PI_OFFLINE=1`):
+
+```bash
+systemctl --user start fluxibri-local-llama.service
+curl --noproxy '*' http://127.0.0.1:8080/v1/models | jq '.data[] | select(.id=="Qwen3.8-27B-UD-Q4_K_M") | .status.value'
+# → "loaded" (exactly one model, loopback-only 127.0.0.1:8080)
+curl --noproxy '*' http://127.0.0.1:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"Qwen3.8-27B-UD-Q4_K_M","messages":[{"role":"user","content":"hello"}],"max_tokens":16}' \
+  | jq '.choices[0].message.content'
+```
+
+For the `21N1` BIOS 2.28 (N42ET98W) USB capsule (LVFS has no `21N1` cab, `fwupdmgr` `FuStructCabHeader.signature was not valid`) see [ThinkPad T14s Gen 6 21N1 BIOS Update](docs/2_how-to/setup/ThinkPad_T14s_Gen6_BIOS_Update_21N1.md) (GH 3368). `runtime.lock.json` `verifiedAt: null`, `runtimeSmokesCompleted: false` until host `loaded` + `test` 24/24 pass.
 
 ## Configuration management
 

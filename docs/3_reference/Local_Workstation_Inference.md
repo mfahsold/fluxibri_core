@@ -114,6 +114,8 @@ preflight -> resolve-lock -> install-deps -> build-llama -> download-model
 
 Run it through `scripts/ops/local-pi.sh`. The source catalog, launcher, user-service integration, and dependency/build contracts are implemented; the actual host dependency install, clone and Vulkan build, model download, and runtime-test stages remain pending operator decisions. The presence of `install` and `start` in the interface is not a claim that a particular host has passed them. Never skip directly to `start` based on documentation alone.
 
+The SOTA verification lane is `make verify-local` (~60-90s, offline, fail-fast: `test-unit` ~20s, `test-contract-native` ~20-30s with batch 512, `check-compose`/`check-k8s-offline`/`check-docs`/`check-hygiene` ~10s; `verify-local-quick` is `test-contract-native` + `check-hygiene` only for pre-push). Use `timeout 300 make verify-local` or `make verify-local --output-sync` for progress — `make verify-local 2>&1 | tail -20` will appear to hang until EOF. `install` now renders `batch 512` / `ubatch 512` (stable 16K `contextSize 16384` / `reserve 4096` / `keep 8192`) and the host expects `zram 4G` + `swappiness 10` via `99-z-fluxibri.conf` (see measured matrix below). For the `21N1` vendor BIOS 2.28 (N42ET98W) USB capsule when LVFS reports no update, see [ThinkPad T14s Gen 6 21N1 BIOS Update](../2_how-to/setup/ThinkPad_T14s_Gen6_BIOS_Update_21N1.md) (GH 3368, GH 3366 SOTA batch 512).
+
 The installed artifacts are derived from these roots when an operator explicitly runs `install`:
 
 | Purpose | Default root |
@@ -181,18 +183,19 @@ The supported Make surface deliberately keeps lifecycle decisions separate:
 | Target | Effect |
 |---|---|
 | `make local-pi-preflight` | Read-only prerequisite report. |
-| `make local-pi-check` | Read-only aggregate of syntax checks, static contract checks, and fake-host fixtures. |
-| `make local-pi-install` | Explicitly installs the tracked managed assets; it does **not** enable, start, restart, or read/change linger for the user service. |
-| `make local-pi-start` | Explicitly starts `fluxibri-local-llama` through the user manager. |
+| `make local-pi-check` | Read-only aggregate of syntax checks, static contract checks, and fake-host fixtures (~60s, 70+ CASE, offline; `2>&1 \| tail -20` will appear to hang, use `timeout 120` or `--output-sync`). |
+| `make local-pi-install` | Explicitly installs the tracked managed assets with `batch 512` / `ubatch 512` (`stable` 16K); it does **not** enable, start, restart, or read/change linger for the user service. |
+| `make local-pi-start` | Explicitly starts `fluxibri-local-llama` through the user manager (`systemctl --user start` → `curl /v1/models` `loaded` → `curl /v1/chat/completions`). |
 | `make local-pi-stop` | Explicitly stops that user service. |
 | `make local-pi-status` | Emits the read-only JSON status form. Calling `scripts/ops/local-pi.sh status --json` is the compatible explicit form. |
-| `make local-pi-benchmark` / `make local-pi-test` | Delegate to their declared runtime stages, which remain unavailable until their acceptance work is implemented. |
-| `make verify-local` | Small, trusted local standard path (SOTA): `test-unit` → `test-contract-native` → `check-compose` → `check-k8s-offline` → `check-docs` → `check-hygiene` (fail-fast, no network, no `docker up`/`kubectl apply`). Writes `mkdocs` only to `/tmp/fluxibri-verify-docs`, never to the sealed baseline root. |
-| `make test-unit` | Deterministic Go unit lane (`CGO_ENABLED=0`, curated `pkg/...` + `products/energy-scheduler/...`, no Docker/K8s). |
+| `make local-pi-benchmark` / `make local-pi-test` | Delegate to their declared runtime stages (F16 K/V cache invariant, `MinMemAvailable 1536` / `MaxSwapGrowth 512` MiB guards), which remain unavailable until their acceptance work is implemented. |
+| `make verify-local` | Small, trusted local standard path (SOTA, ~60-90s, GH 3366): `test-unit` (~20s, `CGO_ENABLED=0`) → `test-contract-native` (~20-30s, offline deterministic, `timeout 60` per `test-local-pi.sh` selector: `runtime`/`safe`/`build`/`supply-chain`, batch 512, warm_runtime rate, offline slash/space) → `check-compose` → `check-k8s-offline` → `check-docs` → `check-hygiene` (fail-fast, no network, no `docker up`/`kubectl apply`). Use `timeout 300 make verify-local` or `--output-sync`; `2>&1 \| tail -20` appears to hang until EOF. Writes `mkdocs` only to `/tmp/fluxibri-verify-docs`, never to the sealed baseline root. |
+| `make verify-local-quick` | Fast pre-push lane: `test-contract-native` + `check-hygiene` only (~30-40s, offline). |
+| `make test-unit` | Deterministic Go unit lane (`CGO_ENABLED=0`, curated `pkg/...` + `products/energy-scheduler/...`, no Docker/K8s, ~20s). |
 | `make test-dev-changed` | Fast feedback alias for the stamp-based changed-packages gate (`test-quick` with `QUICKSTART_TEST_MODE=changed`). |
 | `make check-compose` | Offline render `docker compose config --quiet` (fail-closed if `docker` missing). |
 | `make check-k8s-offline` | Offline `make -C deploy/k3s validate` (no cluster contact). |
-| `make check-docs` | `mkdocs build --strict --site-dir /tmp/fluxibri-verify-docs` + `check-local-pi-assets.sh docs`. |
+| `make check-docs` | `mkdocs build --strict --site-dir /tmp/fluxibri-verify-docs` + `check-local-pi-assets.sh docs` (~2s). |
 | `make check-hygiene` | `git diff --check` + `check-local-runtime-consolidation` + `go vet` + `check-prereqs` (+ offline `audit_gdpr` skip when no cluster). |
 | `make acceptance-cluster` / `make acceptance-native-hardware` | Explicit opt-in acceptance lanes; require `ACCEPTANCE=1` (and `STATE_ROOT` for hardware) and fail closed otherwise. No `|| true`. |
 
@@ -231,5 +234,7 @@ Local-first is not a claim that every optional workflow is offline. Web search i
 - [Pinned Pi assets](../../integrations/pi/README.md)
 - [Local application stack](../../deploy/compose/README.md)
 - [Local runtime consolidation inventory](Local_Runtime_Consolidation_Inventory.md)
+- [ThinkPad T14s Gen 6 21N1 BIOS Update (2.28 via USB)](../2_how-to/setup/ThinkPad_T14s_Gen6_BIOS_Update_21N1.md) — vendor capsule for `21N1`, GH 3368, `qcom-apm`/`gmu` re-audit after flash
 - [Dynamic cluster state](../../deploy/k3s/CLUSTER_STATE.md)
 - [Implementation plan](../superpowers/plans/2026-08-28-t14s-local-pi-core.md)
+- SOTA lanes: `make verify-local` (~60-90s) and `make verify-local-quick` (GH 3366) — see `Makefile` lines 985-1010

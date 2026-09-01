@@ -1,7 +1,7 @@
 ---
 title: "Documentation Sources of Truth"
 summary: "Canonical ownership map for local, Compose, and Cluster documentation"
-updated: 2026-08-30
+updated: 2026-09-01
 ---
 
 # Documentation Sources of Truth
@@ -18,6 +18,8 @@ Each fact has one owner. Other documents link to it instead of copying changing 
 | Developer onboarding | [DEVELOPER_QUICKSTART.md](../../DEVELOPER_QUICKSTART.md) |
 | Runtime family/profile matrix | [Supported_Runtimes.md](../3_reference/Supported_Runtimes.md) |
 | Native workstation contract and status | [Local_Workstation_Inference.md](../3_reference/Local_Workstation_Inference.md) |
+| T14s runtime contract (stable 16K, batch 512/ubatch 512, zram 4G, swappiness 10, F16 K/V) | [Local_Workstation_Inference.md](../3_reference/Local_Workstation_Inference.md) |
+| 21N1 BIOS vendor capsule (2.28 N42ET98W via USB, LVFS no cab) | [ThinkPad_T14s_Gen6_BIOS_Update_21N1.md](../2_how-to/setup/ThinkPad_T14s_Gen6_BIOS_Update_21N1.md) |
 | Local application stack | [deploy/compose/README.md](../../deploy/compose/README.md) |
 | Cluster architecture | [deploy/k3s/llama-box/MIGRATION.md](../../deploy/k3s/llama-box/MIGRATION.md) |
 | Live nodes, IPs, endpoints, workloads | [deploy/k3s/CLUSTER_STATE.md](../../deploy/k3s/CLUSTER_STATE.md) |
@@ -28,6 +30,7 @@ Each fact has one owner. Other documents link to it instead of copying changing 
 ## Rules
 
 - Do not copy node counts, IPs, active endpoints, or workload health out of `CLUSTER_STATE.md`.
+- Do not copy `21N1` BIOS/BMC/EC versions or `zram`/`swappiness` tunables out of [Local_Workstation_Inference.md](../3_reference/Local_Workstation_Inference.md) / [ThinkPad_T14s_Gen6_BIOS_Update_21N1.md](../2_how-to/setup/ThinkPad_T14s_Gen6_BIOS_Update_21N1.md); link to the owner instead.
 - Do not call a planned native component installed or verified before its acceptance evidence exists.
 - Do not transfer model IDs, context sizes, or benchmark values between native, Compose, and Cluster profiles.
 - Use repository-relative links and commands that exist at the documented scope.

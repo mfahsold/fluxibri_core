@@ -891,16 +891,27 @@ local-pi-benchmark:
 local-pi-test:
 	@bash scripts/ops/local-pi.sh test
 
+# local-pi-check: read-only aggregate (syntax + static contracts + fake-host fixtures).
+# Expected wall time on T14s: ~60s, 70+ CASE (service/router/safe/build/supply-chain fakes);
+# `make local-pi-check 2>&1 | tail -20` will appear to hang until completion because
+# `tail` waits for EOF while the fixture suite runs. Use `timeout 120 make local-pi-check`
+# or `make local-pi-check --output-sync` for progress.
 local-pi-check:
-	@bash -n scripts/ops/local-pi.sh
-	@bash -n integrations/pi/bin/fluxibri-local-llama
-	@bash -n integrations/pi/bin/pi-local
-	@bash -n integrations/pi/bin/pi-safe
-	@bash -n scripts/checks/check-local-pi-runtime.sh
-	@bash scripts/checks/check-local-pi-runtime.sh --contract-only
-	@bash tests/ops/test-local-pi-assets.sh
-	@bash scripts/checks/check-local-pi-assets.sh
-	@bash tests/ops/test-local-pi.sh
+	@set -euo pipefail; \
+	echo "▶ local-pi-check (offline, deterministic, ~60s, 70+ CASE)"; \
+	bash -n scripts/ops/local-pi.sh; \
+	bash -n integrations/pi/bin/fluxibri-local-llama; \
+	bash -n integrations/pi/bin/pi-local; \
+	bash -n integrations/pi/bin/pi-safe; \
+	bash -n scripts/checks/check-local-pi-runtime.sh; \
+	echo "  - check-local-pi-runtime --contract-only"; \
+	bash scripts/checks/check-local-pi-runtime.sh --contract-only; \
+	echo "  - test-local-pi-assets"; \
+	bash tests/ops/test-local-pi-assets.sh; \
+	echo "  - check-local-pi-assets"; \
+	bash scripts/checks/check-local-pi-assets.sh; \
+	echo "  - test-local-pi.sh (all, ~40s)"; \
+	bash tests/ops/test-local-pi.sh
 
 # ------------------------------------------------------------------
 # SOTA lane vocabulary (issue #3369) — additive wrappers, no replacement
@@ -925,7 +936,7 @@ test-dev-changed: ## Fast feedback loop — stamp-based changed-packages gate
 
 test-contract-native: ## Offline native contracts (no network, no docker, no kubectl)
 	@set -euo pipefail; \
-	echo "▶ test-contract-native (offline)"; \
+	echo "▶ test-contract-native (offline, deterministic, no network/docker/kubectl)"; \
 	bash -n scripts/ops/local-pi.sh; \
 	bash -n integrations/pi/bin/fluxibri-local-llama; \
 	bash -n integrations/pi/bin/pi-local; \
@@ -936,15 +947,24 @@ test-contract-native: ## Offline native contracts (no network, no docker, no kub
 	bash -n scripts/checks/check-local-runtime-consolidation.sh; \
 	bash -n tests/ops/test-local-pi-assets.sh; \
 	bash -n tests/ops/test-local-pi.sh; \
+	echo "  - test-local-pi-assets"; \
 	bash tests/ops/test-local-pi-assets.sh; \
+	echo "  - check-local-pi-assets"; \
 	bash scripts/checks/check-local-pi-assets.sh; \
+	echo "  - check-local-pi-runtime --contract-only"; \
 	bash scripts/checks/check-local-pi-runtime.sh --contract-only; \
+	echo "  - check-pi-safe --contract-only"; \
 	bash scripts/checks/check-pi-safe.sh --contract-only; \
+	echo "  - test-gondolin-upstream"; \
 	bash tests/ops/test-gondolin-upstream.sh; \
-	bash tests/ops/test-local-pi.sh runtime; \
-	bash tests/ops/test-local-pi.sh safe; \
-	bash tests/ops/test-local-pi.sh build; \
-	bash tests/ops/test-local-pi.sh supply-chain
+	echo "  - test-local-pi.sh runtime (timeout 60s)"; \
+	timeout 60 bash tests/ops/test-local-pi.sh runtime; \
+	echo "  - test-local-pi.sh safe (timeout 60s)"; \
+	timeout 60 bash tests/ops/test-local-pi.sh safe; \
+	echo "  - test-local-pi.sh build (timeout 60s)"; \
+	timeout 60 bash tests/ops/test-local-pi.sh build; \
+	echo "  - test-local-pi.sh supply-chain (timeout 60s)"; \
+	timeout 60 bash tests/ops/test-local-pi.sh supply-chain
 
 check-compose: ## Render-only Compose validation (no up), fail closed if docker missing
 	@set -euo pipefail; \
@@ -982,14 +1002,31 @@ check-hygiene: ## Aggregated hygiene: diff-check, GDPR, consolidation, go vet, p
 		echo "audit_gdpr: kubectl not found — offline skip" >&2; \
 	fi
 
+# verify-local: small trusted local standard path (SOTA, issue #3369).
+# Expected wall time on T14s Gen 6 (X1E): ~60-90s total
+#   - test-unit (CGO_ENABLED=0, curated pkg/... + products/energy-scheduler/...): ~20s
+#   - test-contract-native (offline, 20-30s, batch 512, warm_runtime rate, offline slash/space): ~20-30s
+#   - check-compose / check-k8s-offline / check-docs / check-hygiene: ~10s combined
+# Note: `make verify-local 2>&1 | tail -20` will appear to hang until the full run
+# completes because `tail` waits for EOF while `go test` + `test-local-pi.sh` (40-60s) run.
+# For progress, use `timeout 300 make verify-local` or `make verify-local --output-sync`.
 verify-local: ## Small trusted local standard path (fail-fast, no network, no || true)
 	@set -euo pipefail; \
-	echo "▶ verify-local (local deterministic standard path)"; \
+	echo "▶ verify-local (local deterministic standard path, ~60-90s; test-unit ~20s, test-contract-native ~20-30s, k3s/docs ~10s)"; \
+	echo "  hint: use 'timeout 300 make verify-local' or '--output-sync' for progress; '2>&1 | tail -20' will appear to hang until EOF"; \
 	$(MAKE) test-unit; \
 	$(MAKE) test-contract-native; \
 	$(MAKE) check-compose; \
 	$(MAKE) check-k8s-offline; \
 	$(MAKE) check-docs; \
+	$(MAKE) check-hygiene
+
+# verify-local-quick: pre-push fast lane (offline, deterministic, no docker/k8s/docs).
+# Runs test-contract-native + check-hygiene only (~30-40s on T14s).
+verify-local-quick: ## Fast pre-push lane: test-contract-native + check-hygiene only
+	@set -euo pipefail; \
+	echo "▶ verify-local-quick (offline, ~30-40s: test-contract-native + check-hygiene)"; \
+	$(MAKE) test-contract-native; \
 	$(MAKE) check-hygiene
 
 acceptance-cluster: ## Explicit opt-in cluster lane (requires ACCEPTANCE=1, KUBECONFIG)

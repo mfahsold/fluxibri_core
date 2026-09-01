@@ -1,6 +1,6 @@
 ---
 title: "Fluxibri Core"
-updated: 2026-08-30
+updated: 2026-09-01
 ---
 
 # Fluxibri Core
@@ -18,9 +18,12 @@ Fluxibri is a sovereign inference and application stack for one workstation or a
 ### Native local
 
 ```bash
-# Read-only contract and operator checks available at this checkpoint
+# Small trusted local standard path (SOTA, ~60-90s, offline, fail-fast)
+timeout 300 make verify-local
+# Read-only native-contract primitives
 bash scripts/checks/check-local-pi-assets.sh docs
 bash scripts/ops/local-pi.sh preflight
+make local-pi-check  # ~60s, 70+ CASE, offline fakes
 ```
 
 The target path is `pi-local`/`pi-safe` to a loopback llama.cpp router and a pinned Qwen3.8 model. Router/launcher source artifacts are implemented, but systemd installation, dependency/build/model materialization, runtime acceptance, extensions, and safe activation are still pending. Do not treat the design or operator command surface as a completed installation.
@@ -65,6 +68,12 @@ End user -> Open WebUI -> Compose adapter or Cluster LiteLLM -> app/RAG fleet
 - Pinned artifacts, idempotent operators, fail-closed trust boundaries, and evidence-based status.
 - Measure correctness and resource safety before optimizing tokens per second.
 - Prefer subtraction and consolidation over parallel legacy paths.
+
+## Developer workflow
+
+The small trusted local standard path is `make verify-local` (no network, no `docker up`, fail-fast). On the T14s Gen 6 it is ~60-90s: `test-unit` (CGO_ENABLED=0) ~20s, `test-contract-native` (offline, 20-30s, batch 512, warm_runtime rate, offline slash/space) ~20-30s, `check-compose`/`check-k8s-offline`/`check-docs`/`check-hygiene` ~10s. Use `timeout 300 make verify-local` or `make verify-local --output-sync` for progress — `make verify-local 2>&1 | tail -20` will appear to hang until EOF. For fast feedback use `make test-unit` (deterministic Go) or `make test-dev-changed` (stamp-based changed packages); `make local-pi-check` (~60s, 70+ CASE) is the read-only native-contract aggregate.
+
+For the T14s runtime contract (stable 16K, batch 512/ubatch 512, zram 4G, swappiness 10 via `99-z-fluxibri.conf`, F16 K/V cache, device `none`) see [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md). For the 21N1 vendor BIOS 2.28 (N42ET98W) USB capsule (LVFS has no `21N1` cab, `fwupdmgr` `MSCF` mismatch) see [ThinkPad T14s Gen 6 21N1 BIOS Update](docs/2_how-to/setup/ThinkPad_T14s_Gen6_BIOS_Update_21N1.md).
 
 ## Documentation
 
