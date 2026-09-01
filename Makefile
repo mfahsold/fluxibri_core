@@ -901,3 +901,121 @@ local-pi-check:
 	@bash tests/ops/test-local-pi-assets.sh
 	@bash scripts/checks/check-local-pi-assets.sh
 	@bash tests/ops/test-local-pi.sh
+
+# ------------------------------------------------------------------
+# SOTA lane vocabulary (issue #3369) — additive wrappers, no replacement
+# Keep existing targets (test, test-quick, precommit, local-pi-*) for compat.
+# New lanes satisfy the Zielkommandos without duplicating logic.
+# ------------------------------------------------------------------
+
+# Curated deterministic unit packages. Explicitly includes the fixed
+# products/energy-scheduler/core/scheduler; previously excluded due to "<IP>" fixtures.
+TEST_UNIT_PACKAGES ?= ./pkg/... ./products/energy-scheduler/...
+
+.PHONY: test-unit test-dev-changed test-contract-native check-compose check-k8s-offline check-docs check-hygiene verify-local acceptance-cluster acceptance-native-hardware test-cognee
+
+test-unit: ## Deterministic unit lane (no network, no Docker, no K8s)
+	@set -euo pipefail; \
+	echo "▶ test-unit (CGO_ENABLED=0)"; \
+	CGO_ENABLED=0 NO_DOTENV=1 go test -count=1 $(TEST_UNIT_PACKAGES)
+
+test-dev-changed: ## Fast feedback loop — stamp-based changed-packages gate
+	@echo "▶ test-dev-changed (stamp-based fast feedback)"
+	@$(MAKE) test-quick QUICKSTART_TEST_MODE=changed
+
+test-contract-native: ## Offline native contracts (no network, no docker, no kubectl)
+	@set -euo pipefail; \
+	echo "▶ test-contract-native (offline)"; \
+	bash -n scripts/ops/local-pi.sh; \
+	bash -n integrations/pi/bin/fluxibri-local-llama; \
+	bash -n integrations/pi/bin/pi-local; \
+	bash -n integrations/pi/bin/pi-safe; \
+	bash -n scripts/checks/check-local-pi-assets.sh; \
+	bash -n scripts/checks/check-local-pi-runtime.sh; \
+	bash -n scripts/checks/check-pi-safe.sh; \
+	bash -n scripts/checks/check-local-runtime-consolidation.sh; \
+	bash -n tests/ops/test-local-pi-assets.sh; \
+	bash -n tests/ops/test-local-pi.sh; \
+	bash tests/ops/test-local-pi-assets.sh; \
+	bash scripts/checks/check-local-pi-assets.sh; \
+	bash scripts/checks/check-local-pi-runtime.sh --contract-only; \
+	bash scripts/checks/check-pi-safe.sh --contract-only; \
+	bash tests/ops/test-gondolin-upstream.sh; \
+	bash tests/ops/test-local-pi.sh runtime; \
+	bash tests/ops/test-local-pi.sh safe; \
+	bash tests/ops/test-local-pi.sh build; \
+	bash tests/ops/test-local-pi.sh supply-chain
+
+check-compose: ## Render-only Compose validation (no up), fail closed if docker missing
+	@set -euo pipefail; \
+	echo "▶ check-compose (render only)"; \
+	command -v docker >/dev/null 2>&1 || { echo "FAIL: docker not found" >&2; exit 1; }; \
+	docker compose version >/dev/null 2>&1 || { echo "FAIL: docker compose plugin not found" >&2; exit 1; }; \
+	docker compose -f deploy/compose/docker-compose.yml config --quiet
+
+check-k8s-offline: ## Offline Kustomize/kubeconform validation (no cluster contact)
+	@set -euo pipefail; \
+	echo "▶ check-k8s-offline (offline)"; \
+	$(MAKE) -C deploy/k3s validate
+
+check-docs: ## Strict docs build to /tmp + doc Pi-asset hygiene (never to sealed baseline)
+	@set -euo pipefail; \
+	echo "▶ check-docs"; \
+	mkdocs build --strict --site-dir /tmp/fluxibri-verify-docs; \
+	bash scripts/checks/check-local-pi-assets.sh docs
+
+check-hygiene: ## Aggregated hygiene: diff-check, GDPR, consolidation, go vet, prereqs
+	@set -euo pipefail; \
+	echo "▶ check-hygiene"; \
+	git diff --check; \
+	bash scripts/checks/check-local-runtime-consolidation.sh; \
+	CGO_ENABLED=0 go vet $(TEST_UNIT_PACKAGES); \
+	bash scripts/checks/check_prereqs.sh; \
+	if command -v kubectl >/dev/null 2>&1; then \
+		if kubectl cluster-info --request-timeout=2s >/dev/null 2>&1; then \
+			echo "audit_gdpr: cluster reachable, running full audit"; \
+			bash scripts/ops/audit_gdpr.sh; \
+		else \
+			echo "audit_gdpr: no cluster reachable (offline) — skip" >&2; \
+		fi; \
+	else \
+		echo "audit_gdpr: kubectl not found — offline skip" >&2; \
+	fi
+
+verify-local: ## Small trusted local standard path (fail-fast, no network, no || true)
+	@set -euo pipefail; \
+	echo "▶ verify-local (local deterministic standard path)"; \
+	$(MAKE) test-unit; \
+	$(MAKE) test-contract-native; \
+	$(MAKE) check-compose; \
+	$(MAKE) check-k8s-offline; \
+	$(MAKE) check-docs; \
+	$(MAKE) check-hygiene
+
+acceptance-cluster: ## Explicit opt-in cluster lane (requires ACCEPTANCE=1, KUBECONFIG)
+	@set -euo pipefail; \
+	if [ "$${ACCEPTANCE:-0}" != "1" ]; then echo "ACCEPTANCE=1 required" >&2; exit 1; fi; \
+	echo "▶ acceptance-cluster (explicit opt-in)"; \
+	kubectl config current-context; \
+	$(MAKE) -C deploy/k3s validate; \
+	$(MAKE) -C deploy/k3s diff; \
+	if [ -f tests/cognee/test_proxy_search_scope.py ]; then \
+		echo "▶ acceptance-cluster: cognee cluster tests (timeout 60s)"; \
+		timeout 60 pytest -m cluster tests/cognee -v; \
+	fi
+
+acceptance-native-hardware: ## Explicit opt-in hardware lane (requires ACCEPTANCE=1, STATE_ROOT)
+	@set -euo pipefail; \
+	if [ "$${ACCEPTANCE:-0}" != "1" ]; then echo "ACCEPTANCE=1 required" >&2; exit 1; fi; \
+	if [ -z "$${STATE_ROOT:-}" ]; then echo "STATE_ROOT required containing model+PIs" >&2; exit 1; fi; \
+	if [ ! -d "$${STATE_ROOT}" ]; then echo "STATE_ROOT not found: $${STATE_ROOT}" >&2; exit 1; fi; \
+	echo "▶ acceptance-native-hardware (explicit opt-in)"; \
+	bash scripts/ops/local-pi.sh test; \
+	bash scripts/ops/local-pi.sh benchmark; \
+	bash scripts/ops/local-pi.sh test --safe; \
+	bash scripts/checks/check-local-pi-runtime.sh; \
+	bash tests/ops/test-local-pi.sh all
+
+test-cognee: ## Explicit Cognee cluster tests (requires live services or ACCEPTANCE=1)
+	@set -euo pipefail; \
+	pytest -m cluster tests/cognee -v

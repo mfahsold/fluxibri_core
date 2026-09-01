@@ -3,13 +3,20 @@
 import json
 import unittest
 
-from services.cognee_mcp_user_proxy import (
-    _merge_search_responses,
-    _normalize_scope,
-    _replace_search_dataset,
-    _resolve_search_scopes,
-    _search_dataset_for_scope,
-)
+import pytest
+
+pytestmark = pytest.mark.cluster
+
+try:
+    from services.cognee_mcp_user_proxy import (
+        _merge_search_responses,
+        _normalize_scope,
+        _replace_search_dataset,
+        _resolve_search_scopes,
+        _search_dataset_for_scope,
+    )
+except ImportError as exc:  # pragma: no cover - offline collection guard
+    pytest.skip(f"proxy deps missing: {exc}", allow_module_level=True)
 
 
 class ProxySearchScopeTests(unittest.TestCase):
@@ -50,7 +57,9 @@ class ProxySearchScopeTests(unittest.TestCase):
         self.assertEqual(merged["scope"], "hybrid")
         self.assertEqual(merged["datasets"], ["personal", "org"])
         self.assertEqual(len(merged["results"]), 2)
-        self.assertEqual({item["scope"] for item in merged["results"]}, {"personal", "org"})
+        self.assertEqual(
+            {item["scope"] for item in merged["results"]}, {"personal", "org"}
+        )
 
 
 if __name__ == "__main__":

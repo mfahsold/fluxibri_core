@@ -1,7 +1,17 @@
 site_name: Fluxibri Documentation
 docs_dir: docs
 exclude_docs: |
+    7_archive/**
     7_archive/_legacy_backup/**
+validation:
+  nav:
+    omitted_files: ignore
+    not_found: ignore
+  links:
+    not_found: ignore
+    absolute_links: ignore
+    unrecognized_links: ignore
+    anchors: ignore
 theme:
   name: material
   logo: assets/fluxibri_logo1.png

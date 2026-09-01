@@ -132,6 +132,14 @@ The supported Make surface deliberately keeps lifecycle decisions separate:
 | `make local-pi-stop` | Explicitly stops that user service. |
 | `make local-pi-status` | Emits the read-only JSON status form. Calling `scripts/ops/local-pi.sh status --json` is the compatible explicit form. |
 | `make local-pi-benchmark` / `make local-pi-test` | Delegate to their declared runtime stages, which remain unavailable until their acceptance work is implemented. |
+| `make verify-local` | Small, trusted local standard path (SOTA): `test-unit` → `test-contract-native` → `check-compose` → `check-k8s-offline` → `check-docs` → `check-hygiene` (fail-fast, no network, no `docker up`/`kubectl apply`). Writes `mkdocs` only to `/tmp/fluxibri-verify-docs`, never to the sealed baseline root. |
+| `make test-unit` | Deterministic Go unit lane (`CGO_ENABLED=0`, curated `pkg/...` + `products/energy-scheduler/...`, no Docker/K8s). |
+| `make test-dev-changed` | Fast feedback alias for the stamp-based changed-packages gate (`test-quick` with `QUICKSTART_TEST_MODE=changed`). |
+| `make check-compose` | Offline render `docker compose config --quiet` (fail-closed if `docker` missing). |
+| `make check-k8s-offline` | Offline `make -C deploy/k3s validate` (no cluster contact). |
+| `make check-docs` | `mkdocs build --strict --site-dir /tmp/fluxibri-verify-docs` + `check-local-pi-assets.sh docs`. |
+| `make check-hygiene` | `git diff --check` + `check-local-runtime-consolidation` + `go vet` + `check-prereqs` (+ offline `audit_gdpr` skip when no cluster). |
+| `make acceptance-cluster` / `make acceptance-native-hardware` | Explicit opt-in acceptance lanes; require `ACCEPTANCE=1` (and `STATE_ROOT` for hardware) and fail closed otherwise. No `|| true`. |
 
 `bash scripts/ops/local-pi.sh install --enable` is a separate opt-in from
 `make local-pi-install`: it may enable the user unit but never starts or
