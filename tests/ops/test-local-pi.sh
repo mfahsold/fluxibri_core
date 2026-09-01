@@ -12,14 +12,14 @@ fail() {
 }
 
 if [[ $# -gt 1 ]]; then
-    printf 'Usage: %s [all|router|safe|service|build]\n' "${0##*/}" >&2
+    printf 'Usage: %s [all|router|safe|service|build|supply-chain]\n' "${0##*/}" >&2
     exit 2
 fi
 TEST_SUITE=${1:-all}
 case "$TEST_SUITE" in
-    all|router|safe|service|build) ;;
+    all|router|safe|service|build|supply-chain) ;;
     *)
-        printf 'Usage: %s [all|router|safe|service|build]\n' "${0##*/}" >&2
+        printf 'Usage: %s [all|router|safe|service|build|supply-chain]\n' "${0##*/}" >&2
         exit 2
         ;;
 esac
@@ -291,6 +291,87 @@ write_fake_commands() {
         sort stat tail tr uname wc xargs iconv; do
         link_controlled_tool "$command_name"
     done
+
+    # Task 10 generic npm fake: handles Pi install without requiring supply fixture.
+    # It is overridden by the supply-chain fixture when that suite runs.
+    /usr/bin/rm -f "$FAKE_BIN/npm"
+    cat > "$FAKE_BIN/npm" <<'NPM_GENERIC'
+#!/usr/bin/env bash
+set -euo pipefail
+{
+    printf 'npm'
+    for argument in "$@"; do
+        printf '\t%s' "$argument"
+    done
+    printf '\n'
+} >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
+if [[ ${1:-} == "view" ]]; then
+    lock_file="${FLUXIBRI_TEST_REPO_ROOT:-}/integrations/pi/runtime.lock.json"
+    if [[ -n ${FLUXIBRI_TEST_SUPPLY_LOCK_SUBSTITUTE:-} && -f ${FLUXIBRI_TEST_SUPPLY_LOCK_SUBSTITUTE:-} ]]; then
+        lock_file="${FLUXIBRI_TEST_SUPPLY_LOCK_SUBSTITUTE}"
+    fi
+    if [[ -f $lock_file ]]; then
+        /usr/bin/jq -r '{version: .pi.selected.version, dist: {integrity: .pi.selected.integrity}, gitHead: .pi.selected.gitHead}' "$lock_file"
+        exit 0
+    fi
+    printf '{"version":"0.84.2","dist":{"integrity":"sha512-l4E+B7hgXKWddRo8bC/eSue2aWZjEgJ9xIpf5p0Og+lq8a2TArCwJ0HCoCPCgaBP/tN4zbYH/wOwvx9pJpeLCA=="},"gitHead":"914cf1472e715297caa30db4b9535d534a9eb718"}\n'
+    exit 0
+fi
+if [[ ${1:-} == "install" ]]; then
+    if [[ " $* " != *' --ignore-scripts '* ]]; then
+        printf 'npm install must use --ignore-scripts\n' >&2
+        exit 1
+    fi
+    prefix=""
+    previous=""
+    for arg in "$@"; do
+        if [[ $previous == "--prefix" ]]; then
+            prefix=$arg
+            break
+        fi
+        previous=$arg
+    done
+    [[ -n $prefix ]] || { printf 'npm install missing --prefix\n' >&2; exit 1; }
+    spec=""
+    for arg in "$@"; do
+        if [[ $arg == @earendil-works/pi-coding-agent@* ]]; then
+            spec=$arg
+            break
+        fi
+    done
+    [[ -n $spec ]] || { printf 'npm install missing package spec\n' >&2; exit 1; }
+    ver=${spec#*@earendil-works/pi-coding-agent@}
+    /usr/bin/mkdir -p "$prefix/bin"
+    fake_pi="$prefix/bin/pi"
+    {
+        printf '#!/usr/bin/env bash\n'
+        printf 'set -euo pipefail\n'
+        printf '{\n    printf "pi"\n    for argument in "$@"; do printf "\\t%%s" "$argument"; done\n    printf "\\n"\n} >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"\n'
+        printf 'pi_version="%s"\n' "$ver"
+        printf 'if [[ " $* " == *\x27 --version \x27* || " $* " == *\x27 --version\x27 || "$1" == "--version" ]]; then printf "pi %%s (fake)\\n" "$pi_version"; exit 0; fi\n'
+        printf 'if [[ " $* " == *\x27 --help \x27* || " $* " == *\x27 --help\x27 || "$1" == "--help" ]]; then printf "Usage: pi [options]\\nFake help for %%s\\n" "$pi_version"; exit 0; fi\n'
+        printf 'if [[ " $* " == *\x27 --no-extensions \x27* && " $* " == *\x27 -e \x27* && " $* " == *\x27 --print \x27* ]]; then\n'
+        printf '  extension_file=""; previous=""; for arg in "$@"; do if [[ $previous == "-e" ]]; then extension_file=$arg; break; fi; previous=$arg; done\n'
+        printf '  if [[ -n $extension_file && -f $extension_file ]]; then if ! /usr/bin/grep -q \x27@earendil-works/pi-coding-agent\x27 "$extension_file"; then printf "extension does not import pi-coding-agent\\n" >&2; exit 1; fi; else printf "extension file missing: %%s\\n" "$extension_file" >&2; exit 1; fi\n'
+        printf '  if [[ $pi_version == "0.84.3" ]]; then printf "extension import smoke failed for 0.84.3 (earendil-works/pi#8620)\\n" >&2; exit 1; fi\n'
+        printf '  marker_dir=${FLUXIBRI_TEST_PI_SMOKE_MARKER_DIR:-}\n'
+        printf '  if [[ -z $marker_dir ]]; then marker_dir=${FLUXIBRI_TEST_SUPPLY_PI_SMOKE_MARKER_DIR:-${TMPDIR:-/tmp}}; fi\n'
+        printf '  /usr/bin/mkdir -p "$marker_dir"\n'
+        printf '  printf "ok\\n" > "$marker_dir/pi-extension-smoke.marker"\n'
+        printf '  printf "extension-smoke\\n"\n'
+        printf '  exit 0\n'
+        printf 'fi\n'
+        printf 'if [[ " $* " == *\x27 --list-models \x27* || " $* " == *\x27--list-models\x27* ]]; then if [[ ${PI_OFFLINE:-} != 1 ]]; then printf "PI_OFFLINE must be 1 for offline list\\n" >&2; exit 1; fi; printf "llama.cpp/Qwen3.8-27B-UD-Q4_K_M\\n"; exit 0; fi\n'
+        printf 'printf "fake pi: unhandled invocation: %%s\\n" "$*" >&2\n'
+        printf 'exit 1\n'
+    } > "$fake_pi"
+    /usr/bin/chmod 0755 "$fake_pi"
+    exit 0
+fi
+printf 'fake npm: unhandled invocation: %s\n' "$*" >&2
+exit 1
+NPM_GENERIC
+    /usr/bin/chmod 0755 "$FAKE_BIN/npm"
 
     for command_name in chmod cp install ln mkdir mktemp mv rm rmdir tee touch truncate; do
         write_passthrough_wrapper "$command_name" "/usr/bin/$command_name"
@@ -1022,6 +1103,17 @@ capture_operator() {
         FLUXIBRI_TEST_BUILD_LOCK_SUBSTITUTE="$BUILD_LOCK_SUBSTITUTE" \
         FLUXIBRI_TEST_BUILD_BROKEN_GLSLC_SENTINEL="$BUILD_BROKEN_GLSLC_SENTINEL" \
         FLUXIBRI_TEST_BUILD_BINARY_TEMPLATE="$BUILD_BINARY_TEMPLATE" \
+        FLUXIBRI_TEST_SUPPLY_NPM_MODE="$SUPPLY_NPM_MODE" \
+        FLUXIBRI_TEST_SUPPLY_GIT_MODE="$SUPPLY_GIT_MODE" \
+        FLUXIBRI_TEST_SUPPLY_CURL_HEAD_MODE="$SUPPLY_CURL_HEAD_MODE" \
+        FLUXIBRI_TEST_SUPPLY_CURL_DOWNLOAD_MODE="$SUPPLY_CURL_DOWNLOAD_MODE" \
+        FLUXIBRI_TEST_SUPPLY_PI_SMOKE_MODE="$SUPPLY_PI_SMOKE_MODE" \
+        FLUXIBRI_TEST_SUPPLY_LOCK_SUBSTITUTE="$SUPPLY_LOCK_SUBSTITUTE" \
+        FLUXIBRI_TEST_SUPPLY_CURL_BYTES_OVERRIDE="$SUPPLY_CURL_BYTES_OVERRIDE" \
+        FLUXIBRI_TEST_SUPPLY_CURL_SHA_OVERRIDE="$SUPPLY_CURL_SHA_OVERRIDE" \
+        FLUXIBRI_TEST_SUPPLY_FAKE_MODEL_CONTENT="$SUPPLY_FAKE_MODEL_CONTENT" \
+        FLUXIBRI_TEST_SUPPLY_PI_SMOKE_MARKER_DIR="$SUPPLY_PI_SMOKE_MARKER_DIR" \
+        FLUXIBRI_TEST_PI_SMOKE_MARKER_DIR="$SUPPLY_PI_SMOKE_MARKER_DIR" \
         FLUXIBRI_LOCAL_GLSLC="$BUILD_GLSLC_PATH" \
         /usr/bin/bash "$OPERATOR" "$@" \
         > "$RUN_STDOUT_FILE" 2> "$RUN_STDERR_FILE"
@@ -2960,17 +3052,17 @@ case_mutator_dry_run_contract() {
     local before="$TEST_TMP/mutator-dry-before"
     local after="$TEST_TMP/mutator-dry-after"
     local -a future_mutators=(
-        download-model
         benchmark
         test
         retire-legacy
     )
-    # install-deps and build-llama are implemented by Task 9. Neither accepts
-    # --dry-run: install-deps reports its package list without --apply and
-    # build-llama is an explicit operator action with no dry-run form.
+    # install-deps, build-llama and download-model are implemented. None of
+    # them accepts --dry-run: they report package list or perform explicit
+    # operator actions.
     local -a implemented_mutators=(
         install-deps
         build-llama
+        download-model
     )
 
     case_start 'all pending local-stack mutators support non-mutating dry-run behavior'
@@ -3285,15 +3377,14 @@ case_unimplemented_contract() {
     local before="$TEST_TMP/unimplemented-before"
     local after="$TEST_TMP/unimplemented-after"
     local -a commands=(
-        resolve-lock
-        download-model
         benchmark
         test
         retire-legacy
     )
 
-    # install-deps and build-llama are implemented by Task 9 and own their
-    # dedicated fake-command suite in tests/ops/local-pi-build-fixture.sh.
+    # install-deps and build-llama are implemented by Task 9 and
+    # resolve-lock and download-model by Task 10. They own dedicated
+    # fake-command suites in their respective fixtures.
     case_start 'recognized future commands fail honestly as not installed'
     setup_case
     seed_valid_config
@@ -3338,6 +3429,9 @@ source "$REPO_ROOT/tests/ops/local-pi-service-fixture.sh"
 # installation and the pinned llama.cpp build stay hermetic.
 # shellcheck source=tests/ops/local-pi-build-fixture.sh
 source "$REPO_ROOT/tests/ops/local-pi-build-fixture.sh"
+# Task 10 owns a separate supply-chain contract for Pi and model pinning.
+# shellcheck source=tests/ops/local-pi-supply-chain-fixture.sh
+source "$REPO_ROOT/tests/ops/local-pi-supply-chain-fixture.sh"
 
 run_operator_suite() {
     case_start 'operator entrypoint exists before behavior cases run'
@@ -3420,6 +3514,7 @@ case "$TEST_SUITE" in
         run_safe_suite
         run_service_suite
         run_build_suite
+        run_supply_chain_suite
         [[ $SERVICE_SUITE_RUN_COUNT -eq 1 ]] || \
             fail 'all selector must run the service suite exactly once'
         ;;
@@ -3427,6 +3522,7 @@ case "$TEST_SUITE" in
     safe) run_safe_suite ;;
     service) run_service_suite ;;
     build) run_build_suite ;;
+    supply-chain) run_supply_chain_suite ;;
 esac
 
 printf 'PASS: local Pi operator behavior contract\n'

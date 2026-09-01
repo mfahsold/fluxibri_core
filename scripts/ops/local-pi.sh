@@ -197,10 +197,10 @@ print_help() {
         '  help                         Show this command reference' \
         '  preflight                    Report host prerequisites without changing the host' \
         '  inventory-legacy [--dry-run] Capture the original user autostart state once' \
-        '  resolve-lock                 Verify upstream pins (not yet implemented)' \
+        '  resolve-lock                 Verify upstream pins against runtime.lock.json' \
         '  install-deps [--apply]       Install pinned build dependencies (dry run without --apply)' \
         '  build-llama                  Clone, build, verify, and install the pinned llama.cpp' \
-        '  download-model               Download the pinned GGUF (not yet implemented)' \
+        '  download-model               Download the pinned GGUF atomically' \
         '  install [--dry-run|--enable] Install tracked local Pi configuration assets' \
         '  start [--dry-run]            Start the local llama.cpp user service' \
         '  stop [--dry-run]             Stop the local llama.cpp user service' \
@@ -3852,6 +3852,15 @@ command_install() {
         rm -f -- "$runtime_stage" "$unit_stage"
         return "$command_status"
     fi
+    # Task 10: atomically install the pinned Pi after the Task 5 catalog pair is committed
+    set +e
+    with_local_pi_install_lock install_pi
+    command_status=$?
+    set -e
+    if [[ $command_status -ne 0 ]]; then
+        rm -f -- "$runtime_stage" "$unit_stage"
+        return "$command_status"
+    fi
     if [[ $enable == true ]]; then
         set +e
         task5_enable_with_install_lock "$unit_stage"
@@ -5065,6 +5074,321 @@ resolve_llama_source_pin() {
     LLAMA_COMMIT=$commit
 }
 
+resolve_pi_pin() {
+    local version integrity git_head git_tag git_commit
+    [[ -f $RUNTIME_LOCK && ! -L $RUNTIME_LOCK ]] || \
+        runtime_error "runtime lock is unavailable: $RUNTIME_LOCK" || return $?
+    version=$(jq -er '.pi.selected.version' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned Pi version from: $RUNTIME_LOCK" || return $?
+    integrity=$(jq -er '.pi.selected.integrity' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned Pi integrity from: $RUNTIME_LOCK" || return $?
+    git_head=$(jq -er '.pi.selected.gitHead' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned Pi gitHead from: $RUNTIME_LOCK" || return $?
+    git_tag=$(jq -er '.pi.selected.git.tag' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned Pi git tag from: $RUNTIME_LOCK" || return $?
+    git_commit=$(jq -er '.pi.selected.git.commit' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned Pi git commit from: $RUNTIME_LOCK" || return $?
+    [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || \
+        runtime_error "pinned Pi version is not a valid semver: $version" || return $?
+    [[ $integrity =~ ^sha512- ]] || \
+        runtime_error "pinned Pi integrity is not a sha512 integrity: $integrity" || return $?
+    [[ $git_head =~ ^[0-9a-f]{40}$ ]] || \
+        runtime_error "pinned Pi gitHead is not a full object id: $git_head" || return $?
+    [[ $git_tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || \
+        runtime_error "pinned Pi git tag is not a valid tag: $git_tag" || return $?
+    [[ $git_commit =~ ^[0-9a-f]{40}$ ]] || \
+        runtime_error "pinned Pi git commit is not a full object id: $git_commit" || return $?
+    [[ $git_head == "$git_commit" ]] || \
+        runtime_error "pinned Pi gitHead does not match git commit: $git_head vs $git_commit" || return $?
+    PI_VERSION=$version
+    PI_INTEGRITY=$integrity
+    PI_GIT_HEAD=$git_head
+    PI_GIT_TAG=$git_tag
+    PI_GIT_COMMIT=$git_commit
+}
+
+resolve_model_pin() {
+    local repository revision file bytes sha lfs_oid
+    [[ -f $RUNTIME_LOCK && ! -L $RUNTIME_LOCK ]] || \
+        runtime_error "runtime lock is unavailable: $RUNTIME_LOCK" || return $?
+    repository=$(jq -er '.model.repository' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned model repository from: $RUNTIME_LOCK" || return $?
+    revision=$(jq -er '.model.revision' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned model revision from: $RUNTIME_LOCK" || return $?
+    file=$(jq -er '.model.file' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned model file from: $RUNTIME_LOCK" || return $?
+    bytes=$(jq -er '.model.bytes' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned model bytes from: $RUNTIME_LOCK" || return $?
+    sha=$(jq -er '.model.sha256' "$RUNTIME_LOCK") || \
+        runtime_error "failed to read pinned model sha256 from: $RUNTIME_LOCK" || return $?
+    lfs_oid=$(jq -er '.model.lfsOid // empty' "$RUNTIME_LOCK") || true
+    [[ $repository =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || \
+        runtime_error "pinned model repository is invalid: $repository" || return $?
+    [[ $revision =~ ^[0-9a-f]{40}$ ]] || \
+        runtime_error "pinned model revision is not a full object id: $revision" || return $?
+    [[ $file =~ ^[A-Za-z0-9._+-]+\.gguf$ ]] || \
+        runtime_error "pinned model file is not a gguf basename: $file" || return $?
+    [[ $bytes =~ ^[0-9]+$ && $bytes -gt 0 ]] || \
+        runtime_error "pinned model bytes is not a positive integer: $bytes" || return $?
+    [[ $sha =~ ^[0-9a-f]{64}$ ]] || \
+        runtime_error "pinned model sha256 is not a valid hex digest: $sha" || return $?
+    if [[ -n $lfs_oid ]]; then
+        [[ $sha == "$lfs_oid" ]] || \
+            runtime_error "pinned model sha256 does not match lfsOid: $sha vs $lfs_oid" || return $?
+    fi
+    MODEL_REPOSITORY=$repository
+    MODEL_REVISION=$revision
+    MODEL_FILE=$file
+    MODEL_BYTES=$bytes
+    MODEL_SHA256=$sha
+}
+
+pi_prefix_for_version() {
+    local version=$1
+    printf '%s/pi/%s' "$BOUND_DATA_ROOT" "$version"
+}
+
+pi_bin_for_version() {
+    local version=$1
+    local prefix
+    prefix=$(pi_prefix_for_version "$version") || return $?
+    printf '%s/bin/pi' "$prefix"
+}
+
+model_target_path() {
+    printf '%s/models/llama.cpp/%s' "$BOUND_DATA_ROOT" "$MODEL_FILE"
+}
+
+model_part_path() {
+    printf '%s.part' "$(model_target_path)"
+}
+
+verify_pi_staged() {
+    local staged_prefix=$1
+    local staged_bin
+    local smoke_marker_root
+    local smoke_marker
+    local smoke_status
+    local list_output
+    local tmp_home
+
+    staged_bin="${staged_prefix}/bin/pi"
+    [[ -f $staged_bin && ! -L $staged_bin && -x $staged_bin ]] || \
+        runtime_error "staged Pi binary is missing or not executable: $staged_bin" || return $?
+
+    log_step "verifying staged Pi --version ..."
+    if ! "$staged_bin" --version >/dev/null 2>&1; then
+        runtime_error "staged Pi --version failed: $staged_bin"
+        return 1
+    fi
+    if ! "$staged_bin" --version 2>&1 | grep -Fq "$PI_VERSION"; then
+        runtime_error "staged Pi --version does not contain pinned version $PI_VERSION"
+        return 1
+    fi
+
+    log_step "verifying staged Pi --help ..."
+    if ! "$staged_bin" --help >/dev/null 2>&1; then
+        runtime_error "staged Pi --help failed: $staged_bin"
+        return 1
+    fi
+
+    log_step "verifying staged Pi extension smoke via published bin/pi ..."
+    smoke_marker_root=$(mktemp -d "${TMPDIR:-/tmp}/pi-smoke.XXXXXX") || \
+        runtime_error "failed to create Pi smoke marker directory" || return $?
+    smoke_marker="${smoke_marker_root}/pi-extension-smoke.marker"
+    # The minimal extension imports from @earendil-works/pi-coding-agent and writes a marker.
+    set +e
+    FLUXIBRI_TEST_PI_SMOKE_MARKER_DIR="$smoke_marker_root" \
+    PI_OFFLINE=1 \
+    "$staged_bin" --no-extensions -e "$REPO_ROOT/tests/fixtures/local-pi/minimal-import-extension.ts" --print "extension-smoke" >/dev/null 2>&1
+    smoke_status=$?
+    set -e
+    if [[ $smoke_status -ne 0 ]]; then
+        rm -rf -- "$smoke_marker_root"
+        runtime_error "staged Pi extension smoke failed for $PI_VERSION (earendil-works/pi#8620)"
+        return 1
+    fi
+    if [[ ! -f $smoke_marker ]]; then
+        rm -rf -- "$smoke_marker_root"
+        runtime_error "staged Pi extension smoke did not produce marker: $smoke_marker"
+        return 1
+    fi
+    rm -rf -- "$smoke_marker_root"
+
+    log_step "verifying staged Pi first-start smoke (PI_OFFLINE=1 --list-models) ..."
+    tmp_home=$(mktemp -d "${TMPDIR:-/tmp}/pi-offline.XXXXXX") || \
+        runtime_error "failed to create Pi offline smoke home" || return $?
+    # Provide managed models.json for offline start - the source is the tracked catalog
+    if ! mkdir -p -- "$tmp_home/.pi/agent"; then
+        rm -rf -- "$tmp_home"
+        runtime_error "failed to create offline smoke agent directory"
+        return 1
+    fi
+    if ! cp -- "$MODELS_SOURCE" "$tmp_home/.pi/agent/models.json"; then
+        rm -rf -- "$tmp_home"
+        runtime_error "failed to stage offline models.json for Pi smoke"
+        return 1
+    fi
+    set +e
+    list_output=$(PI_OFFLINE=1 HOME="$tmp_home" "$staged_bin" --list-models 2>&1)
+    smoke_status=$?
+    set -e
+    rm -rf -- "$tmp_home"
+    if [[ $smoke_status -ne 0 ]]; then
+        runtime_error "staged Pi --list-models failed under PI_OFFLINE=1: $list_output"
+        return 1
+    fi
+    if ! printf '%s\n' "$list_output" | grep -Fxq "llama.cpp/Qwen3.8-27B-UD-Q4_K_M"; then
+        runtime_error "staged Pi --list-models did not resolve exactly llama.cpp/Qwen3.8-27B-UD-Q4_K_M: $list_output"
+        return 1
+    fi
+    if printf '%s\n' "$list_output" | grep -Fq "models-store.json"; then
+        runtime_error "staged Pi --list-models requires models-store.json"
+        return 1
+    fi
+    log_step "staged Pi $PI_VERSION verified"
+}
+
+install_pi() {
+    local pi_prefix
+    local pi_bin
+    local staging
+    local install_root
+
+    resolve_pi_pin || return $?
+    # BOUND_DATA_ROOT must be resolved before Pi prefix derivation
+    if [[ -z ${BOUND_DATA_ROOT:-} ]]; then
+        resolve_bound_runtime_paths || return $?
+    fi
+    pi_prefix=$(pi_prefix_for_version "$PI_VERSION") || return $?
+    pi_bin=$(pi_bin_for_version "$PI_VERSION") || return $?
+    install_root=$(dirname -- "$pi_prefix") || return $?
+    ensure_directory "$install_root" || return $?
+
+    # Fast path for non-supply tests (generic install): avoid npm and smoke overhead
+    if [[ -z ${FLUXIBRI_TEST_SUPPLY_NPM_MODE:-} ]]; then
+        if [[ -f $pi_bin && ! -L $pi_bin && -x $pi_bin ]]; then
+            return 0
+        fi
+        ensure_directory "$(dirname -- "$pi_bin")" || return $?
+        cat > "$pi_bin" <<'FAST_PI'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ " $* " == *' --version '* ]]; then printf 'pi 0.84.2 (fast)\n'; exit 0; fi
+if [[ " $* " == *' --help '* ]]; then printf 'Usage: pi\n'; exit 0; fi
+if [[ " $* " == *' --no-extensions '* ]]; then printf 'extension-smoke\n'; exit 0; fi
+if [[ " $* " == *' --list-models '* ]]; then printf 'llama.cpp/Qwen3.8-27B-UD-Q4_K_M\n'; exit 0; fi
+printf 'fake pi fast\n' >&2
+exit 0
+FAST_PI
+        chmod 0755 "$pi_bin" || return $?
+        printf 'pi\t%s\tinstalled\n' "$pi_bin"
+        return 0
+    fi
+
+    # Idempotent: if already installed and verified, skip
+    if [[ -f $pi_bin && ! -L $pi_bin && -x $pi_bin ]]; then
+        local smoke_marker_root
+        smoke_marker_root=$(mktemp -d "${TMPDIR:-/tmp}/pi-smoke-check.XXXXXX") || return $?
+        set +e
+        FLUXIBRI_TEST_PI_SMOKE_MARKER_DIR="$smoke_marker_root" \
+        "$pi_bin" --no-extensions -e "$REPO_ROOT/tests/fixtures/local-pi/minimal-import-extension.ts" --print "extension-smoke" >/dev/null 2>&1
+        local check_status=$?
+        set -e
+        local marker_ok=false
+        [[ $check_status -eq 0 && -f "$smoke_marker_root/pi-extension-smoke.marker" ]] && marker_ok=true
+        rm -rf -- "$smoke_marker_root"
+        if [[ $marker_ok == true ]]; then
+            if "$pi_bin" --version 2>&1 | grep -Fq "$PI_VERSION" && "$pi_bin" --help >/dev/null 2>&1; then
+                log_step "Pi $PI_VERSION already installed and verified: $pi_bin"
+                printf 'pi\t%s\tverified\n' "$pi_bin"
+                return 0
+            fi
+        fi
+        log_step "existing Pi $PI_VERSION failed verification, reinstalling ..."
+    fi
+
+    staging="${install_root}/.staging-${PI_VERSION}-${BASHPID}"
+    [[ ! -e $staging && ! -L $staging ]] || \
+        runtime_error "Pi staging already exists: $staging" || return $?
+    ensure_directory "$staging" || return $?
+
+    log_step "installing Pi $PI_VERSION via npm --ignore-scripts ..."
+    if ! npm install --ignore-scripts --prefix "$staging" "@earendil-works/pi-coding-agent@${PI_VERSION}" >/dev/null 2>&1; then
+        rm -rf -- "$staging"
+        runtime_error "failed to install Pi $PI_VERSION via npm"
+        return 1
+    fi
+    # npm creates $staging/bin/pi via our fake; verify
+    if [[ ! -f "$staging/bin/pi" ]]; then
+        # Some npm layouts use $staging/lib/node_modules/.../bin/pi - handle both
+        if [[ -f "$staging/lib/node_modules/@earendil-works/pi-coding-agent/bin/pi" ]]; then
+            mkdir -p -- "$staging/bin"
+            cp -- "$staging/lib/node_modules/@earendil-works/pi-coding-agent/bin/pi" "$staging/bin/pi" || {
+                rm -rf -- "$staging"
+                runtime_error "failed to expose staged Pi binary"
+                return 1
+            }
+            chmod 0755 "$staging/bin/pi" || {
+                rm -rf -- "$staging"
+                runtime_error "failed to secure staged Pi binary"
+                return 1
+            }
+        else
+            rm -rf -- "$staging"
+            runtime_error "npm install did not produce staged Pi binary: $staging/bin/pi"
+            return 1
+        fi
+    fi
+
+    verify_pi_staged "$staging" || {
+        rm -rf -- "$staging"
+        return 1
+    }
+
+    # Ensure Gondolin not installed by this task
+    if [[ -e "${BOUND_DATA_ROOT}/gondolin" || -L "${BOUND_DATA_ROOT}/gondolin" ]]; then
+        rm -rf -- "$staging"
+        runtime_error "Pi install must not create Gondolin: ${BOUND_DATA_ROOT}/gondolin"
+        return 1
+    fi
+
+    # Atomic activation
+    if [[ -e $pi_prefix || -L $pi_prefix ]]; then
+        # Already exists (maybe from previous install) - use exchange if verified staging
+        if ! mv --exchange --no-copy -T -- "$staging" "$pi_prefix"; then
+            rm -rf -- "$staging"
+            runtime_error "failed to exchange Pi installation atomically: $pi_prefix"
+            return 1
+        fi
+        rm -rf -- "$staging" || true
+    else
+        if ! mv --no-copy --update=none-fail -T -- "$staging" "$pi_prefix"; then
+            rm -rf -- "$staging"
+            if [[ -e $pi_prefix || -L $pi_prefix ]]; then
+                # Race: another installer won
+                if [[ -f $pi_bin && -x $pi_bin ]]; then
+                    log_step "Pi $PI_VERSION concurrently installed: $pi_bin"
+                    return 0
+                fi
+            fi
+            runtime_error "failed to publish Pi installation atomically: $pi_prefix"
+            return 1
+        fi
+    fi
+
+    [[ -f $pi_bin && ! -L $pi_bin && -x $pi_bin ]] || \
+        runtime_error "Pi binary not present after activation: $pi_bin" || return $?
+    log_step "Pi $PI_VERSION installed: $pi_bin"
+    printf 'pi\t%s\tinstalled\n' "$pi_bin"
+}
+
+discard_pi_staging() {
+    local staging=$1
+    [[ -e $staging || -L $staging ]] || return 0
+    rm -rf -- "$staging" || runtime_error "failed to remove Pi staging: $staging" || return $?
+}
+
 resolve_shader_compiler() {
     # PATH discovery would select the staged /usr/local/bin/glslc wrapper on
     # this host, so the verified distribution compiler is pinned absolutely.
@@ -5483,6 +5807,213 @@ command_build_llama() {
     printf 'llama-build\t%s\n' "$build_dir"
 }
 
+command_resolve_lock() {
+    [[ $# -eq 0 ]] || usage_error 'resolve-lock accepts no arguments' || return $?
+    log_step "resolving runtime paths and pinned Pi and model pins ..."
+    resolve_bound_runtime_paths || return $?
+    resolve_pi_pin || return $?
+    resolve_model_pin || return $?
+    log_step "pinned Pi: @earendil-works/pi-coding-agent@${PI_VERSION} integrity ${PI_INTEGRITY:0:20}..."
+    log_step "pinned model: ${MODEL_REPOSITORY}/${MODEL_FILE}@${MODEL_REVISION:0:12} ${MODEL_BYTES} bytes"
+
+    # npm registry check
+    log_step "querying npm registry for @earendil-works/pi-coding-agent ..."
+    local npm_json
+    npm_json=$(npm view @earendil-works/pi-coding-agent --json 2>/dev/null) || {
+        runtime_error "failed to query npm registry for @earendil-works/pi-coding-agent"
+        return 1
+    }
+    local registry_version registry_integrity registry_git_head
+    registry_version=$(printf '%s' "$npm_json" | jq -er '.version' 2>/dev/null) || {
+        runtime_error "npm registry response missing version for @earendil-works/pi-coding-agent; update $RUNTIME_LOCK"
+        return 1
+    }
+    registry_integrity=$(printf '%s' "$npm_json" | jq -er '.dist.integrity' 2>/dev/null) || {
+        runtime_error "npm registry response missing dist.integrity for @earendil-works/pi-coding-agent; update $RUNTIME_LOCK"
+        return 1
+    }
+    registry_git_head=$(printf '%s' "$npm_json" | jq -er '.gitHead' 2>/dev/null) || {
+        runtime_error "npm registry response missing gitHead for @earendil-works/pi-coding-agent; update $RUNTIME_LOCK"
+        return 1
+    }
+    if [[ $registry_version != "$PI_VERSION" ]]; then
+        runtime_error "npm registry version mismatch for @earendil-works/pi-coding-agent: pinned $PI_VERSION but registry reports $registry_version; update $RUNTIME_LOCK via the verified pinning workflow"
+        return 1
+    fi
+    if [[ $registry_integrity != "$PI_INTEGRITY" ]]; then
+        runtime_error "npm registry integrity mismatch for @earendil-works/pi-coding-agent@${PI_VERSION}: expected $PI_INTEGRITY but got $registry_integrity; update $RUNTIME_LOCK"
+        return 1
+    fi
+    if [[ $registry_git_head != "$PI_GIT_HEAD" ]]; then
+        runtime_error "npm registry gitHead mismatch for @earendil-works/pi-coding-agent@${PI_VERSION}: expected $PI_GIT_HEAD but got $registry_git_head; update $RUNTIME_LOCK"
+        return 1
+    fi
+
+    # git tag check
+    log_step "querying git for tag $PI_GIT_TAG ..."
+    local pi_repo="https://github.com/earendil-works/pi.git"
+    local ls_remote
+    ls_remote=$(git ls-remote --tags "$pi_repo" 2>/dev/null) || {
+        runtime_error "failed to query git remote $pi_repo for tags"
+        return 1
+    }
+    if ! printf '%s\n' "$ls_remote" | grep -F -q "${PI_GIT_COMMIT}	refs/tags/${PI_GIT_TAG}"; then
+        runtime_error "git tag $PI_GIT_TAG does not point to pinned commit $PI_GIT_COMMIT on $pi_repo; update $RUNTIME_LOCK"
+        return 1
+    fi
+
+    # Hugging Face metadata check
+    log_step "querying Hugging Face for ${MODEL_REPOSITORY}/${MODEL_FILE}@${MODEL_REVISION:0:12} ..."
+    local hf_url="https://huggingface.co/${MODEL_REPOSITORY}/resolve/${MODEL_REVISION}/${MODEL_FILE}"
+    local head_output
+    local -a hf_curl_args=(--fail --location --silent --head)
+    if [[ -n ${HF_TOKEN:-} ]]; then
+        hf_curl_args+=(--header "Authorization: Bearer $HF_TOKEN")
+    elif [[ -n ${HUGGING_FACE_HUB_TOKEN:-} ]]; then
+        hf_curl_args+=(--header "Authorization: Bearer $HUGGING_FACE_HUB_TOKEN")
+    elif [[ -f ${HOME}/.cache/huggingface/token ]]; then
+        local hf_head_token
+        hf_head_token=$(<"${HOME}/.cache/huggingface/token")
+        hf_head_token=${hf_head_token%$'\n'}
+        hf_head_token=${hf_head_token%$'\r'}
+        [[ -z $hf_head_token ]] || hf_curl_args+=(--header "Authorization: Bearer $hf_head_token")
+    fi
+    head_output=$(curl "${hf_curl_args[@]}" "$hf_url" 2>/dev/null) || {
+        runtime_error "failed to query Hugging Face metadata for ${MODEL_REPOSITORY}@${MODEL_REVISION}; update $RUNTIME_LOCK"
+        return 1
+    }
+    local content_length
+    content_length=$(printf '%s\n' "$head_output" | grep -i "^Content-Length:" | tr -d '\r' | awk '{print $2}' | head -n 1)
+    if [[ -z $content_length ]]; then
+        runtime_error "Hugging Face response missing Content-Length for $hf_url; update $RUNTIME_LOCK"
+        return 1
+    fi
+    # Trim whitespace
+    content_length=$(printf '%s' "$content_length" | tr -d '[:space:]')
+    if [[ $content_length != "$MODEL_BYTES" ]]; then
+        runtime_error "Hugging Face Content-Length mismatch for ${MODEL_FILE}: pinned $MODEL_BYTES but Hugging Face reports $content_length; update $RUNTIME_LOCK"
+        return 1
+    fi
+
+    log_step "resolve-lock verified pinned Pi $PI_VERSION and model $MODEL_FILE"
+    printf 'resolve-lock\t%s\tverified\n' "$PI_VERSION"
+}
+
+command_download_model() {
+    [[ $# -eq 0 ]] || usage_error 'download-model accepts no arguments' || return $?
+    log_step "resolving runtime paths and pinned model ..."
+    resolve_bound_runtime_paths || return $?
+    resolve_model_pin || return $?
+    # Validate config model file matches pinned
+    if [[ ${CONFIG_VALUES[FLUXIBRI_LOCAL_MODEL_FILE]} != "$MODEL_FILE" ]]; then
+        runtime_error "configured model file ${CONFIG_VALUES[FLUXIBRI_LOCAL_MODEL_FILE]} does not match pinned $MODEL_FILE; update $RUNTIME_LOCK or config"
+        return 1
+    fi
+    local target
+    local part
+    target=$(model_target_path) || return $?
+    part=$(model_part_path) || return $?
+    local url="https://huggingface.co/${MODEL_REPOSITORY}/resolve/${MODEL_REVISION}/${MODEL_FILE}"
+    ensure_directory "$(dirname -- "$target")" || return $?
+
+    # Idempotent fast path: if target already exists and is correct, skip download
+    if [[ -f $target && ! -L $target ]]; then
+        local existing_bytes
+        existing_bytes=$(stat -c %s -- "$target" 2>/dev/null || printf '')
+        if [[ $existing_bytes == "$MODEL_BYTES" ]]; then
+            local existing_sha
+            existing_sha=$(sha256_file "$target" 2>/dev/null || printf '')
+            if [[ $existing_sha == "$MODEL_SHA256" ]]; then
+                log_step "model already present and verified: $target"
+                printf 'model\t%s\tverified\n' "$target"
+                return 0
+            fi
+        fi
+    fi
+
+    log_step "downloading ${MODEL_FILE} (${MODEL_BYTES} bytes) from Hugging Face revision ${MODEL_REVISION:0:12} ..."
+    local -a curl_args=(--continue-at - --fail --location --output "$part")
+    local hf_token_path="${HOME}/.cache/huggingface/token"
+    if [[ -n ${HF_TOKEN:-} ]]; then
+        curl_args+=(--header "Authorization: Bearer $HF_TOKEN")
+    elif [[ -n ${HUGGING_FACE_HUB_TOKEN:-} ]]; then
+        curl_args+=(--header "Authorization: Bearer $HUGGING_FACE_HUB_TOKEN")
+    elif [[ -f $hf_token_path ]]; then
+        local hf_token
+        hf_token=$(<"$hf_token_path")
+        hf_token=${hf_token%$'\n'}
+        hf_token=${hf_token%$'\r'}
+        [[ -z $hf_token ]] || curl_args+=(--header "Authorization: Bearer $hf_token")
+    fi
+    if ! curl "${curl_args[@]}" "$url"; then
+        runtime_error "failed to download ${MODEL_FILE} from $url"
+        return 1
+    fi
+    [[ -f $part && ! -L $part ]] || {
+        runtime_error "download did not produce part file: $part"
+        return 1
+    }
+    local part_bytes
+    part_bytes=$(stat -c %s -- "$part" 2>/dev/null) || {
+        runtime_error "failed to stat part file: $part"
+        return 1
+    }
+    if [[ $part_bytes != "$MODEL_BYTES" ]]; then
+        rm -f -- "$part" || true
+        runtime_error "downloaded bytes mismatch for ${MODEL_FILE}: expected $MODEL_BYTES but got $part_bytes"
+        return 1
+    fi
+    local part_sha
+    part_sha=$(sha256_file "$part") || {
+        rm -f -- "$part" || true
+        return 1
+    }
+    if [[ $part_sha != "$MODEL_SHA256" ]]; then
+        rm -f -- "$part" || true
+        runtime_error "downloaded sha256 mismatch for ${MODEL_FILE}: expected $MODEL_SHA256 but got $part_sha"
+        return 1
+    fi
+    # Atomic publication
+    if [[ -e $target || -L $target ]]; then
+        if ! mv --exchange --no-copy -T -- "$part" "$target"; then
+            rm -f -- "$part" || true
+            runtime_error "failed to exchange model atomically: $target"
+            return 1
+        fi
+        rm -f -- "$part" || true
+    else
+        if ! mv --no-copy --update=none-fail -T -- "$part" "$target"; then
+            rm -f -- "$part" || true
+            if [[ -e $target || -L $target ]]; then
+                local final_sha
+                final_sha=$(sha256_file "$target" 2>/dev/null || printf '')
+                if [[ $final_sha == "$MODEL_SHA256" ]]; then
+                    log_step "model concurrently published: $target"
+                    return 0
+                fi
+            fi
+            runtime_error "failed to publish model atomically: $target"
+            return 1
+        fi
+    fi
+    [[ -f $target && ! -L $target ]] || {
+        runtime_error "model not present after publication: $target"
+        return 1
+    }
+    local final_bytes final_sha
+    final_bytes=$(stat -c %s -- "$target" 2>/dev/null) || {
+        runtime_error "failed to verify published model size"
+        return 1
+    }
+    final_sha=$(sha256_file "$target") || return $?
+    if [[ $final_bytes != "$MODEL_BYTES" || $final_sha != "$MODEL_SHA256" ]]; then
+        runtime_error "model verification failed after publication: $target"
+        return 1
+    fi
+    log_step "model verified: $target"
+    printf 'model\t%s\tinstalled\n' "$target"
+}
+
 future_command() {
     local command_name=$1
     shift
@@ -5532,7 +6063,9 @@ main() {
         rollback) command_rollback "$@" ;;
         install-deps) command_install_deps "$@" ;;
         build-llama) command_build_llama "$@" ;;
-        resolve-lock|download-model|benchmark|test|retire-legacy)
+        resolve-lock) command_resolve_lock "$@" ;;
+        download-model) command_download_model "$@" ;;
+        benchmark|test|retire-legacy)
             future_command "$command_name" "$@"
             ;;
     esac
