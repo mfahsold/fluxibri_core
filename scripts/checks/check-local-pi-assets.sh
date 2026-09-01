@@ -373,7 +373,7 @@ declare -A expected_env_values=(
     [FLUXIBRI_LOCAL_FLASH_ATTN]='off'
     [FLUXIBRI_LOCAL_K_CACHE]='f16'
     [FLUXIBRI_LOCAL_V_CACHE]='f16'
-    [FLUXIBRI_LOCAL_BATCH_SIZE]='2048'
+    [FLUXIBRI_LOCAL_BATCH_SIZE]='512'
     [FLUXIBRI_LOCAL_UBATCH_SIZE]='512'
     [FLUXIBRI_LOCAL_MODEL_SOURCE_ID]='unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M'
     [FLUXIBRI_LOCAL_MODEL_ID]='Qwen3.8-27B-UD-Q4_K_M'
@@ -455,7 +455,7 @@ jq -e '.profiles.stable == {
     flashAttention: "off",
     kCache: "f16",
     vCache: "f16",
-    batchSize: 2048,
+    batchSize: 512,
     ubatchSize: 512,
     modelSourceId: "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M",
     modelId: "Qwen3.8-27B-UD-Q4_K_M",
