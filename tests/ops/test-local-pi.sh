@@ -12,14 +12,14 @@ fail() {
 }
 
 if [[ $# -gt 1 ]]; then
-    printf 'Usage: %s [all|router|safe|service|build|supply-chain]\n' "${0##*/}" >&2
+    printf 'Usage: %s [all|router|safe|service|build|supply-chain|runtime]\n' "${0##*/}" >&2
     exit 2
 fi
 TEST_SUITE=${1:-all}
 case "$TEST_SUITE" in
-    all|router|safe|service|build|supply-chain) ;;
+    all|router|safe|service|build|supply-chain|runtime) ;;
     *)
-        printf 'Usage: %s [all|router|safe|service|build|supply-chain]\n' "${0##*/}" >&2
+        printf 'Usage: %s [all|router|safe|service|build|supply-chain|runtime]\n' "${0##*/}" >&2
         exit 2
         ;;
 esac
@@ -1115,6 +1115,14 @@ capture_operator() {
         FLUXIBRI_TEST_SUPPLY_PI_SMOKE_MARKER_DIR="$SUPPLY_PI_SMOKE_MARKER_DIR" \
         FLUXIBRI_TEST_PI_SMOKE_MARKER_DIR="$SUPPLY_PI_SMOKE_MARKER_DIR" \
         FLUXIBRI_LOCAL_GLSLC="$BUILD_GLSLC_PATH" \
+        FLUXIBRI_TEST_RUNTIME_FAKE="${FLUXIBRI_TEST_RUNTIME_FAKE:-}" \
+        FLUXIBRI_TEST_RUNTIME_MEMINFO="${RUNTIME_FAKE_MEMINFO:-}" \
+        FLUXIBRI_TEST_FAKE_MEMINFO="${RUNTIME_FAKE_MEMINFO:-}" \
+        FLUXIBRI_TEST_RUNTIME_ROUTER_MODE="${RUNTIME_FAKE_ROUTER_MODE:-}" \
+        FLUXIBRI_TEST_RUNTIME_FAKE_PI="${FAKE_BIN}/pi" \
+        FLUXIBRI_TEST_FAKE_SWAP_GROWTH="${FLUXIBRI_TEST_FAKE_SWAP_GROWTH:-}" \
+        FLUXIBRI_TEST_FAKE_SWAP_IO="${FLUXIBRI_TEST_FAKE_SWAP_IO:-}" \
+        FLUXIBRI_TEST_RUNTIME_VMSTAT="${RUNTIME_FAKE_VMSTAT:-}" \
         /usr/bin/bash "$OPERATOR" "$@" \
         > "$RUN_STDOUT_FILE" 2> "$RUN_STDERR_FILE"
     RUN_STATUS=$?
@@ -3052,17 +3060,17 @@ case_mutator_dry_run_contract() {
     local before="$TEST_TMP/mutator-dry-before"
     local after="$TEST_TMP/mutator-dry-after"
     local -a future_mutators=(
-        benchmark
-        test
         retire-legacy
     )
-    # install-deps, build-llama and download-model are implemented. None of
-    # them accepts --dry-run: they report package list or perform explicit
-    # operator actions.
+    # install-deps, build-llama, download-model, test and benchmark are implemented. None of
+    # them accepts --dry-run: they report package list, perform explicit
+    # operator actions, or require --profile.
     local -a implemented_mutators=(
         install-deps
         build-llama
         download-model
+        test
+        benchmark
     )
 
     case_start 'all pending local-stack mutators support non-mutating dry-run behavior'
@@ -3377,14 +3385,12 @@ case_unimplemented_contract() {
     local before="$TEST_TMP/unimplemented-before"
     local after="$TEST_TMP/unimplemented-after"
     local -a commands=(
-        benchmark
-        test
         retire-legacy
     )
 
-    # install-deps and build-llama are implemented by Task 9 and
-    # resolve-lock and download-model by Task 10. They own dedicated
-    # fake-command suites in their respective fixtures.
+    # install-deps and build-llama are implemented by Task 9,
+    # resolve-lock and download-model by Task 10, and test/benchmark by Task 11.
+    # They own dedicated fake-command suites in their respective fixtures.
     case_start 'recognized future commands fail honestly as not installed'
     setup_case
     seed_valid_config
@@ -3432,6 +3438,9 @@ source "$REPO_ROOT/tests/ops/local-pi-build-fixture.sh"
 # Task 10 owns a separate supply-chain contract for Pi and model pinning.
 # shellcheck source=tests/ops/local-pi-supply-chain-fixture.sh
 source "$REPO_ROOT/tests/ops/local-pi-supply-chain-fixture.sh"
+# Task 11 owns the runtime acceptance harness for API, tool-calls, sessions and compaction.
+# shellcheck source=tests/ops/local-pi-runtime-fixture.sh
+source "$REPO_ROOT/tests/ops/local-pi-runtime-fixture.sh"
 
 run_operator_suite() {
     case_start 'operator entrypoint exists before behavior cases run'
@@ -3515,6 +3524,7 @@ case "$TEST_SUITE" in
         run_service_suite
         run_build_suite
         run_supply_chain_suite
+        run_runtime_suite
         [[ $SERVICE_SUITE_RUN_COUNT -eq 1 ]] || \
             fail 'all selector must run the service suite exactly once'
         ;;
@@ -3523,6 +3533,7 @@ case "$TEST_SUITE" in
     service) run_service_suite ;;
     build) run_build_suite ;;
     supply-chain) run_supply_chain_suite ;;
+    runtime) run_runtime_suite ;;
 esac
 
 printf 'PASS: local Pi operator behavior contract\n'

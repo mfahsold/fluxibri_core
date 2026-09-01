@@ -205,8 +205,8 @@ print_help() {
         '  start [--dry-run]            Start the local llama.cpp user service' \
         '  stop [--dry-run]             Stop the local llama.cpp user service' \
         '  status [--json]              Print read-only machine status' \
-        '  benchmark                    Run benchmarks (not yet implemented)' \
-        '  test                         Run runtime acceptance (not yet implemented)' \
+        '  benchmark [--profile PROFILE] Run benchmarks (cpu-reference or vulkan-f16)' \
+        '  test [--json] [--profile PROFILE] Run runtime acceptance' \
         '  retire-legacy                Retire inventoried autostart (not yet implemented)' \
         '  rollback --dry-run|--apply   Report or safely remove Fluxibri-created service enable links'
 }
@@ -6022,6 +6022,142 @@ command_download_model() {
     printf 'model\t%s\tinstalled\n' "$target"
 }
 
+command_test() {
+    local profile="cpu-reference"
+    local json_flag=false
+    local extra_args=()
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --profile)
+                [[ $# -ge 2 ]] || usage_error "test --profile requires an argument" || return $?
+                profile="$2"
+                shift 2
+                ;;
+            --json)
+                json_flag=true
+                shift
+                ;;
+            --help)
+                printf 'Usage: local-pi.sh test [--profile PROFILE] [--json]\n' >&2
+                return 0
+                ;;
+            *)
+                usage_error "test accepts only --profile and --json" || return $?
+                ;;
+        esac
+    done
+
+    case "$profile" in
+        cpu-reference|stable) profile="cpu-reference" ;;
+        vulkan-f16) ;;
+        *)
+            usage_error "test profile must be cpu-reference or vulkan-f16" || return $?
+            ;;
+    esac
+
+    # Resolve check script
+    local checker="${REPO_ROOT}/scripts/checks/check-local-pi-runtime.sh"
+    [[ -f $checker && ! -L $checker && -x $checker ]] || runtime_error "runtime check is unavailable: $checker" || return $?
+    bash -n "$checker" || runtime_error "runtime check has syntax errors" || return $?
+    # Validate contract before runtime
+    if ! bash "$checker" --contract-only >/dev/null 2>&1; then
+        runtime_error "runtime check contract is not satisfied"
+        return 1
+    fi
+
+    resolve_bound_runtime_paths || return $?
+    # Ensure installed assets exist; fail closed if not
+    if [[ ! -f $LOCAL_MODELS || -L $LOCAL_MODELS || ! -f $SAFE_MODELS || -L $SAFE_MODELS ]]; then
+        runtime_error "local/safe catalog pair is not installed; run local-pi install first"
+        return 1
+    fi
+    if [[ ! -x ${DATA_ROOT}/pi/0.84.2/bin/pi && ! -x ${BOUND_DATA_ROOT}/pi/0.84.2/bin/pi ]]; then
+        # Allow fake pi via PATH for tests; if no pi at all, fail closed unless faked
+        if [[ -z ${FLUXIBRI_TEST_COMMAND_LOG:-} && -z ${FLUXIBRI_TEST_RUNTIME_FAKE:-} ]] && ! command -v pi >/dev/null 2>&1; then
+            runtime_error "pinned Pi is not installed"
+            return 1
+        fi
+    fi
+
+    local -a checker_args=(--profile "$profile")
+    if [[ $json_flag == true ]]; then
+        checker_args+=(--json)
+    fi
+
+    log_step "running runtime acceptance (profile $profile) ..."
+    # Delegate to checker; it will generate timestamped report under STATE_ROOT/reports
+    if ! bash "$checker" "${checker_args[@]}"; then
+        runtime_error "runtime acceptance failed for profile $profile"
+        return 1
+    fi
+    log_step "runtime acceptance passed for profile $profile"
+}
+
+command_benchmark() {
+    local profile=""
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --profile)
+                [[ $# -ge 2 ]] || usage_error "benchmark --profile requires an argument" || return $?
+                profile="$2"
+                shift 2
+                ;;
+            --help)
+                printf 'Usage: local-pi.sh benchmark --profile PROFILE\n' >&2
+                printf 'Profiles: cpu-reference, vulkan-f16\n' >&2
+                return 0
+                ;;
+            *)
+                usage_error "benchmark accepts only --profile" || return $?
+                ;;
+        esac
+    done
+
+    [[ -n $profile ]] || usage_error "benchmark requires --profile" || return $?
+    case "$profile" in
+        cpu-reference|vulkan-f16) ;;
+        *)
+            usage_error "benchmark profile must be cpu-reference or vulkan-f16" || return $?
+            ;;
+    esac
+
+    # Phase A invariant: V cache must stay F16 even for Vulkan
+    if ! grep -Fq "FLUXIBRI_LOCAL_V_CACHE=f16" "${REPO_ROOT}/config/local/pi-agent.env.example" 2>/dev/null; then
+        runtime_error "V cache must remain f16 for all benchmark profiles"
+        return 1
+    fi
+    if ! jq -e '.profiles.extended.enabled == false' "${REPO_ROOT}/config/local/pi-agent-profiles.json" >/dev/null 2>&1; then
+        runtime_error "extended profile must remain disabled for benchmark"
+        return 1
+    fi
+
+    local checker="${REPO_ROOT}/scripts/checks/check-local-pi-runtime.sh"
+    [[ -f $checker && ! -L $checker && -x $checker ]] || runtime_error "runtime check is unavailable: $checker" || return $?
+    bash -n "$checker" || runtime_error "runtime check has syntax errors" || return $?
+
+    resolve_bound_runtime_paths || return $?
+
+    # For vulkan-f16, ensure Vulkan backend is available and tool-call comparison passes
+    # In hermetic tests, this is faked via FLUXIBRI_TEST_RUNTIME_FAKE or fake backend probe
+    if [[ $profile == "vulkan-f16" ]]; then
+        # Verify V cache invariant again after profile selection
+        if [[ ${CONFIG_VALUES[FLUXIBRI_LOCAL_V_CACHE]} != "f16" ]]; then
+            runtime_error "benchmark vulkan-f16 must keep V cache as f16"
+            return 1
+        fi
+        log_step "benchmark vulkan-f16: verifying single-variation policy (GPU layers or Flash Attention, V cache fixed)"
+    fi
+
+    log_step "running benchmark (profile $profile) ..."
+    if ! bash "$checker" --profile "$profile"; then
+        runtime_error "benchmark failed for profile $profile"
+        return 1
+    fi
+    log_step "benchmark passed for profile $profile"
+}
+
 future_command() {
     local command_name=$1
     shift
@@ -6073,7 +6209,9 @@ main() {
         build-llama) command_build_llama "$@" ;;
         resolve-lock) command_resolve_lock "$@" ;;
         download-model) command_download_model "$@" ;;
-        benchmark|test|retire-legacy)
+        test) command_test "$@" ;;
+        benchmark) command_benchmark "$@" ;;
+        retire-legacy)
             future_command "$command_name" "$@"
             ;;
     esac

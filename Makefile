@@ -896,6 +896,8 @@ local-pi-check:
 	@bash -n integrations/pi/bin/fluxibri-local-llama
 	@bash -n integrations/pi/bin/pi-local
 	@bash -n integrations/pi/bin/pi-safe
+	@bash -n scripts/checks/check-local-pi-runtime.sh
+	@bash scripts/checks/check-local-pi-runtime.sh --contract-only
 	@bash tests/ops/test-local-pi-assets.sh
 	@bash scripts/checks/check-local-pi-assets.sh
 	@bash tests/ops/test-local-pi.sh
