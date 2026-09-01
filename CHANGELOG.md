@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "Canonical changelog for Fluxibri Core - keep this in root"
-updated: 2026-08-30
+updated: 2026-09-01
 ---
 
 # Changelog
@@ -68,9 +68,20 @@ All notable changes to this project will be documented in this file.
 
 - Fixed `systemd-analyze --user verify` rejecting temp unit files with a leading dot in the basename: renamed mktemp templates in `scripts/ops/local-pi.sh` from `.fluxibri-runtime-env.XXXXXX` / `.fluxibri-user-unit.XXXXXX` to `fluxibri-runtime-env.XXXXXX` / `fluxibri-user-unit.XXXXXX` (23344ef6e).
 
+### Added (2026-09-01) — Task 11/12 + SOTA (commit `48b73d881`)
+
+- Added Task 10 host-verified Pi/model atomic install (T14s X1E 2026-09-01): `resolve-lock` (npm `0.84.2` git tag `v0.84.2` / `914cf147…`, HF `x-linked-size` check), `download-model` (`16464440224` bytes `322e194…` with `.part` resume + SHA-256 atomic rename), `install` (Pi `0.84.2` via `npm --ignore-scripts` versioned prefix, all smokes, 11 managed assets, catalog-pair `7647e58d…` committed). `fcfc126a1` / `9a792d9ac` on `origin/main`.
+- Added Task 11 runtime acceptance as TDD source checkpoint: `scripts/checks/check-local-pi-runtime.sh` (exact 24-field contract), `tests/ops/local-pi-runtime-fixture.sh`, `scripts/ops/local-pi.sh test` (cold start, loopback `127.0.0.1:8080`, exact model identity `Qwen3.8-27B-UD-Q4_K_M`, context 16384/4096/8192, inference, 7-tool call, resource bounds `1536`/`512` MiB, no cloud fallback) and `benchmark` (profile validation, `vCache f16` invariant, timestamped reports). `cc5cb038e` on `origin/main`; `bash tests/ops/test-local-pi.sh runtime` green; host `router.healthy` remains `false` until `start` → no `verified` claimed.
+- Added Task 12 source-matched Gondolin + safe profile as TDD source checkpoint: `integrations/pi/gondolin/path-policy.test.ts` 31 hardened tests (strict escapes, `VM.create`, `toGuestPath`, guest network blocked `sandbox.netEnabled false` + `allowedHosts []`), `scripts/checks/check-pi-safe.sh --contract-only`, `tests/ops/test-gondolin-upstream.sh` (upstream vulnerable vs hardened fork), `tests/ops/local-pi-safe-fixture.sh` (hardened release with tree digest + TCG, staging `prepared`/`current`, 0-arg `pi-safe` gate, single-object UTC RFC3339 receipt/report, `not-activated` until external private receipt). `67bc3df31` on `origin/main`; `bash tests/ops/test-local-pi.sh safe` green.
+- Added SOTA deterministic test lanes (issue #3369, `48b73d881`): `make verify-local` (`test-unit` → `test-contract-native` → `check-compose` → `check-k8s-offline` → `check-docs` → `check-hygiene`, fail-fast, no network, no `docker up`), `make test-unit` (`CGO_ENABLED=0` curated `pkg/...` + `products/energy-scheduler/...`), `make test-dev-changed` (`test-quick` `changed`), `make check-compose`/`check-k8s-offline`/`check-docs`/`check-hygiene` offline, `acceptance-cluster`/`acceptance-native-hardware` opt-in (`ACCEPTANCE=1`, `STATE_ROOT`). `make verify-local` green on `48b73d881`.
+- Host verification snapshot (T14s X1E, 2026-09-01, `48b73d881`): `make local-pi-preflight` `ready`, `install-deps --apply` 12 packages, `build-llama` `deae5ee13` CPU PASS / Vulkan soft-failed (`Vulkan0: device lost` at `FLASH_ATTN_EXT`, Mesa 26.0.8 turnip Adreno X1-85, TCG mode logged), 4 binaries published; `status` single catalog-pair `7647e58d…` committed, 16-var `runtime_signature()`, `0600` process receipt with typed D-Bus `MainPID` check.
+- Validation (sandbox, 2026-09-01): `make verify-local`, `make test-unit`, `make test-contract-native`, `make check-compose`, `make check-k8s-offline`, `make check-docs`, `make check-hygiene`, `bash tests/ops/test-local-pi.sh {all,build,supply-chain,runtime,safe}`, `bash scripts/checks/check-local-pi-runtime.sh --contract-only`, `bash scripts/checks/check-pi-safe.sh --contract-only`, `node --test path-policy.test.ts` (31), `bash tests/ops/test-gondolin-upstream.sh`, `bash scripts/checks/check-local-pi-assets.sh docs`, `docker compose config --quiet`, `make -C deploy/k3s validate/diff` (offline), `mkdocs build --strict --site-dir /tmp/fluxibri-local-pi-mkdocs-site`, `git diff --check`, `jq . runtime.lock.json` all green; `BASELINE_ROOT` sealed (`088f418e…`) comparator noted as skipped; cluster non-reachable stays offline.
+- `integrations/pi/runtime.lock.json` pins stay: Pi `0.84.2`, Gondolin `0.12.0`, `llama.cpp deae5ee13`, model `16.4GB` `322e19…`; `verifiedAt` remains `null`, `runtimeSmokesCompleted: false` (CPU-only per Task 9, `extended` disabled).
+
 ### Pending
 
-- Deterministic native router/launcher source artifacts, the static local catalog, the user-service source contract, and the `install-deps` / `build-llama` source contract (Task 9) are implemented and covered by fake-command tests. The actual host dependency installation, llama.cpp clone and Vulkan build, model materialization, user-service host acceptance (unit/Vulkan smoke), runtime benchmarks, extensions, and Gondolin safe-profile activation remain future operator decisions (Tasks 9 host step, 10–13); this checkpoint does not claim an installed runtime. `runtime.lock.json verifiedAt` remains `null`.
+- Deterministic native router/launcher, static catalog, user-service source integration, `install-deps`/`build-llama` (Task 9), Pi/model install (Task 10), and Tasks 11/12 source-verified runtime/safe contracts are implemented and covered by fake-command tests. Host dependency/build/model materialization is verified on the T14s X1E (2026-09-01, `48b73d881`, `deae5ee13`), but live host `start`/`test`+`test --safe` with model+QEMU, `router.healthy` true, and measured t/s / cold-load / RSS still pending — this checkpoint is source-verified, not hardware-`verified`. `runtime.lock.json verifiedAt` remains `null`.
+- Legacy `retire-legacy`/`rollback` host round-trip and `extended` activation remain pending operator decisions on the T14s X1E after `test`+`test --safe` pass; sandbox proves the round-trip only via `tests/ops/test-local-pi.sh service` fakes without mutating host autostart.
 - `make local-pi-preflight` passes on the T14s X1E after installing the `ninja-build` package; it was the only missing tool of the 27 required.
 
 

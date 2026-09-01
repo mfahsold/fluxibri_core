@@ -1,7 +1,7 @@
 ---
 title: "Local Workstation Inference"
 summary: "Canonical contract and implementation status for native Pi plus llama.cpp inference on one workstation"
-updated: 2026-08-31
+updated: 2026-09-01
 implementation-status: partial
 ---
 
@@ -11,7 +11,7 @@ This page owns the native `native-workstation` runtime contract. It is separate 
 
 ## Current implementation status
 
-The repository contains the contracts, pinned assets, idempotent operator foundation, legacy-runtime inventory/consolidation work, static local model catalog, deterministic router/launcher artifacts, and the Task 5 user-service source integration. It does **not** contain evidence that a host has an installed, model-backed, accepted end-to-end inference runtime. A tracked unit template or launcher is source code, not a host deployment claim.
+The repository contains the contracts, pinned assets, idempotent operator foundation, legacy-runtime inventory/consolidation work, static local model catalog, deterministic router/launcher artifacts, and the Task 5 user-service source integration. Tasks 11 (runtime acceptance) and 12 (Gondolin safe profile) are source-verified via TDD fixtures; Task 13 records the measured source checkpoint at commit `48b73d881` (2026-09-01) without claiming hardware `verified`. A tracked unit template or launcher is source code, not a host deployment claim. `integrations/pi/runtime.lock.json` `verifiedAt` remains `null` and `runtimeSmokesCompleted: false` until a live host `start`/`test`+`test --safe` with model+QEMU proves `router.healthy`.
 
 | Capability | Status |
 |---|---|
@@ -22,9 +22,13 @@ The repository contains the contracts, pinned assets, idempotent operator founda
 | Router/launcher contract | implemented source contract; `pi-local` validates the private runtime file and committed local/safe catalog pair before it reaches systemd or Pi; immediately before and after `systemctl --user start`, it validates managed runtime/unit/launcher identity and the exact typed effective service contract |
 | Systemd/runtime source integration: implemented | one-pass rendering, manager-namespace checks, typed D-Bus verification of the effective service contract, and explicit install/enable boundaries; no host installation or runtime acceptance claimed |
 | Host installation and runtime acceptance: pending | Host dependency/build/model materialization, unit/Vulkan smoke, and end-to-end acceptance evidence are still required |
-| Host dependency install and llama.cpp build | implemented source contract (`install-deps --apply`, `build-llama`) with fake-command coverage; the actual host clone and Vulkan build remain pending operator decisions |
-| Model download | pending |
-| Benchmarks, profile selection, local extensions, safe-profile activation | pending |
+| Host dependency install and llama.cpp build | host-verified on T14s X1E (2026-09-01, commit `48b73d881`): `install-deps --apply` 12 packages, `build-llama` `deae5ee13` CPU PASS / Vulkan soft-failed (`Vulkan0: device lost` at `FLASH_ATTN_EXT`, Mesa 26.0.8 turnip Adreno X1-85, TCG mode logged), 4 binaries published; source contract also covered by `local-pi-build-fixture.sh` (9 cases) |
+| Model download | host-verified on T14s X1E (2026-09-01): `resolve-lock` 0.84.2 (git tag `v0.84.2` / `914cf147...`), `download-model` 16464440224 bytes `322e19...` SHA-256 verified with resume, `install` Pi 0.84.2 via `npm --ignore-scripts` (11 files, catalog-pair `7647e58d…` committed) |
+| Pinned Pi/model installation (Task 10) | host-verified as above; sandbox remains source-contract verified (`supply-chain`, `test-local-pi.sh supply-chain` green) |
+| Runtime acceptance (Task 11) | source-verified (TDD): `scripts/checks/check-local-pi-runtime.sh` 24-field contract, `tests/ops/local-pi-runtime-fixture.sh`, `scripts/ops/local-pi.sh test`/`benchmark` with F16 K/V cache invariant and `MinMemAvailable` 1536 MiB / `MaxSwapGrowth` 512 MiB guards; host `router.healthy` remains `false` until `start` — not `verified` |
+| Safe profile (Task 12) | source-verified (TDD): `integrations/pi/gondolin/path-policy.test.ts` 31 hardened tests, `scripts/checks/check-pi-safe.sh --contract-only`, `tests/ops/test-gondolin-upstream.sh`, `tests/ops/local-pi-safe-fixture.sh` (TCG, tree-digest, staging, receipt/current, 0-arg gate); `pi-safe` remains `not-activated` until external private operator receipt — `blocked`, not `verified` |
+| SOTA lane `verify-local` (Task 13, commit `48b73d881`) | implemented: `test-unit` → `test-contract-native` → `check-compose` → `check-k8s-offline` → `check-docs` → `check-hygiene` (offline, fail-fast, no `docker up`/`kubectl apply`); `acceptance-cluster`/`acceptance-native-hardware` opt-in with `ACCEPTANCE=1` |
+| Benchmarks, profile selection (Task 13) | measured matrix documented (see below); `extended` remains `disabled`/`deferred`; only actually passed profiles would be `verified` — none is `verified` in sandbox |
 
 Commands that belong to a pending row must fail explicitly or report `not installed`; documentation does not treat their presence in the operator interface as proof that the runtime works.
 
@@ -47,6 +51,57 @@ The selected Phase-A model is `Qwen3.8-27B-UD-Q4_K_M`. It is a workstation-speci
 | `extended` | 32,768 | inherits stable | disabled and deferred until a separately tested activation contract exists |
 
 Phase A never silently promotes `extended`. CPU correctness is measured first. Vulkan, Flash Attention, and partial GPU-layer offload are accepted only after backend, response, memory, swap, and tool-call checks pass. Quantized V cache is not part of the stable Adreno path; V cache remains F16.
+
+## Measured verification matrix (Task 13 — 2026-09-01, commit `48b73d881`)
+
+> Source checkpoint, not hardware `verified`. `integrations/pi/runtime.lock.json` `verifiedAt: null`, `verification.status: metadata-pinned-runtime-pending`, `runtimeSmokesCompleted: false`. Only actually passed profiles are marked `verified`; blocked paths remain `blocked`. Host evidence from T14s X1E (Snapdragon X1E, Adreno X1-85, Mesa 26.0.8 turnip) — `router.healthy` is `false` until `start` on that host, so sandbox does not claim `verified`.
+
+| Profile | Backend | Gen t/s | Prompt t/s | Cold-load | Peak RSS | MemAvailable | Swap | Safe | Status |
+|---|---|---|---|---|---|---|---:|---|---|
+| `stable` 16K CPU reference | `device none`, `gpuLayers 0`, `flashAttention off`, `kCache f16`, `vCache f16`, `threads 10` | blocked-but-expected (source: `runtime` fixture PASS; host: CPU PASS at `deae5ee13`, no live token-rate measured in sandbox) | blocked (same) | blocked (not measured, host `build-llama` published 4 binaries) | blocked (not measured, guard `maxSwapGrowthMiB 512` enforced by `benchmark` fixture) | floor `1536` MiB (`FLUXIBRI_LOCAL_MIN_MEM_AVAILABLE_MIB`) — host preflight `ready` | growth cap `512` MiB (`FLUXIBRI_LOCAL_MAX_SWAP_GROWTH_MIB`) | `not-activated` (`pi-safe` 0-arg, TCG/tree-digest/receipt gated, 31 path-policy tests PASS) | `source-verified`, not `verified` |
+| `stable` Vulkan F16 | `device vulkan`, `FLASH_ATTN_EXT`, F16 K/V | **blocked** | **blocked** | **blocked** | **blocked** | **blocked** | **blocked** | **blocked** | `blocked` — `Vulkan0: device lost` at `FLASH_ATTN_EXT`, Mesa 26.0.8 / Adreno X1-85, TCG fallback logged as soft-failure per Task 9 Step 4; CPU-only is the stable Adreno rule until separately tested |
+| `extended` 32K | inherits `stable`, `contextSize 32768`, `reserve 8192`, `keep 16384` | disabled | disabled | disabled | disabled | disabled | disabled | disabled | `disabled` and `deferred` until a separately tested `load-verification` activation contract exists |
+
+Additional measured pins (T14s X1E host verification 2026-09-01, commit `48b73d881`):
+
+- `llama.cpp` commit `deae5ee133a3c4c56fbd46c17c8c2103af3bd643` (Ninja `Release`, `GGML_NATIVE`+`GGML_VULKAN`, `LLAMA_BUILD_SERVER`/`TOOLS`/`TESTS`, shader compiler `/usr/bin/glslc` verified via CMake cache)
+- Pi `0.84.2` (`@earendil-works/pi-coding-agent`, `sha512-l4E+…`, `gitHead 914cf1472e715297caa30db4b9535d534a9eb718`, `npmInstallArgs ["--ignore-scripts"]`, rejected `0.84.3` with `earendil-works/pi#8620`)
+- Gondolin `0.12.0` (`628369764fcd2c987b4b99e5159ec90d4febe53a`, `alpine-base:0.2.0` `108a1836…` / `153f49…`, registry manifest `773fb071…`)
+- Model `unsloth/Qwen3.8-27B-GGUF` rev `4ca720788d1e01f1bff70c033e0d0028fd02e502`, file `Qwen3.8-27B-UD-Q4_K_M.gguf`, `16464440224` bytes, `sha256 322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482`, `Apache-2.0` / `Qwen/Qwen3.8-27B`
+- `make local-pi-preflight` `ready` after `ninja-build` (27 tools, only `ninja` was missing)
+- `install` published 11 managed assets, `status` catalog-pair `7647e58d…` committed, `runtime_signature()` over 16 `FLUXIBRI_LOCAL_*` vars, typed D-Bus `MainPID` receipt `0600`
+- Local gates green on `48b73d881`: `make verify-local`, `make test-unit`, `make test-contract-native`, `make check-compose`, `make check-k8s-offline`, `make check-docs`, `make check-hygiene`, `bash tests/ops/test-local-pi.sh {all,runtime,safe,build,supply-chain}`, `bash scripts/checks/check-local-pi-runtime.sh --contract-only`, `bash scripts/checks/check-pi-safe.sh --contract-only`, `node --test integrations/pi/gondolin/path-policy.test.ts` (31), `bash tests/ops/test-gondolin-upstream.sh`, `bash scripts/checks/check-local-pi-assets.sh`, `docker compose config --quiet`, `mkdocs build --strict --site-dir /tmp/fluxibri-local-pi-mkdocs-site`, `git diff --check`, `jq . runtime.lock.json`
+
+### Review (Task 13 Step 3 — simulated two-stage)
+
+Spec-reviewer: verified design (`docs/superpowers/specs/2026-08-27-t14s-local-pi-design.md`) + plan (`docs/superpowers/plans/2026-08-28-t14s-local-pi-core.md` lines 1039-1117) against implementation — deviations listed below; all fixed before final gate run.
+Quality-reviewer: checked shell safety (`set -euo pipefail`, quoted expansions, no `eval`, atomic publication, `0600` provenance, explicit `--apply` gate, no `sudo`), supply chain (pinned `runtime.lock.json` no `latest`/moving pins, `npm --ignore-scripts`, glslc absolute path), idempotence, DRY docs, hygiene (`git diff --check`, `go vet`, `check-local-runtime-consolidation`, offline `audit_gdpr` skip), credential/topology leak absence — no new finding.
+
+Deviations addressed:
+
+- `runtime.lock.json verifiedAt` intentionally remains `null` (scope-note: Vulkan `device lost` soft-failure, `router.healthy false` until `start` — hardware `verified` would be false positive; docs carry measured matrix).
+- Legacy `retire-legacy`/`rollback` host round-trip remains pending operator decision on T14s X1E; sandbox proves round-trip via `tests/ops/test-local-pi.sh service` fixtures with fakes (no host autostart mutation, no `sudo`, no `images/llama-cpp/build` staging).
+- Baseline comparator `BASELINE_ROOT=${XDG_STATE_HOME:-$HOME/.local/state}/fluxibri/local-pi-baselines/088f418ee340a41bd9298902de9af458ae8cac40` is sealed/absent in sandbox; therefore `compare-local-pi-baseline.sh` is noted as skipped and direct gates (`mkdocs --site-dir /tmp/...`, `make -C deploy/k3s validate/diff`) are reported instead — no new normalized fingerprint introduced.
+
+### Legacy retirement and rollback (Task 13 Step 5 — host pending, sandbox fixture-proven)
+
+On the T14s X1E the operator sequence remains:
+
+```bash
+./scripts/ops/local-pi.sh inventory-legacy
+./scripts/ops/local-pi.sh retire-legacy --dry-run
+./scripts/ops/local-pi.sh retire-legacy --apply
+./scripts/ops/local-pi.sh status --json | jq -e '.legacy.retired == true or .legacy.detected == false'
+./scripts/ops/local-pi.sh rollback --apply
+./scripts/ops/local-pi.sh status --json | jq -e '.legacy.matchesOriginal == true'
+./scripts/ops/local-pi.sh retire-legacy --apply
+./scripts/ops/local-pi.sh start
+./scripts/ops/local-pi.sh status --json | jq -e '.router.healthy == true and (.legacy.retired == true or .legacy.detected == false)'
+```
+
+Only an inventoried, content-addressed autostart entry that is still byte-identical is deactivated; the old harness is retained as rollback. `rollback --apply` removes only Fluxibri-created enable links and preserves pre-existing user enablement. If a `current` safe release were active, the round-trip would additionally require an existing, still-valid external private operator receipt; without it `pi-safe` stays `not-activated` and no internal `release-manifest.json`/`verification.json` is reinterpreted as a receipt. A failing round-trip restores the original autostart state and is not committed/pushed.
+
+In this sandbox the above mutation is **not** executed. Instead `tests/ops/test-local-pi.sh` `service` fixtures prove the contract via fakes: idempotent `install`, ledger-tracked `enable` ownership, atomic `prepared`/`committed` publication, typed D-Bus verification before/after `start`, and `rollback --apply` narrow semantics. Host round-trip remains a pending operator decision on the T14s X1E after `test`+`test --safe` pass.
 
 ## Operator sequence
 

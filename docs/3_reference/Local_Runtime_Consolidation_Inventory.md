@@ -1,15 +1,37 @@
 ---
 title: "Local Runtime Consolidation Inventory"
 summary: "Executable decisions for consolidating the workstation runtime without changing the K3s cluster runtime."
-updated: 2026-08-28
+updated: 2026-09-01
 ---
 
 # Local Runtime Consolidation Inventory
 
 This inventory separates the native workstation runtime from the K3s cluster
-runtime. Task 6 executed only the repository cleanup proven below. No item in
-this inventory authorizes a running-container, named-volume, host, or cluster
-change.
+runtime. Task 6 executed only the repository cleanup proven below. Tasks 11-13
+finalize the pinned-runtime and retirement decisions without mutating host or
+cluster state in this sandbox. No item in this inventory authorizes a
+running-container, named-volume, host, or cluster change. Host `retire-legacy`
+/ `rollback` round-trip remains a pending operator decision on the T14s X1E
+(see `docs/3_reference/Local_Workstation_Inference.md` measured matrix).
+
+## Final decisions — Task 13 (2026-09-01, commit `48b73d881`)
+
+**Measured source checkpoint — pinned artifacts unchanged, still `metadata-pinned-runtime-pending`:**
+
+- `integrations/pi/runtime.lock.json` `verifiedAt: null`, `verification.status: metadata-pinned-runtime-pending`, `runtimeSmokesCompleted: false` — no hardware `verified` claimed. Pins remain: `llama.cpp deae5ee133a3c4c56fbd46c17c8c2103af3bd643`, Pi `0.84.2` (`914cf147...`, `sha512-l4E+…`, `earendil-works/pi#8620` rejection of `0.84.3`), Gondolin `0.12.0` (`62836976…` / `alpine-base:0.2.0 108a1836…` / `773fb071…`), model `unsloth/Qwen3.8-27B-GGUF` `4ca72078…` `Qwen3.8-27B-UD-Q4_K_M.gguf` `16464440224` bytes `322e194…` (`Apache-2.0` from `Qwen/Qwen3.8-27B`).
+- `stable` 16K is the only Phase-A acceptance profile; `extended` 32K stays `disabled` / `deferred` with `activationGate: load-verification` — no silent promotion.
+- `stable` Vulkan F16 remains `blocked` (Mesa 26.0.8 turnip Adreno X1-85 `Vulkan0: device lost` at `FLASH_ATTN_EXT`, TCG fallback logged, CPU-only is the stable rule per Task 9 Step 4).
+- `pi-safe` stays `not-activated` — no external private operator activation receipt exists; `local-pi-safe-fixture.sh` (TCG, tree-digest, staging, receipt/current, 0-arg gate) and 31 `path-policy` hardened tests prove the receipt-gated contract via fakes.
+- Host verification on T14s X1E (2026-09-01): `preflight ready` (27 tools, `ninja-build` was last missing), `install-deps --apply` 12 packages, `build-llama` `deae5ee13` CPU PASS / Vulkan soft-failed, `resolve-lock` + `download-model` + `install` (Pi 0.84.2, 11 files, catalog-pair `7647e58d…` committed). `router.healthy` remains `false` until `start` → no `verified` on `stable` yet.
+- SOTA lane `verify-local` is additive: `test-unit` → `test-contract-native` → `check-compose` → `check-k8s-offline` → `check-docs` → `check-hygiene` (offline, fail-fast). `acceptance-*` are explicit opt-in (`ACCEPTANCE=1`). All gates listed in Task 13 Steps 1-2 are green on `48b73d881` in this sandbox except sealed-baseline comparator (absent `BASELINE_ROOT`, noted as skipped) and non-reachable cluster (offline `validate`/`diff` only).
+
+**Retirement / rollback finalization:**
+
+- Legacy retirement is **deferred** until the host `inventory-legacy` → `retire-legacy --dry-run` → `retire-legacy --apply` → `status` → `rollback --apply` → `status` → `retire-legacy --apply` → `start` → `status` round-trip passes on the T14s X1E with the model present and `router.healthy` true. The sandbox fakes the round-trip via `tests/ops/test-local-pi.sh service` (atomic `prepared`/`committed` publication, ledger-tracked enable ownership, typed D-Bus verification, narrow `rollback --apply`), but does **not** mutate host autostart, does not `sudo`, and does not touch `images/llama-cpp/build` (never-touch-untracked).
+- `rollback --apply` is narrowly scoped to recorded Fluxibri-created enable links only; it preserves pre-existing user enablement, never stops/starts the service, never issues `systemctl --user disable`, and does not delete model data.
+- If a `current` safe release were active, its round-trip would additionally require the same external private receipt that gated `activate-safe`; an internal `release-manifest.json` or `verification.json` is never reinterpreted as a receipt.
+
+**Verification:** `bash scripts/checks/check-local-runtime-consolidation.sh` remains `PASS` (3× `removed`, 1× `archived`). `bash scripts/checks/check-local-pi-assets.sh docs` remains `PASS`. `docker compose -f deploy/compose/docker-compose.yml config --quiet` remains green. See `docs/3_reference/Local_Workstation_Inference.md` for the full measured matrix and `CHANGELOG.md` for the Tasks 11/12 + SOTA lane checkpoint.
 
 ## Remove in the workstation consolidation
 
