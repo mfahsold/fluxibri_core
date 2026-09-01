@@ -911,8 +911,8 @@ local-pi-check:
 	bash tests/ops/test-local-pi-assets.sh; \
 	echo "  - check-local-pi-assets"; \
 	bash scripts/checks/check-local-pi-assets.sh; \
-	echo "  - test-local-pi.sh (all, ~40s)"; \
-	bash tests/ops/test-local-pi.sh
+	echo "  - test-local-pi.sh (all, throttled)"; \
+	$(THROTTLE) bash tests/ops/test-local-pi.sh
 
 # ------------------------------------------------------------------
 # SOTA lane vocabulary (issue #3369) — additive wrappers, no replacement
@@ -924,12 +924,24 @@ local-pi-check:
 # products/energy-scheduler/core/scheduler; previously excluded due to "<IP>" fixtures.
 TEST_UNIT_PACKAGES ?= ./pkg/... ./products/energy-scheduler/...
 
+# Throttling wrapper. The T14s X1E reboots under parallel load because
+# qcom-apm (gprsvc:1001002), q6apm-lpass-dais (DISPLAY_PORT_RX_2) and
+# gcc/gpucc 3d6a000.gmu sync_state race with the 22 GB llama mmap.
+# Wrap every heavy target in $(THROTTLE) instead of repeating nice/ionice.
+# Override with `make verify-local THROTTLE=` to disable throttling on a
+# stable host, or THROTTLE="nice -n 19" for an even lower profile.
+THROTTLE ?= nice -n 10 ionice -c 2 -n 7
+
+# Timeout for one test-local-pi.sh selector (~60-90s throttled on T14s).
+# Raise on slower hardware: `make verify-local CONTRACT_TIMEOUT=400`.
+CONTRACT_TIMEOUT ?= 200
+
 .PHONY: test-unit test-dev-changed test-contract-native check-compose check-k8s-offline check-docs check-hygiene verify-local acceptance-cluster acceptance-native-hardware test-cognee
 
-test-unit: ## Deterministic unit lane (no network, no Docker, no K8s) — throttled 40% for T14s X1E (qcom-apm/GMU)
+test-unit: ## Deterministic unit lane (no network, no Docker, no K8s) — throttled
 	@set -euo pipefail; \
 	echo "▶ test-unit (CGO_ENABLED=0, throttled)"; \
-	GOMAXPROCS=4 CGO_ENABLED=0 NO_DOTENV=1 nice -n 10 ionice -c 2 -n 7 go test -count=1 -p 1 -parallel 1 $(TEST_UNIT_PACKAGES)
+	GOMAXPROCS=4 CGO_ENABLED=0 NO_DOTENV=1 $(THROTTLE) go test -count=1 -p 1 -parallel 1 $(TEST_UNIT_PACKAGES)
 
 test-dev-changed: ## Fast feedback loop — stamp-based changed-packages gate
 	@echo "▶ test-dev-changed (stamp-based fast feedback)"
@@ -958,14 +970,10 @@ test-contract-native: ## Offline native contracts (no network, no docker, no kub
 	bash scripts/checks/check-pi-safe.sh --contract-only; \
 	echo "  - test-gondolin-upstream"; \
 	bash tests/ops/test-gondolin-upstream.sh; \
-	echo "  - test-local-pi.sh runtime (timeout 200s, throttled; ~90s on T14s)"; \
-	timeout 200 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh runtime; \
-	echo "  - test-local-pi.sh safe (timeout 200s, throttled; ~60s on T14s)"; \
-	timeout 200 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh safe; \
-	echo "  - test-local-pi.sh build (timeout 200s, throttled; ~80s on T14s)"; \
-	timeout 200 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh build; \
-	echo "  - test-local-pi.sh supply-chain (timeout 200s, throttled; ~60s on T14s)"; \
-	timeout 200 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh supply-chain
+	for selector in runtime safe build supply-chain; do \
+		echo "  - test-local-pi.sh $$selector (timeout $(CONTRACT_TIMEOUT)s, throttled)"; \
+		timeout $(CONTRACT_TIMEOUT) $(THROTTLE) bash tests/ops/test-local-pi.sh $$selector; \
+	done
 
 check-compose: ## Render-only Compose validation (no up), fail closed if docker missing
 	@set -euo pipefail; \
