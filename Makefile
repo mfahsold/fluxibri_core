@@ -928,7 +928,7 @@ TEST_UNIT_PACKAGES ?= ./pkg/... ./products/energy-scheduler/...
 test-unit: ## Deterministic unit lane (no network, no Docker, no K8s) — throttled 40% for T14s X1E (qcom-apm/GMU)
 	@set -euo pipefail; \
 	echo "▶ test-unit (CGO_ENABLED=0, throttled)"; \
-	GOMAXPROCS=4 nice -n 10 ionice -c 2 -n 7 CGO_ENABLED=0 NO_DOTENV=1 go test -count=1 -p 1 -parallel 1 $(TEST_UNIT_PACKAGES)
+	GOMAXPROCS=4 CGO_ENABLED=0 NO_DOTENV=1 nice -n 10 ionice -c 2 -n 7 go test -count=1 -p 1 -parallel 1 $(TEST_UNIT_PACKAGES)
 
 test-dev-changed: ## Fast feedback loop — stamp-based changed-packages gate
 	@echo "▶ test-dev-changed (stamp-based fast feedback)"
