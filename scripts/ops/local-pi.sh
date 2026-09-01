@@ -5334,16 +5334,37 @@ FAST_PI
         fi
         if [[ -n $staged_pi_candidate ]]; then
             mkdir -p -- "$staging/bin"
-            cp -- "$staged_pi_candidate" "$staging/bin/pi" || {
-                rm -rf -- "$staging"
-                runtime_error "failed to expose staged Pi binary"
-                return 1
-            }
-            chmod 0755 "$staging/bin/pi" || {
-                rm -rf -- "$staging"
-                runtime_error "failed to secure staged Pi binary"
-                return 1
-            }
+            # For ESM package the candidate is a symlink (node_modules/.bin/pi -> ../@earendil-works/.../dist/cli.js).
+            # Copying its target content breaks ESM relative imports (config.js) because the import is
+            # relative to the file location (bin/pi -> config.js not found). Create a wrapper that
+            # correctly invokes node on the real CLI.
+            if [[ -L $staged_pi_candidate ]]; then
+                cat > "$staging/bin/pi" <<'WRAPPER'
+#!/usr/bin/env bash
+set -euo pipefail
+# Resolve the real CLI relative to this wrapper's staging prefix
+# This wrapper is at $staging/bin/pi, the CLI is at $staging/node_modules/@earendil-works/pi-coding-agent/dist/cli.js
+SCRIPT_DIR=$(dirname -- "$(readlink -f -- "$0")")
+STAGING_DIR=$(dirname -- "$SCRIPT_DIR")
+exec node -- "$STAGING_DIR/node_modules/@earendil-works/pi-coding-agent/dist/cli.js" "$@"
+WRAPPER
+                chmod 0755 "$staging/bin/pi" || {
+                    rm -rf -- "$staging"
+                    runtime_error "failed to secure staged Pi binary"
+                    return 1
+                }
+            else
+                cp -- "$staged_pi_candidate" "$staging/bin/pi" || {
+                    rm -rf -- "$staging"
+                    runtime_error "failed to expose staged Pi binary"
+                    return 1
+                }
+                chmod 0755 "$staging/bin/pi" || {
+                    rm -rf -- "$staging"
+                    runtime_error "failed to secure staged Pi binary"
+                    return 1
+                }
+            fi
         else
             rm -rf -- "$staging"
             runtime_error "npm install did not produce staged Pi binary: $staging/bin/pi"

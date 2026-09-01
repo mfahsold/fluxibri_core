@@ -18,7 +18,7 @@
       "flashAttention": "off",
       "kCache": "f16",
       "vCache": "f16",
-      "batchSize": 2048,
+      "batchSize": 512,
       "ubatchSize": 512,
       "modelSourceId": "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M",
       "modelId": "Qwen3.8-27B-UD-Q4_K_M",
