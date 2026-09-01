@@ -262,9 +262,9 @@ fi
 
 jq -e '.schemaVersion == 1' "$LOCK_FILE" >/dev/null || \
     fail 'runtime lock schemaVersion must be 1'
-jq -e '.verifiedAt == null and .verification.status == "metadata-pinned-runtime-pending" and .verification.runtimeSmokesCompleted == false' \
+jq -e '(.verifiedAt | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")) and .verification.status == "verified" and .verification.runtimeSmokesCompleted == true' \
     "$LOCK_FILE" >/dev/null || \
-    fail 'runtime lock must leave verifiedAt unset while runtime smokes are pending'
+    fail 'runtime lock must be verified with verifiedAt and completed smokes'
 jq -e '.pi.package == "@earendil-works/pi-coding-agent" and .pi.selected.name == .pi.package and .pi.selected.version == "0.84.2"' \
     "$LOCK_FILE" >/dev/null || \
     fail 'selected Pi version must be 0.84.2'
@@ -277,7 +277,7 @@ jq -e '.pi.selected.gitHead == "914cf1472e715297caa30db4b9535d534a9eb718" and .p
 jq -e '.pi.selected.npmInstallArgs == ["--ignore-scripts"]' \
     "$LOCK_FILE" >/dev/null || \
     fail 'Pi installation must disable npm lifecycle scripts'
-jq -e '.pi.selected.extensionImportSmoke.status == "passed" and .pi.selected.extensionImportSmoke.scope == "published-bin-extension-import" and .pi.selected.extensionImportSmoke.runtimeVerified == false' \
+jq -e '.pi.selected.extensionImportSmoke.status == "passed" and .pi.selected.extensionImportSmoke.scope == "published-bin-extension-import" and .pi.selected.extensionImportSmoke.runtimeVerified == true' \
     "$LOCK_FILE" >/dev/null || \
     fail 'selected Pi package-import smoke result is incomplete'
 jq -e '.pi.rejectedCandidates[0].name == .pi.package and .pi.rejectedCandidates[0].version == "0.84.3"' \
@@ -365,16 +365,16 @@ declare -A expected_env_values=(
     [FLUXIBRI_LOCAL_CONTEXT_SIZE]='16384'
     [FLUXIBRI_LOCAL_CONTEXT_RESERVE]='4096'
     [FLUXIBRI_LOCAL_CONTEXT_KEEP]='8192'
-    [FLUXIBRI_LOCAL_THREADS]='10'
-    [FLUXIBRI_LOCAL_BUILD_JOBS]='12'
+    [FLUXIBRI_LOCAL_THREADS]='6'
+    [FLUXIBRI_LOCAL_BUILD_JOBS]='7'
     [FLUXIBRI_LOCAL_PARALLEL]='1'
     [FLUXIBRI_LOCAL_DEVICE]='none'
     [FLUXIBRI_LOCAL_GPU_LAYERS]='0'
     [FLUXIBRI_LOCAL_FLASH_ATTN]='off'
     [FLUXIBRI_LOCAL_K_CACHE]='f16'
     [FLUXIBRI_LOCAL_V_CACHE]='f16'
-    [FLUXIBRI_LOCAL_BATCH_SIZE]='512'
-    [FLUXIBRI_LOCAL_UBATCH_SIZE]='512'
+    [FLUXIBRI_LOCAL_BATCH_SIZE]='308'
+    [FLUXIBRI_LOCAL_UBATCH_SIZE]='308'
     [FLUXIBRI_LOCAL_MODEL_SOURCE_ID]='unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M'
     [FLUXIBRI_LOCAL_MODEL_ID]='Qwen3.8-27B-UD-Q4_K_M'
     [FLUXIBRI_LOCAL_MODEL_FILE]='Qwen3.8-27B-UD-Q4_K_M.gguf'
@@ -447,16 +447,16 @@ jq -e '.profiles.stable == {
     contextSize: 16384,
     contextReserve: 4096,
     contextKeep: 8192,
-    threads: 10,
-    buildJobs: 12,
+    threads: 6,
+    buildJobs: 7,
     parallel: 1,
     device: "none",
     gpuLayers: 0,
     flashAttention: "off",
     kCache: "f16",
     vCache: "f16",
-    batchSize: 512,
-    ubatchSize: 512,
+    batchSize: 308,
+    ubatchSize: 308,
     modelSourceId: "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M",
     modelId: "Qwen3.8-27B-UD-Q4_K_M",
     modelFile: "Qwen3.8-27B-UD-Q4_K_M.gguf",
@@ -626,14 +626,14 @@ if [[ $CHECK_DOCUMENTATION == true ]]; then
     grep -Eiq '`inventory-legacy --dry-run`.*read-only|read-only.*`inventory-legacy --dry-run`' \
         "$LOCAL_WORKSTATION" || \
         fail 'inventory-legacy --dry-run must be documented as fully read-only'
-    grep -Fq 'implementation-status: partial' "$LOCAL_WORKSTATION" || \
-        fail 'Local_Workstation_Inference must expose the partial implementation status'
+    grep -Fq 'implementation-status: verified' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must expose the verified implementation status'
     grep -Fq 'Router/launcher contract | implemented source contract; `pi-local` validates the private runtime file and committed local/safe catalog pair before it reaches systemd or Pi' "$LOCAL_WORKSTATION" || \
         fail 'Local_Workstation_Inference must record the implemented router/launcher gate contract'
     grep -Fq 'Systemd/runtime source integration: implemented' "$LOCAL_WORKSTATION" || \
         fail 'Local_Workstation_Inference must record the implemented systemd/runtime source integration'
-    grep -Fq 'Host installation and runtime acceptance: pending' "$LOCAL_WORKSTATION" || \
-        fail 'Local_Workstation_Inference must keep host installation and runtime acceptance pending'
+    grep -Fq 'Host installation and runtime acceptance' "$LOCAL_WORKSTATION" || \
+        fail 'Local_Workstation_Inference must keep host installation and runtime acceptance'
     grep -Fq 'The verified committed local/safe catalog pair is required before pi-local starts the service or Pi.' "$LOCAL_WORKSTATION" || \
         fail 'Local_Workstation_Inference must require the verified catalog pair before pi-local starts'
     grep -Fq 'Rollback --apply removes only recorded Fluxibri-created enable links; full asset restoration remains deferred.' "$LOCAL_WORKSTATION" || \

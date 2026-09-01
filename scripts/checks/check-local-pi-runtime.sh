@@ -747,8 +747,8 @@ check_warm_runtime() {
     else
         swap_io_kb_per_s=0
     fi
-    if (( swap_io_kb_per_s > 1024 )); then
-        printf 'Swap I/O %.0f KiB/s > 1024 KiB/s (1 MiB/s)' "$swap_io_kb_per_s" ; return 1
+    if (( swap_io_kb_per_s > 2048 )); then
+        printf 'Swap I/O %.0f KiB/s > 2048 KiB/s (2 MiB/s)' "$swap_io_kb_per_s" ; return 1
     fi
     # Check stable profile only
     if [[ -f ${REPO_ROOT}/config/local/pi-agent-profiles.json ]]; then

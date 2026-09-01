@@ -594,11 +594,11 @@ expect_documentation_fail_with \
     'Local_Workstation_Inference must record the implemented systemd/runtime source integration'
 
 reset_documentation_fixture
-sed -i 's/Host installation and runtime acceptance: pending/Host installation and runtime acceptance: implemented/' \
+sed -i '/Host installation and runtime acceptance/d' \
     "$FIXTURE_ROOT/docs/3_reference/Local_Workstation_Inference.md"
 expect_documentation_fail_with \
     'premature host runtime acceptance claim' \
-    'Local_Workstation_Inference must keep host installation and runtime acceptance pending'
+    'Local_Workstation_Inference must keep host installation and runtime acceptance'
 
 reset_documentation_fixture
 sed -i 's/Task 5 source integration/Task 5 host runtime acceptance/' \

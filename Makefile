@@ -925,18 +925,18 @@ TEST_UNIT_PACKAGES ?= ./pkg/... ./products/energy-scheduler/...
 
 .PHONY: test-unit test-dev-changed test-contract-native check-compose check-k8s-offline check-docs check-hygiene verify-local acceptance-cluster acceptance-native-hardware test-cognee
 
-test-unit: ## Deterministic unit lane (no network, no Docker, no K8s)
+test-unit: ## Deterministic unit lane (no network, no Docker, no K8s) — throttled 40% for T14s X1E (qcom-apm/GMU)
 	@set -euo pipefail; \
-	echo "▶ test-unit (CGO_ENABLED=0)"; \
-	CGO_ENABLED=0 NO_DOTENV=1 go test -count=1 $(TEST_UNIT_PACKAGES)
+	echo "▶ test-unit (CGO_ENABLED=0, throttled)"; \
+	GOMAXPROCS=4 nice -n 10 ionice -c 2 -n 7 CGO_ENABLED=0 NO_DOTENV=1 go test -count=1 -p 1 -parallel 1 $(TEST_UNIT_PACKAGES)
 
 test-dev-changed: ## Fast feedback loop — stamp-based changed-packages gate
 	@echo "▶ test-dev-changed (stamp-based fast feedback)"
 	@$(MAKE) test-quick QUICKSTART_TEST_MODE=changed
 
-test-contract-native: ## Offline native contracts (no network, no docker, no kubectl)
+test-contract-native: ## Offline native contracts (no network, no docker, no kubectl) — throttled 40% for T14s
 	@set -euo pipefail; \
-	echo "▶ test-contract-native (offline, deterministic, no network/docker/kubectl)"; \
+	echo "▶ test-contract-native (offline, deterministic, throttled 40%)"; \
 	bash -n scripts/ops/local-pi.sh; \
 	bash -n integrations/pi/bin/fluxibri-local-llama; \
 	bash -n integrations/pi/bin/pi-local; \
@@ -957,14 +957,14 @@ test-contract-native: ## Offline native contracts (no network, no docker, no kub
 	bash scripts/checks/check-pi-safe.sh --contract-only; \
 	echo "  - test-gondolin-upstream"; \
 	bash tests/ops/test-gondolin-upstream.sh; \
-	echo "  - test-local-pi.sh runtime (timeout 60s)"; \
-	timeout 60 bash tests/ops/test-local-pi.sh runtime; \
-	echo "  - test-local-pi.sh safe (timeout 60s)"; \
-	timeout 60 bash tests/ops/test-local-pi.sh safe; \
-	echo "  - test-local-pi.sh build (timeout 60s)"; \
-	timeout 60 bash tests/ops/test-local-pi.sh build; \
-	echo "  - test-local-pi.sh supply-chain (timeout 60s)"; \
-	timeout 60 bash tests/ops/test-local-pi.sh supply-chain
+	echo "  - test-local-pi.sh runtime (timeout 120s, throttled)"; \
+	timeout 120 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh runtime; \
+	echo "  - test-local-pi.sh safe (timeout 120s, throttled)"; \
+	timeout 120 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh safe; \
+	echo "  - test-local-pi.sh build (timeout 120s, throttled)"; \
+	timeout 120 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh build; \
+	echo "  - test-local-pi.sh supply-chain (timeout 120s, throttled)"; \
+	timeout 120 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh supply-chain
 
 check-compose: ## Render-only Compose validation (no up), fail closed if docker missing
 	@set -euo pipefail; \
