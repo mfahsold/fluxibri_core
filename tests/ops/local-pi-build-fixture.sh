@@ -27,6 +27,11 @@ task9_pinned_commit() {
         "$REPO_ROOT/integrations/pi/runtime.lock.json"
 }
 
+task9_build_jobs() {
+    /usr/bin/jq -r '.profiles.stable.buildJobs' \
+        "$REPO_ROOT/config/local/pi-agent-profiles.json"
+}
+
 task9_source_root() {
     printf '%s/fluxibri/pi/sources/llama.cpp' "$TEST_CACHE_HOME"
 }
@@ -1061,8 +1066,8 @@ case_task9_cmake_contract() {
         fail 'build-llama did not issue the exact pinned CMake configure invocation'
     }
     expected_build=$(
-        printf 'cmake\t--build\t%s\t--target\tllama-server\tllama-cli\tllama-bench\ttest-backend-ops\t-j\t12' \
-            "$build_dir"
+        printf 'cmake\t--build\t%s\t--target\tllama-server\tllama-cli\tllama-bench\ttest-backend-ops\t-j\t%s' \
+            "$build_dir" "$(task9_build_jobs)"
     )
     /usr/bin/grep -Fxq "$expected_build" "$COMMAND_LOG" || {
         printf 'expected build:\n%s\ncommand log:\n' "$expected_build" >&2

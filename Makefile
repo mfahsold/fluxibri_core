@@ -892,13 +892,14 @@ local-pi-test:
 	@bash scripts/ops/local-pi.sh test
 
 # local-pi-check: read-only aggregate (syntax + static contracts + fake-host fixtures).
-# Expected wall time on T14s: ~60s, 70+ CASE (service/router/safe/build/supply-chain fakes);
-# `make local-pi-check 2>&1 | tail -20` will appear to hang until completion because
-# `tail` waits for EOF while the fixture suite runs. Use `timeout 120 make local-pi-check`
-# or `make local-pi-check --output-sync` for progress.
+# Expected wall time on T14s throttled 40%: ~600-900s (was ~400s unthrottled), 70+ CASE
+# (service/router/safe/build/supply-chain fakes). `make local-pi-check 2>&1 | tail -20`
+# will appear to hang until completion because `tail` waits for EOF. Use
+# `timeout 900 make local-pi-check --output-sync` for progress. The throttle
+# (nice/ionice + GOMAXPROCS 4 + buildJobs 7) protects against qcom-apm/GMU reboots.
 local-pi-check:
 	@set -euo pipefail; \
-	echo "▶ local-pi-check (offline, deterministic, ~60s, 70+ CASE)"; \
+	echo "▶ local-pi-check (offline, throttled ~600-900s, 70+ CASE)"; \
 	bash -n scripts/ops/local-pi.sh; \
 	bash -n integrations/pi/bin/fluxibri-local-llama; \
 	bash -n integrations/pi/bin/pi-local; \
@@ -957,14 +958,14 @@ test-contract-native: ## Offline native contracts (no network, no docker, no kub
 	bash scripts/checks/check-pi-safe.sh --contract-only; \
 	echo "  - test-gondolin-upstream"; \
 	bash tests/ops/test-gondolin-upstream.sh; \
-	echo "  - test-local-pi.sh runtime (timeout 120s, throttled)"; \
-	timeout 120 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh runtime; \
-	echo "  - test-local-pi.sh safe (timeout 120s, throttled)"; \
-	timeout 120 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh safe; \
-	echo "  - test-local-pi.sh build (timeout 120s, throttled)"; \
-	timeout 120 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh build; \
-	echo "  - test-local-pi.sh supply-chain (timeout 120s, throttled)"; \
-	timeout 120 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh supply-chain
+	echo "  - test-local-pi.sh runtime (timeout 200s, throttled; ~90s on T14s)"; \
+	timeout 200 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh runtime; \
+	echo "  - test-local-pi.sh safe (timeout 200s, throttled; ~60s on T14s)"; \
+	timeout 200 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh safe; \
+	echo "  - test-local-pi.sh build (timeout 200s, throttled; ~80s on T14s)"; \
+	timeout 200 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh build; \
+	echo "  - test-local-pi.sh supply-chain (timeout 200s, throttled; ~60s on T14s)"; \
+	timeout 200 nice -n 10 ionice -c 2 -n 7 bash tests/ops/test-local-pi.sh supply-chain
 
 check-compose: ## Render-only Compose validation (no up), fail closed if docker missing
 	@set -euo pipefail; \
@@ -1003,17 +1004,22 @@ check-hygiene: ## Aggregated hygiene: diff-check, GDPR, consolidation, go vet, p
 	fi
 
 # verify-local: small trusted local standard path (SOTA, issue #3369).
-# Expected wall time on T14s Gen 6 (X1E): ~60-90s total
-#   - test-unit (CGO_ENABLED=0, curated pkg/... + products/energy-scheduler/...): ~20s
-#   - test-contract-native (offline, 20-30s, batch 512, warm_runtime rate, offline slash/space): ~20-30s
-#   - check-compose / check-k8s-offline / check-docs / check-hygiene: ~10s combined
+# Expected wall time on T14s Gen 6 (X1E) throttled 40% (7d5afd85d): ~300-400s total
+#   - test-unit (CGO_ENABLED=0, GOMAXPROCS=4, -p 1, -parallel 1, nice/ionice): ~80s
+#   - test-contract-native (throttled): ~200-260s
+#       * test-local-pi-assets / check-local-pi-assets / runtime+safeness contract: ~15s
+#       * test-local-pi.sh runtime (~90s) + safe (~60s) + build (~80s) + supply-chain (~60s)
+#   - check-compose / check-k8s-offline / check-docs / check-hygiene: ~15s combined
+# The throttling (GOMAXPROCS 4, -j buildJobs 7, nice/ionice) prevents the
+# qcom-apm gprsvc:1001002 + q6apm-lpass-dais DISPLAY_PORT_RX_2 + gcc/gpucc
+# 3d6a000.gmu sync_state pending reboots seen at 16:07 / 16:58 / 17:02 / 17:08.
 # Note: `make verify-local 2>&1 | tail -20` will appear to hang until the full run
-# completes because `tail` waits for EOF while `go test` + `test-local-pi.sh` (40-60s) run.
-# For progress, use `timeout 300 make verify-local` or `make verify-local --output-sync`.
+# completes because `tail` waits for EOF. Use `timeout 400 make verify-local
+# --output-sync` for progress.
 verify-local: ## Small trusted local standard path (fail-fast, no network, no || true)
 	@set -euo pipefail; \
-	echo "▶ verify-local (local deterministic standard path, ~60-90s; test-unit ~20s, test-contract-native ~20-30s, k3s/docs ~10s)"; \
-	echo "  hint: use 'timeout 300 make verify-local' or '--output-sync' for progress; '2>&1 | tail -20' will appear to hang until EOF"; \
+	echo "▶ verify-local (local deterministic standard path, throttled ~300-400s on T14s)"; \
+	echo "  hint: use 'timeout 400 make verify-local --output-sync' for progress; '2>&1 | tail -20' will appear to hang until EOF"; \
 	$(MAKE) test-unit; \
 	$(MAKE) test-contract-native; \
 	$(MAKE) check-compose; \
@@ -1022,10 +1028,11 @@ verify-local: ## Small trusted local standard path (fail-fast, no network, no ||
 	$(MAKE) check-hygiene
 
 # verify-local-quick: pre-push fast lane (offline, deterministic, no docker/k8s/docs).
-# Runs test-contract-native + check-hygiene only (~30-40s on T14s).
+# Runs test-contract-native + check-hygiene only — throttled on T14s: ~200-260s
+# (dominated by test-contract-native's four test-local-pi.sh selectors at ~60-90s each).
 verify-local-quick: ## Fast pre-push lane: test-contract-native + check-hygiene only
 	@set -euo pipefail; \
-	echo "▶ verify-local-quick (offline, ~30-40s: test-contract-native + check-hygiene)"; \
+	echo "▶ verify-local-quick (offline, throttled ~200-260s: test-contract-native + check-hygiene)"; \
 	$(MAKE) test-contract-native; \
 	$(MAKE) check-hygiene
 
