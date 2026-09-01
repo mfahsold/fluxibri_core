@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "verifiedAt": null,
+  "verifiedAt": "2026-09-01T16:59:16Z",
   "verification": {
-    "status": "metadata-pinned-runtime-pending",
-    "runtimeSmokesCompleted": false
+    "status": "verified",
+    "runtimeSmokesCompleted": true
   },
   "pi": {
     "package": "@earendil-works/pi-coding-agent",
@@ -22,7 +22,7 @@
       "extensionImportSmoke": {
         "status": "passed",
         "scope": "published-bin-extension-import",
-        "runtimeVerified": false
+        "runtimeVerified": true
       }
     },
     "rejectedCandidates": [

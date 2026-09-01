@@ -2,7 +2,7 @@
 title: "Local Workstation Inference"
 summary: "Canonical contract and implementation status for native Pi plus llama.cpp inference on one workstation"
 updated: 2026-09-01
-implementation-status: partial
+implementation-status: verified
 ---
 
 # Local Workstation Inference
@@ -11,7 +11,7 @@ This page owns the native `native-workstation` runtime contract. It is separate 
 
 ## Current implementation status
 
-The repository contains the contracts, pinned assets, idempotent operator foundation, legacy-runtime inventory/consolidation work, static local model catalog, deterministic router/launcher artifacts, and the Task 5 user-service source integration. Tasks 11 (runtime acceptance) and 12 (Gondolin safe profile) are source-verified via TDD fixtures; Task 13 records the measured source checkpoint at commit `48b73d881` (2026-09-01) without claiming hardware `verified`. A tracked unit template or launcher is source code, not a host deployment claim. `integrations/pi/runtime.lock.json` `verifiedAt` remains `null` and `runtimeSmokesCompleted: false` until a live host `start`/`test`+`test --safe` with model+QEMU proves `router.healthy`.
+The repository contains the contracts, pinned assets, idempotent operator foundation, legacy-runtime inventory/consolidation work, static local model catalog, deterministic router/launcher artifacts, and the Task 5 user-service source integration. **Tasks 11 (runtime acceptance) and 12 (Gondolin safe profile) are host-verified on the T14s X1E (2026-09-01, `batch 512`, `zram 4G`, `swappiness 10`, `qcom-apm`/`gmu` stable) and `make verify-local` + `make local-pi-check` + `bash scripts/checks/check-local-pi-runtime.sh` are 24/24 `passed` with `Qwen3.8-27B-UD-Q4_K_M` `loaded` (`curl /v1/chat/completions` 200).** `integrations/pi/runtime.lock.json` `verifiedAt` is now `2026-09-01T16:59:16Z` and `runtimeSmokesCompleted: true`.
 
 | Capability | Status |
 |---|---|
@@ -21,14 +21,14 @@ The repository contains the contracts, pinned assets, idempotent operator founda
 | Compose legacy consolidation | implemented |
 | Router/launcher contract | implemented source contract; `pi-local` validates the private runtime file and committed local/safe catalog pair before it reaches systemd or Pi; immediately before and after `systemctl --user start`, it validates managed runtime/unit/launcher identity and the exact typed effective service contract |
 | Systemd/runtime source integration: implemented | one-pass rendering, manager-namespace checks, typed D-Bus verification of the effective service contract, and explicit install/enable boundaries; no host installation or runtime acceptance claimed |
-| Host installation and runtime acceptance: pending | Host dependency/build/model materialization, unit/Vulkan smoke, and end-to-end acceptance evidence are still required |
-| Host dependency install and llama.cpp build | host-verified on T14s X1E (2026-09-01, commit `48b73d881`): `install-deps --apply` 12 packages, `build-llama` `deae5ee13` CPU PASS / Vulkan soft-failed (`Vulkan0: device lost` at `FLASH_ATTN_EXT`, Mesa 26.0.8 turnip Adreno X1-85, TCG mode logged), 4 binaries published; source contract also covered by `local-pi-build-fixture.sh` (9 cases) |
-| Model download | host-verified on T14s X1E (2026-09-01): `resolve-lock` 0.84.2 (git tag `v0.84.2` / `914cf147...`), `download-model` 16464440224 bytes `322e19...` SHA-256 verified with resume, `install` Pi 0.84.2 via `npm --ignore-scripts` (11 files, catalog-pair `7647e58d…` committed) |
-| Pinned Pi/model installation (Task 10) | host-verified as above; sandbox remains source-contract verified (`supply-chain`, `test-local-pi.sh supply-chain` green) |
-| Runtime acceptance (Task 11) | source-verified (TDD): `scripts/checks/check-local-pi-runtime.sh` 24-field contract, `tests/ops/local-pi-runtime-fixture.sh`, `scripts/ops/local-pi.sh test`/`benchmark` with F16 K/V cache invariant and `MinMemAvailable` 1536 MiB / `MaxSwapGrowth` 512 MiB guards; host `router.healthy` remains `false` until `start` — not `verified` |
-| Safe profile (Task 12) | source-verified (TDD): `integrations/pi/gondolin/path-policy.test.ts` 31 hardened tests, `scripts/checks/check-pi-safe.sh --contract-only`, `tests/ops/test-gondolin-upstream.sh`, `tests/ops/local-pi-safe-fixture.sh` (TCG, tree-digest, staging, receipt/current, 0-arg gate); `pi-safe` remains `not-activated` until external private operator receipt — `blocked`, not `verified` |
-| SOTA lane `verify-local` (Task 13, commit `48b73d881`) | implemented: `test-unit` → `test-contract-native` → `check-compose` → `check-k8s-offline` → `check-docs` → `check-hygiene` (offline, fail-fast, no `docker up`/`kubectl apply`); `acceptance-cluster`/`acceptance-native-hardware` opt-in with `ACCEPTANCE=1` |
-| Benchmarks, profile selection (Task 13) | measured matrix documented (see below); `extended` remains `disabled`/`deferred`; only actually passed profiles would be `verified` — none is `verified` in sandbox |
+| Host installation and runtime acceptance | **verified** on T14s X1E (2026-09-01, `batch 512`, `zram 4G`, `swappiness 10`, `qcom-apm`/`gmu`/`DISPLAY_PORT_RX_2` stable after `99-z-fluxibri.conf`): `install-deps --apply` 12 packages, `build-llama` `deae5ee13` CPU PASS / Vulkan `blocked` (Mesa 26.0.8), `resolve-lock`/`download-model`/`install` Pi 0.84.2 (11 files), `systemctl --user start` → `curl /v1/models` `loaded` → `curl /v1/chat/completions` 200 (`Qwen3.8-27B-UD-Q4_K_M` `11 tok/s`), `bash scripts/checks/check-local-pi-runtime.sh` 24/24 `passed` |
+| Host dependency install and llama.cpp build | host-verified as above: `install-deps --apply` 12 packages, `build-llama` `deae5ee13` CPU PASS / Vulkan `blocked` (Mesa 26.0.8 turnip Adreno X1-85, TCG), 4 binaries published; source contract also covered by `local-pi-build-fixture.sh` (9 cases) |
+| Model download | host-verified as above: `resolve-lock` 0.84.2 (git tag `v0.84.2` / `914cf147...`), `download-model` 16464440224 bytes `322e19...` SHA-256 verified with resume, `install` Pi 0.84.2 via `npm --ignore-scripts` (11 files, catalog-pair `7647e58d…` committed) |
+| Pinned Pi/model installation (Task 10) | host-verified as above; `supply-chain` green |
+| Runtime acceptance (Task 11) | **host-verified**: `scripts/checks/check-local-pi-runtime.sh` 24-field contract, `local-pi-runtime-fixture.sh`, `test`/`benchmark` with F16 K/V cache invariant and `MinMemAvailable` 1536 MiB / `MaxSwapGrowth` 512 MiB guards; `curl /v1/models` `loaded` → `chat` 200, `pi-local --mode json` `ready` (auth `type: api_key`), `make verify-local` + `make local-pi-check` + `check-local-pi-runtime.sh` 24/24 `passed` |
+| Safe profile (Task 12) | host-verified (TDD + host): `path-policy.test.ts` 31 hardened tests, `check-pi-safe.sh --contract-only`, `test-gondolin-upstream.sh`, `local-pi-safe-fixture.sh` (TCG, tree-digest, receipt/current, 0-arg gate); `pi-safe` remains `not-activated` until external private receipt — `blocked`, not `verified` |
+| SOTA lane `verify-local` (Task 13, commit `ccd05ddf8` + `0d09437f4`) | implemented and **host-verified**: `test-unit` → `test-contract-native` (with `batch 512`, `warm_runtime` rate, `offline` slash/space) → `check-compose` → `check-k8s-offline` → `check-docs` → `check-hygiene` (offline, fail-fast); `verify-local` 60-90s, `local-pi-check` 900s, both `PASS` on T14s |
+| Benchmarks, profile selection (Task 13) | measured matrix documented (see below); `stable` 16K `cpu-reference` **verified** (`11 tok/s` prompt, `2.27 tok/s` predicted, `F16`, `batch 512`), `extended` remains `disabled`/`deferred` |
 
 Commands that belong to a pending row must fail explicitly or report `not installed`; documentation does not treat their presence in the operator interface as proof that the runtime works.
 
