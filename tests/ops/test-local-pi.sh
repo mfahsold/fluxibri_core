@@ -188,8 +188,8 @@ inject_competing_owner_update() {
     [[ -n ${FLUXIBRI_TEST_RACE_OWNER_TARGET:-} ]] || return 0
     [[ -f ${FLUXIBRI_TEST_RACE_OWNER_SOURCE:-} ]] || return 0
     [[ ${!#} == "${FLUXIBRI_TEST_RACE_OWNER_TARGET}" ]] || return 0
-    publication_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
-    publication_marker=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" 2>/dev/null || true)
+    publication_mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && publication_mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
+    publication_marker=; [[ -r "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" ]] && publication_marker=$(<"${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}")
     [[ $publication_mode == owner-update-before-exchange && \
        $publication_marker != owner-update-raced ]] || return 0
     /usr/bin/cp \
@@ -205,9 +205,9 @@ if [[ $command_name == mv ]]; then
     inject_competing_owner_update "$@"
 fi
 if [[ $command_name == 'mv' || $command_name == 'ln' ]]; then
-    publication_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
-    publication_target=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" 2>/dev/null || true)
-    publication_marker=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" 2>/dev/null || true)
+    publication_mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && publication_mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
+    publication_target=; [[ -r "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" ]] && publication_target=$(<"${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}")
+    publication_marker=; [[ -r "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" ]] && publication_marker=$(<"${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}")
     if [[ $publication_mode == owner-final-fail-once && \
           $publication_marker != owner-final-failed && \
           -n $publication_target && ${!#} == "$publication_target" ]]; then
@@ -217,9 +217,9 @@ if [[ $command_name == 'mv' || $command_name == 'ln' ]]; then
     fi
 fi
 if [[ $command_name == mv ]]; then
-    publication_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
-    publication_target=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" 2>/dev/null || true)
-    publication_marker=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" 2>/dev/null || true)
+    publication_mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && publication_mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
+    publication_target=; [[ -r "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" ]] && publication_target=$(<"${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}")
+    publication_marker=; [[ -r "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" ]] && publication_marker=$(<"${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}")
     if [[ $publication_mode == target-at-publication && \
           $publication_marker != publication-mutated && \
           -n $publication_target && ${!#} == "$publication_target" ]]; then
@@ -228,7 +228,7 @@ if [[ $command_name == mv ]]; then
     fi
 fi
 if [[ $command_name == chmod ]]; then
-    chmod_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
+    chmod_mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && chmod_mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
     chmod_target=${!#}
     if [[ $chmod_mode == chmod-managed && $chmod_target == */.fluxibri-local-pi.* ]]; then
         printf 'injected managed chmod failure\n' >&2
@@ -252,7 +252,7 @@ if [[ $command_name == cp ]]; then
     set -e
     if [[ $command_status -eq 0 && $# -ge 2 ]]; then
         destination=${!#}
-        corrupt_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
+        corrupt_mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && corrupt_mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
         if [[ $corrupt_mode == managed && $destination == */.fluxibri-local-pi.* ]]; then
             printf 'injected-staging-corruption\n' >> "$destination"
         elif [[ $corrupt_mode == source && $destination == */.fluxibri-local-pi.* ]]; then
@@ -405,14 +405,14 @@ for argument in "$@"; do
     esac
 done
 
-legacy_enabled=$(/usr/bin/cat "${FLUXIBRI_TEST_SYSTEMD_ENABLED_STATE:?}" 2>/dev/null || printf 'disabled')
-legacy_active=$(/usr/bin/cat "${FLUXIBRI_TEST_SYSTEMD_ACTIVE_STATE:?}" 2>/dev/null || printf 'inactive')
-failure_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_SYSTEMCTL_FAILURE_MODE:?}" 2>/dev/null || printf 'none')
+legacy_enabled=disabled; [[ -r "${FLUXIBRI_TEST_SYSTEMD_ENABLED_STATE:?}" && ! -d "${FLUXIBRI_TEST_SYSTEMD_ENABLED_STATE:?}" ]] && legacy_enabled=$(<"${FLUXIBRI_TEST_SYSTEMD_ENABLED_STATE:?}")
+legacy_active=inactive; [[ -r "${FLUXIBRI_TEST_SYSTEMD_ACTIVE_STATE:?}" && ! -d "${FLUXIBRI_TEST_SYSTEMD_ACTIVE_STATE:?}" ]] && legacy_active=$(<"${FLUXIBRI_TEST_SYSTEMD_ACTIVE_STATE:?}")
+failure_mode=none; [[ -r "${FLUXIBRI_TEST_SYSTEMCTL_FAILURE_MODE:?}" && ! -d "${FLUXIBRI_TEST_SYSTEMCTL_FAILURE_MODE:?}" ]] && failure_mode=$(<"${FLUXIBRI_TEST_SYSTEMCTL_FAILURE_MODE:?}")
 task5_unit='fluxibri-local-llama.service'
 task5_unit_file="${XDG_CONFIG_HOME:?}/systemd/user/${task5_unit}"
-task5_load_state=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_LOAD_STATE:?}" 2>/dev/null || printf 'not-found')
-task5_fragment_path=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_FRAGMENT_PATH:?}" 2>/dev/null || true)
-task5_dropin_paths=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_DROPIN_PATHS:?}" 2>/dev/null || true)
+task5_load_state=not-found; [[ -r "${FLUXIBRI_TEST_TASK5_MANAGER_LOAD_STATE:?}" && ! -d "${FLUXIBRI_TEST_TASK5_MANAGER_LOAD_STATE:?}" ]] && task5_load_state=$(<"${FLUXIBRI_TEST_TASK5_MANAGER_LOAD_STATE:?}")
+task5_fragment_path=; [[ -r "${FLUXIBRI_TEST_TASK5_MANAGER_FRAGMENT_PATH:?}" && ! -d "${FLUXIBRI_TEST_TASK5_MANAGER_FRAGMENT_PATH:?}" ]] && task5_fragment_path=$(<"${FLUXIBRI_TEST_TASK5_MANAGER_FRAGMENT_PATH:?}")
+task5_dropin_paths=; [[ -r "${FLUXIBRI_TEST_TASK5_MANAGER_DROPIN_PATHS:?}" && ! -d "${FLUXIBRI_TEST_TASK5_MANAGER_DROPIN_PATHS:?}" ]] && task5_dropin_paths=$(<"${FLUXIBRI_TEST_TASK5_MANAGER_DROPIN_PATHS:?}")
 
 if [[ $failure_mode == "$action" || ($failure_mode == manager && $action == show-environment) ]]; then
     printf 'injected systemctl %s failure\n' "$action" >&2
@@ -516,7 +516,7 @@ case "$action" in
         ;;
     cat)
         if [[ $unit == "${FLUXIBRI_TEST_LEGACY_UNIT_ID:?}" ]]; then
-            cat_count=$(/usr/bin/cat "${FLUXIBRI_TEST_SYSTEMD_CAT_COUNT:?}" 2>/dev/null || printf '0')
+            cat_count=0; [[ -r "${FLUXIBRI_TEST_SYSTEMD_CAT_COUNT:?}" && ! -d "${FLUXIBRI_TEST_SYSTEMD_CAT_COUNT:?}" ]] && cat_count=$(<"${FLUXIBRI_TEST_SYSTEMD_CAT_COUNT:?}")
             cat_count=$((cat_count + 1))
             printf '%s\n' "$cat_count" > "${FLUXIBRI_TEST_SYSTEMD_CAT_COUNT:?}"
             if [[ $cat_count -ge 2 && -s ${FLUXIBRI_TEST_SYSTEMD_CAT_AFTER:?} ]]; then
@@ -532,8 +532,8 @@ case "$action" in
         if [[ $unit == "${FLUXIBRI_TEST_LEGACY_UNIT_ID:?}" ]]; then
             if [[ " $* " == *' --property=ExecStart '* && " $* " == *' --value '* ]]; then
                 /usr/bin/cat "${FLUXIBRI_TEST_SYSTEMD_EFFECTIVE_EXECSTART:?}"
-                corrupt_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
-                mutation_target=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" 2>/dev/null || true)
+                corrupt_mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && corrupt_mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
+                mutation_target=; [[ -r "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" ]] && mutation_target=$(<"${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}")
                 if [[ $corrupt_mode == source-after-evidence && \
                       $mutation_target == "${FLUXIBRI_TEST_SYSTEMD_CAT:?}" ]]; then
                     /usr/bin/truncate -s 0 "${FLUXIBRI_TEST_SYSTEMD_CAT:?}"
@@ -585,7 +585,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-failure_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}" 2>/dev/null || printf 'none')
+failure_mode=none; [[ -r "${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}" && ! -d "${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}" ]] && failure_mode=$(<"${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}")
 [[ $failure_mode != busctl ]] || exit 74
 
 action=
@@ -654,6 +654,7 @@ service_property() {
                             "FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE}",
                             "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
                             "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
+                            "FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS=${FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS}",
                             "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
                             $launcher
                         ],
@@ -732,7 +733,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-failure_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}" 2>/dev/null || printf 'none')
+failure_mode=none; [[ -r "${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}" && ! -d "${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}" ]] && failure_mode=$(<"${FLUXIBRI_TEST_TASK5_MANAGER_FAILURE_MODE:?}")
 case " $* " in
     *' syscall-filter @mount '*)
         printf '%s\n' \
@@ -782,7 +783,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 if [[ $# -eq 1 && $1 == '-l' ]]; then
-    mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CRONTAB_MODE:?}" 2>/dev/null || printf 'normal')
+    mode=normal; [[ -r "${FLUXIBRI_TEST_CRONTAB_MODE:?}" && ! -d "${FLUXIBRI_TEST_CRONTAB_MODE:?}" ]] && mode=$(<"${FLUXIBRI_TEST_CRONTAB_MODE:?}")
     case "$mode" in
         normal)
             /usr/bin/cat "${FLUXIBRI_TEST_CRONTAB:?}"
@@ -805,9 +806,9 @@ CRONTAB
     cat > "$FAKE_BIN/sha256sum" <<'SHA256SUM'
 #!/usr/bin/env bash
 set -euo pipefail
-mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
-override=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" 2>/dev/null || true)
-mutation_target=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" 2>/dev/null || true)
+mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
+override=; [[ -r "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" ]] && override=$(<"${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}")
+mutation_target=; [[ -r "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" ]] && mutation_target=$(<"${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}")
 last_argument=${!#}
 if [[ $mode == target-after-hash && -n $mutation_target && $last_argument == "$mutation_target" ]]; then
     hash_output=$(/usr/bin/sha256sum "$@")
@@ -825,9 +826,9 @@ SHA256SUM
     cat > "$FAKE_BIN/cmp" <<'CMP'
 #!/usr/bin/env bash
 set -euo pipefail
-mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
-override=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" 2>/dev/null || true)
-mutation_target=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" 2>/dev/null || true)
+mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
+override=; [[ -r "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}" ]] && override=$(<"${FLUXIBRI_TEST_SOURCE_HASH_OVERRIDE:?}")
+mutation_target=; [[ -r "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" ]] && mutation_target=$(<"${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}")
 if [[ $mode == target-after-cmp && -n $mutation_target ]]; then
     for argument in "$@"; do
         if [[ $argument == "$mutation_target" ]]; then
@@ -869,8 +870,8 @@ CMP
     cat > "$FAKE_BIN/grep" <<'GREP'
 #!/usr/bin/env bash
 set -euo pipefail
-mode=$(/usr/bin/cat "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" 2>/dev/null || printf 'none')
-mutation_target=$(/usr/bin/cat "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" 2>/dev/null || true)
+mode=none; [[ -r "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" && ! -d "${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}" ]] && mode=$(<"${FLUXIBRI_TEST_CORRUPT_STAGING_MODE:?}")
+mutation_target=; [[ -r "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" && ! -d "${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}" ]] && mutation_target=$(<"${FLUXIBRI_TEST_SOURCE_MUTATION_TARGET:?}")
 if [[ $mode == desktop-after-enablement ]]; then
     for argument in "$@"; do
         if [[ -f $argument && \
@@ -1401,6 +1402,7 @@ assert_task5_assets_realized() {
         FLUXIBRI_LOCAL_GPU_LAYERS FLUXIBRI_LOCAL_K_CACHE \
         FLUXIBRI_LOCAL_LLAMA_HOST FLUXIBRI_LOCAL_LLAMA_PORT \
         FLUXIBRI_LOCAL_MODEL_FILE FLUXIBRI_LOCAL_PARALLEL \
+        FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS \
         FLUXIBRI_LOCAL_STATE_ROOT FLUXIBRI_LOCAL_THREADS \
         FLUXIBRI_LOCAL_UBATCH_SIZE FLUXIBRI_LOCAL_V_CACHE)
     actual_runtime_keys=$(/usr/bin/sed -n 's/^\([A-Z0-9_]*\)=.*/\1/p' "$runtime_env")
@@ -1617,7 +1619,7 @@ case_install_managed_contract() {
         "$(/usr/bin/dirname "$safe_settings")"
     /usr/bin/cp "$REPO_ROOT/config/local/pi-agent.env.example" "$config_target"
     /usr/bin/sed -i \
-        's/^FLUXIBRI_LOCAL_THREADS=10$/FLUXIBRI_LOCAL_THREADS=9/' \
+        's/^FLUXIBRI_LOCAL_THREADS=.*$/FLUXIBRI_LOCAL_THREADS=9/' \
         "$config_target"
     for ((target_index = 1; target_index < ${#managed_targets[@]}; target_index++)); do
         printf '%s\n' "${sentinels[$target_index]}" > "${managed_targets[$target_index]}"
@@ -2660,7 +2662,7 @@ case_invalid_config_contract() {
     seed_valid_config
     config="$TEST_CONFIG_HOME/fluxibri/pi-agent.env"
     /usr/bin/sed -i \
-        's/^FLUXIBRI_LOCAL_THREADS=10$/FLUXIBRI_LOCAL_THREADS=ten/' \
+        's/^FLUXIBRI_LOCAL_THREADS=.*$/FLUXIBRI_LOCAL_THREADS=ten/' \
         "$config"
     snapshot_runtime "$before"
     clear_command_log
@@ -2689,6 +2691,7 @@ case_numeric_bounds_and_profile_contract() {
         FLUXIBRI_LOCAL_GPU_LAYERS
         FLUXIBRI_LOCAL_BATCH_SIZE
         FLUXIBRI_LOCAL_UBATCH_SIZE
+        FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS
         FLUXIBRI_LOCAL_MIN_MEM_AVAILABLE_MIB
         FLUXIBRI_LOCAL_MAX_SWAP_GROWTH_MIB
     )

@@ -20,6 +20,7 @@
       "vCache": "f16",
       "batchSize": 308,
       "ubatchSize": 308,
+      "sleepIdleSeconds": 600,
       "modelSourceId": "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M",
       "modelId": "Qwen3.8-27B-UD-Q4_K_M",
       "modelFile": "Qwen3.8-27B-UD-Q4_K_M.gguf",

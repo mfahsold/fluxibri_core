@@ -138,6 +138,7 @@ for required in \
     FLUXIBRI_LOCAL_V_CACHE \
     FLUXIBRI_LOCAL_BATCH_SIZE \
     FLUXIBRI_LOCAL_UBATCH_SIZE \
+    FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS \
     FLUXIBRI_LOCAL_MODEL_FILE; do
     require_value "$required"
 done
@@ -192,6 +193,7 @@ runtime_signature() {
         FLUXIBRI_LOCAL_V_CACHE \
         FLUXIBRI_LOCAL_BATCH_SIZE \
         FLUXIBRI_LOCAL_UBATCH_SIZE \
+        FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS \
         FLUXIBRI_LOCAL_MODEL_FILE; do
         printf '%s=%s\n' "$key" "${!key}"
     done | sha256sum | awk '{print $1}'
@@ -259,4 +261,5 @@ exec "$LLAMA_SERVER" \
     --cache-type-v "$FLUXIBRI_LOCAL_V_CACHE" \
     --flash-attn "$FLUXIBRI_LOCAL_FLASH_ATTN" \
     --device "$FLUXIBRI_LOCAL_DEVICE" \
-    --n-gpu-layers "$FLUXIBRI_LOCAL_GPU_LAYERS"
+    --n-gpu-layers "$FLUXIBRI_LOCAL_GPU_LAYERS" \
+    --sleep-idle-seconds "$FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS"

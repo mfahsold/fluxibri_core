@@ -141,7 +141,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-mode=$(/usr/bin/cat "${FLUXIBRI_TEST_SUPPLY_NPM_MODE:?}" 2>/dev/null || printf 'normal')
+mode=normal; [[ -r ${FLUXIBRI_TEST_SUPPLY_NPM_MODE:?} && ! -d ${FLUXIBRI_TEST_SUPPLY_NPM_MODE:?} ]] && mode=$(<"${FLUXIBRI_TEST_SUPPLY_NPM_MODE:?}")
 lock_substitute=${FLUXIBRI_TEST_SUPPLY_LOCK_SUBSTITUTE:-}
 lock_file="$lock_substitute"
 [[ -n $lock_file ]] || lock_file="${FLUXIBRI_TEST_REPO_ROOT:?}/integrations/pi/runtime.lock.json"
@@ -258,7 +258,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-mode=$(/usr/bin/cat "${FLUXIBRI_TEST_SUPPLY_GIT_MODE:?}" 2>/dev/null || printf 'normal')
+mode=normal; [[ -r ${FLUXIBRI_TEST_SUPPLY_GIT_MODE:?} && ! -d ${FLUXIBRI_TEST_SUPPLY_GIT_MODE:?} ]] && mode=$(<"${FLUXIBRI_TEST_SUPPLY_GIT_MODE:?}")
 lock_substitute=${FLUXIBRI_TEST_SUPPLY_LOCK_SUBSTITUTE:-}
 lock_file="$lock_substitute"
 [[ -n $lock_file ]] || lock_file="${FLUXIBRI_TEST_REPO_ROOT:?}/integrations/pi/runtime.lock.json"
@@ -292,16 +292,16 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-head_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_SUPPLY_CURL_HEAD_MODE:?}" 2>/dev/null || printf 'normal')
-download_mode=$(/usr/bin/cat "${FLUXIBRI_TEST_SUPPLY_CURL_DOWNLOAD_MODE:?}" 2>/dev/null || printf 'normal')
+head_mode=normal; [[ -r ${FLUXIBRI_TEST_SUPPLY_CURL_HEAD_MODE:?} && ! -d ${FLUXIBRI_TEST_SUPPLY_CURL_HEAD_MODE:?} ]] && head_mode=$(<"${FLUXIBRI_TEST_SUPPLY_CURL_HEAD_MODE:?}")
+download_mode=normal; [[ -r ${FLUXIBRI_TEST_SUPPLY_CURL_DOWNLOAD_MODE:?} && ! -d ${FLUXIBRI_TEST_SUPPLY_CURL_DOWNLOAD_MODE:?} ]] && download_mode=$(<"${FLUXIBRI_TEST_SUPPLY_CURL_DOWNLOAD_MODE:?}")
 lock_substitute=${FLUXIBRI_TEST_SUPPLY_LOCK_SUBSTITUTE:-}
 lock_file="$lock_substitute"
 [[ -n $lock_file ]] || lock_file="${FLUXIBRI_TEST_REPO_ROOT:?}/integrations/pi/runtime.lock.json"
 expected_bytes=$(/usr/bin/jq -r '.model.bytes' "$lock_file" 2>/dev/null || printf '16464440224')
 expected_sha=$(/usr/bin/jq -r '.model.sha256' "$lock_file" 2>/dev/null || printf '322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482')
 fake_content=${FLUXIBRI_TEST_SUPPLY_FAKE_MODEL_CONTENT:-}
-bytes_override=$(/usr/bin/cat "${FLUXIBRI_TEST_SUPPLY_CURL_BYTES_OVERRIDE:?}" 2>/dev/null || true)
-sha_override=$(/usr/bin/cat "${FLUXIBRI_TEST_SUPPLY_CURL_SHA_OVERRIDE:?}" 2>/dev/null || true)
+bytes_override=; [[ -r ${FLUXIBRI_TEST_SUPPLY_CURL_BYTES_OVERRIDE:?} && ! -d ${FLUXIBRI_TEST_SUPPLY_CURL_BYTES_OVERRIDE:?} ]] && bytes_override=$(<"${FLUXIBRI_TEST_SUPPLY_CURL_BYTES_OVERRIDE:?}")
+sha_override=; [[ -r ${FLUXIBRI_TEST_SUPPLY_CURL_SHA_OVERRIDE:?} && ! -d ${FLUXIBRI_TEST_SUPPLY_CURL_SHA_OVERRIDE:?} ]] && sha_override=$(<"${FLUXIBRI_TEST_SUPPLY_CURL_SHA_OVERRIDE:?}")
 
 if [[ " $* " == *' --head '* || " $* " == *' -I '* ]]; then
     if [[ $head_mode == "mismatch-bytes" ]]; then

@@ -31,6 +31,10 @@ bin/
 dist/
 out/
 
+# Host-duplicated copy of the tracked images/llama-cpp/build.sh source.
+# Anchored to this exact path so the tracked build.sh stays visible.
+/images/llama-cpp/build
+
 # The native Pi launchers are reviewed shell sources, not generated binaries.
 !integrations/pi/bin/
 integrations/pi/bin/*

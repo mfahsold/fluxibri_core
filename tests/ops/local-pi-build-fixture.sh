@@ -67,7 +67,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-mode=$(/usr/bin/cat "${FLUXIBRI_TEST_BUILD_ARTIFACT_MODE:?}" 2>/dev/null || printf 'none')
+mode=none; [[ -r ${FLUXIBRI_TEST_BUILD_ARTIFACT_MODE:?} && ! -d ${FLUXIBRI_TEST_BUILD_ARTIFACT_MODE:?} ]] && mode=$(<"${FLUXIBRI_TEST_BUILD_ARTIFACT_MODE:?}")
 lock_substitute=${FLUXIBRI_TEST_BUILD_LOCK_SUBSTITUTE:-}
 lock_file="$lock_substitute"
 [[ -n $lock_file ]] || lock_file="${FLUXIBRI_TEST_REPO_ROOT:?}/integrations/pi/runtime.lock.json"
@@ -187,7 +187,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-mode=$(/usr/bin/cat "${FLUXIBRI_TEST_BUILD_GLSLC_MODE:?}" 2>/dev/null || printf 'none')
+mode=none; [[ -r ${FLUXIBRI_TEST_BUILD_GLSLC_MODE:?} && ! -d ${FLUXIBRI_TEST_BUILD_GLSLC_MODE:?} ]] && mode=$(<"${FLUXIBRI_TEST_BUILD_GLSLC_MODE:?}")
 case " $* " in
     *' --version '*|*' --version'*)
         [[ $mode != version-fail ]] || {
@@ -248,7 +248,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-failure=$(/usr/bin/cat "${FLUXIBRI_TEST_BUILD_GIT_FAILURE:?}" 2>/dev/null || printf 'none')
+failure=none; [[ -r ${FLUXIBRI_TEST_BUILD_GIT_FAILURE:?} && ! -d ${FLUXIBRI_TEST_BUILD_GIT_FAILURE:?} ]] && failure=$(<"${FLUXIBRI_TEST_BUILD_GIT_FAILURE:?}")
 lock_substitute=${FLUXIBRI_TEST_BUILD_LOCK_SUBSTITUTE:-}
 lock_file="$lock_substitute"
 [[ -n $lock_file ]] || lock_file="${FLUXIBRI_TEST_REPO_ROOT:?}/integrations/pi/runtime.lock.json"
@@ -362,7 +362,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-failure=$(/usr/bin/cat "${FLUXIBRI_TEST_BUILD_CMAKE_FAILURE:?}" 2>/dev/null || printf 'none')
+failure=none; [[ -r ${FLUXIBRI_TEST_BUILD_CMAKE_FAILURE:?} && ! -d ${FLUXIBRI_TEST_BUILD_CMAKE_FAILURE:?} ]] && failure=$(<"${FLUXIBRI_TEST_BUILD_CMAKE_FAILURE:?}")
 
 if [[ ${1:-} == --build ]]; then
     build_dir=${2:-}
@@ -489,7 +489,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-failure=$(/usr/bin/cat "${FLUXIBRI_TEST_BUILD_APT_FAILURE:?}" 2>/dev/null || printf 'none')
+failure=none; [[ -r ${FLUXIBRI_TEST_BUILD_APT_FAILURE:?} && ! -d ${FLUXIBRI_TEST_BUILD_APT_FAILURE:?} ]] && failure=$(<"${FLUXIBRI_TEST_BUILD_APT_FAILURE:?}")
 action=
 for argument in "$@"; do
     case "$argument" in
@@ -521,7 +521,7 @@ set -euo pipefail
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
 
-mode=$(/usr/bin/cat "${FLUXIBRI_TEST_BUILD_ARTIFACT_MODE:?}" 2>/dev/null || printf 'none')
+mode=none; [[ -r ${FLUXIBRI_TEST_BUILD_ARTIFACT_MODE:?} && ! -d ${FLUXIBRI_TEST_BUILD_ARTIFACT_MODE:?} ]] && mode=$(<"${FLUXIBRI_TEST_BUILD_ARTIFACT_MODE:?}")
 if [[ $mode == ldd-missing ]]; then
     printf '\tlibvulkan.so.1 => not found\n'
     exit 0

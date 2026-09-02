@@ -124,7 +124,7 @@ set -euo pipefail
 action=
 unit=
 property=
-scenario=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
+scenario=; [[ -r "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" && ! -d "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" ]] && scenario=$(<"${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
 for argument in "$@"; do
     case "$argument" in
         show|start|is-active) [[ -n $action ]] || action=$argument ;;
@@ -187,7 +187,7 @@ case "$action" in
         esac
         ;;
     is-active)
-        state=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}")
+        state=; [[ -r "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}" && ! -d "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}" ]] && state=$(<"${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}")
         if [[ $state == starting ]]; then
             printf 'starting\n' >> "${FLUXIBRI_TEST_TASK4_READY_LOG:?}"
             if [[ $scenario == cold-start ]]; then
@@ -201,7 +201,7 @@ case "$action" in
                 exit 3
             fi
         fi
-        [[ $(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}") == active ]] || exit 3
+        [[ -r "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}" && ! -d "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}" && $(<"${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}") == active ]] || exit 3
         printf 'active\n'
         ;;
     *) exit 92 ;;
@@ -283,6 +283,7 @@ service_property() {
                             "FLUXIBRI_LOCAL_V_CACHE=${FLUXIBRI_LOCAL_V_CACHE}",
                             "FLUXIBRI_LOCAL_BATCH_SIZE=${FLUXIBRI_LOCAL_BATCH_SIZE}",
                             "FLUXIBRI_LOCAL_UBATCH_SIZE=${FLUXIBRI_LOCAL_UBATCH_SIZE}",
+                            "FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS=${FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS}",
                             "FLUXIBRI_LOCAL_MODEL_FILE=${FLUXIBRI_LOCAL_MODEL_FILE}",
                             $launcher
                         ],
@@ -329,7 +330,7 @@ service_property() {
             ;;
         PrivateDevices) printf '%s\n' '{"type":"b","data":false}' ;;
         MainPID)
-            scenario=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
+            scenario=; [[ -r "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" && ! -d "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" ]] && scenario=$(<"${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
             if [[ $scenario == inactive-main-pid ]]; then
                 printf '%s\n' '{"type":"u","data":0}'
             else
@@ -340,7 +341,7 @@ service_property() {
     esac
 }
 
-scenario=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
+scenario=; [[ -r "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" && ! -d "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" ]] && scenario=$(<"${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
 case "$action:$interface" in
     call:org.freedesktop.systemd1.Manager)
         if [[ $scenario == foreign-load-unit-object ]]; then
@@ -411,8 +412,8 @@ set -euo pipefail
     for argument in "$@"; do printf '\t%s' "$argument"; done
     printf '\n'
 } >> "${FLUXIBRI_TEST_COMMAND_LOG:?}"
-if [[ $(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}") == active ]]; then
-    scenario=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
+if [[ -r "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}" && ! -d "${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}" && $(<"${FLUXIBRI_TEST_TASK4_SERVICE_STATE:?}") == active ]]; then
+    scenario=; [[ -r "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" && ! -d "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" ]] && scenario=$(<"${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
     if [[ $scenario == socket-delayed ]] && [[ ! -s ${FLUXIBRI_TEST_TASK4_SOCKET_LOG:?} ]]; then
         printf 'delayed\n' >> "${FLUXIBRI_TEST_TASK4_SOCKET_LOG:?}"
         exit 0
@@ -458,7 +459,7 @@ if [[ ${FLUXIBRI_TEST_TASK4_REQUIRE_NO_PROXY:-false} == true && \
     exit 92
 fi
 printf '%s\t%s\t%s\n' "$method" "$url" "$data" >> "${FLUXIBRI_TEST_TASK4_ROUTER_LOG:?}"
-scenario=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
+scenario=; [[ -r "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" && ! -d "${FLUXIBRI_TEST_TASK4_SCENARIO:?}" ]] && scenario=$(<"${FLUXIBRI_TEST_TASK4_SCENARIO:?}")
 [[ $scenario != foreign-listener ]] || scenario=success
 
 if [[ $url == "$base/health" && $scenario == health-delayed ]] && \
@@ -468,7 +469,7 @@ if [[ $url == "$base/health" && $scenario == health-delayed ]] && \
     exit 0
 fi
 
-request=$(/usr/bin/cat "${FLUXIBRI_TEST_TASK4_REQUEST_COUNT:?}")
+request=; [[ -r "${FLUXIBRI_TEST_TASK4_REQUEST_COUNT:?}" && ! -d "${FLUXIBRI_TEST_TASK4_REQUEST_COUNT:?}" ]] && request=$(<"${FLUXIBRI_TEST_TASK4_REQUEST_COUNT:?}")
 request=$((request + 1))
 printf '%s\n' "$request" > "${FLUXIBRI_TEST_TASK4_REQUEST_COUNT:?}"
 
@@ -777,6 +778,7 @@ capture_task4_pi_local() {
         FLUXIBRI_LOCAL_V_CACHE=f16 \
         FLUXIBRI_LOCAL_BATCH_SIZE=2048 \
         FLUXIBRI_LOCAL_UBATCH_SIZE=512 \
+        FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS=600 \
         FLUXIBRI_LOCAL_MODEL_FILE=Qwen3.8-27B-UD-Q4_K_M.gguf \
         PI_CODING_AGENT_DIR="$TASK4_IGNORED_AGENT_DIR" \
         FLUXIBRI_TEST_COMMAND_LOG="$COMMAND_LOG" \
@@ -866,6 +868,7 @@ seed_task4_process_receipt() {
             FLUXIBRI_LOCAL_V_CACHE \
             FLUXIBRI_LOCAL_BATCH_SIZE \
             FLUXIBRI_LOCAL_UBATCH_SIZE \
+            FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS \
             FLUXIBRI_LOCAL_MODEL_FILE; do
             case "$key" in
                 FLUXIBRI_LOCAL_DATA_ROOT) printf '%s=%s\n' "$key" "$TASK4_DATA_ROOT" ;;
@@ -883,6 +886,7 @@ seed_task4_process_receipt() {
                 FLUXIBRI_LOCAL_V_CACHE) printf '%s=%s\n' "$key" "f16" ;;
                 FLUXIBRI_LOCAL_BATCH_SIZE) printf '%s=%s\n' "$key" "2048" ;;
                 FLUXIBRI_LOCAL_UBATCH_SIZE) printf '%s=%s\n' "$key" "512" ;;
+                FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS) printf '%s=%s\n' "$key" "600" ;;
                 FLUXIBRI_LOCAL_MODEL_FILE) printf '%s=%s\n' "$key" "$model_file" ;;
             esac
         done | /usr/bin/sha256sum | /usr/bin/awk '{print $1}'
@@ -937,6 +941,7 @@ seed_task5_router_runtime_contract() {
         'FLUXIBRI_LOCAL_LLAMA_PORT="8080"' \
         'FLUXIBRI_LOCAL_MODEL_FILE="Qwen3.8-27B-UD-Q4_K_M.gguf"' \
         'FLUXIBRI_LOCAL_PARALLEL="1"' \
+        'FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS="600"' \
         "FLUXIBRI_LOCAL_STATE_ROOT=\"$TASK4_STATE_ROOT\"" \
         'FLUXIBRI_LOCAL_THREADS="10"' \
         'FLUXIBRI_LOCAL_UBATCH_SIZE="512"' \
@@ -1034,6 +1039,7 @@ capture_task5_pi_local() {
         FLUXIBRI_LOCAL_V_CACHE=q8_0 \
         FLUXIBRI_LOCAL_BATCH_SIZE=1 \
         FLUXIBRI_LOCAL_UBATCH_SIZE=1 \
+        FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS=600 \
         FLUXIBRI_LOCAL_MODEL_FILE=hostile.gguf \
         PI_CODING_AGENT_DIR="$TASK4_IGNORED_AGENT_DIR" \
         FLUXIBRI_TEST_COMMAND_LOG="$COMMAND_LOG" \
@@ -1098,6 +1104,7 @@ capture_task4_llama() {
         FLUXIBRI_LOCAL_V_CACHE=f16 \
         FLUXIBRI_LOCAL_BATCH_SIZE=2048 \
         FLUXIBRI_LOCAL_UBATCH_SIZE=512 \
+        FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS=600 \
         FLUXIBRI_LOCAL_MODEL_FILE=Qwen3.8-27B-UD-Q4_K_M.gguf \
         FLUXIBRI_TEST_COMMAND_LOG="$COMMAND_LOG" \
         FLUXIBRI_TEST_CORRUPT_STAGING_MODE="$CORRUPT_STAGING_MODE" \

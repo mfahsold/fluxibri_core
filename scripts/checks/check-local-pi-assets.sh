@@ -352,6 +352,7 @@ expected_env_keys=(
     FLUXIBRI_LOCAL_V_CACHE
     FLUXIBRI_LOCAL_BATCH_SIZE
     FLUXIBRI_LOCAL_UBATCH_SIZE
+    FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS
     FLUXIBRI_LOCAL_MODEL_SOURCE_ID
     FLUXIBRI_LOCAL_MODEL_ID
     FLUXIBRI_LOCAL_MODEL_FILE
@@ -375,6 +376,7 @@ declare -A expected_env_values=(
     [FLUXIBRI_LOCAL_V_CACHE]='f16'
     [FLUXIBRI_LOCAL_BATCH_SIZE]='308'
     [FLUXIBRI_LOCAL_UBATCH_SIZE]='308'
+    [FLUXIBRI_LOCAL_SLEEP_IDLE_SECONDS]='600'
     [FLUXIBRI_LOCAL_MODEL_SOURCE_ID]='unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M'
     [FLUXIBRI_LOCAL_MODEL_ID]='Qwen3.8-27B-UD-Q4_K_M'
     [FLUXIBRI_LOCAL_MODEL_FILE]='Qwen3.8-27B-UD-Q4_K_M.gguf'
@@ -457,6 +459,7 @@ jq -e '.profiles.stable == {
     vCache: "f16",
     batchSize: 308,
     ubatchSize: 308,
+    sleepIdleSeconds: 600,
     modelSourceId: "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M",
     modelId: "Qwen3.8-27B-UD-Q4_K_M",
     modelFile: "Qwen3.8-27B-UD-Q4_K_M.gguf",

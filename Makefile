@@ -868,10 +868,13 @@ benchmark-llama: ## Run quality and performance benchmarks against the fleet
 
 # Native workstation Pi / llama.cpp operator surface.  These targets never
 # imply lifecycle changes beyond the explicit operator verb they delegate.
-.PHONY: local-pi-preflight local-pi-install local-pi-start local-pi-stop local-pi-status local-pi-benchmark local-pi-test local-pi-check
+.PHONY: local-pi-preflight local-pi-install local-pi-start local-pi-stop local-pi-status local-pi-benchmark local-pi-test local-pi-check local-pi-host-tuning
 
 local-pi-preflight:
 	@bash scripts/ops/local-pi.sh preflight
+
+local-pi-host-tuning:
+	@bash scripts/ops/local-pi-host-tuning.sh
 
 local-pi-install:
 	@bash scripts/ops/local-pi.sh install
