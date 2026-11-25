@@ -23,9 +23,9 @@ PV + house + battery ──► /energy JSON ──► powergate ──► llama.
 ## Try it
 
 ```bash
-cd powergate
-python3 -m unittest discover -s . -p "test_*.py"   # policy tests, no dependencies
-ENERGY_ENDPOINT=http://localhost:9100/energy python3 server.py
+make test                                        # policy tests, no dependencies
+make plant                                       # synthetic plant on :9100
+cd powergate && ENERGY_ENDPOINT=http://127.0.0.1:9100/energy python3 server.py
 curl -s localhost:8090/power | python3 -m json.tool
 ```
 

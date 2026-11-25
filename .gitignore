@@ -1,5 +1,6 @@
 # Model weights live outside Git.
-models/
+models/*
+!models/README.md
 *.gguf
 *.safetensors
 *.mlx

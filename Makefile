@@ -1,5 +1,5 @@
 # Verification for a small repository with no build system.
-.PHONY: test verify-local powergate links
+.PHONY: test verify-local powergate plant links
 .DEFAULT_GOAL := verify-local
 
 PY ?= python3
@@ -12,6 +12,9 @@ links: ## Fail on broken relative markdown links in docs and README
 
 powergate: ## Run the gate locally in bypass mode
 	cd powergate && POWERGATE_MODE=off $(PY) server.py
+
+plant: ## Serve a synthetic plant snapshot on :9100
+	$(PY) scripts/fake_plant.py --curve 120 --pv 800
 
 verify-local: test links ## Everything that must pass before a commit
 	@if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then \

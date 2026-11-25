@@ -3,8 +3,10 @@
 set -euxo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-# 1) Ollama installieren (bringt eigenes systemd-Unit mit)
-curl -fsSL https://ollama.com/install.sh | sh
+# 1) Ollama installieren (bringt eigenes systemd-Unit mit), gepinnt auf die
+#    am 2026-11-24 aktuelle Version. Ohne OLLAMA_VERSION zieht install.sh die
+#    jeweils neueste Version und der Lauf ist nicht reproduzierbar.
+curl -fsSL https://ollama.com/install.sh | OLLAMA_VERSION=0.40.18 sh
 
 # 2) Serving-Parameter setzen
 mkdir -p /etc/systemd/system/ollama.service.d

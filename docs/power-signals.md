@@ -67,6 +67,17 @@ Assistant template sensor all work. Keep it boring:
 - when a value is unknown, omit the key rather than sending `-1`;
 - put it behind the same loopback boundary as the gate if it exposes credentials.
 
+## Trying it without a plant
+
+`scripts/fake_plant.py` serves the contract from made-up numbers:
+
+```bash
+python3 scripts/fake_plant.py --pv 700 --load 120 --soc 55      # steady
+python3 scripts/fake_plant.py --curve 120 --pv 800             # half-day curve
+ENERGY_ENDPOINT=http://127.0.0.1:9100/energy python3 powergate/server.py
+curl -s localhost:8090/power | python3 -m json.tool
+```
+
 ## When the signal is missing
 
 The gate refuses with `503 stale power signal` once the last good snapshot is

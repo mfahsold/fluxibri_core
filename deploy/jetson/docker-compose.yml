@@ -4,8 +4,8 @@
 # reach the loopback-bound gate.
 services:
   webui:
-    # Pin the tag you actually tested before relying on this.
-    image: ghcr.io/open-webui/open-webui:main
+    # Pinned to the release from 2026-11-25; bump deliberately.
+    image: ghcr.io/open-webui/open-webui:v0.13.5
     network_mode: host
     environment:
       OPENAI_API_BASE_URL: http://127.0.0.1:8090/v1

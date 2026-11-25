@@ -14,6 +14,20 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## Third-party refresh
+
+### Changed
+
+- `mlx-lm` 0.31.3 → 0.32.2 in the MLX environment, reinstalled with `uv` and re-verified against both packs (9B: 1.5 tok/s on a 2-token reply, 27B text pack: 0.6 tok/s incl. 6.4 s load). `mlx`, `mlx-vlm`, `transformers`, `huggingface-hub` and `jinja2` were already current; `huggingface-hub` stays at 1.33.0 because 2.4.0 is a major bump nothing here requires.
+- Open WebUI pinned from `:main` to `v0.13.5` (released 2026-11-25) in the optional Jetson Compose file.
+- The Inkling L4 startup script pins Ollama to `0.40.18` instead of installing whatever is newest. The GCP image family stays on the verified Ubuntu 22.04 variant, with the 24.04 alternative documented in place.
+
+### Added
+
+- `scripts/fake_plant.py` plus `make plant`: serves a synthetic PV/battery snapshot (steady or half-day curve) so the gate can be exercised without hardware.
+- `models/README.md` documents the expected pack directories and sizes without tracking weights.
+- `.editorconfig` for consistent whitespace across Markdown, YAML and the Makefile.
+
 ## Reduction to the inference layer
 
 The repository now contains one service and the documents around it. Everything
@@ -1571,7 +1585,7 @@ Applied subtraction-bias correction from AGENTS.md:
 
 ### Removed
 
-- **OPEN_WEBUI_IMPLEMENTATION_STATUS.md**: Archived to [docs/7_archive/OPEN_WEBUI_IMPLEMENTATION_STATUS_2026-03-05.md](docs/7_archive/OPEN_WEBUI_IMPLEMENTATION_STATUS_2026-03-05.md) (deprecated, references old open-brain architecture)
+- **OPEN_WEBUI_IMPLEMENTATION_STATUS.md**: Archived to `docs/7_archive/OPEN_WEBUI_IMPLEMENTATION_STATUS_2026-03-05.md` (deprecated, references old open-brain architecture)
 
 ### Fixed
 
@@ -1591,24 +1605,24 @@ Applied subtraction-bias correction from AGENTS.md:
 ### Added
 
 - **✅ `cognee-mcp-user-proxy` service**
-  - New service at [services/cognee_mcp_user_proxy.py](services/cognee_mcp_user_proxy.py)
+  - New service at `services/cognee_mcp_user_proxy.py`
   - Injects `X-User-ID` toward Cognee MCP using header/JWT fallback strategy
   - Exposes `/metrics` for Prometheus (`cognee_proxy_*` metric family)
-  - Docker image definition at [deploy/docker/cognee-mcp-user-proxy/Dockerfile](deploy/docker/cognee-mcp-user-proxy/Dockerfile)
+  - Docker image definition at `deploy/docker/cognee-mcp-user-proxy/Dockerfile`
 
 - **✅ Cognee Grafana dashboard assets**
-  - Dashboard JSON at [deploy/dashboards/cognee_metrics_overview.json](deploy/dashboards/cognee_metrics_overview.json)
-  - K8s ConfigMaps for dashboard + provider at [deploy/k3s/core/monitoring/cognee-metrics-dashboard.yaml](deploy/k3s/core/monitoring/cognee-metrics-dashboard.yaml)
+  - Dashboard JSON at `deploy/dashboards/cognee_metrics_overview.json`
+  - K8s ConfigMaps for dashboard + provider at `deploy/k3s/core/monitoring/cognee-metrics-dashboard.yaml`
 
 ### Changed
 
 - **OpenWebUI MCP route now uses user-context bridge**
-  - Updated `MCP_SERVERS` in [deploy/compose/docker-compose.yml](deploy/compose/docker-compose.yml)
+  - Updated `MCP_SERVERS` in `deploy/compose/docker-compose.yml`
   - Target changed from direct `cognee-mcp` SSE to `cognee-mcp-user-proxy` SSE
 
 - **Monitoring kustomization + Grafana provisioning wiring**
-  - Updated [deploy/k3s/core/monitoring/grafana.yaml](deploy/k3s/core/monitoring/grafana.yaml) to mount dashboard provider and dashboard files
-  - Updated [deploy/k3s/core/monitoring/kustomization.yaml](deploy/k3s/core/monitoring/kustomization.yaml) to include dashboard resources and correct Prometheus manifest reference
+  - Updated `deploy/k3s/core/monitoring/grafana.yaml` to mount dashboard provider and dashboard files
+  - Updated `deploy/k3s/core/monitoring/kustomization.yaml` to include dashboard resources and correct Prometheus manifest reference
 
 ## [2026-03-06] - Multi-User Mode & Graph Visualization
 
@@ -1619,7 +1633,7 @@ Applied subtraction-bias correction from AGENTS.md:
   - Dataset-level isolation for OpenWebUI users (enterprise feature)
   - Automatic user routing to isolated storage
   - Granular permissions system (read/write access control per dataset)
-  - Documentation: Multi-user integration guide in [Cognee_Persona_Validation.md](docs/2_how-to/integrate/Cognee_Persona_Validation.md#13-multi-user-mode-configuration)
+  - Documentation: Multi-user integration guide in `docs/2_how-to/integrate/Cognee_Persona_Validation.md`
 
 - **✅ Cognee Graph Visualizer Service** (2026-03-06)
   - New microservice: `cognee-graph-visualizer` (FastAPI, port 8001)
@@ -1631,7 +1645,7 @@ Applied subtraction-bias correction from AGENTS.md:
     - `POST /visualize` - Custom filtered visualizations
     - `GET /api/graphs/{user_id}` - Graph metadata (node/edge counts)
   - Docker Compose integration with `cognee` profile
-  - Documentation: [images/cognee-graph-visualizer/README.md](images/cognee-graph-visualizer/README.md)
+  - Documentation: `images/cognee-graph-visualizer/README.md`
 
 - **✅ OpenWebUI Integration Examples** (2026-03-06)
   - Python code samples for passing user context to Cognee
@@ -1639,9 +1653,9 @@ Applied subtraction-bias correction from AGENTS.md:
   - Testing workflows for multi-user isolation verification
 
 - **✅ Comprehensive Test Suite** (2026-03-06)
-  - Shell script smoke tests: [test_cognee_smoke.sh](tests/cognee/test_cognee_smoke.sh)
-  - Python multi-user isolation tests: [test_multi_user_isolation.py](tests/cognee/test_multi_user_isolation.py)
-  - Test documentation: [tests/cognee/README.md](tests/cognee/README.md)
+  - Shell script smoke tests: `tests/cognee/test_cognee_smoke.sh`
+  - Python multi-user isolation tests: `tests/cognee/test_multi_user_isolation.py`
+  - Test documentation: `tests/cognee/README.md`
   - Coverage: Health checks, container status, multi-user config, data isolation, network connectivity
 
 - **✅ MCP User Context Integration Guide** (2026-03-06)
@@ -1649,7 +1663,7 @@ Applied subtraction-bias correction from AGENTS.md:
   - Three implementation options (HTTP headers, SSE session binding, tool parameters)
   - Testing procedures with curl examples
   - Production considerations (security, performance, monitoring)
-  - Documentation: [MCP_User_Context_Integration.md](docs/2_how-to/integrate/MCP_User_Context_Integration.md)
+  - Documentation: `docs/2_how-to/integrate/MCP_User_Context_Integration.md`
 
 ### Changed
 
@@ -1699,14 +1713,14 @@ Applied subtraction-bias correction from AGENTS.md:
 ### Added
 
 - **✅ Cognee Integration Strategy Document** (2026-03-06)
-  - Created [docs/4_explanation/Cognee_Integration_Strategy.md](docs/4_explanation/Cognee_Integration_Strategy.md)
+  - Created `docs/4_explanation/Cognee_Integration_Strategy.md`
   - Scientific foundation: References arXiv:2505.24478 (peer-reviewed GraphRAG research)
   - Battle-proven validation: 13k GitHub stars, 118+ contributors, enterprise deployments
   - Persona-aligned benefits for Admins, Devs, and Endusers
   - Complete migration roadmap (Phase 1-3: Q1-Q2 2026)
 
 - **✅ Cognee Persona Validation Guide** (2026-03-06)
-  - Created [docs/2_how-to/integrate/Cognee_Persona_Validation.md](docs/2_how-to/integrate/Cognee_Persona_Validation.md)
+  - Created `docs/2_how-to/integrate/Cognee_Persona_Validation.md`
   - Concrete workflows for all three user roles
   - Admin: Monitoring, backup/restore, performance tuning
   - Dev: Python SDK integration, custom tasks, MCP integration
@@ -1748,7 +1762,7 @@ Applied subtraction-bias correction from AGENTS.md:
 - **✅ Complete Local Docker Compose Deployment** (2026-03-05)
   - All 6 core services deployed and healthy: Open WebUI, LiteLLM, llama-box, PostgreSQL/pgvector, MCP Open Brain, Docling
   - Created a deployment summary (historical file no longer retained)
-  - Created the [archived local-Compose status record](docs/7_archive/DEPLOYMENT_STATUS_LOCAL_COMPOSE_2026-03-05.md)
+  - Created the `docs/7_archive/DEPLOYMENT_STATUS_LOCAL_COMPOSE_2026-03-05.md`
   - All services passing health checks and connectivity tests
 
 - **✅ Row-Level Security (RLS) Fully Verified** (2026-03-05)
@@ -1999,11 +2013,11 @@ Applied subtraction-bias correction from AGENTS.md:
 - **CLI Bundling**: Consolidated 30+ root-level commands into logical groups: `inference`, `hardware`, `deployment`, and `cluster`.
 - **Issue 3338 (Visibility)**: Added `fluxibri hardware quotas` and `fluxibri hardware autoscale` to provide transparency for Montage-AI distributed scaling and OOM prevention.
 - **Adaptive Resource Quotas (Issue 3337)**: Implemented `ResourceQuotas` and `PriorityClasses` to enable dynamic resource allocation based on cluster energy modes.
-- **Priority Classes**: Added [deploy/k3s/security/priority-classes.yaml](deploy/k3s/security/priority-classes.yaml) to prioritize inference and system tasks over batch processing.
-- **Canonical Architecture**: Authored [docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md](docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md) as the Single Source of Truth for resource budgeting and priority logic.
-- **Deployment Automation**: Updated [deploy/k3s/Makefile](deploy/k3s/Makefile) to include a dedicated Security Hardening step (PriorityClasses, Global Quotas).
-- **Service Quotas**: Fine-tuned [deploy/k3s/apps/montage-ai/resource-quotas.yaml](deploy/k3s/apps/montage-ai/resource-quotas.yaml) for high-resource GPU workloads (80 CPU / 160Gi Memory limits).
-- **Hardware Documentation Hub**: Consolidated Pi5, Axera NPU, and general setup guides into [docs/2_how-to/deploy/hardware/](docs/2_how-to/deploy/hardware/).
+- **Priority Classes**: Added `deploy/k3s/security/priority-classes.yaml` to prioritize inference and system tasks over batch processing.
+- **Canonical Architecture**: Authored `docs/4_explanation/architecture/RESOURCE_MANAGEMENT.md` as the Single Source of Truth for resource budgeting and priority logic.
+- **Deployment Automation**: Updated `deploy/k3s/Makefile` to include a dedicated Security Hardening step (PriorityClasses, Global Quotas).
+- **Service Quotas**: Fine-tuned `deploy/k3s/apps/montage-ai/resource-quotas.yaml` for high-resource GPU workloads (80 CPU / 160Gi Memory limits).
+- **Hardware Documentation Hub**: Consolidated Pi5, Axera NPU, and general setup guides into `docs/2_how-to/deploy/hardware/`.
 
 ### Changed
 
@@ -2011,34 +2025,34 @@ Applied subtraction-bias correction from AGENTS.md:
 - **CLI Pruning**: Removed deprecated experiments (Honey Badger, early energy budgets) from the root binary.
 - **Improved Logging**: Standardized `startProcessLogged` for internal service tracking.
 - **Priority Attribution**: Verified pod-level priority assignment across `montage-ai` and `llama-box` namespaces (e.g., `montage-ai-interactive` vs `montage-ai-batch`).
-- **Documentation Map**: Updated [docs/5_development/Documentation_Sources.md](docs/5_development/Documentation_Sources.md) to reflect the new canonical resource tracking documents.
-- **Archival**: Moved legacy concept files to [docs/7_archive/](docs/7_archive/).
+- **Documentation Map**: Updated `docs/5_development/Documentation_Sources.md` to reflect the new canonical resource tracking documents.
+- **Archival**: Moved legacy concept files to `docs/7_archive/`.
 - **Registry Abstraction**: Refactored `montage-ai` and `llama-box` manifests to use generic image names, moving registry literals to Kustomize `images` overrides.
-- **Environment Docs**: Cleaned up hardcoded literals in [docs/3_reference/Environment_Variables_Complete.md](docs/3_reference/Environment_Variables_Complete.md) to use placeholders/variables.
+- **Environment Docs**: Cleaned up hardcoded literals in `docs/3_reference/Environment_Variables_Complete.md` to use placeholders/variables.
 - **Go Workspace**: Synced workspace for Go 1.24 compatibility.
 
 ## 2026-01-25 — llama.cpp Distributed Inference Stabilization
 
 ### Added
 
-- Canonical External Access Discovery: Added [scripts/ops/get-service-url.sh](scripts/ops/get-service-url.sh) to automatically detect and report URLs (Ingress, NodePort, LoadBalancer) for any service.
+- Canonical External Access Discovery: Added `scripts/ops/get-service-url.sh` to automatically detect and report URLs (Ingress, NodePort, LoadBalancer) for any service.
 - Automatic URL Reporting: Historical `scripts/deploy.sh` integrated discovery logic to provide immediate feedback after deployment.
-- Tiered Access in Makefile: Added `make get-url SERVICE=<name>` to [deploy/k3s/Makefile](deploy/k3s/Makefile).
-- Generalization of Inference App: Renamed `qwen-image-layered` to [inference-image-layered](deploy/k3s/apps/inference-image-layered) to maintain model neutrality.
+- Tiered Access in Makefile: Added `make get-url SERVICE=<name>` to `deploy/k3s/Makefile`.
+- Generalization of Inference App: Renamed `qwen-image-layered` to `deploy/k3s/apps/inference-image-layered` to maintain model neutrality.
 - Multi-Tier Model serving architecture:
-    - [llama-box-api-eco](deploy/k3s/llama-box/server-eco.yaml): 0.5B model for energy-efficient tasks.
-    - [llama-box-api-performance](deploy/k3s/llama-box/server-performance.yaml): 2B-VL model for multimodal tasks.
-    - [llama-box-api-distributed](deploy/k3s/llama-box/server-distributed.yaml): 32B model for high-reasoning tasks.
-- Qualitative Model Fleet Evaluation [docs/3_reference/benchmarks/MODEL_EVALUATION_2026-01-25.md](docs/3_reference/benchmarks/MODEL_EVALUATION_2026-01-25.md) comparing Qwen 2.5 0.5B, 1.5B, 7B, and 32B tiers.
+    - `deploy/k3s/llama-box/server-eco.yaml`: 0.5B model for energy-efficient tasks.
+    - `deploy/k3s/llama-box/server-performance.yaml`: 2B-VL model for multimodal tasks.
+    - `deploy/k3s/llama-box/server-distributed.yaml`: 32B model for high-reasoning tasks.
+- Qualitative Model Fleet Evaluation `docs/3_reference/benchmarks/MODEL_EVALUATION_2026-01-25.md` comparing Qwen 2.5 0.5B, 1.5B, 7B, and 32B tiers.
 - Added 30s stabilization window to `server.yaml` startup script to ensure all 6+ heterogeneous workers are discovered before model load.
 - Enhanced `startupProbe` failure threshold (500) to allow up to 83 minutes for large model tensors (32B+) to distribute over LAN.
-- Cluster Drift Auditor: Added [scripts/ops/cluster-audit.sh](scripts/ops/cluster-audit.sh) to detect drift between state files, configuration, and live node labels.
+- Cluster Drift Auditor: Added `scripts/ops/cluster-audit.sh` to detect drift between state files, configuration, and live node labels.
 
 ### Changed
 
 - Build System Consolidation: Standardized all multi-arch builds on a single canonical `fluxibri` builder.
-- DX Refactoring: Consolidated developer setup and quick reference guides into [DEVELOPER_QUICKSTART.md](DEVELOPER_QUICKSTART.md) for a single entry point.
-- Infrastructure Hardening: Centralized cluster IPs in [deploy/k3s/config-global.yaml](deploy/k3s/config-global.yaml) and implemented `make reconcile-config` to enforce consistency across manifests.
+- DX Refactoring: Consolidated developer setup and quick reference guides into `DEVELOPER_QUICKSTART.md` for a single entry point.
+- Infrastructure Hardening: Centralized cluster IPs in `deploy/k3s/config-global.yaml` and implemented `make reconcile-config` to enforce consistency across manifests.
 
 ### Fixed
 
@@ -2048,7 +2062,7 @@ Applied subtraction-bias correction from AGENTS.md:
 
 ### Performance
 
-- Established [Qwen 2.5 32B Benchmark Baseline](docs/3_reference/benchmarks/BASELINE_2026-01-25.md) (0.40 tok/s generation).
+- Established `docs/3_reference/benchmarks/BASELINE_2026-01-25.md` (0.40 tok/s generation).
 - Identified GPU-acceleration bypass in `llama-box-worker` DaemonSet as a critical performance bottleneck.
 
 ## 2026-01-20 — Android emulator PoC (staging)

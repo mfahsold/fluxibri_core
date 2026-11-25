@@ -6,18 +6,20 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SKIP = {".git", ".venv", "__pycache__", "models", "node_modules"}
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
 
 def markdown_files():
-    return [ROOT / "README.md", ROOT / "AGENTS.md"] + sorted((ROOT / "docs").glob("*.md"))
+    for path in ROOT.rglob("*.md"):
+        if SKIP & set(path.relative_to(ROOT).parts):
+            continue
+        yield path
 
 
 def main():
     broken = []
     for path in markdown_files():
-        if not path.exists():
-            continue
         for target in LINK.findall(path.read_text(encoding="utf-8")):
             if "://" in target or target.startswith("mailto:"):
                 continue
