@@ -12,22 +12,48 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
-## A gate that can be checked, and a proxy fix
+## Direction, checks, and a proxy fix
+
+### Added
+
+- `docs/vision.md` states what the layer is for, what "works" means, the
+  stages (gate, workstation, Jetson, exporter, calibration) and the things it
+  will never be. `docs/decisions.md` records eight shape decisions with the
+  cost of each, so the same debates do not return.
+- `scripts/doctor.py` and `make doctor`: probe the running chain from the
+  outside — which service answers, the live decision, signal age, model list —
+  and with `--acp` a real prompt through the bridge. One line per check, plus
+  the command that fixes it.
+- `powergate/test_server.py`: seven HTTP tests that start the real gate
+  against a stub plant and a stub model — allow, token caps, refusal with
+  `Retry-After`, stale signal, bypass token, `/power`, and the upstream path.
+  The doubled `/v1` was found by writing them.
+
+### Changed
+
+- `docs/models.md` is the only model page: catalog, measured numbers, install,
+  text-pack derivation and serving in one place. `docs/workstation-mlx.md` is
+  gone, its content merged instead of copied.
+- `README.md` and `AGENTS.md` start from the direction, not the inventory: what
+  the thing is for, then the map, then how to check it.
+
+### Removed
+
+- `scripts/local-llm/inkling/` (Colab T4, GCP L4, IAP tunnel) and
+  `deploy/jetson/docker-compose.yml` (Open WebUI). Both contradicted rules this
+  repository already had; details in `docs/decisions.md`.
+- The Kubernetes-era history in this file (169 KB, ~3 500 lines). It is one
+  paragraph and a pointer to git now.
 
 ### Fixed
 
+- `powergate/server.py` runs from the repository root; it relied on being
+  started from `powergate/` to import its own sibling.
 - `powergate/server.py` joined `UPSTREAM_BASE` and the client path by plain
   concatenation. With the documented base `http://127.0.0.1:8080/v1` and an
   OpenAI client path `/v1/chat/completions` the upstream saw
   `/v1/v1/chat/completions` and answered 404 — a failure that looks like the
   model is missing. The join now drops the duplicate prefix.
-
-### Added
-
-- `powergate/test_server.py`: seven HTTP tests that start the real gate
-  against a stub plant and a stub model — allow, token caps, refusal with
-  `Retry-After`, stale signal, bypass token, `/power`, and the upstream path.
-  The doubled `/v1` was found by writing them.
 
 ## ACP provider end to end
 

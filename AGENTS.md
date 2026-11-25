@@ -1,7 +1,9 @@
 # Fluxibri Agent Guidelines
 
 Fluxibri is a small inference layer: a model server, a power gate, and the
-documents that explain them. Read this before changing anything.
+documents that explain them. Read this before changing anything. The direction
+is in [docs/vision.md](docs/vision.md); the reasoning behind the current shape
+is in [docs/decisions.md](docs/decisions.md).
 
 ## Shape
 
@@ -18,13 +20,16 @@ documents that explain them. Read this before changing anything.
 4. Models are artifacts outside Git. Never commit weights or tokens.
 5. Measure before claiming. Numbers in `docs/models.md` carry the host and the pack.
 6. No cluster, no control plane, no web UI in this repository. Do not reintroduce them.
+7. No hosted fallback (Colab, cloud GPU, API provider). If the sun is gone, the answer is no.
+8. Changing a shape — a port, a contract, a runtime — means a record in
+   `docs/decisions.md`, not a paragraph in a pull request.
 
 ## Verification
 
 ```bash
-cd powergate && python3 -m unittest discover -s . -p "test_*.py"
-make verify-local
+make verify-local     # policy tests, ACP bridge tests, documentation links
+make doctor           # is the chain actually up, and what is broken if not
 ```
 
-`make verify-local` runs the tests, checks documentation links, and renders
-the optional Compose file when `docker compose` is available.
+`make doctor` is for runtime problems; `make verify-local` is the gate before a
+commit. Both must pass before you push.

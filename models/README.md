@@ -10,6 +10,6 @@ expects these directory names:
 
 The vision pack of the 27B model additionally carries 333 `vision_tower.*`
 tensors; the text pack is derived from it, see
-[../docs/workstation-mlx.md](../docs/workstation-mlx.md).
+[../docs/models.md](../docs/models.md#derive-the-text-pack-from-the-full-27b-pack).
 
 `BONSAI_MODELS=/path/to/models` overrides the lookup for both packs.

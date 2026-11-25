@@ -28,7 +28,9 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from budget import Decision, Policy, Signals, decide
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from budget import Decision, Policy, Signals, decide  # noqa: E402 - path set above
 
 ENDPOINT = os.environ.get("ENERGY_ENDPOINT", "")
 TIMEOUT = float(os.environ.get("ENERGY_TIMEOUT", "3"))
