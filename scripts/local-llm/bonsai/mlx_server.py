@@ -43,7 +43,7 @@ class Engine27:
     def __init__(self, think=False):
         pack = MODELS / self.pack
         if not pack.is_dir():
-            sys.exit(f"model pack missing: {pack}\nSee docs/workstation-mlx.md")
+            sys.exit(f"model pack missing: {pack}\nSee docs/models.md")
         sys.path.insert(0, str(pack / "runtime"))
         from artifact import load_model
         from mlx_lm.generate import stream_generate
@@ -101,7 +101,7 @@ class Engine9(Engine27):
 
         pack = MODELS / self.pack
         if not pack.is_dir():
-            sys.exit(f"model pack missing: {pack}\nSee docs/workstation-mlx.md")
+            sys.exit(f"model pack missing: {pack}\nSee docs/models.md")
         self.model, self.processor = load(pack)
         self.stream_generate = stream_generate
         from mlx_vlm.prompt_utils import apply_chat_template

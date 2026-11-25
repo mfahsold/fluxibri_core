@@ -23,6 +23,3 @@ serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 	cd scripts/local-llm/bonsai && .venv/bin/python mlx_server.py
 
 verify-local: test test-acp links ## Everything that must pass before a commit
-	@if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then \
-		docker compose -f deploy/jetson/docker-compose.yml config --quiet; \
-	else echo "↺ compose render skipped (docker compose not installed)"; fi

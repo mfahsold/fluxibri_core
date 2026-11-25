@@ -51,7 +51,5 @@ curl -s localhost:8090/v1/chat/completions \
 At night with a low battery the last call must answer `503` with a
 `Retry-After` header. If it does not, the budget is not wired up.
 
-## 6. Optional UI
-
-`docker-compose.yml` starts Open WebUI against the gate. Pin the image tag
-after the first successful start.
+There is no UI in this repository on purpose. Any OpenAI-compatible client
+works against the gate; point it at `http://127.0.0.1:8090/v1`.
