@@ -14,11 +14,30 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## Reduction to the inference layer
+
+The repository now contains one service and the documents around it. Everything
+that served the fleet, the platform, or the business is in the git history only.
+
+### Removed
+
+- Deleted the cluster surface: `deploy/k3s/` (396 files), `infra/`, the registry and Tekton pipelines, the Grafana/alerting stack, and `docs/` as a published MkDocs site.
+- Deleted the platform surface: `services/`, `images/`, `config/`, `examples/`, `integrations/` (MCP servers, Claude plugin, hardware adapters, application packages), `products/`, `customer-projects/`, and the CI/check harness under `scripts/`.
+- Deleted the native Pi agent harness (operator script, fixture tests, static contract checks, Gondolin profile) including `integrations/pi/runtime.lock.json`. It was maintained for a T14s that is no longer part of the plan.
+- Deleted `_archive/go-control-plane/`; commit `88002f59c` holds the sources and the "what replaced what" table.
+
+### Added
+
+- `powergate/`: a standard-library HTTP gate that turns a balcony-plant snapshot (PV watts, house load, battery) into an allow/deny decision for OpenAI-compatible requests, with a table-tested policy module and a documented JSON contract.
+- `deploy/jetson/`: systemd units, an env template, and an optional Open WebUI Compose file.
+- `docs/`: architecture, power signals, models, operations, and the Apple Silicon MLX page moved from the old how-to tree.
+- `make verify-local` now runs the policy tests, the link check, and the Compose render when Docker is present.
+
 ## Control-plane retirement
 
 ### Removed
 
-- Archived the Go control plane (`cmd/`, `pkg/`, `internal/`, `proto/`, `hack/`, `testhelpers/`, `products/energy-scheduler/`, `go.mod`, `go.sum`) under `_archive/go-control-plane/`. It had not been built since March 2026 and duplicated LiteLLM, K3s, and Open WebUI; `_archive/README.md` records what replaced which component.
+- Archived the Go control plane (`cmd/`, `pkg/`, `internal/`, `proto/`, `hack/`, `testhelpers/`, `products/energy-scheduler/`, `go.mod`, `go.sum`) into an archive directory (since deleted; commit `88002f59c` holds it). It had not been built since March 2026 and duplicated LiteLLM, K3s, and Open WebUI.
 - Removed the Go, TUI, and native Pi build lanes from the `Makefile`, together with the T14s-specific throttling and contract targets. `make verify-local` now renders Compose, runs hygiene, and runs the docs and K8s checks when `mkdocs` and `kustomize` are installed.
 - Deleted root session artifacts with no inbound references: `implementation_plan.md`, `SUSTAINABLE_ARCHITECTURE_SUMMARY.md`, `HARDCODED_VALUES_AUDIT_REPORT.json`, `exclude-esprimo.yaml`, `open-webui-config-backup.yaml`, `open-webui-deploy.yaml`, `setup_webui.py`, and the unreferenced `frames/` stills.
 

@@ -9,4 +9,4 @@ Tooling for running models on a workstation instead of the cluster.
 
 Model weights live in the repository-root `models/` directory and stay out of
 Git. The operator guide is
-[Bonsai 2.5 27B on Apple Silicon](../../docs/2_how-to/hardware/APPLE_SILICON_BONSAI_MLX.md).
+[Bonsai 2.5 27B on Apple Silicon](../../docs/workstation-mlx.md).

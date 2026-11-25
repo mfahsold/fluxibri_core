@@ -1,1 +1,0 @@
-ops/cluster-doctor.sh

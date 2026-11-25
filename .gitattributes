@@ -1,9 +1,0 @@
-# Normalize line endings and improve diffs
-* text=auto eol=lf
-
-# Improve Go and shell diffs
-*.go diff=golang
-*.sh linguist-language=Shell
-
-# Treat vendored/generated docs as generated (optional for GitHub linguist)
-docs/technical/reference/generated/** linguist-generated

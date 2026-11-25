@@ -1,0 +1,19 @@
+# Optional convenience UI. The inference path (llama-server, powergate) runs
+# as systemd units on the host, not in containers: the Jetson needs its own
+# CUDA-enabled llama.cpp build, and network_mode: host keeps the UI able to
+# reach the loopback-bound gate.
+services:
+  webui:
+    # Pin the tag you actually tested before relying on this.
+    image: ghcr.io/open-webui/open-webui:main
+    network_mode: host
+    environment:
+      OPENAI_API_BASE_URL: http://127.0.0.1:8090/v1
+      OPENAI_API_KEY: local
+      WEBUI_AUTH: "true"
+    volumes:
+      - open-webui:/app/backend/data
+    restart: unless-stopped
+
+volumes:
+  open-webui:

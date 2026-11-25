@@ -1,6 +1,0 @@
-[Unit]
-Description=Fluxibri Chaos Monkey
-
-[Service]
-Type=oneshot
-ExecStart=/opt/fluxibri/scripts/chaos_monkey.sh

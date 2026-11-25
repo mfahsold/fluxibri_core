@@ -183,7 +183,7 @@ def main():
     engine_cls = Bonsai27 if args.model == "27b" else Bonsai9
     pack = MODELS / ("bonsai-25-text" if args.model == "27b" else "bonsai-9b-mlx")
     if not pack.is_dir():
-        sys.exit(f"model pack missing: {pack}\nSee docs/2_how-to/hardware/APPLE_SILICON_BONSAI_MLX.md")
+        sys.exit(f"model pack missing: {pack}\nSee docs/workstation-mlx.md")
     start = time.perf_counter()
     engine = engine_cls(args.think, sampling(pack, args.temp))
     load_time = time.perf_counter() - start

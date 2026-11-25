@@ -1,85 +1,42 @@
----
-title: "Fluxibri Core"
-updated: 2026-09-01
----
+# Fluxibri
 
-# Fluxibri Core
-
-Fluxibri is a sovereign inference and application stack for one workstation or a heterogeneous K3s fleet. It separates the trusted developer-agent loop from end-user applications while sharing strict local-first, reproducible, and rollback-aware operating principles.
-
-## Choose an entry path
-
-| Outcome | Runtime profile | Entry point | Current status |
-|---|---|---|---|
-| Private coding agent on one workstation | `native-workstation` | [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md) | contracts, pins, operator foundation, consolidation, and source launchers implemented; runtime pending |
-| Local UI and application integration | `compose-apps` | [Compose README](deploy/compose/README.md) | lean core; optional profiles explicit |
-| Shared inference, applications, and operations | `cluster-k3s` | [Cluster state](deploy/k3s/CLUSTER_STATE.md) | active; live state is dynamic |
-
-### Native local
-
-```bash
-# Small trusted local standard path (SOTA, ~60-90s, offline, fail-fast)
-timeout 300 make verify-local
-# Read-only native-contract primitives
-bash scripts/checks/check-local-pi-assets.sh docs
-bash scripts/ops/local-pi.sh preflight
-make local-pi-check  # ~60s, 70+ CASE, offline fakes
-```
-
-The target path is `pi-local`/`pi-safe` to a loopback llama.cpp router and a pinned Qwen3.8 model. Router/launcher source artifacts are implemented, but systemd installation, dependency/build/model materialization, runtime acceptance, extensions, and safe activation are still pending. Do not treat the design or operator command surface as a completed installation.
-
-### Local applications
-
-```bash
-cd deploy/compose
-docker compose config --quiet
-docker compose up -d litellm llama-box
-docker compose --profile ui up -d open-webui
-```
-
-The `ui` profile adds Open WebUI and built-in document RAG through the health-gated default embedding server. The `cognee` profile retains backend components, but it does not register web search or persistent-memory tools in Open WebUI. Those end-user capabilities are accepted only on the configured Cluster path. Compose does not manage native Pi state.
-
-### Cluster
-
-```bash
-kubectl config current-context
-make -C deploy/k3s validate
-make -C deploy/k3s diff
-make -C deploy/k3s reconcile-config
-make -C deploy/k3s health
-```
-
-Read [CLUSTER_STATE.md](deploy/k3s/CLUSTER_STATE.md) before any deployment. `reconcile-config` is the mutating baseline apply step and follows context, validation, and diff review. Node count, IPs, endpoints, models, and workload health are intentionally not duplicated here.
-
-## Architecture in one view
+An inference layer that runs on the power a balcony solar plant actually
+produces. One model server, one gate in front of it, and a budget that says
+"not now" when the sun is down and the battery is empty.
 
 ```text
-Developer -> pi-local / pi-safe -> 127.0.0.1 llama.cpp -> workstation model
-
-End user -> Open WebUI -> Compose adapter or Cluster LiteLLM -> app/RAG fleet
+PV + house + battery ──► /energy JSON ──► powergate ──► llama.cpp ──► client
+                                             │
+                                             └── 503 + Retry-After
 ```
 
-`claude-local` is the Cluster LiteLLM integration. `pi-local` is the native workstation integration. They are deliberately different contracts.
+## What is here
 
-## Principles
+| Path | Purpose |
+|---|---|
+| `powergate/` | Stdlib HTTP gate: reads the plant signal, decides what may run, proxies OpenAI-compatible requests |
+| `docs/` | Architecture, signal contract, models, operations |
+| `deploy/jetson/` | systemd units and an optional Compose file for the Jetson |
+| `scripts/local-llm/` | MLX runners for the workstation (Bonsai 2.5 27B, Bonsai 2 9B) |
+| `models/` | Weights, gitignored |
 
-- Local data and inference by default; egress only through explicit, documented actions.
-- One source of truth for changing facts and no copied cluster topology.
-- Pinned artifacts, idempotent operators, fail-closed trust boundaries, and evidence-based status.
-- Measure correctness and resource safety before optimizing tokens per second.
-- Prefer subtraction and consolidation over parallel legacy paths.
+## Try it
 
-## Developer workflow
+```bash
+cd powergate
+python3 -m unittest discover -s . -p "test_*.py"   # policy tests, no dependencies
+ENERGY_ENDPOINT=http://localhost:9100/energy python3 server.py
+curl -s localhost:8090/power | python3 -m json.tool
+```
 
-The local standard path is `make verify-local`: it renders the Compose stack, runs the hygiene checks, and adds the docs and K8s checks when `mkdocs` and `kustomize` are installed. The Go platform behind the old test lanes was archived on 2026-11-25; see `_archive/README.md` for what replaced it.
+Without `ENERGY_ENDPOINT` the gate fails closed on purpose. Set
+`POWERGATE_MODE=off` to bypass it while developing.
 
-For the T14s runtime contract (stable 16K, batch 512/ubatch 512, zram 4G, swappiness 10 via `99-z-fluxibri.conf`, F16 K/V cache, device `none`) see [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md). For the 21N1 vendor BIOS 2.28 (N42ET98W) USB capsule (LVFS has no `21N1` cab, `fwupdmgr` `MSCF` mismatch) see [ThinkPad T14s Gen 6 21N1 BIOS Update](docs/2_how-to/setup/ThinkPad_T14s_Gen6_BIOS_Update_21N1.md).
+## Status
 
-## Documentation
+The gate and its policy are implemented and tested. The Jetson deployment is
+documented but not verified against a live plant yet; measured model numbers
+in this repository come from an M2 Pro, not from the Jetson.
 
-- [Architecture](ARCHITECTURE.md)
-- [Developer Quickstart](DEVELOPER_QUICKSTART.md)
-- [Supported Runtimes](docs/3_reference/Supported_Runtimes.md)
-- [LLM Inference Map](docs/3_reference/LLM_Inference_Stack_Guide.md)
-- [Agent Guidelines](AGENTS.md)
-- [Curated agent map](llms.txt)
+Previous incarnations (K3s fleet, Go control plane, Pi agent harness) are in
+the git history, not on disk. `CHANGELOG.md` records what happened to them.

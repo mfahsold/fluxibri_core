@@ -1,0 +1,60 @@
+# Architecture
+
+Two processes and one signal. That is the whole system.
+
+```text
+             ┌────────────────────────────┐
+  plant ────►│ exporter: JSON snapshot    │  pv_w, load_w, battery_soc,
+  (PV,       │ (Shelly, HA, Modbus, ...)  │  battery_charge_w, price
+   battery)  └─────────────┬──────────────┘
+                          │ HTTP GET, cached for ENERGY_TTL
+                          ▼
+             ┌────────────────────────────┐
+  client ───►│ powergate :8090            │  /v1/chat/completions
+             │ decide() → allow or 503    │  /v1/models (pass through)
+             └─────────────┬──────────────┘  /power, /healthz
+                           │ allowed only
+                           ▼
+             ┌────────────────────────────┐
+             │ llama.cpp server :8080     │  one model, OpenAI API
+             └────────────────────────────┘
+```
+
+## Why this shape
+
+- **One gate, not a scheduler.** There is nothing to schedule: one GPU, one
+  model, one household. The gate answers a single question per request — may
+  this run now, and with how many tokens.
+- **The signal is data, not code.** Anything that can emit the JSON contract
+  in [power-signals.md](power-signals.md) works: an inverter app, Home
+  Assistant, a Shelly plug, a cron job with a forecast.
+- **No cluster.** A balcony plant yields 0–800 W. The Jetson idles at ~7 W.
+  K3s, a registry, and an orchestration layer would cost more than they save.
+- **Fail closed.** Missing, stale, or unparsable signals refuse work. A silent
+  "yes" is the only failure mode that costs money.
+
+## Components
+
+| Component | Responsibility | Code |
+|---|---|---|
+| Power gate | read signal, decide, proxy or refuse | `powergate/server.py` |
+| Policy | thresholds → tier, model, token cap | `powergate/budget.py` |
+| Model server | load and serve one model | llama.cpp (external) |
+| Exporter | turn the plant into JSON | yours, see the contract |
+
+## Request path
+
+1. Client posts an OpenAI-style body to `/v1/chat/completions`.
+2. The gate reads its cached snapshot; if it is older than `ENERGY_TTL`, it
+   refetches. If the fetch fails and the snapshot is older than
+   `ENERGY_STALE_MAX`, the request is refused as `stale power signal`.
+3. `decide()` returns a tier, the model name for that tier, and a token cap.
+4. Refused: `503` with `Retry-After` and the decision in the body.
+   Allowed: the body is rewritten (`model`, capped `max_tokens`) and proxied.
+5. The response carries `X-Power-Tier`, `X-Power-Model`, `X-Power-Surplus-W`.
+
+## What this deliberately is not
+
+- No multi-node scheduling, no queue, no fairness policy.
+- No model download automation; `docs/models.md` says what to fetch.
+- No authentication of its own. Bind it to loopback behind a reverse proxy.

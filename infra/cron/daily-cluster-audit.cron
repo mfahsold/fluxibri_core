@@ -1,2 +1,0 @@
-# Daily cluster audit
-0 2 * * * /home/<user>/fluxibri_core/scripts/audit-cluster-consistency.sh >> /var/log/fluxibri-audit.log 2>&1

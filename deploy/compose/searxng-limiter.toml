@@ -1,9 +1,0 @@
-# Local development limiter configuration for SearXNG
-# Purpose: eliminate missing limiter config warnings while keeping permissive dev behavior.
-
-[botdetection.ip_limit]
-link_token = false
-
-[botdetection.ip_lists]
-pass_ip = ["127.0.0.1", "::1"]
-block_ip = []

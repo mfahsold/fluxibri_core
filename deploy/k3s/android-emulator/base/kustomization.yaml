@@ -1,3 +1,0 @@
-# kustomize base for android-emulator
-resources:
-  - statefulset.yaml
