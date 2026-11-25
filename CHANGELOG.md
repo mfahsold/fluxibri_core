@@ -14,6 +14,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## Control-plane retirement
+
+### Removed
+
+- Archived the Go control plane (`cmd/`, `pkg/`, `internal/`, `proto/`, `hack/`, `testhelpers/`, `products/energy-scheduler/`, `go.mod`, `go.sum`) under `_archive/go-control-plane/`. It had not been built since March 2026 and duplicated LiteLLM, K3s, and Open WebUI; `_archive/README.md` records what replaced which component.
+- Removed the Go, TUI, and native Pi build lanes from the `Makefile`, together with the T14s-specific throttling and contract targets. `make verify-local` now renders Compose, runs hygiene, and runs the docs and K8s checks when `mkdocs` and `kustomize` are installed.
+- Deleted root session artifacts with no inbound references: `implementation_plan.md`, `SUSTAINABLE_ARCHITECTURE_SUMMARY.md`, `HARDCODED_VALUES_AUDIT_REPORT.json`, `exclude-esprimo.yaml`, `open-webui-config-backup.yaml`, `open-webui-deploy.yaml`, `setup_webui.py`, and the unreferenced `frames/` stills.
+
 ## Local LLM on Apple Silicon
 
 ### Added

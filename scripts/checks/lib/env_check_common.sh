@@ -10,8 +10,3 @@ check_ffmpeg_dummy() {
     return 1
   fi
 }
-
-run_short_go_tests() {
-  echo "## Go test suite"
-  go test ./pkg/simpleworker ./cmd/worker_big ./pkg/orchestrator ./pkg/memvid
-}

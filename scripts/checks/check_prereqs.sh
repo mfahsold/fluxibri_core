@@ -28,12 +28,10 @@ echo "▶ Checking Fluxibri prerequisites..."
 # Core requirements for quickstart/local rollout
 require_cmd bash
 require_cmd make
-require_cmd go
 require_cmd docker
 
 if ! docker info >/dev/null 2>&1; then
-    echo "❌ Docker daemon not reachable" >&2
-    exit 1
+    echo "⚠️  Docker daemon not reachable (compose render checks will skip)" >&2
 fi
 
 # Optional strict checks for CI/advanced hosts
@@ -44,7 +42,6 @@ if [[ "$STRICT" -eq 1 ]]; then
     require_cmd ffmpeg
 fi
 
-echo "✓ go: $(go version)"
 echo "✓ docker: $(docker --version)"
 echo "✓ make: $(make --version | head -n1)"
 echo "✓ Prerequisite check passed"

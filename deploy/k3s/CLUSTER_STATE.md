@@ -5,6 +5,12 @@
 
 Last updated: **2026-03-19**
 
+> **Observation 2026-11-25 (workstation, macOS):** none of the four node
+> addresses in the topology below answered a ping, and no kubeconfig exists on
+> that machine. The plan is that only the Jetson stays powered. Treat the
+> topology, the health gates, and the "resolved" notes below as the last
+> recorded state, not as live facts.
+
 ## Current Operator Status
 
 - Canonical baseline path: `make -C deploy/k3s reconcile-config`

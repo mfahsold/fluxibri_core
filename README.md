@@ -71,7 +71,7 @@ End user -> Open WebUI -> Compose adapter or Cluster LiteLLM -> app/RAG fleet
 
 ## Developer workflow
 
-The small trusted local standard path is `make verify-local` (no network, no `docker up`, fail-fast). On the T14s Gen 6 it is ~60-90s: `test-unit` (CGO_ENABLED=0) ~20s, `test-contract-native` (offline, 20-30s, batch 512, warm_runtime rate, offline slash/space) ~20-30s, `check-compose`/`check-k8s-offline`/`check-docs`/`check-hygiene` ~10s. Use `timeout 300 make verify-local` or `make verify-local --output-sync` for progress — `make verify-local 2>&1 | tail -20` will appear to hang until EOF. For fast feedback use `make test-unit` (deterministic Go) or `make test-dev-changed` (stamp-based changed packages); `make local-pi-check` (~60s, 70+ CASE) is the read-only native-contract aggregate.
+The local standard path is `make verify-local`: it renders the Compose stack, runs the hygiene checks, and adds the docs and K8s checks when `mkdocs` and `kustomize` are installed. The Go platform behind the old test lanes was archived on 2026-11-25; see `_archive/README.md` for what replaced it.
 
 For the T14s runtime contract (stable 16K, batch 512/ubatch 512, zram 4G, swappiness 10 via `99-z-fluxibri.conf`, F16 K/V cache, device `none`) see [Local Workstation Inference](docs/3_reference/Local_Workstation_Inference.md). For the 21N1 vendor BIOS 2.28 (N42ET98W) USB capsule (LVFS has no `21N1` cab, `fwupdmgr` `MSCF` mismatch) see [ThinkPad T14s Gen 6 21N1 BIOS Update](docs/2_how-to/setup/ThinkPad_T14s_Gen6_BIOS_Update_21N1.md).
 

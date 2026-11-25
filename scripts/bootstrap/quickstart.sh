@@ -17,14 +17,9 @@ echo "----------------------------------------"
 echo -e "${BLUE}▶ Checking prerequisites...${NC}"
 make check-prereqs || { echo "❌ Prerequisites check failed. Please install dependencies."; exit 1; }
 
-# 2. Build fluxibri binary
-echo -e "${BLUE}▶ Building fluxibri CLI...${NC}"
-go build -o fluxibri ./cmd/fluxibri
-echo -e "${GREEN}✓ fluxibri CLI built successfully.${NC}"
-
-# 3. Run doctor
-echo -e "${BLUE}▶ Running cluster diagnostics (doctor)...${NC}"
-./fluxibri doctor || echo "⚠️ Cluster issues found, but continuing bootstrap..."
+# 2. The Go CLI is retired; the local and cluster paths are documented in
+#    deploy/compose/README.md and deploy/k3s/CLUSTER_STATE.md.
+echo -e "${BLUE}▶ Go CLI retired — skipping binary build${NC}"
 
 # 4. Setup multi-arch builder
 echo -e "${BLUE}▶ Setting up multi-arch build environment...${NC}"

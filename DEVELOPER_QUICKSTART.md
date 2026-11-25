@@ -147,17 +147,17 @@ Install or inspect `claude-local` with `scripts/ops/harmonize-claude.sh`; it is 
 
 ## Repository development loop
 
-The small trusted local standard path is `make verify-local` (~60-90s, offline, fail-fast: `test-unit` ~20s, `test-contract-native` ~20-30s with batch 512, `check-compose`/`check-k8s-offline`/`check-docs`/`check-hygiene` ~10s). Use `timeout 300 make verify-local` or `make verify-local --output-sync` for progress — `make verify-local 2>&1 | tail -20` will appear to hang until EOF because `go test` + `test-local-pi.sh` take 40-60s. For fast feedback use `make test-unit` (deterministic, `CGO_ENABLED=0`) or `make test-dev-changed` (stamp-based changed packages); `make verify-local-quick` (`test-contract-native` + `check-hygiene`) is the pre-push quick lane (~30-40s).
-
-Legacy aliases `make test-quick`/`make test`/`make precommit` remain for compatibility but are not the SOTA gate:
+The local standard path is `make verify-local`: it renders the Compose stack, runs the hygiene checks, and adds the docs and K8s checks when `mkdocs` and `kustomize` are installed. It needs `docker` and `git`, nothing else.
 
 ```bash
-make test-unit
-make test-dev-changed
-timeout 300 make verify-local
-make verify-local-quick  # pre-push: test-contract-native + check-hygiene
-make precommit
+make verify-local        # compose render + hygiene; docs/k8s when tools exist
+make check-compose       # render only, fail closed if docker is missing
+make check-hygiene       # whitespace, prerequisites, optional GDPR audit
+make check-docs          # mkdocs --strict, requires mkdocs
+make -C deploy/k3s validate   # requires kustomize and kubeconform
 ```
+
+There is no Go test lane and no native-Pi contract lane; both were retired on 2026-11-25 (see `_archive/README.md`).
 
 Use component-specific tests while iterating, then the relevant full gates. For local runtime assets and shell behavior:
 

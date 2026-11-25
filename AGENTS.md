@@ -26,6 +26,11 @@ End user -> Open WebUI -> Compose adapter or Cluster LiteLLM -> app/RAG fleet
 
 `pi-local` is native workstation inference. `claude-local` is Cluster LiteLLM. They never alias one another.
 
+## Retired surfaces
+
+- The Go control plane (`cmd/`, `pkg/`, `internal/`, `proto/`, `hack/`, `testhelpers/`, `products/energy-scheduler/`, `go.mod`) is archived under `_archive/go-control-plane/`. It is not built, tested, or supported. Do not resurrect it without an explicit decision; the Local and Cluster paths use Compose, K3s, and off-the-shelf inference services.
+- There is no Go test lane any more. `make verify-local` renders Compose, runs hygiene, and runs the docs and K8s checks when their tools are installed. Do not reintroduce `go test`, `go vet`, or `go build` targets as a side effect of another change.
+
 ## Sources of truth
 
 | Subject | Canonical source |
@@ -99,18 +104,13 @@ make -C deploy/k3s health
 Use the smallest relevant loop while editing, then the full relevant gates:
 
 ```bash
-make test-quick
-make test
-make precommit
-
-make local-pi-check
-bash scripts/checks/check-local-pi-assets.sh docs
-bash tests/ops/test-local-pi-assets.sh
-bash tests/ops/test-local-pi.sh
-bash scripts/ops/audit_gdpr.sh
+make verify-local        # compose render + hygiene, docs/k8s when the tools exist
+make check-compose
+make check-hygiene
+bash scripts/ops/audit_gdpr.sh   # cluster reachable only
 ```
 
-`make local-pi-preflight` and `make local-pi-check` are read-only. The latter is the native source-contract aggregate; its fixture tests do not install or start a real user service.
+There is no Go or native-Pi test lane; see [Retired surfaces](#retired-surfaces).
 
 For cluster-only changes also run `make -C deploy/k3s validate` and `make -C deploy/k3s diff`. For Compose changes run `docker compose ... config --quiet`. For documentation run strict MkDocs and link/path checks.
 
