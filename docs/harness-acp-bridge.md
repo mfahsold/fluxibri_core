@@ -57,6 +57,29 @@ Make it executable first (`chmod +x acp_bridge.py`). The driver's settings are
 command with stdio pipes and speaks ACP to it, so the script must stay silent on
 stdout — all logging goes to stderr, as above.
 
+### If the provider lists no model
+
+ACP has no way to advertise models, so the picker is fed from the instance's
+`customModels` list. The dialog hides that field; adding it by hand fills the
+picker:
+
+```json
+"fluxibri-bonsai": {
+  "driver": "acpRegistry",
+  "displayName": "Fluxibri (Bonsai, solar-gated)",
+  "enabled": true,
+  "config": {
+    "source": "local",
+    "commandPath": "/absolute/path/to/scripts/local-llm/bonsai/acp_bridge.py",
+    "customModels": ["bonsai-27b"]
+  }
+}
+```
+
+Put that object into `providerInstances` in the app's `settings.json` (under
+`~/.deepai-code/userdata/`) and restart DeepAI Code. Keep whatever keys the
+dialog already wrote and only add the missing ones.
+
 ## Configuration
 
 The provider dialog passes no arguments, so configure through the environment
