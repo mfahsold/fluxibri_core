@@ -28,6 +28,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The ACP bridge caps each model reply at 512 tokens (`BONSAI_MAX_TOKENS`),
+  retries a refused connection three times, and names the command that starts
+  the local server when it stays down. A doc page cannot open a socket; the
+  message can.
 - `docs/harness-acp-bridge.md` and `docs/workstation-mlx.md` document the
   server, the LaunchAgent and the shared-port split between workstation and
   Jetson. Verified end to end: bridge self-test against the real 27B pack

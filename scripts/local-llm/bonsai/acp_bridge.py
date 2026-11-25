@@ -17,12 +17,22 @@ import json
 import os
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 
 PROTOCOL_VERSION = 1
 MAX_TOOL_RESULT_CHARS = 20000
 DEFAULT_MAX_STEPS = 12
+DEFAULT_MAX_TOKENS = 512
+DEFAULT_CONNECT_ATTEMPTS = 3
+CONNECT_RETRY_SECONDS = 2.0
+
+UNREACHABLE_HINT = (
+    "Start the model server with "
+    "'launchctl kickstart -k gui/$(id -u)/com.fluxibri.bonsai-serve' "
+    "or, in the foreground, 'make serve' in fluxibri_core."
+)
 
 SYSTEM_PROMPT = (
     "You are a careful coding assistant working directly in the user's "
@@ -247,13 +257,31 @@ def retry_hint(detail):
     return str(seconds) if seconds else None
 
 
+def _connection_refused(reason):
+    """True only when the socket was refused, not when a reply timed out."""
+    if isinstance(reason, ConnectionRefusedError):
+        return True
+    return getattr(reason, "errno", None) in (61, 111)
+
+
 class ModelClient:
-    def __init__(self, base_url, model, api_key="local", timeout=900, max_tokens=None):
+    def __init__(
+        self,
+        base_url,
+        model,
+        api_key="local",
+        timeout=900,
+        max_tokens=None,
+        connect_attempts=DEFAULT_CONNECT_ATTEMPTS,
+        connect_delay=CONNECT_RETRY_SECONDS,
+    ):
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
         self.timeout = timeout
         self.max_tokens = max_tokens
+        self.connect_attempts = max(1, int(connect_attempts))
+        self.connect_delay = max(0.0, float(connect_delay))
 
     def complete(self, messages, tools=None):
         body = {
@@ -276,23 +304,40 @@ class ModelClient:
             },
             method="POST",
         )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as error:
-            detail = ""
+        last_reason = None
+        payload = None
+        for attempt in range(self.connect_attempts):
             try:
-                detail = error.read().decode("utf-8", "replace")[:400]
-            except Exception:  # noqa: BLE001 - body is best effort
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as error:
                 detail = ""
-            retry_after = error.headers.get("retry-after") if error.headers else None
-            if error.code == 503:
-                if not retry_after:
-                    retry_after = retry_hint(detail)
-                raise ModelUnavailable(describe_refusal(detail), retry_after)
-            raise ModelError("model endpoint returned HTTP " + str(error.code) + ": " + detail)
-        except urllib.error.URLError as error:
-            raise ModelError("model endpoint unreachable: " + str(error.reason))
+                try:
+                    detail = error.read().decode("utf-8", "replace")[:400]
+                except Exception:  # noqa: BLE001 - body is best effort
+                    detail = ""
+                retry_after = error.headers.get("retry-after") if error.headers else None
+                if error.code == 503:
+                    if not retry_after:
+                        retry_after = retry_hint(detail)
+                    raise ModelUnavailable(describe_refusal(detail), retry_after)
+                raise ModelError("model endpoint returned HTTP " + str(error.code) + ": " + detail)
+            except urllib.error.URLError as error:
+                if not _connection_refused(error.reason):
+                    raise ModelError("model endpoint unreachable: " + str(error.reason))
+                last_reason = error.reason
+                if attempt + 1 < self.connect_attempts:
+                    time.sleep(self.connect_delay)
+        else:
+            raise ModelError(
+                "model endpoint "
+                + self.base_url
+                + " is not reachable ("
+                + str(last_reason)
+                + "). "
+                + UNREACHABLE_HINT
+            )
         choices = payload.get("choices") or []
         if not choices:
             raise ModelError("model endpoint returned no choices")
@@ -702,6 +747,20 @@ def parse_args(argv):
         help="Seconds to wait for one model response.",
     )
     parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=int(os.environ.get("BONSAI_MAX_TOKENS") or DEFAULT_MAX_TOKENS),
+        help="Token budget for one model reply.",
+    )
+    parser.add_argument(
+        "--connect-attempts",
+        type=int,
+        default=int(
+            os.environ.get("BONSAI_CONNECT_ATTEMPTS") or DEFAULT_CONNECT_ATTEMPTS
+        ),
+        help="How often to retry while the endpoint refuses connections.",
+    )
+    parser.add_argument(
         "--self-test",
         action="store_true",
         help="Ask the endpoint for a one-word answer and exit.",
@@ -713,7 +772,12 @@ def parse_args(argv):
 def main(argv=None):
     arguments = parse_args(sys.argv[1:] if argv is None else argv)
     client = ModelClient(
-        arguments.base_url, arguments.model, arguments.api_key, arguments.timeout
+        arguments.base_url,
+        arguments.model,
+        arguments.api_key,
+        arguments.timeout,
+        max_tokens=arguments.max_tokens,
+        connect_attempts=arguments.connect_attempts,
     )
     if arguments.self_test:
         try:

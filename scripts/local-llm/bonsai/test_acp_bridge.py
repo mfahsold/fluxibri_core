@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import socket
 import subprocess
 import sys
 import threading
@@ -307,6 +308,20 @@ class BridgeTest(unittest.TestCase):
         self.assertIn("no production, battery below floor", text)
         self.assertIn("-220.0", text)
         self.assertIn("42", text)
+
+    def test_dead_endpoint_says_how_to_start_it(self):
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        result = subprocess.run(
+            [sys.executable, BRIDGE, "--self-test",
+             "--connect-attempts", "1",
+             "--base-url", "http://127.0.0.1:%d/v1" % port],
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is not reachable", result.stderr)
+        self.assertIn("launchctl kickstart", result.stderr)
 
 
 if __name__ == "__main__":

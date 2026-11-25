@@ -99,7 +99,14 @@ of the app process, or edit the defaults in the script.
 | `BONSAI_MODEL` | `bonsai-27b` | Model alias sent upstream |
 | `POWERGATE_API_KEY` | `local` | Bearer token, only needed with `BYPASS_TOKEN` |
 | `BONSAI_MAX_STEPS` | `12` | Tool calls per prompt turn |
+| `BONSAI_MAX_TOKENS` | `512` | Token budget for one model reply |
+| `BONSAI_CONNECT_ATTEMPTS` | `3` | Retries while the endpoint refuses connections (2 s apart) |
 | `BONSAI_TIMEOUT` | `900` | Seconds to wait for one model reply |
+
+If the endpoint stays down, the bridge answers with the reason and the
+command that starts it — on this workstation
+`launchctl kickstart -k gui/$(id -u)/com.fluxibri.bonsai-serve`, in the
+foreground `make serve` — instead of a bare "connection refused".
 
 ## Limits, stated plainly
 
