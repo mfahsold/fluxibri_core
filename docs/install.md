@@ -1,0 +1,174 @@
+# Install
+
+Two hosts, one repository. The workstation runs the MLX packages and is where
+the bridge is registered; the Jetson runs llama.cpp and the gate in systemd.
+Neither path downloads weights behind your back.
+
+| | Workstation | Jetson |
+|---|---|---|
+| Model server | MLX (`mlx_lm`), `:8090` | llama.cpp, `:8080` |
+| Supervision | launchd (`com.fluxibri.bonsai-serve`) | systemd (`llama.service`) |
+| Gate | terminal, usually `:8091` | systemd (`powergate.service`), `:8090` |
+| Installed by | `make setup` | `deploy/jetson/README.md` |
+
+## Workstation (macOS, Apple Silicon)
+
+You need Python 3.9 or newer, about 12 GB of disk for the packs, and the Xcode
+command line tools. Then:
+
+```bash
+git clone https://github.com/mfahsold/fluxibri_core.git
+cd fluxibri_core
+make status        # one table: what is missing, and the command that fixes it
+make setup         # venv, pinned dependencies, LaunchAgent, start
+make doctor
+```
+
+`make setup` is `scripts/setup.py --install` and does four things, each one
+idempotent:
+
+1. Creates `scripts/local-llm/bonsai/.venv` if it is missing.
+2. Installs `scripts/local-llm/bonsai/requirements.txt` (pinned). If the
+   dependencies already import, it skips pip; `--force` reinstalls.
+3. Renders `deploy/workstation/com.fluxibri.bonsai-serve.plist.template` into
+   `~/Library/LaunchAgents/`, backing up an older file as `.plist.bak`.
+4. Bootstraps the agent and waits up to 90 seconds for `/healthz`.
+
+If a pack is missing it prints the exact `hf download` command instead of
+starting a download you did not ask for. The packs and their sizes are in
+[models.md](models.md#catalog).
+
+```bash
+make start | make stop | make status | make uninstall
+python3 scripts/setup.py --dry-run --install    # print every command first
+```
+
+The plist contains absolute paths. If you move or rename the repository, run
+`make setup` again; the LaunchAgent is the one part that does not tolerate a
+move. Logs go to `~/Library/Logs/bonsai-serve.log`.
+
+The ACP bridge is not installed by launchd. It is spawned by the editor; its
+own configuration check is:
+
+```bash
+python3 scripts/local-llm/bonsai/acp_bridge.py --check
+```
+
+The exit code is 0 for a usable configuration and 2 for an invalid one.
+Registration as a provider is in
+[harness-acp-bridge.md](harness-acp-bridge.md).
+
+## Jetson (Linux)
+
+The full sequence, including the `fluxibri` user and the model file, is in
+[deploy/jetson/README.md](../deploy/jetson/README.md). The short version:
+
+```bash
+sudo install -d -o fluxibri -g fluxibri /opt/fluxibri/src
+sudo -u fluxibri git clone <this repo> /opt/fluxibri/src
+sudo cp /opt/fluxibri/src/deploy/jetson/*.service /etc/systemd/system/
+sudo cp /opt/fluxibri/src/deploy/jetson/powergate.env.example /opt/fluxibri/powergate.env
+sudo systemctl daemon-reload
+sudo systemctl enable --now llama powergate
+python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8090
+```
+
+Both units check their input before they bind a port:
+`powergate.service` runs `server.py --check` as `ExecStartPre`, and
+`llama.service` refuses to start when the weight file is missing. A typo
+becomes one failed start with a message, not a restart loop.
+
+`powergate.env` is the only configuration file. It is read by systemd, not by
+the gate itself; the gate only needs the resulting environment, and the same
+file works locally:
+
+```bash
+make config ENV_FILE=powergate.env
+```
+
+## The three third parties
+
+Fluxibri has exactly three integration points, and each one can be checked
+without starting the whole chain.
+
+| Component | What we expect | Configured as | Verify with |
+|---|---|---|---|
+| Plant exporter (Shelly, Home Assistant, Modbus bridge, …) | `GET` returns one JSON object with at least a PV power field | `ENERGY_ENDPOINT` | `make check-exporter URL=http://host:9100/energy` |
+| Model server (llama.cpp or MLX) | OpenAI-compatible `/v1`, model alias | `UPSTREAM_BASE`, or `--base-url` for the bridge | `curl -s $UPSTREAM_BASE/models`, `make doctor` |
+| Editor / ACP client | spawns the bridge over stdio, no HTTP port | provider `commandPath` + `customModels` | `acp_bridge.py --check`, then `--self-test` |
+
+### Exporter
+
+The contract is one JSON object; field names may be any of the aliases in
+[power-signals.md](power-signals.md#contract). Numbers, not strings, are
+preferred. `make check-exporter` prints what the gate would read and decide,
+and exits 1 when the gate would skip or misread a field.
+
+The smallest exporter that satisfies the contract caches the device read and
+answers from a thread, so a slow inverter never blocks the gate:
+
+```python
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+def snapshot():
+    return {"pv_w": read_inverter_power(), "load_w": 120, "battery_soc": 55}
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = json.dumps(snapshot()).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+HTTPServer(("127.0.0.1", 9100), Handler).serve_forever()
+```
+
+`read_inverter_power` is the only hardware-specific line. Home Assistant's
+REST API returns states as strings inside an object, so it needs a template
+endpoint or an automation that writes the flattened object; a Shelly can be
+polled with `/rpc/Shelly.GetStatus`. Both end in the same JSON.
+
+The exporter must answer within `ENERGY_TIMEOUT` (default 3 s). The gate
+caches for `ENERGY_TTL` (default 10 s) and fails closed once a signal is older
+than `ENERGY_STALE_MAX` (default 300 s). Those three numbers are the whole
+freshness policy; they are in [power-signals.md](power-signals.md#when-the-signal-is-missing).
+
+### Model server
+
+llama.cpp and the MLX server both answer `/v1/models` and
+`/v1/chat/completions`. The gate sends the model alias it decided on
+(`MODEL_SMALL`, `MODEL_LARGE`), so a mismatch shows up as a 404 from the
+upstream rather than a silent fallback.
+
+The MLX server's first request loads the pack and can take a minute; `/healthz`
+reports `ready: false` until then. `make doctor` treats that as a warning, not
+a failure.
+
+### Editor
+
+The ACP bridge is a normal stdio program, so the editor configuration is a
+path plus optional environment. It needs the model server (or the gate) to be
+reachable when a prompt starts, not before the editor starts. The bridge
+retries a refused connection three times, two seconds apart, then prints the
+start command.
+
+## Upgrades
+
+```bash
+git -C /opt/fluxibri/src pull && sudo systemctl restart powergate   # Jetson
+git pull && make setup                                              # workstation
+```
+
+The gate is stateless. A new model is a new file plus a restart of the model
+server; the plist and the units do not need to change.
+
+## What an install does not do
+
+- No credentials, no TLS, no reverse proxy. Both services bind to loopback.
+- No exporter for your inverter. That is one JSON endpoint per household.
+- No calibration of the thresholds. The defaults are guesses until a week of
+  real signals exists; `POLICY_JSON` is the knob.
+- No weight download. It prints the command instead.

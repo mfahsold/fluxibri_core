@@ -2,12 +2,16 @@
 Description=llama.cpp server for Fluxibri (Bonsai, loopback only)
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
 User=fluxibri
 Group=fluxibri
 WorkingDirectory=/opt/fluxibri
+# A missing weight file should say so, not look like a crash loop.
+ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/bonsai-27b.gguf
 # -ngl 99 offloads every layer to the Jetson GPU. Keep --host on loopback:
 # powergate is the only client, and it owns the budget decision.
 ExecStart=/opt/fluxibri/llama-server \

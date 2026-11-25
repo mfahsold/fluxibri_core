@@ -29,6 +29,9 @@ The aliases exist because exporters disagree on names: an inverter app says
 `pv_power_w`, a Shelly plug says `consumption_w`. Send whichever your hardware
 reports; the gate takes the first key it finds and defaults the rest.
 
+`make check-exporter URL=http://host:9100/energy` applies this table to a real
+endpoint and prints the decision the gate would take.
+
 ## Surplus
 
 ```text
@@ -56,7 +59,10 @@ POLICY_JSON='{"reserve_w": 150, "large_threshold_w": 600}' \
   python3 powergate/server.py
 ```
 
-Unknown keys are rejected at startup instead of being silently ignored.
+Unknown keys are rejected at startup instead of being silently ignored, as
+are thresholds that do not ascend (`small <= large <= batch`) and token caps
+outside 1–4096. `make config ENV_FILE=powergate.env` prints the resolved
+policy without starting anything.
 
 ## Writing an exporter
 
@@ -68,6 +74,23 @@ Assistant template sensor all work. Keep it boring:
 - report watts as numbers, not strings with units;
 - when a value is unknown, omit the key rather than sending `-1`;
 - put it behind the same loopback boundary as the gate if it exposes credentials.
+
+## Checking an exporter
+
+```bash
+make check-exporter URL=http://127.0.0.1:9100/energy
+python3 scripts/exporter_check.py --url ... --samples 2 --interval 5   # are values moving?
+python3 scripts/exporter_check.py --url ... --gate http://127.0.0.1:8091  # same verdict?
+```
+
+Exit 0 means the gate can read the snapshot. Exit 1 names the field that would
+be skipped, or the connection that failed. A warning (string instead of
+number, unused keys, a value that did not move between samples) does not fail
+the check.
+
+An optional `ts`, `timestamp`, `updated_at` or `time` field is used by the
+checker to warn about an old snapshot; the gate ignores it and relies on its
+own cache age instead.
 
 ## Trying it without a plant
 

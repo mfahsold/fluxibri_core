@@ -23,8 +23,8 @@ thing allowed to talk to the model.
              └────────────────────────────┘
 ```
 
-On the workstation replaces `llama.cpp` with `scripts/local-llm/bonsai/mlx_server.py`
-and the port changes: the model server owns :8090, so a gate in front of it
+On the workstation `scripts/local-llm/bonsai/mlx_server.py` replaces
+`llama.cpp`, and the port changes: the model server owns :8090, so a gate in front of it
 moves to another port (`POWERGATE_PORT`) with
 `UPSTREAM_BASE=http://127.0.0.1:8090/v1`. One port, one owner — never both.
 
@@ -46,6 +46,7 @@ moves to another port (`POWERGATE_PORT`) with
 | Component | Responsibility | Code |
 |---|---|---|
 | Power gate | read signal, decide, proxy or refuse | `powergate/server.py` |
+| Configuration | validate environment, policy and env file before binding | `powergate/config.py`, `server.py --check` |
 | Policy | thresholds → tier, model, token cap | `powergate/budget.py` |
 | Model server | load and serve one model | llama.cpp on the Jetson (external), `scripts/local-llm/bonsai/mlx_server.py` on the workstation |
 | Exporter | turn the plant into JSON | yours, see the contract |

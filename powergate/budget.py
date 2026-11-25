@@ -4,8 +4,9 @@ No I/O, no clock, no environment: callers pass a Signals snapshot and get a
 Decision back. That keeps the policy testable and the server dumb.
 """
 
+import json
 from dataclasses import dataclass
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,51 @@ class Policy:
     battery_buffer: float = 70.0
     cheap_price_eur_kwh: float = 0.15
     allow_cheap_grid: bool = False
+
+    def validate(self) -> List[str]:
+        """Every reason this policy would misbehave, in operator terms."""
+        problems: List[str] = []
+        if self.reserve_w < 0:
+            problems.append("reserve_w must be >= 0, got %g" % self.reserve_w)
+        thresholds = (
+            ("small_threshold_w", self.small_threshold_w),
+            ("large_threshold_w", self.large_threshold_w),
+            ("batch_threshold_w", self.batch_threshold_w),
+        )
+        for name, value in thresholds:
+            if value < 0:
+                problems.append("%s must be >= 0, got %g" % (name, value))
+        if not self.small_threshold_w <= self.large_threshold_w <= self.batch_threshold_w:
+            problems.append(
+                "thresholds must ascend: small (%g) <= large (%g) <= batch (%g)"
+                % (self.small_threshold_w, self.large_threshold_w, self.batch_threshold_w))
+        for name, value in (("battery_floor", self.battery_floor),
+                            ("battery_buffer", self.battery_buffer)):
+            if not 0 <= value <= 100:
+                problems.append("%s must be a percentage 0-100, got %g" % (name, value))
+        if self.battery_floor > self.battery_buffer:
+            problems.append("battery_floor (%g) must not exceed battery_buffer (%g)"
+                            % (self.battery_floor, self.battery_buffer))
+        for name in ("small_max_tokens", "large_max_tokens", "batch_max_tokens"):
+            value = getattr(self, name)
+            if not isinstance(value, int) or isinstance(value, bool):
+                problems.append("%s must be an integer, got %r" % (name, value))
+            elif not 1 <= value <= 4096:
+                problems.append("%s must be between 1 and 4096, got %d" % (name, value))
+        if self.cheap_price_eur_kwh < 0:
+            problems.append("cheap_price_eur_kwh must be >= 0")
+        return problems
+
+
+def policy_from_json(raw: str) -> Policy:
+    """Parse POLICY_JSON, rejecting keys that would be silently ignored."""
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("POLICY_JSON must be a JSON object")
+    unknown = set(data) - set(Policy.__dataclass_fields__)
+    if unknown:
+        raise ValueError("unknown policy keys: %s" % ", ".join(sorted(unknown)))
+    return Policy(**data)
 
 
 @dataclass(frozen=True)

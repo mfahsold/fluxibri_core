@@ -12,6 +12,37 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## An installer, a configuration check, and a contract test for the exporter
+
+### Added
+
+- `scripts/setup.py` with `make setup|status|start|stop|uninstall`: creates the
+  venv, installs the pinned requirements, renders the LaunchAgent from the
+  repository, and waits for `/healthz`. `--dry-run` prints every command.
+- `deploy/workstation/com.fluxibri.bonsai-serve.plist.template`: the agent was
+  previously written by hand into `~/Library/LaunchAgents`.
+- `powergate/config.py` and `server.py --check [--env-file PATH]`: every
+  configuration problem is reported at once, before a port is bound. The gate
+  now refuses to start with gating on and no `ENERGY_ENDPOINT`.
+- `scripts/exporter_check.py` and `make check-exporter URL=...`: applies the
+  signal contract to a real endpoint, prints the gate's decision, and exits 1
+  on a field the gate would skip.
+- `docs/install.md`: both hosts, the three third-party integration points, and
+  what an install deliberately does not do.
+- Both systemd units check their input first: `powergate` runs
+  `server.py --check` as `ExecStartPre`, `llama` requires the weight file.
+  Both now have a start-limit, and `powergate` stops on SIGTERM with a log line.
+
+### Changed
+
+- `POLICY_JSON` is validated: unknown keys, non-ascending thresholds, token
+  caps outside 1–4096 and a `battery_floor` above `battery_buffer` are errors.
+- `--check` never prints `BYPASS_TOKEN`, only its length.
+- The gate's environment is read once into a `Settings` object, so tests and
+  `--check` exercise the same code path as the running server.
+- `make test` now includes the configuration tests; `make test-tools` runs the
+  exporter contract tests; `make verify-local` runs both.
+
 ## A documentation pass that found two defects
 
 ### Fixed

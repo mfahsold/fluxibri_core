@@ -19,8 +19,12 @@ power from the grid.
 No dependencies beyond Python 3.9.
 
 ```bash
-make verify-local                     # gate tests, ACP tests, links and anchors
+make verify-local                     # gate tests, script tests, ACP tests, links
 ```
+
+For the model path, `make status` shows what is missing and `make setup`
+installs it (venv, pinned dependencies, LaunchAgent). Both are described in
+[install.md](docs/install.md).
 
 ### The gate, without a model
 
@@ -72,10 +76,12 @@ the model server, or the gate when one sits in front of it.
 |---|---|
 | `powergate/` | The gate and its policy: read the plant, decide, proxy or refuse |
 | `scripts/local-llm/` | MLX model server, the ACP bridge, and a CLI for the workstation |
+| `scripts/setup.py` | `make status` / `make setup`: check and install the workstation path |
 | `scripts/doctor.py` | `make doctor`: check the whole chain and say what is broken |
+| `scripts/exporter_check.py` | `make check-exporter`: apply the signal contract to a real endpoint |
 | `deploy/jetson/` | systemd units and an env template for the target host |
 | `models/` | Pack layout; weights are gitignored |
-| `docs/` | [Vision](docs/vision.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [ACP bridge](docs/harness-acp-bridge.md), [operations](docs/operations.md) |
+| `docs/` | [Vision](docs/vision.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [ACP bridge](docs/harness-acp-bridge.md) |
 
 ## Status
 

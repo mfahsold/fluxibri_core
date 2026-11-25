@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
-"""OpenAI-compatible gate in front of a local llama.cpp server.
+"""OpenAI-compatible gate in front of a local model server.
 
 Reads a balcony-plant signal (PV watts, house load, battery state), asks
 budget.decide() whether inference is affordable right now, and either proxies
 the request upstream or answers 503 with a Retry-After. Standard library only,
 so it runs on the Jetson and on a laptop without a virtualenv.
+
+Usage:
+  python3 powergate/server.py --check [--env-file PATH]
+  python3 powergate/server.py [--env-file PATH]
+
+--check validates the configuration, prints what the gate would do, and exits
+without binding a port; systemd runs it as ExecStartPre. --env-file reads
+KEY=VALUE pairs like an EnvironmentFile, with the real environment winning.
 
 Environment (all optional except ENERGY_ENDPOINT when gating is on):
   ENERGY_ENDPOINT    http://exporter:9100/energy, JSON snapshot
@@ -17,10 +25,14 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   POWERGATE_MODE     on (default) or off to bypass gating
   POLICY_JSON        JSON object overriding Policy fields
   BYPASS_TOKEN       when set, X-Power-Bypass must match to skip gating
+  MODEL_SMALL        default bonsai-9b
+  MODEL_LARGE        default bonsai-27b
 """
 
+import argparse
 import json
 import os
+import signal
 import sys
 import threading
 import time
@@ -30,20 +42,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import config  # noqa: E402 - path set above
 from budget import Decision, Policy, Signals, decide  # noqa: E402 - path set above
-
-ENDPOINT = os.environ.get("ENERGY_ENDPOINT", "")
-TIMEOUT = float(os.environ.get("ENERGY_TIMEOUT", "3"))
-TTL = float(os.environ.get("ENERGY_TTL", "10"))
-STALE_MAX = float(os.environ.get("ENERGY_STALE_MAX", "300"))
-UPSTREAM = os.environ.get("UPSTREAM_BASE", "http://127.0.0.1:8080/v1").rstrip("/")
-BIND = os.environ.get("POWERGATE_BIND", "127.0.0.1")
-PORT = int(os.environ.get("POWERGATE_PORT", "8090"))
-MODE = os.environ.get("POWERGATE_MODE", "on").lower()
-BYPASS = os.environ.get("BYPASS_TOKEN", "")
-MODEL_SMALL = os.environ.get("MODEL_SMALL", "bonsai-9b")
-MODEL_LARGE = os.environ.get("MODEL_LARGE", "bonsai-27b")
-MODELS = {"small": MODEL_SMALL, "large": MODEL_LARGE}
 
 PV_KEYS = ("pv_w", "solar_generation_w", "generation_w", "pv_power_w")
 LOAD_KEYS = ("load_w", "house_load_w", "consumption_w")
@@ -77,30 +77,32 @@ def signals_from(payload):
                 break
     if "price_cents" in payload:
         try:
-            return Signals(**{**signals.__dict__, "price_eur_kwh": float(payload["price_cents"]) / 100})
+            return Signals(**{**signals.__dict__,
+                              "price_eur_kwh": float(payload["price_cents"]) / 100})
         except (TypeError, ValueError):
             pass
     return signals
 
 
-def load_policy():
-    raw = os.environ.get("POLICY_JSON", "").strip()
-    if not raw:
-        return Policy()
-    data = json.loads(raw)
-    fields = Policy.__dataclass_fields__
-    unknown = set(data) - set(fields)
-    if unknown:
-        raise SystemExit("unknown policy keys: %s" % ", ".join(sorted(unknown)))
-    return Policy(**data)
+def upstream_url(base, path):
+    """Join the configured base and the client path without duplicating /v1.
+
+    The base is documented with a /v1 suffix (llama.cpp's root), while clients
+    send OpenAI paths that start with /v1 as well. Blind concatenation produced
+    /v1/v1/chat/completions and a 404 the caller could not explain.
+    """
+    if base.endswith("/v1") and path.startswith("/v1/"):
+        return base + path[3:]
+    return base + path
 
 
 class Sampler:
     """Caches the plant snapshot so a burst of requests costs one fetch."""
 
-    def __init__(self, endpoint, policy):
+    def __init__(self, endpoint, timeout, ttl):
         self.endpoint = endpoint
-        self.policy = policy
+        self.timeout = timeout
+        self.ttl = ttl
         self.lock = threading.Lock()
         self.signals = Signals()
         self.fetched_at = 0.0
@@ -109,13 +111,13 @@ class Sampler:
     def snapshot(self):
         with self.lock:
             age = time.time() - self.fetched_at
-            if age <= TTL and not self.last_error:
+            if age <= self.ttl and not self.last_error:
                 return self.signals, age, self.last_error
             if not self.endpoint:
                 self.last_error = "ENERGY_ENDPOINT not configured"
                 return self.signals, age, self.last_error
             try:
-                with urllib.request.urlopen(self.endpoint, timeout=TIMEOUT) as response:
+                with urllib.request.urlopen(self.endpoint, timeout=self.timeout) as response:
                     payload = json.loads(response.read().decode("utf-8"))
                 self.signals = signals_from(payload)
                 self.fetched_at = time.time()
@@ -125,22 +127,10 @@ class Sampler:
             return self.signals, time.time() - self.fetched_at, self.last_error
 
 
-def upstream_url(path):
-    """Join the configured base and the client path without duplicating /v1.
-
-    UPSTREAM is documented with a /v1 suffix (llama.cpp's base), while clients
-    send OpenAI paths that start with /v1 as well. Blind concatenation produced
-    /v1/v1/chat/completions and a 404 the caller could not explain.
-    """
-    if UPSTREAM.endswith("/v1") and path.startswith("/v1/"):
-        return UPSTREAM + path[3:]
-    return UPSTREAM + path
-
-
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     sampler = None
-    policy = None
+    settings = None
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
@@ -156,17 +146,16 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(blob)
 
     def collect_signals(self):
-        if MODE == "off":
+        if self.settings.mode == "off":
             return Signals(pv_w=10_000, load_w=0), 0.0, ""
-        signals, age, error = self.sampler.snapshot()
-        return signals, age, error
+        return self.sampler.snapshot()
 
     def do_GET(self):
         if self.path == "/healthz":
-            return self.send_json(200, {"status": "ok", "mode": MODE})
+            return self.send_json(200, {"status": "ok", "mode": self.settings.mode})
         if self.path == "/power":
             signals, age, error = self.collect_signals()
-            decision = decide(signals, self.policy, MODELS)
+            decision = decide(signals, self.settings.policy, self.settings.models)
             return self.send_json(200, {
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
@@ -179,7 +168,8 @@ class Handler(BaseHTTPRequestHandler):
         self.proxy(gated=True)
 
     def bypassed(self):
-        return bool(BYPASS) and self.headers.get("X-Power-Bypass", "") == BYPASS
+        token = self.settings.bypass
+        return bool(token) and self.headers.get("X-Power-Bypass", "") == token
 
     def proxy(self, gated):
         length = int(self.headers.get("Content-Length", "0") or 0)
@@ -187,8 +177,8 @@ class Handler(BaseHTTPRequestHandler):
         headers = {}
         if gated and not self.bypassed():
             signals, age, error = self.collect_signals()
-            stale = error and age > STALE_MAX
-            decision = decide(signals, self.policy, MODELS)
+            stale = error and age > self.settings.stale_max
+            decision = decide(signals, self.settings.policy, self.settings.models)
             if stale or not decision.allowed:
                 reason = "stale power signal" if stale else decision.reason
                 return self.send_json(503, {
@@ -222,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def forward(self, body):
-        url = upstream_url(self.path)
+        url = upstream_url(self.settings.upstream, self.path)
         request = urllib.request.Request(url, data=body or None, method=self.command)
         for key, value in self.headers.items():
             if key.lower() in ("host", "content-length", "connection"):
@@ -239,22 +229,61 @@ class Handler(BaseHTTPRequestHandler):
             ).encode("utf-8")
 
 
-def main():
-    policy = load_policy()
-    sampler = Sampler(ENDPOINT, policy)
-    Handler.sampler = sampler
-    Handler.policy = policy
-    if MODE != "off" and not ENDPOINT:
-        print("warning: ENERGY_ENDPOINT is unset, gating will fail closed", file=sys.stderr)
-    server = ThreadingHTTPServer((BIND, PORT), Handler)
-    print("powergate on %s:%d -> %s (mode=%s)" % (BIND, PORT, UPSTREAM, MODE), file=sys.stderr)
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Power-gated OpenAI proxy for a local model server.")
+    parser.add_argument("--env-file", metavar="PATH",
+                        help="read KEY=VALUE pairs first; the environment wins")
+    parser.add_argument("--check", action="store_true",
+                        help="validate the configuration and exit without binding")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    environ = dict(os.environ)
+    try:
+        if args.env_file:
+            for key, value in config.read_env_file(args.env_file).items():
+                environ.setdefault(key, value)
+        settings = config.load(environ)
+    except config.ConfigError as exc:
+        print("configuration is not valid:", file=sys.stderr)
+        for problem in exc.problems:
+            print("  - " + problem, file=sys.stderr)
+        return 2
+
+    for warning in settings.warnings:
+        print("warning: " + warning, file=sys.stderr)
+    if args.check:
+        print(config.describe(settings))
+        return 0
+
+    Handler.settings = settings
+    Handler.sampler = Sampler(settings.endpoint, settings.timeout, settings.ttl)
+    try:
+        server = ThreadingHTTPServer((settings.bind, settings.port), Handler)
+    except OSError as exc:
+        print("cannot bind %s:%d: %s" % (settings.bind, settings.port, exc), file=sys.stderr)
+        print("another service on that port? set POWERGATE_PORT, or stop the model "
+              "server first.", file=sys.stderr)
+        return 1
+
+    print("powergate on %s:%d -> %s (mode=%s)"
+          % (settings.bind, settings.port, settings.upstream, settings.mode), file=sys.stderr)
+
+    def stop(signum, _frame):
+        print("powergate stopping (signal %d)" % signum, file=sys.stderr)
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
     try:
         server.serve_forever()
-    except KeyboardInterrupt:
-        pass
     finally:
         server.server_close()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 PROTOCOL_VERSION = 1
@@ -765,12 +766,53 @@ def parse_args(argv):
         action="store_true",
         help="Ask the endpoint for a one-word answer and exit.",
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Print the resolved endpoint and budgets, then exit.",
+    )
     arguments, _unknown = parser.parse_known_args(argv)
     return arguments
 
 
+def check(arguments):
+    """Validate the bridge's own configuration before a session starts."""
+    problems = []
+    parsed = urllib.parse.urlparse(arguments.base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        problems.append("--base-url must be an http(s) URL, got %r" % arguments.base_url)
+    if arguments.max_tokens < 1:
+        problems.append("--max-tokens must be >= 1")
+    if arguments.connect_attempts < 1:
+        problems.append("--connect-attempts must be >= 1")
+    if arguments.max_steps < 1:
+        problems.append("--max-steps must be >= 1")
+    if arguments.timeout <= 0:
+        problems.append("--timeout must be > 0")
+    if problems:
+        sys.stderr.write("configuration is not valid:\n")
+        for problem in problems:
+            sys.stderr.write("  - " + problem + "\n")
+        return 2
+    sys.stdout.write(
+        "acp bridge config ok\n"
+        "  endpoint        %s\n"
+        "  model           %s\n"
+        "  max tokens      %d\n"
+        "  max steps       %d\n"
+        "  timeout         %gs\n"
+        "  connect tries   %d (every %gs)\n"
+        % (arguments.base_url, arguments.model, arguments.max_tokens,
+           arguments.max_steps, arguments.timeout, arguments.connect_attempts,
+           CONNECT_RETRY_SECONDS)
+    )
+    return 0
+
+
 def main(argv=None):
     arguments = parse_args(sys.argv[1:] if argv is None else argv)
+    if arguments.check:
+        return check(arguments)
     client = ModelClient(
         arguments.base_url,
         arguments.model,

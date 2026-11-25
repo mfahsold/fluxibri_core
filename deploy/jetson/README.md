@@ -37,12 +37,19 @@ sudo cp /opt/fluxibri/src/deploy/jetson/llama.service \
 sudo cp /opt/fluxibri/src/deploy/jetson/powergate.env.example /opt/fluxibri/powergate.env
 sudo chmod 600 /opt/fluxibri/powergate.env && sudo chown fluxibri /opt/fluxibri/powergate.env
 sudo editor /opt/fluxibri/powergate.env
+
+# Validate before systemd does, as the same user that will run it.
+sudo -u fluxibri python3 /opt/fluxibri/src/powergate/server.py \
+  --check --env-file /opt/fluxibri/powergate.env
+
 sudo systemctl daemon-reload && sudo systemctl enable --now llama powergate
 ```
 
 The gate unit runs `server.py` from `/opt/fluxibri/src/powergate`, which is why
 the checkout path matters. Moving the repository means editing
-`WorkingDirectory` in the unit, not just the files.
+`WorkingDirectory` in the unit, not just the files. `ExecStartPre` runs the
+same `--check` as above, so a typo fails the start once instead of looping;
+`journalctl -u powergate -n 20` shows the field it named.
 
 ## 5. Prove it
 

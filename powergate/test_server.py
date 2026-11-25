@@ -13,6 +13,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -107,10 +108,20 @@ class Upstream(BaseHTTPRequestHandler):
         self._record("")
 
 
+CONFIG_KEYS = ("ENERGY_ENDPOINT", "ENERGY_TIMEOUT", "ENERGY_TTL", "ENERGY_STALE_MAX",
+               "UPSTREAM_BASE", "POWERGATE_BIND", "POWERGATE_PORT", "POWERGATE_MODE",
+               "POLICY_JSON", "BYPASS_TOKEN", "MODEL_SMALL", "MODEL_LARGE")
+
+
+def clean_env():
+    """The ambient shell must not leak into a test's configuration."""
+    return {key: value for key, value in os.environ.items() if key not in CONFIG_KEYS}
+
+
 class Gate:
-    def __init__(self, plant_url, upstream_url, extra_env=None):
-        self.port = free_port()
-        env = dict(os.environ)
+    def __init__(self, plant_url, upstream_url, extra_env=None, env_file=None, port=None):
+        self.port = port or free_port()
+        env = clean_env()
         env.update({
             "ENERGY_ENDPOINT": plant_url + "/energy",
             "UPSTREAM_BASE": upstream_url + "/v1",
@@ -119,11 +130,13 @@ class Gate:
             "ENERGY_STALE_MAX": "1",
             "POLICY_JSON": json.dumps(POLICY),
         })
-        env.pop("POWERGATE_MODE", None)
-        env.pop("BYPASS_TOKEN", None)
         env.update(extra_env or {})
+        args = [sys.executable, SERVER]
+        if env_file:
+            env = clean_env()       # the file is the only source, so it must be read
+            args += ["--env-file", env_file]
         self.process = subprocess.Popen(
-            [sys.executable, SERVER], cwd=HERE, env=env,
+            args, cwd=HERE, env=env,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         self.url = "http://127.0.0.1:%d" % self.port
@@ -157,6 +170,18 @@ class Gate:
             self.process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             self.process.kill()
+
+
+def write_env(endpoint, upstream, port, extra=""):
+    """A minimal EnvironmentFile, which is what systemd hands the unit."""
+    handle = tempfile.NamedTemporaryFile("w", suffix=".env", delete=False, encoding="utf-8")
+    with handle:
+        handle.write("ENERGY_ENDPOINT=%s\n" % endpoint)
+        handle.write("UPSTREAM_BASE=%s\n" % upstream)
+        handle.write("POWERGATE_PORT=%d\n" % port)
+        handle.write("POLICY_JSON=%s\n" % json.dumps(POLICY))
+        handle.write(extra)
+    return handle.name
 
 
 class GateTest(unittest.TestCase):
@@ -225,6 +250,36 @@ class GateTest(unittest.TestCase):
         self.assertEqual(status, 200)
         status, _, _ = gate.post({"model": "x"}, {"X-Power-Bypass": "wrong"})
         self.assertEqual(status, 503)
+
+    def test_check_mode_prints_the_resolved_configuration(self):
+        path = write_env(self.plant.url + "/energy", self.upstream.url + "/v1", free_port())
+        self.addCleanup(os.unlink, path)
+        result = subprocess.run([sys.executable, SERVER, "--check", "--env-file", path],
+                                cwd=HERE, env=clean_env(), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("powergate config ok", result.stdout)
+        self.assertIn("mode            on", result.stdout)
+
+    def test_check_mode_reports_every_problem_before_starting(self):
+        path = write_env(self.plant.url + "/energy", self.upstream.url + "/v1", free_port(),
+                         extra="POWERGATE_PORT=99999\nENERGY_TTL=60\nENERGY_STALE_MAX=10\n")
+        self.addCleanup(os.unlink, path)
+        result = subprocess.run([sys.executable, SERVER, "--check", "--env-file", path],
+                                cwd=HERE, env=clean_env(), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("65535", result.stderr)
+        self.assertIn("must not exceed", result.stderr)
+
+    def test_the_env_file_drives_a_running_gate(self):
+        port = free_port()
+        path = write_env(self.plant.url + "/energy", self.upstream.url + "/v1", port,
+                         extra="ENERGY_TTL=0.3\nENERGY_STALE_MAX=1\n")
+        self.addCleanup(os.unlink, path)
+        gate = Gate(self.plant.url, self.upstream.url, env_file=path, port=port)
+        self.gates.append(gate)
+        status, headers, _ = gate.post({"model": "x"})
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("X-Power-Tier"), "large")
 
     def test_power_endpoint_explains_the_decision(self):
         gate = self.start()

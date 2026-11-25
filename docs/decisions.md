@@ -9,6 +9,25 @@ updated: 2026-11-25
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-11-25 — Installation is a command, configuration is checked first
+
+**Decision.** The workstation is installed by `scripts/setup.py` (`make setup`)
+from a plist template in this repository, not by a hand-written file in a home
+directory. The gate validates its environment in `powergate/config.py` and
+exposes that as `server.py --check`; systemd runs the same check as
+`ExecStartPre`. Third-party exporters get `scripts/exporter_check.py`.
+
+**Why.** The manual path drifted: the plist contained absolute paths nobody
+reviewed, a typo in the env file surfaced as a restart loop with a stack trace,
+and the gate's tolerance for exporter variations made a broken field look like
+a quiet night. Each failure now happens once, at install time, with the field
+named.
+
+**Cost.** Two more scripts and one more module to keep in step with the docs.
+The Jetson still has a second, systemd-shaped path; a single installer for both
+hosts would have to know about CUDA builds and would hide the unit files that
+operators need to read.
+
 ## 2026-11-25 — A changelog describes this product only
 
 **Decision.** `CHANGELOG.md` starts at the reduction commit. Earlier

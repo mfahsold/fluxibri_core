@@ -32,7 +32,8 @@ DeepAI Code ──ACP over stdio──► acp_bridge.py ──HTTP──► powe
 - Python 3.9 or newer, standard library only — no virtualenv, no packages.
 - A running endpoint, by default `http://127.0.0.1:8090/v1`:
   - **Workstation (macOS):** the MLX server, `mlx_server.py`, permanently via
-    a LaunchAgent — see [models.md](models.md#serve-it).
+    a LaunchAgent — `make setup` installs it, [install.md](install.md) explains
+    the details, [models.md](models.md#serve-it) the manual path.
   - **Jetson:** the power gate in front of llama.cpp — see
     [operations.md](operations.md).
 
@@ -40,15 +41,22 @@ The workstation has no gate, so `mlx_server.py` takes the port and answers
 from the MLX text pack directly. Keep the same port (`8090`) and the bridge
 works on both hosts without arguments.
 
-## Self-test before registering
+## Check, then self-test, before registering
 
 ```bash
 cd scripts/local-llm/bonsai
-python3 acp_bridge.py --self-test
+python3 acp_bridge.py --check        # endpoint, model, budgets; exit 2 on a typo
+python3 acp_bridge.py --self-test    # one prompt through the gate
 ```
 
-It sends one prompt through the gate and prints the reply. If this fails, the
-provider will fail too — fix the endpoint first.
+`--check` needs no model and no network; it only validates the bridge's own
+arguments and environment. `--self-test` sends one prompt and prints the
+reply. If the second fails, the provider will fail too — fix the endpoint
+first.
+
+The installed workspace assumes the repository stays where it is; the
+LaunchAgent holds absolute paths, and so does the provider's `commandPath`.
+After moving the checkout, run `make setup` and update the provider path.
 
 ## Registering the provider
 

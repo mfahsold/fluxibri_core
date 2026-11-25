@@ -27,7 +27,8 @@ is in [docs/decisions.md](docs/decisions.md).
 ## Verification
 
 ```bash
-make verify-local     # gate tests (policy + HTTP), ACP bridge tests, links
+make verify-local     # gate tests (policy, config, HTTP), exporter tests,
+                      # ACP bridge tests, links and anchors
 make doctor           # is the chain actually up, and what is broken if not
 ```
 
