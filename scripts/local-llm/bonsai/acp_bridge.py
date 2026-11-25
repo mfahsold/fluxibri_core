@@ -1,0 +1,709 @@
+#!/usr/bin/env python3
+"""Agent Client Protocol (ACP) bridge for a local Bonsai model behind the gate.
+
+DeepAI Code speaks ACP over stdio to every provider that uses the acpRegistry
+driver. This script is such an agent: it receives prompts, runs a small tool
+loop against an OpenAI-compatible endpoint (by default the power gate on
+127.0.0.1:8090), and reports progress back as ACP session updates.
+
+Standard library only, so it can be pointed at directly as the provider's
+local command. All diagnostics go to stderr; stdout carries JSON-RPC only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import threading
+import urllib.error
+import urllib.request
+
+PROTOCOL_VERSION = 1
+MAX_TOOL_RESULT_CHARS = 20000
+DEFAULT_MAX_STEPS = 12
+
+SYSTEM_PROMPT = (
+    "You are a careful coding assistant working directly in the user's "
+    "workspace through a small tool set: read_file, write_file, list_dir and "
+    "run_command. Read before you write. Keep changes minimal and explain "
+    "briefly what you did. Paths may be absolute or relative to the session "
+    "working directory. Use run_command for searches and tests. If a tool "
+    "fails, report the failure instead of guessing."
+)
+
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Read a UTF-8 text file from the workspace.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File path."},
+                    "start_line": {"type": "integer", "description": "1-based first line."},
+                    "max_lines": {"type": "integer", "description": "Maximum number of lines."},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "write_file",
+            "description": "Write a UTF-8 text file, creating or replacing it.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File path."},
+                    "content": {"type": "string", "description": "Complete new content."},
+                },
+                "required": ["path", "content"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_dir",
+            "description": "List the entries of a directory.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Directory path, defaults to ."},
+                },
+                "required": [],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_command",
+            "description": "Run a shell command in the workspace and return its output.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "command": {"type": "string", "description": "Command line passed to sh -c."},
+                    "cwd": {"type": "string", "description": "Optional working directory."},
+                },
+                "required": ["command"],
+            },
+        },
+    },
+]
+
+
+def log(message):
+    sys.stderr.write("[bonsai-acp] " + message + "\n")
+    sys.stderr.flush()
+
+
+class RpcError(Exception):
+    def __init__(self, code, message, data=None):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.data = data
+
+
+class Connection:
+    """Newline-delimited JSON-RPC 2.0 over two file objects."""
+
+    def __init__(self, reader, writer):
+        self._reader = reader
+        self._writer = writer
+        self._write_lock = threading.Lock()
+        self._id_lock = threading.Lock()
+        self._next_id = 0
+        self._waiters = {}
+        self._waiters_lock = threading.Lock()
+        self.handlers = {}
+        self.notification_handler = None
+        self.closed = threading.Event()
+
+    def send(self, payload):
+        data = json.dumps(payload, ensure_ascii=False)
+        with self._write_lock:
+            self._writer.write(data + "\n")
+            self._writer.flush()
+
+    def notify(self, method, params):
+        self.send({"jsonrpc": "2.0", "method": method, "params": params})
+
+    def request(self, method, params, timeout=None):
+        with self._id_lock:
+            self._next_id += 1
+            request_id = self._next_id
+        waiter = {"event": threading.Event(), "message": None}
+        with self._waiters_lock:
+            self._waiters[request_id] = waiter
+        try:
+            self.send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
+            if not waiter["event"].wait(timeout):
+                raise RpcError(-32001, "client did not answer " + method + " in time")
+            message = waiter["message"]
+        finally:
+            with self._waiters_lock:
+                self._waiters.pop(request_id, None)
+        if message is None:
+            raise RpcError(-32001, "client closed the connection")
+        if "error" in message:
+            error = message["error"] or {}
+            raise RpcError(error.get("code", -32603), error.get("message", "client error"))
+        return message.get("result")
+
+    def serve_forever(self):
+        while not self.closed.is_set():
+            line = self._reader.readline()
+            if not line:
+                self.closed.set()
+                break
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                message = json.loads(line)
+            except ValueError:
+                log("dropping malformed line")
+                continue
+            if "method" not in message:
+                self._resolve(message)
+            elif "id" in message and message["id"] is not None:
+                threading.Thread(target=self._dispatch, args=(message,), daemon=True).start()
+            elif self.notification_handler is not None:
+                self.notification_handler(message.get("method"), message.get("params") or {})
+
+    def _resolve(self, message):
+        with self._waiters_lock:
+            waiter = self._waiters.get(message.get("id"))
+        if waiter is None:
+            return
+        waiter["message"] = message
+        waiter["event"].set()
+
+    def _dispatch(self, message):
+        method = message["method"]
+        params = message.get("params") or {}
+        handler = self.handlers.get(method)
+        if handler is None:
+            self._respond_error(message["id"], -32601, "method not found: " + method)
+            return
+        try:
+            result = handler(params)
+        except RpcError as error:
+            self._respond_error(message["id"], error.code, error.message, error.data)
+        except Exception as error:  # noqa: BLE001 - report, never crash the agent
+            log("handler for " + method + " failed: " + repr(error))
+            self._respond_error(message["id"], -32603, str(error))
+        else:
+            self.send({"jsonrpc": "2.0", "id": message["id"], "result": result})
+
+    def _respond_error(self, request_id, code, message, data=None):
+        error = {"code": code, "message": message}
+        if data is not None:
+            error["data"] = data
+        self.send({"jsonrpc": "2.0", "id": request_id, "error": error})
+
+class ModelError(Exception):
+    pass
+
+
+class ModelUnavailable(ModelError):
+    """The gate answered 503: not enough surplus power right now."""
+
+    def __init__(self, message, retry_after=None):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class ModelClient:
+    def __init__(self, base_url, model, api_key="local", timeout=900, max_tokens=None):
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.api_key = api_key
+        self.timeout = timeout
+        self.max_tokens = max_tokens
+
+    def complete(self, messages, tools=None):
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0.2,
+            "stream": False,
+        }
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = "auto"
+        if self.max_tokens:
+            body["max_tokens"] = self.max_tokens
+        request = urllib.request.Request(
+            self.base_url + "/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={
+                "content-type": "application/json",
+                "authorization": "Bearer " + self.api_key,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            detail = ""
+            try:
+                detail = error.read().decode("utf-8", "replace")[:400]
+            except Exception:  # noqa: BLE001 - body is best effort
+                detail = ""
+            retry_after = error.headers.get("retry-after") if error.headers else None
+            if error.code == 503:
+                raise ModelUnavailable(
+                    "queue says no: " + (detail or "not enough surplus power"), retry_after
+                )
+            raise ModelError("model endpoint returned HTTP " + str(error.code) + ": " + detail)
+        except urllib.error.URLError as error:
+            raise ModelError("model endpoint unreachable: " + str(error.reason))
+        choices = payload.get("choices") or []
+        if not choices:
+            raise ModelError("model endpoint returned no choices")
+        choice = choices[0]
+        message = choice.get("message") or {}
+        return {
+            "content": message.get("content") or "",
+            "tool_calls": message.get("tool_calls") or [],
+            "finish_reason": choice.get("finish_reason") or "stop",
+        }
+
+
+class Agent:
+    def __init__(self, connection, model_client, max_steps=DEFAULT_MAX_STEPS):
+        self.connection = connection
+        self.model = model_client
+        self.max_steps = max_steps
+        self.sessions = {}
+        self._session_lock = threading.Lock()
+        self._counter = 0
+        connection.handlers.update(
+            {
+                "initialize": self.initialize,
+                "authenticate": lambda params: {},
+                "session/new": self.session_new,
+                "session/load": self.session_load,
+                "session/prompt": self.session_prompt,
+                "session/set_mode": lambda params: {},
+            }
+        )
+        connection.notification_handler = self.notification
+
+    # -- protocol ---------------------------------------------------------
+
+    def initialize(self, params):
+        requested = params.get("protocolVersion", PROTOCOL_VERSION)
+        return {
+            "protocolVersion": min(int(requested or PROTOCOL_VERSION), PROTOCOL_VERSION),
+            "agentCapabilities": {
+                "loadSession": False,
+                "promptCapabilities": {
+                    "image": False,
+                    "audio": False,
+                    "embeddedContext": True,
+                },
+                "mcpCapabilities": {"http": False, "sse": False},
+            },
+            "authMethods": [],
+            "agentInfo": {"name": "bonsai-acp", "version": "0.1.0"},
+        }
+
+    def session_new(self, params):
+        with self._session_lock:
+            self._counter += 1
+            session_id = "bonsai-" + str(self._counter)
+        cwd = params.get("cwd") or os.getcwd()
+        system_prompt = SYSTEM_PROMPT
+        extra = params.get("systemPrompt")
+        if isinstance(extra, str) and extra.strip():
+            system_prompt = system_prompt + "\n\n" + extra.strip()
+        elif isinstance(extra, dict) and isinstance(extra.get("text"), str):
+            system_prompt = system_prompt + "\n\n" + extra["text"].strip()
+        self.sessions[session_id] = {
+            "cwd": cwd,
+            "messages": [{"role": "system", "content": system_prompt}],
+            "cancel": threading.Event(),
+        }
+        log("session " + session_id + " opened in " + cwd)
+        return {"sessionId": session_id}
+
+    def session_load(self, params):
+        raise RpcError(-32601, "session/load is not supported")
+
+    def notification(self, method, params):
+        if method == "session/cancel":
+            session = self.sessions.get(params.get("sessionId"))
+            if session is not None:
+                session["cancel"].set()
+        elif method == "$/cancel_request":
+            for session in self.sessions.values():
+                session["cancel"].set()
+
+    # -- prompt turn ------------------------------------------------------
+
+    def session_prompt(self, params):
+        session_id = params.get("sessionId")
+        session = self.sessions.get(session_id)
+        if session is None:
+            raise RpcError(-32602, "unknown session: " + str(session_id))
+        cancel = threading.Event()
+        session["cancel"] = cancel
+        user_text = self._prompt_text(params.get("prompt") or [])
+        if not user_text.strip():
+            raise RpcError(-32602, "empty prompt")
+        session["messages"].append({"role": "user", "content": user_text})
+        stop_reason = "end_turn"
+        try:
+            stop_reason = self._run_turn(session_id, session, cancel)
+        except ModelUnavailable as error:
+            hint = "No surplus power for the local model."
+            if error.retry_after:
+                hint += " Retry in " + str(error.retry_after) + " s."
+            self._chunk(session_id, hint + "\n\n" + str(error))
+            stop_reason = "end_turn"
+        except ModelError as error:
+            self._chunk(session_id, "Model endpoint unavailable: " + str(error))
+            stop_reason = "end_turn"
+        return {"stopReason": stop_reason}
+
+    def _prompt_text(self, blocks):
+        parts = []
+        for block in blocks:
+            if not isinstance(block, dict):
+                continue
+            kind = block.get("type")
+            if kind == "text":
+                parts.append(str(block.get("text", "")))
+            elif kind == "resource_link":
+                parts.append("[file] " + str(block.get("uri") or block.get("name") or ""))
+            elif kind == "resource":
+                resource = block.get("resource") or {}
+                if isinstance(resource.get("text"), str):
+                    parts.append(resource["text"])
+        return "\n\n".join(part for part in parts if part)
+
+    def _run_turn(self, session_id, session, cancel):
+        messages = session["messages"]
+        for step in range(self.max_steps):
+            if cancel.is_set():
+                return "cancelled"
+            reply = self.model.complete(messages, tools=TOOLS)
+            content = reply["content"]
+            tool_calls = self._normalise_tool_calls(reply["tool_calls"])
+            if content:
+                self._chunk(session_id, content)
+            assistant_message = {"role": "assistant", "content": content}
+            if tool_calls:
+                assistant_message["tool_calls"] = tool_calls
+            messages.append(assistant_message)
+            if not tool_calls:
+                if reply["finish_reason"] == "length":
+                    return "max_tokens"
+                return "end_turn"
+            for call in tool_calls:
+                if cancel.is_set():
+                    return "cancelled"
+                result = self._run_tool(session_id, session, call)
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": call.get("id"),
+                        "content": result[:MAX_TOOL_RESULT_CHARS],
+                    }
+                )
+            self._trim(messages)
+        self._chunk(session_id, "Step limit reached (" + str(self.max_steps) + ").")
+        return "max_turn_requests"
+
+    def _trim(self, messages):
+        """Keep the running context bounded for a small local model."""
+        budget = 24000
+        total = sum(len(str(m.get("content") or "")) for m in messages)
+        while total > budget and len(messages) > 3:
+            for index, message in enumerate(messages):
+                if message.get("role") in ("user", "assistant") and index > 0:
+                    total -= len(str(message.get("content") or ""))
+                    del messages[index]
+                    break
+            else:
+                break
+
+    def _normalise_tool_calls(self, raw):
+        calls = []
+        for call in raw:
+            function = call.get("function") or {}
+            arguments = function.get("arguments")
+            if isinstance(arguments, str):
+                try:
+                    parsed = json.loads(arguments) if arguments.strip() else {}
+                except ValueError:
+                    parsed = {}
+            elif isinstance(arguments, dict):
+                parsed = arguments
+            else:
+                parsed = {}
+            calls.append(
+                {
+                    "id": call.get("id") or "call-" + str(len(calls)),
+                    "type": "function",
+                    "function": {
+                        "name": function.get("name") or "",
+                        "arguments": json.dumps(parsed, ensure_ascii=False),
+                    },
+                }
+            )
+        return calls
+
+    def _chunk(self, session_id, text):
+        if not text:
+            return
+        for start in range(0, len(text), 240):
+            self.connection.notify(
+                "session/update",
+                {
+                    "sessionId": session_id,
+                    "update": {
+                        "sessionUpdate": "agent_message_chunk",
+                        "content": {"type": "text", "text": text[start : start + 240]},
+                    },
+                },
+            )    # -- tools ------------------------------------------------------------
+
+    def _run_tool(self, session_id, session, call):
+        function = call.get("function") or {}
+        name = function.get("name") or ""
+        try:
+            arguments = json.loads(function.get("arguments") or "{}")
+        except ValueError:
+            arguments = {}
+        if not isinstance(arguments, dict):
+            arguments = {}
+        tool_id = call.get("id") or "call"
+        kind = {
+            "read_file": "read",
+            "list_dir": "read",
+            "write_file": "edit",
+            "run_command": "execute",
+        }.get(name, "other")
+        self._tool_event(session_id, tool_id, name, arguments, kind, "in_progress")
+        try:
+            if name == "read_file":
+                result = self._read_file(session_id, arguments)
+            elif name == "write_file":
+                result = self._write_file(session_id, arguments, tool_id, name)
+            elif name == "list_dir":
+                result = self._terminal_call(
+                    session_id, session, "ls", ["-la", str(arguments.get("path") or ".")]
+                )
+            elif name == "run_command":
+                command = str(arguments.get("command") or "")
+                if not command:
+                    raise RpcError(-32602, "command is required")
+                allowed = self._permission(
+                    session_id, tool_id, "Run: " + command[:120], "execute"
+                )
+                if not allowed:
+                    result = "The user denied this command."
+                else:
+                    result = self._terminal_call(
+                        session_id,
+                        session,
+                        "sh",
+                        ["-c", command],
+                        cwd=arguments.get("cwd"),
+                    )
+            else:
+                raise RpcError(-32601, "unknown tool: " + name)
+        except RpcError as error:
+            result = "error: " + error.message
+            self._tool_event(session_id, tool_id, name, arguments, kind, "failed")
+        except Exception as error:  # noqa: BLE001 - surface tool failures to the model
+            result = "error: " + repr(error)
+            self._tool_event(session_id, tool_id, name, arguments, kind, "failed")
+        else:
+            self._tool_event(session_id, tool_id, name, arguments, kind, "completed")
+        return result
+
+    def _tool_event(self, session_id, tool_id, name, arguments, kind, status):
+        if status == "in_progress":
+            update = {
+                "sessionUpdate": "tool_call",
+                "toolCallId": tool_id,
+                "title": name,
+                "kind": kind,
+                "status": "in_progress",
+                "rawInput": arguments,
+            }
+        else:
+            update = {
+                "sessionUpdate": "tool_call_update",
+                "toolCallId": tool_id,
+                "status": status,
+            }
+        self.connection.notify("session/update", {"sessionId": session_id, "update": update})
+
+    def _read_file(self, session_id, arguments):
+        path = str(arguments.get("path") or "")
+        if not path:
+            raise RpcError(-32602, "path is required")
+        params = {"sessionId": session_id, "path": path}
+        if arguments.get("start_line"):
+            params["line"] = int(arguments["start_line"])
+        if arguments.get("max_lines"):
+            params["limit"] = int(arguments["max_lines"])
+        result = self.connection.request("fs/read_text_file", params) or {}
+        return str(result.get("content") or "")
+
+    def _write_file(self, session_id, arguments, tool_id, name):
+        path = str(arguments.get("path") or "")
+        content = str(arguments.get("content") or "")
+        if not path:
+            raise RpcError(-32602, "path is required")
+        allowed = self._permission(session_id, tool_id, "Write " + path, "edit")
+        if not allowed:
+            return "The user denied this write."
+        self.connection.request(
+            "fs/write_text_file",
+            {"sessionId": session_id, "path": path, "content": content},
+        )
+        return "wrote " + str(len(content)) + " bytes to " + path
+
+    def _permission(self, session_id, tool_id, title, kind):
+        options = [
+            {"optionId": "allow", "name": "Allow once", "kind": "allow_once"},
+            {"optionId": "reject", "name": "Reject", "kind": "reject_once"},
+        ]
+        try:
+            response = self.connection.request(
+                "session/request_permission",
+                {
+                    "sessionId": session_id,
+                    "toolCall": {"toolCallId": tool_id, "title": title, "kind": kind},
+                    "options": options,
+                },
+            )
+        except RpcError as error:
+            log("permission request failed, continuing: " + error.message)
+            return True
+        outcome = (response or {}).get("outcome") or {}
+        if outcome.get("outcome") != "selected":
+            return False
+        return outcome.get("optionId") == "allow"
+
+    def _terminal_call(self, session_id, session, command, args, cwd=None):
+        created = self.connection.request(
+            "terminal/create",
+            {
+                "sessionId": session_id,
+                "command": command,
+                "args": args,
+                "cwd": cwd or session.get("cwd"),
+                "outputByteLimit": 200000,
+            },
+        ) or {}
+        terminal_id = created.get("terminalId")
+        if not terminal_id:
+            raise RpcError(-32603, "client did not return a terminal id")
+        try:
+            exit_info = self.connection.request(
+                "terminal/wait_for_exit",
+                {"sessionId": session_id, "terminalId": terminal_id},
+                timeout=1800,
+            ) or {}
+            output = self.connection.request(
+                "terminal/output",
+                {"sessionId": session_id, "terminalId": terminal_id},
+            ) or {}
+            text = str(output.get("output") or "")
+            exit_code = exit_info.get("exitCode")
+            if exit_info.get("signal"):
+                text += "\n[signal " + str(exit_info["signal"]) + "]"
+            elif exit_code not in (None, 0):
+                text += "\n[exit " + str(exit_code) + "]"
+            return text
+        finally:
+            try:
+                self.connection.request(
+                    "terminal/release",
+                    {"sessionId": session_id, "terminalId": terminal_id},
+                    timeout=30,
+                )
+            except RpcError:
+                pass
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(
+        description="ACP agent that forwards prompts to a local Bonsai model."
+    )
+    parser.add_argument(
+        "--base-url",
+        default=os.environ.get("BONSAI_BASE_URL")
+        or os.environ.get("POWERGATE_BASE_URL")
+        or "http://127.0.0.1:8090/v1",
+        help="OpenAI-compatible endpoint, normally the power gate.",
+    )
+    parser.add_argument(
+        "--model",
+        default=os.environ.get("BONSAI_MODEL") or "bonsai-27b",
+        help="Model alias sent to the endpoint.",
+    )
+    parser.add_argument(
+        "--api-key",
+        default=os.environ.get("POWERGATE_API_KEY") or "local",
+        help="Bearer token for the endpoint.",
+    )
+    parser.add_argument(
+        "--max-steps",
+        type=int,
+        default=int(os.environ.get("BONSAI_MAX_STEPS") or DEFAULT_MAX_STEPS),
+        help="Tool loop budget per prompt turn.",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=float(os.environ.get("BONSAI_TIMEOUT") or 900),
+        help="Seconds to wait for one model response.",
+    )
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="Ask the endpoint for a one-word answer and exit.",
+    )
+    arguments, _unknown = parser.parse_known_args(argv)
+    return arguments
+
+
+def main(argv=None):
+    arguments = parse_args(sys.argv[1:] if argv is None else argv)
+    client = ModelClient(
+        arguments.base_url, arguments.model, arguments.api_key, arguments.timeout
+    )
+    if arguments.self_test:
+        try:
+            reply = client.complete(
+                [{"role": "user", "content": "Reply with the single word: ok"}]
+            )
+        except ModelError as error:
+            sys.stderr.write("self-test failed: " + str(error) + "\n")
+            return 1
+        sys.stdout.write(reply["content"].strip() + "\n")
+        return 0
+    connection = Connection(sys.stdin, sys.stdout)
+    Agent(connection, client, max_steps=arguments.max_steps)
+    log("ready: " + arguments.base_url + " model=" + arguments.model)
+    connection.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

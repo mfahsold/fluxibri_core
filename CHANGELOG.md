@@ -24,6 +24,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `scripts/local-llm/bonsai/acp_bridge.py`: an Agent Client Protocol agent that exposes the gate as a provider in DeepAI Code, with a four-tool loop (read, write, list, run), permission requests, cancellation, a bounded context, and a readable answer when the gate refuses for lack of surplus. Five protocol tests run against a stub model and a stub client; `make test-acp` covers them. See `docs/harness-acp-bridge.md`.
 - `scripts/fake_plant.py` plus `make plant`: serves a synthetic PV/battery snapshot (steady or half-day curve) so the gate can be exercised without hardware.
 - `models/README.md` documents the expected pack directories and sizes without tracking weights.
 - `.editorconfig` for consistent whitespace across Markdown, YAML and the Makefile.

@@ -1,0 +1,91 @@
+# Local model in DeepAI Code
+
+The gate speaks OpenAI's API, but DeepAI Code picks models from its own
+catalog: it has no field for a custom endpoint. What it does have is the
+`acpRegistry` driver, which starts a local command and talks to it over the
+[Agent Client Protocol](https://agentclientprotocol.com). That is the hook
+this bridge uses.
+
+```text
+DeepAI Code ──ACP over stdio──► acp_bridge.py ──HTTP──► powergate ──► llama.cpp
+              (prompt, fs,                      (decide, cap,
+               terminal,                        proxy or 503)
+               permission)
+```
+
+## What the bridge does
+
+- Speaks ACP v1: `initialize`, `session/new`, `session/prompt`, `session/cancel`.
+- Runs a tool loop against the model: `read_file`, `write_file`, `list_dir`,
+  `run_command`. Reads, writes and commands are executed by the **client**, not
+  by the bridge: it calls `fs/read_text_file`, `fs/write_text_file`,
+  `terminal/create` and friends, and asks for permission before writing or
+  running anything.
+- Streams the answer back as `agent_message_chunk` notifications, and reports
+  each tool call as `tool_call` / `tool_call_update`.
+- Turns the gate's `503` into a normal answer ("Kein Stromüberschuss …, neuer
+  Versuch in N s") instead of a protocol error, so a dark afternoon does not
+  look like a broken provider.
+
+## Requirements
+
+- Python 3.9 or newer, standard library only — no virtualenv, no packages.
+- A running gate, by default `http://127.0.0.1:8090/v1`.
+
+## Self-test before registering
+
+```bash
+cd scripts/local-llm/bonsai
+python3 acp_bridge.py --self-test
+```
+
+It sends one prompt through the gate and prints the reply. If this fails, the
+provider will fail too — fix the endpoint first.
+
+## Registering the provider
+
+In DeepAI Code: **Settings → Providers → Add provider → ACP Registry**, then
+choose the *local command* source and point it at the script:
+
+```text
+command: /absolute/path/to/fluxibri_core/scripts/local-llm/bonsai/acp_bridge.py
+```
+
+Make it executable first (`chmod +x acp_bridge.py`). The driver's settings are
+`source`, `agentId`, `commandPath`, `commandArgs`, `authMethodId` and
+`customModels`; a local agent needs nothing but the path. The app starts the
+command with stdio pipes and speaks ACP to it, so the script must stay silent on
+stdout — all logging goes to stderr, as above.
+
+## Configuration
+
+The provider dialog passes no arguments, so configure through the environment
+of the app process, or edit the defaults in the script.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BONSAI_BASE_URL` (or `POWERGATE_BASE_URL`) | `http://127.0.0.1:8090/v1` | Endpoint |
+| `BONSAI_MODEL` | `bonsai-27b` | Model alias sent upstream |
+| `POWERGATE_API_KEY` | `local` | Bearer token, only needed with `BYPASS_TOKEN` |
+| `BONSAI_MAX_STEPS` | `12` | Tool calls per prompt turn |
+| `BONSAI_TIMEOUT` | `900` | Seconds to wait for one model reply |
+
+## Limits, stated plainly
+
+- **Text only.** No image input, no audio.
+- **No upstream streaming.** The bridge asks for a complete response and slices
+  it into chunks; time-to-first-token is the model's full latency.
+- **Short memory.** The running context is trimmed to roughly 24k characters to
+  keep a 27B model responsive; long sessions forget early turns.
+- **Four tools.** No glob, no grep, no patch — `run_command` covers those, at
+  the price of a shell round trip.
+- **One model.** `customModels` and model switching are ignored; the alias comes
+  from `BONSAI_MODEL`.
+
+## Status
+
+Tested here: the protocol (`python3 -m unittest test_acp_bridge`), the tool
+round trips, the step limit, and the 503 path — against a stub model and a stub
+client, not against the real app. Registering the provider is a step only you
+can take in the running application; the fields exist in the driver, but the
+dialog belongs to the app.

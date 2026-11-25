@@ -41,6 +41,7 @@ Two processes and one signal. That is the whole system.
 | Policy | thresholds → tier, model, token cap | `powergate/budget.py` |
 | Model server | load and serve one model | llama.cpp (external) |
 | Exporter | turn the plant into JSON | yours, see the contract |
+| ACP bridge | offer the gate as a model in DeepAI Code | `scripts/local-llm/bonsai/acp_bridge.py`, see [harness-acp-bridge.md](harness-acp-bridge.md) |
 
 ## Request path
 

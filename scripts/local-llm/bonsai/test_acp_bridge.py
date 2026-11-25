@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""Protocol tests for the ACP bridge, with no real model and no real client.
+
+The bridge is started as a subprocess, a tiny HTTP server plays the model (and
+the power gate's 503), and the test acts as the ACP client: it answers the
+agent's fs and terminal requests the way DeepAI Code would.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BRIDGE = os.path.join(HERE, "acp_bridge.py")
+
+
+class ModelStub:
+    """Minimal OpenAI-compatible endpoint with scripted replies."""
+
+    def __init__(self, script):
+        self.script = list(script)
+        self.requests = []
+        stub = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("content-length") or 0)
+                body = json.loads(self.rfile.read(length) or b"{}")
+                stub.requests.append(body)
+                if not stub.script:
+                    self.send_error(500, "script exhausted")
+                    return
+                reply = stub.script.pop(0)
+                if isinstance(reply, tuple):
+                    status, headers, payload = reply
+                    self.send_response(status)
+                    for key, value in headers.items():
+                        self.send_header(key, value)
+                    self.send_header("content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps(payload).encode("utf-8"))
+                    return
+                self.send_response(200)
+                self.send_header("content-type", "application/json")
+                self.end_headers()
+                self.wfile.write(json.dumps(reply).encode("utf-8"))
+
+            def log_message(self, format, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def base_url(self):
+        host, port = self.server.server_address
+        return "http://" + str(host) + ":" + str(port) + "/v1"
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def assistant(content=None, tool_calls=None, finish_reason="stop"):
+    message = {"role": "assistant", "content": content}
+    if tool_calls:
+        message["tool_calls"] = tool_calls
+    return {"choices": [{"message": message, "finish_reason": finish_reason}]}
+
+
+def tool_call(call_id, name, arguments):
+    return {
+        "id": call_id,
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(arguments)},
+    }
+
+
+class AcpClient:
+    """Spawns the bridge and speaks JSON-RPC to it like DeepAI Code does."""
+
+    def __init__(self, base_url, extra_args=None):
+        args = [sys.executable, BRIDGE, "--base-url", base_url]
+        args.extend(extra_args or [])
+        self.process = subprocess.Popen(
+            args,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        self.lines = queue.Queue()
+        self.requests = []
+        self.notifications = []
+        self.next_id = 0
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self):
+        for line in self.process.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def _write(self, message):
+        self.process.stdin.write(json.dumps(message) + "\n")
+        self.process.stdin.flush()
+
+    def send_request(self, method, params, timeout=30):
+        self.next_id += 1
+        request_id = self.next_id
+        self._write({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            message = self._next_message(deadline)
+            if message is None:
+                break
+            if "method" in message:
+                self._handle_client_request(message)
+                continue
+            if message.get("id") == request_id:
+                if "error" in message:
+                    raise AssertionError("agent error: " + json.dumps(message["error"]))
+                return message.get("result")
+        raise AssertionError("no reply to " + method)
+
+    def _next_message(self, deadline):
+        try:
+            line = self.lines.get(timeout=max(0.1, deadline - time.time()))
+        except queue.Empty:
+            return None
+        if line is None:
+            return None
+        return json.loads(line)
+
+    def _handle_client_request(self, message):
+        method = message["method"]
+        params = message.get("params") or {}
+        if message.get("id") is None:
+            self.notifications.append({"method": method, "params": params})
+            return
+        self.requests.append({"method": method, "params": params})
+        result = None
+        if method == "fs/read_text_file":
+            result = {"content": "line one\nline two\n"}
+        elif method == "fs/write_text_file":
+            result = {}
+        elif method == "session/request_permission":
+            result = {"outcome": {"outcome": "selected", "optionId": "allow"}}
+        elif method == "terminal/create":
+            result = {"terminalId": "t1"}
+        elif method == "terminal/wait_for_exit":
+            result = {"exitCode": 0, "signal": None}
+        elif method == "terminal/output":
+            result = {"output": "total 0\n", "truncated": False}
+        elif method == "terminal/release":
+            result = {}
+        else:
+            result = {}
+        self._write({"jsonrpc": "2.0", "id": message["id"], "result": result})
+
+    def drain_notifications(self, timeout=1.0):
+        """Collect session updates, answering any client request on the way."""
+        deadline = time.time() + timeout
+        while True:
+            message = self._next_message(deadline)
+            if message is None:
+                break
+            if "method" in message:
+                self._handle_client_request(message)
+        collected = list(self.notifications)
+        self.notifications.clear()
+        return collected
+
+    def close(self):
+        for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
+            try:
+                stream.close()
+            except Exception:
+                pass
+        try:
+            self.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+
+
+class BridgeTest(unittest.TestCase):
+    def start(self, script, extra_args=None):
+        stub = ModelStub(script)
+        self.addCleanup(stub.close)
+        client = AcpClient(stub.base_url, extra_args)
+        self.addCleanup(client.close)
+        return stub, client
+
+    def handshake(self, client):
+        init = client.send_request("initialize", {"protocolVersion": 1})
+        self.assertEqual(init["protocolVersion"], 1)
+        self.assertFalse(init["agentCapabilities"]["loadSession"])
+        session = client.send_request("session/new", {"cwd": os.getcwd(), "mcpServers": []})
+        self.assertTrue(session["sessionId"])
+        return session["sessionId"]
+
+    def test_handshake_and_plain_answer(self):
+        stub, client = self.start([assistant("Hallo von Bonsai.")])
+        session_id = self.handshake(client)
+        result = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Hi"}]},
+        )
+        self.assertEqual(result["stopReason"], "end_turn")
+        self.assertEqual(stub.requests[0]["model"], "bonsai-27b")
+        self.assertEqual(stub.requests[0]["messages"][-1]["content"], "Hi")
+        chunks = client.drain_notifications(0.5)
+        self.assertTrue(any("Hallo" in json.dumps(c) for c in chunks))
+
+    def test_tool_call_reads_through_the_client(self):
+        stub, client = self.start(
+            [
+                assistant(
+                    tool_calls=[tool_call("c1", "read_file", {"path": "notes.txt"})]
+                ),
+                assistant("Die Datei enthält zwei Zeilen."),
+            ]
+        )
+        session_id = self.handshake(client)
+        result = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Lies notes.txt"}]},
+        )
+        self.assertEqual(result["stopReason"], "end_turn")
+        reads = [r for r in client.requests if r["method"] == "fs/read_text_file"]
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(reads[0]["params"]["path"], "notes.txt")
+        second_request = stub.requests[1]
+        tool_messages = [m for m in second_request["messages"] if m["role"] == "tool"]
+        self.assertEqual(tool_messages[0]["tool_call_id"], "c1")
+        self.assertIn("line one", tool_messages[0]["content"])
+
+    def test_run_command_goes_through_permission_and_terminal(self):
+        stub, client = self.start(
+            [
+                assistant(
+                    tool_calls=[
+                        tool_call("c9", "run_command", {"command": "echo hi"})
+                    ]
+                ),
+                assistant("Der Befehl lief."),
+            ]
+        )
+        session_id = self.handshake(client)
+        result = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Führe echo hi aus"}]},
+        )
+        self.assertEqual(result["stopReason"], "end_turn")
+        methods = [r["method"] for r in client.requests]
+        self.assertIn("session/request_permission", methods)
+        self.assertIn("terminal/create", methods)
+        self.assertIn("terminal/wait_for_exit", methods)
+        create = next(r for r in client.requests if r["method"] == "terminal/create")
+        self.assertEqual(create["params"]["command"], "sh")
+        self.assertEqual(create["params"]["args"][-1], "echo hi")
+
+    def test_thinking_loop_is_bounded(self):
+        endless = [
+            assistant(tool_calls=[tool_call("c" + str(i), "list_dir", {"path": "."})])
+            for i in range(6)
+        ]
+        stub, client = self.start(endless, extra_args=["--max-steps", "2"])
+        session_id = self.handshake(client)
+        result = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "loop"}]},
+        )
+        self.assertEqual(result["stopReason"], "max_turn_requests")
+        self.assertEqual(len(stub.requests), 2)
+
+    def test_gate_503_becomes_a_readable_answer(self):
+        stub, client = self.start(
+            [(503, {"retry-after": "42"}, {"error": {"message": "not enough surplus"}})]
+        )
+        session_id = self.handshake(client)
+        result = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Hi"}]},
+        )
+        self.assertEqual(result["stopReason"], "end_turn")
+        chunks = client.drain_notifications(0.5)
+        text = json.dumps(chunks)
+        self.assertIn("surplus", text)
+        self.assertIn("42", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
