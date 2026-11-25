@@ -14,6 +14,12 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## Local LLM on Apple Silicon
+
+### Added
+
+- Added the canonical how-to for running Ternary Bonsai 2.5 27B and Bonsai 2 9B on Apple Silicon via MLX, covering the text-pack derivation, measured throughput, and the Inkling 2 Mini fallback paths.
+
 ## Local Pi inference checkpoint
 
 ### Added

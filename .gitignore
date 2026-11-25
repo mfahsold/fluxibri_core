@@ -148,6 +148,10 @@ models/**/*.safetensors
 models/**/*.pt
 models/**/*.onnx
 models/**/*.pth
+# Local MLX packs (weights plus tokenizer artifacts, never committed)
+models/bonsai-25-text/
+models/bonsai-25-mlx/
+models/bonsai-9b-mlx/
 
 # Axera Models (Keep structure but ignore heavy weights)
 !models/axera/

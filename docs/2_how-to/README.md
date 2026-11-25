@@ -17,6 +17,7 @@ not a substitute for a Cluster operation.
 | Choose a profile and set up a development checkout | [Developer Quickstart](../../DEVELOPER_QUICKSTART.md) |
 | Compare Local and Cluster ownership | [Supported Runtimes](../3_reference/Supported_Runtimes.md) |
 | Work on the native Pi plus loopback llama.cpp contract | [Local Workstation Inference](../3_reference/Local_Workstation_Inference.md) |
+| Run a ternary 27B model on an Apple Silicon workstation | [Bonsai 2.5 on Apple Silicon](hardware/APPLE_SILICON_BONSAI_MLX.md) |
 | Run the local application stack or its UI | [Open WebUI Deployment](deploy/Open_WebUI_Deployment.md) and the [Compose README](../../deploy/compose/README.md) |
 | Deploy or operate shared K3s services | [Canonical Deployment](deploy/CANONICAL_DEPLOYMENT.md) and current [Cluster State](../../deploy/k3s/CLUSTER_STATE.md) |
 | Build or package a Cluster service | [Advanced Build and Deployment Boundaries](dev/Advanced_Build_Workflows.md) |

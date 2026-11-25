@@ -51,6 +51,7 @@ nav:
       - OS Optimization: 2_how-to/OS_Optimization_Guide.md
       - Hardware:
           - Jetson Quick Start: 2_how-to/hardware/JETSON_QUICK_START.md
+          - Apple Silicon Bonsai 2.5: 2_how-to/hardware/APPLE_SILICON_BONSAI_MLX.md
       - Testing:
           - MCP Integration Tests: 2_how-to/testing/MCP_Integration_Test_Guide.md
           - Evaluation Arena Prompts: 2_how-to/testing/Evaluation_Arena_Test_Prompts.md
