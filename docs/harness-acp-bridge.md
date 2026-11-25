@@ -30,7 +30,15 @@ DeepAI Code ──ACP over stdio──► acp_bridge.py ──HTTP──► powe
 ## Requirements
 
 - Python 3.9 or newer, standard library only — no virtualenv, no packages.
-- A running gate, by default `http://127.0.0.1:8090/v1`.
+- A running endpoint, by default `http://127.0.0.1:8090/v1`:
+  - **Workstation (macOS):** the MLX server, `mlx_server.py`, permanently via
+    a LaunchAgent — see [workstation-mlx.md](workstation-mlx.md#serve-it).
+  - **Jetson:** the power gate in front of llama.cpp — see
+    [operations.md](operations.md).
+
+The workstation has no gate, so `mlx_server.py` takes the port and answers
+from the MLX text pack directly. Keep the same port (`8090`) and the bridge
+works on both hosts without arguments.
 
 ## Self-test before registering
 

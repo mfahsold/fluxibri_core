@@ -14,6 +14,25 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## ACP provider end to end
+
+### Added
+
+- `scripts/local-llm/bonsai/mlx_server.py`: a stdlib OpenAI-compatible server
+  around the MLX packs (`/v1/models`, `/v1/chat/completions`, `/healthz`,
+  JSON and SSE streaming, one generation at a time). This is the endpoint the
+  ACP bridge points at on the workstation; the power gate keeps port 8090 on
+  the Jetson.
+- `make serve` runs the server in the foreground; a LaunchAgent
+  (`com.fluxibri.bonsai-serve`) keeps it up across reboots and crashes.
+
+### Changed
+
+- `docs/harness-acp-bridge.md` and `docs/workstation-mlx.md` document the
+  server, the LaunchAgent and the shared-port split between workstation and
+  Jetson. Verified end to end: bridge self-test against the real 27B pack
+  returns "ok"; 7 × 8 = 56 through the same endpoint.
+
 ## Third-party refresh
 
 ### Changed

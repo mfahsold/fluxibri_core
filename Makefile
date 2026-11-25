@@ -1,5 +1,5 @@
 # Verification for a small repository with no build system.
-.PHONY: test test-acp verify-local powergate plant links
+.PHONY: test test-acp verify-local powergate plant links serve
 .DEFAULT_GOAL := verify-local
 
 PY ?= python3
@@ -18,6 +18,9 @@ powergate: ## Run the gate locally in bypass mode
 
 plant: ## Serve a synthetic plant snapshot on :9100
 	$(PY) scripts/fake_plant.py --curve 120 --pv 800
+
+serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
+	cd scripts/local-llm/bonsai && .venv/bin/python mlx_server.py
 
 verify-local: test test-acp links ## Everything that must pass before a commit
 	@if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then \

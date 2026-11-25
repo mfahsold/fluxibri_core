@@ -76,6 +76,36 @@ cd scripts/local-llm/bonsai
 `BONSAI_MODELS` overrides the model root, `BONSAI=9b` changes the default
 pack. Answers stream token by token; `/reset` and `/exit` work in chat mode.
 
+## Serve it
+
+The ACP bridge needs an OpenAI-compatible endpoint; on this workstation that
+is `mlx_server.py`, which answers `/v1/chat/completions` straight from the
+MLX packs (one generation at a time, model stays loaded):
+
+```sh
+cd scripts/local-llm/bonsai
+.venv/bin/python mlx_server.py            # 127.0.0.1:8090/v1
+make serve                                # same, via make
+```
+
+For the DeepAI Code provider the server must be up whenever a prompt runs,
+so it runs as a LaunchAgent that survives reboots and crashes:
+
+```sh
+launchctl bootstrap gui/$(id -u) \
+  ~/Library/LaunchAgents/com.fluxibri.bonsai-serve.plist   # install
+curl -s http://127.0.0.1:8090/healthz                     # check
+launchctl bootout gui/$(id -u)/com.fluxibri.bonsai-serve  # stop
+```
+
+The agent holds roughly 7 GB of unified memory while running. Stop it before
+memory-heavy work; `KeepAlive` restarts it on the next boot regardless.
+Logs land in `~/Library/Logs/bonsai-serve.log`.
+
+The bridge defaults to the same port, so no provider configuration is
+needed. On the Jetson, port 8090 belongs to the power gate instead — same
+port, different component behind it.
+
 ## Measured throughput
 
 M2 Pro, 16 GB, 96-token answers:
