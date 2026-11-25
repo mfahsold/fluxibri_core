@@ -285,9 +285,17 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(len(stub.requests), 2)
 
     def test_gate_503_becomes_a_readable_answer(self):
-        stub, client = self.start(
-            [(503, {"retry-after": "42"}, {"error": {"message": "not enough surplus"}})]
-        )
+        refusal = {
+            "error": {"type": "power_budget", "message": "stale power signal"},
+            "power": {
+                "allowed": False,
+                "tier": "idle",
+                "reason": "no production, battery below floor",
+                "retry_after_s": 300,
+                "surplus_w": -220.0,
+            },
+        }
+        stub, client = self.start([(503, {"retry-after": "42"}, refusal)])
         session_id = self.handshake(client)
         result = client.send_request(
             "session/prompt",
@@ -296,7 +304,8 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(result["stopReason"], "end_turn")
         chunks = client.drain_notifications(0.5)
         text = json.dumps(chunks)
-        self.assertIn("surplus", text)
+        self.assertIn("no production, battery below floor", text)
+        self.assertIn("-220.0", text)
         self.assertIn("42", text)
 
 

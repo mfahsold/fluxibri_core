@@ -23,9 +23,9 @@ DeepAI Code ──ACP over stdio──► acp_bridge.py ──HTTP──► powe
   running anything.
 - Streams the answer back as `agent_message_chunk` notifications, and reports
   each tool call as `tool_call` / `tool_call_update`.
-- Turns the gate's `503` into a normal answer ("Kein Stromüberschuss …, neuer
-  Versuch in N s") instead of a protocol error, so a dark afternoon does not
-  look like a broken provider.
+- Turns the gate's `503` into a normal answer — the gate's own reason, the
+  surplus in watts, and the retry delay — instead of a protocol error, so a dark
+  afternoon does not look like a broken provider.
 
 ## Requirements
 

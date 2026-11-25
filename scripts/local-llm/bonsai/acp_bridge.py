@@ -220,6 +220,33 @@ class ModelUnavailable(ModelError):
         self.retry_after = retry_after
 
 
+def describe_refusal(detail):
+    """Turn the gate's JSON refusal into a sentence, not a JSON dump."""
+    if not detail:
+        return "not enough surplus power"
+    try:
+        payload = json.loads(detail)
+    except ValueError:
+        return detail
+    power = payload.get("power") or {}
+    reason = power.get("reason") or (payload.get("error") or {}).get("message")
+    reason = reason or "not enough surplus power"
+    surplus = power.get("surplus_w")
+    if isinstance(surplus, (int, float)):
+        reason = reason + " (" + str(surplus) + " W surplus)"
+    return reason
+
+
+def retry_hint(detail):
+    try:
+        payload = json.loads(detail)
+    except ValueError:
+        return None
+    power = payload.get("power") or {}
+    seconds = power.get("retry_after_s")
+    return str(seconds) if seconds else None
+
+
 class ModelClient:
     def __init__(self, base_url, model, api_key="local", timeout=900, max_tokens=None):
         self.base_url = base_url.rstrip("/")
@@ -260,9 +287,9 @@ class ModelClient:
                 detail = ""
             retry_after = error.headers.get("retry-after") if error.headers else None
             if error.code == 503:
-                raise ModelUnavailable(
-                    "queue says no: " + (detail or "not enough surplus power"), retry_after
-                )
+                if not retry_after:
+                    retry_after = retry_hint(detail)
+                raise ModelUnavailable(describe_refusal(detail), retry_after)
             raise ModelError("model endpoint returned HTTP " + str(error.code) + ": " + detail)
         except urllib.error.URLError as error:
             raise ModelError("model endpoint unreachable: " + str(error.reason))
@@ -365,10 +392,10 @@ class Agent:
         try:
             stop_reason = self._run_turn(session_id, session, cancel)
         except ModelUnavailable as error:
-            hint = "No surplus power for the local model."
+            hint = "No surplus power for the local model: " + str(error) + "."
             if error.retry_after:
                 hint += " Retry in " + str(error.retry_after) + " s."
-            self._chunk(session_id, hint + "\n\n" + str(error))
+            self._chunk(session_id, hint)
             stop_reason = "end_turn"
         except ModelError as error:
             self._chunk(session_id, "Model endpoint unavailable: " + str(error))
