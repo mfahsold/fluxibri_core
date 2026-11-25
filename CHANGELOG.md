@@ -12,6 +12,23 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## A gate that can be checked, and a proxy fix
+
+### Fixed
+
+- `powergate/server.py` joined `UPSTREAM_BASE` and the client path by plain
+  concatenation. With the documented base `http://127.0.0.1:8080/v1` and an
+  OpenAI client path `/v1/chat/completions` the upstream saw
+  `/v1/v1/chat/completions` and answered 404 — a failure that looks like the
+  model is missing. The join now drops the duplicate prefix.
+
+### Added
+
+- `powergate/test_server.py`: seven HTTP tests that start the real gate
+  against a stub plant and a stub model — allow, token caps, refusal with
+  `Retry-After`, stale signal, bypass token, `/power`, and the upstream path.
+  The doubled `/v1` was found by writing them.
+
 ## ACP provider end to end
 
 ### Added

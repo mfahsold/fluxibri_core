@@ -123,6 +123,18 @@ class Sampler:
             return self.signals, time.time() - self.fetched_at, self.last_error
 
 
+def upstream_url(path):
+    """Join the configured base and the client path without duplicating /v1.
+
+    UPSTREAM is documented with a /v1 suffix (llama.cpp's base), while clients
+    send OpenAI paths that start with /v1 as well. Blind concatenation produced
+    /v1/v1/chat/completions and a 404 the caller could not explain.
+    """
+    if UPSTREAM.endswith("/v1") and path.startswith("/v1/"):
+        return UPSTREAM + path[3:]
+    return UPSTREAM + path
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     sampler = None
@@ -208,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def forward(self, body):
-        url = UPSTREAM + self.path
+        url = upstream_url(self.path)
         request = urllib.request.Request(url, data=body or None, method=self.command)
         for key, value in self.headers.items():
             if key.lower() in ("host", "content-length", "connection"):
