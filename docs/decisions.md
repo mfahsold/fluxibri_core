@@ -97,4 +97,4 @@ chat windows fight over one generation lock.
 **Why.** 7–11 GB of binary artifacts do not belong in a repository that is
 mostly text, and licenses differ per pack.
 
-**Cost.** Every clone needs a download step, documented in `models.md`.
+**Cost.** Every clone needs a download step, documented in [models.md](models.md).

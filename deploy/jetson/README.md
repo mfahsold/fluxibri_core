@@ -30,13 +30,19 @@ and must not be. If you only run the small tier, point `MODEL_LARGE` at the
 ## 4. Units
 
 ```bash
-sudo cp llama.service powergate.service /etc/systemd/system/
-sudo -u fluxibri git clone <this repo> /opt/fluxibri/powergate
-sudo cp powergate.env.example /opt/fluxibri/powergate.env
+# The units live inside the checkout, so clone first.
+sudo -u fluxibri git clone <this repo> /opt/fluxibri/src
+sudo cp /opt/fluxibri/src/deploy/jetson/llama.service \
+        /opt/fluxibri/src/deploy/jetson/powergate.service /etc/systemd/system/
+sudo cp /opt/fluxibri/src/deploy/jetson/powergate.env.example /opt/fluxibri/powergate.env
 sudo chmod 600 /opt/fluxibri/powergate.env && sudo chown fluxibri /opt/fluxibri/powergate.env
 sudo editor /opt/fluxibri/powergate.env
 sudo systemctl daemon-reload && sudo systemctl enable --now llama powergate
 ```
+
+The gate unit runs `server.py` from `/opt/fluxibri/src/powergate`, which is why
+the checkout path matters. Moving the repository means editing
+`WorkingDirectory` in the unit, not just the files.
 
 ## 5. Prove it
 
@@ -50,6 +56,12 @@ curl -s localhost:8090/v1/chat/completions \
 
 At night with a low battery the last call must answer `503` with a
 `Retry-After` header. If it does not, the budget is not wired up.
+
+For the same checks in one command, from the checkout:
+
+```bash
+python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8090
+```
 
 There is no UI in this repository on purpose. Any OpenAI-compatible client
 works against the gate; point it at `http://127.0.0.1:8090/v1`.

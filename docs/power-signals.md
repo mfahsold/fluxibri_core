@@ -25,8 +25,9 @@ charge, 120 W house load, 0 % battery, no price). These aliases are accepted:
 | battery charging | `battery_charge_w`, `battery_charging_w` |
 | price | `price_eur_kwh`, `eur_per_kwh`, `electricity_price_eur_kwh`, or `price_cents` |
 
-The contract is inherited from the earlier PV integration. Existing export-
-ers keep working; nothing has to be rewritten.
+The aliases exist because exporters disagree on names: an inverter app says
+`pv_power_w`, a Shelly plug says `consumption_w`. Send whichever your hardware
+reports; the gate takes the first key it finds and defaults the rest.
 
 ## Surplus
 
@@ -41,17 +42,18 @@ free power, so it is subtracted before anything else happens.
 
 | Surplus | Tier | Model | `max_tokens` |
 |---|---|---|---|
-| ≥ 900 W | batch | large | 1024 |
+| ≥ 900 W | large (batch budget) | large | 1024 |
 | ≥ 450 W | large | large | 512 |
 | ≥ 100 W | small | small | 256 |
 | below, battery ≥ 70 % | small | small | 256 |
 | below, cheap tariff and `allow_cheap_grid` | small | small | 256 |
 | otherwise | idle | — | `503` |
 
-Tune with `POLICY_JSON`, e.g.
+Tune with `POLICY_JSON`, from the repository root:
 
 ```bash
-POLICY_JSON='{"reserve_w": 150, "large_threshold_w": 600}' python3 server.py
+POLICY_JSON='{"reserve_w": 150, "large_threshold_w": 600}' \
+  python3 powergate/server.py
 ```
 
 Unknown keys are rejected at startup instead of being silently ignored.

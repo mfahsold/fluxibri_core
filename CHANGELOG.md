@@ -12,6 +12,30 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## A documentation pass that found two defects
+
+### Fixed
+
+- `deploy/jetson/README.md` cloned the repository to `/opt/fluxibri/powergate`
+  while `powergate.service` ran `server.py` from that directory — the unit
+  would have answered `can't open file 'server.py'`. The checkout is now
+  `/opt/fluxibri/src` and `WorkingDirectory` matches it.
+- `docs/operations.md` still promised "one optional Compose file for a UI"
+  weeks after the UI was removed.
+- `docs/power-signals.md` labelled the 900 W tier "batch"; the gate names it
+  `large` with the batch token budget.
+
+### Changed
+
+- `scripts/check_links.py` now validates heading anchors, not only files. A
+  link to a section that no longer exists fails `make verify-local` instead of
+  silently landing at the top of the page.
+- `README.md` quickstart: `make plant` blocks, so the old three-command block
+  could not be followed. It is now two terminals, and the chat example puts the
+  gate in front of the MLX server on a second port.
+- `docs/architecture.md` said "two processes" for a chain of three, and named
+  only llama.cpp as the model server.
+
 ## Direction, checks, and a proxy fix
 
 ### Added

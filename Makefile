@@ -4,13 +4,13 @@
 
 PY ?= python3
 
-test: ## Policy tests (standard library only)
+test: ## Gate tests: policy and HTTP (standard library only)
 	cd powergate && $(PY) -m unittest discover -s . -p "test_*.py"
 
 test-acp: ## ACP bridge tests (standard library only)
 	cd scripts/local-llm/bonsai && $(PY) -m unittest test_acp_bridge
 
-links: ## Fail on broken relative markdown links in docs and README
+links: ## Fail on links to missing files or headings
 	$(PY) scripts/check_links.py
 
 powergate: ## Run the gate locally in bypass mode

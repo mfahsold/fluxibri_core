@@ -1,6 +1,7 @@
 # Operations
 
-One Jetson, two systemd units, one optional Compose file for a UI.
+One Jetson, two systemd units, no UI. The workstation uses the same layout
+minus systemd: the model server is a LaunchAgent, the gate runs in a terminal.
 
 ## Layout on the host
 
@@ -8,8 +9,10 @@ One Jetson, two systemd units, one optional Compose file for a UI.
 /opt/fluxibri/
   models/bonsai-27b.gguf      # outside Git, never in the repository
   llama-server                # ternary-capable aarch64 build
-  powergate/                  # this repository, powergate/
   powergate.env               # root-owned, 0600
+  src/                        # git checkout of this repository
+    powergate/server.py       # what the unit runs
+    deploy/jetson/*.service
 ```
 
 ## Units
@@ -60,7 +63,7 @@ shared default.
 
 ## Upgrades
 
-The gate is stateless: `git pull`, `systemctl restart powergate`. Model
+The gate is stateless: `git -C /opt/fluxibri/src pull`, `systemctl restart powergate`. Model
 changes mean a new file and a llama restart; there is no cache to invalidate.
 
 ## What is not automated

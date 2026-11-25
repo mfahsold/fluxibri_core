@@ -1,6 +1,7 @@
 # Local LLM scripts
 
-Tooling for running models on a workstation instead of the cluster.
+Tooling for running models on an Apple Silicon workstation instead of the
+Jetson: the same packs, measured on the machine in front of you.
 
 | Path | Purpose |
 |---|---|

@@ -54,7 +54,7 @@ reserve exists: the point is never to import, not to save joules.
 
 | Stage | State | Proof |
 |---|---|---|
-| Gate and policy on a laptop | Done | 8 policy tests, synthetic plant, `/power` shows the decision |
+| Gate and policy on a laptop | Done | 15 tests (policy and HTTP), synthetic plant, `/power` shows the decision |
 | Model on the workstation, ACP into the editor | Done | real 27B answers through the bridge, self-test in ~15 s |
 | Jetson on the real plant | Open | units written, never run against a live inverter |
 | Real exporter (Shelly, HA, Modbus) | Open | contract documented, implementation is the household's |

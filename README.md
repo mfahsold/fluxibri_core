@@ -16,29 +16,55 @@ power from the grid.
 
 ## Try it
 
-```bash
-make test                             # policy tests, standard library only
-make plant                            # synthetic plant snapshot on :9100
-make powergate                        # gate on :8090 with gating bypassed
+No dependencies beyond Python 3.9.
 
-curl -s localhost:8090/power | python3 -m json.tool     # signals + decision
-curl -s localhost:8090/v1/chat/completions \
-  -H 'content-type: application/json' \
+```bash
+make verify-local                     # gate tests, ACP tests, links and anchors
+```
+
+### The gate, without a model
+
+Two terminals: a synthetic plant on `:9100`, the gate reading it on `:8090`.
+
+```bash
+# terminal 1
+make plant                            # JSON snapshot, half-day curve
+
+# terminal 2, from the repository root
+ENERGY_ENDPOINT=http://127.0.0.1:9100/energy python3 powergate/server.py
+
+curl -s localhost:8090/power | python3 -m json.tool
+```
+
+`/power` shows what the plant reports, the surplus arithmetic, and the
+decision. When the curve dips, a request to `/v1/chat/completions` returns
+`503` with `Retry-After` and the same reasoning in the body — that refusal is
+the product working. `make powergate` is the same gate with the budget off, for
+debugging only.
+
+### The gate in front of a model
+
+The MLX server owns `:8090`, so the gate moves to `:8091` and proxies to it:
+
+```bash
+make serve                            # model server on :8090
+
+ENERGY_ENDPOINT=http://127.0.0.1:9100/energy \
+  UPSTREAM_BASE=http://127.0.0.1:8090/v1 POWERGATE_PORT=8091 \
+  python3 powergate/server.py
+
+curl -s localhost:8091/v1/chat/completions -H 'content-type: application/json' \
   -d '{"messages":[{"role":"user","content":"ping"}]}'
 ```
 
-Against a real signal, drop the bypass and point the gate at your exporter:
+Against a real plant, point `ENERGY_ENDPOINT` at your exporter
+([contract](docs/power-signals.md)); with no endpoint the gate fails closed on
+purpose. `make doctor` reports which service answers and what the gate would
+decide right now.
 
-```bash
-ENERGY_ENDPOINT=http://exporter:9100/energy python3 powergate/server.py
-```
-
-Without that endpoint the gate fails closed on purpose. `make doctor` tells you
-what is running and what the gate would decide right now.
-
-For a prompt from an editor, run a model server on the same port and add the
-ACP bridge as a provider: [docs/models.md](docs/models.md) and
-[docs/harness-acp-bridge.md](docs/harness-acp-bridge.md).
+For prompts from an editor, register the ACP bridge as a provider:
+[docs/harness-acp-bridge.md](docs/harness-acp-bridge.md). It targets `:8090` —
+the model server, or the gate when one sits in front of it.
 
 ## Repository map
 
@@ -49,7 +75,7 @@ ACP bridge as a provider: [docs/models.md](docs/models.md) and
 | `scripts/doctor.py` | `make doctor`: check the whole chain and say what is broken |
 | `deploy/jetson/` | systemd units and an env template for the target host |
 | `models/` | Pack layout; weights are gitignored |
-| `docs/` | [Vision](docs/vision.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [operations](docs/operations.md) |
+| `docs/` | [Vision](docs/vision.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [ACP bridge](docs/harness-acp-bridge.md), [operations](docs/operations.md) |
 
 ## Status
 
