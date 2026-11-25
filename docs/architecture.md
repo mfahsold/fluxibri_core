@@ -42,6 +42,7 @@ Two processes and one signal. That is the whole system.
 | Model server | load and serve one model | llama.cpp (external) |
 | Exporter | turn the plant into JSON | yours, see the contract |
 | ACP bridge | offer the gate as a model in DeepAI Code | `scripts/local-llm/bonsai/acp_bridge.py`, see [harness-acp-bridge.md](harness-acp-bridge.md) |
+| Doctor | read-only probe of the running chain | `scripts/doctor.py`, see [operations.md](operations.md#is-it-up) |
 
 ## Request path
 

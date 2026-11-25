@@ -24,6 +24,22 @@ curl -s localhost:8090/healthz
 curl -s localhost:8090/power | python3 -m json.tool
 ```
 
+## Is it up?
+
+`make doctor` walks the chain from the outside: which service answers on
+:8090, what the gate decides right now, how old the signal is, and which
+models the endpoint lists. `make doctor DOCTOR_ARGS=--acp` also sends a real
+prompt through the bridge.
+
+A refusal is reported as `warn`, not `fail`. At night the gate is supposed to
+say no; a doctor that calls that a fault teaches the operator to ignore it.
+
+```bash
+make doctor                                      # workstation model server
+make doctor DOCTOR_ARGS='--url http://127.0.0.1:8090'   # the gate
+make doctor DOCTOR_ARGS='--url ... --acp'         # gate + bridge + prompt
+```
+
 ## Failure modes
 
 | Symptom | Likely cause | Check |
@@ -31,6 +47,7 @@ curl -s localhost:8090/power | python3 -m json.tool
 | every request `503 not enough surplus` | it is dark, or thresholds are too high | `/power` shows signals and the decision |
 | `503 stale power signal` | exporter down or slow | fetch `ENERGY_ENDPOINT` by hand |
 | `502 upstream` | llama-server not up, wrong port, model still loading | `systemctl status llama`, `journalctl -u llama -n 50` |
+| `404` from upstream | `UPSTREAM_BASE` points at a different API root than the client uses | `make doctor` prints the exact path the gate asked for |
 | coherent request, garbage answer | the 27B was loaded by a build without ternary support | restart with the PrismML build |
 | `503` although the sun shines | `battery_charge_w` eats the surplus | `/power` shows the subtraction |
 

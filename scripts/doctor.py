@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Check the Fluxibri chain and say what is broken, not just that it is.
+
+The gate, the model server and the editor bridge fail in different ways and
+all of them look like "it does not work". This walks the chain from the
+outside: is anything listening, which component is it, what does the gate
+decide right now, does the model list answer, and (optionally) does a real
+prompt survive the round trip.
+
+Standard library only, so it runs wherever the gate runs.
+
+    python3 scripts/doctor.py                  # http://127.0.0.1:8090
+    python3 scripts/doctor.py --url http://127.0.0.1:8090 --acp
+    python3 scripts/doctor.py --timeout 10
+
+Exit code 0 when nothing failed, 1 when a check failed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+OK = "ok"
+WARN = "warn"
+FAIL = "fail"
+SKIP = "skip"
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BRIDGE = os.path.join(HERE, "local-llm", "bonsai", "acp_bridge.py")
+
+
+class Report:
+    def __init__(self):
+        self.rows = []
+        self.hints = []
+        self.failed = False
+
+    def add(self, state, name, detail, hint=None):
+        self.rows.append((state, name, detail))
+        if hint:
+            self.hints.append(hint)
+        if state == FAIL:
+            self.failed = True
+
+    def render(self):
+        width = max(len(name) for _, name, _ in self.rows) if self.rows else 0
+        for state, name, detail in self.rows:
+            print("  %-4s %-*s  %s" % (state, width, name, detail))
+        if self.hints:
+            print("\nWhat to do:")
+            for hint in self.hints:
+                print("  - " + hint)
+
+
+def get(url, timeout):
+    """Return (status, parsed body, seconds). Never raises for HTTP errors."""
+    started = time.time()
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            raw = response.read()
+            status = response.status
+    except urllib.error.HTTPError as error:
+        raw = error.read()
+        status = error.code
+    except (urllib.error.URLError, OSError) as error:
+        return None, {"error": str(getattr(error, "reason", error))}, time.time() - started
+    try:
+        body = json.loads(raw.decode("utf-8", "replace"))
+    except ValueError:
+        body = {"raw": raw[:200].decode("utf-8", "replace")}
+    return status, body, time.time() - started
+
+
+def refusal_hint(body):
+    power = body.get("power") or {}
+    reason = (body.get("error") or {}).get("message") or power.get("reason") or "no surplus"
+    retry = power.get("retry_after_s")
+    text = "the gate is doing its job: " + str(reason)
+    if retry:
+        text += "; retry in %s s" % retry
+    return text + ". For development set POWERGATE_MODE=off."
+
+
+def check(url, timeout, with_acp, report):
+    status, body, seconds = get(url + "/healthz", timeout)
+    if status is None:
+        report.add(FAIL, "reachable", "%s does not answer: %s" % (url, body.get("error")),
+                   "start the model server with 'make serve' (workstation) or the gate "
+                   "with 'make powergate', then run this again.")
+        return
+    if status != 200:
+        report.add(FAIL, "reachable", "HTTP %d from /healthz" % status,
+                   "inspect the process log; /healthz must answer 200 before anything else.")
+        return
+
+    kind = "model server" if "model" in body else "powergate" if "mode" in body else "unknown service"
+    report.add(OK, "reachable", "%s at %s (%.0f ms)" % (kind, url, seconds * 1000))
+
+    if kind == "model server":
+        ready = body.get("ready")
+        if ready is False:
+            report.add(WARN, "model", "%s is still loading" % body.get("model"),
+                       "the first request pays the load; wait and run doctor again.")
+        else:
+            report.add(OK, "model", "%s ready" % body.get("model"))
+    elif kind == "powergate":
+        mode = body.get("mode")
+        report.add(OK if mode == "on" else WARN, "mode", str(mode),
+                   None if mode == "on" else "POWERGATE_MODE=off bypasses the budget; "
+                   "do not leave it off on the Jetson.")
+        status, power, _ = get(url + "/power", timeout)
+        if status != 200:
+            report.add(FAIL, "/power", "HTTP %s" % status,
+                       "the gate answers /healthz but not /power; check the process log.")
+        else:
+            decision = power.get("decision") or {}
+            signals = power.get("signals") or {}
+            detail = "surplus %.0f W, tier %s, %s" % (
+                decision.get("surplus_w", 0.0),
+                decision.get("tier", "?"),
+                "allowed" if decision.get("allowed") else "refused: " + str(decision.get("reason")),
+            )
+            report.add(OK, "/power", detail)
+            report.add(OK, "signal", "age %.1f s (pv %.0f W, load %.0f W, soc %.0f %%)" % (
+                power.get("age_s", 0.0), signals.get("pv_w", 0.0),
+                signals.get("load_w", 0.0), signals.get("battery_soc", 0.0)))
+            if power.get("error"):
+                report.add(WARN, "exporter", str(power["error"]),
+                           "the exporter is unreachable; the gate fails closed after "
+                           "ENERGY_STALE_MAX seconds.")
+
+    status, models, _ = get(url + "/v1/models", timeout)
+    if status == 200:
+        names = [item.get("id") for item in models.get("data") or [] if item.get("id")]
+        report.add(OK, "models", ", ".join(names) if names else "endpoint lists no models")
+    elif status == 503:
+        report.add(WARN, "models", "HTTP 503 (refused for power)",
+                   refusal_hint(models))
+    elif status is None:
+        report.add(FAIL, "models", str(models.get("error")),
+                   "the model server behind the gate is not reachable.")
+    else:
+        report.add(FAIL, "models", "HTTP %s: %s" % (status, json.dumps(models)[:160]),
+                   "the upstream model server is down, on the wrong port, or still loading.")
+
+    if with_acp:
+        if not os.path.exists(BRIDGE):
+            report.add(SKIP, "acp", "bridge not found at " + BRIDGE)
+            return
+        started = time.time()
+        result = subprocess.run(
+            [sys.executable, BRIDGE, "--self-test", "--base-url", url + "/v1"],
+            capture_output=True, text=True, timeout=timeout * 20,
+        )
+        took = time.time() - started
+        answer = result.stdout.strip()
+        detail = result.stderr.strip()[:200] or "bridge failed"
+        if result.returncode == 0:
+            report.add(OK, "acp", "bridge answered %r in %.1f s" % (answer, took))
+        elif "surplus" in detail or "stale power signal" in detail:
+            report.add(WARN, "acp", detail,
+                       "the gate refused on purpose and the bridge forwarded the reason \u2014 "
+                       "this is what a client sees when the plant is dark. Not a fault.")
+        else:
+            report.add(FAIL, "acp", detail,
+                       "the bridge is fine but the prompt did not get an answer; check "
+                       "the gate decision above and the model server log.")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8090"))
+    parser.add_argument("--timeout", type=float, default=5.0, help="seconds per probe")
+    parser.add_argument("--acp", action="store_true", help="also run a real prompt through the bridge")
+    arguments = parser.parse_args(argv)
+    url = arguments.url.rstrip("/")
+    print("Fluxibri doctor  " + url)
+    report = Report()
+    try:
+        check(url, arguments.timeout, arguments.acp, report)
+    except subprocess.TimeoutExpired:
+        report.add(FAIL, "acp", "the bridge did not answer in time",
+                   "the model may be loading or the gate is waiting on a slow signal.")
+    report.render()
+    return 1 if report.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

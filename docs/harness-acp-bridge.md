@@ -32,7 +32,7 @@ DeepAI Code ──ACP over stdio──► acp_bridge.py ──HTTP──► powe
 - Python 3.9 or newer, standard library only — no virtualenv, no packages.
 - A running endpoint, by default `http://127.0.0.1:8090/v1`:
   - **Workstation (macOS):** the MLX server, `mlx_server.py`, permanently via
-    a LaunchAgent — see [workstation-mlx.md](workstation-mlx.md#serve-it).
+    a LaunchAgent — see [models.md](models.md#serve-it).
   - **Jetson:** the power gate in front of llama.cpp — see
     [operations.md](operations.md).
 
@@ -108,6 +108,20 @@ command that starts it — on this workstation
 `launchctl kickstart -k gui/$(id -u)/com.fluxibri.bonsai-serve`, in the
 foreground `make serve` — instead of a bare "connection refused".
 
+## When it fails
+
+Three shapes, three checks. `make doctor DOCTOR_ARGS=--acp` covers all of
+them in one command.
+
+| What you see | What it is | Check |
+|---|---|---|
+| `Model endpoint unavailable: ... not reachable` | nothing listens on :8090 | `make doctor`; start the server with `make serve` or the LaunchAgent |
+| No answer for minutes | the model is generating; 512 tokens at ~10 tok/s is already ~50 s | `/power`, server log; lower `BONSAI_MAX_TOKENS` |
+| Provider lists no model | ACP does not advertise models | add `customModels`, see above |
+
+A refusal with a reason (`No surplus power for the local model: ...`) is not a
+failure. It is the gate doing its job, forwarded to the editor as text.
+
 ## Limits, stated plainly
 
 - **Text only.** No image input, no audio.
@@ -124,6 +138,7 @@ foreground `make serve` — instead of a bare "connection refused".
 
 Tested here: the protocol (`python3 -m unittest test_acp_bridge`), the tool
 round trips, the step limit, and the 503 path — against a stub model and a stub
-client, not against the real app. Registering the provider is a step only you
+client. End to end against the real pack: bridge → gate (surplus 580 W) → MLX
+server → `ok` in 28 s, `make doctor DOCTOR_ARGS=--acp`. Registering the provider is a step only you
 can take in the running application; the fields exist in the driver, but the
 dialog belongs to the app.
