@@ -12,6 +12,34 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## The channels get real: voice verdict on /power, vision shipped, talk.sh pre-flight
+
+### Added
+
+- `/power` answers a `voice` block (`allowed, reason, seconds, busy`) when
+  a voice channel exists — the session verdict without occupying the slot.
+  `talk.sh` in the haru-4b harness pre-flights it before loading a model.
+- `scripts/local-llm/vision/start.sh`: mlx-vlm serving
+  Qwen2.5-VL-3B-Instruct-4bit on `:8081`; docs/models.md carries measured
+  numbers (15.3 s first turn after start, 0.64–0.69 s warm through the
+  gate, M2 Pro) where the row used to say "planned".
+- `make serve-gate`: the workstation gate in one command
+  (`:8091 -> :8090`, env-overridable).
+
+### Fixed
+
+- `make doctor` no longer TCP-probes voice channels: a quiet house is not
+  a broken one, and warnings that lie train operators to ignore warnings.
+
+### Verified end-to-end (simulated plant, real services)
+
+  - text: interactive served (tier from live surplus), night refused 503/120
+  - background: deferred at ~400 W (Retry-After 900), ran through Pi at 980 W
+  - vision: refused in the dark, answered in the window, model rewritten
+  - voice: grant, one slot (429), renew, dark revoke (410), orphan expiry,
+    and a German conversation transcribed by Qwen3-ASR (0x17 GRANT in the
+    haru protocol; fixed per-conversation ASR executor teardown upstream)
+
 ## The seam: job classes, a /power trend, and Pi as the reference harness
 
 ### Added

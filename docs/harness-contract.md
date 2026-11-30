@@ -39,7 +39,7 @@ is the scheduling answer, already timed by `Retry-After`.
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class` | response headers | treat as observation, not control. The gate already picked and rewrote. |
 | model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
 | `max_tokens` cap | request body | the gate lowers it under the tier's budget; raising a body's cap is not something a harness can do through this door. |
-| `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, and when the next window is nameable (`next_window_s`). |
+| `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, when the next window is nameable (`next_window_s`) — and with a voice channel configured, a `voice` block: the same verdict `POST /v1/session` would reach (`allowed, reason, seconds, busy`), readable without occupying the slot. |
 | `410` on a voice session | grant revoked | end the session audibly. A dead microphone is a bug report, not a feature. |
 | stale signal | any decision | a refusal with `reason` mentioning `stale`. Same handling as `503`; it is the fail-closed branch, not an outage. |
 
@@ -54,7 +54,10 @@ Three records, and they are all the gate exposes:
   one per request inside the proxy. It is an answer, not a reservation.
 - **`Grant`** — voice only: an id, a deadline, a hard end. The first state
   the gate keeps; losing it on restart loses conversations, which is why
-  clients renew every ~60 s and say farewell on revoke.
+  clients renew every ~60 s and say farewell on revoke. A client killed
+  mid-session leaves its grant until the deadline (at most
+  `voice_max_minutes`): the slot frees itself on read, one household can
+  afford to wait ten minutes, and no second conversation ever slips in.
 
 `next_window_s` is derived, not promised: least squares over the retained
 surplus samples, honest `null` when the trend is flat, falling, too short,
