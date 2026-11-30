@@ -139,6 +139,10 @@ def check(url, timeout, with_acp, report):
                 report.add(WARN, "exporter", str(power["error"]),
                            "the exporter is unreachable; the gate fails closed after "
                            "ENERGY_STALE_MAX seconds.")
+            energy = power.get("energy")
+            if energy:
+                report.add(OK, "ledger", "background %g of %g Wh spent today" % (
+                    energy["used_wh"], energy["budget_wh"]))
         check_channels(url, timeout, report)
 
     status, models, _ = get(url + "/v1/models", timeout)
