@@ -2,8 +2,9 @@
 
 Inference on the power a balcony solar plant actually produces. One gate in
 front of the household's local model servers — text requests, vision turns,
-voice sessions — and a budget that says *not now* when the sun is down and
-the battery is empty.
+voice sessions, across a workstation (MLX), a Jetson Orin (llama.cpp CUDA)
+and a Pi 5 (CPU + NPU), plus an Omarchy guest through Ollama — and a budget
+that says *not now* when the sun is down and the battery is empty.
 
 ```text
 PV + house + battery ──► /energy JSON ──► powergate ──► model server ──► client
@@ -52,15 +53,14 @@ debugging only.
 
 ### The gate in front of a model
 
-The MLX server owns `:8090`, so the gate moves to `:8091` and proxies to it:
+`make up` starts plant_sim on :9123 and the gate on :8091 in one step
+(`make down` stops them, logs in `.run/`). With the real MLX server on
+`:8090`, the same gate fronts it:
 
 ```bash
 make serve                            # model server on :8090
 
-ENERGY_ENDPOINT=http://127.0.0.1:9100/energy \
-  UPSTREAM_BASE=http://127.0.0.1:8090/v1 POWERGATE_PORT=8091 \
-  python3 powergate/server.py
-
+python3 powergate/server.py --env-file deploy/workstation/powergate.env.example
 curl -s localhost:8091/v1/chat/completions -H 'content-type: application/json' \
   -d '{"messages":[{"role":"user","content":"ping"}]}'
 ```
@@ -75,6 +75,23 @@ For prompts from an editor, register the ACP bridge as a provider:
 by default; with a workstation gate, point `BONSAI_BASE_URL` at `:8091/v1`
 and the editor rides through the same decision as everything else. Pi
 connects the same way ([docs/harness-contract.md](docs/harness-contract.md)).
+
+### Voice is a session, not a request
+
+A voice conversation asks the gate for a **grant** first, not a completion:
+
+```bash
+curl -s -X POST localhost:8091/v1/session \
+  -H 'content-type: application/json' -d '{"capability":"voice"}'
+```
+
+The answer carries `grant_id`, `seconds_left` and the socket/URL the granted
+client talks to — audio never crosses the gate. A grant renews at turn
+boundaries and dies with a spoken goodbye when the plant withdraws; there is
+exactly one voice slot in the house, and a dead microphone reports itself as
+an error, not as silence. The haru-4b reference client lives in
+`~/Projects/haru-4b` (`./talk.sh`), outside this repository on purpose: the
+gate meters watts, the voice stack stays swappable.
 
 ## Repository map
 
@@ -95,7 +112,23 @@ connects the same way ([docs/harness-contract.md](docs/harness-contract.md)).
 | `deploy/jetson/` | systemd units and an env template for the Jetson |
 | `deploy/omarchy/` | The Omarchy host path: VM recipe, bar widget, and the upstream PR stack |
 | `models/` | Pack layout; weights are gitignored |
-| `docs/` | [Vision](docs/vision.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [harness contract](docs/harness-contract.md), [ACP bridge](docs/harness-acp-bridge.md) |
+| `docs/` | [Vision](docs/vision.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [harness contract](docs/harness-contract.md), [ACP bridge](docs/harness-acp-bridge.md), [licenses](docs/licenses.md) |
+
+## The Omarchy host
+
+[Omarchy](https://omarchy.org) is a supported host shape for this house, entered
+through its own Ollama endpoint, not through its engine: the gate talks to
+`http://127.0.0.1:11435/v1` as one more channel (`omarchy`, draw_w estimated).
+Everything learned while building it lives in
+[deploy/omarchy/README.md](deploy/omarchy/README.md):
+
+- the headless VM recipe (gpg-verified ISO, cidata seed, two undocumented
+  gotchas), reusable for a bare-metal install;
+- the bar widget (`deploy/omarchy/plugin-fluxibri/`) that shows the gate's
+  verdict in Omarchy's status bar;
+- the upstream contribution stack (`deploy/omarchy/contribute/`): the
+  CPU-runtime class and the Pi-5 and Jetson measurements their catalog
+  currently cannot express, PR text included.
 
 ## Acting without being asked
 
@@ -132,6 +165,10 @@ household, see [power-signals.md](docs/power-signals.md); until then
 Measured numbers — watts, tok/s, tok/J per host and pack — are in
 [docs/models.md](docs/models.md). They come from the machines named there,
 M2 Pro, Orin Nano Super and Pi 5, not from guesses.
+
+Every component and its license: [docs/licenses.md](docs/licenses.md) —
+the gate is AGPL, the models and engines behind it are Apache/MIT and are
+reached over open interfaces only.
 
 Earlier incarnations — K3s fleet, Go control plane, an in-house Pi agent
 framework, Cognee ingestion — are in the git history only;
