@@ -12,10 +12,11 @@ thing allowed to talk to the model.
                           │ HTTP GET, cached for ENERGY_TTL
                           ▼
              ┌────────────────────────────┐
-  client ───►│ powergate :8090            │  /v1/chat/completions
-             │ decide() → allow or 503    │  /v1/models (pass through)
-             │ route: model → channel     │  /power, /healthz, /channels
-             │ grant: /v1/session (voice) │
+ harness ───►│ powergate :8090            │  /v1/chat/completions
+ (Pi, any    │ decide() → allow or 503    │  /v1/models (pass through)
+  OpenAI     │ route: model → channel     │  /power, /healthz, /channels
+  client,    │ class: X-Job-Class         │  /v1/session (voice grants)
+  scheduler) │ grant: one voice slot      │
              └──────┬─────────┬───────┬───┘
                     │ text    │ vision│ grant only,
                     ▼         ▼       ▼ audio is direct
@@ -29,6 +30,11 @@ On the workstation `scripts/local-llm/bonsai/mlx_server.py` replaces
 `llama.cpp`, and the port changes: the model server owns :8090, so a gate in front of it
 moves to another port (`POWERGATE_PORT`) with
 `UPSTREAM_BASE=http://127.0.0.1:8090/v1`. One port, one owner — never both.
+
+The harness layer is not part of this repository. The reference wiring is
+Pi through its `models.json` (`deploy/pi/`) plus the thin scheduler
+`scripts/agent_loop.py`; the contract at that seam is
+[harness-contract.md](harness-contract.md).
 
 ## Why this shape
 
@@ -54,23 +60,34 @@ moves to another port (`POWERGATE_PORT`) with
 | Model server | load and serve one model | llama.cpp on the Jetson (external), `scripts/local-llm/bonsai/mlx_server.py` on the workstation |
 | Exporter | turn the plant into JSON | yours, see the contract |
 | ACP bridge | offer the gate as a model in DeepAI Code | `scripts/local-llm/bonsai/acp_bridge.py`, see [harness-acp-bridge.md](harness-acp-bridge.md) |
+| Pi provider template | let Pi (the reference harness) see the gate | `deploy/pi/models.json.example`, see [harness-contract.md](harness-contract.md) |
+| Ambient scheduler | ask /power, run one-shot harness tasks in solar windows | `scripts/agent_loop.py`, see [harness-contract.md](harness-contract.md) |
 | Doctor | read-only probe of the running chain | `scripts/doctor.py`, see [operations.md](operations.md#is-it-up) |
 
 ## Request path
 
-1. Client posts an OpenAI-style body to `/v1/chat/completions`. A body with
-   an image part is metered as a vision forward pass (`MODEL_VISION`); a
-   voice model name here is a 400 — voice starts with `POST /v1/session`.
+1. A harness posts an OpenAI-style body to `/v1/chat/completions`, with
+   `X-Job-Class` saying whether something is waiting on the answer. A body
+   with an image part is metered as a vision forward pass (`MODEL_VISION`);
+   a voice model name here is a 400 — voice starts with `POST /v1/session`.
 2. The gate reads its cached snapshot; if it is older than `ENERGY_TTL`, it
    refetches. If the fetch fails and the snapshot is older than
    `ENERGY_STALE_MAX`, the request is refused as `stale power signal`.
-3. `decide()` returns a tier, the model name for that tier, and a token cap.
-4. Refused: `503` with `Retry-After` and the decision in the body.
-   Allowed: the body is rewritten (`model`, capped `max_tokens`) and proxied.
-5. The response carries `X-Power-Tier`, `X-Power-Model`, `X-Power-Surplus-W`.
+3. `decide()` returns a tier, the model name for that tier, and a token
+   cap. Background class: only the batch threshold says yes — battery
+   buffer and tariff cheapness are interactive allowances.
+4. Refused: `503` with `Retry-After` (900 s for background) and the
+   decision in the body. The queue belongs to the harness; this is its
+   scheduling signal. Allowed: the body is rewritten (`model`, capped
+   `max_tokens`) and proxied.
+5. The response carries `X-Power-Tier`, `X-Power-Model`,
+   `X-Power-Surplus-W`, `X-Power-Job-Class`. `/power[?class=]` adds the
+   trend and, when rising, `next_window_s` — see
+   [harness-contract.md](harness-contract.md).
 
 ## What this deliberately is not
 
-- No multi-node scheduling, no queue, no fairness policy.
+- No multi-node scheduling, no queue, no fairness policy. The `503` and
+  its `Retry-After` are the whole scheduling interface; the harness queues.
 - No model download automation; `docs/models.md` says what to fetch.
 - No authentication of its own. Bind it to loopback behind a reverse proxy.

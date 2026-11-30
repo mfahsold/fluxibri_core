@@ -46,6 +46,9 @@ class Policy:
     voice_draw_w: float = 20.0
     voice_max_minutes: int = 10
     vision_min_surplus_w: float = 150.0
+    # Background jobs wait for batch-grade surplus and say so for longer:
+    # a harness owns the queue, the gate only states when to look again.
+    background_retry_after_s: int = 900
 
     def validate(self) -> List[str]:
         """Every reason this policy would misbehave, in operator terms."""
@@ -85,6 +88,9 @@ class Policy:
         if not 1 <= self.voice_max_minutes <= 120:
             problems.append(
                 "voice_max_minutes must be between 1 and 120, got %d" % self.voice_max_minutes)
+        if not 60 <= self.background_retry_after_s <= 7200:
+            problems.append("background_retry_after_s must be between 60 and 7200, got %d"
+                            % self.background_retry_after_s)
         return problems
 
 
@@ -109,6 +115,7 @@ class Decision:
     retry_after_s: int
     surplus_w: float
     seconds: int = 0  # voice grants only: how long the session may run
+    job_class: str = "interactive"
 
 
 DEFAULT_MODELS = {"small": "bonsai-9b", "large": "bonsai-27b"}
@@ -128,16 +135,33 @@ def decide(
     signals: Signals,
     policy: Optional[Policy] = None,
     models: Optional[Dict[str, str]] = None,
+    job_class: str = "interactive",
 ) -> Decision:
+    """One decision: tier, model, token cap, and when to look again.
+
+    job_class=background changes only the floor and the wait: it is paid
+    when the surplus reaches the batch threshold — nothing else, never the
+    battery buffer, never the cheap tariff. The queue stays with the
+    harness; Retry-After is the whole scheduling signal.
+    """
     policy = policy or Policy()
     models = models or DEFAULT_MODELS
     surplus = surplus_w(signals, policy)
 
     def allow(tier: str, max_tokens: int, reason: str) -> Decision:
-        return Decision(True, tier, models[tier], max_tokens, reason, 0, round(surplus, 1))
+        return Decision(True, tier, models[tier], max_tokens, reason, 0, round(surplus, 1),
+                        job_class=job_class)
 
     def deny(reason: str, retry_after_s: int = 120) -> Decision:
-        return Decision(False, "idle", models["small"], 0, reason, retry_after_s, round(surplus, 1))
+        return Decision(False, "idle", models["small"], 0, reason, retry_after_s,
+                        round(surplus, 1), job_class=job_class)
+
+    if job_class == "background":
+        if surplus >= policy.batch_threshold_w:
+            return allow("large", policy.batch_max_tokens,
+                         "background: surplus pays for a batch run")
+        return deny("background job waits for batch surplus",
+                    policy.background_retry_after_s)
 
     if surplus >= policy.batch_threshold_w:
         return allow("large", policy.batch_max_tokens, "surplus covers a batch run")

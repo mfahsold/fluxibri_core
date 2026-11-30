@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Changelog
@@ -11,6 +11,32 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+## The seam: job classes, a /power trend, and Pi as the reference harness
+
+### Added
+
+- `X-Job-Class: interactive|background` on chat requests (omitted =
+  interactive, unknown = 400) and `?class=` on `/power`. Background work
+  is paid for only by `batch_threshold_w`; the battery buffer and cheap
+  tariff remain interactive allowances. Background refusals carry
+  `background_retry_after_s` (default 900 s, policy-validated).
+- `/power` now reports `trend` (least-squares surplus slope over retained
+  samples) and `next_window_s` — the earliest nameable moment this class
+  gets its yes, `null` whenever the answer would be a guess.
+- `deploy/pi/models.json.example`: the gate as a Pi provider through
+  Pi's documented OpenAI-compatible `models.json` mechanism.
+- `scripts/agent_loop.py --runner pi` (default): queued tasks run as
+  one-shot `pi --provider fluxibri --model <gate's model> --print`, the
+  harness above the seam; `--runner chat` keeps the single-call path.
+- `docs/harness-contract.md`: the seam written down — headers, refuses,
+  410s, job classes, the three records at the interface, and what the
+  gate will never do.
+
+### Changed
+
+- Architecture and decision records updated; `batch_threshold_w` now has
+  the purpose its name always claimed.
 
 ## One gate, N channels: vision routing, voice session grants, and an ambient agent
 

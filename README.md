@@ -81,37 +81,24 @@ the model server, or the gate when one sits in front of it.
 | `scripts/doctor.py` | `make doctor`: check the whole chain and say what is broken |
 | `scripts/exporter_check.py` | `make check-exporter`: apply the signal contract to a real endpoint |
 | `scripts/plant_sim.py` | One simulated household-day (PV curve, clouds, kettle, battery target) on the exporter contract |
-| `scripts/agent_loop.py` | The ambient agent: runs queued tasks when `/power` allows, sleeps the `Retry-After` when not |
-| `scripts/plant_sim.py` | One simulated household-day (PV curve, clouds, kettle, battery target) on the exporter contract |
-| `scripts/agent_loop.py` | The ambient agent: runs queued tasks when `/power` allows, sleeps the `Retry-After` when not |
+| `scripts/agent_loop.py` | The ambient scheduler: runs queued tasks as one-shot Pi sessions (or single calls) when `/power` allows, sleeps the `Retry-After` when not |
+| `deploy/pi/` | Pi provider template: the gate as a model in Pi, the reference harness |
 | `deploy/jetson/` | systemd units and an env template for the target host |
 | `models/` | Pack layout; weights are gitignored |
-| `docs/` | [Vision](docs/vision.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [ACP bridge](docs/harness-acp-bridge.md) |
-
-## Acting without being asked
-
-`scripts/agent_loop.py` is the pattern for an agent that hags only on
-sunlight: it polls the gate's `/power`, runs the oldest queued task (plain
-JSON files) when the tier allows, honours every `Retry-After`, and treats a
-gate it cannot reach as a "no". The model behind the gate stays swappable
-(llama.cpp, MLX, tomorrow's pack); the refusal never is.
-
-```bash
-mkdir -p tasks && echo '{"prompt":"Fasse die Notizen von heute zusammen","min_tier":"small"}' > tasks/001.json
-make agent FLUXIBRI_URL=http://127.0.0.1:8090
-```
-
-To see it work against a whole day without waiting for one:
-`make plant-day` (a simulated 24 h in 48 real seconds, deterministic by
-seed) with the gate pointed at `:9123`.
+| `docs/` | [Vision](docs/vision.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [harness contract](docs/harness-contract.md), [ACP bridge](docs/harness-acp-bridge.md) |
 
 ## Acting without being asked
 
 `scripts/agent_loop.py` is the pattern for an agent that acts only on
-sunlight: it polls the gate's `/power`, runs the oldest queued task (plain
-JSON files) when the tier allows, honours every `Retry-After`, and treats a
-gate it cannot reach as a "no". The model behind the gate stays swappable
-(llama.cpp, MLX, tomorrow's pack); the refusal never is.
+sunlight: it polls the gate's `/power` as a background job, runs the
+oldest queued task (plain JSON files) when the answer is yes, honours
+every `Retry-After`, and treats a gate it cannot reach as a "no". The
+agentic work above that question belongs to a harness — by default Pi,
+started one-shot with the model the gate just named
+(`deploy/pi/models.json.example`, [docs/harness-contract.md](docs/harness-contract.md));
+`--runner chat` keeps a single-call path for machines without Pi. The
+model behind the gate stays swappable (llama.cpp, MLX, tomorrow's pack);
+the refusal never is.
 
 ```bash
 mkdir -p tasks && echo '{"prompt":"Fasse die Notizen von heute zusammen","min_tier":"small"}' > tasks/001.json
@@ -132,6 +119,8 @@ endpoint per household, see [power-signals.md](docs/power-signals.md).
 Measured numbers come from an M2 Pro with 16 GB, not from the Jetson. They are
 in [docs/models.md](docs/models.md) with the host and the pack attached.
 
-Earlier incarnations — K3s fleet, Go control plane, Pi agent harness, Cognee
-ingestion — are in the git history only. [docs/decisions.md](docs/decisions.md)
-records why they are not coming back.
+Earlier incarnations — K3s fleet, Go control plane, an in-house Pi agent
+framework, Cognee ingestion — are in the git history only;
+[docs/decisions.md](docs/decisions.md) records why they are not coming
+back. The harness today is external Pi, connected through its documented
+provider configuration — the seam, not a framework, lives here.

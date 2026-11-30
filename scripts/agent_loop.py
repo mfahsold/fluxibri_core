@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ambient agent: acts when the sun pays for it, sleeps otherwise.
+"""The ambient scheduler: acts when the sun pays for it, sleeps otherwise.
 
 The gate answers per request; this is the pattern for acting per *surplus*.
 A loop, not a framework:
@@ -7,7 +7,22 @@ A loop, not a framework:
   1. read /power from the gate (the plant's opinion, never a local guess)
   2. refused or stale  -> sleep the gate's Retry-After, ask nothing
   3. allowed           -> run the oldest queued task whose min_tier the
-                          current tier covers, through /v1/chat/completions
+                          current tier covers, with the agent harness
+
+Two runners, one contract with the gate:
+
+  --runner pi    (default) the agentic work belongs to Pi
+                 (https://github.com/badlogic/pi-mono):
+                 `pi --provider fluxibri --model <the model the gate
+                 just named> --print <prompt>`. Pi owns the tools, the
+                 session, and the context; this loop owns nothing but the
+                 question "can the sun pay for it right now". Pi is
+                 connected through its documented models.json
+                 OpenAI-compatible mechanism (deploy/pi/), so replacing
+                 Pi with any harness is a config change, not a rewrite.
+
+  --runner chat  a single OpenAI call through the gate, for environments
+                 without Pi and for tasks that are one prompt long.
 
 Tasks are plain JSON files in a directory (no database, no queue daemon,
 no standard that could be swapped on us later):
@@ -32,6 +47,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -43,14 +59,22 @@ RETRY_WHEN_UNREACHABLE = 15.0
 
 
 class GateClient:
-    """Only what the gate already promises: /power and one chat path."""
+    """Only what the gate already promises: /power and one chat path.
 
-    def __init__(self, url, timeout):
+    job_class asks the control channel as it will be answered: /power with
+    ?class=background returns the background verdict, so the loop waits on
+    the same number it will later be judged by — battery-buffer allowances
+    are for interactive chat, not for queued work.
+    """
+
+    def __init__(self, url, timeout, job_class="background"):
         self.base = url.rstrip("/")
         self.timeout = timeout
+        self.job_class = job_class
 
     def power(self):
-        with urllib.request.urlopen(self.base + "/power", timeout=self.timeout) as r:
+        url = self.base + "/power?class=" + self.job_class
+        with urllib.request.urlopen(url, timeout=self.timeout) as r:
             return json.loads(r.read())
 
     def chat(self, prompt, headers=None):
@@ -61,6 +85,7 @@ class GateClient:
         request = urllib.request.Request(self.base + "/v1/chat/completions",
                                          data=body, method="POST",
                                          headers={"content-type": "application/json",
+                                                  "X-Job-Class": self.job_class,
                                                   **(headers or {})})
         with urllib.request.urlopen(request, timeout=self.timeout * 8) as response:
             payload = json.loads(response.read())
@@ -94,7 +119,35 @@ def load_tasks(directory):
     return out
 
 
-def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep):
+class PiRunner:
+    """One-shot Pi in print mode, pointed at the provider that fronts the gate."""
+
+    def __init__(self, binary="pi", provider="fluxibri", timeout=900.0):
+        self.binary = binary
+        self.provider = provider
+        self.timeout = timeout
+
+    def __call__(self, prompt, model, cwd=""):
+        env = dict(os.environ, PI_OFFLINE="1")
+        command = [self.binary, "--provider", self.provider, "--model", model,
+                   "--print", prompt]
+        try:
+            completed = subprocess.run(command, capture_output=True, text=True,
+                                       timeout=self.timeout, env=env,
+                                       cwd=cwd or None)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise ChatRefused("pi could not run: %s" % error)
+        if completed.returncode != 0:
+            detail = (completed.stderr or "").strip()[:200] or "pi exited %d" % completed.returncode
+            raise ChatRefused(detail)
+        return {"answer": completed.stdout.strip(), "model": model}
+
+
+class ChatRefused(Exception):
+    pass
+
+
+def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=None):
     """One decision plus at most one task. Returns seconds the caller owes
     before the next cycle (the loop and the tests read this single number)."""
     try:
@@ -108,6 +161,9 @@ def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep):
     if not decision.get("allowed"):
         wait = min(MAX_SLEEP, float(decision.get("retry_after_s") or 60))
         log("refused (%s); sleeping %.0f s" % (decision.get("reason", "?"), wait))
+        next_window = power.get("next_window_s")
+        if next_window:
+            log("trend: next window in ~%.0f s" % float(next_window))
         sleep(wait)
         return 0.0
 
@@ -118,7 +174,19 @@ def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep):
             continue  # this tier cannot pay for it; later tiers may
         started = now()
         try:
-            result = client.chat(task["prompt"])
+            if runner is not None:
+                result = runner(task["prompt"], decision.get("model", ""),
+                                task.get("cwd", ""))
+                result.setdefault("tier", decision.get("tier", ""))
+                result.setdefault("model", decision.get("model", ""))
+                result.setdefault("surplus_w", decision.get("surplus_w", 0))
+            else:
+                result = client.chat(task["prompt"])
+        except ChatRefused as error:
+            # The harness itself failed (bad model name, offline, timeout):
+            # the task stays pending, the loop keeps its cadence.
+            log("task %s: %s; it stays in the queue" % (os.path.basename(path), error))
+            return RETRY_WHEN_UNREACHABLE
         except urllib.error.HTTPError as error:
             if error.code == 503:  # the sun moved while we queued: stay pending
                 log("task %s met a 503; it stays in the queue" % os.path.basename(path))
@@ -158,16 +226,31 @@ def main(argv=None):
     parser.add_argument("--tasks", default="tasks", help="directory of pending task files")
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds per gate probe")
     parser.add_argument("--once", action="store_true", help="run a single cycle and exit")
+    parser.add_argument("--job-class", choices=("background", "interactive"),
+                        default="background",
+                        help="background (default) waits for batch surplus; "
+                             "interactive also uses the battery-buffer allowance")
+    parser.add_argument("--runner", choices=("pi", "chat"), default="pi",
+                        help="pi: run tasks as one-shot Pi sessions (needs the "
+                             "fluxibri provider from deploy/pi/models.json in Pi); "
+                             "chat: one OpenAI call per task")
+    parser.add_argument("--pi-bin", default="pi", help="path to the pi binary")
+    parser.add_argument("--pi-provider", default="fluxibri",
+                        help="Pi provider name that points at the gate")
+    parser.add_argument("--pi-timeout", type=float, default=900.0,
+                        help="seconds one pi task may take")
     arguments = parser.parse_args(argv)
 
-    client = GateClient(arguments.url, arguments.timeout)
+    client = GateClient(arguments.url, arguments.timeout, arguments.job_class)
+    runner = (PiRunner(arguments.pi_bin, arguments.pi_provider, arguments.pi_timeout)
+              if arguments.runner == "pi" else None)
 
     def log(message):
         print("%s %s" % (time.strftime("%H:%M:%S"), message), flush=True)
 
     idle = 0.0
     while True:
-        wait = run_cycle(client, arguments.tasks, log)
+        wait = run_cycle(client, arguments.tasks, log, runner=runner)
         if arguments.once:
             return 0
         time.sleep(max(wait, idle))

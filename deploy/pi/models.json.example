@@ -1,0 +1,14 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "fluxibri": {
+      "baseUrl": "http://127.0.0.1:8091/v1",
+      "api": "openai-completions",
+      "apiKey": "fluxibri",
+      "models": [
+        { "id": "bonsai-27b", "name": "Bonsai 2.5 27B (power-gated)" },
+        { "id": "bonsai-9b", "name": "Bonsai 2 9B (power-gated)" }
+      ]
+    }
+  }
+}

@@ -29,9 +29,13 @@ or per session, and refusing instead of borrowing from the grid.
 ## Who it is for
 
 One owner-operator with one plant, one small host, and a handful of model
-channels. The
-operator is also the developer. There is no tenant model, no sign-up, no
-billing, no support rotation — and therefore no reason to build any of them.
+channels. The operator is also the developer, and brings their own agent:
+Fluxibri is the undercarriage — the watts answer — while the harness above
+it (Pi is the reference; anything OpenAI-speaking works) owns the
+conversation, the tools, and the queue. There is no tenant model, no
+sign-up, no billing, no support rotation — and therefore no reason to
+build any of them. The seam between undercarriage and harness is
+[harness-contract.md](harness-contract.md).
 
 ## What "works" means
 
@@ -42,6 +46,9 @@ billing, no support rotation — and therefore no reason to build any of them.
    passes and production drops 80 %, the next request is refused.
 4. The client speaks OpenAI and does not need to know that power is involved.
 5. Nothing is imported from the grid to answer a prompt the gate refused.
+6. Queued background work needs no schedule: the scheduler asks `/power`
+   as a background job, and a harness (one-shot Pi by default) runs only
+   inside windows the batch threshold calls affordable.
 
 ## Energy, honestly
 
@@ -56,8 +63,9 @@ reserve exists: the point is never to import, not to save joules.
 
 | Stage | State | Proof |
 |---|---|---|
-| Gate and policy on a laptop | Done | 15 tests (policy and HTTP), synthetic plant, `/power` shows the decision |
+| Gate and policy on a laptop | Done | 57 gate tests (policy, config, HTTP, day scenarios), synthetic plant, `/power` shows the decision |
 | Model on the workstation, ACP into the editor | Done | real 27B answers through the bridge, self-test in ~15 s |
+| Harness at the seam | Done | Pi provider template + background scheduler, 18 scheduler tests, contract documented |
 | Jetson on the real plant | Open | units written, never run against a live inverter |
 | Real exporter (Shelly, HA, Modbus) | Open | contract documented, implementation is the household's |
 | Calibration against a week of real signals | Open | thresholds are reasoned, not tuned |

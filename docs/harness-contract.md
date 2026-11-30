@@ -1,0 +1,119 @@
+---
+title: "Harness contract"
+summary: "What the gate promises a harness, what a harness owes the gate, and how Pi plugs in"
+updated: 2026-11-30
+---
+
+# Harness contract
+
+Fluxibri is the undercarriage: it turns a household's watts into yes/no
+answers. Everything above that answer — the conversation, the tools, the
+queue — belongs to a harness. This document is the seam. The reference
+harness is [Pi](https://github.com/badlogic/pi-mono), wired below; nothing
+here is Pi-specific.
+
+```text
+        what a harness owns                what the gate owns
+ ┌─────────────────────────────┐   ┌─────────────────────────────┐
+ │ Pi (or any agent harness)   │   │ powergate :8091             │
+ │  conversation, tools,       │   │  read plant → decide →      │
+ │  retries, the queue, the    │◄─►│  allow (rewrite, cap,       │
+ │  session state              │   │  proxy) or refuse (503 +    │
+ │                             │   │  Retry-After)               │
+ │  scripts/agent_loop.py is   │   └──────────┬──────────────────┘
+ │  the thin scheduler between │              │
+ │  the two: ask /power, run   │   ┌──────────▼──────────┐
+ │  pi when the answer is yes  │   │ model servers       │
+ └─────────────────────────────┘   └─────────────────────┘
+```
+
+The queue lives in the harness. A `503` is not an error to paper over; it
+is the scheduling answer, already timed by `Retry-After`.
+
+## The surface, and what to do with each part
+
+| Signal | Where | A harness must |
+|---|---|---|
+| `X-Job-Class: interactive \| background` | request header | say which class the request is. Unknown values are a `400`, never a silent default. Omitted means `interactive`. |
+| `503` + `Retry-After` | refusal | sleep at least that long before asking again. Re-asking early is stealing from the next window. `120 s` interactive, `900 s` background by default. |
+| `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class` | response headers | treat as observation, not control. The gate already picked and rewrote. |
+| model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
+| `max_tokens` cap | request body | the gate lowers it under the tier's budget; raising a body's cap is not something a harness can do through this door. |
+| `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, and when the next window is nameable (`next_window_s`). |
+| `410` on a voice session | grant revoked | end the session audibly. A dead microphone is a bug report, not a feature. |
+| stale signal | any decision | a refusal with `reason` mentioning `stale`. Same handling as `503`; it is the fail-closed branch, not an outage. |
+
+## Data model at the seam
+
+Three records, and they are all the gate exposes:
+
+- **`Signals`** — `pv_w, load_w, battery_soc, battery_charge_w, price_eur_kwh`
+  (the plant, see [power-signals.md](power-signals.md)).
+- **`Decision`** — `allowed, tier, model, max_tokens, reason, retry_after_s,
+  surplus_w, job_class` (+ `seconds` on grants). One per `/power` per class,
+  one per request inside the proxy. It is an answer, not a reservation.
+- **`Grant`** — voice only: an id, a deadline, a hard end. The first state
+  the gate keeps; losing it on restart loses conversations, which is why
+  clients renew every ~60 s and say farewell on revoke.
+
+`next_window_s` is derived, not promised: least squares over the retained
+surplus samples, honest `null` when the trend is flat, falling, too short,
+or too far out. A harness may plan on `Retry-After` and treat the window
+estimate as poetry.
+
+## Job classes
+
+- **interactive** — something is waiting on the answer (chat, voice, an
+  editor). Runs on surplus, on the battery-buffer allowance, on cheap
+  tariff. Battery is never spent on background work.
+- **background** — nothing is waiting (a queued task, a nightly digest).
+  Runs only when surplus covers the batch threshold. Refusals carry the
+  long `Retry-After`.
+
+The classes are why `batch_threshold_w` exists as its own number: it is
+the floor of the class that can wait, not a fourth tier.
+
+## Pi as the reference harness
+
+Pi connects through its documented `models.json` mechanism — copy
+[`deploy/pi/models.json.example`](../deploy/pi/models.json.example) into
+Pi's `models.json`. On the workstation the model server owns `:8090` and
+the gate sits on `:8091`; on the Jetson the gate is `:8090` and llama.cpp
+does not listen elsewhere. The dummy `apiKey` is the gate's own contract
+(loopback only, no auth of its own).
+
+```sh
+pi --provider fluxibri --model bonsai-9b --print "what changed today"
+```
+
+`scripts/agent_loop.py` is the scheduler in front of that command:
+
+```sh
+python3 scripts/agent_loop.py --url http://127.0.0.1:8091 \
+    --tasks ~/tasks --runner pi
+```
+
+It reads `/power?class=background`, and only while that answer is yes does
+it start `pi` with the model name the gate just gave. Tasks are JSON files
+(`prompt`, optional `cwd` and `min_tier`); results land in `results/`.
+With `--runner chat` the same loop makes a single OpenAI call instead, for
+machines without Pi.
+
+**What a refusal looks like inside a Pi run.** The scheduler refuses
+before the harness starts, which is the cheap case. If the sun sets while
+Pi is mid-run, Pi's next provider call gets the `503`, Pi surfaces a
+provider error, and the task stays in the queue — the work Pi already did
+in memory is lost. Background tasks are therefore written as small
+one-shots, not long sessions; that is a harness-side rule, because the
+gate will not queue.
+
+DeepAI Code connects the same gate over ACP instead
+([harness-acp-bridge.md](harness-acp-bridge.md)). Different wire, same
+contract.
+
+## What the gate will never do
+
+Queue or reorder requests, reserve capacity, fall back to a cloud
+provider, or remember a harness between requests except through the voice
+grant it hands out. If your harness needs any of that, build it in the
+harness — that is what the seam is for.

@@ -449,3 +449,86 @@ class ChannelTest(unittest.TestCase):
         status, headers, _body = self.gate.request("/v1/session", {"capability": "voice"})
         self.assertEqual(status, 503)
         self.assertIn("Retry-After", headers)
+
+
+class JobClassTest(unittest.TestCase):
+    """X-Job-Class: background waits for batch surplus, interactive does not."""
+
+    def setUp(self):
+        STATE["snapshot"] = {"pv_w": 600.0, "load_w": 100.0, "battery_soc": 20.0}
+        STATE["status"] = 200
+        STATE["requests"] = []
+        self.plant = Stub(Plant)
+        self.upstream = Stub(Upstream)
+        self.addCleanup(self.plant.close)
+        self.addCleanup(self.upstream.close)
+        self.gates = []
+        self.addCleanup(lambda: [gate.close() for gate in self.gates])
+
+    def start(self, **extra_env):
+        gate = Gate(self.plant.url, self.upstream.url, extra_env)
+        self.gates.append(gate)
+        return gate
+
+    def test_medium_surplus_answers_interactive_and_defers_background(self):
+        gate = self.start()
+        status, _h, _b = gate.post({"model": "x", "messages": []},
+                                   headers={"X-Job-Class": "interactive"})
+        self.assertEqual(status, 200)  # 600-100-0 >= 400 large threshold... POLICY has 400
+        status, headers, body = gate.post({"model": "x", "messages": []},
+                                          headers={"X-Job-Class": "background"})
+        self.assertEqual(status, 503)
+        self.assertEqual(headers.get("Retry-After"), "900")
+        self.assertIn("batch", body["error"]["message"])
+
+    def test_batch_surplus_answers_background_with_the_batch_cap(self):
+        STATE["snapshot"] = {"pv_w": 2000.0, "load_w": 100.0, "battery_soc": 20.0}
+        gate = self.start()
+        status, headers, _b = gate.post({"model": "x", "max_tokens": 4000, "messages": []},
+                                        headers={"X-Job-Class": "background"})
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("X-Power-Job-Class"), "background")
+        sent = json.loads(STATE["requests"][-1]["body"])
+        self.assertEqual(sent["max_tokens"], 1024)
+
+    def test_battery_buffer_never_pays_for_background(self):
+        STATE["snapshot"] = {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 95.0}
+        gate = self.start()
+        status, _h, _b = gate.post({"model": "x", "messages": []},
+                                   headers={"X-Job-Class": "interactive"})
+        self.assertEqual(status, 200)  # battery buffer is an interactive allowance
+        status, _h, _b = gate.post({"model": "x", "messages": []},
+                                   headers={"X-Job-Class": "background"})
+        self.assertEqual(status, 503)
+
+    def test_an_unknown_job_class_is_answered_400_not_misread(self):
+        gate = self.start()
+        status, _h, body = gate.post({"model": "x", "messages": []},
+                                     headers={"X-Job-Class": "urgent"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["type"], "job_class")
+
+    def test_power_carries_the_class_and_a_honest_trend(self):
+        gate = self.start(SNAPSHOT_TTL_S="0.2")
+        STATE["snapshot"] = {"pv_w": 0.0, "load_w": 200.0, "battery_soc": 10.0}
+        for _ in range(4):
+            time.sleep(0.3)
+            status, power = gate.get("/power?class=background")
+            self.assertEqual(status, 200)
+        self.assertFalse(power["decision"]["allowed"])
+        self.assertEqual(power["decision"]["job_class"], "background")
+        self.assertIsNone(power["next_window_s"])   # flat dark: no window to name
+        rising = (400.0, 600.0, 800.0)
+        for watts in rising:
+            STATE["snapshot"] = {"pv_w": watts, "load_w": 200.0, "battery_soc": 10.0}
+            time.sleep(0.3)
+            _status, power = gate.get("/power?class=background")
+        self.assertFalse(power["decision"]["allowed"])     # 600 still under 900
+        self.assertGreater(power["trend"]["w_per_min"], 0)
+        self.assertIsNotNone(power["next_window_s"])       # but the window is nameable
+        self.assertGreater(power["next_window_s"], 0)
+        STATE["snapshot"] = {"pv_w": 1200.0, "load_w": 200.0, "battery_soc": 10.0}
+        time.sleep(0.3)
+        _status, power = gate.get("/power?class=background")
+        self.assertTrue(power["decision"]["allowed"])
+        self.assertIsNone(power["next_window_s"])  # allowed: no window to name

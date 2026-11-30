@@ -52,7 +52,9 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,6 +67,7 @@ from budget import (  # noqa: E402 - path set above
     decide,
     decide_vision,
     decide_voice,
+    surplus_w,
 )
 
 PV_KEYS = ("pv_w", "solar_generation_w", "generation_w", "pv_power_w")
@@ -118,17 +121,31 @@ def upstream_url(base, path):
     return base + path
 
 
-class Sampler:
-    """Caches the plant snapshot so a burst of requests costs one fetch."""
+TREND_RETENTION_S = 900.0
+TREND_MIN_SAMPLES = 3
+TREND_DEADBAND_W_PER_MIN = 0.2
 
-    def __init__(self, endpoint, timeout, ttl):
+
+class Sampler:
+    """Caches the plant snapshot so a burst of requests costs one fetch.
+
+    Every real fetch is also recorded as a (time, surplus) point, which is
+    what /power reports as a trend. This is a regression over observed
+    signals, not a forecast: it can say "the surplus rose 40 W/min for the
+    last ten minutes", it cannot know a cloud is coming. Too few samples
+    means no number at all, never a guessed one.
+    """
+
+    def __init__(self, endpoint, timeout, ttl, policy):
         self.endpoint = endpoint
         self.timeout = timeout
         self.ttl = ttl
+        self.policy = policy
         self.lock = threading.Lock()
         self.signals = Signals()
         self.fetched_at = 0.0
         self.last_error = ""
+        self.samples = deque(maxlen=512)
 
     def snapshot(self):
         with self.lock:
@@ -144,9 +161,52 @@ class Sampler:
                 self.signals = signals_from(payload)
                 self.fetched_at = time.time()
                 self.last_error = ""
+                self._record(self.fetched_at, surplus_w(self.signals, self.policy))
             except (urllib.error.URLError, OSError, ValueError, json.JSONDecodeError) as exc:
                 self.last_error = str(exc)
             return self.signals, time.time() - self.fetched_at, self.last_error
+
+    def _record(self, when, surplus):
+        cutoff = when - TREND_RETENTION_S
+        self.samples.append((when, surplus))
+        while self.samples and self.samples[0][0] < cutoff:
+            self.samples.popleft()
+
+    def trend(self):
+        """Least-squares slope of surplus over the retained samples."""
+        points = list(self.samples)
+        if len(points) < TREND_MIN_SAMPLES:
+            return {"w_per_min": None, "samples": len(points), "window_s": 0}
+        t0 = points[0][0]
+        xs = [(t - t0) / 60.0 for t, _ in points]
+        mean_x = sum(xs) / len(xs)
+        mean_y = sum(v for _, v in points) / len(points)
+        spread = sum((x - mean_x) ** 2 for x in xs)
+        if spread == 0.0:
+            slope = 0.0
+        else:
+            slope = sum((x - mean_x) * (y - mean_y) for x, (_, y) in zip(xs, points)) / spread
+        return {"w_per_min": round(slope, 2), "samples": len(points),
+                "window_s": round(points[-1][0] - t0)}
+
+    def next_window_s(self, decision, threshold_w):
+        """When this slope could carry the small threshold, or None.
+
+        Only meaningful while refused, on a rising surplus, inside the
+        retained window. Everything else answers None: the honest
+        statement that the gate does not know.
+        """
+        trend = self.trend()
+        slope = trend["w_per_min"] if trend else None
+        if decision.allowed or not slope or slope < TREND_DEADBAND_W_PER_MIN:
+            return None
+        need = threshold_w - decision.surplus_w
+        if need <= 0:
+            return None
+        estimate = need / trend["w_per_min"] * 60.0
+        if estimate > TREND_RETENTION_S:
+            return None  # beyond the observed window the slope is poetry
+        return round(estimate, 1)
 
 
 class Grants:
@@ -239,19 +299,56 @@ class Handler(BaseHTTPRequestHandler):
             return Signals(pv_w=10_000, load_w=0), 0.0, ""
         return self.sampler.snapshot()
 
+    @staticmethod
+    def path_and_query(path):
+        head, sep, query = path.partition("?")
+        return head, urllib.parse.parse_qs(query) if sep else {}
+
+    def affordable_bar(self, wanted):
+        """The first surplus number that would say yes for this class.
+
+        Background waits for the batch bar; interactive reaches its first
+        bar at the small threshold (the battery buffer is a different,
+        less predictable door and is not projected).
+        """
+        policy = self.settings.policy
+        if wanted == "background":
+            return policy.batch_threshold_w
+        return policy.small_threshold_w
+
+    def job_class(self, default="interactive"):
+        """X-Job-Class: interactive (default) or background; anything else 400s."""
+        raw = self.headers.get("X-Job-Class", default).strip().lower() or default
+        if raw not in ("interactive", "background"):
+            self.send_json(400, {"error": {
+                "type": "job_class", "message":
+                    "X-Job-Class must be interactive or background, got %r" % raw}})
+            return None
+        return raw
+
     def do_GET(self):
-        if self.path == "/healthz":
+        route, query = self.path_and_query(self.path)
+        if route == "/healthz":
             return self.send_json(200, {"status": "ok", "mode": self.settings.mode})
-        if self.path == "/power":
+        if route == "/power":
+            wanted = (query.get("class") or ["interactive"])[0]
+            if wanted not in ("interactive", "background"):
+                return self.send_json(400, {"error": {
+                    "type": "job_class", "message": "class must be interactive or background"}})
             signals, age, error = self.collect_signals()
-            decision = decide(signals, self.settings.policy, self.settings.models)
+            decision = decide(signals, self.settings.policy, self.settings.models,
+                              job_class=wanted)
             return self.send_json(200, {
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
+                "trend": self.sampler.trend(),
+                "next_window_s": self.sampler.next_window_s(
+                    decision, self.affordable_bar(wanted)),
+                "affordable_above_w": self.affordable_bar(wanted),
                 "age_s": round(age, 1),
                 "error": error,
             })
-        if self.path == "/channels":
+        if route == "/channels":
             return self.send_json(200, {
                 "channels": [{
                     "name": c.name, "capability": c.capability,
@@ -260,7 +357,7 @@ class Handler(BaseHTTPRequestHandler):
                 } for c in self.settings.channels.values()],
                 "voice_busy": self.grants.busy(),
             })
-        if self.path.startswith("/v1/session/"):
+        if route.startswith("/v1/session/"):
             grant, left = self.grants.info(self.path.rsplit("/", 1)[1])
             if grant is None:
                 return self.send_json(410, {"error": {"type": "grant",
@@ -270,11 +367,11 @@ class Handler(BaseHTTPRequestHandler):
         self.proxy(gated=False)
 
     def do_POST(self):
-        if self.path == "/v1/session":
+        if self.path_and_query(self.path)[0] == "/v1/session":
             return self.session_start()
-        if self.path == "/v1/session/renew":
+        if self.path_and_query(self.path)[0] == "/v1/session/renew":
             return self.session_renew()
-        if self.path == "/v1/session/end":
+        if self.path_and_query(self.path)[0] == "/v1/session/end":
             return self.session_end()
         self.proxy(gated=True)
 
@@ -375,6 +472,9 @@ class Handler(BaseHTTPRequestHandler):
         body, payload = self.read_body()
         headers = {}
         channel = None
+        job_class = self.job_class() if gated else "interactive"
+        if job_class is None:
+            return  # job_class() already answered 400
         if gated and not self.bypassed():
             signals, age, error = self.collect_signals()
             stale = error and age > self.settings.stale_max
@@ -395,12 +495,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(400, {"error": {
                         "type": "session", "message":
                             "voice is a session, not a request: POST /v1/session first"}})
-                decision = decide(signals, self.settings.policy, self.settings.models)
+                decision = decide(signals, self.settings.policy, self.settings.models,
+                                  job_class=job_class)
             if stale or not decision.allowed:
                 return self.refuse(decision, error, stale)
             headers["X-Power-Tier"] = decision.tier
             headers["X-Power-Surplus-W"] = str(int(decision.surplus_w))
             headers["X-Power-Model"] = decision.model
+            headers["X-Power-Job-Class"] = job_class
             if isinstance(payload, dict):
                 payload["model"] = decision.model
                 if decision.max_tokens:
@@ -487,7 +589,8 @@ def main(argv=None):
         return 0
 
     Handler.settings = settings
-    Handler.sampler = Sampler(settings.endpoint, settings.timeout, settings.ttl)
+    Handler.sampler = Sampler(settings.endpoint, settings.timeout, settings.ttl,
+                              settings.policy)
     Handler.grants = Grants()  # a restart starts from no grants, by design
     try:
         server = ThreadingHTTPServer((settings.bind, settings.port), Handler)

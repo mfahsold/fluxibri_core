@@ -9,6 +9,43 @@ updated: 2026-11-30
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-11-30 — Job classes, `/power` as control channel, Pi as the harness
+
+**Decision.** Three things at the seam, one record because they are one
+shape: (1) `X-Job-Class: interactive|background` on proxied requests and
+`?class=` on `/power`. Background is paid for only by the batch threshold
+— the battery buffer and cheap tariff are allowances for work someone is
+waiting on. `background_retry_after_s` (default 900) replaces the 120 s
+interactive wait on background refusals. (2) `/power` grows a trend:
+least-squares `w_per_min` over retained surplus samples and
+`next_window_s`, the earliest moment the class's bar looks reachable —
+`null` whenever the gate does not genuinely know. (3) The reference
+harness is Pi, connected through its documented `models.json`
+OpenAI-compatible provider (`deploy/pi/models.json.example`);
+`scripts/agent_loop.py` schedules one-shot `pi --print` runs in solar
+windows (`--runner pi`, default; `--runner chat` stays for machines
+without Pi). The contract itself is written down in
+[harness-contract.md](harness-contract.md).
+
+**Why.** `batch_threshold_w` existed but nothing used it — the gate could
+not tell a nightly digest from a question with a human behind it, so one
+household number had to serve both. Job classes make the surplus
+thresholds honest. The old ambient agent made one chat call per task;
+real agentic work needs tools, retries, sessions — and the repository
+already refused to be an agent framework ("reduce the repository to a
+power-aware inference layer", ac13340). Building it again in-repo would
+reverse that; adopting Pi reverses nothing: the in-house Pi-agent
+incarnation stays gone, Pi sits above the seam as an external process,
+and Fluxibri remains "bring your own agent, we make the watts out of it".
+
+**Cost.** One header to validate (400 on unknown classes, never a silent
+default), the sampler now retains surplus history in memory (512 samples,
+900 s), `next_window_s` can be wrong in fast weather and is documented as
+poetry rather than a reservation, and a second runtime (Pi) in the loop
+means a second failure mode: a mid-run refusal loses what the harness had
+in memory — which is why background tasks are written as one-shots. The
+gate still keeps no queue; the retry math moved to the harness.
+
 ## 2026-11-30 — One gate, N channels
 
 **Decision.** `UPSTREAM_BASE` becomes a channel table: `CHANNELS_JSON` maps

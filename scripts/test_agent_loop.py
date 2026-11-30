@@ -18,14 +18,15 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from agent_loop import GateClient, TIER_RANK, RETRY_WHEN_UNREACHABLE, run_cycle
+from agent_loop import (ChatRefused, GateClient, PiRunner, RETRY_WHEN_UNREACHABLE,
+                        TIER_RANK, run_cycle)
 
 STATE = {
     "decision": {"allowed": True, "tier": "large", "retry_after_s": 0,
                  "reason": "test"},
     "age_s": 0.0, "error": "",
     "chat_status": 200, "chat_retry_after": "90",
-    "chat_requests": [],
+    "chat_requests": [], "chat_headers": [], "power_query": [],
 }
 
 
@@ -46,7 +47,9 @@ class StubGate(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self):
-        if self.path == "/power":
+        route, _, query = self.path.partition("?")
+        if route == "/power":
+            STATE["power_query"].append(query)
             self._blob({"decision": STATE["decision"], "age_s": STATE["age_s"],
                         "error": STATE["error"]})
         else:
@@ -55,6 +58,7 @@ class StubGate(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0") or 0)
         STATE["chat_requests"].append(json.loads(self.rfile.read(length).decode("utf-8")))
+        STATE["chat_headers"].append(self.headers.get("X-Job-Class", ""))
         if STATE["chat_status"] == 503:
             return self._blob({"error": {"message": "sun went away"}}, 503,
                               {"Retry-After": STATE["chat_retry_after"]})
@@ -70,6 +74,8 @@ class AgentLoopTest(unittest.TestCase):
                              "retry_after_s": 0, "reason": "test"}
         STATE["chat_status"] = 200
         STATE["chat_requests"] = []
+        STATE["chat_headers"] = []
+        STATE["power_query"] = []
         STATE["age_s"] = 0.0
         STATE["error"] = ""
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), StubGate)
@@ -158,6 +164,75 @@ class AgentLoopTest(unittest.TestCase):
         self.assertEqual([r["messages"][0]["content"] for r in STATE["chat_requests"]],
                          ["cheap one"])
         self.assertEqual(self.pending(), ["001.json"])
+
+    def test_the_agent_asks_and_posts_as_background_by_default(self):
+        self.task("001.json")
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(STATE["power_query"], ["class=background"])
+        self.assertEqual(STATE["chat_headers"], ["background"])
+
+    def test_a_classless_client_still_works(self):
+        client = GateClient(self.client.base, 2, job_class="interactive")
+        self.task("001.json")
+        run_cycle(client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(STATE["power_query"], ["class=interactive"])
+        self.assertEqual(STATE["chat_headers"], ["interactive"])
+
+    # ------------------------------------------------------------------- pi
+
+    def pi_stub(self, answer="pi answered", code=0):
+        script = os.path.join(self.dir, "pi-stub.sh")
+        text = ('#!/bin/sh\n'
+                'printf "%s\n" "$@" > "$ARGS_FILE"\n'
+                + 'printf "' + answer + '"\n'
+                + 'exit ' + str(code) + '\n')
+        with open(script, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(script, 0o755)
+        return script
+
+    def run_pi(self, code=0):
+        args_file = os.path.join(self.dir, "pi-args.txt")
+        os.environ["ARGS_FILE"] = args_file
+        self.addCleanup(os.environ.pop, "ARGS_FILE", None)
+        runner = PiRunner(self.pi_stub(code=code), "fluxibri", timeout=10)
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep,
+                  runner=runner)
+        with open(args_file, encoding="utf-8") as handle:
+            return handle.read().split("\n"), args_file
+
+    def test_the_pi_runner_is_one_shot_print_mode_on_the_gate_model(self):
+        self.task("001.json", prompt="rechne")
+        STATE["decision"] = {"allowed": True, "tier": "large",
+                             "model": "bonsai-27b", "retry_after_s": 0,
+                             "reason": "test", "surplus_w": 900.0}
+        args, args_file = self.run_pi()
+        self.assertEqual(args[:5], ["--provider", "fluxibri", "--model",
+                                    "bonsai-27b", "--print"])
+        self.assertEqual(args[5], "rechne")
+        self.assertEqual(self.pending(), [])
+        with open(os.path.join(self.dir, "results", "001.json"), encoding="utf-8") as handle:
+            result = json.load(handle)
+        self.assertEqual(result["model"], "bonsai-27b")   # the gate named it
+        self.assertEqual(result["tier"], "large")         # from the decision
+
+    def test_a_failing_pi_leaves_the_task_pending(self):
+        self.task("001.json")
+        owed = 0.0
+
+        def boom(prompt, model, cwd):
+            raise ChatRefused("pi exited 1")
+
+        owed = run_cycle(self.client, self.dir, self.log, now=time_clock,
+                         sleep=self.sleep, runner=boom)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(owed, RETRY_WHEN_UNREACHABLE)
+
+    def test_the_chat_runner_stays_available_without_pi(self):
+        # runner=None keeps the single-call path for machines without pi
+        self.task("001.json")
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(len(STATE["chat_requests"]), 1)
 
     def test_tier_ranks_keep_batch_and_large_on_the_same_side(self):
         self.assertGreaterEqual(TIER_RANK["batch"], TIER_RANK["large"])
