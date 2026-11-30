@@ -46,6 +46,13 @@ PLANT_LOG = Path.home() / "Library/Logs/plant-sim.log"
 TEMPLATE = REPO / "deploy/workstation/com.fluxibri.bonsai-serve.plist.template"
 GATE_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.powergate.plist.template"
 PLANT_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.plant-sim.plist.template"
+VISION_LABEL = "com.fluxibri.vision"
+VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
+VISION_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.vision.plist.template"
+VISION_ROOT = REPO / "scripts/local-llm/vision"
+VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
+VISION_LOG = Path.home() / "Library/Logs/vision.log"
+VISION_MODEL_DEFAULT = "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
 GATE_ENV_DIR = Path.home() / ".fluxibri"
 GATE_ENV = GATE_ENV_DIR / "powergate.env"
 GATE_PORT_DEFAULT = 8091
@@ -160,6 +167,14 @@ def check(port):
         report.add("ok", "gate agent", "loaded" if loaded(GATE_LABEL) else "not loaded")
     else:
         report.add("info", "gate agent", "not installed", "python3 scripts/setup.py --install-gate")
+    if VISION_PLIST.exists():
+        report.add("ok", "vision agent", "loaded" if loaded(VISION_LABEL) else "not loaded")
+    elif vision_ready():
+        report.add("warn", "vision agent", "venv ready, agent not installed",
+                   "python3 scripts/setup.py --install-gate")
+    else:
+        report.add("info", "vision agent", "no venv yet",
+                   "scripts/local-llm/vision/start.sh (once), then --install-gate")
 
     if port_owner(port):
         up, payload = healthz(port)
@@ -258,9 +273,26 @@ def pip_install(arguments, dry=False):
     return run([str(VENV_PYTHON), "-m", "pip", "install", "--quiet"] + arguments, dry=dry)
 
 
+def venv_interpreter():
+    """The interpreter that builds the venv. mlx wheels need >=3.10 while the
+    CLT `python3` can be 3.9, so the choice is explicit: uv first (it can
+    fetch its own CPython), then modern pythonX.Y, then sys.executable with
+    an honest warning instead of a pip wall of text."""
+    if shutil.which("uv"):
+        return ["uv", "venv", str(VENV), "--python", "3.12"]
+    for version in ("3.13", "3.12", "3.11", "3.10"):
+        path = shutil.which("python%s" % version)
+        if path:
+            return [path, "-m", "venv", str(VENV)]
+    if sys.version_info[:2] < (3, 10):
+        print("WARNUNG: python3 ist %s und zu alt fuer mlx; 'brew install uv' "
+              "oder python3.12 noetig." % ".".join(map(str, sys.version_info[:3])))
+    return [sys.executable, "-m", "venv", str(VENV)]
+
+
 def install(args):
     if not VENV_PYTHON.exists():
-        run([sys.executable, "-m", "venv", str(VENV)], dry=args.dry_run)
+        run(venv_interpreter(), dry=args.dry_run)
     if deps_ok() and not args.force:
         print("dependencies already import; skipping pip (--force re-installs)")
     else:
@@ -364,6 +396,28 @@ def bootstrap_label(label, port, wait_s=20, probe="/power"):
     return 1
 
 
+def vision_ready():
+    return VISION_PYTHON.exists()
+
+
+def install_vision(args):
+    if not vision_ready():
+        print("vision venv missing; run scripts/local-llm/vision/start.sh once, "
+              "then re-run --install-gate")
+        return 1
+    render_plist_generic(VISION_TEMPLATE, VISION_PLIST, {
+        "@LABEL@": VISION_LABEL,
+        "@PYTHON@": str(VISION_PYTHON),
+        "@MODEL@": os.environ.get("VISION_MODEL", VISION_MODEL_DEFAULT),
+        "@PORT@": "8081",
+        "@WORKDIR@": str(VISION_ROOT),
+        "@LOG@": str(VISION_LOG),
+    }, VISION_LOG)
+    if args.dry_run:
+        return 0
+    return bootstrap_label(VISION_LABEL, 8081, probe="/v1/models")
+
+
 def install_gate(args):
     """Gate + demo plant as services. Idempotent; the env file is household
     truth and is never overwritten once it exists."""
@@ -399,12 +453,13 @@ def install_gate(args):
     status = 0
     status += bootstrap_label(PLANT_LABEL, PLANT_PORT_DEFAULT, probe="/energy")
     status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
+    status += install_vision(args)
     return 1 if status else 0
 
 
 def uninstall_gate(args):
     uid = os.getuid()
-    for label in (GATE_LABEL, PLANT_LABEL):
+    for label in (GATE_LABEL, PLANT_LABEL, VISION_LABEL):
         if loaded(label):
             run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)], check=False)
         plist = PLIST_DIR / (label + ".plist")
