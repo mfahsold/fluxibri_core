@@ -57,7 +57,7 @@ Pi through its `models.json` (`deploy/pi/`) plus the thin scheduler
 | Power gate | read signal, decide, route, grant sessions, proxy or refuse | `powergate/server.py` |
 | Configuration | validate environment, policy and env file before binding | `powergate/config.py`, `server.py --check` |
 | Policy | thresholds → tier, model, token cap; session grants for voice | `powergate/budget.py` |
-| Model server | load and serve one model | llama.cpp on the Jetson (external), `scripts/local-llm/bonsai/mlx_server.py` on the workstation |
+| Model server | load and serve one model | llama.cpp on the Jetson and the Pi 5 (external), `scripts/local-llm/bonsai/mlx_server.py` on the workstation |
 | Exporter | turn the plant into JSON | yours, see the contract |
 | ACP bridge | offer the gate as a model in DeepAI Code | `scripts/local-llm/bonsai/acp_bridge.py`, see [harness-acp-bridge.md](harness-acp-bridge.md) |
 | Pi provider template | let Pi (the reference harness) see the gate | `deploy/pi/models.json.example`, see [harness-contract.md](harness-contract.md) |
@@ -70,6 +70,9 @@ Pi through its `models.json` (`deploy/pi/`) plus the thin scheduler
    `X-Job-Class` saying whether something is waiting on the answer. A body
    with an image part is metered as a vision forward pass (`MODEL_VISION`);
    a voice model name here is a 400 — voice starts with `POST /v1/session`.
+   A model named in the channel table (its `models` list, or a bound
+   `MODEL_*` alias) keeps its name through the verdict: naming is routing,
+   the verdict is permission.
 2. The gate reads its cached snapshot; if it is older than `ENERGY_TTL`, it
    refetches. If the fetch fails and the snapshot is older than
    `ENERGY_STALE_MAX`, the request is refused as `stale power signal`.

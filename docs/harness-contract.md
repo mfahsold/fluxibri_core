@@ -39,7 +39,9 @@ is the scheduling answer, already timed by `Retry-After`.
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class` | response headers | treat as observation, not control. The gate already picked and rewrote. |
 | model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
 | `max_tokens` cap | request body | the gate lowers it under the tier's budget; raising a body's cap is not something a harness can do through this door. |
-| `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, when the next window is nameable (`next_window_s`) — and with a voice channel configured, a `voice` block: the same verdict `POST /v1/session` would reach (`allowed, reason, seconds, busy`), readable without occupying the slot. |
+| `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, when the next window is nameable (`next_window_s`) — and with a voice channel configured,
+ a `voice` block: the same verdict `POST /v1/session` would reach
+ (`allowed, reason, seconds, busy`), readable without occupying the slot. When an energy budget is set, a matching `energy` block shows the day's ledger (`budget_wh, used_wh, remaining_wh`). |
 | `410` on a voice session | grant revoked | end the session audibly. A dead microphone is a bug report, not a feature. |
 | stale signal | any decision | a refusal with `reason` mentioning `stale`. Same handling as `503`; it is the fail-closed branch, not an outage. |
 
@@ -71,7 +73,11 @@ estimate as poetry.
   tariff. Battery is never spent on background work.
 - **background** — nothing is waiting (a queued task, a nightly digest).
   Runs only when surplus covers the batch threshold. Refusals carry the
-  long `Retry-After`.
+  long `Retry-After`. If `background_energy_budget_wh` is set, the class
+  additionally carries a day ledger: each finished request charges
+  `draw_w × duration`, `Retry-After` on an empty budget is the next
+  midnight, and a channel without a measured `draw_w` is refused while the
+  budget is on — the gate will not guess what it should have measured.
 
 The classes are why `batch_threshold_w` exists as its own number: it is
 the floor of the class that can wait, not a fourth tier.

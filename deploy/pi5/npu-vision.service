@@ -1,0 +1,18 @@
+[Unit]
+Description=AX650 NPU vision channel for Fluxibri (detection, ~8 ms inference)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=codeai
+Environment=NPU_BASE=/home/codeai/axcl_tests
+ExecStart=/usr/bin/python3 /opt/npu-vision/npu_server.py
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

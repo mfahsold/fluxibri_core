@@ -57,6 +57,9 @@ class Channel:
     capability    text | vision | voice; the energy class follows from it
     timeout       seconds per request to this channel
     session_base  for voice: the URL a granted client contacts directly
+    models        extra model names that route to this channel verbatim
+    draw_w        watts the upstream burns while serving (0 = unknown);
+                  required for energy accounting while a budget is set
     """
 
     name: str
@@ -64,6 +67,8 @@ class Channel:
     capability: str
     timeout: float
     session_base: str = ""
+    models: tuple = ()
+    draw_w: float = 0.0
 
     @property
     def energy_class(self) -> str:
@@ -201,6 +206,11 @@ def load(environ: Dict[str, str]) -> Settings:
         problems.append("MODEL_SMALL and MODEL_LARGE must not be empty")
 
     channels: Dict[str, Channel] = {}
+    # Routing tables: names a client may ask for. Channel extras register
+    # first, aliases below may not silently re-route them.
+    routes: Dict[str, tuple] = {}
+    models: Dict[str, str] = {}
+
     raw_channels = values["CHANNELS_JSON"].strip()
     if raw_channels:
         try:
@@ -216,7 +226,8 @@ def load(environ: Dict[str, str]) -> Settings:
                 if not isinstance(entry, dict):
                     problems.append("channel %r must be an object" % name)
                     continue
-                unknown = set(entry) - {"base", "capability", "timeout_s", "session_base"}
+                unknown = set(entry) - {"base", "capability", "timeout_s", "session_base",
+                                        "models", "draw_w"}
                 if unknown:
                     problems.append("channel %r has unknown keys: %s"
                                     % (name, ", ".join(sorted(unknown))))
@@ -241,9 +252,32 @@ def load(environ: Dict[str, str]) -> Settings:
                 if timeout <= 0:
                     problems.append("channel %r: timeout_s must be > 0" % name)
                     continue
+                extra = entry.get("models", []) or []
+                if not isinstance(extra, list) or any(
+                        not isinstance(m, str) or not m.strip() for m in extra):
+                    problems.append("channel %r: models must be a list of names"
+                                    % name)
+                    continue
+                draw = entry.get("draw_w", 0.0)
+                try:
+                    draw = float(draw)
+                except (TypeError, ValueError):
+                    problems.append("channel %r: draw_w must be a number, got %r"
+                                    % (name, entry.get("draw_w")))
+                    continue
+                if draw < 0:
+                    problems.append("channel %r: draw_w must be >= 0" % name)
+                    continue
                 channels[name] = Channel(name=name, base=base, capability=capability,
                                          timeout=timeout,
-                                         session_base=str(entry.get("session_base", "")).rstrip("/"))
+                                         session_base=str(entry.get("session_base", "")).rstrip("/"),
+                                         models=tuple(m.strip() for m in extra),
+                                         draw_w=draw)
+                # Extra names ride straight to this channel, unrenamed; a clash
+                # with an alias is caught where the alias binds.
+                for m in channels[name].models:
+                    routes.setdefault(m, (name, m))
+                    models.setdefault(m, m)
 
     # Without CHANNELS_JSON the single UPSTREAM_BASE is the whole table, so an
     # existing deployment reads and runs unchanged.
@@ -294,8 +328,6 @@ def load(environ: Dict[str, str]) -> Settings:
             return None
         return default_text, raw
 
-    routes: Dict[str, tuple] = {}
-    models: Dict[str, str] = {}
     voice_model = vision_model = ""
 
     def bind_alias(key: str, raw: str, want: str, alias: str):
@@ -339,6 +371,13 @@ def load(environ: Dict[str, str]) -> Settings:
             problems.append("POLICY_JSON is not valid: %s" % exc)
         else:
             problems.extend("POLICY_JSON: " + problem for problem in policy.validate())
+
+    if policy.background_energy_budget_wh > 0:
+        for channel in channels.values():
+            if channel.capability == "text" and channel.draw_w <= 0:
+                warnings.append(
+                    "channel %r has no draw_w: background requests on it are "
+                    "refused while the energy budget is set" % channel.name)
 
     if problems:
         raise ConfigError(problems)
@@ -387,6 +426,9 @@ def describe(settings: Settings) -> str:
            policy.large_threshold_w, policy.batch_threshold_w),
         "  battery         floor %g %%, buffer %g %%"
         % (policy.battery_floor, policy.battery_buffer),
+        "  budget          %g Wh/day background"
+        % policy.background_energy_budget_wh if policy.background_energy_budget_wh
+        else "  budget          none (power thresholds only)",
         "  bypass          %s" % bypass,
     ]
     return "\n".join(lines)

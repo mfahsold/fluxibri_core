@@ -111,6 +111,34 @@ refuses to start without it. A power-mode sweep on the same box and pack
 the extra clock pays for itself in a shorter request — so it is the mode to
 keep; on battery, drop to 15 W for the lower absolute draw.
 
+The Pi 5 (16 GB, 4× Cortex-A76, no GPU path) runs llama.cpp CPU builds. Its
+role is the cheap tier, not the fast one: `Ternary-Bonsai-2-4B-gguf` Q2_0
+(1.21 GB) at `--ctx-size 2048 --threads 4` decodes **4.4 tok/s** warm —
+fine for background summaries the scheduler can chew on in a long window,
+wrong for anything with a human waiting. The same box's Axera AX650 hat
+detects on yolov5s in **1.0 s round trip** (`npu_server.py` around the
+vendor sample), of which the NPU itself spends ~8 ms — the cheapest vision
+forward pass in the house by an order of magnitude, metered as a vision
+channel. Host and pack as named in `deploy/pi5/`.
+
+## Draw table (for the Wh budget)
+
+`draw_w` is what the upstream burns while serving, charged per second of
+proxied request time. One number is measured on the rail; the rest are
+estimates, marked as such, and all err high — an overstated draw spends
+the day's budget sooner, which is the safe direction:
+
+| channel | draw_w | how known |
+|---|---|---|
+| jetson `bonsai-9b` | 15.4 W | measured, INA3221 `VDD_IN` during decode |
+| pi `bonsai-4b` | 10 W | estimate, Pi 5 supply ceiling; no rail meter on the board |
+| npu `ax-vision` | 5 W | estimate, hat + chip + PCIe; NPU itself ~1–2 W |
+| mac `bonsai-27b` | 40 W | estimate, package power band under decode; battery telemetry here is unreliable and was not trusted |
+| mac `vision` (MLX VL) | unset | deliberately: forward passes are not budgeted yet, and an unmeasured number is worse than none |
+
+A background request aimed at a channel with `draw_w` 0 is refused, not
+guessed — see [decisions.md](decisions.md).
+
 ## Install (Apple Silicon)
 
 Prerequisites: macOS on Apple Silicon with 16 GB unified memory or more, `uv`,

@@ -370,6 +370,111 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual([r["from"] for r in STATE["requests"]], ["text"])
 
+    def test_power_and_proxy_agree_when_draw_is_unknown(self):
+        policy = dict(POLICY)
+        policy["background_energy_budget_wh"] = 40
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text"},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels),
+                   POLICY_JSON=json.dumps(policy))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        _status, body = gate.get("/power?class=background")
+        self.assertFalse(body["decision"]["allowed"])
+        self.assertIn("draw_w", body["decision"]["reason"])
+
+    def test_background_energy_budget_stops_when_spent(self):
+        policy = dict(POLICY)
+        policy["background_energy_budget_wh"] = 0.0001
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text",
+                     "draw_w": 3600.0},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels),
+                   POLICY_JSON=json.dumps(policy))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        body = {"model": "anything", "max_tokens": 10,
+                "messages": [{"role": "user", "content": "hi"}]}
+        status, headers, _ = gate.post(body, {"X-Job-Class": "background"})
+        self.assertEqual(status, 200)
+        self.assertIn("X-Power-Wh-Remaining", headers)
+        status, _headers, raw = gate.post(body, {"X-Job-Class": "background"})
+        self.assertEqual(status, 503)
+        self.assertIn("energy budget", raw["error"]["message"])
+        # interactive traffic is gated by power, not by this budget
+        status, _headers, _ = gate.post(body)
+        self.assertEqual(status, 200)
+        power = gate.get("/power?class=background")[1]
+        self.assertLessEqual(power["energy"]["remaining_wh"], 0)
+
+    def test_background_without_known_draw_refuses_instead_of_guessing(self):
+        policy = dict(POLICY)
+        policy["background_energy_budget_wh"] = 20
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text"},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels),
+                   POLICY_JSON=json.dumps(policy))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        status, _headers, raw = gate.post(
+            {"model": "anything", "max_tokens": 10,
+             "messages": [{"role": "user", "content": "hi"}]},
+            {"X-Job-Class": "background"})
+        self.assertEqual(status, 503)
+        self.assertIn("draw_w", raw["error"]["message"])
+
+    def test_an_explicit_model_keeps_its_channel_and_name(self):
+        worker = Stub(tagged_upstream("worker"))
+        self.addCleanup(worker.close)
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text"},
+            "worker": {"base": worker.url + "/v1", "capability": "text",
+                       "models": ["bonsai-4b"]},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        status, headers, _body = gate.post({"model": "bonsai-4b", "max_tokens": 10,
+                                            "messages": [{"role": "user",
+                                                           "content": "hi"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual([r["from"] for r in STATE["requests"]], ["worker"])
+        self.assertEqual(json.loads(STATE["requests"][0]["body"])["model"], "bonsai-4b")
+        self.assertEqual(headers.get("X-Power-Model"), "bonsai-4b")
+
+    def test_a_named_model_on_a_second_vision_channel_keeps_its_name(self):
+        npu = Stub(tagged_upstream("npu"))
+        self.addCleanup(npu.close)
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text"},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "npu": {"base": npu.url + "/v1", "capability": "vision",
+                    "models": ["ax-vision"]},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        status, _headers, _body = gate.post({
+            "model": "ax-vision", "max_tokens": 5, "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "what is this?"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}]}]})
+        self.assertEqual(status, 200)
+        self.assertEqual([r["from"] for r in STATE["requests"]], ["npu"])
+        body = json.loads(STATE["requests"][0]["body"])
+        self.assertEqual(body["model"], "ax-vision")
+
     def test_a_vision_body_routes_to_the_vision_channel(self):
         status, headers, _body = self.gate.post({
             "model": "anything",

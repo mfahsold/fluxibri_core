@@ -1,0 +1,27 @@
+[Unit]
+Description=llama.cpp CPU text tier for Fluxibri (Pi 5, background class)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=codeai
+WorkingDirectory=/opt/llama
+ExecStartPre=/usr/bin/test -s /opt/llama/bonsai-4b.gguf
+# CPU only: this box is the cheap tier. Small context, four threads, no
+# GPU flags. The gate serialises per client, so keep it single-slot.
+ExecStart=/opt/llama/llama.cpp/build/bin/llama-server \
+    --model /opt/llama/bonsai-4b.gguf \
+    --alias bonsai-4b \
+    --host 0.0.0.0 --port 8083 \
+    --ctx-size 2048 --parallel 1 --threads 4 \
+    -ngl 0
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

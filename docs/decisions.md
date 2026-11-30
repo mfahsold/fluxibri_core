@@ -9,6 +9,60 @@ updated: 2026-11-30
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-11-30 — Energy, not just power: the Wh budget (codecarbon's math, stdlib)
+
+**Decision.** `POLICY_JSON.background_energy_budget_wh` puts a hard stop
+on background traffic's accumulated energy: every completed background
+request charges `channel.draw_w × duration` (Wh), the counter resets at
+midnight, and an empty budget refuses with `Retry-After` until the next
+midnight. Channels carry a measured `draw_w` for this; with a budget set,
+a background request aimed at a channel without one is refused rather
+than guessed. `/power?class=background` reports the ledger, proxied
+responses carry `X-Power-Wh-Remaining`.
+
+**Why.** The thresholds answer "can it start?" — watts, instantaneous.
+The sun pays in watt-hours. OSS prior art made the gap visible and solved
+it arithmetically: codecarbon (mlco2/codecarbon, ★2k) budgets cumulative
+energy with warn/stop semantics, the GreenMetrics line of work
+(LM-SYS) decomposes serving power per component and multiplies by time,
+and the GSF SCI spec makes E the base term of every honest carbon
+number. Those are Python packages with dependencies; the gate's rule 1
+forbids them — so this integrates the *math* (E = Σ P·t, day ledger, hard
+stop), not the code.
+
+**Cost.** `draw_w` is a third measured number per channel that can drift
+(thermal, batch size); a stale value miscounts quietly in one direction or
+the other. The budget only gates `background` — interactive stays purely
+power-gated, or the ledger would evict a human mid-thought. And midnight
+is local wall-clock: across DST boundaries one day is 23 or 25 hours long;
+for a household that is noise, stated rather than smoothed.
+
+## 2026-11-30 — Three hosts, one table: naming is routing
+
+**Decision.** A channel entry may carry `"models": ["name", …]`: extra
+model names that route to that channel verbatim. And when a client names a
+model the table knows, the gate keeps that name — text and vision alike —
+after the verdict. Tier selection (`MODEL_SMALL`/`MODEL_LARGE`) applies
+only to requests that leave the model to the gate. Live: the workstation
+serves `bonsai-27b` (MLX), the Jetson `bonsai-9b` (llama.cpp, the bound
+`MODEL_SMALL`), the Pi 5 `bonsai-4b` (llama.cpp, CPU) and `ax-vision`
+(AX650 hat, detection), plus MLX vision and Haru voice — six channels,
+one gate on `:8091`.
+
+**Why.** The small packs measured 17 tok/s on the Orin and 4.4 tok/s on
+the Pi's CPU: cheap enough that leaving those boxes idle while the 27 B
+earns every watt is waste. And a harness that explicitly asks for the
+costliest-cheap model wants it *there*: without name retention the verdict
+would rewrite the request to a tier alias and send it back to the same
+machine it came from.
+
+**Cost.** Routing now has two sources (alias bindings and channel model
+lists) — the config collision check keeps them honest. An explicit name
+bypasses the tier's quality choice but never the power verdict or the
+token cap. And model traffic crossed the LAN: `llama-server` binds
+`0.0.0.0` without an API key, so the trust boundary of this deployment is
+the home network, stated here rather than implied.
+
 ## 2026-11-30 — Consolidation at the seam: gated editors, window sleeps, micro channels
 
 **Decision.** Three follow-throughs on the job-class change. (1) The ACP

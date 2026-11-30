@@ -45,6 +45,11 @@ class Policy:
     voice_min_surplus_w: float = 300.0
     voice_draw_w: float = 20.0
     voice_max_minutes: int = 10
+    # The watt thresholds answer "can it start?". This answers "has the day
+    # paid for it?": cumulative Wh charged to background traffic, reset at
+    # the household's midnight. Same arithmetic as codecarbon's budget and
+    # the SCI spec's E term: E = sum of P * t. 0 disables the energy gate.
+    background_energy_budget_wh: float = 0.0
     vision_min_surplus_w: float = 150.0
     # Background jobs wait for batch-grade surplus and say so for longer:
     # a harness owns the queue, the gate only states when to look again.
@@ -91,6 +96,9 @@ class Policy:
         if not 60 <= self.background_retry_after_s <= 7200:
             problems.append("background_retry_after_s must be between 60 and 7200, got %d"
                             % self.background_retry_after_s)
+        if self.background_energy_budget_wh < 0:
+            problems.append("background_energy_budget_wh must be >= 0, got %g"
+                            % self.background_energy_budget_wh)
         return problems
 
 

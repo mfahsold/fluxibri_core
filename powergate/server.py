@@ -27,8 +27,9 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   BYPASS_TOKEN       when set, X-Power-Bypass must match to skip gating
   MODEL_SMALL        default bonsai-9b; "channel:name" pins it to a channel
   MODEL_LARGE        default bonsai-27b
-  CHANNELS_JSON      JSON {name: {base, capability, timeout_s?, session_base?}};
-                     capability is text|vision|voice, the energy class follows.
+  CHANNELS_JSON      JSON {name: {base, capability, timeout_s?, session_base?,
+                     models?[]}}; capability is text|vision|voice, the energy
+                     class follows from it.
                      Without it the single UPSTREAM_BASE is the whole table.
   MODEL_VISION       alias for the vision channel (required when one exists)
   MODEL_VOICE        alias for the voice channel (required when one exists)
@@ -46,6 +47,7 @@ directly. One concurrent voice session.
 import argparse
 import json
 import os
+from dataclasses import replace as _replace
 import secrets
 import signal
 import sys
@@ -275,11 +277,51 @@ class Grants:
             del self.by_id[key]
 
 
+class EnergyMeter:
+    """Wh accounting for background traffic: E = sum of P * t, per request,
+    reset at the household's midnight. Budget semantics follow codecarbon
+    (soft warn, hard stop), the arithmetic follows the SCI spec's E term.
+    The gate cannot know a model's duration before it runs, so it charges
+    what actually happened and refuses what no longer fits."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._day = None
+        self._used = 0.0
+
+    def _roll(self):
+        today = time.strftime("%Y-%m-%d")
+        if today != self._day:
+            self._day, self._used = today, 0.0
+
+    def snapshot(self, budget_wh):
+        if budget_wh <= 0:
+            return None
+        with self._lock:
+            self._roll()
+            return {"budget_wh": round(budget_wh, 3),
+                    "used_wh": round(self._used, 6),
+                    "remaining_wh": round(budget_wh - self._used, 6)}
+
+    def charge(self, wh):
+        if wh <= 0:
+            return
+        with self._lock:
+            self._roll()
+            self._used += wh
+
+
+def seconds_to_midnight():
+    now = time.localtime()
+    return max(60, 86400 - (now.tm_hour * 3600 + now.tm_min * 60 + now.tm_sec))
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     sampler = None
     settings = None
     grants = Grants()
+    energy = EnergyMeter()
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
@@ -338,6 +380,14 @@ class Handler(BaseHTTPRequestHandler):
             signals, age, error = self.collect_signals()
             decision = decide(signals, self.settings.policy, self.settings.models,
                               job_class=wanted)
+            if wanted == "background" and self.settings.policy.background_energy_budget_wh > 0:
+                # Same second check the proxy applies, so /power never promises
+                # a route the ledger cannot account for.
+                chan_name = self.settings.route_for(decision.model)[0]
+                if decision.allowed and self.settings.channels[chan_name].draw_w <= 0:
+                    decision = _replace(decision, allowed=False,
+                                        reason="background channel has no measured draw_w",
+                                        retry_after_s=3600)
             payload = {
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
@@ -345,6 +395,8 @@ class Handler(BaseHTTPRequestHandler):
                 "next_window_s": self.sampler.next_window_s(
                     decision, self.affordable_bar(wanted)),
                 "affordable_above_w": self.affordable_bar(wanted),
+                "energy": self.energy.snapshot(self.settings.policy
+                                               .background_energy_budget_wh),
                 "age_s": round(age, 1),
                 "error": error,
             }
@@ -367,7 +419,7 @@ class Handler(BaseHTTPRequestHandler):
                 "channels": [{
                     "name": c.name, "capability": c.capability,
                     "energy_class": c.energy_class, "base": c.base,
-                    "timeout_s": c.timeout,
+                    "timeout_s": c.timeout, "draw_w": c.draw_w,
                 } for c in self.settings.channels.values()],
                 "voice_busy": self.grants.busy(),
             })
@@ -492,6 +544,7 @@ class Handler(BaseHTTPRequestHandler):
         if gated and not self.bypassed():
             signals, age, error = self.collect_signals()
             stale = error and age > self.settings.stale_max
+            model = payload.get("model", "") if isinstance(payload, dict) else ""
             wants_vision = self.body_has_image(payload)
             if wants_vision and not self.settings.vision_model:
                 # Fail closed: an unmetered forward pass is not a silent detour
@@ -503,14 +556,24 @@ class Handler(BaseHTTPRequestHandler):
             if wants_vision:
                 decision = decide_vision(signals, self.settings.policy,
                                          self.settings.vision_model)
+                # A client that named a model living on a vision channel keeps
+                # that name; the burst verdict still decides whether it runs.
+                if decision.allowed and model:
+                    chan, _ = self.settings.route_for(model)
+                    if self.settings.channels[chan].capability == "vision":
+                        decision = _replace(decision, model=model)
             else:
-                model = payload.get("model", "") if isinstance(payload, dict) else ""
                 if self.settings.voice_model and model == self.settings.voice_model:
                     return self.send_json(400, {"error": {
                         "type": "session", "message":
                             "voice is a session, not a request: POST /v1/session first"}})
                 decision = decide(signals, self.settings.policy, self.settings.models,
                                   job_class=job_class)
+                # Same contract as vision: a model named by the client is a
+                # deliberate channel choice. The verdict still decides
+                # whether anything runs at all, and caps its tokens.
+                if decision.allowed and model and model in self.settings.routes:
+                    decision = _replace(decision, model=model)
             if stale or not decision.allowed:
                 return self.refuse(decision, error, stale)
             headers["X-Power-Tier"] = decision.tier
@@ -537,7 +600,30 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(payload, dict) and model:
                 payload["model"] = routed
                 body = json.dumps(payload).encode("utf-8")
+        budget = self.settings.policy.background_energy_budget_wh
+        if (gated and job_class == "background" and budget > 0
+                and "X-Power-Tier" in headers):
+            # A verdict to run is not a verdict that the day can pay for it:
+            # the budget is energy, and energy is what the sun metered.
+            if channel.draw_w <= 0:
+                return self.send_json(503, {"error": {
+                    "type": "power_budget",
+                    "message": "channel %r has no draw_w: its energy cannot "
+                               "be accounted for" % channel.name}},
+                    {"Retry-After": "3600"})
+            left = self.energy.snapshot(budget)["remaining_wh"]
+            if left <= 0:
+                return self.send_json(503, {"error": {
+                    "type": "power_budget",
+                    "message": "background energy budget spent for today",
+                    "budget_wh": budget}},
+                    {"Retry-After": str(seconds_to_midnight())})
+            headers["X-Power-Wh-Remaining"] = str(round(left, 3))
+        started = time.monotonic()
         status, resp_headers, data = self.forward(body, channel)
+        if (gated and job_class == "background" and budget > 0 and status < 400
+                and "X-Power-Tier" in headers):
+            self.energy.charge(channel.draw_w * (time.monotonic() - started) / 3600.0)
         self.send_response(status)
         for key, value in resp_headers:
             if key.lower() in ("transfer-encoding", "connection", "content-length"):

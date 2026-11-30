@@ -155,6 +155,66 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(settings.vision_model, "vl")
         self.assertEqual(settings.voice_model, "haru")
 
+    def test_channel_models_register_verbatim_routes(self):
+        settings = self.load({
+            "CHANNELS_JSON": '{"text":{"base":"http://a/v1","capability":"text"},'
+                             '"npu":{"base":"http://n/v1","capability":"vision",'
+                             '"models":["ax-vision"]}}',
+            "MODEL_VISION": "npu:ax-vision",
+        })
+        self.assertEqual(settings.route_for("ax-vision"), ("npu", "ax-vision"))
+        self.assertEqual(settings.models.get("ax-vision"), "ax-vision")
+        self.assertEqual(settings.vision_model, "ax-vision")
+
+    def test_channel_models_must_be_a_list_of_names(self):
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({"CHANNELS_JSON":
+                       '{"text":{"base":"http://a/v1","capability":"text"},'
+                       '"npu":{"base":"http://n/v1","capability":"vision",'
+                       '"models":"ax-vision"}}',
+                       "MODEL_VISION": "npu:vl"})
+        self.assertTrue(any("models must be a list" in p
+                            for p in caught.exception.problems))
+
+    def test_a_channel_model_clashes_with_an_alias(self):
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({
+                "CHANNELS_JSON": '{"text":{"base":"http://a/v1","capability":"text"},'
+                                 '"npu":{"base":"http://n/v1","capability":"vision",'
+                                 '"models":["shared"]}}',
+                "MODEL_SMALL": "shared",
+                "MODEL_VISION": "npu:vl",
+            })
+        self.assertTrue(any("already routed" in p for p in caught.exception.problems))
+
+    def test_channel_draw_w_is_parsed_and_validated(self):
+        settings = self.load({
+            "CHANNELS_JSON": '{"text":{"base":"http://a/v1","capability":"text",'
+                             '"draw_w":15.4}}'})
+        self.assertEqual(settings.channels["text"].draw_w, 15.4)
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({"CHANNELS_JSON":
+                       '{"text":{"base":"http://a/v1","capability":"text",'
+                       '"draw_w":-1}}'})
+        self.assertTrue(any("draw_w" in p for p in caught.exception.problems))
+
+    def test_budget_without_a_measured_draw_warns_per_channel(self):
+        settings = self.load({
+            "CHANNELS_JSON": '{"text":{"base":"http://a/v1","capability":"text"},'
+                             '"worker":{"base":"http://w/v1","capability":"text",'
+                             '"draw_w":15}}',
+            "POLICY_JSON": '{"background_energy_budget_wh": 20}',
+        })
+        self.assertTrue(any("no draw_w" in w for w in settings.warnings))
+        self.assertFalse(any("worker" in w for w in settings.warnings
+                             if "draw_w" in w))
+
+    def test_an_anomalous_policy_key_is_rejected(self):
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({"POLICY_JSON": '{"background_energy_budget_wh": -3}'})
+        self.assertTrue(any("background_energy_budget_wh" in p
+                            for p in caught.exception.problems))
+
     def test_a_voice_channel_without_an_alias_is_an_error(self):
         with self.assertRaises(config.ConfigError) as caught:
             self.load({"CHANNELS_JSON":

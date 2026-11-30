@@ -12,6 +12,29 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## Three hosts, one ledger: channels name hosts, energy counts watts-hours
+
+### Added
+- `CHANNELS_JSON` entries accept `models` (extra names routed verbatim to
+  that channel) and `draw_w` (measured watts while serving). A model the
+  table knows keeps its name through the verdict in text and vision
+  alike: naming is routing, the verdict is permission.
+- `POLICY_JSON.background_energy_budget_wh`: a daily Wh ledger for the
+  background class, charged `draw_w × duration` per completed request,
+  reset at midnight, hard stop when spent — the arithmetic of
+  codecarbon/GreenMetrics-style accounting, implemented in stdlib.
+  `/power` shows the ledger, responses carry `X-Power-Wh-Remaining`, and
+  `/power` and the proxy now refuse identically when a background route
+  has no measured draw.
+- Live channels across three hosts: Mac MLX (27B text, VL vision, Haru
+  voice), Jetson `bonsai-9b` (17 tok/s, bound `MODEL_SMALL`), Pi 5
+  `bonsai-4b` (4.4 tok/s CPU) and `ax-vision` on the Axera AX650 hat
+  (1.0 s round trip, 8 ms of it on silicon).
+
+### Docs
+- Decision records for naming-is-routing and the Wh budget; a draw table
+  marks measured vs estimated numbers; `deploy/pi5/` (units + README).
+
 ## Jetson stabilisation round: measured power modes, quieter host
 
 ### Changed
