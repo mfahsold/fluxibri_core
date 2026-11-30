@@ -427,3 +427,19 @@ part is exactly as durable as the files we back up. Retrieval is honestly
 crude next to embedding stores; that is the price of stdlib-only, and the
 interface keeps it swappable.
 
+
+## 2026-12-01 — Cross-host channels are LAN-open, one listener per port
+
+**Decision.** Model servers on remote hosts (Jetson llama.cpp, Pi llama.cpp,
+Pi NPU) bind `0.0.0.0` and are reached by the workstation's gate over the
+household LAN; the gate is the client that decides, the server is the
+listener. Loopback-only bindings on those hosts are wrong for a multi-host
+channel table — a fresh install exposed the drift: the repo's Jetson unit
+said `127.0.0.1` while the running house had been hand-edited to `0.0.0.0`.
+
+**Why.** The gate's own env template keeps the Jetson *gate* on loopback —
+that gate protects a local llama for whoever sits at the Jetson. But the
+workstation's channel table is the household's routing surface, and a
+channel that cannot be reached is a lie in the table. Protection on the LAN
+is the household's job (no TLS, no credentials — like every other local
+inference port in this house), not the listener's.

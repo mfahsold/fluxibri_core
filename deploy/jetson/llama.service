@@ -18,15 +18,17 @@ ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/bonsai-9b.gguf
 # to start. `--list-devices` is the cheapest true probe: it runs ggml's own
 # CUDA backend, not a driver ioctl.
 ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>/dev/null | grep -q CUDA; do i=$((i+1)); [ $i -gt 30 ] && exit 1; sleep 2; done"
-# -ngl 99 offloads every layer to the Jetson GPU. Keep --host on loopback:
-# powergate is the only client, and it owns the budget decision.
+# -ngl 99 offloads every layer to the Jetson GPU. The channel table is
+# cross-host by design: the workstation gate reaches this box over the LAN,
+# the same way the Pi and the Omarchy channels do. The gate owns the budget
+# decision; this server trusts the household LAN.
 # KV is unified memory on Jetson: 8192 x 4 slots would cost ~4 GB on an
 # 8 GB Orin. The gate is the only client and serializes per tier, so 4096
 # x 2 is the honest budget.
 ExecStart=/opt/fluxibri/llama-server \
     --model /opt/fluxibri/models/bonsai-9b.gguf \
     --alias bonsai-9b \
-    --host 127.0.0.1 --port 8080 \
+    --host 0.0.0.0 --port 8080 \
     --ctx-size 4096 --parallel 2 \
     -ngl 99
 Restart=on-failure
