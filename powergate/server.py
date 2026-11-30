@@ -607,12 +607,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def keep_named(self, decision, model, want):
         """A model the client named and the table knows for this modality
-        keeps its name: naming is routing, the verdict is permission."""
+        keeps its name within the granted energy class: naming is routing,
+        the verdict is permission — and a verdict of 15 W must not run 40 W
+        because a request spelled the expensive name. Cheaper than granted
+        is always allowed (the sun already paid for more); a channel whose
+        draw is unknown is not, while the granted model's draw is known:
+        unknown is a no.
+        """
         if not decision.allowed or not model or model not in self.settings.routes:
             return decision
-        if self.settings.channels[self.settings.route_for(model)[0]].capability == want:
-            return _replace(decision, model=model)
-        return decision
+        named = self.settings.channels[self.settings.route_for(model)[0]]
+        if named.capability != want:
+            return decision
+        granted = self.settings.channels[self.settings.route_for(decision.model)[0]]
+        if granted.draw_w and not named.draw_w:
+            return decision  # would trade a measured channel for a guess
+        if granted.draw_w and named.draw_w > granted.draw_w:
+            return decision  # above the verdict's watts: rewrite, do not run
+        return _replace(decision, model=model)
 
     def proxy(self, gated):
         body, payload = self.read_body()

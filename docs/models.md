@@ -134,6 +134,7 @@ the day's budget sooner, which is the safe direction:
 | pi `bonsai-4b` | 10 W | 4.4 | 0.44 | estimate, Pi 5 supply ceiling; no rail meter on the board |
 | mac `bonsai-27b` | 40 W | 7.5–10.3 | 0.22 | estimate, package power band under decode; battery telemetry here is unreliable and was not trusted |
 | npu `ax-vision` | 5 W | — | — | estimate, hat + chip + PCIe; NPU itself ~1–2 W |
+| omarchy VM `qwen3:4b` | 10 W | 25–29 | ~2.8 | estimate, 4 vCPU on shared host; VM has no rail meter |
 | mac `vision` (MLX VL) | unset | — | — | deliberately: forward passes are not budgeted yet, and an unmeasured number is worse than none |
 
 The tok/J column is the quiet argument of the whole design: the Orin earns

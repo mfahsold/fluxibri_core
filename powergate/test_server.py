@@ -483,6 +483,49 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(json.loads(STATE["requests"][0]["body"])["model"], "bonsai-4b")
         self.assertEqual(headers.get("X-Power-Model"), "bonsai-4b")
 
+    def test_naming_cannot_buy_a_dearer_model_than_the_verdict_pays_for(self):
+        # Personas found this: a 15 W verdict must not run a 40 W channel
+        # just because the request spelled the expensive name.
+        worker = Stub(tagged_upstream("worker"))
+        self.addCleanup(worker.close)
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text",
+                     "draw_w": 15.4},
+            "worker": {"base": worker.url + "/v1", "capability": "text",
+                       "models": ["big-pack"], "draw_w": 40.0},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        STATE["snapshot"] = {"pv_w": 300.0, "load_w": 100.0, "battery_soc": 50.0}
+        status, headers, _body = gate.post({"model": "big-pack", "max_tokens": 8,
+                                            "messages": [{"role": "user", "content": "hi"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual([r["from"] for r in STATE["requests"]], ["text"])
+        self.assertNotEqual(headers.get("X-Power-Model"), "big-pack")
+
+    def test_naming_a_cheaper_model_than_the_verdict_is_kept(self):
+        worker = Stub(tagged_upstream("worker"))
+        self.addCleanup(worker.close)
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text",
+                     "draw_w": 15.4},
+            "worker": {"base": worker.url + "/v1", "capability": "text",
+                       "models": ["bonsai-4b"], "draw_w": 5.0},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        status, headers, _body = gate.post({"model": "bonsai-4b", "max_tokens": 8,
+                                            "messages": [{"role": "user", "content": "hi"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual([r["from"] for r in STATE["requests"]], ["worker"])
+        self.assertEqual(headers.get("X-Power-Model"), "bonsai-4b")
+
     def test_a_named_model_on_a_second_vision_channel_keeps_its_name(self):
         npu = Stub(tagged_upstream("npu"))
         self.addCleanup(npu.close)

@@ -9,6 +9,31 @@ updated: 2026-11-30
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-11-30 — Omarchy as a host: enter through Ollama, not through their engine
+
+**Decision.** The gate consumes Omarchy machines via their manual's
+recommended local-model route (Ollama, loopback OpenAI endpoint, channel
+entry with estimated `draw_w`), documented in `deploy/omarchy/`.
+`omarchy-local-ai` — their measured, digest-pinned engine — is the
+preferred seam *where its hardware exists*, but was not forked, patched
+or waited on for ours.
+
+**Why.** Evidence from a 4.5.0 GA install (gpg-verified ISO, headless
+QEMU/HVF VM, unattended via cidata): `list --json --experimental
+--retired` on this GPU-less aarch64 machine returns 17/17 recipes
+unavailable, “No supported GPU found on this machine” — the catalog has
+no CPU recipe, and its supported `gpus` classes (DGX/RTX Spark, discrete
+NVIDIA/AMD) exclude the Pi 5, this VM, and the Orin's T234 iGPU on a
+downstream kernel. Rebuilding their engine for CPUs would be
+maintaining a fork of someone else's product; the seam that exists
+today is Ollama's, and through it the Omarchy VM became the house's
+fastest text channel (25–29 tok/s measured through the gate, 2026-11-30).
+
+**Cost.** The tunnel is host plumbing we own (an `ssh -L` line, a
+`draw_w` estimate); the moment their engine supports CPU-class hardware
+or the Snapdragon laptop arrives, the channel base changes and nothing
+else does.
+
 ## 2026-11-30 — Feasibility windows: shift what can finish, not just what can start
 
 **Decision.** `/power` gains `window_len_s`: under the retained trend, the
