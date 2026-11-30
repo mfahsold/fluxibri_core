@@ -78,6 +78,9 @@ estimate as poetry.
   `draw_w × duration`, `Retry-After` on an empty budget is the next
   midnight, and a channel without a measured `draw_w` is refused while the
   budget is on — the gate will not guess what it should have measured.
+  The ledger is process state, like voice grants: a restart resets it.
+  The budget is an alarm clock, not a vault — it disciplines a running
+  household, not an adversary holding the gate's terminal.
 
 The classes are why `batch_threshold_w` exists as its own number: it is
 the floor of the class that can wait, not a fourth tier.

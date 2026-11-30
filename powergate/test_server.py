@@ -302,8 +302,33 @@ class GateTest(unittest.TestCase):
         self.assertLess(payload["age_s"], 5)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class EnergyMeterTest(unittest.TestCase):
+    """The ledger's arithmetic, in-process: charge, reset, disabled."""
+
+    def setUp(self):
+        import server
+        self.server = server
+
+    def test_charge_and_midnight_rollover(self):
+        m = self.server.EnergyMeter()
+        m.charge(1.5)
+        snap = m.snapshot(10)
+        self.assertEqual(snap["used_wh"], 1.5)
+        self.assertEqual(snap["remaining_wh"], 8.5)
+        m._day = "1970-01-01"        # simulate the day turning over
+        self.assertEqual(m.snapshot(10)["used_wh"], 0.0)
+
+    def test_disabled_or_negative_never_fakes_a_ledger(self):
+        m = self.server.EnergyMeter()
+        self.assertIsNone(m.snapshot(0))
+        m.charge(-3)                 # a charge cannot refund
+        self.assertEqual(m.snapshot(10)["used_wh"], 0.0)
+
+    def test_seconds_to_midnight_stays_in_a_day(self):
+        v = self.server.seconds_to_midnight()
+        self.assertTrue(60 <= v <= 25 * 3600, "got %d" % v)
+
+
 
 
 def tagged_upstream(tag):
@@ -412,6 +437,11 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(status, 200)
         power = gate.get("/power?class=background")[1]
         self.assertLessEqual(power["energy"]["remaining_wh"], 0)
+        # /power agrees with the proxy: spent means refused, with a
+        # Retry-After that reaches the next midnight.
+        self.assertFalse(power["decision"]["allowed"])
+        self.assertIn("budget spent", power["decision"]["reason"])
+        self.assertGreaterEqual(power["decision"]["retry_after_s"], 60)
 
     def test_background_without_known_draw_refuses_instead_of_guessing(self):
         policy = dict(POLICY)
@@ -586,6 +616,17 @@ class JobClassTest(unittest.TestCase):
         self.assertEqual(headers.get("Retry-After"), "900")
         self.assertIn("batch", body["error"]["message"])
 
+    def test_stale_power_refuses_on_power_and_proxy_alike(self):
+        gate = self.start()
+        _s, _h, _b = gate.post({"model": "x", "messages": []})  # fresh: yes
+        STATE["status"] = 500                                    # plant goes dark
+        time.sleep(1.4)                                          # older than STALE_MAX
+        _s, body = gate.get("/power")
+        self.assertFalse(body["decision"]["allowed"])
+        self.assertIn("stale", body["decision"]["reason"])
+        status, _headers, _b = gate.post({"model": "x", "messages": []})
+        self.assertEqual(status, 503)
+
     def test_batch_surplus_answers_background_with_the_batch_cap(self):
         STATE["snapshot"] = {"pv_w": 2000.0, "load_w": 100.0, "battery_soc": 20.0}
         gate = self.start()
@@ -685,3 +726,6 @@ class PowerVoiceBlockTest(unittest.TestCase):
         gate = self.gate_with({})
         _status, power = gate.get("/power")
         self.assertNotIn("voice", power)
+
+if __name__ == "__main__":
+    unittest.main()

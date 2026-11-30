@@ -12,6 +12,27 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## Stabilisation round: one verdict per question, everywhere
+
+### Changed
+- `/power` and the proxy now share the same overlays — stale signal,
+  budget ledger, unknown draw — through one `budget_block` and one stale
+  rule. Before this, `/power` could say yes while the proxy refused on
+  staleness; the fix is one condition, not two (found by walking a full
+  simulated day against the live three-host stack).
+- The proxy's three payload-rewrite blocks collapsed into one; the
+  explicit-naming rule into `keep_named`; the `"X-Power-Tier" in headers`
+  flag-as-logic is gone.
+- `seconds_to_midnight` uses calendar arithmetic, so a DST day of 23 or
+  25 hours gets the `Retry-After` it deserves.
+- `EnergyMeter` rounds one way (4 decimals) and refuses to refund
+  negative charges; documented boundary: the ledger is process state,
+  restart resets it — an alarm clock, not a vault.
+
+### Fixed
+- Test file had the `unittest.main()` guard mid-file (would run the suite
+  at import) — moved to the end.
+
 ## Three hosts, one ledger: channels name hosts, energy counts watts-hours
 
 ### Added
