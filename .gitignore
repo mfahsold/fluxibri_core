@@ -17,6 +17,10 @@ venv/
 *.env
 !*.env.example
 
+# Runtime detritus from local tooling
+*.log
+*.done
+
 # Editors and OS
 .DS_Store
 .idea/
