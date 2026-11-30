@@ -190,6 +190,14 @@ def check_channels(url, timeout, report):
         return
     down = []
     for channel in body.get("channels") or []:
+        if channel.get("capability") == "voice":
+            # A voice server answers to its own transport (often a local
+            # socket) only while a conversation runs; the gate never
+            # proxies it. Probing it like a service would call every
+            # quiet house broken. Its availability is the grant verdict.
+            report.add(OK, "channel " + channel["name"] + "/voice",
+                       "grant-controlled, not probed (see /power voice)")
+            continue
         parsed = urllib.parse.urlparse(channel["base"])
         port = parsed.port or (443 if parsed.scheme == "https" else 80)
         name = "%s/%s" % (channel["name"], channel["capability"])
