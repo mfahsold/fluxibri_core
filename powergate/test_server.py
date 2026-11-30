@@ -532,3 +532,51 @@ class JobClassTest(unittest.TestCase):
         _status, power = gate.get("/power?class=background")
         self.assertTrue(power["decision"]["allowed"])
         self.assertIsNone(power["next_window_s"])  # allowed: no window to name
+
+
+class PowerVoiceBlockTest(unittest.TestCase):
+    """/power carries the voice verdict a session POST would reach."""
+
+    def setUp(self):
+        STATE["snapshot"] = {"pv_w": 2000.0, "load_w": 100.0, "battery_soc": 60.0}
+        STATE["status"] = 200
+        STATE["requests"] = []
+        self.plant = Stub(Plant)
+        self.upstream = Stub(Upstream)
+        self.voice = Stub(Voice) if "Voice" in globals() else self.upstream
+        self.addCleanup(self.plant.close)
+        self.addCleanup(self.upstream.close)
+
+    def gate_with(self, env):
+        gate = Gate(self.plant.url, self.upstream.url, env)
+        self.addCleanup(gate.close)
+        return gate
+
+    def channels(self):
+        return json.dumps({"text": {"base": self.upstream.url + "/v1",
+                                    "capability": "text"},
+                           "voice": {"base": self.upstream.url + "/v1",
+                                     "capability": "voice"}})
+
+    def test_a_configured_voice_channel_shows_its_verdict(self):
+        gate = self.gate_with({"CHANNELS_JSON": self.channels(),
+                               "MODEL_VOICE": "voice:haru"})
+        status, power = gate.get("/power")
+        self.assertEqual(status, 200)
+        self.assertIn("voice", power)
+        self.assertTrue(power["voice"]["allowed"])   # 1900 W covers the draw
+        self.assertFalse(power["voice"]["busy"])
+        self.assertGreater(power["voice"]["seconds"], 0)
+
+    def test_darkness_refuses_voice_on_the_control_channel(self):
+        STATE["snapshot"] = {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 60.0}
+        gate = self.gate_with({"CHANNELS_JSON": self.channels(),
+                               "MODEL_VOICE": "voice:haru"})
+        _status, power = gate.get("/power")
+        self.assertFalse(power["voice"]["allowed"])
+        self.assertIn("voice", power["voice"]["reason"].lower())
+
+    def test_no_voice_channel_means_no_voice_block(self):
+        gate = self.gate_with({})
+        _status, power = gate.get("/power")
+        self.assertNotIn("voice", power)

@@ -338,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
             signals, age, error = self.collect_signals()
             decision = decide(signals, self.settings.policy, self.settings.models,
                               job_class=wanted)
-            return self.send_json(200, {
+            payload = {
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
                 "trend": self.sampler.trend(),
@@ -347,7 +347,21 @@ class Handler(BaseHTTPRequestHandler):
                 "affordable_above_w": self.affordable_bar(wanted),
                 "age_s": round(age, 1),
                 "error": error,
-            })
+            }
+            # Per-channel availability: the same verdict POST /v1/session
+            # would reach, readable without occupying anything. A harness
+            # (or talk.sh) can block on it before loading a model.
+            voice_channel = next((c for c in self.settings.channels.values()
+                                  if c.capability == "voice"), None)
+            if voice_channel is not None and self.settings.voice_model:
+                voice = decide_voice(signals, self.settings.policy,
+                                     self.settings.voice_model)
+                payload["voice"] = {
+                    "allowed": voice.allowed, "reason": voice.reason,
+                    "seconds": voice.seconds, "surplus_w": voice.surplus_w,
+                    "busy": self.grants.busy(),
+                }
+            return self.send_json(200, payload)
         if route == "/channels":
             return self.send_json(200, {
                 "channels": [{
