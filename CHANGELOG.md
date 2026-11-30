@@ -12,6 +12,33 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## One gate, N channels: vision routing, voice session grants, and an ambient agent
+
+### Added
+
+- `CHANNELS_JSON`: a channel table (base, capability, timeout) whose energy
+  class follows from the capability — text bursts, vision forward passes,
+  voice continuous draw. `MODEL_*` aliases accept a `channel:name` prefix;
+  without `CHANNELS_JSON` the single `UPSTREAM_BASE` remains the whole table.
+- Vision routing: an image-bearing chat body is metered by
+  `decide_vision` and sent to the `MODEL_VISION` channel; without one it
+  fails closed instead of detouring through the text model.
+- Voice session grants: `POST /v1/session`, `/renew`, `/end` and
+  `GET /v1/session/<id>`. One slot, a hard end, revoke on stale or dark,
+  and no audio ever proxied — the grant names the voice server directly.
+- `scripts/plant_sim.py`: one simulated household-day (clear-sky bell,
+  OU clouds, a passing front, kettle and dishwasher, a battery that stops
+  at its target so surplus spills) served on the exporter contract.
+- `scripts/agent_loop.py`: the ambient agent pattern — act when `/power`
+  allows, sleep the `Retry-After` otherwise, pending tasks are plain JSON.
+- `GET /channels` on the gate; `make doctor` now TCP-probes every channel.
+
+### Changed
+
+- `docs/vision.md`, README, `docs/architecture.md`: "one gate in front of
+  one model" becomes "one gate in front of the household's channels"; the
+  decision records are in [docs/decisions.md](docs/decisions.md).
+
 ## An installer, a configuration check, and a contract test for the exporter
 
 ### Added

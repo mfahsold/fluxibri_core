@@ -80,9 +80,47 @@ the model server, or the gate when one sits in front of it.
 | `scripts/setup.py` | `make status` / `make setup`: check and install the workstation path |
 | `scripts/doctor.py` | `make doctor`: check the whole chain and say what is broken |
 | `scripts/exporter_check.py` | `make check-exporter`: apply the signal contract to a real endpoint |
+| `scripts/plant_sim.py` | One simulated household-day (PV curve, clouds, kettle, battery target) on the exporter contract |
+| `scripts/agent_loop.py` | The ambient agent: runs queued tasks when `/power` allows, sleeps the `Retry-After` when not |
+| `scripts/plant_sim.py` | One simulated household-day (PV curve, clouds, kettle, battery target) on the exporter contract |
+| `scripts/agent_loop.py` | The ambient agent: runs queued tasks when `/power` allows, sleeps the `Retry-After` when not |
 | `deploy/jetson/` | systemd units and an env template for the target host |
 | `models/` | Pack layout; weights are gitignored |
 | `docs/` | [Vision](docs/vision.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [ACP bridge](docs/harness-acp-bridge.md) |
+
+## Acting without being asked
+
+`scripts/agent_loop.py` is the pattern for an agent that hags only on
+sunlight: it polls the gate's `/power`, runs the oldest queued task (plain
+JSON files) when the tier allows, honours every `Retry-After`, and treats a
+gate it cannot reach as a "no". The model behind the gate stays swappable
+(llama.cpp, MLX, tomorrow's pack); the refusal never is.
+
+```bash
+mkdir -p tasks && echo '{"prompt":"Fasse die Notizen von heute zusammen","min_tier":"small"}' > tasks/001.json
+make agent FLUXIBRI_URL=http://127.0.0.1:8090
+```
+
+To see it work against a whole day without waiting for one:
+`make plant-day` (a simulated 24 h in 48 real seconds, deterministic by
+seed) with the gate pointed at `:9123`.
+
+## Acting without being asked
+
+`scripts/agent_loop.py` is the pattern for an agent that acts only on
+sunlight: it polls the gate's `/power`, runs the oldest queued task (plain
+JSON files) when the tier allows, honours every `Retry-After`, and treats a
+gate it cannot reach as a "no". The model behind the gate stays swappable
+(llama.cpp, MLX, tomorrow's pack); the refusal never is.
+
+```bash
+mkdir -p tasks && echo '{"prompt":"Fasse die Notizen von heute zusammen","min_tier":"small"}' > tasks/001.json
+make agent FLUXIBRI_URL=http://127.0.0.1:8090
+```
+
+To see it work against a whole day without waiting for one:
+`make plant-day` (a simulated 24 h in 48 real seconds, deterministic by
+seed) with the gate pointed at `:9123/energy`.
 
 ## Status
 

@@ -98,6 +98,22 @@ make doctor DOCTOR_ARGS='--url http://127.0.0.1:8090'   # the gate
 make doctor DOCTOR_ARGS='--url ... --acp'         # gate + bridge + prompt
 ```
 
+## Testing a whole day without waiting for one
+
+`make plant-day` serves `scripts/plant_sim.py` on `:9123`: a deterministic
+household-day (clouds, kettle, a battery that stops at its target) in 48
+real seconds, on the same exporter contract a real one must meet. The gate
+scenario tests in `powergate/test_scenarios.py` run against it — a morning
+crossing, a voice grant that survives lunch until a front rolls in at 13:00,
+the revoke at the next renew, and the re-grant after. To drive the live
+gate yourself:
+
+```bash
+make plant-day
+ENERGY_ENDPOINT=http://127.0.0.1:9123/energy python3 powergate/server.py
+watch -n1 curl -s localhost:8090/power
+```
+
 ## Failure modes
 
 | Symptom | Likely cause | Check |

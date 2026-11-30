@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""The ambient agent: acts when the sun pays for it, sleeps otherwise.
+
+The gate answers per request; this is the pattern for acting per *surplus*.
+A loop, not a framework:
+
+  1. read /power from the gate (the plant's opinion, never a local guess)
+  2. refused or stale  -> sleep the gate's Retry-After, ask nothing
+  3. allowed           -> run the oldest queued task whose min_tier the
+                          current tier covers, through /v1/chat/completions
+
+Tasks are plain JSON files in a directory (no database, no queue daemon,
+no standard that could be swapped on us later):
+
+    tasks/042.json          {"prompt": "...", "min_tier": "small"}   input
+    tasks/done/042.json     moved there after one answer arrived      ledger
+    tasks/results/042.json  {"answer", "tier", "model", "seconds", ...}
+
+Everything the agent knows about energy flows through the gate; the agent
+could run against any OpenAI-compatible endpoint, which is the point: the
+model behind it (llama.cpp, MLX, a future pack) is replaceable, the gate's
+refusal is not negotiable. A mid-run 503 leaves the task pending — the
+answer arrives or the file says why it did not.
+
+    python3 scripts/agent_loop.py --url http://127.0.0.1:8090 --tasks tasks/
+    python3 scripts/agent_loop.py --once          # one cycle, then exit
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+import urllib.error
+import urllib.request
+
+TIER_RANK = {"idle": 0, "small": 1, "large": 2, "batch": 2, "vision": 1}
+MAX_SLEEP = 900.0
+RETRY_WHEN_UNREACHABLE = 15.0
+
+
+class GateClient:
+    """Only what the gate already promises: /power and one chat path."""
+
+    def __init__(self, url, timeout):
+        self.base = url.rstrip("/")
+        self.timeout = timeout
+
+    def power(self):
+        with urllib.request.urlopen(self.base + "/power", timeout=self.timeout) as r:
+            return json.loads(r.read())
+
+    def chat(self, prompt, headers=None):
+        body = json.dumps({
+            "model": "agent",           # the gate rewrites it; any client value works
+            "messages": [{"role": "user", "content": prompt}],
+        }).encode("utf-8")
+        request = urllib.request.Request(self.base + "/v1/chat/completions",
+                                         data=body, method="POST",
+                                         headers={"content-type": "application/json",
+                                                  **(headers or {})})
+        with urllib.request.urlopen(request, timeout=self.timeout * 8) as response:
+            payload = json.loads(response.read())
+            choice = (payload.get("choices") or [{}])[0]
+            return {
+                "answer": (choice.get("message") or {}).get("content", ""),
+                "tier": response.headers.get("X-Power-Tier", ""),
+                "model": response.headers.get("X-Power-Model", ""),
+                "surplus_w": float(response.headers.get("X-Power-Surplus-W", "0") or 0),
+            }
+
+
+def load_tasks(directory):
+    """Pending task files, oldest by name, as (path, dict)."""
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                task = json.load(handle)
+        except (OSError, ValueError):
+            continue  # malformed files wait to be noticed; the loop never dies on them
+        if isinstance(task, dict) and task.get("prompt"):
+            out.append((path, task))
+    return out
+
+
+def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep):
+    """One decision plus at most one task. Returns seconds the caller owes
+    before the next cycle (the loop and the tests read this single number)."""
+    try:
+        power = client.power()
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        log("gate unreachable (%s); asking nothing" % error)
+        return RETRY_WHEN_UNREACHABLE
+    decision = power.get("decision") or {}
+    if power.get("error") and power.get("age_s", 0) and decision.get("reason") == "stale power signal":
+        log("stale signal; the gate fails closed and so do we")
+    if not decision.get("allowed"):
+        wait = min(MAX_SLEEP, float(decision.get("retry_after_s") or 60))
+        log("refused (%s); sleeping %.0f s" % (decision.get("reason", "?"), wait))
+        sleep(wait)
+        return 0.0
+
+    rank = TIER_RANK.get(decision.get("tier", "idle"), 0)
+    for path, task in load_tasks(tasks_dir):
+        need = TIER_RANK.get(task.get("min_tier", "small"), 1)
+        if need > rank:
+            continue  # this tier cannot pay for it; later tiers may
+        started = now()
+        try:
+            result = client.chat(task["prompt"])
+        except urllib.error.HTTPError as error:
+            if error.code == 503:  # the sun moved while we queued: stay pending
+                log("task %s met a 503; it stays in the queue" % os.path.basename(path))
+                retry = error.headers.get("Retry-After", "60")
+                sleep(min(MAX_SLEEP, float(retry or 60)))
+                return 0.0
+            log("task %s failed with HTTP %d; leaving it for the operator"
+                % (os.path.basename(path), error.code))
+            return RETRY_WHEN_UNREACHABLE
+        except (urllib.error.URLError, OSError) as error:
+            log("task %s could not reach the gate (%s); staying pending"
+                % (os.path.basename(path), error))
+            return RETRY_WHEN_UNREACHABLE
+        result["seconds"] = round(now() - started, 2)
+        result["task"] = os.path.basename(path)
+        result["finished_at"] = now()
+        done_dir = os.path.join(tasks_dir, "done")
+        results_dir = os.path.join(tasks_dir, "results")
+        os.makedirs(done_dir, exist_ok=True)
+        os.makedirs(results_dir, exist_ok=True)
+        target = os.path.join(done_dir, os.path.basename(path))
+        shutil.move(path, target)
+        with open(os.path.join(results_dir, os.path.basename(path)), "w",
+                  encoding="utf-8") as handle:
+            json.dump(result, handle, ensure_ascii=False, indent=1)
+        log("ran %s on tier %s (%s, %.0f W surplus) in %.1f s"
+            % (os.path.basename(path), result["tier"], result["model"],
+               result["surplus_w"], result["seconds"]))
+        return 0.0
+    log("allowed, nothing to do; idling")
+    return 60.0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8090"))
+    parser.add_argument("--tasks", default="tasks", help="directory of pending task files")
+    parser.add_argument("--timeout", type=float, default=5.0, help="seconds per gate probe")
+    parser.add_argument("--once", action="store_true", help="run a single cycle and exit")
+    arguments = parser.parse_args(argv)
+
+    client = GateClient(arguments.url, arguments.timeout)
+
+    def log(message):
+        print("%s %s" % (time.strftime("%H:%M:%S"), message), flush=True)
+
+    idle = 0.0
+    while True:
+        wait = run_cycle(client, arguments.tasks, log)
+        if arguments.once:
+            return 0
+        time.sleep(max(wait, idle))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
