@@ -43,6 +43,34 @@ fastest text channel in the house, and still only an *estimate* of watts
 ## Why not `omarchy-local-ai` (their engine, our hardware)
 
 Their engine — the digest-pinned Podman runtimes with per-chip
+### Staying current (the freshness protocol)
+
+Omarchy moves fast: the community lands fixes daily, and the 4.6 line is in
+release candidates (rc1 shipped 27.11.2026, ~1100 commits over 4.5.0; GA is
+expected mid-December on the 4.5 rc→GA cadence — no aarch64/Pi/Jetson
+support yet, that is the 4.6 territory). The VM tracks the channel:
+
+```bash
+ssh -i /tmp/omarchy/id_omarchy -p 2202 codeai@127.0.0.1
+omarchy update -y                        # the supported path; do NOT pacman -Su directly
+```
+
+**Gotchas found live (worth a PR upstream):**
+
+- `omarchy update` in a headless ssh session dies early: its transcript
+  wrapper and the i18n helper disagree about `OMARCHY_PATH` under `set -u`
+  (`omarchy-i18n: line 47: unbound variable`), and the TUI box draws into
+  nothing. Workaround until fixed: `sudo env OMARCHY_ALLOW_DIRECT_PACMAN=1
+  pacman -Syu` plus a manual `systemctl --user start ollama` — the guard hook
+  documents this escape hatch itself.
+- After any update, check Ollama: it runs as a **user** unit here, and the
+  update restarts it only sometimes.
+
+Version truths checked live: upstream `omarchy-local-ai` was 0 commits
+behind their master on our checkout (fresh as of today); the omarchy repo's
+latest stable is **4.5.0-3** (channel `pkgs.omarchy.org/stable` serves only
+the stable line), releases `v4.6.0-rc1` are prerelease-only on GitHub.
+
 measurements — is the better long-term seam. Evidence from the VM session:
 
 - `./omarchy-local-ai list --json --experimental --retired` on a
@@ -65,13 +93,20 @@ eats its loopback OpenAI endpoint.
   window countdown from `/power`. `omarchy plugin validate` passes (rc=0),
   qmllint has no errors beyond the Quickshell alias warnings the build
   resolves at runtime. Visual smoke needs a graphical session.
-- `contribute/` — the PR stack for `omarchy-local-ai`: an exclusive
-  `gpus = ["cpu"]` runtime (mixed classes are rejected by their own
-  validator), a Qwen3-4B recipe, and Pi 5 measurements that their
-  `list --json` renders on the board: `available: true`, decode 1.40
-  tok/s long-context, prefill 14.95, cold load 39 s. `PR_BODY.md` holds
-  the three open questions (multi-arch image, `best` skipped for cpu
-  runtimes, review reuse).
+- `contribute/` — the PR stack for `omarchy-local-ai` (upstream checked
+  2026-12-06: no conflicting commits since our base 5767575; master stays
+  current): an exclusive `gpus = ["cpu"]` runtime (mixed classes are
+  rejected by their own validator), a Qwen3-4B recipe, and measurements in
+  `contribute/measurements/` that their `list --json` renders on the
+  boards: Pi 5 `available: true`, decode 1.40 tok/s long-context, prefill
+  14.95, cold load 39 s; Jetson Orin CUDA 18.26 tok/s decode, 660 prefill
+  as capability evidence for a tegra runtime they do not ship yet.
+  `PR_BODY.md` holds the open questions (multi-arch image, `best` skipped
+  for cpu runtimes, review reuse) plus the second finding: the engine
+  *runs* on L4T (Python 3.11), but its RAM policy adds a hardcoded
+  "+8 GiB for the desktop", which excludes headless 8 GB boards wholesale.
+  Submission needs the user's GitHub fork; everything is staged in the
+  VM's `~/omarchy-local-ai` and mirrored here.
 
 ## Bare-metal status per platform
 

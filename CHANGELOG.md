@@ -22,6 +22,17 @@ All notable changes to this project will be documented in this file.
   the harness memory (`--memory-dir`), contribute files moved under
   `measurements/` to mirror the upstream layout. README status is now the
   truth: three hosts measured and running.
+- **Omarchy freshness pass + upstream bug found.** Version truths checked
+  live (4.5.0-3 stable channel, 4.6.0-rc1 prerelease, local-ai 0 commits
+  behind master). `omarchy update` under ssh fails on an
+  `OMARCHY_PATH` unbound-variable bug in their transcript/i18n path —
+  documented with the documented escape hatch (`OMARCHY_ALLOW_DIRECT_PACMAN=1`)
+  in `deploy/omarchy/README.md`. VM packages upgraded to latest, Ollama
+  verified serving through the tunnel.
+- **License audit**: `docs/licenses.md` — every component, its license,
+  and the reasoning (gate AGPL, models Apache/MIT, open interfaces only).
+- **README** restructured from the root: three hosts in the intro,
+  voice-session section, Omarchy section, env-file gate start.
 - **New: channel `params` — request defaults at the channel, caller wins.**
   A thinking model (qwen3 on the Omarchy channel) burns its token cap on
   reasoning before the answer; the channel entry can now carry per-channel
