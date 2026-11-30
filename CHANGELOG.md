@@ -38,6 +38,21 @@ All notable changes to this project will be documented in this file.
 - Architecture and decision records updated; `batch_threshold_w` now has
   the purpose its name always claimed.
 
+### Consolidated
+
+- `agent_loop.py` wakes at `next_window_s` when the trend names an
+  earlier window than `Retry-After` (60 s floor): sleeping the default
+  would miss windows that opened sooner. `Retry-After` remains the floor
+  for model requests; the contract row says so.
+- ACP bridge documentation now recommends `BONSAI_BASE_URL=…:8091/v1`
+  with a workstation gate — the editor path rides through the decision
+  like everything else; "the workstation has no gate" is retired.
+- `docs/models.md`: the asm micro tier as gate small tier
+  (`MODEL_SMALL=micro:asm-qwen3-0.6b`).
+- `make doctor` names the bare-model-server case on `/power` 404 (the
+  workstation gate lives on 8091); operations and AGENTS verification
+  notes updated.
+
 ## One gate, N channels: vision routing, voice session grants, and an ambient agent
 
 ### Added

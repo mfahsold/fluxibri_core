@@ -120,7 +120,9 @@ def check(url, timeout, with_acp, report):
         status, power, _ = get(url + "/power", timeout)
         if status != 200:
             report.add(FAIL, "/power", "HTTP %s" % status,
-                       "the gate answers /healthz but not /power; check the process log.")
+                       "the gate answers /healthz but not /power; check the process "
+                       "log — or this is the bare model server: on the workstation "
+                       "the gate listens on POWERGATE_PORT (8091 by convention)")
         else:
             decision = power.get("decision") or {}
             signals = power.get("signals") or {}

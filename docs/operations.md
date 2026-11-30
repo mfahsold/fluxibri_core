@@ -85,8 +85,9 @@ stop the gate with the exact field named. Threshold semantics are in
 ## Is it up?
 
 `make doctor` walks the chain from the outside: which service answers on
-:8090, what the gate decides right now, how old the signal is, and which
-models the endpoint lists. `make doctor DOCTOR_ARGS=--acp` also sends a real
+the probed port (`:8090` on the Jetson, `:8091` for a workstation gate in
+front of the model server), what the gate decides right now, how old the
+signal is, and which models the endpoint lists. `make doctor DOCTOR_ARGS=--acp` also sends a real
 prompt through the bridge.
 
 A refusal is reported as `warn`, not `fail`. At night the gate is supposed to
@@ -94,7 +95,8 @@ say no; a doctor that calls that a fault teaches the operator to ignore it.
 
 ```bash
 make doctor                                      # workstation model server
-make doctor DOCTOR_ARGS='--url http://127.0.0.1:8090'   # the gate
+make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'   # the workstation gate
+make doctor DOCTOR_ARGS='--url http://127.0.0.1:8090'   # the Jetson gate
 make doctor DOCTOR_ARGS='--url ... --acp'         # gate + bridge + prompt
 ```
 

@@ -51,7 +51,7 @@ class StubGate(BaseHTTPRequestHandler):
         if route == "/power":
             STATE["power_query"].append(query)
             self._blob({"decision": STATE["decision"], "age_s": STATE["age_s"],
-                        "error": STATE["error"]})
+                        "error": STATE["error"], **STATE.get("power_extra", {})})
         else:
             self._blob({"error": "nope"}, 404)
 
@@ -200,6 +200,24 @@ class AgentLoopTest(unittest.TestCase):
                   runner=runner)
         with open(args_file, encoding="utf-8") as handle:
             return handle.read().split("\n"), args_file
+
+    def test_a_named_earlier_window_shortens_the_wait_but_not_below_the_floor(self):
+        self.task("001.json")
+        STATE["decision"] = {"allowed": False, "tier": "idle", "model": "bonsai-9b",
+                             "max_tokens": 0, "retry_after_s": 900,
+                             "reason": "background job waits for batch surplus"}
+        STATE["power_extra"] = {"next_window_s": 300}
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(self.slept, [300.0])   # wake at the window, not 900 later
+        self.slept = []
+        STATE["power_extra"] = {"next_window_s": 12}
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(self.slept, [60.0])    # MIN_POLL: no busy-polling
+        self.slept = []
+        STATE["power_extra"] = {}
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(self.slept, [900.0])   # without a window: Retry-After
+        self.assertEqual(self.pending(), ["001.json"])
 
     def test_the_pi_runner_is_one_shot_print_mode_on_the_gate_model(self):
         self.task("001.json", prompt="rechne")

@@ -68,8 +68,10 @@ purpose. `make doctor` reports which service answers and what the gate would
 decide right now.
 
 For prompts from an editor, register the ACP bridge as a provider:
-[docs/harness-acp-bridge.md](docs/harness-acp-bridge.md). It targets `:8090` —
-the model server, or the gate when one sits in front of it.
+[docs/harness-acp-bridge.md](docs/harness-acp-bridge.md). It targets `:8090`
+by default; with a workstation gate, point `BONSAI_BASE_URL` at `:8091/v1`
+and the editor rides through the same decision as everything else. Pi
+connects the same way ([docs/harness-contract.md](docs/harness-contract.md)).
 
 ## Repository map
 

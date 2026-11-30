@@ -35,7 +35,7 @@ is the scheduling answer, already timed by `Retry-After`.
 | Signal | Where | A harness must |
 |---|---|---|
 | `X-Job-Class: interactive \| background` | request header | say which class the request is. Unknown values are a `400`, never a silent default. Omitted means `interactive`. |
-| `503` + `Retry-After` | refusal | sleep at least that long before asking again. Re-asking early is stealing from the next window. `120 s` interactive, `900 s` background by default. |
+| `503` + `Retry-After` | refusal | do not send another **model request** before that time. Re-asking early is stealing from the next window. `120 s` interactive, `900 s` background by default. Polling `/power` sooner is allowed — the control channel reads a cached snapshot, never the inverter twice inside `ENERGY_TTL` — and when `next_window_s` names a moment, waking at it is the point of asking. |
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class` | response headers | treat as observation, not control. The gate already picked and rewrote. |
 | model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
 | `max_tokens` cap | request body | the gate lowers it under the tier's budget; raising a body's cap is not something a harness can do through this door. |

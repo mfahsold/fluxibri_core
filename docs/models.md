@@ -216,6 +216,14 @@ bridge pointed at the relay with a 2000-character context budget,
 `--reset-on-new-session`; see [harness-acp-bridge.md](harness-acp-bridge.md).
 A short turn through the bridge takes 0.7–1.1 s end to end.
 
+Behind the gate the relay is a channel like any other: a `text`-capability
+entry in `CHANNELS_JSON` plus `MODEL_SMALL=micro:asm-qwen3-0.6b` makes the
+assembly tier the small model of the budget — the cheapest tier then costs
+almost nothing, and the 9B stays reachable through `MODEL_LARGE`. The
+alias mechanism is documented in [architecture.md](architecture.md); the
+numbers above are unchanged by the detour, the relay answers in the same
+time with or without the gate in front of it.
+
 ### Boundaries of the micro tier
 
 - **Context is prefill-bound, not memory-bound.** The KV cache costs 224 KiB

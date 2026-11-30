@@ -31,15 +31,21 @@ DeepAI Code ──ACP over stdio──► acp_bridge.py ──HTTP──► powe
 
 - Python 3.9 or newer, standard library only — no virtualenv, no packages.
 - A running endpoint, by default `http://127.0.0.1:8090/v1`:
-  - **Workstation (macOS):** the MLX server, `mlx_server.py`, permanently via
-    a LaunchAgent — `make setup` installs it, [install.md](install.md) explains
-    the details, [models.md](models.md#serve-it) the manual path.
-  - **Jetson:** the power gate in front of llama.cpp — see
+  - **Workstation (macOS) without a gate:** the MLX server, `mlx_server.py`,
+    permanently via a LaunchAgent — `make setup` installs it,
+    [install.md](install.md) explains the details,
+    [models.md](models.md#serve-it) the manual path. The bridge then speaks
+    to the model directly: every editor prompt is answered, watts aside.
+  - **Workstation with a gate:** the gate sits at `:8091` in front of the MLX
+    server ([README](../README.md)), and `BONSAI_BASE_URL=http://127.0.0.1:8091/v1`
+    puts the editor behind the same door as everything else. That is the
+    configuration this repository recommends: the bridge turns a refusal
+    into a readable answer precisely so the gate stays in the loop.
+  - **Jetson:** the power gate in front of llama.cpp is `:8090` — see
     [operations.md](operations.md).
 
-The workstation has no gate, so `mlx_server.py` takes the port and answers
-from the MLX text pack directly. Keep the same port (`8090`) and the bridge
-works on both hosts without arguments.
+With the default port the bridge works on any host without arguments; the
+gate is one environment variable, not a code path.
 
 ## Check, then self-test, before registering
 

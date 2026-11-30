@@ -5,7 +5,9 @@ The gate answers per request; this is the pattern for acting per *surplus*.
 A loop, not a framework:
 
   1. read /power from the gate (the plant's opinion, never a local guess)
-  2. refused or stale  -> sleep the gate's Retry-After, ask nothing
+  2. refused or stale  -> sleep the gate's Retry-After (or wake at
+                          the window its trend names, never poll under 60 s),
+                          ask nothing
   3. allowed           -> run the oldest queued task whose min_tier the
                           current tier covers, with the agent harness
 
@@ -55,6 +57,7 @@ import urllib.request
 
 TIER_RANK = {"idle": 0, "small": 1, "large": 2, "batch": 2, "vision": 1}
 MAX_SLEEP = 900.0
+MIN_POLL = 60.0
 RETRY_WHEN_UNREACHABLE = 15.0
 
 
@@ -160,10 +163,18 @@ def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=No
         log("stale signal; the gate fails closed and so do we")
     if not decision.get("allowed"):
         wait = min(MAX_SLEEP, float(decision.get("retry_after_s") or 60))
-        log("refused (%s); sleeping %.0f s" % (decision.get("reason", "?"), wait))
-        next_window = power.get("next_window_s")
-        if next_window:
-            log("trend: next window in ~%.0f s" % float(next_window))
+        # Retry-After times model requests. The control channel is cheaper:
+        # the sampler dedupes plant fetches by ENERGY_TTL, so a poll cannot
+        # hammer the inverter. If the trend names a window sooner than the
+        # default wait, wake at the window — never before MIN_POLL, or the
+        # estimate turns into busy-polling.
+        window = power.get("next_window_s")
+        if window is not None and float(window) < wait:
+            wait = max(MIN_POLL, float(window))
+            log("refused (%s); trend names a window in %.0f s" %
+                (decision.get("reason", "?"), wait))
+        else:
+            log("refused (%s); sleeping %.0f s" % (decision.get("reason", "?"), wait))
         sleep(wait)
         return 0.0
 

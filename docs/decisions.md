@@ -9,6 +9,36 @@ updated: 2026-11-30
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-11-30 — Consolidation at the seam: gated editors, window sleeps, micro channels
+
+**Decision.** Three follow-throughs on the job-class change. (1) The ACP
+bridge on the workstation should point at the gate (`BONSAI_BASE_URL=
+http://127.0.0.1:8091/v1`) when one runs; "the workstation has no gate"
+is retired — the gate is a first-class workstation process now, and the
+editor path was the last door bypassing it. (2) `Retry-After` times model
+requests; polling `/power` may wake sooner when `next_window_s` names an
+earlier window (floored at 60 s) — the sampler dedupes plant fetches by
+`ENERGY_TTL`, so the control channel cannot hammer the inverter, while a
+blind 900-second sleep would miss a window that opened at 300. (3) The
+asm micro tier becomes a documented small tier behind the gate
+(`MODEL_SMALL=micro:asm-qwen3-0.6b` on a text-capability channel). The
+doctor names the bare-model-server case instead of silently failing
+`/power`, and lists the workstation gate under port conventions.
+
+**Why.** Each gap was an inconsistency the contract document made
+visible: a harness contract that says "the queue is the harness's" while
+the harness slept past the window it was told about; an architecture that
+says "one gate in front of N channels" with one channel (the editor)
+standing outside; a tier table with a measured 0.6 B model not reachable
+from the budget.
+
+**Cost.** One more port convention to keep straight (`:8090` means the
+model server on the workstation, the gate on the Jetson), a second
+meaning attached to `Retry-After` (floor for model requests, advisory for
+polls) that the contract now states in one row, and asm deployments where
+the relay's 2000-character budget makes the small tier feel smaller than
+`bonsai-9b` — documented in models.md, not fixed here.
+
 ## 2026-11-30 — Job classes, `/power` as control channel, Pi as the harness
 
 **Decision.** Three things at the seam, one record because they are one
