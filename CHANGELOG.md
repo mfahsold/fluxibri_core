@@ -12,6 +12,17 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## Jetson stabilisation round: measured power modes, quieter host
+
+### Changed
+- Power-mode sweep on the Orin Nano Super (INA3221 board rail, fixed
+  prompt): MAXN_SUPER is best on tok/J (1.13) as well as tok/s — recorded
+  in `docs/models.md` instead of guessed.
+- Host trimmed for the lab role: Wi-Fi radio off (Ethernet carries the
+  box), `haveged` disabled (kernel 5.15 CRNG), `fwupd` masked, swap moved
+  from a foreign project folder to a dedicated 8 GB file in `/etc/fstab`,
+  `unattended-upgrades` installed (security pockets only).
+
 ## The Jetson comes online: measured, with CUDA enforced
 
 ### Added

@@ -104,7 +104,12 @@ pack does not fit an 8 GB device, so the documented small-tier fallback
 measured the hard way: when CUDA init fails, llama.cpp falls back to CPU
 **silently** and the same pack runs 3.1 tok/s — roughly 5× the joules per
 token. `deploy/jetson/llama.service` therefore preflights the device and
-refuses to start without it.
+refuses to start without it. A power-mode sweep on the same box and pack
+(same prompt, `temperature 0`, board watts from the INA3221 `VDD_IN` rail):
+15 W mode = 10.4 tok/s @ 10.7 W, 25 W mode = 16.1 tok/s @ 14.9 W, MAXN_SUPER
+= 17.4 tok/s @ 15.4 W. Super wins on tokens **per joule** (1.13 vs 0.97) —
+the extra clock pays for itself in a shorter request — so it is the mode to
+keep; on battery, drop to 15 W for the lower absolute draw.
 
 ## Install (Apple Silicon)
 
