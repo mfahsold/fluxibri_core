@@ -26,6 +26,7 @@ PROTOCOL_VERSION = 1
 MAX_TOOL_RESULT_CHARS = 20000
 DEFAULT_MAX_STEPS = 12
 DEFAULT_MAX_TOKENS = 512
+DEFAULT_CONTEXT_CHARS = 24000
 DEFAULT_CONNECT_ATTEMPTS = 3
 CONNECT_RETRY_SECONDS = 2.0
 
@@ -350,12 +351,28 @@ class ModelClient:
             "finish_reason": choice.get("finish_reason") or "stop",
         }
 
+    def reset(self):
+        """Ask the backend to forget the conversation (best effort)."""
+        root = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
+        request = urllib.request.Request(root + "/reset", method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                response.read()
+            return True
+        except Exception as error:  # noqa: BLE001 - reset is advisory
+            log("reset failed: " + repr(error))
+            return False
+
 
 class Agent:
-    def __init__(self, connection, model_client, max_steps=DEFAULT_MAX_STEPS):
+    def __init__(self, connection, model_client, max_steps=DEFAULT_MAX_STEPS,
+                 context_chars=DEFAULT_CONTEXT_CHARS,
+                 reset_on_new_session=False):
         self.connection = connection
         self.model = model_client
         self.max_steps = max_steps
+        self.context_chars = context_chars
+        self.reset_on_new_session = reset_on_new_session
         self.sessions = {}
         self._session_lock = threading.Lock()
         self._counter = 0
@@ -407,6 +424,8 @@ class Agent:
             "cancel": threading.Event(),
         }
         log("session " + session_id + " opened in " + cwd)
+        if self.reset_on_new_session and self.model.reset():
+            log("backend conversation cleared for " + session_id)
         return {"sessionId": session_id}
 
     def session_load(self, params):
@@ -499,7 +518,7 @@ class Agent:
 
     def _trim(self, messages):
         """Keep the running context bounded for a small local model."""
-        budget = 24000
+        budget = self.context_chars
         total = sum(len(str(m.get("content") or "")) for m in messages)
         while total > budget and len(messages) > 3:
             for index, message in enumerate(messages):
@@ -754,6 +773,23 @@ def parse_args(argv):
         help="Token budget for one model reply.",
     )
     parser.add_argument(
+        "--context-chars",
+        type=int,
+        default=int(
+            os.environ.get("BONSAI_CONTEXT_CHARS") or DEFAULT_CONTEXT_CHARS
+        ),
+        help="Character budget for the running conversation; lower it for "
+             "prefill-bound backends (the asm micro tier ships 2000).",
+    )
+    parser.add_argument(
+        "--reset-on-new-session",
+        action="store_true",
+        default=os.environ.get("BONSAI_RESET_ON_NEW_SESSION", "").lower()
+        in ("1", "true", "yes"),
+        help="Clear the backend conversation when a new ACP session opens "
+             "(the asm micro tier keeps one shared KV cache).",
+    )
+    parser.add_argument(
         "--connect-attempts",
         type=int,
         default=int(
@@ -832,7 +868,9 @@ def main(argv=None):
         sys.stdout.write(reply["content"].strip() + "\n")
         return 0
     connection = Connection(sys.stdin, sys.stdout)
-    Agent(connection, client, max_steps=arguments.max_steps)
+    Agent(connection, client, max_steps=arguments.max_steps,
+          context_chars=arguments.context_chars,
+          reset_on_new_session=arguments.reset_on_new_session)
     log("ready: " + arguments.base_url + " model=" + arguments.model)
     connection.serve_forever()
     return 0

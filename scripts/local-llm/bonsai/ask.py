@@ -3,6 +3,8 @@
 
 Default: Ternary Bonsai 2.5 27B from a text-only pack (no vision tower).
 `--model 9b` uses the smaller multimodal Bonsai 2 9B pack.
+`--model asm` uses the optional assembly micro tier (Qwen3-0.6B) served by
+scripts/local-llm/asm/relay.py inside the Lima VM; see docs/models.md.
 Model weights are read from $BONSAI_MODELS, defaulting to <repo>/models.
 """
 
@@ -11,10 +13,13 @@ import json
 import os
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 MODELS = Path(os.environ.get("BONSAI_MODELS", REPO / "models"))
+ASM_BASE = os.environ.get("ASM_BASE_URL", "http://127.0.0.1:8099")
+ASM_ALIAS = os.environ.get("ASM_ALIAS", "asm-qwen3-0.6b")
 
 
 def options():
@@ -23,9 +28,10 @@ def options():
         description="Bonsai 2.5 27B locally on Apple Silicon (default: text pack).",
     )
     parser.add_argument("prompt", nargs="*", help="question; without one an interactive chat starts")
-    parser.add_argument("--model", choices=("27b", "9b"),
+    parser.add_argument("--model", choices=("27b", "9b", "asm"),
                         default=os.environ.get("BONSAI", "27b").lower(),
-                        help="27b = Bonsai 2.5 text pack, 9b = smaller multimodal pack")
+                        help="27b = Bonsai 2.5 text pack, 9b = smaller multimodal pack, "
+                             "asm = Qwen3-0.6B micro tier (needs scripts/local-llm/asm/start.sh)")
     parser.add_argument("--image", help="image path; switches to the 9b pack")
     parser.add_argument("--think", action="store_true", help="enable explicit thinking")
     parser.add_argument("-n", "--tokens", type=int, default=1024, help="maximum answer tokens")
@@ -123,6 +129,65 @@ class Bonsai9:
             yield response.text if hasattr(response, "text") else str(response)
 
 
+class Asm:
+    """Qwen3-0.6B micro tier via the OpenAI-compatible asm relay.
+
+    The relay keeps one `asm-llm --chat` process alive; its KV cache is the
+    conversation memory. Each turn sends only the newest user message.
+    Sampling is fixed at relay start (greedy by default), so answers are
+    deterministic — the relay ignores temperature on purpose.
+    """
+
+    name = "Qwen3-0.6B asm (micro)"
+
+    def __init__(self, think, settings):
+        self.base = ASM_BASE.rstrip("/")
+        self.alias = ASM_ALIAS
+        self._ping()
+
+    def _ping(self):
+        try:
+            with urllib.request.urlopen(f"{self.base}/healthz", timeout=5):
+                return
+        except OSError as e:
+            sys.exit(
+                f"asm relay not reachable at {self.base} ({e}).\n"
+                "Start it with: scripts/local-llm/asm/start.sh"
+            )
+
+    def reset(self):
+        try:
+            urllib.request.urlopen(f"{self.base}/reset", timeout=30).read()
+        except OSError as e:
+            print(f"asm relay reset failed: {e}", file=sys.stderr)
+
+    def stream(self, messages, max_tokens, image=None):
+        if image:
+            sys.exit("--image is MLX-only (9b pack); the asm tier is text-only")
+        # The relay-side KV cache holds the conversation; only the newest
+        # user message needs to go over the wire.
+        user_text = next(
+            (m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+        body = json.dumps({
+            "model": self.alias,
+            "messages": [{"role": "user", "content": user_text}],
+            "max_tokens": max_tokens,
+            "stream": True,
+        }).encode()
+        req = urllib.request.Request(
+            f"{self.base}/v1/chat/completions", data=body,
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            for raw in resp:
+                line = raw.decode("utf-8", errors="replace").strip()
+                if not line.startswith("data: ") or line == "data: [DONE]":
+                    continue
+                chunk = json.loads(line[6:])
+                delta = chunk["choices"][0]["delta"].get("content")
+                if delta:
+                    yield delta
+
+
 def question(args):
     text = " ".join(args.prompt).strip()
     if not text and not sys.stdin.isatty():
@@ -158,6 +223,8 @@ def chat(engine, args):
             break
         if text == "/reset":
             messages.clear()
+            if hasattr(engine, "reset"):
+                engine.reset()
             print("History cleared.")
             continue
         messages.append({"role": "user", "content": text})
@@ -180,13 +247,18 @@ def stats(args, elapsed, count):
 def main():
     args = options()
     text = question(args)
-    engine_cls = Bonsai27 if args.model == "27b" else Bonsai9
-    pack = MODELS / ("bonsai-25-text" if args.model == "27b" else "bonsai-9b-mlx")
-    if not pack.is_dir():
-        sys.exit(f"model pack missing: {pack}\nSee docs/models.md")
-    start = time.perf_counter()
-    engine = engine_cls(args.think, sampling(pack, args.temp))
-    load_time = time.perf_counter() - start
+    if args.model == "asm":
+        start = time.perf_counter()
+        engine = Asm(args.think, {"temperature": args.temp})
+        load_time = time.perf_counter() - start
+    else:
+        engine_cls = Bonsai27 if args.model == "27b" else Bonsai9
+        pack = MODELS / ("bonsai-25-text" if args.model == "27b" else "bonsai-9b-mlx")
+        if not pack.is_dir():
+            sys.exit(f"model pack missing: {pack}\nSee docs/models.md")
+        start = time.perf_counter()
+        engine = engine_cls(args.think, sampling(pack, args.temp))
+        load_time = time.perf_counter() - start
     if not text:
         if args.image:
             sys.exit("--image needs a question")

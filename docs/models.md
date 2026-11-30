@@ -17,6 +17,7 @@ same OpenAI surface on the same port.
 |---|---|---|---|
 | large | Bonsai 2.5 27B (ternary, PrismML) | ~7.3 GB text pack | Best quality per watt; decoding is bandwidth-bound, which suits a small host |
 | small | Bonsai 2 9B | ~3.4 GB | Cheaper per token for short answers |
+| micro (optional) | Qwen3-0.6B (`llm.asm`, Q8_0) | 0.61 GB `.asmbin` | Very fast short answers on CPU; lives behind a relay, see [Micro tier](#micro-tier-optional) |
 
 Both are Apache 2.0. The 27B pack is ternary (`{-1, 0, +1}` with group-128
 FP16 scales, 1.76 bits per weight, Hadamard-rotated basis) on a Qwen3.8-27B
@@ -39,6 +40,10 @@ The MLX server answers to both names.
 Apple M2 Pro, 16 GB, MLX, unless noted. The number is wall time divided by
 generated tokens, so it includes prefill — that is what a turn feels like, not
 a kernel benchmark.
+
+For the micro tier, see its own table in [Micro tier](#micro-tier-optional);
+it is a different runtime (x86-64 emulation, CPU-only) and is not comparable
+to the MLX rows without that caveat.
 
 | Config | Decode | Note |
 |---|---|---|
@@ -135,6 +140,87 @@ land in `~/Library/Logs/bonsai-serve.log`.
 The bridge defaults to the same port, so no provider configuration is needed.
 On the Jetson, port 8090 belongs to the power gate instead — same port,
 different component behind it.
+
+## Micro tier (optional)
+
+A third, optional tier for very short, deterministic answers: Qwen3-0.6B in
+Q8_0, served by [llm.asm](https://github.com/alesha-pro/llm.asm) — a 14 KB
+static x86-64 Linux ELF with no libc. The binary cannot run on macOS natively;
+it lives inside the `fluxibri-llm` Lima VM (vz, 4 vCPU, 4 GB) and runs under
+macOS 27's Intel-binary translation (Rosetta), which does execute the
+AVX2+FMA+F16C kernels the engine needs. A standard-library relay
+([relay.py](../scripts/local-llm/asm/relay.py)) wraps the engine's `--chat`
+REPL as an OpenAI-compatible HTTP endpoint; Lima forwards guest port 8099 to
+the host.
+
+Measured on the same host (Apple M2 Pro 16 GB, macOS 27.2.1, Lima 2.3.0,
+Ubuntu 26.10 guest, `FAST_Q8=1`, `.asmbin` v2 fp16 scales, Rosetta, model on
+guest-local disk), 25-token prompt, 53-token answer, greedy:
+
+| Threads | Decode | Full wall | RSS |
+|---:|---:|---:|---:|
+| 1 | 9.0–9.4 tok/s | ~7.6 s | 647 MB |
+| 2 | 17.8–18.3 tok/s | ~3.9 s | 647 MB |
+| 4 | 34.0–34.3 tok/s | ~2.1 s | 647 MB |
+
+Kernel unit tests pass with the README's error bounds under Rosetta; the
+[verify_ref](https://github.com/alesha-pro/llm.asm/blob/main/scripts/verify_ref.py)
+harness agrees with the published logit profile (cosine 0.99969 vs the exact
+Q8_0 Python reference), so this is genuine FAST_Q8=1 behavior, not an
+emulation artifact. Through the relay, a short two-turn exchange runs at
+1.1–1.6 s per turn.
+
+Setup (one-time), all inside the VM after creating it with
+`limactl create --vm-type vz --rosetta --arch aarch64 --cpus 4 --memory 4 --disk 25
+--mount-type virtiofs --mount-writable --name fluxibri-llm template://default`:
+
+```sh
+# guest: register rosetta binfmt (lima does this), then toolchain
+sudo apt-get install -y nasm binutils-x86-64-linux-gnu make python3-numpy
+mkdir -p ~/llm/bin && cd ~/llm
+# host: export the weights (uv run --with numpy), then copy the .asmbin in
+x86_64-linux-gnu-ld --gc-sections -s -z noexecstack \
+  -o bin/asm-llm <objects>   # built with `make inference FAST_Q8=1` + a PATH shim for ld
+cp <repo>/models/qwen3-0.6b-q8_0.asmbin .   # .asmbin artifact, never in Git
+```
+
+Day to day:
+
+```sh
+scripts/local-llm/asm/start.sh        # boots the VM and the relay, checks /healthz
+.venv/bin/python ask.py --model asm "Answer with the number only: 2 plus 2?"
+.venv/bin/python ask.py --model asm    # interactive chat, server-side memory
+scripts/local-llm/asm/start.sh stop
+```
+
+In the editor the tier appears as the provider instance
+`acpRegistry_local_acp_asm` ("Fluxibri asm (Qwen3-0.6B micro)"), the same ACP
+bridge pointed at the relay with a 2000-character context budget,
+`--max-steps 1` (no tool loop), `--max-tokens 256` and
+`--reset-on-new-session`; see [harness-acp-bridge.md](harness-acp-bridge.md).
+A short turn through the bridge takes 0.7–1.1 s end to end.
+
+### Boundaries of the micro tier
+
+- **Context is prefill-bound, not memory-bound.** The KV cache costs 224 KiB
+  per token; the export header caps it at 4096 (memory would allow ~10k in the
+  4 GB VM). But prefill runs token-by-token at ~44 tok/s @ 4 threads — a
+  2048-token prompt costs ~47 s. Keep prompts under ~1k tokens.
+- **One conversation per engine.** The relay forwards only the newest user
+  message; history lives in the engine's KV cache. A new ACP session clears it
+  (~2 s), and restarting the relay forgets it.
+- **No tool loop in the editor.** The micro tier registers with
+  `--max-steps 1`: it answers text, it does not edit files. Qwen3-0.6B is too
+  weak for the bridge's tool protocol, and a 12-step loop would take minutes.
+- **No images, no HTTP streaming guarantees beyond SSE chunks**; the relay
+  serves one request at a time.
+- **Sampling is fixed at relay start** (greedy by default) and deterministic;
+  the relay ignores temperature on purpose.
+- The default build (`FAST_Q8=1`) deviates from the exact reference at
+  near-tie tokens (see verify_ref above); the `FAST_Q8=0` exact path currently
+  segfaults under Rosetta and cannot be used as a reference on this host.
+- Two artifacts stay out of Git: `qwen3-0.6b-q8_0.asmbin` (guest `~/llm`)
+  and `bin/asm-llm` (built from the llm.asm sources, MIT license).
 
 ## Boundaries
 

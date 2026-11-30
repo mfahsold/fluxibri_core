@@ -96,6 +96,16 @@ Put that object into `providerInstances` in the app's `settings.json` (under
 `~/.deepai-code/userdata/`) and restart DeepAI Code. Keep whatever keys the
 dialog already wrote and only add the missing ones.
 
+The asm micro tier registers the same way as a second instance
+(`acpRegistry_local_acp_asm`), with `--base-url http://127.0.0.1:8099/v1`,
+`--model asm-qwen3-0.6b`, `--context-chars 2000`, `--max-steps 1`,
+`--max-tokens 256` and `--reset-on-new-session` in `commandArgs`; see
+[models.md](models.md#micro-tier-optional) for what that tier can and cannot
+do. It needs the relay up (`scripts/local-llm/asm/start.sh`) before the first
+prompt. One engine means one conversation: `--reset-on-new-session` clears
+the relay's KV cache when the editor opens a session, and `--max-steps 1`
+keeps a 0.6B model out of the tool loop.
+
 ## Configuration
 
 The provider dialog passes no arguments, so configure through the environment
@@ -108,6 +118,8 @@ of the app process, or edit the defaults in the script.
 | `POWERGATE_API_KEY` | `local` | Bearer token, only needed with `BYPASS_TOKEN` |
 | `BONSAI_MAX_STEPS` | `12` | Tool calls per prompt turn |
 | `BONSAI_MAX_TOKENS` | `512` | Token budget for one model reply |
+| `BONSAI_CONTEXT_CHARS` | `24000` | Character budget for the running conversation; lower it for prefill-bound backends (the asm micro tier registers with 2000) |
+| `BONSAI_RESET_ON_NEW_SESSION` | off | Clear the backend conversation when a new ACP session opens; needed when one engine serves every session (the asm micro tier) |
 | `BONSAI_CONNECT_ATTEMPTS` | `3` | Retries while the endpoint refuses connections (2 s apart) |
 | `BONSAI_TIMEOUT` | `900` | Seconds to wait for one model reply |
 

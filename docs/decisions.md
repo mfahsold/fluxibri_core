@@ -9,6 +9,49 @@ updated: 2026-11-25
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-11-29 — The micro tier gets one conversation and the newest turn
+
+**Decision.** The relay forwards only the newest user message to
+`asm-llm --chat`; history stays in the engine's KV cache. The ACP provider
+registers with `--max-steps 1 --max-tokens 256 --reset-on-new-session`, so a
+new editor session starts from an empty engine and a turn cannot spiral
+through a tool loop.
+
+**Why.** The first version joined every system and user message into one
+prompt. The chat REPL reads one line per turn, so a multi-line prompt became
+several turns, and re-sending the system prompt plus history grew the context
+on every request. In the editor that showed up as a turn that never returned
+(the bridge waited its full 900 s) and as one-token answers once the engine
+state had degraded. Flattening to the newest turn fixed both: 0.7–1.1 s per
+short turn through the ACP bridge on this host.
+
+**Cost.** The bridge's own message history no longer reaches the model, so a
+tool result is invisible to the engine; a 0.6B model is not trusted with the
+tool loop anyway. A new session costs ~2 s of model load. Two editor windows
+still share one conversation, because there is one engine and one KV cache.
+
+## 2026-11-29 — The assembly micro tier lives behind a relay, not in the gate
+
+**Decision.** `--model asm` in the workstation CLI talks to an optional
+OpenAI-compatible relay (`scripts/local-llm/asm/relay.py`, standard library
+only) that wraps `asm-llm --chat` (Qwen3-0.6B, pure x86-64 assembly) inside a
+dedicated Lima VM. The gate, the bridge and the MLX server are untouched; the
+tier has no alias in `MODEL_SMALL`/`MODEL_LARGE` and is not part of the gate's
+policy surface.
+
+**Why.** Measured, the tier decodes at 34 tok/s on this host (3–4× the 27B MLX
+pack) at 647 MB RSS — a cheap slot for short, deterministic answers. But its
+prefill is token-by-token (~44 tok/s), so it cannot carry the gate's request
+profile (long prompts), and its 0.6B quality does not replace either pack.
+Putting it behind a relay keeps the experiment reversible and the gate small;
+the CLI, not the gate, decides when this tier is the right tool.
+
+**Cost.** One VM to keep (Lima + Rosetta share on macOS 27, binary and
+`.asmbin` as out-of-Git artifacts in the guest), one more surface in
+[models.md](models.md), and a hard usability ceiling at ~1k prompt tokens that
+the docs state up front. If the tier ever needs gate treatment, that is a new
+decision, not this one.
+
 ## 2026-11-25 — Installation is a command, configuration is checked first
 
 **Decision.** The workstation is installed by `scripts/setup.py` (`make setup`)
