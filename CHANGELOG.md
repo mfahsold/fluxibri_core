@@ -12,6 +12,20 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## The Jetson comes online: measured, with CUDA enforced
+
+### Added
+- `deploy/jetson/llama.service` gained a CUDA preflight (`--list-devices`
+  loop, 60 s ceiling): the server now refuses to start when the GPU is
+  missing instead of decoding silently on CPU at ~5× the joules per token
+  (3.1 vs 16.4 tok/s, measured on an Orin Nano Super 8 GB).
+
+### Changed
+- KV budget in the unit matches an 8 GB device: `--ctx-size 4096
+  --parallel 2` (the default 8192 × 4 reserved ~4 GB of unified memory).
+- `docs/models.md` carries its first Jetson Orin numbers, host and pack
+  named, replacing the "treat as unknown" placeholder.
+
 ## The channels get real: voice verdict on /power, vision shipped, talk.sh pre-flight
 
 ### Added

@@ -12,13 +12,22 @@ Group=fluxibri
 WorkingDirectory=/opt/fluxibri
 # A missing weight file should say so, not look like a crash loop.
 ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/bonsai-27b.gguf
+# Fail closed on the GPU: llama.cpp falls back to CPU silently when CUDA
+# init errors, which costs watts and tokens without saying so. Wait up to
+# 60 s for the device to appear (boot races, package upgrades), then refuse
+# to start. `--list-devices` is the cheapest true probe: it runs ggml's own
+# CUDA backend, not a driver ioctl.
+ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>/dev/null | grep -q CUDA; do i=$((i+1)); [ $i -gt 30 ] && exit 1; sleep 2; done"
 # -ngl 99 offloads every layer to the Jetson GPU. Keep --host on loopback:
 # powergate is the only client, and it owns the budget decision.
+# KV is unified memory on Jetson: 8192 x 4 slots would cost ~4 GB on an
+# 8 GB Orin. The gate is the only client and serializes per tier, so 4096
+# x 2 is the honest budget.
 ExecStart=/opt/fluxibri/llama-server \
     --model /opt/fluxibri/models/bonsai-27b.gguf \
     --alias bonsai-27b \
     --host 127.0.0.1 --port 8080 \
-    --ctx-size 8192 \
+    --ctx-size 4096 --parallel 2 \
     -ngl 99
 Restart=on-failure
 RestartSec=5

@@ -95,9 +95,16 @@ These agree with third-party benchmarks for the same pack (7.7–9.0 tok/s on a
 memory pressure). The real lever is swap: a 16 GB host with the model resident
 has roughly 1 GB left, and every pageout is a stalled token.
 
-Jetson Orin numbers do not exist yet. Memory bandwidth is in the same class as
-the M2 Pro, so decode should land in a similar range and prefill should be
-worse. Treat any figure you have not measured on the Jetson as unknown.
+Jetson Orin numbers now exist, measured on an Orin Nano Super 8 GB
+(JetPack 6 / R36.5.2, MAXN_SUPER): llama.cpp v1.1.0 built with CUDA (sm_87)
+serving `prism-ml/Ternary-Bonsai-2-9B-gguf` Q2_0 (2.56 GB) at
+`--ctx-size 4096 --parallel 2 -ngl 99` decodes **16–17 tok/s warm**. The 27B
+pack does not fit an 8 GB device, so the documented small-tier fallback
+(`MODEL_LARGE` → the 9B alias) is the real configuration here. One warning,
+measured the hard way: when CUDA init fails, llama.cpp falls back to CPU
+**silently** and the same pack runs 3.1 tok/s — roughly 5× the joules per
+token. `deploy/jetson/llama.service` therefore preflights the device and
+refuses to start without it.
 
 ## Install (Apple Silicon)
 
