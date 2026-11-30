@@ -22,6 +22,22 @@ All notable changes to this project will be documented in this file.
   the harness memory (`--memory-dir`), contribute files moved under
   `measurements/` to mirror the upstream layout. README status is now the
   truth: three hosts measured and running.
+- **Fresh install across the whole stack** (Mac, Pi 5, Jetson — components
+  wiped and rebuilt from HEAD): found and fixed three drifts only a clean
+  slate exposes — the Mac venv silently depended on an old Python 3.12
+  while `python3` is 3.9 (setup.py now picks the interpreter explicitly:
+  uv first, it can fetch its own CPython), the Jetson unit demanded 27B
+  weights the house never had (aligned with the 9B reality), and the
+  Jetson llama binding had drifted to loopback-only in the repo while the
+  LAN-reachable `0.0.0.0` was what the channel table actually needs
+  (decision record). Vision became a proper service instead of a manual
+  start. Verified end-to-end: `jetson:bonsai-9b`, `pi:bonsai-4b` and
+  `omarchy:qwen3:4b` all route a real answer through a fresh gate.
+  Legacy removed: Mac ollama (brew, launchd), Pi `fluxibri-models`
+  (Mistral/Phi), empty `fluxibri_models`, old Pi checkout incl. the
+  unpushed `pi-legacy-wip` (pushed to origin first), Jetson watchdog +
+  ollama services, build trees; weights and runtime binaries kept as
+  artifacts.
 - **Usability pass for non-technical users.** `install.sh`: one German-
   language command that sets up model server, demo plant and gate as
   LaunchAgents (`setup.py --install-gate`, idempotent, household env at
