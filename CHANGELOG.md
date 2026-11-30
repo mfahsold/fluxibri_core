@@ -40,6 +40,31 @@ All notable changes to this project will be documented in this file.
   four window cases, unknown-horizon, too-few-samples) and 2 agent-loop
   tests (fits-before-dispatch, --once-is-a-probe). 110 green total.
 
+## Omarchy joins the table: host, not rival
+
+### Added
+- `deploy/omarchy/README.md`: headless Omarchy 4.5.0 GA install recipe
+  (verified ISO, cidata unattended, the two undocumented gotchas:
+  kernel `linux-omarchy`, empty `groups` leaves an unsudoable user) and
+  the measured bare-metal status per platform.
+- A seventh channel: Ollama inside the Omarchy VM — 25–29 tok/s on
+  qwen3:4b through the gate, the fastest text route in the house.
+
+### Found (and wrote down instead of fixing)
+- `omarchy-local-ai` serves no CPU-class hardware: 17/17 recipes
+  unavailable on a GPU-less aarch64 machine, experimental and retired
+  included. The integration goes through their manual's recommended
+  route (Ollama), not through their engine.
+
+## Persona round: naming cannot buy watts the verdict did not grant
+
+### Fixed
+- `keep_named` let a client bypass the energy tier by spelling the
+  expensive name (a 40 W 27B ran on a 15 W battery-buffer verdict — found
+  by running five personas through the live gate). Naming is now routing
+  *within* the granted watts: cheaper-than-granted is kept, dearer is
+  rewritten down, unknown draw does not ride on a measured verdict.
+
 ## Stabilisation round: one verdict per question, everywhere
 
 ### Changed
