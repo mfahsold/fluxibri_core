@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: test test-tools test-acp verify-local powergate plant plant-day agent links serve doctor \
+.PHONY: test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
         setup status start stop uninstall config check-exporter
 
 .DEFAULT_GOAL := verify-local
@@ -53,6 +53,11 @@ check-exporter: ## Validate a real exporter (URL=http://host:9100/energy)
 
 doctor: ## Check the running chain; DOCTOR_ARGS=--acp also sends a real prompt
 	$(PY) scripts/doctor.py $(DOCTOR_ARGS)
+
+serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
+	ENERGY_ENDPOINT=$${ENERGY_ENDPOINT:-http://127.0.0.1:9100/energy} \
+	UPSTREAM_BASE=$${UPSTREAM_BASE:-http://127.0.0.1:8090/v1} \
+	POWERGATE_PORT=$${POWERGATE_PORT:-8091} $(PY) powergate/server.py
 
 serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 	cd scripts/local-llm/bonsai && .venv/bin/python mlx_server.py
