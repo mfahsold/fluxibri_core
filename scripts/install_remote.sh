@@ -32,7 +32,7 @@ ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 case "$device" in
   jetson)
     src_dir=/opt/fluxibri/src
-    units="llama.service:llama.service powergate.service:powergate.service"
+    units="deploy/jetson/llama.service:llama.service deploy/jetson/powergate.service:powergate.service"
     env_src=deploy/jetson/powergate.env.example
     env_dst=/opt/fluxibri/powergate.env
     sudo="sudo -n"

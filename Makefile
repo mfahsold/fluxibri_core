@@ -38,11 +38,11 @@ memory: ## Report the harness memory (MEMORY_DIR=...)
 
 install-jetson: ## Run the remote installer against the Jetson (KEY=..., DRY=1 to preview)
 	bash scripts/install_remote.sh --device jetson --host $(or $(HOST),codeaijetson@192.168.1.105) \
-	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,)
+	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
 install-pi: ## Run the remote installer against the Pi 5 (KEY=..., DRY=1 to preview)
 	bash scripts/install_remote.sh --device pi --host $(or $(HOST),codeai@192.168.1.14) \
-	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,)
+	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
 test: ## Gate tests: policy, configuration, HTTP (standard library only)
 	cd powergate && $(PY) -m unittest discover -s . -p "test_*.py"
