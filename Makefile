@@ -1,10 +1,46 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
-        setup status start stop uninstall config check-exporter
+.PHONY: help test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
+        setup status start stop uninstall config check-exporter up down \
+        install-jetson install-pi memory
 
-.DEFAULT_GOAL := verify-local
+.DEFAULT_GOAL := help
+RUN := .run
 
 PY ?= python3
+
+help: ## Show this list
+	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
+	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+up: ## Plant simulator + workstation gate, backgrounded (logs in .run/)
+	@mkdir -p $(RUN)
+	@if [ -f $(RUN)/plant.pid ] && kill -0 $$(cat $(RUN)/plant.pid) 2>/dev/null; then \
+	  echo "plant already running ($$(cat $(RUN)/plant.pid))"; else \
+	  $(PY) scripts/plant_sim.py --speed 1800 --seed 7 --front-at 13 > $(RUN)/plant.log 2>&1 & \
+	  echo $$! > $(RUN)/plant.pid; echo "plant_sim :9123 ($$!)"; fi
+	@if [ -f $(RUN)/gate.pid ] && kill -0 $$(cat $(RUN)/gate.pid) 2>/dev/null; then \
+	  echo "gate already running ($$(cat $(RUN)/gate.pid))"; else \
+	  ENERGY_ENDPOINT=http://127.0.0.1:9123/energy \
+	  UPSTREAM_BASE=$${UPSTREAM_BASE:-http://127.0.0.1:8090/v1} \
+	  POWERGATE_PORT=8091 $(PY) powergate/server.py > $(RUN)/gate.log 2>&1 & \
+	  echo $$! > $(RUN)/gate.pid; echo "gate :8091 ($$!)"; fi
+	@sleep 1; curl -s -m 2 http://127.0.0.1:8091/power | head -c 120; echo
+
+down: ## Stop what `make up` started
+	@for name in plant gate; do \
+	  if [ -f $(RUN)/$$name.pid ]; then kill $$(cat $(RUN)/$$name.pid) 2>/dev/null && echo "stopped $$name"; rm -f $(RUN)/$$name.pid; fi; done
+
+memory: ## Report the harness memory (MEMORY_DIR=...)
+	@$(PY) scripts/doctor.py --url $${FLUXIBRI_URL:-http://127.0.0.1:8091} \
+	  --memory-dir $(or $(MEMORY_DIR),tasks/memory) 2>/dev/null || true
+
+install-jetson: ## Run the remote installer against the Jetson (KEY=..., DRY=1 to preview)
+	bash scripts/install_remote.sh --device jetson --host $(or $(HOST),codeaijetson@192.168.1.105) \
+	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,)
+
+install-pi: ## Run the remote installer against the Pi 5 (KEY=..., DRY=1 to preview)
+	bash scripts/install_remote.sh --device pi --host $(or $(HOST),codeai@192.168.1.14) \
+	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,)
 
 test: ## Gate tests: policy, configuration, HTTP (standard library only)
 	cd powergate && $(PY) -m unittest discover -s . -p "test_*.py"
@@ -46,7 +82,7 @@ plant-day: ## One simulated household-day on :9123 (24 h in 48 s, by seed)
 	$(PY) scripts/plant_sim.py --speed 1800 --seed 7 --front-at 13
 
 agent: ## Run the ambient agent (FLUXIBRI_URL=..., TASKS=tasks)
-	$(PY) scripts/agent_loop.py --url $(or $(FLUXIBRI_URL),http://127.0.0.1:8090) --tasks $(or $(TASKS),tasks)
+	$(PY) scripts/agent_loop.py --url $(or $(FLUXIBRI_URL),http://127.0.0.1:8091) --tasks $(or $(TASKS),tasks) $(if $(MEMORY_DIR),--memory-dir $(MEMORY_DIR),)
 
 check-exporter: ## Validate a real exporter (URL=http://host:9100/energy)
 	$(PY) scripts/exporter_check.py --url "$(URL)"

@@ -17,10 +17,13 @@ power from the grid.
 
 ## Try it
 
-No dependencies beyond Python 3.9.
+No dependencies beyond Python 3.9. `make help` lists every target.
 
 ```bash
 make verify-local                     # gate tests, script tests, ACP tests, links
+make up                               # simulated plant + gate on :8091, backgrounded
+curl -s localhost:8091/power | python3 -m json.tool
+make down
 ```
 
 For the model path, `make status` shows what is missing and `make setup`
@@ -84,8 +87,13 @@ connects the same way ([docs/harness-contract.md](docs/harness-contract.md)).
 | `scripts/exporter_check.py` | `make check-exporter`: apply the signal contract to a real endpoint |
 | `scripts/plant_sim.py` | One simulated household-day (PV curve, clouds, kettle, battery target) on the exporter contract |
 | `scripts/agent_loop.py` | The ambient scheduler: runs queued tasks as one-shot Pi sessions (or single calls) when `/power` allows, sleeps the `Retry-After` when not |
+| `scripts/memory.py` | The harness memory: episodic journal, bi-temporal facts, TF-IDF recall — what survives a context window |
+| `scripts/install_remote.sh` | `make install-jetson` / `make install-pi`: bundle, unpack, units, probe — the remote path in one command |
+| `tasks/` | Queue for the agent loop; `tasks/examples/` shows the shape |
 | `deploy/pi/` | Pi provider template: the gate as a model in Pi, the reference harness |
-| `deploy/jetson/` | systemd units and an env template for the target host |
+| `deploy/pi5/` | systemd units for the Pi 5 (CPU llama.cpp, Axera NPU vision) |
+| `deploy/jetson/` | systemd units and an env template for the Jetson |
+| `deploy/omarchy/` | The Omarchy host path: VM recipe, bar widget, and the upstream PR stack |
 | `models/` | Pack layout; weights are gitignored |
 | `docs/` | [Vision](docs/vision.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [harness contract](docs/harness-contract.md), [ACP bridge](docs/harness-acp-bridge.md) |
 
@@ -113,13 +121,17 @@ seed) with the gate pointed at `:9123/energy`.
 
 ## Status
 
-The gate, its policy and the workstation path are implemented and tested. The
-Jetson units are written but have never run against a live inverter, and the
-real exporter for the plant is not part of this repository — that is one JSON
-endpoint per household, see [power-signals.md](docs/power-signals.md).
+Running as a house installation: the gate fronts seven channels across a
+workstation (MLX text and vision), a Jetson Orin Nano (llama.cpp CUDA, rail
+metered) and a Pi 5 (CPU llama.cpp, Axera NPU vision, and the reference
+harness Pi); voice sessions run through the same gate. A real exporter for
+the plant is not part of this repository — that is one JSON endpoint per
+household, see [power-signals.md](docs/power-signals.md); until then
+`make plant` / `make up` feed the gate a synthetic day.
 
-Measured numbers come from an M2 Pro with 16 GB, not from the Jetson. They are
-in [docs/models.md](docs/models.md) with the host and the pack attached.
+Measured numbers — watts, tok/s, tok/J per host and pack — are in
+[docs/models.md](docs/models.md). They come from the machines named there,
+M2 Pro, Orin Nano Super and Pi 5, not from guesses.
 
 Earlier incarnations — K3s fleet, Go control plane, an in-house Pi agent
 framework, Cognee ingestion — are in the git history only;

@@ -25,3 +25,13 @@ venv/
 .DS_Store
 .idea/
 .vscode/
+
+# make up background processes
+.run/
+
+# live task queue (examples are tracked)
+tasks/*.json
+tasks/*.done
+tasks/*.failed
+tasks/memory/*
+!tasks/memory/.gitkeep

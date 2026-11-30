@@ -12,6 +12,16 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Structure and installability pass.** `make help` lists every target;
+  `make up`/`make down` bring a simulated plant and the workstation gate up
+  and down in one command; `scripts/install_remote.sh`
+  (`make install-jetson`, `make install-pi`) formalizes the ssh install path
+  — committed bundle only, existing env files never overwritten, `--dry-run`
+  is honest. New: `deploy/workstation/powergate.env.example` (the real
+  seven-channel table), `tasks/` with examples and a README, doctor reports
+  the harness memory (`--memory-dir`), contribute files moved under
+  `measurements/` to mirror the upstream layout. README status is now the
+  truth: three hosts measured and running.
 - **New: harness memory — the agent's half of persistence.**
   `scripts/memory.py` (journal + bi-temporal facts, TF-IDF recall with
   recency decay, all stdlib), wired into `agent_loop` via `--memory-dir`:

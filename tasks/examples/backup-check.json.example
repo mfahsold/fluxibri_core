@@ -1,0 +1,1 @@
+{"prompt": "Pruefe, ob /mnt/ssdBackups heute laeuft, und nenne das groeste Tagesarchiv.", "min_tier": "small", "est_s": 60, "max_tokens": 300}

@@ -1,15 +1,15 @@
 # Install
 
-Two hosts, one repository. The workstation runs the MLX packages and is where
-the bridge is registered; the Jetson runs llama.cpp and the gate in systemd.
-Neither path downloads weights behind your back.
+Three hosts, one repository. The workstation runs the MLX packages, the gate
+and the agent loop; the Jetson and the Pi 5 run llama.cpp (and on the Pi an
+NPU vision server) in systemd. No path downloads weights behind your back.
 
-| | Workstation | Jetson |
-|---|---|---|
-| Model server | MLX (`mlx_lm`), `:8090` | llama.cpp, `:8080` |
-| Supervision | launchd (`com.fluxibri.bonsai-serve`) | systemd (`llama.service`) |
-| Gate | terminal, usually `:8091` | systemd (`powergate.service`), `:8090` |
-| Installed by | `make setup` | `deploy/jetson/README.md` |
+| | Workstation | Jetson | Pi 5 |
+|---|---|---|---|
+| Model server | MLX (`mlx_lm`), `:8090` | llama.cpp CUDA, `:8080` | llama.cpp CPU `:8083`, NPU vision `:8082` |
+| Supervision | launchd (`com.fluxibri.bonsai-serve`) | systemd (`llama`, `powergate`) | systemd (`pi-llama`, `npu-vision`) |
+| Gate | `:8091` (`make up` or terminal) | systemd, `:8090` | none — it is a channel |
+| Installed by | `make setup` | `make install-jetson` | `make install-pi` |
 
 ## Workstation (macOS, Apple Silicon)
 
@@ -57,6 +57,21 @@ python3 scripts/local-llm/bonsai/acp_bridge.py --check
 The exit code is 0 for a usable configuration and 2 for an invalid one.
 Registration as a provider is in
 [harness-acp-bridge.md](harness-acp-bridge.md).
+
+## Remote hosts in one command (Jetson, Pi)
+
+`scripts/install_remote.sh` ships the committed tree over ssh, unpacks it to
+the device profile's path, installs the units, creates the env file **only
+when missing** (existing household config is never overwritten), enables the
+units and probes one port. `--dry-run` prints every command first; a dirty
+tree refuses to pass as HEAD.
+
+```bash
+make install-jetson DRY=1      # preview
+make install-jetson            # jetson: /opt/fluxibri/src, llama + powergate
+make install-pi                # pi: ~/fluxibri_core, pi-llama + npu-vision
+make install-jetson restart=1  # also restart the units after the update
+```
 
 ## Jetson (Linux)
 
@@ -154,6 +169,15 @@ path plus optional environment. It needs the model server (or the gate) to be
 reachable when a prompt starts, not before the editor starts. The bridge
 retries a refused connection three times, two seconds apart, then prints the
 start command.
+
+## Pi 5 (Linux, SBC)
+
+Two units: `deploy/pi5/llama.service` (CPU-only llama.cpp — the Pi is the
+cheap tier and says so) and `deploy/pi5/npu-vision.service` (Axera AX650
+vision server). The Pi runs no gate; the workstation's gate carries it as a
+channel, and the Pi itself is the reference harness
+([../deploy/pi5/README.md](../deploy/pi5/README.md)). Install with
+`make install-pi`.
 
 ## Upgrades
 

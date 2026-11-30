@@ -220,11 +220,57 @@ def check_channels(url, timeout, report):
         report.add(OK, "voice session", "one grant is live")
 
 
+
+def check_memory(directory, report):
+    """The harness memory is files; a runtime check is a line count and a
+    freshness look. Silence here means the loop is not writing, which is
+    exactly the kind of quiet failure doctor exists to make loud."""
+    journal = os.path.join(directory, "journal.jsonl")
+    facts = os.path.join(directory, "facts.jsonl")
+    if not os.path.isdir(directory):
+        report.add(FAIL, "memory", "no directory at %s" % directory,
+                   "start agent_loop with --memory-dir %s" % directory)
+        return
+    episodes = 0
+    newest = 0.0
+    if os.path.exists(journal):
+        with open(journal, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    episodes += 1
+                    newest = max(newest, float(json.loads(line).get("ts", 0)))
+                except ValueError:
+                    continue
+    live_facts = 0
+    if os.path.exists(facts):
+        with open(facts, encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    if json.loads(line).get("valid_to") is None:
+                        live_facts += 1
+                except ValueError:
+                    continue
+    age = (time.time() - newest) if newest else None
+    state = OK if episodes else WARN
+    detail = "%d episodes, %d live facts" % (episodes, live_facts)
+    hint = None
+    if age is None:
+        hint = "the journal is empty: finished tasks append here; run the loop and check again"
+    elif age > 3 * 86400:
+        hint = "last write %.0f h ago: is agent_loop actually running with this --memory-dir?" % (age / 3600)
+    report.add(state, "memory", detail + (" (last write %.0f h ago)" % (age / 3600) if age is not None else ""), hint)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8090"))
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds per probe")
     parser.add_argument("--acp", action="store_true", help="also run a real prompt through the bridge")
+    parser.add_argument("--memory-dir", default=os.environ.get("FLUXIBRI_MEMORY", ""),
+                        help="also report the harness memory (journal + facts)")
     arguments = parser.parse_args(argv)
     url = arguments.url.rstrip("/")
     print("Fluxibri doctor  " + url)
@@ -234,6 +280,8 @@ def main(argv=None):
     except subprocess.TimeoutExpired:
         report.add(FAIL, "acp", "the bridge did not answer in time",
                    "the model may be loading or the gate is waiting on a slow signal.")
+    if arguments.memory_dir:
+        check_memory(os.path.expanduser(arguments.memory_dir), report)
     report.render()
     return 1 if report.failed else 0
 
