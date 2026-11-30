@@ -18,6 +18,10 @@ power from the grid.
 
 ## Try it
 
+**Einfache Anleitung (Deutsch, für Nicht-Techniker):**
+[docs/anleitung.md](docs/anleitung.md) — zwei Befehle zur Installation
+(`bash install.sh`), dann `python3 scripts/ask.py "..."`.
+
 No dependencies beyond Python 3.9. `make help` lists every target.
 
 ```bash
@@ -100,6 +104,8 @@ gate meters watts, the voice stack stays swappable.
 | `powergate/` | The gate and its policy: read the plant, decide, proxy or refuse |
 | `scripts/local-llm/` | MLX model server, the ACP bridge, and a CLI for the workstation |
 | `scripts/setup.py` | `make status` / `make setup`: check and install the workstation path |
+| `scripts/ask.py` | the friendly front door: `make ask Q="..."` or `python3 scripts/ask.py "..."` — one honest sentence per refusal |
+| `install.sh` | the non-technical installer (macOS): model server, demo plant, gate — all as LaunchAgents, German output |
 | `scripts/doctor.py` | `make doctor`: check the whole chain and say what is broken |
 | `scripts/exporter_check.py` | `make check-exporter`: apply the signal contract to a real endpoint |
 | `scripts/plant_sim.py` | One simulated household-day (PV curve, clouds, kettle, battery target) on the exporter contract |

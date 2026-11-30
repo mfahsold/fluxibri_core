@@ -22,6 +22,16 @@ All notable changes to this project will be documented in this file.
   the harness memory (`--memory-dir`), contribute files moved under
   `measurements/` to mirror the upstream layout. README status is now the
   truth: three hosts measured and running.
+- **Usability pass for non-technical users.** `install.sh`: one German-
+  language command that sets up model server, demo plant and gate as
+  LaunchAgents (`setup.py --install-gate`, idempotent, household env at
+  `~/.fluxibri/powergate.env` is created once and never overwritten).
+  `scripts/ask.py` / `make ask Q="..."`: the friendly front door — one
+  honest German sentence per refusal. Gate API fix found on the way: a
+  plain power refusal was labelled `power_budget`; refusals are now
+  `type: "power"` and the ledger keeps its own type, so a dark hour is
+  distinguishable from a spent day. `docs/anleitung.md`: the plain-language
+  guide, linked from the README's top.
 - **Omarchy freshness pass + upstream bug found.** Version truths checked
   live (4.5.0-3 stable channel, 4.6.0-rc1 prerelease, local-ai 0 commits
   behind master). `omarchy update` under ssh fails on an

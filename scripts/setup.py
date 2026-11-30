@@ -34,10 +34,22 @@ VENV = BONSAI / ".venv"
 VENV_PYTHON = VENV / "bin/python"
 REQUIREMENTS = BONSAI / "requirements.txt"
 LABEL = "com.fluxibri.bonsai-serve"
+GATE_LABEL = "com.fluxibri.powergate"
+PLANT_LABEL = "com.fluxibri.plant-sim"
 PLIST_DIR = Path.home() / "Library/LaunchAgents"
 PLIST = PLIST_DIR / (LABEL + ".plist")
+GATE_PLIST = PLIST_DIR / (GATE_LABEL + ".plist")
+PLANT_PLIST = PLIST_DIR / (PLANT_LABEL + ".plist")
 LOG = Path.home() / "Library/Logs/bonsai-serve.log"
+GATE_LOG = Path.home() / "Library/Logs/powergate.log"
+PLANT_LOG = Path.home() / "Library/Logs/plant-sim.log"
 TEMPLATE = REPO / "deploy/workstation/com.fluxibri.bonsai-serve.plist.template"
+GATE_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.powergate.plist.template"
+PLANT_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.plant-sim.plist.template"
+GATE_ENV_DIR = Path.home() / ".fluxibri"
+GATE_ENV = GATE_ENV_DIR / "powergate.env"
+GATE_PORT_DEFAULT = 8091
+PLANT_PORT_DEFAULT = 9123
 PACKS = {
     "bonsai-25-text": "prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit",
     "bonsai-9b-mlx": "prism-ml/Ternary-Bonsai-2-9B-mlx-2bit",
@@ -68,10 +80,10 @@ def port_owner(port):
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-def loaded():
+def loaded(label=LABEL):
     if not shutil.which("launchctl"):
         return False
-    result = subprocess.run(["launchctl", "print", "%s/%d/%s" % ("gui", os.getuid(), LABEL)],
+    result = subprocess.run(["launchctl", "print", "%s/%d/%s" % ("gui", os.getuid(), label)],
                             capture_output=True, text=True)
     return result.returncode == 0
 
@@ -140,6 +152,14 @@ def check(port):
         report.add("ok", "launchagent", "%s (%s)" % (PLIST, state))
     else:
         report.add("warn", "launchagent", "not installed", "python3 scripts/setup.py --install")
+    if GATE_ENV.exists():
+        report.add("ok", "gate env", str(GATE_ENV))
+    else:
+        report.add("warn", "gate env", "not created", "python3 scripts/setup.py --install-gate")
+    if GATE_PLIST.exists():
+        report.add("ok", "gate agent", "loaded" if loaded(GATE_LABEL) else "not loaded")
+    else:
+        report.add("info", "gate agent", "not installed", "python3 scripts/setup.py --install-gate")
 
     if port_owner(port):
         up, payload = healthz(port)
@@ -290,6 +310,111 @@ def uninstall(args):
           % (VENV, REPO / "models"))
 
 
+
+def gate_env_ready():
+    """The household env file: created once from the example, then only the
+    household edits it. If a real exporter exists the user points
+    ENERGY_ENDPOINT there and uninstalls the demo plant."""
+    if GATE_ENV.exists():
+        return True
+    example = REPO / "deploy/workstation/powergate.env.example"
+    if not example.exists():
+        return False
+    GATE_ENV_DIR.mkdir(parents=True, exist_ok=True)
+    text = example.read_text(encoding="utf-8")
+    # The fresh install talks to the demo plant this installer sets up
+    # (:9123). A real exporter replaces that one line — the comment says so.
+    text = text.replace(
+        "ENERGY_ENDPOINT=http://127.0.0.1:9100/energy",
+        "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy")
+    GATE_ENV.write_text(text, encoding="utf-8")
+    return True
+
+
+def render_plist_generic(template, path, replacements, log_path):
+    if not template.exists():
+        raise SystemExit("template missing: %s" % template)
+    text = template.read_text(encoding="utf-8")
+    for token, value in replacements.items():
+        text = text.replace(token, value)
+    print("$ write %s" % path)
+    PLIST_DIR.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o644)
+
+
+def bootstrap_label(label, port, wait_s=20, probe="/power"):
+    uid = os.getuid()
+    if loaded(label):
+        run(["launchctl", "kickstart", "-k", "gui/%d/%s" % (uid, label)])
+    else:
+        run(["launchctl", "bootstrap", "gui/%d" % uid,
+             str(PLIST_DIR / (label + ".plist"))])
+    deadline = time.time() + wait_s
+    import urllib.request as _ur
+    while time.time() < deadline:
+        try:
+            with _ur.urlopen("http://127.0.0.1:%d%s" % (port, probe), timeout=2) as r:
+                r.read()
+                print("%s antwortet auf :%d%s" % (label, port, probe))
+                return 0
+        except Exception:
+            time.sleep(1.5)
+    print("%s antwortet nicht auf :%d — Log: %s" % (label, port, PLANT_LOG if label == PLANT_LABEL else GATE_LOG))
+    return 1
+
+
+def install_gate(args):
+    """Gate + demo plant as services. Idempotent; the env file is household
+    truth and is never overwritten once it exists."""
+    if not gate_env_ready():
+        print("env example missing; cannot continue")
+        return 1
+    env_text = GATE_ENV.read_text(encoding="utf-8")
+    for line in env_text.splitlines():
+        if line.startswith("ENERGY_ENDPOINT=") and "9123" not in line:
+            print("Hinweis: ENERGY_ENDPOINT zeigt nicht auf den Probelauf-"
+                  "Simulator (:9123). Das ist richtig, wenn ein echter "
+                  "Exportaer existiert.")
+            break
+    render_plist_generic(GATE_TEMPLATE, GATE_PLIST, {
+        "@LABEL@": GATE_LABEL,
+        "@PYTHON@": sys.executable,
+        "@GATE@": str(REPO / "powergate/server.py"),
+        "@ENV@": str(GATE_ENV),
+        "@WORKDIR@": str(REPO),
+        "@LOG@": str(GATE_LOG),
+    }, GATE_LOG)
+    render_plist_generic(PLANT_TEMPLATE, PLANT_PLIST, {
+        "@LABEL@": PLANT_LABEL,
+        "@PYTHON@": sys.executable,
+        "@PLANT@": str(REPO / "scripts/plant_sim.py"),
+        "@PORT@": str(PLANT_PORT_DEFAULT),
+        "@WORKDIR@": str(REPO),
+        "@LOG@": str(PLANT_LOG),
+    }, PLANT_LOG)
+    if args.dry_run:
+        print("(dry-run: nichts gestartet)")
+        return 0
+    status = 0
+    status += bootstrap_label(PLANT_LABEL, PLANT_PORT_DEFAULT, probe="/energy")
+    status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
+    return 1 if status else 0
+
+
+def uninstall_gate(args):
+    uid = os.getuid()
+    for label in (GATE_LABEL, PLANT_LABEL):
+        if loaded(label):
+            run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)], check=False)
+        plist = PLIST_DIR / (label + ".plist")
+        if plist.exists() and not args.dry_run:
+            plist.unlink()
+            print("$ rm %s" % plist)
+    print("behalten: %s (Haus-Einstellungen); loeschen nur, wenn du die "
+          "Konfiguration auch weg willst." % GATE_ENV)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group()
@@ -298,6 +423,10 @@ def main(argv=None):
     action.add_argument("--start", action="store_true", help="start the installed agent")
     action.add_argument("--stop", action="store_true", help="stop the agent")
     action.add_argument("--uninstall", action="store_true", help="remove the agent")
+    action.add_argument("--install-gate", action="store_true",
+                        help="gate + demo plant as services (the ask-path)")
+    action.add_argument("--uninstall-gate", action="store_true",
+                        help="remove the gate and demo-plant agents")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-start", action="store_true",
@@ -307,10 +436,15 @@ def main(argv=None):
                         help="with --install: reinstall dependencies even if they import")
     args = parser.parse_args(argv)
 
-    if args.check or not (args.install or args.start or args.stop or args.uninstall):
+    if args.check or not (args.install or args.start or args.stop or args.uninstall
+                          or args.install_gate or args.uninstall_gate):
         return check(args.port)
     if args.install:
         return install(args)
+    if args.install_gate:
+        return install_gate(args)
+    if args.uninstall_gate:
+        return uninstall_gate(args)
     if args.start:
         return start(args)
     if args.stop:

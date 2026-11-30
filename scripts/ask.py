@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Ask the household one question — the friendly front door for people who
+do not want to learn curl.
+
+    python3 scripts/ask.py "Was ist der Plan für heute?"
+    python3 scripts/ask.py --voice          # one voice turn (needs a running voice stack)
+
+Everything the gate refuses is translated into one honest sentence instead
+of an HTTP error. Only the standard library; German by choice — this is the
+message a person in this house reads.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
+
+
+def post_chat(base, question, timeout=90):
+    body = json.dumps({
+        "messages": [{"role": "user", "content": question}],
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        base.rstrip("/") + "/v1/chat/completions",
+        data=body, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, json.loads(response.read().decode("utf-8")), {}
+    except urllib.error.HTTPError as error:
+        try:
+            payload = json.loads(error.read().decode("utf-8"))
+        except ValueError:
+            payload = {}
+        retry = error.headers.get("Retry-After") if error.headers else None
+        return error.code, payload, {"Retry-After": retry}
+
+
+def friendly(status, payload, headers):
+    """One honest sentence per gate refusal, in the language of the house."""
+    if status == 200:
+        message = (payload.get("choices") or [{}])[0].get("message", {})
+        return str(message.get("content") or "").strip() or "(leere Antwort)"
+    error = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
+    kind = error.get("type", "")
+    retry = headers.get("Retry-After")
+    minutes = ""
+    if retry:
+        try:
+            minutes = " — frage in %d Minuten wieder" % max(1, int(retry) // 60)
+        except ValueError:
+            minutes = ""
+    if status == 429:
+        # the one-slot verdict arrives as type "session"; the slot conflict
+        # is its own sentence.
+        return "🎙️ Es spricht schon jemand mit dem Haus.%s" % minutes
+    if kind == "power":
+        return "☀️ Zu wenig Sonnenstrom gerade%s. Das Tor leiht keinen Netzstrom — versuch es später nochmal." % minutes
+    if kind == "power_budget":
+        return "🔋 Das Tages-Budget für Hintergrundarbeiten ist aufgebraucht (%s).%s" % (
+            error.get("message", ""), minutes)
+    if kind == "session":
+        return "🎙️ Sprachanfrage: %s" % error.get("message", "gerade nicht möglich.")
+    if status == 503:
+        return "⏳ %s%s" % (error.get("message", "Das Tor sagt: nicht jetzt."), minutes)
+    return "⚠️ Unerwartete Antwort (%s): %s" % (status, error.get("message", payload))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Frag das Haus eine Frage.")
+    parser.add_argument("question", nargs="*", help="deine Frage")
+    parser.add_argument("--url", default=DEFAULT_URL)
+    arguments = parser.parse_args(argv)
+    question = " ".join(arguments.question).strip()
+    if not question:
+        parser.error("Frage fehlt: python3 scripts/ask.py \"...\"")
+    status, payload, headers = post_chat(arguments.url, question)
+    print(friendly(status, payload, headers))
+    return 0 if status == 200 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

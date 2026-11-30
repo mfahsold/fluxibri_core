@@ -514,8 +514,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def refuse(self, decision, error, stale=False):
         reason = "stale power signal" if stale else decision.reason
+        # "power" is the gate saying not now; "power_budget" stays reserved
+        # for the ledger's spent-for-today verdict, so clients can tell a
+        # dark hour from a full day.
         return self.send_json(503, {
-            "error": {"type": "power_budget", "message": reason},
+            "error": {"type": "power", "message": reason},
             "power": {**decision.__dict__, "error": error},
         }, {"Retry-After": str(decision.retry_after_s or 60)})
 

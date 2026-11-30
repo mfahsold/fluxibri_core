@@ -260,7 +260,10 @@ class GateTest(unittest.TestCase):
         status, headers, body = gate.post({"model": "x"})
         self.assertEqual(status, 503)
         self.assertIn("Retry-After", headers)
-        self.assertEqual(body["error"]["type"], "power_budget")
+        # "power": the hour is dark. "power_budget" stays reserved for the
+        # ledger's spent-for-today verdict — a client must be able to tell
+        # the two apart.
+        self.assertEqual(body["error"]["type"], "power")
         self.assertEqual(STATE["requests"], [])
 
     def test_stale_signal_fails_closed(self):

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Rendered by scripts/setup.py --install-gate into ~/Library/LaunchAgents.
+  DEMO energy source: one synthetic sunny day per real day (speed 1). Replace
+  by pointing ENERGY_ENDPOINT in the gate's env file at a real exporter when
+  one exists, then uninstall this agent with setup.py --uninstall-gate.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>@LABEL@</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@PYTHON@</string>
+        <string>@PLANT@</string>
+        <string>--port</string>
+        <string>@PORT@</string>
+        <string>--speed</string>
+        <string>1</string>
+        <string>--seed</string>
+        <string>7</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>WorkingDirectory</key>
+    <string>@WORKDIR@</string>
+    <key>StandardOutPath</key>
+    <string>@LOG@</string>
+    <key>StandardErrorPath</key>
+    <string>@LOG@</string>
+</dict>
+</plist>

@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
+.PHONY: help ask test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
         setup status start stop uninstall config check-exporter up down \
         install-jetson install-pi memory
 
@@ -43,6 +43,9 @@ install-jetson: ## Run the remote installer against the Jetson (KEY=..., DRY=1 t
 install-pi: ## Run the remote installer against the Pi 5 (KEY=..., DRY=1 to preview)
 	bash scripts/install_remote.sh --device pi --host $(or $(HOST),codeai@192.168.1.14) \
 	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
+
+ask: ## Frage stellen: make ask Q="Was ist der Plan?" (URL=... überschreibt das Tor)
+	@$(PY) scripts/ask.py $(if $(URL),--url $(URL)) "$(Q)"
 
 test: ## Gate tests: policy, configuration, HTTP (standard library only)
 	cd powergate && $(PY) -m unittest discover -s . -p "test_*.py"
