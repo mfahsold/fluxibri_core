@@ -14,11 +14,13 @@ help: ## Show this list
 
 up: ## Plant simulator + workstation gate, backgrounded (logs in .run/)
 	@mkdir -p $(RUN)
-	@if [ -f $(RUN)/plant.pid ] && kill -0 $$(cat $(RUN)/plant.pid) 2>/dev/null; then \
+	@if curl -s -m 1 http://127.0.0.1:9123/energy | grep -q .; then \
+	  echo "plant already answering on :9123"; elif [ -f $(RUN)/plant.pid ] && kill -0 $$(cat $(RUN)/plant.pid) 2>/dev/null; then \
 	  echo "plant already running ($$(cat $(RUN)/plant.pid))"; else \
 	  $(PY) scripts/plant_sim.py --speed 1800 --seed 7 --front-at 13 > $(RUN)/plant.log 2>&1 & \
 	  echo $$! > $(RUN)/plant.pid; echo "plant_sim :9123 ($$!)"; fi
-	@if [ -f $(RUN)/gate.pid ] && kill -0 $$(cat $(RUN)/gate.pid) 2>/dev/null; then \
+	@if curl -s -m 1 http://127.0.0.1:8091/power | grep -q .; then \
+	  echo "gate already answering on :8091"; elif [ -f $(RUN)/gate.pid ] && kill -0 $$(cat $(RUN)/gate.pid) 2>/dev/null; then \
 	  echo "gate already running ($$(cat $(RUN)/gate.pid))"; else \
 	  ENERGY_ENDPOINT=http://127.0.0.1:9123/energy \
 	  UPSTREAM_BASE=$${UPSTREAM_BASE:-http://127.0.0.1:8090/v1} \
