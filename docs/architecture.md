@@ -33,7 +33,7 @@ moves to another port (`POWERGATE_PORT`) with
 
 The harness layer is not part of this repository. The reference wiring is
 Pi through its `models.json` (`deploy/pi/`) plus the thin scheduler
-`scripts/agent_loop.py`; the contract at that seam is
+`scripts/agent_loop.py`, whose memory half (`scripts/memory.py`: facts, journal, recall) keeps what the context windows cannot; the contract at that seam is
 [harness-contract.md](harness-contract.md).
 
 ## Why this shape

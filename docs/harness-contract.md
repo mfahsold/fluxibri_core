@@ -133,6 +133,15 @@ DeepAI Code connects the same gate over ACP instead
 ([harness-acp-bridge.md](harness-acp-bridge.md)). Different wire, same
 contract.
 
+## Memory and context (harness side)
+
+The reference loop runs two-tier context: durable facts and recalled episodes
+(`scripts/memory.py`, `--memory-dir`) are injected above the task within a
+token budget; the task's own words always survive it. Every finished run
+appends to the episodic journal; a `kind: "reflect"` task folds the day's
+episodes into proposed facts through the gate's background class. None of
+this crosses the gate as state: the gate meters, the harness remembers.
+
 ## What the gate will never do
 
 Queue or reorder requests, reserve capacity, fall back to a cloud

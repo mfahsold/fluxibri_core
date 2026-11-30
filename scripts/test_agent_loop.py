@@ -307,5 +307,55 @@ def time_clock():
     return 1000.0
 
 
+
+    def test_memory_injection_and_journal(self):
+        import tempfile, shutil, json as _json
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
+        from memory import Memory
+        mem = Memory(d)
+        mem.add_fact("Das Haus antwortet auf Deutsch")
+        STATE["allowed"] = True
+        STATE["model"] = "llama"
+        try:
+            with open(os.path.join(STATE["tasks_dir"], "t.json"), "w") as handle:
+                _json.dump({"prompt": "Was ist der Plan?", "max_tokens": 50}, handle)
+            agent_loop.run_cycle(StubClient(), STATE["tasks_dir"], log=STATE["log"].append,
+                                 now=STATE["now"], sleep=STATE["slept"].append, mem=mem)
+        finally:
+            STATE["runner"] = None
+        sent = STATE["chat_requests"][0]["messages"][0]["content"]
+        self.assertIn("[global context]", sent)
+        self.assertIn("antwortet auf Deutsch", sent)
+        self.assertIn("Was ist der Plan?", sent)  # task survives the budget
+        journal = os.path.join(d, "journal.jsonl")
+        self.assertTrue(os.path.exists(journal))
+        row = _json.loads(open(journal).read().strip().splitlines()[-1])
+        self.assertEqual(row["task"], "t.json")
+
+    def test_reflect_task_proposes_facts(self):
+        import tempfile, shutil, json as _json
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
+        from memory import Memory
+        mem = Memory(d)
+        mem.append({"ts": STATE["now"](), "summary": "Heute lief der Omarchy-Kanal mit 26 t/s"})
+        STATE["allowed"] = True
+        STATE["model"] = "llama"
+        STATE["answer"] = "- Der Omarchy-Kanal liefert 26 Token pro Sekunde\n- unnützer Fließtext ohne Strich"
+        try:
+            with open(os.path.join(STATE["tasks_dir"], "r.json"), "w") as handle:
+                _json.dump({"kind": "reflect", "prompt": "ignored"}, handle)
+            agent_loop.run_cycle(StubClient(), STATE["tasks_dir"], log=STATE["log"].append,
+                                 now=STATE["now"], sleep=STATE["slept"].append, mem=mem)
+        finally:
+            STATE["runner"] = None
+            STATE["answer"] = None
+        prompt = STATE["chat_requests"][0]["messages"][0]["content"]
+        self.assertIn("Episoden", prompt)
+        self.assertIn("Omarchy-Kanal", prompt)   # digest carried in
+        facts = mem.facts()
+        self.assertTrue(any("26 Token" in f["text"] for f in facts))
+        self.assertFalse(any("Fließtext" in f["text"] for f in facts))
+
+
 if __name__ == "__main__":
     unittest.main()

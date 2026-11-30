@@ -144,6 +144,13 @@ per day are. Numbers as measured 2026-11-29/30, hosts and packs as named
 above; `make doctor` on the Jetson re-reads the rail, the Mac figures come
 from the MLX log line that prints its own decode rate.
 
+One more reference under the same protocol, Qwen3-4B on the Jetson with the
+CUDA build (`--n-gpu-layers 99`, outside the gate as capability evidence):
+18.3 tok/s decode, 660 tok/s prefill — 13x/44x the Pi 5 CPU figures. The Orin
+is the fast box; its channel stays on Bonsai-9B because a 9B that fits in
+8 GB beats a 4B on quality. The number exists to show what the Omarchy
+catalog cannot currently express: NVIDIA on aarch64 (see `deploy/omarchy/`).
+
 A background request aimed at a channel with `draw_w` 0 is refused, not
 guessed — see [decisions.md](decisions.md).
 
@@ -324,6 +331,6 @@ time with or without the gate in front of it.
   token caps exist to keep that wait short.
 - Both packs are third-party artifacts with their own licenses; check the pack
   before redistributing anything derived from it.
-- Raspberry Pi 5 (16 GB) is a planned host and will not run the 27B at
-  interactive speed on CPU. Treat any Pi or Jetson number as unmeasured until
-  it appears in the table above.
+- The Pi 5 runs 4B-class only and will not run the 27B at interactive
+  speed on CPU. Treat any new host number as unmeasured until it appears in
+  the table above with its how-known column filled.

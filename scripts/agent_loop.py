@@ -150,7 +150,63 @@ class ChatRefused(Exception):
     pass
 
 
-def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=None):
+
+CONTEXT_BUDGET_TOKENS = 900  # injection budget, gate caps output separately; see docs
+
+
+def compose_prompt(mem, task, log, budget=CONTEXT_BUDGET_TOKENS):
+    """Two-tier context: durable facts + recalled episodes above the task.
+    The block is prepended, never replaces: the task's own words always
+    survive the budget."""
+    prompt = task["prompt"]
+    if mem is None or task.get("kind") == "reflect":
+        return prompt
+    block = mem.context_block(prompt, budget_tokens=budget)
+    if not block:
+        return prompt
+    log("injecting %d chars of global context" % len(block))
+    return block + "\n\n---\n\n" + prompt
+
+
+def reflect_digest(mem, now=None, cap=3800):
+    """Today's episode summaries, newest first, capped — the raw material
+    a reflect task turns into candidate facts."""
+    import time as _time
+    now = now or _time.time()
+    day_start = now - (now % 86400) - _time.localtime(now).tm_hour * 3600         - _time.localtime(now).tm_min * 60 - _time.localtime(now).tm_sec
+    lines = []
+    used = 0
+    for row in reversed(mem._load_journal()):
+        if row.get("ts", 0) < day_start:
+            continue
+        text = (row.get("summary") or row.get("prompt") or "").strip()
+        if not text:
+            continue
+        line = "- " + text[:200]
+        used += len(line)
+        if used > cap:
+            break
+        lines.append(line)
+    return "\n".join(lines)
+
+
+
+def apply_facts(mem, answer, source, log):
+    """Reflect answers are proposal streams: take '- ' lines, supersede
+    inside the store, keep the journal honest about how many."""
+    added = 0
+    for line in (answer or "").splitlines():
+        line = line.strip()
+        if line.startswith("- ") and len(line) > 3:
+            mem.add_fact(line[2:].strip(), source=source)
+            added += 1
+            if added >= 8:
+                break
+    log("reflect proposed %d facts" % added)
+    return added
+
+
+def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=None, mem=None):
     """One decision plus at most one task. Returns seconds the caller owes
     before the next cycle (the loop and the tests read this single number)."""
     try:
@@ -195,14 +251,24 @@ def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=No
             continue
         started = now()
         try:
+            prompt = task["prompt"]
+            if mem is not None and task.get("kind") == "reflect":
+                digest = reflect_digest(mem, now=now)
+                if not digest:
+                    log("reflect: nothing to digest today")
+                    continue
+                prompt = ("Fasse diese heutigen Episoden zu dauerhaften Fakten zusammen. "
+                          "Jede Zeile mit '- ' beginnen; nur was auch morgen noch gilt:\n\n" + digest)
+            else:
+                prompt = compose_prompt(mem, task, log)
             if runner is not None:
-                result = runner(task["prompt"], decision.get("model", ""),
+                result = runner(prompt, decision.get("model", ""),
                                 task.get("cwd", ""))
                 result.setdefault("tier", decision.get("tier", ""))
                 result.setdefault("model", decision.get("model", ""))
                 result.setdefault("surplus_w", decision.get("surplus_w", 0))
             else:
-                result = client.chat(task["prompt"])
+                result = client.chat(prompt)
         except ChatRefused as error:
             # The harness itself failed (bad model name, offline, timeout):
             # the task stays pending, the loop keeps its cadence.
@@ -224,6 +290,18 @@ def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=No
         result["seconds"] = round(now() - started, 2)
         result["task"] = os.path.basename(path)
         result["finished_at"] = now()
+        if mem is not None:
+            mem.append({"task": os.path.basename(path),
+                        "kind": task.get("kind", "chat"),
+                        "prompt": task["prompt"][:200],
+                        "summary": (result.get("answer") or "")[:240],
+                        "model": result.get("model", ""),
+                        "tier": result.get("tier", ""),
+                        "seconds": result["seconds"]})
+            if task.get("kind") == "reflect":
+                apply_facts(mem, result.get("answer", ""),
+                            source="reflect@" + time.strftime("%Y-%m-%d", time.localtime(now())),
+                            log=log)
         done_dir = os.path.join(tasks_dir, "done")
         results_dir = os.path.join(tasks_dir, "results")
         os.makedirs(done_dir, exist_ok=True)
@@ -256,6 +334,8 @@ def main(argv=None):
                              "fluxibri provider from deploy/pi/models.json in Pi); "
                              "chat: one OpenAI call per task")
     parser.add_argument("--pi-bin", default="pi", help="path to the pi binary")
+    parser.add_argument("--memory-dir", default="",
+                        help="enable harness memory: journal + facts under this dir")
     parser.add_argument("--pi-provider", default="fluxibri",
                         help="Pi provider name that points at the gate")
     parser.add_argument("--pi-timeout", type=float, default=900.0,
@@ -265,6 +345,10 @@ def main(argv=None):
     client = GateClient(arguments.url, arguments.timeout, arguments.job_class)
     runner = (PiRunner(arguments.pi_bin, arguments.pi_provider, arguments.pi_timeout)
               if arguments.runner == "pi" else None)
+    mem = None
+    if arguments.memory_dir:
+        from memory import Memory
+        mem = Memory(os.path.expanduser(arguments.memory_dir))
 
     def log(message):
         print("%s %s" % (time.strftime("%H:%M:%S"), message), flush=True)
@@ -274,12 +358,12 @@ def main(argv=None):
         # --once is a probe, not a daemon: a refusal must not make the caller
         # sleep through the night. Report what is owed, exit now.
         owed = []
-        run_cycle(client, arguments.tasks, log, sleep=owed.append, runner=runner)
+        run_cycle(client, arguments.tasks, log, sleep=owed.append, runner=runner, mem=mem)
         if owed and max(owed) > 0:
             log("--once does not wait; the gate owes %.0f s" % max(owed))
         return 0
     while True:
-        wait = run_cycle(client, arguments.tasks, log, runner=runner)
+        wait = run_cycle(client, arguments.tasks, log, runner=runner, mem=mem)
         if arguments.once:
             return 0
         time.sleep(max(wait, idle))

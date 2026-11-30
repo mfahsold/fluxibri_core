@@ -1,0 +1,18 @@
+# Measured reference: llama.cpp CUDA build (llama-server), Jetson Orin Nano Super
+# (L4T, CUDA 12.6), Q4_K_M single-turn, --n-gpu-layers 99.
+# Note: the engine has no aarch64-NVIDIA runtime (llamacpp-cuda is x86 only),
+# so this hardware is currently NOT reachable through the catalog. The numbers
+# show what a tegra runtime would unlock. Protocol identical to the rpi5 file.
+
+[benchmark]
+engine = "llama.cpp CUDA 12.6 (native build)"
+model = "qwen3-4b-q4km"
+hardware = "nvidia-jetson-orin-nano-super"
+date = "2026-12-05"
+
+[[benchmark.runs]]
+prompt_tokens = 2988
+decode_tokens_per_second = 18.26
+prefill_tokens_per_second = 659.93
+memory_peak_gib = 3.1
+# wall 18.1 s for 2988 in / 248 out

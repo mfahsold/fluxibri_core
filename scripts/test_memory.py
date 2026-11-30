@@ -1,0 +1,74 @@
+import os
+import shutil
+import tempfile
+import time
+import unittest
+
+from memory import Memory, est_tokens, _tfidf_rank
+
+
+class MemoryTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.m = Memory(self.dir)
+
+    def test_append_and_journal_roundtrip(self):
+        self.m.append({"prompt": "x", "summary": "gespeichert"})
+        rows = self.m._load_journal()
+        self.assertEqual(len(rows), 1)
+        self.assertIn("ts", rows[0])
+
+    def test_bad_lines_skip_loudly_not_fatally(self):
+        with open(os.path.join(self.dir, "journal.jsonl"), "w", encoding="utf-8") as h:
+            h.write('{"prompt":"gut","ts":1}\nkaputt{\n{"prompt":"auch gut","ts":2}\n')
+        self.assertEqual(len(self.m._load_journal()), 2)
+
+    def test_recall_prefers_relevant_then_recent(self):
+        now = time.time()
+        self.m.append({"ts": now - 86400 * 30, "prompt": "p1",
+                       "summary": "Lissabon Reiseberichte Wetter Sonne"})
+        self.m.append({"ts": now - 3600, "prompt": "p2",
+                       "summary": "Lissabon Stadtbummel Alfama"})
+        self.m.append({"ts": now - 3600, "prompt": "p3",
+                       "summary": "Kabel/router jetson netz werk"})
+        got = self.m.recall("Lissabon", k=2, now=now)
+        self.assertEqual(len(got), 2)
+        self.assertTrue(any("Alfama" in g for g in got))
+        self.assertTrue(any("Lissabon" in g for g in got))
+
+    def test_recall_never_truncates_a_line(self):
+        long_summary = "wort " * 2000
+        self.m.append({"summary": long_summary})
+        got = self.m.recall("wort", k=1, max_tokens=20)
+        self.assertEqual(got, [])  # doesn't fit whole: say nothing, not half
+
+    def test_facts_supersede_never_overwrite(self):
+        t0 = 1000.0
+        self.m.add_fact("Der Gate-Port ist 8091", now=t0)
+        self.m.add_fact("Der Gate-Port ist jetzt 8099", now=t0 + 50)
+        live = self.m.facts()
+        self.assertTrue(any("8099" in f["text"] for f in live))
+        retired = [f for f in self.m._load_facts() if f.get("valid_to")]
+        self.assertTrue(retired and "8091" in retired[0]["text"])
+
+    def test_context_block_keeps_facts_under_pressure(self):
+        self.m.add_fact("Dauervorgabe: Antworten auf Deutsch")
+        for i in range(400):
+            self.m.append({"ts": time.time() - i, "summary": "Dauervorgabe episode %d wort" % i,
+                           "prompt": "x"})
+        block = self.m.context_block("Dauervorgabe", budget_tokens=120)
+        self.assertIn("Antworten auf Deutsch", block)
+
+    def test_tfidf_no_free_riding_for_long_docs(self):
+        docs = [["alpha"], ["alpha"] + ["fuell"] * 500]
+        scores = _tfidf_rank("alpha", docs)
+        self.assertGreater(scores[0], scores[1])
+
+    def test_est_tokens_bounds(self):
+        self.assertEqual(est_tokens(""), 1)
+        self.assertGreater(est_tokens("x" * 400), 90)
+
+
+if __name__ == "__main__":
+    unittest.main()

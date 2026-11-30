@@ -12,6 +12,15 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **New: harness memory — the agent's half of persistence.**
+  `scripts/memory.py` (journal + bi-temporal facts, TF-IDF recall with
+  recency decay, all stdlib), wired into `agent_loop` via `--memory-dir`:
+  two-tier context injection above each task, one journal row per finished
+  run, and `kind: "reflect"` background tasks that fold episodes into facts
+  when the sun pays for it. Decision record: `docs/decisions.md`.
+- **New: Omarchy reach findings — engine runs on L4T, policy excludes 8 GB
+  headless boards, no NVIDIA-on-aarch64 runtime.** Measured evidence for a
+  tegra runtime: 13x/44x the Pi numbers (`deploy/omarchy/contribute/`).
 ## Feasibility windows: Theil-Sen, window_len_s, fits-before-dispatch (from research)
 
 ### Added

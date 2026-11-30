@@ -396,3 +396,34 @@ chat windows fight over one generation lock.
 mostly text, and licenses differ per pack.
 
 **Cost.** Every clone needs a download step, documented in [models.md](models.md).
+
+## 2026-12-05 — Memory lives in the harness, context has two tiers
+
+The agent's memory does not belong behind the gate. It is a harness module
+(`scripts/memory.py`): journal and facts are files, and the gate never stores
+words, only watts. The design follows what current agent-memory work settled
+on, reduced to what a stdlib-only house can hold:
+
+- **Two tiers** (MemGPT/Letta): a *global* context of durable facts plus
+  *recalled* episodes is injected above every task within a token budget; the
+  task's own words (local context) always survive the budget. What a model can
+  hold shrinks per channel (Pi 2048, Orin 4096); what the agent can know should
+  not. That is the whole argument for the split.
+- **Bi-temporal facts** (Zep's core idea without the graph): a new fact
+  supersedes a live fact of the same topic — the retired one keeps
+  `valid_from`/`valid_to`. Nothing is overwritten; the past stays auditable.
+- **Episodic journal**: every finished run appends one row (task, kind,
+  summary, model, tier, seconds). Recall is TF-IDF with recency decay (two-week
+  half-life), length-normalized, and refuses to truncate an entry to fit a
+  budget — half a summary is a lie.
+- **Reflection is a background task**: a `kind: "reflect"` job digests today's
+  episodes into proposed facts and runs *through the gate* in the background
+  class. Remembering is scheduled like everything else; when the sun is gone,
+  the house remembers less that day.
+
+Consequences: a channel swap never loses memory, because memory was never in
+the context window — the window is only ever the working set — and the eternal
+part is exactly as durable as the files we back up. Retrieval is honestly
+crude next to embedding stores; that is the price of stdlib-only, and the
+interface keeps it swappable.
+
