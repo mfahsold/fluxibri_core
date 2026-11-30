@@ -727,5 +727,70 @@ class PowerVoiceBlockTest(unittest.TestCase):
         _status, power = gate.get("/power")
         self.assertNotIn("voice", power)
 
+
 if __name__ == "__main__":
     unittest.main()
+
+class WindowFeasibilityTest(unittest.TestCase):
+    """Theil-Sen robustness and the (open, length) window, the two numbers
+    the literature adds: arXiv 2310.19343 (quantile slopes) and
+    arXiv 2610.13047 (dispatch what can finish)."""
+
+    def make(self):
+        import server
+        return server.Sampler(None, 1.0, 0.0, None)
+
+    def feed(self, sampler, values, step=60.0):
+        now = time.time() - step * len(values)
+        for i, v in enumerate(values):
+            sampler.samples.append((now + i * step, v))
+
+    def test_theil_sen_survives_a_cloud_outlier(self):
+        sampler = self.make()
+        ramp = [200.0 + 40.0 * i for i in range(11)]
+        ramp[2] -= 900.0                      # off-centre: dead-centre points have zero leverage
+        self.feed(sampler, ramp)
+        ts = sampler.trend()["w_per_min"]
+        xs = list(range(len(ramp)))
+        mx = sum(xs) / len(xs)
+        my = sum(ramp) / len(ramp)
+        ols = sum((x - mx) * (y - my) for x, y in zip(xs, ramp)) / \
+              sum((x - mx) ** 2 for x in xs)
+        self.assertLess(abs(ts - 40.0) / 40.0, 0.15)   # the truth is 40 W/min
+        self.assertGreater(abs(ols - 40.0), abs(ts - 40.0))  # OLS is further off
+
+    def test_below_bar_rising_opens_without_a_length(self):
+        sampler = self.make()
+        self.feed(sampler, [400.0, 500.0, 600.0])
+        start, length = sampler.window(900.0)
+        self.assertIsNotNone(start)
+        self.assertGreater(start, 0.0)
+        self.assertIsNone(length)             # a rising line does not close
+
+    def test_open_and_falling_reports_how_long_it_holds(self):
+        sampler = self.make()
+        self.feed(sampler, [1400.0, 1300.0, 1200.0])
+        start, length = sampler.window(900.0)
+        self.assertEqual(start, 0.0)
+        self.assertIsNotNone(length)          # 200 W above the bar, -100 W/min
+        self.assertTrue(60.0 < length < 240.0)
+
+    def test_open_and_rising_names_no_close(self):
+        sampler = self.make()
+        self.feed(sampler, [1000.0, 1100.0, 1200.0])
+        self.assertEqual(sampler.window(900.0), (0.0, None))
+
+    def test_no_rise_no_window(self):
+        sampler = self.make()
+        self.feed(sampler, [500.0, 450.0, 400.0])
+        self.assertEqual(sampler.window(900.0), (None, None))
+
+    def test_beyond_the_horizon_stays_unknown(self):
+        sampler = self.make()
+        self.feed(sampler, [10.0, 20.0, 30.0])  # 10 W/min: bar at 87 min away
+        self.assertEqual(sampler.window(900.0), (None, None))
+
+    def test_too_few_samples_answer_none_not_zero(self):
+        sampler = self.make()
+        sampler.samples.append((time.time(), 500.0))
+        self.assertEqual(sampler.window(900.0), (None, None))

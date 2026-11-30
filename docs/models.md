@@ -128,13 +128,20 @@ proxied request time. One number is measured on the rail; the rest are
 estimates, marked as such, and all err high — an overstated draw spends
 the day's budget sooner, which is the safe direction:
 
-| channel | draw_w | how known |
-|---|---|---|
-| jetson `bonsai-9b` | 15.4 W | measured, INA3221 `VDD_IN` during decode |
-| pi `bonsai-4b` | 10 W | estimate, Pi 5 supply ceiling; no rail meter on the board |
-| npu `ax-vision` | 5 W | estimate, hat + chip + PCIe; NPU itself ~1–2 W |
-| mac `bonsai-27b` | 40 W | estimate, package power band under decode; battery telemetry here is unreliable and was not trusted |
-| mac `vision` (MLX VL) | unset | deliberately: forward passes are not budgeted yet, and an unmeasured number is worse than none |
+| channel | draw_w | tok/s warm | tok/J | how known |
+|---|---|---|---|---|
+| jetson `bonsai-9b` | 15.4 W | 17.4 | **1.13** | measured, INA3221 `VDD_IN` during decode |
+| pi `bonsai-4b` | 10 W | 4.4 | 0.44 | estimate, Pi 5 supply ceiling; no rail meter on the board |
+| mac `bonsai-27b` | 40 W | 7.5–10.3 | 0.22 | estimate, package power band under decode; battery telemetry here is unreliable and was not trusted |
+| npu `ax-vision` | 5 W | — | — | estimate, hat + chip + PCIe; NPU itself ~1–2 W |
+| mac `vision` (MLX VL) | unset | — | — | deliberately: forward passes are not budgeted yet, and an unmeasured number is worse than none |
+
+The tok/J column is the quiet argument of the whole design: the Orin earns
+a token for **five times** less energy than the Mac's 27B does (1.13 vs
+0.22). Speed per request is not the scarce quantity in this house — joules
+per day are. Numbers as measured 2026-11-29/30, hosts and packs as named
+above; `make doctor` on the Jetson re-reads the rail, the Mac figures come
+from the MLX log line that prints its own decode rate.
 
 A background request aimed at a channel with `draw_w` 0 is refused, not
 guessed — see [decisions.md](decisions.md).

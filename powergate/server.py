@@ -126,6 +126,16 @@ def upstream_url(base, path):
 TREND_RETENTION_S = 900.0
 TREND_MIN_SAMPLES = 3
 TREND_DEADBAND_W_PER_MIN = 0.2
+TREND_MAX_POINTS = 128   # pairwise slopes are O(n^2); a stride keeps it ms
+
+
+def median(values):
+    ordered = sorted(values)
+    n = len(ordered)
+    if not n:
+        return None
+    mid = n // 2
+    return ordered[mid] if n % 2 else (ordered[mid - 1] + ordered[mid]) / 2.0
 
 
 class Sampler:
@@ -175,40 +185,73 @@ class Sampler:
             self.samples.popleft()
 
     def trend(self):
-        """Least-squares slope of surplus over the retained samples."""
+        """Theil-Sen slope of surplus: the median of pairwise slopes. Robust
+        where least squares is not — one passing cloud moved every promise
+        built on an OLS slope (breakdown point 29 %: the promise survives
+        outliers that would otherwise flip yes and no). See arXiv 2310.19343
+        on quantile forecasts; the median is the degenerate quantile we can
+        afford to compute here. Points are strided so the quadratic pair
+        count stays in milliseconds."""
         points = list(self.samples)
-        if len(points) < TREND_MIN_SAMPLES:
-            return {"w_per_min": None, "samples": len(points), "window_s": 0}
-        t0 = points[0][0]
-        xs = [(t - t0) / 60.0 for t, _ in points]
-        mean_x = sum(xs) / len(xs)
-        mean_y = sum(v for _, v in points) / len(points)
-        spread = sum((x - mean_x) ** 2 for x in xs)
-        if spread == 0.0:
+        n = len(points)
+        if n < TREND_MIN_SAMPLES:
+            return {"w_per_min": None, "samples": n, "window_s": 0}
+        stride = max(1, n // TREND_MAX_POINTS)
+        pts = points[::stride]
+        t0 = pts[0][0]
+        slopes = []
+        for i in range(len(pts)):
+            xi = (pts[i][0] - t0) / 60.0
+            yi = pts[i][1]
+            for j in range(i + 1, len(pts)):
+                dx = (pts[j][0] - t0) / 60.0 - xi
+                if dx > 0.0:
+                    slopes.append((pts[j][1] - yi) / dx)
+        slope = median(slopes)
+        if slope is None:
             slope = 0.0
+        return {"w_per_min": round(slope, 2), "samples": n,
+                "window_s": round(points[-1][0] - points[0][0])}
+
+    def window(self, threshold_w):
+        """(seconds_until_open, seconds_open) for an affordable bar, under
+        the robust slope of the retained samples — the feasibility question
+        from arXiv 2610.13047: not "can it start" but "can it finish".
+        None means unknowable, never optimistic: a straight-line
+        extrapolation cannot see a cloud, so a length beyond the retained
+        horizon is reported as unknown rather than as a promise."""
+        trend = self.trend()
+        slope = trend["w_per_min"]
+        if slope is None or not self.samples:
+            return None, None
+        last_t, last_s = self.samples[-1]
+        s_now = last_s + slope * (time.time() - last_t) / 60.0
+        if s_now >= threshold_w:
+            start = 0.0
+        elif slope <= TREND_DEADBAND_W_PER_MIN:
+            return None, None
         else:
-            slope = sum((x - mean_x) * (y - mean_y) for x, (_, y) in zip(xs, points)) / spread
-        return {"w_per_min": round(slope, 2), "samples": len(points),
-                "window_s": round(points[-1][0] - t0)}
+            start = (threshold_w - s_now) / slope * 60.0
+            if start > TREND_RETENTION_S:
+                return None, None
+        if start > 0.0 or slope >= -TREND_DEADBAND_W_PER_MIN:
+            # still to open, or rising: a line this coarse cannot name a
+            # closing moment for a window that has not begun
+            return round(start, 1), None
+        close = (threshold_w - s_now) / slope * 60.0
+        if close > TREND_RETENTION_S:
+            return 0.0, None
+        return 0.0, round(max(0.0, close), 1)
 
     def next_window_s(self, decision, threshold_w):
         """When this slope could carry the class's affordable bar.
 
-        Only meaningful while refused, on a rising surplus, inside the
-        retained window. Everything else answers None: the honest
-        statement that the gate does not know.
+        Only meaningful while refused; everything the forecast cannot
+        answer honestly stays None.
         """
-        trend = self.trend()
-        slope = trend["w_per_min"] if trend else None
-        if decision.allowed or not slope or slope < TREND_DEADBAND_W_PER_MIN:
+        if decision.allowed:
             return None
-        need = threshold_w - decision.surplus_w
-        if need <= 0:
-            return None
-        estimate = need / trend["w_per_min"] * 60.0
-        if estimate > TREND_RETENTION_S:
-            return None  # beyond the observed window the slope is poetry
-        return round(estimate, 1)
+        return self.window(threshold_w)[0]
 
 
 class Grants:
@@ -399,12 +442,13 @@ class Handler(BaseHTTPRequestHandler):
                 decision = _replace(decision, allowed=False,
                                     reason="stale power signal",
                                     retry_after_s=decision.retry_after_s or 60)
+            start_s, len_s = self.sampler.window(self.affordable_bar(wanted))
             payload = {
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
                 "trend": self.sampler.trend(),
-                "next_window_s": self.sampler.next_window_s(
-                    decision, self.affordable_bar(wanted)),
+                "next_window_s": None if decision.allowed else start_s,
+                "window_len_s": len_s,
                 "affordable_above_w": self.affordable_bar(wanted),
                 "energy": self.energy.snapshot(self.settings.policy
                                                .background_energy_budget_wh),

@@ -9,6 +9,36 @@ updated: 2026-11-30
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-11-30 — Feasibility windows: shift what can finish, not just what can start
+
+**Decision.** `/power` gains `window_len_s`: under the retained trend, the
+seconds an affordable bar is expected to hold once open. `next_window_s`
+becomes its companion (when it opens), and the estimator switched from
+least squares to Theil–Sen — median of pairwise slopes. `agent_loop`
+dispatches a task only when its declared `est_s` fits the named window,
+and `--once` reports the owed sleep instead of taking it.
+Literature: interval-shifting schedules prove jobs belong *inside* windows
+(arXiv 2312.16964); renewable-dispatch work calls the same check
+execution feasibility (arXiv 2610.13047); quantile forecasting is the
+carbon-scheduling state of the art (arXiv 2602.05660).
+
+**Why.** "Can it start" was a half-question: a 900-second digest that
+loses its sun at second 300 either burns grid through a restart or gets
+killed mid-write. Measured: 8 synthetic cloudy days, point-slope horizon
+promises break 67 % of the time — a cloud is a regime change, not an
+outlier, so no slope estimator fixes that, and the *honest* response is
+naming the window plus re-checking on wake, not pretending precision.
+Median-of-slopes was kept because the one glitched inverter reading it
+absorbs for free is real (unit test: a 900 W spike off-centre moves OLS
+61 %, Theil–Sen not at all; its breakdown point is 29 %). A
+quantile-pessimistic variant was measured and rejected: it did not repair
+the day (see harness-contract).
+
+**Cost.** `est_s` is only as honest as its typist — a task without one
+gets no feasibility check, which is the same half-question as before.
+Two more `/power` fields a harness may ignore and one more rule the
+harness may not: `window_len_s` is an estimate, never a reservation.
+
 ## 2026-11-30 — Energy, not just power: the Wh budget (codecarbon's math, stdlib)
 
 **Decision.** `POLICY_JSON.background_energy_budget_wh` puts a hard stop

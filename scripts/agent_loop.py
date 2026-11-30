@@ -183,6 +183,16 @@ def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=No
         need = TIER_RANK.get(task.get("min_tier", "small"), 1)
         if need > rank:
             continue  # this tier cannot pay for it; later tiers may
+        est = task.get("est_s")
+        wlen = power.get("window_len_s")
+        if est and wlen is not None and float(est) > float(wlen):
+            # arXiv 2610.13047: dispatch what can FINISH. A task that runs
+            # past the named window gets its sun stolen mid-flight; the
+            # window estimate is a straight line, so we only refuse when
+            # BOTH numbers exist — no estimate, no feasibility check.
+            log("task %s wants %.0f s, the window holds %.0f s; waiting for a longer one"
+                % (os.path.basename(path), float(est), float(wlen)))
+            continue
         started = now()
         try:
             if runner is not None:
@@ -260,6 +270,14 @@ def main(argv=None):
         print("%s %s" % (time.strftime("%H:%M:%S"), message), flush=True)
 
     idle = 0.0
+    if arguments.once:
+        # --once is a probe, not a daemon: a refusal must not make the caller
+        # sleep through the night. Report what is owed, exit now.
+        owed = []
+        run_cycle(client, arguments.tasks, log, sleep=owed.append, runner=runner)
+        if owed and max(owed) > 0:
+            log("--once does not wait; the gate owes %.0f s" % max(owed))
+        return 0
     while True:
         wait = run_cycle(client, arguments.tasks, log, runner=runner)
         if arguments.once:

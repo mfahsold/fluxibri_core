@@ -41,7 +41,7 @@ is the scheduling answer, already timed by `Retry-After`.
 | `max_tokens` cap | request body | the gate lowers it under the tier's budget; raising a body's cap is not something a harness can do through this door. |
 | `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, when the next window is nameable (`next_window_s`) — and with a voice channel configured,
  a `voice` block: the same verdict `POST /v1/session` would reach
- (`allowed, reason, seconds, busy`), readable without occupying the slot. When an energy budget is set, a matching `energy` block shows the day's ledger (`budget_wh, used_wh, remaining_wh`). |
+ (`allowed, reason, seconds, busy`), readable without occupying the slot. When an energy budget is set, a matching `energy` block shows the day's ledger (`budget_wh, used_wh, remaining_wh`). For the wanted class it also names the feasibility window: `next_window_s` until the affordable bar could open, `window_len_s` how long it could hold — `null` whenever the retained slope cannot say. |
 | `410` on a voice session | grant revoked | end the session audibly. A dead microphone is a bug report, not a feature. |
 | stale signal | any decision | a refusal with `reason` mentioning `stale`. Same handling as `503`; it is the fail-closed branch, not an outage. |
 
@@ -61,10 +61,20 @@ Three records, and they are all the gate exposes:
   `voice_max_minutes`): the slot frees itself on read, one household can
   afford to wait ten minutes, and no second conversation ever slips in.
 
-`next_window_s` is derived, not promised: least squares over the retained
-surplus samples, honest `null` when the trend is flat, falling, too short,
-or too far out. A harness may plan on `Retry-After` and treat the window
-estimate as poetry.
+`next_window_s` is derived, not promised: Theil–Sen — the median of
+pairwise slopes over the retained surplus samples, robust against the
+single glitched inverter reading that would move every least-squares
+promise at once. `window_len_s` adds the other half of feasibility: how
+long the bar is expected to hold, `null` when the line cannot say. Both
+are `null` when the trend is flat, falling, too short, or too far out.
+Measured character, 8 synthetic cloudy days plus a live run of the
+simulated plant: point-slope horizon promises break roughly one to two
+times in three under a real cloud regime (a passing cloud is a *regime
+change*, not an outlier — no estimator on 15 minutes of history fixes
+that), and the observed live error on one window opening was 439 s. The
+estimate is a wake-up hint the harness re-checks by polling `/power`,
+never a reservation; `Retry-After` remains the only promise. A harness
+may plan on `Retry-After` and treat the window estimate as poetry.
 
 ## Job classes
 

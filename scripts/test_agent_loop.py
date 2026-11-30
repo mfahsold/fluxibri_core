@@ -112,6 +112,27 @@ class AgentLoopTest(unittest.TestCase):
         self.assertEqual(STATE["chat_requests"], [])
         self.assertEqual(self.pending(), ["001.json"])
 
+    def test_once_is_a_probe_not_a_daemon_and_never_sleeps_the_debt(self):
+        import agent_loop
+        import contextlib
+        import io
+        STATE["decision"] = {"allowed": False, "tier": "idle",
+                             "retry_after_s": 900, "reason": "not enough surplus"}
+        self.task("001.json")
+        real = agent_loop.GateClient
+        agent_loop.GateClient = lambda *args, **kw: self.client
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                code = agent_loop.main(["--url", "http://unused", "--once",
+                                        "--tasks", self.dir, "--runner", "chat"])
+        finally:
+            agent_loop.GateClient = real
+        self.assertEqual(code, 0)
+        self.assertEqual(self.pending(), ["001.json"])   # refused: stays queued
+        self.assertIn("owes 900 s", out.getvalue())      # reported, not slept
+        self.assertEqual(self.slept, [])
+
     def test_an_unreachable_gate_never_becomes_a_silent_yes(self):
         self.server.shutdown()
         self.server.server_close()
@@ -146,6 +167,30 @@ class AgentLoopTest(unittest.TestCase):
         self.assertEqual(STATE["chat_requests"], [])
         self.assertEqual(self.pending(), ["001.json"])
         self.assertEqual(owed, 60.0)  # idle wait, not a sleep-on-refusal
+
+    def test_a_task_that_outlives_the_named_window_waits_for_a_longer_one(self):
+        # arXiv 2610.13047 applied to the harness: dispatch what can finish.
+        STATE["power_extra"] = {"window_len_s": 120.0}
+        try:
+            self.task("001.json", prompt="long digest", est_s=900.0)
+            self.task("002.json", prompt="short job")   # no est_s: no gate on it
+            run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+            self.assertEqual([r["messages"][0]["content"] for r in STATE["chat_requests"]],
+                             ["short job"])
+            self.assertEqual(self.pending(), ["001.json"])
+            self.assertIn("the window holds 120 s", " ".join(self.logs))
+        finally:
+            STATE.pop("power_extra", None)
+
+    def test_an_unknown_window_length_blocks_nothing(self):
+        STATE["power_extra"] = {"window_len_s": None}
+        try:
+            self.task("001.json", prompt="long digest", est_s=100000.0)
+            run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+            self.assertEqual([r["messages"][0]["content"] for r in STATE["chat_requests"]],
+                             ["long digest"])   # unknowable is not a refusal
+        finally:
+            STATE.pop("power_extra", None)
 
     def test_a_503_midrun_leaves_the_task_pending(self):
         STATE["chat_status"] = 503

@@ -12,6 +12,34 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+## Feasibility windows: Theil-Sen, window_len_s, fits-before-dispatch (from research)
+
+### Added
+- `/power` names the feasibility window: `window_len_s` beside
+  `next_window_s` — the interval-shifting result that jobs belong *inside*
+  windows (arXiv 2312.16964), applied to the agent loop (arXiv 2610.13047):
+  a task declaring `est_s` is dispatched only when both the estimate and
+  the window are known and the task fits.
+- `agent_loop --once` is now a probe: it reports the owed sleep instead of
+  sleeping it; a CLI cycle no longer blocks for the length of a night.
+
+### Changed
+- The trend estimator moved from least squares to Theil–Sen (median of
+  pairwise slopes, strided to stay O(10^4) pairs): one glitched inverter
+  reading moves OLS by its leverage; it cannot move a median.
+- Evidence over assumption: 8 synthetic cloudy days and a live plant run
+  measured the point-slope promise (67 % break under a cloud regime;
+  439 s observed error, 1 opening) and killed the tempting quantile-
+  pessimism upgrade before it shipped. harness-contract states what the
+  two window fields are and what they are not.
+- models.md draw table grew tok/s and tok/J columns: the Orin earns a
+  token at 1.13 tok/J, the Mac 27B at 0.22 — the ratio is the design.
+
+### Tests
+- 7 window-feasibility sampler tests (Theil–Sen vs a cloud outlier, the
+  four window cases, unknown-horizon, too-few-samples) and 2 agent-loop
+  tests (fits-before-dispatch, --once-is-a-probe). 110 green total.
+
 ## Stabilisation round: one verdict per question, everywhere
 
 ### Changed
