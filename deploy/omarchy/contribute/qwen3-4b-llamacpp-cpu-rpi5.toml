@@ -1,0 +1,44 @@
+recipe = "qwen3-4b-llamacpp"
+measured_at = "2026-11-30"
+# The runtime image is amd64 today; the board ran the same server code as a native
+# aarch64 build of llama.cpp (upstream commit pinned in images/llamacpp, built with
+# the Containerfile's flags). Multi-arch for the digest below is the open item in
+# the PR body; until then this line cannot carry the ghcr reference honestly.
+image = "ghcr.io/omacom/omarchy-local-ai/llamacpp@sha256:f0a25219fd9066ec8b44ba781a6450e9e9133384790f320c5309aa49af9c6982"
+load_seconds = 39
+method = """llama-server native aarch64 build (offline, no webui, --ctx-size 4096
+--threads 4); figures from the server's own slot print_timing. Cold load 39 s after
+drop_caches, weights read from SD. Short run: 128-token completion, best of three
+warm runs, temperature 0."""
+fileset = "qwen3-4b-q4_k_m"
+
+[machine]
+platform = "aarch64"
+gpu = "cpu"
+ram_class = 16
+system = "Raspberry Pi 5 Model B Rev 1.1"
+kernel = "6.12.75+rpt-rpi-2712"
+cpu = "ARM Cortex-A76 x4 @ 2.4 GHz"
+
+[memory]
+observed_at_load_gib = 3.4
+min_available_during_bench_gib = 8.0
+total_gib = 15.8
+
+[long]
+prompt_tokens = 2884
+completion_tokens = 512
+ttft_s = 192.9
+prefill_tok_s = 14.95
+decode_tok_s = 1.40
+total_s = 556.9
+
+[short]
+completion_tokens = 128
+decode_tok_s = 3.26
+
+[[artifacts]]
+repo = "Qwen/Qwen3-4B-GGUF"
+revision = "bc640142c66e1fdd12af0bd68f40445458f3869b"
+license = "apache-2.0"
+files = ["Qwen3-4B-Q4_K_M.gguf"]

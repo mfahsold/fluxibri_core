@@ -59,6 +59,20 @@ So on this hardware Ollama is the way *into* the Omarchy product — the
 route their own manual recommends for local models — and the gate simply
 eats its loopback OpenAI endpoint.
 
+## The two contributions (2026-11-30, prepared and hardware-verified)
+
+- `plugin-fluxibri/` — the bar widget: tier dot, surplus, Wh ledger and
+  window countdown from `/power`. `omarchy plugin validate` passes (rc=0),
+  qmllint has no errors beyond the Quickshell alias warnings the build
+  resolves at runtime. Visual smoke needs a graphical session.
+- `contribute/` — the PR stack for `omarchy-local-ai`: an exclusive
+  `gpus = ["cpu"]` runtime (mixed classes are rejected by their own
+  validator), a Qwen3-4B recipe, and Pi 5 measurements that their
+  `list --json` renders on the board: `available: true`, decode 1.40
+  tok/s long-context, prefill 14.95, cold load 39 s. `PR_BODY.md` holds
+  the three open questions (multi-arch image, `best` skipped for cpu
+  runtimes, review reuse).
+
 ## Bare-metal status per platform
 
 | platform | Omarchy | local-ai engine | Fluxibri channel |

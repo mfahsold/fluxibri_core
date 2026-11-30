@@ -1,0 +1,34 @@
+name = "Qwen3 4B"
+runtime = "llamacpp-cpu"
+vendor = "qwen"
+architecture = "dense"
+input = ["text"]
+
+# The point of the cpu class: SBCs and GPU-less boxes (Raspberry Pi 5, virtualized
+# aarch64) get the smallest useful chat model the pinned llama.cpp image serves
+# without offload. 2.4 GiB Q4_K_M weights ride comfortably inside an 8 GB board.
+# Decode is board-bound, not server-bound: 3.26 tok/s on a Pi 5's four Cortex-A76
+# cores — enough for deferred, sun-powered work, not for a human waiting on the
+# first token. That is the intended use here, matching how the recipe is placed
+# first only under the cpu class in best.toml.
+[[hardware]]
+gpu = "cpu"
+measured = "measurements/qwen3-4b-llamacpp-cpu-rpi5.toml"
+
+# Qwen's own GGUF build, Q4_K_M (apache-2.0 model weights).
+[[artifacts]]
+repo = "Qwen/Qwen3-4B-GGUF"
+revision = "bc640142c66e1fdd12af0bd68f40445458f3869b"
+license = "apache-2.0"
+files = ["Qwen3-4B-Q4_K_M.gguf"]
+model = "Qwen3-4B-Q4_K_M.gguf"
+
+[[variant]]
+# 4096 keeps the KV cache at ~0.4 GiB F16 beside the 2.4 GiB weights — an 8 GB
+# board runs the desktop plus this; 27 GiB-class contexts are for RAM-rich CPU boxes.
+ctx = 4096
+peak_ram_gib = 3.5
+# No GPU exists on the class machines; 4 covers the whole working set for the day one
+# runs this beside a discrete card.
+peak_gpu_gib = 4
+args = ["--threads", "4", "--jinja"]

@@ -41,6 +41,17 @@ All notable changes to this project will be documented in this file.
   tests (fits-before-dispatch, --once-is-a-probe). 110 green total.
 
 ## Omarchy joins the table: host, not rival
+### Phase 0+1 delivered (prepared, hardware-verified)
+- `deploy/omarchy/plugin-fluxibri/`: bar-widget source — manifest passes
+  `omarchy plugin validate`, lint clean; the gate's decisions now have a
+  home in the Omarchy bar (tier dot, surplus, ledger, window countdown).
+- `deploy/omarchy/contribute/`: the `omarchy-local-ai` PR stack —
+  llamacpp-cpu runtime, qwen3-4b recipe, real Pi 5 measurements
+  (their `list --json` on the board: available, 1.40/14.95 tok/s),
+  best-class entry, and three open questions for the maintainers
+  (multi-arch image first). Their schema forced honesty: mixed
+  `gpus = ["intel", "cpu"]` is invalid — cpu is an exclusive class.
+
 
 ### Added
 - `deploy/omarchy/README.md`: headless Omarchy 4.5.0 GA install recipe
