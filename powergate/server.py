@@ -686,6 +686,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.settings.policy.background_energy_budget_wh)["remaining_wh"])
         if isinstance(payload, dict):
             payload["model"] = routed
+            # Channel defaults ride along last: caller fields win, so a client
+            # that knows what it wants is never overridden by the channel.
+            for key, value in (channel.params or {}).items():
+                payload.setdefault(key, value)
             body = json.dumps(payload).encode("utf-8")
         started = time.monotonic()
         status, resp_headers, data = self.forward(body, channel)

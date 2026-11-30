@@ -22,6 +22,12 @@ All notable changes to this project will be documented in this file.
   the harness memory (`--memory-dir`), contribute files moved under
   `measurements/` to mirror the upstream layout. README status is now the
   truth: three hosts measured and running.
+- **New: channel `params` — request defaults at the channel, caller wins.**
+  A thinking model (qwen3 on the Omarchy channel) burns its token cap on
+  reasoning before the answer; the channel entry can now carry per-channel
+  request defaults that the gate merges in without overriding a client's
+  own fields. Found live: the same request took 42 s through the gate while
+  the answer never arrived under the old cap.
 - **New: harness memory — the agent's half of persistence.**
   `scripts/memory.py` (journal + bi-temporal facts, TF-IDF recall with
   recency decay, all stdlib), wired into `agent_loop` via `--memory-dir`:

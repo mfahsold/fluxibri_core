@@ -69,6 +69,7 @@ class Channel:
     session_base: str = ""
     models: tuple = ()
     draw_w: float = 0.0
+    params: dict = ()  # dict at runtime; () keeps the dataclass hashable default
 
     @property
     def energy_class(self) -> str:
@@ -227,7 +228,7 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r must be an object" % name)
                     continue
                 unknown = set(entry) - {"base", "capability", "timeout_s", "session_base",
-                                        "models", "draw_w"}
+                                        "models", "draw_w", "params"}
                 if unknown:
                     problems.append("channel %r has unknown keys: %s"
                                     % (name, ", ".join(sorted(unknown))))
@@ -268,11 +269,17 @@ def load(environ: Dict[str, str]) -> Settings:
                 if draw < 0:
                     problems.append("channel %r: draw_w must be >= 0" % name)
                     continue
+                params = entry.get("params", {}) or {}
+                if not isinstance(params, dict) or any(
+                        not isinstance(k, str) for k in params):
+                    problems.append("channel %r: params must be an object of "
+                                    "request fields" % name)
+                    continue
                 channels[name] = Channel(name=name, base=base, capability=capability,
                                          timeout=timeout,
                                          session_base=str(entry.get("session_base", "")).rstrip("/"),
                                          models=tuple(m.strip() for m in extra),
-                                         draw_w=draw)
+                                         draw_w=draw, params=params)
                 # Extra names ride straight to this channel, unrenamed; a clash
                 # with an alias is caught where the alias binds.
                 for m in channels[name].models:

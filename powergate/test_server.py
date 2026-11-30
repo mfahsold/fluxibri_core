@@ -231,6 +231,24 @@ class GateTest(unittest.TestCase):
         gate.post({"model": "x"})
         self.assertEqual(STATE["requests"][-1]["path"], "/v1/chat/completions")
 
+    def test_channel_params_merge_and_caller_wins(self):
+        env = {"CHANNELS_JSON": json.dumps({
+            "text": {"base": self.upstream.url, "capability": "text", "draw_w": 10.0,
+                     "params": {"temperature": 0.2, "top_k": 30}}})}
+        gate = self.start(**env)
+        # the caller's temperature survives; the channel default rides along
+        status, _, _ = gate.post({"model": "m", "temperature": 0.9,
+                                  "messages": [{"role": "user", "content": "x"}]})
+        self.assertEqual(status, 200)
+        sent = json.loads(STATE["requests"][-1]["body"])
+        self.assertEqual(sent["temperature"], 0.9)
+        self.assertEqual(sent["top_k"], 30)
+        # a request without a preference gets the channel default
+        gate.post({"model": "m", "messages": [{"role": "user", "content": "x"}]})
+        sent = json.loads(STATE["requests"][-1]["body"])
+        self.assertEqual(sent["temperature"], 0.2)
+        self.assertEqual(sent["top_k"], 30)
+
     def test_small_request_keeps_its_own_token_budget(self):
         gate = self.start()
         gate.post({"model": "x", "max_tokens": 32})
@@ -769,6 +787,7 @@ class PowerVoiceBlockTest(unittest.TestCase):
         gate = self.gate_with({})
         _status, power = gate.get("/power")
         self.assertNotIn("voice", power)
+
 
 
 if __name__ == "__main__":
