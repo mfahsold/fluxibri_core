@@ -13,7 +13,12 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
-from budget import Policy, policy_from_json
+from budget import ENERGY_CLASSES, Policy, policy_from_json
+
+# Seconds one request to a channel may take. Derived from the energy class:
+# a burst decodes for a while, a forward pass is one shot, voice is not
+# proxied at all (its grant lives in /v1/session).
+DEFAULT_TIMEOUTS = {"text": 600.0, "vision": 120.0, "voice": 30.0}
 
 DEFAULTS = {
     "POWERGATE_BIND": "127.0.0.1",
@@ -28,6 +33,9 @@ DEFAULTS = {
     "MODEL_SMALL": "bonsai-9b",
     "MODEL_LARGE": "bonsai-27b",
     "POLICY_JSON": "",
+    "CHANNELS_JSON": "",
+    "MODEL_VISION": "",
+    "MODEL_VOICE": "",
 }
 
 KEYS = tuple(DEFAULTS)
@@ -39,6 +47,27 @@ class ConfigError(Exception):
     def __init__(self, problems: List[str]):
         self.problems = list(problems)
         super().__init__("; ".join(self.problems))
+
+
+@dataclass(frozen=True)
+class Channel:
+    """One upstream the gate can talk to, and how much power it needs.
+
+    base          http(s) URL prefix; OpenAI paths join like UPSTREAM_BASE
+    capability    text | vision | voice; the energy class follows from it
+    timeout       seconds per request to this channel
+    session_base  for voice: the URL a granted client contacts directly
+    """
+
+    name: str
+    base: str
+    capability: str
+    timeout: float
+    session_base: str = ""
+
+    @property
+    def energy_class(self) -> str:
+        return ENERGY_CLASSES[self.capability]
 
 
 @dataclass(frozen=True)
@@ -54,7 +83,27 @@ class Settings:
     bypass: str
     models: Dict[str, str]
     policy: Policy
+    channels: Dict[str, Channel]
+    routes: Dict[str, tuple]  # advertised model name -> (channel name, upstream name)
+    voice_model: str
+    vision_model: str
     warnings: Tuple[str, ...] = ()
+
+    def route_for(self, model: str) -> tuple:
+        """Where an advertised model is served; unknown names ride the text channel."""
+        return self.routes.get(model) or (self.default_channel().name, model)
+
+    def default_channel(self) -> Channel:
+        for channel in self.channels.values():
+            if channel.capability == "text":
+                return channel
+        raise AssertionError("config guarantees a text channel")
+
+    def channel_for_capability(self, capability: str):
+        for channel in self.channels.values():
+            if channel.capability == capability:
+                return channel
+        return None
 
 
 def read_env_file(path: str) -> Dict[str, str]:
@@ -151,6 +200,136 @@ def load(environ: Dict[str, str]) -> Settings:
     if not model_small or not model_large:
         problems.append("MODEL_SMALL and MODEL_LARGE must not be empty")
 
+    channels: Dict[str, Channel] = {}
+    raw_channels = values["CHANNELS_JSON"].strip()
+    if raw_channels:
+        try:
+            entries = json.loads(raw_channels)
+        except ValueError as exc:
+            problems.append("CHANNELS_JSON is not valid JSON: %s" % exc)
+            entries = None
+        if entries is not None:
+            if not isinstance(entries, dict) or not entries:
+                problems.append("CHANNELS_JSON must be a non-empty object of channels")
+                entries = {}
+            for name, entry in sorted(entries.items()):
+                if not isinstance(entry, dict):
+                    problems.append("channel %r must be an object" % name)
+                    continue
+                unknown = set(entry) - {"base", "capability", "timeout_s", "session_base"}
+                if unknown:
+                    problems.append("channel %r has unknown keys: %s"
+                                    % (name, ", ".join(sorted(unknown))))
+                capability = str(entry.get("capability", ""))
+                if capability not in ENERGY_CLASSES:
+                    problems.append("channel %r: capability must be one of %s, got %r"
+                                    % (name, ", ".join(sorted(ENERGY_CLASSES)), capability))
+                    continue
+                base = str(entry.get("base", "")).strip().rstrip("/")
+                parsed_base = urllib.parse.urlparse(base)
+                if parsed_base.scheme not in ("http", "https") or not parsed_base.netloc:
+                    problems.append("channel %r: base must be an http(s) URL, got %r"
+                                    % (name, entry.get("base", "")))
+                    continue
+                timeout = entry.get("timeout_s", DEFAULT_TIMEOUTS[capability])
+                try:
+                    timeout = float(timeout)
+                except (TypeError, ValueError):
+                    problems.append("channel %r: timeout_s must be a number, got %r"
+                                    % (name, entry.get("timeout_s")))
+                    continue
+                if timeout <= 0:
+                    problems.append("channel %r: timeout_s must be > 0" % name)
+                    continue
+                channels[name] = Channel(name=name, base=base, capability=capability,
+                                         timeout=timeout,
+                                         session_base=str(entry.get("session_base", "")).rstrip("/"))
+
+    # Without CHANNELS_JSON the single UPSTREAM_BASE is the whole table, so an
+    # existing deployment reads and runs unchanged.
+    if not channels and not any("channel" in problem for problem in problems):
+        channels["text"] = Channel(name="text", base=upstream, capability="text",
+                                   timeout=DEFAULT_TIMEOUTS["text"])
+
+    text_channels = [c for c in channels.values() if c.capability == "text"]
+    if channels and not text_channels:
+        problems.append("CHANNELS_JSON must carry at least one channel with capability text")
+    named = [c for c in text_channels if c.name == "text"]
+    default_text = named[0] if named else (text_channels[0] if len(text_channels) == 1 else None)
+    if text_channels and default_text is None:
+        problems.append(
+            "with several text channels one must be named 'text' (the default route)")
+
+    def resolve_alias(key: str, raw: str, want: str):
+        """`channel:model` or a bare model name -> (Channel, upstream name)."""
+        raw = raw.strip()
+        if not raw:
+            return None
+        channel_name, sep, model = raw.partition(":")
+        if sep:
+            channel = channels.get(channel_name)
+            if channel is None:
+                problems.append("%s refers to unknown channel %r" % (key, channel_name))
+                return None
+            effective = want or "text"  # plain aliases are chat models: text only
+            if channel.capability != effective:
+                problems.append("%s: channel %r is %s, but this alias needs %s"
+                                % (key, channel_name, channel.capability, effective))
+                return None
+            if not model:
+                problems.append("%s: %r has no model name after the colon" % (key, raw))
+                return None
+            return channel, model
+        if want:
+            candidates = [c for c in channels.values() if c.capability == want]
+            if len(candidates) != 1:
+                problems.append(
+                    "%s: model on a %s capability needs the 'channel:model' form "
+                    "(channels: %s)" % (key, want, ", ".join(sorted(c.name for c in candidates))
+                                        or "none configured"))
+                return None
+            return candidates[0], raw
+        if default_text is None:
+            problems.append("%s: no default text channel to resolve %r" % (key, raw))
+            return None
+        return default_text, raw
+
+    routes: Dict[str, tuple] = {}
+    models: Dict[str, str] = {}
+    voice_model = vision_model = ""
+
+    def bind_alias(key: str, raw: str, want: str, alias: str):
+        resolved = resolve_alias(key, raw, want)
+        if resolved is None:
+            return
+        channel, model = resolved
+        # The client sees the model name, so that is the routing key: decide()
+        # answers with a name, and the server looks the channel up by it.
+        if model in routes and routes[model] != (channel.name, model):
+            problems.append("%s: model %r is already routed to channel %r by another alias"
+                            % (key, model, routes[model][0]))
+            return
+        routes[model] = (channel.name, model)
+        models[alias] = model
+
+    bind_alias("MODEL_SMALL", model_small, "", "small")
+    bind_alias("MODEL_LARGE", model_large, "", "large")
+    vision_alias = values["MODEL_VISION"].strip()
+    voice_alias = values["MODEL_VOICE"].strip()
+    if vision_alias:
+        bind_alias("MODEL_VISION", vision_alias, "vision", "vision")
+        vision_model = models.get("vision", "")
+    if voice_alias:
+        bind_alias("MODEL_VOICE", voice_alias, "voice", "voice")
+        voice_model = models.get("voice", "")
+
+    if any(c.capability == "voice" for c in channels.values()) and not voice_model:
+        problems.append("a voice channel is configured but MODEL_VOICE is empty; "
+                        "sessions would have a door with no room behind it")
+    if any(c.capability == "vision" for c in channels.values()) and not vision_model:
+        problems.append("a vision channel is configured but MODEL_VISION is empty")
+
+
     policy = Policy()
     raw_policy = values["POLICY_JSON"].strip()
     if raw_policy:
@@ -167,14 +346,18 @@ def load(environ: Dict[str, str]) -> Settings:
         bind=bind,
         port=port,
         mode=mode,
-        upstream=upstream,
+        upstream=default_text.base if default_text else upstream,
         endpoint=endpoint,
         timeout=timeout,
         ttl=ttl,
         stale_max=stale_max,
         bypass=bypass,
-        models={"small": model_small, "large": model_large},
+        models=models,
         policy=policy,
+        channels=channels,
+        routes=routes,
+        voice_model=voice_model,
+        vision_model=vision_model,
         warnings=tuple(warnings),
     )
 
@@ -190,6 +373,11 @@ def describe(settings: Settings) -> str:
         "powergate config ok",
         "  bind            %s:%d" % (settings.bind, settings.port),
         "  upstream        %s" % settings.upstream,
+        "  channels        " + ", ".join(
+            "%s(%s/%s)" % (c.name, c.capability, c.energy_class)
+            for c in settings.channels.values()),
+        "  session         %s" % ("voice via MODEL_VOICE=%s" % settings.voice_model
+                                  if settings.voice_model else "no voice channel"),
         "  mode            %s" % settings.mode,
         "  energy          %s" % energy,
         "  models          small=%s large=%s"

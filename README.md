@@ -1,8 +1,9 @@
 # Fluxibri
 
-Inference on the power a balcony solar plant actually produces. One model
-server, one gate in front of it, and a budget that says *not now* when the sun
-is down and the battery is empty.
+Inference on the power a balcony solar plant actually produces. One gate in
+front of the household's local model servers — text requests, vision turns,
+voice sessions — and a budget that says *not now* when the sun is down and
+the battery is empty.
 
 ```text
 PV + house + battery ──► /energy JSON ──► powergate ──► model server ──► client

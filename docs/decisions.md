@@ -1,13 +1,73 @@
 ---
 title: "Decisions"
 summary: "The choices that shape this repository, and what each one costs"
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Decisions
 
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
+
+## 2026-11-30 — One gate, N channels
+
+**Decision.** `UPSTREAM_BASE` becomes a channel table: `CHANNELS_JSON` maps
+a name to `{base, capability, timeout_s?, session_base?}` with capability in
+{text, vision, voice}. The energy class is derived from the capability
+(burst / forward / continuous), never configured, because a channel that
+could claim to be text while drawing frame-loop watts would break the
+policy. `MODEL_SMALL`/`MODEL_LARGE` accept a `channel:name` prefix; a bare
+name rides the default text channel. A vision-capable channel requires
+`MODEL_VISION`, a voice one `MODEL_VOICE` — a door with no room behind it
+is a config error, not a runtime surprise. Without `CHANNELS_JSON` the
+single `UPSTREAM_BASE` is the whole table, so every existing deployment
+reads and runs unchanged. Rule 7 stands: channels are local processes.
+There is no cloud channel and no way to declare one.
+
+**Why.** The modalities already run as separate local processes: Haru-4B
+on the workstation MLX path (133 ms frame loop, 52–57 ms steps, measured
+2026-11-30), a text server, and vision as a forward pass rather than a
+token stream. The old gate could proxy exactly one upstream, so the two
+model aliases pointed at one server and a second modality needed a second
+gate — two doors in front of one plant reading, each with its own stale
+window. That is the control plane this repository refuses to build.
+
+**Cost.** One config surface more to validate (`CHANNELS_JSON` reuses the
+reject-unknown-keys discipline of `POLICY_JSON`), a routing axis in the
+decision (`decide_vision`, `route_for`), and the failure mode "channel
+configured but nothing listens" — which `make doctor` now probes per
+channel. The docs that said "one gate in front of one model"
+([vision.md](vision.md)) are amended with this change, not after it.
+
+## 2026-11-30 — Voice is a session, not a request
+
+**Decision.** The voice channel is never proxied frame-by-frame. A client
+asks for a session grant (`POST /v1/session`, capability=voice); the gate
+answers with a grant (id, model, voice-server URL, seconds) or a 503 with
+`Retry-After`. While the grant lives, audio flows directly between client
+and voice server; the client renews at turn boundaries or on expiry, and
+the extension is capped at the grant's hard end. A stale signal, a dark
+plant, or a gate restart revokes: the voice server ends the conversation
+at the next turn boundary with a spoken goodbye — never a dead microphone.
+One concurrent voice session. Battery buffer and cheap grid do not fund
+sessions; minutes of continuous watts come only from live surplus
+(`voice_min_surplus_w`, `voice_draw_w`, `voice_max_minutes` in the policy).
+
+**Why.** `decide()` is a pure function per request, but a full-duplex
+voice model runs on a 133 ms frame cadence — about 7.5 decision points per
+second, each behind an HTTP round trip the audio path would wait for.
+Measured on this host, the model leaves no slack to give away: steps run
+52–57 ms inside a 133 ms budget. The plant does not change within one
+frame; the honest unit of decision is the conversation, which matches the
+product sentence "now there is surplus, here is a budget".
+
+**Cost.** The gate holds state for the first time (active grants, lives
+in memory, gone on restart — by design, and clients must tolerate a 410).
+The voice server gains an obligation it can fail: it must check the grant
+and speak the teardown. A grant reserves watts for minutes, a sunnier
+number than one completion, so the caps belong in `policy` and the
+revocation path needs its own tests. `GET /v1/session/<id>` and
+`POST /v1/session/end` exist only to make the state inspectable.
 
 ## 2026-11-29 — The micro tier gets one conversation and the newest turn
 

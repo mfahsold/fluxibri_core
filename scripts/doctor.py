@@ -21,10 +21,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 OK = "ok"
@@ -135,6 +137,7 @@ def check(url, timeout, with_acp, report):
                 report.add(WARN, "exporter", str(power["error"]),
                            "the exporter is unreachable; the gate fails closed after "
                            "ENERGY_STALE_MAX seconds.")
+        check_channels(url, timeout, report)
 
     status, models, _ = get(url + "/v1/models", timeout)
     if status == 200:
@@ -172,6 +175,35 @@ def check(url, timeout, with_acp, report):
             report.add(FAIL, "acp", detail,
                        "the bridge is fine but the prompt did not get an answer; check "
                        "the gate decision above and the model server log.")
+
+
+def check_channels(url, timeout, report):
+    """Every configured channel should at least accept a TCP connection."""
+    status, body, _ = get(url + "/channels", timeout)
+    if status == 404:
+        return  # an old gate without the channel table: single upstream, nothing to say
+    if status != 200:
+        report.add(WARN, "channels", "HTTP %s from /channels" % status,
+                   "the gate does not expose its channel table; update powergate.")
+        return
+    down = []
+    for channel in body.get("channels") or []:
+        parsed = urllib.parse.urlparse(channel["base"])
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        name = "%s/%s" % (channel["name"], channel["capability"])
+        try:
+            with socket.create_connection((parsed.hostname, port), timeout=timeout):
+                report.add(OK, "channel " + name,
+                           "%s:%d (class %s)" % (parsed.hostname, port,
+                                                 channel["energy_class"]))
+        except (OSError, socket.timeout):
+            down.append(name)
+    if down:
+        report.add(WARN, "channels down", ", ".join(down),
+                   "configured in CHANNELS_JSON but nothing listens; start it or "
+                   "remove the channel. Requests routed there answer 502.")
+    if body.get("voice_busy"):
+        report.add(OK, "voice session", "one grant is live")
 
 
 def main(argv=None):

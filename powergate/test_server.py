@@ -110,7 +110,8 @@ class Upstream(BaseHTTPRequestHandler):
 
 CONFIG_KEYS = ("ENERGY_ENDPOINT", "ENERGY_TIMEOUT", "ENERGY_TTL", "ENERGY_STALE_MAX",
                "UPSTREAM_BASE", "POWERGATE_BIND", "POWERGATE_PORT", "POWERGATE_MODE",
-               "POLICY_JSON", "BYPASS_TOKEN", "MODEL_SMALL", "MODEL_LARGE")
+               "POLICY_JSON", "BYPASS_TOKEN", "MODEL_SMALL", "MODEL_LARGE",
+               "CHANNELS_JSON", "MODEL_VISION", "MODEL_VOICE")
 
 
 def clean_env():
@@ -153,9 +154,12 @@ class Gate:
         raise AssertionError("gate did not start")
 
     def post(self, payload, headers=None):
-        body = json.dumps(payload).encode("utf-8")
+        return self.request("/v1/chat/completions", payload, headers)
+
+    def request(self, path, payload, headers=None):
+        body = json.dumps(payload).encode("utf-8") if payload is not None else b""
         request = urllib.request.Request(
-            self.url + "/v1/chat/completions", data=body, method="POST",
+            self.url + path, data=body, method="POST",
             headers={"content-type": "application/json", **(headers or {})},
         )
         try:
@@ -163,6 +167,13 @@ class Gate:
                 return response.status, dict(response.headers), json.loads(response.read())
         except urllib.error.HTTPError as error:
             return error.code, dict(error.headers), json.loads(error.read())
+
+    def get(self, path):
+        try:
+            with urllib.request.urlopen(self.url + path, timeout=10) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read())
 
     def close(self):
         self.process.terminate()
@@ -293,3 +304,148 @@ class GateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def tagged_upstream(tag):
+    """An upstream stub that records which channel answered."""
+
+    class Up(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *args):
+            pass
+
+        def _record(self, body):
+            STATE["requests"].append({"from": tag, "path": self.path, "body": body})
+            blob = json.dumps({"choices": [
+                {"message": {"role": "assistant", "content": "pong"}}]}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(blob)))
+            self.end_headers()
+            self.wfile.write(blob)
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            self._record(self.rfile.read(length).decode("utf-8"))
+
+        def do_GET(self):
+            self._record("")
+
+    return Up
+
+
+CHANNEL_ENV = {
+    "MODEL_VISION": "vision:qwen-vl",
+    "MODEL_VOICE": "voice:haru",
+}
+
+
+class ChannelTest(unittest.TestCase):
+    """The N-channel gate: routing by model, vision by content, voice sessions."""
+
+    def setUp(self):
+        STATE["snapshot"] = {"pv_w": 1000.0, "load_w": 100.0, "battery_soc": 50.0}
+        STATE["status"] = 200
+        STATE["requests"] = []
+        self.plant = Stub(Plant)
+        self.text = Stub(tagged_upstream("text"))
+        self.vision = Stub(tagged_upstream("vision"))
+        self.voice = Stub(tagged_upstream("voice"))
+        self.addCleanup(self.plant.close)
+        self.addCleanup(self.text.close)
+        self.addCleanup(self.vision.close)
+        self.addCleanup(self.voice.close)
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text"},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels))
+        self.gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(self.gate.close)
+
+    def test_text_still_routes_to_the_text_channel(self):
+        status, _headers, _body = self.gate.post({"model": "anything", "max_tokens": 10})
+        self.assertEqual(status, 200)
+        self.assertEqual([r["from"] for r in STATE["requests"]], ["text"])
+
+    def test_a_vision_body_routes_to_the_vision_channel(self):
+        status, headers, _body = self.gate.post({
+            "model": "anything",
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "was ist das?"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}}]}],
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("X-Power-Tier"), "vision")
+        vision_calls = [r for r in STATE["requests"] if r["from"] == "vision"]
+        self.assertEqual(len(vision_calls), 1)
+        sent = json.loads(vision_calls[0]["body"])
+        self.assertEqual(sent["model"], "qwen-vl")
+
+    def test_vision_without_surplus_fails_closed(self):
+        STATE["snapshot"] = {"pv_w": 200.0, "load_w": 100.0, "battery_soc": 50.0}
+        self.gate.wait_until_up()
+        time.sleep(0.5)  # ENERGY_TTL 0.3 s, let the gate see the new plant state
+        status, _headers, body = self.gate.post({
+            "model": "anything",
+            "messages": [{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}}]}],
+        })
+        self.assertEqual(status, 503)
+        self.assertIn("vision", body["error"]["message"])
+        self.assertEqual([r for r in STATE["requests"] if r["from"] == "vision"], [])
+
+    def test_the_voice_model_is_a_session_not_a_chat_request(self):
+        status, _headers, body = self.gate.post({"model": "haru", "messages": []})
+        self.assertEqual(status, 400)
+        self.assertIn("/v1/session", body["error"]["message"])
+
+    def test_channels_endpoint_lists_the_table(self):
+        status, body = self.gate.get("/channels")
+        self.assertEqual(status, 200)
+        capabilities = sorted(c["capability"] for c in body["channels"])
+        self.assertEqual(capabilities, ["text", "vision", "voice"])
+        self.assertFalse(body["voice_busy"])
+
+    def test_session_grant_lives_renews_and_dies_with_the_plant(self):
+        status, _headers, grant = self.gate.request("/v1/session", {"capability": "voice"})
+        self.assertEqual(status, 200)
+        self.assertTrue(grant["base_url"].startswith(self.voice.url))
+        self.assertGreater(grant["seconds_left"], 0)
+        grant_id = grant["grant_id"]
+
+        status, body = self.gate.get("/v1/session/" + grant_id)
+        self.assertEqual(status, 200)
+        self.assertTrue(body["alive"])
+        self.assertEqual(body["model"], "haru")
+
+        # one voice slot: a second session must not slip in next to the first
+        second, _h, _b = self.gate.request("/v1/session", {"capability": "voice"})
+        self.assertEqual(second, 429)
+
+        status, _headers, renewed = self.gate.request("/v1/session/renew",
+                                                      {"grant_id": grant_id})
+        self.assertEqual(status, 200)
+        self.assertGreater(renewed["seconds_left"], 0)
+
+        # dark plant: the renew is a hard revoke, not a silent grace period
+        STATE["snapshot"] = {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 50.0}
+        time.sleep(0.5)
+        status, _headers, revoked = self.gate.request("/v1/session/renew",
+                                                      {"grant_id": grant_id})
+        self.assertEqual(status, 410)
+        self.assertIn("revoked", revoked["error"]["message"])
+
+        # the slot is free again after the revoke
+        status, _headers, _body = self.gate.request("/v1/session/end",
+                                                    {"grant_id": grant_id})
+        self.assertEqual(status, 200)
+
+    def test_session_start_refuses_without_surplus(self):
+        STATE["snapshot"] = {"pv_w": 100.0, "load_w": 100.0, "battery_soc": 50.0}
+        time.sleep(0.5)
+        status, headers, _body = self.gate.request("/v1/session", {"capability": "voice"})
+        self.assertEqual(status, 503)
+        self.assertIn("Retry-After", headers)

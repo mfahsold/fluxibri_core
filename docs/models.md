@@ -1,15 +1,17 @@
 ---
 title: "Models"
 summary: "What runs where, how it is installed, and how fast it actually goes"
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Models
 
-Two tiers. The gate picks one per request and never loads or swaps a model
-itself. On the Jetson both are served by llama.cpp; on the workstation by
+Two text tiers, plus voice and vision channels the gate routes to. The gate
+picks one per request and never loads or swaps a model itself. On the Jetson
+the text tiers are served by llama.cpp; on the workstation by
 [mlx_server.py](../scripts/local-llm/bonsai/mlx_server.py), which exposes the
-same OpenAI surface on the same port.
+same OpenAI surface on the same port. Voice runs as a session, not a proxied
+request — see [decisions.md](decisions.md) and the voice row below.
 
 ## Catalog
 
@@ -18,6 +20,8 @@ same OpenAI surface on the same port.
 | large | Bonsai 2.5 27B (ternary, PrismML) | ~7.3 GB text pack | Best quality per watt; decoding is bandwidth-bound, which suits a small host |
 | small | Bonsai 2 9B | ~3.4 GB | Cheaper per token for short answers |
 | micro (optional) | Qwen3-0.6B (`llm.asm`, Q8_0) | 0.61 GB `.asmbin` | Very fast short answers on CPU; lives behind a relay, see [Micro tier](#micro-tier-optional) |
+| voice (workstation) | Haru-4B (8-bit MLX) + Parakeet-TDT-0.6B STT | 9.8 GB + 2.5 GB | Full-duplex German conversation on a 133 ms frame loop; gated as a session, see below |
+| vision (planned) | Moondream 2 or Qwen3-VL 4B | — | Not installed and not measured yet; when it ships it gets a row with host and pack, not before |
 
 Both are Apache 2.0. The 27B pack is ternary (`{-1, 0, +1}` with group-128
 FP16 scales, 1.76 bits per weight, Hadamard-rotated basis) on a Qwen3.8-27B
@@ -27,6 +31,18 @@ base, 262 144 token context, text and image input.
 > gibberish instead of failing. Use llama.cpp builds with ternary support
 > (PrismML) or MLX on Apple Silicon. This is a silent-corruption trap, not a
 > performance note.
+
+## Voice on the workstation
+
+Measured 2026-11-30, MacBook Pro M2 Pro (16 GB), MLX 8-bit, repo
+`higurashi-ai/Haru-4B` via the `haru-4b` harness (separate checkout, not this
+repository): model load 2.9–3.2 s; one step 52–57 ms against the 133 ms frame
+budget (the model keeps up with real time with ~60 % headroom); ASR warm
+transcription 0.25 s per 10 s of speech with `mlx-community/parakeet-tdt-0.6b-v3`.
+The gate grants a voice session as minutes of continuous draw (`voice_*`
+policy keys) and never proxies the frame stream. The Jetson does not run this
+tier; 16 GB is the floor, and a balcony surplus rarely covers it while the
+house eats lunch.
 
 ## Names
 

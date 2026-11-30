@@ -1,7 +1,7 @@
 ---
 title: "Vision"
 summary: "What Fluxibri is for, what counts as done, and what it will never be"
-updated: 2026-11-25
+updated: 2026-11-30
 ---
 
 # Vision
@@ -22,12 +22,14 @@ wants the coffee machine to dim because a chat completion started).
 
 The usual answer is a scheduler, a queue, a cluster, or a cloud fallback. All
 three add a component that must itself be powered and understood. Fluxibri's
-answer is smaller: one gate in front of one model, deciding per request, and
-refusing instead of borrowing from the grid.
+answer is smaller: one gate in front of the household's local model
+channels — text requests, vision turns, voice sessions — deciding per request
+or per session, and refusing instead of borrowing from the grid.
 
 ## Who it is for
 
-One owner-operator with one plant, one small host, and one or two models. The
+One owner-operator with one plant, one small host, and a handful of model
+channels. The
 operator is also the developer. There is no tenant model, no sign-up, no
 billing, no support rotation — and therefore no reason to build any of them.
 
@@ -62,7 +64,7 @@ reserve exists: the point is never to import, not to save joules.
 
 ## What it will never be
 
-- **A cluster or a control plane.** One host, one model, one household.
+- **A cluster or a control plane.** One host, a few channels, one household.
 - **A multi-tenant service.** No accounts, no quotas, no isolation.
 - **A web UI.** Any OpenAI client is the UI.
 - **A training or fine-tuning stack.** It serves a model; it does not make one.

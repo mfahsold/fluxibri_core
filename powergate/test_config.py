@@ -127,3 +127,72 @@ class ValidationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChannelTest(unittest.TestCase):
+    def load(self, env):
+        merged = dict(BASE)
+        merged.update(env)
+        return config.load(merged)
+
+    def test_without_channels_json_the_upstream_is_the_whole_table(self):
+        settings = self.load({})
+        self.assertEqual(list(settings.channels), ["text"])
+        self.assertEqual(settings.routes["bonsai-9b"], ("text", "bonsai-9b"))
+
+    def test_aliases_route_by_channel_prefix(self):
+        settings = self.load({
+            "CHANNELS_JSON": '{"text":{"base":"http://a/v1","capability":"text"},'
+                             '"worker":{"base":"http://b/v1","capability":"text"},'
+                             '"vision":{"base":"http://c/v1","capability":"vision"},'
+                             '"voice":{"base":"http://d","capability":"voice"}}',
+            "MODEL_LARGE": "worker:big",
+            "MODEL_VISION": "vision:vl",
+            "MODEL_VOICE": "voice:haru",
+        })
+        self.assertEqual(settings.route_for("big"), ("worker", "big"))
+        self.assertEqual(settings.route_for("vl"), ("vision", "vl"))
+        self.assertEqual(settings.vision_model, "vl")
+        self.assertEqual(settings.voice_model, "haru")
+
+    def test_a_voice_channel_without_an_alias_is_an_error(self):
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({"CHANNELS_JSON":
+                       '{"text":{"base":"http://a/v1","capability":"text"},'
+                       '"voice":{"base":"http://d","capability":"voice"}}'})
+        self.assertTrue(any("MODEL_VOICE" in p for p in caught.exception.problems))
+
+    def test_unknown_capability_and_base_are_rejected(self):
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({"CHANNELS_JSON":
+                       '{"x":{"base":"ftp://a","capability":"cloud"}}'})
+        problems = caught.exception.problems
+        self.assertTrue(any("capability" in p for p in problems))
+
+    def test_an_alias_may_not_point_at_the_wrong_capability(self):
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({
+                "CHANNELS_JSON": '{"text":{"base":"http://a/v1","capability":"text"},'
+                                 '"voice":{"base":"http://d","capability":"voice"}}',
+                "MODEL_SMALL": "voice:haru",
+            })
+        self.assertTrue(any("needs text" in p for p in caught.exception.problems))
+
+    def test_several_text_channels_need_a_default(self):
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({"CHANNELS_JSON":
+                       '{"one":{"base":"http://a/v1","capability":"text"},'
+                       '"two":{"base":"http://b/v1","capability":"text"}}'})
+        self.assertTrue(any("named 'text'" in p for p in caught.exception.problems))
+
+    def test_the_energy_class_follows_the_capability(self):
+        settings = self.load({"CHANNELS_JSON":
+                              '{"text":{"base":"http://a/v1","capability":"text"},'
+                              '"vision":{"base":"http://c/v1","capability":"vision"},'
+                              '"voice":{"base":"http://d","capability":"voice"},'
+                              '"x":{"base":"http://e/v1","capability":"text"}}',
+                              "MODEL_SMALL": "x:m", "MODEL_LARGE": "x:m",
+                              "MODEL_VISION": "vision:vl", "MODEL_VOICE": "voice:haru"})
+        classes = {c.name: c.energy_class for c in settings.channels.values()}
+        self.assertEqual(classes, {"text": "burst", "vision": "forward",
+                                   "voice": "continuous", "x": "burst"})

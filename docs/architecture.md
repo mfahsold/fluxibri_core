@@ -14,13 +14,15 @@ thing allowed to talk to the model.
              ┌────────────────────────────┐
   client ───►│ powergate :8090            │  /v1/chat/completions
              │ decide() → allow or 503    │  /v1/models (pass through)
-             └─────────────┬──────────────┘  /power, /healthz
-                           │ allowed only
-                           ▼
-             ┌────────────────────────────┐
-             │ model server               │  one model, OpenAI API
-             │ llama.cpp :8080 (Jetson)   │
-             └────────────────────────────┘
+             │ route: model → channel     │  /power, /healthz, /channels
+             │ grant: /v1/session (voice) │
+             └──────┬─────────┬───────┬───┘
+                    │ text    │ vision│ grant only,
+                    ▼         ▼       ▼ audio is direct
+             ┌──────────┐ ┌────────┐ ┌──────────────┐
+             │ model    │ │ vision │ │ voice server │  each: OpenAI API
+             │ server(s)│ │ server │ │ (no proxying)│  or a local socket
+             └──────────┘ └────────┘ └──────────────┘
 ```
 
 On the workstation `scripts/local-llm/bonsai/mlx_server.py` replaces
@@ -30,9 +32,10 @@ moves to another port (`POWERGATE_PORT`) with
 
 ## Why this shape
 
-- **One gate, not a scheduler.** There is nothing to schedule: one GPU, one
-  model, one household. The gate answers a single question per request — may
-  this run now, and with how many tokens.
+- **One gate, not a scheduler.** There is nothing to schedule: one host, a
+  few channels, one household. The gate answers a single question per
+  request — may this run now, and with how many tokens — plus one per
+  voice session: may this conversation run, and for how many minutes.
 - **The signal is data, not code.** Anything that can emit the JSON contract
   in [power-signals.md](power-signals.md) works: an inverter app, Home
   Assistant, a Shelly plug, a cron job with a forecast.
@@ -45,9 +48,9 @@ moves to another port (`POWERGATE_PORT`) with
 
 | Component | Responsibility | Code |
 |---|---|---|
-| Power gate | read signal, decide, proxy or refuse | `powergate/server.py` |
+| Power gate | read signal, decide, route, grant sessions, proxy or refuse | `powergate/server.py` |
 | Configuration | validate environment, policy and env file before binding | `powergate/config.py`, `server.py --check` |
-| Policy | thresholds → tier, model, token cap | `powergate/budget.py` |
+| Policy | thresholds → tier, model, token cap; session grants for voice | `powergate/budget.py` |
 | Model server | load and serve one model | llama.cpp on the Jetson (external), `scripts/local-llm/bonsai/mlx_server.py` on the workstation |
 | Exporter | turn the plant into JSON | yours, see the contract |
 | ACP bridge | offer the gate as a model in DeepAI Code | `scripts/local-llm/bonsai/acp_bridge.py`, see [harness-acp-bridge.md](harness-acp-bridge.md) |
@@ -55,7 +58,9 @@ moves to another port (`POWERGATE_PORT`) with
 
 ## Request path
 
-1. Client posts an OpenAI-style body to `/v1/chat/completions`.
+1. Client posts an OpenAI-style body to `/v1/chat/completions`. A body with
+   an image part is metered as a vision forward pass (`MODEL_VISION`); a
+   voice model name here is a 400 — voice starts with `POST /v1/session`.
 2. The gate reads its cached snapshot; if it is older than `ENERGY_TTL`, it
    refetches. If the fetch fails and the snapshot is older than
    `ENERGY_STALE_MAX`, the request is refused as `stale power signal`.

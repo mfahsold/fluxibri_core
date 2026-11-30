@@ -25,13 +25,28 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   POWERGATE_MODE     on (default) or off to bypass gating
   POLICY_JSON        JSON object overriding Policy fields
   BYPASS_TOKEN       when set, X-Power-Bypass must match to skip gating
-  MODEL_SMALL        default bonsai-9b
+  MODEL_SMALL        default bonsai-9b; "channel:name" pins it to a channel
   MODEL_LARGE        default bonsai-27b
+  CHANNELS_JSON      JSON {name: {base, capability, timeout_s?, session_base?}};
+                     capability is text|vision|voice, the energy class follows.
+                     Without it the single UPSTREAM_BASE is the whole table.
+  MODEL_VISION       alias for the vision channel (required when one exists)
+  MODEL_VOICE        alias for the voice channel (required when one exists)
+
+Gate-native endpoints: /healthz, /power, /channels, and voice sessions:
+  POST /v1/session        {"capability":"voice"} -> grant (id, seconds, url)
+  POST /v1/session/renew  {"grant_id":...} -> extension or 410 (revoked)
+  POST /v1/session/end    {"grant_id":...} -> release the slot
+  GET  /v1/session/<id>   grant status while it lives
+A grant is held in memory only: a gate restart drops it, and clients renew.
+Voice audio is never proxied; the granted client talks to the voice server
+directly. One concurrent voice session.
 """
 
 import argparse
 import json
 import os
+import secrets
 import signal
 import sys
 import threading
@@ -43,7 +58,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402 - path set above
-from budget import Decision, Policy, Signals, decide  # noqa: E402 - path set above
+from budget import (  # noqa: E402 - path set above
+    Decision,
+    Policy,
+    Signals,
+    decide,
+    decide_vision,
+    decide_voice,
+)
 
 PV_KEYS = ("pv_w", "solar_generation_w", "generation_w", "pv_power_w")
 LOAD_KEYS = ("load_w", "house_load_w", "consumption_w")
@@ -127,10 +149,77 @@ class Sampler:
             return self.signals, time.time() - self.fetched_at, self.last_error
 
 
+class Grants:
+    """Live voice session grants. The first state the gate has ever kept.
+
+    One voice slot, deadlines on the monotonic clock, expiry on read. A gate
+    restart empties it by design: the client's next renew gets 410 and the
+    teardown is spoken by the voice server, not silence.
+    """
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.by_id = {}
+
+    def start(self, channel, model, seconds):
+        with self.lock:
+            self._prune()
+            if any(g["capability"] == "voice" for g in self.by_id.values()):
+                return None
+            now = time.monotonic()
+            grant_id = secrets.token_urlsafe(16)
+            self.by_id[grant_id] = {
+                "capability": "voice", "channel": channel, "model": model,
+                "deadline": now + seconds, "hard": now + seconds,
+            }
+            return grant_id
+
+    def info(self, grant_id):
+        """(grant, seconds_left) under the lock; expired grants are dropped."""
+        with self.lock:
+            grant = self.by_id.get(grant_id)
+            if grant is None:
+                return None, 0.0
+            left = grant["deadline"] - time.monotonic()
+            if left <= 0:
+                del self.by_id[grant_id]
+                return None, 0.0
+            return grant, left
+
+    def extend(self, grant_id, seconds):
+        """Renew, capped at the grant's hard end. Returns seconds_left."""
+        with self.lock:
+            grant = self.by_id.get(grant_id)
+            if grant is None:
+                return 0.0
+            now = time.monotonic()
+            left = grant["deadline"] - now
+            if left <= 0:
+                del self.by_id[grant_id]
+                return 0.0
+            grant["deadline"] = min(grant["hard"], now + seconds)
+            return grant["deadline"] - now
+
+    def drop(self, grant_id):
+        with self.lock:
+            return self.by_id.pop(grant_id, None) is not None
+
+    def busy(self):
+        with self.lock:
+            self._prune()
+            return any(g["capability"] == "voice" for g in self.by_id.values())
+
+    def _prune(self):
+        now = time.monotonic()
+        for key in [k for k, g in self.by_id.items() if g["deadline"] <= now]:
+            del self.by_id[key]
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     sampler = None
     settings = None
+    grants = Grants()
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
@@ -162,44 +251,177 @@ class Handler(BaseHTTPRequestHandler):
                 "age_s": round(age, 1),
                 "error": error,
             })
+        if self.path == "/channels":
+            return self.send_json(200, {
+                "channels": [{
+                    "name": c.name, "capability": c.capability,
+                    "energy_class": c.energy_class, "base": c.base,
+                    "timeout_s": c.timeout,
+                } for c in self.settings.channels.values()],
+                "voice_busy": self.grants.busy(),
+            })
+        if self.path.startswith("/v1/session/"):
+            grant, left = self.grants.info(self.path.rsplit("/", 1)[1])
+            if grant is None:
+                return self.send_json(410, {"error": {"type": "grant",
+                                                      "message": "no such grant or expired"}})
+            return self.send_json(200, {"alive": True, "capability": grant["capability"],
+                                        "model": grant["model"], "seconds_left": int(left)})
         self.proxy(gated=False)
 
     def do_POST(self):
+        if self.path == "/v1/session":
+            return self.session_start()
+        if self.path == "/v1/session/renew":
+            return self.session_renew()
+        if self.path == "/v1/session/end":
+            return self.session_end()
         self.proxy(gated=True)
 
     def bypassed(self):
         token = self.settings.bypass
         return bool(token) and self.headers.get("X-Power-Bypass", "") == token
 
-    def proxy(self, gated):
+    @staticmethod
+    def body_has_image(payload):
+        """A chat body carrying any image content part asks for the vision class."""
+        if not isinstance(payload, dict):
+            return False
+        for message in payload.get("messages") or []:
+            content = message.get("content") if isinstance(message, dict) else None
+            if isinstance(content, list) and any(
+                    isinstance(part, dict) and "image_url" in part for part in content):
+                return True
+        return False
+
+    def refuse(self, decision, error, stale=False):
+        reason = "stale power signal" if stale else decision.reason
+        return self.send_json(503, {
+            "error": {"type": "power_budget", "message": reason},
+            "power": {**decision.__dict__, "error": error},
+        }, {"Retry-After": str(decision.retry_after_s or 60)})
+
+    def read_body(self):
         length = int(self.headers.get("Content-Length", "0") or 0)
         body = self.rfile.read(length) if length else b""
+        try:
+            payload = json.loads(body.decode("utf-8")) if body else None
+        except ValueError:
+            payload = None
+        return body, payload
+
+    def session_start(self):
+        body, payload = self.read_body()
+        capability = (payload or {}).get("capability", "voice") if isinstance(payload, dict) else "voice"
+        if capability != "voice":
+            return self.send_json(400, {"error": {
+                "type": "session", "message":
+                    "only voice needs a session; %s is gated per request" % capability}})
+        channel = self.settings.channel_for_capability("voice")
+        if channel is None or not self.settings.voice_model:
+            return self.send_json(503, {
+                "error": {"type": "session", "message": "no voice channel configured"},
+            }, {"Retry-After": "3600"})
+        if not self.bypassed():
+            signals, age, error = self.collect_signals()
+            stale = error and age > self.settings.stale_max
+            decision = decide_voice(signals, self.settings.policy, self.settings.voice_model)
+            if stale or not decision.allowed:
+                return self.refuse(decision, error, stale)
+            seconds = decision.seconds
+        else:
+            seconds = int(self.settings.policy.voice_max_minutes * 60)
+        grant_id = self.grants.start(channel.name, self.settings.voice_model, seconds)
+        if grant_id is None:
+            return self.send_json(429, {"error": {
+                "type": "session", "message": "one voice session at a time; end the other first",
+            }}, {"Retry-After": "30"})
+        return self.send_json(200, {
+            "ok": True, "grant_id": grant_id, "capability": "voice",
+            "model": self.settings.voice_model, "base_url": channel.base,
+            "session_base": channel.session_base or channel.base,
+            "seconds_left": int(self.grants.info(grant_id)[1]),
+        })
+
+    def session_renew(self):
+        _body, payload = self.read_body()
+        grant_id = (payload or {}).get("grant_id", "") if isinstance(payload, dict) else ""
+        grant, left = self.grants.info(grant_id)
+        if grant is None:
+            return self.send_json(410, {"error": {
+                "type": "session", "message": "grant expired or unknown; the voice "
+                    "session must end with a spoken goodbye, then ask again"}})
+        if not self.bypassed():
+            signals, age, error = self.collect_signals()
+            stale = error and age > self.settings.stale_max
+            decision = decide_voice(signals, self.settings.policy, self.settings.voice_model)
+            if stale or not decision.allowed:
+                self.grants.drop(grant_id)
+                return self.send_json(410, {
+                    "error": {"type": "session",
+                              "message": "revoked: " + ("stale power signal" if stale
+                                                        else decision.reason)},
+                    "power": {**decision.__dict__, "error": error},
+                })
+            left = self.grants.extend(grant_id, decision.seconds)
+        return self.send_json(200, {"ok": True, "seconds_left": int(left)})
+
+    def session_end(self):
+        _body, payload = self.read_body()
+        grant_id = (payload or {}).get("grant_id", "") if isinstance(payload, dict) else ""
+        return self.send_json(200, {"ok": True, "released": self.grants.drop(grant_id)})
+
+    def proxy(self, gated):
+        body, payload = self.read_body()
         headers = {}
+        channel = None
         if gated and not self.bypassed():
             signals, age, error = self.collect_signals()
             stale = error and age > self.settings.stale_max
-            decision = decide(signals, self.settings.policy, self.settings.models)
-            if stale or not decision.allowed:
-                reason = "stale power signal" if stale else decision.reason
+            wants_vision = self.body_has_image(payload)
+            if wants_vision and not self.settings.vision_model:
+                # Fail closed: an unmetered forward pass is not a silent detour
+                # through the text model.
                 return self.send_json(503, {
-                    "error": {"type": "power_budget", "message": reason},
-                    "power": {**decision.__dict__, "error": error},
-                }, {"Retry-After": str(decision.retry_after_s or 60)})
+                    "error": {"type": "power_budget",
+                              "message": "vision request but no MODEL_VISION channel"},
+                }, {"Retry-After": "3600"})
+            if wants_vision:
+                decision = decide_vision(signals, self.settings.policy,
+                                         self.settings.vision_model)
+            else:
+                model = payload.get("model", "") if isinstance(payload, dict) else ""
+                if self.settings.voice_model and model == self.settings.voice_model:
+                    return self.send_json(400, {"error": {
+                        "type": "session", "message":
+                            "voice is a session, not a request: POST /v1/session first"}})
+                decision = decide(signals, self.settings.policy, self.settings.models)
+            if stale or not decision.allowed:
+                return self.refuse(decision, error, stale)
             headers["X-Power-Tier"] = decision.tier
             headers["X-Power-Surplus-W"] = str(int(decision.surplus_w))
             headers["X-Power-Model"] = decision.model
-            if body and decision.max_tokens:
-                try:
-                    payload = json.loads(body.decode("utf-8"))
-                except ValueError:
-                    payload = None
-                if isinstance(payload, dict):
-                    payload["model"] = decision.model
+            if isinstance(payload, dict):
+                payload["model"] = decision.model
+                if decision.max_tokens:
                     requested = payload.get("max_tokens")
                     if not isinstance(requested, int) or requested > decision.max_tokens:
                         payload["max_tokens"] = decision.max_tokens
-                    body = json.dumps(payload).encode("utf-8")
-        status, resp_headers, data = self.forward(body)
+                body = json.dumps(payload).encode("utf-8")
+            channel, routed = self.route(decision.model)
+            if isinstance(payload, dict):
+                payload["model"] = routed
+                body = json.dumps(payload).encode("utf-8")
+        elif not gated:
+            channel = self.settings.default_channel()
+        else:
+            model = payload.get("model", "") if isinstance(payload, dict) else ""
+            channel, routed = self.route(model) if model \
+                else (self.settings.default_channel(), model)
+            if isinstance(payload, dict) and model:
+                payload["model"] = routed
+                body = json.dumps(payload).encode("utf-8")
+        status, resp_headers, data = self.forward(body, channel)
         self.send_response(status)
         for key, value in resp_headers:
             if key.lower() in ("transfer-encoding", "connection", "content-length"):
@@ -211,21 +433,26 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def forward(self, body):
-        url = upstream_url(self.settings.upstream, self.path)
+    def route(self, model):
+        channel_name, upstream_model = self.settings.route_for(model)
+        return self.settings.channels[channel_name], upstream_model
+
+    def forward(self, body, channel=None):
+        channel = channel or self.settings.default_channel()
+        url = upstream_url(channel.base, self.path)
         request = urllib.request.Request(url, data=body or None, method=self.command)
         for key, value in self.headers.items():
             if key.lower() in ("host", "content-length", "connection"):
                 continue
             request.add_header(key, value)
         try:
-            with urllib.request.urlopen(request, timeout=600) as response:
+            with urllib.request.urlopen(request, timeout=channel.timeout) as response:
                 return response.status, list(response.headers.items()), response.read()
         except urllib.error.HTTPError as exc:
             return exc.code, list(exc.headers.items()), exc.read()
         except (urllib.error.URLError, OSError) as exc:
             return 502, [("Content-Type", "application/json")], json.dumps(
-                {"error": {"type": "upstream", "message": str(exc)}}
+                {"error": {"type": "upstream", "message": "%s: %s" % (channel.name, exc)}}
             ).encode("utf-8")
 
 
@@ -261,6 +488,7 @@ def main(argv=None):
 
     Handler.settings = settings
     Handler.sampler = Sampler(settings.endpoint, settings.timeout, settings.ttl)
+    Handler.grants = Grants()  # a restart starts from no grants, by design
     try:
         server = ThreadingHTTPServer((settings.bind, settings.port), Handler)
     except OSError as exc:
@@ -269,8 +497,10 @@ def main(argv=None):
               "server first.", file=sys.stderr)
         return 1
 
-    print("powergate on %s:%d -> %s (mode=%s)"
-          % (settings.bind, settings.port, settings.upstream, settings.mode), file=sys.stderr)
+    print("powergate on %s:%d -> %s (mode=%s, channels: %s)"
+          % (settings.bind, settings.port, settings.upstream, settings.mode,
+             ", ".join("%s/%s" % (c.name, c.capability)
+                       for c in settings.channels.values())), file=sys.stderr)
 
     def stop(signum, _frame):
         print("powergate stopping (signal %d)" % signum, file=sys.stderr)

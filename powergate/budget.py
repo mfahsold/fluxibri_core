@@ -40,6 +40,12 @@ class Policy:
     battery_buffer: float = 70.0
     cheap_price_eur_kwh: float = 0.15
     allow_cheap_grid: bool = False
+    # A voice session is a continuous draw for minutes, not a completion.
+    # Battery and cheap-grid allowances deliberately do not apply there.
+    voice_min_surplus_w: float = 300.0
+    voice_draw_w: float = 20.0
+    voice_max_minutes: int = 10
+    vision_min_surplus_w: float = 150.0
 
     def validate(self) -> List[str]:
         """Every reason this policy would misbehave, in operator terms."""
@@ -73,6 +79,12 @@ class Policy:
                 problems.append("%s must be between 1 and 4096, got %d" % (name, value))
         if self.cheap_price_eur_kwh < 0:
             problems.append("cheap_price_eur_kwh must be >= 0")
+        for name in ("voice_min_surplus_w", "voice_draw_w", "vision_min_surplus_w"):
+            if getattr(self, name) < 0:
+                problems.append("%s must be >= 0, got %g" % (name, getattr(self, name)))
+        if not 1 <= self.voice_max_minutes <= 120:
+            problems.append(
+                "voice_max_minutes must be between 1 and 120, got %d" % self.voice_max_minutes)
         return problems
 
 
@@ -96,9 +108,15 @@ class Decision:
     reason: str
     retry_after_s: int
     surplus_w: float
+    seconds: int = 0  # voice grants only: how long the session may run
 
 
 DEFAULT_MODELS = {"small": "bonsai-9b", "large": "bonsai-27b"}
+
+# Energy classes are derived from a channel's capability, never configured:
+# a text request is a burst, a vision request a forward pass, voice is watts
+# held for minutes.
+ENERGY_CLASSES = {"text": "burst", "vision": "forward", "voice": "continuous"}
 
 
 def surplus_w(signals: Signals, policy: Policy) -> float:
@@ -138,3 +156,42 @@ def decide(
     if signals.battery_soc < policy.battery_floor and signals.pv_w < 50:
         return deny("no production, battery below floor", 300)
     return deny("not enough surplus", 120)
+
+
+def decide_vision(
+    signals: Signals,
+    policy: Optional[Policy] = None,
+    model: str = "vision",
+) -> Decision:
+    """A vision turn is one expensive forward pass: its own threshold, no tiers."""
+    policy = policy or Policy()
+    surplus = surplus_w(signals, policy)
+    if surplus >= policy.vision_min_surplus_w:
+        return Decision(True, "vision", model, 0, "surplus covers a vision turn",
+                        0, round(surplus, 1))
+    return Decision(False, "idle", model, 0, "not enough surplus for vision",
+                    120, round(surplus, 1))
+
+
+def decide_voice(
+    signals: Signals,
+    policy: Optional[Policy] = None,
+    model: str = "voice",
+) -> Decision:
+    """Whether a voice session may start, and for how long.
+
+    The grant is sized to cover the session's own draw: surplus must pay
+    voice_draw_w with voice_min_surplus_w as a floor. Battery buffer and
+    cheap grid deliberately cannot fund minutes of continuous watts; when
+    the sun dips, the session is refused, not borrowed against.
+    """
+    policy = policy or Policy()
+    surplus = surplus_w(signals, policy)
+    need = max(policy.voice_min_surplus_w, policy.voice_draw_w)
+    if surplus >= need:
+        return Decision(True, "voice", model, 0, "surplus covers a voice session",
+                        0, round(surplus, 1), int(policy.voice_max_minutes * 60))
+    retry = 120 if surplus > 0 else 300
+    return Decision(False, "idle", model, 0,
+                    "surplus %.0f W does not cover a %.0f W voice session" % (surplus, need),
+                    retry, round(surplus, 1), 0)

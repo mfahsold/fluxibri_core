@@ -2,7 +2,7 @@
 
 import unittest
 
-from budget import Signals, Policy, decide, surplus_w
+from budget import Signals, Policy, decide, decide_vision, decide_voice, surplus_w
 
 
 class SurplusTest(unittest.TestCase):
@@ -47,3 +47,44 @@ class DecideTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VisionTest(unittest.TestCase):
+    def test_a_forward_pass_needs_only_the_vision_threshold(self):
+        s = Signals(pv_w=400, load_w=100)  # surplus 300 with reserve 100 default
+        d = decide_vision(s, Policy(reserve_w=100, vision_min_surplus_w=150), "qwen-vl")
+        self.assertTrue(d.allowed)
+        self.assertEqual(d.tier, "vision")
+        self.assertEqual(d.model, "qwen-vl")
+
+    def test_thin_surplus_refuses_vision_but_not_text(self):
+        s = Signals(pv_w=360, load_w=100)  # surplus 160
+        policy = Policy(reserve_w=100, small_threshold_w=200, vision_min_surplus_w=150)
+        v = decide_vision(s, policy, "qwen-vl")
+        t = decide(s, policy, {"small": "a", "large": "b"})
+        self.assertTrue(v.allowed)   # 160 W covers one forward pass
+        self.assertFalse(t.allowed)   # but not a decode burst at this floor
+
+
+class VoiceSessionTest(unittest.TestCase):
+    def test_grant_is_sized_to_the_policy_minutes(self):
+        s = Signals(pv_w=600, load_w=100)
+        d = decide_voice(s, Policy(reserve_w=100, voice_min_surplus_w=300,
+                                   voice_draw_w=20, voice_max_minutes=5))
+        self.assertTrue(d.allowed)
+        self.assertEqual(d.seconds, 300)
+        self.assertEqual(d.tier, "voice")
+
+    def test_surplus_must_cover_the_sessions_own_draw(self):
+        s = Signals(pv_w=350, load_w=100)  # surplus 250 > 20 W draw floor
+        d = decide_voice(s, Policy(reserve_w=0, voice_min_surplus_w=300, voice_draw_w=400))
+        self.assertFalse(d.allowed)
+        self.assertIn("voice", d.reason)
+
+    def test_battery_and_cheap_grid_never_fund_minutes_of_voice(self):
+        dark = Signals(pv_w=0, load_w=100, battery_soc=95, price_eur_kwh=0.01)
+        policy = Policy(reserve_w=0, battery_buffer=70, allow_cheap_grid=True)
+        t = decide(dark, policy, {"small": "a", "large": "b"})
+        v = decide_voice(dark, policy, "haru")
+        self.assertTrue(t.allowed)   # text may ride the battery buffer
+        self.assertFalse(v.allowed)  # a session may not
