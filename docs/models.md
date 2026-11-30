@@ -20,8 +20,8 @@ request — see [decisions.md](decisions.md) and the voice row below.
 | large | Bonsai 2.5 27B (ternary, PrismML) | ~7.3 GB text pack | Best quality per watt; decoding is bandwidth-bound, which suits a small host |
 | small | Bonsai 2 9B | ~3.4 GB | Cheaper per token for short answers |
 | micro (optional) | Qwen3-0.6B (`llm.asm`, Q8_0) | 0.61 GB `.asmbin` | Very fast short answers on CPU; lives behind a relay, see [Micro tier](#micro-tier-optional) |
-| voice (workstation) | Haru-4B (8-bit MLX) + Parakeet-TDT-0.6B STT | 9.8 GB + 2.5 GB | Full-duplex German conversation on a 133 ms frame loop; gated as a session, see below |
-| vision (planned) | Moondream 2 or Qwen3-VL 4B | — | Not installed and not measured yet; when it ships it gets a row with host and pack, not before |
+| voice (workstation) | Haru-4B (8-bit MLX) + Parakeet-TDT-0.6B STT (or Qwen3-ASR-1.7B for German) | 9.8 GB + 2.5 GB (+2.1 GB) | Full-duplex German conversation on a 133 ms frame loop; gated as a session, see below |
+| vision | Qwen2.5-VL 3B Instruct (4-bit MLX) | 3.1 GB | The forward-pass channel: one image in, one answer out; gated by `decide_vision`, served by mlx-vlm on `:8081` |
 
 Both are Apache 2.0. The 27B pack is ternary (`{-1, 0, +1}` with group-128
 FP16 scales, 1.76 bits per weight, Hadamard-rotated basis) on a Qwen3.8-27B
@@ -43,6 +43,27 @@ The gate grants a voice session as minutes of continuous draw (`voice_*`
 policy keys) and never proxies the frame stream. The Jetson does not run this
 tier; 16 GB is the floor, and a balcony surplus rarely covers it while the
 house eats lunch.
+
+Parakeet-v3 is English-only, which is a wrong mouthpiece for a German
+persona: `HARU_ASR_BACKEND=qwen3` swaps in `mlx-community/Qwen3-ASR-1.7B-8bit`
+(30+ languages) through mlx-audio in whichever interpreter has it
+(`HARU_ASR_PYTHON`). Measured on the same host: 3 s of German speech in
+0.58 s warm, 0.95 s cold; the worker stays at utility QoS. A
+German-competent parakeet (`parakeet-tdt-m-0.6b-v3`) is not on
+mlx-community yet; that swap-back is the day job, not a TODO comment.
+
+## Vision on the workstation
+
+Measured 2026-11-30, MacBook Pro M2 Pro (16 GB),
+`mlx-community/Qwen2.5-VL-3B-Instruct-4bit` (3.1 GB) served by mlx-vlm on
+`:8081`, routed by the gate (`MODEL_VISION`), a 320×200 test image with a
+short German answer: the first vision turn after server start takes
+**15.3 s** (image prefill into the vision tower plus cold kernels); warm
+turns run **0.64–0.69 s** end to end through the gate. The model loads
+per-request memory, so unlike the 27B vision-tower row below this one does
+not live next to the 27B resident — bring it up, use the window, put it
+away. That is what the forward energy class is for: one image in, one
+answer out, watts accounted once.
 
 ## Names
 
