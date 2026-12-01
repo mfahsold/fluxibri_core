@@ -91,3 +91,30 @@ Part of the split voice chain (2026-12-01): Haru-4B end-to-end speech is
 retired from the path — **ASR worker → brain over the gate → TTS worker**,
 placed per machine the way omarchy places recipes (see
 docs/decisions.md, "the voice chain splits").
+
+## The house's German ear: `pi-asr` on :8086 (Vosk big model)
+
+`pi-asr.service` (installed, **enabled**) serves
+[vosk-model-de-0.21](https://alphacephei.com/vosk/models) — Kaldi, Apache-2.0,
+3.2 GB on disk, ~500 MB RSS warm. Chosen by the same round-trip bench as the
+voice (five household sentences synthesized on :8085, then heard back):
+
+| candidate (Pi CPU) | median for ~3–6 s speech | word diff |
+|---|---|---|
+| vosk **de-0.21** (big) | **1.4 s** | **0 %** |
+| vosk small-de-0.15 | 0.61 s | 4 % (closed vocab: cuts "Ohr", "Pi") |
+| whisper base int8 | 4.5 s | ~10 % (norm. artifacts aside) |
+| whisper small int8 | 10.8 s | 7 % |
+
+The small model stays as a documented fallback for slow boots; the big one
+takes ~90 s to load from SD before the port binds (RSS climbs, then drops) —
+a resident service, so nobody waits for it after boot.
+
+```bash
+curl -s localhost:8086/asr -H 'Content-Type: audio/wav' --data-binary @sprache.wav
+# -> {"text": "welcher planet ist der rote"}
+```
+
+Full chain proof from the workstation (2026-12-01): spoken question ->
+`:8086` (0.78 s) -> gate -> `jetson:bonsai-9b` (1.60 s) -> `:8085` (0.11 s) ->
+speaker. **2.5 s total, end to end, all local, all metered.**

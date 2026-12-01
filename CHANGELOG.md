@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The chain got its ear.** `pi-asr.service` on the Pi 5 (:8086,
+  vosk-model-de-0.21, Kaldi/Apache-2.0): round-trip bench chose it over
+  whisper int8 on this board — **1.4 s & 0% word diff** where whisper-base
+  needs 4.5 s (~10%) and whisper-small 10.8 s. Full spoken round trip now:
+  ear 0.78 s -> gate -> jetson brain 1.60 s -> mouth 0.11 s -> **2.5 s
+  end to end**, played from the workstation. ASR worker: stdlib http.server,
+  mono-16 WAV in, text out.
+
 - **The voice chain splits; the Pi becomes the house's mouth.** Haru-4B
   (end-to-end speech) leaves the path: ASR worker → brain over the gate →
   TTS worker, placed per machine. `pi-tts.service` on the Pi 5 (:8085,

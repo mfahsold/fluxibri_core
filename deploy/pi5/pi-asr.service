@@ -1,0 +1,19 @@
+[Unit]
+Description=Fluxibri Pi 5 — Vosk German ASR worker (:8086)
+Documentation=https://alphacephei.com/vosk/models
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/voice/asr/.venv/bin/python /opt/voice/pi-asr.py
+Restart=on-failure
+RestartSec=10
+User=codeai
+Group=codeai
+# the big vosk graph is ~2 GB resident during load; measured 500 MB after
+MemoryMax=3G
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
