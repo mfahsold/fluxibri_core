@@ -253,8 +253,9 @@ def main(argv=None):
 
     threading.Thread(target=ticker, daemon=True).start()
     server = ThreadingHTTPServer((args.bind, args.port), Handler)
-    print("[plant-sim] %s:%d speed %gx seed %d (a day in %.0f s)"
-          % (args.bind, args.port, args.speed, args.seed, 86400 / args.speed),
+    banner = "frozen" if args.speed == 0 else "a day in %.0f s" % (86400 / args.speed)
+    print("[plant-sim] %s:%d speed %gx seed %d (%s)"
+          % (args.bind, args.port, args.speed, args.seed, banner),
           flush=True)
     try:
         server.serve_forever()

@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help demo-window ask test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
+.PHONY: help demo-window demo-hold ask test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
         setup status start stop uninstall config check-exporter up down \
         install-jetson install-pi memory
 
@@ -12,7 +12,14 @@ help: ## Show this list
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-demo-window: ## Frisches Testfenster: Anlage 11 Uhr, volle Batterie, Tag in 30 min (schiesst jede Anlage auf :9123 ab)
+demo-hold: ## Stabile Testsonne: PV 1430 W, eingefroren (lange Voice-Sessions, schiesst jede Anlage auf :9123 ab)
+	@mkdir -p $(RUN)
+	@pkill -f "plant_sim.py --port 9123" 2>/dev/null || true; sleep 1
+	@$(PY) scripts/plant_sim.py --port 9123 --speed 0 --seed 7 --start-hour 12 --start-soc 92 --peak-pv 1500 > $(RUN)/plant.log 2>&1 & echo $$! > $(RUN)/plant.pid
+	@sleep 2; curl -s http://127.0.0.1:9123/energy | $(PY) -c "import json,sys; d=json.load(sys.stdin); print('Anlage: PV %.0f W, Last %.0f W, Batterie %.0f %%' % (d['pv_w'], d['load_w'], d['battery_soc']))"
+	@curl -s -m 2 http://127.0.0.1:8091/power | $(PY) -c "import json,sys; d=json.load(sys.stdin); v=d.get('voice') or {}; print('Tor: voice', 'FREI' if v.get('allowed') else 'zu (' + str(v.get('reason')) + ')')"
+
+demo-window: ## Wandernder Testtag: 11 Uhr, volle Batterie, Tag in 30 min (zeigt auch die Verweigerung am Abend)
 	@mkdir -p $(RUN)
 	@pkill -f "plant_sim.py --port 9123" 2>/dev/null || true; sleep 1
 	@$(PY) scripts/plant_sim.py --port 9123 --speed 48 --seed 7 --start-hour 11 --start-soc 92 --peak-pv 1500 > $(RUN)/plant.log 2>&1 & echo $$! > $(RUN)/plant.pid
