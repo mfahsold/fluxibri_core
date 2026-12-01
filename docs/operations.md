@@ -1,9 +1,12 @@
 # Operations
 
 One Jetson, two systemd units, no UI. The workstation uses the same layout
-minus systemd: the model server is a LaunchAgent, the gate runs in a terminal
-or as a second agent. Installation is in [install.md](install.md); this page is
-the day-to-day runbook.
+without systemd: five LaunchAgents — `com.fluxibri.bonsai-serve` (model
+server), `com.fluxibri.powergate` (the gate), `com.fluxibri.plant-sim`
+(the demo plant), `com.fluxibri.vision`, and optionally
+`com.fluxibri.omarchy-lease` — all rendered by `scripts/setup.py` into
+`~/Library/LaunchAgents/`. Installation is in [install.md](install.md);
+this page is the day-to-day runbook.
 
 ## Daily commands
 
@@ -12,7 +15,7 @@ the day-to-day runbook.
 | Status | `make status` | `systemctl status llama powergate` |
 | Start | `make start` | `sudo systemctl start llama powergate` |
 | Stop | `make stop` | `sudo systemctl stop powergate llama` |
-| Logs | `tail -f ~/Library/Logs/bonsai-serve.log` | `journalctl -u powergate -f` |
+| Logs | `tail -f ~/Library/Logs/<name>.log` — `bonsai-serve`, `powergate`, `plant-sim`, `vision`, `omarchy-lease` | `journalctl -u powergate -f` |
 | Gate config | `make config` | `make config ENV_FILE=/opt/fluxibri/powergate.env` |
 | Whole chain | `make doctor` | `python3 scripts/doctor.py --url http://127.0.0.1:8090` |
 
@@ -116,6 +119,22 @@ ENERGY_ENDPOINT=http://127.0.0.1:9123/energy python3 powergate/server.py
 watch -n1 curl -s localhost:8090/power
 ```
 
+## Optional: the Omarchy lease
+
+`make omarchy-lease` installs `com.fluxibri.omarchy-lease` (a poll of the
+gate's `class=background` answer every 30 s); `make omarchy-lease-off`
+removes it. It is deliberately outside the default install and holds no
+configuration: the gate is its whole input, `powergate.env` is never
+touched. Commands and semantics are in
+[deploy/omarchy/README.md](../deploy/omarchy/README.md); the log is
+`~/Library/Logs/omarchy-lease.log`. Useful rows:
+
+```bash
+python3 scripts/omarchy_lease.py --once              # one poll, printed state
+python3 scripts/omarchy_lease.py --force-close --once  # release now
+python3 scripts/omarchy_lease.py --dry-run           # print what it would do
+```
+
 ## Failure modes
 
 | Symptom | Likely cause | Check |
@@ -129,6 +148,8 @@ watch -n1 curl -s localhost:8090/power
 | launchd: `Could not find service` | plist not bootstrapped, or removed after a move | `make status`, then `make setup` |
 | coherent request, garbage answer | the 27B was loaded by a build without ternary support | restart with the PrismML build |
 | `503` although the sun shines | `battery_charge_w` eats the surplus | `/power` shows the subtraction |
+| lease log: `only N MiB reclaimable — not booting the guest` | the host (coding/editor sessions) is the memory consumer | expected behaviour: the session keeps the RAM; close something or wait |
+| lease log: `use failed … needs 8 GiB for the desktop` | the engine's RAM floor: a 13 GiB guest is the minimum (`OMARCHY_VM_MEM`) | `OMARCHY_VM_MEM=13G deploy/omarchy/omarchy-vm.sh`, or read the engine PR question |
 
 ## Logs
 

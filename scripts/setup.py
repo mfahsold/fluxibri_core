@@ -158,8 +158,7 @@ def check(port):
             report.add("ok", "pack " + pack, str(path))
         else:
             report.add("warn", "pack " + pack, "missing",
-                       "%s -m huggingface_hub.commands.huggingface_cli download %s"
-                       % (VENV_PYTHON, repo_id))
+                       "%s download %s" % (str(VENV / "bin/hf"), repo_id))
 
     if PLIST.exists():
         state = "loaded" if loaded() else "installed, not loaded"
@@ -311,11 +310,11 @@ def install(args):
     for pack, repo_id in PACKS.items():
         path = REPO / "models" / pack
         if not (path.is_dir() and any(path.iterdir())):
-            command = [str(VENV_PYTHON), "-m",
-                       "huggingface_hub.commands.huggingface_cli",
-                       "download", repo_id]
+            # huggingface-hub 1.x: the runner is `hf` in the venv; the old
+            # `-m huggingface_hub.commands.huggingface_cli` was removed upstream.
+            command = [str(VENV / "bin/hf"), "download", repo_id]
             print("missing pack %s; fetch it with:" % pack)
-            print("  %s %s" % (command[0], " ".join(command[3:])))
+            print("  %s" % " ".join(command))
             print("  (the 27B pack becomes models/bonsai-25-text via docs/models.md)")
             # An interactive install does not hand a command to somebody who
             # never asked for one — it asks (in plain language) whether to
@@ -333,10 +332,10 @@ def install(args):
                     else:
                         print("Download abgebrochen/fehlgeschlagen (rc=%d); "
                               "spaeter von Hand:" % fetched.returncode)
-                        print("  %s %s" % (command[0], " ".join(command[3:])))
+                        print("  %s" % " ".join(command))
                 else:
-                    print("uebersprungen — spaeter noch einmal: %s %s"
-                          % (command[0], " ".join(command[3:])))
+                    print("uebersprungen — spaeter noch einmal: %s"
+                          % " ".join(command))
     if args.no_start:
         print("installed; start it with: python3 scripts/setup.py --start")
         return 0
@@ -392,13 +391,15 @@ def gate_env_ready():
     return True
 
 
-def render_plist_generic(template, path, replacements, log_path):
+def render_plist_generic(template, path, replacements, log_path, dry=False):
     if not template.exists():
         raise SystemExit("template missing: %s" % template)
     text = template.read_text(encoding="utf-8")
     for token, value in replacements.items():
         text = text.replace(token, value)
     print("$ write %s" % path)
+    if dry:  # a dry run changes nothing — not even a plist
+        return
     PLIST_DIR.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     path.chmod(0o644)
@@ -441,7 +442,7 @@ def install_vision(args):
         "@PORT@": "8081",
         "@WORKDIR@": str(VISION_ROOT),
         "@LOG@": str(VISION_LOG),
-    }, VISION_LOG)
+    }, VISION_LOG, dry=args.dry_run)
     if args.dry_run:
         return 0
     return bootstrap_label(VISION_LABEL, 8081, probe="/v1/models")
@@ -467,7 +468,7 @@ def install_gate(args):
         "@ENV@": str(GATE_ENV),
         "@WORKDIR@": str(REPO),
         "@LOG@": str(GATE_LOG),
-    }, GATE_LOG)
+    }, GATE_LOG, dry=args.dry_run)
     render_plist_generic(PLANT_TEMPLATE, PLANT_PLIST, {
         "@LABEL@": PLANT_LABEL,
         "@PYTHON@": sys.executable,
@@ -475,14 +476,20 @@ def install_gate(args):
         "@PORT@": str(PLANT_PORT_DEFAULT),
         "@WORKDIR@": str(REPO),
         "@LOG@": str(PLANT_LOG),
-    }, PLANT_LOG)
+    }, PLANT_LOG, dry=args.dry_run)
     if args.dry_run:
         print("(dry-run: nichts gestartet)")
         return 0
     status = 0
     status += bootstrap_label(PLANT_LABEL, PLANT_PORT_DEFAULT, probe="/energy")
     status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
-    status += install_vision(args)
+    # Vision is an optional channel, not part of asking questions: its
+    # absence must not fail a gate install that already succeeded (its venv
+    # is created once by scripts/local-llm/vision/start.sh). The gate's own
+    # exit status stays honest — only vision can downgrade to a hint.
+    if install_vision(args):
+        print("Hinweis: Seh-Kanal (Vision, :8081) nicht eingerichtet — "
+              "optional. Einmal anlegen: scripts/local-llm/vision/start.sh", )
     return 1 if status else 0
 
 
@@ -513,7 +520,7 @@ def install_omarchy_lease(args):
         "@SCRIPT@": str(REPO / "scripts/omarchy_lease.py"),
         "@WORKDIR@": str(REPO),
         "@LOG@": str(LEASE_LOG),
-    }, LEASE_LOG)
+    }, LEASE_LOG, dry=args.dry_run)
     if args.dry_run:
         print("(dry-run: Lease nicht gestartet)")
         return 0

@@ -33,6 +33,7 @@ bash install.sh
 | Modellserver | die Sprachmodelle des Hauses (lädt **nichts** herunter, ohne es zu sagen) |
 | Probelauf-Anlage | eine simulierte Sonne, solange dein Wechselrichter nicht angebunden ist |
 | Strom-Tor | der Wächter zwischen deinen Fragen und den Modellen |
+| Seh-Kanal (Vision) | erkennt Bilder — nur angelegt, wenn das Seh-Modell schon eingerichtet ist, sonst ist dieser Dienst einfach nicht da |
 
 Beim ersten Start fehlen die Modellpakete (einmalig ca. 4–11 GB). Das
 Script fragt dich dann in normaler Sprache, ob es sie jetzt laden soll

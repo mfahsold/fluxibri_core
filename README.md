@@ -3,8 +3,9 @@
 Inference on the power a balcony solar plant actually produces. One gate in
 front of the household's local model servers — text requests, vision turns,
 voice sessions, across a workstation (MLX), a Jetson Orin (llama.cpp CUDA)
-and a Pi 5 (CPU + NPU), plus an Omarchy guest through Ollama — and a budget
-that says *not now* when the sun is down and the battery is empty.
+and a Pi 5 (CPU + NPU), plus the Omarchy machine (Ollama as the standing
+channel, its model engine occupied only on demand) — and a budget that says
+*not now* when the sun is down and the battery is empty.
 
 ```text
 PV + house + battery ──► /energy JSON ──► powergate ──► model server ──► client
@@ -95,36 +96,52 @@ boundaries and dies with a spoken goodbye when the plant withdraws; there is
 exactly one voice slot in the house, and a dead microphone reports itself as
 an error, not as silence. The haru-4b reference client lives in
 `~/Projects/haru-4b` (`./talk.sh`), outside this repository on purpose: the
-gate meters watts, the voice stack stays swappable.
+gate meters watts, the voice stack stays swappable. Server-side debugging of
+the same socket — no microphone involved, saves the spoken reply as a wav —
+is `scripts/voice_probe.py`.
 
 ## Repository map
 
 | Path | Purpose |
 |---|---|
 | `powergate/` | The gate and its policy: read the plant, decide, proxy or refuse |
-| `scripts/local-llm/` | MLX model server, the ACP bridge, and a CLI for the workstation |
-| `scripts/setup.py` | `make status` / `make setup`: check and install the workstation path |
-| `scripts/ask.py` | the friendly front door: `make ask Q="..."` or `python3 scripts/ask.py "..."` — one honest sentence per refusal |
-| `install.sh` | the non-technical installer (macOS): model server, demo plant, gate — all as LaunchAgents, German output |
-| `scripts/doctor.py` | `make doctor`: check the whole chain and say what is broken |
-| `scripts/exporter_check.py` | `make check-exporter`: apply the signal contract to a real endpoint |
-| `scripts/plant_sim.py` | One simulated household-day (PV curve, clouds, kettle, battery target) on the exporter contract |
+| `install.sh` | The non-technical installer (macOS): model server, demo plant, gate as LaunchAgents, German output, ends with the doctor's verdict |
+| `tasks/` | Queue for the agent loop; `tasks/examples/` shows the shape |
+| `deploy/workstation/` | LaunchAgent templates + `powergate.env.example` (the seven-channel household table) |
+| `deploy/jetson/` | systemd units and an env template for the Jetson |
+| `deploy/pi5/` | systemd units for the Pi 5 (CPU llama.cpp, Axera NPU vision) |
+| `deploy/pi/` | Pi provider template: the gate as a model in Pi, the reference harness |
+| `deploy/omarchy/` | The Omarchy host: VM recipe, bar widget, upstream PR stack, and the on-demand lease service |
+| `scripts/local-llm/` | MLX model server, vision server, the ACP bridge, and a micro tier for the workstation |
+| `scripts/setup.py` | `make status` / `make setup`: check and install the workstation path; `make omarchy-lease` adds the optional lease service |
+| `scripts/ask.py` | The friendly front door: `make ask Q="..."` or `python3 scripts/ask.py "..."` — one honest sentence per refusal |
+| `scripts/doctor.py` | `make doctor`: check the whole chain, end with a plain-language verdict |
+| `scripts/omarchy_lease.py` | The on-demand lease: occupy the Omarchy engine only while the gate allows a background run |
 | `scripts/agent_loop.py` | The ambient scheduler: runs queued tasks as one-shot Pi sessions (or single calls) when `/power` allows, sleeps the `Retry-After` when not |
 | `scripts/memory.py` | The harness memory: episodic journal, bi-temporal facts, TF-IDF recall — what survives a context window |
+| `scripts/exporter_check.py` | `make check-exporter`: apply the signal contract to a real endpoint |
+| `scripts/plant_sim.py` | One simulated household-day (PV curve, clouds, kettle, battery target) on the exporter contract |
+| `scripts/fake_plant.py` | The simpler `make plant` snapshot curve for the two-terminal gate demo (`:9100`) |
+| `scripts/voice_probe.py` | Drive the voice socket directly (probe + `afplay`), isolating client bugs from server bugs |
 | `scripts/install_remote.sh` | `make install-jetson` / `make install-pi`: bundle, unpack, units, probe — the remote path in one command |
-| `tasks/` | Queue for the agent loop; `tasks/examples/` shows the shape |
-| `deploy/pi/` | Pi provider template: the gate as a model in Pi, the reference harness |
-| `deploy/pi5/` | systemd units for the Pi 5 (CPU llama.cpp, Axera NPU vision) |
-| `deploy/jetson/` | systemd units and an env template for the Jetson |
-| `deploy/omarchy/` | The Omarchy host path: VM recipe, bar widget, and the upstream PR stack |
 | `models/` | Pack layout; weights are gitignored |
-| `docs/` | [Vision](docs/vision.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [harness contract](docs/harness-contract.md), [ACP bridge](docs/harness-acp-bridge.md), [licenses](docs/licenses.md) |
+| `docs/` | [Vision](docs/vision.md), [Anleitung (Deutsch)](docs/anleitung.md), [install](docs/install.md), [operations](docs/operations.md), [decisions](docs/decisions.md), [architecture](docs/architecture.md), [signals](docs/power-signals.md), [models](docs/models.md), [harness contract](docs/harness-contract.md), [ACP bridge](docs/harness-acp-bridge.md), [licenses](docs/licenses.md) |
 
 ## The Omarchy host
 
-[Omarchy](https://omarchy.org) is a supported host shape for this house, entered
-through its own Ollama endpoint, not through its engine: the gate talks to
-`http://127.0.0.1:11435/v1` as one more channel (`omarchy`, draw_w estimated).
+[Omarchy](https://omarchy.org) is a supported host shape for this house, with
+two entries, both behind the same ledger:
+
+- **standing:** the gate talks to Ollama's loopback endpoint published at
+  `http://127.0.0.1:11435/v1` as one more channel (`omarchy`, `qwen3:4b`,
+  draw_w estimated) — measured the fastest text channel in the house;
+- **on demand:** `scripts/omarchy_lease.py` (service: `make omarchy-lease`)
+  occupies the machine's own model engine only while `/power` allows a
+  background run — boot, `use`/`start` their standard verbs, and on refusal,
+  stale energy or an unreachable gate: `stop` + `poweroff`. It holds no
+  config of its own and never touches `powergate.env`, and it will not boot
+  the guest while the host itself is short on RAM.
+
 Everything learned while building it lives in
 [deploy/omarchy/README.md](deploy/omarchy/README.md):
 
@@ -163,7 +180,10 @@ seed) with the gate pointed at `:9123/energy`.
 Running as a house installation: the gate fronts seven channels across a
 workstation (MLX text and vision), a Jetson Orin Nano (llama.cpp CUDA, rail
 metered) and a Pi 5 (CPU llama.cpp, Axera NPU vision, and the reference
-harness Pi); voice sessions run through the same gate. A real exporter for
+harness Pi); voice sessions run through the same gate as a grant, and the
+Omarchy machine is occupiable on demand behind the budget. `make doctor`
+ends every pass with a plain-language verdict — the German anleitung's
+promise: the doctor says what to do. A real exporter for
 the plant is not part of this repository — that is one JSON endpoint per
 household, see [power-signals.md](docs/power-signals.md); until then
 `make plant` / `make up` feed the gate a synthetic day.

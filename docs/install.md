@@ -7,9 +7,9 @@ NPU vision server) in systemd. No path downloads weights behind your back.
 | | Workstation | Jetson | Pi 5 |
 |---|---|---|---|
 | Model server | MLX (`mlx_lm`), `:8090` | llama.cpp CUDA, `:8080` | llama.cpp CPU `:8083`, NPU vision `:8082` |
-| Supervision | launchd (`com.fluxibri.bonsai-serve`) | systemd (`llama`, `powergate`) | systemd (`pi-llama`, `npu-vision`) |
-| Gate | `:8091` (`make up` or terminal) | systemd, `:8090` | none — it is a channel |
-| Installed by | `make setup` | `make install-jetson` | `make install-pi` |
+| Supervision | launchd: `bonsai-serve`, `powergate`, `plant-sim`, `vision` (+ optional `omarchy-lease`) | systemd (`llama`, `powergate`) | systemd (`pi-llama`, `npu-vision`) |
+| Gate | `com.fluxibri.powergate` on `:8091` (installed by `install.sh` or `--install-gate`; `make up` is the without-installation test variant) | systemd, `:8090` | none — it is a channel |
+| Installed by | `make setup` (server) / `bash install.sh` (everything, German) | `make install-jetson` | `make install-pi` |
 
 ## Workstation (macOS, Apple Silicon)
 
@@ -73,6 +73,21 @@ make install-jetson            # jetson: /opt/fluxibri/src, llama + powergate
 make install-pi                # pi: ~/fluxibri_core, pi-llama + npu-vision
 make install-jetson restart=1  # also restart the units after the update
 ```
+
+## Optional: the Omarchy machine, occupied on demand
+
+Not part of any default install — it only makes sense where an Omarchy host
+exists, and it holds no configuration of its own:
+
+```bash
+make omarchy-lease      # launchd: polls the gate, occupies CPU/GPU only
+                        # while /power allows a background run
+make omarchy-lease-off  # remove it again (models and VM stay as they are)
+```
+
+Semantics, proofs and the engine's 4.6 standard verbs are in
+[deploy/omarchy/README.md](../deploy/omarchy/README.md); the day-to-day rows
+are in [operations.md](operations.md).
 
 ## Jetson (Linux)
 

@@ -12,6 +12,22 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Repo & Anleitungen aufgeräumt, Komponenten aktualisiert.** Root README
+  aktualisiert (Repository map complete incl. `deploy/workstation`, lease,
+  voice probe, fake plant; Omarchy section now standing channel + on-demand
+  lease, deduplicated; status truthful). operations.md: five LaunchAgents,
+  per-service log paths, lease runbook rows incl. the two failure modes;
+  install.md: supervision table matches reality + optional lease section;
+  anleitung: vision row, install.sh intro no longer claims "drei Dienste".
+  Two real component bugs found by the audit: (1) `render_plist_generic`
+  ignored `--dry-run` for gate/plant/vision/lease — dry-run wrote plists
+  anyway; (2) the pack download command referenced
+  `huggingface_hub.commands.huggingface_cli`, removed in huggingface-hub
+  1.x — now the venv's `hf` (both the hint and the interactive prompt).
+  Also: `--install-gate` no longer fails the whole gate install when the
+  optional vision venv is missing (fresh installs died under `set -e`
+  after the gate was already up); it prints a hint instead.
+
 - **Omarchy occupyable on demand (lease behind the gate).**
   `scripts/omarchy_lease.py` turns the gate's `class=background` decision
   into hardware: surplus ⇒ boot guest (guard: ≥ 3 GiB host headroom),

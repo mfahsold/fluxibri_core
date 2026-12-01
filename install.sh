@@ -16,10 +16,11 @@ say()  { printf '\n\033[1m%s\033[0m\n' "$1"; }
 step() { printf '  %s\n' "$1"; }
 
 say "Fluxibri — Installation"
-step "Dieses Skript richtet drei Dienste ein: den Modellserver, eine"
+step "Dieses Skript richtet die Dienste ein: den Modellserver, eine"
 step "Probelauf-Anlage (solange kein echter Wechselrichter angeschlossen"
-step "ist) und das Strom-Tor dazwischen. Alles startet automatisch bei der"
-step "Anmeldung und gehört nur deinem Benutzerkonto."
+step "ist) und das Strom-Tor dazwischen — dazu der Seh-Kanal, wenn er"
+step "schon angelegt ist. Alles startet automatisch bei der Anmeldung und"
+step "gehört nur deinem Benutzerkonto."
 
 # 1. Voraussetzungen ehrlich prüfen — nicht raten.
 if [[ "$(uname)" != "Darwin" ]]; then
