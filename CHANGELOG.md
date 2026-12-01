@@ -12,6 +12,13 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The gate passes SSE through** (`"stream": true` on chat requests):
+  line-wise forwarding of a granted stream, tier headers intact, refusals
+  still JSON-503 before any byte, upstream closed when the listener leaves.
+  Two timing-bound tests; decision record "Streaming is a pass-through,
+  the verdict stays the gate's". The voice chain answers with the first
+  audible sentence after **2.0–3.3 s** now — it speaks while thinking.
+
 - **The voice brain got hands.** `haru_mlx.chain` now runs an OpenAI-shaped
   tool loop over the gate: `power_status` (reads /power — nested structure,
   units spelled: the model once called 9900 W "119 Watt" through a flat

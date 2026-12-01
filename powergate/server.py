@@ -696,6 +696,11 @@ class Handler(BaseHTTPRequestHandler):
                 payload.setdefault(key, value)
             body = json.dumps(payload).encode("utf-8")
         started = time.monotonic()
+        if (isinstance(payload, dict) and payload.get("stream") is True
+                and self.path.startswith("/v1/chat")):
+            # the answer flows as SSE; tier headers still travel, refusals
+            # never got here (they are answered above, before any byte)
+            return self.forward_stream(body, channel, headers, metered, job_class, started)
         status, resp_headers, data = self.forward(body, channel)
         if metered and job_class == "background" and status < 400:
             self.energy.charge(channel.draw_w * (time.monotonic() - started) / 3600.0)
@@ -714,8 +719,7 @@ class Handler(BaseHTTPRequestHandler):
         channel_name, upstream_model = self.settings.route_for(model)
         return self.settings.channels[channel_name], upstream_model
 
-    def forward(self, body, channel=None):
-        channel = channel or self.settings.default_channel()
+    def build_request(self, body, channel):
         url = upstream_url(channel.base, self.path)
         request = urllib.request.Request(url, data=body or None, method=self.command)
         sent = set()
@@ -731,6 +735,65 @@ class Handler(BaseHTTPRequestHandler):
         for key, value in (channel.headers or {}).items():
             if key.lower() not in sent:
                 request.add_header(key, value)
+        return request
+
+    def emit(self, status, resp_headers, data, extra_headers):
+        """One buffered answer to the client — the shape the streaming path
+        falls back to when the upstream errored before any event."""
+        self.send_response(status)
+        for key, value in resp_headers:
+            if key.lower() in ("transfer-encoding", "connection", "content-length"):
+                continue
+            self.send_header(key, value)
+        for key, value in extra_headers.items():
+            self.send_header(key, value)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def forward_stream(self, body, channel, extra_headers, metered, job_class, started):
+        """SSE pass-through (decision record 2026-12-01): the decision stays
+        the gate's — refusals were answered as 503 JSON BEFORE this point —
+        but a granted stream moves chunk by chunk, so the voice chain can
+        speak while the engine is still generating. A client that leaves
+        mid-stream closes the upstream too: nobody keeps generating for a
+        room that stopped listening.
+        """
+        try:
+            response = urllib.request.urlopen(
+                self.build_request(body, channel), timeout=channel.timeout)
+        except urllib.error.HTTPError as exc:
+            return self.emit(exc.code, list(exc.headers.items()), exc.read(), extra_headers)
+        except (urllib.error.URLError, OSError) as exc:
+            data = json.dumps({"error": {"type": "upstream",
+                                         "message": "%s: %s" % (channel.name, exc)}}).encode("utf-8")
+            return self.emit(502, [("Content-Type", "application/json")], data, extra_headers)
+        self.send_response(response.status)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        for key, value in extra_headers.items():
+            self.send_header(key, value)
+        self.end_headers()
+        try:
+            # line-wise, because that is what an event stream is: a buffered
+            # block read would sit on 64 kB of hurry and arrive too late
+            # for a voice that already knows its first sentence
+            while True:
+                line = response.readline()
+                if not line:
+                    break
+                self.wfile.write(line)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass                      # the listener left; stop generating
+        finally:
+            response.close()
+        if metered and job_class == "background":
+            self.energy.charge(channel.draw_w * (time.monotonic() - started) / 3600.0)
+
+    def forward(self, body, channel=None):
+        channel = channel or self.settings.default_channel()
+        request = self.build_request(body, channel)
         try:
             with urllib.request.urlopen(request, timeout=channel.timeout) as response:
                 return response.status, list(response.headers.items()), response.read()

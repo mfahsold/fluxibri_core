@@ -65,6 +65,28 @@ STATE = {"snapshot": {"pv_w": 1000.0, "load_w": 100.0, "battery_soc": 50.0},
          "status": 200, "requests": []}
 
 
+def serve_sse(handler, gap=0.6):
+    """Two events with a sleep between them: if the gate forwards, the
+    client reads the first event while the upstream still owes the second.
+    If the gate buffers, both arrive at once and the timing asserts fail."""
+    handler.send_response(200)
+    handler.send_header("Content-Type", "text/event-stream")
+    handler.send_header("Transfer-Encoding", "chunked")
+    handler.end_headers()
+    events = ('data: {"choices":[{"delta":{"content":"mor"}}]}\n\n',
+              "data: [DONE]\n\n")
+    for i, frag in enumerate(events):
+        raw = frag.encode("utf-8")
+        handler.wfile.write(b"%X\r\n%s\r\n" % (len(raw), raw))
+        handler.wfile.flush()
+        if i == 0:
+            time.sleep(gap)
+    handler.wfile.write(b"0\r\n\r\n")
+    handler.wfile.flush()
+
+
+
+
 class Plant(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -103,7 +125,21 @@ class Upstream(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0") or 0)
-        self._record(self.rfile.read(length).decode("utf-8"))
+        body = self.rfile.read(length).decode("utf-8")
+        STATE["requests"].append({"path": self.path, "body": body,
+                                  "authorization": self.headers.get("Authorization", "")})
+        if '"stream": true' in body:
+            return serve_sse(self)
+        blob = json.dumps({
+            "id": "stub",
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "pong"}}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+        }).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(blob)))
+        self.end_headers()
+        self.wfile.write(blob)
 
     def do_GET(self):
         self._record("")
@@ -293,6 +329,43 @@ class GateTest(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertEqual(body["error"]["message"], "stale power signal")
 
+    def _stream_request(self, gate, payload):
+        body = json.dumps(payload).encode("utf-8")
+        request = urllib.request.Request(
+            gate.url + "/v1/chat/completions", data=body, method="POST",
+            headers={"content-type": "application/json"})
+        return urllib.request.urlopen(request, timeout=10)
+
+    def test_stream_is_forwarded_event_by_event(self):
+        gate = self.start()
+        started = time.time()
+        with self._stream_request(gate, {"model": "x", "stream": True}) as response:
+            self.assertEqual(response.headers.get("Content-Type"), "text/event-stream")
+            self.assertIn("X-Power-Tier", response.headers)
+            first = response.readline()
+            waited_first = time.time() - started
+            self.assertIn(b"mor", first)              # event one, while event two sleeps
+            done_at = None
+            for _ in range(8):                        # blank lines are separators, not events
+                line = response.readline()
+                if not line:
+                    break
+                if b"[DONE]" in line:
+                    done_at = time.time() - started
+                    break
+            self.assertIsNotNone(done_at)
+            self.assertLess(waited_first, 0.45)       # not batched…
+            self.assertGreaterEqual(done_at, 0.5)     # …and not eager-EOF either
+
+    def test_refusal_stays_json_even_when_streaming(self):
+        STATE["snapshot"] = {"pv_w": 0.0, "load_w": 300.0, "battery_soc": 10.0}
+        gate = self.start()
+        status, headers, body = gate.post({"model": "x", "stream": True})
+        self.assertEqual(status, 503)
+        self.assertIn("Retry-After", headers)
+        self.assertEqual(body["error"]["type"], "power")
+        self.assertEqual(STATE["requests"], [])       # the stream never opened upstream
+
     def test_bypass_token_skips_the_budget(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 300.0, "battery_soc": 10.0}
         gate = self.start(BYPASS_TOKEN="operator-secret")
@@ -391,7 +464,17 @@ def tagged_upstream(tag):
 
         def do_POST(self):
             length = int(self.headers.get("Content-Length", "0") or 0)
-            self._record(self.rfile.read(length).decode("utf-8"))
+            body = self.rfile.read(length).decode("utf-8")
+            STATE["requests"].append({"from": tag, "path": self.path, "body": body})
+            if '"stream": true' in body:
+                return serve_sse(self)
+            blob = json.dumps({"choices": [
+                {"message": {"role": "assistant", "content": "pong"}}]}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(blob)))
+            self.end_headers()
+            self.wfile.write(blob)
 
         def do_GET(self):
             self._record("")

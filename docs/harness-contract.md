@@ -39,6 +39,7 @@ is the scheduling answer, already timed by `Retry-After`.
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class` | response headers | treat as observation, not control. The gate already picked and rewrote. |
 | model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
 | `max_tokens` cap | request body | the gate lowers it under the tier's budget; raising a body's cap is not something a harness can do through this door. |
+| `stream: true` | chat request | SSE pass-through (decision 2026-12-01): a granted chat stream is forwarded line-by-line as `text/event-stream`, the tier headers travel, and a refusal is still a JSON 503 with `Retry-After` **before any byte** — streaming changes latency, never authority. A client that disconnects closes the upstream too. |
 | channel `params` | request defaults | set per channel in `CHANNELS_JSON` (`"params": {...}`); merged into every forwarded body, **caller fields always win**. A thinking model's channel carries `num_predict` high enough that reasoning + answer fit the class cap. |
 | `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, when the next window is nameable (`next_window_s`) — and with a voice channel configured,
  a `voice` block: the same verdict `POST /v1/session` would reach

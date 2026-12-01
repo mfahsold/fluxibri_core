@@ -584,3 +584,23 @@ room, where `draw_w` (8 W, estimate) makes their cost visible.
 - **Not renamed.** The fork's repo/package names (`haru-4b`,
   `haru_mlx`): upstream identity, changing it would cost every future
   diff for zero household truth.
+
+## 2026-12-01 — Streaming is a pass-through, the verdict stays the gate's
+
+- **Shape.** `/v1/chat/completions` with `"stream": true` is answered as
+  `text/event-stream` and forwarded line by line (`readline`, not a block
+  read — buffered reading would deliver the hurry of a voice at EOF). The
+  `X-Power-*` headers and background Wh-accounting behave exactly as in the
+  buffered path; refusals never become streams — 503 JSON before the first
+  byte. A vanished listener closes the upstream: the house does not keep
+  generating for an empty room.
+- **Why.** The voice chain speaks sentence by sentence while the engine is
+  still emitting tokens: measured first audible audio 2.0–3.3 s into a
+  normal turn. Without pass-through the gate would buffer and the mouth
+  would still wait for the whole answer. Clients that stream must not gain
+  a cheaper trip through the gate: the decision sits in front of the
+  transport, so streaming is latency, not authority.
+- **Tests.** `test_stream_is_forwarded_event_by_event` asserts the timing
+  (first event arrives while the upstream still owes the second; a
+  buffering gate would fail both bounds) and
+  `test_refusal_stays_json_even_when_streaming` pins the dark-hour case.
