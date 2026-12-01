@@ -12,6 +12,18 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Omarchy distributes its own models now — share over the tailnet.**
+  The manual `ssh -L` tunnel (dead for a while, only noticed when probing)
+  gives way to omarchy's standard way: `models share` publishes the running
+  engine model behind `tailscale serve`, the recipe key's only exit is
+  `share --export` over ssh, and `scripts/omarchy_pair.py` fetches it and
+  prints the paste-ready gate channel. The gate learned `headers` per
+  channel (caller wins, `/channels` never echoes) — no other change needed
+  there. The lease grew `--share` (on in the LaunchAgent). Found while
+  wiring it: guest disk, OVMF vars and the ssh key lived in `/tmp` — one
+  reboot from losing the guest and the only key into it. Everything
+  durable moved under `~/.fluxibri/` (`omarchy/`, `id_omarchy`).
+
 - **Voice: noise round closed, evidence documented centrally.**
   `docs/models.md` now carries the whole chain: the session log that
   proved zero noise turns reached the server (the leak was the client's

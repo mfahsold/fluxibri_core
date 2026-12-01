@@ -132,9 +132,11 @@ is `scripts/voice_probe.py`.
 [Omarchy](https://omarchy.org) is a supported host shape for this house, with
 two entries, both behind the same ledger:
 
-- **standing:** the gate talks to Ollama's loopback endpoint published at
-  `http://127.0.0.1:11435/v1` as one more channel (`omarchy`, `qwen3:4b`,
-  draw_w estimated) — measured the fastest text channel in the house;
+- **standing:** Ollama's loopback endpoint as one more channel (`omarchy`,
+  `qwen3:4b`, draw_w estimated) — measured the fastest text channel in the
+  house — published host-side through a manual `ssh -L` tunnel (plumbing
+  we own; omarchy's own tailnet sharing replaces it for the engine model,
+  see [deploy/omarchy](deploy/omarchy/README.md));
 - **on demand:** `scripts/omarchy_lease.py` (service: `make omarchy-lease`)
   occupies the machine's own model engine only while `/power` allows a
   background run — boot, `use`/`start` their standard verbs, and on refusal,

@@ -27,7 +27,25 @@ VM on the workstation Mac via QEMU/HVF:
 
 Two entry paths from the gate into that machine:
 
-**1. Ollama — the standing channel (running).** Ollama 0.35
+**1. The engine's model — omarchy's own distribution (2026-12-01).**
+The engine publishes a shared recipe behind omarchy's standard verbs —
+`omarchy models share qwen3-4b-llamacpp` answers
+`https://<guest-tailnet-name>/local-ai/qwen3-4b-llamacpp/v1` — so no
+host plumbing of ours stays in the path. The recipe key only leaves the
+guest over ssh, and `scripts/omarchy_pair.py` fetches it and prints the
+channel ready to paste:
+
+```json
+"omarchy": {"base": "https://…ts.net/local-ai/qwen3-4b-llamacpp/v1",
+            "capability": "text", "timeout_s": 600, "draw_w": 10,
+            "headers": {"Authorization": "Bearer …"}}
+```
+
+Full bring-up sequence in
+[Distribution omarchy's way](#distribution-omarchys-way-share-pair-network-2026-12-01)
+below.
+
+**2. Ollama — the standing channel (fallback).** Ollama 0.35
 (`pacman -S ollama`, loopback `:11434`) with qwen3:4b, published host-side
 through an `ssh -L` tunnel at `127.0.0.1:11435`:
 
@@ -42,6 +60,61 @@ fastest text channel in the house, and still only an *estimate* of watts
 (the VM shares the host; `draw_w: 10` marked estimated like the Pi row).
 
 **2. The engine — on demand, behind the gate's ledger (next section).**
+
+## Distribution omarchy's way: share, pair, network (2026-12-01)
+
+Omarchy 4.6 distributes models itself, and that is the whole scope of
+"other machines use my model" in this house — driven, not replaced:
+
+- `omarchy models share <recipe>` puts the running model on the tailnet
+  (`http://tailscale serve` route at `/local-ai/<recipe>`, plus a public
+  listing at `/local-ai/models.json` a peer fetches to discover it);
+- the recipe key has exactly **one** exit: `share --export` over ssh,
+  which is what `omarchy models pair <host>` runs from the other side.
+  We do the same fetch (`scripts/omarchy_pair.py`) because the gate is
+  not an omarchy app;
+- a machine that is *asking* counts as using the model
+  (`ACTIVE_CLIENT_MS`, `clients.json`), which is the same lock
+  `stop --unless-used` already honours — the engine's accounting and the
+  lease's release agree without us arbitrating.
+
+What Fluxibri wired around it:
+
+- **`--share` on the lease** (on in the LaunchAgent template): the moment
+  the sun pays for the running model, it is listed on the tailnet.
+  `shares.json` keeps the registration across runs; without a signed-in
+  tailscaled it costs one honest log line.
+- **`scripts/omarchy_pair.py`** prints the paste-ready CHANNELS_JSON
+  channel (base + key in `headers`) and probes the listing, so the key
+  is transcribed once, by a tool, rather than by hand.
+- **The gate reads a channel's key from the channel**, not from callers:
+  `headers` are merged in `forward()` and a header the caller sent
+  themselves wins (the engine plays the same trick with `params` in the
+  body). `/channels` never echoes `headers` — the key exists in exactly
+  one place, `~/.fluxibri/powergate.env`.
+- **Everything durable now lives under `~/.fluxibri/`**: guest disk, OVMF
+  vars and serial logs (`omarchy/`), the ssh key (`id_omarchy`). It all
+  sat in `/tmp` — one reboot and the Mac would have lost the guest and
+  the only key into it. Found while wiring share; fixed in the same pass.
+
+Bring it up in this order:
+
+1. Guest: `tailscale up` prints a sign-in URL — once, in a browser.
+2. Acquire: `scripts/omarchy_lease.py --once --share` (first run also
+   does the engine's `use` download; expect the host headroom guard on a
+   busy Mac).
+3. Mac: `scripts/omarchy_pair.py > /tmp/omarchy-channel.json`, paste the
+   printed object into `CHANNELS_JSON` in `~/.fluxibri/powergate.env`.
+4. `launchctl kickstart -k gui/$(id -u)/com.fluxibri.powergate`, then
+   `make doctor` (it TCP-probes every channel) and
+   `make ask Q=… MOD="omarchy:qwen3-4b-llamacpp"` while the lease is
+   open.
+
+A request routed to the omarchy channel while the lease is closed
+answers 502 upstream and says so — the gate does not open the guest
+to answer one prompt; that is what `class=background` decides first.
+Status: tailscaled installed in the guest, sign-in pending; pairing,
+first share and the `use` download wait for the quiet RAM window.
 
 ## On-demand: occupying CPU/GPU only while the sun pays
 
@@ -142,7 +215,7 @@ the 4.5 rc→GA cadence). What 4.6 changes for us, verified 2026-12-01:
 The VM tracks the channel:
 
 ```bash
-ssh -i /tmp/omarchy/id_omarchy -p 2202 codeai@127.0.0.1
+ssh -i ~/.fluxibri/id_omarchy -p 2202 codeai@127.0.0.1
 omarchy update -y                        # the supported path; do NOT pacman -Su directly
 ```
 

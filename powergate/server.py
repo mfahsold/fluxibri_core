@@ -717,10 +717,19 @@ class Handler(BaseHTTPRequestHandler):
         channel = channel or self.settings.default_channel()
         url = upstream_url(channel.base, self.path)
         request = urllib.request.Request(url, data=body or None, method=self.command)
+        sent = set()
         for key, value in self.headers.items():
             if key.lower() in ("host", "content-length", "connection"):
                 continue
+            sent.add(key.lower())
             request.add_header(key, value)
+        # A keyed upstream (omarchy's share proxy keeps the recipe's key check)
+        # gets its header from the channel: the caller's own header wins, the
+        # channel fills only what the caller did not send. Nobody outside the
+        # gate ever learns the key, and no client can be locked out by it.
+        for key, value in (channel.headers or {}).items():
+            if key.lower() not in sent:
+                request.add_header(key, value)
         try:
             with urllib.request.urlopen(request, timeout=channel.timeout) as response:
                 return response.status, list(response.headers.items()), response.read()

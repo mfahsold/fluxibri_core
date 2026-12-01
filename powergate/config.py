@@ -60,6 +60,10 @@ class Channel:
     models        extra model names that route to this channel verbatim
     draw_w        watts the upstream burns while serving (0 = unknown);
                   required for energy accounting while a budget is set
+    params        request fields merged into the JSON body (caller fields win)
+    headers       request headers for this channel only: an upstream key the
+                  caller never sees (omarchy share, a local server token).
+                  A header the caller sent itself wins.
     """
 
     name: str
@@ -70,6 +74,7 @@ class Channel:
     models: tuple = ()
     draw_w: float = 0.0
     params: dict = ()  # dict at runtime; () keeps the dataclass hashable default
+    headers: dict = ()  # same idiom: caller-visible intent merged here
 
     @property
     def energy_class(self) -> str:
@@ -228,7 +233,7 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r must be an object" % name)
                     continue
                 unknown = set(entry) - {"base", "capability", "timeout_s", "session_base",
-                                        "models", "draw_w", "params"}
+                                        "models", "draw_w", "params", "headers"}
                 if unknown:
                     problems.append("channel %r has unknown keys: %s"
                                     % (name, ", ".join(sorted(unknown))))
@@ -275,11 +280,18 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r: params must be an object of "
                                     "request fields" % name)
                     continue
+                headers = entry.get("headers", {}) or {}
+                if (not isinstance(headers, dict)
+                        or any(not isinstance(k, str) or not isinstance(v, str)
+                               for k, v in headers.items())):
+                    problems.append("channel %r: headers must be an object of "
+                                    "string name/value pairs" % name)
+                    continue
                 channels[name] = Channel(name=name, base=base, capability=capability,
                                          timeout=timeout,
                                          session_base=str(entry.get("session_base", "")).rstrip("/"),
                                          models=tuple(m.strip() for m in extra),
-                                         draw_w=draw, params=params)
+                                         draw_w=draw, params=params, headers=headers)
                 # Extra names ride straight to this channel, unrenamed; a clash
                 # with an alias is caught where the alias binds.
                 for m in channels[name].models:

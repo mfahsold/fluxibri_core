@@ -53,7 +53,8 @@ import urllib.request
 DEFAULT_GATE_URL = "http://127.0.0.1:8091"
 DEFAULT_RECIPE = "qwen3-4b-llamacpp"
 DEFAULT_ENGINE_DIR = "~/omarchy-local-ai"
-DEFAULT_SSH_ID = "/tmp/omarchy/id_omarchy"
+DEFAULT_SSH_ID = os.path.join(os.path.expanduser("~"), ".fluxibri",
+                              "id_omarchy")  # not /tmp: this key outlives reboots
 DEFAULT_SSH_USER = "codeai"
 DEFAULT_SSH_HOST = "127.0.0.1"
 DEFAULT_SSH_PORT = 2202
@@ -364,6 +365,7 @@ def acquire(args):
 def release(args):
     """Stop the model and power the VM off. Idempotent and quiet when
     already down: this is the refusal path, it must not fail noisily."""
+    args._shared = False  # next acquire re-offers the share
     if not qemu_pids() and not vm_reachable(
             args.ssh_id, args.ssh_port, args.ssh_user, args.ssh_host):
         return
@@ -396,6 +398,23 @@ def release_full(args):
     log("VM poweroff issued via %s" % how)
 
 
+def offer_share(args):
+    """`models share <recipe>`: publish the running model on the tailnet,
+    omarchy's own distribution (tailscale serve + the listing a peer fetches).
+    shares.json keeps the registration, so later runs republish by themselves;
+    a tailnet that is missing is one logged note, never a closed lease.
+    Offered once per acquire session -- the poll loop must stay quiet."""
+    if not getattr(args, "share", False) or getattr(args, "_shared", False):
+        return
+    args._shared = True
+    result = engine_cmd(args, "share", args.recipe, timeout=60.0)
+    if result.returncode == 0:
+        log("share: %s is listed on the tailnet" % args.recipe)
+    else:
+        log("share failed (%d): %s" % (result.returncode,
+                                       (result.stderr or "").strip()[:200]))
+
+
 def one_cycle(args, close_streak):
     """Run one poll; return (running, new_close_streak).
 
@@ -412,7 +431,10 @@ def one_cycle(args, close_streak):
         reason = "gate unreachable"
         streak = close_streak + 2  # fail closed on the spot
     elif lease_allowed(power) is True:
-        return acquire(args), 0
+        running = acquire(args)
+        if running:
+            offer_share(args)
+        return running, 0
     elif lease_allowed(power) is None:
         reason = "no background decision (%s)" % _refusal_reason(power)
         streak = close_streak + 1
@@ -467,6 +489,10 @@ def main(argv=None):
                         help="close the lease now (operator lever / test hook)")
     parser.add_argument("--no-vm-poweroff", action="store_true",
                         help="release stops the model but keeps the VM up")
+    parser.add_argument("--share", action="store_true",
+                        help="once the model runs, `models share` it on the "
+                             "tailnet (guest needs tailscale, omarchy's own "
+                             "distribution)")
     args = parser.parse_args(argv)
     if args.dry_run:
         os.environ["OMARCHY_LEASE_DRY_RUN"] = "1"

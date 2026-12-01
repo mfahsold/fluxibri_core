@@ -9,6 +9,37 @@ updated: 2026-12-01
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-01 — Omarchy distributes its own models: share over the tailnet, one keyed channel
+
+**Decision.** The omarchy channel speaks omarchy's distribution protocol,
+not plumbing of ours. The guest runs `omarchy models share <recipe>` (the
+lease's `--share`, on in the LaunchAgent), which publishes the running
+engine model behind `tailscale serve`; the recipe key leaves that machine
+on exactly one path, `share --export` over ssh. We fetch it once with
+`scripts/omarchy_pair.py` and paste the resulting channel — key in a
+channel `headers`, like `params` in the body: what a caller sends
+themselves wins, what they do not send gets filled in, and `/channels`
+never echoes a header. The manual `ssh -L` tunnel for the standing Ollama
+entry is kept only as a fallback and is no longer the documented path.
+
+**Why.** The tunnel was host plumbing nobody owned: it was simply dead for
+an unobserved stretch until the share work probed the port. Omarchy
+maintains their side — listing, serve routes, active-client accounting
+(the same lock `stop --unless-used` honours), discovery by peers — and
+their engine already refuses an unauthenticated request, so we gain real
+distribution without weakening anything. Rule 7 stays intact: everything
+is tailnet-local, and the tailnet is the house's existing one.
+
+**Cost.** Two things change hands. First, a new dependency on Tailscale's
+coordination for this channel — accepted because the household already
+runs that tailnet; without a signed-in guest the share exists nowhere and
+the channel 502s (doctor sees it as one TCP probe, warning). Second, the
+rediscovery that everything durable — guest disk, OVMF vars, the ssh key
+— had been living in `/tmp`, one reboot from vanishing: it all moved
+under `~/.fluxibri/` in the same pass, and the pairing must complete once
+per Mac/Guest pair (a copy of `powergate.env` carries the key, nothing
+else does).
+
 ## 2026-12-01 — Omarchy is occupyable on demand: a lease behind the gate, not a standing VM
 
 **Decision.** The Omarchy machine is not a permanently installed channel;

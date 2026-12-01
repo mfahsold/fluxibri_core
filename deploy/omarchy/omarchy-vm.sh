@@ -6,13 +6,14 @@
 #   deploy/omarchy/omarchy-vm.sh          # starten (idempotent)
 #   OMARCHY_VM_MEM=13G ./omarchy-vm.sh    # Größe wählen
 #
-# Alles patient: Gastdisk, Firmware-Variablen und SSH-Key liegen unter
-# $OMARCHY_DIR (Default /tmp/omarchy, dieselbe Stelle wie der
-# verlaufsgetrennte Serial-Log). Wird etwas vermisst, sagt der Script genau,
+# Alles patient: Gastdisk, Firmware-Variablen und Serial-Log liegen unter
+# $OMARCHY_DIR (Default $HOME/.fluxibri/omarchy — die zaehlt waechst mit dem
+# Rechnerleben, /tmp tut das nicht). Der SSH-Key steht dauerhaft unter
+# $HOME/.fluxibri/id_omarchy. Wird etwas vermisst, sagt der Script genau,
 # was fehlt — und bootet trotzdem nichts Falsches.
 set -euo pipefail
 
-DIR="${OMARCHY_DIR:-/tmp/omarchy}"
+DIR="${OMARCHY_DIR:-$HOME/.fluxibri/omarchy}"
 DISK="$DIR/omarchy-disk.qcow2"
 NVRAM="$DIR/ovmf-vars.fd"
 SERIAL="$DIR/serial.log"
@@ -41,7 +42,8 @@ if [[ ! -f "$NVRAM" ]]; then
   cp "$VARS_TEMPLATE" "$NVRAM"
   say "Firmware-Variablen $NVRAM neu angelegt"
 fi
-[[ -f "$DIR/id_omarchy" ]] || say "Warnung: SSH-Key $DIR/id_omarchy fehlt — die Lease kann nicht hinein"
+KEY="${OMARCHY_SSH_ID:-$HOME/.fluxibri/id_omarchy}"
+[[ -f "$KEY" ]] || say "Warnung: SSH-Key $KEY fehlt — die Lease kann nicht hinein"
 
 # Idempotent: derselbe Gast nur einmal.
 if pgrep -f "qemu-system-aarch64.*$(basename "$DISK")" >/dev/null 2>&1; then

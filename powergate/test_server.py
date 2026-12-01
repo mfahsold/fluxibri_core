@@ -88,7 +88,8 @@ class Upstream(BaseHTTPRequestHandler):
         pass
 
     def _record(self, body):
-        STATE["requests"].append({"path": self.path, "body": body})
+        STATE["requests"].append({"path": self.path, "body": body,
+                                  "authorization": self.headers.get("Authorization", "")})
         blob = json.dumps({
             "id": "stub",
             "choices": [{"index": 0, "message": {"role": "assistant", "content": "pong"}}],
@@ -230,6 +231,23 @@ class GateTest(unittest.TestCase):
         gate = self.start()
         gate.post({"model": "x"})
         self.assertEqual(STATE["requests"][-1]["path"], "/v1/chat/completions")
+
+    def test_channel_header_fills_in_when_the_caller_sends_none(self):
+        env = {"CHANNELS_JSON": json.dumps({
+            "text": {"base": self.upstream.url, "capability": "text",
+                     "headers": {"Authorization": "Bearer channel-key"}}})}
+        gate = self.start(**env)
+        status, _, _ = gate.post({"model": "m"})
+        self.assertEqual(status, 200)
+        self.assertEqual(STATE["requests"][-1]["authorization"], "Bearer channel-key")
+
+    def test_a_caller_authorization_wins_over_the_channel_header(self):
+        env = {"CHANNELS_JSON": json.dumps({
+            "text": {"base": self.upstream.url, "capability": "text",
+                     "headers": {"Authorization": "Bearer channel-key"}}})}
+        gate = self.start(**env)
+        gate.post({"model": "m"}, headers={"Authorization": "Bearer mine"})
+        self.assertEqual(STATE["requests"][-1]["authorization"], "Bearer mine")
 
     def test_channel_params_merge_and_caller_wins(self):
         env = {"CHANNELS_JSON": json.dumps({

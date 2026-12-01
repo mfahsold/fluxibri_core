@@ -87,7 +87,7 @@ class ModelStateTest(unittest.TestCase):
 
 class SshArgvTest(unittest.TestCase):
     def test_batch_mode_and_port(self):
-        argv = omarchy_lease.ssh_argv("/tmp/omarchy/id_omarchy", 2202,
+        argv = omarchy_lease.ssh_argv("/home/x/.fluxibri/id_omarchy", 2202,
                                       "codeai", "127.0.0.1", "true")
         self.assertEqual(argv[0], "ssh")
         self.assertIn("BatchMode=yes", " ".join(argv))
@@ -151,6 +151,67 @@ class OneCycleTest(unittest.TestCase):
         self.assertEqual(self.seen, [])
         self.assertFalse(running)
         self.assertEqual(streak, 1)
+
+    def test_a_allowed_cycle_offers_the_share_to_the_tailnet(self):
+        self.args.share = True
+        original = omarchy_lease.offer_share
+        omarchy_lease.offer_share = lambda a: self.seen.append("share")
+        self.addCleanup(setattr, omarchy_lease, "offer_share", original)
+        running, streak = self.run_cycle(power(True))
+        self.assertEqual(self.seen, ["acquire", "share"])
+        self.assertTrue(running)
+        self.assertEqual(streak, 0)
+
+    def test_without_the_flag_offer_share_stays_silent(self):
+        # no stubs on offer_share itself: the real function must decide that
+        # a missing --share flag is none of its business (OfferShareTest
+        # checks the same thing with the engine faked).
+        running, _streak = self.run_cycle(power(True))
+        self.assertEqual(self.seen, ["acquire"])
+        self.assertTrue(running)
+
+
+class OfferShareTest(unittest.TestCase):
+    """omarchy's own distribution: once the model runs, `models share` it."""
+
+    class Result:
+        def __init__(self, returncode, stderr=""):
+            self.returncode = returncode
+            self.stderr = stderr
+
+    def args(self, share):
+        class Args:
+            pass
+        args = Args()
+        args.share = share
+        args.recipe = "qwen3-4b-llamacpp"
+        return args
+
+    def record_engine(self, result):
+        calls = []
+        def fake(args, *tail, **kwargs):
+            calls.append(tail)
+            return result
+        original = omarchy_lease.engine_cmd
+        omarchy_lease.engine_cmd = fake
+        self.addCleanup(setattr, omarchy_lease, "engine_cmd", original)
+        return calls
+
+    def test_the_share_runs_once_per_session(self):
+        calls = self.record_engine(self.Result(0))
+        args = self.args(True)
+        omarchy_lease.offer_share(args)
+        omarchy_lease.offer_share(args)          # second poll in the same session
+        self.assertEqual(calls, [("share", "qwen3-4b-llamacpp")])
+
+    def test_without_the_flag_nothing_is_offered(self):
+        calls = self.record_engine(self.Result(0))
+        omarchy_lease.offer_share(self.args(False))
+        self.assertEqual(calls, [])
+
+    def test_a_missing_tailnet_is_a_log_line_not_a_failed_acquire(self):
+        self.record_engine(self.Result(1, "tailscaled is not running"))
+        omarchy_lease.offer_share(self.args(True))   # must not raise
 
 
 if __name__ == "__main__":

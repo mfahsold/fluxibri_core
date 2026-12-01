@@ -6,7 +6,9 @@
 
   The lease itself holds no configuration: it polls the gate
   (GET /power?class=background) and leases the Omarchy machine only while
-  the sun pays. House truth stays in ~/.fluxibri/powergate.env.
+  the sun pays. The one flag it runs with is --share: once the model is up
+  it is listed on the tailnet the omarchy way (see deploy/omarchy/README).
+  House truth stays in ~/.fluxibri/powergate.env.
 -->
 <plist version="1.0">
 <dict>
@@ -16,6 +18,7 @@
     <array>
         <string>@PYTHON@</string>
         <string>@SCRIPT@</string>
+        <string>--share</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

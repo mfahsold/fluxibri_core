@@ -245,6 +245,18 @@ class ChannelTest(unittest.TestCase):
                        '"two":{"base":"http://b/v1","capability":"text"}}'})
         self.assertTrue(any("named 'text'" in p for p in caught.exception.problems))
 
+    def test_channel_headers_are_accepted_and_bad_ones_rejected(self):
+        settings = self.load({"CHANNELS_JSON":
+                              '{"text":{"base":"http://a/v1","capability":"text",'
+                              '"headers":{"Authorization":"Bearer k"}}}'})
+        self.assertEqual(settings.channels["text"].headers,
+                         {"Authorization": "Bearer k"})
+        with self.assertRaises(config.ConfigError) as caught:
+            self.load({"CHANNELS_JSON":
+                       '{"text":{"base":"http://a/v1","capability":"text",'
+                       '"headers":{"Authorization": 42}}}'})
+        self.assertTrue(any("string" in p for p in caught.exception.problems))
+
     def test_the_energy_class_follows_the_capability(self):
         settings = self.load({"CHANNELS_JSON":
                               '{"text":{"base":"http://a/v1","capability":"text"},'
