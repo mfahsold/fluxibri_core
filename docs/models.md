@@ -44,13 +44,23 @@ policy keys) and never proxies the frame stream. The Jetson does not run this
 tier; 16 GB is the floor, and a balcony surplus rarely covers it while the
 house eats lunch.
 
-Parakeet-v3 is English-only, which is a wrong mouthpiece for a German
-persona: `HARU_ASR_BACKEND=qwen3` swaps in `mlx-community/Qwen3-ASR-1.7B-8bit`
-(30+ languages) through mlx-audio in whichever interpreter has it
-(`HARU_ASR_PYTHON`). Measured on the same host: 3 s of German speech in
-0.58 s warm, 0.95 s cold; the worker stays at utility QoS. A
-German-competent parakeet (`parakeet-tdt-m-0.6b-v3`) is not on
-mlx-community yet; that swap-back is the day job, not a TODO comment.
+Parakeet-v3 transcribes German (proven live against the same test
+utterance, 2026-12-01) and stays the default on the GPU. `HARU_ASR_BACKEND=qwen3`
+swaps in `mlx-community/Qwen3-ASR-1.7B-8bit` (30+ languages) through mlx-audio
+in whichever interpreter has it (`HARU_ASR_PYTHON`). Measured on the same
+host: 3 s of German speech in 0.58 s warm, 0.95 s cold; the worker stays at
+utility QoS. The ASR is opt-in CPU (`HARU_ASR_CPU=1`) and that opt-in is a
+trap: Parakeet returns empty text on CPU and qwen3 on CPU needs minutes per
+utterance — measured, so the GPU stays the default and a turn is capped at
+15 s (`UTTERANCE_MAX_SECONDS`) to bound its GPU slice.
+
+Since 2026-12-01 the voice is half-duplex walkie-talkie: a committed turn is
+t transcribed server-side, and only a transcript with words is fed to the
+model (noise can no longer hallucinate a conversation; the mic never streams
+live audio). The turn chain is visible in `haru-server.log`: utterance →
+transcript → `asr: fed N s` → step stats on client exit. Concurrent GPU
+tenants (another MLX speech app) stretch transcription ~10x — measure voice
+latency with the GPU otherwise idle.
 
 ## Vision on the workstation
 
