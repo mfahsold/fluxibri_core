@@ -8,6 +8,18 @@ server), `com.fluxibri.powergate` (the gate), `com.fluxibri.plant-sim`
 `~/Library/LaunchAgents/`. Installation is in [install.md](install.md);
 this page is the day-to-day runbook.
 
+
+## Dev-Modus: die Phantomsonne (2026-12-01)
+
+`POWERGATE_MODE=off` in ~/.fluxibri/powergate.env lässt das Tor 10 kW PV und
+0 kW Last erfinden — die Pflanze wird nie gelesen, alles ist erlaubt. Das ist
+die maximale Power für die Entwicklungsphase, **nicht** ein Abschaltpunkt der
+Logik: Alle Verträge (Session-Grants, Tier, Retry) bleiben scharf, nur das
+Signal ist konstant. Doctor und /power zeigen den Modus als warn — wer im
+Dev-Modus „Sonne fehlt" testet, testet gegen ein Phantom und sollte es wissen.
+Zurück in den Alltag: `POWERGATE_MODE=on`, Gate neu starten, die echte (oder
+demo-) Sonne entscheidet wieder.
+
 ## Daily commands
 
 | | Workstation | Jetson |
