@@ -49,6 +49,7 @@ PLANT_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.plant-sim.plist.templat
 VISION_LABEL = "com.fluxibri.vision"
 VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
 VISION_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.vision.plist.template"
+VISION_PORT = 8081   # the one number of this channel; template and probe share it
 VISION_ROOT = REPO / "scripts/local-llm/vision"
 VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
 # Optional (the Omarchy lease: on-demand CPU/GPU behind the gate — only
@@ -439,13 +440,13 @@ def install_vision(args):
         "@LABEL@": VISION_LABEL,
         "@PYTHON@": str(VISION_PYTHON),
         "@MODEL@": os.environ.get("VISION_MODEL", VISION_MODEL_DEFAULT),
-        "@PORT@": "8081",
+        "@PORT@": str(VISION_PORT),
         "@WORKDIR@": str(VISION_ROOT),
         "@LOG@": str(VISION_LOG),
     }, VISION_LOG, dry=args.dry_run)
     if args.dry_run:
         return 0
-    return bootstrap_label(VISION_LABEL, 8081, probe="/v1/models")
+    return bootstrap_label(VISION_LABEL, VISION_PORT, probe="/v1/models")
 
 
 def install_gate(args):
@@ -488,8 +489,8 @@ def install_gate(args):
     # is created once by scripts/local-llm/vision/start.sh). The gate's own
     # exit status stays honest — only vision can downgrade to a hint.
     if install_vision(args):
-        print("Hinweis: Seh-Kanal (Vision, :8081) nicht eingerichtet — "
-              "optional. Einmal anlegen: scripts/local-llm/vision/start.sh", )
+        print("Hinweis: Seh-Kanal (Vision, :%d) nicht eingerichtet — "
+              "optional. Einmal anlegen: scripts/local-llm/vision/start.sh" % VISION_PORT, )
     return 1 if status else 0
 
 

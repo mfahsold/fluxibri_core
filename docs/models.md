@@ -1,7 +1,7 @@
 ---
 title: "Models"
 summary: "What runs where, how it is installed, and how fast it actually goes"
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Models
@@ -55,12 +55,39 @@ utterance — measured, so the GPU stays the default and a turn is capped at
 15 s (`UTTERANCE_MAX_SECONDS`) to bound its GPU slice.
 
 Since 2026-12-01 the voice is half-duplex walkie-talkie: a committed turn is
-t transcribed server-side, and only a transcript with words is fed to the
+transcribed server-side, and only a transcript with words is fed to the
 model (noise can no longer hallucinate a conversation; the mic never streams
 live audio). The turn chain is visible in `haru-server.log`: utterance →
 transcript → `asr: fed N s` → step stats on client exit. Concurrent GPU
 tenants (another MLX speech app) stretch transcription ~10x — measure voice
 latency with the GPU otherwise idle.
+
+The turn machine itself refuses noise four times over since 2026-12-01
+(live complaint: smallest background noises still opened turns amid the
+answer). Evidence first: that session's log shows **zero** noise turns
+reaching the server — two utterances, both real speech — so the leak was
+client-side, in `haru_mlx/swift/Shared/Audio.swift` of the harness
+(fork commits `fcbbc51`, `6b52676`):
+
+1. **adaptive noise floor** trained only in unambiguous listening time,
+   with a 0.5 s hold after the model stops (its tail must not train it);
+   `threshold = max(0.015, floor × 4)` — in silence the quiet-voice base
+   stays, a noisy room raises its own bar.
+2. **crest factor** (peak/RMS per 20 ms window): voiced syllables sit near
+   1.4–2, fricatives under 5, a click or key strike above 10 because one
+   sample carries the energy. Energy alone cannot tell a knock from a word
+   — the same conclusion Deepgram's barge-in guide publishes.
+3. **five consecutive voice-shaped windows (100 ms)** to open a turn,
+   not three energy windows (60 ms).
+4. **0.25 s of registered voice to commit**, not just 0.3 s of buffer —
+   this closes the worst path: a turn accumulated during a model pause was
+   sent the moment the model resumed, which is what "reacts and interrupts
+   mid-answer" looked like.
+
+Every number lives in one marked tuning block in `Audio.swift`; the server's
+word gate stays the last line of defense. Live acceptance protocol: while
+the model answers, clap / type / strike a cushion — none may pull it off
+its answer; open with a whisper — a turn must still start.
 
 ## Vision on the workstation
 
