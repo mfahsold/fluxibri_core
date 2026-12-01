@@ -89,6 +89,19 @@ word gate stays the last line of defense. Live acceptance protocol: while
 the model answers, clap / type / strike a cushion — none may pull it off
 its answer; open with a whisper — a turn must still start.
 
+Measured 2026-12-01, session 14:21, against the same GPU already leased to
+another speech app: an 8 s commit (2 s pre-roll + 2.5 s speech + 3.5 s tail
+and wait) took the ASR **12 s** (spec 0.25 s per 10 s) and was fed to the
+model 80 % dead air — the reply degenerated into repetition for a clean
+greeting. Three fixes shipped the same day (`409004b`): turns are trimmed
+to their speech with an utterance-relative floor (`trim_turn_silence`, same
+audio for ASR and model), endpointing shortened to 1.0 s tail + 2.0 s
+confirm, and the adaptive floor capped at 0.018 so it can never silence a
+quiet voice. Every turn open now prints `trigger: level … crest … floor …
+threshold … streak …` in the client — future complaints arrive as numbers.
+GPU tenants remain the dominant latency term: measure voice with the
+GPU otherwise idle.
+
 ## Vision on the workstation
 
 Measured 2026-11-30, MacBook Pro M2 Pro (16 GB),
