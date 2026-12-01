@@ -84,7 +84,11 @@ curl -s localhost:8085/tts -H "Content-Type: application/json" \
 
 The worker imports the repo's own phonemizer and sentence splitter
 (`TINY_VOCA_FRONTEND=de`), so a word cannot drift from the numbers the
-project reports. Weights live outside Git (rule): `/opt/voice/tiny-voca-de/`
+project reports. Two hardenings after the voice chain started using it in
+earnest (2026-12-01): an **inference lock** (espeak-ng carries global C
+state — two simultaneous `/tts` calls once wedged a request 30 s), and a
+speakable-character filter (an emoji-laden model answer synthesised to a
+header-only wav; the chain filters too, belt and braces). Weights live outside Git (rule): `/opt/voice/tiny-voca-de/`
 (cloned repo + downloaded release ONNX), torch CPU only for the helpers.
 
 Part of the split voice chain (2026-12-01): Haru-4B end-to-end speech is

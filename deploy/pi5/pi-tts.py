@@ -21,6 +21,7 @@ sys.path.insert(0, str(REPO / "src"))
 import numpy as np
 import onnxruntime as ort
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
 
 from tiny_voca.text import phonemize
 from tiny_voca.infer import sentences, finished
@@ -33,7 +34,23 @@ RATE = int(CFG["sample_rate"])
 ONE = lambda v: np.array([v], np.float32)
 
 
+_infer_lock = threading.Lock()   # espeak-ng keeps global C state: two
+                                 # concurrent /tts calls once wedged inference 30s
+
+SPEAKABLE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+SPEAKABLE += "äöüÄÖÜß0123456789 .,;:!?'-()/ "
+
+
+def clean(text):
+    return "".join(ch if ch in SPEAKABLE else " " for ch in str(text)).replace("  ", " ")
+
+
 def synth(text, voice="DE-F", speed=1.0):
+    with _infer_lock:
+        return synth_locked(clean(text), voice, speed)
+
+
+def synth_locked(text, voice, speed):
     index = VOICES.get(voice, 0)
     parts = []
     for sentence in sentences(finished(text)):

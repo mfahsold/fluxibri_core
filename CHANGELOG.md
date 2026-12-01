@@ -12,6 +12,23 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The voice brain got hands.** `haru_mlx.chain` now runs an OpenAI-shaped
+  tool loop over the gate: `power_status` (reads /power — nested structure,
+  units spelled: the model once called 9900 W "119 Watt" through a flat
+  guess, then "9,9 kWh" without units), `memory_save`/`memory_search`
+  (the SAME journal ask.py and agent_loop use — `tasks/memory`),
+  `note_write/note_read/note_list` (sandbox `~/.fluxibri/notes`,
+  sanitised names), `web_search` (Bing RSS after DDG turned a 202-challenge
+  page) + `web_fetch`. Because a 9B happily *claims* it remembered
+  (measured: nothing on disk), intent verbs **name the exact tool** in
+  `tool_choice` — models lie, routing does not. Session history landed too
+  (last 8 exchanges), the ear warms at boot, SIGTERM releases the voice
+  grant (a dev-loop pkill had been stealing the slot for minutes), and the
+  Jetson moved to `--jinja --ctx-size 16384 --parallel 1` for tool-calling.
+  Pi TTS: inference lock + emoji filter after a real 30 s wedge. Voice
+  grants are 120 min→**2 min** with per-turn renew: abandon a conversation
+  and the house gets its slot back, not you holding it for an hour.
+
 - **Naming follows the machine** (decision record in docs/decisions.md):
   the gate's voice key is `VOICE_ALIAS` (`MODEL_VOICE` keeps working and
   warns — running household files are never broken from underneath);
