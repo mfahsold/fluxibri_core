@@ -306,15 +306,23 @@ def wait_reachable(ssh_id, port, user, host, deadline_s, step_s=5.0):
 
 
 def boot_vm(args):
-    """Launch the QEMU guest; poll until it answers ssh."""
+    """Launch the QEMU guest; poll until it answers ssh. A script that says
+    no (missing binary in a launchd PATH, missing disk, …) is one honest log
+    line and a closed lease — never a crash the service loop rides through."""
     if os.environ.get("OMARCHY_LEASE_DRY_RUN"):
         print("dry-run boot: OMARCHY_VM_MEM=%s %s" % (args.vm_mem, args.vm_script),
               flush=True)
         return True
     env = dict(os.environ, OMARCHY_VM_MEM=args.vm_mem)
-    subprocess.run([args.vm_script], env=env, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                   start_new_session=True)
+    result = subprocess.run([args.vm_script], env=env,
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.PIPE, text=True,
+                            start_new_session=True)
+    if result.returncode != 0:
+        why = (result.stderr or "").strip().splitlines()
+        log("boot script refused (%d): %s" % (result.returncode,
+                                              why[-1] if why else "no reason given"))
+        return False
     return wait_reachable(args.ssh_id, args.ssh_port, args.ssh_user,
                           args.ssh_host, DEFAULT_BOOT_WAIT_S)
 

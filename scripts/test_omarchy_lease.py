@@ -6,6 +6,8 @@ The SSH and QEMU wrappers are covered end-to-end by the live proof in
 deploy/omarchy/README.md, not here.
 """
 
+import contextlib
+import io
 import os
 import unittest
 
@@ -384,6 +386,28 @@ class TunnelTest(unittest.TestCase):
         self.assertTrue(omarchy_lease.tunnel_down())
         self.assertEqual(killed, [999999])
         self.assertFalse(os.path.exists(path))
+
+
+class BootRefusalTest(unittest.TestCase):
+    """A boot script that says no (launchd PATH without homebrew taught
+    this the hard way) is one honest log line, not a service crash."""
+
+    def test_refused_script_is_false_not_exception(self):
+        class Result:
+            returncode = 1
+            stderr = "omarchy-vm: FEHLER \u2014 qemu-system-aarch64 nicht gefunden"
+        original = omarchy_lease.subprocess.run
+        omarchy_lease.subprocess.run = lambda *a, **k: Result()
+        self.addCleanup(setattr, omarchy_lease.subprocess, "run", original)
+
+        class Args:
+            vm_mem = "13G"; vm_script = "/x/omarchy-vm.sh"
+            ssh_id = "/x/id"; ssh_port = 2202; ssh_user = "codeai"
+            ssh_host = "127.0.0.1"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertFalse(omarchy_lease.boot_vm(Args()))
+        self.assertIn("boot script refused", out.getvalue())
+        self.assertIn("nicht gefunden", out.getvalue())
 
 
 class HostHeadroomTest(unittest.TestCase):
