@@ -92,6 +92,15 @@ def refusal_hint(body):
 
 def check(url, timeout, with_acp, report):
     status, body, seconds = get(url + "/healthz", timeout)
+    if status == 404:
+        # llama.cpp has /health, not /healthz — the Pi's pi-llama. Fall back
+        # rather than fail a box that is actually serving.
+        status2, body2, seconds2 = get(url + "/health", timeout)
+        if status2 == 200:
+            # shape it like the model server body so the report says what it is
+            status, body, seconds = 200, {"model": "llama.cpp (%s)" % body2.get("status")}, seconds2
+        else:
+            status = status2 or status
     if status is None:
         report.add(FAIL, "reachable", "%s does not answer: %s" % (url, body.get("error")),
                    "start the model server with 'make serve' (workstation) or the gate "
