@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Changelog
@@ -11,6 +11,27 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+- **Omarchy occupyable on demand (lease behind the gate).**
+  `scripts/omarchy_lease.py` turns the gate's `class=background` decision
+  into hardware: surplus ⇒ boot guest (guard: ≥ 3 GiB host headroom),
+  `use`/`start` their standard verbs until `status --json` says active;
+  refusal (twice), stale data or a dead gate ⇒ `stop --unless-used` +
+  `poweroff`. Engine spelling probed (`omarchy models` on 4.6 vs the
+  4.5-era checkout), so the 4.6 rename needs no change here. Optional
+  service `setup.py --install-omarchy-lease` (never touches
+  `powergate.env`), QEMU booter `deploy/omarchy/omarchy-vm.sh`, 22 unit
+  tests, decision record (2026-12-01). deploy/omarchy/README rewritten:
+  lease section, 4.6-rc2 research (rename, packaged engine, aarch64 +
+  Snapdragon ISOs, Apple-Silicon-brutal = omarchy-mac on M1/M2 only) and a
+  truthful proof state.
+- **Usability without technology language.** The doctor now ends with a
+  German verdict (`Befund: alles grün / läuft, aber N Hinweise / nicht
+  startklar`) — the anleitung promised "der Arzt sagt am Ende, was zu tun
+  ist", and half its readers only want "läuft's". Separately:
+  `--force-close` on the lease now releases on the first cycle (it never
+  reached its second refusal in a one-shot run), and the gate-unreachable
+  case still releases immediately instead of waiting.
 
 - **Structure and installability pass.** `make help` lists every target;
   `make up`/`make down` bring a simulated plant and the workstation gate up

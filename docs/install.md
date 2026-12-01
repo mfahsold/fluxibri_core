@@ -34,8 +34,9 @@ idempotent:
    `~/Library/LaunchAgents/`, backing up an older file as `.plist.bak`.
 4. Bootstraps the agent and waits up to 90 seconds for `/healthz`.
 
-If a pack is missing it prints the exact `hf download` command instead of
-starting a download you did not ask for. The packs and their sizes are in
+If a pack is missing it offers to download it interactively (plain-language
+prompt, `J`/`n`; printed unchanged on a pipe or `--dry-run`), so a download
+only ever starts when somebody said yes. The packs and their sizes are in
 [models.md](models.md#catalog).
 
 ```bash

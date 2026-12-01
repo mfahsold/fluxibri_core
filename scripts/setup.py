@@ -51,6 +51,13 @@ VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
 VISION_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.vision.plist.template"
 VISION_ROOT = REPO / "scripts/local-llm/vision"
 VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
+# Optional (the Omarchy lease: on-demand CPU/GPU behind the gate — only
+# useful when an Omarchy machine exists, therefore NOT part of --install /
+# --install-gate).
+LEASE_LABEL = "com.fluxibri.omarchy-lease"
+LEASE_PLIST = PLIST_DIR / (LEASE_LABEL + ".plist")
+LEASE_TEMPLATE = REPO / "deploy/omarchy/omarchy-lease.plist.template"
+LEASE_LOG = Path.home() / "Library/Logs/omarchy-lease.log"
 VISION_LOG = Path.home() / "Library/Logs/vision.log"
 VISION_MODEL_DEFAULT = "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
 GATE_ENV_DIR = Path.home() / ".fluxibri"
@@ -304,10 +311,32 @@ def install(args):
     for pack, repo_id in PACKS.items():
         path = REPO / "models" / pack
         if not (path.is_dir() and any(path.iterdir())):
+            command = [str(VENV_PYTHON), "-m",
+                       "huggingface_hub.commands.huggingface_cli",
+                       "download", repo_id]
             print("missing pack %s; fetch it with:" % pack)
-            print("  %s -m huggingface_hub.commands.huggingface_cli download %s"
-                  % (VENV_PYTHON, repo_id))
+            print("  %s %s" % (command[0], " ".join(command[3:])))
             print("  (the 27B pack becomes models/bonsai-25-text via docs/models.md)")
+            # An interactive install does not hand a command to somebody who
+            # never asked for one — it asks (in plain language) whether to
+            # run it, and runs it only for a yes. Scripts and --dry-run keep
+            # the printed command, path unchanged.
+            if not args.dry_run and sys.stdin.isatty() and not args.no_start:
+                answer = input("Soll ich das Modellpaket %s jetzt "
+                               "herunterladen? [J/n] " % pack).strip().lower()
+                if answer in ("", "j", "y", "yes", "ja"):
+                    print("hole %s — das kann einige Minuten dauern; der "
+                          "Fortschritt laeuft unten weiter" % repo_id)
+                    fetched = subprocess.run(command, check=False)
+                    if fetched.returncode == 0:
+                        print("paket %s da" % pack)
+                    else:
+                        print("Download abgebrochen/fehlgeschlagen (rc=%d); "
+                              "spaeter von Hand:" % fetched.returncode)
+                        print("  %s %s" % (command[0], " ".join(command[3:])))
+                else:
+                    print("uebersprungen — spaeter noch einmal: %s %s"
+                          % (command[0], " ".join(command[3:])))
     if args.no_start:
         print("installed; start it with: python3 scripts/setup.py --start")
         return 0
@@ -470,6 +499,47 @@ def uninstall_gate(args):
           "Konfiguration auch weg willst." % GATE_ENV)
 
 
+def install_omarchy_lease(args):
+    """The Omarchy lease as a service (optional, for machines where an
+    Omarchy host exists). Deliberately outside --install and --install-gate:
+    it never touches the household env file — the gate is all the
+    configuration it needs. Idempotent."""
+    if not LEASE_TEMPLATE.exists():
+        print("template missing: %s" % LEASE_TEMPLATE)
+        return 1
+    render_plist_generic(LEASE_TEMPLATE, LEASE_PLIST, {
+        "@LABEL@": LEASE_LABEL,
+        "@PYTHON@": sys.executable,
+        "@SCRIPT@": str(REPO / "scripts/omarchy_lease.py"),
+        "@WORKDIR@": str(REPO),
+        "@LOG@": str(LEASE_LOG),
+    }, LEASE_LOG)
+    if args.dry_run:
+        print("(dry-run: Lease nicht gestartet)")
+        return 0
+    uid = os.getuid()
+    if loaded(LEASE_LABEL):
+        run(["launchctl", "kickstart", "-k", "gui/%d/%s" % (uid, LEASE_LABEL)])
+        print("Omarchy-Lease neu gestartet (Log: %s)" % LEASE_LOG)
+    else:
+        run(["launchctl", "bootstrap", "gui/%d" % uid, str(LEASE_PLIST)])
+        print("Omarchy-Lease installiert: pollt das Tor und mietet die "
+              "Omarchy-CPU/GPU nur bei Sonne (Log: %s)" % LEASE_LOG)
+    return 0
+
+
+def uninstall_omarchy_lease(args):
+    uid = os.getuid()
+    if loaded(LEASE_LABEL):
+        run(["launchctl", "bootout", "gui/%d/%s" % (uid, LEASE_LABEL)], check=False)
+    if LEASE_PLIST.exists() and not args.dry_run:
+        LEASE_PLIST.unlink()
+        print("$ rm %s" % LEASE_PLIST)
+    print("behalten: %s (Log); das Modell und die Omarchy-Maschine selbst "
+          "bleiben unveraendert" % LEASE_LOG)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group()
@@ -482,6 +552,11 @@ def main(argv=None):
                         help="gate + demo plant as services (the ask-path)")
     action.add_argument("--uninstall-gate", action="store_true",
                         help="remove the gate and demo-plant agents")
+    action.add_argument("--install-omarchy-lease", action="store_true",
+                        help="the on-demand Omarchy CPU/GPU lease as a service "
+                             "(optional: only where an Omarchy host exists)")
+    action.add_argument("--uninstall-omarchy-lease", action="store_true",
+                        help="remove the omarchy lease service")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-start", action="store_true",
@@ -491,9 +566,14 @@ def main(argv=None):
                         help="with --install: reinstall dependencies even if they import")
     args = parser.parse_args(argv)
 
+    lease_flags = (args.install_omarchy_lease or args.uninstall_omarchy_lease)
     if args.check or not (args.install or args.start or args.stop or args.uninstall
-                          or args.install_gate or args.uninstall_gate):
+                          or args.install_gate or args.uninstall_gate or lease_flags):
         return check(args.port)
+    if args.install_omarchy_lease:
+        return install_omarchy_lease(args)
+    if args.uninstall_omarchy_lease:
+        return uninstall_omarchy_lease(args)
     if args.install:
         return install(args)
     if args.install_gate:

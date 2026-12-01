@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Rendered by scripts/setup.py --install-omarchy-lease into ~/Library/LaunchAgents.
+  Do not edit the installed copy: change the flags and re-run setup.py.
+
+  The lease itself holds no configuration: it polls the gate
+  (GET /power?class=background) and leases the Omarchy machine only while
+  the sun pays. House truth stays in ~/.fluxibri/powergate.env.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>@LABEL@</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@PYTHON@</string>
+        <string>@SCRIPT@</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>15</integer>
+    <key>WorkingDirectory</key>
+    <string>@WORKDIR@</string>
+    <key>StandardOutPath</key>
+    <string>@LOG@</string>
+    <key>StandardErrorPath</key>
+    <string>@LOG@</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+        <key>FLUXIBRI_GATE_URL</key>
+        <string>http://127.0.0.1:8091</string>
+    </dict>
+</dict>
+</plist>

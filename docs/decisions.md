@@ -1,13 +1,42 @@
 ---
 title: "Decisions"
 summary: "The choices that shape this repository, and what each one costs"
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Decisions
 
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
+
+## 2026-12-01 — Omarchy is occupyable on demand: a lease behind the gate, not a standing VM
+
+**Decision.** The Omarchy machine is not a permanently installed channel;
+it is a resource the gate's `class=background` decision *leases*: when the
+sun pays (surplus + the 40 Wh ledger), `scripts/omarchy_lease.py` boots the
+guest and drives their own standard verbs (`use`/`start`/
+`stop --unless-used`/`status --json` — `omarchy models …` on 4.6) until
+the unit is active; on
+refusal, stale energy data, or an unreachable gate it stops the model and
+powers the guest off. Nothing but the gate decides, the lease holds no
+config of its own, and start time is irrelevant (first use downloads
+inside the guest and the lease just polls).
+
+**Why.** The alternative — a machine holding ~13 GiB and ~10 W because it
+*might* be asked — is exactly the borrowing the gate refuses everywhere
+else. A lease keeps the occupation equal to the surplus, picks up the 4.6
+rename (`omarchy agent local` → `omarchy models`) by probing the guest
+instead of hardcoding it, and is portable to bare metal because its target
+is an ssh destination, not "the VM".
+
+**Cost.** Two failure modes are now ours to watch: the engine's hardcoded
+`+8 GiB desktop reserve` forces a 13 GiB guest floor (until our upstream
+PR #151 question is answered), and a 13 GiB guest on a 16 GB Mac fights
+the coding environment for RAM — so the lease fails closed on host
+headroom (< 3 GiB reclaimable ⇒ no boot) and the full acquire path still
+awaits one quiet RAM window for its live proof. The two-refusal grace so a
+passing cloud does not restart the guest is also policy, not physics: it
+is in the code now, not in a doc.
 
 ## 2026-11-30 — Omarchy as a host: enter through Ollama, not through their engine
 

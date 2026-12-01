@@ -34,8 +34,15 @@ bash install.sh
 | Probelauf-Anlage | eine simulierte Sonne, solange dein Wechselrichter nicht angebunden ist |
 | Strom-Tor | der Wächter zwischen deinen Fragen und den Modellen |
 
-Beim ersten Start lädt `install.sh` die Modellpakete (einmalig ca. 4–11 GB,
-es schreibt dir den Download-Befehl hin, wenn etwas fehlt).
+Beim ersten Start fehlen die Modellpakete (einmalig ca. 4–11 GB). Das
+Script fragt dich dann in normaler Sprache, ob es sie jetzt laden soll
+— `J` genügt, `n` lässt es lieber dein Ding sein und schreibt dir den
+Befehl hin.
+
+**Wenn du glaubst, dass etwas verrutscht ist: das Script nochmal
+laufen lassen (`bash install.sh`).** Alles ist von Grund auf wiederholbar —
+es richtet nichts zweimal an, überschreibt nie deine Haus-Einstellungen
+und endet mit dem Arzt, der seinen Befund sagt.
 
 ## Fragen stellen
 

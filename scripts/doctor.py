@@ -59,6 +59,24 @@ class Report:
             print("\nWhat to do:")
             for hint in self.hints:
                 print("  - " + hint)
+        # Der Befund am Ende ist das, was die Anleitung verspricht: der
+        # Arzt sagt seinen Satz in ganzer Sprache, ohne Befehl und ohne
+        # Englisch — die Hälfte seiner Leser:innen will nur "läuft's".
+        counts = {}
+        for state, _, _ in self.rows:
+            counts[state] = counts.get(state, 0) + 1
+        fails, warns = counts.get(FAIL, 0), counts.get("warn", 0)
+        print()
+        if fails:
+            print("Befund: nicht startklar — %d Fehler, %d Hinweis(e). "
+                  "Die Zeilen oben und die Liste \"What to do\" sagen, was "
+                  "zu tun ist." % (fails, warns))
+        elif warns:
+            print("Befund: läuft. %d Hinweis(e) oben lohnen nur einen "
+                  "Blick, wenn etwas nicht antwortet." % warns)
+        else:
+            print("Befund: alles grün — frag ruhig los, das Tor sagt "
+                  "ehrlich Bescheid.")
 
 
 def get(url, timeout):

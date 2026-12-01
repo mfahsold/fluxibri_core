@@ -1,7 +1,7 @@
 # Verification and operations for a small repository with no build system.
 .PHONY: help demo-window demo-hold ask test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
         setup status start stop uninstall config check-exporter up down \
-        install-jetson install-pi memory
+        install-jetson install-pi memory omarchy-lease omarchy-lease-off
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -105,6 +105,12 @@ agent: ## Run the ambient agent (FLUXIBRI_URL=..., TASKS=tasks)
 
 check-exporter: ## Validate a real exporter (URL=http://host:9100/energy)
 	$(PY) scripts/exporter_check.py --url "$(URL)"
+
+omarchy-lease: ## Optional: the Omarchy on-demand lease as a service (guarded by the gate)
+	$(PY) scripts/setup.py --install-omarchy-lease
+
+omarchy-lease-off: ## Remove the Omarchy lease service (models and VM stay as they are)
+	$(PY) scripts/setup.py --uninstall-omarchy-lease
 
 doctor: ## Check the running chain; DOCTOR_ARGS=--acp also sends a real prompt
 	$(PY) scripts/doctor.py $(DOCTOR_ARGS)
