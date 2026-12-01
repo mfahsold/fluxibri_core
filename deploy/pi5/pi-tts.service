@@ -1,0 +1,18 @@
+[Unit]
+Description=Fluxibri Pi 5 — tiny-voca-de German TTS worker (:8085)
+Documentation=https://github.com/marselnenaj/tiny-voca-de
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/voice/tiny-voca-de/.venv/bin/python /opt/voice/pi-tts.py
+Restart=on-failure
+RestartSec=10
+User=codeai
+Group=codeai
+MemoryMax=800M
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

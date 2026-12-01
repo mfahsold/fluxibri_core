@@ -16,11 +16,14 @@ ExecStartPre=/usr/bin/test -s /opt/llama/bonsai-4b.gguf
 # 16 GB box holds beside the foreign stacks. The pack's native window is
 # 262144; beyond 32768 the CPU could not ingest a prompt in reasonable
 # time anyway (~7 tok/s prefill). Decode speed does not depend on the size.
+# 2026-12-01: same lesson as the Jetson unit — without the flag short
+# answers can arrive as empty content with all tokens in reasoning_content.
 ExecStart=/opt/llama/llama.cpp/build/bin/llama-server \
     --model /opt/llama/bonsai-4b.gguf \
     --alias bonsai-4b \
     --host 0.0.0.0 --port 8083 \
     --ctx-size 32768 --parallel 1 --threads 4 \
+    --reasoning off \
     -ngl 0
 Restart=on-failure
 RestartSec=5

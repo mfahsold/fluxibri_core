@@ -12,6 +12,15 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The voice chain splits; the Pi becomes the house's mouth.** Haru-4B
+  (end-to-end speech) leaves the path: ASR worker → brain over the gate →
+  TTS worker, placed per machine. `pi-tts.service` on the Pi 5 (:8085,
+  tiny-voca-de, Apache-2.0, 20 MB ONNX): **22× realtime** here, first demo
+  played gate→jetson→Pi→Mac speakers. Both text services got
+  `--reasoning off` after measurement: short answers arrived as *empty*
+  content with all tokens parked in `reasoning_content` — the house paid
+  watts for invisible thinking.
+
 - **The neighbours take the overflow; the gate honours the spelled name.**
   `pi-inkling.service` parks Inkling-2-Mini UD-IQ2 on the Pi (:8084, load/
   unload by hand, 1.4 tok/s batch class — the Mac's 16 GB never held it);

@@ -66,3 +66,28 @@ ssh codeai@<pi> sudo systemctl stop  pi-inkling    # unload, RAM back
 
 Channel `pi-inkling` in the workstation gate routes by name
 (`make ask MOD="pi-inkling:inkling-iq2"` — answered *Mars* end to end).
+
+## The house's German voice: `pi-tts` on :8085 (tiny-voca-de)
+
+`pi-tts.service` (installed, **enabled** — it is 20 MB of model and ~300 MB
+of RSS) serves [marselnenaj/tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de)
+(Apache-2.0, released 2026-12-01): 4.5 M parameters, two voices, no GPU, no
+cloud. On this Pi one measured round: **4.5 s of audio in 0.20 s (22× real
+time)**, short sentence 21 ms — faster than speech can arrive, which is what
+the voice chain needs from its mouth.
+
+```bash
+curl -s localhost:8085/tts -H "Content-Type: application/json" \
+  -d '{"text":"Das Haus spricht jetzt mit einer kleinen deutschen Stimme.","voice":"DE-F"}' \
+  -o stimme.wav   # voices: DE-F, DE-M; optional "speed": 0.8..1.3
+```
+
+The worker imports the repo's own phonemizer and sentence splitter
+(`TINY_VOCA_FRONTEND=de`), so a word cannot drift from the numbers the
+project reports. Weights live outside Git (rule): `/opt/voice/tiny-voca-de/`
+(cloned repo + downloaded release ONNX), torch CPU only for the helpers.
+
+Part of the split voice chain (2026-12-01): Haru-4B end-to-end speech is
+retired from the path — **ASR worker → brain over the gate → TTS worker**,
+placed per machine the way omarchy places recipes (see
+docs/decisions.md, "the voice chain splits").

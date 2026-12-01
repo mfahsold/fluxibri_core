@@ -30,11 +30,16 @@ ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>
 # docker/snap on this 7.6 GB machine. The gate is the only client and
 # serializes per tier, so --parallel 2 splits the window: 4096 per slot,
 # room for the gate's 1024 max_tokens plus a prompt of any realistic size.
+# 2026-12-01: without `--reasoning off` the build's thought-split left
+# `content` empty whenever the budget ran out mid-think (measured:
+# finish=length, 32 tokens in reasoning_content, ""). Bonsai answers plainly
+# without the split, and the house stops paying watts for invisible thinking.
 ExecStart=/opt/fluxibri/llama-server \
     --model /opt/fluxibri/models/bonsai-9b.gguf \
     --alias bonsai-9b \
     --host 0.0.0.0 --port 8080 \
     --ctx-size 8192 --parallel 2 \
+    --reasoning off \
     -ngl 99
 Restart=on-failure
 RestartSec=5
