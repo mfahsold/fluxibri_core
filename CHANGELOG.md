@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The neighbours take the overflow; the gate honours the spelled name.**
+  `pi-inkling.service` parks Inkling-2-Mini UD-IQ2 on the Pi (:8084, load/
+  unload by hand, 1.4 tok/s batch class — the Mac's 16 GB never held it);
+  the demo plant gained `BIND=0.0.0.0` and the Jetson's local gate now
+  decides on a real sun (:9100 → :9123, was dead for weeks); `make ask`
+  learned `MOD=`/`T=` for real — and the body form `channel:model` finally
+  routes where it says (it had silently fallen back; caught by the answer's
+  own `model` field). 90 gate tests, live proof via pi-inkling: *Mars*.
 - **One owner for the omarchy path.** The lease now holds the guest's
   port-forward with the VM and the model (pidfile, release closes it),
   gained a free-swap guard (boot ≥ 1 GiB, keep ≥ 512 MiB — measured:

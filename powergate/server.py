@@ -617,7 +617,7 @@ class Handler(BaseHTTPRequestHandler):
         draw is unknown is not, while the granted model's draw is known:
         unknown is a no.
         """
-        if not decision.allowed or not model or model not in self.settings.routes:
+        if not decision.allowed or not model or not self.settings.routes_model(model):
             return decision
         named = self.settings.channels[self.settings.route_for(model)[0]]
         if named.capability != want:

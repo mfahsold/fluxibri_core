@@ -176,6 +176,21 @@ vendor sample), of which the NPU itself spends ~8 ms — the cheapest vision
 forward pass in the house by an order of magnitude, metered as a vision
 channel. Host and pack as named in `deploy/pi5/`.
 
+The Pi also **parks the big-model pilot the Mac cannot hold**: 2026-12-01
+moved `Inkling-2-Mini-GGUF` UD-IQ2_XXS (8.49 GB, MoE 128×1.8B, active
+3.4 B) to `/opt/llama/inkling-iq2.gguf` as `pi-inkling.service` on `:8084`
+(load on demand, `systemctl stop` gives the RAM back). First numbers: **1.4
+tok/s** warm, `reasoning_effort low`, answers correct (`611`, *Mars*,
+clean German summaries) — the shape is a **batch worker**, chewing agent
+tasks overnight at ~8 W, not a conversation path. The Mac's 16 GB never
+fit it beside the resident models; here 11 GiB remain free after loading.
+
+The Jetson's local gate, meanwhile, got a real sun: its `ENERGY_ENDPOINT`
+had pointed at a dead `:9100` on the workstation; it now reads the demo
+plant's `:9123` (LAN-bound via `make demo-hold BIND=0.0.0.0`) and answers
+`allowed, tier large` on its own verdict (2026-12-01) — the second house
+in the fleet that decides before it burns a watt.
+
 ## Draw table (for the Wh budget)
 
 `draw_w` is what the upstream burns while serving, charged per second of

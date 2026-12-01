@@ -505,3 +505,30 @@ workstation's channel table is the household's routing surface, and a
 channel that cannot be reached is a lie in the table. Protection on the LAN
 is the household's job (no TLS, no credentials — like every other local
 inference port in this house), not the listener's.
+
+## 2026-12-01 — `channel:model` is routing, not decoration; the neighbours take the overflow
+
+**Decision.** Three shapes settle in one pass, all measured before claimed:
+
+- **The gate honours the spelled form.** A body `"model": "worker:big-pack"`
+  (any channel name, any model name, listed or not) routes to that channel
+  and the upstream receives the bare name; unknown channels still ride the
+  default. Found the hard way: `make ask MOD="omarchy:qwen3-4b-llamacpp"`
+  had *silently* run the workstation 27b — the answer's `model` field said
+  so. Docs had promised the spelled form since the pairing round; the
+  contract now matches the docs, with gate tests both ways (90 tests).
+- **Port 8084 joins the fleet**: `pi-inkling.service` on the Pi 5 parks
+  Inkling-2-Mini UD-IQ2 (8.49 GB, the Mac cannot hold it resident),
+  installed but *not* enabled — `systemctl start|stop` is the free
+  load/unlock switch the household wanted; measured 1.4 tok/s, batch class.
+- **The demo plant answers on the LAN.** `make demo-hold BIND=0.0.0.0`
+  exposes `:9123` (loopback stays the default); the Jetson's local gate,
+  wired to a dead `:9100` for weeks, now reads the plant and refuses or
+  allows on its own verdict. Energy data is not a secret on this LAN —
+  same ruling as the cross-host channels it feeds.
+
+**Why.** Fail-closed means the *documented* path is the *executed* path —
+a promise in a README that a stub answers with a silent fallback teaches
+the human to distrust the gate. And the 16 GB Mac was the last bottleneck
+of the fleet; yesterday's pilot weights now do work on the box that has
+room, where `draw_w` (8 W, estimate) makes their cost visible.

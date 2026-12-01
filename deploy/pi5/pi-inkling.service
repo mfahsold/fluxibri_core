@@ -1,0 +1,28 @@
+[Unit]
+Description=Fluxibri Pi 5 — Inkling-2-Mini IQ2 (batch text, parked from the Mac)
+Documentation=https://github.com/mfahsold/fluxibri_core/blob/main/deploy/pi5/README.md
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/llama/llama.cpp/build/bin/llama-server \
+    -m /opt/llama/inkling-iq2.gguf \
+    --host 0.0.0.0 --port 8084 \
+    -ngl 0 --ctx-size 8192 --parallel 1 --threads 8 --jinja \
+    -a inkling-iq2
+Restart=on-failure
+RestartSec=10
+User=codeai
+Group=codeai
+StandardOutput=journal
+StandardError=journal
+
+# Loaded and unloaded on purpose: the model answers at ~1.4 tok/s here
+# (measured 2026-12-01, 160 tokens in 114 s) — batch class, not a voice
+# path. systemctl start|stop pi-inkling is the free load/unlock switch;
+# it does NOT enable at boot so the text slot (pi-llama, 4.8 tok/s)
+# keeps the RAM by default.
+MemoryMax=10G
+
+[Install]
+WantedBy=multi-user.target

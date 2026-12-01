@@ -49,3 +49,20 @@ From the workstation gate:
 curl -s localhost:8091/v1/chat/completions -H "Content-Type: application/json" \
   -d '{"model":"bonsai-4b","messages":[{"role":"user","content":"ping"}]}'
 ```
+
+## Second slot: Inkling-2-Mini parked from the Mac (`pi-inkling`)
+
+`pi-inkling.service` (installed, **not** enabled) runs
+`/opt/llama/inkling-iq2.gguf` on `:8084` — `--ctx-size 8192 --threads 8
+--jinja`, `MemoryMax=10G`. The weights came from the Mac's pilot
+(unsloth UD-IQ2_XXS, 8.49 GB): on the Pi the model answers **1.4 tok/s**
+(160 tokens in 114 s, `reasoning_effort low`, 2026-12-01) — batch class,
+never the voice path; the interactive slot stays `pi-llama` (4.8 tok/s).
+
+```bash
+ssh codeai@<pi> sudo systemctl start pi-inkling    # load
+ssh codeai@<pi> sudo systemctl stop  pi-inkling    # unload, RAM back
+```
+
+Channel `pi-inkling` in the workstation gate routes by name
+(`make ask MOD="pi-inkling:inkling-iq2"` — answered *Mars* end to end).

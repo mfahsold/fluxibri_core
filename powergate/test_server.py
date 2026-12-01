@@ -587,6 +587,56 @@ class ChannelTest(unittest.TestCase):
         body = json.loads(STATE["requests"][0]["body"])
         self.assertEqual(body["model"], "ax-vision")
 
+    def test_a_spelled_channel_routes_there_and_bare_name_travels_on(self):
+        # `worker:big-pack` is the form the README and omarchy_pair promise;
+        # found 2026-12-01 that only the bare name worked: the prefix must
+        # resolve to its channel, and the upstream must receive the bare name.
+        worker = Stub(tagged_upstream("worker"))
+        self.addCleanup(worker.close)
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text",
+                     "draw_w": 15.4},
+            "worker": {"base": worker.url + "/v1", "capability": "text",
+                       "models": ["big-pack"], "draw_w": 5.0},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        status, headers, _body = gate.post({"model": "worker:big-pack",
+                                            "max_tokens": 8,
+                                            "messages": [{"role": "user",
+                                                          "content": "hi"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual([r["from"] for r in STATE["requests"]], ["worker"])
+        sent = json.loads(STATE["requests"][0]["body"])
+        self.assertEqual(sent["model"], "big-pack")  # upstream sees its own name
+        self.assertEqual(headers.get("X-Power-Model"), "worker:big-pack")
+
+    def test_a_spelled_channel_for_an_unlisted_model_still_routes(self):
+        # the prefix form is channel routing, not a whitelist check: the
+        # engine may serve names the table never listed (qwen3-4b-llamacpp
+        # style aliases arrive only after the first share of a new recipe).
+        worker = Stub(tagged_upstream("worker"))
+        self.addCleanup(worker.close)
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text"},
+            "worker": {"base": worker.url + "/v1", "capability": "text",
+                       "draw_w": 5.0},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        env = dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels))
+        gate = Gate(self.plant.url, self.text.url, env)
+        self.addCleanup(gate.close)
+        status, _headers, _body = gate.post({"model": "worker:new-recipe",
+                                             "max_tokens": 8,
+                                             "messages": [{"role": "user",
+                                                           "content": "hi"}]})
+        self.assertEqual(status, 200)
+        self.assertEqual([r["from"] for r in STATE["requests"]], ["worker"])
+
     def test_a_vision_body_routes_to_the_vision_channel(self):
         status, headers, _body = self.gate.post({
             "model": "anything",

@@ -101,8 +101,27 @@ class Settings:
     warnings: Tuple[str, ...] = ()
 
     def route_for(self, model: str) -> tuple:
-        """Where an advertised model is served; unknown names ride the text channel."""
-        return self.routes.get(model) or (self.default_channel().name, model)
+        """Where an advertised model is served; unknown names ride the text
+        channel. `channel:model` is the spelled-out form of the same fact:
+        it routes to that channel and the upstream sees the bare name — a
+        client that says which machine should answer means it (the alias
+        fields in MODEL_* accept this form since the first channel table)."""
+        hit = self.routes.get(model)
+        if hit:
+            return hit
+        channel_name, sep, bare = model.partition(":")
+        if sep and bare and channel_name in self.channels:
+            return channel_name, bare
+        return self.default_channel().name, model
+
+    def routes_model(self, model: str) -> bool:
+        """True if route_for resolves model to an actual channel, not the
+        default ride-through: either a name the table advertises or a
+        `channel:model` form whose channel exists."""
+        if model in self.routes:
+            return True
+        channel_name, sep, bare = model.partition(":")
+        return bool(sep) and bool(bare) and channel_name in self.channels
 
     def default_channel(self) -> Channel:
         for channel in self.channels.values():
