@@ -387,7 +387,7 @@ def gate_env_ready():
     # (:9123). A real exporter replaces that one line — the comment says so.
     text = text.replace(
         "ENERGY_ENDPOINT=http://127.0.0.1:9100/energy",
-        "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy")
+        "ENERGY_ENDPOINT=http://127.0.0.1:%d/energy" % PLANT_PORT_DEFAULT)
     GATE_ENV.write_text(text, encoding="utf-8")
     return True
 
@@ -457,10 +457,11 @@ def install_gate(args):
         return 1
     env_text = GATE_ENV.read_text(encoding="utf-8")
     for line in env_text.splitlines():
-        if line.startswith("ENERGY_ENDPOINT=") and "9123" not in line:
+        if (line.startswith("ENERGY_ENDPOINT=")
+                and str(PLANT_PORT_DEFAULT) not in line):
             print("Hinweis: ENERGY_ENDPOINT zeigt nicht auf den Probelauf-"
-                  "Simulator (:9123). Das ist richtig, wenn ein echter "
-                  "Exportaer existiert.")
+                  "Simulator (:%d). Das ist richtig, wenn ein echter "
+                  "Exportaer existiert." % PLANT_PORT_DEFAULT)
             break
     render_plist_generic(GATE_TEMPLATE, GATE_PLIST, {
         "@LABEL@": GATE_LABEL,

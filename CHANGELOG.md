@@ -12,6 +12,18 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Voice: noise round closed, evidence documented centrally.**
+  `docs/models.md` now carries the whole chain: the session log that
+  proved zero noise turns reached the server (the leak was the client's
+  turn machine), the four layered refusals — adaptive noise floor with a
+  post-model hold, crest factor per window, 100 ms voice-shaped streak,
+  0.25 s registered-voice commit — the single tuning block in the haru
+  harness (fork `fcbbc51`, `6b52676`) and the live acceptance protocol
+  (clap/type/strike while it answers; whisper to open). Hardcoded values
+  shrank again: vision's port and the demo-plant port are constants now
+  (`VISION_PORT`, `PLANT_PORT_DEFAULT`), said once each. A rotated server
+  log had been committed in the harness repo; out of the index, rotated
+  names now ignored.
 - **Repo & Anleitungen aufgeräumt, Komponenten aktualisiert.** Root README
   aktualisiert (Repository map complete incl. `deploy/workstation`, lease,
   voice probe, fake plant; Omarchy section now standing channel + on-demand
