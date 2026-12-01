@@ -47,7 +47,8 @@ below.
 
 **2. Ollama — the standing channel (fallback).** Ollama 0.35
 (`pacman -S ollama`, loopback `:11434`) with qwen3:4b, published host-side
-through an `ssh -L` tunnel at `127.0.0.1:11435`:
+through an `ssh -L` tunnel at `127.0.0.1:11435` — since 2026-12-01 the
+lease opens and closes that forward itself while it is open:
 
 ```json
 "omarchy": {"base": "http://127.0.0.1:11435/v1", "capability": "text",
@@ -99,22 +100,38 @@ What Fluxibri wired around it:
 
 Bring it up in this order:
 
-1. Guest: `tailscale up` prints a sign-in URL — once, in a browser.
+1. Guest, once: `tailscale up` (sign-in URL in a browser) **and**
+   `sudo loginctl enable-linger codeai` — without linger the engine's
+   model dies with every ssh session (found live 2026-12-01: the unit
+   reached `active`, then `systemd-exit.service` took the container and
+   its ports down with the login).
 2. Acquire: `scripts/omarchy_lease.py --once --share` (first run also
-   does the engine's `use` download; expect the host headroom guard on a
-   busy Mac).
+   does the engine's `use` download; expect the host guards on a busy
+   Mac — reclaimable *and* free swap must pass, see the guard note).
 3. Mac: `scripts/omarchy_pair.py > /tmp/omarchy-channel.json`, paste the
    printed object into `CHANNELS_JSON` in `~/.fluxibri/powergate.env`.
 4. `launchctl kickstart -k gui/$(id -u)/com.fluxibri.powergate`, then
-   `make doctor` (it TCP-probes every channel) and
-   `make ask Q=… MOD="omarchy:qwen3-4b-llamacpp"` while the lease is
-   open.
+   `python3 scripts/doctor.py --url http://127.0.0.1:8091` (it TCP-probes
+   every channel; plain `make doctor` checks the model server instead)
+   and `make ask Q=… MOD="omarchy:qwen3-4b-llamacpp" T=300` while the
+   lease is open (`MOD` routes, `T` is the wait — a thinking model on a
+   loaded host needs both).
 
 A request routed to the omarchy channel while the lease is closed
 answers 502 upstream and says so — the gate does not open the guest
 to answer one prompt; that is what `class=background` decides first.
-Status: tailscaled installed in the guest, sign-in pending; pairing,
-first share and the `use` download wait for the quiet RAM window.
+
+Status (2026-12-01, full chain walked end to end): tailscaled signed
+in, engine recipe set up and running, the key fetched by
+`omarchy_pair`, and one real answer walked the whole route — gate →
+channel → forward → container: `make ask MOD="omarchy:qwen3-4b-llamacpp"`
+answered *Sommer* in 47 s. `models share` registers (`share --export`
+lists the recipe) but **HTTPS serve is an account plan limit**: a
+manual `tailscale cert` answers "your Tailscale account does not
+support getting TLS certs". Until the plan carries certificates the
+tailnet listing stays empty and the lease's port-forward is the way
+in; the pairing script probes exactly that listing and says which
+state it found.
 
 ## On-demand: occupying CPU/GPU only while the sun pays
 
@@ -158,12 +175,18 @@ is never touched.
 - `hold` is deliberately unused: it exists so `stop --unless-used` spares
   a model *an app* keeps — here the lease itself is the keeper.
 
-**Two live guardrails (found on the bench, 2026-12-01):**
+**Three live guardrails (found on the bench, 2026-12-01):**
 
 - *Host RAM guard.* The coding environment alone can hold 10+ GiB of a
   16 GB Mac. The lease refuses to boot the guest while the host has under
   **3 GiB reclaimable** (`vm_stat` free+inactive+speculative+purgeable)
   and says so in its log — the session that is already there keeps the RAM.
+- *Host swap guard.* Reclaimable lies when swap is already full: measured
+  a healthy guest answering at **14 tokens in 30 s** because its pages sat
+  in used swap (host 19.9/20.5 GB used). Boot needs **≥ 1 GiB free swap**;
+  an open lease gives the guest back below **512 MiB** — a model that
+  answers at thinking speed helps the sun budget and the ledger, not
+  either, at 0.5 tok/s.
 - *Guest size is the engine's floor, not a preference.* The engine's RAM
   policy reserves 8 GiB "for the desktop"; `qwen3-4b-llamacpp` reports
   3.5 GiB peak, so the guest must start with **13 GiB** (`OMARCHY_VM_MEM`)
@@ -171,11 +194,24 @@ is never touched.
   the second open question in `contribute/PR_BODY.md` (headless VMs and SBCs
   should not pay a desktop reserve).
 
+**The lease owns the port-forward (2026-12-01).** While a lease is open
+it holds the `ssh -L 127.0.0.1:11435` that the channel base names
+(pidfile `~/.fluxibri/omarchy/tunnel.pid`, so any later
+`--force-close` — even from another process — takes it down); release
+closes it before the guest powers off, and a listener the lease did not
+open is left alone. One owner for the whole omarchy path: VM, model,
+tunnel, share offer.
+
 **Proof state (2026-12-01):** release path live-proven end to end (force-close →
-stop attempt → `poweroff`, guest down); boot at 13 GiB + ssh + engine
-discovery proven; `use` on the real guest is pending first quiet RAM
-window (the boot itself was what pushed the host over the edge). 22 unit
-tests in `scripts/test_omarchy_lease.py` cover the decision core.
+tunnel down → stop attempt → `poweroff`, guest down); boot at 13 GiB +
+ssh + engine discovery proven; `use` downloaded and ran on the real
+guest; **one full question walked gate → channel → tunnel → container**
+(`make ask MOD="omarchy:qwen3-4b-llamacpp"` → *Sommer*, 47 s under host
+memory pressure); `models share` registers but HTTPS serve waits on
+account TLS certificates (plan limit, see status above). The lease
+LaunchAgent is installed and refused its first boot honestly ("2751
+MiB reclaimable < 3072") — the guard works as a service, not only by
+hand. 37 unit tests in `scripts/test_omarchy_lease.py` cover the decision core.
 
 ## Why not `omarchy-local-ai` as the standing channel (their engine, their hardware)
 

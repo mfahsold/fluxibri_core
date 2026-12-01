@@ -28,6 +28,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import omarchy_lease as lease
+
 REPO = Path(__file__).resolve().parents[1]
 BONSAI = REPO / "scripts/local-llm/bonsai"
 VENV = BONSAI / ".venv"

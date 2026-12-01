@@ -32,10 +32,13 @@ def _load_memory(arguments):
     return Memory(os.path.expanduser(arguments.memory_dir or default_dir()))
 
 
-def post_chat(base, question, timeout=90):
-    body = json.dumps({
-        "messages": [{"role": "user", "content": question}],
-    }).encode("utf-8")
+def post_chat(base, question, timeout=90, model=None):
+    payload = {"messages": [{"role": "user", "content": question}]}
+    # Naming is routing (gate contract): a model the table knows rides to its
+    # channel; an unnamed ask takes whatever the verdict deems affordable.
+    if model:
+        payload["model"] = model
+    body = json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(
         base.rstrip("/") + "/v1/chat/completions",
         data=body, headers={"Content-Type": "application/json"})
@@ -76,6 +79,13 @@ def friendly(status, payload, headers):
             error.get("message", ""), minutes)
     if kind == "session":
         return "🎙️ Sprachanfrage: %s" % error.get("message", "gerade nicht möglich.")
+    if kind == "upstream":
+        # The channel is in the table but nobody answered: for omarchy that
+        # is the normal look of a closed lease, not a malfunction.
+        return ("🔌 Der Kanal antwortet gerade nicht (%s). Bei omarchy heißt "
+                "das meist: der Leas ist zu — das Tor öffnet ihn bei Sonne "
+                "wieder, oder lass das Tor das Modell wählen."
+                % error.get("message", "upstream"))
     if status == 503:
         return "⏳ %s%s" % (error.get("message", "Das Tor sagt: nicht jetzt."), minutes)
     return "⚠️ Unerwartete Antwort (%s): %s" % (status, error.get("message", payload))
@@ -85,6 +95,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Frag das Haus eine Frage.")
     parser.add_argument("question", nargs="*", help="deine Frage")
     parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--model", default=None,
+                        help="Routing erzwingen, z.B. omarchy:qwen3-4b-llamacpp "
+                             "(Default: das Tor lässt sich das Modell aussuchen)")
+    parser.add_argument("--timeout", type=float, default=90.0,
+                        help="Sekunden auf die Antwort warten (denkende Modelle "
+                             "brauchen mehr als 90)")
     parser.add_argument("--memory-dir", default=None,
                         help="Journal + Fakten (Default: $FLUXIBRI_MEMORY oder "
                              "tasks/memory, derselbe Speicher wie der Loop)")
@@ -100,7 +116,9 @@ def main(argv=None):
         block = memory.context_block(question, budget_tokens=MEMORY_BUDGET_TOKENS)
         if block:
             prompt = block + "\n\n---\n\n" + question
-    status, payload, headers = post_chat(arguments.url, prompt)
+    status, payload, headers = post_chat(arguments.url, prompt,
+                                         timeout=arguments.timeout,
+                                         model=arguments.model)
     answer = friendly(status, payload, headers)
     print(answer)
     if memory is not None and status == 200:

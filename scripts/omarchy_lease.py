@@ -44,6 +44,8 @@ import argparse
 import json
 import os
 import re
+import signal
+import socket
 import subprocess
 import sys
 import time
@@ -67,6 +69,19 @@ DEFAULT_BOOT_WAIT_S = 600.0
 # guest pushed over the edge makes everything swap. Reclaimable = free +
 # inactive + speculative + purgeable; below this, the lease stays closed.
 HOST_MIN_HEADROOM_MIB = 3072
+# Reclaimable lies when swap is already nearly full: a guest booted onto a
+# thrashing host only makes every channel slower (measured 2026-12-01: 14
+# tokens in 30s through a healthy guest whose pages sat in used swap).
+# Boot needs this much *free swap*; a running lease gives the guest back
+# below half of it — open (>= boot), hold (keep..boot), close (< keep).
+SWAP_MIN_FREE_BOOT_MIB = 1024
+SWAP_MIN_FREE_KEEP_MIB = 512
+# The channel base in CHANNELS_JSON is 127.0.0.1:11435; while the lease is
+# open, the lease itself holds the ssh -L to it (pidfile under ~/.fluxibri,
+# so a later --force-close from any process can take it down again).
+TUNNEL_PORT = 11435
+TUNNEL_PIDFILE = os.path.join(os.path.expanduser("~"), ".fluxibri",
+                              "omarchy", "tunnel.pid")
 # QEMU process line worth matching: the guest disk of the omarchy VM.
 QEMU_MATCH = "omarchy-disk.qcow2"
 
@@ -172,6 +187,112 @@ def host_reclaimable_mib():
         if found:
             total += int(found.group(1))
     return total * page // (1024 * 1024)
+
+
+SWAP_USAGE_RE = re.compile(
+    r"total\s*=\s*([\d.]+)M\s+used\s*=\s*([\d.]+)M\s+free\s*=\s*([\d.]+)M")
+
+
+def swap_free_mib(out=None):
+    """Free swap in MiB from `sysctl -n vm.swapusage` text (or live), None
+    when unmeasurable — the same rule as the headroom guard: an unknown
+    host is unchecked, never blocked on a guess. macOS only."""
+    if out is None:
+        try:
+            out = subprocess.run(["sysctl", "-n", "vm.swapusage"],
+                                 capture_output=True, text=True,
+                                 timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+    match = SWAP_USAGE_RE.search(out or "")
+    if not match:
+        return None
+    return int(float(match.group(3)))
+
+
+def tunnel_argv(ssh_id, port, user, host, local=TUNNEL_PORT):
+    """The standing port-forward of an open lease: same ssh options as every
+    other call here, -N -L local:local (guest listens on the same number)."""
+    argv = ssh_argv(ssh_id, port, user, host, "")[:-1]  # drop the remote cmd
+    argv += ["-N", "-L", "127.0.0.1:%d:127.0.0.1:%d" % (local, local)]
+    return argv
+
+
+def port_listening(host, port, timeout=0.4):
+    try:
+        with socket.create_connection((host, port), timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _pid_alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def tunnel_up(args):
+    """Open the tunnel if the lease owns it to open. Something already
+    listening on the port (a manual ssh -L, or this lease's own earlier
+    process) is left alone — one forward per port, owner irrelevant.
+    Returns True when the port answers."""
+    if port_listening("127.0.0.1", args.tunnel_port):
+        return True
+    argv = tunnel_argv(args.ssh_id, args.ssh_port, args.ssh_user,
+                       args.ssh_host, args.tunnel_port)
+    if os.environ.get("OMARCHY_LEASE_DRY_RUN"):
+        print("dry-run tunnel: %s" % " ".join(argv), flush=True)
+        return True
+    try:
+        os.makedirs(os.path.dirname(TUNNEL_PIDFILE), exist_ok=True)
+        proc = subprocess.Popen(
+            argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True)  # outlives a --once; pidfile finds it
+    except OSError as exc:
+        log("tunnel could not start: %s" % exc)
+        return False
+    with open(TUNNEL_PIDFILE, "w") as handle:
+        handle.write("%d\n" % proc.pid)
+    if wait_reachable_port(args.tunnel_port):
+        return True
+    tunnel_down()
+    log("tunnel did not come up on :%d" % args.tunnel_port)
+    return False
+
+
+def wait_reachable_port(port, deadline_s=15.0, step_s=1.0):
+    started = time.time()
+    while time.time() - started < deadline_s:
+        if port_listening("127.0.0.1", port):
+            return True
+        time.sleep(step_s)
+    return False
+
+
+def tunnel_down():
+    """Close only what the lease opened: a foreign listener on the port
+    (someone's manual ssh -L) is not ours to kill."""
+    if os.environ.get("OMARCHY_LEASE_DRY_RUN"):
+        print("dry-run tunnel: would close %s" % TUNNEL_PIDFILE, flush=True)
+        return False
+    try:
+        with open(TUNNEL_PIDFILE) as handle:
+            pid = int(handle.read().strip())
+    except (OSError, ValueError):
+        return False
+    if os.path.exists(TUNNEL_PIDFILE):
+        os.unlink(TUNNEL_PIDFILE)
+    if not _pid_alive(pid):
+        return False
+    try:
+        os.kill(pid, signal.SIGTERM)
+        log("tunnel closed (pid %d)" % pid)
+        return True
+    except OSError:
+        return False
 
 
 def wait_reachable(ssh_id, port, user, host, deadline_s, step_s=5.0):
@@ -307,12 +428,24 @@ def log(msg):
 
 def acquire(args):
     """Make sure VM + model are up. Returns True when the model is running."""
+    swap = swap_free_mib()
+    if swap is not None and swap < SWAP_MIN_FREE_KEEP_MIB:
+        # A guest whose pages sit in used swap answers at 0.5 tok/s: keeping
+        # the lease open on a drowning host helps nobody. Give the RAM back.
+        log("host swap has only %d MiB free (<%d) — releasing the guest" %
+            (swap, SWAP_MIN_FREE_KEEP_MIB))
+        release(args)
+        return False
     if not qemu_pids():
         headroom = host_reclaimable_mib()
         if headroom is not None and headroom < HOST_MIN_HEADROOM_MIB:
             log("host has only %d MiB reclaimable (<%d) — not booting the "
                 "guest; the coding session keeps its RAM"
                 % (headroom, HOST_MIN_HEADROOM_MIB))
+            return False
+        if swap is not None and swap < SWAP_MIN_FREE_BOOT_MIB:
+            log("host swap has only %d MiB free (<%d) — not booting the "
+                "guest onto a thrashing machine" % (swap, SWAP_MIN_FREE_BOOT_MIB))
             return False
         log("VM is down, booting (mem=%s)" % args.vm_mem)
         if not boot_vm(args):
@@ -331,7 +464,9 @@ def acquire(args):
         return True
     if state == "missing":
         log("recipe %s not set up yet; use (first setup downloads) --detach" % args.recipe)
-        result = engine_cmd(args, "use", args.recipe, "text", "--detach",
+        # The engine only accepts a kind with the target "best"
+        # (it answers "A kind goes with best"), so a recipe target is bare.
+        result = engine_cmd(args, "use", args.recipe, "--detach",
                             timeout=300.0)
         if result.returncode != 0:
             log("use failed (%d): %s" % (result.returncode, result.stderr.strip()))
@@ -364,8 +499,10 @@ def acquire(args):
 
 def release(args):
     """Stop the model and power the VM off. Idempotent and quiet when
-    already down: this is the refusal path, it must not fail noisily."""
+    already down: this is the refusal path, it must not fail noisily.
+    The tunnel goes first: a forward to a powered-off guest is noise."""
     args._shared = False  # next acquire re-offers the share
+    tunnel_down()
     if not qemu_pids() and not vm_reachable(
             args.ssh_id, args.ssh_port, args.ssh_user, args.ssh_host):
         return
@@ -433,6 +570,12 @@ def one_cycle(args, close_streak):
     elif lease_allowed(power) is True:
         running = acquire(args)
         if running:
+            if not tunnel_up(args):
+                # model up but unreachable here: the channel would answer
+                # 502 — an open lease nobody can use is not an open lease
+                log("tunnel down, lease stays closed")
+                release(args)
+                return False, close_streak + 1
             offer_share(args)
         return running, 0
     elif lease_allowed(power) is None:
@@ -493,6 +636,10 @@ def main(argv=None):
                         help="once the model runs, `models share` it on the "
                              "tailnet (guest needs tailscale, omarchy's own "
                              "distribution)")
+    parser.add_argument("--tunnel-port", type=int, default=TUNNEL_PORT,
+                        help="local port of the lease's ssh -L (default %d, "
+                             "the omarchy channel base in CHANNELS_JSON)"
+                             % TUNNEL_PORT)
     args = parser.parse_args(argv)
     if args.dry_run:
         os.environ["OMARCHY_LEASE_DRY_RUN"] = "1"

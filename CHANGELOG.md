@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **One owner for the omarchy path.** The lease now holds the guest's
+  port-forward with the VM and the model (pidfile, release closes it),
+  gained a free-swap guard (boot ≥ 1 GiB, keep ≥ 512 MiB — measured:
+  a healthy guest at 0.5 tok/s when host swap was full), and the guest
+  got `loginctl enable-linger` so the engine survives ssh logins. Full
+  chain proven through the gate (`make ask MOD="omarchy:…"` → 47 s).
+  `ask` learned `--model`/`--timeout` (`make ask Q=… MOD=… T=…`); tailnet
+  HTTPS serve waits on account TLS certs (plan limit) — documented.
 - **Wider windows, one memory.** The Pi's context went 2048 → 32768 and
   the Jetson's 4096 → 8192 (4096 per slot), measured first: KV costs
   34.3 KB per context token (VmSize probe 1471 vs 2500 MB), both channels

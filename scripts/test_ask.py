@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 
 import ask
@@ -51,7 +52,7 @@ class SharedMemoryTest(unittest.TestCase):
         self.seen = {}
         self.answer = "Es scheint Sonne auf den Speicher."
 
-        def fake_post(base, question, timeout=90):
+        def fake_post(base, question, timeout=90, model=None):
             self.seen["question"] = question
             return 200, {"choices": [{"message": {"content": self.answer}}]}, {}
 
@@ -106,7 +107,7 @@ class SharedMemoryTest(unittest.TestCase):
         self.assertEqual(self.journal(), [])
 
     def test_a_refusal_is_not_a_memory_worth_having(self):
-        def refuse(base, question, timeout=90):
+        def refuse(base, question, timeout=90, model=None):
             return 503, {"error": {"type": "power", "message": "no"}}, {"Retry-After": "60"}
         original = ask.post_chat
         ask.post_chat = refuse
@@ -115,6 +116,72 @@ class SharedMemoryTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Sonnenstrom", text)
         self.assertEqual(self.journal(), [])
+
+
+class RoutingTest(unittest.TestCase):
+    """`make ask MOD=…` is a promise the plumbing must keep: the name goes
+    into the request body (naming is routing), the timeout is the caller's,
+    and a channel nobody answers gets one honest sentence."""
+
+    def serve(self, handler):
+        import http.server
+
+        class Server(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length))
+                handler(body)
+                payload = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *a):
+                pass
+
+        httpd = http.server.HTTPServer(("127.0.0.1", 0), Server)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(httpd.shutdown)
+        return "http://127.0.0.1:%d" % httpd.server_address[1]
+
+    def test_named_model_rides_in_the_body(self):
+        seen = {}
+        base = self.serve(seen.update)
+        status, payload, headers = ask.post_chat(
+            base, "frage", timeout=5, model="omarchy:qwen3-4b-llamacpp")
+        self.assertEqual(status, 200)
+        self.assertEqual(seen["model"], "omarchy:qwen3-4b-llamacpp")
+
+    def test_unnamed_ask_names_nothing(self):
+        seen = {}
+        base = self.serve(seen.update)
+        ask.post_chat(base, "frage", timeout=5)
+        self.assertNotIn("model", seen)
+
+    def test_flags_from_the_command_line_reach_the_request(self):
+        seen = {}
+
+        def capture(base, question, timeout=90, model=None):
+            seen.update(base=base, timeout=timeout, model=model)
+            return 200, {"choices": [{"message": {"content": "ja"}}]}, {}
+
+        original = ask.post_chat
+        ask.post_chat = capture
+        self.addCleanup(setattr, ask, "post_chat", original)
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = ask.main(["--no-memory", "--model", "omarchy:x",
+                             "--timeout", "300", "Sonne?"])
+        self.assertEqual(code, 0)
+        self.assertEqual(seen["model"], "omarchy:x")
+        self.assertEqual(seen["timeout"], 300.0)
+
+    def test_a_dead_channel_reads_as_a_closed_lease(self):
+        text = ask.friendly(502, {"error": {
+            "type": "upstream", "message": "omarchy: Connection refused"}}, {})
+        self.assertIn("Leas", text)
+        self.assertIn("omarchy", text)
 
 
 if __name__ == "__main__":
