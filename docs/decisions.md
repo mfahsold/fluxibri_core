@@ -532,3 +532,55 @@ a promise in a README that a stub answers with a silent fallback teaches
 the human to distrust the gate. And the 16 GB Mac was the last bottleneck
 of the fleet; yesterday's pilot weights now do work on the box that has
 room, where `draw_w` (8 W, estimate) makes their cost visible.
+
+## 2026-12-01 — The voice chain splits
+
+- **Decision.** The end-to-end speech model (Haru-4B, full-duplex MLX) leaves
+  the voice path. A spoken turn is now three decoupled workers:
+  ASR (`vosk-model-de-0.21` on the Pi 5, :8086) → brain over the gate
+  (`jetson:bonsai-9b` today, Caveling-2-Mini when a small quant lands) →
+  TTS (`tiny-voca-de` on the Pi 5, :8085). `haru_mlx.chain` orchestrates
+  behind the unchanged Swift-client socket protocol.
+- **Why.** The measured case, not taste: on the 16 GB workstation the model
+  was 7.75 GB resident plus swap, frame p95 was 327 ms against a 75 ms
+  target, ASR starved, and every restart of the conversation cost seconds of
+  model load. The split chain: ear 0.5–0.78 s, brain 1.6–2.8 s, mouth
+  0.11–0.20 s — a 2.5 s spoken round trip, **zero model bytes on the
+  workstation**, and each hop fails alone (a refused brain leaves the ear
+  and mouth working; that was never true of one fused model).
+- **Worker placement** follows the omarchy recipe logic — the machine where
+  a worker measurably belongs: TTS ran 22× realtime on the Pi (270× on the
+  vendor's machine, ours is ours), Vosk 1.4 s/6 s speech with 0 % word
+  difference where whisper-base needs 4.5 s; the Jetson's GPU is the only
+  place the brain decodes >15 tok/s. The workstation orchestrates only.
+- **What is kept.** The fork and its model stay reachable:
+  `python -m haru_mlx.native` remains the end-to-end fallback on the
+  workstation (same client, same socket), parked not deleted. The client's
+  turn machine, noise floors and word gate are load-bearing and untouched.
+
+## 2026-12-01 — Naming follows the machine, not the marketing
+
+- **Wording audit.** With the split, several names became lies: the gate
+  variable `MODEL_VOICE` bound a *session* (no model), its alias was
+  `voice:haru`, `talk.sh` announced "One Haru conversation" while running
+  the chain, and `docs/models.md` still presented Haru-4B as the active
+  voice model. Rule 8 applies to words as much as ports: a contract that
+  describes a retired machine trains the next reader wrong.
+- **Renamed, with a door left open for old files.**
+  - Gate: `VOICE_ALIAS` is the new key for the voice-session alias;
+    `MODEL_VOICE` still works and warns — household env files are sacred,
+    we never break a running gate by renaming underneath it. The alias
+    value moves to `voice:chain` (the metered thing is the session; the
+    channel url for `voice` stays nominal because doctor treats voice as
+    grant-controlled, not probed).
+  - Harness: `chain.py` reads `CHAIN_SOCKET`/`CHAIN_MODEL`/`GATE_MODEL`
+    with `HARU_*` accepted as legacy; the default socket becomes
+    `voice.sock` in `$TMPDIR`. `talk.sh` runs the chain by default and
+    `--native` selects the retired end-to-end server.
+  - Docs: Haru-4B appears as *retired fallback* with numbers; models.md
+    lists the three chain workers instead; licenses.md gains vosk,
+    tiny-voca-de and espeak-ng (GPL — it runs only inside the Pi worker,
+    never linked into the gate).
+- **Not renamed.** The fork's repo/package names (`haru-4b`,
+  `haru_mlx`): upstream identity, changing it would cost every future
+  diff for zero household truth.
