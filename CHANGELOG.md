@@ -12,6 +12,16 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Naming follows the machine** (decision record in docs/decisions.md):
+  the gate's voice key is `VOICE_ALIAS` (`MODEL_VOICE` keeps working and
+  warns — running household files are never broken from underneath);
+  the alias is `voice:chain`, the voice channel's base is the chain's
+  mouth (`:8085`), and the workstation-side names drop the retired model:
+  `voice.sock`, `CHAIN_*` env (legacy `HARU_*` accepted), `talk.sh` runs
+  the chain by default, `--native` selects the fallback. docs/models.md
+  now lists the three workers with their Pi measurements; haru-4b
+  appears there as the retired tier it is.
+
 - **The chain got its ear.** `pi-asr.service` on the Pi 5 (:8086,
   vosk-model-de-0.21, Kaldi/Apache-2.0): round-trip bench chose it over
   whisper int8 on this board — **1.4 s & 0% word diff** where whisper-base

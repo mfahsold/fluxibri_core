@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Drive the haru-4b server once and save the model's spoken reply as a wav.
+"""Drive the voice-chain server once and save the spoken reply as a wav.
 
-This isolates the inference path from the Swift/Cocoa/AudioUnit chain that
-talk.sh and the macOS audio output use. The reproduce steps for "is there
-anything to hear at all": play the wav with afplay.
+This isolates the chain (ASR -> brain -> TTS) from the Swift/Cocoa/AudioUnit
+turn machine that talks over the same socket. The reproduce steps for "is
+there anything to hear at all": play the wav with afplay. Works against
+`python -m haru_mlx.chain` (default) and, with `--socket` set, the retired
+`haru_mlx.native`.
 
 Standard library + numpy. The reference user-turn PCM is the slice of
 haru-4b/haru_mlx/haru_mlx/assets/voices/de.flac that the previous session
@@ -43,7 +45,10 @@ UTTERANCE = 0x04
 
 HERE = Path(__file__).resolve().parent
 RUN = HERE.parent / ".run"
-DEFAULT_SOCKET = Path.home() / "Projects/haru-4b/haru.sock"
+# the chain's socket (talk.sh starts it there); the retired native server
+# still answers on $ROOT/haru.sock when --socket says so
+DEFAULT_SOCKET = Path(os.environ.get("CHAIN_SOCKET") or os.environ.get("HARU_SOCKET")
+                      or os.path.join(os.environ.get("TMPDIR", "/tmp"), "voice.sock"))
 DEFAULT_USER_PCM = Path("/tmp/voice_real.pcm")
 DEFAULT_OUT_WAV = RUN / "voice_reply.wav"
 

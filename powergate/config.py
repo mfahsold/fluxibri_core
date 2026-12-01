@@ -36,6 +36,7 @@ DEFAULTS = {
     "CHANNELS_JSON": "",
     "MODEL_VISION": "",
     "MODEL_VOICE": "",
+    "VOICE_ALIAS": "",
 }
 
 KEYS = tuple(DEFAULTS)
@@ -385,16 +386,25 @@ def load(environ: Dict[str, str]) -> Settings:
     bind_alias("MODEL_SMALL", model_small, "", "small")
     bind_alias("MODEL_LARGE", model_large, "", "large")
     vision_alias = values["MODEL_VISION"].strip()
-    voice_alias = values["MODEL_VOICE"].strip()
     if vision_alias:
         bind_alias("MODEL_VISION", vision_alias, "vision", "vision")
         vision_model = models.get("vision", "")
+    # VOICE_ALIAS is the honest spelling since 2026-12-01: what a voice
+    # session meters is the chain (ear, brain, mouth), not a model.
+    # MODEL_VOICE keeps working for household files already written — the
+    # sacred ones are never edited from under a running gate.
+    voice_alias = values["VOICE_ALIAS"].strip()
+    if not voice_alias and values["MODEL_VOICE"].strip():
+        voice_alias = values["MODEL_VOICE"].strip()
+        warnings.append("MODEL_VOICE is renamed VOICE_ALIAS; the old key "
+                        "still works (voice is a session of workers now)")
     if voice_alias:
-        bind_alias("MODEL_VOICE", voice_alias, "voice", "voice")
+        bind_alias("VOICE_ALIAS", voice_alias, "voice", "voice")
         voice_model = models.get("voice", "")
 
     if any(c.capability == "voice" for c in channels.values()) and not voice_model:
-        problems.append("a voice channel is configured but MODEL_VOICE is empty; "
+        problems.append("a voice channel is configured but VOICE_ALIAS "
+                        "(or legacy MODEL_VOICE) is empty; "
                         "sessions would have a door with no room behind it")
     if any(c.capability == "vision" for c in channels.values()) and not vision_model:
         problems.append("a vision channel is configured but MODEL_VISION is empty")
@@ -453,7 +463,7 @@ def describe(settings: Settings) -> str:
         "  channels        " + ", ".join(
             "%s(%s/%s)" % (c.name, c.capability, c.energy_class)
             for c in settings.channels.values()),
-        "  session         %s" % ("voice via MODEL_VOICE=%s" % settings.voice_model
+        "  session         %s" % ("voice via VOICE_ALIAS=%s" % settings.voice_model
                                   if settings.voice_model else "no voice channel"),
         "  mode            %s" % settings.mode,
         "  energy          %s" % energy,

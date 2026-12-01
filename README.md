@@ -94,9 +94,11 @@ The answer carries `grant_id`, `seconds_left` and the socket/URL the granted
 client talks to — audio never crosses the gate. A grant renews at turn
 boundaries and dies with a spoken goodbye when the plant withdraws; there is
 exactly one voice slot in the house, and a dead microphone reports itself as
-an error, not as silence. The haru-4b reference client lives in
-`~/Projects/haru-4b` (`./talk.sh`), outside this repository on purpose: the
-gate meters watts, the voice stack stays swappable. Server-side debugging of
+an error, not as silence. The client and the chain that answers it live in
+`~/Projects/haru-4b` (`./talk.sh` starts `haru_mlx.chain`: Vosk ear and
+tiny-voca mouth on the Pi, brain over the gate; `--native` still selects the
+retired end-to-end model), outside this repository on purpose: the gate
+meters watts, the voice stack stays swappable. Server-side debugging of
 the same socket — no microphone involved, saves the spoken reply as a wav —
 is `scripts/voice_probe.py`.
 

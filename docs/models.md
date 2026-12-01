@@ -20,7 +20,7 @@ request — see [decisions.md](decisions.md) and the voice row below.
 | large | Bonsai 2.5 27B (ternary, PrismML) | ~7.3 GB text pack | Best quality per watt; decoding is bandwidth-bound, which suits a small host |
 | small | Bonsai 2 9B | ~3.4 GB | Cheaper per token for short answers |
 | micro (optional) | Qwen3-0.6B (`llm.asm`, Q8_0) | 0.61 GB `.asmbin` | Very fast short answers on CPU; lives behind a relay, see [Micro tier](#micro-tier-optional) |
-| voice (workstation) | Haru-4B (8-bit MLX) + Parakeet-TDT-0.6B STT (or Qwen3-ASR-1.7B for German) | 9.8 GB + 2.5 GB (+2.1 GB) | Full-duplex German conversation on a 133 ms frame loop; gated as a session, see below |
+| voice (chain, since 2026-12-01) | **split workers**: Vosk `de-0.21` (ASR) → text tier over the gate (brain) → `tiny-voca-de` (TTS) | 3.2 GB + model's own + 19.5 MB, **none on the workstation** | ear :8086, mouth :8085 on the Pi 5; the workstation orchestrates only; gated as a session, see below |
 | vision | Qwen2.5-VL 3B Instruct (4-bit MLX) | 3.1 GB | The forward-pass channel: one image in, one answer out; gated by `decide_vision`, served by mlx-vlm on `:8081` |
 
 Both are Apache 2.0. The 27B pack is ternary (`{-1, 0, +1}` with group-128
@@ -34,33 +34,34 @@ base, 262 144 token context, text and image input.
 
 ## Voice on the workstation
 
-Measured 2026-11-30, MacBook Pro M2 Pro (16 GB), MLX 8-bit, repo
-`higurashi-ai/Haru-4B` via the `haru-4b` harness (separate checkout, not this
-repository): model load 2.9–3.2 s; one step 52–57 ms against the 133 ms frame
-budget (the model keeps up with real time with ~60 % headroom); ASR warm
-transcription 0.25 s per 10 s of speech with `mlx-community/parakeet-tdt-0.6b-v3`.
+Measured 2026-12-01, the split chain (decision: docs/decisions.md, "the
+voice chain splits"). Pi 5 (8-core ARM, no GPU): ear — Vosk
+`vosk-model-de-0.21` int8, 1.4 s for 6 s of speech, 0 % word difference on
+the TTS round-trip bench (whisper-base int8: 4.5 s/~10 %, whisper-small:
+10.8 s/7 % — the small Vosk model is faster still but its closed vocabulary
+cuts real words); mouth — `marselnenaj/tiny-voca-de` ONNX (4.5 M params),
+4.5 s of audio in 0.20 s (22× realtime, the vendor's 270× was 4 threads on
+desktop silicon, ours is ours). Workstation: **no weights at all**; the
+orchestrator (`haru_mlx.chain`) converts 48 kHz float frames and nothing
+else. Full spoken round trip (ear 0.5 s + brain 1.6–2.8 s + mouth 0.1–0.2 s
++ pacing): **2.5–3.4 s**, one turn visible per log line.
 The gate grants a voice session as minutes of continuous draw (`voice_*`
-policy keys) and never proxies the frame stream. The Jetson does not run this
-tier; 16 GB is the floor, and a balcony surplus rarely covers it while the
-house eats lunch.
+policy keys, alias `VOICE_ALIAS=voice:chain` — a session of workers, not a
+model) and never proxies the frame stream.
 
-Parakeet-v3 transcribes German (proven live against the same test
-utterance, 2026-12-01) and stays the default on the GPU. `HARU_ASR_BACKEND=qwen3`
-swaps in `mlx-community/Qwen3-ASR-1.7B-8bit` (30+ languages) through mlx-audio
-in whichever interpreter has it (`HARU_ASR_PYTHON`). Measured on the same
-host: 3 s of German speech in 0.58 s warm, 0.95 s cold; the worker stays at
-utility QoS. The ASR is opt-in CPU (`HARU_ASR_CPU=1`) and that opt-in is a
-trap: Parakeet returns empty text on CPU and qwen3 on CPU needs minutes per
-utterance — measured, so the GPU stays the default and a turn is capped at
-15 s (`UTTERANCE_MAX_SECONDS`) to bound its GPU slice.
+The retired end-to-end tier (Haru-4B, MLX 8-bit, 9.8 GB: load 2.9–3.2 s,
+52–57 ms per frame step) stays reachable as fallback —
+`python -m haru_mlx.native --socket $TMPDIR/haru.sock`, its Parakeet/Qwen3
+ASR findings (`HARU_ASR_*`) documented where they were measured. The chain's
+ear replaced all of it with 500 MB of RSS on the Pi and no GPU argument.
 
-Since 2026-12-01 the voice is half-duplex walkie-talkie: a committed turn is
-transcribed server-side, and only a transcript with words is fed to the
-model (noise can no longer hallucinate a conversation; the mic never streams
-live audio). The turn chain is visible in `haru-server.log`: utterance →
-transcript → `asr: fed N s` → step stats on client exit. Concurrent GPU
-tenants (another MLX speech app) stretch transcription ~10x — measure voice
-latency with the GPU otherwise idle.
+The voice is half-duplex walkie-talkie (client-side since 2026-12-01, and
+it survived the split): a committed turn leaves the microphone as one
+utterance, and only a transcript with words continues into the brain — noise
+can no longer hallucinate a conversation. The chain logs each turn
+(`chain ... turn: asr 0.50s brain 2.80s tts 3.36s`) and logs the drop when
+the ear hears nothing — a silent swallow once hid a sample-rate bug for a
+whole session.
 
 The turn machine itself refuses noise four times over since 2026-12-01
 (live complaint: smallest background noises still opened turns amid the

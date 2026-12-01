@@ -155,6 +155,23 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(settings.vision_model, "vl")
         self.assertEqual(settings.voice_model, "haru")
 
+    def test_voice_alias_is_the_honest_name(self):
+        settings = self.load({"CHANNELS_JSON":
+                              '{"text":{"base":"http://a/v1","capability":"text"},'
+                              '"voice":{"base":"http://d","capability":"voice"}}',
+                              "VOICE_ALIAS": "voice:chain"})
+        self.assertEqual(settings.voice_model, "chain")
+        self.assertTrue(all("MODEL_VOICE" not in w for w in settings.warnings))
+
+    def test_model_voice_still_binds_but_warns(self):
+        # household files are sacred: an old env must not break, only speak up
+        settings = self.load({"CHANNELS_JSON":
+                              '{"text":{"base":"http://a/v1","capability":"text"},'
+                              '"voice":{"base":"http://d","capability":"voice"}}',
+                              "MODEL_VOICE": "voice:haru"})
+        self.assertEqual(settings.voice_model, "haru")
+        self.assertTrue(any("VOICE_ALIAS" in w for w in settings.warnings))
+
     def test_channel_models_register_verbatim_routes(self):
         settings = self.load({
             "CHANNELS_JSON": '{"text":{"base":"http://a/v1","capability":"text"},'

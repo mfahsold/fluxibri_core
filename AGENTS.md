@@ -1,9 +1,11 @@
 # Fluxibri Agent Guidelines
 
-Fluxibri is a small inference layer: a model server, a power gate, and the
-documents that explain them. Read this before changing anything. The direction
-is in [docs/vision.md](docs/vision.md); the reasoning behind the current shape
-is in [docs/decisions.md](docs/decisions.md).
+Fluxibri is a local inference undercarriage: power-gated channels to model
+servers on several machines (Mac, Jetson, Pi 5 incl. NPU, Omarchy VM) and —
+since 2026-12-01 — a voice chain of decoupled workers (ASR, brain, TTS)
+where the workstation orchestrates and holds no weights. Read this before
+changing anything. The direction is in [docs/vision.md](docs/vision.md);
+the reasoning behind the current shape is in [docs/decisions.md](docs/decisions.md).
 
 ## Shape
 

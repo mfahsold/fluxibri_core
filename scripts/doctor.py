@@ -227,7 +227,7 @@ def check_channels(url, timeout, report):
             # proxies it. Probing it like a service would call every
             # quiet house broken. Its availability is the grant verdict.
             report.add(OK, "channel " + channel["name"] + "/voice",
-                       "grant-controlled, not probed (see /power voice)")
+                       "grant-controlled, not probed (see /power)")
             continue
         parsed = urllib.parse.urlparse(channel["base"])
         port = parsed.port or (443 if parsed.scheme == "https" else 80)

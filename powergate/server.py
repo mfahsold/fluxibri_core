@@ -32,7 +32,8 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
                      class follows from it.
                      Without it the single UPSTREAM_BASE is the whole table.
   MODEL_VISION       alias for the vision channel (required when one exists)
-  MODEL_VOICE        alias for the voice channel (required when one exists)
+  VOICE_ALIAS        alias for the voice session (required when a voice
+                     channel exists; legacy name: MODEL_VOICE)
 
 Gate-native endpoints: /healthz, /power, /channels, and voice sessions:
   POST /v1/session        {"capability":"voice"} -> grant (id, seconds, url)
