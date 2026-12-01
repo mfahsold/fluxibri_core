@@ -8,13 +8,19 @@ Type=simple
 User=codeai
 WorkingDirectory=/opt/llama
 ExecStartPre=/usr/bin/test -s /opt/llama/bonsai-4b.gguf
-# CPU only: this box is the cheap tier. Small context, four threads, no
-# GPU flags. The gate serialises per client, so keep it single-slot.
+# CPU only: this box is the cheap tier. Four threads, no GPU flags; the
+# gate serialises per client, so it stays single-slot.
+# Window: 32768 tokens (measured 2026-12-01, pack bonsai-4b.gguf, qwen35):
+# KV costs 34.3 KB per context token — VmSize 1471 MB at ctx 2048 vs
+# 2500 MB at ctx 32768 — so the full window reserves ~1.0 GB, which the
+# 16 GB box holds beside the foreign stacks. The pack's native window is
+# 262144; beyond 32768 the CPU could not ingest a prompt in reasonable
+# time anyway (~7 tok/s prefill). Decode speed does not depend on the size.
 ExecStart=/opt/llama/llama.cpp/build/bin/llama-server \
     --model /opt/llama/bonsai-4b.gguf \
     --alias bonsai-4b \
     --host 0.0.0.0 --port 8083 \
-    --ctx-size 2048 --parallel 1 --threads 4 \
+    --ctx-size 32768 --parallel 1 --threads 4 \
     -ngl 0
 Restart=on-failure
 RestartSec=5

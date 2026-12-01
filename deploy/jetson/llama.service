@@ -22,14 +22,19 @@ ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>
 # cross-host by design: the workstation gate reaches this box over the LAN,
 # the same way the Pi and the Omarchy channels do. The gate owns the budget
 # decision; this server trusts the household LAN.
-# KV is unified memory on Jetson: 8192 x 4 slots would cost ~4 GB on an
-# 8 GB Orin. The gate is the only client and serializes per tier, so 4096
-# x 2 is the honest budget.
+# KV is unified memory on Jetson, and this box has little of it spare:
+# 34.3 KB per context token (measured 2026-12-01, pack bonsai-9b.gguf,
+# qwen35, f16). The old 4096 total reserved ~140 MB; 8192 double-spends
+# that to ~280 MB — inside the headroom we read off the box (6.2/7.6 GB
+# used), while 16384 would need ~560 MB and crowd llama out from behind
+# docker/snap on this 7.6 GB machine. The gate is the only client and
+# serializes per tier, so --parallel 2 splits the window: 4096 per slot,
+# room for the gate's 1024 max_tokens plus a prompt of any realistic size.
 ExecStart=/opt/fluxibri/llama-server \
     --model /opt/fluxibri/models/bonsai-9b.gguf \
     --alias bonsai-9b \
     --host 0.0.0.0 --port 8080 \
-    --ctx-size 4096 --parallel 2 \
+    --ctx-size 8192 --parallel 2 \
     -ngl 99
 Restart=on-failure
 RestartSec=5

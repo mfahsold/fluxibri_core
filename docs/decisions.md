@@ -467,7 +467,9 @@ on, reduced to what a stdlib-only house can hold:
 - **Two tiers** (MemGPT/Letta): a *global* context of durable facts plus
   *recalled* episodes is injected above every task within a token budget; the
   task's own words (local context) always survive the budget. What a model can
-  hold shrinks per channel (Pi 2048, Orin 4096); what the agent can know should
+  hold shrinks per channel (Pi 2048 and Orin 4096 at the time of writing;
+both windows were raised to 32768/8192 on 2026-12-01, KV cost measured
+first at 34.3 KB per context token); what the agent can know should
   not. That is the whole argument for the split.
 - **Bi-temporal facts** (Zep's core idea without the graph): a new fact
   supersedes a live fact of the same topic — the retired one keeps

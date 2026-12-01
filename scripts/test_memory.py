@@ -4,7 +4,23 @@ import tempfile
 import time
 import unittest
 
-from memory import Memory, est_tokens, _tfidf_rank
+from memory import Memory, est_tokens, _tfidf_rank, default_dir
+
+
+class DefaultDirTest(unittest.TestCase):
+    def test_default_dir_is_the_one_house_directory(self):
+        # agent_loop, ask.py and the make targets all resolve memory through
+        # this one function: an episode written through one front door is
+        # recalled through the next.
+        previous = os.environ.pop("FLUXIBRI_MEMORY", None)
+        try:
+            self.assertEqual(default_dir(), "tasks/memory")
+            os.environ["FLUXIBRI_MEMORY"] = "/tmp/elsewhere"
+            self.assertEqual(default_dir(), "/tmp/elsewhere")
+        finally:
+            os.environ.pop("FLUXIBRI_MEMORY", None)
+            if previous is not None:
+                os.environ["FLUXIBRI_MEMORY"] = previous
 
 
 class MemoryTest(unittest.TestCase):

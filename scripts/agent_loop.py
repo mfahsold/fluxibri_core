@@ -334,8 +334,12 @@ def main(argv=None):
                              "fluxibri provider from deploy/pi/models.json in Pi); "
                              "chat: one OpenAI call per task")
     parser.add_argument("--pi-bin", default="pi", help="path to the pi binary")
-    parser.add_argument("--memory-dir", default="",
-                        help="enable harness memory: journal + facts under this dir")
+    parser.add_argument("--memory-dir", default=None,
+                        help="enable harness memory: journal + facts under this dir "
+                             "(default: $FLUXIBRI_MEMORY or tasks/memory — the "
+                             "shared house directory, same as ask.py)")
+    parser.add_argument("--no-memory", action="store_true",
+                        help="run without harness memory (no injection, no journal)")
     parser.add_argument("--pi-provider", default="fluxibri",
                         help="Pi provider name that points at the gate")
     parser.add_argument("--pi-timeout", type=float, default=900.0,
@@ -346,9 +350,9 @@ def main(argv=None):
     runner = (PiRunner(arguments.pi_bin, arguments.pi_provider, arguments.pi_timeout)
               if arguments.runner == "pi" else None)
     mem = None
-    if arguments.memory_dir:
-        from memory import Memory
-        mem = Memory(os.path.expanduser(arguments.memory_dir))
+    if not arguments.no_memory:
+        from memory import Memory, default_dir
+        mem = Memory(os.path.expanduser(arguments.memory_dir or default_dir()))
 
     def log(message):
         print("%s %s" % (time.strftime("%H:%M:%S"), message), flush=True)

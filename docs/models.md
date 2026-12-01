@@ -148,7 +148,9 @@ has roughly 1 GB left, and every pageout is a stalled token.
 Jetson Orin numbers now exist, measured on an Orin Nano Super 8 GB
 (JetPack 6 / R36.5.2, MAXN_SUPER): llama.cpp v1.1.0 built with CUDA (sm_87)
 serving `prism-ml/Ternary-Bonsai-2-9B-gguf` Q2_0 (2.56 GB) at
-`--ctx-size 4096 --parallel 2 -ngl 99` decodes **16–17 tok/s warm**. The 27B
+`--ctx-size 8192 --parallel 2 -ngl 99` (window doubled 2026-12-01; 34.3 KB KV per
+context token measured, so 8192 reserves ~280 MB on this box) decodes **16–17 tok/s
+warm** — re-measured at 17.2 tok/s after the raise. The 27B
 pack does not fit an 8 GB device, so the documented small-tier fallback
 (`MODEL_LARGE` → the 9B alias) is the real configuration here. One warning,
 measured the hard way: when CUDA init fails, llama.cpp falls back to CPU
@@ -163,7 +165,10 @@ keep; on battery, drop to 15 W for the lower absolute draw.
 
 The Pi 5 (16 GB, 4× Cortex-A76, no GPU path) runs llama.cpp CPU builds. Its
 role is the cheap tier, not the fast one: `Ternary-Bonsai-2-4B-gguf` Q2_0
-(1.21 GB) at `--ctx-size 2048 --threads 4` decodes **4.4 tok/s** warm —
+(1.21 GB) at `--ctx-size 32768 --threads 4` (window raised 2026-12-01: KV measured
+at 34.3 KB per context token — VmSize 1471 MB @ 2048 vs 2500 MB @ 32768, so the full
+window costs ~1.0 GB of this box's 16) decodes **4.4 tok/s** warm (4.8 re-measured
+after the raise; decode speed is independent of the window) —
 fine for background summaries the scheduler can chew on in a long window,
 wrong for anything with a human waiting. The same box's Axera AX650 hat
 detects on yolov5s in **1.0 s round trip** (`npu_server.py` around the

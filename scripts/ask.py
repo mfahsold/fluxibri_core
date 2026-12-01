@@ -20,6 +20,16 @@ import urllib.error
 import urllib.request
 
 DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
+MEMORY_BUDGET_TOKENS = 600  # ask is a front door, not a document: facts+recall fit beside it
+
+
+def _load_memory(arguments):
+    """The shared eternal memory, unless the caller opts out. Same
+    resolution as agent_loop: the default dir, one place."""
+    if arguments.no_memory:
+        return None
+    from memory import Memory, default_dir
+    return Memory(os.path.expanduser(arguments.memory_dir or default_dir()))
 
 
 def post_chat(base, question, timeout=90):
@@ -75,12 +85,30 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Frag das Haus eine Frage.")
     parser.add_argument("question", nargs="*", help="deine Frage")
     parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--memory-dir", default=None,
+                        help="Journal + Fakten (Default: $FLUXIBRI_MEMORY oder "
+                             "tasks/memory, derselbe Speicher wie der Loop)")
+    parser.add_argument("--no-memory", action="store_true",
+                        help="ohne Gedächtnis fragen: weder abrufen noch anhängen")
     arguments = parser.parse_args(argv)
     question = " ".join(arguments.question).strip()
     if not question:
         parser.error("Frage fehlt: python3 scripts/ask.py \"...\"")
-    status, payload, headers = post_chat(arguments.url, question)
-    print(friendly(status, payload, headers))
+    memory = _load_memory(arguments)
+    prompt = question
+    if memory is not None:
+        block = memory.context_block(question, budget_tokens=MEMORY_BUDGET_TOKENS)
+        if block:
+            prompt = block + "\n\n---\n\n" + question
+    status, payload, headers = post_chat(arguments.url, prompt)
+    answer = friendly(status, payload, headers)
+    print(answer)
+    if memory is not None and status == 200:
+        # One episode per answered question; refusals teach nothing worth
+        # recalling. The journal keeps the human's words, not the injected
+        # block — recall must return what was asked, not what was reminded.
+        memory.append({"kind": "ask", "prompt": question,
+                       "summary": answer[:300]})
     return 0 if status == 200 else 1
 
 

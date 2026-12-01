@@ -137,11 +137,15 @@ contract.
 ## Memory and context (harness side)
 
 The reference loop runs two-tier context: durable facts and recalled episodes
-(`scripts/memory.py`, `--memory-dir`) are injected above the task within a
-token budget; the task's own words always survive it. Every finished run
-appends to the episodic journal; a `kind: "reflect"` task folds the day's
-episodes into proposed facts through the gate's background class. None of
-this crosses the gate as state: the gate meters, the harness remembers.
+(`scripts/memory.py`) are injected above the task within a token budget;
+the task's own words always survive it. Every finished run appends to the
+episodic journal; a `kind: "reflect"` task folds the day's episodes into
+proposed facts through the gate's background class. `scripts/ask.py` shares
+the same store: it injects the same block above a question and appends one
+episode per answered question, resolved through one function
+(`memory.default_dir()`: `$FLUXIBRI_MEMORY` or `tasks/memory`) — front doors
+are many, memory is one. None of this crosses the gate as state: the gate
+meters, the harness remembers.
 
 ## What the gate will never do
 

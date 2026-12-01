@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Wider windows, one memory.** The Pi's context went 2048 → 32768 and
+  the Jetson's 4096 → 8192 (4096 per slot), measured first: KV costs
+  34.3 KB per context token (VmSize probe 1471 vs 2500 MB), both channels
+  re-benched at 4.8 / 17.2 tok/s — same as their documented baselines.
+  The harness memory became shared: `memory.default_dir()` is the one
+  resolution ($FLUXIBRI_MEMORY or `tasks/memory`), `ask.py` now injects
+  the same global context above a question and appends one episode per
+  answered question, and both front doors are opt-out via `--no-memory`.
 - **Omarchy distributes its own models now — share over the tailnet.**
   The manual `ssh -L` tunnel (dead for a while, only noticed when probing)
   gives way to omarchy's standard way: `models share` publishes the running
