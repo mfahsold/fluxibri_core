@@ -21,7 +21,9 @@ power from the grid.
 
 **Einfache Anleitung (Deutsch, für Nicht-Techniker):**
 [docs/anleitung.md](docs/anleitung.md) — zwei Befehle zur Installation
-(`bash install.sh`), dann `python3 scripts/ask.py "..."`.
+(`bash install.sh`), dann per Sonnensymbol in der Menüleiste oder
+`fluxibri "..."` fragen. Keine Web-UI, keine Cloud: eine kleine native
+Mac-App und ein Befehl, der von jedem Ordner aus funktioniert.
 
 No dependencies beyond Python 3.9. `make help` lists every target.
 
@@ -116,7 +118,8 @@ is `scripts/voice_probe.py`.
 | `deploy/omarchy/` | The Omarchy host: VM recipe, bar widget, upstream PR stack, and the on-demand lease service |
 | `scripts/local-llm/` | MLX model server, vision server, the ACP bridge, and a micro tier for the workstation |
 | `scripts/setup.py` | `make status` / `make setup`: check and install the workstation path; `make omarchy-lease` adds the optional lease service |
-| `scripts/ask.py` | The friendly front door: `make ask Q="..."` or `python3 scripts/ask.py "..."` — one honest sentence per refusal |
+| `app/`, `scripts/build_app.py` | Native menu-bar front end, built with `swiftc`; no Xcode project and no runtime dependency |
+| `bin/fluxibri.py` | Installed as `fluxibri`: ask, status, doctor, queue a task, start voice — from any directory |
 | `scripts/doctor.py` | `make doctor`: check the whole chain, end with a plain-language verdict |
 | `scripts/omarchy_lease.py` | The on-demand lease: occupy the Omarchy engine only while the gate allows a background run |
 | `scripts/agent_loop.py` | The ambient scheduler: runs queued tasks as one-shot Pi sessions (or single calls) when `/power` allows, sleeps the `Retry-After` when not |

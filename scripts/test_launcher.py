@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""The front door and the first-install profile, tested without a house."""
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
+import fluxibri
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "powergate"))
+import config
+
+
+class LauncherTest(unittest.TestCase):
+    def test_question_never_needs_a_terminal_in_the_repo(self):
+        with mock.patch.object(fluxibri.subprocess, "call", return_value=0) as call:
+            fluxibri.ask(["Was", "ist", "los?"])
+        argv = call.call_args[0][0]
+        self.assertIn("ask.py", argv[1])
+        self.assertEqual(argv[-1], "Was ist los?")
+        self.assertNotIn("tasks", argv)
+
+    def test_status_reads_the_public_gate(self):
+        body = {"signals": {"pv_w": 800, "load_w": 200},
+                "decision": {"allowed": False, "surplus_w": 500,
+                             "reason": "night"}}
+        class Response(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+        with mock.patch("urllib.request.urlopen",
+                        return_value=Response(json.dumps(body).encode())):
+            self.assertEqual(fluxibri.status([]), 0)
+
+    def test_task_gets_the_next_free_slot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks = Path(tmp) / "tasks"
+            tasks.mkdir()
+            (tasks / "001.json").write_text('{"prompt":"old"}')
+            with mock.patch.object(fluxibri, "REPO", Path(tmp)):
+                fluxibri.task(["Neue", "Aufgabe"])
+            created = json.loads((tasks / "002.json").read_text())
+            self.assertEqual(created, {"prompt": "Neue Aufgabe", "min_tier": "small"})
+
+    def test_unknown_question_is_not_swallowed_as_a_subcommand(self):
+        self.assertEqual(fluxibri.main(["--help"]), 0)
+        with mock.patch.object(fluxibri, "ask", return_value=0) as ask:
+            fluxibri.main(["Wie", "spät", "ist", "es?"])
+            ask.assert_called_once_with(["Wie", "spät", "ist", "es?"])
+
+
+class LocalInstallProfileTest(unittest.TestCase):
+    def test_local_profile_has_no_reference_lan(self):
+        path = Path(__file__).resolve().parents[1] / "deploy/workstation/powergate.env.local"
+        values = config.read_env_file(str(path))
+        self.assertNotIn("192.168.", values["CHANNELS_JSON"])
+        self.assertNotIn("100.", values["CHANNELS_JSON"])
+        settings = config.load(dict(values, POWERGATE_MODE="off"))
+        self.assertEqual(set(settings.channels), {"text", "vision"})
+
+    def test_install_uses_local_profile(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
+        self.assertIn('powergate.env.local', source)
+        self.assertNotIn('example = REPO / "deploy/workstation/powergate.env.example"',
+                         source)
+
+    def test_path_is_updated_once_when_needed(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import setup
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            old = os.environ.get("PATH", "")
+            os.environ["PATH"] = "/usr/bin"
+            try:
+                with mock.patch.object(setup, "BIN_DIR", home / ".local/bin"), \
+                     mock.patch.object(setup.Path, "home", return_value=home):
+                    self.assertTrue(setup.ensure_command_path())
+                    self.assertFalse(setup.ensure_command_path())
+            finally:
+                os.environ["PATH"] = old
+            text = (home / ".zshrc").read_text()
+            self.assertEqual(text.count(setup.PATH_MARKER), 1)
+
+    def test_app_bundle_has_no_web_or_cloud_dependency(self):
+        root = Path(__file__).resolve().parents[1]
+        swift = (root / "app/FluxibriApp.swift").read_text()
+        plist = (root / "app/Info.plist").read_text()
+        self.assertIn("NSStatusBar", swift)
+        self.assertNotIn("WKWebView", swift)
+        self.assertNotIn("https://", swift)
+        self.assertNotIn("http://192.", swift)
+        self.assertNotIn("http://100.", swift)
+        self.assertIn("LSUIElement", plist)
+
+    def test_install_links_cli_and_builds_app_only_when_possible(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
+        self.assertIn("def install_launcher", source)
+        self.assertIn("swiftc", source)
+        self.assertIn("install_launcher()", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

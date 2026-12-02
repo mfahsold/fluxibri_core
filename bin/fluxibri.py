@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Fluxibri's front door: ask, diagnose, queue and talk from any directory.
+
+    fluxibri "Was ist der Plan für heute?"
+    fluxibri doctor
+    fluxibri status
+    fluxibri task "Fasse meine Notizen zusammen"
+    fluxibri talk
+
+The command resolves its own checkout, so a symlinked ~/bin/fluxibri works
+from a Finder-launched terminal as well as from a shell in the repository.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+REPO = Path(__file__).resolve().parents[1]
+SCRIPTS = REPO / "scripts"
+DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
+
+
+def run_script(name, *args):
+    return subprocess.call([sys.executable, str(SCRIPTS / name), *args])
+
+
+def ask(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri", description=__doc__)
+    parser.add_argument("question", nargs="+")
+    parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--model")
+    args = parser.parse_args(argv)
+    command = [str(SCRIPTS / "ask.py"), "--url", args.url]
+    if args.model:
+        command += ["--model", args.model]
+    command += [" ".join(args.question)]
+    return subprocess.call([sys.executable, *command])
+
+
+def doctor(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri doctor")
+    parser.add_argument("--url", default=DEFAULT_URL)
+    args = parser.parse_args(argv)
+    return run_script("doctor.py", "--url", args.url)
+
+
+def status(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri status")
+    parser.add_argument("--url", default=DEFAULT_URL)
+    args = parser.parse_args(argv)
+    try:
+        with urllib.request.urlopen(args.url + "/power", timeout=5) as response:
+            power = json.loads(response.read())
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        print("Fluxibri ist nicht erreichbar: %s" % error)
+        print("Starte die Anmeldung neu oder führe im Projektordner aus: bash install.sh")
+        return 1
+    signals = power.get("signals") or {}
+    decision = power.get("decision") or {}
+    if power.get("error"):
+        print("Energiemessung: %s" % power["error"])
+    else:
+        print("Sonne %.0f W | Haus %.0f W | Überschuss %.0f W" % (
+            signals.get("pv_w", 0), signals.get("load_w", 0),
+            decision.get("surplus_w", 0)))
+    print("Entscheidung: %s (%s)" % (
+        "erlaubt" if decision.get("allowed") else "gerade nicht",
+        decision.get("reason", "unbekannt")))
+    return 0
+
+
+def task(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri task")
+    parser.add_argument("prompt", nargs="+")
+    parser.add_argument("--tier", choices=("small", "large", "batch"), default="small")
+    args = parser.parse_args(argv)
+    tasks = REPO / "tasks"
+    tasks.mkdir(exist_ok=True)
+    used = {p.stem for p in tasks.glob("*.json")}
+    for number in range(1, 10000):
+        name = "%03d" % number
+        if name not in used:
+            break
+    path = tasks / (name + ".json")
+    path.write_text(json.dumps({"prompt": " ".join(args.prompt),
+                                "min_tier": args.tier}, ensure_ascii=False) + "\n",
+                    encoding="utf-8")
+    print("Aufgabe %s wartet auf Sonne. Ergebnis später in tasks/results/." % path.name)
+    return 0
+
+
+def talk(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri talk")
+    parser.add_argument("--voice-dir", default=os.environ.get(
+        "FLUXIBRI_VOICE_DIR", str(Path.home() / "Projects/haru-4b")))
+    args = parser.parse_args(argv)
+    script = Path(args.voice_dir) / "talk.sh"
+    if not script.exists():
+        print("Die Sprachkette ist noch nicht eingerichtet: %s" % script)
+        print("Sie liegt in einem eigenen Projekt (haru-4b).")
+        return 1
+    env = dict(os.environ)
+    env.setdefault("GATE_URL", DEFAULT_URL)
+    return subprocess.call([str(script)], cwd=str(script.parent), env=env)
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv:
+        print(__doc__.strip())
+        return 2
+    if argv[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    command, rest = argv[0], argv[1:]
+    if command == "doctor":
+        return doctor(rest)
+    if command == "status":
+        return status(rest)
+    if command == "task":
+        return task(rest)
+    if command == "talk":
+        return talk(rest)
+    return ask(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

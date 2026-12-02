@@ -1,6 +1,6 @@
 # Verification and operations for a small repository with no build system.
 .PHONY: help demo-window demo-hold ask test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
-        setup status start stop uninstall config check-exporter up down \
+        setup app status start stop uninstall config check-exporter up down \
         install-jetson install-pi memory omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
 
 .DEFAULT_GOAL := help
@@ -75,6 +75,9 @@ links: ## Fail on links to missing files or headings
 
 setup: ## Install venv, dependencies and the LaunchAgent, then start it
 	$(PY) scripts/setup.py --install
+
+app: ## Build the menu-bar app into ~/Applications
+	$(PY) scripts/build_app.py --install
 
 status: ## Report what the workstation install is missing
 	$(PY) scripts/setup.py --check

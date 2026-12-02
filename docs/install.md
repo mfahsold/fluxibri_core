@@ -24,6 +24,13 @@ make setup         # venv, pinned dependencies, LaunchAgent, start
 make doctor
 ```
 
+After installation the user does not need the checkout path: `fluxibri
+"…"` asks from any directory, `fluxibri status` shows the energy verdict,
+and the menu-bar app (`~/Applications/Fluxibri.app`) offers the same question
+field, a doctor button and the current surplus. Both are installed by
+`--install-gate`; `--uninstall-gate` removes them. The app is a small
+native Swift binary built with `swiftc`, no Xcode project and no web UI.
+
 `make setup` is `scripts/setup.py --install` and does four things, each one
 idempotent:
 
@@ -47,6 +54,12 @@ python3 scripts/setup.py --dry-run --install    # print every command first
 The plist contains absolute paths. If you move or rename the repository, run
 `make setup` again; the LaunchAgent is the one part that does not tolerate a
 move. Logs go to `~/Library/Logs/bonsai-serve.log`.
+
+The first install uses `deploy/workstation/powergate.env.local`, a
+loopback-only profile. It does **not** copy the reference household's LAN
+addresses from `powergate.env.example`. Existing households keep their
+sacred `~/.fluxibri/powergate.env` untouched; additional channels are an
+explicit operator action.
 
 The ACP bridge is not installed by launchd. It is spawned by the editor; its
 own configuration check is:

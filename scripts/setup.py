@@ -65,6 +65,9 @@ VISION_LOG = Path.home() / "Library/Logs/vision.log"
 VISION_MODEL_DEFAULT = "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
 GATE_ENV_DIR = Path.home() / ".fluxibri"
 GATE_ENV = GATE_ENV_DIR / "powergate.env"
+BIN_DIR = Path.home() / ".local/bin"
+BIN_LINK = BIN_DIR / "fluxibri"
+MENUBAR_APP = Path.home() / "Applications" / "Fluxibri.app"
 GATE_PORT_DEFAULT = 8091
 PLANT_PORT_DEFAULT = 9123
 PACKS = {
@@ -176,6 +179,18 @@ def check(port):
         report.add("ok", "gate agent", "loaded" if loaded(GATE_LABEL) else "not loaded")
     else:
         report.add("info", "gate agent", "not installed", "python3 scripts/setup.py --install-gate")
+    if BIN_LINK.is_symlink() or BIN_LINK.exists():
+        if str(BIN_DIR) not in os.environ.get("PATH", "").split(os.pathsep):
+            report.add("warn", "command", "%s is not in PATH" % BIN_DIR,
+                       'echo \'export PATH="$HOME/.local/bin:$PATH"\' >> ~/.zshrc')
+        else:
+            report.add("ok", "command", str(BIN_LINK))
+    else:
+        report.add("info", "command", "not installed", "python3 scripts/setup.py --install-gate")
+    if MENUBAR_APP.is_dir():
+        report.add("ok", "menu bar", str(MENUBAR_APP))
+    else:
+        report.add("info", "menu bar", "not installed", "python3 scripts/setup.py --install-gate")
     if VISION_PLIST.exists():
         report.add("ok", "vision agent", "loaded" if loaded(VISION_LABEL) else "not loaded")
     elif vision_ready():
@@ -380,7 +395,11 @@ def gate_env_ready():
     ENERGY_ENDPOINT there and uninstalls the demo plant."""
     if GATE_ENV.exists():
         return True
-    example = REPO / "deploy/workstation/powergate.env.example"
+    # A fresh install is a local appliance, not the reference household:
+    # use the loopback-only profile so a new Mac never routes questions to
+    # our LAN addresses. The full multi-channel table stays in
+    # powergate.env.example for operators who deliberately add devices.
+    example = REPO / "deploy/workstation/powergate.env.local"
     if not example.exists():
         return False
     GATE_ENV_DIR.mkdir(parents=True, exist_ok=True)
@@ -388,7 +407,7 @@ def gate_env_ready():
     # The fresh install talks to the demo plant this installer sets up
     # (:9123). A real exporter replaces that one line — the comment says so.
     text = text.replace(
-        "ENERGY_ENDPOINT=http://127.0.0.1:9100/energy",
+        "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy",
         "ENERGY_ENDPOINT=http://127.0.0.1:%d/energy" % PLANT_PORT_DEFAULT)
     GATE_ENV.write_text(text, encoding="utf-8")
     return True
@@ -451,6 +470,63 @@ def install_vision(args):
     return bootstrap_label(VISION_LABEL, VISION_PORT, probe="/v1/models")
 
 
+PATH_MARKER = "# Fluxibri command (scripts/setup.py)"
+PATH_LINE = 'export PATH="$HOME/.local/bin:$PATH"'
+
+
+def ensure_command_path(dry=False):
+    """Make ~/.local/bin reachable in a new terminal, without touching a
+    PATH that already works. Returns True when the shell rc was changed."""
+    if str(BIN_DIR) in os.environ.get("PATH", "").split(os.pathsep):
+        return False
+    rc = Path.home() / ".zshrc"
+    text = rc.read_text(encoding="utf-8") if rc.exists() else ""
+    if PATH_MARKER in text:
+        return False
+    print("$ add %s to PATH in %s" % (BIN_DIR, rc))
+    if not dry:
+        with rc.open("a", encoding="utf-8") as handle:
+            handle.write("\n%s\n%s\n" % (PATH_MARKER, PATH_LINE))
+    return True
+
+
+def install_launcher(dry=False):
+    """The non-terminal entry points: a shell command and the menu-bar app.
+
+    Both are derived from this checkout and may be refreshed on every
+    install. The household env file is the one thing that is never touched.
+    """
+    print("$ link %s -> %s" % (BIN_LINK, REPO / "bin/fluxibri.py"))
+    if not dry:
+        BIN_DIR.mkdir(parents=True, exist_ok=True)
+        if BIN_LINK.is_symlink() or BIN_LINK.exists():
+            BIN_LINK.unlink()
+        BIN_LINK.symlink_to(REPO / "bin/fluxibri.py")
+    ensure_command_path(dry=dry)
+    script = REPO / "scripts/build_app.py"
+    command = [sys.executable, str(script)]
+    if dry:
+        command.append("--check")
+    elif shutil.which("swiftc"):
+        command.append("--install")
+    else:
+        print("swiftc fehlt; die Menüleisten-App ist optional.")
+        return 0
+    return subprocess.call(command)
+
+
+def uninstall_launcher(dry=False):
+    for path in (BIN_LINK, MENUBAR_APP):
+        if path.is_symlink() or path.is_file():
+            print("$ rm %s" % path)
+            if not dry:
+                path.unlink()
+        elif path.is_dir():
+            print("$ rm -rf %s" % path)
+            if not dry:
+                shutil.rmtree(path)
+
+
 def install_gate(args):
     """Gate + demo plant as services. Idempotent; the env file is household
     truth and is never overwritten once it exists."""
@@ -484,7 +560,7 @@ def install_gate(args):
     if args.dry_run:
         print("(dry-run: nichts gestartet)")
         return 0
-    status = 0
+    status = install_launcher()
     status += bootstrap_label(PLANT_LABEL, PLANT_PORT_DEFAULT, probe="/energy")
     status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
     # Vision is an optional channel, not part of asking questions: its
@@ -506,6 +582,7 @@ def uninstall_gate(args):
         if plist.exists() and not args.dry_run:
             plist.unlink()
             print("$ rm %s" % plist)
+    uninstall_launcher(dry=args.dry_run)
     print("behalten: %s (Haus-Einstellungen); loeschen nur, wenn du die "
           "Konfiguration auch weg willst." % GATE_ENV)
 

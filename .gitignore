@@ -26,8 +26,9 @@ venv/
 .idea/
 .vscode/
 
-# make up background processes
+# make up background processes and built app artifacts
 .run/
+build/
 
 # live task queue (examples are tracked)
 tasks/*.json

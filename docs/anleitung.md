@@ -47,15 +47,21 @@ und endet mit dem Arzt, der seinen Befund sagt.
 
 ## Fragen stellen
 
+Am einfachsten über das **Sonnensymbol in der Menüleiste**: klicken, Frage
+eintippen, Enter. Dasselbe Fenster zeigt, ob die Sonne gerade eine Antwort
+erlaubt, und der Knopf **Prüfen** ruft den Arzt.
+
+Im Terminal geht es von jedem Ordner aus:
+
 ```bash
-python3 scripts/ask.py "Was ist der Plan für heute?"
+fluxibri "Was ist der Plan für heute?"
+fluxibri status      # Sonne, Überschuss, Entscheidung
+fluxibri doctor      # wenn etwas nicht geht
 ```
 
-oder kürzer:
-
-```bash
-make ask Q="Was ist der Plan für heute?"
-```
+Wird `fluxibri` direkt nach der Installation nicht gefunden, das Terminal
+einmal schließen und neu öffnen. Wer den langen Weg mag, kann weiterhin im
+Projektordner `python3 scripts/ask.py "…"` verwenden.
 
 Wenn genug Sonne da ist, kommt die Antwort. Wenn nicht, kommt **ein
 ehrlicher Satz**, zum Beispiel:
@@ -69,6 +75,12 @@ Zusage dieses Systems.
 ## Mit dem Haus sprechen
 
 Der Assistent heißt **Günther**. Zum Loslegen (ein Terminal auf dem Mac):
+
+```bash
+fluxibri talk
+```
+
+Das ist derselbe Aufruf wie früher:
 
 ```bash
 cd ~/Projects/haru-4b && GATE_URL=http://127.0.0.1:8091 ./talk.sh
@@ -124,6 +136,12 @@ cp tasks/examples/digest.json.example tasks/001.json
 Der Aufgaben-Bote läuft los, sobald die Sonne es erlaubt — auch mitten in
 der Nacht schadet es nicht, er wartet dann einfach. Fertige Aufgaben
 markiert er mit `.done`/`.failed` und legt sie zurück in denselben Ordner.
+
+Mit dem neuen Befehl geht das ohne Dateibasteln:
+
+```bash
+fluxibri task "Fasse meine Notizen zusammen"
+```
 
 ## Den Wechselrichter anbinden (wenn er da ist)
 
