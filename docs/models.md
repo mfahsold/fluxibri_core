@@ -1,7 +1,7 @@
 ---
 title: "Models"
 summary: "What runs where, how it is installed, and how fast it actually goes"
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Models
@@ -185,6 +185,31 @@ tok/s** warm, `reasoning_effort low`, answers correct (`611`, *Mars*,
 clean German summaries) — the shape is a **batch worker**, chewing agent
 tasks overnight at ~8 W, not a conversation path. The Mac's 16 GB never
 fit it beside the resident models; here 11 GiB remain free after loading.
+
+### A second 9B head on the Mac (candidate, 2026-12-02)
+
+`unsloth/Qwen3.5-9B-GGUF` UD-Q4_K_XL (5.97 GB, GGUF, Apache 2.0) was
+measured against the resident `jetson:bonsai-9b` through the same chain
+prompts (temperature 0, seed 42). It is **not installed as a household
+service yet**; the candidate runs on `127.0.0.1:8087` with
+`llama-server --jinja --reasoning off -c 16384`.
+
+| Measure | jetson:bonsai-9b | qwen3.5-9b (Mac) |
+|---|---|---|
+| batch task, 1 word | 2.0–2.7 s | 0.3–0.9 s |
+| one-sentence summary | 6.8 s | 2.6 s |
+| voice turn, short answer | 8.0 s | 4.3–9.0 s |
+| voice turn, one tool | 11.6 s | 10.3–11.4 s |
+| simple logic / instruction set | 5/5, then 6/8 | 5/5, then 6/8 |
+
+The quality difference is small; the latency difference is large. Qwen's
+cost is discipline: with the old persona it announced searches it never
+performed, and at `temperature 0.4` it did so even for general knowledge.
+The chain therefore gained `CHAIN_TEMPERATURE` (default **0.0**) and one
+persona sentence: without a tool call, no research has happened. The A/B
+files are not part of the gate contract; they are an operator decision:
+keep the ternary head on the Jetson for the room, and consider the Qwen
+head for text/background work where answer speed matters more than watts.
 
 The Jetson's local gate, meanwhile, got a real sun: its `ENERGY_ENDPOINT`
 had pointed at a dead `:9100` on the workstation; it now reads the demo
