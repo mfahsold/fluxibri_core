@@ -255,6 +255,41 @@ class SearchQueryFromRequestTests(unittest.TestCase):
                 "in Hamburg gibt?"),
             "Weihnachtsmärkte Hamburg")
 
+    def test_conversational_preamble_is_not_sent_to_the_index(self):
+        # field log 2026-12-02: the full sentence returned dictionary pages
+        # for "ich" and the answer model correctly said they were useless.
+        self.assertEqual(
+            chain.search_query_from_request(
+                "Ich wollte fragen, wie viele Weihnachtsmärkte in Hamburg "
+                "aktuell offen sind und welcher der beste Weihnachtsmarkt ist."),
+            "Weihnachtsmärkte Hamburg")
+        self.assertEqual(
+            chain.search_query_from_request(
+                "Ich wollte mal fragen, wie viele Weihnachtsmärkte in "
+                "Hamburg aktuell offen sind."),
+            "Weihnachtsmärkte Hamburg")
+
+    def test_search_reads_the_top_source_for_the_actual_answer(self):
+        from unittest import mock
+        result = ("1. Märkte — https://example.test/maerkte\n"
+                  "2. Mehr — https://example.test/mehr")
+        with mock.patch.object(chain, "web_search", return_value=result), \
+                mock.patch.object(chain, "web_fetch",
+                                  return_value="24 Märkte sind geöffnet.") as fetch:
+            enriched = chain.search_with_source("Weihnachtsmärkte Hamburg")
+        fetch.assert_called_once_with("https://example.test/maerkte", 3500)
+        self.assertIn(result, enriched)
+        self.assertIn("Quelle: https://example.test/maerkte", enriched)
+        self.assertIn("24 Märkte", enriched)
+
+    def test_source_bot_wall_keeps_the_search_results(self):
+        from unittest import mock
+        result = "1. Märkte — https://example.test/maerkte"
+        with mock.patch.object(chain, "web_search", return_value=result), \
+                mock.patch.object(chain, "web_fetch",
+                                  side_effect=OSError("bot wall")):
+            self.assertEqual(chain.search_with_source("Märkte"), result)
+
 
 class SentencePumpTests(unittest.TestCase):
     """The streaming split: closed sentences go to the mouth, the open

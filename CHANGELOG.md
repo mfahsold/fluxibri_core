@@ -12,6 +12,20 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **A current web question now gets an answer, not a comment on the search
+  results.** The field utterance `Ich wollte fragen, wie viele
+  Weihnachtsmärkte ...` was sent to Bing nearly verbatim. The index answered
+  the filler words (`ich`, `welcher`, `ist`), the model received irrelevant
+  snippets, and correctly refused to invent a count. Query extraction now
+  removes conversational preambles, empty question syntax and the duplicated
+  half of a compound question; the useful query is `Weihnachtsmärkte Hamburg
+  2026`. The web tool also reads the first real result (3.5 KB of page text)
+  so it can answer follow-up parts such as which market is worth visiting,
+  while a bot wall or fetch failure leaves the ordinary search results
+  intact. A synthetic-speech run of the exact field utterance now answers
+  "über 24" and names the historic Rathausmarkt and Weißer Zauber, with the
+  query, source fetch and answer under one `turn_id`.
+
 - **A voice failure now names its stage instead of looking like silence.**
   The server writes correlated text (`voice-server.log`) and JSONL
   (`voice-server.jsonl`) records with `session_id`, `turn_id`, stable event

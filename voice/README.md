@@ -47,6 +47,14 @@ weights and never start Haru. Failure-path tests break ASR, brain, TTS and
 the power grant one at a time and assert both the client's structured error
 and the correlated log record.
 
+For a direct current-information question the server builds a concise query
+itself, appends the current year where appropriate, and reads the first real
+search result before asking the brain. The browser-facing model therefore
+gets page text for counts, dates and recommendations, not only snippets. A
+blocked page degrades to the snippets instead of failing the turn. Logs name
+the query and source under `tool.start`, `tool.source_fetched` and
+`tool.complete`.
+
 ## Logs and debugging
 
 `fluxibri voice` writes `voice/voice-server.log` (readable),

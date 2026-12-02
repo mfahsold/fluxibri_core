@@ -178,9 +178,28 @@ def search_query_from_request(heard: str) -> str:
     model choose instead of searching for the word "etwas".
     """
     text = str(heard or "").strip()
-    modal = ChainServer.WEB_REQUEST_MODAL.search(text.lower())
+    lowered = text.lower()
+    # This string becomes a SEARCH QUERY, not a sentence to preserve.  A
+    # conversational preamble competes with the topic in the index (field
+    # log 2026-12-02: Bing answered "Ich wollte fragen ..." with dictionary
+    # pages for "ich").
+    modal = ChainServer.WEB_REQUEST_MODAL.search(lowered)
     if modal:
         text = text[modal.end():]
+    else:
+        prefix = re.match(
+            r"^\s*(?:hallo|hi|moin|hey|guten\s+(?:morgen|tag|abend)"
+            r"|günther|guenther)[\s,!.]*",
+            text, flags=re.IGNORECASE)
+        if prefix:
+            text = text[prefix.end():]
+        text = re.sub(
+            r"^\s*(?:ich\s+)?(?:(?:wollte|würde|wuerde|hätte|haette|"
+            r"möchte|mochte)(?:\s+mal|\s+dich|\s+sie|\s+euch)?\s+)?"
+            r"(?:(?:dich|sie|euch)\s+)?"
+            r"(?:(?:mal|kurz|bitte|gern|gerne)\s+)*"
+            r"(?:(?:fragen|wissen|nachfragen|informieren)\b\s*[:,]?\s*)",
+            "", text, flags=re.IGNORECASE)
     match = re.search(r"\bnach\s+(.+?)\s+(?:suchen|recherchieren|googlen)\b",
                       text, flags=re.IGNORECASE)
     if not match:
@@ -199,19 +218,22 @@ def search_query_from_request(heard: str) -> str:
     text = re.sub(r"^\s*(?:(?:mir|mich|uns)\s+)?(?:bitte\s+)?"
                   r"(?:im\s+)?(?:sagen|erklären|erklaeren|verraten)\s*,?\s*",
                   "", text, flags=re.IGNORECASE)
-    # A polite wrapper can be a whole first sentence with no topic:
-    # "Kannst du für mich recherchieren? Wie viele Märkte gibt es in
-    # Hamburg?". The last question carries the actual request.
+    # A polite wrapper can be a whole first sentence with no topic.  Keep the
+    # last sentence only when an earlier one was just the wrapper.
     clauses = [part.strip() for part in re.split(r"[?!.]+", text) if part.strip()]
     if len(clauses) > 1:
         text = clauses[-1]
+    # Compound questions name the same topic twice.  Keep one copy; the
+    # answer model still sees the full transcript.
+    text = re.sub(r"\s+\b(?:und|sowie)\b\s+(?:welcher|welche|welches)\b.*$",
+                  "", text, flags=re.IGNORECASE)
     text = re.sub(r"['’]s\b", " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"\banzahl\s+(?:der|von)\b", " ", text,
-                  flags=re.IGNORECASE)
+    text = re.sub(r"\banzahl\s+(?:der|von)\b", " ",
+                  text, flags=re.IGNORECASE)
     text = re.sub(r"\b(bitte|mal|mir|mich|dir|dich|doch|einem|einen|einer|"
                   r"informationen|information|infos?|"
                   r"etwas|was|es|gibt|gibts|für|im|in|zum|zur|zu|dem|den|"
-                  r"der|die|das|denn|eigentlich)\b",
+                  r"der|die|das|denn|eigentlich|welcher|welche|welches)\b",
                   " ", text, flags=re.IGNORECASE)
     text = re.sub(r"^\s*(?:(?:für|fuer)\s+(?:mir|mich|uns)|mir|mich|uns)?"
                   r"\s*(?:bitte\s+)?(?:(?:im|in)\s+)?"
@@ -219,17 +241,24 @@ def search_query_from_request(heard: str) -> str:
                   "", text, flags=re.IGNORECASE)
     text = re.sub(r"\b(was|wie)\s+es\s+(?:gibt|ist)\b", " ",
                   text, flags=re.IGNORECASE)
-    text = re.sub(r"^(?:wie|was)\s+(?:viele|viel|ist|sind)\s+", " ",
+    text = re.sub(r"^(?:wie|was|welcher|welche|welches)\s+"
+                  r"(?:viele|viel|ist|sind)\s+", " ",
                   text, flags=re.IGNORECASE)
     text = re.sub(r"^wie\s+viele?\s+", " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"\s+(?:ist|sind|gibt)\s*$", "", text,
-                  flags=re.IGNORECASE)
+    # "aktuell" adds no retrieval signal; grounding appends the year when
+    # the topic is time-sensitive.  For markets "offen" is already implied by
+    # a good overview and costs us the location; for shops it is the topic.
+    text = re.sub(r"\baktuell\w*\b", " ", text, flags=re.IGNORECASE)
+    if re.search(r"\bweihnachtsm[äa]rkte?\b", text, re.IGNORECASE):
+        text = re.sub(r"\b(offen|geöffnet|geoeffnet)\b", " ",
+                      text, flags=re.IGNORECASE)
     text = re.sub(r"\b(internet|web|netz)\b", " ", text,
                   flags=re.IGNORECASE)
     text = re.sub(r"[?,!.]", " ", text)
+    text = re.sub(r"\s+\b(?:ist|sind|seid|gibt)\b\s*$", "", text,
+                  flags=re.IGNORECASE)
     text = re.sub(r"\banzahl\b", " ", text, flags=re.IGNORECASE)
     return " ".join(text.split())
-
 
 TEMPORAL_RE = re.compile(
     r"\b(?:aktuell\w*|news|neuigkeiten|nachrichten|heute|morgen|"
@@ -296,6 +325,38 @@ def web_search(query: str, max_results: int = 5) -> str:
         if len(lines) >= max_results:
             break
     return "\n".join(lines) if lines else "keine treffer"
+
+
+def top_result_url(search_result: str) -> str:
+    """First real result URL from the numbered RSS text, nothing invented."""
+    match = re.search(r"https?://[^\s]+", str(search_result or ""))
+    return match.group(0).rstrip(".,);") if match else ""
+
+
+def search_with_source(query: str, max_results: int = 5) -> str:
+    """Search, then read the best hit when the site lets a plain client in.
+
+    A snippet says "24 markets"; a model asked for the *best* one cannot
+    answer that from snippets alone.  Fetch the first result once and append
+    its visible text.  A bot wall or timeout must not turn a working search
+    into a failed turn: the search results remain the complete fallback.
+    """
+    result = web_search(query, max_results)
+    url = top_result_url(result)
+    if not url:
+        return result
+    try:
+        source = web_fetch(url, 3500).strip()
+    except Exception as error:
+        obs.warning(logger, "tool.source_fetch_failed",
+                    "search result source could not be read", url=url,
+                    error=repr(error))
+        return result
+    if not source:
+        return result
+    obs.info(logger, "tool.source_fetched", "top search result read",
+             url=url, chars=len(source))
+    return result + "\n\nQuelle: " + url + "\n" + source
 
 
 def web_fetch(url: str, max_chars: int = 1500) -> str:
@@ -940,7 +1001,8 @@ class ChainServer:
         try:
             if name == "web_search":
                 query = args.get("query", "")
-                return web_search(query, int(args.get("max_results", 5)))
+                return search_with_source(
+                    query, int(args.get("max_results", 5)))
             if name == "web_fetch":
                 return web_fetch(args.get("url", ""))
             if name == "power_status":
