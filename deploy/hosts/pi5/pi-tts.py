@@ -5,17 +5,21 @@ POST /tts {"text": "...", "voice": "DE-F"|"DE-M", "speed": 1.0}
      -> audio/wav 24 kHz mono
 GET  /health -> {"status":"ok","model":"tiny-voca-de"}
 
+Pinned to tiny-voca-de v0.1.2 (code) and the v0.1.1 release model, which
+is still the newest speech model; v0.1.2 adds optional Vocos post-filters.
+The ONNX graph carries the upstream AI-generated watermark.
+
 Protocol notes copied from marselnenaj/tiny-voca-de scripts/compare_de.py:
 the exported graph takes tokens/stress/voice/speed/pitch_shift/pitch_range
 and returns waveform plus per-token durations (durations unused here).
 Sentence-splitting and phonemization are the repo's own, so a word can
 never drift between the repo's numbers and this worker's audio.
 """
-import io, json, os, sys, wave
+import io, json, os, re, sys, types, wave
 from pathlib import Path
 
 os.environ.setdefault("TINY_VOCA_FRONTEND", "de")
-REPO = Path("/opt/voice/tiny-voca-de")
+REPO = Path(os.environ.get("TINY_VOCA_HOME", "/opt/voice/tiny-voca-de"))
 sys.path.insert(0, str(REPO / "src"))
 
 import numpy as np
@@ -23,8 +27,51 @@ import onnxruntime as ort
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
 
+# tiny_voca.__init__ imports the torch training model. The Pi only needs the
+# text frontend next to the ONNX graph, so expose the package directory as a
+# namespace instead of executing that __init__. This keeps a fresh worker
+# install free of the multi-GB training runtime.
+_pkg = types.ModuleType("tiny_voca")
+_pkg.__path__ = [str(REPO / "src" / "tiny_voca")]
+_pkg.__package__ = "tiny_voca"
+sys.modules["tiny_voca"] = _pkg
 from tiny_voca.text import phonemize
-from tiny_voca.infer import sentences, finished
+
+# tiny_voca.infer imports torch even for its two text helpers.  The Pi runs
+# the ONNX graph and does not need a multi-GB training runtime, so keep these
+# two small, documented text rules here instead of importing infer.
+_NOT_AN_END = re.compile(
+    r"(?:(?:^|(?<=[\s(]))(?:ca|bzw|usw|vgl|ggf|evtl|inkl|exkl|zzgl|bspw|sog|"
+    r"nr|str|tel|abs|hr|fr|dr|prof|st|mio|mrd|jh|jan|feb|mär|apr|jun|jul|"
+    r"aug|sep|sept|okt|nov|dez|[a-zäöü])|\d)\.$", re.IGNORECASE)
+_SENTENCE_END = re.compile(
+    r"(?:(?<=[.!?…])|(?<=[.!?…][\"')\]“»]))\s+(?=[\"'(\[„»]?[A-ZÄÖÜ0-9])")
+
+
+def finished(text):
+    """Add a final full stop unless the text already ends in punctuation."""
+    body = str(text).rstrip()
+    if not body:
+        return body
+    last = body.split()[-1]
+    if any(ch.isalnum() for ch in last):
+        marked = last.rstrip("\"'”’)]»")[-1:] in tuple(".!?…,;:")
+    else:
+        marked = any(ch in ".!?…" for ch in last) or last in (",", ";", ":")
+    return body if marked else body + "."
+
+
+def sentences(text):
+    """German sentence split matching tiny_voca.infer for our short replies."""
+    parts, current = [], ""
+    for piece in _SENTENCE_END.split(" ".join(str(text).split()).strip()):
+        current = f"{current} {piece}" if current else piece
+        if not _NOT_AN_END.search(current):
+            parts.append(current)
+            current = ""
+    if current:
+        parts.append(current)
+    return [part for part in parts if any(ch.isalnum() for ch in part)]
 
 CFG = json.loads((REPO / "tiny-voca-de.json").read_text(encoding="utf-8"))
 SESSION = ort.InferenceSession(str(REPO / "tiny-voca-de.onnx"),
@@ -32,6 +79,27 @@ SESSION = ort.InferenceSession(str(REPO / "tiny-voca-de.onnx"),
 VOICES = {name: i for i, name in enumerate(CFG["voices"])}
 RATE = int(CFG["sample_rate"])
 ONE = lambda v: np.array([v], np.float32)
+
+# Version info is read from the checked-out upstream repository and the
+# release marker written by scripts/install_pi_tts.sh.  Keep /health cheap:
+# no GitHub request in the serving path.
+def _version():
+    try:
+        import tiny_voca
+        code = getattr(tiny_voca, "__version__", "") or ""
+    except Exception:
+        code = ""
+    marker = REPO / "fluxibri-tts-release.json"
+    try:
+        release = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        release = {}
+    return {"code": code or release.get("code", "unknown"),
+            "model": release.get("model", "unknown"),
+            "model_sha256": release.get("model_sha256", "")}
+
+
+VERSION = _version()
 
 
 _infer_lock = threading.Lock()   # espeak-ng keeps global C state: two
@@ -74,7 +142,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             body = json.dumps({"status": "ok", "model": "tiny-voca-de",
-                               "voices": list(VOICES)}).encode()
+                               "voices": list(VOICES),
+                               "version": VERSION}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))

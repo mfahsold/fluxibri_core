@@ -9,6 +9,30 @@ updated: 2026-12-02
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-02 — The Pi voice is pinned to tiny-voca-de 0.1.2 + model 0.1.1
+
+**Decision.** The productive TTS worker runs upstream code tag **v0.1.2**
+with the **v0.1.1 ONNX speech model**. The v0.1.2 release adds optional
+Vocos post-filters but no new base model, so "latest" is a pair, not one
+version string. `scripts/install_pi_tts.sh` pins both and verifies the
+published SHA-256 digests before replacing anything. `/health` reports the
+pair. The old v0.1.0 model remains only as one local rollback artifact.
+
+**Why.** The Pi was still serving the v0.1.0 graph. Its output was audibly
+useful, but a local check found no AI-generated mark; the v0.1.1 graph adds
+it inside the model, and v0.1.2's optional post-filter preserves it. A
+released model should not be replaced by a mutable `main`: pinning makes the
+running voice reproducible and lets an upgrade be measured. The worker also
+loads `tiny_voca.text` without executing the package initializer, avoiding an
+accidental PyTorch import in a process that only runs ONNX.
+
+**Cost.** The experimental Vocos post-filter stays out of the productive
+path: it needs PyTorch, has no ONNX export, and is slower. On the Pi its
+quality/latency trade-off is unmeasured, so it is not enabled by default.
+The installer needs root on the Pi because it replaces `/opt/voice` artifacts
+and restarts the system service; the workstation cannot do that without the
+Pi's SSH authorization.
+
 ## 2026-12-02 — Haru is archived; the productive voice runtime is `voice/`
 
 **Decision.** The active speech runtime moves from `haru_mlx.guenther` to

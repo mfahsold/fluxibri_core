@@ -12,6 +12,16 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The Pi's voice moves to tiny-voca-de 0.1.2 with the current 0.1.1 speech
+  model.** The existing worker was still on the original v0.1.0 ONNX graph;
+  its synthesized audio had no detectable AI-generated mark. The new pinned
+  pair uses the v0.1.1 graph, where the mark is part of the model, and the
+  v0.1.2 code release. `scripts/install_pi_tts.sh` verifies the published
+  SHA-256 digests, installs the ONNX/frontend runtime without PyTorch, keeps
+  one rollback model and restarts `pi-tts`; `/health` now reports the code
+  and model versions. The optional v0.1.2 Vocos post-filter stays out of the
+  production path because it is experimental, slower and has no ONNX export.
+
 - **A current web question now gets an answer, not a comment on the search
   results.** The field utterance `Ich wollte fragen, wie viele
   Weihnachtsmärkte ...` was sent to Bing nearly verbatim. The index answered

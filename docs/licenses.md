@@ -10,7 +10,7 @@ moves.
 | haru-4b (upstream, archived in `archive/`) | retired end-to-end voice model and upstream implementations | **Apache-2.0** | permissive; archived research only, not installed or started by Fluxibri Voice. The active `voice/` runtime is AGPL-3.0 with this repository |
 | VibeVoice codec (in `archive/`) | acoustic tokenizer of the retired tier | Apache-2.0 | included upstream, notices in `archive/THIRD_PARTY_NOTICES.md` |
 | vosk (`vosk-model-de-0.21`) | the chain's ear, on the Pi | **Apache-2.0** | model + library; weights downloaded outside Git (rule 4) |
-| tiny-voca-de | the chain's mouth, on the Pi | **Apache-2.0** | 4.5 M-parameter ONNX model, weights from its GitHub releases, outside Git |
+| tiny-voca-de (code v0.1.2 + model v0.1.1) | the chain's mouth, on the Pi | **Apache-2.0** | 4.5 M-parameter ONNX model, weights from its GitHub releases, outside Git; output carries the upstream AI-generated watermark |
 | espeak-ng (via `espeakng_loader`) | phonemizer inside the TTS worker | **GPL-2.0+** | it is `dlopen`ed only inside the Pi's `pi-tts` process — the gate links nothing, so GPL stays where it runs and never crosses into `powergate/` |
 | omarchy-local-ai (upstream) | engine we contribute to | **MIT** | permissive; our PR stack keeps its own files MIT-compatible |
 | Omarchy | host OS flavor | **MIT** | permissive |
