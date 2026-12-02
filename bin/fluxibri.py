@@ -5,7 +5,8 @@
     fluxibri doctor
     fluxibri status
     fluxibri task "Fasse meine Notizen zusammen"
-    fluxibri talk
+    fluxibri voice
+    fluxibri talk        # compatibility alias for voice
 
 The command resolves its own checkout, so a symlinked ~/bin/fluxibri works
 from a Finder-launched terminal as well as from a shell in the repository.
@@ -103,8 +104,8 @@ def task(argv):
     return 0
 
 
-def talk(argv):
-    parser = argparse.ArgumentParser(prog="fluxibri talk")
+def voice(argv, prog="fluxibri voice"):
+    parser = argparse.ArgumentParser(prog=prog)
     parser.add_argument("--voice-dir", default=os.environ.get(
         "FLUXIBRI_VOICE_DIR", str(VOICE)))
     args = parser.parse_args(argv)
@@ -127,6 +128,12 @@ def main(argv=None):
     if argv[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
         return 0
+    if argv[0] == "tui":
+        # The unified voice-first TUI is the target interface. Do not pretend
+        # it exists before it does; the direct voice path is usable today.
+        print("The unified Fluxibri TUI is not implemented yet.")
+        print("Start voice directly with: fluxibri voice")
+        return 2
     command, rest = argv[0], argv[1:]
     if command == "doctor":
         return doctor(rest)
@@ -134,8 +141,10 @@ def main(argv=None):
         return status(rest)
     if command == "task":
         return task(rest)
+    if command == "voice":
+        return voice(rest)
     if command == "talk":
-        return talk(rest)
+        return voice(rest, prog="fluxibri talk")
     return ask(argv)
 
 

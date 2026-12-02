@@ -1,128 +1,149 @@
-# Architektur
+# Architecture
 
-Fluxibri ist eine kleine, verteilte Inferenz-Anlage mit einer einzigen
-Entscheidungsinstanz. Die Workstation orchestriert und bedient; sie muss
-nicht alle Gewichte halten. Modelle sind austauschbar, die Energiezusage
-nicht.
+Fluxibri is a small distributed inference plant with one decision authority.
+The workstation controls and serves; it does not have to hold every weight.
+Models are replaceable; the energy promise is not.
 
 ```text
                  ┌──────────────────────────────┐
-  PV, Haus,      │ Exporter: ein JSON-Snapshot  │
-  Batterie ─────►│ pv, last, soc, laden, preis  │
+  PV, house,     │ Exporter: one JSON snapshot  │
+  battery ──────►│ pv, load, soc, charging, price│
                  └──────────────┬───────────────┘
-                                │ HTTP, zwischengespeichert
+                                │ HTTP, cached
                                 ▼
   fluxibri / Pi / ACP ──► ┌─────────────────────┐
-  Scheduler / Sprache     │ Powergate           │
-                          │ prüfen → entscheiden│
-                          │ routen → messen     │
+  Scheduler / Voice       │ Powergate           │
+                          │ check → decide      │
+                          │ route → measure     │
                           └───┬────────┬────┬───┘
-                              │Text    │Bild│Sprach-Grant
+                              │Text    │Image│Voice grant
                               ▼        ▼    ▼
                          ┌────────┐┌──────┐┌───────────────┐
-  Mac (MLX) ────────────►│ Text   ││Vision││ Günther       │
+  Mac (MLX) ────────────►│ Text   ││Vision││ Fluxibri Voice│
   Jetson (CUDA) ────────►│ Worker │└──────┘│ ASR→Brain→TTS │
   Pi 5 (CPU/NPU) ───────►└────────┘        └───────────────┘
-  Omarchy (Lease) ──────► optional          Audio nicht über Gate
+  Omarchy (lease) ──────► optional          Audio bypasses the gate
 ```
 
-## Verantwortlichkeiten
+## Responsibilities
 
-| Komponente | Verantwortung | Code |
+| Component | Responsibility | Code |
 |---|---|---|
-| **Powergate** | Signal validieren, Policy auswerten, Kanal wählen, Anfrage weiterreichen oder ablehnen | `powergate/server.py` |
-| **Policy** | Schwellen, Klassen, Aliase, Token- und Session-Grenzen | `powergate/policy.py` |
-| **Konfiguration** | Env-Datei und Kanal-Tabelle prüfen, bevor ein Port geöffnet wird | `powergate/config.py` |
-| **Front Door** | `fluxibri ask/status/doctor/task/talk` aus jedem Verzeichnis | `bin/fluxibri.py` |
-| **Menübar-App** | Nativer Zustand und deutsche Kurzbefehle auf dem Mac | `app/` |
-| **Harness** | Fragen, Journal, Fakten, Abruf und solar gesteuerte Aufgaben | `harness/` |
-| **Worker** | Genau einen Modelldienst laden und bedienen | `workers/` |
-| **ACP-Bridge** | Das Gate als DeepAI-Code-Modell anbieten | `bridges/acp/bridge.py` |
-| **Host-Profile** | launchd-/systemd-Einheiten und Kanal-Umgebungen | `deploy/hosts/` |
-| **Harness-Profil** | Pi als Referenz-Harness an das Gate binden | `deploy/harness/pi/` |
-| **Günther / Stimme** | Nativer Client, Sprachkette und die Haru-Modellimplementierungen | `guenther/` |
-| **Doctor** | Laufende Kette lesen und eine verständliche Diagnose liefern | `scripts/doctor.py` |
+| **Powergate** | Validate signals, evaluate policy, choose channels, forward or reject | `powergate/server.py` |
+| **Policy** | Thresholds, classes, aliases, token and session limits | `powergate/policy.py` |
+| **Configuration** | Validate env file and channel table before opening a port | `powergate/config.py` |
+| **Front door** | `fluxibri`, `voice`, `ask`, `status`, `doctor`, `task` from any directory | `bin/fluxibri.py` |
+| **TUI** | Interactive voice-first client; switches voice, text, status and tasks | Target interface; not yet implemented as a unified TUI |
+| **Menu-bar app** | Native state and German shortcuts on the Mac | `app/` |
+| **Harness** | Questions, journal, facts, recall, solar-driven tasks | `harness/` |
+| **Workers** | Load and serve exactly one model service | `workers/` |
+| **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
+| **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
+| **Harness profile** | Bind Pi as reference harness to the gate | `deploy/harness/pi/` |
+| **Fluxibri Voice** | Native audio client, speech chain, and upstream Haru implementations | `guenther/` (current location) |
+| **Doctor** | Read the running chain and produce an understandable diagnosis | `scripts/doctor.py` |
 
-## Der Text- und Bildpfad
+The directory name `guenther/` is a current implementation detail, not a
+product boundary. A future move must preserve the runtime and its package
+identities until there is a tested migration.
 
-1. Ein Aufrufer sendet eine OpenAI-kompatible Anfrage an
-   `/v1/chat/completions`. `X-Job-Class` unterscheidet interaktive Arbeit,
-   Hintergrundarbeit und Batch.
-2. Ein Bildteil macht die Anfrage zu einem Vision-Durchlauf. Ein
-   Sprachmodellname ist hier ungültig; Sprache beginnt mit
-   `POST /v1/session`.
-3. Das Gate verwendet einen frischen Messwert. Ist er zu alt, wird neu
-   gelesen. Schlägt das fehl und ist der Snapshot älter als
-   `ENERGY_STALE_MAX`, ist die Antwort **Nein**.
-4. Die Policy liefert Klasse, Modellname und Token-Obergrenze.
-   Hintergrundarbeit bekommt nur bei ausreichendem Überschuss ein Ja;
-   Batteriepuffer und günstige Tarife sind interaktive Zugeständnisse.
-5. Ein bekanntes Kanalmodell behält seinen Namen. Routing ist Konfiguration,
-   keine stillschweigende Modellwahl durch das LLM.
-6. Bei einem Nein folgt `503` mit Grund und `Retry-After`. Bei einem Ja
-   werden Modell und Token-Grenze gesetzt, die Anfrage weitergereicht und
-   die Entscheidung in `X-Power-*`-Headern zurückgegeben.
+## The text and vision path
 
-`/power` liefert denselben Zustand für Menschen, Menübar, Scheduler und
-Doctor. Ein Client muss nicht raten, warum er warten soll.
+1. A caller sends an OpenAI-compatible request to `/v1/chat/completions`.
+   `X-Job-Class` distinguishes interactive, background, and batch work.
+2. An image part turns the request into a vision run. A voice model name is
+   invalid here; voice begins with `POST /v1/session`.
+3. The gate uses a fresh measurement. If it is too old, it reads again. If that
+   fails and the snapshot is older than `ENERGY_STALE_MAX`, the answer is
+   **no**.
+4. Policy supplies class, model name, and token ceiling. Background work gets a
+   yes only with sufficient surplus; battery buffer and cheap grid power are
+   interactive concessions.
+5. A known channel model keeps its name. Routing is configuration, not a
+   silent model choice by the LLM.
+6. A refusal produces `503` with reason and `Retry-After`. An approval sets
+   model and token limit, forwards the request, and returns the decision in
+   `X-Power-*` headers.
 
-## Der Sprachpfad
+`/power` supplies the same state to humans, menu bar, scheduler, and doctor. A
+client does not have to guess why it must wait.
 
-Günther besteht aus drei entkoppelten Arbeitern:
+## The voice path
+
+Fluxibri Voice consists of three decoupled workers:
 
 ```text
-Mikrofon → ASR → Gehirn über Gate → TTS → Lautsprecher
-           Pi       Jetson          Pi
+Microphone → ASR → brain through the gate → TTS → speaker
+             local/Pi     Jetson             Pi
 ```
 
-1. Der Client bittet das Gate um eine Sprachreservierung. Das Gate vergibt
-   den einen Haushaltsslot und liefert Ziel und Laufzeit.
-2. ASR und TTS laufen als eigene Prozesse; das Gehirn ist ein normaler
-   Gate-Kanal. Audio wird nicht durch das Gate geschleift.
-3. Die Reservierung wird an Turn-Grenzen erneuert. Bei Entzug oder Verlust
-   endet die Sitzung hörbar.
-4. Vollständig bestimmte Rechercheaufträge werden direkt in einen echten
-   Werkzeugaufruf übersetzt. Das spart eine langsame Modellentscheidung.
-5. Reine Fähigkeitsfragen bleiben werkzeugfrei. Werkzeugrunden sind stumm;
-   nur die feste Ansage nach einem realen Web-Aufruf wird gesprochen und
-   bleibt aus Verlauf und Antwortprotokoll heraus.
+1. The client asks the gate for a voice reservation. The gate grants the one
+   household slot and returns destination and duration.
+2. ASR and TTS run as separate processes; the brain is a normal gate channel.
+   Audio is not looped through the gate.
+3. The reservation is renewed at turn boundaries. Revocation or loss ends the
+   session audibly.
+4. Fully specified research requests are translated directly into real tool
+   calls. This avoids a slow model decision.
+5. Pure capability questions stay tool-free. Tool rounds are silent; only the
+   fixed announcement after a real web call is spoken, and it stays out of
+   history and the answer record.
 
-Der Code der Sprachkette liegt in `guenther/` im selben Repository. Der
-Unterordner enthält Günthers produktive MLX-Laufzeit (`haru_mlx.guenther`),
-den nativen Client sowie die ursprünglichen Haru-Implementierungen für
-PyTorch, MLX und vLLM. Die Paketnamen bleiben `haru`, `haru_mlx` und
-`haru_vllm`, weil sie zum Modell gehören; der Checkout-Pfad und der
-produktseitige Name sind davon unabhängig.
+Günther is the default persona used by this chain. It is not the name of the
+chain's runtime. Haru-4B remains available only as the explicit end-to-end
+fallback selected by `talk.sh --native`.
 
-## Platzierung der Modelle
+The current code lives under `guenther/`. It contains the productive MLX voice
+chain (`haru_mlx.guenther`), the native client, and the original Haru
+implementations for PyTorch, MLX, and vLLM. The package names `haru`,
+`haru_mlx`, and `haru_vllm` belong to the upstream model and stay unchanged
+so the implementations remain recognizable and buildable.
 
-- **Mac:** Bedienung, Menübar, Fluxibri-Befehl, Apple-Text/Vision und lokale
-  Entwicklung. Kein produktiver Zwang, das Sprachgehirn hier zu halten.
-- **Jetson:** das gemessene Sprachgehirn und ein CUDA-Textkanal.
-- **Pi 5:** ASR, TTS, CPU-Text, NPU-Vision und der Referenz-Harness.
-- **Omarchy:** ein optionaler Kanal beziehungsweise eine zeitlich begrenzte
-  Lease; bei fehlender Erlaubnis wird die Maschine gestoppt.
+## Integration and host adaptation
 
-Die tatsächlichen Modelle, Quantisierungen und Messwerte stehen in
-[models.md](models.md). Eine schnellere kleine Antwort ist kein Beleg für
-allgemein höhere Intelligenz.
+The TUI is one consumer of the system, not its integration layer. The stable
+seams are:
 
-## Warum diese Form
+- OpenAI-compatible chat and model endpoints for text and vision;
+- the JSON energy contract for callers and schedulers;
+- voice grants and audio workers as separate processes;
+- the harness contract and ACP bridge for external agents and editors;
+- host profiles for launchd, systemd, and Omarchy.
 
-- **Ein Gate statt eines Clusters.** Ein Haushalt braucht eine nachvollziehbare
-  Entscheidung, kein Orchestrierungsprodukt.
-- **Fail closed.** Ein stiller Ja-Fehler kostet Strom und Vertrauen.
-- **Offene Nähte.** OpenAI-HTTP, ein JSON-Energievertrag und einfache
-  Prozessgrenzen halten Modelle und Harness ersetzbar.
-- **Keine Cloud.** Wenn kein lokaler Worker arbeiten darf, ist die Antwort
-  nein.
-- **Standardbibliothek im Gate.** Die Policy-Autorität bekommt keine neue
-  Laufzeitabhängigkeit; schwere Abhängigkeiten bleiben bei den Workern.
+Omarchy is the operating system, agent launcher, and model-server environment.
+Fluxibri adapts to its standard model verbs and endpoint descriptions rather
+than replacing them. A lease or channel adapter is host integration below the
+power and API contracts; it must not become a dependency of the TUI or of
+other harnesses.
 
-## Bewusste Grenzen
+## Model placement
 
-- Keine eigene Authentisierung: Loopback oder vertrauenswürdiges Netz.
-- Keine versteckte Warteschlange: der Scheduler des Aufrufers besitzt sie.
-- Keine Modelle in Git und keine automatischen Gewichtsdownloads.
-- Keine Web-UI, keine Hausautomations-Aktionen ohne eigenen Werkzeugvertrag.
-- Keine Aussage über die elektrische Sicherheit der realen Anlage.
+- **Mac:** control, menu bar, Fluxibri command, Apple text/vision, and local
+  development. There is no production requirement to hold the voice brain
+  here.
+- **Jetson:** the measured voice brain and a CUDA text channel.
+- **Pi 5:** ASR, TTS, CPU text, NPU vision, and the reference harness.
+- **Omarchy:** an optional channel or a time-limited lease; when permission is
+  missing, the machine is stopped.
+
+Actual models, quantizations, and measurements are in [models.md](models.md).
+A faster small answer is not evidence of generally higher intelligence.
+
+## Why this shape
+
+- **One gate instead of a cluster.** A household needs a comprehensible
+  decision, not an orchestration product.
+- **Fail closed.** A silent false yes costs power and trust.
+- **Open seams.** OpenAI HTTP, a JSON energy contract, and simple process
+  boundaries keep models and harnesses replaceable.
+- **No cloud.** If no local worker may run, the answer is no.
+- **Standard library in the gate.** The policy authority gets no new runtime
+  dependency; heavy dependencies stay with workers.
+
+## Deliberate limits
+
+- No custom authentication: loopback or trusted network.
+- No hidden queue: the caller's scheduler owns it.
+- No models in Git and no automatic weight downloads.
+- No web UI, no home-automation actions without their own tool contract.
+- No statement about the electrical safety of the real installation.

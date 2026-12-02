@@ -42,7 +42,7 @@ the TTS round-trip bench (whisper-base int8: 4.5 s/~10 %, whisper-small:
 cuts real words); mouth — `marselnenaj/tiny-voca-de` ONNX (4.5 M params),
 4.5 s of audio in 0.20 s (22× realtime, the vendor's 270× was 4 threads on
 desktop silicon, ours is ours). Workstation: **no weights at all**; the
-orchestrator (`haru_mlx.guenther`) converts 48 kHz float frames and nothing
+Fluxibri Voice orchestrator (`haru_mlx.guenther`) converts 48 kHz float frames and nothing
 else. Full spoken round trip (ear 0.5 s + brain 1.6–2.8 s + mouth 0.1–0.2 s
 + pacing): **2.5–3.4 s**, one turn visible per log line.
 The gate grants a voice session as minutes of continuous draw (`voice_*`

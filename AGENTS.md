@@ -5,7 +5,8 @@ servers on several machines (Mac, Jetson, Pi 5 incl. NPU, Omarchy VM) and —
 since 2026-12-01 — a voice chain of decoupled workers (ASR, brain, TTS)
 where the workstation orchestrates and holds no weights. Read this before
 changing anything. The direction is in [docs/vision.md](docs/vision.md);
-the reasoning behind the current shape is in [docs/decisions.md](docs/decisions.md).
+the reasoning behind the current shape is in
+[docs/decisions.md](docs/decisions.md).
 
 ## Shape
 
@@ -13,11 +14,19 @@ the reasoning behind the current shape is in [docs/decisions.md](docs/decisions.
 - `harness/` holds ask, memory and the solar scheduler; it calls, never overrides.
 - `workers/` holds replaceable model services; `bridges/` holds external seams.
 - `deploy/hosts/` describes machines, not application logic; `deploy/harness/` describes harness wiring.
-- `guenther/` holds Günther, the native voice client and the upstream Haru
-  model implementations (PyTorch, MLX and vLLM); their package names stay
-  `haru`, `haru_mlx` and `haru_vllm` because they belong to the model.
-  `fluxibri talk` is the front door and starts from this checkout.
-- `docs/` is the contract surface. Keep it in step with the code.
+- `guenther/` currently holds the Fluxibri Voice runtime and native audio
+  client plus the upstream Haru model implementations (PyTorch, MLX and
+  vLLM). Günther is only the default German persona. Haru package names stay
+  `haru`, `haru_mlx` and `haru_vllm` because they belong to that model.
+  `fluxibri voice` is the direct voice entry point; `fluxibri talk` is a
+  compatibility alias.
+- `fluxibri` is intended to open the TUI with voice selected by default.
+  The TUI is a client, not an integration requirement: keep OpenAI, energy,
+  worker, harness and ACP contracts usable without it, and keep Omarchy
+  adaptation below those contracts.
+- All project documentation is English. German is allowed for user-facing
+  product strings, the Günther persona and test fixtures. Update the docs
+  with the code; add a record to `docs/decisions.md` for a shape change.
 
 ## Rules
 

@@ -1,17 +1,17 @@
-# Worker
+# Workers
 
-Ersetzbare Modell- und Relay-Dienste. Hier liegen die schweren Abhängigkeiten;
-das Powergate bleibt davon frei und spricht mit jedem Worker über eine offene
-Schnittstelle.
+Replaceable model and relay services. The heavy dependencies live here; the
+Powergate stays free of them and talks to every worker through an open
+interface.
 
-| Pfad | Dienst |
+| Path | Service |
 |---|---|
-| `apple-text/` | MLX-Textserver für Apple Silicon (`:8090`), lokaler Ask-Client und die Paketliste |
-| `apple-vision/` | MLX-Vision-Server (`:8081`) |
-| `asm-relay/` | Optionaler Relay für den kleinen Assembly-Worker |
+| `apple-text/` | MLX text server for Apple Silicon (`:8090`), local ask client, and package list |
+| `apple-vision/` | MLX vision server (`:8081`) |
+| `asm-relay/` | Optional relay for the small Assembly worker |
 
-Die Kanalwahl, Token-Grenzen und Leistungsannahmen stehen nicht in den
-Workern, sondern in der Powergate-Policy. Gemessene Host-/Modellwerte und die
-Bedienung stehen in [docs/models.md](../docs/models.md) und
-[docs/install.md](../docs/install.md). Gewichte liegen unter `models/` und
-bleiben außerhalb von Git.
+Channel selection, token limits, and power assumptions do not live in the
+workers; they live in Powergate policy. Measured host/model values and
+operation are in [docs/models.md](../docs/models.md) and
+[docs/install.md](../docs/install.md). Weights live under `models/` and stay
+outside Git.

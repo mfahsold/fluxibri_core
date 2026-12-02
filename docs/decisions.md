@@ -9,7 +9,51 @@ updated: 2026-12-02
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
-## 2026-12-02 — One checkout for Fluxibri and Günther
+## 2026-12-02 — Fluxibri Voice is a capability, not a persona or model name
+
+**Decision.** The voice runtime and product function are named **Fluxibri
+Voice**. **Günther** is the default German-speaking persona, **Haru-4B** is
+only the original end-to-end model and its upstream implementation family,
+and `haru`, `haru_mlx` and `haru_vllm` remain technical package names. The
+direct command is `fluxibri voice`; `fluxibri talk` remains a compatibility
+alias. `fluxibri` is the target TUI entry point with voice selected by
+default and switching between voice, text, status and tasks.
+
+**Why.** Naming the runtime after a persona hides which layer can be
+configured; naming it after Haru falsely implies that the split ASR → brain →
+TTS chain is the retired end-to-end model. The product boundary must match
+the already split implementation. TUI-first operation must not make other
+systems launch or embed a terminal UI: OpenAI HTTP, energy, workers, harness
+and ACP contracts stay independent, and Omarchy integration stays below
+those contracts as a host adapter.
+
+**Cost.** The current runtime directory `guenther/` and module
+`haru_mlx.guenther` remain temporarily. Moving them changes imports, packaged
+assets, editable installs, launch paths, tests and live services, so it
+belongs in a tested runtime migration. Likewise, the unified default-voice
+TUI is a declared target, not something the CLI provides today. Documentation
+must not claim otherwise.
+
+## 2026-12-02 — Project documentation is English only
+
+**Decision.** README, AGENTS, PRD, architecture, operations, install guides,
+changelogs, host documentation and new decision records are written in
+English. German remains valid for user-facing product strings, the Günther
+persona, voice transcripts and test fixtures. The plain-language guide moves
+from `docs/anleitung.md` to `docs/guide.md`.
+
+**Why.** The repository now serves as the contract surface for people and
+tools beyond the household. Mixed-language documents made architecture and
+operating instructions harder to search, review and integrate. Keeping
+product localization is different from keeping the project documentation
+bilingual.
+
+**Cost.** Existing German documentation is translated in one broad pass.
+Historical record text can be normalized where it is documentation rather
+than a literal measurement or user-facing quotation; protocol names, code,
+and runtime strings do not change because of a documentation rule.
+
+## 2026-12-02 — One checkout for Fluxibri and Fluxibri Voice
 
 **Decision.** The Haru fork is imported into this repository under
 `guenther/`, preserving its complete Git history. The whole household system
@@ -18,7 +62,9 @@ productive MLX voice chain, the native client and the upstream PyTorch/vLLM
 implementations; package names and the model identity remain `haru`,
 `haru_mlx`, `haru_vllm` and Haru-4B. `scripts/setup_voice.py` creates the
 local voice environment, `make verify-guenther` runs its tests, and
-`fluxibri talk` starts `guenther/talk.sh` without a sibling checkout.
+`fluxibri voice` starts `guenther/talk.sh` without a sibling checkout. The
+TUI target is voice-first; it is a client of the open contracts, not a new
+integration dependency.
 
 **Why.** Two working copies and an absolute `~/Projects/haru-4b` fallback
 made the product look complete while leaving a fresh clone unable to speak.
@@ -27,18 +73,29 @@ after the naming and installer work, keeping the repositories apart would
 only preserve a historical accident. A subtree import keeps the upstream
 history reviewable instead of copying a flat snapshot.
 
+**Naming correction.** The checkout was unified before the product boundary
+was fully corrected. The later record "Fluxibri Voice is a capability, not a
+persona or model name" makes Fluxibri Voice the runtime name and Günther the
+persona; the historical references to the old product naming are retained
+only where they explain the migration.
+
 **Cost.** The checkout is larger and carries the upstream PyTorch, vLLM and
 web-client code even though the household runs the MLX chain. Model weights,
 voice recordings, virtualenvs and Swift build products remain outside Git.
 The old standalone fork is no longer the place to edit; its remote is kept as
 an upstream source, not as a second deployment truth.
 
-## 2026-12-02 — Fluxibri is the system, Günther the voice, Haru-4B the model
+## 2026-12-02 — Fluxibri is the system, Günther the persona, Haru-4B a model
+
+**Superseded in part.** The later record "Fluxibri Voice is a capability, not a
+persona or model name" replaces the product-level voice naming below.
 
 **Decision.** Names follow responsibility, and directory layout follows the
-same names. Fluxibri is the product; the Powergate decides; Günther is the
-German voice experience; a worker serves one model; Haru-4B remains the
-upstream end-to-end model and fallback. Core code therefore lives in
+same names. Fluxibri is the product; the Powergate decides; Fluxibri Voice is
+the voice interface; Günther is its default German persona; a worker serves
+one model; Haru-4B remains the upstream end-to-end model and fallback.
+Project documentation is English-only. German remains valid for product
+strings, persona content and test fixtures. Core code therefore lives in
 `powergate/`, `harness/`, `workers/` and `bridges/`; host profiles live in
 `deploy/hosts/`, harness wiring in `deploy/harness/`; the pure decision half
 is `powergate/policy.py`. In the Haru fork the live runtime is

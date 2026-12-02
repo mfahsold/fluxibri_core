@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help demo-window demo-hold ask test test-tools test-acp verify verify-local verify-guenther guenther-client talk \
+.PHONY: help demo-window demo-hold ask test test-tools test-acp verify verify-local verify-guenther guenther-client voice talk \
         powergate plant plant-day agent links serve serve-gate doctor \
         setup app status start stop uninstall config check-exporter up down \
         install-jetson install-pi memory omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
@@ -72,8 +72,10 @@ test-tools: ## Harness + script tests: scheduler, memory, front doors, exporter
 test-acp: ## ACP bridge tests (standard library only)
 	cd bridges/acp && $(PY) -m unittest test_bridge
 
-talk: ## Günther im Terminal starten (Gate-URL wie bei fluxibri talk)
+voice: ## Start Fluxibri Voice in the terminal (same gate URL as fluxibri voice)
 	./guenther/talk.sh
+
+talk: voice ## Compatibility alias for voice
 
 verify-guenther: ## Voice runtime tests + bundled assets
 	$(MAKE) -C guenther verify

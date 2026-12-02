@@ -50,11 +50,11 @@ say "Schritt 2/4 — Strom-Tor und Probelauf-Anlage einrichten"
 python3 scripts/setup.py --install-gate
 
 # 4. Günther: dieselbe Ablage, eine eigene Python-Umgebung. Keine
-# Modellgewichte werden hier geladen; fluxibri talk startet diese Laufzeit.
+# Modellgewichte werden hier geladen; fluxibri voice startet diese Laufzeit.
 say "Schritt 3/4 — Günther einrichten"
 if python3 scripts/setup_voice.py; then
   if command -v swiftc >/dev/null 2>&1; then
-    make guenther-client || say "Hinweis: Der Sprach-Client konnte nicht gebaut werden; fluxibri talk sagt, was fehlt."
+    make guenther-client || say "Hinweis: Der Sprach-Client konnte nicht gebaut werden; fluxibri voice sagt, was fehlt."
   else
     step "swiftc fehlt; der Sprach-Client kann später mit 'make guenther-client' gebaut werden."
   fi
@@ -75,5 +75,5 @@ step "Oder oben in der Menüleiste auf das Sonnensymbol klicken."
 step "Probelauf-Anlage: simulierte Sonne; nachts sagt das Tor ehrlich"
 step "\"zu wenig Sonnenstrom\". Echten Wechselrichter anbinden: eine Zeile"
 step "in  ~/.fluxibri/powergate.env  ändern (ENERGY_ENDPOINT)."
-step "Mit dem Haus sprechen: fluxibri talk"
+step "Mit dem Haus sprechen: fluxibri voice"
 step "Wenn etwas nicht geht: fluxibri doctor"

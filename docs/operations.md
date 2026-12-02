@@ -9,16 +9,16 @@ server), `com.fluxibri.powergate` (the gate), `com.fluxibri.plant-sim`
 this page is the day-to-day runbook.
 
 
-## Dev-Modus: die Phantomsonne (2026-12-01)
+## Development mode: the phantom sun (2026-12-01)
 
-`POWERGATE_MODE=off` in ~/.fluxibri/powergate.env lässt das Tor 10 kW PV und
-0 kW Last erfinden — die Pflanze wird nie gelesen, alles ist erlaubt. Das ist
-die maximale Power für die Entwicklungsphase, **nicht** ein Abschaltpunkt der
-Logik: Alle Verträge (Session-Grants, Tier, Retry) bleiben scharf, nur das
-Signal ist konstant. Doctor und /power zeigen den Modus als warn — wer im
-Dev-Modus „Sonne fehlt" testet, testet gegen ein Phantom und sollte es wissen.
-Zurück in den Alltag: `POWERGATE_MODE=on`, Gate neu starten, die echte (oder
-demo-) Sonne entscheidet wieder.
+`POWERGATE_MODE=off` in ~/.fluxibri/powergate.env makes the gate invent
+10 kW of PV and 0 kW of load. The plant is never read and everything is
+allowed. This is maximum power for development, **not** a switch that disables
+the logic: all contracts (session grants, tiers, retries) stay sharp and only
+the signal is constant. Doctor and `/power` show the mode as a warning. A test
+for "the sun is missing" in development mode tests against a phantom.
+Return to normal operation with `POWERGATE_MODE=on` and restart the gate; the
+real or demo sun decides again.
 
 ## Daily commands
 

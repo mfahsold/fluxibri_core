@@ -1,12 +1,12 @@
 # Haru
 
 > **Location in the Fluxibri checkout:** this directory is `guenther/` in the
-> unified repository. It contains Günther's runtime and the upstream Haru
-> implementations. Start the household voice assistant from the repository
-> root with `fluxibri talk`; `make setup-guenther` creates the Python
-> environment and `make verify-guenther` runs the tests. The upstream package
-> names (`haru`, `haru_mlx`, `haru_vllm`) and model name (Haru-4B) are
-> intentionally unchanged.
+> unified repository. It currently holds the Fluxibri Voice runtime and the
+> upstream Haru implementations. Start voice from the repository root with
+> `fluxibri voice`; `make setup-guenther` creates the Python environment and
+> `make verify-guenther` runs the tests. Günther is the default German persona.
+> The upstream package names (`haru`, `haru_mlx`, `haru_vllm`) and model name
+> (Haru-4B) are intentionally unchanged.
 
 [Model](https://huggingface.co/higurashi-ai/Haru-4B) ·
 [Technical blog](https://blog.higurashi.ai/melte/haru4b/) ·
@@ -222,7 +222,7 @@ everything from the package root so it cannot come back).
 
 Session logs: `voice-server.log` (current), one generation old in
 `.1`. The chain's log carries each turn as one line — `turn: asr 0.50s
-brain 2.80s first-audio 1.10s total 5.20s | du: … | günther: …` — plus the
+brain 2.80s first-audio 1.10s total 5.20s | du: … | persona: …` — plus the
 search query and the drop line when the ear heard no words (a silent swallow
 once hid a sample-rate bug for a whole session). The retired `--native`
 server keeps its old, longer log style.

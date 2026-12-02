@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Changelog
@@ -12,19 +12,30 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Product names follow responsibilities.** The voice capability is now
+  **Fluxibri Voice**; **Günther** is its default German persona, and Haru-4B
+  remains only the upstream model family. `fluxibri voice` is the direct
+  command, while `fluxibri talk` remains a compatibility alias. The target
+  target interactive entry point is a voice-first `fluxibri` TUI with mode
+  switching (not yet implemented); integration contracts stay independent of
+  the TUI, with Omarchy adapted as a host below those contracts. All project documentation is now English and
+  the household guide moves from `docs/anleitung.md` to `docs/guide.md`.
+
 - **One checkout for the whole house.** The Haru fork now lives under
-  `guenther/` with its complete Git history, so Fluxibri, Günther, the native
-  client and the upstream model implementations are cloned, tested and
+  `guenther/` with its complete Git history, so Fluxibri, Fluxibri Voice, the
+  native client and the upstream model implementations are cloned, tested and
   installed together. `make setup-guenther` creates the voice environment,
-  `make verify-guenther` checks it, and `fluxibri talk` no longer needs
+  `make verify-guenther` checks it, and `fluxibri voice` no longer needs
   `~/Projects/haru-4b`. Package and model names stay upstream; weights,
   recordings and build products stay outside Git.
 
-- **The repository names its parts.** Product and voice are now separate:
+- **The repository names its parts.** Product and voice were first separated:
   Fluxibri is the system, Günther the German voice assistant, Haru-4B the
-  upstream model. Core moves active code into `harness/`, `workers/` and
-  `bridges/acp/`, host profiles into `deploy/hosts/`, Pi harness wiring into
-  `deploy/harness/`, and the pure decision half into `powergate/policy.py`.
+  upstream model. The follow-up naming record refines this further: the
+  runtime is Fluxibri Voice and Günther is its persona. Core moves active
+  code into `harness/`, `workers/` and `bridges/acp/`, host profiles into
+  `deploy/hosts/`, Pi harness wiring into `deploy/harness/`, and the pure
+  decision half into `powergate/policy.py`.
   The Haru fork's live runtime is `haru_mlx.guenther`; the upstream model
   server and ASR child have explicit names too. A PRD now owns product
   requirements; README and architecture own entry and system shape.
@@ -143,14 +154,15 @@ All notable changes to this project will be documented in this file.
   (`VISION_PORT`, `PLANT_PORT_DEFAULT`), said once each. A rotated server
   log had been committed in the harness repo; out of the index, rotated
   names now ignored.
-- **Repo & Anleitungen aufgeräumt, Komponenten aktualisiert.** Root README
-  aktualisiert (Repository map complete incl. `deploy/workstation`, lease,
-  voice probe, fake plant; Omarchy section now standing channel + on-demand
-  lease, deduplicated; status truthful). operations.md: five LaunchAgents,
-  per-service log paths, lease runbook rows incl. the two failure modes;
-  install.md: supervision table matches reality + optional lease section;
-  anleitung: vision row, install.sh intro no longer claims "drei Dienste".
-  Two real component bugs found by the audit: (1) `render_plist_generic`
+- **Repository and guides cleaned up, components updated.** Root README
+  updated (complete repository map including `deploy/workstation`, lease,
+  voice probe and fake plant; Omarchy section now covers the standing channel
+  plus on-demand lease, deduplicated; status truthful). operations.md lists
+  five LaunchAgents, per-service log paths and lease runbook rows including
+  the two failure modes. install.md's supervision table matches reality and
+  includes the optional lease section; the guide gains a vision row and the
+  install.sh introduction no longer claims "three services". Two real
+  component bugs found by the audit: (1) `render_plist_generic`
   ignored `--dry-run` for gate/plant/vision/lease — dry-run wrote plists
   anyway; (2) the pack download command referenced
   `huggingface_hub.commands.huggingface_cli`, removed in huggingface-hub
@@ -174,8 +186,8 @@ All notable changes to this project will be documented in this file.
   truthful proof state.
 - **Usability without technology language.** The doctor now ends with a
   German verdict (`Befund: alles grün / läuft, aber N Hinweise / nicht
-  startklar`) — the anleitung promised "der Arzt sagt am Ende, was zu tun
-  ist", and half its readers only want "läuft's". Separately:
+  startklar`) — the guide promised "the doctor says at the end what to do",
+  and half its readers only want to know whether it runs. Separately:
   `--force-close` on the lease now releases on the first cycle (it never
   reached its second refusal in a one-shot run), and the gate-unreachable
   case still releases immediately instead of waiting.
@@ -214,7 +226,7 @@ All notable changes to this project will be documented in this file.
   honest German sentence per refusal. Gate API fix found on the way: a
   plain power refusal was labelled `power_budget`; refusals are now
   `type: "power"` and the ledger keeps its own type, so a dark hour is
-  distinguishable from a spent day. `docs/anleitung.md`: the plain-language
+  distinguishable from a spent day. `docs/guide.md`: the plain-language
   guide, linked from the README's top.
 - **Omarchy freshness pass + upstream bug found.** Version truths checked
   live (4.5.0-3 stable channel, 4.6.0-rc1 prerelease, local-ai 0 commits

@@ -1,102 +1,111 @@
 # Fluxibri
 
-**Lokale KI, die nur läuft, wenn der Strom dafür da ist.**
+**Local AI that runs only when the power is there for it.**
 
-Fluxibri ist die private Inferenz-Anlage eines Haushalts: ein Powergate vor
-ersetzbaren Modellen auf Mac, Jetson, Raspberry Pi und der Omarchy-VM. Es
-misst PV, Hausverbrauch und Batterie und antwortet ehrlich mit **jetzt** oder
-**jetzt nicht**. Kein Cloud-Fallback, keine Web-Oberfläche, kein Cluster.
+Fluxibri is a household's private inference plant: a power gate in front of
+replaceable models on a Mac, Jetson, Raspberry Pi and the Omarchy VM. It
+measures PV generation, household consumption and battery state, then answers
+honestly with **now** or **not now**. No cloud fallback, no web interface, no
+cluster.
 
-**Günther** ist die deutsche Sprachassistenz davor. **Haru-4B** bleibt der
-Name des ursprünglichen End-to-End-Modells; es ist nicht die Bezeichnung der
-gesamten Anlage.
+**Fluxibri Voice** is the voice interface. **Günther** is its configurable
+German persona, not the name of the runtime. **Haru-4B** remains the name of
+the original end-to-end model and its upstream implementations; it is not the
+name of the whole system.
 
 ```text
-PV + Haus + Batterie ──► Energie-JSON ──► Powergate ──► lokales Modell
-                                            │
-                                            └── 503 + Retry-After
+PV + house + battery ──► energy JSON ──► Powergate ──► local model
+                                             │
+                                             └── 503 + Retry-After
 
-Mac: fluxibri / Günther / Menüleistensymbol
-Pi:  Pi-Harness, ASR, TTS, Batch
-Jetson: Sprachgehirn und Text
-Omarchy: optionale, geleaste Zusatzleistung
+Mac:     fluxibri TUI / Fluxibri Voice / menu bar
+Pi:      Pi harness, ASR, TTS, batch
+Jetson:  voice brain and text
+Omarchy: optional leased capacity
 ```
 
-## Für den Haushalt
+## For the household
 
-Die kurze Anleitung ohne Fachchinesisch steht in
-[docs/anleitung.md](docs/anleitung.md). Nach der Installation gibt es genau
-zwei Wege:
+The plain-language [user guide](docs/guide.md) needs no technical background.
+After installation there are three ways in:
 
-- das **Sonnensymbol** in der Menüleiste: Status, Frage, Diagnose;
-- den Befehl **`fluxibri`** in jedem Terminal:
-  `fluxibri "…"`, `fluxibri status`, `fluxibri doctor`,
-  `fluxibri task "…"`, `fluxibri talk`.
+- the **sun icon** in the menu bar: status, question, diagnosis;
+- explicit commands for scripts and other programs:
+  `fluxibri voice`, `fluxibri ask "…"`, `fluxibri status`,
+  `fluxibri doctor`, and `fluxibri task "…"`.
 
-Sprachlich heißt der Assistent **Günther**. Er antwortet auf Deutsch, kurz
-und ohne Werkzeug-Syntax. Eine konkrete Internetrecherche wird über ein
-echtes Werkzeug ausgeführt; eine Frage nach seinen Fähigkeiten löst keine
-Recherche aus.
+The target interactive entry point is **`fluxibri`** in a terminal: a TUI
+that opens with voice selected and can switch to text, status, and tasks. It
+will be a client of the same local contracts, not a second runtime.
+Integrations will not need to start or embed it. Until that TUI exists,
+`fluxibri` prints the command overview and `fluxibri voice` starts voice
+directly.
 
-## Installation und Betrieb
+The assistant's default persona is **Günther**. It answers in German, briefly
+and without tool syntax. A concrete internet research request is executed
+through a real tool; a question about its capabilities does not trigger a
+search.
 
-- [Installation](docs/install.md) — Mac, Jetson, Pi und frische Maschine
-- [Betrieb und Diagnose](docs/operations.md) — `make doctor`, Logs, Dienste
-- [Modelle und Messungen](docs/models.md) — welcher Pack auf welchem Host
-- [Energiesignale](docs/power-signals.md) — der JSON-Vertrag des Zählers
-- [Harness-Vertrag](docs/harness-contract.md) — OpenAI-kompatible Anbindung
-- [ACP-Bridge](docs/harness-acp-bridge.md) — Anbindung an DeepAI Code
+## Installation and operations
 
-Das Gate selbst hat nur die Python-Standardbibliothek als Abhängigkeit und
-läuft mit Python 3.9 oder neuer:
+- [Installation](docs/install.md) — Mac, Jetson, Pi and a fresh machine
+- [Operations and diagnostics](docs/operations.md) — `make doctor`, logs, services
+- [Models and measurements](docs/models.md) — which pack runs on which host
+- [Energy signals](docs/power-signals.md) — the meter's JSON contract
+- [Harness contract](docs/harness-contract.md) — OpenAI-compatible integration
+- [ACP bridge](docs/harness-acp-bridge.md) — integration with DeepAI Code
+- [Omarchy host](deploy/hosts/omarchy/README.md) — the host and adapter seam
+
+The gate itself depends only on the Python standard library and runs with
+Python 3.9 or newer:
 
 ```bash
-make setup-guenther   # einmalig: Python-Umgebung unter guenther/.venv
-make guenther-client  # nativen Sprach-Client bauen
-make verify           # Gate, Harness, Worker-Tests und Günther
-make verify-local     # nur die hostunabhängigen Prüfungen
+make setup-guenther   # once: Python environment under guenther/.venv
+make guenther-client  # build the native voice client
+make verify           # gate, harness, worker tests, and voice runtime
+make verify-local     # host-independent checks only
 ```
 
-## Was im Repository liegt
+## What lives in the repository
 
-| Pfad | Verantwortung |
+| Path | Responsibility |
 |---|---|
-| `powergate/` | Messwerte prüfen, Policy entscheiden lassen, Anfragen durchlassen oder ablehnen |
-| `harness/` | Fragen, Erinnerungen und der sonnenabhängige Aufgaben-Scheduler |
-| `guenther/` | Günthers Sprachlaufzeit, nativer Client und die Haru-Modellimplementierungen (PyTorch, MLX, vLLM) |
-| `workers/` | Ersetzbare Modell- und Relay-Dienste für Apple Silicon und den ASM-Kanal |
-| `bridges/acp/` | OpenAI-kompatibles Modell für DeepAI Code über das Gate |
-| `deploy/hosts/` | Die Host-Profile: Workstation, Jetson, Pi 5, Omarchy |
-| `deploy/harness/` | Anbindung des Referenz-Harness Pi |
-| `app/`, `bin/fluxibri.py` | Native Menübar-App und der Befehl `fluxibri` |
-| `scripts/` | Installer, Doctor, Exporter-Prüfung und Host-Werkzeuge |
-| `tasks/` | Lokale Aufgaben und Erinnerungen; nie Modelle oder Geheimnisse |
-| `docs/` | Produkt, Architektur, Betrieb und Entscheidungen |
+| `powergate/` | Validate measurements, evaluate policy, route or reject requests |
+| `harness/` | Questions, memory, and the solar-driven task scheduler |
+| `guenther/` | Current Fluxibri Voice runtime, native client, and the upstream Haru model implementations (PyTorch, MLX, vLLM) |
+| `workers/` | Replaceable model and relay services for Apple Silicon and the ASM channel |
+| `bridges/acp/` | OpenAI-compatible model for DeepAI Code through the gate |
+| `deploy/hosts/` | Host profiles: workstation, Jetson, Pi 5, Omarchy |
+| `deploy/harness/` | Reference harness Pi integration |
+| `app/`, `bin/fluxibri.py` | Native menu-bar app and the `fluxibri` command |
+| `scripts/` | Installer, doctor, exporter check, and host tools |
+| `tasks/` | Local tasks and memory; never models or secrets |
+| `docs/` | Product, architecture, operations, and decisions |
 
-Modelle sind Artefakte außerhalb von Git. Der Günther-Checkout ist Teil
-desselben Repositorys; lokale Umgebungen (`guenther/.venv`,
-`guenther/**/.build`) und eigene Stimmen bleiben draußen.
+Models are artifacts outside Git. The voice runtime is part of this same
+repository; local environments (`guenther/.venv`, `guenther/**/.build`) and
+private voices stay outside Git.
 
-## Produkt und Architektur
+## Product and architecture
 
-- **[PRD](docs/prd.md)** — Zielgruppe, Anforderungen, Abnahmekriterien und
-  bewusste Nicht-Ziele.
-- **[Architektur](docs/architecture.md)** — Komponenten, Datenflüsse und
-  Verantwortlichkeiten.
-- **[Vision](docs/vision.md)** — wohin sich die Anlage entwickelt.
-- **[Entscheidungen](docs/decisions.md)** — warum sie so geworden ist.
+- **[PRD](docs/prd.md)** — audience, requirements, acceptance criteria, and
+  explicit non-goals.
+- **[Architecture](docs/architecture.md)** — components, data flows, and
+  responsibilities.
+- **[Vision](docs/vision.md)** — where the plant is heading.
+- **[Decisions](docs/decisions.md)** — why it took its current shape.
 
-Die zentrale Regel bleibt: **Das Gate entscheidet, nicht das Modell.** Ein
-fehlendes, veraltetes oder unlesbares Energiesignal ist ein Nein. Ohne Sonne
-ist die Antwort nein — niemals ein stiller Wechsel zu einem Cloud-Anbieter.
+The central rule remains: **the gate decides, not the model.** A missing,
+stale, or unreadable energy signal means no. Without solar power the answer is
+no — never a silent switch to a cloud provider.
 
 ## Status
 
-Die Anlage läuft im Haushalt: Mac für Bedienung und Apple-Dienste, Jetson als
-Sprachgehirn, Pi 5 für ASR/TTS und Batch, Omarchy bei Bedarf. Die Zahlen in
-`docs/models.md` stammen von den dort genannten Geräten. Kleine Modelle
-bleiben kleine Modelle: Ein Latenzgewinn ist kein Intelligenzbeweis.
+The plant runs in the household: Mac for control and Apple services, Jetson as
+the voice brain, Pi 5 for ASR/TTS and batch, Omarchy on demand. The figures in
+`docs/models.md` come from the devices named there. Small models remain small
+models: a latency gain is not evidence of intelligence.
 
-Frühere Inkarnationen — K3s-Flotte, Go-Control-Plane, eigene Agenten-Frameworks
-— liegen nur noch in der Git-Historie. Die Gründe stehen in
+Earlier incarnations — a K3s fleet, Go control plane, and custom agent
+frameworks — survive only in Git history. The reasons are recorded in
 [docs/decisions.md](docs/decisions.md).

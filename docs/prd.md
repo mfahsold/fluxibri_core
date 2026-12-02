@@ -1,165 +1,173 @@
-# Product Requirements — Fluxibri und Günther
+# Product Requirements — Fluxibri
 
-Stand: 2026-12-02. Dieses Dokument beschreibt das Produkt, nicht die
-Implementation. Die technische Form steht in
-[architecture.md](architecture.md), die Gründe in
+Status: 2026-12-02. This document describes the product, not the
+implementation. The technical shape lives in
+[architecture.md](architecture.md), and the reasoning in
 [decisions.md](decisions.md).
 
-## 1. Produktversprechen
+## 1. Product promise
 
-Fluxibri stellt einem Haushalt private Text-, Bild- und Sprachinferenz auf
-eigener Hardware bereit. Es verbraucht dafür bevorzugt selbst erzeugten
-Strom und verweigert Arbeit, wenn die gemessene Lage das nicht hergibt.
+Fluxibri gives a household private text, image, and voice inference on its own
+hardware. It prefers self-generated electricity and refuses work when the
+measured situation cannot support it.
 
-Der Haushalt muss dafür weder einen Cluster betreiben noch einem
-Cloud-Anbieter vertrauen. Die alltägliche Bedienung ist ein Sonnensymbol und
-ein Befehl.
+The household needs neither a cluster nor trust in a cloud provider. Everyday
+operation is a sun icon and a command.
 
-## 2. Begriffe
+## 2. Terms
 
-| Name | Bedeutung |
+| Name | Meaning |
 |---|---|
-| **Fluxibri** | Das Gesamtsystem: Gate, Worker, Dienste, Installation und Bedienung |
-| **Powergate** | Die einzige Instanz, die Energiezustand und Erlaubnis beurteilt |
-| **Günther** | Die deutschsprachige, sprachliche Assistenz des Haushalts |
-| **Haru-4B** | Das ursprüngliche End-to-End-Sprachmodell, dessen Implementierungen in `guenther/` liegen; ein Modell, nicht das Produkt |
-| **Worker** | Austauschbarer Modellserver für Text, Bild, ASR oder TTS |
-| **Harness** | Der agentische Aufrufer, standardmäßig Pi, verbunden über offene Verträge |
-| **Kanal** | Ein in der Policy benanntes Modellziel mit Host, Port, Leistung und Aliasen |
+| **Fluxibri** | The complete system: gate, workers, services, installation, and interfaces |
+| **Powergate** | The only authority that evaluates energy state and permission |
+| **Fluxibri Voice** | The voice interface: audio client, ASR, dialogue and tools, TTS |
+| **Günther** | The default German-speaking persona of Fluxibri Voice; configurable, not the runtime |
+| **Haru-4B** | The original end-to-end speech model and its upstream implementations; a model, not the product |
+| **Worker** | A replaceable model server for text, image, ASR, or TTS |
+| **Harness** | The agentic caller, Pi by default, connected through open contracts |
+| **Channel** | A policy-named model target with host, port, power draw, and aliases |
 
-## 3. Zielgruppe und Nutzen
+## 3. Audience and value
 
-### Primär: der Haushalt
+### Primary: the household
 
-- Fragen ohne Konto, Abo und Datenweitergabe stellen.
-- Den Zustand der Anlage auf einen Blick verstehen.
-- Eine Aufgabe für ein sonniges Zeitfenster abgeben.
-- Mit Günther sprechen, ohne Techniksyntax zu hören.
+- Ask questions without an account, subscription, or disclosure of data.
+- Understand the installation's state at a glance.
+- Queue a task for a sunny window.
+- Speak with Günther without hearing technical syntax.
 
-### Sekundär: die betreibende Person
+### Secondary: the operator
 
-- Dienste reproduzierbar installieren und aktualisieren.
-- Modelle anhand von Messungen auf dem eigenen Host vergleichen.
-- Eine Störung in einem Durchlauf diagnostizieren.
-- Neue Worker aufnehmen, ohne die Bedienung zu ändern.
+- Install and update services reproducibly.
+- Compare models on their own hardware using measurements.
+- Diagnose a fault in one pass.
+- Add new workers without changing the user interface.
 
-## 4. Anforderungen
+## 4. Requirements
 
-### 4.1 Energie und Vertrauen
+### 4.1 Energy and trust
 
-1. Jeder nicht-interaktive Auftrag und jede Modellantwort unterliegt dem
-   Powergate. Die Entscheidung liegt nicht im Ermessen des Modells.
-2. Fehlende, veraltete, widersprüchliche oder unlesbare Messwerte führen zu
-   **keiner Freigabe**.
-3. Ein Nein enthält einen maschinenlesbaren Grund und, wo sinnvoll,
-   `Retry-After`. Der Aufrufer reiht ein; das Gate baut keine versteckte
-   Warteschlange.
-4. Es gibt keinen automatischen Wechsel zu einem Cloud- oder API-Anbieter.
-5. Schwellen und Kanalzuordnungen stehen in der Policy-Konfiguration, nicht
-   verstreut im Code.
-6. Sprachsitzungen erhalten eine befristete, erneuerbare Reservierung. Das
-   Audio selbst läuft nicht durch das Gate.
+1. Every non-interactive task and every model answer is subject to the
+   Powergate. The decision is not at the model's discretion.
+2. Missing, stale, contradictory, or unreadable measurements produce **no
+   permission**.
+3. A refusal contains a machine-readable reason and, where useful,
+   `Retry-After`. The caller queues; the gate builds no hidden queue.
+4. There is no automatic switch to a cloud or API provider.
+5. Thresholds and channel mappings live in policy configuration, not as
+   scattered literals.
+6. Voice sessions receive a limited, renewable reservation. Audio itself does
+   not run through the gate.
 
-### 4.2 Bedienung
+### 4.2 Operation and integration
 
-1. Die Mac-Installation stellt `fluxibri` in den `PATH` und eine native
-   Menübar-App bereit. Eine Browseroberfläche ist nicht erforderlich.
-2. `fluxibri` funktioniert aus jedem Verzeichnis und findet seinen Checkout
-   selbst.
-3. `fluxibri doctor` endet mit einer verständlichen Aussage: was läuft, was
-   fehlt und welcher Befehl als Nächstes hilft.
-4. Die Installation ist wiederholbar. Sie fragt vor Modell-Downloads um
-   Zustimmung und überschreibt keine vorhandene
-   `~/.fluxibri/powergate.env`.
-5. Eine Deinstallation des Gates entfernt nur die von ihm verwalteten
-   Dienste, nicht Modelle, Aufgaben, Erinnerungen oder Aufnahmen.
+1. The Mac installation provides `fluxibri` in `PATH` and a native menu-bar
+   app. A browser interface is not required.
+2. `fluxibri` starts the TUI with voice selected by default. The TUI switches
+   between voice, text, status, and tasks without owning a second runtime.
+3. `fluxibri voice` is the direct, scriptable voice entry point. `talk` is a
+   compatibility alias.
+4. `fluxibri` resolves its checkout from any directory.
+5. `fluxibri doctor` ends with a comprehensible statement: what runs, what is
+   missing, and which command helps next.
+6. Installation is repeatable. It asks for consent before model downloads and
+   never overwrites an existing `~/.fluxibri/powergate.env`.
+7. Uninstalling the gate removes only the services it manages, not models,
+   tasks, memories, or recordings.
+8. The TUI is optional for integrators. OpenAI-compatible HTTP, the energy
+   contract, worker endpoints, the harness contract, and ACP remain usable
+   without starting or embedding it.
+9. Host integration belongs below these contracts. Omarchy is an operating
+   system and model host; Fluxibri does not replace its native tools or model
+   management.
 
-### 4.3 Text und Bild
+### 4.3 Text and vision
 
-1. Der Gate-Endpunkt folgt der OpenAI-Form für Chat Completions und Models.
-2. Text und Bild werden als unterschiedliche Lastklassen behandelt.
-3. Ein ausdrücklich gewählter Kanalname bleibt erhalten, sofern er in der
-   Policy bekannt ist. Das Gate entscheidet über die Erlaubnis, nicht über
-   eine heimliche Umbenennung.
-4. Antworten nennen das tatsächliche Kanalmodell und tragen die
-   Energie-Entscheidung in Headern.
+1. The gate endpoint follows the OpenAI shape for Chat Completions and Models.
+2. Text and images are treated as different load classes.
+3. An explicitly chosen channel name is preserved when it is known to policy.
+   The gate decides permission, not a silent renaming.
+4. Answers name the actual channel model and carry the energy decision in
+   headers.
 
-### 4.4 Günther und Sprache
+### 4.4 Fluxibri Voice
 
-1. Die Ansprache ist Deutsch; der sichtbare Name ist Günther.
-2. Konkrete Rechercheaufträge werden deterministisch erkannt und durch ein
-   echtes Werkzeug ausgeführt. Ohne Werkzeugaufruf wird keine Recherche
-   behauptet.
-3. Reine Fähigkeitsfragen bleiben ohne Werkzeug. „Kannst du suchen?“ ist
-   keine Suchanfrage.
-4. Werkzeugrunden sprechen keine Modell-Ankündigung und keine Syntax. Nach
-   einem echten Web-Aufruf darf genau eine kurze, feste Ansage erfolgen.
-5. Diese Ansage ist kein Antwortbestandteil: Sie erscheint nicht in Verlauf,
-   Protokoll oder späterer Zusammenfassung.
-6. Die endgültige Antwort wird gestreamt und satzweise gesprochen. Die
-   Tool-Entscheidungsrunde bleibt stumm.
-7. Eine Sprachsitzung endet bei Entzug der Erlaubnis mit einer hörbaren,
-   ehrlichen Verabschiedung.
-8. Die Sprachkette ist entkoppelt: Ohr (ASR), Gehirn und Mund (TTS) dürfen
-   auf verschiedenen Geräten laufen.
+1. The runtime and product function are named Fluxibri Voice. The default
+   persona is Günther; the persona is data/configuration and can change
+   without renaming the service.
+2. The spoken language is German for the Günther persona. Other personas must
+   not change the technical service identity.
+3. The chain is decoupled: ear (ASR), brain, and mouth (TTS) may run on
+   different devices.
+4. Concrete research requests are deterministically recognized and executed
+   through a real tool. No research is claimed without a tool call.
+5. Pure capability questions remain tool-free. "Can you search?" is not a
+   search request.
+6. Tool rounds speak no model announcement and no syntax. After a real web
+   call, exactly one short fixed announcement is allowed.
+7. That announcement is not part of the answer: it appears neither in history
+   nor in the answer log or a later summary.
+8. The final answer is streamed and spoken sentence by sentence. The tool
+   decision round stays silent.
+9. A voice session ends with an audible, honest goodbye when permission is
+   revoked.
 
-### 4.5 Aufgaben und Gedächtnis
+### 4.5 Tasks and memory
 
-1. `fluxibri task` legt eine nummerierte JSON-Datei ab, ohne vorhandene
-   Ergebnisse oder erledigte Aufgaben zu überschreiben.
-2. Der Scheduler fragt `/power` im Hintergrund und respektiert
-   `Retry-After`.
-3. Ein nicht erreichbares Gate bedeutet Nein.
-4. Unbekannte Mindestklassen werden nicht versehentlich als kleine Aufgaben
-   ausgeführt.
-5. Erinnerungen, Aufgaben und private Aufnahmen bleiben lokale Daten und
-   werden von Updates nicht ersetzt.
+1. `fluxibri task` creates a numbered JSON file without overwriting existing
+   results or completed tasks.
+2. The scheduler asks `/power` in the background and respects `Retry-After`.
+3. An unreachable gate means no.
+4. Unknown minimum tiers are not accidentally executed as small tasks.
+5. Memories, tasks, and private recordings remain local data and are not
+   replaced by updates.
 
-### 4.6 Betrieb und Messung
+### 4.6 Operations and measurement
 
-1. Jeder produktive Host besitzt ein eigenes Deployment-Profil.
-2. `make doctor` prüft die ganze Kette, nicht nur einen Port.
-3. Leistungszahlen nennen Host, Modell, Quantisierung und Messaufbau.
-4. Ein kleiner Geschwindigkeitsgewinn wird nicht als allgemeiner
-   Intelligenzgewinn dargestellt.
-5. Modelle, Tokens und private Stimmen liegen nicht in Git.
+1. Every production host has its own deployment profile.
+2. `make doctor` checks the whole chain, not only a port.
+3. Performance figures name host, model, quantization, and measurement setup.
+4. A small speed improvement is not presented as a general intelligence gain.
+5. Models, tokens, and private voices do not live in Git.
 
-## 5. Nicht-Ziele
+## 5. Non-goals
 
-- Kein Kubernetes, keine eigene Cluster- oder Control-Plane-Schicht.
-- Keine Web-UI und kein öffentlicher Mehrmandantendienst.
-- Keine eigene Authentisierung im Gate; Bindung an Loopback oder ein
-  vertrauenswürdiges privates Netz.
-- Kein automatischer Modell-Download ohne ausdrückliche Zustimmung.
-- Keine Hausautomation ohne einen echten, dafür freigegebenen Werkzeugpfad.
-- Kein Ersatz für eine elektrische Auslegung oder eine
-  Sicherheitsbetrachtung der Anlage.
-- Keine Migration bestehender Haushaltskonfiguration ohne gesonderten,
-  ausdrücklichen Auftrag.
+- No Kubernetes, custom cluster, or control-plane layer.
+- No web UI and no public multi-tenant service.
+- No custom authentication in the gate; loopback or a trusted private network.
+- No automatic model download without explicit consent.
+- No home automation without a real, separately authorized tool path.
+- No replacement for electrical design or a safety assessment of the plant.
+- No migration of existing household configuration without a separate,
+  explicit assignment.
 
-## 6. Abnahmekriterien
+## 6. Acceptance criteria
 
-| Bereich | Nachweis |
+| Area | Evidence |
 |---|---|
-| Gate | `make verify-local`: Policy-, Konfigurations-, HTTP- und Tagesszenarien grün |
-| Haru/Günther | `make verify-guenther`: alle Tests grün, Assets auflösbar |
-| Sprachrouting | Tests für konkrete Suche, Fähigkeitsfrage, stille Tool-Runde und einfache Ansage |
-| Bedienung | Menübar-App baut reproduzierbar; `fluxibri` läuft aus fremdem Verzeichnis |
-| Installation | Wiederholung ändert keine Haushalts-Env; Deinstallation erhält Nutzerdaten |
-| Doku | Links und Anker geprüft; alle geänderten Pfade und Befehle stimmen |
-| Betrieb | `make doctor` zeigt die reale Kette; Produktions-Gate wieder `on` |
+| Gate | `make verify-local`: policy, configuration, HTTP, and daily scenarios green |
+| Fluxibri Voice | `make verify-guenther`: all tests green, assets resolvable |
+| Voice routing | Tests for concrete search, capability question, silent tool round, and one fixed announcement |
+| TUI/CLI | Voice is the TUI default; mode switching is tested; direct voice command works from a foreign directory |
+| Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI |
+| Operation | Menu-bar app builds reproducibly; `fluxibri` runs from a foreign directory |
+| Installation | Repetition leaves the household env unchanged; uninstall preserves user data |
+| Documentation | English-only project documents; links and anchors checked; paths and commands match |
+| Operations | `make doctor` shows the real chain; production gate back to `on` |
 
-## 7. Offene Folgearbeiten
+## 7. Open follow-up work
 
-- Installation auf einer wirklich frischen Mac-Maschine einschließlich
-  Menübar, PATH, Wiederholung und `--uninstall-gate` nachweisen.
-- Günther-Persona und Qwen-Modellwahl anhand fester deutscher Aufgaben
-  bewerten, nicht anhand eines einzelnen Eindrucks.
-- Hausautomations-Aktionen nur mit explizitem Werkzeug, Rückmeldung und
-  eigener Policy ergänzen.
-- Signierung/Notarisierung und ein globaler Kurzbefehl für die Menübar-App
-  prüfen.
-- Den stabilen Betrieb eines SenseNova-Loops erst nach Verfügbarkeit der
-  benötigten llama.cpp-Unterstützung erneut bewerten.
+- Implement the default-voice TUI and the in-TUI mode switch; until then this
+  is a product requirement, not an existing capability.
+- Complete installation on a genuinely fresh Mac, including menu bar, PATH,
+  repetition, and `--uninstall-gate`.
+- Evaluate Günther persona and Qwen model choice on fixed German tasks, not a
+  single impression.
+- Add home-automation actions only with an explicit tool, feedback, and their
+  own policy.
+- Assess signing/notarization and a global shortcut for the menu-bar app.
+- Reassess stable SenseNova Loop operation once the required llama.cpp support
+  is available.
 
-Diese Punkte sind bewusst nicht Teil der Aufräum-Abnahme.
+The TUI implementation is not part of the documentation cleanup. The other
+points also remain outside the current cleanup acceptance.

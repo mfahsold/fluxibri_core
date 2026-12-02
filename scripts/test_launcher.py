@@ -66,6 +66,15 @@ class LauncherTest(unittest.TestCase):
             fluxibri.main(["Wie", "spät", "ist", "es?"])
             ask.assert_called_once_with(["Wie", "spät", "ist", "es?"])
 
+    def test_voice_is_the_named_entry_point_and_talk_stays_compatible(self):
+        with mock.patch.object(fluxibri, "voice", return_value=0) as voice:
+            self.assertEqual(fluxibri.main(["voice", "--voice-dir", "/tmp/voice"]), 0)
+            voice.assert_called_once_with(["--voice-dir", "/tmp/voice"])
+        with mock.patch.object(fluxibri, "voice", return_value=0) as voice:
+            self.assertEqual(fluxibri.main(["talk", "--voice-dir", "/tmp/voice"]), 0)
+            voice.assert_called_once_with(["--voice-dir", "/tmp/voice"],
+                                          prog="fluxibri talk")
+
 
 class WorkerPathTest(unittest.TestCase):
     def test_apple_workers_resolve_the_repository_after_the_move(self):

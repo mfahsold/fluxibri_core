@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Set up Günther's Python environment inside this checkout.
+"""Set up the Fluxibri Voice Python environment inside this checkout.
 
 The voice tree under guenther/ belongs to this repository; its virtualenv is
 an artifact at guenther/.venv. This command is deliberately explicit: it
@@ -44,7 +44,7 @@ def main(argv=None):
                     command = [executable, "-m", "venv", str(VENV)]
                     break
             else:
-                print("Python 3.10+ fehlt; installiere uv oder python3.12.", file=sys.stderr)
+                print("Python 3.10+ is required; install uv or python3.12.", file=sys.stderr)
                 return 1
         if run(command, args.dry_run):
             return 1
@@ -64,7 +64,7 @@ def main(argv=None):
             command = [PYTHON, "-m", "pip", "install", "-e", str(editable)]
         if run(command, args.dry_run):
             return 1
-    print("Günther ist eingerichtet: fluxibri talk")
+    print("Fluxibri Voice is ready: fluxibri voice")
     return 0
 
 

@@ -2,7 +2,7 @@
 
 Three hosts, one repository. The workstation runs the MLX packages, the gate
 and the solar scheduler; the Jetson and the Pi 5 run llama.cpp (and on the Pi an
-NPU vision server) in systemd. Günther's runtime and client are included in
+NPU vision server) in systemd. The Fluxibri Voice runtime and client are included in
 the same checkout under `guenther/`. No path downloads weights behind your
 back.
 
@@ -23,13 +23,13 @@ git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 make status        # one table: what is missing, and the command that fixes it
 make setup         # venv, pinned dependencies, LaunchAgent, start
-make setup-guenther  # Günther's Python environment; downloads no model
+make setup-guenther  # voice runtime environment; downloads no model
 make guenther-client # native microphone client
 make doctor
 ```
 
 After installation the user does not need the checkout path: `fluxibri
-"…"` asks from any directory, `fluxibri status` shows the energy verdict,
+voice` starts voice and `fluxibri "…"` asks from any directory, `fluxibri status` shows the energy verdict,
 and the menu-bar app (`~/Applications/Fluxibri.app`) offers the same question
 field, a doctor button and the current surplus. Both are installed by
 `--install-gate`; `--uninstall-gate` removes them. The app is a small
@@ -60,7 +60,7 @@ The plist contains absolute paths. If you move or rename the repository, run
 move. Logs go to `~/Library/Logs/bonsai-serve.log`.
 
 `make setup-guenther` creates `guenther/.venv` and installs the local
-`guenther/haru_mlx` package. `fluxibri talk` starts `guenther/talk.sh`; no
+`guenther/haru_mlx` package. `fluxibri voice` starts `guenther/talk.sh`; no
 second checkout and no `FLUXIBRI_VOICE_DIR` are needed. The former
 `~/Projects/haru-4b` checkout is not part of an installation.
 
