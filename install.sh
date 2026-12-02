@@ -49,9 +49,10 @@ python3 scripts/setup.py --install || {
 say "Schritt 2/4 — Strom-Tor und Probelauf-Anlage einrichten"
 python3 scripts/setup.py --install-gate
 
-# 4. Günther: dieselbe Ablage, eine eigene Python-Umgebung. Keine
-# Modellgewichte werden hier geladen; fluxibri voice startet diese Laufzeit.
-say "Schritt 3/4 — Günther einrichten"
+# 4. Fluxibri Voice: dieselbe Ablage, eine eigene Python-Umgebung. Keine
+# End-to-end-Modellgewichte werden hier geladen; fluxibri voice startet
+# die entkoppelte ASR-Gehirn-TTS-Kette. Haru bleibt archiviert.
+say "Schritt 3/4 — Fluxibri Voice einrichten"
 if python3 scripts/setup_voice.py; then
   if command -v swiftc >/dev/null 2>&1; then
     make guenther-client || say "Hinweis: Der Sprach-Client konnte nicht gebaut werden; fluxibri voice sagt, was fehlt."
@@ -59,7 +60,7 @@ if python3 scripts/setup_voice.py; then
     step "swiftc fehlt; der Sprach-Client kann später mit 'make guenther-client' gebaut werden."
   fi
 else
-  say "Hinweis: Günther ist noch nicht vollständig eingerichtet."
+  say "Hinweis: Fluxibri Voice ist noch nicht vollständig eingerichtet."
   step "Später wiederholen: make setup-guenther"
 fi
 
