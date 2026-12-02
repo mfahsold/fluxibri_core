@@ -1,8 +1,8 @@
 """Stand-alone ASR worker: one process so Parakeet cannot freeze the frame loop.
 
-Running Parakeet inside haru_mlx.haru_server looked free and was not: its
-generate loop evaluates MLX arrays under the GIL, and the Haru worker thread
-starved — measured as a 13 s stall in the middle of a live conversation
+Running Parakeet inside voice.fluxibri_voice looked free and was not: its
+generate loop evaluates MLX arrays under the GIL, and the old model
+worker thread starved — measured as a 13 s stall in the middle of a live conversation
 (2026-11-30, this host). In its own process the audio pipeline keeps its
 CPU and Metal schedules to itself; a slow transcription can only make the
 transcript late, never the audio stutter.
@@ -14,9 +14,9 @@ Protocol on stdin/stdout, one job at a time (the caller holds the lock):
     out  one JSON line: {"text": "..."}; the first line after startup is
          {"ok": true} once the model is loaded
 
-Started by haru_mlx.haru_server.Transcriber; runnable by hand for debugging:
+Started by voice.fluxibri_voice.LocalEar; runnable by hand for debugging:
 
-    python -m haru_mlx.asr_worker_process <utterance.raw
+    python -m voice.asr_worker_process <utterance.raw
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def downsample(pcm, model_hop):
     return pcm[i0] * (1.0 - frac) + pcm[i1] * frac
 
 
-def set_qos(cls=0x19):  # QOS_CLASS_UTILITY: Haru's frame loop outranks us
+def set_qos(cls=0x19):  # QOS_CLASS_UTILITY: the voice frame loop outranks us
     """Lower this process's scheduling class so GPU/CPU work cannot stall
     the live model. Utility, not background: ASR must still make progress."""
     import ctypes

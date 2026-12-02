@@ -87,7 +87,7 @@ backend. Until that TUI is implemented, use `fluxibri voice` directly.
 The voice command uses the same runtime that can also be started directly:
 
 ```bash
-cd ~/Projects/fluxibri_core/guenther && GATE_URL=http://127.0.0.1:8091 ./talk.sh
+cd ~/Projects/fluxibri_core/voice && GATE_URL=http://127.0.0.1:8091 ./talk.sh
 ```
 
 Speak into the microphone; you speak first, and a pause of about one second

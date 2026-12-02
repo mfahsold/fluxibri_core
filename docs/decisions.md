@@ -9,6 +9,43 @@ updated: 2026-12-02
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-02 — Haru is archived; the productive voice runtime is `voice/`
+
+**Decision.** The active speech runtime moves from `haru_mlx.guenther` to
+`voice.fluxibri_voice`, with `voice/asr_worker_process.py`, `voice/gate.py`
+and the native Swift client under `voice/client/`. Haru-4B and the upstream
+`haru`, `haru_mlx` and `haru_vllm` implementations move to `archive/` and
+become research material. `talk.sh` no longer has a `--native` mode, the
+installer no longer installs an end-to-end model package, and the active
+package has no Haru import. The only productive speech path is ASR → brain →
+TTS. `fluxibri voice` remains the command; `fluxibri talk` remains an alias.
+
+**Why.** The split had already won on measurements: Haru's fused model cost
+7.75 GB resident plus swap, starved ASR, and produced frame times far above
+the 75 ms target, while the split chain answered in about 2.5 s with no model
+bytes on the workstation. Keeping the old runtime importable and launchable
+as "fallback" preserved the failure mode that the split was built to remove,
+and made every voice change ambiguous. Haru remains valuable as an upstream
+model implementation, but not as a second production mode.
+
+**Cost.** Historical decision records below retain their old paths as
+history; this record supersedes their fallback language. The archive remains
+large and is not tested by the productive suite. The voice CLI is now named
+`fluxibri-voice-client`; the old `haru-client` path and any old `haru_mlx.*`
+launch commands must be refreshed after install. The archive is for upstream
+comparison, not deployment; the Haru PyPI release workflow is archived too
+(`archive/release-haru-pypi.yml`).
+
+**Optimization direction.** The remaining chain is where latency and quality
+work belongs: bounded ASR work and honest deadlines, a silent tool-decision
+round, direct execution of explicit searches, streaming brain output and
+sentence-by-sentence TTS. The first optimization pass after the archive
+makes local-ASR failures back off for 60 s instead of taxing every turn,
+logs local/Pi ASR time separately, and fast-paths the common 24 kHz → 48 kHz
+TTS conversion. On this Mac, five seconds of 24 kHz audio took 134.6 ms with
+the generic interpolator and 35.1 ms through the verified equivalent fast
+path (5-run mean). No small benchmark gain is a claim of general intelligence.
+
 ## 2026-12-02 — Fluxibri Voice is a capability, not a persona or model name
 
 **Decision.** The voice runtime and product function are named **Fluxibri
@@ -27,12 +64,10 @@ systems launch or embed a terminal UI: OpenAI HTTP, energy, workers, harness
 and ACP contracts stay independent, and Omarchy integration stays below
 those contracts as a host adapter.
 
-**Cost.** The current runtime directory `guenther/` and module
-`haru_mlx.guenther` remain temporarily. Moving them changes imports, packaged
-assets, editable installs, launch paths, tests and live services, so it
-belongs in a tested runtime migration. Likewise, the unified default-voice
-TUI is a declared target, not something the CLI provides today. Documentation
-must not claim otherwise.
+**Cost.** The runtime move is recorded separately in "Haru is archived; the
+productive voice runtime is `voice/`". The unified default-voice TUI is a
+declared target, not something the CLI provides today. Documentation must not
+claim otherwise.
 
 ## 2026-12-02 — Project documentation is English only
 
@@ -60,9 +95,11 @@ and runtime strings do not change because of a documentation rule.
 now clones, tests and installs from one checkout. `guenther/` contains the
 productive MLX voice chain, the native client and the upstream PyTorch/vLLM
 implementations; package names and the model identity remain `haru`,
-`haru_mlx`, `haru_vllm` and Haru-4B. `scripts/setup_voice.py` creates the
-local voice environment, `make verify-guenther` runs its tests, and
-`fluxibri voice` starts `guenther/talk.sh` without a sibling checkout. The
+`haru_mlx`, `haru_vllm` and Haru-4B. At that time
+`scripts/setup_voice.py` created `guenther/.venv`, `make verify-guenther`
+ran the Haru-tree tests, and `fluxibri voice` started `guenther/talk.sh`.
+The later archive record moves the live runtime to `voice/` and removes the
+productive Haru fallback. The
 TUI target is voice-first; it is a client of the open contracts, not a new
 integration dependency.
 

@@ -1,6 +1,6 @@
 """The split voice chain: the model-free server behind the same client.
 
-``python -m haru_mlx.guenther`` listens on the socket the Swift client already
+``python -m voice.fluxibri_voice`` listens on the socket the Swift client already
 knows and answers it with *workers* instead of an end-to-end speech model:
 
     utterance  ->  ASR worker   (Pi 5, :8086, vosk de-0.21)
@@ -57,7 +57,7 @@ from pathlib import Path
 
 from .gate import Grant
 
-logger = logging.getLogger("haru_mlx.guenther")
+logger = logging.getLogger("fluxibri_voice")
 
 FRAME_SAMPLES = 4800            # 100 ms at 48 kHz, what the client's clock wants
 STEP_MS = 100.0
@@ -346,11 +346,27 @@ def downsample_int16(pcm: bytes, src_rate: int, dst_rate: int) -> bytes:
 
 
 def resample_to_48k(pcm: bytes, rate: int) -> bytes:
-    """Linear interpolation, good enough for speech and free of dependencies."""
+    """Linear interpolation, good enough for speech and free of dependencies.
+
+    TTS runs at 24 kHz. The common 2:1 case is special-cased to one pass
+    without a float position or two min() calls per sample; all other rates
+    keep the original path. Both are measured against the generic form by
+    ``ResampleTests``.
+    """
     if rate == IN_RATE:
         return pcm
     src = array.array("h")
     src.frombytes(pcm)
+    if not src:
+        return b""
+    if rate * 2 == IN_RATE:
+        dst = array.array("f")
+        last = len(src) - 1
+        for index, left in enumerate(src):
+            right = src[index + 1] if index < last else left
+            dst.append(left / 32767.0)
+            dst.append(((left + right) * 0.5) / 32767.0)
+        return dst.tobytes()
     # position walks the SOURCE (seconds x src rate), never the destination:
     # an inverted factor once made every second half of an answer pure DC
     count = int(len(src) * IN_RATE / rate)
@@ -375,10 +391,16 @@ class LocalEar:
 
     LOAD_SECONDS = 60.0         # model load + warm-up before {"ok": true}
 
+    # A failed local start must not spend the same load timeout on every
+    # turn. The Pi is the working ear; retry the local one only after a
+    # cooldown so one bad boot does not tax the whole conversation.
+    RETRY_SECONDS = 60.0
+
     def __init__(self, timeout: float = 10.0):
         self.timeout = timeout
         self.proc = None
         self.dead = False
+        self.retry_at = 0.0
 
     def _line(self, seconds: float) -> dict | None:
         answer = {}
@@ -402,9 +424,11 @@ class LocalEar:
             return False
         if self.proc is not None and self.proc.poll() is None:
             return True
+        if time.monotonic() < self.retry_at:
+            return False
         try:
             self.proc = subprocess.Popen(
-                [sys.executable, "-m", "haru_mlx.asr_worker_process"],
+                [sys.executable, "-m", "voice.asr_worker_process"],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 # Ctrl+C in talk.sh's foreground must not traceback through
                 # the worker's pipes; the parent's exit closes them anyway
@@ -412,14 +436,15 @@ class LocalEar:
                 start_new_session=True)
         except OSError as error:
             logger.warning("local ear cannot start (%r); using the Pi", error)
-            self.dead = True
+            self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return False
         if self._line(self.LOAD_SECONDS) is None:
             logger.warning("local ear did not load in %.0f s; using the Pi",
                            self.LOAD_SECONDS)
             self._kill()
-            self.dead = True
+            self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return False
+        self.retry_at = 0.0
         return True
 
     def _kill(self) -> None:
@@ -445,6 +470,7 @@ class LocalEar:
             logger.warning("local ear exceeded %.0fs: killed, turn goes to the Pi",
                            self.timeout)
             self._kill()
+            self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return None
         return (obj.get("text") or "").strip()
 
@@ -456,7 +482,7 @@ def _memory_store():
     an installed package may still point FLUXIBRI_CORE at another checkout.
     """
     import importlib.util
-    core = os.environ.get("FLUXIBRI_CORE") or str(Path(__file__).resolve().parents[3])
+    core = os.environ.get("FLUXIBRI_CORE") or str(Path(__file__).resolve().parents[1])
     spec = importlib.util.spec_from_file_location("fluxibri_memory",
                                                   os.path.join(core, "harness", "memory.py"))
     module = importlib.util.module_from_spec(spec)
@@ -703,13 +729,21 @@ class ChainServer:
     # -- workers ----------------------------------------------------------
     def hear(self, raw: bytes) -> str:
         if self.asr_mode == "local":
+            started = time.monotonic()
             text = self.ear.transcribe(raw)   # the worker eats 48k float directly
             if text is not None:
+                logger.info("asr: local %.2fs", time.monotonic() - started)
                 return text
-            # None: starved or absent — the Pi ear still answers this turn
+            # None: starved or absent — the Pi ear still answers this turn.
+            # The local duration is logged because it is part of the turn's
+            # latency even when the fallback is the one that hears it.
+            logger.info("asr: local unavailable after %.2fs", time.monotonic() - started)
+        started = time.monotonic()
         pcm = downsample_int16(pcm16_from_float32(raw), IN_RATE, ASR_RATE)
         body = post_bytes(self.asr_url, wav_bytes(pcm, ASR_RATE), "audio/wav", 20.0)
-        return json.loads(body or b"{}").get("text", "").strip()
+        text = json.loads(body or b"{}").get("text", "").strip()
+        logger.info("asr: pi %.2fs", time.monotonic() - started)
+        return text
 
     # A 9b that "decides" to use memory often just claims it did (measured
     # 2026-12-01: "Ich habe mir gemerkt…" — nothing on disk). The chain does

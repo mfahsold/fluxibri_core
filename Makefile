@@ -73,15 +73,15 @@ test-acp: ## ACP bridge tests (standard library only)
 	cd bridges/acp && $(PY) -m unittest test_bridge
 
 voice: ## Start Fluxibri Voice in the terminal (same gate URL as fluxibri voice)
-	./guenther/talk.sh
+	./voice/talk.sh
 
 talk: voice ## Compatibility alias for voice
 
-verify-guenther: ## Voice runtime tests + bundled assets
-	$(MAKE) -C guenther verify
+verify-guenther: ## Voice runtime tests (Haru is archived)
+	$(MAKE) -C voice verify
 
-guenther-client: ## Build the native voice CLI from guenther/
-	$(MAKE) -C guenther client-build
+guenther-client: ## Build the native voice CLI from voice/
+	$(MAKE) -C voice client-build
 
 setup-guenther: ## Python environment for the voice runtime (no model download)
 	$(PY) scripts/setup_voice.py

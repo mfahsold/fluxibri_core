@@ -1,7 +1,6 @@
-// Command-line client for the model server
-// (python -m haru_mlx.haru_server). Uses the server's
-// default card and the voice given with --voice; on exit it prints the reply
-// latency and where it went.
+// Command-line client for Fluxibri Voice (python -m voice.fluxibri_voice).
+// It is only the microphone, speaker and terminal surface; the server owns
+// the ASR -> brain -> TTS chain and the power grant.
 
 import AVFoundation
 import Foundation
@@ -37,7 +36,7 @@ struct Options {
             case "--guidance": o.guidance = Double(args.next()!)
             case "--debug": o.debug = true
             default:
-                print("usage: haru-client [--voice FILE] [--socket PATH] [--input NAME] [--output NAME] "
+                print("usage: fluxibri-voice-client [--voice FILE] [--socket PATH] [--input NAME] [--output NAME] "
                     + "[--buffer-ms 2] [--margin-ms 15] [--seconds N] [--list-devices] [--half-duplex|--full-duplex] [--guidance 1.5] [--debug]")
                 exit(2)
             }
@@ -52,7 +51,7 @@ func fail(_ message: String) -> Never {
 }
 
 /// The terminal view: what you just said (one wrapped line, prefixed ``du:``),
-/// Haru's words of the current turn (wrapped, the last four lines), and one
+/// Günther's words of the current turn (wrapped, the last four lines), and one
 /// status line with the microphone meter. Redrawn in place.
 final class LiveView {
     private let lock = NSLock()
@@ -181,7 +180,7 @@ if options.listDevices {
 guard let inDevice = findDevice(options.input, input: true) else { fail("no input device \(options.input ?? "")") }
 guard let outDevice = findDevice(options.output, input: false) else { fail("no output device \(options.output ?? "")") }
 guard let conn = Connection(path: options.socket) else {
-    fail("cannot connect to \(options.socket): start the server first (python -m haru_mlx.guenther)")
+    fail("cannot connect to \(options.socket): start the server first (fluxibri voice)")
 }
 
 guard let (assetsKind, _) = conn.readMessage(), assetsKind == Message.assets.rawValue else { fail("no assets") }
@@ -197,7 +196,7 @@ let handshake = DispatchSemaphore(value: 0)
 Thread.detachNewThread {
     if handshake.wait(timeout: .now() + 45) == .timedOut {
         FileHandle.standardError.write(("server did not answer within 45 s (stuck?); "
-            + "stop it with: pkill -f 'haru_mlx.guenther|haru_mlx.haru_server', then start it again\n").data(using: .utf8)!)
+            + "stop it with: pkill -f 'voice.fluxibri_voice|voice.asr_worker_process', then start it again\n").data(using: .utf8)!)
         exit(3)
     }
 }

@@ -10,7 +10,7 @@ import socket
 import struct
 import unittest
 
-from haru_mlx import guenther as chain
+from voice import fluxibri_voice as chain
 
 
 def floats(values):
@@ -29,7 +29,7 @@ class RepositoryLayoutTest(unittest.TestCase):
     def test_memory_store_resolves_the_unified_checkout(self):
         from pathlib import Path
         store = chain._memory_store()
-        expected = Path(chain.__file__).resolve().parents[3] / "tasks" / "memory"
+        expected = Path(chain.__file__).resolve().parents[1] / "tasks" / "memory"
         self.assertEqual(Path(store.root), expected)
 
 
@@ -84,6 +84,25 @@ class ResampleTests(unittest.TestCase):
     def test_native_rate_is_untouched(self):
         pcm = shorts([5, 6, 7])
         self.assertEqual(chain.resample_to_48k(pcm, 48000), pcm)
+
+    def test_common_24k_to_48k_matches_the_generic_interpolator(self):
+        # The fast path must be a pure optimization, not a different sound.
+        import array as _array
+        src = [((i * 7919) % 65536) - 32768 for i in range(997)]
+        raw = shorts(src)
+        got = _array.array("f")
+        got.frombytes(chain.resample_to_48k(raw, 24000))
+        expected = []
+        for index in range(int(len(src) * chain.IN_RATE / 24000)):
+            position = index * 24000 / chain.IN_RATE
+            left = min(int(position), len(src) - 1)
+            right = min(left + 1, len(src) - 1)
+            weight = position - left
+            expected.append((src[left] * (1.0 - weight)
+                             + src[right] * weight) / 32767.0)
+        self.assertEqual(len(got), len(expected))
+        for actual, wanted in zip(got, expected):
+            self.assertAlmostEqual(actual, wanted, places=6)
 
 
 class ToolIntentTests(unittest.TestCase):
@@ -307,7 +326,7 @@ class SessionRobustnessTests(unittest.TestCase):
 
     def test_empty_audio_does_not_kill_worker_contract(self):
         import inspect
-        from haru_mlx import asr_worker_process as asr_worker
+        from voice import asr_worker_process as asr_worker
         source = inspect.getsource(asr_worker.main)
         self.assertIn("if not raw:", source)
         self.assertLess(source.index("if not raw:"),
@@ -426,3 +445,61 @@ class SessionRobustnessTests(unittest.TestCase):
         self.assertEqual(calls[0]["function"]["name"], "web_search")
         self.assertEqual(rounds["buf"], "")
         self.assertEqual(spoken, [])
+
+    def test_failed_local_ear_backs_off_instead_of_taxing_every_turn(self):
+        from unittest import mock
+        ear = chain.LocalEar(timeout=0.01)
+        ear.proc = None
+        with mock.patch.object(ear, "_line", return_value=None), \
+             mock.patch.object(chain.subprocess, "Popen"), \
+             mock.patch.object(chain.time, "monotonic", return_value=100.0):
+            self.assertFalse(ear._ensure())
+            self.assertEqual(ear.retry_at, 100.0 + ear.RETRY_SECONDS)
+            # The next turn must not pay the model load/timeout again.
+            with mock.patch.object(chain.subprocess, "Popen") as popen:
+                self.assertFalse(ear._ensure())
+                popen.assert_not_called()
+        # The cooldown expires eventually; a recovered ear resets it.
+        with mock.patch.object(ear, "_line", return_value={"ok": True}), \
+             mock.patch.object(chain.subprocess, "Popen"), \
+             mock.patch.object(chain.time, "monotonic", return_value=200.0):
+            self.assertTrue(ear._ensure())
+            self.assertEqual(ear.retry_at, 0.0)
+
+    def test_timed_out_local_turn_goes_to_pi_and_starts_cooldown(self):
+        from unittest import mock
+        ear = chain.LocalEar(timeout=0.01)
+        ear.proc = mock.Mock()
+        ear.proc.poll.return_value = None
+        ear.proc.stdin = mock.Mock()
+        with mock.patch.object(ear, "_line", return_value=None), \
+             mock.patch.object(chain.time, "monotonic", return_value=50.0):
+            self.assertIsNone(ear.transcribe(b"\0" * 16))
+        self.assertIsNone(ear.proc)
+        self.assertEqual(ear.retry_at, 50.0 + ear.RETRY_SECONDS)
+
+
+class ProductBoundaryTests(unittest.TestCase):
+    """Haru stays upstream research; the shipped voice chain is all there is."""
+
+    def test_active_runtime_has_no_haru_package_import(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        for path in (root / "voice").glob("*.py"):
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn("import haru", source, path.name)
+            self.assertNotIn("haru_mlx.", source, path.name)
+        talk = (root / "voice" / "talk.sh").read_text(encoding="utf-8")
+        self.assertNotIn("--native", talk)
+        self.assertNotIn("haru_mlx", talk)
+        self.assertIn("python -m voice.fluxibri_voice", talk.replace('"$PY" -u -m', 'python -m'))
+
+    def test_haru_is_archived_not_runnable_by_the_installer(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        self.assertTrue((root / "archive" / "haru" / "haru").is_dir())
+        self.assertTrue((root / "archive" / "haru_mlx" / "haru_mlx").is_dir())
+        setup = (root / "scripts" / "setup_voice.py").read_text(encoding="utf-8")
+        self.assertNotIn('"-e"', setup)
+        self.assertNotIn("haru_mlx", setup)
+        self.assertFalse((root / "guenther").exists())

@@ -40,12 +40,13 @@ Models are replaceable; the energy promise is not.
 | **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
 | **Harness profile** | Bind Pi as reference harness to the gate | `deploy/harness/pi/` |
-| **Fluxibri Voice** | Native audio client, speech chain, and upstream Haru implementations | `guenther/` (current location) |
+| **Fluxibri Voice** | Native audio client and split speech chain | `voice/` |
+| **Archived Haru** | Retired end-to-end research model and upstream implementations | `archive/` |
 | **Doctor** | Read the running chain and produce an understandable diagnosis | `scripts/doctor.py` |
 
-The directory name `guenther/` is a current implementation detail, not a
-product boundary. A future move must preserve the runtime and its package
-identities until there is a tested migration.
+The active package is `voice`, named for the capability rather than for a
+model or persona. Haru package identities remain only inside `archive/` so
+the upstream implementations stay recognizable.
 
 ## The text and vision path
 
@@ -90,14 +91,14 @@ Microphone → ASR → brain through the gate → TTS → speaker
    history and the answer record.
 
 Günther is the default persona used by this chain. It is not the name of the
-chain's runtime. Haru-4B remains available only as the explicit end-to-end
-fallback selected by `talk.sh --native`.
+chain's runtime. The runtime is `voice.fluxibri_voice`, started as
+`python -m voice.fluxibri_voice` by `voice/talk.sh`.
 
-The current code lives under `guenther/`. It contains the productive MLX voice
-chain (`haru_mlx.guenther`), the native client, and the original Haru
-implementations for PyTorch, MLX, and vLLM. The package names `haru`,
-`haru_mlx`, and `haru_vllm` belong to the upstream model and stay unchanged
-so the implementations remain recognizable and buildable.
+Haru-4B and its upstream PyTorch, MLX and vLLM implementations are archived
+under `archive/`. Haru is not a productive fallback: the chain has exactly one
+mode and no `--native` switch. The active package has no `haru` or `haru_mlx`
+import, and installation does not install the archived model packages. The
+Swift client survives because it is only the audio surface, not the model.
 
 ## Integration and host adaptation
 

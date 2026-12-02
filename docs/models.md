@@ -42,7 +42,7 @@ the TTS round-trip bench (whisper-base int8: 4.5 s/~10 %, whisper-small:
 cuts real words); mouth — `marselnenaj/tiny-voca-de` ONNX (4.5 M params),
 4.5 s of audio in 0.20 s (22× realtime, the vendor's 270× was 4 threads on
 desktop silicon, ours is ours). Workstation: **no weights at all**; the
-Fluxibri Voice orchestrator (`haru_mlx.guenther`) converts 48 kHz float frames and nothing
+Fluxibri Voice orchestrator (`voice.fluxibri_voice`) converts 48 kHz float frames and nothing
 else. Full spoken round trip (ear 0.5 s + brain 1.6–2.8 s + mouth 0.1–0.2 s
 + pacing): **2.5–3.4 s**, one turn visible per log line.
 The gate grants a voice session as minutes of continuous draw (`voice_*`
@@ -50,10 +50,10 @@ policy keys, alias `VOICE_ALIAS=voice:chain` — a session of workers, not a
 model) and never proxies the frame stream.
 
 The retired end-to-end tier (Haru-4B, MLX 8-bit, 9.8 GB: load 2.9–3.2 s,
-52–57 ms per frame step) stays reachable as fallback —
-`python -m haru_mlx.haru_server --socket $TMPDIR/haru.sock`, its Parakeet/Qwen3
-ASR findings (`HARU_ASR_*`) documented where they were measured. The chain's
-ear replaced all of it with 500 MB of RSS on the Pi and no GPU argument.
+52–57 ms per frame step) is archived under `archive/` and is **not** a
+fallback. It has no `--native` switch, no installed entry point and no place
+in `fluxibri voice`. The chain's ear replaced it with 500 MB of RSS on the Pi
+and no GPU argument.
 
 The voice is half-duplex walkie-talkie (client-side since 2026-12-01, and
 it survived the split): a committed turn leaves the microphone as one
@@ -67,8 +67,7 @@ The turn machine itself refuses noise four times over since 2026-12-01
 (live complaint: smallest background noises still opened turns amid the
 answer). Evidence first: that session's log shows **zero** noise turns
 reaching the server — two utterances, both real speech — so the leak was
-client-side, in `guenther/haru_mlx/swift/Shared/Audio.swift`
-(fork commits `fcbbc51`, `6b52676`):
+client-side, in `voice/client/Shared/Audio.swift`:
 
 1. **adaptive noise floor** trained only in unambiguous listening time,
    with a 0.5 s hold after the model stops (its tail must not train it);

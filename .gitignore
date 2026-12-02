@@ -36,3 +36,10 @@ tasks/done/
 tasks/results/
 tasks/memory/*
 !tasks/memory/.gitkeep
+
+# Fluxibri Voice local artifacts (never Haru weights or recordings)
+voice/.venv/
+voice/.build/
+voice/client/.build/
+voice/audio/
+voice/assets/voices/

@@ -26,7 +26,7 @@ import os
 import urllib.error
 import urllib.request
 
-logger = logging.getLogger("haru_mlx.gate")
+logger = logging.getLogger("fluxibri_voice.gate")
 
 
 class Grant:

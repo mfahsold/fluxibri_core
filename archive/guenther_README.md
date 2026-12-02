@@ -1,12 +1,10 @@
 # Haru
 
-> **Location in the Fluxibri checkout:** this directory is `guenther/` in the
-> unified repository. It currently holds the Fluxibri Voice runtime and the
-> upstream Haru implementations. Start voice from the repository root with
-> `fluxibri voice`; `make setup-guenther` creates the Python environment and
-> `make verify-guenther` runs the tests. Günther is the default German persona.
-> The upstream package names (`haru`, `haru_mlx`, `haru_vllm`) and model name
-> (Haru-4B) are intentionally unchanged.
+> **Archived upstream document.** The surrounding implementation moved here
+> from the unified checkout on 2026-12-02. The active Fluxibri Voice runtime is
+> `voice/`, not this tree. Haru-4B is not a productive fallback; use the
+> upstream repository for model work and `fluxibri voice` for the household
+> ASR → brain → TTS chain.
 
 [Model](https://huggingface.co/higurashi-ai/Haru-4B) ·
 [Technical blog](https://blog.higurashi.ai/melte/haru4b/) ·
@@ -51,7 +49,7 @@ model, with three implementations and a web demo.
 | [`haru/`](haru/) | PyTorch implementation, web demo server, offline inference |
 | [`haru_mlx/`](haru_mlx/) | MLX implementation for Apple silicon, with a native macOS app |
 | [`haru_vllm/`](haru_vllm/) | Plugin that serves Haru with [vLLM-Omni](https://github.com/vllm-project/vllm-omni) |
-| [`client/`](client/) | Web client of the demo (React); a built copy ships inside `haru` |
+| [`haru-web-client/`](haru-web-client/) | Web client of the demo (React); a built copy ships inside `haru` |
 
 All three read the same checkpoint,
 [`higurashi-ai/Haru-4B`](https://huggingface.co/higurashi-ai/Haru-4B).

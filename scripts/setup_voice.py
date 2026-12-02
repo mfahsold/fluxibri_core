@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Set up the Fluxibri Voice Python environment inside this checkout.
 
-The voice tree under guenther/ belongs to this repository; its virtualenv is
-an artifact at guenther/.venv. This command is deliberately explicit: it
+The voice runtime lives in voice/; its virtualenv is an artifact at
+voice/.venv. The active chain needs no model package — only the optional local
+Parakeet ASR worker needs MLX dependencies. This command is deliberately explicit: it
 creates the environment and installs the local packages, but it does not
 download a model and it does not touch ~/.fluxibri/powergate.env.
 """
@@ -15,7 +16,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-VOICE = REPO / "guenther"
+VOICE = REPO / "voice"
 VENV = VOICE / ".venv"
 PYTHON = VENV / "bin" / "python"
 
@@ -49,19 +50,23 @@ def main(argv=None):
         if run(command, args.dry_run):
             return 1
 
-    editable = VOICE / "haru_mlx"
+    # The active chain itself is standard-library Python. The local Parakeet
+    # worker is optional: Pi ASR is a supported path and must not require MLX.
+    # Install the old MLX runtime only for the local ear, and never install
+    # Haru or its end-to-end model.
+    worker_deps = ["numpy>=1.26", "parakeet-mlx>=0.3", "pytest>=8"]
     if args.force or args.dry_run:
         needs_install = True
     else:
         probe = subprocess.run(
-            [str(PYTHON), "-c", "import haru_mlx"],
+            [str(PYTHON), "-c", "import numpy, parakeet_mlx"],
             cwd=str(REPO), capture_output=True)
         needs_install = probe.returncode != 0
     if needs_install:
         if shutil.which("uv"):
-            command = ["uv", "pip", "install", "--python", str(PYTHON), "-e", str(editable)]
+            command = ["uv", "pip", "install", "--python", str(PYTHON), *worker_deps]
         else:
-            command = [PYTHON, "-m", "pip", "install", "-e", str(editable)]
+            command = [PYTHON, "-m", "pip", "install", *worker_deps]
         if run(command, args.dry_run):
             return 1
     print("Fluxibri Voice is ready: fluxibri voice")

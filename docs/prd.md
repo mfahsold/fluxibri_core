@@ -111,6 +111,8 @@ operation is a sun icon and a command.
    decision round stays silent.
 9. A voice session ends with an audible, honest goodbye when permission is
    revoked.
+10. The active voice runtime has no Haru import or end-to-end fallback. Haru
+    remains archived upstream research; ASR and TTS are separate workers.
 
 ### 4.5 Tasks and memory
 
@@ -146,7 +148,7 @@ operation is a sun icon and a command.
 | Area | Evidence |
 |---|---|
 | Gate | `make verify-local`: policy, configuration, HTTP, and daily scenarios green |
-| Fluxibri Voice | `make verify-guenther`: all tests green, assets resolvable |
+| Fluxibri Voice | `make verify-guenther`: active chain tests and imports green; no Haru import or fallback |
 | Voice routing | Tests for concrete search, capability question, silent tool round, and one fixed announcement |
 | TUI/CLI | Voice is the TUI default; mode switching is tested; direct voice command works from a foreign directory |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI |

@@ -1,0 +1,46 @@
+# Fluxibri Voice
+
+The household's active speech runtime: a native microphone/speaker client and
+a model-free **ASR → power-gated brain → TTS** server. It replaces the earlier
+Günther/Haru implementation path. **Haru is not this runtime**; it is the
+upstream end-to-end speech model archived under `archive/haru*`.
+
+## Run
+
+```bash
+make setup-guenther       # optional local Parakeet ear; Pi ASR needs no MLX
+make guenther-client      # build voice/client/.build/fluxibri-voice-client
+fluxibri voice            # direct entry point; `fluxibri talk` is an alias
+```
+
+`voice/talk.sh` resolves this checkout and starts `python -m
+voice.fluxibri_voice`. The native client talks to the server over a Unix
+socket; audio never passes through Powergate. The server asks Powergate for a
+voice grant, renews it at turn boundaries, and ends with a spoken reason when
+the grant is refused or revoked.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `fluxibri_voice.py` | socket server, turn handling, tools, brain/TTS calls |
+| `asr_worker_process.py` | local Parakeet worker; separate process to avoid the measured MLX/GIL stall |
+| `gate.py` | voice-session grant client |
+| `client/` | Swift microphone, speaker and terminal surface |
+| `tests/` | standard-library tests, no model weights |
+
+Default workers are local Parakeet with Pi Vosk fallback
+(`http://192.168.1.14:8086/asr`), the gate's `jetson:bonsai-9b` brain, and Pi
+TTS (`http://192.168.1.14:8085/tts`, voice `DE-F`). `CHAIN_ASR=pi` forces the
+Pi ear. `FLUXIBRI_VOICE_DIR` may point `fluxibri voice` at another checkout of
+this runtime; there is no Haru fallback.
+
+## Verification
+
+```bash
+make -C voice verify
+```
+
+The tests cover PCM/WAV conversion, resampling, intent routing, direct search,
+silent tool rounds, framing and worker/session regressions. They require no
+weights and never start Haru.

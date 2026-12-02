@@ -12,6 +12,18 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Haru leaves the productive voice path; the chain is now `voice/`.** The
+  active runtime moved from `haru_mlx.guenther` to `voice.fluxibri_voice`,
+  with its ASR worker, gate client and Swift audio client beside it. Haru-4B
+  and the upstream PyTorch, MLX and vLLM implementations moved to `archive/`;
+  the old `talk.sh --native` fallback, editable Haru install and PyPI release
+  workflow are gone. `fluxibri voice` has one mode: ASR → power-gated brain →
+  TTS. Historical entries below name the old paths because they describe the
+  migration, not the current runtime. The first optimization pass adds a 60 s
+  cooldown after local-ASR failure, separate local/Pi ASR timing, and an
+  equivalent fast path for 24 kHz → 48 kHz TTS conversion (5 s sample: 134.6 ms
+  → 35.1 ms on this Mac, 5-run mean).
+
 - **Product names follow responsibilities.** The voice capability is now
   **Fluxibri Voice**; **Günther** is its default German persona, and Haru-4B
   remains only the upstream model family. `fluxibri voice` is the direct

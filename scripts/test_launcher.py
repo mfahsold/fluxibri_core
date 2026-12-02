@@ -91,8 +91,8 @@ class WorkerPathTest(unittest.TestCase):
 
 class LocalInstallProfileTest(unittest.TestCase):
     def test_voice_lives_in_this_checkout(self):
-        self.assertEqual(fluxibri.VOICE, fluxibri.REPO / "guenther")
-        self.assertTrue((fluxibri.VOICE / "haru_mlx/haru_mlx/guenther.py").is_file())
+        self.assertEqual(fluxibri.VOICE, fluxibri.REPO / "voice")
+        self.assertTrue((fluxibri.VOICE / "fluxibri_voice.py").is_file())
         self.assertTrue((fluxibri.VOICE / "talk.sh").is_file())
 
     def test_local_profile_has_no_reference_lan(self):

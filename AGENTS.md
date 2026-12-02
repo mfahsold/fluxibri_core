@@ -14,12 +14,12 @@ the reasoning behind the current shape is in
 - `harness/` holds ask, memory and the solar scheduler; it calls, never overrides.
 - `workers/` holds replaceable model services; `bridges/` holds external seams.
 - `deploy/hosts/` describes machines, not application logic; `deploy/harness/` describes harness wiring.
-- `guenther/` currently holds the Fluxibri Voice runtime and native audio
-  client plus the upstream Haru model implementations (PyTorch, MLX and
-  vLLM). Günther is only the default German persona. Haru package names stay
-  `haru`, `haru_mlx` and `haru_vllm` because they belong to that model.
-  `fluxibri voice` is the direct voice entry point; `fluxibri talk` is a
-  compatibility alias.
+- `voice/` holds the active Fluxibri Voice ASR → brain → TTS runtime and
+  its native audio client. `archive/` holds the retired Haru end-to-end
+  model and its upstream `haru`, `haru_mlx` and `haru_vllm` implementations;
+  nothing in the productive path may import or start them. Günther is only
+  the default German persona. `fluxibri voice` is the direct voice entry
+  point; `fluxibri talk` is a compatibility alias.
 - `fluxibri` is intended to open the TUI with voice selected by default.
   The TUI is a client, not an integration requirement: keep OpenAI, energy,
   worker, harness and ACP contracts usable without it, and keep Omarchy
@@ -46,11 +46,11 @@ the reasoning behind the current shape is in
 make verify-local     # gate tests (policy, config, HTTP, day scenarios),
                       # tool tests (exporter, scheduler), ACP bridge tests,
                       # links and anchors
-make verify-guenther  # voice runtime tests + bundled assets
+make verify-guenther  # voice runtime tests and imports
 make verify           # both, on the Mac
 make doctor           # is the chain actually up, and what is broken if not
 ```
 
 `make doctor` is for runtime problems; `make verify` is the gate before a
 commit. Both must pass before you push. On a non-Mac host run
-`make verify-local`; `guenther/.venv` is created with `make setup-guenther`.
+`make verify-local`; `voice/.venv` is created with `make setup-guenther`.

@@ -25,7 +25,7 @@ import urllib.request
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "scripts"
 HARNESS = REPO / "harness"
-VOICE = REPO / "guenther"
+VOICE = REPO / "voice"
 DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
 
 

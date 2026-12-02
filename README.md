@@ -10,8 +10,8 @@ cluster.
 
 **Fluxibri Voice** is the voice interface. **Günther** is its configurable
 German persona, not the name of the runtime. **Haru-4B** remains the name of
-the original end-to-end model and its upstream implementations; it is not the
-name of the whole system.
+the original end-to-end model and its upstream implementations; it is archived
+for research and is not a productive fallback.
 
 ```text
 PV + house + battery ──► energy JSON ──► Powergate ──► local model
@@ -60,7 +60,7 @@ The gate itself depends only on the Python standard library and runs with
 Python 3.9 or newer:
 
 ```bash
-make setup-guenther   # once: Python environment under guenther/.venv
+make setup-guenther   # once: local ASR environment under voice/.venv
 make guenther-client  # build the native voice client
 make verify           # gate, harness, worker tests, and voice runtime
 make verify-local     # host-independent checks only
@@ -72,7 +72,8 @@ make verify-local     # host-independent checks only
 |---|---|
 | `powergate/` | Validate measurements, evaluate policy, route or reject requests |
 | `harness/` | Questions, memory, and the solar-driven task scheduler |
-| `guenther/` | Current Fluxibri Voice runtime, native client, and the upstream Haru model implementations (PyTorch, MLX, vLLM) |
+| `voice/` | Fluxibri Voice runtime, native client, and voice tests |
+| `archive/` | Retired Haru end-to-end model and its PyTorch, MLX and vLLM implementations; never started by `fluxibri voice` |
 | `workers/` | Replaceable model and relay services for Apple Silicon and the ASM channel |
 | `bridges/acp/` | OpenAI-compatible model for DeepAI Code through the gate |
 | `deploy/hosts/` | Host profiles: workstation, Jetson, Pi 5, Omarchy |
@@ -83,8 +84,8 @@ make verify-local     # host-independent checks only
 | `docs/` | Product, architecture, operations, and decisions |
 
 Models are artifacts outside Git. The voice runtime is part of this same
-repository; local environments (`guenther/.venv`, `guenther/**/.build`) and
-private voices stay outside Git.
+repository; local environments (`voice/.venv`, `voice/**/.build`) and private
+voices stay outside Git.
 
 ## Product and architecture
 

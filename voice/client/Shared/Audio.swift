@@ -497,7 +497,7 @@ final class DuplexAudio {
     private let preRollSamples = Int(2.0 * 48_000)
     /// Half-duplex: the base model greets itself out of the initial silence.
     /// Until the user has had one turn, those opening frames are dropped so
-    /// Haru really waits to be spoken to.
+    /// The chain really waits to be spoken to.
     private(set) var userTurnHappened = false
     var suppressesModel: Bool { halfDuplex && !userTurnHappened }
 

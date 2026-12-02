@@ -3,12 +3,10 @@
 
 This isolates the chain (ASR -> brain -> TTS) from the Swift/Cocoa/AudioUnit
 turn machine that talks over the same socket. The reproduce steps for "is
-there anything to hear at all": play the wav with afplay. Works against
-`python -m haru_mlx.guenther` (default) and, with `--socket` set, the retired
-`haru_mlx.haru_server`.
+there anything to hear at all": play the wav with afplay. Works against `python -m voice.fluxibri_voice`.
 
 Standard library + numpy. The reference user-turn PCM is the slice of
-guenther/haru_mlx/haru_mlx/assets/voices/de.flac that the previous session
+voice/assets/voices/de.flac that the previous session
 captured; it is real human speech and triggers the model in character.
 
     python3 scripts/voice_probe.py                  # uses defaults
@@ -31,7 +29,7 @@ from pathlib import Path
 # We read and write 32-bit little-endian float PCM with stdlib only.
 # Without numpy, "RMS of N samples" = sqrt(sum(f_i ** 2) / N).
 
-# Protocol kinds (mirror of haru_mlx/swift/Shared/Connection.swift).
+# Protocol kinds (mirror of voice/client/Shared/Connection.swift).
 HELLO = 0x10
 FRAME = 0x11
 TEXT = 0x12
@@ -45,8 +43,7 @@ UTTERANCE = 0x04
 
 HERE = Path(__file__).resolve().parent
 RUN = HERE.parent / ".run"
-# the chain's socket (talk.sh starts it there); the retired native server
-# still answers on $ROOT/haru.sock when --socket says so
+# the chain's socket (voice/talk.sh starts it there)
 DEFAULT_SOCKET = Path(os.environ.get("CHAIN_SOCKET") or os.environ.get("HARU_SOCKET")
                       or os.path.join(os.environ.get("TMPDIR", "/tmp"), "voice.sock"))
 DEFAULT_USER_PCM = Path("/tmp/voice_real.pcm")
@@ -83,13 +80,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.socket.exists():
         print("server socket not found at %s — start it with:\n" % args.socket
-              + "  cd guenther && nohup .venv/bin/python -m haru_mlx.haru_server \\\n"
-              + "    --quantize 8 --language de --socket %s &\n" % args.socket,
-              file=sys.stderr)
+              + "  fluxibri voice\n", file=sys.stderr)
         return 2
 
     if not args.turn.exists():
-        print("user turn not found at %s — recapture from guenther/haru_mlx/.../voices/de.flac" % args.turn,
+        print("user turn not found at %s — recapture from voice/assets/voices/de.flac" % args.turn,
               file=sys.stderr)
         return 2
 

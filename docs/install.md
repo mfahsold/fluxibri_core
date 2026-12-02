@@ -3,7 +3,7 @@
 Three hosts, one repository. The workstation runs the MLX packages, the gate
 and the solar scheduler; the Jetson and the Pi 5 run llama.cpp (and on the Pi an
 NPU vision server) in systemd. The Fluxibri Voice runtime and client are included in
-the same checkout under `guenther/`. No path downloads weights behind your
+the same checkout under `voice/`. No path downloads weights behind your
 back.
 
 | | Workstation | Jetson | Pi 5 |
@@ -59,10 +59,12 @@ The plist contains absolute paths. If you move or rename the repository, run
 `make setup` again; the LaunchAgent is the one part that does not tolerate a
 move. Logs go to `~/Library/Logs/bonsai-serve.log`.
 
-`make setup-guenther` creates `guenther/.venv` and installs the local
-`guenther/haru_mlx` package. `fluxibri voice` starts `guenther/talk.sh`; no
-second checkout and no `FLUXIBRI_VOICE_DIR` are needed. The former
-`~/Projects/haru-4b` checkout is not part of an installation.
+`make setup-guenther` creates `voice/.venv` and installs the optional local
+Parakeet ASR dependencies; the chain itself uses the standard library. Pi ASR
+needs no MLX installation. `fluxibri voice` starts `voice/talk.sh`; no second
+checkout and no `FLUXIBRI_VOICE_DIR` are needed. Haru and its archived model
+packages are neither installed nor started. The former `~/Projects/haru-4b`
+checkout is not part of an installation.
 
 The first install uses `deploy/hosts/workstation/powergate.env.local`, a
 loopback-only profile. It does **not** copy the reference household's LAN
