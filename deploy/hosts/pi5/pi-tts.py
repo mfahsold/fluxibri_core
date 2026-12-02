@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""tiny-voca-de speaking worker on the Pi 5 (ONNX, no GPU, no torch).
+"""tiny-voca-de speaking worker on the Pi 5 (ONNX + optional Vocos, no GPU).
 
 POST /tts {"text": "...", "voice": "DE-F"|"DE-M", "speed": 1.0}
      -> audio/wav 24 kHz mono
 GET  /health -> {"status":"ok","model":"tiny-voca-de"}
 
 Pinned to tiny-voca-de v0.1.2 (code) and the v0.1.1 release model, which
-is still the newest speech model; v0.1.2 adds optional Vocos post-filters.
-The ONNX graph carries the upstream AI-generated watermark.
+is still the newest speech model. Both ONNX and the optional v0.1.2 Vocos
+post-filters carry the upstream AI-generated watermark. The default
+post-filter is Vocos big: on the Pi 5 it removes the metallic 2–5 kHz edge
+while staying about 24× realtime.
 
 Protocol notes copied from marselnenaj/tiny-voca-de scripts/compare_de.py:
 the exported graph takes tokens/stress/voice/speed/pitch_shift/pitch_range
@@ -15,7 +17,7 @@ and returns waveform plus per-token durations (durations unused here).
 Sentence-splitting and phonemization are the repo's own, so a word can
 never drift between the repo's numbers and this worker's audio.
 """
-import io, json, os, re, sys, types, wave
+import io, json, os, re, sys, threading, types, wave
 from pathlib import Path
 
 os.environ.setdefault("TINY_VOCA_FRONTEND", "de")
@@ -25,12 +27,11 @@ sys.path.insert(0, str(REPO / "src"))
 import numpy as np
 import onnxruntime as ort
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import threading
 
-# tiny_voca.__init__ imports the torch training model. The Pi only needs the
-# text frontend next to the ONNX graph, so expose the package directory as a
-# namespace instead of executing that __init__. This keeps a fresh worker
-# install free of the multi-GB training runtime.
+# tiny_voca.__init__ imports the torch training model. The ONNX worker only
+# needs the text frontend, so expose the package directory as a namespace
+# instead of executing that __init__. Vocos loads torch explicitly below
+# when enabled; the plain ONNX path stays light.
 _pkg = types.ModuleType("tiny_voca")
 _pkg.__path__ = [str(REPO / "src" / "tiny_voca")]
 _pkg.__package__ = "tiny_voca"
@@ -80,6 +81,26 @@ VOICES = {name: i for i, name in enumerate(CFG["voices"])}
 RATE = int(CFG["sample_rate"])
 ONE = lambda v: np.array([v], np.float32)
 
+# Vocos is deliberately chosen by environment: "big" (default), "small",
+# "off", or an absolute path to another release-compatible post-filter. It
+# needs torch, so import it only when enabled. The filter runs on the joined
+# sentence audio to avoid seams.
+VOCOS_SETTING = os.environ.get("TINY_VOCA_VOCOS", "big").strip()
+VOCOS_NAME = VOCOS_SETTING.lower()
+if VOCOS_NAME in ("", "off", "none", "0", "false"):
+    VOCOS_PATH = None
+elif VOCOS_NAME in ("big", "small"):
+    VOCOS_PATH = REPO / ("tiny-voca-de-vocos-%s.pt" % VOCOS_NAME)
+else:
+    VOCOS_PATH = Path(VOCOS_SETTING).expanduser()
+VOCOS = None
+VOCOS_LABEL = "off"
+if VOCOS_PATH is not None:
+    import torch
+    from tiny_voca.vocos import load_vocos
+    VOCOS = load_vocos(VOCOS_PATH, device="cpu")
+    VOCOS_LABEL = VOCOS_NAME if VOCOS_NAME in ("big", "small") else VOCOS_PATH.name
+
 # Version info is read from the checked-out upstream repository and the
 # release marker written by scripts/install_pi_tts.sh.  Keep /health cheap:
 # no GitHub request in the serving path.
@@ -96,7 +117,8 @@ def _version():
         release = {}
     return {"code": code or release.get("code", "unknown"),
             "model": release.get("model", "unknown"),
-            "model_sha256": release.get("model_sha256", "")}
+            "model_sha256": release.get("model_sha256", ""),
+            "vocos": VOCOS_LABEL}
 
 
 VERSION = _version()
@@ -130,6 +152,16 @@ def synth_locked(text, voice, speed):
                 "pitch_range": ONE(1.0)}
         parts.append(SESSION.run(["audio"], feed)[0][0])
     audio = np.concatenate(parts) if parts else np.zeros(1, np.float32)
+    if VOCOS is not None:
+        with torch.inference_mode():
+            audio = VOCOS(torch.from_numpy(audio)[None])[0].numpy()
+    # The post-filter can overshoot full scale (measured 1.05 on one reply).
+    # Scale the whole utterance instead of clipping it into distortion. The
+    # plain ONNX path keeps its existing behaviour.
+    if VOCOS is not None:
+        peak = float(np.max(np.abs(audio))) if audio.size else 0.0
+        if peak > 0.99:
+            audio = audio * (0.99 / peak)
     pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype("<i2")
     buf = io.BytesIO()
     with wave.open(buf, "wb") as handle:

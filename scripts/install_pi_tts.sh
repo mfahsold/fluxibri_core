@@ -14,6 +14,8 @@ CODE_TAG="v0.1.2"             # latest upstream code release
 MODEL_TAG="v0.1.1"            # v0.1.2 ships post-filters, not a new base model
 MODEL_SHA256="2820b4238ee9ac6a62684e3a4a4496c9c9d78b24c3f24993dc0e793029d3be74"
 JSON_SHA256="aadf3fa588925e21744ff7684fb1e22f8df0509a3eb8d1fdd1c5078e9382adf6"
+VOCOS_BIG_SHA256="0ffd6cd0078dc1bff4e6bc3ac1f5e31d4a981df7458beec5902787ee03035e03"
+VOCOS_SMALL_SHA256="e8a72c5d43f00c534049eb73a1c3602e4368e7309684005c45d3dd9193c1fedd"
 ROOT="${TINY_VOCA_HOME:-/opt/voice/tiny-voca-de}"
 SERVICE="pi-tts.service"
 
@@ -44,6 +46,8 @@ if version.get("code") != "v0.1.2":
     raise SystemExit("expected tiny-voca-de code v0.1.2, got %r" % version.get("code"))
 if version.get("model") != "v0.1.1":
     raise SystemExit("expected tiny-voca-de model v0.1.1, got %r" % version.get("model"))
+if version.get("vocos") != "big":
+    raise SystemExit("expected Vocos big post-filter, got %r" % version.get("vocos"))
 PY
   exit 0
 fi
@@ -79,22 +83,32 @@ trap 'rm -rf "$stage"' EXIT
 base="https://github.com/marselnenaj/tiny-voca-de/releases/download"
 curl -fL --retry 3 -o "$stage/tiny-voca-de.onnx" "$base/$MODEL_TAG/tiny-voca-de.onnx"
 curl -fL --retry 3 -o "$stage/tiny-voca-de.json" "$base/$MODEL_TAG/tiny-voca-de.json"
-printf '%s  %s\n' "$MODEL_SHA256" "$stage/tiny-voca-de.onnx" \
-                   "$JSON_SHA256" "$stage/tiny-voca-de.json" | sha256sum -c -
+curl -fL --retry 3 -o "$stage/tiny-voca-de-vocos-big.pt" \
+  "$base/$CODE_TAG/tiny-voca-de-vocos-big.pt"
+curl -fL --retry 3 -o "$stage/tiny-voca-de-vocos-small.pt" \
+  "$base/$CODE_TAG/tiny-voca-de-vocos-small.pt"
+printf '%s  %s\n' \
+  "$MODEL_SHA256" "$stage/tiny-voca-de.onnx" \
+  "$JSON_SHA256" "$stage/tiny-voca-de.json" \
+  "$VOCOS_BIG_SHA256" "$stage/tiny-voca-de-vocos-big.pt" \
+  "$VOCOS_SMALL_SHA256" "$stage/tiny-voca-de-vocos-small.pt" | sha256sum -c -
 
-# Python runtime dependencies for ONNX inference and the German frontend.
-# Use --system-site-packages: Pi OS may already carry the large native wheels
-# (numpy/onnxruntime), and a fresh venv must not force a second copy through
-# pip. Missing packages are installed into the venv; the worker itself needs
-# no torch. Do not import tiny_voca.infer on the Pi: that pulls torch.
+# Python runtime dependencies for ONNX inference, the German frontend and
+# the Vocos post-filter. Use --system-site-packages: Pi OS may already carry
+# the large native wheels (numpy/onnxruntime/torch), and a fresh venv must
+# not force a second copy through pip. Missing packages are installed into
+# the venv. We intentionally do not import tiny_voca.infer: its extra CLI and
+# training helper paths are not needed by the HTTP worker.
 if [[ ! -x "$ROOT/.venv/bin/python" ]]; then
   runuser -u "$owner" -- python3 -m venv --system-site-packages "$ROOT/.venv"
 fi
 runuser -u "$owner" -- "$ROOT/.venv/bin/python" -m pip install --disable-pip-version-check -q -U pip
 runuser -u "$owner" -- "$ROOT/.venv/bin/python" -m pip install --disable-pip-version-check -q \
   'numpy>=1.24,<3' 'onnxruntime>=1.18' 'espeakng-loader>=0.2.4,<0.3'
-if runuser -u "$owner" -- "$ROOT/.venv/bin/python" -c 'import torch' 2>/dev/null; then
-  echo "note: torch is installed in $ROOT/.venv; the ONNX worker itself does not need it"
+if ! runuser -u "$owner" -- "$ROOT/.venv/bin/python" -c 'import torch' 2>/dev/null; then
+  echo "installing CPU torch for the optional Vocos post-filter"
+  runuser -u "$owner" -- "$ROOT/.venv/bin/python" -m pip install --disable-pip-version-check -q \
+    --index-url https://download.pytorch.org/whl/cpu 'torch>=2.4,<3'
 fi
 
 # Keep one previous model. Code changes are in Git; model artifacts are not.
@@ -104,9 +118,16 @@ if [[ -f "$ROOT/tiny-voca-de.onnx" && ! -f "$ROOT/tiny-voca-de.onnx.previous" ]]
 fi
 install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de.onnx" "$ROOT/tiny-voca-de.onnx"
 install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de.json" "$ROOT/tiny-voca-de.json"
-install -o "$owner" -g "$group" -m 0644 "$(cd "$(dirname "$0")/.." && pwd)/deploy/hosts/pi5/pi-tts.py" /opt/voice/pi-tts.py
+install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de-vocos-big.pt" \
+  "$ROOT/tiny-voca-de-vocos-big.pt"
+install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de-vocos-small.pt" \
+  "$ROOT/tiny-voca-de-vocos-small.pt"
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+install -o "$owner" -g "$group" -m 0644 "$repo/deploy/hosts/pi5/pi-tts.py" /opt/voice/pi-tts.py
+install -o root -g root -m 0644 "$repo/deploy/hosts/pi5/pi-tts.service" \
+  /etc/systemd/system/pi-tts.service
 cat > "$stage/release.json" <<EOF
-{"code":"$CODE_TAG","model":"$MODEL_TAG","model_sha256":"$MODEL_SHA256"}
+{"code":"$CODE_TAG","model":"$MODEL_TAG","model_sha256":"$MODEL_SHA256","vocos":"big"}
 EOF
 install -o "$owner" -g "$group" -m 0644 "$stage/release.json" "$ROOT/fluxibri-tts-release.json"
 
@@ -130,5 +151,7 @@ except Exception as error:
 version = health.get("version") or {}
 assert version.get("code") == "v0.1.2", version
 assert version.get("model") == "v0.1.1", version
-print("tiny-voca-de updated: code %s, model %s" % (version["code"], version["model"]))
+assert version.get("vocos") in ("off", "big", "small") or str(version.get("vocos", "")).endswith(".pt"), version
+print("tiny-voca-de updated: code %s, model %s, vocos %s"
+      % (version["code"], version["model"], version.get("vocos")))
 PY

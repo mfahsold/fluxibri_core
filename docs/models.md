@@ -40,9 +40,11 @@ voice chain splits"). Pi 5 (8-core ARM, no GPU): ear — Vosk
 the TTS round-trip bench (whisper-base int8: 4.5 s/~10 %, whisper-small:
 10.8 s/7 % — the small Vosk model is faster still but its closed vocabulary
 cuts real words); mouth — `marselnenaj/tiny-voca-de` ONNX (4.5 M params,
-code v0.1.2 + model v0.1.1, the current marked voice),
-4.5 s of audio in 0.20 s (22× realtime, the vendor's 270× was 4 threads on
-desktop silicon, ours is ours). Workstation: **no weights at all**; the
+code v0.1.2 + model v0.1.1, the current marked voice), with the **Vocos big
+post-filter active** to reduce the metallic edge on small speakers.
+Plain ONNX: 4.5 s of audio in 0.20 s (22× realtime); the Vocos big filter stage measured
+about 24× realtime on the same Pi. The vendor's 270× was 4 threads on
+desktop silicon, ours is ours. Workstation: **no weights at all**; the
 Fluxibri Voice orchestrator (`voice.fluxibri_voice`) converts 48 kHz float frames and nothing
 else. Full spoken round trip (ear 0.5 s + brain 1.6–2.8 s + mouth 0.1–0.2 s
 + pacing): **2.5–3.4 s**, one turn visible per log line.

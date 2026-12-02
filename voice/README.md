@@ -32,9 +32,11 @@ the grant is refused or revoked.
 Default workers are local Parakeet with Pi Vosk fallback
 (`http://192.168.1.14:8086/asr`), the gate's `jetson:bonsai-9b` brain, and Pi
 TTS (`http://192.168.1.14:8085/tts`, voice `DE-F`). The Pi pins tiny-voca-de
-code **v0.1.2** and speech model **v0.1.1 ONNX** (the newest base model; the
-0.1.2 release adds optional Vocos post-filters). Its `/health` response
-reports the pair and the speech carries the upstream AI-generated watermark.
+code **v0.1.2**, speech model **v0.1.1 ONNX** and the **v0.1.2 Vocos big**
+post-filter by default. `/health` reports the active combination; speech
+carries the upstream AI-generated watermark in both filtered and unfiltered
+mode. `TINY_VOCA_VOCOS=small` trades some accuracy for lower latency, `off`
+restores the plain ONNX path.
 `CHAIN_ASR=pi` forces the Pi ear. `FLUXIBRI_VOICE_DIR` may point
 `fluxibri voice` at another checkout of this runtime; there is no Haru
 fallback.

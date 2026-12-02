@@ -5,6 +5,9 @@ After=network.target
 
 [Service]
 Type=simple
+# Vocos big resynthesises the model's output against the metallic 2–5 kHz
+# edge on small speakers. Set to small for lower latency or off for plain ONNX.
+Environment=TINY_VOCA_VOCOS=big
 ExecStart=/opt/voice/tiny-voca-de/.venv/bin/python /opt/voice/pi-tts.py
 Restart=on-failure
 RestartSec=10

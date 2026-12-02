@@ -49,18 +49,37 @@ class PiTtsReleaseTests(unittest.TestCase):
             "2820b4238ee9ac6a62684e3a4a4496c9c9d78b24c3f24993dc0e793029d3be74",
             installer)
 
-    def test_onnx_worker_does_not_import_torch_training_runtime(self):
+    def test_onnx_worker_does_not_import_training_helpers(self):
         source = WORKER.read_text(encoding="utf-8")
         # tiny_voca.__init__ imports torch; the worker must load text as a
-        # namespace package and must not import tiny_voca.infer.
+        # namespace package and must not import tiny_voca.infer's CLI/training
+        # helpers. torch is imported only when Vocos is enabled.
         self.assertIn('sys.modules["tiny_voca"] = _pkg', source)
         self.assertNotIn("from tiny_voca.infer", source)
-        self.assertNotIn("import torch", source)
+        self.assertIn("    import torch\n", source)
 
-    def test_health_reports_the_code_model_pair(self):
+    def test_health_reports_code_model_and_post_filter(self):
         source = WORKER.read_text(encoding="utf-8")
         self.assertIn('"version": VERSION', source)
         self.assertIn('"model_sha256"', source)
+        self.assertIn('"vocos"', source)
+
+    def test_vocos_is_default_and_can_be_switched_off(self):
+        source = WORKER.read_text(encoding="utf-8")
+        self.assertIn('os.environ.get("TINY_VOCA_VOCOS", "big")', source)
+        self.assertIn('("big", "small")', source)
+        self.assertIn('("", "off", "none", "0", "false")', source)
+        service = (ROOT / "deploy/hosts/pi5/pi-tts.service").read_text()
+        self.assertIn("Environment=TINY_VOCA_VOCOS=big", service)
+
+    def test_vocos_filter_assets_are_pinned_by_digest(self):
+        installer = INSTALLER.read_text(encoding="utf-8")
+        self.assertIn(
+            "0ffd6cd0078dc1bff4e6bc3ac1f5e31d4a981df7458beec5902787ee03035e03",
+            installer)
+        self.assertIn(
+            "e8a72c5d43f00c534049eb73a1c3602e4368e7309684005c45d3dd9193c1fedd",
+            installer)
 
     def test_local_sentence_split_matches_the_pinned_rules(self):
         helpers = load_text_helpers()

@@ -9,6 +9,33 @@ updated: 2026-12-02
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-02 — The Pi voice uses Vocos big by default
+
+**Decision.** `pi-tts` now runs the tiny-voca-de **v0.1.2 Vocos big**
+post-filter after the v0.1.1 ONNX speech model. The filter and both size
+variants are release artifacts outside Git, pinned by SHA-256 in
+`scripts/install_pi_tts.sh`. `/health` reports the active choice.
+`TINY_VOCA_VOCOS=small` is the lower-latency alternative and
+`TINY_VOCA_VOCOS=off` restores the plain ONNX path.
+
+**Why.** The filter targets a concrete audible defect in the source-filter
+vocoder: regular overtones between 2 and 5 kHz become metallic on small
+speakers. On the Pi 5, measured over three German utterances in both voices,
+Vocos big's filter stage ran about 24× realtime (small: 96×); a complete
+two-sentence LAN request took 0.55 s for 7.36 s of audio. Its release measurements also
+show lower word error than small. ASR round trips were exact on our test
+utterances, and the upstream watermark detector found the mark in every
+filtered clip. The big filter's roughly 0.2–0.45 s per reply is acceptable
+for a voice chain that already spends 1.6–2.8 s in the brain; the small
+filter's small extra word-error rate is the wrong trade for the house voice.
+
+**Cost.** The Pi worker now imports PyTorch and holds roughly 0.4 GB RSS
+instead of 0.1 GB. This reverses the previous "no torch on the serving path"
+decision for this specific, optional post-filter; the plain ONNX path still
+avoids the import. Vocos is upstream-experimental and has no ONNX export.
+The worker applies it once per joined utterance and uses peak scaling rather
+than clipping; the service environment is the one switch to go back.
+
 ## 2026-12-02 — The Pi voice is pinned to tiny-voca-de 0.1.2 + model 0.1.1
 
 **Decision.** The productive TTS worker runs upstream code tag **v0.1.2**

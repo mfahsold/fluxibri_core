@@ -69,15 +69,20 @@ Channel `pi-inkling` in the workstation gate routes by name
 
 ## The house's German voice: `pi-tts` on :8085 (tiny-voca-de)
 
-`pi-tts.service` (installed, **enabled** — it is 20 MB of model and ~300 MB
-of RSS) serves [marselnenaj/tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de)
+`pi-tts.service` (installed, **enabled** — about 20 MB of speech model plus
+the post-filter, roughly 0.4 GB RSS with Vocos big) serves
+[marselnenaj/tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de)
 (Apache-2.0): 4.5 M parameters, two voices, no GPU, no cloud. The pinned
 release pair is **code v0.1.2 + speech model v0.1.1 ONNX** — v0.1.2 adds
-optional Vocos post-filters but no new base model. The v0.1.1 graph carries
-the upstream inaudible AI-generated watermark; the old v0.1.0 Pi output did
-not. On this Pi one measured round: **4.5 s of audio in 0.20 s (22× real
-time)**, short sentence 21 ms — faster than speech can arrive, which is what
-the voice chain needs from its mouth.
+Vocos post-filters but no new base model. **Vocos big is active by default.**
+It resynthesises the model's output to reduce the metallic 2–5 kHz edge that
+small speakers bring forward. On the Pi it runs about **24× realtime**;
+the small filter is about 96× but has more word errors. Both filters carry
+the upstream AI-generated watermark, as does the unfiltered graph.
+
+For reference, the plain ONNX mouth measured **4.5 s of audio in 0.20 s
+(22× realtime)** on this Pi, short sentence 21 ms. Vocos adds its own
+resynthesis to that path; the trade-off is quality against latency.
 
 ```bash
 curl -s localhost:8085/tts -H "Content-Type: application/json" \
@@ -86,15 +91,26 @@ curl -s localhost:8085/tts -H "Content-Type: application/json" \
 ```
 
 The worker uses the repo's own phonemizer (`TINY_VOCA_FRONTEND=de`) and the
-same German sentence rules as its inference helper, without importing the
-torch training runtime just to split text. Two hardenings after the voice
-chain started using it in earnest (2026-12-01): an **inference lock**
-(espeak-ng carries global C state — two simultaneous `/tts` calls once wedged
-a request 30 s), and a speakable-character filter (an emoji-laden model
-answer synthesised to a header-only wav; the chain filters too, belt and
-braces). Weights live outside Git (rule): `/opt/voice/tiny-voca-de/`
-(cloned repo + downloaded release ONNX). `/health` reports both code and
-model versions.
+same German sentence rules as its inference helper. Vocos runs once over the
+joined sentence audio, avoiding seams, and scales peaks above 0.99 instead of
+clipping them. Two hardenings after the voice chain started using it in
+earnest (2026-12-01): an **inference lock** (espeak-ng carries global C state
+— two simultaneous `/tts` calls once wedged a request 30 s), and a
+speakable-character filter (an emoji-laden model answer synthesised to a
+header-only wav; the chain filters too, belt and braces). Weights live
+outside Git (rule): `/opt/voice/tiny-voca-de/` (cloned repo + downloaded
+release ONNX + both Vocos filters). `/health` reports code, model and the
+active post-filter.
+
+`TINY_VOCA_VOCOS` accepts `big` (default), `small`, `off`, or an absolute
+path to a compatible `.pt` file. To change the running service:
+
+```bash
+sudo systemctl edit pi-tts
+# [Service]
+# Environment=TINY_VOCA_VOCOS=small
+sudo systemctl restart pi-tts
+```
 
 Update on the Pi from a current checkout:
 
@@ -105,10 +121,12 @@ bash scripts/install_pi_tts.sh --check     # running code/model pair
 ```
 
 The installer verifies the upstream asset digests before replacing anything,
-keeps the previous ONNX once, and never downloads training weights. A fresh
-worker installs only NumPy, ONNX Runtime and `espeakng-loader`; torch is not
-part of the serving path. v0.1.2's Vocos post-filter is intentionally not in
-the path: it is experimental, needs PyTorch, and has no ONNX export.
+keeps the previous ONNX once, and installs both Vocos sizes so switching does
+not need another download. It uses system site packages when available and
+otherwise installs CPU PyTorch for the post-filter; the plain ONNX path can
+still run with `TINY_VOCA_VOCOS=off` and does not import torch. The v0.1.2
+filters are upstream-experimental and have no ONNX export; they stay behind
+the same local HTTP contract and are measured on this host.
 
 Part of the split voice chain (2026-12-01): Haru-4B end-to-end speech is
 retired from the path — **ASR worker → brain over the gate → TTS worker**,

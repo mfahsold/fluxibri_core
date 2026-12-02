@@ -17,10 +17,19 @@ All notable changes to this project will be documented in this file.
   its synthesized audio had no detectable AI-generated mark. The new pinned
   pair uses the v0.1.1 graph, where the mark is part of the model, and the
   v0.1.2 code release. `scripts/install_pi_tts.sh` verifies the published
-  SHA-256 digests, installs the ONNX/frontend runtime without PyTorch, keeps
-  one rollback model and restarts `pi-tts`; `/health` now reports the code
-  and model versions. The optional v0.1.2 Vocos post-filter stays out of the
-  production path because it is experimental, slower and has no ONNX export.
+  SHA-256 digests, installs the ONNX/frontend runtime and post-filter
+  artifacts, keeps one rollback model and restarts `pi-tts`; `/health` now
+  reports the code and model versions.
+
+- **Vocos big is now the voice's active post-filter.** The release's
+  resynthesis stage reduces the metallic 2–5 kHz edge that small speakers
+  bring forward. On the Pi 5 its filter stage measures about **24× realtime**
+  (small: **96×**, plain ONNX path: **22×** in the earlier test), and both generated
+  voices passed an ASR round trip and the upstream watermark check after
+  filtering. The worker applies it once to the joined utterance and scales
+  rare peaks instead of clipping them. `TINY_VOCA_VOCOS=small` and `off`
+  remain explicit service-level alternatives; the active choice is visible
+  in `/health`.
 
 - **A current web question now gets an answer, not a comment on the search
   results.** The field utterance `Ich wollte fragen, wie viele
