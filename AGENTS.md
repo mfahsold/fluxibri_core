@@ -13,8 +13,10 @@ the reasoning behind the current shape is in [docs/decisions.md](docs/decisions.
 - `harness/` holds ask, memory and the solar scheduler; it calls, never overrides.
 - `workers/` holds replaceable model services; `bridges/` holds external seams.
 - `deploy/hosts/` describes machines, not application logic; `deploy/harness/` describes harness wiring.
-- The voice runtime lives in the sibling `haru-4b` checkout as Günther;
-  this repository's `fluxibri talk` is its front door.
+- `guenther/` holds Günther, the native voice client and the upstream Haru
+  model implementations (PyTorch, MLX and vLLM); their package names stay
+  `haru`, `haru_mlx` and `haru_vllm` because they belong to the model.
+  `fluxibri talk` is the front door and starts from this checkout.
 - `docs/` is the contract surface. Keep it in step with the code.
 
 ## Rules
@@ -35,8 +37,11 @@ the reasoning behind the current shape is in [docs/decisions.md](docs/decisions.
 make verify-local     # gate tests (policy, config, HTTP, day scenarios),
                       # tool tests (exporter, scheduler), ACP bridge tests,
                       # links and anchors
+make verify-guenther  # voice runtime tests + bundled assets
+make verify           # both, on the Mac
 make doctor           # is the chain actually up, and what is broken if not
 ```
 
-`make doctor` is for runtime problems; `make verify-local` is the gate before a
-commit. Both must pass before you push.
+`make doctor` is for runtime problems; `make verify` is the gate before a
+commit. Both must pass before you push. On a non-Mac host run
+`make verify-local`; `guenther/.venv` is created with `make setup-guenther`.

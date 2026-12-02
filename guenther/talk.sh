@@ -7,7 +7,9 @@
 # Usage: ./talk.sh [--native] [client options, e.g. --half-duplex --voice x.wav]
 set -euo pipefail
 
-ROOT="$HOME/Projects/haru-4b"
+# This file's directory is the whole voice project: runtime, tests and the
+# native client. The Python environment belongs to this checkout as well.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG="$ROOT/voice-server.log"
 CLIENT="$ROOT/haru_mlx/swift/.build/haru-client"
 PY="$ROOT/.venv/bin/python"
@@ -43,7 +45,7 @@ fi
 # race that fed our own cleanup pkill a healthy child).
 READY=""
 for _ in $(seq 1 15); do
-  if .venv/bin/python - "$SOCK" <<'PYX' >/dev/null 2>&1
+  if "$PY" - "$SOCK" <<'PYX' >/dev/null 2>&1
 import socket, sys
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.settimeout(1)

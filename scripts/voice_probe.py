@@ -8,7 +8,7 @@ there anything to hear at all": play the wav with afplay. Works against
 `haru_mlx.haru_server`.
 
 Standard library + numpy. The reference user-turn PCM is the slice of
-haru-4b/haru_mlx/haru_mlx/assets/voices/de.flac that the previous session
+guenther/haru_mlx/haru_mlx/assets/voices/de.flac that the previous session
 captured; it is real human speech and triggers the model in character.
 
     python3 scripts/voice_probe.py                  # uses defaults
@@ -83,13 +83,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.socket.exists():
         print("server socket not found at %s — start it with:\n" % args.socket
-              + "  cd ~/Projects/haru-4b && nohup .venv/bin/python -m haru_mlx.haru_server \\\n"
+              + "  cd guenther && nohup .venv/bin/python -m haru_mlx.haru_server \\\n"
               + "    --quantize 8 --language de --socket %s &\n" % args.socket,
               file=sys.stderr)
         return 2
 
     if not args.turn.exists():
-        print("user turn not found at %s — recapture from haru-4b/haru_mlx/.../voices/de.flac" % args.turn,
+        print("user turn not found at %s — recapture from guenther/haru_mlx/.../voices/de.flac" % args.turn,
               file=sys.stderr)
         return 2
 

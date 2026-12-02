@@ -81,6 +81,11 @@ class WorkerPathTest(unittest.TestCase):
 
 
 class LocalInstallProfileTest(unittest.TestCase):
+    def test_voice_lives_in_this_checkout(self):
+        self.assertEqual(fluxibri.VOICE, fluxibri.REPO / "guenther")
+        self.assertTrue((fluxibri.VOICE / "haru_mlx/haru_mlx/guenther.py").is_file())
+        self.assertTrue((fluxibri.VOICE / "talk.sh").is_file())
+
     def test_local_profile_has_no_reference_lan(self):
         path = Path(__file__).resolve().parents[1] / "deploy/hosts/workstation/powergate.env.local"
         values = config.read_env_file(str(path))

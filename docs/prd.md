@@ -22,7 +22,7 @@ ein Befehl.
 | **Fluxibri** | Das Gesamtsystem: Gate, Worker, Dienste, Installation und Bedienung |
 | **Powergate** | Die einzige Instanz, die Energiezustand und Erlaubnis beurteilt |
 | **Günther** | Die deutschsprachige, sprachliche Assistenz des Haushalts |
-| **Haru-4B** | Das ursprüngliche End-to-End-Sprachmodell des Forks; ein Modell, nicht das Produkt |
+| **Haru-4B** | Das ursprüngliche End-to-End-Sprachmodell, dessen Implementierungen in `guenther/` liegen; ein Modell, nicht das Produkt |
 | **Worker** | Austauschbarer Modellserver für Text, Bild, ASR oder TTS |
 | **Harness** | Der agentische Aufrufer, standardmäßig Pi, verbunden über offene Verträge |
 | **Kanal** | Ein in der Policy benanntes Modellziel mit Host, Port, Leistung und Aliasen |
@@ -142,7 +142,7 @@ ein Befehl.
 | Bereich | Nachweis |
 |---|---|
 | Gate | `make verify-local`: Policy-, Konfigurations-, HTTP- und Tagesszenarien grün |
-| Haru/Günther | `make verify`: alle Tests grün, Assets auflösbar |
+| Haru/Günther | `make verify-guenther`: alle Tests grün, Assets auflösbar |
 | Sprachrouting | Tests für konkrete Suche, Fähigkeitsfrage, stille Tool-Runde und einfache Ansage |
 | Bedienung | Menübar-App baut reproduzierbar; `fluxibri` läuft aus fremdem Verzeichnis |
 | Installation | Wiederholung ändert keine Haushalts-Env; Deinstallation erhält Nutzerdaten |

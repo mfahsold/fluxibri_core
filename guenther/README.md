@@ -1,5 +1,13 @@
 # Haru
 
+> **Location in the Fluxibri checkout:** this directory is `guenther/` in the
+> unified repository. It contains Günther's runtime and the upstream Haru
+> implementations. Start the household voice assistant from the repository
+> root with `fluxibri talk`; `make setup-guenther` creates the Python
+> environment and `make verify-guenther` runs the tests. The upstream package
+> names (`haru`, `haru_mlx`, `haru_vllm`) and model name (Haru-4B) are
+> intentionally unchanged.
+
 [Model](https://huggingface.co/higurashi-ai/Haru-4B) ·
 [Technical blog](https://blog.higurashi.ai/melte/haru4b/) ·
 [Technical blog (Japanese)](https://blog.higurashi.ai/melte/haru4b-ja/)

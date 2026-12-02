@@ -6,7 +6,7 @@
 # which waits for another maintainer to approve it, and uploads the files the
 # build job made.
 
-name: Release to PyPI
+name: Release Günther/Haru packages to PyPI
 
 on:
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
             haru-speech-mlx) dir=haru_mlx ;;
             haru-speech-vllm) dir=haru_vllm ;;
           esac
-          echo "PKG_DIR=$dir" >> "$GITHUB_ENV"
+          echo "PKG_DIR=guenther/$dir" >> "$GITHUB_ENV"
           echo "DIST_NAME=${PACKAGE//-/_}" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +79,7 @@ jobs:
 
       - name: Summarize the release for the approver
         run: |
-          prev=$(git describe --tags --abbrev=0 --match "$PACKAGE-v*" "$COMMIT" 2>/dev/null || true)
+          prev=$(git describe --tags --abbrev=0 --match "haru-v$PACKAGE-v*" "$COMMIT" 2>/dev/null || true)
           {
             echo "## $PACKAGE $VERSION"
             echo "- Commit: \`$COMMIT\`"
@@ -128,4 +128,4 @@ jobs:
           COMMIT: ${{ inputs.commit }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/git/refs" \
-            -f ref="refs/tags/$PACKAGE-v$VERSION" -f sha="$COMMIT" > /dev/null
+            -f ref="refs/tags/haru-$PACKAGE-v$VERSION" -f sha="$COMMIT" > /dev/null

@@ -40,6 +40,7 @@ nicht.
 | **ACP-Bridge** | Das Gate als DeepAI-Code-Modell anbieten | `bridges/acp/bridge.py` |
 | **Host-Profile** | launchd-/systemd-Einheiten und Kanal-Umgebungen | `deploy/hosts/` |
 | **Harness-Profil** | Pi als Referenz-Harness an das Gate binden | `deploy/harness/pi/` |
+| **Günther / Stimme** | Nativer Client, Sprachkette und die Haru-Modellimplementierungen | `guenther/` |
 | **Doctor** | Laufende Kette lesen und eine verständliche Diagnose liefern | `scripts/doctor.py` |
 
 ## Der Text- und Bildpfad
@@ -86,10 +87,12 @@ Mikrofon → ASR → Gehirn über Gate → TTS → Lautsprecher
    nur die feste Ansage nach einem realen Web-Aufruf wird gesprochen und
    bleibt aus Verlauf und Antwortprotokoll heraus.
 
-Der Code der Sprachkette liegt bewusst im Schwesterprojekt `haru-4b`.
-Fluxibri besitzt Energie und Routing; Haru stellt Client und Sprachlaufzeit.
-Die alten Modulnamen `chain`, `native` und `asr_worker` heißen dort seit der
-Aufräumung `guenther`, `haru_server` und `asr_worker_process`.
+Der Code der Sprachkette liegt in `guenther/` im selben Repository. Der
+Unterordner enthält Günthers produktive MLX-Laufzeit (`haru_mlx.guenther`),
+den nativen Client sowie die ursprünglichen Haru-Implementierungen für
+PyTorch, MLX und vLLM. Die Paketnamen bleiben `haru`, `haru_mlx` und
+`haru_vllm`, weil sie zum Modell gehören; der Checkout-Pfad und der
+produktseitige Name sind davon unabhängig.
 
 ## Platzierung der Modelle
 

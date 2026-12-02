@@ -37,7 +37,7 @@ ver=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
 step "Python $ver gefunden."
 
 # 2. Modellserver: venv, Abhängigkeiten, LaunchAgent, Start.
-say "Schritt 1/3 — Modellserver einrichten"
+say "Schritt 1/4 — Modellserver einrichten"
 python3 scripts/setup.py --install || {
   say "⚠️  Der Modellserver konnte nicht komplett eingerichtet werden."
   step "Die obenstehenden Zeilen sagen, was fehlt (meist: Festplatte oder"
@@ -46,11 +46,25 @@ python3 scripts/setup.py --install || {
 }
 
 # 3. Tor + Probelauf-Anlage als Dienste.
-say "Schritt 2/3 — Strom-Tor und Probelauf-Anlage einrichten"
+say "Schritt 2/4 — Strom-Tor und Probelauf-Anlage einrichten"
 python3 scripts/setup.py --install-gate
 
-# 4. Der ehrliche Health-Check.
-say "Schritt 3/3 — Zustandscheck"
+# 4. Günther: dieselbe Ablage, eine eigene Python-Umgebung. Keine
+# Modellgewichte werden hier geladen; fluxibri talk startet diese Laufzeit.
+say "Schritt 3/4 — Günther einrichten"
+if python3 scripts/setup_voice.py; then
+  if command -v swiftc >/dev/null 2>&1; then
+    make guenther-client || say "Hinweis: Der Sprach-Client konnte nicht gebaut werden; fluxibri talk sagt, was fehlt."
+  else
+    step "swiftc fehlt; der Sprach-Client kann später mit 'make guenther-client' gebaut werden."
+  fi
+else
+  say "Hinweis: Günther ist noch nicht vollständig eingerichtet."
+  step "Später wiederholen: make setup-guenther"
+fi
+
+# 5. Der ehrliche Health-Check.
+say "Schritt 4/4 — Zustandscheck"
 python3 scripts/doctor.py --url http://127.0.0.1:8091 || true
 
 say "✅ Fertig — Fluxibri läuft."
@@ -61,5 +75,5 @@ step "Oder oben in der Menüleiste auf das Sonnensymbol klicken."
 step "Probelauf-Anlage: simulierte Sonne; nachts sagt das Tor ehrlich"
 step "\"zu wenig Sonnenstrom\". Echten Wechselrichter anbinden: eine Zeile"
 step "in  ~/.fluxibri/powergate.env  ändern (ENERGY_ENDPOINT)."
-step "Aufgaben für später: fluxibri task \"Fasse meine Notizen zusammen\""
+step "Mit dem Haus sprechen: fluxibri talk"
 step "Wenn etwas nicht geht: fluxibri doctor"

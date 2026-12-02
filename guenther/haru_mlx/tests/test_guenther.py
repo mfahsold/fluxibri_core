@@ -25,6 +25,14 @@ def shorts(values):
     return a.tobytes()
 
 
+class RepositoryLayoutTest(unittest.TestCase):
+    def test_memory_store_resolves_the_unified_checkout(self):
+        from pathlib import Path
+        store = chain._memory_store()
+        expected = Path(chain.__file__).resolve().parents[3] / "tasks" / "memory"
+        self.assertEqual(Path(store.root), expected)
+
+
 class PcmTests(unittest.TestCase):
     def test_clamp_and_scale(self):
         out = array.array("h")

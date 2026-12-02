@@ -135,7 +135,7 @@ utility QoS so a transcription can never stall the 133 ms frame loop.
 |---|---|---|
 | `HARU_ASR_BACKEND` | `parakeet` | `parakeet` (English-tuned 0.6B) or `qwen3` (Qwen3-ASR 1.7B, 30+ languages including German) |
 | `HARU_ASR_REPO` | per backend | any Hugging Face repo the backend can load |
-| `HARU_ASR_PYTHON` | server's interpreter | interpreter that has the backend installed — `qwen3` needs `mlx-audio`, e.g. `~/Projects/fluxibri_core/workers/apple-text/.venv/bin/python` |
+| `HARU_ASR_PYTHON` | server's interpreter | interpreter that has the backend installed — `qwen3` needs `mlx-audio`, e.g. `workers/apple-text/.venv/bin/python` from the repository root |
 | `HARU_ASR_LANG` | server's `--language` | language hint sent to the model (qwen3); empty lets it auto-detect |
 
     HARU_ASR_BACKEND=qwen3 HARU_ASR_PYTHON=…/bonsai/.venv/bin/python \

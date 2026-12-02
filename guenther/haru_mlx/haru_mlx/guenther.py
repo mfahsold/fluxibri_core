@@ -30,7 +30,8 @@ Environment (defaults are the household as installed 2026-12-01):
     CHAIN_MODEL          model routed by the gate  (jetson:bonsai-9b)
     CHAIN_VOICE          DE-F | DE-M               (DE-F)
     CHAIN_PERSONA        system prompt override    (Günther, short)
-    FLUXIBRI_CORE        fluxibri_core checkout    (~/Projects/fluxibri_core)
+    FLUXIBRI_CORE        fluxibri checkout          (this repository; override
+                                                   only for a split development setup)
     FLUXIBRI_MEMORY      shared memory dir         (<core>/tasks/memory)
     NOTES_DIR            note sandbox for edits    (~/.fluxibri/notes)
 """
@@ -52,6 +53,7 @@ import time
 import urllib.parse
 import urllib.request
 import wave
+from pathlib import Path
 
 from .gate import Grant
 
@@ -448,12 +450,15 @@ class LocalEar:
 
 
 def _memory_store():
-    """The SAME store ask.py and agent_loop write to — one journal, no fork."""
+    """The SAME store ask.py and agent_loop write to — one journal, no fork.
+
+    Since Günther lives in this checkout, resolve its root from __file__;
+    an installed package may still point FLUXIBRI_CORE at another checkout.
+    """
     import importlib.util
-    core = os.environ.get("FLUXIBRI_CORE",
-                          os.path.expanduser("~/Projects/fluxibri_core"))
+    core = os.environ.get("FLUXIBRI_CORE") or str(Path(__file__).resolve().parents[3])
     spec = importlib.util.spec_from_file_location("fluxibri_memory",
-                                                  os.path.join(core, "scripts", "memory.py"))
+                                                  os.path.join(core, "harness", "memory.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     root = os.environ.get("FLUXIBRI_MEMORY") or os.path.join(core, "tasks", "memory")

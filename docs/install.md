@@ -2,7 +2,9 @@
 
 Three hosts, one repository. The workstation runs the MLX packages, the gate
 and the solar scheduler; the Jetson and the Pi 5 run llama.cpp (and on the Pi an
-NPU vision server) in systemd. No path downloads weights behind your back.
+NPU vision server) in systemd. Günther's runtime and client are included in
+the same checkout under `guenther/`. No path downloads weights behind your
+back.
 
 | | Workstation | Jetson | Pi 5 |
 |---|---|---|---|
@@ -21,6 +23,8 @@ git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 make status        # one table: what is missing, and the command that fixes it
 make setup         # venv, pinned dependencies, LaunchAgent, start
+make setup-guenther  # Günther's Python environment; downloads no model
+make guenther-client # native microphone client
 make doctor
 ```
 
@@ -54,6 +58,11 @@ python3 scripts/setup.py --dry-run --install    # print every command first
 The plist contains absolute paths. If you move or rename the repository, run
 `make setup` again; the LaunchAgent is the one part that does not tolerate a
 move. Logs go to `~/Library/Logs/bonsai-serve.log`.
+
+`make setup-guenther` creates `guenther/.venv` and installs the local
+`guenther/haru_mlx` package. `fluxibri talk` starts `guenther/talk.sh`; no
+second checkout and no `FLUXIBRI_VOICE_DIR` are needed. The former
+`~/Projects/haru-4b` checkout is not part of an installation.
 
 The first install uses `deploy/hosts/workstation/powergate.env.local`, a
 loopback-only profile. It does **not** copy the reference household's LAN

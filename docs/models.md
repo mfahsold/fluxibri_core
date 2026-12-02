@@ -67,7 +67,7 @@ The turn machine itself refuses noise four times over since 2026-12-01
 (live complaint: smallest background noises still opened turns amid the
 answer). Evidence first: that session's log shows **zero** noise turns
 reaching the server — two utterances, both real speech — so the leak was
-client-side, in `haru_mlx/swift/Shared/Audio.swift` of the harness
+client-side, in `guenther/haru_mlx/swift/Shared/Audio.swift`
 (fork commits `fcbbc51`, `6b52676`):
 
 1. **adaptive noise floor** trained only in unambiguous listening time,

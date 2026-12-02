@@ -1,5 +1,6 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help demo-window demo-hold ask test test-tools test-acp verify-local powergate plant plant-day agent links serve serve-gate doctor \
+.PHONY: help demo-window demo-hold ask test test-tools test-acp verify verify-local verify-guenther guenther-client talk \
+        powergate plant plant-day agent links serve serve-gate doctor \
         setup app status start stop uninstall config check-exporter up down \
         install-jetson install-pi memory omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
 
@@ -71,6 +72,18 @@ test-tools: ## Harness + script tests: scheduler, memory, front doors, exporter
 test-acp: ## ACP bridge tests (standard library only)
 	cd bridges/acp && $(PY) -m unittest test_bridge
 
+talk: ## Günther im Terminal starten (Gate-URL wie bei fluxibri talk)
+	./guenther/talk.sh
+
+verify-guenther: ## Voice runtime tests + bundled assets
+	$(MAKE) -C guenther verify
+
+guenther-client: ## Build the native voice CLI from guenther/
+	$(MAKE) -C guenther client-build
+
+setup-guenther: ## Python environment for the voice runtime (no model download)
+	$(PY) scripts/setup_voice.py
+
 links: ## Fail on links to missing files or headings
 	$(PY) scripts/check_links.py
 
@@ -128,3 +141,5 @@ serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 	cd workers/apple-text && .venv/bin/python server.py
 
 verify-local: test test-tools test-acp links ## Everything that must pass before a commit
+
+verify: verify-local verify-guenther ## Full checkout verification on the Mac

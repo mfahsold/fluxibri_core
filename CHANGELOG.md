@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **One checkout for the whole house.** The Haru fork now lives under
+  `guenther/` with its complete Git history, so Fluxibri, Günther, the native
+  client and the upstream model implementations are cloned, tested and
+  installed together. `make setup-guenther` creates the voice environment,
+  `make verify-guenther` checks it, and `fluxibri talk` no longer needs
+  `~/Projects/haru-4b`. Package and model names stay upstream; weights,
+  recordings and build products stay outside Git.
+
 - **The repository names its parts.** Product and voice are now separate:
   Fluxibri is the system, Günther the German voice assistant, Haru-4B the
   upstream model. Core moves active code into `harness/`, `workers/` and

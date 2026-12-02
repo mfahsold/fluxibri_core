@@ -24,6 +24,7 @@ import urllib.request
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "scripts"
 HARNESS = REPO / "harness"
+VOICE = REPO / "guenther"
 DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
 
 
@@ -105,16 +106,17 @@ def task(argv):
 def talk(argv):
     parser = argparse.ArgumentParser(prog="fluxibri talk")
     parser.add_argument("--voice-dir", default=os.environ.get(
-        "FLUXIBRI_VOICE_DIR", str(Path.home() / "Projects/haru-4b")))
+        "FLUXIBRI_VOICE_DIR", str(VOICE)))
     args = parser.parse_args(argv)
-    script = Path(args.voice_dir) / "talk.sh"
+    voice_dir = Path(args.voice_dir).expanduser()
+    script = voice_dir / "talk.sh"
     if not script.exists():
         print("Die Sprachkette ist noch nicht eingerichtet: %s" % script)
-        print("Sie liegt in einem eigenen Projekt (haru-4b).")
+        print("Erwartet wird %s im selben Checkout." % VOICE)
         return 1
     env = dict(os.environ)
     env.setdefault("GATE_URL", DEFAULT_URL)
-    return subprocess.call([str(script)], cwd=str(script.parent), env=env)
+    return subprocess.call([str(script)], cwd=str(voice_dir), env=env)
 
 
 def main(argv=None):

@@ -9,6 +9,30 @@ updated: 2026-12-02
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-02 — One checkout for Fluxibri and Günther
+
+**Decision.** The Haru fork is imported into this repository under
+`guenther/`, preserving its complete Git history. The whole household system
+now clones, tests and installs from one checkout. `guenther/` contains the
+productive MLX voice chain, the native client and the upstream PyTorch/vLLM
+implementations; package names and the model identity remain `haru`,
+`haru_mlx`, `haru_vllm` and Haru-4B. `scripts/setup_voice.py` creates the
+local voice environment, `make verify-guenther` runs its tests, and
+`fluxibri talk` starts `guenther/talk.sh` without a sibling checkout.
+
+**Why.** Two working copies and an absolute `~/Projects/haru-4b` fallback
+made the product look complete while leaving a fresh clone unable to speak.
+The earlier separation was useful while the voice chain was changing daily;
+after the naming and installer work, keeping the repositories apart would
+only preserve a historical accident. A subtree import keeps the upstream
+history reviewable instead of copying a flat snapshot.
+
+**Cost.** The checkout is larger and carries the upstream PyTorch, vLLM and
+web-client code even though the household runs the MLX chain. Model weights,
+voice recordings, virtualenvs and Swift build products remain outside Git.
+The old standalone fork is no longer the place to edit; its remote is kept as
+an upstream source, not as a second deployment truth.
+
 ## 2026-12-02 — Fluxibri is the system, Günther the voice, Haru-4B the model
 
 **Decision.** Names follow responsibility, and directory layout follows the

@@ -83,7 +83,7 @@ fluxibri talk
 Das ist derselbe Aufruf wie früher:
 
 ```bash
-cd ~/Projects/haru-4b && GATE_URL=http://127.0.0.1:8091 ./talk.sh
+cd ~/Projects/fluxibri_core/guenther && GATE_URL=http://127.0.0.1:8091 ./talk.sh
 ```
 
 Dann ins Mikrofon sprechen (*du* redest zuerst; eine Pause von ~1 s beendet

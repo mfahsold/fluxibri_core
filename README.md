@@ -51,10 +51,10 @@ Das Gate selbst hat nur die Python-Standardbibliothek als Abhängigkeit und
 läuft mit Python 3.9 oder neuer:
 
 ```bash
-make verify-local     # Tests und Links, vor jedem Commit
-make up               # simulierte Anlage + Gate auf :8091
-make doctor           # was läuft, was fehlt, was jetzt zu tun ist
-make down
+make setup-guenther   # einmalig: Python-Umgebung unter guenther/.venv
+make guenther-client  # nativen Sprach-Client bauen
+make verify           # Gate, Harness, Worker-Tests und Günther
+make verify-local     # nur die hostunabhängigen Prüfungen
 ```
 
 ## Was im Repository liegt
@@ -63,6 +63,7 @@ make down
 |---|---|
 | `powergate/` | Messwerte prüfen, Policy entscheiden lassen, Anfragen durchlassen oder ablehnen |
 | `harness/` | Fragen, Erinnerungen und der sonnenabhängige Aufgaben-Scheduler |
+| `guenther/` | Günthers Sprachlaufzeit, nativer Client und die Haru-Modellimplementierungen (PyTorch, MLX, vLLM) |
 | `workers/` | Ersetzbare Modell- und Relay-Dienste für Apple Silicon und den ASM-Kanal |
 | `bridges/acp/` | OpenAI-kompatibles Modell für DeepAI Code über das Gate |
 | `deploy/hosts/` | Die Host-Profile: Workstation, Jetson, Pi 5, Omarchy |
@@ -72,8 +73,9 @@ make down
 | `tasks/` | Lokale Aufgaben und Erinnerungen; nie Modelle oder Geheimnisse |
 | `docs/` | Produkt, Architektur, Betrieb und Entscheidungen |
 
-Modelle sind Artefakte außerhalb von Git. Die Tabelle der Kanäle, Ports und
-gemessenen Leistungen steht in [docs/models.md](docs/models.md).
+Modelle sind Artefakte außerhalb von Git. Der Günther-Checkout ist Teil
+desselben Repositorys; lokale Umgebungen (`guenther/.venv`,
+`guenther/**/.build`) und eigene Stimmen bleiben draußen.
 
 ## Produkt und Architektur
 
