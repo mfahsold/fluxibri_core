@@ -8,6 +8,8 @@ there anything to hear at all": play the wav with afplay. Works against `python 
 Standard library + numpy. The reference user-turn PCM is the slice of
 voice/assets/voices/de.flac that the previous session
 captured; it is real human speech and triggers the model in character.
+Those private recordings live outside Git and can be absent on a fresh
+machine; pass --turn with any 48 kHz mono float32 PCM capture instead.
 
     python3 scripts/voice_probe.py                  # uses defaults
     python3 scripts/voice_probe.py --seconds 15     # wait up to 15 s for reply
@@ -84,8 +86,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if not args.turn.exists():
-        print("user turn not found at %s — recapture from voice/assets/voices/de.flac" % args.turn,
-              file=sys.stderr)
+        print("user turn not found at %s — pass --turn with a 48 kHz "
+              "mono float32 capture (private voice/assets/voices/de.flac "
+              "is optional)" % args.turn, file=sys.stderr)
         return 2
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
