@@ -24,6 +24,14 @@ All notable changes to this project will be documented in this file.
   equivalent fast path for 24 kHz → 48 kHz TTS conversion (5 s sample: 134.6 ms
   → 35.1 ms on this Mac, 5-run mean).
 
+- **The demo plant now feeds every gate in the house.** The LaunchAgent
+  listens on the LAN (`FLUXIBRI_PLANT_BIND` overrides this), so the Jetson's
+  configured `ENERGY_ENDPOINT=http://192.168.1.208:9123/energy` receives a
+  fresh signal instead of failing closed forever. Installer restarts now
+  unload and re-bootstrap the rendered plist with a retry: `kickstart` kept
+  old program arguments, so a changed bind or port could look installed but
+  stay stale. Reinstalling twice preserves the household env.
+
 - **Product names follow responsibilities.** The voice capability is now
   **Fluxibri Voice**; **Günther** is its default German persona, and Haru-4B
   remains only the upstream model family. `fluxibri voice` is the direct

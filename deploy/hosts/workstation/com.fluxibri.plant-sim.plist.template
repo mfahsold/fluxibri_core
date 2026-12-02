@@ -5,6 +5,8 @@
   DEMO energy source: one synthetic sunny day per real day (speed 1). Replace
   by pointing ENERGY_ENDPOINT in the gate's env file at a real exporter when
   one exists, then uninstall this agent with setup.py --uninstall-gate.
+  Binds @BIND@ so other household gates can share the one plant; the
+  installer may override it via FLUXIBRI_PLANT_BIND.
 -->
 <plist version="1.0">
 <dict>
@@ -14,6 +16,8 @@
     <array>
         <string>@PYTHON@</string>
         <string>@PLANT@</string>
+        <string>--bind</string>
+        <string>@BIND@</string>
         <string>--port</string>
         <string>@PORT@</string>
         <string>--speed</string>

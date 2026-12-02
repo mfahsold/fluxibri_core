@@ -141,6 +141,18 @@ class LocalInstallProfileTest(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
         self.assertIn('["launchctl", "enable", "gui/%d/%s" % (uid, label)]',
                       source)
+        # A kickstart alone would keep the previously loaded program args.
+        self.assertIn('["launchctl", "bootout", "gui/%d/%s" % (uid, label)]',
+                      source)
+        self.assertIn('["launchctl", "bootstrap", "gui/%d" % uid,',
+                      source)
+
+    def test_demo_plant_can_feed_the_other_household_gates(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.template").read_text()
+        setup = (root / "scripts/setup.py").read_text()
+        self.assertIn("<string>@BIND@</string>", template)
+        self.assertIn('os.environ.get("FLUXIBRI_PLANT_BIND", "0.0.0.0")', setup)
 
     def test_install_links_cli_and_builds_app_only_when_possible(self):
         source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()

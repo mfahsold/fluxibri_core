@@ -6,7 +6,10 @@ server), `com.fluxibri.powergate` (the gate), `com.fluxibri.plant-sim`
 (the demo plant), `com.fluxibri.vision`, and optionally
 `com.fluxibri.omarchy-lease` — all rendered by `scripts/setup.py` into
 `~/Library/LaunchAgents/`. Installation is in [install.md](install.md);
-this page is the day-to-day runbook.
+this page is the day-to-day runbook. The demo plant listens on the household
+LAN so a workstation and a Jetson can share one synthetic day; the gate itself
+stays on loopback. Set `FLUXIBRI_PLANT_BIND=127.0.0.1` before reinstalling
+when even the plant must not leave this Mac.
 
 
 ## Development mode: the phantom sun (2026-12-01)

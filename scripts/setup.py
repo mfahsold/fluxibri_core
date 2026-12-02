@@ -428,15 +428,31 @@ def render_plist_generic(template, path, replacements, log_path, dry=False):
 
 def bootstrap_label(label, port, wait_s=20, probe="/power"):
     uid = os.getuid()
+    # A kickstart reuses the already-loaded job definition, so a changed
+    # ProgramArguments (a new bind, port or environment) silently stays old.
+    # Reload the rendered plist instead. A previous uninstall can also leave
+    # the label disabled; bootstrap then fails with EIO until it is enabled.
     if loaded(label):
-        run(["launchctl", "kickstart", "-k", "gui/%d/%s" % (uid, label)])
+        run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)], check=False)
+        # bootout completes asynchronously. Bootstrap during that window
+        # fails with EIO, or worse: the old job still answers the probe.
+        for _ in range(20):
+            if not loaded(label):
+                break
+            time.sleep(0.25)
+    run(["launchctl", "enable", "gui/%d/%s" % (uid, label)], check=False)
+    plist = PLIST_DIR / (label + ".plist")
+    boot = ["launchctl", "bootstrap", "gui/%d" % uid, str(plist)]
+    for attempt in range(6):
+        result = run(boot, check=False)
+        if result.returncode == 0:
+            break
+        # A slow launchd can still be finishing the unload. Retry briefly.
+        time.sleep(0.5 + attempt * 0.25)
     else:
-        # A previous uninstall can leave the label disabled. Bootstrap then
-        # fails with EIO even though the freshly rendered plist is valid;
-        # installing means the service should be enabled again.
-        run(["launchctl", "enable", "gui/%d/%s" % (uid, label)], check=False)
-        run(["launchctl", "bootstrap", "gui/%d" % uid,
-             str(PLIST_DIR / (label + ".plist"))])
+        print("%s could not be loaded from %s" % (label, plist))
+        if not loaded(label):
+            return 1
     deadline = time.time() + wait_s
     url = "http://127.0.0.1:%d%s" % (port, probe)
     while time.time() < deadline:
@@ -553,10 +569,16 @@ def install_gate(args):
         "@WORKDIR@": str(REPO),
         "@LOG@": str(GATE_LOG),
     }, GATE_LOG, dry=args.dry_run)
+    # A plant is household infrastructure, not a secret: other power gates
+    # may read it. The bind is deliberately visible in the rendered agent.
+    # A production exporter replaces this demo source; this default keeps
+    # several gates on one synthetic day until it does.
+    plant_bind = os.environ.get("FLUXIBRI_PLANT_BIND", "0.0.0.0")
     render_plist_generic(PLANT_TEMPLATE, PLANT_PLIST, {
         "@LABEL@": PLANT_LABEL,
         "@PYTHON@": sys.executable,
         "@PLANT@": str(REPO / "scripts/plant_sim.py"),
+        "@BIND@": plant_bind,
         "@PORT@": str(PLANT_PORT_DEFAULT),
         "@WORKDIR@": str(REPO),
         "@LOG@": str(PLANT_LOG),
