@@ -12,6 +12,16 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **One live kitchen session, five field bugs, five regressions**
+  (voice-server.log 09:19–09:21): the grant-release handler had been
+  deleted by the streaming refactor (leaked slot, “1 min Freigabe”);
+  a 9B tool-shopped note_write×2 through one web question (menu now closes
+  after the forced round); “kannst du im Internet recherchieren?” forced a
+  search (capability questions answered from the persona — but “kannst du
+  DIR MERKEN, dass…” is an order, two-tier intents, name in facts.jsonl);
+  four transcripts of one sentence (reverb) — 10 s echo window drops them;
+  live policy back to voice_max_minutes=10, the SIGTERM release is proven.
+
 - **The gate passes SSE through** (`"stream": true` on chat requests):
   line-wise forwarding of a granted stream, tier headers intact, refusals
   still JSON-503 before any byte, upstream closed when the listener leaves.
