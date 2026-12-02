@@ -6,8 +6,8 @@
 # The binary and the .asmbin weights live in the guest at ~/llm — see
 # docs/models.md ("Micro tier") for the one-time setup.
 #
-# Usage: scripts/local-llm/asm/start.sh        # start (idempotent)
-#        scripts/local-llm/asm/start.sh stop   # stop relay + VM
+# Usage: workers/asm-relay/start.sh        # start (idempotent)
+#        workers/asm-relay/start.sh stop   # stop relay + VM
 set -euo pipefail
 
 VM=fluxibri-llm

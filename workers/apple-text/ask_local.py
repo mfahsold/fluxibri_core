@@ -4,7 +4,7 @@
 Default: Ternary Bonsai 2.5 27B from a text-only pack (no vision tower).
 `--model 9b` uses the smaller multimodal Bonsai 2 9B pack.
 `--model asm` uses the optional assembly micro tier (Qwen3-0.6B) served by
-scripts/local-llm/asm/relay.py inside the Lima VM; see docs/models.md.
+workers/asm-relay/relay.py inside the Lima VM; see docs/models.md.
 Model weights are read from $BONSAI_MODELS, defaulting to <repo>/models.
 """
 
@@ -16,7 +16,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 MODELS = Path(os.environ.get("BONSAI_MODELS", REPO / "models"))
 ASM_BASE = os.environ.get("ASM_BASE_URL", "http://127.0.0.1:8099")
 ASM_ALIAS = os.environ.get("ASM_ALIAS", "asm-qwen3-0.6b")
@@ -31,7 +31,7 @@ def options():
     parser.add_argument("--model", choices=("27b", "9b", "asm"),
                         default=os.environ.get("BONSAI", "27b").lower(),
                         help="27b = Bonsai 2.5 text pack, 9b = smaller multimodal pack, "
-                             "asm = Qwen3-0.6B micro tier (needs scripts/local-llm/asm/start.sh)")
+                             "asm = Qwen3-0.6B micro tier (needs workers/asm-relay/start.sh)")
     parser.add_argument("--image", help="image path; switches to the 9b pack")
     parser.add_argument("--think", action="store_true", help="enable explicit thinking")
     parser.add_argument("-n", "--tokens", type=int, default=1024, help="maximum answer tokens")
@@ -152,7 +152,7 @@ class Asm:
         except OSError as e:
             sys.exit(
                 f"asm relay not reachable at {self.base} ({e}).\n"
-                "Start it with: scripts/local-llm/asm/start.sh"
+                "Start it with: workers/asm-relay/start.sh"
             )
 
     def reset(self):

@@ -32,9 +32,9 @@ and must not be. If you only run the small tier, point `MODEL_LARGE` at the
 ```bash
 # The units live inside the checkout, so clone first.
 sudo -u fluxibri git clone <this repo> /opt/fluxibri/src
-sudo cp /opt/fluxibri/src/deploy/jetson/llama.service \
-        /opt/fluxibri/src/deploy/jetson/powergate.service /etc/systemd/system/
-sudo cp /opt/fluxibri/src/deploy/jetson/powergate.env.example /opt/fluxibri/powergate.env
+sudo cp /opt/fluxibri/src/deploy/hosts/jetson/llama.service \
+        /opt/fluxibri/src/deploy/hosts/jetson/powergate.service /etc/systemd/system/
+sudo cp /opt/fluxibri/src/deploy/hosts/jetson/powergate.env.example /opt/fluxibri/powergate.env
 sudo chmod 600 /opt/fluxibri/powergate.env && sudo chown fluxibri /opt/fluxibri/powergate.env
 sudo editor /opt/fluxibri/powergate.env
 

@@ -20,7 +20,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BRIDGE = os.path.join(HERE, "acp_bridge.py")
+BRIDGE = os.path.join(HERE, "bridge.py")
 
 
 class ModelStub:

@@ -23,11 +23,16 @@ import urllib.request
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "scripts"
+HARNESS = REPO / "harness"
 DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
 
 
 def run_script(name, *args):
     return subprocess.call([sys.executable, str(SCRIPTS / name), *args])
+
+
+def run_harness(name, *args):
+    return subprocess.call([sys.executable, str(HARNESS / name), *args])
 
 
 def ask(argv):
@@ -36,11 +41,11 @@ def ask(argv):
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--model")
     args = parser.parse_args(argv)
-    command = [str(SCRIPTS / "ask.py"), "--url", args.url]
+    command = ["--url", args.url]
     if args.model:
         command += ["--model", args.model]
-    command += [" ".join(args.question)]
-    return subprocess.call([sys.executable, *command])
+    command.append(" ".join(args.question))
+    return run_harness("ask.py", *command)
 
 
 def doctor(argv):
@@ -78,11 +83,13 @@ def status(argv):
 def task(argv):
     parser = argparse.ArgumentParser(prog="fluxibri task")
     parser.add_argument("prompt", nargs="+")
-    parser.add_argument("--tier", choices=("small", "large", "batch"), default="small")
+    parser.add_argument("--tier", choices=("small", "large", "background"), default="small")
     args = parser.parse_args(argv)
     tasks = REPO / "tasks"
     tasks.mkdir(exist_ok=True)
-    used = {p.stem for p in tasks.glob("*.json")}
+    # Never reuse a number whose result is already in the ledger.
+    used = {p.stem for folder in (tasks, tasks / "done", tasks / "results")
+            for p in folder.glob("*.json")}
     for number in range(1, 10000):
         name = "%03d" % number
         if name not in used:

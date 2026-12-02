@@ -35,7 +35,7 @@ FAIL = "fail"
 SKIP = "skip"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BRIDGE = os.path.join(HERE, "local-llm", "bonsai", "acp_bridge.py")
+BRIDGE = os.path.join(HERE, "..", "bridges", "acp", "bridge.py")
 
 
 class Report:
@@ -256,7 +256,7 @@ def check_memory(directory, report):
     facts = os.path.join(directory, "facts.jsonl")
     if not os.path.isdir(directory):
         report.add(FAIL, "memory", "no directory at %s" % directory,
-                   "start agent_loop with --memory-dir %s" % directory)
+                   "start scheduler with --memory-dir %s" % directory)
         return
     episodes = 0
     newest = 0.0
@@ -287,7 +287,7 @@ def check_memory(directory, report):
     if age is None:
         hint = "the journal is empty: finished tasks append here; run the loop and check again"
     elif age > 3 * 86400:
-        hint = "last write %.0f h ago: is agent_loop actually running with this --memory-dir?" % (age / 3600)
+        hint = "last write %.0f h ago: is scheduler actually running with this --memory-dir?" % (age / 3600)
     report.add(state, "memory", detail + (" (last write %.0f h ago)" % (age / 3600) if age is not None else ""), hint)
 
 

@@ -9,9 +9,12 @@ the reasoning behind the current shape is in [docs/decisions.md](docs/decisions.
 
 ## Shape
 
-- `powergate/` is the only service with logic. Standard library only, Python 3.9+.
-- `deploy/jetson/` describes the host, not the application.
-- `scripts/local-llm/` is developer tooling for Apple Silicon.
+- `powergate/` is the decision authority. Standard library only, Python 3.9+.
+- `harness/` holds ask, memory and the solar scheduler; it calls, never overrides.
+- `workers/` holds replaceable model services; `bridges/` holds external seams.
+- `deploy/hosts/` describes machines, not application logic; `deploy/harness/` describes harness wiring.
+- The voice runtime lives in the sibling `haru-4b` checkout as Günther;
+  this repository's `fluxibri talk` is its front door.
 - `docs/` is the contract surface. Keep it in step with the code.
 
 ## Rules

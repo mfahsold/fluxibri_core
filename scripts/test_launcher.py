@@ -47,6 +47,19 @@ class LauncherTest(unittest.TestCase):
             created = json.loads((tasks / "002.json").read_text())
             self.assertEqual(created, {"prompt": "Neue Aufgabe", "min_tier": "small"})
 
+    def test_task_never_overwrites_a_finished_result(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks = Path(tmp) / "tasks"
+            (tasks / "done").mkdir(parents=True)
+            (tasks / "results").mkdir()
+            (tasks / "done" / "001.json").write_text('{"prompt":"old"}')
+            (tasks / "results" / "002.json").write_text('{"answer":"old"}')
+            with mock.patch.object(fluxibri, "REPO", Path(tmp)):
+                fluxibri.task(["Neue", "Aufgabe"])
+            self.assertTrue((tasks / "003.json").exists())
+            self.assertEqual(json.loads((tasks / "results" / "002.json").read_text()),
+                             {"answer": "old"})
+
     def test_unknown_question_is_not_swallowed_as_a_subcommand(self):
         self.assertEqual(fluxibri.main(["--help"]), 0)
         with mock.patch.object(fluxibri, "ask", return_value=0) as ask:
@@ -54,9 +67,22 @@ class LauncherTest(unittest.TestCase):
             ask.assert_called_once_with(["Wie", "spät", "ist", "es?"])
 
 
+class WorkerPathTest(unittest.TestCase):
+    def test_apple_workers_resolve_the_repository_after_the_move(self):
+        import importlib.util
+        root = Path(__file__).resolve().parents[1]
+        for name in ("server.py", "ask_local.py"):
+            path = root / "workers" / "apple-text" / name
+            spec = importlib.util.spec_from_file_location("worker_" + name[:-3], path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self.assertEqual(module.REPO, root)
+            self.assertEqual(module.MODELS, root / "models")
+
+
 class LocalInstallProfileTest(unittest.TestCase):
     def test_local_profile_has_no_reference_lan(self):
-        path = Path(__file__).resolve().parents[1] / "deploy/workstation/powergate.env.local"
+        path = Path(__file__).resolve().parents[1] / "deploy/hosts/workstation/powergate.env.local"
         values = config.read_env_file(str(path))
         self.assertNotIn("192.168.", values["CHANNELS_JSON"])
         self.assertNotIn("100.", values["CHANNELS_JSON"])
@@ -66,7 +92,7 @@ class LocalInstallProfileTest(unittest.TestCase):
     def test_install_uses_local_profile(self):
         source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
         self.assertIn('powergate.env.local', source)
-        self.assertNotIn('example = REPO / "deploy/workstation/powergate.env.example"',
+        self.assertNotIn('example = REPO / "deploy/hosts/workstation/powergate.env.example"',
                          source)
 
     def test_path_is_updated_once_when_needed(self):

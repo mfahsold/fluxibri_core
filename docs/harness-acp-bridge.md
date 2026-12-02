@@ -50,7 +50,7 @@ gate is one environment variable, not a code path.
 ## Check, then self-test, before registering
 
 ```bash
-cd scripts/local-llm/bonsai
+cd workers/apple-text
 python3 acp_bridge.py --check        # endpoint, model, budgets; exit 2 on a typo
 python3 acp_bridge.py --self-test    # one prompt through the gate
 ```
@@ -70,7 +70,7 @@ In DeepAI Code: **Settings → Providers → Add provider → ACP Registry**, th
 choose the *local command* source and point it at the script:
 
 ```text
-command: /absolute/path/to/fluxibri_core/scripts/local-llm/bonsai/acp_bridge.py
+command: /absolute/path/to/fluxibri_core/bridges/acp/bridge.py
 ```
 
 Make it executable first (`chmod +x acp_bridge.py`). The driver's settings are
@@ -92,7 +92,7 @@ picker:
   "enabled": true,
   "config": {
     "source": "local",
-    "commandPath": "/absolute/path/to/scripts/local-llm/bonsai/acp_bridge.py",
+    "commandPath": "/absolute/path/to/bridges/acp/bridge.py",
     "customModels": ["bonsai-27b"]
   }
 }
@@ -107,7 +107,7 @@ The asm micro tier registers the same way as a second instance
 `--model asm-qwen3-0.6b`, `--context-chars 2000`, `--max-steps 1`,
 `--max-tokens 256` and `--reset-on-new-session` in `commandArgs`; see
 [models.md](models.md#micro-tier-optional) for what that tier can and cannot
-do. It needs the relay up (`scripts/local-llm/asm/start.sh`) before the first
+do. It needs the relay up (`workers/asm-relay/start.sh`) before the first
 prompt. One engine means one conversation: `--reset-on-new-session` clears
 the relay's KV cache when the editor opens a session, and `--max-steps 1`
 keeps a 0.6B model out of the tool loop.

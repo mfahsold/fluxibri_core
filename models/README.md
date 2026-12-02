@@ -1,6 +1,6 @@
 # Model packs
 
-Weights live here and never enter Git. `scripts/local-llm/bonsai/ask.py`
+Weights live here and never enter Git. `workers/apple-text/ask_local.py`
 expects these directory names:
 
 | Directory | Content | Size |

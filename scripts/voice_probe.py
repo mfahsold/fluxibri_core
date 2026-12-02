@@ -4,8 +4,8 @@
 This isolates the chain (ASR -> brain -> TTS) from the Swift/Cocoa/AudioUnit
 turn machine that talks over the same socket. The reproduce steps for "is
 there anything to hear at all": play the wav with afplay. Works against
-`python -m haru_mlx.chain` (default) and, with `--socket` set, the retired
-`haru_mlx.native`.
+`python -m haru_mlx.guenther` (default) and, with `--socket` set, the retired
+`haru_mlx.haru_server`.
 
 Standard library + numpy. The reference user-turn PCM is the slice of
 haru-4b/haru_mlx/haru_mlx/assets/voices/de.flac that the previous session
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.socket.exists():
         print("server socket not found at %s — start it with:\n" % args.socket
-              + "  cd ~/Projects/haru-4b && nohup .venv/bin/python -m haru_mlx.native \\\n"
+              + "  cd ~/Projects/haru-4b && nohup .venv/bin/python -m haru_mlx.haru_server \\\n"
               + "    --quantize 8 --language de --socket %s &\n" % args.socket,
               file=sys.stderr)
         return 2

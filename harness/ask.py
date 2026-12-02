@@ -2,8 +2,8 @@
 """Ask the household one question — the friendly front door for people who
 do not want to learn curl.
 
-    python3 scripts/ask.py "Was ist der Plan für heute?"
-    python3 scripts/ask.py --voice          # one voice turn (needs a running voice stack)
+    python3 harness/ask.py "Was ist der Plan für heute?"
+    python3 harness/ask.py --voice          # one voice turn (needs a running voice stack)
 
 Everything the gate refuses is translated into one honest sentence instead
 of an HTTP error. Only the standard library; German by choice — this is the
@@ -25,7 +25,7 @@ MEMORY_BUDGET_TOKENS = 600  # ask is a front door, not a document: facts+recall 
 
 def _load_memory(arguments):
     """The shared eternal memory, unless the caller opts out. Same
-    resolution as agent_loop: the default dir, one place."""
+    resolution as scheduler: the default dir, one place."""
     if arguments.no_memory:
         return None
     from memory import Memory, default_dir
@@ -109,7 +109,7 @@ def main(argv=None):
     arguments = parser.parse_args(argv)
     question = " ".join(arguments.question).strip()
     if not question:
-        parser.error("Frage fehlt: python3 scripts/ask.py \"...\"")
+        parser.error("Frage fehlt: python3 harness/ask.py \"...\"")
     memory = _load_memory(arguments)
     prompt = question
     if memory is not None:

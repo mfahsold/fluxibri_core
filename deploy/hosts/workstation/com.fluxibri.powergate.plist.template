@@ -4,7 +4,7 @@
   Rendered by scripts/setup.py --install-gate into ~/Library/LaunchAgents.
   Do not edit the installed copy: change the env file and re-run setup.py.
   The gate's real configuration lives in @ENV@ (household truth, created
-  once from deploy/workstation/powergate.env.example and never overwritten).
+  once from deploy/hosts/workstation/powergate.env.example and never overwritten).
 -->
 <plist version="1.0">
 <dict>

@@ -11,7 +11,7 @@ command is printed before it runs, so --dry-run is an honest preview.
     python3 scripts/setup.py --stop
     python3 scripts/setup.py --uninstall    # plist only; venv and packs stay
 
-The Jetson is installed by systemd units instead; see deploy/jetson/README.md.
+The Jetson is installed by systemd units instead; see deploy/hosts/jetson/README.md.
 """
 
 from __future__ import annotations
@@ -28,10 +28,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import omarchy_lease as lease
 
 REPO = Path(__file__).resolve().parents[1]
-BONSAI = REPO / "scripts/local-llm/bonsai"
+BONSAI = REPO / "workers/apple-text"
 VENV = BONSAI / ".venv"
 VENV_PYTHON = VENV / "bin/python"
 REQUIREMENTS = BONSAI / "requirements.txt"
@@ -45,21 +44,21 @@ PLANT_PLIST = PLIST_DIR / (PLANT_LABEL + ".plist")
 LOG = Path.home() / "Library/Logs/bonsai-serve.log"
 GATE_LOG = Path.home() / "Library/Logs/powergate.log"
 PLANT_LOG = Path.home() / "Library/Logs/plant-sim.log"
-TEMPLATE = REPO / "deploy/workstation/com.fluxibri.bonsai-serve.plist.template"
-GATE_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.powergate.plist.template"
-PLANT_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.plant-sim.plist.template"
+TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.bonsai-serve.plist.template"
+GATE_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.powergate.plist.template"
+PLANT_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.template"
 VISION_LABEL = "com.fluxibri.vision"
 VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
-VISION_TEMPLATE = REPO / "deploy/workstation/com.fluxibri.vision.plist.template"
+VISION_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.vision.plist.template"
 VISION_PORT = 8081   # the one number of this channel; template and probe share it
-VISION_ROOT = REPO / "scripts/local-llm/vision"
+VISION_ROOT = REPO / "workers/apple-vision"
 VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
 # Optional (the Omarchy lease: on-demand CPU/GPU behind the gate — only
 # useful when an Omarchy machine exists, therefore NOT part of --install /
 # --install-gate).
 LEASE_LABEL = "com.fluxibri.omarchy-lease"
 LEASE_PLIST = PLIST_DIR / (LEASE_LABEL + ".plist")
-LEASE_TEMPLATE = REPO / "deploy/omarchy/omarchy-lease.plist.template"
+LEASE_TEMPLATE = REPO / "deploy/hosts/omarchy/omarchy-lease.plist.template"
 LEASE_LOG = Path.home() / "Library/Logs/omarchy-lease.log"
 VISION_LOG = Path.home() / "Library/Logs/vision.log"
 VISION_MODEL_DEFAULT = "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
@@ -198,7 +197,7 @@ def check(port):
                    "python3 scripts/setup.py --install-gate")
     else:
         report.add("info", "vision agent", "no venv yet",
-                   "scripts/local-llm/vision/start.sh (once), then --install-gate")
+                   "workers/apple-vision/start.sh (once), then --install-gate")
 
     if port_owner(port):
         up, payload = healthz(port)
@@ -231,7 +230,7 @@ def render_plist(port, host, dry=False):
     replacements = {
         "@LABEL@": LABEL,
         "@PYTHON@": str(VENV_PYTHON),
-        "@SERVER@": str(BONSAI / "mlx_server.py"),
+        "@SERVER@": str(BONSAI / "server.py"),
         "@HOST@": host,
         "@PORT@": str(port),
         "@WORKDIR@": str(REPO),
@@ -399,7 +398,7 @@ def gate_env_ready():
     # use the loopback-only profile so a new Mac never routes questions to
     # our LAN addresses. The full multi-channel table stays in
     # powergate.env.example for operators who deliberately add devices.
-    example = REPO / "deploy/workstation/powergate.env.local"
+    example = REPO / "deploy/hosts/workstation/powergate.env.local"
     if not example.exists():
         return False
     GATE_ENV_DIR.mkdir(parents=True, exist_ok=True)
@@ -435,16 +434,17 @@ def bootstrap_label(label, port, wait_s=20, probe="/power"):
         run(["launchctl", "bootstrap", "gui/%d" % uid,
              str(PLIST_DIR / (label + ".plist"))])
     deadline = time.time() + wait_s
-    import urllib.request as _ur
+    url = "http://127.0.0.1:%d%s" % (port, probe)
     while time.time() < deadline:
         try:
-            with _ur.urlopen("http://127.0.0.1:%d%s" % (port, probe), timeout=2) as r:
-                r.read()
+            with urllib.request.urlopen(url, timeout=2) as response:
+                response.read()
                 print("%s antwortet auf :%d%s" % (label, port, probe))
                 return 0
-        except Exception:
+        except (urllib.error.URLError, OSError):
             time.sleep(1.5)
-    print("%s antwortet nicht auf :%d — Log: %s" % (label, port, PLANT_LOG if label == PLANT_LABEL else GATE_LOG))
+    log = PLANT_LOG if label == PLANT_LABEL else GATE_LOG
+    print("%s antwortet nicht auf :%d — Log: %s" % (label, port, log))
     return 1
 
 
@@ -454,7 +454,7 @@ def vision_ready():
 
 def install_vision(args):
     if not vision_ready():
-        print("vision venv missing; run scripts/local-llm/vision/start.sh once, "
+        print("vision venv missing; run workers/apple-vision/start.sh once, "
               "then re-run --install-gate")
         return 1
     render_plist_generic(VISION_TEMPLATE, VISION_PLIST, {
@@ -565,11 +565,11 @@ def install_gate(args):
     status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
     # Vision is an optional channel, not part of asking questions: its
     # absence must not fail a gate install that already succeeded (its venv
-    # is created once by scripts/local-llm/vision/start.sh). The gate's own
+    # is created once by workers/apple-vision/start.sh). The gate's own
     # exit status stays honest — only vision can downgrade to a hint.
     if install_vision(args):
         print("Hinweis: Seh-Kanal (Vision, :%d) nicht eingerichtet — "
-              "optional. Einmal anlegen: scripts/local-llm/vision/start.sh" % VISION_PORT, )
+              "optional. Einmal anlegen: workers/apple-vision/start.sh" % VISION_PORT, )
     return 1 if status else 0
 
 

@@ -38,7 +38,7 @@ RECENCY_HALF_LIFE_S = 14 * 86400.0  # two weeks until an episode is half as inte
 
 def default_dir():
     """The one directory the house remembers in. Every front door resolves
-    this the same way (agent_loop, ask.py, the make targets), so an episode
+    this the same way (scheduler, ask.py, the make targets), so an episode
     written through one is recalled through the next: $FLUXIBRI_MEMORY when
     the operator names it, otherwise tasks/memory — inside the repo, where
     it is gitignored and travels with a backup of the tree."""

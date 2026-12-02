@@ -1,7 +1,7 @@
 # Install
 
 Three hosts, one repository. The workstation runs the MLX packages, the gate
-and the agent loop; the Jetson and the Pi 5 run llama.cpp (and on the Pi an
+and the solar scheduler; the Jetson and the Pi 5 run llama.cpp (and on the Pi an
 NPU vision server) in systemd. No path downloads weights behind your back.
 
 | | Workstation | Jetson | Pi 5 |
@@ -34,10 +34,10 @@ native Swift binary built with `swiftc`, no Xcode project and no web UI.
 `make setup` is `scripts/setup.py --install` and does four things, each one
 idempotent:
 
-1. Creates `scripts/local-llm/bonsai/.venv` if it is missing.
-2. Installs `scripts/local-llm/bonsai/requirements.txt` (pinned). If the
+1. Creates `workers/apple-text/.venv` if it is missing.
+2. Installs `workers/apple-text/requirements.txt` (pinned). If the
    dependencies already import, it skips pip; `--force` reinstalls.
-3. Renders `deploy/workstation/com.fluxibri.bonsai-serve.plist.template` into
+3. Renders `deploy/hosts/workstation/com.fluxibri.bonsai-serve.plist.template` into
    `~/Library/LaunchAgents/`, backing up an older file as `.plist.bak`.
 4. Bootstraps the agent and waits up to 90 seconds for `/healthz`.
 
@@ -55,7 +55,7 @@ The plist contains absolute paths. If you move or rename the repository, run
 `make setup` again; the LaunchAgent is the one part that does not tolerate a
 move. Logs go to `~/Library/Logs/bonsai-serve.log`.
 
-The first install uses `deploy/workstation/powergate.env.local`, a
+The first install uses `deploy/hosts/workstation/powergate.env.local`, a
 loopback-only profile. It does **not** copy the reference household's LAN
 addresses from `powergate.env.example`. Existing households keep their
 sacred `~/.fluxibri/powergate.env` untouched; additional channels are an
@@ -65,7 +65,7 @@ The ACP bridge is not installed by launchd. It is spawned by the editor; its
 own configuration check is:
 
 ```bash
-python3 scripts/local-llm/bonsai/acp_bridge.py --check
+python3 bridges/acp/bridge.py --check
 ```
 
 The exit code is 0 for a usable configuration and 2 for an invalid one.
@@ -99,19 +99,19 @@ make omarchy-lease-off  # remove it again (models and VM stay as they are)
 ```
 
 Semantics, proofs and the engine's 4.6 standard verbs are in
-[deploy/omarchy/README.md](../deploy/omarchy/README.md); the day-to-day rows
+[deploy/hosts/omarchy/README.md](../deploy/hosts/omarchy/README.md); the day-to-day rows
 are in [operations.md](operations.md).
 
 ## Jetson (Linux)
 
 The full sequence, including the `fluxibri` user and the model file, is in
-[deploy/jetson/README.md](../deploy/jetson/README.md). The short version:
+[deploy/hosts/jetson/README.md](../deploy/hosts/jetson/README.md). The short version:
 
 ```bash
 sudo install -d -o fluxibri -g fluxibri /opt/fluxibri/src
 sudo -u fluxibri git clone <this repo> /opt/fluxibri/src
-sudo cp /opt/fluxibri/src/deploy/jetson/*.service /etc/systemd/system/
-sudo cp /opt/fluxibri/src/deploy/jetson/powergate.env.example /opt/fluxibri/powergate.env
+sudo cp /opt/fluxibri/src/deploy/hosts/jetson/*.service /etc/systemd/system/
+sudo cp /opt/fluxibri/src/deploy/hosts/jetson/powergate.env.example /opt/fluxibri/powergate.env
 sudo systemctl daemon-reload
 sudo systemctl enable --now llama powergate
 python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8090
@@ -139,7 +139,7 @@ without starting the whole chain.
 |---|---|---|---|
 | Plant exporter (Shelly, Home Assistant, Modbus bridge, …) | `GET` returns one JSON object with at least a PV power field | `ENERGY_ENDPOINT` | `make check-exporter URL=http://host:9100/energy` |
 | Model server (llama.cpp or MLX) | OpenAI-compatible `/v1`, model alias | `UPSTREAM_BASE`, or `--base-url` for the bridge | `curl -s $UPSTREAM_BASE/models`, `make doctor` |
-| Editor / ACP client | spawns the bridge over stdio, no HTTP port | provider `commandPath` + `customModels` | `acp_bridge.py --check`, then `--self-test` |
+| Editor / ACP client | spawns the bridge over stdio, no HTTP port | provider `commandPath` + `customModels` | `bridge.py --check`, then `bridge.py --self-test` |
 
 ### Exporter
 
@@ -201,11 +201,11 @@ start command.
 
 ## Pi 5 (Linux, SBC)
 
-Two units: `deploy/pi5/llama.service` (CPU-only llama.cpp — the Pi is the
-cheap tier and says so) and `deploy/pi5/npu-vision.service` (Axera AX650
+Two units: `deploy/hosts/pi5/llama.service` (CPU-only llama.cpp — the Pi is the
+cheap tier and says so) and `deploy/hosts/pi5/npu-vision.service` (Axera AX650
 vision server). The Pi runs no gate; the workstation's gate carries it as a
 channel, and the Pi itself is the reference harness
-([../deploy/pi5/README.md](../deploy/pi5/README.md)). Install with
+([../deploy/hosts/pi5/README.md](../deploy/hosts/pi5/README.md)). Install with
 `make install-pi`.
 
 ## Upgrades
@@ -224,4 +224,5 @@ server; the plist and the units do not need to change.
 - No exporter for your inverter. That is one JSON endpoint per household.
 - No calibration of the thresholds. The defaults are guesses until a week of
   real signals exists; `POLICY_JSON` is the knob.
-- No weight download. It prints the command instead.
+- No silent weight download. It asks first; a declined or non-interactive
+  install only prints the command.

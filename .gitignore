@@ -30,9 +30,9 @@ venv/
 .run/
 build/
 
-# live task queue (examples are tracked)
+# live task queue (examples and layout docs are tracked)
 tasks/*.json
-tasks/*.done
-tasks/*.failed
+tasks/done/
+tasks/results/
 tasks/memory/*
 !tasks/memory/.gitkeep

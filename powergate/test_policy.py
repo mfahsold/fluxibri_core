@@ -2,7 +2,7 @@
 
 import unittest
 
-from budget import Signals, Policy, decide, decide_vision, decide_voice, surplus_w
+from policy import Signals, Policy, decide, decide_vision, decide_voice, surplus_w
 
 
 class SurplusTest(unittest.TestCase):

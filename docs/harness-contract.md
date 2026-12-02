@@ -20,7 +20,7 @@ here is Pi-specific.
  │  retries, the queue, the    │◄─►│  allow (rewrite, cap,       │
  │  session state              │   │  proxy) or refuse (503 +    │
  │                             │   │  Retry-After)               │
- │  scripts/agent_loop.py is   │   └──────────┬──────────────────┘
+ │  harness/scheduler.py is   │   └──────────┬──────────────────┘
  │  the thin scheduler between │              │
  │  the two: ask /power, run   │   ┌──────────▼──────────┐
  │  pi when the answer is yes  │   │ model servers       │
@@ -100,7 +100,7 @@ the floor of the class that can wait, not a fourth tier.
 ## Pi as the reference harness
 
 Pi connects through its documented `models.json` mechanism — copy
-[`deploy/pi/models.json.example`](../deploy/pi/models.json.example) into
+[`deploy/harness/pi/models.json.example`](../deploy/harness/pi/models.json.example) into
 Pi's `models.json`. On the workstation the model server owns `:8090` and
 the gate sits on `:8091`; on the Jetson the gate is `:8090` and llama.cpp
 does not listen elsewhere. The dummy `apiKey` is the gate's own contract
@@ -110,18 +110,21 @@ does not listen elsewhere. The dummy `apiKey` is the gate's own contract
 pi --provider fluxibri --model bonsai-9b --print "what changed today"
 ```
 
-`scripts/agent_loop.py` is the scheduler in front of that command:
+`harness/scheduler.py` is the scheduler in front of that command:
 
 ```sh
-python3 scripts/agent_loop.py --url http://127.0.0.1:8091 \
+python3 harness/scheduler.py --url http://127.0.0.1:8091 \
     --tasks ~/tasks --runner pi
 ```
 
 It reads `/power?class=background`, and only while that answer is yes does
 it start `pi` with the model name the gate just gave. Tasks are JSON files
-(`prompt`, optional `cwd` and `min_tier`); results land in `results/`.
-With `--runner chat` the same loop makes a single OpenAI call instead, for
-machines without Pi.
+(`prompt`, optional `cwd` and `min_tier`). `min_tier: small` may run on a
+small allowance, `large` waits for the large tier, and `background` waits
+for the gate's batch-sized background decision — an unknown value stays
+queued instead of being silently treated as `small`. Finished inputs move
+to `done/`; answers land in `results/`. With `--runner chat` the same loop
+makes a single OpenAI call instead, for machines without Pi.
 
 **What a refusal looks like inside a Pi run.** The scheduler refuses
 before the harness starts, which is the cheap case. If the sun sets while
@@ -138,10 +141,10 @@ contract.
 ## Memory and context (harness side)
 
 The reference loop runs two-tier context: durable facts and recalled episodes
-(`scripts/memory.py`) are injected above the task within a token budget;
+(`harness/memory.py`) are injected above the task within a token budget;
 the task's own words always survive it. Every finished run appends to the
 episodic journal; a `kind: "reflect"` task folds the day's episodes into
-proposed facts through the gate's background class. `scripts/ask.py` shares
+proposed facts through the gate's background class. `harness/ask.py` shares
 the same store: it injects the same block above a question and appends one
 episode per answered question, resolved through one function
 (`memory.default_dir()`: `$FLUXIBRI_MEMORY` or `tasks/memory`) — front doors

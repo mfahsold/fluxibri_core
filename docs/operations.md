@@ -44,7 +44,7 @@ them.
   powergate.env               # root-owned, 0600
   src/                        # git checkout of this repository
     powergate/server.py       # what the unit runs
-    deploy/jetson/*.service
+    deploy/hosts/jetson/*.service
 ```
 
 On the workstation the checkout is wherever you cloned it, and the generated
@@ -53,7 +53,7 @@ moving the repository run `make setup`.
 
 ## Units
 
-`deploy/jetson/llama.service` and `deploy/jetson/powergate.service` are
+`deploy/hosts/jetson/llama.service` and `deploy/hosts/jetson/powergate.service` are
 templates. Install them, then:
 
 ```bash
@@ -138,7 +138,7 @@ gate's `class=background` answer every 30 s); `make omarchy-lease-off`
 removes it. It is deliberately outside the default install and holds no
 configuration: the gate is its whole input, `powergate.env` is never
 touched. Commands and semantics are in
-[deploy/omarchy/README.md](../deploy/omarchy/README.md); the log is
+[deploy/hosts/omarchy/README.md](../deploy/hosts/omarchy/README.md); the log is
 `~/Library/Logs/omarchy-lease.log`. Useful rows:
 
 ```bash
@@ -163,7 +163,7 @@ scripts/omarchy_pair.py                              # paste-ready gate channel 
 | coherent request, garbage answer | the 27B was loaded by a build without ternary support | restart with the PrismML build |
 | `503` although the sun shines | `battery_charge_w` eats the surplus | `/power` shows the subtraction |
 | lease log: `only N MiB reclaimable — not booting the guest` | the host (coding/editor sessions) is the memory consumer | expected behaviour: the session keeps the RAM; close something or wait |
-| lease log: `use failed … needs 8 GiB for the desktop` | the engine's RAM floor: a 13 GiB guest is the minimum (`OMARCHY_VM_MEM`) | `OMARCHY_VM_MEM=13G deploy/omarchy/omarchy-vm.sh`, or read the engine PR question |
+| lease log: `use failed … needs 8 GiB for the desktop` | the engine's RAM floor: a 13 GiB guest is the minimum (`OMARCHY_VM_MEM`) | `OMARCHY_VM_MEM=13G deploy/hosts/omarchy/omarchy-vm.sh`, or read the engine PR question |
 | doctor: `channels down` → `omarchy/text` | the guest is leased off (its tailscaled is down too) or the share was never published | open the lease (`--once --share`) or run `scripts/omarchy_pair.py` and paste the channel it prints |
 
 ## Logs

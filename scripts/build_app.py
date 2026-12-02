@@ -12,9 +12,9 @@ import json
 import os
 from pathlib import Path
 import shutil
-import signal
 import subprocess
 import sys
+import time
 
 REPO = Path(__file__).resolve().parents[1]
 APP = REPO / "app"
@@ -71,7 +71,6 @@ def build(install=False, launch=False, url=URL):
                        capture_output=True)
         # pkill is async: wait until the old process is gone, or LaunchServices
         # may just reactivate it instead of starting the new bundle
-        import time
         for _ in range(30):
             if subprocess.run(["pgrep", "-x", "Fluxibri"],
                               capture_output=True).returncode != 0:

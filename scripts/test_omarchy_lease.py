@@ -3,7 +3,7 @@
 Covers the gate→lease contract (allowed/refused/unknown), the engine status
 vocabulary (running vs stopped vs missing), and the fail-closed defaults.
 The SSH and QEMU wrappers are covered end-to-end by the live proof in
-deploy/omarchy/README.md, not here.
+deploy/hosts/omarchy/README.md, not here.
 """
 
 import contextlib

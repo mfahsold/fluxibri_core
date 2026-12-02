@@ -61,7 +61,7 @@ fluxibri doctor      # wenn etwas nicht geht
 
 Wird `fluxibri` direkt nach der Installation nicht gefunden, das Terminal
 einmal schließen und neu öffnen. Wer den langen Weg mag, kann weiterhin im
-Projektordner `python3 scripts/ask.py "…"` verwenden.
+Projektordner `python3 harness/ask.py "…"` verwenden.
 
 Wenn genug Sonne da ist, kommt die Antwort. Wenn nicht, kommt **ein
 ehrlicher Satz**, zum Beispiel:

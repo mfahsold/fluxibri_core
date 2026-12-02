@@ -9,7 +9,7 @@ updated: 2026-12-02
 Two text tiers, plus voice and vision channels the gate routes to. The gate
 picks one per request and never loads or swaps a model itself. On the Jetson
 the text tiers are served by llama.cpp; on the workstation by
-[mlx_server.py](../scripts/local-llm/bonsai/mlx_server.py), which exposes the
+[mlx_server.py](../workers/apple-text/server.py), which exposes the
 same OpenAI surface on the same port. Voice runs as a session, not a proxied
 request — see [decisions.md](decisions.md) and the voice row below.
 
@@ -42,7 +42,7 @@ the TTS round-trip bench (whisper-base int8: 4.5 s/~10 %, whisper-small:
 cuts real words); mouth — `marselnenaj/tiny-voca-de` ONNX (4.5 M params),
 4.5 s of audio in 0.20 s (22× realtime, the vendor's 270× was 4 threads on
 desktop silicon, ours is ours). Workstation: **no weights at all**; the
-orchestrator (`haru_mlx.chain`) converts 48 kHz float frames and nothing
+orchestrator (`haru_mlx.guenther`) converts 48 kHz float frames and nothing
 else. Full spoken round trip (ear 0.5 s + brain 1.6–2.8 s + mouth 0.1–0.2 s
 + pacing): **2.5–3.4 s**, one turn visible per log line.
 The gate grants a voice session as minutes of continuous draw (`voice_*`
@@ -51,7 +51,7 @@ model) and never proxies the frame stream.
 
 The retired end-to-end tier (Haru-4B, MLX 8-bit, 9.8 GB: load 2.9–3.2 s,
 52–57 ms per frame step) stays reachable as fallback —
-`python -m haru_mlx.native --socket $TMPDIR/haru.sock`, its Parakeet/Qwen3
+`python -m haru_mlx.haru_server --socket $TMPDIR/haru.sock`, its Parakeet/Qwen3
 ASR findings (`HARU_ASR_*`) documented where they were measured. The chain's
 ear replaced all of it with 500 MB of RSS on the Pi and no GPU argument.
 
@@ -156,7 +156,7 @@ pack does not fit an 8 GB device, so the documented small-tier fallback
 (`MODEL_LARGE` → the 9B alias) is the real configuration here. One warning,
 measured the hard way: when CUDA init fails, llama.cpp falls back to CPU
 **silently** and the same pack runs 3.1 tok/s — roughly 5× the joules per
-token. `deploy/jetson/llama.service` therefore preflights the device and
+token. `deploy/hosts/jetson/llama.service` therefore preflights the device and
 refuses to start without it. A power-mode sweep on the same box and pack
 (same prompt, `temperature 0`, board watts from the INA3221 `VDD_IN` rail):
 15 W mode = 10.4 tok/s @ 10.7 W, 25 W mode = 16.1 tok/s @ 14.9 W, MAXN_SUPER
@@ -175,7 +175,7 @@ wrong for anything with a human waiting. The same box's Axera AX650 hat
 detects on yolov5s in **1.0 s round trip** (`npu_server.py` around the
 vendor sample), of which the NPU itself spends ~8 ms — the cheapest vision
 forward pass in the house by an order of magnitude, metered as a vision
-channel. Host and pack as named in `deploy/pi5/`.
+channel. Host and pack as named in `deploy/hosts/pi5/`.
 
 The Pi also **parks the big-model pilot the Mac cannot hold**: 2026-12-01
 moved `Inkling-2-Mini-GGUF` UD-IQ2_XXS (8.49 GB, MoE 128×1.8B, active
@@ -190,9 +190,9 @@ fit it beside the resident models; here 11 GiB remain free after loading.
 
 `unsloth/Qwen3.5-9B-GGUF` UD-Q4_K_XL (5.97 GB, GGUF, Apache 2.0) was
 measured against the resident `jetson:bonsai-9b` through the same chain
-prompts (temperature 0, seed 42). It is **not installed as a household
-service yet**; the candidate runs on `127.0.0.1:8087` with
-`llama-server --jinja --reasoning off -c 16384`.
+prompts (temperature 0, seed 42). It is **not a household service**: the
+measurement setup was a temporary `llama-server --jinja --reasoning off
+-c 16384` on `127.0.0.1:8087`, stopped again after the run.
 
 | Measure | jetson:bonsai-9b | qwen3.5-9b (Mac) |
 |---|---|---|
@@ -245,7 +245,7 @@ CUDA build (`--n-gpu-layers 99`, outside the gate as capability evidence):
 18.3 tok/s decode, 660 tok/s prefill — 13x/44x the Pi 5 CPU figures. The Orin
 is the fast box; its channel stays on Bonsai-9B because a 9B that fits in
 8 GB beats a 4B on quality. The number exists to show what the Omarchy
-catalog cannot currently express: NVIDIA on aarch64 (see `deploy/omarchy/`).
+catalog cannot currently express: NVIDIA on aarch64 (see `deploy/hosts/omarchy/`).
 
 A background request aimed at a channel with `draw_w` 0 is refused, not
 guessed — see [decisions.md](decisions.md).
@@ -256,7 +256,7 @@ Prerequisites: macOS on Apple Silicon with 16 GB unified memory or more, `uv`,
 and ~11 GB of disk for both packs.
 
 ```sh
-cd scripts/local-llm/bonsai
+cd workers/apple-text
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -r requirements.txt
 
@@ -287,7 +287,7 @@ answers to the full pack and roughly tripled throughput on the reference host.
 ## Run
 
 ```sh
-cd scripts/local-llm/bonsai
+cd workers/apple-text
 .venv/bin/python ask.py "Explain RLHF in two sentences"
 .venv/bin/python ask.py                        # chat, model stays loaded
 .venv/bin/python ask.py --model 9b --image shot.png "What is in this picture?"
@@ -304,7 +304,7 @@ The ACP bridge needs an OpenAI-compatible endpoint; on this workstation that is
 packs (one generation at a time, model stays loaded):
 
 ```sh
-cd scripts/local-llm/bonsai
+cd workers/apple-text
 .venv/bin/python mlx_server.py            # 127.0.0.1:8090/v1
 make serve                                # same, via make
 ```
@@ -337,7 +337,7 @@ static x86-64 Linux ELF with no libc. The binary cannot run on macOS natively;
 it lives inside the `fluxibri-llm` Lima VM (vz, 4 vCPU, 4 GB) and runs under
 macOS 27's Intel-binary translation (Rosetta), which does execute the
 AVX2+FMA+F16C kernels the engine needs. A standard-library relay
-([relay.py](../scripts/local-llm/asm/relay.py)) wraps the engine's `--chat`
+([relay.py](../workers/asm-relay/relay.py)) wraps the engine's `--chat`
 REPL as an OpenAI-compatible HTTP endpoint; Lima forwards guest port 8099 to
 the host.
 
@@ -375,10 +375,10 @@ cp <repo>/models/qwen3-0.6b-q8_0.asmbin .   # .asmbin artifact, never in Git
 Day to day:
 
 ```sh
-scripts/local-llm/asm/start.sh        # boots the VM and the relay, checks /healthz
+workers/asm-relay/start.sh        # boots the VM and the relay, checks /healthz
 .venv/bin/python ask.py --model asm "Answer with the number only: 2 plus 2?"
 .venv/bin/python ask.py --model asm    # interactive chat, server-side memory
-scripts/local-llm/asm/start.sh stop
+workers/asm-relay/start.sh stop
 ```
 
 In the editor the tier appears as the provider instance

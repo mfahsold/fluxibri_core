@@ -12,6 +12,20 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The repository names its parts.** Product and voice are now separate:
+  Fluxibri is the system, Günther the German voice assistant, Haru-4B the
+  upstream model. Core moves active code into `harness/`, `workers/` and
+  `bridges/acp/`, host profiles into `deploy/hosts/`, Pi harness wiring into
+  `deploy/harness/`, and the pure decision half into `powergate/policy.py`.
+  The Haru fork's live runtime is `haru_mlx.guenther`; the upstream model
+  server and ASR child have explicit names too. A PRD now owns product
+  requirements; README and architecture own entry and system shape.
+
+- **Auto tool rounds stay silent.** A model may emit friendly prose beside
+  an automatically selected tool call. The voice runtime now holds every
+  tool-round text until the round's outcome is known: prose beside a call is
+  never spoken, while the fixed network line follows a real web call only.
+
 - **One live kitchen session, five field bugs, five regressions**
   (voice-server.log 09:19–09:21): the grant-release handler had been
   deleted by the streaming refactor (leaked slot, “1 min Freigabe”);
@@ -29,11 +43,11 @@ All notable changes to this project will be documented in this file.
   the verdict stays the gate's". The voice chain answers with the first
   audible sentence after **2.0–3.3 s** now — it speaks while thinking.
 
-- **The voice brain got hands.** `haru_mlx.chain` now runs an OpenAI-shaped
+- **The voice brain got hands.** `haru_mlx.guenther` now runs an OpenAI-shaped
   tool loop over the gate: `power_status` (reads /power — nested structure,
   units spelled: the model once called 9900 W "119 Watt" through a flat
   guess, then "9,9 kWh" without units), `memory_save`/`memory_search`
-  (the SAME journal ask.py and agent_loop use — `tasks/memory`),
+  (the same journal harness/ask.py and harness/scheduler.py use — `tasks/memory`),
   `note_write/note_read/note_list` (sandbox `~/.fluxibri/notes`,
   sanitised names), `web_search` (Bing RSS after DDG turned a 202-challenge
   page) + `web_fetch`. Because a 9B happily *claims* it remembered
@@ -360,7 +374,7 @@ All notable changes to this project will be documented in this file.
 - `/power` answers a `voice` block (`allowed, reason, seconds, busy`) when
   a voice channel exists — the session verdict without occupying the slot.
   `talk.sh` in the haru-4b harness pre-flights it before loading a model.
-- `scripts/local-llm/vision/start.sh`: mlx-vlm serving
+- `workers/apple-text/vision/start.sh`: mlx-vlm serving
   Qwen2.5-VL-3B-Instruct-4bit on `:8081`; docs/models.md carries measured
   numbers (15.3 s first turn after start, 0.64–0.69 s warm through the
   gate, M2 Pro) where the row used to say "planned".
@@ -531,7 +545,7 @@ All notable changes to this project will be documented in this file.
 
 ### Removed
 
-- `scripts/local-llm/inkling/` (Colab T4, GCP L4, IAP tunnel) and
+- `workers/apple-text/inkling/` (Colab T4, GCP L4, IAP tunnel) and
   `deploy/jetson/docker-compose.yml` (Open WebUI). Both contradicted rules this
   repository already had; details in `docs/decisions.md`.
 - The Kubernetes-era history in this file (169 KB, ~3 500 lines). It is one
@@ -551,7 +565,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- `scripts/local-llm/bonsai/mlx_server.py`: a stdlib OpenAI-compatible server
+- `workers/apple-text/bonsai/mlx_server.py`: a stdlib OpenAI-compatible server
   around the MLX packs (`/v1/models`, `/v1/chat/completions`, `/healthz`,
   JSON and SSE streaming, one generation at a time). This is the endpoint the
   ACP bridge points at on the workstation; the power gate keeps port 8090 on
@@ -578,7 +592,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- `scripts/local-llm/bonsai/acp_bridge.py`: an Agent Client Protocol agent that exposes the gate as a provider in DeepAI Code, with a four-tool loop (read, write, list, run), permission requests, cancellation, a bounded context, and a readable answer when the gate refuses for lack of surplus. Five protocol tests run against a stub model and a stub client; `make test-acp` covers them. See `docs/harness-acp-bridge.md`.
+- `workers/apple-text/bonsai/acp_bridge.py`: an Agent Client Protocol agent that exposes the gate as a provider in DeepAI Code, with a four-tool loop (read, write, list, run), permission requests, cancellation, a bounded context, and a readable answer when the gate refuses for lack of surplus. Five protocol tests run against a stub model and a stub client; `make test-acp` covers them. See `docs/harness-acp-bridge.md`.
 - `scripts/fake_plant.py` plus `make plant`: serves a synthetic PV/battery snapshot (steady or half-day curve) so the gate can be exercised without hardware.
 - `models/README.md` documents the expected pack directories and sizes without tracking weights.
 - `.editorconfig` for consistent whitespace across Markdown, YAML and the Makefile.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """HTTP-level tests for the gate: allow, refuse, stale, bypass, upstream join.
 
-The policy tests in test_budget.py check arithmetic. These start the real
+The policy tests in test_policy.py check arithmetic. These start the real
 server, point it at a stub plant and a stub model, and check what a client
 actually receives — status, headers, rewritten body, Retry-After.
 """

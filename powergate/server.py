@@ -63,9 +63,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402 - path set above
-from budget import (  # noqa: E402 - path set above
-    Decision,
-    Policy,
+from policy import (  # noqa: E402 - path set above
     Signals,
     decide,
     decide_vision,

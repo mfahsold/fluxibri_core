@@ -1,6 +1,6 @@
 [Unit]
 Description=Fluxibri Pi 5 — Inkling-2-Mini IQ2 (batch text, parked from the Mac)
-Documentation=https://github.com/mfahsold/fluxibri_core/blob/main/deploy/pi5/README.md
+Documentation=https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/pi5/README.md
 After=network.target
 
 [Service]

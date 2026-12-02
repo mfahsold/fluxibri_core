@@ -29,7 +29,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "powergate"))
 
 import server as gateserver  # noqa: E402 - path set above
-from budget import Policy, decide, policy_from_json, surplus_w  # noqa: E402 - path set above
+from policy import Policy, decide, policy_from_json, surplus_w  # noqa: E402 - path set above
 
 KNOWN_KEYS = set(gateserver.PV_KEYS + gateserver.LOAD_KEYS + gateserver.SOC_KEYS
                  + gateserver.CHARGE_KEYS + gateserver.PRICE_KEYS

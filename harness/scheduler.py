@@ -9,7 +9,8 @@ A loop, not a framework:
                           the window its trend names, never poll under 60 s),
                           ask nothing
   3. allowed           -> run the oldest queued task whose min_tier the
-                          current tier covers, with the agent harness
+                          current tier covers (background = batch), with
+                          the agent harness
 
 Two runners, one contract with the gate:
 
@@ -20,7 +21,7 @@ Two runners, one contract with the gate:
                  session, and the context; this loop owns nothing but the
                  question "can the sun pay for it right now". Pi is
                  connected through its documented models.json
-                 OpenAI-compatible mechanism (deploy/pi/), so replacing
+                 OpenAI-compatible mechanism (deploy/harness/pi/), so replacing
                  Pi with any harness is a config change, not a rewrite.
 
   --runner chat  a single OpenAI call through the gate, for environments
@@ -39,8 +40,8 @@ model behind it (llama.cpp, MLX, a future pack) is replaceable, the gate's
 refusal is not negotiable. A mid-run 503 leaves the task pending — the
 answer arrives or the file says why it did not.
 
-    python3 scripts/agent_loop.py --url http://127.0.0.1:8090 --tasks tasks/
-    python3 scripts/agent_loop.py --once          # one cycle, then exit
+    python3 harness/scheduler.py --url http://127.0.0.1:8090 --tasks tasks/
+    python3 harness/scheduler.py --once          # one cycle, then exit
 """
 
 from __future__ import annotations
@@ -55,7 +56,11 @@ import time
 import urllib.error
 import urllib.request
 
-TIER_RANK = {"idle": 0, "small": 1, "large": 2, "batch": 2, "vision": 1}
+# Gate tiers. "background" is a task-side alias for the batch/large
+# decision, not a tier the gate ever returns. Before this entry an unknown
+# min_tier silently became "small" and ran without batch surplus.
+TIER_RANK = {"idle": 0, "small": 1, "large": 2, "batch": 2,
+             "background": 2, "vision": 1}
 MAX_SLEEP = 900.0
 MIN_POLL = 60.0
 RETRY_WHEN_UNREACHABLE = 15.0
@@ -171,9 +176,9 @@ def compose_prompt(mem, task, log, budget=CONTEXT_BUDGET_TOKENS):
 def reflect_digest(mem, now=None, cap=3800):
     """Today's episode summaries, newest first, capped — the raw material
     a reflect task turns into candidate facts."""
-    import time as _time
-    now = now or _time.time()
-    day_start = now - (now % 86400) - _time.localtime(now).tm_hour * 3600         - _time.localtime(now).tm_min * 60 - _time.localtime(now).tm_sec
+    now = time.time() if now is None else now
+    local = time.localtime(now)
+    day_start = now - (now % 86400) - local.tm_hour * 3600 - local.tm_min * 60 - local.tm_sec
     lines = []
     used = 0
     for row in reversed(mem._load_journal()):
@@ -206,9 +211,10 @@ def apply_facts(mem, answer, source, log):
     return added
 
 
-def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=None, mem=None):
+def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, mem=None):
     """One decision plus at most one task. Returns seconds the caller owes
     before the next cycle (the loop and the tests read this single number)."""
+    now = time.time if now is None else now
     try:
         power = client.power()
     except (urllib.error.URLError, OSError, ValueError) as error:
@@ -236,7 +242,12 @@ def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=No
 
     rank = TIER_RANK.get(decision.get("tier", "idle"), 0)
     for path, task in load_tasks(tasks_dir):
-        need = TIER_RANK.get(task.get("min_tier", "small"), 1)
+        requested_tier = task.get("min_tier", "small")
+        if requested_tier not in TIER_RANK:
+            log("task %s has unknown min_tier %r; leaving it for the operator"
+                % (os.path.basename(path), requested_tier))
+            continue
+        need = TIER_RANK[requested_tier]
         if need > rank:
             continue  # this tier cannot pay for it; later tiers may
         est = task.get("est_s")
@@ -253,7 +264,7 @@ def run_cycle(client, tasks_dir, log, now=time.time, sleep=time.sleep, runner=No
         try:
             prompt = task["prompt"]
             if mem is not None and task.get("kind") == "reflect":
-                digest = reflect_digest(mem, now=now)
+                digest = reflect_digest(mem, now=now())
                 if not digest:
                     log("reflect: nothing to digest today")
                     continue
@@ -331,7 +342,7 @@ def main(argv=None):
                              "interactive also uses the battery-buffer allowance")
     parser.add_argument("--runner", choices=("pi", "chat"), default="pi",
                         help="pi: run tasks as one-shot Pi sessions (needs the "
-                             "fluxibri provider from deploy/pi/models.json in Pi); "
+                             "fluxibri provider from deploy/harness/pi/models.json in Pi); "
                              "chat: one OpenAI call per task")
     parser.add_argument("--pi-bin", default="pi", help="path to the pi binary")
     parser.add_argument("--memory-dir", default=None,
@@ -357,7 +368,6 @@ def main(argv=None):
     def log(message):
         print("%s %s" % (time.strftime("%H:%M:%S"), message), flush=True)
 
-    idle = 0.0
     if arguments.once:
         # --once is a probe, not a daemon: a refusal must not make the caller
         # sleep through the night. Report what is owed, exit now.
@@ -368,9 +378,7 @@ def main(argv=None):
         return 0
     while True:
         wait = run_cycle(client, arguments.tasks, log, runner=runner, mem=mem)
-        if arguments.once:
-            return 0
-        time.sleep(max(wait, idle))
+        time.sleep(max(wait, 0.0))
 
 
 if __name__ == "__main__":

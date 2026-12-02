@@ -32,15 +32,15 @@ ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 case "$device" in
   jetson)
     src_dir=/opt/fluxibri/src
-    units="deploy/jetson/llama.service:llama.service deploy/jetson/powergate.service:powergate.service"
-    env_src=deploy/jetson/powergate.env.example
+    units="deploy/hosts/jetson/llama.service:llama.service deploy/hosts/jetson/powergate.service:powergate.service"
+    env_src=deploy/hosts/jetson/powergate.env.example
     env_dst=/opt/fluxibri/powergate.env
     sudo="sudo -n"
     probe="curl -s -m 3 http://127.0.0.1:8090/power"
     ;;
   pi)
     src_dir=\$HOME/fluxibri_core
-    units="deploy/pi5/llama.service:pi-llama.service deploy/pi5/npu-vision.service:npu-vision.service"
+    units="deploy/hosts/pi5/llama.service:pi-llama.service deploy/hosts/pi5/npu-vision.service:npu-vision.service"
     env_src=""
     env_dst=""
     sudo="sudo -n"

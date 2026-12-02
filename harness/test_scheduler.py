@@ -13,12 +13,11 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import unittest
-import urllib.error
-import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from agent_loop import (ChatRefused, GateClient, PiRunner, RETRY_WHEN_UNREACHABLE,
+from scheduler import (ChatRefused, GateClient, PiRunner, RETRY_WHEN_UNREACHABLE,
                         TIER_RANK, run_cycle)
 
 STATE = {
@@ -68,7 +67,7 @@ class StubGate(BaseHTTPRequestHandler):
                             "X-Power-Surplus-W": "612"})
 
 
-class AgentLoopTest(unittest.TestCase):
+class AgentLoopHarness:
     def setUp(self):
         STATE["decision"] = {"allowed": True, "tier": "large",
                              "retry_after_s": 0, "reason": "test"}
@@ -102,6 +101,8 @@ class AgentLoopTest(unittest.TestCase):
 
     # ------------------------------------------------------------------ refuse
 
+
+class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
     def test_a_refusal_sleeps_the_retry_after_and_asks_nothing(self):
         STATE["decision"] = {"allowed": False, "tier": "idle",
                              "retry_after_s": 300, "reason": "not enough surplus"}
@@ -113,21 +114,21 @@ class AgentLoopTest(unittest.TestCase):
         self.assertEqual(self.pending(), ["001.json"])
 
     def test_once_is_a_probe_not_a_daemon_and_never_sleeps_the_debt(self):
-        import agent_loop
+        import scheduler
         import contextlib
         import io
         STATE["decision"] = {"allowed": False, "tier": "idle",
                              "retry_after_s": 900, "reason": "not enough surplus"}
         self.task("001.json")
-        real = agent_loop.GateClient
-        agent_loop.GateClient = lambda *args, **kw: self.client
+        real = scheduler.GateClient
+        scheduler.GateClient = lambda *args, **kw: self.client
         out = io.StringIO()
         try:
             with contextlib.redirect_stdout(out):
-                code = agent_loop.main(["--url", "http://unused", "--once",
-                                        "--tasks", self.dir, "--runner", "chat"])
+                code = scheduler.main(["--url", "http://unused", "--once",
+                                       "--tasks", self.dir, "--runner", "chat"])
         finally:
-            agent_loop.GateClient = real
+            scheduler.GateClient = real
         self.assertEqual(code, 0)
         self.assertEqual(self.pending(), ["001.json"])   # refused: stays queued
         self.assertIn("owes 900 s", out.getvalue())      # reported, not slept
@@ -299,62 +300,88 @@ class AgentLoopTest(unittest.TestCase):
 
     def test_tier_ranks_keep_batch_and_large_on_the_same_side(self):
         self.assertGreaterEqual(TIER_RANK["batch"], TIER_RANK["large"])
+        self.assertGreaterEqual(TIER_RANK["background"], TIER_RANK["large"])
         self.assertGreater(TIER_RANK["large"], TIER_RANK["small"])
         self.assertEqual(TIER_RANK["idle"], 0)
+
+    def test_background_task_waits_for_background_surplus(self):
+        STATE["decision"] = {"allowed": True, "tier": "small",
+                             "retry_after_s": 0, "reason": "test"}
+        self.task("001.json", min_tier="background")
+        owed = run_cycle(self.client, self.dir, self.log, now=time_clock,
+                         sleep=self.sleep)
+        self.assertEqual(STATE["chat_requests"], [])
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(owed, 60.0)
+        STATE["decision"] = {"allowed": True, "tier": "large",
+                             "retry_after_s": 0, "reason": "test"}
+        run_cycle(self.client, self.dir, self.log, now=time_clock,
+                  sleep=self.sleep)
+        self.assertEqual(len(STATE["chat_requests"]), 1)
+
+    def test_unknown_min_tier_is_not_silently_a_small_task(self):
+        self.task("001.json", min_tier="irgendwas")
+        run_cycle(self.client, self.dir, self.log, now=time_clock,
+                  sleep=self.sleep)
+        self.assertEqual(STATE["chat_requests"], [])
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertIn("unknown min_tier", " ".join(self.logs))
+
+
+class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
+    """The memory hooks, on the same stub gate as the scheduling tests."""
+
+    def test_memory_injection_and_journal(self):
+        from memory import Memory
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory, True)
+        mem = Memory(directory)
+        mem.add_fact("Dauervorgabe: Antworten auf Deutsch")
+        self.task("t.json", prompt="Was ist der Plan?")
+        run_cycle(self.client, self.dir, self.log, now=time_clock,
+                  sleep=self.sleep, mem=mem)
+        sent = STATE["chat_requests"][0]["messages"][0]["content"]
+        self.assertIn("[global context]", sent)
+        self.assertIn("Antworten auf Deutsch", sent)
+        self.assertIn("Was ist der Plan?", sent)
+        with open(os.path.join(directory, "journal.jsonl"), encoding="utf-8") as handle:
+            row = json.loads(handle.read().strip().splitlines()[-1])
+        self.assertEqual(row["task"], "t.json")
+
+    def test_reflect_task_proposes_facts(self):
+        from memory import Memory
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory, True)
+        mem = Memory(directory)
+        mem.append({"ts": time.time(), "summary": "Heute lief der Omarchy-Kanal mit 26 t/s"})
+        self.task("r.json", prompt="ignored", kind="reflect")
+        run_cycle(self.client, self.dir, self.log, now=lambda: time.time(),
+                  sleep=self.sleep, mem=mem)
+        prompt = STATE["chat_requests"][0]["messages"][0]["content"]
+        self.assertIn("Episoden", prompt)
+        self.assertIn("Omarchy-Kanal", prompt)
+        # The stub answer has no bullet prefix, so it proposes no facts.
+        self.assertEqual(mem.facts(), [])
+
+    def test_reflect_applies_bullet_lines(self):
+        from memory import Memory
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory, True)
+        mem = Memory(directory)
+        mem.append({"ts": time.time(), "summary": "Heute lief der Omarchy-Kanal mit 26 t/s"})
+        self.task("r.json", prompt="ignored", kind="reflect")
+        run_cycle(self.client, self.dir, self.log, now=lambda: time.time(),
+                  sleep=self.sleep, mem=mem,
+                  runner=lambda prompt, model, cwd: {
+                      "answer": "- Der Omarchy-Kanal liefert 26 Token pro Sekunde"
+                                "\nnur Fließtext ohne Strich"})
+        facts = mem.facts()
+        self.assertTrue(any("26 Token" in f["text"] for f in facts))
+        self.assertFalse(any("Fließtext" in f["text"] for f in facts))
 
 
 def time_clock():
     return 1000.0
-
-
-
-    def test_memory_injection_and_journal(self):
-        import tempfile, shutil, json as _json
-        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
-        from memory import Memory
-        mem = Memory(d)
-        mem.add_fact("Das Haus antwortet auf Deutsch")
-        STATE["allowed"] = True
-        STATE["model"] = "llama"
-        try:
-            with open(os.path.join(STATE["tasks_dir"], "t.json"), "w") as handle:
-                _json.dump({"prompt": "Was ist der Plan?", "max_tokens": 50}, handle)
-            agent_loop.run_cycle(StubClient(), STATE["tasks_dir"], log=STATE["log"].append,
-                                 now=STATE["now"], sleep=STATE["slept"].append, mem=mem)
-        finally:
-            STATE["runner"] = None
-        sent = STATE["chat_requests"][0]["messages"][0]["content"]
-        self.assertIn("[global context]", sent)
-        self.assertIn("antwortet auf Deutsch", sent)
-        self.assertIn("Was ist der Plan?", sent)  # task survives the budget
-        journal = os.path.join(d, "journal.jsonl")
-        self.assertTrue(os.path.exists(journal))
-        row = _json.loads(open(journal).read().strip().splitlines()[-1])
-        self.assertEqual(row["task"], "t.json")
-
-    def test_reflect_task_proposes_facts(self):
-        import tempfile, shutil, json as _json
-        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
-        from memory import Memory
-        mem = Memory(d)
-        mem.append({"ts": STATE["now"](), "summary": "Heute lief der Omarchy-Kanal mit 26 t/s"})
-        STATE["allowed"] = True
-        STATE["model"] = "llama"
-        STATE["answer"] = "- Der Omarchy-Kanal liefert 26 Token pro Sekunde\n- unnützer Fließtext ohne Strich"
-        try:
-            with open(os.path.join(STATE["tasks_dir"], "r.json"), "w") as handle:
-                _json.dump({"kind": "reflect", "prompt": "ignored"}, handle)
-            agent_loop.run_cycle(StubClient(), STATE["tasks_dir"], log=STATE["log"].append,
-                                 now=STATE["now"], sleep=STATE["slept"].append, mem=mem)
-        finally:
-            STATE["runner"] = None
-            STATE["answer"] = None
-        prompt = STATE["chat_requests"][0]["messages"][0]["content"]
-        self.assertIn("Episoden", prompt)
-        self.assertIn("Omarchy-Kanal", prompt)   # digest carried in
-        facts = mem.facts()
-        self.assertTrue(any("26 Token" in f["text"] for f in facts))
-        self.assertFalse(any("Fließtext" in f["text"] for f in facts))
 
 
 if __name__ == "__main__":

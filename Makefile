@@ -59,16 +59,17 @@ install-pi: ## Run the remote installer against the Pi 5 (KEY=..., DRY=1 to prev
 	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
 ask: ## Frage stellen: make ask Q="Was ist der Plan?" (MOD=… erzwingt ein Modell, URL=… das Tor)
-	@$(PY) scripts/ask.py $(if $(URL),--url $(URL)) $(if $(MOD),--model "$(MOD)") $(if $(T),--timeout $(T)) "$(Q)"
+	@$(PY) harness/ask.py $(if $(URL),--url $(URL)) $(if $(MOD),--model "$(MOD)") $(if $(T),--timeout $(T)) "$(Q)"
 
 test: ## Gate tests: policy, configuration, HTTP (standard library only)
 	cd powergate && $(PY) -m unittest discover -s . -p "test_*.py"
 
-test-tools: ## Script tests: exporter contract (standard library only)
+test-tools: ## Harness + script tests: scheduler, memory, front doors, exporter
+	$(PY) -m unittest discover -s harness -p "test_*.py"
 	$(PY) -m unittest discover -s scripts -p "test_*.py"
 
 test-acp: ## ACP bridge tests (standard library only)
-	cd scripts/local-llm/bonsai && $(PY) -m unittest test_acp_bridge
+	cd bridges/acp && $(PY) -m unittest test_bridge
 
 links: ## Fail on links to missing files or headings
 	$(PY) scripts/check_links.py
@@ -104,7 +105,7 @@ plant-day: ## One simulated household-day on :9123 (24 h in 48 s, by seed)
 	$(PY) scripts/plant_sim.py --speed 1800 --seed 7 --front-at 13
 
 agent: ## Run the ambient agent (FLUXIBRI_URL=..., TASKS=tasks)
-	$(PY) scripts/agent_loop.py --url $(or $(FLUXIBRI_URL),http://127.0.0.1:8091) --tasks $(or $(TASKS),tasks) $(if $(MEMORY_DIR),--memory-dir $(MEMORY_DIR),)
+	$(PY) harness/scheduler.py --url $(or $(FLUXIBRI_URL),http://127.0.0.1:8091) --tasks $(or $(TASKS),tasks) $(if $(MEMORY_DIR),--memory-dir $(MEMORY_DIR),)
 
 check-exporter: ## Validate a real exporter (URL=http://host:9100/energy)
 	$(PY) scripts/exporter_check.py --url "$(URL)"
@@ -124,6 +125,6 @@ serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
 	POWERGATE_PORT=$${POWERGATE_PORT:-8091} $(PY) powergate/server.py
 
 serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
-	cd scripts/local-llm/bonsai && .venv/bin/python mlx_server.py
+	cd workers/apple-text && .venv/bin/python server.py
 
 verify-local: test test-tools test-acp links ## Everything that must pass before a commit

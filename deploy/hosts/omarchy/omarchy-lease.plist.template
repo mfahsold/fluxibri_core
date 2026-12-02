@@ -7,7 +7,7 @@
   The lease itself holds no configuration: it polls the gate
   (GET /power?class=background) and leases the Omarchy machine only while
   the sun pays. The one flag it runs with is --share: once the model is up
-  it is listed on the tailnet the omarchy way (see deploy/omarchy/README).
+  it is listed on the tailnet the omarchy way (see deploy/hosts/omarchy/README).
   House truth stays in ~/.fluxibri/powergate.env.
 -->
 <plist version="1.0">

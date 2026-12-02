@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Rendered by scripts/setup.py --install-gate into ~/Library/LaunchAgents.
-  Weights stay in the Hugging Face cache; the venv is scripts/local-llm/vision/.venv.
+  Weights stay in the Hugging Face cache; the venv is workers/apple-vision/.venv.
 -->
 <plist version="1.0">
 <dict>

@@ -36,8 +36,8 @@ library only.
     python3 scripts/omarchy_lease.py                 # poll forever
     FLUXIBRI_GATE_URL=http://127.0.0.1:8091 python3 scripts/omarchy_lease.py
 
-The LaunchAgent template lives at deploy/omarchy/omarchy-lease.plist; the
-QEMU booter it calls is deploy/omarchy/omarchy-vm.sh.
+The LaunchAgent template lives at deploy/hosts/omarchy/omarchy-lease.plist; the
+QEMU booter it calls is deploy/hosts/omarchy/omarchy-vm.sh.
 """
 
 import argparse
@@ -631,7 +631,7 @@ def main(argv=None):
     parser.add_argument("--vm-mem", default="13G",
                         help="QEMU memory for the guest (default 13G)")
     parser.add_argument("--vm-script",
-                        default=os.path.join(repo, "deploy/omarchy/omarchy-vm.sh"))
+                        default=os.path.join(repo, "deploy/hosts/omarchy/omarchy-vm.sh"))
     parser.add_argument("--once", action="store_true",
                         help="run one cycle and exit")
     parser.add_argument("--dry-run", action="store_true",

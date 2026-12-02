@@ -3,7 +3,7 @@
 # wenn die Lease die VM hochfahren muss (bare-Metal-Gäste brauchen ihn nie:
 # dort läuft die Engine schon auf der Maschine selbst).
 #
-#   deploy/omarchy/omarchy-vm.sh          # starten (idempotent)
+#   deploy/hosts/omarchy/omarchy-vm.sh          # starten (idempotent)
 #   OMARCHY_VM_MEM=13G ./omarchy-vm.sh    # Größe wählen
 #
 # Alles patient: Gastdisk, Firmware-Variablen und Serial-Log liegen unter
@@ -35,7 +35,7 @@ fail() { printf 'omarchy-vm: FEHLER — %s\n' "$1" >&2; exit 1; }
 
 command -v "$QEMU" >/dev/null 2>&1 || fail "$QEMU nicht gefunden (brew install qemu)"
 [[ -f "$QEMU_EFI" ]] || fail "UEFI-Firmware fehlt: $QEMU_EFI (brew install qemu)"
-[[ -f "$DISK" ]] || fail "Gastdisk fehlt: $DISK — einmalig per ISO installieren, siehe deploy/omarchy/README.md"
+[[ -f "$DISK" ]] || fail "Gastdisk fehlt: $DISK — einmalig per ISO installieren, siehe deploy/hosts/omarchy/README.md"
 if [[ ! -f "$NVRAM" ]]; then
   VARS_TEMPLATE="${QEMU_EFI/-code.fd/-vars.fd}"
   [[ -f "$VARS_TEMPLATE" ]] || fail "Firmware-Variablen fehlen und kein Template da: $NVRAM / $VARS_TEMPLATE"

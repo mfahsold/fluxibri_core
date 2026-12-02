@@ -1,96 +1,125 @@
-# Architecture
+# Architektur
 
-Three processes and one signal. On a workstation the gate is optional and
-the model server is the endpoint itself; on the Jetson the gate is the only
-thing allowed to talk to the model.
+Fluxibri ist eine kleine, verteilte Inferenz-Anlage mit einer einzigen
+Entscheidungsinstanz. Die Workstation orchestriert und bedient; sie muss
+nicht alle Gewichte halten. Modelle sind austauschbar, die Energiezusage
+nicht.
 
 ```text
-             ┌────────────────────────────┐
-  plant ────►│ exporter: JSON snapshot    │  pv_w, load_w, battery_soc,
-  (PV,       │ (Shelly, HA, Modbus, ...)  │  battery_charge_w, price
-   battery)  └─────────────┬──────────────┘
-                          │ HTTP GET, cached for ENERGY_TTL
-                          ▼
-             ┌────────────────────────────┐
- harness ───►│ powergate :8090            │  /v1/chat/completions
- (Pi, any    │ decide() → allow or 503    │  /v1/models (pass through)
-  OpenAI     │ route: model → channel     │  /power, /healthz, /channels
-  client,    │ class: X-Job-Class         │  /v1/session (voice grants)
-  scheduler) │ grant: one voice slot      │
-             └──────┬─────────┬───────┬───┘
-                    │ text    │ vision│ grant only,
-                    ▼         ▼       ▼ audio is direct
-             ┌──────────┐ ┌────────┐ ┌──────────────┐
-             │ model    │ │ vision │ │ voice server │  each: OpenAI API
-             │ server(s)│ │ server │ │ (no proxying)│  or a local socket
-             └──────────┘ └────────┘ └──────────────┘
+                 ┌──────────────────────────────┐
+  PV, Haus,      │ Exporter: ein JSON-Snapshot  │
+  Batterie ─────►│ pv, last, soc, laden, preis  │
+                 └──────────────┬───────────────┘
+                                │ HTTP, zwischengespeichert
+                                ▼
+  fluxibri / Pi / ACP ──► ┌─────────────────────┐
+  Scheduler / Sprache     │ Powergate           │
+                          │ prüfen → entscheiden│
+                          │ routen → messen     │
+                          └───┬────────┬────┬───┘
+                              │Text    │Bild│Sprach-Grant
+                              ▼        ▼    ▼
+                         ┌────────┐┌──────┐┌───────────────┐
+  Mac (MLX) ────────────►│ Text   ││Vision││ Günther       │
+  Jetson (CUDA) ────────►│ Worker │└──────┘│ ASR→Brain→TTS │
+  Pi 5 (CPU/NPU) ───────►└────────┘        └───────────────┘
+  Omarchy (Lease) ──────► optional          Audio nicht über Gate
 ```
 
-On the workstation `scripts/local-llm/bonsai/mlx_server.py` replaces
-`llama.cpp`, and the port changes: the model server owns :8090, so a gate in front of it
-moves to another port (`POWERGATE_PORT`) with
-`UPSTREAM_BASE=http://127.0.0.1:8090/v1`. One port, one owner — never both.
+## Verantwortlichkeiten
 
-The harness layer is not part of this repository. The reference wiring is
-Pi through its `models.json` (`deploy/pi/`) plus the thin scheduler
-`scripts/agent_loop.py`, whose memory half (`scripts/memory.py`: facts, journal, recall) keeps what the context windows cannot; the contract at that seam is
-[harness-contract.md](harness-contract.md).
-
-## Why this shape
-
-- **One gate, not a scheduler.** There is nothing to schedule: one host, a
-  few channels, one household. The gate answers a single question per
-  request — may this run now, and with how many tokens — plus one per
-  voice session: may this conversation run, and for how many minutes.
-- **The signal is data, not code.** Anything that can emit the JSON contract
-  in [power-signals.md](power-signals.md) works: an inverter app, Home
-  Assistant, a Shelly plug, a cron job with a forecast.
-- **No cluster.** A balcony plant yields 0–800 W. The Jetson idles at ~7 W.
-  K3s, a registry, and an orchestration layer would cost more than they save.
-- **Fail closed.** Missing, stale, or unparsable signals refuse work. A silent
-  "yes" is the only failure mode that costs money.
-
-## Components
-
-| Component | Responsibility | Code |
+| Komponente | Verantwortung | Code |
 |---|---|---|
-| Power gate | read signal, decide, route, grant sessions, proxy or refuse | `powergate/server.py` |
-| Configuration | validate environment, policy and env file before binding | `powergate/config.py`, `server.py --check` |
-| Policy | thresholds → tier, model, token cap; session grants for voice | `powergate/budget.py` |
-| Model server | load and serve one model | llama.cpp on the Jetson and the Pi 5 (external), `scripts/local-llm/bonsai/mlx_server.py` on the workstation |
-| Exporter | turn the plant into JSON | yours, see the contract |
-| ACP bridge | offer the gate as a model in DeepAI Code | `scripts/local-llm/bonsai/acp_bridge.py`, see [harness-acp-bridge.md](harness-acp-bridge.md) |
-| Pi provider template | let Pi (the reference harness) see the gate | `deploy/pi/models.json.example`, see [harness-contract.md](harness-contract.md) |
-| Ambient scheduler | ask /power, run one-shot harness tasks in solar windows | `scripts/agent_loop.py`, see [harness-contract.md](harness-contract.md) |
-| Doctor | read-only probe of the running chain | `scripts/doctor.py`, see [operations.md](operations.md#is-it-up) |
+| **Powergate** | Signal validieren, Policy auswerten, Kanal wählen, Anfrage weiterreichen oder ablehnen | `powergate/server.py` |
+| **Policy** | Schwellen, Klassen, Aliase, Token- und Session-Grenzen | `powergate/policy.py` |
+| **Konfiguration** | Env-Datei und Kanal-Tabelle prüfen, bevor ein Port geöffnet wird | `powergate/config.py` |
+| **Front Door** | `fluxibri ask/status/doctor/task/talk` aus jedem Verzeichnis | `bin/fluxibri.py` |
+| **Menübar-App** | Nativer Zustand und deutsche Kurzbefehle auf dem Mac | `app/` |
+| **Harness** | Fragen, Journal, Fakten, Abruf und solar gesteuerte Aufgaben | `harness/` |
+| **Worker** | Genau einen Modelldienst laden und bedienen | `workers/` |
+| **ACP-Bridge** | Das Gate als DeepAI-Code-Modell anbieten | `bridges/acp/bridge.py` |
+| **Host-Profile** | launchd-/systemd-Einheiten und Kanal-Umgebungen | `deploy/hosts/` |
+| **Harness-Profil** | Pi als Referenz-Harness an das Gate binden | `deploy/harness/pi/` |
+| **Doctor** | Laufende Kette lesen und eine verständliche Diagnose liefern | `scripts/doctor.py` |
 
-## Request path
+## Der Text- und Bildpfad
 
-1. A harness posts an OpenAI-style body to `/v1/chat/completions`, with
-   `X-Job-Class` saying whether something is waiting on the answer. A body
-   with an image part is metered as a vision forward pass (`MODEL_VISION`);
-   a voice model name here is a 400 — voice starts with `POST /v1/session`.
-   A model named in the channel table (its `models` list, or a bound
-   `MODEL_*` alias) keeps its name through the verdict: naming is routing,
-   the verdict is permission.
-2. The gate reads its cached snapshot; if it is older than `ENERGY_TTL`, it
-   refetches. If the fetch fails and the snapshot is older than
-   `ENERGY_STALE_MAX`, the request is refused as `stale power signal`.
-3. `decide()` returns a tier, the model name for that tier, and a token
-   cap. Background class: only the batch threshold says yes — battery
-   buffer and tariff cheapness are interactive allowances.
-4. Refused: `503` with `Retry-After` (900 s for background) and the
-   decision in the body. The queue belongs to the harness; this is its
-   scheduling signal. Allowed: the body is rewritten (`model`, capped
-   `max_tokens`) and proxied.
-5. The response carries `X-Power-Tier`, `X-Power-Model`,
-   `X-Power-Surplus-W`, `X-Power-Job-Class`. `/power[?class=]` adds the
-   trend and, when rising, `next_window_s` — see
-   [harness-contract.md](harness-contract.md).
+1. Ein Aufrufer sendet eine OpenAI-kompatible Anfrage an
+   `/v1/chat/completions`. `X-Job-Class` unterscheidet interaktive Arbeit,
+   Hintergrundarbeit und Batch.
+2. Ein Bildteil macht die Anfrage zu einem Vision-Durchlauf. Ein
+   Sprachmodellname ist hier ungültig; Sprache beginnt mit
+   `POST /v1/session`.
+3. Das Gate verwendet einen frischen Messwert. Ist er zu alt, wird neu
+   gelesen. Schlägt das fehl und ist der Snapshot älter als
+   `ENERGY_STALE_MAX`, ist die Antwort **Nein**.
+4. Die Policy liefert Klasse, Modellname und Token-Obergrenze.
+   Hintergrundarbeit bekommt nur bei ausreichendem Überschuss ein Ja;
+   Batteriepuffer und günstige Tarife sind interaktive Zugeständnisse.
+5. Ein bekanntes Kanalmodell behält seinen Namen. Routing ist Konfiguration,
+   keine stillschweigende Modellwahl durch das LLM.
+6. Bei einem Nein folgt `503` mit Grund und `Retry-After`. Bei einem Ja
+   werden Modell und Token-Grenze gesetzt, die Anfrage weitergereicht und
+   die Entscheidung in `X-Power-*`-Headern zurückgegeben.
 
-## What this deliberately is not
+`/power` liefert denselben Zustand für Menschen, Menübar, Scheduler und
+Doctor. Ein Client muss nicht raten, warum er warten soll.
 
-- No multi-node scheduling, no queue, no fairness policy. The `503` and
-  its `Retry-After` are the whole scheduling interface; the harness queues.
-- No model download automation; `docs/models.md` says what to fetch.
-- No authentication of its own. Bind it to loopback behind a reverse proxy.
+## Der Sprachpfad
+
+Günther besteht aus drei entkoppelten Arbeitern:
+
+```text
+Mikrofon → ASR → Gehirn über Gate → TTS → Lautsprecher
+           Pi       Jetson          Pi
+```
+
+1. Der Client bittet das Gate um eine Sprachreservierung. Das Gate vergibt
+   den einen Haushaltsslot und liefert Ziel und Laufzeit.
+2. ASR und TTS laufen als eigene Prozesse; das Gehirn ist ein normaler
+   Gate-Kanal. Audio wird nicht durch das Gate geschleift.
+3. Die Reservierung wird an Turn-Grenzen erneuert. Bei Entzug oder Verlust
+   endet die Sitzung hörbar.
+4. Vollständig bestimmte Rechercheaufträge werden direkt in einen echten
+   Werkzeugaufruf übersetzt. Das spart eine langsame Modellentscheidung.
+5. Reine Fähigkeitsfragen bleiben werkzeugfrei. Werkzeugrunden sind stumm;
+   nur die feste Ansage nach einem realen Web-Aufruf wird gesprochen und
+   bleibt aus Verlauf und Antwortprotokoll heraus.
+
+Der Code der Sprachkette liegt bewusst im Schwesterprojekt `haru-4b`.
+Fluxibri besitzt Energie und Routing; Haru stellt Client und Sprachlaufzeit.
+Die alten Modulnamen `chain`, `native` und `asr_worker` heißen dort seit der
+Aufräumung `guenther`, `haru_server` und `asr_worker_process`.
+
+## Platzierung der Modelle
+
+- **Mac:** Bedienung, Menübar, Fluxibri-Befehl, Apple-Text/Vision und lokale
+  Entwicklung. Kein produktiver Zwang, das Sprachgehirn hier zu halten.
+- **Jetson:** das gemessene Sprachgehirn und ein CUDA-Textkanal.
+- **Pi 5:** ASR, TTS, CPU-Text, NPU-Vision und der Referenz-Harness.
+- **Omarchy:** ein optionaler Kanal beziehungsweise eine zeitlich begrenzte
+  Lease; bei fehlender Erlaubnis wird die Maschine gestoppt.
+
+Die tatsächlichen Modelle, Quantisierungen und Messwerte stehen in
+[models.md](models.md). Eine schnellere kleine Antwort ist kein Beleg für
+allgemein höhere Intelligenz.
+
+## Warum diese Form
+
+- **Ein Gate statt eines Clusters.** Ein Haushalt braucht eine nachvollziehbare
+  Entscheidung, kein Orchestrierungsprodukt.
+- **Fail closed.** Ein stiller Ja-Fehler kostet Strom und Vertrauen.
+- **Offene Nähte.** OpenAI-HTTP, ein JSON-Energievertrag und einfache
+  Prozessgrenzen halten Modelle und Harness ersetzbar.
+- **Keine Cloud.** Wenn kein lokaler Worker arbeiten darf, ist die Antwort
+  nein.
+- **Standardbibliothek im Gate.** Die Policy-Autorität bekommt keine neue
+  Laufzeitabhängigkeit; schwere Abhängigkeiten bleiben bei den Workern.
+
+## Bewusste Grenzen
+
+- Keine eigene Authentisierung: Loopback oder vertrauenswürdiges Netz.
+- Keine versteckte Warteschlange: der Scheduler des Aufrufers besitzt sie.
+- Keine Modelle in Git und keine automatischen Gewichtsdownloads.
+- Keine Web-UI, keine Hausautomations-Aktionen ohne eigenen Werkzeugvertrag.
+- Keine Aussage über die elektrische Sicherheit der realen Anlage.

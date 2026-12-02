@@ -6,7 +6,7 @@ that port belongs to the power gate in front of llama.cpp. On the workstation
 there is no gate and no llama.cpp, so this server takes the port and answers
 directly from the MLX text pack. Standard library plus the packs' own runtime.
 
-    .venv/bin/python mlx_server.py            # 127.0.0.1:8090, Bonsai 2.5 27B
+    .venv/bin/python server.py            # 127.0.0.1:8090, Bonsai 2.5 27B
 
 Endpoints:
 
@@ -28,7 +28,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 MODELS = Path(os.environ.get("BONSAI_MODELS", REPO / "models"))
 
 MAX_TOKENS_DEFAULT = 1024

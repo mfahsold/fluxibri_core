@@ -1,13 +1,38 @@
 ---
 title: "Decisions"
 summary: "The choices that shape this repository, and what each one costs"
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Decisions
 
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
+
+## 2026-12-02 — Fluxibri is the system, Günther the voice, Haru-4B the model
+
+**Decision.** Names follow responsibility, and directory layout follows the
+same names. Fluxibri is the product; the Powergate decides; Günther is the
+German voice experience; a worker serves one model; Haru-4B remains the
+upstream end-to-end model and fallback. Core code therefore lives in
+`powergate/`, `harness/`, `workers/` and `bridges/`; host profiles live in
+`deploy/hosts/`, harness wiring in `deploy/harness/`; the pure decision half
+is `powergate/policy.py`. In the Haru fork the live runtime is
+`haru_mlx.guenther`, the fallback server is `haru_mlx.haru_server`, and the
+ASR child is `haru_mlx.asr_worker_process`.
+
+**Why.** The repository had outgrown names from its first experiment. A
+root README that called everything Haru, an agent loop named after a generic
+framework, and a voice chain named after a retired fused model each taught
+the next reader the wrong ownership. Renames are useful only when imports,
+service templates, tests and links move together; that is part of the same
+change, not follow-up work.
+
+**Cost.** Out-of-tree scripts and existing launchd/systemd units with old
+paths need one refreshed install. The upstream package name `haru_mlx` and
+the fork repository stay unchanged to keep upstream diffs cheap; the
+household env file is not migrated automatically. This is a real cost, and
+the doctor plus idempotent installers are the mechanism that pays it down.
 
 ## 2026-12-01 — Omarchy distributes its own models: share over the tailnet, one keyed channel
 
@@ -73,7 +98,7 @@ is in the code now, not in a doc.
 
 **Decision.** The gate consumes Omarchy machines via their manual's
 recommended local-model route (Ollama, loopback OpenAI endpoint, channel
-entry with estimated `draw_w`), documented in `deploy/omarchy/`.
+entry with estimated `draw_w`), documented in `deploy/hosts/omarchy/`.
 `omarchy-local-ai` — their measured, digest-pinned engine — is the
 preferred seam *where its hardware exists*, but was not forked, patched
 or waited on for ours.
@@ -220,8 +245,8 @@ least-squares `w_per_min` over retained surplus samples and
 `next_window_s`, the earliest moment the class's bar looks reachable —
 `null` whenever the gate does not genuinely know. (3) The reference
 harness is Pi, connected through its documented `models.json`
-OpenAI-compatible provider (`deploy/pi/models.json.example`);
-`scripts/agent_loop.py` schedules one-shot `pi --print` runs in solar
+OpenAI-compatible provider (`deploy/harness/pi/models.json.example`);
+`harness/scheduler.py` schedules one-shot `pi --print` runs in solar
 windows (`--runner pi`, default; `--runner chat` stays for machines
 without Pi). The contract itself is written down in
 [harness-contract.md](harness-contract.md).
@@ -329,7 +354,7 @@ still share one conversation, because there is one engine and one KV cache.
 ## 2026-11-29 — The assembly micro tier lives behind a relay, not in the gate
 
 **Decision.** `--model asm` in the workstation CLI talks to an optional
-OpenAI-compatible relay (`scripts/local-llm/asm/relay.py`, standard library
+OpenAI-compatible relay (`workers/asm-relay/relay.py`, standard library
 only) that wraps `asm-llm --chat` (Qwen3-0.6B, pure x86-64 assembly) inside a
 dedicated Lima VM. The gate, the bridge and the MLX server are untouched; the
 tier has no alias in `MODEL_SMALL`/`MODEL_LARGE` and is not part of the gate's
@@ -380,7 +405,7 @@ that does not exist here. A reader cannot tell which entries still apply.
 
 ## 2026-11-25 — No cloud fallback, no web UI
 
-**Decision.** Removed `scripts/local-llm/inkling/` (Colab, GCP L4, IAP tunnel)
+**Decision.** Removed `workers/inkling/` (Colab, GCP L4, IAP tunnel)
 and the optional Open WebUI Compose file.
 
 **Why.** Both were exceptions to rules this repository already had: run on the
@@ -392,7 +417,7 @@ there is no second place to run.
 
 ## 2026-11-25 — The editor integration is an ACP bridge
 
-**Decision.** `scripts/local-llm/bonsai/acp_bridge.py` speaks Agent Client
+**Decision.** `bridges/acp/bridge.py` speaks Agent Client
 Protocol over stdio so DeepAI Code can list the gate as a provider.
 
 **Why.** The editor has no generic OpenAI-compatible driver, but it does spawn
@@ -460,7 +485,7 @@ mostly text, and licenses differ per pack.
 ## 2026-12-05 — Memory lives in the harness, context has two tiers
 
 The agent's memory does not belong behind the gate. It is a harness module
-(`scripts/memory.py`): journal and facts are files, and the gate never stores
+(`harness/memory.py`): journal and facts are files, and the gate never stores
 words, only watts. The design follows what current agent-memory work settled
 on, reduced to what a stdlib-only house can hold:
 
@@ -539,7 +564,7 @@ room, where `draw_w` (8 W, estimate) makes their cost visible.
   the voice path. A spoken turn is now three decoupled workers:
   ASR (`vosk-model-de-0.21` on the Pi 5, :8086) → brain over the gate
   (`jetson:bonsai-9b` today, Caveling-2-Mini when a small quant lands) →
-  TTS (`tiny-voca-de` on the Pi 5, :8085). `haru_mlx.chain` orchestrates
+  TTS (`tiny-voca-de` on the Pi 5, :8085). `haru_mlx.guenther` orchestrates
   behind the unchanged Swift-client socket protocol.
 - **Why.** The measured case, not taste: on the 16 GB workstation the model
   was 7.75 GB resident plus swap, frame p95 was 327 ms against a 75 ms
@@ -554,7 +579,7 @@ room, where `draw_w` (8 W, estimate) makes their cost visible.
   difference where whisper-base needs 4.5 s; the Jetson's GPU is the only
   place the brain decodes >15 tok/s. The workstation orchestrates only.
 - **What is kept.** The fork and its model stay reachable:
-  `python -m haru_mlx.native` remains the end-to-end fallback on the
+  `python -m haru_mlx.haru_server` remains the end-to-end fallback on the
   workstation (same client, same socket), parked not deleted. The client's
   turn machine, noise floors and word gate are load-bearing and untouched.
 
@@ -573,7 +598,7 @@ room, where `draw_w` (8 W, estimate) makes their cost visible.
     value moves to `voice:chain` (the metered thing is the session; the
     channel url for `voice` stays nominal because doctor treats voice as
     grant-controlled, not probed).
-  - Harness: `chain.py` reads `CHAIN_SOCKET`/`CHAIN_MODEL`/`GATE_MODEL`
+  - Harness: `guenther.py` reads `CHAIN_SOCKET`/`CHAIN_MODEL`/`GATE_MODEL`
     with `HARU_*` accepted as legacy; the default socket becomes
     `voice.sock` in `$TMPDIR`. `talk.sh` runs the chain by default and
     `--native` selects the retired end-to-end server.
