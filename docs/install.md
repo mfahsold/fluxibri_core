@@ -6,7 +6,7 @@ NPU vision server) in systemd. No path downloads weights behind your back.
 
 | | Workstation | Jetson | Pi 5 |
 |---|---|---|---|
-| Model server | MLX (`mlx_lm`), `:8090` | llama.cpp CUDA, `:8080` | llama.cpp CPU `:8083`, NPU vision `:8082` |
+| Model server | MLX (`mlx_lm`), `:8090` | llama.cpp CUDA, `:8080` | llama.cpp CPU `:8083`, NPU vision `:8082`, voice workers: TTS `:8085`, ASR `:8086` |
 | Supervision | launchd: `bonsai-serve`, `powergate`, `plant-sim`, `vision` (+ optional `omarchy-lease`) | systemd (`llama`, `powergate`) | systemd (`pi-llama`, `npu-vision`) |
 | Gate | `com.fluxibri.powergate` on `:8091` (installed by `install.sh` or `--install-gate`; `make up` is the without-installation test variant) | systemd, `:8090` | none — it is a channel |
 | Installed by | `make setup` (server) / `bash install.sh` (everything, German) | `make install-jetson` | `make install-pi` |

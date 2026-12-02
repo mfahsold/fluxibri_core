@@ -66,6 +66,38 @@ ehrlicher Satz**, zum Beispiel:
 Kein Fehler, keine Warteschleife: „Nicht jetzt, sondern dann“ ist die
 Zusage dieses Systems.
 
+## Mit dem Haus sprechen
+
+Der Assistent heißt **Günther**. Zum Loslegen (ein Terminal auf dem Mac):
+
+```bash
+cd ~/Projects/haru-4b && GATE_URL=http://127.0.0.1:8091 ./talk.sh
+```
+
+Dann ins Mikrofon sprechen (*du* redest zuerst; eine Pause von ~1 s beendet
+deinen Beitrag). Was Günther kann:
+
+*   **Hören und antworten** — das Ohr sitzt auf dem Pi (deutsche Spracherkennung),
+    der Kopf rechnet auf dem Jetson, der Mund ist ein kleines deutsches
+    Sprachmodell auf dem Pi. Er antwortet schon, während der Rest noch gedacht wird.
+*   **Sich Dinge merken** — „Merk dir: Die Tomaten sind rot." landet im
+    gemeinsamen Gedächtnis des Hauses (derselbe Speicher wie `make ask`).
+*   **Notizen schreiben und lesen** — „Schreib in die Notiz Einkauf: Milch, Brot."
+*   **Das Web befragen** — „Such im Web, wer Kanzler ist." (Öffentliche
+    Suchergebnisse, kein Abo, kein Wolldienst.)
+*   **Ehrliche Energiewerte** — „Wie viel Überschuss haben wir?" liest er am
+    Tor ab, statt zu raten. Solange die Sonne nicht reicht, verabschiedet er
+    sich mit einem gesprochenen Satz statt still zu sterben.
+
+Zuhören statt Sprechen-testen geht ohne Mikrofon: `python3
+scripts/voice_probe.py --seconds 20` (im core-Repo) stellt eine Frage als
+Tondatei und speichert die Antwort als WAV zum `afplay`.
+
+> **Entwicklungs-Modus:** Zurzeit läuft das Tor mit eingebildeter Sonne
+> (`POWERGATE_MODE=off`) — damit testen wir alles, ohne auf Wetter zu warten.
+> Echtes Verhalten: dieselben Befehle mit `POWERGATE_MODE=on`; dann gilt
+> wieder „nur wenn die Sonne es zahlt".
+
 ## Wissenwerte zum täglichen Betrieb
 
 - **Nicht `make up` nebenher starten**, wenn die Dienste installiert sind:
