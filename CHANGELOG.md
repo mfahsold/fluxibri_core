@@ -24,6 +24,13 @@ All notable changes to this project will be documented in this file.
   equivalent fast path for 24 kHz → 48 kHz TTS conversion (5 s sample: 134.6 ms
   → 35.1 ms on this Mac, 5-run mean).
 
+- **Development energy is one command, not a hidden production default.**
+  `make dev-on` temporarily uses `POWERGATE_MODE=off`, grants 120 minutes per
+  voice session and removes the background Wh cap; `make dev-off` restores
+  the previous mode and policy from a private marker. Other env edits made
+  meanwhile survive. `fluxibri talk` during development no longer stops at
+  the night-time 300 W / 10-minute production grant.
+
 - **The demo plant now feeds every gate in the house.** The LaunchAgent
   listens on the LAN (`FLUXIBRI_PLANT_BIND` overrides this), so the Jetson's
   configured `ENERGY_ENDPOINT=http://192.168.1.208:9123/energy` receives a

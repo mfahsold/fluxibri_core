@@ -110,6 +110,15 @@ uninstall: ## Remove the LaunchAgent; venv and weights stay
 config: ## Validate the gate configuration (ENV_FILE=powergate.env)
 	$(PY) powergate/server.py --check $(if $(ENV_FILE),--env-file $(ENV_FILE))
 
+dev-on: ## Temporarily generous development energy (120-minute voice grants)
+	$(PY) scripts/setup.py --dev-on
+
+dev-off: ## Restore the gate mode and policy from before dev-on
+	$(PY) scripts/setup.py --dev-off
+
+dev-status: ## Show whether development energy is active
+	$(PY) scripts/setup.py --dev-status
+
 powergate: ## Run the gate locally in bypass mode
 	cd powergate && POWERGATE_MODE=off $(PY) server.py
 

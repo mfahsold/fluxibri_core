@@ -154,6 +154,40 @@ class LocalInstallProfileTest(unittest.TestCase):
         self.assertIn("<string>@BIND@</string>", template)
         self.assertIn('os.environ.get("FLUXIBRI_PLANT_BIND", "0.0.0.0")', setup)
 
+    def test_development_energy_is_generous_and_restorable(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import setup
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = root / "powergate.env"
+            original = ("# household\nPOWERGATE_MODE=on\n"
+                        'POLICY_JSON={"voice_max_minutes": 10, "reserve_w": 100}\n'
+                        "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy\n")
+            env.write_text(original)
+            marker = root / "development-mode.json"
+            backup = root / "powergate.env.before-development"
+            with mock.patch.multiple(
+                    setup,
+                    GATE_ENV=env,
+                    DEV_MODE_MARKER=marker,
+                    DEV_ENV_BACKUP=backup), \
+                    mock.patch.object(setup, "bootstrap_label", return_value=0):
+                self.assertEqual(setup.set_development_mode(True), 0)
+                enabled = env.read_text()
+                self.assertIn("POWERGATE_MODE=off", enabled)
+                self.assertIn('"voice_max_minutes":120', enabled)
+                self.assertIn('"voice_min_surplus_w":0', enabled)
+                self.assertIn("ENERGY_ENDPOINT=http://127.0.0.1:9123/energy", enabled)
+                self.assertEqual(backup.read_text(), original)
+                # Operator edits made during development are not rolled back.
+                env.write_text(enabled + "NEW_SETTING=kept\n")
+                self.assertEqual(setup.set_development_mode(False), 0)
+                restored = env.read_text()
+                self.assertIn("POWERGATE_MODE=on", restored)
+                self.assertIn('"voice_max_minutes":10', restored)
+                self.assertIn("NEW_SETTING=kept", restored)
+                self.assertFalse(marker.exists())
+
     def test_install_links_cli_and_builds_app_only_when_possible(self):
         source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
         self.assertIn("def install_launcher", source)

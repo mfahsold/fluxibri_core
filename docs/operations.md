@@ -20,8 +20,21 @@ allowed. This is maximum power for development, **not** a switch that disables
 the logic: all contracts (session grants, tiers, retries) stay sharp and only
 the signal is constant. Doctor and `/power` show the mode as a warning. A test
 for "the sun is missing" in development mode tests against a phantom.
-Return to normal operation with `POWERGATE_MODE=on` and restart the gate; the
-real or demo sun decides again.
+For day-to-day development, switch that mode without editing the household
+file by hand:
+
+```bash
+make dev-on       # phantom 10 kW, 120-minute voice grant, no background Wh cap
+make dev-status
+make dev-off      # restore the prior POWERGATE_MODE and POLICY_JSON
+```
+
+`dev-on` stores the previous values in `~/.fluxibri/development-mode.json`
+and a full private backup in `~/.fluxibri/powergate.env.before-development`.
+It changes only `POWERGATE_MODE` and `POLICY_JSON`; settings added while
+development mode is active survive `dev-off`. Do not use it to claim a real
+solar measurement or acceptance of the power-limited path. Return to normal
+operation with `make dev-off`; the real or demo sun decides again.
 
 ## Daily commands
 

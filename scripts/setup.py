@@ -64,6 +64,9 @@ VISION_LOG = Path.home() / "Library/Logs/vision.log"
 VISION_MODEL_DEFAULT = "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
 GATE_ENV_DIR = Path.home() / ".fluxibri"
 GATE_ENV = GATE_ENV_DIR / "powergate.env"
+DEV_MODE_MARKER = GATE_ENV_DIR / "development-mode.json"
+DEV_ENV_BACKUP = GATE_ENV_DIR / "powergate.env.before-development"
+DEV_MINUTES = 120
 BIN_DIR = Path.home() / ".local/bin"
 BIN_LINK = BIN_DIR / "fluxibri"
 MENUBAR_APP = Path.home() / "Applications" / "Fluxibri.app"
@@ -426,6 +429,109 @@ def render_plist_generic(template, path, replacements, log_path, dry=False):
     path.chmod(0o644)
 
 
+def _env_with_values(text, updates):
+    """Replace KEY=VALUE lines without touching comments or other settings."""
+    lines = []
+    seen = set()
+    for raw in text.splitlines():
+        key, sep, _value = raw.partition("=")
+        if sep and not raw.lstrip().startswith("#") and key.strip() in updates:
+            name = key.strip()
+            lines.append("%s=%s" % (name, updates[name]))
+            seen.add(name)
+        else:
+            lines.append(raw)
+    for name, value in updates.items():
+        if name not in seen:
+            lines.append("%s=%s" % (name, value))
+    return "\n".join(lines) + "\n"
+
+
+def set_development_mode(enabled, restart=True, dry=False):
+    """Temporarily give this checkout generous development energy.
+
+    The household env file is never replaced wholesale. Only POWERGATE_MODE
+    and POLICY_JSON change; the marker remembers their prior values. Other
+    edits made while developing survive ``dev-off``. A full backup is kept
+    next to the env file as an additional recovery path.
+    """
+    if not GATE_ENV.exists():
+        print("no household env at %s; run: bash install.sh" % GATE_ENV)
+        return 1
+    current = GATE_ENV.read_text(encoding="utf-8")
+    values = {}
+    for raw in current.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _sep, value = line.partition("=")
+        values[key.strip()] = value.strip()
+    if enabled:
+        if DEV_MODE_MARKER.exists():
+            print("development energy is already active; use make dev-off first")
+            return 0
+        policy_raw = values.get("POLICY_JSON", "") or "{}"
+        try:
+            policy = json.loads(policy_raw)
+        except ValueError:
+            print("POLICY_JSON is invalid; refusing to change the gate", file=sys.stderr)
+            return 1
+        marker = {
+            "POWERGATE_MODE": values.get("POWERGATE_MODE", "on"),
+            "POLICY_JSON": policy,
+            "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        }
+        dev_policy = dict(policy)
+        dev_policy.update({
+            "voice_min_surplus_w": 0,
+            "voice_max_minutes": DEV_MINUTES,
+            "background_energy_budget_wh": 0,
+        })
+        updates = {
+            "POWERGATE_MODE": "off",
+            "POLICY_JSON": json.dumps(dev_policy, separators=(",", ":")),
+        }
+        print("development energy: POWERGATE_MODE=off, voice=%d min, "
+              "no background Wh cap" % DEV_MINUTES)
+    else:
+        if not DEV_MODE_MARKER.exists():
+            print("development energy is not active; %s is untouched" % GATE_ENV)
+            return 0
+        try:
+            marker = json.loads(DEV_MODE_MARKER.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            print("cannot read development marker %s: %s" % (DEV_MODE_MARKER, error),
+                  file=sys.stderr)
+            return 1
+        updates = {
+            "POWERGATE_MODE": marker.get("POWERGATE_MODE", "on"),
+            "POLICY_JSON": json.dumps(marker.get("POLICY_JSON", {}),
+                                      separators=(",", ":")),
+        }
+        print("development energy off: restored the previous mode and policy")
+    if dry:
+        return 0
+    if enabled:
+        DEV_ENV_BACKUP.write_text(current, encoding="utf-8")
+        DEV_ENV_BACKUP.chmod(0o600)
+        DEV_MODE_MARKER.write_text(json.dumps(marker, indent=2) + "\n",
+                                   encoding="utf-8")
+        DEV_MODE_MARKER.chmod(0o600)
+    else:
+        if DEV_ENV_BACKUP.exists():
+            DEV_ENV_BACKUP.unlink()
+        DEV_MODE_MARKER.unlink()
+    rendered = _env_with_values(current, updates)
+    mode = GATE_ENV.stat().st_mode & 0o777
+    GATE_ENV.write_text(rendered, encoding="utf-8")
+    GATE_ENV.chmod(mode)
+    if restart:
+        if loaded(GATE_LABEL):
+            return bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
+        print("gate is not loaded; start it with: bash install.sh")
+    return 0
+
+
 def bootstrap_label(label, port, wait_s=20, probe="/power"):
     uid = os.getuid()
     # A kickstart reuses the already-loaded job definition, so a changed
@@ -664,6 +770,12 @@ def main(argv=None):
     action.add_argument("--uninstall", action="store_true", help="remove the agent")
     action.add_argument("--install-gate", action="store_true",
                         help="gate + demo plant as services (the ask-path)")
+    action.add_argument("--dev-on", action="store_true",
+                        help="generous local development energy (temporary)")
+    action.add_argument("--dev-off", action="store_true",
+                        help="restore the gate policy from before --dev-on")
+    action.add_argument("--dev-status", action="store_true",
+                        help="show whether development energy is active")
     action.add_argument("--uninstall-gate", action="store_true",
                         help="remove the gate and demo-plant agents")
     action.add_argument("--install-omarchy-lease", action="store_true",
@@ -680,10 +792,26 @@ def main(argv=None):
                         help="with --install: reinstall dependencies even if they import")
     args = parser.parse_args(argv)
 
+    dev_flags = (args.dev_on or args.dev_off or args.dev_status)
     lease_flags = (args.install_omarchy_lease or args.uninstall_omarchy_lease)
     if args.check or not (args.install or args.start or args.stop or args.uninstall
-                          or args.install_gate or args.uninstall_gate or lease_flags):
+                          or args.install_gate or args.uninstall_gate or lease_flags
+                          or dev_flags):
         return check(args.port)
+    if args.dev_status:
+        if DEV_MODE_MARKER.exists():
+            try:
+                marker = json.loads(DEV_MODE_MARKER.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as error:
+                print("development marker is unreadable: %s" % error, file=sys.stderr)
+                return 1
+            print("development energy active since %s"
+                  % marker.get("created", "unknown"))
+            return 0
+        print("development energy off; production gate policy is active")
+        return 0
+    if args.dev_on or args.dev_off:
+        return set_development_mode(args.dev_on, dry=args.dry_run)
     if args.install_omarchy_lease:
         return install_omarchy_lease(args)
     if args.uninstall_omarchy_lease:

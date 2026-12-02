@@ -111,8 +111,9 @@ as a WAV file for `afplay`.
 
 > **Development mode:** `POWERGATE_MODE=off` gives the gate a simulated sun so
 > everything can be tested without waiting for the weather. Real behaviour is
-> the same commands with `POWERGATE_MODE=on`; then the rule is again "only
-> when the sun pays for it".
+> `make dev-on`; then the rule is again "only when the sun pays for it" after
+> `make dev-off`. Development gives 120-minute voice grants and bypasses the
+> energy gate; it is not a measurement of real solar operation.
 
 ## Daily operation
 
