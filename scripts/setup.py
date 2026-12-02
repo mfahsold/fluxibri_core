@@ -431,6 +431,10 @@ def bootstrap_label(label, port, wait_s=20, probe="/power"):
     if loaded(label):
         run(["launchctl", "kickstart", "-k", "gui/%d/%s" % (uid, label)])
     else:
+        # A previous uninstall can leave the label disabled. Bootstrap then
+        # fails with EIO even though the freshly rendered plist is valid;
+        # installing means the service should be enabled again.
+        run(["launchctl", "enable", "gui/%d/%s" % (uid, label)], check=False)
         run(["launchctl", "bootstrap", "gui/%d" % uid,
              str(PLIST_DIR / (label + ".plist"))])
     deadline = time.time() + wait_s

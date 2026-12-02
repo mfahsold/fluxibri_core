@@ -123,6 +123,11 @@ class LocalInstallProfileTest(unittest.TestCase):
         self.assertNotIn("http://100.", swift)
         self.assertIn("LSUIElement", plist)
 
+    def test_bootstrap_reenables_a_disabled_service(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
+        self.assertIn('["launchctl", "enable", "gui/%d/%s" % (uid, label)]',
+                      source)
+
     def test_install_links_cli_and_builds_app_only_when_possible(self):
         source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
         self.assertIn("def install_launcher", source)
