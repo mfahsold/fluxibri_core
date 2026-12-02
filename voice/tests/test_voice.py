@@ -32,6 +32,12 @@ class RepositoryLayoutTest(unittest.TestCase):
         expected = Path(chain.__file__).resolve().parents[1] / "tasks" / "memory"
         self.assertEqual(Path(store.root), expected)
 
+    def test_asr_worker_treats_a_closed_audio_pipe_as_shutdown(self):
+        from pathlib import Path
+        source = (Path(chain.__file__).resolve().parent
+                  / "asr_worker_process.py").read_text()
+        self.assertIn("except BrokenPipeError:", source)
+
 
 class PcmTests(unittest.TestCase):
     def test_clamp_and_scale(self):
@@ -139,6 +145,66 @@ class ToolIntentTests(unittest.TestCase):
         self.assertIn("Gemerkt", clean)
 
 
+class SessionLifecycleTests(unittest.TestCase):
+    def test_a_reset_socket_is_a_disconnect_not_an_exception(self):
+        import socket
+        left, right = socket.socketpair()
+        try:
+            right.close()
+            server = chain.ChainServer("/unused")
+            left.settimeout(1.0)
+            self.assertIsNone(server.read_message(left))
+        finally:
+            left.close()
+
+    def test_broken_connection_still_releases_the_grant(self):
+        from unittest import mock
+
+        class LiveGrant:
+            def __init__(self):
+                self.seconds_left = 7200
+                self.ended = False
+
+            def start(self):
+                return True, ""
+
+            def end(self):
+                self.ended = True
+
+        server = chain.ChainServer("/unused")
+        calls = iter([(chain.START, b"{}"), None])
+        server.read_message = lambda conn: next(calls)
+        server.send_json = lambda *args: None
+        grant = LiveGrant()
+        with mock.patch.object(chain.Grant, "from_env", return_value=grant):
+            server.serve_client(object())
+        self.assertTrue(grant.ended)
+        self.assertIsNone(server.active_grant)
+
+    def test_refused_start_clears_the_server_grant_reference(self):
+        from unittest import mock
+
+        class RefusedGrant:
+            def __init__(self):
+                self.seconds_left = 0
+                self.ended = False
+
+            def start(self):
+                return False, "one voice session at a time"
+
+            def end(self):
+                self.ended = True
+
+        server = chain.ChainServer("/unused")
+        server.send_json = lambda *args: None
+        server.read_message = lambda conn: (chain.START, b"{}")
+        grant = RefusedGrant()
+        with mock.patch.object(chain.Grant, "from_env", return_value=grant):
+            server.serve_client(object())
+        self.assertTrue(grant.ended)
+        self.assertIsNone(server.active_grant)
+
+
 class SearchQueryFromRequestTests(unittest.TestCase):
     def test_topic_survives_the_polite_wrapper(self):
         self.assertEqual(
@@ -158,6 +224,36 @@ class SearchQueryFromRequestTests(unittest.TestCase):
     def test_elliptical_order_has_no_fake_topic(self):
         self.assertEqual(chain.search_query_from_request(
             "Kannst du etwas im Internet?"), "")
+
+    def test_leading_greeting_and_carried_accusative_are_not_topic(self):
+        # field log 2026-12-02: the polite wrapper ended at the modal, so
+        # "mich" survived and Bing answered with dictionary entries.
+        self.assertEqual(
+            chain.search_query_from_request(
+                "Moin Günther, kannst du für mich was im Internet recherchieren? "
+                "Wie viele Weihnachtsmärkte gibt es denn in Hamburg?"),
+            "Weihnachtsmärkte Hamburg")
+        self.assertEqual(
+            chain.search_query_from_request(
+                "Hi Günther, kannst du mir bitte im Internet sagen, wie viele "
+                "Weihnachtsmärkte es in Hamburg gibt?"),
+            "Weihnachtsmärkte Hamburg")
+        self.assertEqual(
+            chain.search_query_from_request(
+                "Kannst du für mich im Internet sagen, wie viele "
+                "Weihnachtsmärkte es in Hamburg gibt?"),
+            "Weihnachtsmärkte Hamburg")
+
+    def test_topic_question_and_request_for_count(self):
+        self.assertEqual(
+            chain.search_query_from_request(
+                "Kannst du nach der Anzahl der Weihnachtsmärkte in Hamburg suchen?"),
+            "Weihnachtsmärkte Hamburg")
+        self.assertEqual(
+            chain.search_query_from_request(
+                "Kannst du herausfinden, wie viele Weihnachtsmärkte es "
+                "in Hamburg gibt?"),
+            "Weihnachtsmärkte Hamburg")
 
 
 class SentencePumpTests(unittest.TestCase):
@@ -493,6 +589,12 @@ class ProductBoundaryTests(unittest.TestCase):
         self.assertNotIn("--native", talk)
         self.assertNotIn("haru_mlx", talk)
         self.assertIn("python -m voice.fluxibri_voice", talk.replace('"$PY" -u -m', 'python -m'))
+
+    def test_client_debug_can_show_that_a_turn_was_captured(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        source = (root / "voice" / "client" / "CLI" / "main.swift").read_text()
+        self.assertIn("utterance: %.2f s captured, sending to ASR", source)
 
     def test_haru_is_archived_not_runnable_by_the_installer(self):
         from pathlib import Path

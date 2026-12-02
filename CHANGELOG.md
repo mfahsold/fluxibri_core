@@ -12,6 +12,38 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **A voice failure now names its stage instead of looking like silence.**
+  The server writes correlated text (`voice-server.log`) and JSONL
+  (`voice-server.jsonl`) records with `session_id`, `turn_id`, stable event
+  names, durations and technical details. ASR, brain, TTS, power and protocol
+  failures produce an `ERROR` frame with a code, a safe German message and a
+  next step; the Swift client shows it, logs it to `voice-client.jsonl`, and
+  stops pretending that "bereit" is a diagnosis. Empty ASR, local-ear
+  fallback, disconnected sockets, oversized frames and client write failures
+  are explicit events. `talk.sh` no longer hides the client's exit status and
+  prints all three log paths on failure; `--debug` enables verbose audio and
+  protocol diagnostics. `scripts/voice_probe.py` follows the current
+  ASSETS → START → HELLO handshake again and returns an error status for a
+  structured server failure. The old stale-model-year search defect is now
+  handled at the tool boundary: current requests get the current year, a
+  model's stale year is corrected, and a year named by the user is never
+  changed. `make verify` now also rebuilds the Swift client; client argument
+  errors carry a stable code instead of silently using defaults.
+
+- **A field web question now reaches the index without the polite wrapper.**
+  The voice log showed `web_search query='mich Wie viele Weihnachtsmärkte
+  denn Hamburg'`; Bing correctly returned dictionary entries for "mich",
+  which the model could not turn into an answer. Query extraction now drops
+  the leading accusative/greeting, follows a second question after the
+  polite wrapper, and keeps the topic. A controlled rerun sent
+  `Weihnachtsmärkte Hamburg` (1,495 chars in 0.22 s) and the real gated
+  answer model replied "über 24 verschiedene Weihnachtsmärkte" in 2.80 s.
+  Direct tool logs now split search and answer-model time. `Ctrl+C` in
+  `fluxibri voice` / `fluxibri talk` exits with status 130 instead of a
+  Python `KeyboardInterrupt` traceback. Session cleanup now runs on every
+  exit path (goodbye, disconnect, broken pipe, refused start), fixing a
+  field-found "one voice session at a time" grant leak after Ctrl+C.
+
 - **Haru leaves the productive voice path; the chain is now `voice/`.** The
   active runtime moved from `haru_mlx.guenther` to `voice.fluxibri_voice`,
   with its ASR worker, gate client and Swift audio client beside it. Haru-4B

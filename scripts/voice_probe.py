@@ -105,35 +105,36 @@ def main(argv: list[str] | None = None) -> int:
         n = struct.unpack("<I", head[1:5])[0]
         return kind, recvn(sock, n)
 
-    # Drain greeting. Order: ASSETS first, GRANT (if gated), then HELLO when
-    # the model prompt is done. The Swift client treats HELLO as "ready"
-    # because the payload carries frame_samples and step_ms.
+    # The current server sends ASSETS first and waits for START.  A gated
+    # server sends its grant verdict after START; an ungated one goes
+    # straight to HELLO.  Wait for what is deterministic, then open the
+    # conversation instead of deadlocking on an optional grant frame.
     t0 = time.monotonic()
     got_assets = False
-    got_grant = False
-    while not got_assets or not got_grant:
+    while not got_assets:
         if time.monotonic() - t0 > 30:
-            print("server did not announce assets + gate verdict in time", file=sys.stderr)
+            print("server did not announce assets in time", file=sys.stderr)
             return 3
         try:
             msg = recv_msg()
         except (socket.timeout, ConnectionError):
-            print("server closed during greeting", file=sys.stderr); return 3
+            print("server closed during greeting", file=sys.stderr)
+            return 3
         if msg is None:
-            print("server closed during greeting", file=sys.stderr); return 3
+            print("server closed during greeting", file=sys.stderr)
+            return 3
         kind, payload = msg
         if kind == ASSETS_KIND:
             try:
                 data = json.loads(payload)
-                print("assets: %s @ %s" % (data.get("language", "?"), data.get("voice", "default")))
+                print("assets: %s @ %s"
+                      % (data.get("language", "?"), data.get("voice", "default")))
             except Exception:
                 print("assets: <binary>")
             got_assets = True
-        elif kind == GRANT:
-            print("gate:   %s" % payload.decode("utf-8", "replace").strip())
-            got_grant = True
         elif kind == ERROR_KIND:
-            print("server error: %s" % payload.decode("utf-8", "replace"), file=sys.stderr)
+            print("server error: %s" % payload.decode("utf-8", "replace"),
+                  file=sys.stderr)
             return 3
 
     # Open conversation.
@@ -157,21 +158,25 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 hello = json.loads(payload)
                 print("hello:  step %.0f ms, frame %d samples @ %d Hz"
-                      % (hello.get("step_ms", 0), hello.get("frame_samples", 0),
+                      % (hello.get("step_ms", 0),
+                         hello.get("frame_samples", 0),
                          hello.get("sample_rate", 0)))
             except Exception:
                 print("hello:  <binary %d bytes>" % len(payload))
             got_hello = True
+        elif kind == GRANT:
+            print("gate:   %s" % payload.decode("utf-8", "replace").strip())
         elif kind == FRAME:
             # The pre-roll that the model emits while the prompt runs. We
             # discard it: it is the prompt itself, not a reply to a user.
             continue
         elif kind == ERROR_KIND:
-            print("server error during warm-up: %s" % payload.decode("utf-8", "replace"),
-                  file=sys.stderr)
+            print("server error during warm-up: %s"
+                  % payload.decode("utf-8", "replace"), file=sys.stderr)
             return 3
     if not got_hello:
-        print("did not see HELLO within 60 s", file=sys.stderr); return 3
+        print("did not see HELLO within 60 s", file=sys.stderr)
+        return 3
 
     print("sending user turn")
     pcm_bytes = Path(args.turn).read_bytes()
@@ -182,6 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     transcript: str | None = None
     text_parts: list[str] = []
     reply_chunks: list[bytes] = []
+    errors: list[str] = []
     sum_sq = 0.0
     total_n = 0
 
@@ -202,6 +208,10 @@ def main(argv: list[str] | None = None) -> int:
             transcript = payload.decode("utf-8", "replace")
         elif kind == TEXT:
             text_parts.append(payload.decode("utf-8", "replace"))
+        elif kind == ERROR_KIND:
+            detail = payload.decode("utf-8", "replace")
+            errors.append(detail)
+            print("server error: %s" % detail, file=sys.stderr)
         elif kind == FRAME:
             # The live wire frame has an 8-byte <If header ahead of the
             # 24 kHz float32 mono PCM. Skip the header for the wav.
@@ -234,8 +244,11 @@ def main(argv: list[str] | None = None) -> int:
     print("audio:      %d samples (%.1f s @ 24 kHz)" % (total_n, duration_s))
     print("rms:        %.4f (model noise floor ~0.001; <0.005 means silence)" % rms)
     print("model text: %s" % (text[:200] + ("..." if len(text) > 200 else "")))
+    print("errors:     %d" % len(errors))
     print("wav:        %s (%.1f KB)" % (args.out, args.out.stat().st_size / 1024))
 
+    if errors:
+        return 4
     if total_n == 0:
         print("\nNO REPLY AUDIO — server emitted no speech frames. The 'no hear' issue")
         print("is upstream of the Swift client; the model + ASR + lead-silence are not")

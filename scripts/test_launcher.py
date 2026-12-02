@@ -66,6 +66,12 @@ class LauncherTest(unittest.TestCase):
             fluxibri.main(["Wie", "spät", "ist", "es?"])
             ask.assert_called_once_with(["Wie", "spät", "ist", "es?"])
 
+    def test_voice_ctrl_c_is_a_clean_exit_not_a_traceback(self):
+        with mock.patch.object(fluxibri.subprocess, "call",
+                               side_effect=KeyboardInterrupt), \
+             mock.patch.object(fluxibri.Path, "exists", return_value=True):
+            self.assertEqual(fluxibri.voice([]), 130)
+
     def test_voice_is_the_named_entry_point_and_talk_stays_compatible(self):
         with mock.patch.object(fluxibri, "voice", return_value=0) as voice:
             self.assertEqual(fluxibri.main(["voice", "--voice-dir", "/tmp/voice"]), 0)

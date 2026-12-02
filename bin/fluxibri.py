@@ -117,7 +117,14 @@ def voice(argv, prog="fluxibri voice"):
         return 1
     env = dict(os.environ)
     env.setdefault("GATE_URL", DEFAULT_URL)
-    return subprocess.call([str(script)], cwd=str(voice_dir), env=env)
+    try:
+        return subprocess.call([str(script)], cwd=str(voice_dir), env=env)
+    except KeyboardInterrupt:
+        # Ctrl+C belongs to the conversation, not to a Python traceback.
+        # The terminal signals the whole foreground process group, so the
+        # script and server have already received it too. Return the
+        # conventional SIGINT status while talk.sh does its own cleanup.
+        return 130
 
 
 def main(argv=None):

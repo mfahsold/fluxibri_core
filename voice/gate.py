@@ -81,10 +81,18 @@ class Grant:
         if status == 200 and body.get("grant_id"):
             self.grant_id = body["grant_id"]
             self.seconds_left = int(body.get("seconds_left", 0))
-            logger.info("gate: granted for %d s (%s)", self.seconds_left, body.get("model"))
+            logger.info("gate granted for %d s (%s)", self.seconds_left,
+                        body.get("model"),
+                        extra={"event": "gate.granted",
+                               "fields": {"seconds_left": self.seconds_left,
+                                          "model": body.get("model"),
+                                          "http_status": status}})
             return True, ""
         reason = (body.get("error") or {}).get("message") or "gate refused"
-        logger.info("gate: refused (%s)", reason)
+        logger.warning("gate refused: %s", reason,
+                       extra={"event": "gate.refused",
+                              "fields": {"reason": reason,
+                                         "http_status": status}})
         return False, reason
 
     def renew(self) -> tuple[bool, str]:
@@ -94,12 +102,28 @@ class Grant:
         status, body = self._post("/v1/session/renew", {"grant_id": self.grant_id})
         if status == 200:
             self.seconds_left = int(body.get("seconds_left", 0))
+            logger.info("gate renewed", extra={
+                "event": "gate.renewed",
+                "fields": {"seconds_left": self.seconds_left,
+                           "http_status": status}})
             return True, ""
         reason = (body.get("error") or {}).get("message") or ("gate HTTP %d" % status)
         self.grant_id = ""
+        logger.warning("gate renewal refused: %s", reason,
+                       extra={"event": "gate.renew_refused",
+                              "fields": {"reason": reason,
+                                         "http_status": status}})
         return False, reason
 
     def end(self) -> None:
         if self.grant_id:
-            self._post("/v1/session/end", {"grant_id": self.grant_id})
+            grant_id = self.grant_id
+            status, body = self._post("/v1/session/end", {"grant_id": grant_id})
             self.grant_id = ""
+            if status != 200:
+                logger.warning("gate release failed", extra={
+                    "event": "gate.release_failed",
+                    "fields": {"grant_id": grant_id,
+                               "http_status": status,
+                               "reason": (body.get("error") or {}).get("message")
+                                         or "gate HTTP %s" % status}})

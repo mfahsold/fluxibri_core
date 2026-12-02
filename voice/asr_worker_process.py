@@ -157,4 +157,9 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        # The voice server went away during shutdown; stdout is a socket
+        # nobody reads any more, not an error worth a traceback.
+        sys.exit(0)

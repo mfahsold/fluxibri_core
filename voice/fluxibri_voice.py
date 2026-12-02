@@ -39,6 +39,7 @@ Environment (defaults are the household as installed 2026-12-01):
 from __future__ import annotations
 
 import array
+import datetime as _datetime
 import io
 import json
 import logging
@@ -50,12 +51,14 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import wave
 from pathlib import Path
 
 from .gate import Grant
+from . import observability as obs
 
 logger = logging.getLogger("fluxibri_voice")
 
@@ -70,6 +73,8 @@ ASR_RATE = 16000                # what Vosk wants to hear
 AUDIO, START, PREPARE, UTTERANCE = 0x01, 0x02, 0x03, 0x04
 HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG = 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17
 
+CURRENT_DATE = _datetime.date.today()
+
 PERSONA = os.environ.get("CHAIN_PERSONA") or (
     "Du bist Günther, der Assistent des Hauses. Antworte auf Deutsch, mündlich "
     "und in ein bis zwei kurzen Sätzen. Wenn jemand dich bittet, etwas zu "
@@ -81,7 +86,9 @@ PERSONA = os.environ.get("CHAIN_PERSONA") or (
     "Werkzeuge wirklich auf, die du erwähnst. Sprich nur über Wissen und "
     "Werkzeugergebnisse, die wirklich vorliegen: ohne Werkzeugaufruf hat keine "
     "Recherche stattgefunden, auch wenn du die Antwort weißt. Kündige keine "
-    "Werkzeugaufrufe an; rufe sie auf."
+    "Werkzeugaufrufe an; rufe sie auf. Heute ist der %s. Für aktuelle "
+    "Fragen suchst du mit dem Jahr %d, sofern der Nutzer kein anderes Jahr "
+    "nennt." % (CURRENT_DATE.strftime("%d.%m.%Y"), CURRENT_DATE.year)
 )
 
 
@@ -96,7 +103,7 @@ PERSONA_TOOLS = (
 TOOL_SCHEMAS = [
     {"type": "function", "function": {
         "name": "web_search",
-        "description": "Das Web absuchen (Bing). Für aktuelle Nachrichten, Zahlen, Fakten: konkrete Stichwörter mit Jahreszahl statt Füllwörtern wie 'aktuell' oder 'offen' — die ziehen Bayern-Listen für Hamburg-Fragen.",
+        "description": "Das Web absuchen (Bing). Heute ist 02.12.2026. Für aktuelle Nachrichten, Zahlen, Fakten: konkrete Stichwörter mit dem Jahr 2026 statt Füllwörtern wie 'aktuell' oder 'offen'. Nennt der Nutzer ein Jahr, gilt dieses.",
         "parameters": {"type": "object", "properties": {
             "query": {"type": "string"},
             "max_results": {"type": "integer", "minimum": 1, "maximum": 8}},
@@ -186,20 +193,78 @@ def search_query_from_request(heard: str) -> str:
         text = ChainServer.WEB_SEARCH_VERB.sub(" ", text)
         text = re.sub(r"\b(internet|web|netz)\b", " ", text,
                       flags=re.IGNORECASE)
-    text = re.sub(r"\b(bitte|mal|mir|doch|einem|einen|einer|"
-                  r"informationen|information|infos?|"
-                  r"etwas|was|es|gibt|für|im|in|zum|zur|zu|dem|den|"
-                  r"der|die|das)\b", " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"\b(was|wie)\s+es\s+(?:gibt|ist)\b", " ", text,
+        # "im Internet sagen/erklären, ..." is the same polite wrapper,
+        # but the object is the question that follows the comma.
+        text = re.sub(r"^\s*[,;:]?\s*", "", text)
+    text = re.sub(r"^\s*(?:(?:mir|mich|uns)\s+)?(?:bitte\s+)?"
+                  r"(?:im\s+)?(?:sagen|erklären|erklaeren|verraten)\s*,?\s*",
+                  "", text, flags=re.IGNORECASE)
+    # A polite wrapper can be a whole first sentence with no topic:
+    # "Kannst du für mich recherchieren? Wie viele Märkte gibt es in
+    # Hamburg?". The last question carries the actual request.
+    clauses = [part.strip() for part in re.split(r"[?!.]+", text) if part.strip()]
+    if len(clauses) > 1:
+        text = clauses[-1]
+    text = re.sub(r"['’]s\b", " ", text, flags=re.IGNORECASE)
+    text = re.sub(r"\banzahl\s+(?:der|von)\b", " ", text,
                   flags=re.IGNORECASE)
+    text = re.sub(r"\b(bitte|mal|mir|mich|dir|dich|doch|einem|einen|einer|"
+                  r"informationen|information|infos?|"
+                  r"etwas|was|es|gibt|gibts|für|im|in|zum|zur|zu|dem|den|"
+                  r"der|die|das|denn|eigentlich)\b",
+                  " ", text, flags=re.IGNORECASE)
+    text = re.sub(r"^\s*(?:(?:für|fuer)\s+(?:mir|mich|uns)|mir|mich|uns)?"
+                  r"\s*(?:bitte\s+)?(?:(?:im|in)\s+)?"
+                  r"(?:sagen|erklären|erklaeren|verraten)\b\s*,?\s*",
+                  "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(was|wie)\s+es\s+(?:gibt|ist)\b", " ",
+                  text, flags=re.IGNORECASE)
     text = re.sub(r"^(?:wie|was)\s+(?:viele|viel|ist|sind)\s+", " ",
                   text, flags=re.IGNORECASE)
+    text = re.sub(r"^wie\s+viele?\s+", " ", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+(?:ist|sind|gibt)\s*$", "", text,
                   flags=re.IGNORECASE)
     text = re.sub(r"\b(internet|web|netz)\b", " ", text,
                   flags=re.IGNORECASE)
     text = re.sub(r"[?,!.]", " ", text)
+    text = re.sub(r"\banzahl\b", " ", text, flags=re.IGNORECASE)
     return " ".join(text.split())
+
+
+TEMPORAL_RE = re.compile(
+    r"\b(?:aktuell\w*|news|neuigkeiten|nachrichten|heute|morgen|"
+    r"wochenende|weihnachtsm[äa]rkte?|m[äa]rkte?|veranstaltungen?|"
+    r"termine?|öffnungszeiten|oeffnungszeiten|wetter|preise?|"
+    r"dieses?\s+jahr|kommende?\w*)\b", re.IGNORECASE)
+YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
+
+
+def grounded_search_query(query: str, heard: str, today=None) -> str:
+    """Resolve relative time before a query leaves the house.
+
+    Small models keep answering "current" questions with a year from their
+    training data.  If the user asked for current information and did not
+    name a year, we do not let the model silently choose one: an explicit
+    stale year is replaced, and an absent year is added only for genuinely
+    time-sensitive topics.  A user-supplied year is never touched.
+    """
+    today = today or _datetime.date.today()
+    text = " ".join(str(query or "").split())
+    user_text = " ".join(str(heard or "").split())
+    if YEAR_RE.search(user_text):
+        return text
+    if not TEMPORAL_RE.search(user_text + " " + text):
+        return text
+    if YEAR_RE.search(text):
+        replaced = YEAR_RE.sub(str(today.year), text)
+        if replaced != text:
+            obs.info(logger, "tool.query_year_corrected", "stale model year corrected",
+                     original=text, grounded=replaced, current_year=today.year)
+        return replaced
+    grounded = (text + " " + str(today.year)).strip()
+    obs.info(logger, "tool.query_year_added", "current year added to search",
+             original=text, grounded=grounded, current_year=today.year)
+    return grounded
 
 
 def web_search(query: str, max_results: int = 5) -> str:
@@ -278,6 +343,34 @@ class WorkerError(Exception):
 class ClientGone(Exception):
     """The listener left mid-sentence; the session ends, the turn dies,
     the process and the grant cleanup continue as if asked politely."""
+
+
+class VoiceFailure(Exception):
+    """A stage failed in a way the household can act on.
+
+    ``code`` is stable for logs/automation, ``message`` is safe to show and
+    speak.  The technical detail stays in the log.
+    """
+
+    def __init__(self, code: str, message: str, *, stage: str,
+                 detail: str = "", retryable: bool = False,
+                 hint: str = ""):
+        super().__init__(detail or message)
+        self.code = code
+        self.message = message
+        self.stage = stage
+        self.detail = detail or message
+        self.retryable = retryable
+        self.hint = hint
+
+    def payload(self) -> dict:
+        body = {"reason": self.stage, "stage": self.stage, "code": self.code,
+                "message": self.message, "detail": self.detail,
+                "retryable": self.retryable}
+        if self.hint:
+            body["hint"] = self.hint
+        body.update(obs.context())
+        return body
 
 
 def post_bytes(url: str, body: bytes, ctype: str, timeout: float) -> bytes:
@@ -435,15 +528,24 @@ class LocalEar:
                 # (field log 2026-12-02: KeyboardInterrupt dump in the session log)
                 start_new_session=True)
         except OSError as error:
-            logger.warning("local ear cannot start (%r); using the Pi", error)
+            obs.warning(logger, "asr.local_start_failed",
+                        "local ASR cannot start; using Pi",
+                        error=repr(error), retry_in_s=self.RETRY_SECONDS)
             self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return False
+        started = time.monotonic()
         if self._line(self.LOAD_SECONDS) is None:
-            logger.warning("local ear did not load in %.0f s; using the Pi",
-                           self.LOAD_SECONDS)
+            obs.warning(logger, "asr.local_load_timeout",
+                        "local ASR did not load; using Pi",
+                        timeout_s=self.LOAD_SECONDS,
+                        duration_ms=round((time.monotonic() - started) * 1000),
+                        retry_in_s=self.RETRY_SECONDS)
             self._kill()
             self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return False
+        obs.info(logger, "asr.local_ready", "local ASR worker ready",
+                 duration_ms=round((time.monotonic() - started) * 1000),
+                 pid=getattr(self.proc, "pid", None))
         self.retry_at = 0.0
         return True
 
@@ -467,11 +569,17 @@ class LocalEar:
             return self.transcribe(float_bytes) if not self.dead else None
         obj = self._line(self.timeout)
         if obj is None:
-            logger.warning("local ear exceeded %.0fs: killed, turn goes to the Pi",
-                           self.timeout)
+            obs.warning(logger, "asr.local_timeout",
+                        "local ASR exceeded deadline; turn goes to Pi",
+                        timeout_s=self.timeout,
+                        retry_in_s=self.RETRY_SECONDS)
             self._kill()
             self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return None
+        if obj.get("error"):
+            obs.warning(logger, "asr.local_worker_error",
+                        "local ASR worker returned an error",
+                        error=obj.get("error"))
         return (obj.get("text") or "").strip()
 
 
@@ -496,6 +604,11 @@ class ChainServer:
 
     def __init__(self, path: str):
         self.path = path
+        self.active_grant = None
+        self.session_id = ""
+        self.current_turn_id = ""
+        self._client_started = False
+        self.turn_count = 0
         # placement follows measurement, not wish (docs/decisions.md, 2026-12-01):
         # the Mac's GPU wins the ear when it is actually free; while it is
         # swap-bound the Pi ear is equal or better, and the fallback covers
@@ -529,6 +642,14 @@ class ChainServer:
     def send_json(self, conn, kind, obj) -> None:
         self.send(conn, kind, json.dumps(obj).encode("utf-8"))
 
+    def send_failure(self, conn, failure: VoiceFailure,
+                     event_name: str = "client.error", **fields) -> None:
+        """Tell the client what broke, with a stable code and a next step."""
+        obs.error(logger, event_name, failure.message,
+                  code=failure.code, stage=failure.stage,
+                  detail=failure.detail, retryable=failure.retryable, **fields)
+        self.send_json(conn, ERROR, failure.payload())
+
     @staticmethod
     def _recv_exact(conn: socket.socket, count: int) -> bytes:
         chunks = []
@@ -543,120 +664,283 @@ class ChainServer:
     def read_message(self, conn) -> tuple[int, bytes] | None:
         try:
             header = self._recv_exact(conn, 5)
-        except ConnectionError:
+            kind, length = struct.unpack("<BI", header)
+            return kind, self._recv_exact(conn, length)
+        except (ConnectionError, OSError):
+            # A reset/refused socket is a disconnect, not a server failure.
+            # The session loop must reach its grant cleanup for this.
             return None
-        kind, length = struct.unpack("<BI", header)
-        return kind, self._recv_exact(conn, length)
 
     # -- the session ------------------------------------------------------
     def serve_client(self, conn: socket.socket) -> None:
-        self.send_json(conn, ASSETS, {})
+        session_id = obs.new_id("s")
+        self.session_id = session_id
+        with obs.bind(session_id=session_id, turn_id=None):
+            started = time.monotonic()
+            obs.info(logger, "session.open", "client connected",
+                     socket=self.path)
+            try:
+                self._serve_session(conn, started)
+            except (ConnectionError, OSError) as error:
+                fields = {"error": repr(error),
+                          "duration_ms": round(
+                              (time.monotonic() - started) * 1000),
+                          "turns": getattr(self, "turn_count", 0)}
+                if not getattr(self, "turn_count", 0) and not getattr(
+                        self, "_client_started", False):
+                    obs.debug(logger, "session.probe", "readiness probe",
+                              **fields)
+                else:
+                    obs.warning(logger, "session.disconnected",
+                                "client connection lost", **fields)
+            finally:
+                grant = getattr(self, "active_grant", None)
+                if grant is not None:
+                    try:
+                        grant.end()
+                    except Exception as error:
+                        obs.error(logger, "grant.release_failed",
+                                  "power grant could not be released",
+                                  error=repr(error))
+                self.active_grant = None
+                obs.info(logger, "session.end", "session ended",
+                         duration_ms=round((time.monotonic() - started) * 1000),
+                         turns=getattr(self, "turn_count", 0))
+
+    def _serve_session(self, conn, started: float) -> None:
+        try:
+            self.send_json(conn, ASSETS, {})
+        except OSError:
+            obs.debug(logger, "session.probe", "readiness probe, no start")
+            return
         message = self.read_message(conn)
         if message is None:
-            return                      # the readiness probe from talk.sh — a health ping, not a client
+            obs.debug(logger, "session.probe", "readiness probe, no start")
+            return
         kind, payload = message
         if kind != START:
-            logger.warning("expected start, got 0x%02x", kind)
+            obs.warning(logger, "protocol.expected_start",
+                        "first client message was not START",
+                        kind=kind, expected=START)
+            self.send_failure(conn, VoiceFailure(
+                "protocol_expected_start",
+                "Der Sprachclient hat die Sitzung falsch begonnen.",
+                stage="protocol", detail="kind=0x%02x" % kind,
+                hint="Starte fluxibri voice neu."))
             return
-        logger.info("start: %s", payload[:120])
+        self._client_started = True
+        obs.info(logger, "session.start", "client sent START",
+                 payload_bytes=len(payload))
 
         grant = Grant.from_env()
         self.active_grant = grant
         if grant is not None:
+            grant_started = time.monotonic()
             ok, reason = grant.start()
+            obs.info(logger, "grant.start",
+                     "power grant accepted" if ok else "power grant refused",
+                     granted=ok, reason=reason,
+                     grant_id=getattr(grant, "grant_id", ""),
+                     duration_ms=round((time.monotonic() - grant_started) * 1000))
             if not ok:
-                self.send_json(conn, GRANT_MSG, {"state": "refused", "reason": reason})
-                self.send_json(conn, ERROR, {"reason": "power",
-                                             "message": "Die Sonne reicht gerade nicht."})
+                self.send_json(conn, GRANT_MSG, {"state": "refused",
+                                                 "reason": reason})
+                reason_lower = str(reason).lower()
+                if "one voice" in reason_lower or "busy" in reason_lower:
+                    failure = VoiceFailure(
+                        "power_busy",
+                        "Es spricht schon jemand mit dem Haus.",
+                        stage="power", detail=reason, retryable=True,
+                        hint="Warte, bis die andere Sitzung endet.")
+                else:
+                    failure = VoiceFailure(
+                        "power_insufficient",
+                        "Die Sonne reicht gerade nicht.",
+                        stage="power", detail=reason, retryable=True,
+                        hint="Versuche es bei mehr Überschuss noch einmal.")
+                self.send_failure(conn, failure)
                 return
-            self.send_json(conn, GRANT_MSG, {"state": "granted",
-                                             "seconds_left": grant.seconds_left})
-        self.history = []           # a session remembers its own conversation
-        self.send_json(conn, HELLO, {"frame_samples": FRAME_SAMPLES, "step_ms": STEP_MS})
+            self.send_json(conn, GRANT_MSG, {
+                "state": "granted",
+                "seconds_left": grant.seconds_left})
+        self.history = []           # one conversation, one memory
+        self.turn_count = 0
+        self.send_json(conn, HELLO, {"frame_samples": FRAME_SAMPLES,
+                                     "step_ms": STEP_MS,
+                                     "session_id": self.session_id})
+        obs.info(logger, "session.ready", "client may speak",
+                 frame_samples=FRAME_SAMPLES, step_ms=STEP_MS)
 
         while True:
             message = self.read_message(conn)
             if message is None:
+                obs.info(logger, "session.client_closed",
+                         "client closed the socket")
                 break
             kind, payload = message
             if kind == UTTERANCE:
                 if not self.handle_utterance(conn, payload, grant):
                     break
             elif kind == AUDIO:
-                pass                       # the client's turn machine owns VAD
+                pass                # the client's turn machine owns VAD
             elif kind == ERROR:
+                obs.warning(logger, "client.error_message",
+                            "client reported an error",
+                            payload=payload[:300].decode("utf-8", "replace"))
                 break
 
-        if grant is not None:
-            grant.end()
-        self.active_grant = None
-        logger.info("session ended")
-
     def handle_utterance(self, conn, raw: bytes, grant) -> bool:
-        # (returns False the moment the socket dies, so the session loop ends)
-        """Ear -> brain -> mouth, one turn. False ends the session."""
-        if grant is not None:
-            ok, reason = grant.renew()
-            if not ok:
-                self.send_json(conn, GRANT_MSG, {"state": "revoked", "reason": reason})
-                self.send_json(conn, ERROR, {"reason": "power",
-                                             "message": "Die Sonne reicht nicht mehr. Wir sprechen bald weiter."})
+        """Ear -> brain -> mouth, one turn. False ends the session.
+
+        A turn has its own correlation id.  Every stage records its outcome
+        before the next begins, so an empty transcript and a dead ASR no
+        longer look like the same silent second in the log.
+        """
+        self.turn_count = getattr(self, "turn_count", 0) + 1
+        turn_id = obs.new_id("t")
+        self.current_turn_id = turn_id
+        with obs.bind(turn_id=turn_id):
+            started = time.monotonic()
+            obs.info(logger, "turn.start", "user utterance received",
+                     turn=self.turn_count, audio_bytes=len(raw),
+                     audio_seconds=round(len(raw) / 4 / IN_RATE, 3))
+            if grant is not None:
+                ok, reason = grant.renew()
+                obs.info(logger, "grant.renew", "power grant renewed"
+                         if ok else "power grant revoked",
+                         renewed=ok, reason=reason,
+                         seconds_left=grant.seconds_left)
+                if not ok:
+                    self.send_json(conn, GRANT_MSG,
+                                   {"state": "revoked", "reason": reason})
+                    self.send_failure(conn, VoiceFailure(
+                        "power_revoked",
+                        "Die Sonne reicht nicht mehr. Wir sprechen bald weiter.",
+                        stage="power", detail=reason, retryable=True))
+                    return False
+                self.send_json(conn, GRANT_MSG, {
+                    "state": "granted",
+                    "seconds_left": grant.seconds_left})
+                self.grant_seconds = grant.seconds_left
+
+            asr_started = time.monotonic()
+            try:
+                heard = self.hear(raw)
+            except VoiceFailure as failure:
+                self.send_failure(
+                    conn, failure, event_name="asr.failed",
+                    duration_ms=round((time.monotonic() - asr_started) * 1000))
+                return True
+            except (OSError, ValueError, WorkerError) as error:
+                failure = VoiceFailure(
+                    "asr_failed",
+                    "Die Spracherkennung ist gerade nicht erreichbar.",
+                    stage="asr", detail=repr(error), retryable=True,
+                    hint="Prüfe den lokalen ASR-Prozess und den Pi unter :8086.")
+                self.send_failure(
+                    conn, failure, event_name="asr.failed",
+                    duration_ms=round((time.monotonic() - asr_started) * 1000))
+                return True
+            asr_ms = round((time.monotonic() - asr_started) * 1000)
+            if not heard:
+                # Not a critical failure, but an explicit outcome.  This is
+                # the branch that used to look exactly like a dead model.
+                obs.warning(logger, "asr.empty", "ASR heard no words",
+                            duration_ms=asr_ms, audio_bytes=len(raw))
+                self.send_json(conn, ERROR, {
+                    "reason": "asr", "code": "asr_no_speech",
+                    "message": "Ich habe keine Sprache erkannt.",
+                    "detail": "ASR returned an empty transcript",
+                    "retryable": True,
+                    "session_id": getattr(self, "session_id", ""),
+                    "turn_id": turn_id,
+                })
+                return True
+            if self._should_drop_duplicate(heard, time.monotonic()):
+                obs.info(logger, "turn.dropped_echo",
+                         "same sentence was already answered",
+                         transcript=heard)
+                return True
+            self.send(conn, TRANSCRIPT, heard.encode("utf-8"))
+            obs.info(logger, "asr.done", "speech transcribed",
+                     duration_ms=asr_ms, chars=len(heard),
+                     transcript=heard)
+
+            brain_started = time.monotonic()
+            try:
+                answer, first_audio = self.think_speak(conn, heard,
+                                                       brain_started)
+            except ClientGone:
+                obs.info(logger, "turn.client_gone",
+                         "client left while the answer was being produced")
                 return False
-            self.send_json(conn, GRANT_MSG, {"state": "granted",
-                                             "seconds_left": grant.seconds_left})
-            self.grant_seconds = grant.seconds_left
-
-        t0 = time.monotonic()
-        try:
-            heard = self.hear(raw)
-        except (OSError, ValueError, WorkerError) as error:
-            logger.warning("asr failed: %r", error)
-            self.send_json(conn, ERROR, {"reason": "asr", "message": "Ich habe dich nicht verstanden."})
+            except VoiceFailure as failure:
+                self.send_failure(
+                    conn, failure, event_name=failure.stage + ".failed",
+                    duration_ms=round((time.monotonic() - brain_started) * 1000))
+                return True
+            except (OSError, ValueError, WorkerError) as error:
+                failure = VoiceFailure(
+                    "brain_failed",
+                    "Der Kopf ist gerade nicht zu erreichen.",
+                    stage="brain", detail=repr(error), retryable=True,
+                    hint="Prüfe das Tor auf :8091 und den Jetson-Kanal.")
+                self.send_failure(
+                    conn, failure, event_name="brain.failed",
+                    duration_ms=round((time.monotonic() - brain_started) * 1000))
+                return True
+            brain_ms = round((time.monotonic() - brain_started) * 1000)
+            if answer:
+                self._last_answered = (heard, time.monotonic())
+                self.history.append(("user", heard))
+                self.history.append(("assistant", answer))
+            total_ms = round((time.monotonic() - started) * 1000)
+            obs.info(logger, "turn.complete", "turn finished",
+                     asr_ms=asr_ms, brain_ms=brain_ms,
+                     first_audio_ms=(round(first_audio * 1000)
+                                     if first_audio is not None else None),
+                     total_ms=total_ms, transcript=heard, answer=answer)
             return True
-        if not heard:
-            # the word gate: noise earns silence — but say so, a silent
-            # swallow here once hid a rate bug for a whole session
-            logger.info("turn dropped: worker heard no words (%.2fs, %d KB)",
-                        time.monotonic() - t0, len(raw) // 1024)
-            return True
-        if self._should_drop_duplicate(heard, time.monotonic()):
-            logger.info("turn dropped: echo of an answered sentence (%.1fs)",
-                        time.monotonic() - t0)
-            return True
-        self.send(conn, TRANSCRIPT, heard.encode("utf-8"))
-        t_asr = time.monotonic() - t0
-
-        t1 = time.monotonic()
-        try:
-            answer, first_audio = self.think_speak(conn, heard, t1)
-        except ClientGone:
-            return False
-        except (OSError, ValueError, WorkerError) as error:
-            logger.warning("turn failed: %r", error)
-            self.send_json(conn, ERROR, {"reason": "brain", "message": "Der Kopf ist gerade nicht zu erreichen."})
-            return True
-        if answer:
-            self._last_answered = (heard, time.monotonic())
-            self.history.append(("user", heard))
-            self.history.append(("assistant", answer))
-        elapsed = time.monotonic()
-        logger.info("turn: asr %.2fs brain %.2fs first-audio %.2fs total %.2fs | "
-                    "du: %s | günther: %s",
-                    t_asr, elapsed - t1,
-                    first_audio if first_audio is not None else -1,
-                    elapsed - t0,
-                    heard[:120].replace("\n", " "),
-                    answer[:70].replace("\n", " "))
-        return True
 
     # -- tools --------------------------------------------------------------
     def run_tool(self, name: str, args: dict) -> str:
+        """One tool call, one audit record, one measured duration."""
+        started = time.monotonic()
+        if name == "web_search":
+            original = str(args.get("query", ""))
+            grounded = grounded_search_query(
+                original, getattr(self, "_current_heard", ""))
+            if grounded != original:
+                args = dict(args)
+                args["query"] = grounded
+                obs.info(logger, "tool.arguments_grounded", "tool arguments grounded",
+                         tool=name, original_query=original,
+                         grounded_query=grounded)
+        obs.info(logger, "tool.start", "tool call started", tool=name,
+                 arguments=args, query=args.get("query") if name == "web_search" else None)
+        try:
+            result = self._run_tool(name, args)
+        except Exception as error:
+            obs.error(logger, "tool.failed", "tool call failed", tool=name,
+                      error=repr(error),
+                      duration_ms=round((time.monotonic() - started) * 1000))
+            raise
+        failed = result.startswith("werkzeug-fehler:")
+        obs.log_event(logger, logging.WARNING if failed else logging.INFO,
+                      "tool.failed" if failed else "tool.complete",
+                      "tool call failed" if failed else "tool call finished",
+                      tool=name, duration_ms=round((time.monotonic() - started) * 1000),
+                      query=args.get("query") if name == "web_search" else None,
+                      result_chars=len(result), error=result if failed else None)
+        obs.debug(logger, "tool.result", "tool result", tool=name,
+                  result=result[:2000])
+        return result
+
+    def _run_tool(self, name: str, args: dict) -> str:
         try:
             if name == "web_search":
                 query = args.get("query", "")
-                result = web_search(query, int(args.get("max_results", 5)))
-                logger.info("web_search query=%r -> %d chars", query, len(result))
-                return result
+                return web_search(query, int(args.get("max_results", 5)))
             if name == "web_fetch":
                 return web_fetch(args.get("url", ""))
             if name == "power_status":
@@ -732,17 +1016,47 @@ class ChainServer:
             started = time.monotonic()
             text = self.ear.transcribe(raw)   # the worker eats 48k float directly
             if text is not None:
-                logger.info("asr: local %.2fs", time.monotonic() - started)
+                obs.info(logger, "asr.local_done", "local ASR finished",
+                         duration_ms=round((time.monotonic() - started) * 1000),
+                         chars=len(text))
                 return text
             # None: starved or absent — the Pi ear still answers this turn.
             # The local duration is logged because it is part of the turn's
             # latency even when the fallback is the one that hears it.
-            logger.info("asr: local unavailable after %.2fs", time.monotonic() - started)
+            obs.warning(logger, "asr.local_unavailable",
+                        "local ASR unavailable; falling back to Pi",
+                        duration_ms=round((time.monotonic() - started) * 1000),
+                        local_ear_retry_at=self.ear.retry_at)
         started = time.monotonic()
-        pcm = downsample_int16(pcm16_from_float32(raw), IN_RATE, ASR_RATE)
-        body = post_bytes(self.asr_url, wav_bytes(pcm, ASR_RATE), "audio/wav", 20.0)
-        text = json.loads(body or b"{}").get("text", "").strip()
-        logger.info("asr: pi %.2fs", time.monotonic() - started)
+        try:
+            pcm = downsample_int16(pcm16_from_float32(raw), IN_RATE, ASR_RATE)
+            body = post_bytes(self.asr_url, wav_bytes(pcm, ASR_RATE),
+                              "audio/wav", 20.0)
+        except urllib.error.HTTPError as error:
+            detail = ""
+            try:
+                detail = error.read(500).decode("utf-8", "replace")
+            except Exception:
+                pass
+            raise VoiceFailure(
+                "asr_http_error", "Die Spracherkennung hat die Aufnahme abgelehnt.",
+                stage="asr", detail="HTTP %s: %s" % (error.code, detail),
+                retryable=True, hint="Prüfe den Pi-ASR-Dienst auf :8086.")
+        except (urllib.error.URLError, OSError) as error:
+            raise VoiceFailure(
+                "asr_unreachable", "Die Spracherkennung ist nicht erreichbar.",
+                stage="asr", detail=repr(error), retryable=True,
+                hint="Prüfe den Pi unter :8086 oder den lokalen Parakeet-Prozess.")
+        try:
+            text = json.loads(body or b"{}").get("text", "").strip()
+        except ValueError as error:
+            raise VoiceFailure(
+                "asr_bad_response", "Die Spracherkennung hat ungültig geantwortet.",
+                stage="asr", detail=repr(error), retryable=True,
+                hint="Prüfe das ASR-Modell auf dem Pi.")
+        obs.info(logger, "asr.pi_done", "Pi ASR finished",
+                 duration_ms=round((time.monotonic() - started) * 1000),
+                 chars=len(text), url=self.asr_url)
         return text
 
     # A 9b that "decides" to use memory often just claims it did (measured
@@ -861,9 +1175,14 @@ class ChainServer:
         for speaker, words in self.history[-8:]:
             messages.append({"role": speaker, "content": words})
         messages.append({"role": "user", "content": heard})
+        self._current_heard = heard
         lowered = heard.lower()
         forced = self._tool_for_turn(lowered)
         capability_only = self._is_capability_question(lowered) and not forced
+        obs.info(logger, "brain.route", "tool route selected",
+                 forced_tool=forced or None, capability_only=capability_only,
+                 history_turns=len(self.history) // 2,
+                 transcript=heard)
         if capability_only and self.WEB_PLACE.search(lowered):
             # Small models turn this into the literal text "web_search",
             # which a TTS then reads as "web underscore search". The answer
@@ -898,7 +1217,8 @@ class ChainServer:
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
         direct_query = search_query_from_request(heard) if forced == "web_search" else ""
-        if direct_query and self._is_web_request(lowered):
+        if direct_query and (self._is_web_request(lowered) or
+                             forced == "web_search"):
             # The user already dictated the search. Do not spend a 9B tool
             # round translating their sentence into the same call we can
             # make deterministically; speak the network filler, search, and
@@ -914,17 +1234,25 @@ class ChainServer:
                              "tool_calls": [tool_call]})
             self.say(conn, "Ich schaue kurz im Netz.", rounds, counter, t_start,
                      record=False)
+            tool_started = time.monotonic()
+            obs.info(logger, "brain.direct_search", "using deterministic search query",
+                     query=direct_query)
             messages.append({
                 "role": "tool", "tool_call_id": tool_call["id"],
                 "content": self.run_tool("web_search", {"query": direct_query,
                                                          "max_results": 5})})
-            logger.info("tools: web_search (direct query)")
+            obs.info(logger, "brain.direct_search_done", "search result attached",
+                     duration_ms=round((time.monotonic() - tool_started) * 1000))
             body.pop("tools", None)
             body.pop("tool_choice", None)
             body["max_tokens"] = min(
                 int(os.environ.get("CHAIN_MAX_TOKENS", "320")), FINAL_MAX_TOKENS)
             # No tool-decision round: the direct result is in the messages.
+            answer_started = time.monotonic()
             self._stream_round(conn, body, rounds, counter, t_start)
+            obs.info(logger, "brain.answer_done", "answer model finished",
+                     duration_ms=round((time.monotonic() - answer_started) * 1000),
+                     answer_chars=len(rounds["text"]))
             return rounds["text"].strip(), rounds["first_audio"]
         elif forced:
             # A forced call needs its JSON, not a paragraph beforehand.
@@ -941,8 +1269,17 @@ class ChainServer:
                              record=False)
                     announced.append(name)
 
+            round_started = time.monotonic()
+            obs.info(logger, "brain.round_start", "calling answer model",
+                     round=_round + 1, model=self.model,
+                     tools_enabled=bool(body.get("tools")),
+                     forced_tool=forced or None)
             content, calls = self._stream_round(
                 conn, body, rounds, counter, t_start, on_tool=announce_tool)
+            obs.info(logger, "brain.round_done", "answer model round finished",
+                     round=_round + 1,
+                     duration_ms=round((time.monotonic() - round_started) * 1000),
+                     tool_calls=len(calls), answer_chars=len(rounds["text"]))
             if not calls:
                 return rounds["text"].strip(), rounds["first_audio"]
             messages.append({"role": "assistant", "content": content or None,
@@ -952,7 +1289,12 @@ class ChainServer:
                 function = call.get("function") or {}
                 try:
                     args = json.loads(function.get("arguments") or "{}")
-                except ValueError:
+                except ValueError as error:
+                    obs.warning(logger, "tool.bad_arguments",
+                                "model emitted invalid tool JSON",
+                                tool=function.get("name", ""),
+                                arguments=function.get("arguments", "")[:500],
+                                error=repr(error))
                     args = {}
                 name = function.get("name", "")
                 names.append(name or "?")
@@ -962,7 +1304,8 @@ class ChainServer:
                     args["query"] = search_query_from_request(heard)
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
                                  "content": self.run_tool(name, args)})
-            logger.info("tools: %s", ", ".join(names))
+            obs.info(logger, "brain.tools_done", "tool round finished",
+                     round=_round + 1, tools=names)
             # the tool menu CLOSES after its round: field-tested, a 9b left
             # in "auto" went note_list→note_write→note_write through an
             # internet question — 45 s of tool shopping on a voice channel.
@@ -985,10 +1328,48 @@ class ChainServer:
         request = urllib.request.Request(
             self.chat_url, data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=90.0) as response:
+        model_started = time.monotonic()
+        try:
+            response_context = urllib.request.urlopen(request, timeout=90.0)
+        except urllib.error.HTTPError as error:
+            detail = ""
+            try:
+                detail = error.read(500).decode("utf-8", "replace")
+            except Exception:
+                pass
+            raise VoiceFailure(
+                "brain_http_error",
+                "Das Sprachmodell hat die Anfrage abgelehnt.",
+                stage="brain", detail="HTTP %s: %s" % (error.code, detail),
+                retryable=error.code >= 500,
+                hint="Prüfe den Kanal und das Modell im Tor.")
+        except (urllib.error.URLError, OSError) as error:
+            raise VoiceFailure(
+                "brain_unreachable",
+                "Das Tor oder das Sprachmodell ist nicht erreichbar.",
+                stage="brain", detail=repr(error), retryable=True,
+                hint="Prüfe fluxibri status und die Jetson-Verbindung.")
+        with response_context as response:
+            obs.info(logger, "brain.http_connected", "answer model connected",
+                     duration_ms=round((time.monotonic() - model_started) * 1000),
+                     http_status=getattr(response, "status", None),
+                     content_type=response.headers.get("Content-Type", ""))
             ctype = response.headers.get("Content-Type", "")
             if "text/event-stream" not in ctype:
-                obj = json.loads(response.read())
+                try:
+                    obj = json.loads(response.read() or b"{}")
+                except ValueError as error:
+                    raise VoiceFailure(
+                        "brain_bad_response",
+                        "Das Sprachmodell hat ungültig geantwortet.",
+                        stage="brain", detail=repr(error), retryable=True,
+                        hint="Prüfe das Modell und den Kanal im Tor.")
+                if not isinstance(obj, dict) or not isinstance(obj.get("choices"), list):
+                    raise VoiceFailure(
+                        "brain_bad_response",
+                        "Das Sprachmodell hat ungültig geantwortet.",
+                        stage="brain", detail=repr(obj)[:1000], retryable=True,
+                        hint="Prüfe das Modell und den Kanal im Tor.")
                 message = (obj.get("choices") or [{}])[0].get("message") or {}
                 text = (message.get("content") or "")
                 calls = message.get("tool_calls") or []
@@ -1000,6 +1381,10 @@ class ChainServer:
                 for call in calls:
                     if on_tool:
                         on_tool(call)
+                obs.info(logger, "brain.stream_done", "answer response consumed",
+                         duration_ms=round((time.monotonic() - model_started) * 1000),
+                         content_chars=len(text), tool_calls=len(calls),
+                         streaming=False)
                 return text, calls
             parts = []
             by_index = {}
@@ -1018,7 +1403,20 @@ class ChainServer:
                 try:
                     obj = json.loads(data)
                 except ValueError:
+                    obs.warning(logger, "brain.bad_stream_event",
+                                "answer model sent invalid SSE JSON",
+                                data=data[:500])
                     continue
+                if isinstance(obj, dict) and obj.get("error"):
+                    error = obj.get("error")
+                    message = (error.get("message") if isinstance(error, dict)
+                               else str(error))
+                    raise VoiceFailure(
+                        "brain_stream_error",
+                        "Das Sprachmodell hat die Antwort abgebrochen.",
+                        stage="brain", detail=str(message)[:1000],
+                        retryable=True,
+                        hint="Prüfe den Kanal und das Modell im Tor.")
                 delta = ((obj.get("choices") or [{}])[0].get("delta")) or {}
                 frag = delta.get("content")
                 if frag:
@@ -1049,6 +1447,10 @@ class ChainServer:
                 if hold_text:
                     rounds["buf"] += "".join(parts)
                 self.pump_sentences(conn, rounds, counter, t_start, final=True)
+        obs.info(logger, "brain.stream_done", "answer stream consumed",
+                 duration_ms=round((time.monotonic() - model_started) * 1000),
+                 content_chars=sum(len(part) for part in parts),
+                 tool_calls=len(calls), streaming=True)
         return "".join(parts), calls
 
     SENTENCE_END = re.compile(r"(?<=[.!?…])[\"\"')\]]*\s+")
@@ -1088,11 +1490,49 @@ class ChainServer:
             rounds["text"] = (rounds["text"] + " " + text) if rounds["said"] else text
         rounds["said"] = True
         self.send(conn, TEXT, prefix + text.encode("utf-8"))
-        raw = post_bytes(self.tts_url,
-                         json.dumps({"text": text, "voice": self.voice}).encode("utf-8"),
-                         "application/json", 30.0)
-        pcm, rate = wav_pcm16(raw)
+        tts_started = time.monotonic()
+        try:
+            raw = post_bytes(
+                self.tts_url,
+                json.dumps({"text": text, "voice": self.voice}).encode("utf-8"),
+                "application/json", 30.0)
+        except urllib.error.HTTPError as error:
+            detail = ""
+            try:
+                detail = error.read(500).decode("utf-8", "replace")
+            except Exception:
+                pass
+            raise VoiceFailure(
+                "tts_http_error", "Die Stimme hat die Anfrage abgelehnt.",
+                stage="tts", detail="HTTP %s: %s" % (error.code, detail),
+                retryable=True, hint="Prüfe den Pi-TTS-Dienst auf :8085.")
+        except (urllib.error.URLError, OSError) as error:
+            raise VoiceFailure(
+                "tts_unreachable", "Die Stimme ist gerade nicht erreichbar.",
+                stage="tts", detail=repr(error), retryable=True,
+                hint="Prüfe den Pi unter :8085 und die Netzwerkverbindung.")
+        obs.debug(logger, "tts.response", "TTS audio received",
+                  duration_ms=round((time.monotonic() - tts_started) * 1000),
+                  chars=len(text), wav_bytes=len(raw))
+        try:
+            pcm, rate = wav_pcm16(raw)
+        except (WorkerError, EOFError, wave.Error) as error:
+            raise VoiceFailure(
+                "tts_bad_audio", "Die Stimme hat kein lesbares Audio geliefert.",
+                stage="tts", detail=repr(error), retryable=True,
+                hint="Prüfe das TTS-Modell und seine Ausgabe auf dem Pi.")
+        if rate <= 0:
+            raise VoiceFailure(
+                "tts_bad_audio", "Die Stimme hat kein lesbares Audio geliefert.",
+                stage="tts", detail="invalid sample rate %r" % rate,
+                retryable=True,
+                hint="Prüfe das TTS-Modell und seine Ausgabe auf dem Pi.")
         float_bytes = resample_to_48k(pcm, rate)
+        if not float_bytes:
+            raise VoiceFailure(
+                "tts_empty_audio", "Die Stimme hat leeres Audio geliefert.",
+                stage="tts", detail="0 samples", retryable=True,
+                hint="Prüfe das TTS-Modell und den gesprochenen Text.")
         stride = FRAME_SAMPLES * 4
         for offset in range(0, len(float_bytes), stride):
             chunk = float_bytes[offset:offset + stride]
@@ -1103,7 +1543,12 @@ class ChainServer:
             counter[0] += 1
             if rounds["first_audio"] is None:
                 rounds["first_audio"] = time.monotonic() - t_start
+                obs.info(logger, "tts.first_audio", "first audio frame sent",
+                         frame=counter[0] - 1, chars=len(text),
+                         first_audio_ms=round(rounds["first_audio"] * 1000))
             time.sleep(SEND_PACE)
+        obs.debug(logger, "tts.sentence_done", "sentence sent to client",
+                  chars=len(text), frames=counter[0], sample_rate=rate)
 
 
 def _release_grant_on_signal(server, signum, frame):
@@ -1113,7 +1558,8 @@ def _release_grant_on_signal(server, signum, frame):
     try:
         if server.active_grant is not None:
             server.active_grant.end()
-            logger.info("grant released on signal %s", signum)
+            obs.info(logger, "grant.released_on_signal",
+                     "grant released during signal shutdown", signal=signum)
     finally:
         raise SystemExit(0)
 
@@ -1139,8 +1585,42 @@ def serve_forever(path: str) -> None:
         # socket without the signal rights (ValueError guard, probe runs)
         for _sig in (_signal.SIGTERM, _signal.SIGINT):
             _signal.signal(_sig, lambda num, frame: _release_grant_on_signal(server, num, frame))
-    logger.info("chain listening on %s (brain %s via %s, ear %s)",
-                path, server.model, server.chat_url, server.asr_mode)
+    obs.info(logger, "server.config", "voice chain configuration",
+             socket=path, brain_url=server.chat_url, model=server.model,
+             asr_mode=server.asr_mode, asr_url=server.asr_url,
+             tts_url=server.tts_url, voice=server.voice,
+             gate_url=server.gate_url or None,
+             log_level=os.environ.get("FLUXIBRI_LOG_LEVEL", "INFO"),
+             log_json=os.environ.get("FLUXIBRI_LOG_JSON") or None)
+    obs.info(logger, "server.listening", "voice chain listening",
+             socket=path, brain_model=server.model,
+             chat_url=server.chat_url, asr_mode=server.asr_mode)
+
+    def probe_dependency(name, url):
+        """Report reachability without making startup depend on a worker."""
+        started_probe = time.monotonic()
+        try:
+            parsed = urllib.parse.urlsplit(url)
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            with socket.create_connection((parsed.hostname, port), timeout=2.0):
+                pass
+            obs.info(logger, "dependency.reachable", "worker reachable",
+                     dependency=name, url=url, host=parsed.hostname, port=port,
+                     duration_ms=round((time.monotonic() - started_probe) * 1000))
+        except (OSError, ValueError) as error:
+            obs.warning(logger, "dependency.unreachable",
+                        "worker not reachable at startup",
+                        dependency=name, url=url, error=repr(error),
+                        duration_ms=round((time.monotonic() - started_probe) * 1000))
+
+    for dependency, url in (("brain", server.chat_url),
+                            ("asr", server.asr_url),
+                            ("tts", server.tts_url),
+                            ("powergate", (server.gate_url + "/power")
+                             if server.gate_url else "")):
+        if url:
+            threading.Thread(target=probe_dependency,
+                             args=(dependency, url), daemon=True).start()
     if server.asr_mode == "local":
         # pay the cold-start (model load + warm-up) at boot, not inside the
         # user's first turn — measured 2.56 s vs 0.5 s when it was pre-paid
@@ -1150,14 +1630,18 @@ def serve_forever(path: str) -> None:
         with conn:
             try:
                 server.serve_client(conn)
-            except OSError as error:
-                logger.warning("client dropped: %r", error)
+            except (ConnectionError, OSError) as error:
+                obs.warning(logger, "server.client_dropped",
+                            "client connection failed",
+                            error=repr(error))
+            except Exception as error:
+                obs.error(logger, "server.internal_error",
+                          "unhandled voice server error", error=repr(error))
+                logger.exception("unhandled voice server error")
 
 
 def main() -> None:
-    level = logging.DEBUG if os.environ.get("CHAIN_VERBOSE") else logging.INFO
-    logging.basicConfig(level=level, stream=sys.stderr,
-                        format="chain %(asctime)s %(levelname)s %(message)s")
+    obs.configure_logging("fluxibri_voice")
     path = os.environ.get("CHAIN_SOCKET") or os.environ.get("HARU_SOCKET") or \
         os.path.join(os.environ.get("TMPDIR", "/tmp"), "voice.sock")
     serve_forever(path)

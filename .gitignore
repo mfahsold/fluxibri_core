@@ -43,3 +43,6 @@ voice/.build/
 voice/client/.build/
 voice/audio/
 voice/assets/voices/
+voice/*.jsonl
+voice/*.jsonl.1
+voice/*.log.*

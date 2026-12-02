@@ -189,6 +189,31 @@ it in the journal, launchd in `~/Library/Logs/bonsai-serve.log`. A restart is
 cheap: the gate is stateless, and the model server reloads lazily on the next
 request.
 
+### Voice: three views of one failure
+
+`fluxibri voice` keeps three correlated local files in `voice/`:
+
+| File | Reader | Contents |
+|---|---|---|
+| `voice-server.log` | human | readable lifecycle, stage and error lines |
+| `voice-server.jsonl` | tools | the same events with `session_id`, `turn_id`, `duration_ms`, error `code` and typed fields |
+| `voice-client.jsonl` | tools | capture, playback, socket and server-error events from the Swift client |
+
+`fluxibri voice --debug` sets `FLUXIBRI_LOG_LEVEL=DEBUG` and includes the
+microphone trigger decision, captured utterance length and protocol details.
+Use it when a turn does not open. Without it, normal operation stays quiet.
+At startup the server probes the configured brain, ASR, TTS and gate sockets
+without delaying the listener; `dependency.reachable` / `dependency.unreachable`
+make a dead worker visible before the first sentence is lost.
+
+Stable error codes include `asr_unreachable`, `asr_no_speech`,
+`brain_unreachable`, `tts_unreachable`, `power_busy`,
+`power_insufficient`, `protocol_expected_start`, `socket_write_failed` and
+`server_handshake_timeout`. The client prints a safe German sentence and the
+technical log retains the detail; a failure is never only a changed status
+line. `talk.sh` now propagates a non-zero client status instead of appending
+`|| true`, and prints the paths above when it exits with an error.
+
 ## Security
 
 Both services bind to loopback. Expose them through a reverse proxy that owns

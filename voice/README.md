@@ -43,4 +43,17 @@ make -C voice verify
 
 The tests cover PCM/WAV conversion, resampling, intent routing, direct search,
 silent tool rounds, framing and worker/session regressions. They require no
-weights and never start Haru.
+weights and never start Haru. Failure-path tests break ASR, brain, TTS and
+the power grant one at a time and assert both the client's structured error
+and the correlated log record.
+
+## Logs and debugging
+
+`fluxibri voice` writes `voice/voice-server.log` (readable),
+`voice/voice-server.jsonl` (structured) and
+`voice/voice-client.jsonl` (capture/playback/socket). Every session has a
+`session_id`, every utterance a `turn_id`, and every record an event name.
+Use `fluxibri voice --debug` for the microphone trigger and protocol detail.
+The old `.1` file keeps the previous session's text log.
+Startup dependency probes log `dependency.reachable` or
+`dependency.unreachable` without delaying the listener.

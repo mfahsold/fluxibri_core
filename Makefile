@@ -153,4 +153,4 @@ serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 
 verify-local: test test-tools test-acp links ## Everything that must pass before a commit
 
-verify: verify-local verify-guenther ## Full checkout verification on the Mac
+verify: verify-local verify-guenther guenther-client ## Full checkout verification on the Mac

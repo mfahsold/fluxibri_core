@@ -36,7 +36,10 @@ func property<T>(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
         mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
     var result = value
     var size = UInt32(MemoryLayout<T>.size)
-    AudioObjectGetPropertyData(id, &address, 0, nil, &size, &result)
+    withUnsafeMutableBytes(of: &result) { raw in
+        _ = AudioObjectGetPropertyData(id, &address, 0, nil, &size,
+                                       raw.baseAddress!)
+    }
     return result
 }
 

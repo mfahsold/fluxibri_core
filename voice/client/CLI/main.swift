@@ -17,37 +17,65 @@ struct Options {
     var halfDuplex = true
     var guidance: Double? = nil
     var debug = ProcessInfo.processInfo.environment["FLUXIBRI_DEBUG"] == "1"
+    var configError: String? = nil
+
+    mutating func needValue(_ flag: String,
+                            from args: inout IndexingIterator<ArraySlice<String>>) -> String? {
+        guard let value = args.next() else {
+            configError = "Dem Schalter \(flag) fehlt ein Wert."
+            return nil
+        }
+        return value
+    }
+
+    mutating func needNumber(_ flag: String,
+                             from args: inout IndexingIterator<ArraySlice<String>>) -> Double? {
+        guard let raw = args.next(), let value = Double(raw) else {
+            configError = "Der Wert für \(flag) muss eine Zahl sein."
+            return nil
+        }
+        return value
+    }
 
     static func parse() -> Options {
         var o = Options()
         var args = CommandLine.arguments.dropFirst().makeIterator()
         while let a = args.next() {
             switch a {
-            case "--socket": o.socket = args.next()!
-            case "--input": o.input = args.next()!
-            case "--output": o.output = args.next()!
-            case "--buffer-ms": o.bufferMs = Double(args.next()!)!
-            case "--margin-ms": o.marginMs = Double(args.next()!)!
-            case "--seconds": o.seconds = Double(args.next()!)!
-            case "--voice": o.voice = args.next()!
+            case "--socket":
+                if let value = o.needValue("--socket", from: &args) { o.socket = value }
+            case "--input":
+                if let value = o.needValue("--input", from: &args) { o.input = value }
+            case "--output":
+                if let value = o.needValue("--output", from: &args) { o.output = value }
+            case "--buffer-ms":
+                if let value = o.needNumber("--buffer-ms", from: &args) { o.bufferMs = value }
+            case "--margin-ms":
+                if let value = o.needNumber("--margin-ms", from: &args) { o.marginMs = value }
+            case "--seconds":
+                if let value = o.needNumber("--seconds", from: &args) { o.seconds = value }
+            case "--voice":
+                if let value = o.needValue("--voice", from: &args) { o.voice = value }
             case "--list-devices": o.listDevices = true
             case "--half-duplex": o.halfDuplex = true
             case "--full-duplex": o.halfDuplex = false
-            case "--guidance": o.guidance = Double(args.next()!)
+            case "--guidance":
+                if let value = o.needNumber("--guidance", from: &args) { o.guidance = value }
             case "--debug": o.debug = true
+            case "--help", "-h":
+                print("fluxibri-voice-client [--socket PATH] [--input NAME] [--output NAME] "
+                    + "[--buffer-ms 2] [--margin-ms 15] [--seconds N] [--list-devices] "
+                    + "[--half-duplex|--full-duplex] [--guidance 1.5] [--debug]")
+                exit(0)
             default:
-                print("usage: fluxibri-voice-client [--voice FILE] [--socket PATH] [--input NAME] [--output NAME] "
-                    + "[--buffer-ms 2] [--margin-ms 15] [--seconds N] [--list-devices] [--half-duplex|--full-duplex] [--guidance 1.5] [--debug]")
+                print("fluxibri-voice-client [--socket PATH] [--input NAME] [--output NAME] "
+                    + "[--buffer-ms 2] [--margin-ms 15] [--seconds N] [--list-devices] "
+                    + "[--half-duplex|--full-duplex] [--guidance 1.5] [--debug]")
                 exit(2)
             }
         }
         return o
     }
-}
-
-func fail(_ message: String) -> Never {
-    FileHandle.standardError.write((message + "\n").data(using: .utf8)!)
-    exit(1)
 }
 
 /// The terminal view: what you just said (one wrapped line, prefixed ``du:``),
@@ -170,20 +198,46 @@ final class LiveView {
     }
 }
 
-let options = Options.parse()
+var options = Options.parse()
+if let configError = options.configError {
+    fail(configError, code: "client_bad_arguments",
+         hint: "Mit --help wird die Verwendung angezeigt.")
+}
+diagnostics.debugEnabled = options.debug
+diagnostics.event("client.options", [
+    "socket": options.socket, "input": options.input ?? "default",
+    "output": options.output ?? "default", "seconds": options.seconds ?? 0,
+    "debug": options.debug, "half_duplex": options.halfDuplex,
+])
 if options.listDevices {
     for d in audioDevices() {
         print("\(d.name): \(d.inputs) in, \(d.outputs) out, \(Int(d.rate)) Hz")
     }
     exit(0)
 }
-guard let inDevice = findDevice(options.input, input: true) else { fail("no input device \(options.input ?? "")") }
-guard let outDevice = findDevice(options.output, input: false) else { fail("no output device \(options.output ?? "")") }
-guard let conn = Connection(path: options.socket) else {
-    fail("cannot connect to \(options.socket): start the server first (fluxibri voice)")
+guard let inDevice = findDevice(options.input, input: true) else {
+    fail("Das Mikrofon ist nicht verfügbar: " + (options.input ?? "Systemeingang"),
+         code: "audio_input_missing",
+         hint: "Prüfe --input und die Mikrofonberechtigung in den Systemeinstellungen.")
 }
+guard let outDevice = findDevice(options.output, input: false) else {
+    fail("Das Ausgabegerät ist nicht verfügbar: " + (options.output ?? "Systemausgang"),
+         code: "audio_output_missing",
+         hint: "Prüfe --output und die Lautsprecherauswahl.")
+}
+guard let conn = Connection(path: options.socket) else {
+    fail("Der Sprachserver ist nicht erreichbar.",
+         code: "server_unreachable",
+         detail: "Socket: " + options.socket,
+         hint: "Starte fluxibri voice neu; das Serverprotokoll zeigt den Startfehler.")
+}
+diagnostics.event("server.connected", ["socket": options.socket])
 
-guard let (assetsKind, _) = conn.readMessage(), assetsKind == Message.assets.rawValue else { fail("no assets") }
+guard let (assetsKind, _) = conn.readMessage(), assetsKind == Message.assets.rawValue else {
+    fail("Der Sprachserver hat keine gültige Sitzung eröffnet.",
+         code: "protocol_no_assets",
+         hint: "Client und Server gehören zum selben Checkout; starte beide neu.")
+}
 // The server's default card; the voice of --voice (a path the server reads).
 var start: [String: Any] = [:]
 if let voice = options.voice { start["reference_path"] = URL(fileURLWithPath: voice).path }
@@ -195,26 +249,63 @@ conn.sendJSON(.start, start)
 let handshake = DispatchSemaphore(value: 0)
 Thread.detachNewThread {
     if handshake.wait(timeout: .now() + 45) == .timedOut {
-        FileHandle.standardError.write(("server did not answer within 45 s (stuck?); "
-            + "stop it with: pkill -f 'voice.fluxibri_voice|voice.asr_worker_process', then start it again\n").data(using: .utf8)!)
-        exit(3)
+        diagnostics.error("server.handshake_timeout",
+                          code: "server_handshake_timeout",
+                          message: "Der Sprachserver antwortet seit 45 s nicht.",
+                          stage: "server", retryable: true,
+                          hint: "Prüfe das Serverprotokoll; starte fluxibri voice neu.")
+        fail("Der Sprachserver antwortet seit 45 s nicht.",
+             code: "server_handshake_timeout",
+             hint: "Prüfe das Serverprotokoll und starte fluxibri voice neu.")
     }
 }
-guard var (kind, payload) = conn.readMessage() else { fail("server closed") }
+guard var (kind, payload) = conn.readMessage() else {
+    fail("Der Sprachserver hat die Verbindung während des Starts geschlossen.",
+         code: "server_closed_handshake",
+         hint: "Das Serverprotokoll enthält den auslösenden Fehler.")
+}
 handshake.signal()
 // A gated server may announce the power verdict before HELLO.
 while kind != Message.hello.rawValue {
     if kind == Message.grant.rawValue {
-        FileHandle.standardError.write(("fluxibri: " + grantLine(decodeJSON(payload)) + "\n").data(using: .utf8)!)
+        let note = decodeJSON(payload)
+        diagnostics.event("grant.received", note)
+        FileHandle.standardError.write(("fluxibri: " + grantLine(note) + "\n").data(using: .utf8)!)
     } else if kind == Message.error.rawValue {
-        fail("server: \(decodeJSON(payload)["message"] ?? "error")")
+        let body = decodeJSON(payload)
+        let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
+        diagnostics.error("server.error", code: code,
+                          message: body["message"] as? String ?? "Serverfehler",
+                          detail: body["detail"] as? String ?? "",
+                          stage: body["stage"] as? String ?? "",
+                          retryable: body["retryable"] as? Bool ?? false,
+                          hint: body["hint"] as? String ?? "")
+        var text = errorLine(body) + "\n"
+        if let detail = errorDetail(body) { text += "  " + detail + "\n" }
+        FileHandle.standardError.write(text.data(using: .utf8)!)
+        diagnostics.event("client.end", ["exit_code": 1, "code": code])
+        diagnostics.flush()
+        exit(1)
     }
-    guard let next = conn.readMessage() else { fail("server closed") }
+    guard let next = conn.readMessage() else {
+        fail("Der Sprachserver hat die Verbindung während des Starts geschlossen.",
+             code: "server_closed_handshake",
+             hint: "Das Serverprotokoll enthält den auslösenden Fehler.")
+    }
     (kind, payload) = next
 }
 let hello = decodeJSON(payload)
-let frameSamples = hello["frame_samples"] as! Int
-let stepMs = hello["step_ms"] as! Double
+if let serverSession = hello["session_id"] as? String {
+    diagnostics.serverSessionID = serverSession
+}
+diagnostics.event("session.ready", hello)
+guard let frameSamples = hello["frame_samples"] as? Int,
+      let stepMs = hello["step_ms"] as? Double else {
+    fail("Der Sprachserver hat eine ungültige Bereitschaftsmeldung gesendet.",
+         code: "protocol_bad_hello",
+         detail: String(describing: hello),
+         hint: "Client und Server gehören zum selben Checkout; starte beide neu.")
+}
 
 let audio = DuplexAudio(input: inDevice, output: outDevice, bufferMs: options.bufferMs,
                         marginMs: options.marginMs, frameSamples: frameSamples, stepMs: stepMs,
@@ -232,20 +323,37 @@ Thread.detachNewThread {
         } else if kind == Message.text.rawValue, !audio.suppressesModel {
             view.append(String(decoding: payload, as: UTF8.self))
         } else if kind == Message.transcript.rawValue {
-            view.setUser(String(decoding: payload, as: UTF8.self))
+            let text = String(decoding: payload, as: UTF8.self)
+            diagnostics.event("asr.transcript", ["chars": text.count, "text": text])
+            view.setUser(text)
         } else if kind == Message.grant.rawValue {
-            view.setStatus(grantLine(decodeJSON(payload)))
+            let note = decodeJSON(payload)
+            diagnostics.event("grant.received", note)
+            view.setStatus(grantLine(note))
         } else if kind == Message.error.rawValue {
             let body = decodeJSON(payload)
+            let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
+            let message = body["message"] as? String ?? "Der Server meldet einen Fehler."
+            diagnostics.error("server.error", code: code, message: message,
+                              detail: body["detail"] as? String ?? "",
+                              stage: body["stage"] as? String ?? "",
+                              retryable: body["retryable"] as? Bool ?? false,
+                              hint: body["hint"] as? String ?? "")
+            view.log(errorLine(body, fallback: message))
+            if let detail = errorDetail(body) {
+                view.log("  " + detail)
+            }
             if body["reason"] as? String == "power" {
-                let message = body["message"] as? String
-                    ?? "Die Sonne reicht nicht mehr. Wir sprechen bald weiter."
                 view.setUser("Leistung: " + message)
                 speakFarewell(message)
             }
             break
+        } else {
+            diagnostics.debug("protocol.unknown_message", ["kind": kind,
+                                                            "bytes": payload.count])
         }
     }
+    diagnostics.event("server.disconnected")
     done.signal()
 }
 
@@ -289,12 +397,34 @@ func speakFarewell(_ text: String) {
 Thread.detachNewThread {
     while done.wait(timeout: .now() + 0.05) == .timedOut {
         while let (_, pcm) = audio.takePendingUserUtterance() {
+            let seconds = Double(pcm.count) / 48_000
+            diagnostics.event("audio.utterance_captured", [
+                "seconds": seconds, "samples": pcm.count,
+                "level": audio.inputLevel,
+            ])
+            if options.debug {
+                view.log(String(format: "utterance: %.2f s captured, sending to ASR", seconds))
+            }
             pcm.withUnsafeBufferPointer { conn.sendUtterance($0) }
+            if !conn.lastError.isEmpty {
+                view.log("⚠ FEHLER [socket_write_failed]: " + conn.lastError)
+            }
         }
     }
 }
 
-do { try audio.start() } catch { fail("\(error)") }
+do {
+    try audio.start()
+    diagnostics.event("audio.started", [
+        "input": inDevice.name, "output": outDevice.name,
+        "input_rate": inDevice.rate, "output_rate": outDevice.rate,
+        "buffer_ms": options.bufferMs, "half_duplex": options.halfDuplex,
+    ])
+} catch {
+    fail("Das Audiogerät konnte nicht gestartet werden.",
+         code: "audio_start_failed", detail: String(describing: error),
+         hint: "Prüfe Mikrofonberechtigung, Eingabegerät und ob eine andere App es blockiert.")
+}
 FileHandle.standardError.write("""
     Mikrofon: \(inDevice.name) (\(Int(inDevice.rate)) Hz)
     Ausgabe:  \(outDevice.name) (\(Int(outDevice.rate)) Hz) \
@@ -306,6 +436,7 @@ FileHandle.standardError.write("""
 // Status: what the client is doing with the audio right now, redrawn 7 times a second.
 Thread.detachNewThread {
     var previous = DuplexAudio.TurnState.listening
+    var lastReportedConnectionError = ""
     while true {
         let meterLength = min(10, Int(audio.inputLevel * 100))
         let meter = "[" + String(repeating: "#", count: meterLength)
@@ -316,7 +447,12 @@ Thread.detachNewThread {
             // Evidence over guesswork when debugging: every turn open shows
             // its numbers, so "noise opened a turn" or "my voice did not" is
             // visible. The household default keeps the terminal quiet.
-            if options.debug { view.log("trigger: \(audio.triggerSnapshot)") }
+            if options.debug {
+                let snapshot = audio.triggerSnapshot
+                view.log("trigger: " + snapshot)
+                diagnostics.debug("audio.turn_opened", ["trigger": snapshot,
+                                                        "level": audio.inputLevel])
+            }
         }
         previous = turn
         var label: String
@@ -330,7 +466,18 @@ Thread.detachNewThread {
             case .model: label = "Günther spricht (Mikrofon stumm)"
             }
         }
-        view.setStatus("● \(label)   Mikrofon \(meter)")
+        var status = "● \(label)   Mikrofon \(meter)"
+        if !conn.lastError.isEmpty {
+            status += "   ⚠ Verbindung gestört"
+            if conn.lastError != lastReportedConnectionError {
+                lastReportedConnectionError = conn.lastError
+                diagnostics.error("connection.status", code: "socket_error",
+                                  message: "Die Verbindung zum Sprachserver ist gestört.",
+                                  detail: conn.lastError, stage: "connection",
+                                  retryable: true)
+            }
+        }
+        view.setStatus(status)
         Thread.sleep(forTimeInterval: 0.15)
     }
 }
@@ -340,6 +487,20 @@ let r = audio.report()  // before stopping: once the input stops, no more frames
 audio.stop()
 conn.close()
 view.finish()
+if !conn.lastError.isEmpty {
+    diagnostics.event("client.end", [
+        "socket_error": conn.lastError, "frames": r.frames,
+        "underruns": r.underruns, "latency_p50_ms": r.p50 * 1000,
+        "latency_p95_ms": r.p95 * 1000, "latency_max_ms": r.maximum * 1000,
+    ])
+    FileHandle.standardError.write(("fluxibri: Verbindung beendet: " + conn.lastError + "\n").data(using: .utf8)!)
+} else {
+    diagnostics.event("client.end", [
+        "frames": r.frames, "underruns": r.underruns,
+        "latency_p50_ms": r.p50 * 1000, "latency_p95_ms": r.p95 * 1000,
+        "latency_max_ms": r.maximum * 1000,
+    ])
+}
 
 if r.frames > 0 {
     print(String(format: "\n[latency] %d frames: user frame end (ADC) -> model reply (DAC) p50 %.0f ms, p95 %.0f ms, min %.0f ms, max %.0f ms | underruns %d, caught up %.0f ms",
