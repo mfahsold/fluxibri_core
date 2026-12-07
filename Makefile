@@ -2,7 +2,7 @@
 .PHONY: help demo-window demo-hold ask test test-tools test-session test-acp verify verify-local verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
         powergate plant plant-day agent links serve serve-gate doctor \
         setup app status start stop uninstall config check-exporter up down \
-        install-jetson install-pi memory omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
+        install-jetson install-pi build-hexagon memory omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -60,6 +60,9 @@ install-pi: ## Run remote installer (HOST=user@host; optional KEY=..., DRY=1)
 	@test -n "$(HOST)" || { echo "set HOST=user@host (and KEY=... if needed)" >&2; exit 2; }
 	bash scripts/install_remote.sh --device pi --host "$(HOST)" \
 	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
+
+build-hexagon: ## Cross-build llama.cpp Hexagon backend; push (HOST=user@host) or build only (PUSH=0)
+	bash scripts/build_hexagon.sh $(if $(HOST),HOST="$(HOST)",) $(if $(PUSH),PUSH="$(PUSH)",)
 
 ask: ## Frage stellen: make ask Q="Was ist der Plan?" (MOD=… erzwingt ein Modell, URL=… das Tor)
 	@$(PY) harness/ask.py $(if $(URL),--url $(URL)) $(if $(MOD),--model "$(MOD)") $(if $(T),--timeout $(T)) "$(Q)"

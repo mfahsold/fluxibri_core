@@ -267,3 +267,32 @@ Model download, exporter deployment, and TLS termination. Each is one step,
 they differ per household, and automating them would add credentials and
 failure modes this layer does not need. [install.md](install.md) lists what
 the installer deliberately leaves out.
+
+## Snapdragon/HTP cross build
+
+The `ggml-hexagon` backend and the HTP skeleton libraries build only where the
+Hexagon tools run, and the Qualcomm toolchain is an x86_64 binary: the build
+host needs an amd64 environment while the target binary is aarch64 Linux. The
+upstream toolchain container carries the Hexagon SDK; on Apple Silicon the
+x86_64 colima profile with Rosetta translation serves as the build host.
+
+`scripts/build_hexagon.sh` wires the path: it starts or reuses the colima
+x86_64 profile, clones or reuses `~/Projects/llama.cpp`, and calls the upstream
+`scripts/snapdragon/build.py`. Run `make build-hexagon HOST=user@host` for a
+build plus SSH push, or `make build-hexagon PUSH=0` to build without
+deploying. Raw `build.py` arguments pass through after a `--`:
+`make build-hexagon HOST=user@host -- --hex-only --hex-arch v79`.
+
+Operational notes:
+
+- The toolchain image is ~7 GB; it is pulled once and then reused.
+- A first build takes one to two hours under Rosetta emulation; searches for
+  a finished `-j` phase dominate the log, and `cmake --install` plus the SCP
+  push are the last steps. Incremental rebuilds resume from the build tree.
+- The push cleans the target directory (`~/llama.cpp`) before copying. Move a
+  git checkout on the target aside first if it should survive.
+- The SVM/HTP smoke test on the target is `bin/llama-server --device HTP0`;
+  SoC-model acceptance depends on the Snapdragon build of llama.cpp.
+- VM size on a 16 GB workstation: 12 vCPU and at most 8 GiB, so the resident
+  model servers keep their memory headroom. Powergate decides the sessions;
+  the build and the model chain do not need to overlap.
