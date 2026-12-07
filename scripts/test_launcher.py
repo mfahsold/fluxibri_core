@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -10,8 +11,14 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
-import fluxibri
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import importlib.util
+
+CLI_SPEC = importlib.util.spec_from_file_location(
+    "fluxibri_cli", ROOT / "bin" / "fluxibri.py")
+fluxibri = importlib.util.module_from_spec(CLI_SPEC)
+CLI_SPEC.loader.exec_module(fluxibri)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "powergate"))
 import config
@@ -72,21 +79,69 @@ class LauncherTest(unittest.TestCase):
              mock.patch.object(fluxibri.Path, "exists", return_value=True):
             self.assertEqual(fluxibri.voice([]), 130)
 
-    def test_voice_is_the_named_entry_point_and_talk_stays_compatible(self):
-        with mock.patch.object(fluxibri, "voice", return_value=0) as voice:
-            self.assertEqual(fluxibri.main(["voice", "--voice-dir", "/tmp/voice"]), 0)
-            voice.assert_called_once_with(["--voice-dir", "/tmp/voice"])
-        with mock.patch.object(fluxibri, "voice", return_value=0) as voice:
-            self.assertEqual(fluxibri.main(["talk", "--voice-dir", "/tmp/voice"]), 0)
-            voice.assert_called_once_with(["--voice-dir", "/tmp/voice"],
-                                          prog="fluxibri talk")
+    def test_voice_is_managed_and_talk_stays_compatible(self):
+        with mock.patch.object(fluxibri, "managed_voice", return_value=0) as voice:
+            self.assertEqual(fluxibri.main(["voice", "--profile", "household"]), 0)
+            voice.assert_called_once_with(["--profile", "household"],
+                                          prog="fluxibri voice")
+        with mock.patch.object(fluxibri, "managed_voice", return_value=0) as voice:
+            self.assertEqual(fluxibri.main(["talk", "--debug"]), 0)
+            voice.assert_called_once_with(["--debug"], prog="fluxibri talk")
+
+    def test_service_start_uses_installed_user_agent_and_socket_override(self):
+        socket_path = "/tmp/fluxibri-test/session.sock"
+        with mock.patch.dict(os.environ, {"FLUXIBRI_SESSION_SOCKET": socket_path}), \
+                mock.patch.object(fluxibri.subprocess, "call", return_value=0) as call:
+            self.assertEqual(fluxibri.service(["start"]), 0)
+        command = call.call_args.args[0]
+        self.assertEqual(command[-1], "--start-session")
+        self.assertEqual(call.call_args.kwargs["env"]["FLUXIBRI_SESSION_SOCKET"],
+                         socket_path)
+
+    def test_service_restart_and_stop_map_to_setup_actions(self):
+        for action, setup_action in (("restart", "--restart-session"),
+                                     ("stop", "--stop-session")):
+            with mock.patch.object(fluxibri.subprocess, "call", return_value=0) as call:
+                self.assertEqual(fluxibri.service([action]), 0)
+                self.assertEqual(call.call_args.args[0][-1], setup_action)
+
+
+class TuiTest(unittest.TestCase):
+    def test_text_uses_harness_script_entrypoint_from_repository(self):
+        from fluxibri import tui
+        with mock.patch("builtins.input", return_value="Frage aus dem TUI"), \
+                mock.patch.object(tui.subprocess, "call", return_value=0) as call:
+            self.assertEqual(tui._text(object()), 0)
+        command = call.call_args.args[0]
+        self.assertEqual(command[0], sys.executable)
+        self.assertEqual(Path(command[1]), ROOT / "harness" / "ask.py")
+        self.assertEqual(command[2], "Frage aus dem TUI")
+        self.assertEqual(call.call_args.kwargs["cwd"], str(ROOT))
+
+    def test_voice_refusal_is_not_reported_as_a_completed_conversation(self):
+        from fluxibri import tui
+        class Client:
+            def call(self, method):
+                self.asserted_method = method
+                return {"protocol": 1}
+
+        client = Client()
+        input_values = iter(("1", "q"))
+        output = io.StringIO()
+        with mock.patch("builtins.input", side_effect=lambda _prompt="": next(input_values)), \
+                mock.patch.object(tui, "_client", return_value=client), \
+                mock.patch.object(tui, "_voice", return_value=1), \
+                mock.patch("sys.stdout", output):
+            self.assertEqual(tui.run(Path("/unused.sock")), 0)
+        self.assertNotIn("Gespräch beendet.", output.getvalue())
+        self.assertIn("Aktion beendet mit Status 1.", output.getvalue())
 
 
 class WorkerPathTest(unittest.TestCase):
     def test_apple_workers_resolve_the_repository_after_the_move(self):
         import importlib.util
         root = Path(__file__).resolve().parents[1]
-        for name in ("server.py", "ask_local.py"):
+        for name in ("server.py",):
             path = root / "workers" / "apple-text" / name
             spec = importlib.util.spec_from_file_location("worker_" + name[:-3], path)
             module = importlib.util.module_from_spec(spec)
@@ -102,16 +157,96 @@ class LocalInstallProfileTest(unittest.TestCase):
         self.assertTrue((fluxibri.VOICE / "talk.sh").is_file())
 
     def test_local_profile_has_no_reference_lan(self):
-        path = Path(__file__).resolve().parents[1] / "deploy/hosts/workstation/powergate.env.local"
+        path = Path(__file__).resolve().parents[1] / "deploy/hosts/workstation/powergate.local.env.example"
         values = config.read_env_file(str(path))
-        self.assertNotIn("192.168.", values["CHANNELS_JSON"])
+        self.assertNotRegex(values["CHANNELS_JSON"],
+                            r"(?:192\.168\.|10\.\d+\.|172\.(?:1[6-9]|2\d|3[01])\.)")
         self.assertNotIn("100.", values["CHANNELS_JSON"])
         settings = config.load(dict(values, POWERGATE_MODE="off"))
-        self.assertEqual(set(settings.channels), {"text", "vision"})
+        self.assertEqual(set(settings.channels), {"text"})
+
+    def test_operator_channel_example_uses_placeholders_not_private_addresses(self):
+        path = ROOT / "deploy/hosts/workstation/powergate.env.example"
+        text = path.read_text()
+        self.assertNotRegex(text, r"(?:192\.168\.|10\.\d+\.|172\.(?:1[6-9]|2\d|3[01])\.)")
+        values = config.read_env_file(str(path))
+        settings = config.load(dict(values, POWERGATE_MODE="off"))
+        self.assertIn("jetson", settings.channels)
+        self.assertIn("pi", settings.channels)
+
+    def test_microtier_direct_worker_path_is_retired(self):
+        root = ROOT
+        self.assertFalse((root / "workers" / "asm-relay").exists())
+        self.assertFalse((root / "workers" / "apple-text" / "ask_local.py").exists())
+        for path in (root / "docs" / "models.md",
+                     root / "docs" / "harness-acp-bridge.md",
+                     root / "workers" / "README.md"):
+            text = path.read_text()
+            self.assertNotIn("asm-relay", text)
+            self.assertNotIn("Micro tier", text)
+
+    def test_gitignore_covers_private_artifacts_but_not_project_json(self):
+        from subprocess import check_output
+        paths = {
+            ".env.local": True,
+            "deploy/hosts/workstation/powergate.env.local": True,
+            "deploy/hosts/workstation/powergate.env.example": False,
+            "voice/voice-server.jsonl.1": True,
+            "tasks/memory/facts.jsonl": True,
+            ".run/voice_reply.wav": True,
+            "deploy/hosts/omarchy/plugin-fluxibri/manifest.json": False,
+            "tasks/examples/digest.json.example": False,
+        }
+        for path, ignored in paths.items():
+            result = subprocess.run(
+                ["git", "check-ignore", "-q", "--no-index", path], cwd=ROOT)
+            self.assertEqual(result.returncode == 0, ignored, path)
+
+    def test_public_examples_and_docs_have_no_personal_or_lan_identifiers(self):
+        files = [
+            ROOT / "deploy/hosts/workstation/powergate.env.example",
+            ROOT / "deploy/hosts/workstation/powergate.local.env.example",
+            ROOT / "deploy/hosts/jetson/powergate.env.example",
+            ROOT / "deploy/hosts/pi5/README.md",
+            ROOT / "deploy/hosts/omarchy/plugin-fluxibri/manifest.json",
+        ]
+        text = "\n".join(path.read_text() for path in files)
+        self.assertNotRegex(text, r"(?:192\.168\.|10\.\d+\.|172\.(?:1[6-9]|2\d|3[01])\.)")
+        self.assertNotIn("matthias" + ".fluxibri", text.casefold())
+        self.assertNotRegex(text, r"/home/[A-Za-z0-9._-]+")
+        self.assertNotRegex(text, r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\b")
+
+    def test_tracked_tree_has_no_forbidden_private_artifact_names(self):
+        from subprocess import check_output
+        tracked = check_output(["git", "ls-files"], cwd=ROOT, text=True)
+        forbidden = re.compile(
+            r"(?:^|/)(?:[^/]*\.env(?:\.local)?|[^/]*\.log(?:\.\d+)?|"
+            r"[^/]*\.jsonl(?:\.\d+)?|[^/]*\.(?:gguf|safetensors|wav|mp3|m4a|flac))$",
+            re.IGNORECASE | re.MULTILINE)
+        self.assertNotRegex(tracked, forbidden)
+        self.assertNotIn("deploy/hosts/workstation/powergate.env.local", tracked)
+
+    def test_gate_env_is_created_private_and_existing_content_is_preserved(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import setup
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            env = home / ".fluxibri" / "powergate.env"
+            env_dir = env.parent
+            with mock.patch.multiple(setup, GATE_ENV=env, GATE_ENV_DIR=env_dir,
+                                    REPO=ROOT, PLANT_PORT_DEFAULT=9123):
+                self.assertTrue(setup.gate_env_ready())
+                self.assertEqual(env.stat().st_mode & 0o777, 0o600)
+                self.assertIn('CHANNELS_JSON={"text":', env.read_text())
+                original = env.read_text()
+                env.chmod(0o644)
+                self.assertTrue(setup.gate_env_ready())
+                self.assertEqual(env.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(env.read_text(), original)
 
     def test_install_uses_local_profile(self):
         source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
-        self.assertIn('powergate.env.local', source)
+        self.assertIn('powergate.local.env.example', source)
         self.assertNotIn('example = REPO / "deploy/hosts/workstation/powergate.env.example"',
                          source)
 

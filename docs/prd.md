@@ -1,9 +1,11 @@
 # Product Requirements — Fluxibri
 
-Status: 2026-12-02. This document describes the product, not the
-implementation. The technical shape lives in
+Status: 2026-12-07. This document describes product requirements and
+acceptance, not a feature-complete implementation. The technical shape lives in
 [architecture.md](architecture.md), and the reasoning in
-[decisions.md](decisions.md).
+[decisions.md](decisions.md). Implementation status is summarized in
+[vision.md](vision.md); items below are requirements or acceptance targets
+unless explicitly marked open.
 
 ## 1. Product promise
 
@@ -26,6 +28,7 @@ operation is a sun icon and a command.
 | **Worker** | A replaceable model server for text, image, ASR, or TTS |
 | **Harness** | The agentic caller, Pi by default, connected through open contracts |
 | **Channel** | A policy-named model target with host, port, power draw, and aliases |
+| **User profile** | Local voice persona/audio preferences; it cannot change Powergate policy, route around the gate, or name arbitrary workers |
 
 ## 3. Audience and value
 
@@ -62,16 +65,20 @@ operation is a sun icon and a command.
 ### 4.2 Operation and integration
 
 1. The Mac installation provides `fluxibri` in `PATH` and a native menu-bar
-   app. A browser interface is not required.
-2. `fluxibri` starts the TUI with voice selected by default. The TUI switches
-   between voice, text, status, and tasks without owning a second runtime.
+   app. A browser interface is not required. Menu-bar migration to the shared
+   session API is still open; the current app uses its earlier HTTP path.
+2. `fluxibri` opens a lightweight voice-first terminal menu. It offers voice,
+   text, status, and tasks without owning a second model runtime; voice goes
+   through the local session service, while text and tasks use the existing
+   harness/CLI paths.
 3. `fluxibri voice` is the direct, scriptable voice entry point. `talk` is a
    compatibility alias.
 4. `fluxibri` resolves its checkout from any directory.
 5. `fluxibri doctor` ends with a comprehensible statement: what runs, what is
    missing, and which command helps next.
 6. Installation is repeatable. It asks for consent before model downloads and
-   never overwrites an existing `~/.fluxibri/powergate.env`.
+   never overwrites an existing `~/.fluxibri/powergate.env` or
+   `~/.fluxibri/config.json`.
 7. Uninstalling the gate removes only the services it manages, not models,
    tasks, memories, or recordings.
 8. The TUI is optional for integrators. OpenAI-compatible HTTP, the energy
@@ -145,31 +152,44 @@ operation is a sun icon and a command.
 
 ## 6. Acceptance criteria
 
-| Area | Evidence |
-|---|---|
-| Gate | `make verify-local`: policy, configuration, HTTP, and daily scenarios green |
-| Fluxibri Voice | `make verify-guenther`: active chain tests and imports green; no Haru import or fallback |
-| Voice routing | Tests for concrete search, capability question, silent tool round, and one fixed announcement |
-| TUI/CLI | Voice is the TUI default; mode switching is tested; direct voice command works from a foreign directory |
-| Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI |
-| Operation | Menu-bar app builds reproducibly; `fluxibri` runs from a foreign directory |
-| Installation | Repetition leaves the household env unchanged; uninstall preserves user data |
-| Documentation | English-only project documents; links and anchors checked; paths and commands match |
-| Operations | `make doctor` shows the real chain; production gate back to `on` |
+| Area | Evidence | Status |
+|---|---|---|
+| Gate | `make verify-local`: policy, configuration, HTTP, and daily scenarios green | Automated gate/tool/bridge coverage exists; rerun on the final tree before release |
+| Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the final tree before release |
+| Voice routing | Tests for concrete search, capability question, silent tool round, and one fixed announcement | Covered by automated voice tests; live speech acceptance still open |
+| Terminal client / CLI | `fluxibri` opens the voice-first menu; `fluxibri voice/talk` starts managed voice; commands resolve from a foreign directory | Implemented; local path covered, but fresh-install and all-subcommand smoke checks remain open |
+| Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Design target; verify with contract tests and no-TUI smoke checks |
+| Session service | Managed voice sessions acquire/renew/release Powergate leases, clean up on refusal/expiry/disconnect, and expose a private local API | Unit/session tests run in `make verify-local`; live Powergate/worker/audio acceptance open |
+| Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; Powergate refusals preserve status/`Retry-After`; legacy chat paths remain available | Mocked-gate and automated tests exist; real model inference and live refusal behavior open |
+| Installation | Repetition leaves the household env unchanged; uninstall preserves user data | Partially covered by scripts/tests; fresh-Mac acceptance open |
+| Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
+| Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
 
 ## 7. Open follow-up work
 
-- Implement the default-voice TUI and the in-TUI mode switch; until then this
-  is a product requirement, not an existing capability.
-- Complete installation on a genuinely fresh Mac, including menu bar, PATH,
-  repetition, and `--uninstall-gate`.
-- Evaluate Günther persona and Qwen model choice on fixed German tasks, not a
-  single impression.
+- Run fresh end-to-end acceptance for the Pi adapter: real Powergate-backed
+  model inference, real `503`/`Retry-After` refusal handling, interactive and
+  background job classes, and no fallback around refusals.
+- Run fresh managed-voice hardware acceptance: microphone, ASR, TTS, streaming,
+  interruption, lease renewal/refusal, expiry, disconnect, and cleanup.
+- Migrate the menu-bar app to the shared session API; until then it remains on
+  its older HTTP path.
+- Complete installation and acceptance on a genuinely fresh Mac, including menu
+  bar, PATH, session service, repetition, and `--uninstall-gate`.
+- Review the active language-model portfolio against current open-weight
+  candidates, including Qwen4, on fixed German tasks and per-host runtimes.
+  Record host, checkpoint, quantization, engine/kernel, memory, latency,
+  quality, and energy; do not promote a candidate from release notes alone.
+- Evaluate Günther persona changes on fixed German tasks, not a single
+  impression.
 - Add home-automation actions only with an explicit tool, feedback, and their
   own policy.
 - Assess signing/notarization and a global shortcut for the menu-bar app.
 - Reassess stable SenseNova Loop operation once the required llama.cpp support
   is available.
 
-The TUI implementation is not part of the documentation cleanup. The other
-points also remain outside the current cleanup acceptance.
+These items are open. Automated tests and mocked-gate smoke checks do not count
+as live hardware or production acceptance. The source of truth for current
+implementation state and evidence is the acceptance snapshot in
+[operations.md](operations.md); this table is the product acceptance checklist,
+not a second status ledger.

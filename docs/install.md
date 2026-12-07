@@ -9,7 +9,7 @@ back.
 | | Workstation | Jetson | Pi 5 |
 |---|---|---|---|
 | Model server | MLX (`mlx_lm`), `:8090` | llama.cpp CUDA, `:8080` | llama.cpp CPU `:8083`, NPU vision `:8082`, voice workers: TTS `:8085`, ASR `:8086` |
-| Supervision | launchd: `bonsai-serve`, `powergate`, `plant-sim`, `vision` (+ optional `omarchy-lease`) | systemd (`llama`, `powergate`) | systemd (`pi-llama`, `npu-vision`) |
+| Supervision | launchd: `bonsai-serve`, `powergate`, `plant-sim`, `vision`, `sessiond` (+ optional `omarchy-lease`) | systemd (`llama`, `powergate`) | systemd (`pi-llama`, `npu-vision`) |
 | Gate | `com.fluxibri.powergate` on `:8091` (installed by `install.sh` or `--install-gate`; `make up` is the without-installation test variant) | systemd, `:8090` | none — it is a channel |
 | Installed by | `make setup` (server) / `bash install.sh` (everything, German) | `make install-jetson` | `make install-pi` |
 
@@ -23,20 +23,23 @@ git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 make status        # one table: what is missing, and the command that fixes it
 make setup         # venv, pinned dependencies, LaunchAgent, start
-make setup-guenther  # voice runtime environment; downloads no model
-make guenther-client # native microphone client
+make setup-voice     # optional local ASR environment; downloads no model
+make voice-client    # native microphone client
 make doctor
 ```
 
-After installation the user does not need the checkout path: `fluxibri
-voice` starts voice and `fluxibri "…"` asks from any directory, `fluxibri status` shows the energy verdict,
-and the menu-bar app (`~/Applications/Fluxibri.app`) offers the same question
-field, a doctor button and the current surplus. Both are installed by
-`--install-gate`; `--uninstall-gate` removes them. The app is a small
-native Swift binary built with `swiftc`, no Xcode project and no web UI.
+After installation the user does not need the checkout path: `fluxibri`
+opens the terminal menu, `fluxibri voice` starts a managed voice session,
+`fluxibri "…"` asks through the existing text harness, and `fluxibri status`
+shows the energy verdict. `--install-gate` installs the per-user
+`com.fluxibri.sessiond` LaunchAgent and creates `~/.fluxibri/config.json` only
+when missing; `--uninstall-gate` removes the agent but preserves user settings.
+The menu-bar app (`~/Applications/Fluxibri.app`) still uses its existing HTTP
+path and has not migrated to the session API.
 
 `make setup` is `scripts/setup.py --install` and does four things, each one
-idempotent:
+idempotent. The full `bash install.sh` flow also installs the Powergate and
+session service through `--install-gate`:
 
 1. Creates `workers/apple-text/.venv` if it is missing.
 2. Installs `workers/apple-text/requirements.txt` (pinned). If the
@@ -59,16 +62,18 @@ The plist contains absolute paths. If you move or rename the repository, run
 `make setup` again; the LaunchAgent is the one part that does not tolerate a
 move. Logs go to `~/Library/Logs/bonsai-serve.log`.
 
-`make setup-guenther` creates `voice/.venv` and installs the optional local
+`make setup-voice` creates `voice/.venv` and installs the optional local
 Parakeet ASR dependencies; the chain itself uses the standard library. Pi ASR
-needs no MLX installation. `fluxibri voice` starts `voice/talk.sh`; no second
-checkout and no `FLUXIBRI_VOICE_DIR` are needed. Haru and its archived model
+needs no MLX installation. `fluxibri voice` talks to the local session daemon,
+which starts the voice server; the terminal client keeps Core Audio in the
+foreground. Build it with `make voice-client`. `voice/talk.sh` remains a
+standalone development/compatibility path. Haru and its archived model
 packages are neither installed nor started. The former `~/Projects/haru-4b`
 checkout is not part of an installation.
 
-The first install uses `deploy/hosts/workstation/powergate.env.local`, a
-loopback-only profile. It does **not** copy the reference household's LAN
-addresses from `powergate.env.example`. Existing households keep their
+The first install uses `deploy/hosts/workstation/powergate.local.env.example`,
+a loopback-only profile. It contains no network-specific worker addresses.
+Existing households keep their
 sacred `~/.fluxibri/powergate.env` untouched; additional channels are an
 explicit operator action.
 

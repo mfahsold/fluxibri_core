@@ -21,6 +21,20 @@ import urllib.request
 
 DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
 MEMORY_BUDGET_TOKENS = 600  # ask is a front door, not a document: facts+recall fit beside it
+DEFAULT_CHAT_TIMEOUT = 600.0  # match the Powergate text-channel deadline
+SYSTEM_PROMPT = (
+    "Du bist Fluxibri, ein hilfreicher deutschsprachiger Assistent. "
+    "Beantworte die Frage direkt und konkret. Bei Programmierfragen darfst "
+    "du vollständigen Beispielcode und lokale Build-/Startanweisungen "
+    "liefern, auch für 3D-Spiele. Sage nicht pauschal, dass du solche Spiele "
+    "nicht programmieren kannst; wenn Engine oder Zielplattform fehlen, wähle "
+    "eine einfache Option oder frage gezielt nach. Behaupte nicht, Code auf "
+    "dem Rechner des Nutzers geschrieben, "
+    "kompiliert oder gestartet zu haben, sofern du das nicht tatsächlich über "
+    "ein verfügbares Werkzeug getan hast. Für aktuelle Fakten nutze nur "
+    "Informationen, die in der Anfrage oder dem lokalen Kontext vorliegen; "
+    "wenn sie fehlen, sage das ehrlich und erfinde keine Quellen oder Details."
+)
 
 
 def _load_memory(arguments):
@@ -32,8 +46,11 @@ def _load_memory(arguments):
     return Memory(os.path.expanduser(arguments.memory_dir or default_dir()))
 
 
-def post_chat(base, question, timeout=90, model=None):
-    payload = {"messages": [{"role": "user", "content": question}]}
+def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None):
+    payload = {"messages": [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": question},
+    ]}
     # Naming is routing (gate contract): a model the table knows rides to its
     # channel; an unnamed ask takes whatever the verdict deems affordable.
     if model:
@@ -52,6 +69,15 @@ def post_chat(base, question, timeout=90, model=None):
             payload = {}
         retry = error.headers.get("Retry-After") if error.headers else None
         return error.code, payload, {"Retry-After": retry}
+    except (urllib.error.URLError, OSError, TimeoutError) as error:
+        # A missing local Powergate is an expected operational failure, not a
+        # traceback. Distinguish a slow local model from a dead gate.
+        reason = getattr(error, "reason", error)
+        reason_text = str(reason).casefold()
+        kind = ("timeout" if isinstance(reason, TimeoutError)
+                or "timed out" in reason_text or "timeout" in reason_text
+                else "unavailable")
+        return 0, {"error": {"type": kind, "message": str(reason)}}, {}
 
 
 def friendly(status, payload, headers):
@@ -79,6 +105,14 @@ def friendly(status, payload, headers):
             error.get("message", ""), minutes)
     if kind == "session":
         return "🎙️ Sprachanfrage: %s" % error.get("message", "gerade nicht möglich.")
+    if kind == "unavailable":
+        return ("🔌 Das lokale Powergate ist nicht erreichbar (%s). "
+                "Prüfe den lokalen Powergate- und Energie-Dienst; es gibt "
+                "keinen Cloud-Fallback.") % error.get("message", "Verbindung fehlgeschlagen")
+    if kind == "timeout":
+        return ("⏱️ Die lokale Anfrage hat das Zeitlimit überschritten (%s). "
+                "Powergate wird nicht als unerreichbar eingestuft; prüfe "
+                "Modell und Kanal und versuche es erneut.") % error.get("message", "Timeout")
     if kind == "upstream":
         # The channel is in the table but nobody answered: for omarchy that
         # is the normal look of a closed lease, not a malfunction.
@@ -98,14 +132,19 @@ def main(argv=None):
     parser.add_argument("--model", default=None,
                         help="Routing erzwingen, z.B. omarchy:qwen3-4b-llamacpp "
                              "(Default: das Tor lässt sich das Modell aussuchen)")
-    parser.add_argument("--timeout", type=float, default=90.0,
-                        help="Sekunden auf die Antwort warten (denkende Modelle "
-                             "brauchen mehr als 90)")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_CHAT_TIMEOUT,
+                        help="Sekunden auf die Antwort warten (Standard: 600, "
+                             "entspricht dem lokalen Powergate-Textlimit)")
     parser.add_argument("--memory-dir", default=None,
                         help="Journal + Fakten (Default: $FLUXIBRI_MEMORY oder "
                              "tasks/memory, derselbe Speicher wie der Loop)")
     parser.add_argument("--no-memory", action="store_true",
                         help="ohne Gedächtnis fragen: weder abrufen noch anhängen")
+    parser.add_argument("--runner", choices=("pi", "chat"),
+                        default=os.environ.get("FLUXIBRI_ASK_RUNNER", "pi"),
+                        help="pi (Standard): gemeinsamer Pi-Harness; chat: direkter OpenAI-Aufruf")
+    parser.add_argument("--pi-bin", default=os.environ.get("FLUXIBRI_PI_BIN", "pi"),
+                        help="Pfad zum optionalen Pi-Programm")
     arguments = parser.parse_args(argv)
     question = " ".join(arguments.question).strip()
     if not question:
@@ -116,9 +155,27 @@ def main(argv=None):
         block = memory.context_block(question, budget_tokens=MEMORY_BUDGET_TOKENS)
         if block:
             prompt = block + "\n\n---\n\n" + question
-    status, payload, headers = post_chat(arguments.url, prompt,
-                                         timeout=arguments.timeout,
-                                         model=arguments.model)
+    if arguments.runner == "pi":
+        from pi_adapter import PiError, PiRpcSession
+        try:
+            with PiRpcSession(
+                    gate_url=arguments.url, job_class="interactive",
+                    model=arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL", "agent"),
+                    tools=(), system_prompt=SYSTEM_PROMPT,
+                    binary=arguments.pi_bin, timeout=arguments.timeout) as session:
+                result = session.prompt(prompt)
+            status, payload, headers = 200, {
+                "choices": [{"message": {"content": result["text"]}}]}, {}
+        except PiError as error:
+            status = error.status
+            kind = ("power" if status == 503 else
+                    "unavailable" if status == 0 else "upstream")
+            payload = {"error": {"type": kind, "message": str(error)}}
+            headers = {"Retry-After": error.retry_after} if error.retry_after else {}
+    else:
+        status, payload, headers = post_chat(arguments.url, prompt,
+                                             timeout=arguments.timeout,
+                                             model=arguments.model)
     answer = friendly(status, payload, headers)
     print(answer)
     if memory is not None and status == 200:

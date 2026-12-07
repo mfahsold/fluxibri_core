@@ -11,8 +11,8 @@ Environment=TINY_VOCA_VOCOS=big
 ExecStart=/opt/voice/tiny-voca-de/.venv/bin/python /opt/voice/pi-tts.py
 Restart=on-failure
 RestartSec=10
-User=codeai
-Group=codeai
+User=fluxibri
+Group=fluxibri
 MemoryMax=800M
 StandardOutput=journal
 StandardError=journal

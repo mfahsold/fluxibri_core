@@ -30,29 +30,20 @@ DeepAI Code ──ACP over stdio──► acp_bridge.py ──HTTP──► powe
 ## Requirements
 
 - Python 3.9 or newer, standard library only — no virtualenv, no packages.
-- A running endpoint, by default `http://127.0.0.1:8090/v1`:
-  - **Workstation (macOS) without a gate:** the MLX server, `mlx_server.py`,
-    permanently via a LaunchAgent — `make setup` installs it,
-    [install.md](install.md) explains the details,
-    [models.md](models.md#serve-it) the manual path. The bridge then speaks
-    to the model directly: every editor prompt is answered, watts aside.
-  - **Workstation with a gate:** the gate sits at `:8091` in front of the MLX
-    server ([README](../README.md)), and `BONSAI_BASE_URL=http://127.0.0.1:8091/v1`
-    puts the editor behind the same door as everything else. That is the
-    configuration this repository recommends: the bridge turns a refusal
-    into a readable answer precisely so the gate stays in the loop.
-  - **Jetson:** the power gate in front of llama.cpp is `:8090` — see
-    [operations.md](operations.md).
+- A running Powergate endpoint, by default `http://127.0.0.1:8091/v1` on
+  the workstation. The bridge must not point directly at an MLX or llama.cpp
+  worker: a refusal is turned into a readable answer precisely so the gate
+  stays in the loop. For a different host, set `BONSAI_BASE_URL` to that
+  host's Powergate endpoint.
 
-With the default port the bridge works on any host without arguments; the
-gate is one environment variable, not a code path.
+On non-workstation hosts, configure the local Powergate URL explicitly; the
+bridge does not discover hosts or workers.
 
 ## Check, then self-test, before registering
 
 ```bash
-cd workers/apple-text
-python3 acp_bridge.py --check        # endpoint, model, budgets; exit 2 on a typo
-python3 acp_bridge.py --self-test    # one prompt through the gate
+python3 bridges/acp/bridge.py --check      # endpoint, model, budgets; exit 2 on a typo
+python3 bridges/acp/bridge.py --self-test  # one prompt through Powergate
 ```
 
 `--check` needs no model and no network; it only validates the bridge's own
@@ -73,7 +64,7 @@ choose the *local command* source and point it at the script:
 command: /absolute/path/to/fluxibri_core/bridges/acp/bridge.py
 ```
 
-Make it executable first (`chmod +x acp_bridge.py`). The driver's settings are
+The bridge is executable from the checkout; otherwise run it with `python3`. The driver's settings are
 `source`, `agentId`, `commandPath`, `commandArgs`, `authMethodId` and
 `customModels`; a local agent needs nothing but the path. The app starts the
 command with stdio pipes and speaks ACP to it, so the script must stay silent on
@@ -102,16 +93,6 @@ Put that object into `providerInstances` in the app's `settings.json` (under
 `~/.deepai-code/userdata/`) and restart DeepAI Code. Keep whatever keys the
 dialog already wrote and only add the missing ones.
 
-The asm micro tier registers the same way as a second instance
-(`acpRegistry_local_acp_asm`), with `--base-url http://127.0.0.1:8099/v1`,
-`--model asm-qwen3-0.6b`, `--context-chars 2000`, `--max-steps 1`,
-`--max-tokens 256` and `--reset-on-new-session` in `commandArgs`; see
-[models.md](models.md#micro-tier-optional) for what that tier can and cannot
-do. It needs the relay up (`workers/asm-relay/start.sh`) before the first
-prompt. One engine means one conversation: `--reset-on-new-session` clears
-the relay's KV cache when the editor opens a session, and `--max-steps 1`
-keeps a 0.6B model out of the tool loop.
-
 ## Configuration
 
 The provider dialog passes no arguments, so configure through the environment
@@ -119,20 +100,19 @@ of the app process, or edit the defaults in the script.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BONSAI_BASE_URL` (or `POWERGATE_BASE_URL`) | `http://127.0.0.1:8090/v1` | Endpoint |
+| `BONSAI_BASE_URL` (or `POWERGATE_BASE_URL`) | `http://127.0.0.1:8091/v1` | Powergate endpoint; do not use a worker URL |
 | `BONSAI_MODEL` | `bonsai-27b` | Model alias sent upstream |
 | `POWERGATE_API_KEY` | `local` | Bearer token, only needed with `BYPASS_TOKEN` |
 | `BONSAI_MAX_STEPS` | `12` | Tool calls per prompt turn |
 | `BONSAI_MAX_TOKENS` | `512` | Token budget for one model reply |
-| `BONSAI_CONTEXT_CHARS` | `24000` | Character budget for the running conversation; lower it for prefill-bound backends (the asm micro tier registers with 2000) |
-| `BONSAI_RESET_ON_NEW_SESSION` | off | Clear the backend conversation when a new ACP session opens; needed when one engine serves every session (the asm micro tier) |
+| `BONSAI_CONTEXT_CHARS` | `24000` | Character budget for the running conversation |
+| `BONSAI_RESET_ON_NEW_SESSION` | off | Clear backend conversation state when a new ACP session opens |
 | `BONSAI_CONNECT_ATTEMPTS` | `3` | Retries while the endpoint refuses connections (2 s apart) |
 | `BONSAI_TIMEOUT` | `900` | Seconds to wait for one model reply |
 
 If the endpoint stays down, the bridge answers with the reason and the
-command that starts it — on this workstation
-`launchctl kickstart -k gui/$(id -u)/com.fluxibri.bonsai-serve`, in the
-foreground `make serve` — instead of a bare "connection refused".
+command that starts the local Powergate instead of a bare
+"connection refused".
 
 ## When it fails
 
@@ -141,7 +121,7 @@ them in one command.
 
 | What you see | What it is | Check |
 |---|---|---|
-| `Model endpoint unavailable: ... not reachable` | nothing listens on :8090 | `make doctor`; start the server with `make serve` or the LaunchAgent |
+| `Model endpoint unavailable: ... not reachable` | Powergate is not listening on :8091 | `make doctor`; start the local gate with `make setup` or `bash install.sh` |
 | No answer for minutes | the model is generating; 512 tokens at ~10 tok/s is already ~50 s | `/power`, server log; lower `BONSAI_MAX_TOKENS` |
 | Provider lists no model | ACP does not advertise models | add `customModels`, see above |
 
@@ -162,9 +142,8 @@ failure. It is the gate doing its job, forwarded to the editor as text.
 
 ## Status
 
-Tested here: the protocol (`python3 -m unittest test_acp_bridge`), the tool
-round trips, the step limit, and the 503 path — against a stub model and a stub
-client. End to end against the real pack: bridge → gate (surplus 580 W) → MLX
-server → `ok` in 28 s, `make doctor DOCTOR_ARGS=--acp`. Registering the provider is a step only you
-can take in the running application; the fields exist in the driver, but the
-dialog belongs to the app.
+Automated coverage exercises protocol handshakes, tool round trips, bounded
+steps, refusals and endpoint configuration against stubs. Live provider and
+hardware acceptance are deployment-specific; see
+[operations.md](operations.md#acceptance-evidence). Register the provider in
+the running application after configuring its Powergate endpoint.

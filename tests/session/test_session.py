@@ -1,0 +1,480 @@
+"""Session domain and configuration tests; no host services or models."""
+
+import json
+from pathlib import Path
+import tempfile
+import threading
+import time
+import unittest
+
+from fluxibri import config
+from fluxibri.api import ControlClient, ControlServer
+from fluxibri.domain import Lifecycle, PowerState, VoiceActivity
+from fluxibri.service import SessionService
+from fluxibri.voice_client import audio_arguments
+
+
+class ConfigTests(unittest.TestCase):
+    def test_audio_client_receives_session_socket_and_selected_devices(self):
+        args = audio_arguments({
+            "profile": {"audio": {"input": "ISY mic", "output": "HomePod",
+                                    "buffer_ms": 4, "margin_ms": 17},
+                        "voice": {"mode": "full_duplex"}},
+            "metadata": {"audio_socket": "/run/session.sock"},
+        })
+        self.assertEqual(args, ["--socket", "/run/session.sock", "--buffer-ms", "4",
+                                "--margin-ms", "17", "--input", "ISY mic",
+                                "--output", "HomePod", "--full-duplex"])
+
+    def test_defaults_and_profile_resolution(self):
+        data = config.default_config()
+        snapshot = config.resolve(data)
+        self.assertEqual(snapshot["profile"], "household")
+        self.assertEqual(snapshot["voice"]["name"], "DE-F")
+        self.assertEqual(snapshot["voice"]["mode"], "half_duplex")
+
+    def test_overrides_are_whitelisted_and_validated(self):
+        data = config.default_config()
+        result = config.resolve(data, overrides={
+            "voice.name": "DE-M", "audio.input": "ISY IMI 3000"})
+        self.assertEqual(result["voice"]["name"], "DE-M")
+        self.assertEqual(result["audio"]["input"], "ISY IMI 3000")
+        with self.assertRaises(config.ConfigError):
+            config.resolve(data, overrides={"powergate.threshold": 0})
+        with self.assertRaises(config.ConfigError):
+            config.resolve(data, overrides={"voice.mode": "mystery"})
+
+    def test_config_file_is_validated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text(json.dumps({"schema": 99}))
+            with self.assertRaises(config.ConfigError):
+                config.load(path)
+
+    def test_malformed_nested_sections_raise_config_error(self):
+        for section, value in (("voice", "bad"), ("audio", [])):
+            with self.subTest(section=section):
+                data = config.default_config()
+                data["profiles"]["household"][section] = value
+                with self.assertRaisesRegex(config.ConfigError, section):
+                    config.validate(data)
+        data = config.default_config()
+        data["runtime"] = []
+        with self.assertRaisesRegex(config.ConfigError, "runtime"):
+            config.validate(data)
+
+    def test_audio_tuning_rejects_bool_nan_and_infinity(self):
+        for value in (True, float("nan"), float("inf"), -1, 1001):
+            with self.subTest(value=value):
+                data = config.default_config()
+                data["profiles"]["household"]["audio"]["buffer_ms"] = value
+                with self.assertRaisesRegex(config.ConfigError, "buffer_ms"):
+                    config.validate(data)
+
+    def test_chat_endpoint_must_match_powergate_origin_and_route(self):
+        for endpoint in (
+                "http://192.0.2.4:8090/v1/chat/completions",
+                "http://127.0.0.1:8091/other/chat/completions",
+                "http://user:pass@127.0.0.1:8091/v1/chat/completions",
+                "http://127.0.0.1:8091/v1/chat/completions?bypass=1",
+                "http://127.0.0.1:8091/v1/chat/completions/"):
+            with self.subTest(endpoint=endpoint):
+                data = config.default_config()
+                data["runtime"]["chat_url"] = endpoint
+                with self.assertRaisesRegex(config.ConfigError, "chat_url"):
+                    config.validate(data)
+
+    def test_asr_and_tts_must_be_local_workers_not_public_fallbacks(self):
+        for key in ("asr_url", "tts_url"):
+            with self.subTest(key=key):
+                data = config.default_config()
+                data["runtime"][key] = "https://example.com/worker"
+                with self.assertRaisesRegex(config.ConfigError, key):
+                    config.validate(data)
+        data = config.default_config()
+        data["runtime"]["asr_url"] = "http://asr.local:8086/asr"
+        data["runtime"]["tts_url"] = "http://tts.local:8085/tts"
+        config.validate(data)
+
+    def test_powergate_must_be_local_and_use_its_known_route(self):
+        for endpoint in (
+                "http://192.0.2.4:8091",
+                "http://worker.internal:8091",
+                "http://127.0.0.1:8091/worker",
+                "http://127.0.0.1:/"):
+            with self.subTest(endpoint=endpoint):
+                data = config.default_config()
+                data["runtime"]["gate_url"] = endpoint
+                data["runtime"]["chat_url"] = endpoint.rstrip("/") + "/v1/chat/completions"
+                with self.assertRaises(config.ConfigError):
+                    config.validate(data)
+
+    def test_runtime_cannot_be_overridden_per_session(self):
+        for key in ("runtime.chat_url", "runtime.gate_url", "runtime.model"):
+            with self.subTest(key=key):
+                with self.assertRaisesRegex(config.ConfigError, "unknown session override"):
+                    config.resolve(config.default_config(), overrides={key: "http://worker"})
+
+    def test_effective_config_removes_service_owned_socket_placeholder(self):
+        data = config.default_config()
+        data["runtime"]["control_socket"] = ""
+        self.assertNotIn("control_socket", config.resolve(data)["runtime"])
+        data["runtime"]["control_socket"] = "/tmp/untrusted.sock"
+        with self.assertRaisesRegex(config.ConfigError, "service-managed"):
+            config.validate(data)
+        self.assertNotIn("control_socket", config.resolve(data)["runtime"])
+        with self.assertRaisesRegex(config.ConfigError, "absolute service path"):
+            config.resolve({**data, "runtime": {**data["runtime"],
+                                                 "control_socket": "relative.sock"}})
+
+    def test_voice_selectors_are_limited_to_worker_values(self):
+        for value in ("", "DE-F", "DE-M", 1):
+            with self.subTest(value=value):
+                data = config.default_config()
+                data["profiles"]["household"]["voice"]["name"] = value
+                if value in ("DE-F", "DE-M"):
+                    config.validate(data)
+                else:
+                    with self.assertRaisesRegex(config.ConfigError, "voice.name"):
+                        config.validate(data)
+
+    def test_legacy_voice_selectors_must_remain_at_safe_defaults(self):
+        data = config.default_config()
+        data["profiles"]["household"]["voice"].update(
+            {"brain": "worker:direct", "tts": "somewhere"})
+        with self.assertRaisesRegex(config.ConfigError, "voice.brain"):
+            config.validate(data)
+        data = config.default_config()
+        data["profiles"]["household"]["voice"].update(
+            {"brain": "voice:chain", "tts": "pi"})
+        snapshot = config.resolve(data)
+        self.assertNotIn("brain", snapshot["voice"])
+        self.assertNotIn("tts", snapshot["voice"])
+
+    def test_auto_asr_is_normalized_to_the_actual_local_first_behavior(self):
+        data = config.default_config()
+        data["profiles"]["household"]["voice"]["asr"] = "auto"
+        self.assertEqual(config.resolve(data)["voice"]["asr"], "local")
+
+    def test_unknown_profile_fails_explicitly(self):
+        with self.assertRaises(config.ConfigError):
+            config.resolve(config.default_config(), "missing")
+
+
+class FakePower:
+    def __init__(self, grant=(True, "", "grant-1", 600), renew=(True, "", 590), release=True):
+        self.grant = grant
+        self.renew_result = renew
+        self.release_result = release
+        self.acquire_calls = 0
+        self.renew_calls = []
+        self.release_calls = []
+
+    def acquire(self):
+        self.acquire_calls += 1
+        return self.grant
+
+    def renew(self, grant_id):
+        self.renew_calls.append(grant_id)
+        return self.renew_result
+
+    def release(self, grant_id):
+        self.release_calls.append(grant_id)
+        return self.release_result
+
+    def status(self):
+        return {"reachable": True}
+
+
+class FakeRuntime:
+    def __init__(self, root, socket_path, profile, grant_id):
+        self.socket_path = Path(socket_path)
+        self.profile = profile
+        self.grant_id = grant_id
+        self.started = False
+        self.stopped = False
+        self.alive = False
+        self.code = 0
+
+    def start(self):
+        self.started = True
+        self.alive = True
+        self.socket_path.touch()
+
+    def stop(self):
+        self.stopped = True
+        self.alive = False
+        self.socket_path.unlink(missing_ok=True)
+
+    def is_alive(self):
+        return self.alive
+
+    def return_code(self):
+        return self.code
+
+
+class ServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.powers = []
+        self.runtimes = []
+
+        def power_factory(profile):
+            power = FakePower()
+            self.powers.append(power)
+            return power
+
+        def runtime_factory(root, socket_path, profile, grant_id):
+            runtime = FakeRuntime(root, socket_path, profile, grant_id)
+            self.runtimes.append(runtime)
+            return runtime
+
+        self.service = SessionService(
+            self.root, runtime_dir=self.root / "runtime",
+            runtime_factory=runtime_factory, power_factory=power_factory)
+
+    def tearDown(self):
+        self.service.shutdown()
+        self.tmp.cleanup()
+
+    def test_grant_owner_lifecycle_and_single_cleanup(self):
+        session = self.service.create_session()
+        started = self.service.start(session["id"])
+        self.assertEqual(started["lifecycle"], Lifecycle.ACTIVE.value)
+        self.assertEqual(started["power"], PowerState.GRANTED.value)
+        self.assertTrue(self.runtimes[0].started)
+        self.assertEqual(self.runtimes[0].grant_id, "grant-1")
+        self.service.end(session["id"])
+        self.service.end(session["id"])
+        self.assertEqual(self.service.get(session["id"])["lifecycle"], Lifecycle.CLOSED.value)
+        self.assertTrue(self.runtimes[0].stopped)
+        self.assertEqual(self.powers[0].release_calls, ["grant-1"])
+
+    def test_expired_lease_stops_runtime_and_releases_grant(self):
+        power = FakePower(grant=(True, "", "grant-short", 1))
+        self.service.power_factory = lambda profile: power
+        session = self.service.create_session()
+        self.service.start(session["id"])
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            state = self.service.get(session["id"])
+            if state["lifecycle"] == Lifecycle.FAILED.value:
+                break
+            time.sleep(0.05)
+        self.assertEqual(state["power"], PowerState.REVOKED.value)
+        self.assertEqual(state["failure"]["code"], "power_lease_expired")
+        self.assertTrue(self.runtimes[0].stopped)
+        self.assertEqual(power.release_calls, ["grant-short"])
+
+    def test_runtime_start_failure_releases_grant(self):
+        power = FakePower()
+        self.service.power_factory = lambda profile: power
+
+        class BrokenRuntime(FakeRuntime):
+            def start(self):
+                raise OSError("cannot start")
+
+        broken_runtime = BrokenRuntime(self.root, self.root / "broken.sock", {}, "grant-1")
+        self.service.runtime_factory = lambda *args: broken_runtime
+        session = self.service.create_session()
+        state = self.service.start(session["id"])
+        self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
+        self.assertEqual(state["failure"]["code"], "voice_runtime_start_failed")
+        self.assertTrue(broken_runtime.stopped)
+        self.assertEqual(power.release_calls, ["grant-1"])
+
+    def test_only_voice_session_kind_is_currently_supported(self):
+        with self.assertRaises(ValueError):
+            self.service.create_session(kind="text")
+
+    def test_unavailable_powergate_is_not_reported_as_low_sun(self):
+        power = FakePower(grant=(False,
+                                "powergate_unavailable: connection refused", "", 0))
+        self.service.power_factory = lambda profile: power
+        session = self.service.create_session()
+        state = self.service.start(session["id"])
+        self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
+        self.assertEqual(state["failure"]["code"], "power_unavailable")
+        self.assertEqual(state["failure"]["message"], "Powergate ist nicht erreichbar.")
+        self.assertFalse(self.runtimes)
+
+    def test_refusal_fails_closed_and_never_starts_runtime(self):
+        power = FakePower(grant=(False, "no surplus", "", 0))
+        self.service.power_factory = lambda profile: power
+        session = self.service.create_session()
+        state = self.service.start(session["id"])
+        self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
+        self.assertEqual(state["power"], PowerState.REFUSED.value)
+        self.assertEqual(state["failure"]["code"], "power_insufficient")
+        self.assertFalse(self.runtimes)
+
+    def test_renewal_is_delegated_and_revocation_is_terminal_for_turns(self):
+        session = self.service.create_session()
+        self.service.start(session["id"])
+        state = self.service.renew(session["id"])
+        self.assertEqual(state["seconds_left"], 590)
+        self.assertEqual(state["turn"], 1)
+        self.service.set_activity(session["id"], "thinking")
+        self.powers[0].renew_result = (False, "surplus fell", 0)
+        state = self.service.renew(session["id"])
+        self.assertEqual(state["power"], PowerState.REVOKED.value)
+        self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
+        self.assertEqual(state["activity"], VoiceActivity.IDLE.value)
+        # Renewal refusal is returned to the voice client before the service
+        # reaps the worker; a hung worker is still stopped after the grace.
+        deadline = time.monotonic() + 3.0
+        while not self.runtimes[0].stopped and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(self.runtimes[0].stopped)
+        self.assertEqual(self.powers[0].release_calls, ["grant-1"])
+        after = self.service.renew(session["id"])
+        self.assertEqual(after["power"], PowerState.REVOKED.value)
+        self.assertEqual(len(self.powers[0].renew_calls), 2)
+
+    def test_transcript_and_answer_update_the_session_view(self):
+        session = self.service.create_session()
+        self.service.start(session["id"])
+        state = self.service.update_transcript(session["id"], "Wie spät ist es?", "t-1")
+        self.assertEqual(state["transcript"], "Wie spät ist es?")
+        self.service.set_activity(session["id"], "speaking")
+        state = self.service.update_answer(session["id"], "Es ist Mittag.", "t-1")
+        self.assertEqual(state["answer"], "Es ist Mittag.")
+        self.assertEqual(state["activity"], VoiceActivity.SPEAKING.value)
+
+    def test_resource_snapshot_is_session_specific(self):
+        session = self.service.create_session(overrides={"voice.name": "DE-M"})
+        self.assertEqual(session["profile"]["voice"]["name"], "DE-M")
+        self.assertEqual(session["profile"]["profile"], "household")
+
+
+class ApiTests(unittest.TestCase):
+    def test_local_api_handshake_config_and_session_lifecycle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "session.sock"
+            power = FakePower()
+
+            def power_factory(profile):
+                return power
+
+            service = SessionService(
+                root, runtime_dir=root / "runtime", power_factory=power_factory,
+                runtime_factory=lambda *args: FakeRuntime(*args))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            server = ControlServer(path, service)
+            path.chmod(0o600)
+            server_thread = threading.Thread(target=server.serve_forever,
+                                             kwargs={"poll_interval": 0.01}, daemon=True)
+            server_thread.start()
+            deadline = time.monotonic() + 3
+            while not path.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            try:
+                client = ControlClient(path)
+                hello = client.call("system.hello")
+                self.assertEqual(hello["protocol"], 1)
+                self.assertIn("sessions", hello["capabilities"])
+                effective = client.call("config.effective")
+                self.assertEqual(effective["voice"]["name"], "DE-F")
+                session = client.call("session.create", kind="voice")
+                active = client.call("session.start", session_id=session["id"])
+                self.assertEqual(active["lifecycle"], "active")
+                ended = client.call("session.end", session_id=session["id"])
+                self.assertEqual(ended["lifecycle"], "closed")
+                self.assertEqual(power.release_calls, ["grant-1"])
+            finally:
+                server.shutdown()
+                server.server_close()
+                server_thread.join(timeout=1)
+                service.shutdown()
+
+    def test_attachment_disconnect_ends_session_and_releases_grant(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "session.sock"
+            power = FakePower()
+            service = SessionService(
+                root, runtime_dir=root / "runtime",
+                power_factory=lambda profile: power,
+                runtime_factory=lambda *args: FakeRuntime(*args))
+            server = ControlServer(path, service)
+            thread = threading.Thread(target=server.serve_forever,
+                                      kwargs={"poll_interval": 0.01}, daemon=True)
+            thread.start()
+            deadline = time.monotonic() + 3
+            while not path.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            try:
+                client = ControlClient(path)
+                created = client.call("session.create")
+                session = client.call("session.start", session_id=created["id"])
+                with client.attach(session["id"]):
+                    self.assertEqual(service._attached[session["id"]], 1)
+                    self.assertEqual(client.call("session.get", session_id=session["id"])[
+                        "lifecycle"], Lifecycle.ACTIVE.value)
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline:
+                    if client.call("session.get", session_id=session["id"])[
+                            "lifecycle"] == Lifecycle.CLOSED.value:
+                        break
+                    time.sleep(0.01)
+                self.assertEqual(client.call("session.get", session_id=session["id"])[
+                    "lifecycle"], Lifecycle.CLOSED.value)
+                self.assertEqual(power.release_calls, ["grant-1"])
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=1)
+                service.shutdown()
+
+    def test_control_socket_is_owner_only(self):
+        from fluxibri.api import ControlServer
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            root.mkdir(parents=True, exist_ok=True)
+            nested = root / "private" / "socket"
+            server = ControlServer(nested, SessionService(root))
+            try:
+                import os
+                self.assertEqual((root / "private").stat().st_mode & 0o777, 0o700)
+                self.assertEqual(nested.stat().st_mode & 0o777, 0o600)
+            finally:
+                server.server_close()
+
+    def test_socket_setup_does_not_change_existing_parent_permissions(self):
+        import os
+        if os.name != "posix":
+            self.skipTest("Unix socket permissions require POSIX")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            root.chmod(0o755)
+            server = ControlServer(root / "socket", SessionService(root))
+            try:
+                self.assertEqual(root.stat().st_mode & 0o777, 0o755)
+                self.assertEqual((root / "socket").stat().st_mode & 0o777, 0o600)
+            finally:
+                server.server_close()
+
+    def test_peer_credentials_match_current_uid(self):
+        import os
+        import socket
+        from fluxibri.api import ControlHandler
+
+        if not (hasattr(socket, "SO_PEERCRED") or
+                hasattr(socket, "LOCAL_PEERCRED")):
+            self.skipTest("peer credential socket option unavailable")
+        server_socket, client_socket = socket.socketpair(socket.AF_UNIX,
+                                                          socket.SOCK_STREAM)
+        try:
+            class Connection:
+                connection = server_socket
+
+            self.assertEqual(ControlHandler._peer_uid(Connection()), os.getuid())
+        finally:
+            server_socket.close()
+            client_socket.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

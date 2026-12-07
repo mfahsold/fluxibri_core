@@ -19,6 +19,8 @@ import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import bridge
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRIDGE = os.path.join(HERE, "bridge.py")
 
@@ -195,6 +197,17 @@ class AcpClient:
 
 
 class BridgeTest(unittest.TestCase):
+    def test_default_endpoint_is_workstation_powergate(self):
+        previous = {key: os.environ.pop(key, None) for key in (
+            "BONSAI_BASE_URL", "POWERGATE_BASE_URL")}
+        try:
+            args = bridge.parse_args([])
+            self.assertEqual(args.base_url, "http://127.0.0.1:8091/v1")
+        finally:
+            for key, value in previous.items():
+                if value is not None:
+                    os.environ[key] = value
+
     def start(self, script, extra_args=None):
         stub = ModelStub(script)
         self.addCleanup(stub.close)
@@ -321,7 +334,8 @@ class BridgeTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1)
         self.assertIn("is not reachable", result.stderr)
-        self.assertIn("launchctl kickstart", result.stderr)
+        self.assertIn("make setup", result.stderr)
+        self.assertIn("bash install.sh", result.stderr)
 
 
 if __name__ == "__main__":

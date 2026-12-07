@@ -79,15 +79,78 @@ Start **Fluxibri Voice**. Its default assistant persona is **Günther**:
 fluxibri voice
 ```
 
-The target interface is `fluxibri` without arguments: a TUI with voice
-selected by default and switching to text, status, or tasks without a second
-backend. Until that TUI is implemented, use `fluxibri voice` directly.
-`fluxibri talk` remains a compatibility alias for existing installations.
+Run `fluxibri` for the voice-first terminal menu, or `fluxibri voice` to start
+a managed conversation directly. `fluxibri talk` remains a compatibility
+alias. The menu uses the existing text harness and task command for those
+modes; voice sessions are owned by the local session service. The menu-bar
+app still uses its older HTTP path and has not moved to the shared session
+API.
 
-The voice command uses the same runtime that can also be started directly:
+### Personal voice settings
+
+The user-owned file `~/.fluxibri/config.json` controls voice presentation and
+worker addresses. It is created only when absent; updates and reinstallations
+do not replace it. The session daemon validates it on start and when reloaded:
+
+```json
+{
+  "schema": 1,
+  "default_profile": "household",
+  "profiles": {
+    "household": {
+      "persona": "guenther",
+      "voice": {"name": "DE-F", "mode": "half_duplex", "asr": "local"},
+      "audio": {"input": "", "output": "", "buffer_ms": 2.0, "margin_ms": 15.0}
+    }
+  },
+  "runtime": {
+    "gate_url": "http://127.0.0.1:8091",
+    "asr_url": "http://127.0.0.1:8086/asr",
+    "tts_url": "http://127.0.0.1:8085/tts",
+    "chat_url": "http://127.0.0.1:8091/v1/chat/completions",
+    "model": "jetson:bonsai-9b"
+  },
+  "logging": {"level": "INFO"}
+}
+```
+
+Choose `DE-F` or `DE-M`; `half_duplex` or `full_duplex`; and `local` or `pi`
+ASR (`auto` is accepted for older files and resolves to `local`). Empty audio
+device names use the macOS default. Audio buffer and margin are milliseconds.
+`persona` may be `guenther` or a custom system-prompt string. Worker URLs must
+be local/private-network endpoints; the gate must be local and the chat route
+must be Powergate's `/v1/chat/completions` on that same origin. URLs cannot
+contain credentials, query strings, or fragments. `model` is only the
+requested alias sent through Powergate; it is not an endpoint selector or a
+gate bypass. Session-request overrides are restricted to voice/audio
+presentation, never runtime URLs or policy.
+
+Configuration is strict: unknown keys, malformed sections, unsupported schema
+versions, and unsafe runtime selectors are errors, not ignored settings. A few
+older fields (`language`, `voice.brain`, `voice.tts`) are accepted only at the
+current safe defaults; they do not select runtime components and are omitted
+from the effective configuration. `voice.asr: "auto"` is likewise a legacy
+value and resolves to `local`. A config reload affects new sessions; each
+active session keeps the validated snapshot it started with. The session
+service's control socket is managed internally and cannot be chosen in the
+user file or per-session overrides.
+
+After editing, check the exact configuration and effective values with:
 
 ```bash
-cd ~/Projects/fluxibri_core/voice && GATE_URL=http://127.0.0.1:8091 ./talk.sh
+fluxibri service validate
+fluxibri service config
+fluxibri service reload
+```
+
+For schema errors, the daemon keeps failing closed; use the printed field,
+correct the file, validate, then reload or restart the session service.
+
+For standalone development and compatibility, the voice server can also be
+started directly:
+
+```bash
+cd /path/to/fluxibri_core/voice && GATE_URL=http://127.0.0.1:8091 ./talk.sh
 ```
 
 Speak into the microphone; you speak first, and a pause of about one second

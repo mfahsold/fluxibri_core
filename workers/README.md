@@ -6,9 +6,8 @@ interface.
 
 | Path | Service |
 |---|---|
-| `apple-text/` | MLX text server for Apple Silicon (`:8090`), local ask client, and package list |
+| `apple-text/` | MLX OpenAI-compatible text server for Apple Silicon (`:8090`) |
 | `apple-vision/` | MLX vision server (`:8081`) |
-| `asm-relay/` | Optional relay for the small Assembly worker |
 
 Channel selection, token limits, and power assumptions do not live in the
 workers; they live in Powergate policy. Measured host/model values and

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "matthias.fluxibri",
+  "id": "org.fluxibri.power",
   "name": "Fluxibri Power",
   "version": "0.1.0",
-  "author": "Matthias Fahsold",
+  "author": "Fluxibri Project",
   "license": "MIT",
   "description": "Bar widget for the Fluxibri power gate: what the sun allows right now, per class, with the day Wh ledger. Read-only; the gate decides, this shows.",
   "kinds": ["bar-widget"],

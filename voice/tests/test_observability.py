@@ -92,10 +92,12 @@ class GroundedQueryTests(unittest.TestCase):
                 "Weihnachtsmärkte Hamburg 2024", heard, self.TODAY),
             "Weihnachtsmärkte Hamburg 2024")
 
-    def test_persona_and_tool_description_carry_current_date(self):
+    def test_persona_has_date_and_search_tool_preserves_user_time_context(self):
         expected = str(datetime.date.today().year)
         self.assertIn(expected, chain.PERSONA)
-        self.assertIn(expected, chain.TOOL_SCHEMAS[0]["function"]["description"])
+        description = chain.TOOL_SCHEMAS[0]["function"]["description"]
+        self.assertIn("Gesprächskontext", description)
+        self.assertIn("Zeiträume und Jahre", description)
 
     def test_evergreen_query_does_not_get_a_year(self):
         self.assertEqual(

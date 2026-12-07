@@ -34,12 +34,13 @@ After installation there are three ways in:
   `fluxibri voice`, `fluxibri ask "…"`, `fluxibri status`,
   `fluxibri doctor`, and `fluxibri task "…"`.
 
-The target interactive entry point is **`fluxibri`** in a terminal: a TUI
-that opens with voice selected and can switch to text, status, and tasks. It
-will be a client of the same local contracts, not a second runtime.
-Integrations will not need to start or embed it. Until that TUI exists,
-`fluxibri` prints the command overview and `fluxibri voice` starts voice
-directly.
+The interactive entry point is **`fluxibri`** in a terminal: a lightweight
+voice-first menu for voice, text, status, and tasks. `fluxibri voice` remains
+the direct session-based voice command, and `fluxibri talk` is its compatibility
+alias. Voice sessions are owned by the local `fluxibri-sessiond` service;
+Powergate remains the sole energy decision authority, and the native Swift
+client stays in the foreground for microphone and speaker access. The menu-bar
+app has not yet migrated to the shared session API.
 
 The assistant's default persona is **Günther**. It answers in German, briefly
 and without tool syntax. A concrete internet research request is executed
@@ -60,10 +61,10 @@ The gate itself depends only on the Python standard library and runs with
 Python 3.9 or newer:
 
 ```bash
-make setup-guenther   # once: local ASR environment under voice/.venv
-make guenther-client  # build the native voice client
-make verify           # gate, harness, worker tests, and voice runtime
-make verify-local     # host-independent checks only
+make setup-voice      # optional local ASR environment under voice/.venv
+make voice-client     # build the native voice client
+make verify           # gate, harness, session/config, ACP and voice tests; build native client
+make verify-local     # host-independent checks, including session/config tests
 ```
 
 ## What lives in the repository
@@ -79,6 +80,7 @@ make verify-local     # host-independent checks only
 | `deploy/hosts/` | Host profiles: workstation, Jetson, Pi 5, Omarchy |
 | `deploy/harness/` | Reference harness Pi integration |
 | `app/`, `bin/fluxibri.py` | Native menu-bar app and the `fluxibri` command |
+| `fluxibri/` | Local session service, versioned control API, voice runtime adapter and terminal client |
 | `scripts/` | Installer, doctor, exporter check, and host tools |
 | `tasks/` | Local tasks and memory; never models or secrets |
 | `docs/` | Product, architecture, operations, and decisions |
@@ -102,10 +104,13 @@ no — never a silent switch to a cloud provider.
 
 ## Status
 
-The plant runs in the household: Mac for control and Apple services, Jetson as
-the voice brain, Pi 5 for ASR/TTS and batch, Omarchy on demand. The figures in
-`docs/models.md` come from the devices named there. Small models remain small
-models: a latency gain is not evidence of intelligence.
+The documented reference topology uses a workstation for orchestration and
+Apple services, optional Jetson/Pi workers, and an on-demand Omarchy host. This
+is deployment context, not a claim that those machines are currently online or
+accepted as a complete system. Dated model measurements in `docs/models.md`
+identify the tested host, pack and runtime; they should not be read as live
+availability. Small models remain small models: a latency gain is not evidence
+of intelligence.
 
 Earlier incarnations — a K3s fleet, Go control plane, and custom agent
 frameworks — survive only in Git history. The reasons are recorded in

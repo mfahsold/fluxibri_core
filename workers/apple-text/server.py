@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""OpenAI-compatible HTTP server around the local Bonsai packs (MLX).
+"""OpenAI-compatible worker around the local Bonsai packs (MLX).
 
-The ACP bridge forwards prompts to `http://127.0.0.1:8090/v1`. On the Jetson
-that port belongs to the power gate in front of llama.cpp. On the workstation
-there is no gate and no llama.cpp, so this server takes the port and answers
-directly from the MLX text pack. Standard library plus the packs' own runtime.
+This worker binds locally and is not the editor endpoint. ACP and other
+clients must use Powergate (the workstation default is :8091), which routes
+approved requests here. Standard library plus the packs' own runtime.
 
     .venv/bin/python server.py            # 127.0.0.1:8090, Bonsai 2.5 27B
 

@@ -7,7 +7,7 @@ import "Model.js" as Model
 
 Panel {
   id: root
-  moduleName: "matthias.fluxibri"
+  moduleName: "org.fluxibri.power"
   manageIpc: false
 
   property var anchorItem: null

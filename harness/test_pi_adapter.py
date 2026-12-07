@@ -1,0 +1,164 @@
+import json
+import os
+from pathlib import Path
+import stat
+import tempfile
+import textwrap
+import unittest
+
+from pi_adapter import PiError, PiProfile, PiRpcSession
+from pi_tool_bridge import PiToolBridge
+
+
+class PiProfileTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="fluxibri-pi-test-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.root, ignore_errors=True))
+
+    def test_profile_is_private_and_selects_matching_job_class(self):
+        profile = PiProfile(gate_url="http://127.0.0.1:8091", job_class="background",
+                            model="bonsai-27b", tools=("bash",),
+                            runtime_dir=self.root, load_fluxibri_tools=False)
+        self.addCleanup(profile.close)
+        self.assertEqual(stat.S_IMODE(profile.directory.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE((profile.directory / "settings.json").stat().st_mode), 0o600)
+        settings = json.loads((profile.directory / "settings.json").read_text())
+        self.assertFalse(settings["retry"]["enabled"])
+        self.assertEqual(settings["defaultTools"], ["bash"])
+        config = json.loads((profile.directory / "models.json").read_text())
+        self.assertEqual(config["providers"]["fluxibri-background"]["headers"]["X-Job-Class"],
+                         "background")
+        command = profile.command(tools=("bash",))
+        self.assertIn("--mode", command)
+        self.assertIn("--no-extensions", command)
+        self.assertIn("--no-mcp", command)
+        self.assertIn("--tools", command)
+        self.assertNotIn("--print", command)
+
+    def test_profile_rejects_a_class_mismatched_provider(self):
+        with self.assertRaisesRegex(ValueError, "X-Job-Class"):
+            PiProfile(gate_url="http://127.0.0.1:8091", job_class="interactive",
+                      provider="fluxibri-background", model="agent",
+                      runtime_dir=self.root)
+
+
+class PiRpcSessionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="fluxibri-pi-rpc-test-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.root, ignore_errors=True))
+        self.script = self.root / "pi-stub.py"
+        self.log = self.root / "rpc.jsonl"
+        self.script.write_text(textwrap.dedent("""\
+            #!/usr/bin/env python3
+            import json, os, sys, time
+            log = os.environ["FAKE_PI_LOG"]
+            def emit(obj):
+                print(json.dumps(obj), flush=True)
+            for line in sys.stdin:
+                request = json.loads(line)
+                with open(log, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(request) + "\\n")
+                if request["type"] == "set_auto_retry":
+                    emit({"type": "response", "id": request["id"], "success": True})
+                elif request["type"] == "prompt":
+                    if os.environ.get("FAKE_PI_STATUS") == "503":
+                        with open(os.environ["FLUXIBRI_PI_RESPONSE_FILE"], "w") as f:
+                            json.dump({"status": 503, "retry_after": "3600"}, f)
+                        emit({"type": "message_end", "message": {
+                            "role": "assistant", "content": "refused",
+                            "stopReason": "error", "errorMessage": "gate refused"}})
+                    else:
+                        emit({"type": "message_end", "message": {
+                            "role": "assistant", "content": [{"type": "text", "text": "local answer"}],
+                            "stopReason": "stop"}})
+                    emit({"type": "agent_settled", "aborted": False})
+                    emit({"type": "response", "id": request["id"], "success": True})
+            """))
+        self.script.chmod(0o700)
+        self.previous_log = os.environ.get("FAKE_PI_LOG")
+        os.environ["FAKE_PI_LOG"] = str(self.log)
+        self.addCleanup(self._restore_env)
+
+    def _restore_env(self):
+        if self.previous_log is None:
+            os.environ.pop("FAKE_PI_LOG", None)
+        else:
+            os.environ["FAKE_PI_LOG"] = self.previous_log
+        os.environ.pop("FAKE_PI_STATUS", None)
+
+    def session(self, **kwargs):
+        return PiRpcSession(gate_url="http://127.0.0.1:8091", job_class="interactive",
+                            model="agent", binary=str(self.script), runtime_dir=self.root,
+                            load_fluxibri_tools=False, timeout=3, **kwargs)
+
+    def test_disables_retries_waits_for_settlement_and_cleans_up(self):
+        events = []
+        with self.session() as session:
+            directory = session.profile.directory
+            result = session.prompt("hello", on_event=events.append)
+            process = session.process
+        self.assertEqual(result["text"], "local answer")
+        self.assertTrue(any(event.get("type") == "agent_settled" for event in events))
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        retry = next(request for request in requests if request["type"] == "set_auto_retry")
+        self.assertIs(retry["enabled"], False)
+        self.assertEqual([r["type"] for r in requests].count("prompt"), 1)
+        self.assertIsNotNone(process.poll())
+        self.assertFalse(directory.exists())
+
+    def test_propagates_gate_retry_after_without_another_prompt(self):
+        os.environ["FAKE_PI_STATUS"] = "503"
+        with self.session() as session:
+            with self.assertRaises(PiError) as caught:
+                session.prompt("do not retry")
+            self.assertEqual(caught.exception.status, 503)
+            self.assertEqual(caught.exception.retry_after, "3600")
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual([r["type"] for r in requests].count("prompt"), 1)
+
+
+class PiToolBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="fluxibri-tool-test-"))
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.root, ignore_errors=True))
+        self.path = self.root / "tools.sock"
+        self.calls = []
+        self.bridge = PiToolBridge(
+            self.path, lambda name, args, heard: self.calls.append((name, args, heard)) or "ok")
+        self.bridge.start()
+        self.addCleanup(self.bridge.close)
+
+    def request(self, payload):
+        import socket
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+            conn.settimeout(2)
+            conn.connect(str(self.path))
+            conn.sendall(payload)
+            data = bytearray()
+            while b"\n" not in data:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                data.extend(chunk)
+        return json.loads(bytes(data).split(b"\n", 1)[0])
+
+    def test_socket_is_private_and_tool_call_is_forwarded(self):
+        self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
+        result = self.request(b'{"name":"memory_search","args":{"query":"x"},"heard":"hello"}\n')
+        self.assertEqual(result["result"], "ok")
+        self.assertEqual(self.calls, [("memory_search", {"query": "x"}, "hello")])
+
+    def test_unknown_tool_is_rejected_at_the_bridge(self):
+        result = self.request(b'{"name":"shell","args":{}}\n')
+        self.assertTrue(result["is_error"])
+        self.assertEqual(self.calls, [])
+
+    def test_oversized_request_is_rejected(self):
+        payload = b'{"name":"note_write","args":{"text":"' + b"x" * (128 * 1024) + b'"}}\n'
+        result = self.request(payload)
+        self.assertTrue(result["is_error"])
+        self.assertEqual(self.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

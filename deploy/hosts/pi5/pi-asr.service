@@ -8,8 +8,8 @@ Type=simple
 ExecStart=/opt/voice/asr/.venv/bin/python /opt/voice/pi-asr.py
 Restart=on-failure
 RestartSec=10
-User=codeai
-Group=codeai
+User=fluxibri
+Group=fluxibri
 # the big vosk graph is ~2 GB resident during load; measured 500 MB after
 MemoryMax=3G
 StandardOutput=journal

@@ -1,0 +1,417 @@
+"""Small, optional Pi RPC adapter for Fluxibri harnesses.
+
+Each process gets an isolated, private Pi agent directory. The model provider
+always points at Powergate and carries an explicit job-class header. Retries
+are disabled here because only Powergate knows when another model request is
+allowed.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+import json
+import os
+from pathlib import Path
+import queue
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from typing import Any, Callable, Dict, Iterable, Optional
+import uuid
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_PI = "pi"
+JOB_CLASSES = {"interactive", "background"}
+
+
+class PiError(RuntimeError):
+    def __init__(self, message: str, *, status: int = 0,
+                 retry_after: str = "", response: Optional[dict] = None):
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
+        self.response = response or {}
+
+
+def _gate_base(url: str) -> str:
+    value = str(url or "").rstrip("/")
+    for suffix in ("/chat/completions",):
+        if value.endswith(suffix):
+            value = value[:-len(suffix)]
+    if not value.endswith("/v1"):
+        value += "/v1"
+    return value
+
+
+def _write_private(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o600)
+
+
+class PiProfile:
+    """Materialize one throwaway Pi profile without touching user settings."""
+
+    def __init__(self, *, gate_url: str, job_class: str, model: str,
+                 tools: Iterable[str] = (), extension: Optional[Path] = None,
+                 system_prompt: str = "", binary: str = DEFAULT_PI,
+                 runtime_dir: Optional[Path] = None,
+                 tool_socket: Optional[Path] = None,
+                 provider: Optional[str] = None,
+                 load_fluxibri_tools: bool = True):
+        if job_class not in JOB_CLASSES:
+            raise ValueError("job_class must be interactive or background")
+        expected_provider = "fluxibri" if job_class == "interactive" else "fluxibri-background"
+        self.provider = provider or expected_provider
+        self.job_class = job_class
+        self.model = str(model or "agent")
+        self.binary = binary
+        parent = Path(runtime_dir).expanduser() if runtime_dir else None
+        if parent is not None:
+            parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            parent.chmod(0o700)
+        self.directory = Path(tempfile.mkdtemp(prefix="fluxibri-pi-", dir=str(parent) if parent else None))
+        self.directory.chmod(0o700)
+        self.response_path = self.directory / "last-provider-response.json"
+        self.tool_socket = Path(tool_socket) if tool_socket else None
+        self.extension = (Path(extension).resolve() if extension else
+                          ROOT / "harness" / "pi" / "fluxibri-tools.ts"
+                          if load_fluxibri_tools else None)
+        self.system_prompt = system_prompt
+        self._closed = False
+
+        template_path = ROOT / "deploy" / "harness" / "pi" / "models.json.example"
+        try:
+            config = json.loads(template_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            self.close()
+            raise PiError("Fluxibri Pi provider profile is unreadable: %s" % error)
+        profiles = config.get("providers", {})
+        selected = profiles.get(self.provider)
+        if not selected or selected.get("headers", {}).get("X-Job-Class") != job_class:
+            self.close()
+            raise ValueError("Pi provider must explicitly declare X-Job-Class: " + job_class)
+        for profile in profiles.values():
+            profile["baseUrl"] = _gate_base(gate_url)
+            ids = {item.get("id") for item in profile.get("models", [])}
+            if self.model not in ids:
+                profile.setdefault("models", []).append({
+                    "id": self.model, "name": "Fluxibri route: " + self.model,
+                })
+        _write_private(self.directory / "models.json",
+                       json.dumps(config, ensure_ascii=False, indent=2) + "\n")
+
+        settings = {
+            "defaultProvider": self.provider,
+            "defaultModel": self.model,
+            "defaultThinkingLevel": "off",
+            "defaultTools": list(tools),
+            "defaultProjectTrust": "never",
+            "retry": {"enabled": False, "maxRetries": 0,
+                      "provider": {"maxRetries": 0}},
+            "compaction": {"enabled": False},
+            "enableAnalytics": False,
+            "quietStartup": True,
+        }
+        _write_private(self.directory / "settings.json",
+                       json.dumps(settings, ensure_ascii=False) + "\n")
+        _write_private(self.response_path, "{}\n")
+
+    def command(self, *, rpc: bool = True, tools: Optional[Iterable[str]] = None,
+                extra_args: Iterable[str] = ()) -> list[str]:
+        command = [self.binary, "--agent-dir", str(self.directory),
+                   "--provider", self.provider, "--model", self.model,
+                   "--thinking", "off", "--no-session", "--no-extensions",
+                   "--no-mcp", "--no-skills", "--no-prompt-templates",
+                   "--no-themes", "--no-context-files"]
+        if rpc:
+            command.extend(("--mode", "rpc"))
+        if tools:
+            command.extend(("--tools", ",".join(tools)))
+        else:
+            command.append("--no-tools")
+        if self.extension is not None and self.extension.is_file():
+            # Explicit extension paths still load with --no-extensions.
+            command.extend(("--extension", str(self.extension)))
+        if self.system_prompt:
+            command.extend(("--system-prompt", self.system_prompt))
+        command.extend(extra_args)
+        return command
+
+    def environment(self) -> dict:
+        env = dict(os.environ)
+        env["PI_OFFLINE"] = "1"
+        env["FLUXIBRI_PI_RESPONSE_FILE"] = str(self.response_path)
+        if self.tool_socket:
+            env["FLUXIBRI_PI_TOOLS_SOCKET"] = str(self.tool_socket)
+        else:
+            env.pop("FLUXIBRI_PI_TOOLS_SOCKET", None)
+        env.pop("PI_CODING_AGENT_DIR", None)
+        return env
+
+    def close(self) -> None:
+        if not self._closed:
+            self._closed = True
+            shutil.rmtree(self.directory, ignore_errors=True)
+
+
+class PiRpcSession:
+    """One Pi RPC process; multiple prompts preserve conversation context."""
+
+    def __init__(self, *, gate_url: str, job_class: str = "interactive",
+                 model: str = "agent", tools: Iterable[str] = (),
+                 extension: Optional[Path] = None, system_prompt: str = "",
+                 binary: str = DEFAULT_PI, timeout: float = 600.0,
+                 runtime_dir: Optional[Path] = None,
+                 tool_socket: Optional[Path] = None,
+                 cwd: Optional[str] = None,
+                 provider: Optional[str] = None,
+                 load_fluxibri_tools: bool = True):
+        self.timeout = float(timeout)
+        self.tools = tuple(tools)
+        self.profile = PiProfile(
+            gate_url=gate_url, job_class=job_class, model=model, tools=self.tools,
+            extension=extension, system_prompt=system_prompt, binary=binary,
+            runtime_dir=runtime_dir, tool_socket=tool_socket, provider=provider,
+            load_fluxibri_tools=load_fluxibri_tools)
+        self.process: Optional[subprocess.Popen] = None
+        self._records: "queue.Queue[object]" = queue.Queue()
+        self._stderr = deque(maxlen=80)
+        self._write_lock = threading.Lock()
+        self._counter = 0
+        self._closed = False
+        self.cwd = cwd or None
+        self._prompt_lock = threading.Lock()
+        self._start()
+
+    def _start(self) -> None:
+        command = self.profile.command(tools=self.tools)
+        try:
+            self.process = subprocess.Popen(
+                command, cwd=self.cwd or str(self.profile.directory), env=self.profile.environment(),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                bufsize=0)
+        except OSError as error:
+            self.profile.close()
+            raise PiError("Pi could not start: %s" % error)
+        self._stdout_thread = threading.Thread(
+            target=self._read_stdout, daemon=True, name="fluxibri-pi-stdout")
+        self._stderr_thread = threading.Thread(
+            target=self._read_stderr, daemon=True, name="fluxibri-pi-stderr")
+        self._stdout_thread.start()
+        self._stderr_thread.start()
+        try:
+            response = self._send_command("set_auto_retry", enabled=False)
+            if not response.get("success"):
+                raise PiError("Pi refused to disable retries: %s" % response.get("error"))
+        except Exception:
+            self.close()
+            raise
+
+    def _read_stdout(self) -> None:
+        process = self.process
+        if process is None or process.stdout is None:
+            return
+        try:
+            while True:
+                raw = process.stdout.readline()
+                if not raw:
+                    break
+                try:
+                    record = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError):
+                    self._records.put({"type": "adapter_error",
+                                       "message": "Pi emitted invalid RPC JSON"})
+                    continue
+                if isinstance(record, dict):
+                    self._records.put(record)
+        finally:
+            self._records.put(None)
+
+    def _read_stderr(self) -> None:
+        process = self.process
+        if process is None or process.stderr is None:
+            return
+        for raw in iter(process.stderr.readline, b""):
+            text = raw.decode("utf-8", "replace").strip()
+            if text:
+                self._stderr.append(text[:1000])
+
+    def _send(self, record: dict) -> None:
+        process = self.process
+        if process is None or process.poll() is not None or process.stdin is None:
+            raise PiError("Pi process exited: %s" % self._stderr_text())
+        data = (json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        with self._write_lock:
+            try:
+                process.stdin.write(data)
+                process.stdin.flush()
+            except (BrokenPipeError, OSError) as error:
+                raise PiError("Pi RPC stdin closed: %s" % error)
+
+    def _next(self, deadline: float) -> dict:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise PiError("Pi RPC timed out after %.0f seconds" % self.timeout)
+        try:
+            record = self._records.get(timeout=remaining)
+        except queue.Empty:
+            raise PiError("Pi RPC timed out after %.0f seconds" % self.timeout)
+        if record is None:
+            raise PiError("Pi process exited: %s" % self._stderr_text())
+        if record.get("type") == "adapter_error":
+            raise PiError(record.get("message", "Pi RPC protocol error"))
+        return record
+
+    def _send_command(self, command: str, **fields: Any) -> dict:
+        self._counter += 1
+        request_id = "fluxibri-%d-%s" % (self._counter, uuid.uuid4().hex[:6])
+        self._send({"id": request_id, "type": command, **fields})
+        deadline = time.monotonic() + min(self.timeout, 30.0)
+        while True:
+            record = self._next(deadline)
+            if record.get("type") == "response" and record.get("id") == request_id:
+                return record
+
+    @staticmethod
+    def _assistant_text(message: Any) -> str:
+        if not isinstance(message, dict) or message.get("role") != "assistant":
+            return ""
+        content = message.get("content") or []
+        if isinstance(content, str):
+            return content
+        if not isinstance(content, list):
+            return ""
+        return "".join(str(item.get("text", "")) for item in content
+                       if isinstance(item, dict) and item.get("type") == "text")
+
+    def prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
+               required_tool: str = "", disable_tools: bool = False) -> dict:
+        with self._prompt_lock:
+            return self._prompt(message, on_event=on_event,
+                                required_tool=required_tool,
+                                disable_tools=disable_tools)
+
+    def _prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
+                required_tool: str = "", disable_tools: bool = False) -> dict:
+        if self._closed:
+            raise PiError("Pi session is closed")
+        try:
+            self.profile.response_path.unlink()
+        except FileNotFoundError:
+            pass
+        self._counter += 1
+        request_id = "fluxibri-prompt-%d-%s" % (self._counter, uuid.uuid4().hex[:6])
+        text = str(message)
+        if required_tool and disable_tools:
+            raise ValueError("required_tool and disable_tools are mutually exclusive")
+        if required_tool:
+            text = "[fluxibri-required-tool:%s]\n%s" % (required_tool, text)
+        elif disable_tools:
+            text = "[fluxibri-no-tools]\n%s" % text
+        self._send({"id": request_id, "type": "prompt", "message": text})
+        deadline = time.monotonic() + self.timeout
+        accepted = False
+        settled = False
+        aborted = False
+        final_messages = []
+        error_message = ""
+        while True:
+            record = self._next(deadline)
+            if record.get("type") == "response" and record.get("id") == request_id:
+                if not record.get("success"):
+                    raise PiError("Pi rejected prompt: %s" % record.get("error", "unknown error"))
+                accepted = True
+                if (record.get("data") or {}).get("disposition") == "handled":
+                    return {"text": "", "status": 200, "retry_after": "",
+                            "error": "Pi extension handled prompt without a response"}
+                if settled:
+                    break
+                continue
+            if record.get("type") == "message_end":
+                msg = record.get("message") or {}
+                if msg.get("role") == "assistant":
+                    final_messages.append(msg)
+                    if msg.get("stopReason") == "error":
+                        error_message = str(msg.get("errorMessage") or msg.get("content") or "Pi model request failed")
+            if record.get("type") == "agent_settled":
+                settled = True
+                aborted = bool(record.get("aborted"))
+            if on_event is not None:
+                on_event(record)
+            if accepted and settled:
+                break
+        text = ""
+        for msg in reversed(final_messages):
+            if msg.get("stopReason") not in ("error", "aborted"):
+                text = self._assistant_text(msg).strip()
+                if text:
+                    break
+        if aborted:
+            raise PiError("Pi run was aborted")
+        response = {}
+        try:
+            response = json.loads(self.profile.response_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        status = int(response.get("status") or (503 if "503" in error_message else 0))
+        retry_after = str(response.get("retry_after") or "")
+        if error_message or not text:
+            message_text = error_message or "Pi returned no final assistant text"
+            raise PiError(message_text, status=status, retry_after=retry_after,
+                          response=response)
+        return {"text": text, "status": status or 200,
+                "retry_after": retry_after, "error": ""}
+
+    def _stderr_text(self) -> str:
+        return " | ".join(self._stderr)[-3000:]
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        process, self.process = self.process, None
+        if process is not None:
+            if process.stdin is not None:
+                try:
+                    process.stdin.close()
+                except OSError:
+                    pass
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=3)
+            for thread_name in ("_stdout_thread", "_stderr_thread"):
+                thread = getattr(self, thread_name, None)
+                if thread is not None and thread.is_alive():
+                    thread.join(timeout=1.0)
+            for stream in (process.stdout, process.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
+        self.profile.close()
+
+    def __enter__(self) -> "PiRpcSession":
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self.close()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            pass
+
+
+def pi_available(binary: str = DEFAULT_PI) -> bool:
+    return shutil.which(binary) is not None

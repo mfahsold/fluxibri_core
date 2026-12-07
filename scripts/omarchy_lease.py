@@ -41,6 +41,7 @@ QEMU booter it calls is deploy/hosts/omarchy/omarchy-vm.sh.
 """
 
 import argparse
+import getpass
 import json
 import os
 import re
@@ -57,7 +58,7 @@ DEFAULT_RECIPE = "qwen3-4b-llamacpp"
 DEFAULT_ENGINE_DIR = "~/omarchy-local-ai"
 DEFAULT_SSH_ID = os.path.join(os.path.expanduser("~"), ".fluxibri",
                               "id_omarchy")  # not /tmp: this key outlives reboots
-DEFAULT_SSH_USER = "codeai"
+DEFAULT_SSH_USER = os.environ.get("OMARCHY_SSH_USER", getpass.getuser())
 DEFAULT_SSH_HOST = "127.0.0.1"
 DEFAULT_SSH_PORT = 2202
 DEFAULT_INTERVAL_S = 30.0

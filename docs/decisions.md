@@ -1,13 +1,126 @@
 ---
 title: "Decisions"
 summary: "The choices that shape this repository, and what each one costs"
-updated: 2026-12-02
+updated: 2026-12-07
 ---
 
 # Decisions
 
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
+
+## 2026-12-07 — Publish-ready pass: operator data and dated observations are not Git content
+
+**Decision.** A coordinated pass prepares the repository for public release
+without changing the productive surface. `.gitignore` is expanded for operator
+data, credentials, recordings, build outputs, and per-language caches; the
+example Powergate channel table replaces operator-specific hostnames with
+generic `.local` mDNS names; the Makefile `install-jetson` / `install-pi`
+targets no longer hardcode operator hosts and require `HOST=user@host`;
+`deploy/hosts/workstation/powergate.env.local` (operator data, tracked by
+accident) is removed from tracking; the new `powergate.local.env.example` is
+the loopback-only template. Older decision entries are rewritten to remove
+dated operator observations and concrete host measurements; the architectural
+narrative and the alternatives-and-costs structure are preserved.
+
+**Why.** This is a public repository. Generic examples and reproducible
+measurements only; operator hosts, user paths, household telemetry, and
+local `.env` files belong outside Git even when they contain no secret.
+The change is hygiene, not a feature: the productive gate, channels, models,
+and services are untouched, and rule 9 (shape changes need a `decisions.md`
+record) is followed.
+
+**Cost.** Historical commits still contain the removed `powergate.env.local`
+file (its content is generic, no secrets) and the dated observations that
+the rewritten entries generalize. Those commits are not rewritten; the Git
+history is not a sanitized mirror of the current rules. Future contributors
+see the rule-5 lineage by reading the current rules and the rewritten
+entries, not by reading the original wording of older records.
+
+## 2026-12-07 — The optional assembly micro-tier experiment is retired
+
+**Decision.** Remove the direct `asm-llm` relay and its CLI path rather than
+maintain a second model route outside Powergate. The micro-tier relay, client,
+Lima VM instructions, and its undocumented build/model artifacts are no
+longer part of the productive repository. This does not remove the archived
+Haru research tree or affect the active Powergate channels.
+
+**Why.** The optional path was not part of the installer or maintained test
+surface, and its direct worker endpoint bypassed the sole energy authority.
+Keeping stale model instructions after deleting the implementation implied a
+supported route that no longer existed.
+
+**Cost.** The experimental low-latency option and its historical setup path
+are gone. The dated implementation decisions below are retained as history;
+they are not operational instructions or supported configuration.
+
+## 2026-12-04 — Pi is the preferred shared interactive harness, behind adapters
+
+**Decision.** Use Pi as the preferred reusable agent loop for interactive
+text and voice, extending the existing Pi task runner rather than building a
+second shared agent framework. Keep modality adapters at the edge: text enters
+as a prompt; voice keeps ASR, the native audio protocol, and TTS, and hands
+transcribed turns to the harness. Powergate remains the model endpoint and
+energy authority, and its `X-Job-Class` must be explicit on every Pi provider
+profile. Pi remains optional: the OpenAI-compatible, ACP, and standalone
+voice paths must not require importing or installing Pi in Powergate or other
+core contracts.
+
+**Status (2026-12-04, uncommitted work).** `harness/pi_adapter.py` provides
+isolated Pi RPC profiles with retries disabled and `agent_settled` completion.
+`harness/ask.py` defaults to `--runner pi` with the interactive provider;
+`--runner chat` keeps the direct path. Managed voice defaults to
+`CHAIN_HARNESS=pi`, uses a session-scoped Pi process and private Fluxibri tool
+bridge, streams safe text deltas to sentence-level TTS, and maps Powergate
+refusals to structured voice failures. `harness/scheduler.py` uses the same
+RPC adapter for background tasks. Mocked-gate and unit/integration tests cover
+the adapter, scheduler refusal handling, ask mapping, and Pi voice routing;
+live model inference, real Powergate refusal/`Retry-After`, and fresh
+microphone/audio acceptance remain open.
+
+**Why.** `harness/scheduler.py` already gave Pi the background agent loop,
+while text and voice separately implemented prompts, context, tool selection,
+and turn handling. Pi already has the reusable agent loop and streaming
+session API; reusing that is smaller than growing a bespoke general harness.
+A common runtime should let each front door differ in modality and approved
+tools, not in how dialogue, tool results, and follow-ups are interpreted.
+
+**Cost.** Pi introduces a Node runtime and its own RPC/session boundary into
+interactive paths. Household tools need a narrow adapter, voice must map text
+deltas to sentence-level TTS, and tool permissions and session persistence
+must be explicitly constrained. Interactive and background providers need
+distinct job-class headers. The legacy direct-chat paths remain as fallback
+until live refusal handling, latency, tool policy, privacy behavior, and live
+speech are verified end-to-end. This is implemented adapter infrastructure, not
+a claim of complete production acceptance.
+
+## 2026-12-03 — One local session service owns application voice sessions
+
+**Decision.** A per-user `fluxibri-sessiond` is the single lifecycle owner for
+managed voice sessions. It snapshots application profile settings, owns the
+Powergate grant handle, starts and monitors the voice server, renews only at
+turn boundaries, and cleans up the runtime and grant on disconnect, expiry,
+refusal, or shutdown. Powergate remains the only energy decision authority;
+the session daemon does not reproduce policy. Control uses version-1
+JSON-lines over a private Unix socket; binary audio stays on the existing
+native voice protocol. The terminal client attaches to the session and runs
+the Swift/Core Audio client in the foreground. The menu-bar app migration is
+not part of this implementation yet.
+
+**Why.** A frontend must not independently acquire grants, start competing
+voice servers, or implement cleanup. One local modular service provides a
+stable shared session contract without adding a broker, database, event store,
+web UI, or another network-facing control plane. Keeping the audio client in
+the foreground preserves macOS microphone and speaker behavior while the
+service owns the long-lived server and lease.
+
+**Cost.** This adds one per-user service, a small session API, and a session
+profile file under `~/.fluxibri/`. Only voice sessions are implemented; text,
+tasks, and the menu-bar app have not migrated to this API. A live Powergate,
+worker chain, foreground audio session, revocation/failure matrix, fresh-Mac
+installation, and hardware listening acceptance still need end-to-end
+verification. The standalone `voice/talk.sh` path remains for development and
+compatibility, not as the managed production ownership model.
 
 ## 2026-12-02 — The Pi voice uses Vocos big by default
 
@@ -216,23 +329,17 @@ themselves wins, what they do not send gets filled in, and `/channels`
 never echoes a header. The manual `ssh -L` tunnel for the standing Ollama
 entry is kept only as a fallback and is no longer the documented path.
 
-**Why.** The tunnel was host plumbing nobody owned: it was simply dead for
-an unobserved stretch until the share work probed the port. Omarchy
-maintains their side — listing, serve routes, active-client accounting
-(the same lock `stop --unless-used` honours), discovery by peers — and
-their engine already refuses an unauthenticated request, so we gain real
-distribution without weakening anything. Rule 7 stays intact: everything
-is tailnet-local, and the tailnet is the house's existing one.
+**Why.** The tunnel is host plumbing the operator must maintain. Omarchy
+provides listing, serve routes, active-client accounting (the same lock
+`stop --unless-used` honours), and peer discovery. The channel depends on a
+signed-in tailnet and the engine's own authentication behavior; document
+those as deployment requirements rather than assuming a private network is
+a security boundary.
 
-**Cost.** Two things change hands. First, a new dependency on Tailscale's
-coordination for this channel — accepted because the household already
-runs that tailnet; without a signed-in guest the share exists nowhere and
-the channel 502s (doctor sees it as one TCP probe, warning). Second, the
-rediscovery that everything durable — guest disk, OVMF vars, the ssh key
-— had been living in `/tmp`, one reboot from vanishing: it all moved
-under `~/.fluxibri/` in the same pass, and the pairing must complete once
-per Mac/Guest pair (a copy of `powergate.env` carries the key, nothing
-else does).
+**Cost.** This adds a dependency on Tailscale coordination; without a signed-in
+guest, no share exists and the channel is unavailable. The durable guest disk,
+firmware variables, serial logs and SSH key live under the operator's Fluxibri
+data directory, and pairing must complete for each workstation/guest pair.
 
 ## 2026-12-01 — Omarchy is occupyable on demand: a lease behind the gate, not a standing VM
 
@@ -247,21 +354,16 @@ powers the guest off. Nothing but the gate decides, the lease holds no
 config of its own, and start time is irrelevant (first use downloads
 inside the guest and the lease just polls).
 
-**Why.** The alternative — a machine holding ~13 GiB and ~10 W because it
-*might* be asked — is exactly the borrowing the gate refuses everywhere
-else. A lease keeps the occupation equal to the surplus, picks up the 4.6
-rename (`omarchy agent local` → `omarchy models`) by probing the guest
-instead of hardcoding it, and is portable to bare metal because its target
-is an ssh destination, not "the VM".
+**Why.** The alternative — a guest holding substantial RAM and power because it
+*might* be asked — conflicts with the gate's resource accounting. A lease keeps
+occupation tied to the background surplus, probes supported engine verbs, and
+can target either a VM or another SSH-reachable Omarchy host.
 
-**Cost.** Two failure modes are now ours to watch: the engine's hardcoded
-`+8 GiB desktop reserve` forces a 13 GiB guest floor (until our upstream
-PR #151 question is answered), and a 13 GiB guest on a 16 GB Mac fights
-the coding environment for RAM — so the lease fails closed on host
-headroom (< 3 GiB reclaimable ⇒ no boot) and the full acquire path still
-awaits one quiet RAM window for its live proof. The two-refusal grace so a
-passing cloud does not restart the guest is also policy, not physics: it
-is in the code now, not in a doc.
+**Cost.** The upstream engine may enforce a guest-memory floor; deployments
+must size the host and guest accordingly. The lease fails closed when host
+headroom or free-swap guards are not met. A two-refusal grace period avoids
+restarting the guest on a transient signal dip; that behavior is policy, not
+physics.
 
 ## 2026-11-30 — Omarchy as a host: enter through Ollama, not through their engine
 
@@ -272,16 +374,11 @@ entry with estimated `draw_w`), documented in `deploy/hosts/omarchy/`.
 preferred seam *where its hardware exists*, but was not forked, patched
 or waited on for ours.
 
-**Why.** Evidence from a 4.5.0 GA install (gpg-verified ISO, headless
-QEMU/HVF VM, unattended via cidata): `list --json --experimental
---retired` on this GPU-less aarch64 machine returns 17/17 recipes
-unavailable, “No supported GPU found on this machine” — the catalog has
-no CPU recipe, and its supported `gpus` classes (DGX/RTX Spark, discrete
-NVIDIA/AMD) exclude the Pi 5, this VM, and the Orin's T234 iGPU on a
-downstream kernel. Rebuilding their engine for CPUs would be
-maintaining a fork of someone else's product; the seam that exists
-today is Ollama's, and through it the Omarchy VM became the house's
-fastest text channel (25–29 tok/s measured through the gate, 2026-11-30).
+**Why.** A dated review of the upstream catalog found no CPU recipe for the
+tested ARM64 guest and the supported GPU classes did not include that host.
+Maintaining a CPU fork would expand this project's scope; the documented
+OpenAI-compatible local server was the narrower integration seam. Recheck the
+upstream compatibility matrix before applying this decision to another host.
 
 **Cost.** The tunnel is host plumbing we own (an `ssh -L` line, a
 `draw_w` estimate); the moment their engine supports CPU-class hardware
@@ -415,9 +512,10 @@ least-squares `w_per_min` over retained surplus samples and
 `null` whenever the gate does not genuinely know. (3) The reference
 harness is Pi, connected through its documented `models.json`
 OpenAI-compatible provider (`deploy/harness/pi/models.json.example`);
-`harness/scheduler.py` schedules one-shot `pi --print` runs in solar
-windows (`--runner pi`, default; `--runner chat` stays for machines
-without Pi). The contract itself is written down in
+`harness/scheduler.py` originally scheduled one-shot `pi --print` runs in
+solar windows; it now uses the Pi RPC adapter (`harness/pi_adapter.py`) while
+keeping the same gate contract (`--runner pi`, default; `--runner chat` stays
+for machines without Pi). The contract itself is written down in
 [harness-contract.md](harness-contract.md).
 
 **Why.** `batch_threshold_w` existed but nothing used it — the gate could
@@ -693,12 +791,16 @@ listener. Loopback-only bindings on those hosts are wrong for a multi-host
 channel table — a fresh install exposed the drift: the repo's Jetson unit
 said `127.0.0.1` while the running house had been hand-edited to `0.0.0.0`.
 
-**Why.** The gate's own env template keeps the Jetson *gate* on loopback —
-that gate protects a local llama for whoever sits at the Jetson. But the
-workstation's channel table is the household's routing surface, and a
-channel that cannot be reached is a lie in the table. Protection on the LAN
-is the household's job (no TLS, no credentials — like every other local
-inference port in this house), not the listener's.
+**Security boundary and limitation.** This routing shape assumes a trusted,
+firewalled private network. The worker listeners do not enforce the
+workstation's Powergate decision: a peer that can reach an unauthenticated
+worker can submit a request directly and bypass energy policy. Powergate is the
+authority for supported Fluxibri client flows, but it is not a network security
+boundary for those workers. Do not expose worker ports to untrusted networks;
+remote or multi-user deployments need an independently enforced firewall or
+worker-side authentication before they can claim that the gate cannot be
+bypassed. This is an explicit deployment limitation, not a property supplied
+by the channel table.
 
 ## 2026-12-01 — `channel:model` is routing, not decoration; the neighbours take the overflow
 

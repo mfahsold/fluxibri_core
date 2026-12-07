@@ -61,6 +61,13 @@ LEASE_PLIST = PLIST_DIR / (LEASE_LABEL + ".plist")
 LEASE_TEMPLATE = REPO / "deploy/hosts/omarchy/omarchy-lease.plist.template"
 LEASE_LOG = Path.home() / "Library/Logs/omarchy-lease.log"
 VISION_LOG = Path.home() / "Library/Logs/vision.log"
+SESSIOND_LABEL = "com.fluxibri.sessiond"
+SESSIOND_PLIST = PLIST_DIR / (SESSIOND_LABEL + ".plist")
+SESSIOND_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.sessiond.plist.template"
+SESSIOND_LOG = Path.home() / "Library/Logs/fluxibri-sessiond.log"
+SESSIOND_SOCKET = Path(os.environ.get(
+    "FLUXIBRI_SESSION_SOCKET", str(Path.home() / ".fluxibri/session.sock"))).expanduser()
+SESSIOND_CONFIG = Path.home() / ".fluxibri/config.json"
 VISION_MODEL_DEFAULT = "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
 GATE_ENV_DIR = Path.home() / ".fluxibri"
 GATE_ENV = GATE_ENV_DIR / "powergate.env"
@@ -181,6 +188,12 @@ def check(port):
         report.add("ok", "gate agent", "loaded" if loaded(GATE_LABEL) else "not loaded")
     else:
         report.add("info", "gate agent", "not installed", "python3 scripts/setup.py --install-gate")
+    if SESSIOND_PLIST.exists():
+        report.add("ok", "session service",
+                   "loaded" if loaded(SESSIOND_LABEL) else "installed, not loaded")
+    else:
+        report.add("info", "session service", "not installed",
+                   "python3 scripts/setup.py --install-gate")
     if BIN_LINK.is_symlink() or BIN_LINK.exists():
         if str(BIN_DIR) not in os.environ.get("PATH", "").split(os.pathsep):
             report.add("warn", "command", "%s is not in PATH" % BIN_DIR,
@@ -396,12 +409,13 @@ def gate_env_ready():
     household edits it. If a real exporter exists the user points
     ENERGY_ENDPOINT there and uninstalls the demo plant."""
     if GATE_ENV.exists():
+        # The env contains operator settings and may contain a bypass secret.
+        GATE_ENV.chmod(0o600)
         return True
-    # A fresh install is a local appliance, not the reference household:
-    # use the loopback-only profile so a new Mac never routes questions to
-    # our LAN addresses. The full multi-channel table stays in
-    # powergate.env.example for operators who deliberately add devices.
-    example = REPO / "deploy/hosts/workstation/powergate.env.local"
+    # A fresh install is a local appliance, not a reference deployment:
+    # use the loopback-only public example. Network-specific channels stay
+    # operator configuration and are never copied into a fresh install.
+    example = REPO / "deploy/hosts/workstation/powergate.local.env.example"
     if not example.exists():
         return False
     GATE_ENV_DIR.mkdir(parents=True, exist_ok=True)
@@ -412,6 +426,7 @@ def gate_env_ready():
         "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy",
         "ENERGY_ENDPOINT=http://127.0.0.1:%d/energy" % PLANT_PORT_DEFAULT)
     GATE_ENV.write_text(text, encoding="utf-8")
+    GATE_ENV.chmod(0o600)
     return True
 
 
@@ -653,6 +668,96 @@ def uninstall_launcher(dry=False):
                 shutil.rmtree(path)
 
 
+def install_session_service(args, start=True, restart=True):
+    """Create the durable local session broker as one per-user service."""
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    if not args.dry_run:
+        SESSIOND_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+        SESSIOND_CONFIG.parent.chmod(0o700)
+    if not SESSIOND_CONFIG.exists():
+        sys.path.insert(0, str(REPO))
+        from fluxibri.config import default_config
+        print("$ create %s" % SESSIOND_CONFIG)
+        if not args.dry_run:
+            SESSIOND_CONFIG.write_text(json.dumps(default_config(), indent=2) + "\n",
+                                       encoding="utf-8")
+            SESSIOND_CONFIG.chmod(0o600)
+    pi_bin = os.environ.get("FLUXIBRI_PI_BIN") or shutil.which("pi") or "pi"
+    path_parts = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
+    pi_dir = str(Path(pi_bin).parent) if os.path.isabs(pi_bin) else ""
+    if pi_dir and pi_dir not in path_parts:
+        path_parts.insert(0, pi_dir)
+    for candidate in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"):
+        if candidate not in path_parts:
+            path_parts.append(candidate)
+    launch_path = os.pathsep.join(path_parts)
+    if args.dry_run:
+        print("$ render %s -> %s" % (SESSIOND_TEMPLATE, SESSIOND_PLIST))
+        if not start:
+            print("(dry-run: session service not started)")
+        return 0
+    render_plist_generic(SESSIOND_TEMPLATE, SESSIOND_PLIST, {
+        "@LABEL@": SESSIOND_LABEL,
+        "@PYTHON@": sys.executable,
+        "@ROOT@": str(REPO),
+        "@SOCKET@": str(SESSIOND_SOCKET),
+        "@CONFIG@": str(SESSIOND_CONFIG),
+        "@LOG@": str(SESSIOND_LOG),
+        "@PATH@": launch_path,
+        "@PI_BIN@": pi_bin,
+    }, SESSIOND_LOG, dry=args.dry_run)
+    if args.dry_run or not start:
+        return 0
+    uid = os.getuid()
+    if loaded(SESSIOND_LABEL):
+        if not restart:
+            try:
+                from fluxibri.api import ControlClient
+                hello = ControlClient(SESSIOND_SOCKET, timeout=1).call("system.hello")
+                if hello.get("protocol") == 1:
+                    print("Fluxibri Session-Dienst läuft bereits (%s)" % SESSIOND_SOCKET)
+                    return 0
+            except (OSError, ConnectionError, ValueError):
+                pass
+        run(["launchctl", "bootout", "gui/%d/%s" % (uid, SESSIOND_LABEL)], check=False)
+        for _ in range(20):
+            if not loaded(SESSIOND_LABEL):
+                break
+            time.sleep(0.25)
+    run(["launchctl", "enable", "gui/%d/%s" % (uid, SESSIOND_LABEL)], check=False)
+    result = run(["launchctl", "bootstrap", "gui/%d" % uid,
+                  str(SESSIOND_PLIST)], check=False)
+    if result.returncode != 0 and not loaded(SESSIOND_LABEL):
+        print("session service could not be loaded from %s" % SESSIOND_PLIST)
+        return 1
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        try:
+            from fluxibri.api import ControlClient
+            hello = ControlClient(SESSIOND_SOCKET, timeout=1).call("system.hello")
+            if hello.get("protocol") == 1:
+                print("Fluxibri Session-Dienst bereit (%s)" % SESSIOND_SOCKET)
+                return 0
+        except (OSError, ConnectionError, ValueError):
+            time.sleep(0.5)
+    print("session service did not answer; log: %s" % SESSIOND_LOG)
+    return 1
+
+
+def stop_session_service(dry=False, remove=False):
+    """Stop the per-user session service; optionally remove its LaunchAgent."""
+    uid = os.getuid()
+    if loaded(SESSIOND_LABEL):
+        run(["launchctl", "bootout", "gui/%d/%s" % (uid, SESSIOND_LABEL)],
+            dry=dry, check=False)
+    if remove and SESSIOND_PLIST.exists():
+        print("$ rm %s" % SESSIOND_PLIST)
+        if not dry:
+            SESSIOND_PLIST.unlink()
+    return 0
+
+
 def install_gate(args):
     """Gate + demo plant as services. Idempotent; the env file is household
     truth and is never overwritten once it exists."""
@@ -690,8 +795,9 @@ def install_gate(args):
         "@LOG@": str(PLANT_LOG),
     }, PLANT_LOG, dry=args.dry_run)
     if args.dry_run:
+        status = install_session_service(args, start=False)
         print("(dry-run: nichts gestartet)")
-        return 0
+        return status
     status = install_launcher()
     status += bootstrap_label(PLANT_LABEL, PLANT_PORT_DEFAULT, probe="/energy")
     status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
@@ -702,12 +808,13 @@ def install_gate(args):
     if install_vision(args):
         print("Hinweis: Seh-Kanal (Vision, :%d) nicht eingerichtet — "
               "optional. Einmal anlegen: workers/apple-vision/start.sh" % VISION_PORT, )
+    status += install_session_service(args, start=not args.no_start)
     return 1 if status else 0
 
 
 def uninstall_gate(args):
     uid = os.getuid()
-    for label in (GATE_LABEL, PLANT_LABEL, VISION_LABEL):
+    for label in (SESSIOND_LABEL, GATE_LABEL, PLANT_LABEL, VISION_LABEL):
         if loaded(label):
             run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)], check=False)
         plist = PLIST_DIR / (label + ".plist")
@@ -778,6 +885,12 @@ def main(argv=None):
                         help="show whether development energy is active")
     action.add_argument("--uninstall-gate", action="store_true",
                         help="remove the gate and demo-plant agents")
+    action.add_argument("--start-session", action="store_true",
+                        help="install or start the per-user session service")
+    action.add_argument("--stop-session", action="store_true",
+                        help="stop the per-user session service")
+    action.add_argument("--restart-session", action="store_true",
+                        help="restart the per-user session service")
     action.add_argument("--install-omarchy-lease", action="store_true",
                         help="the on-demand Omarchy CPU/GPU lease as a service "
                              "(optional: only where an Omarchy host exists)")
@@ -796,7 +909,8 @@ def main(argv=None):
     lease_flags = (args.install_omarchy_lease or args.uninstall_omarchy_lease)
     if args.check or not (args.install or args.start or args.stop or args.uninstall
                           or args.install_gate or args.uninstall_gate or lease_flags
-                          or dev_flags):
+                          or args.start_session or args.stop_session
+                          or args.restart_session or dev_flags):
         return check(args.port)
     if args.dev_status:
         if DEV_MODE_MARKER.exists():
@@ -812,6 +926,12 @@ def main(argv=None):
         return 0
     if args.dev_on or args.dev_off:
         return set_development_mode(args.dev_on, dry=args.dry_run)
+    if args.start_session:
+        return install_session_service(args, restart=False)
+    if args.stop_session:
+        return stop_session_service(dry=args.dry_run)
+    if args.restart_session:
+        return install_session_service(args, restart=True)
     if args.install_omarchy_lease:
         return install_omarchy_lease(args)
     if args.uninstall_omarchy_lease:

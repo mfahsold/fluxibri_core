@@ -61,7 +61,7 @@ for tool in git python3 sha256sum curl systemctl runuser; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool" >&2; exit 1; }
 done
 
-owner="${TINY_VOCA_USER:-codeai}"
+owner="${TINY_VOCA_USER:-fluxibri}"
 id "$owner" >/dev/null 2>&1 || {
   echo "user $owner does not exist; set TINY_VOCA_USER to the Pi worker account." >&2
   exit 1

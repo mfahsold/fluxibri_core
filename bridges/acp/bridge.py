@@ -3,8 +3,8 @@
 
 DeepAI Code speaks ACP over stdio to every provider that uses the acpRegistry
 driver. This script is such an agent: it receives prompts, runs a small tool
-loop against an OpenAI-compatible endpoint (by default the power gate on
-127.0.0.1:8090), and reports progress back as ACP session updates.
+loop against an OpenAI-compatible endpoint (by default the workstation
+Powergate on 127.0.0.1:8091), and reports progress back as ACP session updates.
 
 Standard library only, so it can be pointed at directly as the provider's
 local command. All diagnostics go to stderr; stdout carries JSON-RPC only.
@@ -31,9 +31,8 @@ DEFAULT_CONNECT_ATTEMPTS = 3
 CONNECT_RETRY_SECONDS = 2.0
 
 UNREACHABLE_HINT = (
-    "Start the model server with "
-    "'launchctl kickstart -k gui/$(id -u)/com.fluxibri.bonsai-serve' "
-    "or, in the foreground, 'make serve' in fluxibri_core."
+    "Start the local Powergate with 'make setup' or 'bash install.sh' "
+    "in the Fluxibri checkout."
 )
 
 SYSTEM_PROMPT = (
@@ -741,8 +740,8 @@ def parse_args(argv):
         "--base-url",
         default=os.environ.get("BONSAI_BASE_URL")
         or os.environ.get("POWERGATE_BASE_URL")
-        or "http://127.0.0.1:8090/v1",
-        help="OpenAI-compatible endpoint, normally the power gate.",
+        or "http://127.0.0.1:8091/v1",
+        help="OpenAI-compatible Powergate endpoint; do not point at a worker.",
     )
     parser.add_argument(
         "--model",
@@ -779,15 +778,14 @@ def parse_args(argv):
             os.environ.get("BONSAI_CONTEXT_CHARS") or DEFAULT_CONTEXT_CHARS
         ),
         help="Character budget for the running conversation; lower it for "
-             "prefill-bound backends (the asm micro tier ships 2000).",
+             "prefill-bound backends.",
     )
     parser.add_argument(
         "--reset-on-new-session",
         action="store_true",
         default=os.environ.get("BONSAI_RESET_ON_NEW_SESSION", "").lower()
         in ("1", "true", "yes"),
-        help="Clear the backend conversation when a new ACP session opens "
-             "(the asm micro tier keeps one shared KV cache).",
+        help="Clear the backend conversation when a new ACP session opens.",
     )
     parser.add_argument(
         "--connect-attempts",

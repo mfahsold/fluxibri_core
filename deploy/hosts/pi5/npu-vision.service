@@ -5,8 +5,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=codeai
-Environment=NPU_BASE=/home/codeai/axcl_tests
+User=fluxibri
+Environment=NPU_BASE=/opt/npu-vision/axcl_tests
 ExecStart=/usr/bin/python3 /opt/npu-vision/npu_server.py
 Restart=on-failure
 RestartSec=5

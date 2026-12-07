@@ -90,11 +90,11 @@ class ModelStateTest(unittest.TestCase):
 
 class SshArgvTest(unittest.TestCase):
     def test_batch_mode_and_port(self):
-        argv = omarchy_lease.ssh_argv("/home/x/.fluxibri/id_omarchy", 2202,
-                                      "codeai", "127.0.0.1", "true")
+        argv = omarchy_lease.ssh_argv("/home/operator/.fluxibri/id_omarchy", 2202,
+                                      "operator", "127.0.0.1", "true")
         self.assertEqual(argv[0], "ssh")
         self.assertIn("BatchMode=yes", " ".join(argv))
-        self.assertIn("codeai@127.0.0.1", argv)
+        self.assertIn("operator@127.0.0.1", argv)
         self.assertEqual(argv[-1], "true")
 
 
@@ -247,7 +247,7 @@ class UseShapeTest(unittest.TestCase):
             model_wait_s = 0.0
             ssh_id = "/x/id"
             ssh_port = 2202
-            ssh_user = "codeai"
+            ssh_user = "operator"
             ssh_host = "127.0.0.1"
         args = Args()
         calls = []
@@ -306,7 +306,7 @@ class SwapGuardTest(unittest.TestCase):
             model_wait_s = 600.0
             ssh_id = "/x/id"
             ssh_port = 2202
-            ssh_user = "codeai"
+            ssh_user = "operator"
             ssh_host = "127.0.0.1"
         return Args()
 
@@ -344,10 +344,10 @@ class TunnelTest(unittest.TestCase):
     a foreign listener stays untouched, a lease-owned pid comes down."""
 
     def test_argv_forwards_the_channel_port(self):
-        argv = omarchy_lease.tunnel_argv("/x/id", 2202, "codeai", "127.0.0.1")
+        argv = omarchy_lease.tunnel_argv("/x/id", 2202, "operator", "127.0.0.1")
         self.assertIn("-N", argv)
         self.assertIn("127.0.0.1:11435:127.0.0.1:11435", argv)
-        self.assertIn("codeai@127.0.0.1", argv)
+        self.assertIn("operator@127.0.0.1", argv)
         self.assertNotIn("true", argv)  # no remote command: -N only
 
     def test_an_existing_listener_is_left_alone(self):
@@ -360,7 +360,7 @@ class TunnelTest(unittest.TestCase):
         self.addCleanup(setattr, omarchy_lease, "subprocess.Popen", popen)
 
         class Args:
-            ssh_id = "/x/id"; ssh_port = 2202; ssh_user = "codeai"
+            ssh_id = "/x/id"; ssh_port = 2202; ssh_user = "operator"
             ssh_host = "127.0.0.1"; tunnel_port = 11435
         self.assertTrue(omarchy_lease.tunnel_up(Args()))
         self.assertEqual(calls, [])   # nothing spawned beside one forward
@@ -402,7 +402,7 @@ class BootRefusalTest(unittest.TestCase):
 
         class Args:
             vm_mem = "13G"; vm_script = "/x/omarchy-vm.sh"
-            ssh_id = "/x/id"; ssh_port = 2202; ssh_user = "codeai"
+            ssh_id = "/x/id"; ssh_port = 2202; ssh_user = "operator"
             ssh_host = "127.0.0.1"
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertFalse(omarchy_lease.boot_vm(Args()))

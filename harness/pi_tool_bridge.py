@@ -1,0 +1,115 @@
+"""Private Unix-socket bridge for Pi tools implemented by the voice runtime."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import socket
+import threading
+from typing import Callable, Optional
+
+
+MAX_REQUEST = 128 * 1024
+MAX_RESPONSE = 1024 * 1024
+ALLOWED_TOOLS = frozenset({
+    "web_search", "web_fetch", "power_status", "memory_save",
+    "memory_search", "note_list", "note_read", "note_write",
+})
+
+
+class PiToolBridge:
+    def __init__(self, path: Path, call: Callable[[str, dict, str], str]):
+        self.path = Path(path)
+        self.call = call
+        self.listener: Optional[socket.socket] = None
+        self.thread: Optional[threading.Thread] = None
+        self.closed = threading.Event()
+
+    def start(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            self.path.unlink()
+        except FileNotFoundError:
+            pass
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(str(self.path))
+        os.chmod(self.path, 0o600)
+        listener.listen(8)
+        listener.settimeout(0.5)
+        self.listener = listener
+        self.thread = threading.Thread(target=self._serve, daemon=True,
+                                       name="fluxibri-pi-tools")
+        self.thread.start()
+
+    @staticmethod
+    def _read_line(conn: socket.socket) -> bytes:
+        data = bytearray()
+        while len(data) <= MAX_REQUEST:
+            chunk = conn.recv(min(4096, MAX_REQUEST + 1 - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+            if b"\n" in chunk:
+                return bytes(data).split(b"\n", 1)[0]
+        if len(data) > MAX_REQUEST:
+            raise ValueError("tool request exceeds size limit")
+        return bytes(data)
+
+    def _serve(self) -> None:
+        while not self.closed.is_set():
+            listener = self.listener
+            if listener is None:
+                return
+            try:
+                conn, _ = listener.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                return
+            threading.Thread(target=self._handle, args=(conn,), daemon=True,
+                             name="fluxibri-pi-tool-call").start()
+
+    def _handle(self, conn: socket.socket) -> None:
+        with conn:
+            try:
+                conn.settimeout(35.0)
+                payload = json.loads(self._read_line(conn).decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("tool request must be an object")
+                name = str(payload.get("name", ""))
+                args = payload.get("args") or {}
+                heard = str(payload.get("heard", ""))[:4000]
+                if name not in ALLOWED_TOOLS:
+                    raise ValueError("tool is not allowed")
+                if not isinstance(args, dict):
+                    raise ValueError("tool arguments must be an object")
+                result = self.call(name, args, heard)
+                text = str(result)[:MAX_RESPONSE]
+                response = {"result": text,
+                            "is_error": text.startswith("werkzeug-fehler:")}
+            except Exception as error:
+                response = {"result": "werkzeug-fehler: %s" % error,
+                            "is_error": True}
+            try:
+                conn.sendall((json.dumps(response, ensure_ascii=False) + "\n").encode("utf-8"))
+            except OSError:
+                pass
+
+    def close(self) -> None:
+        if self.closed.is_set():
+            return
+        self.closed.set()
+        listener, self.listener = self.listener, None
+        if listener is not None:
+            try:
+                listener.close()
+            except OSError:
+                pass
+        thread, self.thread = self.thread, None
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=1.0)
+        try:
+            self.path.unlink()
+        except FileNotFoundError:
+            pass

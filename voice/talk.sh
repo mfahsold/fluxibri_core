@@ -31,7 +31,7 @@ if [[ ! -x "$CLIENT" ]]; then
 fi
 if [[ ! -x "$PY" ]]; then
   say_error "Die Python-Umgebung fehlt: $PY"
-  echo "  Richte sie mit: make -C voice setup-guenther" >&2
+  echo "  Richte sie mit: make -C voice setup-voice"
   exit 1
 fi
 

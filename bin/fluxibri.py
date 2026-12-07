@@ -23,6 +23,12 @@ import urllib.error
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from fluxibri.api import ApiError, ControlClient
+from fluxibri.config import default_socket
+from fluxibri.voice_client import run_session
 SCRIPTS = REPO / "scripts"
 HARNESS = REPO / "harness"
 VOICE = REPO / "voice"
@@ -127,20 +133,90 @@ def voice(argv, prog="fluxibri voice"):
         return 130
 
 
+def managed_voice(argv, prog="fluxibri voice"):
+    parser = argparse.ArgumentParser(prog=prog)
+    parser.add_argument("--profile")
+    parser.add_argument("--debug", action="store_true")
+    args = parser.parse_args(argv)
+    socket_path = default_socket()
+    try:
+        client = ControlClient(socket_path, timeout=10)
+        hello = client.call("system.hello")
+        if hello.get("protocol") != 1:
+            raise RuntimeError("unsupported session protocol")
+        return run_session(client, profile=args.profile, debug=args.debug)
+    except (OSError, ConnectionError, ApiError, RuntimeError, ValueError) as error:
+        print("Fluxibri Session-Dienst ist nicht verfügbar: %s" % error)
+        return 1
+
+
+def service(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri service")
+    parser.add_argument("action", choices=("status", "start", "stop", "restart",
+                                            "config", "reload", "validate"))
+    parser.add_argument("--socket", default=str(default_socket()))
+    args = parser.parse_args(argv)
+    socket_path = Path(args.socket).expanduser()
+    if args.action in ("status", "config", "reload"):
+        method = {"status": "system.hello", "config": "config.effective",
+                  "reload": "config.reload"}[args.action]
+        try:
+            result = ControlClient(socket_path).call(method)
+        except (OSError, ConnectionError, ApiError) as error:
+            print("Fluxibri Session-Dienst ist nicht erreichbar: %s" % error)
+            return 1
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    if args.action == "validate":
+        from fluxibri.config import load
+        try:
+            effective = load()
+        except ValueError as error:
+            print("Konfiguration ungültig: %s" % error)
+            return 1
+        print("Konfiguration gültig (%s Profile)." % len(effective["profiles"]))
+        return 0
+    # Start/restart installs or bootstraps the one per-user LaunchAgent;
+    # never launch a second daemon process directly from the CLI.
+    setup_action = {
+        "start": "--start-session",
+        "stop": "--stop-session",
+        "restart": "--restart-session",
+    }.get(args.action)
+    if setup_action:
+        environment = dict(os.environ)
+        environment["FLUXIBRI_SESSION_SOCKET"] = str(socket_path)
+        try:
+            result = subprocess.call(
+                [sys.executable, str(SCRIPTS / "setup.py"), setup_action],
+                cwd=str(REPO), env=environment)
+        except OSError as error:
+            print("Benutzerdienst konnte nicht über launchd gestartet werden: %s" % error)
+            return 1
+        if result:
+            print("Benutzerdienst-Aktion fehlgeschlagen; prüfe launchd und "
+                  "~/Library/Logs/fluxibri-sessiond.log.")
+        return result
+    print("Unbekannte Aktion: %s" % args.action)
+    return 2
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv:
-        print(__doc__.strip())
-        return 2
+        try:
+            from fluxibri.tui import run as run_tui
+            return run_tui(default_socket())
+        except KeyboardInterrupt:
+            return 130
     if argv[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
         return 0
-    if argv[0] == "tui":
-        # The unified voice-first TUI is the target interface. Do not pretend
-        # it exists before it does; the direct voice path is usable today.
-        print("The unified Fluxibri TUI is not implemented yet.")
-        print("Start voice directly with: fluxibri voice")
-        return 2
+    if argv[0] in ("tui", "ui"):
+        from fluxibri.tui import main as tui_main
+        return tui_main(argv[1:])
+    if argv[0] == "service":
+        return service(argv[1:])
     command, rest = argv[0], argv[1:]
     if command == "doctor":
         return doctor(rest)
@@ -149,9 +225,9 @@ def main(argv=None):
     if command == "task":
         return task(rest)
     if command == "voice":
-        return voice(rest)
+        return managed_voice(rest, prog="fluxibri voice")
     if command == "talk":
-        return voice(rest, prog="fluxibri talk")
+        return managed_voice(rest, prog="fluxibri talk")
     return ask(argv)
 
 

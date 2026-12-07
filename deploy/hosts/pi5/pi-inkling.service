@@ -12,8 +12,8 @@ ExecStart=/opt/llama/llama.cpp/build/bin/llama-server \
     -a inkling-iq2
 Restart=on-failure
 RestartSec=10
-User=codeai
-Group=codeai
+User=fluxibri
+Group=fluxibri
 StandardOutput=journal
 StandardError=journal
 

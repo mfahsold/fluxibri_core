@@ -8,8 +8,8 @@ upstream end-to-end speech model archived under `archive/haru*`.
 ## Run
 
 ```bash
-make setup-guenther       # optional local Parakeet ear; Pi ASR needs no MLX
-make guenther-client      # build voice/client/.build/fluxibri-voice-client
+make setup-voice          # optional local Parakeet ear; Pi ASR needs no MLX
+make voice-client         # build voice/client/.build/fluxibri-voice-client
 fluxibri voice            # direct entry point; `fluxibri talk` is an alias
 ```
 
@@ -29,9 +29,10 @@ the grant is refused or revoked.
 | `client/` | Swift microphone, speaker and terminal surface |
 | `tests/` | standard-library tests, no model weights |
 
-Default workers are local Parakeet with Pi Vosk fallback
-(`http://192.168.1.14:8086/asr`), the gate's `jetson:bonsai-9b` brain, and Pi
-TTS (`http://192.168.1.14:8085/tts`, voice `DE-F`). The Pi pins tiny-voca-de
+Default workers are local Parakeet with a configurable Vosk fallback
+(`http://pi.local:8086/asr`), the gate-routed text model, and a configurable
+TTS worker (`http://pi.local:8085/tts`, voice `DE-F`). Set `ASR_URL`,
+`TTS_URL`, and `CHAIN_MODEL` for the local network. The worker pins tiny-voca-de
 code **v0.1.2**, speech model **v0.1.1 ONNX** and the **v0.1.2 Vocos big**
 post-filter by default. `/health` reports the active combination; speech
 carries the upstream AI-generated watermark in both filtered and unfiltered

@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 import ask
 from ask import friendly
@@ -72,15 +73,15 @@ class SharedMemoryTest(unittest.TestCase):
     def ask(self, *argv):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = ask.main(["--url", "http://x", *argv])
+            code = ask.main(["--runner", "chat", "--url", "http://x", *argv])
         return code, out.getvalue()
 
     def journal(self):
         path = os.path.join(self.dir, "journal.jsonl")
         if not os.path.exists(path):
             return []
-        return [json.loads(line) for line in
-                open(path, encoding="utf-8").read().strip().splitlines()]
+        with open(path, encoding="utf-8") as handle:
+            return [json.loads(line) for line in handle.read().strip().splitlines()]
 
     def test_one_answered_question_becomes_one_episode(self):
         code, text = self.ask("Wie wird das Wetter?")
@@ -143,8 +144,20 @@ class RoutingTest(unittest.TestCase):
         httpd = http.server.HTTPServer(("127.0.0.1", 0), Server)
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()
-        self.addCleanup(httpd.shutdown)
+
+        def close_server():
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join(timeout=1)
+
+        self.addCleanup(close_server)
         return "http://127.0.0.1:%d" % httpd.server_address[1]
+
+    def test_default_timeout_matches_powergate_text_deadline(self):
+        seen = {}
+        base = self.serve(seen.update)
+        ask.post_chat(base, "frage")
+        self.assertEqual(ask.DEFAULT_CHAT_TIMEOUT, 600.0)
 
     def test_named_model_rides_in_the_body(self):
         seen = {}
@@ -153,12 +166,47 @@ class RoutingTest(unittest.TestCase):
             base, "frage", timeout=5, model="omarchy:qwen3-4b-llamacpp")
         self.assertEqual(status, 200)
         self.assertEqual(seen["model"], "omarchy:qwen3-4b-llamacpp")
+        self.assertEqual(seen["messages"][0]["role"], "system")
+        self.assertIn("vollständigen Beispielcode", seen["messages"][0]["content"])
+        self.assertIn("auch für 3D-Spiele", seen["messages"][0]["content"])
 
     def test_unnamed_ask_names_nothing(self):
         seen = {}
         base = self.serve(seen.update)
         ask.post_chat(base, "frage", timeout=5)
         self.assertNotIn("model", seen)
+        self.assertEqual(seen["messages"][0]["role"], "system")
+
+    def test_pi_runner_uses_the_interactive_gate_profile(self):
+        from pi_adapter import PiRpcSession
+        with mock.patch("pi_adapter.PiRpcSession") as session_type:
+            session = session_type.return_value.__enter__.return_value
+            session.prompt.return_value = {"text": "Pi antwortet lokal."}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = ask.main(["--runner", "pi", "--no-memory", "--url",
+                                 "http://127.0.0.1:8091", "--model", "bonsai-9b", "Sonne?"])
+        self.assertEqual(code, 0)
+        self.assertIn("Pi antwortet lokal", out.getvalue())
+        self.assertEqual(session_type.call_args.kwargs["job_class"], "interactive")
+        self.assertEqual(session_type.call_args.kwargs["model"], "bonsai-9b")
+        self.assertEqual(session_type.call_args.kwargs["tools"], ())
+        session.prompt.assert_called_once_with("Sonne?")
+
+    def test_pi_power_refusal_is_not_retried_as_direct_chat(self):
+        from pi_adapter import PiError
+        with mock.patch("pi_adapter.PiRpcSession") as session_type:
+            session = session_type.return_value.__enter__.return_value
+            session.prompt.side_effect = PiError("insufficient surplus", status=503,
+                                                 retry_after="900")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = ask.main(["--runner", "pi", "--no-memory", "Sonne?"])
+        self.assertEqual(code, 1)
+        self.assertIn("Sonnenstrom", out.getvalue())
+        self.assertIn("15 Minuten", out.getvalue())
+        self.assertFalse(session_type.called is False)
+        session.prompt.assert_called_once_with("Sonne?")
 
     def test_flags_from_the_command_line_reach_the_request(self):
         seen = {}
@@ -171,17 +219,39 @@ class RoutingTest(unittest.TestCase):
         ask.post_chat = capture
         self.addCleanup(setattr, ask, "post_chat", original)
         with contextlib.redirect_stdout(io.StringIO()):
-            code = ask.main(["--no-memory", "--model", "omarchy:x",
+            code = ask.main(["--runner", "chat", "--no-memory", "--model", "omarchy:x",
                              "--timeout", "300", "Sonne?"])
         self.assertEqual(code, 0)
         self.assertEqual(seen["model"], "omarchy:x")
         self.assertEqual(seen["timeout"], 300.0)
+        self.assertEqual(ask.DEFAULT_CHAT_TIMEOUT, 600.0)
 
     def test_a_dead_channel_reads_as_a_closed_lease(self):
         text = ask.friendly(502, {"error": {
             "type": "upstream", "message": "omarchy: Connection refused"}}, {})
         self.assertIn("Leas", text)
         self.assertIn("omarchy", text)
+
+    def test_model_timeout_is_not_misreported_as_a_dead_gate(self):
+        import urllib.error
+        timeout = urllib.error.URLError("timed out")
+        with mock.patch("urllib.request.urlopen", side_effect=timeout):
+            status, payload, headers = ask.post_chat("http://127.0.0.1:8091", "Frage")
+        self.assertEqual(status, 0)
+        message = ask.friendly(status, payload, headers)
+        self.assertIn("Zeitlimit überschritten", message)
+        self.assertNotIn("Powergate ist nicht erreichbar", message)
+
+    def test_unreachable_local_gate_is_friendly_and_never_falls_back(self):
+        import urllib.error
+        error = urllib.error.URLError(ConnectionRefusedError("connection refused"))
+        with mock.patch("urllib.request.urlopen", side_effect=error):
+            status, payload, headers = ask.post_chat("http://127.0.0.1:8091", "Frage")
+        self.assertEqual(status, 0)
+        message = ask.friendly(status, payload, headers)
+        self.assertIn("lokale Powergate", message)
+        self.assertIn("nicht erreichbar", message)
+        self.assertNotIn("https://", message)
 
 
 if __name__ == "__main__":

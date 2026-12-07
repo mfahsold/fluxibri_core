@@ -5,9 +5,20 @@
       "baseUrl": "http://127.0.0.1:8091/v1",
       "api": "openai-completions",
       "apiKey": "fluxibri",
+      "headers": { "X-Job-Class": "interactive" },
       "models": [
         { "id": "bonsai-27b", "name": "Bonsai 2.5 27B (power-gated)" },
         { "id": "bonsai-9b", "name": "Bonsai 2 9B (power-gated)" }
+      ]
+    },
+    "fluxibri-background": {
+      "baseUrl": "http://127.0.0.1:8091/v1",
+      "api": "openai-completions",
+      "apiKey": "fluxibri",
+      "headers": { "X-Job-Class": "background" },
+      "models": [
+        { "id": "bonsai-27b", "name": "Bonsai 2.5 27B (background)" },
+        { "id": "bonsai-9b", "name": "Bonsai 2 9B (background)" }
       ]
     }
   }

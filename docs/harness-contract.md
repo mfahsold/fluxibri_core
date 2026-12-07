@@ -100,39 +100,56 @@ the floor of the class that can wait, not a fourth tier.
 ## Pi as the reference harness
 
 Pi connects through its documented `models.json` mechanism — copy
-[`deploy/harness/pi/models.json.example`](../deploy/harness/pi/models.json.example) into
-Pi's `models.json`. On the workstation the model server owns `:8090` and
-the gate sits on `:8091`; on the Jetson the gate is `:8090` and llama.cpp
+[`deploy/harness/pi/models.json.example`](../deploy/harness/pi/models.json.example) as
+a reference. Fluxibri's `harness/pi_adapter.py` materializes isolated,
+throwaway Pi profiles from that same provider shape so it does not modify a
+user's global Pi settings. The example defines two providers against the same
+gate: `fluxibri` sends `X-Job-Class: interactive`; `fluxibri-background` sends
+`X-Job-Class: background`. On the workstation the model server owns `:8090`
+and the gate sits on `:8091`; on the Jetson the gate is `:8090` and llama.cpp
 does not listen elsewhere. The dummy `apiKey` is the gate's own contract
 (loopback only, no auth of its own).
 
-```sh
-pi --provider fluxibri --model bonsai-9b --print "what changed today"
-```
+The adapter disables Pi automatic retries, waits for `agent_settled` before
+treating a prompt as complete, and preserves provider status/`Retry-After`
+when a gate refusal or upstream error reaches Pi. That keeps Powergate's retry
+timing authoritative.
 
-`harness/scheduler.py` is the scheduler in front of that command:
+Interactive text uses the same boundary through `harness/ask.py`. Its default
+runner is Pi (`--runner pi`), with an isolated interactive profile and the
+`fluxibri` provider; `--runner chat` keeps the direct OpenAI-compatible path.
+Managed voice uses the same adapter in `voice/fluxibri_voice.py`
+(`CHAIN_HARNESS=pi` by default): it starts a session-scoped Pi RPC process,
+exposes only Fluxibri tools over a private Unix socket bridge, streams safe
+text deltas to sentence-level TTS, and maps Powergate refusals to structured
+voice failures without fallback. `CHAIN_HARNESS=chat` keeps the legacy voice
+turn runner.
+
+The background scheduler uses the same RPC adapter:
 
 ```sh
 python3 harness/scheduler.py --url http://127.0.0.1:8091 \
     --tasks ~/tasks --runner pi
 ```
 
-It reads `/power?class=background`, and only while that answer is yes does
-it start `pi` with the model name the gate just gave. Tasks are JSON files
-(`prompt`, optional `cwd` and `min_tier`). `min_tier: small` may run on a
-small allowance, `large` waits for the large tier, and `background` waits
-for the gate's batch-sized background decision — an unknown value stays
-queued instead of being silently treated as `small`. Finished inputs move
-to `done/`; answers land in `results/`. With `--runner chat` the same loop
-makes a single OpenAI call instead, for machines without Pi.
+It reads `/power?class=background`, and only while that answer is yes does it
+run the queued task through a class-matched Pi RPC session with the model name
+the gate just gave. Tasks are JSON files (`prompt`, optional `cwd` and
+`min_tier`). `min_tier: small` may run on a small allowance, `large` waits for
+the large tier, and `background` waits for the gate's batch-sized background
+decision — an unknown value stays queued instead of being silently treated as
+`small`. Finished inputs move to `done/`; answers land in `results/`. With
+`--runner chat` the same loop makes a single OpenAI call instead, for machines
+without Pi.
 
-**What a refusal looks like inside a Pi run.** The scheduler refuses
-before the harness starts, which is the cheap case. If the sun sets while
-Pi is mid-run, Pi's next provider call gets the `503`, Pi surfaces a
-provider error, and the task stays in the queue — the work Pi already did
-in memory is lost. Background tasks are therefore written as small
-one-shots, not long sessions; that is a harness-side rule, because the
-gate will not queue.
+**What a refusal looks like inside a Pi run.** The scheduler refuses before
+the harness starts, which is the cheap case. If the sun sets while Pi is
+mid-run, Pi's next provider call gets the `503`, Pi surfaces a provider
+error, and the task stays in the queue — the work Pi already did in memory is
+lost. The adapter preserves the refusal status and `Retry-After` so callers do
+not retry blindly. Background tasks are therefore written as small one-shots,
+not long sessions; that is a harness-side rule, because the gate will not
+queue.
 
 DeepAI Code connects the same gate over ACP instead
 ([harness-acp-bridge.md](harness-acp-bridge.md)). Different wire, same

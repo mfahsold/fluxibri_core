@@ -16,7 +16,7 @@ Two runners, one contract with the gate:
 
   --runner pi    (default) the agentic work belongs to Pi
                  (https://github.com/badlogic/pi-mono):
-                 `pi --provider fluxibri --model <the model the gate
+                 `pi --provider fluxibri-background --model <the model the gate
                  just named> --print <prompt>`. Pi owns the tools, the
                  session, and the context; this loop owns nothing but the
                  question "can the sun pay for it right now". Pi is
@@ -50,7 +50,6 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 import sys
 import time
 import urllib.error
@@ -127,32 +126,44 @@ def load_tasks(directory):
     return out
 
 
-class PiRunner:
-    """One-shot Pi in print mode, pointed at the provider that fronts the gate."""
+def pi_provider_for_job_class(job_class):
+    """Use a provider whose fixed header matches the gate decision class."""
+    return "fluxibri-background" if job_class == "background" else "fluxibri"
 
-    def __init__(self, binary="pi", provider="fluxibri", timeout=900.0):
+
+class PiRunner:
+    """One isolated Pi RPC session, pointed at the class-matched gate profile."""
+
+    def __init__(self, binary="pi", provider=None, timeout=900.0,
+                 job_class="background", gate_url="http://127.0.0.1:8091",
+                 tools=("read", "bash", "edit", "write")):
         self.binary = binary
-        self.provider = provider
+        self.provider = provider or pi_provider_for_job_class(job_class)
+        self.job_class = job_class
+        self.gate_url = gate_url
+        self.tools = tuple(tools)
         self.timeout = timeout
 
     def __call__(self, prompt, model, cwd=""):
-        env = dict(os.environ, PI_OFFLINE="1")
-        command = [self.binary, "--provider", self.provider, "--model", model,
-                   "--print", prompt]
+        from pi_adapter import PiError, PiRpcSession
         try:
-            completed = subprocess.run(command, capture_output=True, text=True,
-                                       timeout=self.timeout, env=env,
-                                       cwd=cwd or None)
-        except (OSError, subprocess.TimeoutExpired) as error:
-            raise ChatRefused("pi could not run: %s" % error)
-        if completed.returncode != 0:
-            detail = (completed.stderr or "").strip()[:200] or "pi exited %d" % completed.returncode
-            raise ChatRefused(detail)
-        return {"answer": completed.stdout.strip(), "model": model}
+            with PiRpcSession(
+                    gate_url=self.gate_url, job_class=self.job_class,
+                    provider=self.provider, model=model, tools=self.tools,
+                    binary=self.binary, timeout=self.timeout, cwd=cwd or None) as session:
+                result = session.prompt(prompt)
+            return {"answer": result["text"], "model": model}
+        except (OSError, ValueError, PiError) as error:
+            raise ChatRefused("Pi RPC task failed: %s" % error,
+                              status=getattr(error, "status", 0),
+                              retry_after=getattr(error, "retry_after", ""))
 
 
 class ChatRefused(Exception):
-    pass
+    def __init__(self, message, status=0, retry_after=""):
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
 
 
 
@@ -281,15 +292,24 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
             else:
                 result = client.chat(prompt)
         except ChatRefused as error:
-            # The harness itself failed (bad model name, offline, timeout):
-            # the task stays pending, the loop keeps its cadence.
+            # A gated refusal is a scheduling answer, not a transient failure.
+            # Keep the task and never let Pi retry before Powergate's deadline.
+            if error.status == 503:
+                try:
+                    wait = max(1.0, float(error.retry_after or 60))
+                except ValueError:
+                    wait = 60.0
+                log("task %s met a gated 503; retrying after %.0f s"
+                    % (os.path.basename(path), wait))
+                sleep(wait)
+                return 0.0
             log("task %s: %s; it stays in the queue" % (os.path.basename(path), error))
             return RETRY_WHEN_UNREACHABLE
         except urllib.error.HTTPError as error:
             if error.code == 503:  # the sun moved while we queued: stay pending
                 log("task %s met a 503; it stays in the queue" % os.path.basename(path))
                 retry = error.headers.get("Retry-After", "60")
-                sleep(min(MAX_SLEEP, float(retry or 60)))
+                sleep(max(1.0, float(retry or 60)))
                 return 0.0
             log("task %s failed with HTTP %d; leaving it for the operator"
                 % (os.path.basename(path), error.code))
@@ -342,7 +362,7 @@ def main(argv=None):
                              "interactive also uses the battery-buffer allowance")
     parser.add_argument("--runner", choices=("pi", "chat"), default="pi",
                         help="pi: run tasks as one-shot Pi sessions (needs the "
-                             "fluxibri provider from deploy/harness/pi/models.json in Pi); "
+                             "configured Pi provider from deploy/harness/pi/models.json); "
                              "chat: one OpenAI call per task")
     parser.add_argument("--pi-bin", default="pi", help="path to the pi binary")
     parser.add_argument("--memory-dir", default=None,
@@ -351,14 +371,15 @@ def main(argv=None):
                              "shared house directory, same as ask.py)")
     parser.add_argument("--no-memory", action="store_true",
                         help="run without harness memory (no injection, no journal)")
-    parser.add_argument("--pi-provider", default="fluxibri",
-                        help="Pi provider name that points at the gate")
+    parser.add_argument("--pi-provider", default=None,
+                        help="override the class-matched Pi provider name")
     parser.add_argument("--pi-timeout", type=float, default=900.0,
                         help="seconds one pi task may take")
     arguments = parser.parse_args(argv)
 
     client = GateClient(arguments.url, arguments.timeout, arguments.job_class)
-    runner = (PiRunner(arguments.pi_bin, arguments.pi_provider, arguments.pi_timeout)
+    runner = (PiRunner(arguments.pi_bin, arguments.pi_provider,
+                        arguments.pi_timeout, arguments.job_class, arguments.url)
               if arguments.runner == "pi" else None)
     mem = None
     if not arguments.no_memory:

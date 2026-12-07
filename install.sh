@@ -18,7 +18,7 @@ step() { printf '  %s\n' "$1"; }
 say "Fluxibri — Installation"
 step "Dieses Skript richtet die Dienste ein: den Modellserver, eine"
 step "Probelauf-Anlage (solange kein echter Wechselrichter angeschlossen"
-step "ist) und das Strom-Tor dazwischen — dazu der Seh-Kanal, wenn er"
+step "ist), das Strom-Tor und den lokalen Session-Dienst — dazu der Seh-Kanal, wenn er"
 step "schon angelegt ist. Alles startet automatisch bei der Anmeldung und"
 step "gehört nur deinem Benutzerkonto."
 
@@ -55,13 +55,13 @@ python3 scripts/setup.py --install-gate
 say "Schritt 3/4 — Fluxibri Voice einrichten"
 if python3 scripts/setup_voice.py; then
   if command -v swiftc >/dev/null 2>&1; then
-    make guenther-client || say "Hinweis: Der Sprach-Client konnte nicht gebaut werden; fluxibri voice sagt, was fehlt."
+    make voice-client || say "Hinweis: Der Sprach-Client konnte nicht gebaut werden; fluxibri voice sagt, was fehlt."
   else
-    step "swiftc fehlt; der Sprach-Client kann später mit 'make guenther-client' gebaut werden."
+    step "swiftc fehlt; der Sprach-Client kann später mit 'make voice-client' gebaut werden."
   fi
 else
   say "Hinweis: Fluxibri Voice ist noch nicht vollständig eingerichtet."
-  step "Später wiederholen: make setup-guenther"
+  step "Später wiederholen: make setup-voice"
 fi
 
 # 5. Der ehrliche Health-Check.

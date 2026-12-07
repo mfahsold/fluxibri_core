@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help demo-window demo-hold ask test test-tools test-acp verify verify-local verify-guenther guenther-client voice talk \
+.PHONY: help demo-window demo-hold ask test test-tools test-session test-acp verify verify-local verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
         powergate plant plant-day agent links serve serve-gate doctor \
         setup app status start stop uninstall config check-exporter up down \
         install-jetson install-pi memory omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
@@ -51,13 +51,15 @@ memory: ## Report the harness memory (MEMORY_DIR=...)
 	@$(PY) scripts/doctor.py --url $${FLUXIBRI_URL:-http://127.0.0.1:8091} \
 	  --memory-dir $(or $(MEMORY_DIR),tasks/memory) 2>/dev/null || true
 
-install-jetson: ## Run the remote installer against the Jetson (KEY=..., DRY=1 to preview)
-	bash scripts/install_remote.sh --device jetson --host $(or $(HOST),codeaijetson@192.168.1.105) \
-	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
+install-jetson: ## Run remote installer (HOST=user@host; optional KEY=..., DRY=1)
+	@test -n "$(HOST)" || { echo "set HOST=user@host (and KEY=... if needed)" >&2; exit 2; }
+	bash scripts/install_remote.sh --device jetson --host "$(HOST)" \
+	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
-install-pi: ## Run the remote installer against the Pi 5 (KEY=..., DRY=1 to preview)
-	bash scripts/install_remote.sh --device pi --host $(or $(HOST),codeai@192.168.1.14) \
-	  --key $(or $(KEY),$$HOME/.ssh/fluxibri_jetson) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
+install-pi: ## Run remote installer (HOST=user@host; optional KEY=..., DRY=1)
+	@test -n "$(HOST)" || { echo "set HOST=user@host (and KEY=... if needed)" >&2; exit 2; }
+	bash scripts/install_remote.sh --device pi --host "$(HOST)" \
+	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
 ask: ## Frage stellen: make ask Q="Was ist der Plan?" (MOD=… erzwingt ein Modell, URL=… das Tor)
 	@$(PY) harness/ask.py $(if $(URL),--url $(URL)) $(if $(MOD),--model "$(MOD)") $(if $(T),--timeout $(T)) "$(Q)"
@@ -69,6 +71,9 @@ test-tools: ## Harness + script tests: scheduler, memory, front doors, exporter
 	$(PY) -m unittest discover -s harness -p "test_*.py"
 	$(PY) -m unittest discover -s scripts -p "test_*.py"
 
+test-session: ## Fluxibri session service, API, and user configuration tests
+	$(PY) -m unittest discover -s tests/session -p "test_*.py"
+
 test-acp: ## ACP bridge tests (standard library only)
 	cd bridges/acp && $(PY) -m unittest test_bridge
 
@@ -77,14 +82,21 @@ voice: ## Start Fluxibri Voice in the terminal (same gate URL as fluxibri voice)
 
 talk: voice ## Compatibility alias for voice
 
-verify-guenther: ## Voice runtime tests (Haru is archived)
+verify-voice: ## Fluxibri Voice runtime tests and imports
 	$(MAKE) -C voice verify
 
-guenther-client: ## Build the native voice CLI from voice/
+voice-client: ## Build the native Fluxibri Voice CLI
 	$(MAKE) -C voice client-build
 
-setup-guenther: ## Python environment for the voice runtime (no model download)
+setup-voice: ## Python environment for Fluxibri Voice (no model download)
 	$(PY) scripts/setup_voice.py
+
+# Temporary compatibility aliases for earlier public make targets.
+verify-guenther: verify-voice ## Deprecated alias; use verify-voice
+
+guenther-client: voice-client ## Deprecated alias; use voice-client
+
+setup-guenther: setup-voice ## Deprecated alias; use setup-voice
 
 links: ## Fail on links to missing files or headings
 	$(PY) scripts/check_links.py
@@ -151,6 +163,6 @@ serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
 serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 	cd workers/apple-text && .venv/bin/python server.py
 
-verify-local: test test-tools test-acp links ## Everything that must pass before a commit
+verify-local: test test-tools test-session test-acp links ## Everything that must pass before a commit
 
-verify: verify-local verify-guenther guenther-client ## Full checkout verification on the Mac
+verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac

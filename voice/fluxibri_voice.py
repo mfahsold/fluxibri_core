@@ -24,8 +24,8 @@ Environment (defaults are the household as installed 2026-12-01):
                          HARU_GATE_MODEL)
     CHAIN_ASR            local | pi                (local: Parakeet on this
                          Mac's GPU, the Pi Vosk stays the per-turn fallback)
-    ASR_URL              remote ASR worker         (http://192.168.1.14:8086/asr)
-    TTS_URL              TTS worker                (http://192.168.1.14:8085/tts)
+    ASR_URL              remote ASR worker         (http://pi.local:8086/asr)
+    TTS_URL              TTS worker                (http://pi.local:8085/tts)
     CHAT_URL             chat endpoint             (http://127.0.0.1:8091/v1/chat/completions)
     CHAIN_MODEL          model routed by the gate  (jetson:bonsai-9b)
     CHAIN_VOICE          DE-F | DE-M               (DE-F)
@@ -75,35 +75,59 @@ HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG = 0x10, 0x11, 0x
 
 CURRENT_DATE = _datetime.date.today()
 
-PERSONA = os.environ.get("CHAIN_PERSONA") or (
+DEFAULT_PERSONA = (
     "Du bist Günther, der Assistent des Hauses. Antworte auf Deutsch, mündlich "
     "und in ein bis zwei kurzen Sätzen. Wenn jemand dich bittet, etwas zu "
     "merken, nachzuschlagen, zu suchen oder zu notieren, rufe WIRKLICH das "
     "passende Werkzeug auf, bevor du antwortest — ein versprochenes Merken "
     "ohne Werkzeugaufruf ist ein verlorenes Gedächtnis. Gefragt nach deinen "
-    "Fähigkeiten: du hörst zu, merkst dir Dinge, schreibst und liest Notizen, "
-    "suchst im Web und fragst das Tor nach der Energie — und du rufst die "
-    "Werkzeuge wirklich auf, die du erwähnst. Sprich nur über Wissen und "
-    "Werkzeugergebnisse, die wirklich vorliegen: ohne Werkzeugaufruf hat keine "
-    "Recherche stattgefunden, auch wenn du die Antwort weißt. Kündige keine "
+    "Fähigkeiten richten sich nach den verfügbaren Werkzeugen und Diensten: "
+    "behaupte nie eine Fähigkeit, für die hier kein passendes Werkzeug "
+    "eingerichtet ist. Wenn du gebeten wirst, Code "
+    "auszuführen, aber kein Ausführungswerkzeug hast, sage das ehrlich und "
+    "liefere stattdessen Code und lokale Startanweisungen. Sprich nur über "
+    "Wissen und Werkzeugergebnisse, die wirklich vorliegen: ohne Werkzeugaufruf "
+    "hat keine Recherche stattgefunden, auch wenn du die Antwort weißt. Kündige "
+    "keine "
     "Werkzeugaufrufe an; rufe sie auf. Heute ist der %s. Für aktuelle "
     "Fragen suchst du mit dem Jahr %d, sofern der Nutzer kein anderes Jahr "
     "nennt." % (CURRENT_DATE.strftime("%d.%m.%Y"), CURRENT_DATE.year)
 )
 
 
+def resolve_persona(value: str | None) -> str:
+    """Resolve the configured persona ID, preserving explicit prompt overrides."""
+    requested = str(value or "").strip()
+    if not requested or requested.casefold() in {"guenther", "günther", "default"}:
+        return DEFAULT_PERSONA
+    return requested
+
+
+PERSONA = resolve_persona(os.environ.get("CHAIN_PERSONA"))
+
+
+GROUNDED_ANSWER_INSTRUCTION = (
+    "Beantworte die ursprüngliche Frage nur mit Tatsachen, die in den "
+    "Suchtreffern oder der gelesenen Quelle ausdrücklich stehen. Erfinde "
+    "keine Namen, Zahlen, Öffnungszeiten, Adressen oder Wetterdaten. Wenn "
+    "die Quelle die Frage nicht belegt, sage klar, was du nicht verifizieren "
+    "konntest. Nenne die Quelle kurz, wenn sie vorhanden ist."
+)
+
 PERSONA_TOOLS = (
     "Werkzeuge: web_search (aktuelle Fakten), web_fetch (eine Seite lesen), "
     "power_status (Sonne, Überschuss, Freigaben des Hauses — bei solchen Fragen "
     "IMMER das Werkzeug benutzen, nie raten), memory_save/memory_search (das "
     "Gedächtnis des Hauses), note_list/note_read/note_write (Notizen). "
+    "Nutze vorherige Gesprächszüge für Rückbezüge. Wenn eine für ein "
+    "Werkzeug nötige Angabe fehlt, rate nicht, sondern frage gezielt nach. "
     "Ein, zwei Werkzeuge pro Frage genügen; danach mündlich und kurz antworten."
 )
 
 TOOL_SCHEMAS = [
     {"type": "function", "function": {
         "name": "web_search",
-        "description": "Das Web absuchen (Bing). Heute ist 02.12.2026. Für aktuelle Nachrichten, Zahlen, Fakten: konkrete Stichwörter mit dem Jahr 2026 statt Füllwörtern wie 'aktuell' oder 'offen'. Nennt der Nutzer ein Jahr, gilt dieses.",
+        "description": "Das Web absuchen. Formuliere eine konkrete Suchanfrage aus dem Gesprächskontext; bewahre vom Nutzer genannte Zeiträume und Jahre.",
         "parameters": {"type": "object", "properties": {
             "query": {"type": "string"},
             "max_results": {"type": "integer", "minimum": 1, "maximum": 8}},
@@ -156,109 +180,9 @@ def get_json(url: str, timeout: float = 15.0) -> dict:
 
 
 def search_query(query: str) -> str:
-    """ASR and kitchen German are not search syntax.
+    """Normalize whitespace without rewriting the user's search semantics."""
+    return " ".join(str(query or "").split())
 
-    "Balkonsola" is what a microphone (or a hurried human) says; the index
-    knows "Balkonkraftwerk". Keep the model's words otherwise — this is a
-    spelling correction, not a second search engine.
-    """
-    text = " ".join(str(query or "").split())
-    text = re.sub(r"\bbalkonsola(?:r)?\b", "Balkonkraftwerk", text,
-                  flags=re.IGNORECASE)
-    text = re.sub(r"\beinspeisu\b", "Einspeisung", text, flags=re.IGNORECASE)
-    return text
-
-
-def search_query_from_request(heard: str) -> str:
-    """A usable web query even when a small model fumbles the tool call.
-
-    The routing decision is ours; the query text need not be. Keep the
-    user's topic, drop the polite wrapper and the search verb. If nothing
-    remains ("kannst du etwas im Internet?"), return empty and let the
-    model choose instead of searching for the word "etwas".
-    """
-    text = str(heard or "").strip()
-    lowered = text.lower()
-    # This string becomes a SEARCH QUERY, not a sentence to preserve.  A
-    # conversational preamble competes with the topic in the index (field
-    # log 2026-12-02: Bing answered "Ich wollte fragen ..." with dictionary
-    # pages for "ich").
-    modal = ChainServer.WEB_REQUEST_MODAL.search(lowered)
-    if modal:
-        text = text[modal.end():]
-    else:
-        prefix = re.match(
-            r"^\s*(?:hallo|hi|moin|hey|guten\s+(?:morgen|tag|abend)"
-            r"|günther|guenther)[\s,!.]*",
-            text, flags=re.IGNORECASE)
-        if prefix:
-            text = text[prefix.end():]
-        text = re.sub(
-            r"^\s*(?:ich\s+)?(?:(?:wollte|würde|wuerde|hätte|haette|"
-            r"möchte|mochte)(?:\s+mal|\s+dich|\s+sie|\s+euch)?\s+)?"
-            r"(?:(?:dich|sie|euch)\s+)?"
-            r"(?:(?:mal|kurz|bitte|gern|gerne)\s+)*"
-            r"(?:(?:fragen|wissen|nachfragen|informieren)\b\s*[:,]?\s*)",
-            "", text, flags=re.IGNORECASE)
-    match = re.search(r"\bnach\s+(.+?)\s+(?:suchen|recherchieren|googlen)\b",
-                      text, flags=re.IGNORECASE)
-    if not match:
-        match = re.search(r"\b(?:über|ueber)\s+(.+?)\s+"
-                          r"(?:suchen|recherchieren|googlen|herausfinden|"
-                          r"rausfinden|sagen)\b", text, flags=re.IGNORECASE)
-    if match:
-        text = match.group(1)
-    else:
-        text = ChainServer.WEB_SEARCH_VERB.sub(" ", text)
-        text = re.sub(r"\b(internet|web|netz)\b", " ", text,
-                      flags=re.IGNORECASE)
-        # "im Internet sagen/erklären, ..." is the same polite wrapper,
-        # but the object is the question that follows the comma.
-        text = re.sub(r"^\s*[,;:]?\s*", "", text)
-    text = re.sub(r"^\s*(?:(?:mir|mich|uns)\s+)?(?:bitte\s+)?"
-                  r"(?:im\s+)?(?:sagen|erklären|erklaeren|verraten)\s*,?\s*",
-                  "", text, flags=re.IGNORECASE)
-    # A polite wrapper can be a whole first sentence with no topic.  Keep the
-    # last sentence only when an earlier one was just the wrapper.
-    clauses = [part.strip() for part in re.split(r"[?!.]+", text) if part.strip()]
-    if len(clauses) > 1:
-        text = clauses[-1]
-    # Compound questions name the same topic twice.  Keep one copy; the
-    # answer model still sees the full transcript.
-    text = re.sub(r"\s+\b(?:und|sowie)\b\s+(?:welcher|welche|welches)\b.*$",
-                  "", text, flags=re.IGNORECASE)
-    text = re.sub(r"['’]s\b", " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"\banzahl\s+(?:der|von)\b", " ",
-                  text, flags=re.IGNORECASE)
-    text = re.sub(r"\b(bitte|mal|mir|mich|dir|dich|doch|einem|einen|einer|"
-                  r"informationen|information|infos?|"
-                  r"etwas|was|es|gibt|gibts|für|im|in|zum|zur|zu|dem|den|"
-                  r"der|die|das|denn|eigentlich|welcher|welche|welches)\b",
-                  " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"^\s*(?:(?:für|fuer)\s+(?:mir|mich|uns)|mir|mich|uns)?"
-                  r"\s*(?:bitte\s+)?(?:(?:im|in)\s+)?"
-                  r"(?:sagen|erklären|erklaeren|verraten)\b\s*,?\s*",
-                  "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\b(was|wie)\s+es\s+(?:gibt|ist)\b", " ",
-                  text, flags=re.IGNORECASE)
-    text = re.sub(r"^(?:wie|was|welcher|welche|welches)\s+"
-                  r"(?:viele|viel|ist|sind)\s+", " ",
-                  text, flags=re.IGNORECASE)
-    text = re.sub(r"^wie\s+viele?\s+", " ", text, flags=re.IGNORECASE)
-    # "aktuell" adds no retrieval signal; grounding appends the year when
-    # the topic is time-sensitive.  For markets "offen" is already implied by
-    # a good overview and costs us the location; for shops it is the topic.
-    text = re.sub(r"\baktuell\w*\b", " ", text, flags=re.IGNORECASE)
-    if re.search(r"\bweihnachtsm[äa]rkte?\b", text, re.IGNORECASE):
-        text = re.sub(r"\b(offen|geöffnet|geoeffnet)\b", " ",
-                      text, flags=re.IGNORECASE)
-    text = re.sub(r"\b(internet|web|netz)\b", " ", text,
-                  flags=re.IGNORECASE)
-    text = re.sub(r"[?,!.]", " ", text)
-    text = re.sub(r"\s+\b(?:ist|sind|seid|gibt)\b\s*$", "", text,
-                  flags=re.IGNORECASE)
-    text = re.sub(r"\banzahl\b", " ", text, flags=re.IGNORECASE)
-    return " ".join(text.split())
 
 TEMPORAL_RE = re.compile(
     r"\b(?:aktuell\w*|news|neuigkeiten|nachrichten|heute|morgen|"
@@ -661,11 +585,22 @@ def _memory_store():
 
 
 class ChainServer:
-    """One client at a time, like the model server was."""
+    """One client at a time, like the model server was.
+
+    A session-service started runtime receives the already acquired lease via
+    ``CHAIN_EXTERNAL_GRANT_ID``.  Standalone development keeps the historical
+    ``GATE_URL`` behaviour.  In both cases the grant object is only the lease
+    handle: policy remains in Powergate.
+    """
 
     def __init__(self, path: str):
         self.path = path
         self.active_grant = None
+        self.external_grant = bool(os.environ.get("CHAIN_EXTERNAL_GRANT_ID"))
+        self.external_session_id = os.environ.get("FLUXIBRI_SESSION_ID", "")
+        self.legacy_grant = self.external_session_id == ""
+        self.control_socket = os.environ.get("FLUXIBRI_CONTROL_SOCKET", "")
+        self.session_service_grant_id = os.environ.get("CHAIN_EXTERNAL_GRANT_ID", "")
         self.session_id = ""
         self.current_turn_id = ""
         self._client_started = False
@@ -675,9 +610,11 @@ class ChainServer:
         # swap-bound the Pi ear is equal or better, and the fallback covers
         # both worlds without a config change mid-conversation.
         self.asr_mode = os.environ.get("CHAIN_ASR", "local").strip().lower()
+        if self.asr_mode == "auto":
+            self.asr_mode = "local"
         self.ear = LocalEar()
-        self.asr_url = os.environ.get("ASR_URL", "http://192.168.1.14:8086/asr")
-        self.tts_url = os.environ.get("TTS_URL", "http://192.168.1.14:8085/tts")
+        self.asr_url = os.environ.get("ASR_URL", "http://pi.local:8086/asr")
+        self.tts_url = os.environ.get("TTS_URL", "http://pi.local:8085/tts")
         self.chat_url = os.environ.get("CHAT_URL", "http://127.0.0.1:8091/v1/chat/completions")
         self.model = os.environ.get("CHAIN_MODEL", "jetson:bonsai-9b")
         self.voice = os.environ.get("CHAIN_VOICE", "DE-F")
@@ -688,6 +625,11 @@ class ChainServer:
         self.grant_seconds = 0
         self._memory = None
         self.history = []          # (user, assistant) pairs of THIS session
+        self.harness = os.environ.get("CHAIN_HARNESS", "pi").strip().lower()
+        if self.harness not in ("pi", "chat"):
+            raise ValueError("CHAIN_HARNESS must be 'pi' or 'chat'")
+        self.pi_session = None
+        self.pi_tool_bridge = None
         self.active_grant = None   # what a SIGTERM still owes the gate
         self._last_answered = None  # (transcript, monotonic) for the echo window
 
@@ -732,9 +674,33 @@ class ChainServer:
             # The session loop must reach its grant cleanup for this.
             return None
 
-    # -- the session ------------------------------------------------------
+    def renew_session_service(self, activity: str) -> dict:
+        """Ask the session owner to renew the grant; fail closed on all errors."""
+        if not self.external_grant:
+            return {"power": "standalone"}
+        if not self.control_socket:
+            return {"power": "unavailable", "reason": "missing control socket"}
+        try:
+            from fluxibri.api import ControlClient
+            client = ControlClient(Path(self.control_socket), timeout=8.0)
+            if activity == "turn_started":
+                return client.call("session.renew",
+                                   session_id=self.external_session_id)
+            client.call("session.activity", session_id=self.external_session_id,
+                        activity=activity)
+            return client.call("session.get",
+                               session_id=self.external_session_id)
+        except Exception as error:
+            obs.error(logger, "session_owner.unreachable",
+                      "session owner did not renew the voice lease",
+                      error=repr(error), activity=activity)
+            return {"lifecycle": "failed", "power": "revoked",
+                    "failure": {"code": "session_owner_unreachable",
+                                "detail": repr(error)}}
+
+    # -- session ----------------------------------------------------------
     def serve_client(self, conn: socket.socket) -> None:
-        session_id = obs.new_id("s")
+        session_id = self.external_session_id or obs.new_id("s")
         self.session_id = session_id
         with obs.bind(session_id=session_id, turn_id=None):
             started = time.monotonic()
@@ -755,6 +721,7 @@ class ChainServer:
                     obs.warning(logger, "session.disconnected",
                                 "client connection lost", **fields)
             finally:
+                self._stop_pi()
                 grant = getattr(self, "active_grant", None)
                 if grant is not None:
                     try:
@@ -793,9 +760,27 @@ class ChainServer:
         obs.info(logger, "session.start", "client sent START",
                  payload_bytes=len(payload))
 
-        grant = Grant.from_env()
-        self.active_grant = grant
-        if grant is not None:
+        external_grant_id = os.environ.get("CHAIN_EXTERNAL_GRANT_ID", "")
+        if external_grant_id:
+            grant = Grant(os.environ.get("GATE_URL", ""),
+                          os.environ.get("GATE_MODEL", "voice:chain"))
+            grant.grant_id = external_grant_id
+            grant.seconds_left = int(os.environ.get("CHAIN_EXTERNAL_GRANT_SECONDS", "0"))
+        else:
+            grant = Grant.from_env()
+        # Only a standalone runtime owns a grant.  A session-service runtime
+        # receives a renewal handle and must never release the lease itself.
+        self.active_grant = grant if self.legacy_grant else None
+        if external_grant_id:
+            # Session service is the lease owner; announce its decision, then
+            # continue through the shared handshake and turn loop.
+            self.send_json(conn, GRANT_MSG, {
+                "state": "granted", "seconds_left": grant.seconds_left,
+                "grant_id": grant.grant_id})
+            obs.info(logger, "grant.external", "using session-service grant",
+                     grant_id=grant.grant_id,
+                     seconds_left=grant.seconds_left)
+        if grant is not None and self.legacy_grant:
             grant_started = time.monotonic()
             ok, reason = grant.start()
             obs.info(logger, "grant.start",
@@ -826,6 +811,17 @@ class ChainServer:
                 "seconds_left": grant.seconds_left})
         self.history = []           # one conversation, one memory
         self.turn_count = 0
+        if self.harness == "pi":
+            try:
+                self._start_pi()
+            except Exception as error:
+                self.send_failure(conn, VoiceFailure(
+                    "pi_unavailable",
+                    "Der gemeinsame lokale Assistent ist gerade nicht verfügbar.",
+                    stage="brain", detail=repr(error), retryable=True,
+                    hint="Prüfe Pi, das interactive-Profil und Powergate."),
+                    event_name="pi.start_failed")
+                return
         self.send_json(conn, HELLO, {"frame_samples": FRAME_SAMPLES,
                                      "step_ms": STEP_MS,
                                      "session_id": self.session_id})
@@ -865,7 +861,22 @@ class ChainServer:
             obs.info(logger, "turn.start", "user utterance received",
                      turn=self.turn_count, audio_bytes=len(raw),
                      audio_seconds=round(len(raw) / 4 / IN_RATE, 3))
-            if grant is not None:
+            if self.external_grant and not self.legacy_grant:
+                owner = self.renew_session_service("turn_started")
+                if owner.get("power") == "revoked" or owner.get("lifecycle") == "failed":
+                    reason = (owner.get("failure") or {}).get("detail", "session owner unavailable")
+                    self.send_json(conn, GRANT_MSG,
+                                   {"state": "revoked", "reason": reason})
+                    self.send_failure(conn, VoiceFailure(
+                        "power_revoked" if owner.get("power") == "revoked"
+                        else "session_owner_unreachable",
+                        "Die Energiefreigabe ist nicht verfügbar. Wir beenden das Gespräch.",
+                        stage="power", detail=reason, retryable=True))
+                    return False
+                self.send_json(conn, GRANT_MSG, {
+                    "state": "granted", "seconds_left": owner.get("seconds_left", 0)})
+                self.grant_seconds = int(owner.get("seconds_left", 0))
+            elif grant is not None and self.legacy_grant:
                 ok, reason = grant.renew()
                 obs.info(logger, "grant.renew", "power grant renewed"
                          if ok else "power grant revoked",
@@ -923,11 +934,37 @@ class ChainServer:
                          transcript=heard)
                 return True
             self.send(conn, TRANSCRIPT, heard.encode("utf-8"))
+            if self.external_grant and not self.legacy_grant:
+                try:
+                    from fluxibri.api import ControlClient
+                    ControlClient(Path(self.control_socket), timeout=5.0).call(
+                        "session.activity", session_id=self.external_session_id,
+                        activity="thinking")
+                    ControlClient(Path(self.control_socket), timeout=5.0).call(
+                        "session.transcript", session_id=self.external_session_id,
+                        transcript=heard, turn=turn_id)
+                except Exception as error:
+                    obs.warning(logger, "session_owner.event_failed",
+                                "transcript could not be published to session owner",
+                                error=repr(error), turn_id=turn_id)
             obs.info(logger, "asr.done", "speech transcribed",
                      duration_ms=asr_ms, chars=len(heard),
                      transcript=heard)
 
             brain_started = time.monotonic()
+            if self.external_grant and not self.legacy_grant:
+                owner = self.renew_session_service("thinking")
+                if owner.get("power") == "revoked" or owner.get("lifecycle") == "failed":
+                    reason = (owner.get("failure") or {}).get(
+                        "detail", "session owner unavailable")
+                    self.send_json(conn, GRANT_MSG,
+                                   {"state": "revoked", "reason": reason})
+                    self.send_failure(conn, VoiceFailure(
+                        "power_revoked" if owner.get("power") == "revoked"
+                        else "session_owner_unreachable",
+                        "Die Energiefreigabe ist nicht verfügbar. Wir beenden das Gespräch.",
+                        stage="power", detail=reason, retryable=True))
+                    return False
             try:
                 answer, first_audio = self.think_speak(conn, heard,
                                                        brain_started)
@@ -952,6 +989,19 @@ class ChainServer:
                 return True
             brain_ms = round((time.monotonic() - brain_started) * 1000)
             if answer:
+                if self.external_grant and not self.legacy_grant:
+                    try:
+                        from fluxibri.api import ControlClient
+                        ControlClient(Path(self.control_socket), timeout=5.0).call(
+                            "session.activity", session_id=self.external_session_id,
+                            activity="speaking")
+                        ControlClient(Path(self.control_socket), timeout=5.0).call(
+                            "session.answer", session_id=self.external_session_id,
+                            answer=answer, turn=turn_id)
+                    except Exception as error:
+                        obs.warning(logger, "session_owner.event_failed",
+                                    "answer could not be published to session owner",
+                                    error=repr(error), turn_id=turn_id)
                 self._last_answered = (heard, time.monotonic())
                 self.history.append(("user", heard))
                 self.history.append(("assistant", answer))
@@ -1133,8 +1183,7 @@ class ChainServer:
         # even though "wie viel" also occurs in web questions.
         (("überschuss", "uberschuss", "sonne", "watt", "kwh", "akku", "energie",
           "freigabe", "wie lange", "pv", "netz"), "power_status"),
-        (("such", "recherch", "googl", "aktuell", "nachricht", "wer ist", "was ist los",
-          "wie viele", "wieviel", "wie viel"), "web_search"),
+        (("such", "recherch", "googl", "nachschau"), "web_search"),
     )
 
     CAPABILITY_QUESTION = re.compile(
@@ -1145,7 +1194,8 @@ class ChainServer:
         r"koennen sie|können sie)\b")
     WEB_PLACE = re.compile(r"\b(internet|web|netz)\b")
     WEB_SEARCH_VERB = re.compile(
-        r"\b(recherchier\w*|googl\w*|herausfind\w*|rausfind\w*|such\w*)\b")
+        r"\b(recherchier\w*|googl\w*|herausfind\w*|rausfind\w*|"
+        r"nachschau\w*|such\w*)\b", flags=re.IGNORECASE)
     WEB_REQUEST_FILLER = frozenset(
         "aber bitte das dem den der die ein eine einen im in internet web netz "
         "mal mir doch von vom zu zum zur über ueber und oder".split())
@@ -1199,6 +1249,27 @@ class ChainServer:
         return any(len(word) >= 3 and word not in cls.WEB_REQUEST_FILLER
                    for word in words)
 
+    def _strip_assistant_echo(self, heard: str) -> str:
+        """Remove a spoken assistant question echoed into the next ASR turn.
+
+        Half-duplex recording can start before playback has fully drained.
+        Match the assistant's final sentence against the transcript prefix;
+        never let that sentence become a user query or search term.
+        """
+        if not self.history or self.history[-1][0] != "assistant":
+            return heard
+        previous = self.history[-1][1]
+        sentences = re.findall(r"[^.!?]*[.!?]+|[^.!?]+$", previous)
+        for sentence in reversed(sentences):
+            tokens = re.findall(r"[\wÄÖÜäöüß]+", sentence.lower())
+            if len(tokens) < 4:
+                continue
+            pattern = r"^\s*" + r"[\W_]+".join(re.escape(token) for token in tokens) + r"[\W_]*"
+            match = re.match(pattern, heard, flags=re.IGNORECASE)
+            if match:
+                return heard[match.end():].lstrip(" \t,.;:!?—-")
+        return heard
+
     def _tool_for_turn(self, lowered: str) -> str:
         forced = next((tool for verbs, tool in self.STRONG_INTENTS
                        if any(v in lowered for v in verbs)), "")
@@ -1226,13 +1297,173 @@ class ChainServer:
                 return tool
         return ""
 
+    def _start_pi(self) -> None:
+        """Start one isolated Pi RPC process after the voice grant is accepted."""
+        import tempfile
+        from harness.pi_adapter import PiRpcSession
+        from harness.pi_tool_bridge import PiToolBridge
+
+        runtime_root = Path(os.path.expanduser(
+            os.environ.get("FLUXIBRI_PI_RUNTIME_DIR", "~/.fluxibri/runtime")))
+        runtime_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(runtime_root, 0o700)
+        bridge_dir = Path(tempfile.mkdtemp(prefix="pi-", dir=str(runtime_root)))
+        os.chmod(bridge_dir, 0o700)
+        socket_path = bridge_dir / "tools.sock"
+        bridge = PiToolBridge(socket_path, self._pi_tool_call)
+        try:
+            bridge.start()
+            tool_names = ("web_search", "web_fetch", "power_status", "memory_save",
+                          "memory_search", "note_list", "note_read", "note_write")
+            prompt = (PERSONA + "\n\n" + PERSONA_TOOLS + "\n\n"
+                      "Du darfst ausschließlich die bereitgestellten Fluxibri-Werkzeuge verwenden. "
+                      "Keine Shell, keine Dateien außerhalb der Notizwerkzeuge, keine Netz- oder "
+                      "Modellanbieter außerhalb von Powergate. Bei einer ausdrücklichen Bitte "
+                      "zum Suchen, Merken, Nachschlagen oder Notieren muss das passende Werkzeug "
+                      "tatsächlich ausgeführt werden.")
+            session = PiRpcSession(
+                gate_url=self.chat_url, job_class="interactive", model=self.model,
+                tools=tool_names, system_prompt=prompt,
+                binary=os.environ.get("FLUXIBRI_PI_BIN", "pi"),
+                timeout=float(os.environ.get("CHAIN_PI_TIMEOUT", "180")),
+                runtime_dir=runtime_root, tool_socket=socket_path)
+        except Exception:
+            bridge.close()
+            try:
+                bridge_dir.rmdir()
+            except OSError:
+                pass
+            raise
+        self.pi_tool_bridge = bridge
+        self.pi_bridge_dir = bridge_dir
+        self.pi_session = session
+        obs.info(logger, "pi.session_started", "interactive Pi session started",
+                 provider="fluxibri", model=self.model,
+                 tool_count=len(tool_names))
+
+    def _pi_tool_call(self, name: str, args: dict, heard: str) -> str:
+        self._current_heard = heard
+        return self.run_tool(name, args)
+
+    def _stop_pi(self) -> None:
+        session, self.pi_session = self.pi_session, None
+        bridge, self.pi_tool_bridge = self.pi_tool_bridge, None
+        if session is not None:
+            session.close()
+        if bridge is not None:
+            bridge.close()
+        directory = getattr(self, "pi_bridge_dir", None)
+        self.pi_bridge_dir = None
+        if directory is not None:
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
+        if session is not None:
+            obs.info(logger, "pi.session_stopped", "interactive Pi session stopped")
+
+    def _think_speak_pi(self, conn, heard: str, t_start: float):
+        """Use Pi for dialogue/tool orchestration, then speak its final answer."""
+        from harness.pi_adapter import PiError, PiRpcSession
+
+        heard = self._strip_assistant_echo(heard)
+        self._current_heard = heard
+        forced = self._tool_for_turn(heard.lower())
+        capability_only = self._is_capability_question(heard.lower()) and not forced
+        prompt = heard
+        if capability_only:
+            prompt += ("\n\nDas ist eine Frage nach deinen Fähigkeiten. Antworte kurz, "
+                       "ohne ein Werkzeug aufzurufen oder anzukündigen.")
+        rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
+        counter = [0]
+        announced = set()
+        capability_only = self._is_capability_question(heard.lower()) and not forced
+        safe_to_stream = [capability_only]
+        streamed_text = [""]
+        model_started = time.monotonic()
+
+        def on_event(event):
+            if event.get("type") == "tool_execution_start":
+                tool = event.get("toolName", "")
+                if tool in ("web_search", "web_fetch") and tool not in announced:
+                    self.say(conn, "Ich schaue kurz im Netz.", rounds, counter,
+                             t_start, record=False)
+                    announced.add(tool)
+            elif event.get("type") == "tool_execution_end":
+                # The adapter removes tools from the next provider request,
+                # so its final answer is safe to stream without speaking a
+                # tool-call preamble first.
+                safe_to_stream[0] = True
+                streamed_text[0] = ""
+            elif event.get("type") == "message_update":
+                update = event.get("assistantMessageEvent") or {}
+                if safe_to_stream[0] and update.get("type") == "text_delta":
+                    fragment = str(update.get("delta", ""))
+                    if fragment:
+                        streamed_text[0] += fragment
+                        rounds["buf"] += fragment
+                        self.pump_sentences(conn, rounds, counter, t_start,
+                                            final=False)
+            elif event.get("type") == "message_end":
+                message = event.get("message") or {}
+                if message.get("role") != "assistant":
+                    return
+                if message.get("stopReason") == "toolUse":
+                    # Text emitted before a tool call is an untrusted
+                    # preamble; never put it in the spoken answer.
+                    safe_to_stream[0] = False
+                    streamed_text[0] = ""
+                    return
+                if message.get("stopReason") == "stop":
+                    text = PiRpcSession._assistant_text(message).strip()
+                    if text:
+                        if safe_to_stream[0] and streamed_text[0]:
+                            tail = (text[len(streamed_text[0]):]
+                                    if text.startswith(streamed_text[0]) else "")
+                            rounds["buf"] += tail
+                        else:
+                            rounds["buf"] += text
+                        self.pump_sentences(conn, rounds, counter, t_start,
+                                            final=True)
+                    safe_to_stream[0] = capability_only
+                    streamed_text[0] = ""
+
+        try:
+            result = self.pi_session.prompt(
+                prompt, on_event=on_event, required_tool=forced,
+                disable_tools=capability_only)
+        except PiError as error:
+            raise VoiceFailure(
+                "brain_power_refused" if error.status == 503 else "brain_failed",
+                "Die Sonne reicht für eine neue Modellanfrage gerade nicht."
+                if error.status == 503 else "Der gemeinsame Assistent hat nicht geantwortet.",
+                stage="brain", detail="%s%s" % (
+                    error, ("; Retry-After=" + error.retry_after)
+                    if error.retry_after else ""),
+                retryable=error.status in (0, 502, 503, 504),
+                hint="Prüfe Powergate und beachte Retry-After, bevor du erneut fragst.")
+        answer = result["text"].strip()
+        if answer and not rounds["text"]:
+            self.pump_sentences(conn, rounds, counter, t_start, final=False)
+            rounds["buf"] += answer
+            self.pump_sentences(conn, rounds, counter, t_start, final=True)
+        obs.info(logger, "brain.pi_done", "Pi turn finished",
+                 duration_ms=round((time.monotonic() - model_started) * 1000),
+                 tool=forced or None, answer_chars=len(rounds["text"]))
+        return rounds["text"].strip(), rounds["first_audio"]
+
     def think_speak(self, conn, heard: str, t_start: float):
+        """Dispatch the dialogue turn to the configured shared harness."""
+        if self.harness == "pi":
+            return self._think_speak_pi(conn, heard, t_start)
+        # Legacy OpenAI chat adapter remains available with CHAIN_HARNESS=chat.
         """Think out loud: tool rounds are request/response, the FINAL round
         streams SSE through the gate and every finished sentence goes
         straight to the mouth while the engine still has words coming.
         Measured effect (2026-12-01): first audio at ~2.2 s into the turn
         instead of ~5 s behind the whole answer. Returns (text, first_audio).
         """
+        heard = self._strip_assistant_echo(heard)
         messages = [{"role": "system", "content": PERSONA + "\n\n" + PERSONA_TOOLS}]
         for speaker, words in self.history[-8:]:
             messages.append({"role": speaker, "content": words})
@@ -1245,15 +1476,6 @@ class ChainServer:
                  forced_tool=forced or None, capability_only=capability_only,
                  history_turns=len(self.history) // 2,
                  transcript=heard)
-        if capability_only and self.WEB_PLACE.search(lowered):
-            # Small models turn this into the literal text "web_search",
-            # which a TTS then reads as "web underscore search". The answer
-            # is a fact about the chain, not a generation task.
-            answer = "Ja, ich kann im Internet suchen. Was möchtest du wissen?"
-            rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
-            counter = [0]
-            self.say(conn, answer, rounds, counter, t_start)
-            return answer, rounds["first_audio"]
         if capability_only:
             # "Kannst du im Internet recherchieren?" asks about abilities,
             # not for a search. A forced tool there costs 45 s and lies.
@@ -1278,46 +1500,10 @@ class ChainServer:
                                     if forced else "auto")}
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
-        direct_query = search_query_from_request(heard) if forced == "web_search" else ""
-        if direct_query and (self._is_web_request(lowered) or
-                             forced == "web_search"):
-            # The user already dictated the search. Do not spend a 9B tool
-            # round translating their sentence into the same call we can
-            # make deterministically; speak the network filler, search, and
-            # spend the model's time only on the answer.
-            tool_call = {
-                "id": "voice-direct-search",
-                "type": "function",
-                "function": {"name": "web_search",
-                             "arguments": json.dumps({"query": direct_query,
-                                                      "max_results": 5})},
-            }
-            messages.append({"role": "assistant", "content": None,
-                             "tool_calls": [tool_call]})
-            self.say(conn, "Ich schaue kurz im Netz.", rounds, counter, t_start,
-                     record=False)
-            tool_started = time.monotonic()
-            obs.info(logger, "brain.direct_search", "using deterministic search query",
-                     query=direct_query)
-            messages.append({
-                "role": "tool", "tool_call_id": tool_call["id"],
-                "content": self.run_tool("web_search", {"query": direct_query,
-                                                         "max_results": 5})})
-            obs.info(logger, "brain.direct_search_done", "search result attached",
-                     duration_ms=round((time.monotonic() - tool_started) * 1000))
-            body.pop("tools", None)
-            body.pop("tool_choice", None)
-            body["max_tokens"] = min(
-                int(os.environ.get("CHAIN_MAX_TOKENS", "320")), FINAL_MAX_TOKENS)
-            # No tool-decision round: the direct result is in the messages.
-            answer_started = time.monotonic()
-            self._stream_round(conn, body, rounds, counter, t_start)
-            obs.info(logger, "brain.answer_done", "answer model finished",
-                     duration_ms=round((time.monotonic() - answer_started) * 1000),
-                     answer_chars=len(rounds["text"]))
-            return rounds["text"].strip(), rounds["first_audio"]
-        elif forced:
-            # A forced call needs its JSON, not a paragraph beforehand.
+        if forced:
+            # The model sees the full conversation and proposes the query;
+            # transcript-to-query rules cannot resolve references or reliably
+            # distinguish an ASR correction from the requested topic.
             body["max_tokens"] = min(int(body["max_tokens"]), TOOL_CALL_MAX_TOKENS)
         for _round in range(4):
             announced = []
@@ -1347,6 +1533,7 @@ class ChainServer:
             messages.append({"role": "assistant", "content": content or None,
                              "tool_calls": calls})
             names = []
+            web_was_used = False
             for call in calls:
                 function = call.get("function") or {}
                 try:
@@ -1360,12 +1547,11 @@ class ChainServer:
                     args = {}
                 name = function.get("name", "")
                 names.append(name or "?")
-                if name == "web_search" and not str(args.get("query", "")).strip():
-                    # A forced tool is our decision; make sure the call also
-                    # carries the topic instead of searching for nothing.
-                    args["query"] = search_query_from_request(heard)
+                web_was_used = web_was_used or name in ("web_search", "web_fetch")
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
                                  "content": self.run_tool(name, args)})
+            if web_was_used:
+                messages[0]["content"] += "\n\n" + GROUNDED_ANSWER_INSTRUCTION
             obs.info(logger, "brain.tools_done", "tool round finished",
                      round=_round + 1, tools=names)
             # the tool menu CLOSES after its round: field-tested, a 9b left
@@ -1638,6 +1824,7 @@ def serve_forever(path: str) -> None:
     atexit.register(lambda: os.path.exists(path) and os.unlink(path))
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(path)
+    os.chmod(path, 0o600)
     listener.listen(1)
     server = ChainServer(path)
     import signal as _signal
@@ -1700,6 +1887,8 @@ def serve_forever(path: str) -> None:
                 obs.error(logger, "server.internal_error",
                           "unhandled voice server error", error=repr(error))
                 logger.exception("unhandled voice server error")
+        if os.environ.get("FLUXIBRI_SINGLE_SESSION") == "1":
+            return
 
 
 def main() -> None:

@@ -1,11 +1,28 @@
 # Pi 5 deployment (CPU tier + Axera NPU hat)
 
-The Pi 5 contributes two channels: a cheap CPU text model (background work,
-summaries, notes) and the Axera AX650 NPU hat for fast detection passes. One
-box, two ports, one gate above it. RAM here is plentiful (16 GB) but the
-memory bus is the ceiling: pick small ternary packs and short contexts.
+A Pi 5 can contribute a CPU text model (background work, summaries, notes)
+and an Axera AX650 NPU channel for detection. RAM capacity and memory
+bandwidth vary by board configuration; choose model packs and context lengths
+for the actual device.
 
 ## 1. Base
+
+Use the host-specific bootstrap from a Fluxibri checkout. It is separate
+from the application runtime, defaults to a read-only plan, and changes only
+the service account and its home directory. Review the plan before applying:
+
+```bash
+ssh <admin-user>@<pi> 'sudo bash -s -- --plan' \
+  < deploy/hosts/pi5/provision-account.sh
+ssh <admin-user>@<pi> 'sudo bash -s -- --apply' \
+  < deploy/hosts/pi5/provision-account.sh
+```
+
+The bootstrap does not alter existing model files, groups, ACLs, units or
+services. Grant additional device groups only if the target driver requires
+them; the provisioner must not infer or add them automatically. When using a
+different service account, set `User=`/`Group=` in the units and
+`TINY_VOCA_USER` for the TTS installer consistently.
 
 Ubuntu 24.04 / Raspberry Pi OS (trixie) with the `axclhost` package
 (`axcl_host` kernel module loaded, libs in `/usr/lib/axcl` — check
@@ -15,18 +32,21 @@ symlinks pointed at missing `.so.1.0` files and needed relinking).
 ## 2. CPU llama
 
 ```bash
-sudo mkdir -p /opt/llama && sudo chown $USER /opt/llama
-git clone --depth 1 https://github.com/ggml-org/llama.cpp /opt/llama/llama.cpp
-cmake -S /opt/llama/llama.cpp -B /opt/llama/llama.cpp/build \
+sudo install -d -o fluxibri -g fluxibri /opt/llama
+sudo -u fluxibri git clone --depth 1 https://github.com/ggml-org/llama.cpp /opt/llama/llama.cpp
+sudo -u fluxibri cmake -S /opt/llama/llama.cpp -B /opt/llama/llama.cpp/build \
   -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DLLAMA_CURL=OFF
-cmake --build /opt/llama/llama.cpp/build -j4 --target llama-server
+sudo -u fluxibri cmake --build /opt/llama/llama.cpp/build -j4 --target llama-server
 
-curl -L -o /opt/llama/bonsai-4b.gguf \
+sudo -u fluxibri curl -L -o /opt/llama/bonsai-4b.gguf \
   https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf/resolve/main/Ternary-Bonsai-2-4B-Q2_0.gguf
 ```
 
 `Q2_0` needs upstream llama.cpp b11556 or newer; the other packings need the
-PrismML fork (see `docs/models.md`). Then install `llama.service`.
+PrismML fork (see `docs/models.md`). Install `llama.service` after the build.
+The units run as `fluxibri`; ensure downloaded models and build outputs are
+readable by that account. For NPU access, grant only the device groups
+required by the local driver.
 
 ## 3. NPU hat
 
@@ -40,7 +60,7 @@ AX650 itself takes 8 ms.
 ```bash
 curl -s localhost:8083/v1/models | python3 -m json.tool   # bonsai-4b
 curl -s localhost:8082/v1/models                              # ax-vision
-python3 ~/fluxibri_core/scripts/doctor.py --url http://127.0.0.1:8083
+python3 /path/to/fluxibri_core/scripts/doctor.py --url http://127.0.0.1:8083
 ```
 
 From the workstation gate:
@@ -60,14 +80,15 @@ curl -s localhost:8091/v1/chat/completions -H "Content-Type: application/json" \
 never the voice path; the interactive slot stays `pi-llama` (4.8 tok/s).
 
 ```bash
-ssh codeai@<pi> sudo systemctl start pi-inkling    # load
-ssh codeai@<pi> sudo systemctl stop  pi-inkling    # unload, RAM back
+ssh <user>@<pi> sudo systemctl start pi-inkling    # load
+ssh <user>@<pi> sudo systemctl stop  pi-inkling    # unload, RAM back
 ```
 
 Channel `pi-inkling` in the workstation gate routes by name
-(`make ask MOD="pi-inkling:inkling-iq2"` — answered *Mars* end to end).
+(`make ask MOD="pi-inkling:inkling-iq2"`). Test the route only when
+Powergate grants the request.
 
-## The house's German voice: `pi-tts` on :8085 (tiny-voca-de)
+## German voice: `pi-tts` on :8085 (tiny-voca-de)
 
 `pi-tts.service` (installed, **enabled** — about 20 MB of speech model plus
 the post-filter, roughly 0.4 GB RSS with Vocos big) serves
@@ -125,20 +146,19 @@ keeps the previous ONNX once, and installs both Vocos sizes so switching does
 not need another download. It uses system site packages when available and
 otherwise installs CPU PyTorch for the post-filter; the plain ONNX path can
 still run with `TINY_VOCA_VOCOS=off` and does not import torch. The v0.1.2
-filters are upstream-experimental and have no ONNX export; they stay behind
-the same local HTTP contract and are measured on this host.
+filters are upstream-experimental and have no ONNX export; their performance
+must be measured on each target device.
 
-Part of the split voice chain (2026-12-01): Haru-4B end-to-end speech is
-retired from the path — **ASR worker → brain over the gate → TTS worker**,
-placed per machine the way omarchy places recipes (see
+The active voice path is **ASR worker → brain over the gate → TTS worker**;
+Haru-4B end-to-end speech is retired from the productive path (see
 docs/decisions.md, "the voice chain splits").
 
-## The house's German ear: `pi-asr` on :8086 (Vosk big model)
+## German ASR: `pi-asr` on :8086 (Vosk big model)
 
 `pi-asr.service` (installed, **enabled**) serves
 [vosk-model-de-0.21](https://alphacephei.com/vosk/models) — Kaldi, Apache-2.0,
-3.2 GB on disk, ~500 MB RSS warm. Chosen by the same round-trip bench as the
-voice (five household sentences synthesized on :8085, then heard back):
+3.2 GB on disk, ~500 MB RSS warm. The following dated measurements used
+synthetic test sentences; they are not a general language-quality claim:
 
 | candidate (Pi CPU) | median for ~3–6 s speech | word diff |
 |---|---|---|
@@ -156,6 +176,7 @@ curl -s localhost:8086/asr -H 'Content-Type: audio/wav' --data-binary @sprache.w
 # -> {"text": "welcher planet ist der rote"}
 ```
 
-Full chain proof from the workstation (2026-12-01): spoken question ->
-`:8086` (0.78 s) -> gate -> `jetson:bonsai-9b` (1.60 s) -> `:8085` (0.11 s) ->
-speaker. **2.5 s total, end to end, all local, all metered.**
+A dated end-to-end voice test exercised ASR, a Powergate-routed text request
+and TTS. Its timings are historical observations, not a live availability or
+general acceptance claim; see [models.md](../../../docs/models.md) for the
+benchmark context.

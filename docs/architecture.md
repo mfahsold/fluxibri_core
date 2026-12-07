@@ -33,9 +33,10 @@ Models are replaceable; the energy promise is not.
 | **Policy** | Thresholds, classes, aliases, token and session limits | `powergate/policy.py` |
 | **Configuration** | Validate env file and channel table before opening a port | `powergate/config.py` |
 | **Front door** | `fluxibri`, `voice`, `ask`, `status`, `doctor`, `task` from any directory | `bin/fluxibri.py` |
-| **TUI** | Interactive voice-first client; switches voice, text, status and tasks | Target interface; not yet implemented as a unified TUI |
-| **Menu-bar app** | Native state and German shortcuts on the Mac | `app/` |
-| **Harness** | Questions, journal, facts, recall, solar-driven tasks | `harness/` |
+| **Session service** | Own voice session lifecycle, lease handle, runtime and cleanup; exposes local control API | `fluxibri/` |
+| **Terminal menu** | Voice-first client with voice, text, status and tasks | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
+| **Menu-bar app** | Native status and question field on the Mac; migration to shared session API remains open | `app/` |
+| **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks, with legacy/direct paths retained | `harness/`, `voice/`, `fluxibri/` |
 | **Workers** | Load and serve exactly one model service | `workers/` |
 | **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
@@ -78,21 +79,31 @@ Microphone → ASR → brain through the gate → TTS → speaker
              local/Pi     Jetson             Pi
 ```
 
-1. The client asks the gate for a voice reservation. The gate grants the one
-   household slot and returns destination and duration.
-2. ASR and TTS run as separate processes; the brain is a normal gate channel.
-   Audio is not looped through the gate.
-3. The reservation is renewed at turn boundaries. Revocation or loss ends the
-   session audibly.
-4. Fully specified research requests are translated directly into real tool
-   calls. This avoids a slow model decision.
-5. Pure capability questions stay tool-free. Tool rounds are silent; only the
-   fixed announcement after a real web call is spoken, and it stays out of
+1. A per-user `fluxibri-sessiond` owns each application session and calls
+   Powergate to acquire, renew, and release the voice grant. Powergate alone
+   decides eligibility and grant duration; the service stores no energy policy.
+2. The daemon starts and monitors the voice server. The terminal frontend
+   attaches over the private Unix control socket and starts the native Swift
+   client in the foreground, preserving microphone and speaker access.
+3. Session lease renewals happen only at turn boundaries. Activity updates
+   are separate; expiry stops the runtime immediately, while renewal refusal
+   allows a short bounded grace for the voice client to receive the refusal,
+   then reaps it. Both paths release the grant. Binary audio stays on the voice
+   socket, apart from the control API.
+4. The voice harness carries the recent dialogue into each model turn and
+   lets the model choose tools and formulate arguments. Explicit search intent
+   can require the search tool, but the user's question is not rewritten into
+   a query by transcript-specific rules; missing details can be clarified.
+5. Pure capability questions stay tool-free. Tool rounds are silent; the
+   brief announcement after an actual web call is spoken but stays out of
    history and the answer record.
 
 Günther is the default persona used by this chain. It is not the name of the
-chain's runtime. The runtime is `voice.fluxibri_voice`, started as
-`python -m voice.fluxibri_voice` by `voice/talk.sh`.
+chain's runtime. The runtime is `voice.fluxibri_voice`, started by the
+session service for managed sessions. `voice/talk.sh` remains a standalone
+development/compatibility path. The session API is versioned JSON-lines over
+a user-local Unix socket; the Swift audio protocol remains a separate binary
+contract.
 
 Haru-4B and its upstream PyTorch, MLX and vLLM implementations are archived
 under `archive/`. Haru is not a productive fallback: the chain has exactly one
@@ -106,6 +117,9 @@ The TUI is one consumer of the system, not its integration layer. The stable
 seams are:
 
 - OpenAI-compatible chat and model endpoints for text and vision;
+- a harness adapter boundary: Pi RPC is the default behind adapters for
+  `ask`, managed voice, and background tasks; `CHAIN_HARNESS=chat` and
+  `ask --runner chat` keep legacy direct-chat paths available;
 - the JSON energy contract for callers and schedulers;
 - voice grants and audio workers as separate processes;
 - the harness contract and ACP bridge for external agents and editors;

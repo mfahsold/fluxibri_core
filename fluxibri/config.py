@@ -1,0 +1,302 @@
+"""User-level application configuration, separate from Powergate policy.
+
+The default file is ``~/.fluxibri/config.json``.  Values are resolved once per
+session and frozen into its snapshot; changing the file affects new sessions,
+never a conversation that is already running.
+"""
+
+from __future__ import annotations
+
+import copy
+import ipaddress
+import json
+import math
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, Mapping, Optional
+from urllib.parse import urlsplit
+
+SCHEMA_VERSION = 1
+DEFAULT_PROFILE = "household"
+
+DEFAULTS: Dict[str, Any] = {
+    "schema": SCHEMA_VERSION,
+    "default_profile": DEFAULT_PROFILE,
+    "profiles": {
+        DEFAULT_PROFILE: {
+            "persona": "guenther",
+            "voice": {
+                "name": "DE-F",
+                "mode": "half_duplex",
+                "asr": "local",
+            },
+            "audio": {
+                "input": "",
+                "output": "",
+                "buffer_ms": 2.0,
+                "margin_ms": 15.0,
+            },
+        }
+    },
+    "runtime": {
+        "gate_url": "http://127.0.0.1:8091",
+        "asr_url": "http://127.0.0.1:8086/asr",
+        "tts_url": "http://127.0.0.1:8085/tts",
+        "chat_url": "http://127.0.0.1:8091/v1/chat/completions",
+        "model": "jetson:bonsai-9b",
+    },
+    "logging": {
+        "level": "INFO",
+    },
+}
+
+
+class ConfigError(ValueError):
+    pass
+
+
+def default_path() -> Path:
+    override = os.environ.get("FLUXIBRI_CONFIG", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / ".fluxibri" / "config.json"
+
+
+def default_socket() -> Path:
+    override = os.environ.get("FLUXIBRI_SESSION_SOCKET", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / ".fluxibri" / "session.sock"
+
+
+def default_config() -> Dict[str, Any]:
+    return copy.deepcopy(DEFAULTS)
+
+
+def _merge(base: Dict[str, Any], overlay: Mapping[str, Any]) -> Dict[str, Any]:
+    for key, value in overlay.items():
+        if isinstance(value, Mapping) and isinstance(base.get(key), dict):
+            _merge(base[key], value)
+        else:
+            base[key] = copy.deepcopy(value)
+    return base
+
+
+def load(path: Optional[Path] = None) -> Dict[str, Any]:
+    """Load and validate, returning defaults when no file exists."""
+
+    target = Path(path) if path else default_path()
+    if not target.exists():
+        return default_config()
+    try:
+        raw = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ConfigError("configuration is not readable: %s" % error)
+    if not isinstance(raw, dict):
+        raise ConfigError("configuration must be a JSON object")
+    if raw.get("schema", SCHEMA_VERSION) != SCHEMA_VERSION:
+        raise ConfigError("unsupported configuration schema")
+    config = _merge(default_config(), raw)
+    validate(config)
+    return config
+
+
+def _mapping(value: Any, label: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise ConfigError("%s must be an object" % label)
+    return value
+
+
+def _unknown_keys(value: Mapping[str, Any], allowed: set, label: str) -> None:
+    unknown = sorted(map(str, set(value) - allowed))
+    if unknown:
+        raise ConfigError("%s has unknown key(s): %s" % (label, ", ".join(unknown)))
+
+
+def _http_url(value: Any, label: str):
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError("%s must be a non-empty HTTP(S) URL" % label)
+    try:
+        parsed = urlsplit(value.strip())
+        port = parsed.port  # Access validates malformed and out-of-range ports.
+    except ValueError as error:
+        raise ConfigError("%s is invalid: %s" % (label, error))
+    if (parsed.scheme not in ("http", "https") or not parsed.hostname
+            or parsed.username is not None or parsed.password is not None
+            or parsed.query or parsed.fragment):
+        raise ConfigError("%s must be an absolute HTTP(S) URL without credentials, query or fragment" % label)
+    if port == 0 or parsed.netloc.endswith(":"):
+        raise ConfigError("%s port must be in 1..65535" % label)
+    hostname = parsed.hostname.lower()
+    try:
+        ipaddress.ip_address(hostname)
+    except ValueError:
+        domain = hostname[:-1] if hostname.endswith(".") else hostname
+        labels = domain.split(".")
+        if (len(domain) > 253 or not domain
+                or any(not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
+                       for label in labels)):
+            raise ConfigError("%s has an invalid hostname" % label)
+    path = parsed.path.rstrip("/")
+    if parsed.path not in ("", "/", path):
+        raise ConfigError("%s must not have a trailing slash" % label)
+    return (parsed.scheme.lower(), parsed.hostname.lower(),
+            port or (443 if parsed.scheme == "https" else 80), path)
+
+
+def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -> None:
+    config = _mapping(config, "configuration")
+    _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "logging"},
+                  "configuration")
+    if config.get("schema") != SCHEMA_VERSION or isinstance(config.get("schema"), bool):
+        raise ConfigError("unsupported configuration schema")
+    profiles = _mapping(config.get("profiles"), "profiles")
+    if not profiles:
+        raise ConfigError("at least one profile is required")
+    default = config.get("default_profile")
+    if not isinstance(default, str) or default not in profiles:
+        raise ConfigError("default_profile %r does not exist" % default)
+    for name, profile_value in profiles.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ConfigError("profile names must be non-empty strings")
+        profile = _mapping(profile_value, "profile %s" % name)
+        # `language` and voice.brain/tts are accepted for old config files,
+        # but are not selectors in the current runtime.
+        _unknown_keys(profile, {"persona", "voice", "audio", "language"},
+                      "profile %s" % name)
+        if "persona" in profile and (not isinstance(profile["persona"], str)
+                                      or not profile["persona"].strip()):
+            raise ConfigError("profile %s: persona must be a non-empty string" % name)
+        if profile.get("language", "de") != "de":
+            raise ConfigError("profile %s: language is not a runtime selector; configure the persona instead" % name)
+        voice = _mapping(profile.get("voice", {}), "profile %s.voice" % name)
+        _unknown_keys(voice, {"name", "mode", "asr", "brain", "tts"},
+                      "profile %s.voice" % name)
+        if voice.get("name", "DE-F") not in ("DE-F", "DE-M"):
+            raise ConfigError("profile %s: voice.name must be DE-F or DE-M" % name)
+        if voice.get("brain", "voice:chain") != "voice:chain":
+            raise ConfigError("profile %s: voice.brain is not configurable; select the brain in Powergate" % name)
+        if voice.get("tts", "pi") != "pi":
+            raise ConfigError("profile %s: voice.tts is not a selector; configure runtime.tts_url" % name)
+        if voice.get("mode") not in ("half_duplex", "full_duplex"):
+            raise ConfigError("profile %s: voice.mode must be half_duplex or full_duplex" % name)
+        if voice.get("asr") not in ("auto", "local", "pi"):
+            raise ConfigError("profile %s: voice.asr must be auto, local or pi" % name)
+        audio = _mapping(profile.get("audio", {}), "profile %s.audio" % name)
+        _unknown_keys(audio, {"input", "output", "buffer_ms", "margin_ms"},
+                      "profile %s.audio" % name)
+        for key in ("input", "output"):
+            if key in audio and not isinstance(audio[key], str):
+                raise ConfigError("profile %s: audio.%s must be a string" % (name, key))
+        for key in ("buffer_ms", "margin_ms"):
+            value = audio.get(key)
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or not 0 <= value <= 1000):
+                raise ConfigError("profile %s: audio.%s must be a finite number in 0..1000" % (name, key))
+
+    runtime = _mapping(config.get("runtime", {}), "runtime")
+    _unknown_keys(runtime, {"gate_url", "asr_url", "tts_url", "chat_url", "model", "control_socket"},
+                  "runtime")
+    gate = _http_url(runtime.get("gate_url"), "runtime.gate_url")
+    try:
+        gate_is_loopback = (gate[1] == "localhost"
+                            or ipaddress.ip_address(gate[1]).is_loopback)
+    except ValueError:
+        gate_is_loopback = False
+    if not gate_is_loopback:
+        raise ConfigError("runtime.gate_url must point to a local Powergate on loopback")
+    if gate[3] not in ("", "/v1"):
+        raise ConfigError("runtime.gate_url path must be empty or /v1")
+    chat = _http_url(runtime.get("chat_url"), "runtime.chat_url")
+    if chat[:3] != gate[:3] or chat[3] != "/v1/chat/completions":
+        raise ConfigError("runtime.chat_url must use runtime.gate_url and end in /v1/chat/completions")
+    for key in ("asr_url", "tts_url"):
+        service = _http_url(runtime.get(key), "runtime.%s" % key)
+        hostname = service[1]
+        try:
+            local = (ipaddress.ip_address(hostname).is_private
+                     or ipaddress.ip_address(hostname).is_loopback
+                     or ipaddress.ip_address(hostname).is_link_local)
+        except ValueError:
+            local = hostname == "localhost" or hostname.endswith(
+                (".local", ".lan", ".home", ".home.arpa", ".internal"))
+        if not local:
+            raise ConfigError("runtime.%s must point to a local or private-network worker" % key)
+    value = runtime.get("model")
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigError("runtime.model must be a non-empty string")
+    # Old config.json defaults exposed this service-owned socket field. It is
+    # never user-selectable; accept only the old empty placeholder and discard
+    # it from the resolved snapshot.
+    control_socket = runtime.get("control_socket", "")
+    if control_socket != "":
+        if not allow_service_fields:
+            raise ConfigError("runtime.control_socket is service-managed")
+        if not isinstance(control_socket, str) or not Path(control_socket).is_absolute():
+            raise ConfigError("runtime.control_socket must be an absolute service path")
+    logging = _mapping(config.get("logging", {}), "logging")
+    _unknown_keys(logging, {"level"}, "logging")
+    if logging.get("level") not in ("DEBUG", "INFO", "WARNING", "ERROR"):
+        raise ConfigError("logging.level is invalid")
+
+
+def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
+            overrides: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+    """Resolve one immutable session snapshot.
+
+    Overrides use dotted keys such as ``voice.name`` or ``audio.input``.  A
+    deliberately small whitelist keeps request payloads from writing arbitrary
+    daemon configuration.
+    """
+
+    # The daemon injects its private control socket after loading the
+    # user-owned file. It is an internal service field, never an effective
+    # setting returned to clients or accepted from config.json.
+    validate(config, allow_service_fields=True)
+    profiles = config["profiles"]
+    if profile_name is not None and (not isinstance(profile_name, str)
+                                     or not profile_name.strip()):
+        raise ConfigError("profile name must be a non-empty string")
+    name = profile_name if profile_name is not None else config["default_profile"]
+    if name not in profiles:
+        raise ConfigError("unknown profile %r" % name)
+    override_values = _mapping(overrides or {}, "session overrides")
+    snapshot: Dict[str, Any] = {
+        "profile": name,
+        "persona": profiles[name].get("persona", "guenther"),
+        "voice": {
+            "name": profiles[name].get("voice", {}).get("name", "DE-F"),
+            "mode": profiles[name].get("voice", {}).get("mode", "half_duplex"),
+            "asr": profiles[name].get("voice", {}).get("asr", "local"),
+        },
+        "audio": _merge(
+            copy.deepcopy(DEFAULTS["profiles"][DEFAULT_PROFILE]["audio"]),
+            profiles[name].get("audio", {})),
+        "runtime": {key: copy.deepcopy(value) for key, value in
+                    config.get("runtime", {}).items() if key != "control_socket"},
+        "logging": copy.deepcopy(config.get("logging", {})),
+    }
+    allowed = {
+        "voice.name", "voice.mode", "voice.asr",
+        "audio.input", "audio.output", "audio.buffer_ms", "audio.margin_ms",
+    }
+    if snapshot["voice"].get("asr") == "auto":
+        # Legacy profile values used to say auto, but this runtime always chose
+        # local first. Make the effective configuration show that real choice.
+        snapshot["voice"]["asr"] = "local"
+    for dotted, value in override_values.items():
+        if not isinstance(dotted, str) or dotted not in allowed:
+            raise ConfigError("unknown session override %r" % dotted)
+        section, key = dotted.split(".", 1)
+        snapshot[section][key] = copy.deepcopy(value)
+    if snapshot["voice"].get("asr") == "auto":
+        snapshot["voice"]["asr"] = "local"
+    validate({"schema": SCHEMA_VERSION,
+              "default_profile": name,
+              "profiles": {name: {"persona": snapshot["persona"],
+                                   "voice": snapshot["voice"],
+                                   "audio": snapshot["audio"]}},
+              "runtime": snapshot["runtime"],
+              "logging": snapshot["logging"]})
+    return snapshot

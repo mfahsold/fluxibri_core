@@ -6,9 +6,16 @@ workers' PCM, and the byte protocol the Swift client speaks.
 """
 
 import array
+import copy
+import json
+import os
 import socket
 import struct
 import unittest
+
+# These tests exercise the legacy OpenAI turn runner with mocked responses.
+# Pi's RPC lifecycle is covered by explicit adapter tests instead.
+os.environ["CHAIN_HARNESS"] = "chat"
 
 from voice import fluxibri_voice as chain
 
@@ -125,17 +132,15 @@ class ToolIntentTests(unittest.TestCase):
     def test_plain_greeting_forces_nothing(self):
         self.assertEqual(self.server._forced_tool("guten morgen"), "")
 
-    def test_power_beats_web_for_energy_question(self):
+    def test_explicit_energy_question_forces_power_but_open_question_does_not(self):
         self.assertEqual(self.server._forced_tool("wie viel überschuss haben wir"),
                          "power_status")
         self.assertEqual(self.server._forced_tool("wie viele einwohner hat hamburg"),
-                         "web_search")
+                         "")
 
-    def test_kitchen_word_is_a_search_word(self):
+    def test_search_query_normalizes_whitespace_only(self):
         self.assertEqual(chain.search_query("  Balkonsola  800 Watt Einspeisu "),
-                         "Balkonkraftwerk 800 Watt Einspeisung")
-        self.assertEqual(chain.search_query("Balkonkraftwerk 800 Watt"),
-                         "Balkonkraftwerk 800 Watt")
+                         "Balkonsola 800 Watt Einspeisu")
 
     def test_spoken_text_strips_emoji_and_markdown(self):
         raw = "Gemerkt! 🍅📝 **wichtig** _hier_"
@@ -205,70 +210,7 @@ class SessionLifecycleTests(unittest.TestCase):
         self.assertIsNone(server.active_grant)
 
 
-class SearchQueryFromRequestTests(unittest.TestCase):
-    def test_topic_survives_the_polite_wrapper(self):
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Kannst du recherchieren, was es für Weihnachtsmärkte in Hamburg gibt?"),
-            "Weihnachtsmärkte Hamburg")
-        self.assertEqual(
-            chain.search_query(
-                chain.search_query_from_request(
-                    "kannst du im internet nach informationen zur balkonsola suchen?")),
-            "Balkonkraftwerk")
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Kannst du im Internet nach Weihnachtsmärkten in Hamburg 2026 suchen?"),
-            "Weihnachtsmärkten Hamburg 2026")
-
-    def test_elliptical_order_has_no_fake_topic(self):
-        self.assertEqual(chain.search_query_from_request(
-            "Kannst du etwas im Internet?"), "")
-
-    def test_leading_greeting_and_carried_accusative_are_not_topic(self):
-        # field log 2026-12-02: the polite wrapper ended at the modal, so
-        # "mich" survived and Bing answered with dictionary entries.
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Moin Günther, kannst du für mich was im Internet recherchieren? "
-                "Wie viele Weihnachtsmärkte gibt es denn in Hamburg?"),
-            "Weihnachtsmärkte Hamburg")
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Hi Günther, kannst du mir bitte im Internet sagen, wie viele "
-                "Weihnachtsmärkte es in Hamburg gibt?"),
-            "Weihnachtsmärkte Hamburg")
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Kannst du für mich im Internet sagen, wie viele "
-                "Weihnachtsmärkte es in Hamburg gibt?"),
-            "Weihnachtsmärkte Hamburg")
-
-    def test_topic_question_and_request_for_count(self):
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Kannst du nach der Anzahl der Weihnachtsmärkte in Hamburg suchen?"),
-            "Weihnachtsmärkte Hamburg")
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Kannst du herausfinden, wie viele Weihnachtsmärkte es "
-                "in Hamburg gibt?"),
-            "Weihnachtsmärkte Hamburg")
-
-    def test_conversational_preamble_is_not_sent_to_the_index(self):
-        # field log 2026-12-02: the full sentence returned dictionary pages
-        # for "ich" and the answer model correctly said they were useless.
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Ich wollte fragen, wie viele Weihnachtsmärkte in Hamburg "
-                "aktuell offen sind und welcher der beste Weihnachtsmarkt ist."),
-            "Weihnachtsmärkte Hamburg")
-        self.assertEqual(
-            chain.search_query_from_request(
-                "Ich wollte mal fragen, wie viele Weihnachtsmärkte in "
-                "Hamburg aktuell offen sind."),
-            "Weihnachtsmärkte Hamburg")
-
+class SearchToolTests(unittest.TestCase):
     def test_search_reads_the_top_source_for_the_actual_answer(self):
         from unittest import mock
         result = ("1. Märkte — https://example.test/maerkte\n"
@@ -362,32 +304,100 @@ class FieldBugRegressionTests(unittest.TestCase):
             self.assertFalse(self.server._is_web_request(text), text)
             self.assertEqual(self.server._tool_for_turn(text), "", text)
 
-    def test_direct_search_skips_tool_decision_round(self):
-        # A clearly spelled-out web order should not need a 9B round trip to
-        # produce the same JSON we already know how to construct.
-        server = self.server if hasattr(self, "server") else chain.ChainServer("/unused")
-        spoken, calls, bodies = [], [], []
-        def fake_say(conn, text, rounds, counter, t_start, record=True):
-            spoken.append((text, record))
-            if record:
-                rounds["text"] = (rounds["text"] + " " + text).strip()
-        server.say = fake_say
-        server.run_tool = lambda name, args: calls.append((name, args)) or "treffer"
+    def test_tool_query_uses_conversation_context(self):
+        original = "Welche Möglichkeiten gibt es zur Energieeinsparung im Haushalt?"
+        followup = "Such bitte allgemeiner zu dem Thema."
+        self.server.history = [
+            ("user", original),
+            ("assistant", "Ich habe dazu erste Ergebnisse gefunden."),
+        ]
+        tool_call = {"id": "call-1", "type": "function", "function": {
+            "name": "web_search",
+            "arguments": json.dumps({"query": "allgemeine Energieeinsparung im Haushalt",
+                                     "max_results": 5})}}
+        responses = iter([(None, [tool_call]),
+                          ("Hier sind die belegten Möglichkeiten.", [])])
+        calls, bodies = [], []
+        self.server.say = lambda *args, **kwargs: None
+        self.server.run_tool = lambda name, args: calls.append((name, dict(args))) or "Treffer"
+        def fake_stream(conn, body, rounds, counter, t_start, on_tool=None):
+            bodies.append(copy.deepcopy(body))
+            content, tool_calls = next(responses)
+            if not tool_calls:
+                rounds["text"] = content
+            return content, tool_calls
+        self.server._stream_round = fake_stream
+
+        answer, _ = self.server.think_speak(None, followup, 0.0)
+
+        self.assertEqual(calls[0][0], "web_search")
+        self.assertEqual(calls[0][1]["query"], "allgemeine Energieeinsparung im Haushalt")
+        self.assertEqual(answer, "Hier sind die belegten Möglichkeiten.")
+        user_messages = [m["content"] for m in bodies[0]["messages"]
+                         if m["role"] == "user"]
+        self.assertEqual(user_messages, [original, followup])
+        self.assertEqual(bodies[0]["tool_choice"], {
+            "type": "function", "function": {"name": "web_search"}})
+        self.assertIn("Erfinde keine Namen", bodies[1]["messages"][0]["content"])
+        self.assertNotIn("tools", bodies[1])
+
+    def test_persona_id_resolves_to_the_configured_persona_prompt(self):
+        for value in ("guenther", "Günther", "default", ""):
+            prompt = chain.resolve_persona(value)
+            self.assertIn("Fähigkeiten richten sich nach den verfügbaren Werkzeugen", prompt)
+            self.assertNotEqual(prompt.strip().casefold(), value.strip().casefold())
+
+    def test_unknown_persona_override_remains_supported(self):
+        self.assertEqual(chain.resolve_persona("Custom prompt"), "Custom prompt")
+
+    def test_capability_question_is_answered_from_available_tools(self):
+        bodies = []
+        self.server.say = lambda *args, **kwargs: None
         def fake_stream(conn, body, rounds, counter, t_start, on_tool=None):
             bodies.append(body)
-            rounds["text"] = "Es gibt viele Märkte."
+            rounds["text"] = "Dafür ist hier kein passendes Werkzeug eingerichtet."
             return rounds["text"], []
-        server._stream_round = fake_stream
-        answer, _ = server.think_speak(
-            None, "Kannst du recherchieren, was es für Weihnachtsmärkte in Hamburg gibt?", 0.0)
-        self.assertEqual(calls, [("web_search", {"query": "Weihnachtsmärkte Hamburg",
-                                                 "max_results": 5})])
-        self.assertIn(("Ich schaue kurz im Netz.", False), spoken)
-        self.assertEqual(bodies[0]["messages"][-1]["role"], "tool")
+        self.server._stream_round = fake_stream
+        answer, _ = self.server.think_speak(
+            None, "Kannst du Geräte im Haushalt bedienen?", 0.0)
+        self.assertIn("kein passendes Werkzeug", answer)
         self.assertNotIn("tools", bodies[0])
-        self.assertIn("Es gibt", answer)
-        self.assertNotIn("Ich schaue", answer)
 
+    def test_assistant_echo_is_removed_before_context_reaches_model(self):
+        original = "Kannst du nachschauen, wie das Wetter morgen wird?"
+        self.server.history = [
+            ("user", original),
+            ("assistant", "Möchtest du, dass ich das für dich suche?"),
+        ]
+        echoed = "Möchtest du, dass ich das für dich suche? Äh, ja, ich bin in Hamburg."
+        cleaned = self.server._strip_assistant_echo(echoed)
+        self.assertEqual(cleaned, "Äh, ja, ich bin in Hamburg.")
+        bodies = []
+        self.server.say = lambda *args, **kwargs: None
+        def fake_stream(conn, body, rounds, counter, t_start, on_tool=None):
+            bodies.append(body)
+            rounds["text"] = "Die Antwort nutzt den Gesprächskontext."
+            return rounds["text"], []
+        self.server._stream_round = fake_stream
+        self.server.think_speak(None, echoed, 0.0)
+        user_messages = [m["content"] for m in bodies[0]["messages"]
+                         if m["role"] == "user"]
+        self.assertEqual(user_messages, [original, cleaned])
+
+    def test_ambiguous_search_can_be_clarified_by_the_model(self):
+        bodies, calls = [], []
+        self.server.say = lambda *args, **kwargs: None
+        self.server.run_tool = lambda name, args: calls.append((name, args)) or ""
+        def fake_stream(conn, body, rounds, counter, t_start, on_tool=None):
+            bodies.append(body)
+            rounds["text"] = "Für welchen Ort soll ich nachsehen?"
+            return rounds["text"], []
+        self.server._stream_round = fake_stream
+        answer, _ = self.server.think_speak(None, "Wie wird das Wetter morgen?", 0.0)
+        self.assertEqual(answer, "Für welchen Ort soll ich nachsehen?")
+        self.assertEqual(calls, [])
+        self.assertIn("Wenn eine für ein Werkzeug nötige Angabe fehlt",
+                      bodies[0]["messages"][0]["content"])
     def test_real_capability_question_stays_cheap(self):
         for text in (
             "kannst du im internet recherchieren?",
@@ -431,6 +441,57 @@ class FieldBugRegressionTests(unittest.TestCase):
         self.assertTrue(self.server._should_drop_duplicate("wie viel überschuuss", now + 3))
         self.assertFalse(self.server._should_drop_duplicate("wie viel überschuuss", now + 12))
         self.assertFalse(self.server._should_drop_duplicate("andere frage", now + 3))
+
+
+class PiVoiceHarnessTests(unittest.TestCase):
+    def setUp(self):
+        self.server = chain.ChainServer("/unused")
+        self.server.harness = "pi"
+        self.spoken = []
+
+        def say(_conn, sentence, rounds, _counter, _started, record=True):
+            self.spoken.append((sentence, record))
+            if record:
+                rounds["text"] = (rounds["text"] + " " + sentence).strip()
+                rounds["said"] = True
+
+        self.server.say = say
+
+    def test_pi_uses_a_required_fluxibri_tool_and_speaks_the_final_event(self):
+        class Session:
+            def prompt(inner, prompt, on_event=None, required_tool="",
+                       disable_tools=False):
+                inner.request = (prompt, required_tool)
+                on_event({"type": "tool_execution_start", "toolName": "web_search"})
+                on_event({"type": "message_end", "message": {
+                    "role": "assistant", "content": [
+                        {"type": "text", "text": "Die Quelle nennt morgen Regen."}],
+                    "stopReason": "stop"}})
+                return {"text": "Die Quelle nennt morgen Regen."}
+
+        self.server.pi_session = Session()
+        answer, _ = self.server.think_speak(
+            None, "Such im Web nach dem Wetter für morgen.", 0.0)
+        self.assertEqual(self.server.pi_session.request[1], "web_search")
+        self.assertEqual(answer, "Die Quelle nennt morgen Regen.")
+        self.assertEqual(self.spoken, [
+            ("Ich schaue kurz im Netz.", False),
+            ("Die Quelle nennt morgen Regen.", True),
+        ])
+
+    def test_pi_gate_refusal_is_structured_and_never_falls_back(self):
+        from harness.pi_adapter import PiError
+
+        class Session:
+            def prompt(inner, *_args, **_kwargs):
+                raise PiError("Powergate refused", status=503, retry_after="900")
+
+        self.server.pi_session = Session()
+        with self.assertRaises(chain.VoiceFailure) as caught:
+            self.server.think_speak(None, "Erzähl mir etwas.", 0.0)
+        self.assertEqual(caught.exception.code, "brain_power_refused")
+        self.assertIn("Retry-After=900", caught.exception.detail)
+        self.assertEqual(self.spoken, [])
 
 
 class FramingTests(unittest.TestCase):
@@ -513,13 +574,20 @@ class SessionRobustnessTests(unittest.TestCase):
         self.assertEqual(calls[0]["function"]["name"], "web_search")
         self.assertEqual(spoken, [])
 
-    def test_web_capability_does_not_leak_tool_names_into_speech(self):
-        spoken = []
+    def test_web_capability_is_answered_without_tools(self):
+        spoken, bodies = [], []
         server = chain.ChainServer("/unused")
         server.say = lambda conn, text, *args, **kwargs: spoken.append(text)
+        def fake_stream(conn, body, rounds, counter, t_start, on_tool=None):
+            bodies.append(copy.deepcopy(body))
+            rounds["text"] = "Ja, ich kann im Internet suchen. Was möchtest du wissen?"
+            server.say(conn, rounds["text"], rounds, counter, t_start)
+            return rounds["text"], []
+        server._stream_round = fake_stream
         answer, _ = server.think_speak(None, "Kannst du im Internet recherchieren?", 0.0)
         self.assertEqual(answer, "Ja, ich kann im Internet suchen. Was möchtest du wissen?")
         self.assertEqual(spoken, [answer])
+        self.assertNotIn("tools", bodies[0])
         self.assertNotIn("web_search", answer)
 
     def test_streaming_tool_round_holds_its_announcement(self):

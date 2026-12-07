@@ -1,15 +1,12 @@
 # Operations
 
-One Jetson, two systemd units, no UI. The workstation uses the same layout
-without systemd: five LaunchAgents — `com.fluxibri.bonsai-serve` (model
-server), `com.fluxibri.powergate` (the gate), `com.fluxibri.plant-sim`
-(the demo plant), `com.fluxibri.vision`, and optionally
-`com.fluxibri.omarchy-lease` — all rendered by `scripts/setup.py` into
-`~/Library/LaunchAgents/`. Installation is in [install.md](install.md);
-this page is the day-to-day runbook. The demo plant listens on the household
-LAN so a workstation and a Jetson can share one synthetic day; the gate itself
-stays on loopback. Set `FLUXIBRI_PLANT_BIND=127.0.0.1` before reinstalling
-when even the plant must not leave this Mac.
+Fluxibri supports local workstation and optional remote-worker deployments.
+The workstation uses LaunchAgents rendered by `scripts/setup.py`; Linux host
+profiles use systemd units. Installation is in [install.md](install.md); this
+page is the day-to-day runbook. The Powergate should remain on loopback unless
+an explicitly reviewed authenticated proxy is in front of it. The demo plant
+can be bound to a reachable interface for remote gates; set
+`FLUXIBRI_PLANT_BIND=127.0.0.1` when it must remain local.
 
 
 ## Development mode: the phantom sun (2026-12-01)
@@ -50,6 +47,13 @@ operation with `make dev-off`; the real or demo sun decides again.
 `make status` and `make config` are read-only. Neither starts a service, and
 both exit non-zero when something is wrong, so a cron or a CI step can use
 them.
+The session service owns voice lifecycle and the Powergate grant handle. Use
+`fluxibri service status`, `fluxibri service start`, `fluxibri service stop`,
+and `fluxibri service restart` to inspect or control its per-user LaunchAgent.
+Starting it creates `~/.fluxibri/config.json` only if missing and preserves
+existing settings. Its log is `~/Library/Logs/fluxibri-sessiond.log`. Stop the
+full gate install with `python3 scripts/setup.py --uninstall-gate`; this also
+unloads sessiond while preserving `~/.fluxibri/config.json`.
 
 ## Layout on the host
 
@@ -216,10 +220,14 @@ line. `talk.sh` now propagates a non-zero client status instead of appending
 
 ## Security
 
-Both services bind to loopback. Expose them through a reverse proxy that owns
-TLS and authentication; the gate deliberately has no user model.
-`BYPASS_TOKEN` exists for operators and must be a long random value, not a
-shared default. It is never printed by `make config` or `--check`, only its
+Powergate binds to loopback by default and has no user authentication. Do not
+expose it directly to an untrusted network; use a reviewed proxy that owns TLS
+and authentication if remote clients need access. Remote model/ASR/TTS workers
+may need LAN listeners for cross-host routing; those listeners do not inherit
+Powergate's decision and may not implement authentication. Restrict them to a
+trusted network with host firewalls, and do not treat a LAN binding as an
+energy-control boundary. `BYPASS_TOKEN` is an operator escape hatch: use a long
+random value, never a shared default. `make config` and `--check` show only its
 length.
 
 ## Upgrades
@@ -228,6 +236,30 @@ The gate is stateless: `git -C /opt/fluxibri/src pull`, then
 `sudo systemctl restart powergate`. On the workstation `git pull && make setup`
 re-renders the plist. Model changes mean a new file and a llama restart; there
 is no cache to invalidate.
+
+## Acceptance evidence
+
+Acceptance evidence has several distinct levels; do not collapse them into a
+single green/red status:
+
+| Evidence | What it establishes | What it does not establish |
+|---|---|---|
+| Automated tests and static checks | The exercised code paths pass in the test environment | Live worker availability, successful generation, or hardware safety |
+| Health checks | A process or endpoint answered at check time | Powergate permission, useful output, quality, latency, or energy cost |
+| Powergate refusal | Fail-closed policy and refusal handling on that path | Successful inference or full voice acceptance |
+| Gated generation | A model request passed through the configured gate and returned | Complete microphone/ASR/TTS acceptance unless those stages were exercised |
+| End-to-end voice session | The specific tested capture-to-playback path completed | General hardware reliability or acceptance on other hosts |
+
+Live host inventories, household measurements, service identities, private
+network topology, and per-session observations belong in local operator records,
+not this public runbook. When publishing a benchmark, include only the
+reproducible host/model/runtime tuple and measurements needed to interpret it;
+remove usernames, private addresses, host paths, energy-system readings, and
+unrelated service or availability details. Date any evidence that can go stale.
+
+No inference should be run directly against a worker when that would bypass
+Powergate. If a gate refuses, treat that as the scheduling result; do not switch
+to development mode or another endpoint to claim acceptance.
 
 ## What is not automated
 

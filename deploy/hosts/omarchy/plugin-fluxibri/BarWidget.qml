@@ -9,10 +9,10 @@ import "Model.js" as Model
 
 BarWidget {
   id: root
-  moduleName: "matthias.fluxibri"
+  moduleName: "org.fluxibri.power"
 
   property string gateUrl: (IConfigHandler && IConfigHandler.config)
-    ? (IConfigHandler.config["matthias.fluxibri"] || {}).gateUrl || "http://127.0.0.1:8091"
+    ? (IConfigHandler.config["org.fluxibri.power"] || {}).gateUrl || "http://127.0.0.1:8091"
     : "http://127.0.0.1:8091"
   property var model: null
   property string error: ""
@@ -51,7 +51,7 @@ BarWidget {
     running: true
     repeat: true
     interval: (IConfigHandler && IConfigHandler.config
-      ? (IConfigHandler.config["matthias.fluxibri"] || {}).refreshIntervalSec || 3 : 3) * 1000
+      ? (IConfigHandler.config["org.fluxibri.power"] || {}).refreshIntervalSec || 3 : 3) * 1000
     triggeredOnStart: true
     onTriggered: root.poll()
   }

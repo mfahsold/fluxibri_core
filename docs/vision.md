@@ -1,7 +1,7 @@
 ---
 title: "Vision"
 summary: "What Fluxibri is for, what counts as done, and what it will never be"
-updated: 2026-11-30
+updated: 2026-12-07
 ---
 
 # Vision
@@ -47,8 +47,9 @@ build any of them. The seam between undercarriage and harness is
 4. The client speaks OpenAI and does not need to know that power is involved.
 5. Nothing is imported from the grid to answer a prompt the gate refused.
 6. Queued background work needs no schedule: the scheduler asks `/power`
-   as a background job, and a harness (one-shot Pi by default) runs only
-   inside windows the batch threshold calls affordable.
+   as a background job, and a Pi-backed harness runs only inside windows the
+   batch threshold calls affordable. Legacy direct-chat runners remain
+   available for compatibility.
 
 ## Energy, honestly
 
@@ -61,14 +62,40 @@ reserve exists: the point is never to import, not to save joules.
 
 ## Stages
 
-| Stage | State | Proof |
+This is the roadmap, not a second live-acceptance ledger. Current detailed
+observations and exact open checks live in [operations.md](operations.md); the
+product acceptance checklist lives in [prd.md](prd.md).
+
+| Stage | State | Proof / next gate |
 |---|---|---|
-| Gate and policy on a laptop | Done | 57 gate tests (policy, config, HTTP, day scenarios), synthetic plant, `/power` shows the decision |
-| Model on the workstation, ACP into the editor | Done | real 27B answers through the bridge, self-test in ~15 s |
-| Harness at the seam | Done | Pi provider template + background scheduler, 18 scheduler tests, contract documented |
-| Jetson on the real plant | Open | units written, never run against a live inverter |
-| Real exporter (Shelly, HA, Modbus) | Open | contract documented, implementation is the household's |
-| Calibration against a week of real signals | Open | thresholds are reasoned, not tuned |
+| Gate and policy on a laptop | Implemented; automated coverage | Standard-library policy/config/HTTP/day-scenario tests; live gate and refusal observations are recorded separately in operations |
+| Workstation model and ACP | Implemented; model review stale | Previously measured packs and an ACP path exist; refresh model candidates (including Qwen4) per supported host/runtime before promoting anything |
+| Harness at the seam | Implemented; live success acceptance open | Pi adapters cover ask, voice, and scheduler with mocked refusals; real allowed model inference, retry headers, and no-bypass behavior still need acceptance |
+| Managed voice session ownership | Implemented; hardware acceptance open | Session/config/API tests cover lease lifecycle and cleanup; live Powergate/ASR/brain/TTS plus microphone/speaker acceptance remains open |
+| T14s Snapdragon X Elite | Experimental; disabled as a worker | One QNN graph and Vulkan presentation smoke tests; isolated llama.cpp/Hexagon binaries now version-check in the test directory, but HTP model use, generation, sustained safety and repeatability remain unproven |
+| Jetson on the real plant | Open | Units exist; validate against the real exporter and calibrated policy |
+| Real exporter (Shelly, HA, Modbus) | Household integration | Contract documented; verify the installed exporter and its signal quality |
+| Calibration against a week of real signals | Open | Thresholds remain reasoned until measured household history supports calibration |
+
+## Near-term plan
+
+1. **Configuration and safety:** make session settings fail clearly, keep every
+   brain request on the Powergate origin, and test the session suite in the
+   default local verification target.
+2. **Model refresh:** compare Qwen4 and current production candidates on each
+   plausible host/runtime. Use fixed German tool-use and instruction tasks;
+   measure memory, latency, quality, and energy. Keep production aliases
+   unchanged until a candidate passes and live Powergate routing is verified.
+3. **Hardware acceptance:** the isolated Hexagon binaries are deployed outside
+   the production llama.cpp directory and version-check successfully. Perform a
+   bounded smoke generation only after charger/power telemetry is trustworthy;
+   expand workloads only after DSP health and the first run are reviewed.
+4. **Product acceptance:** test allowed Ask/task/voice behavior when the real
+   gate permits it; separately finish microphone/speaker checks and migrate
+   the menu-bar client to the shared session API.
+
+This ordered list is a short execution plan. Acceptance evidence remains in
+[operations.md](operations.md), not duplicated here.
 
 ## What it will never be
 

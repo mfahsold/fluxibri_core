@@ -1,48 +1,86 @@
-# Model weights live outside Git.
+# Model checkpoints and conversion/build artifacts live outside Git.
 models/*
 !models/README.md
 *.gguf
 *.safetensors
 *.mlx
 
-# Python
+# Local configuration, credentials, and operator-specific state.
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+!*.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+id_rsa
+id_ed25519
+id_ecdsa
+.ssh/
+
+# Python environments, caches, and package outputs.
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
+.tox/
+.nox/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
 
-# Local configuration and secrets
-.env
-*.env
-!*.env.example
+# Build outputs across Python, Swift, JS, and native toolchains.
+.build/
+build/
+dist/
+target/
+DerivedData/
+.swiftpm/
+node_modules/
 
-# Runtime detritus from local tooling
+# Runtime logs, telemetry, local databases, and process state.
 *.log
-*.done
+*.log.*
+*.jsonl*
+*.local.json
+*.secret.json
+/credentials.json
+/secrets.json
+*.pid
+*.sock
+*.db
+*.sqlite
+*.sqlite3
+.run/
+.cache/
 
-# Editors and OS
+# Local recordings and output captures (fixture media can be explicitly added).
+recordings/
+audio/recordings/
+voice/audio/
+*.recording.wav
+*.capture.wav
+*.capture.mp3
+
+# Editors and operating-system metadata.
 .DS_Store
 .idea/
 .vscode/
 
-# make up background processes and built app artifacts
-.run/
-build/
-
-# live task queue (examples and layout docs are tracked)
+# Live task queue and private memory (examples and layout docs stay tracked).
 tasks/*.json
 tasks/done/
 tasks/results/
 tasks/memory/*
 !tasks/memory/.gitkeep
 
-# Fluxibri Voice local artifacts (never Haru weights or recordings)
-voice/.venv/
-voice/.build/
-voice/client/.build/
-voice/audio/
+# Voice runtime artifacts and downloaded/generated assets.
 voice/assets/voices/
-voice/*.jsonl
-voice/*.jsonl.1
-voice/*.log.*

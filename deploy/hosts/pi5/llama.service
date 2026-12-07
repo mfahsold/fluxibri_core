@@ -5,7 +5,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=codeai
+User=fluxibri
 WorkingDirectory=/opt/llama
 ExecStartPre=/usr/bin/test -s /opt/llama/bonsai-4b.gguf
 # CPU only: this box is the cheap tier. Four threads, no GPU flags; the

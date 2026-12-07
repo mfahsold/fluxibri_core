@@ -1,6 +1,6 @@
 # Model packs
 
-Weights live here and never enter Git. `workers/apple-text/ask_local.py`
+Weights live here and never enter Git. `workers/apple-text/server.py`
 expects these directory names:
 
 | Directory | Content | Size |

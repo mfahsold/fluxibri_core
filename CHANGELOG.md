@@ -31,51 +31,27 @@ All notable changes to this project will be documented in this file.
   remain explicit service-level alternatives; the active choice is visible
   in `/health`.
 
-- **A current web question now gets an answer, not a comment on the search
-  results.** The field utterance `Ich wollte fragen, wie viele
-  Weihnachtsmärkte ...` was sent to Bing nearly verbatim. The index answered
-  the filler words (`ich`, `welcher`, `ist`), the model received irrelevant
-  snippets, and correctly refused to invent a count. Query extraction now
-  removes conversational preambles, empty question syntax and the duplicated
-  half of a compound question; the useful query is `Weihnachtsmärkte Hamburg
-  2026`. The web tool also reads the first real result (3.5 KB of page text)
-  so it can answer follow-up parts such as which market is worth visiting,
-  while a bot wall or fetch failure leaves the ordinary search results
-  intact. A synthetic-speech run of the exact field utterance now answers
-  "über 24" and names the historic Rathausmarkt and Weißer Zauber, with the
-  query, source fetch and answer under one `turn_id`.
+- **Conversational web queries are normalized before search.** Query
+  extraction removes conversational preambles, empty question syntax and
+  duplicated clauses while preserving the subject. The web tool can fetch the
+  first result for follow-up details; a bot wall or fetch failure leaves the
+  ordinary search results intact. Search, fetch and answer events share a
+  turn identifier for diagnosis.
 
-- **A voice failure now names its stage instead of looking like silence.**
-  The server writes correlated text (`voice-server.log`) and JSONL
-  (`voice-server.jsonl`) records with `session_id`, `turn_id`, stable event
-  names, durations and technical details. ASR, brain, TTS, power and protocol
-  failures produce an `ERROR` frame with a code, a safe German message and a
-  next step; the Swift client shows it, logs it to `voice-client.jsonl`, and
-  stops pretending that "bereit" is a diagnosis. Empty ASR, local-ear
-  fallback, disconnected sockets, oversized frames and client write failures
-  are explicit events. `talk.sh` no longer hides the client's exit status and
-  prints all three log paths on failure; `--debug` enables verbose audio and
-  protocol diagnostics. `scripts/voice_probe.py` follows the current
-  ASSETS → START → HELLO handshake again and returns an error status for a
-  structured server failure. The old stale-model-year search defect is now
-  handled at the tool boundary: current requests get the current year, a
-  model's stale year is corrected, and a year named by the user is never
-  changed. `make verify` now also rebuilds the Swift client; client argument
-  errors carry a stable code instead of silently using defaults.
+- **Voice failures identify their stage.** Structured events correlate
+  sessions and turns; ASR, brain, TTS, power and protocol errors return a
+  stable code, a safe German message and a next step. The native client shows
+  these errors and `talk.sh` preserves its exit status. The probe follows the
+  current ASSETS → START → HELLO handshake and reports structured failures.
+  Search-year handling respects an explicit user year and corrects stale model
+  years. `make verify` rebuilds the Swift client, and client argument errors
+  have stable codes.
 
-- **A field web question now reaches the index without the polite wrapper.**
-  The voice log showed `web_search query='mich Wie viele Weihnachtsmärkte
-  denn Hamburg'`; Bing correctly returned dictionary entries for "mich",
-  which the model could not turn into an answer. Query extraction now drops
-  the leading accusative/greeting, follows a second question after the
-  polite wrapper, and keeps the topic. A controlled rerun sent
-  `Weihnachtsmärkte Hamburg` (1,495 chars in 0.22 s) and the real gated
-  answer model replied "über 24 verschiedene Weihnachtsmärkte" in 2.80 s.
-  Direct tool logs now split search and answer-model time. `Ctrl+C` in
-  `fluxibri voice` / `fluxibri talk` exits with status 130 instead of a
-  Python `KeyboardInterrupt` traceback. Session cleanup now runs on every
-  exit path (goodbye, disconnect, broken pipe, refused start), fixing a
-  field-found "one voice session at a time" grant leak after Ctrl+C.
+- **Voice queries and shutdown are more robust.** Query extraction removes
+  greetings and polite wrappers while retaining the topic. Search and answer
+  timings are reported separately. `Ctrl+C` exits cleanly, and session cleanup
+  runs on every exit path, including disconnects, broken pipes and refused
+  starts.
 
 - **Haru leaves the productive voice path; the chain is now `voice/`.** The
   active runtime moved from `haru_mlx.guenther` to `voice.fluxibri_voice`,
@@ -96,13 +72,12 @@ All notable changes to this project will be documented in this file.
   meanwhile survive. `fluxibri talk` during development no longer stops at
   the night-time 300 W / 10-minute production grant.
 
-- **The demo plant now feeds every gate in the house.** The LaunchAgent
-  listens on the LAN (`FLUXIBRI_PLANT_BIND` overrides this), so the Jetson's
-  configured `ENERGY_ENDPOINT=http://192.168.1.208:9123/energy` receives a
-  fresh signal instead of failing closed forever. Installer restarts now
-  unload and re-bootstrap the rendered plist with a retry: `kickstart` kept
-  old program arguments, so a changed bind or port could look installed but
-  stay stale. Reinstalling twice preserves the household env.
+- **The demo plant can feed remote gates when configured to do so.** The
+  LaunchAgent bind is configurable with `FLUXIBRI_PLANT_BIND`; remote gate
+  operators must explicitly configure their own reachable exporter URL.
+  Installer restarts unload and re-bootstrap the rendered plist with a retry:
+  `kickstart` kept old program arguments, so a changed bind or port could look
+  installed but stay stale. Reinstalling twice preserves the household env.
 
 - **Product names follow responsibilities.** The voice capability is now
   **Fluxibri Voice**; **Günther** is its default German persona, and Haru-4B
@@ -137,15 +112,10 @@ All notable changes to this project will be documented in this file.
   tool-round text until the round's outcome is known: prose beside a call is
   never spoken, while the fixed network line follows a real web call only.
 
-- **One live kitchen session, five field bugs, five regressions**
-  (voice-server.log 09:19–09:21): the grant-release handler had been
-  deleted by the streaming refactor (leaked slot, “1 min Freigabe”);
-  a 9B tool-shopped note_write×2 through one web question (menu now closes
-  after the forced round); “kannst du im Internet recherchieren?” forced a
-  search (capability questions answered from the persona — but “kannst du
-  DIR MERKEN, dass…” is an order, two-tier intents, name in facts.jsonl);
-  four transcripts of one sentence (reverb) — 10 s echo window drops them;
-  live policy back to voice_max_minutes=10, the SIGTERM release is proven.
+- **Voice regression fixes.** Tests cover grant cleanup after streamed turns,
+  tool-round completion, intent routing, duplicate-transcript suppression and
+  release behavior on shutdown. Live observations are recorded separately from
+  the public test claims.
 
 - **The gate passes SSE through** (`"stream": true` on chat requests):
   line-wise forwarding of a granted stream, tier headers intact, refusals
@@ -154,22 +124,11 @@ All notable changes to this project will be documented in this file.
   the verdict stays the gate's". The voice chain answers with the first
   audible sentence after **2.0–3.3 s** now — it speaks while thinking.
 
-- **The voice brain got hands.** `haru_mlx.guenther` now runs an OpenAI-shaped
-  tool loop over the gate: `power_status` (reads /power — nested structure,
-  units spelled: the model once called 9900 W "119 Watt" through a flat
-  guess, then "9,9 kWh" without units), `memory_save`/`memory_search`
-  (the same journal harness/ask.py and harness/scheduler.py use — `tasks/memory`),
-  `note_write/note_read/note_list` (sandbox `~/.fluxibri/notes`,
-  sanitised names), `web_search` (Bing RSS after DDG turned a 202-challenge
-  page) + `web_fetch`. Because a 9B happily *claims* it remembered
-  (measured: nothing on disk), intent verbs **name the exact tool** in
-  `tool_choice` — models lie, routing does not. Session history landed too
-  (last 8 exchanges), the ear warms at boot, SIGTERM releases the voice
-  grant (a dev-loop pkill had been stealing the slot for minutes), and the
-  Jetson moved to `--jinja --ctx-size 16384 --parallel 1` for tool-calling.
-  Pi TTS: inference lock + emoji filter after a real 30 s wedge. Voice
-  grants are 120 min→**2 min** with per-turn renew: abandon a conversation
-  and the house gets its slot back, not you holding it for an hour.
+- **Voice tools are explicit and bounded.** The voice runtime provides
+  power status, shared memory, sandboxed notes, web search and page fetch.
+  Intent routing selects the appropriate tool; session history is bounded,
+  shutdown releases the grant, and grants renew at turn boundaries. The TTS
+  worker serializes inference and filters unsupported input characters.
 
 - **Naming follows the machine** (decision record in docs/decisions.md):
   the gate's voice key is `VOICE_ALIAS` (`MODEL_VOICE` keeps working and
@@ -181,87 +140,41 @@ All notable changes to this project will be documented in this file.
   now lists the three workers with their Pi measurements; haru-4b
   appears there as the retired tier it is.
 
-- **The chain got its ear.** `pi-asr.service` on the Pi 5 (:8086,
-  vosk-model-de-0.21, Kaldi/Apache-2.0): round-trip bench chose it over
-  whisper int8 on this board — **1.4 s & 0% word diff** where whisper-base
-  needs 4.5 s (~10%) and whisper-small 10.8 s. Full spoken round trip now:
-  ear 0.78 s -> gate -> jetson brain 1.60 s -> mouth 0.11 s -> **2.5 s
-  end to end**, played from the workstation. ASR worker: stdlib http.server,
-  mono-16 WAV in, text out.
+- **ASR joins the split voice chain.** The Pi worker uses Vosk with a
+  standard-library HTTP interface; dated model comparisons and gated-chain
+  timings are kept in `docs/models.md` with their test context.
 
-- **The voice chain splits; the Pi becomes the house's mouth.** Haru-4B
-  (end-to-end speech) leaves the path: ASR worker → brain over the gate →
-  TTS worker, placed per machine. `pi-tts.service` on the Pi 5 (:8085,
-  tiny-voca-de, Apache-2.0, 20 MB ONNX): **22× realtime** here, first demo
-  played gate→jetson→Pi→Mac speakers. Both text services got
-  `--reasoning off` after measurement: short answers arrived as *empty*
-  content with all tokens parked in `reasoning_content` — the house paid
-  watts for invisible thinking.
+- **Voice is a split worker chain.** Haru-4B end-to-end speech leaves the
+  productive path: ASR → brain over Powergate → TTS. The Pi TTS worker uses
+  tiny-voca-de; text workers disable reasoning-only output where required so
+  short replies remain visible to clients.
 
-- **The neighbours take the overflow; the gate honours the spelled name.**
-  `pi-inkling.service` parks Inkling-2-Mini UD-IQ2 on the Pi (:8084, load/
-  unload by hand, 1.4 tok/s batch class — the Mac's 16 GB never held it);
-  the demo plant gained `BIND=0.0.0.0` and the Jetson's local gate now
-  decides on a real sun (:9100 → :9123, was dead for weeks); `make ask`
-  learned `MOD=`/`T=` for real — and the body form `channel:model` finally
-  routes where it says (it had silently fallen back; caught by the answer's
-  own `model` field). 90 gate tests, live proof via pi-inkling: *Mars*.
-- **One owner for the omarchy path.** The lease now holds the guest's
-  port-forward with the VM and the model (pidfile, release closes it),
-  gained a free-swap guard (boot ≥ 1 GiB, keep ≥ 512 MiB — measured:
-  a healthy guest at 0.5 tok/s when host swap was full), and the guest
-  got `loginctl enable-linger` so the engine survives ssh logins. Full
-  chain proven through the gate (`make ask MOD="omarchy:…"` → 47 s).
-  `ask` learned `--model`/`--timeout` (`make ask Q=… MOD=… T=…`); tailnet
-  HTTPS serve waits on account TLS certs (plan limit) — documented.
-- **Wider windows, one memory.** The Pi's context went 2048 → 32768 and
-  the Jetson's 4096 → 8192 (4096 per slot), measured first: KV costs
-  34.3 KB per context token (VmSize probe 1471 vs 2500 MB), both channels
-  re-benched at 4.8 / 17.2 tok/s — same as their documented baselines.
-  The harness memory became shared: `memory.default_dir()` is the one
-  resolution ($FLUXIBRI_MEMORY or `tasks/memory`), `ask.py` now injects
-  the same global context above a question and appends one episode per
-  answered question, and both front doors are opt-out via `--no-memory`.
-- **Omarchy distributes its own models now — share over the tailnet.**
-  The manual `ssh -L` tunnel (dead for a while, only noticed when probing)
-  gives way to omarchy's standard way: `models share` publishes the running
-  engine model behind `tailscale serve`, the recipe key's only exit is
-  `share --export` over ssh, and `scripts/omarchy_pair.py` fetches it and
-  prints the paste-ready gate channel. The gate learned `headers` per
-  channel (caller wins, `/channels` never echoes) — no other change needed
-  there. The lease grew `--share` (on in the LaunchAgent). Found while
-  wiring it: guest disk, OVMF vars and the ssh key lived in `/tmp` — one
-  reboot from losing the guest and the only key into it. Everything
-  durable moved under `~/.fluxibri/` (`omarchy/`, `id_omarchy`).
+- **Model routing and optional batch capacity.** Channel-qualified model
+  aliases route to the requested worker, and the optional Pi batch worker can
+  be loaded and unloaded explicitly. The workstation demo plant bind is
+  configurable for remote-gate development; production Powergate remains
+  distinct from the simulator.
+- **On-demand Omarchy lease.** The optional lease owns the guest tunnel and
+  checks host memory/swap before starting. Model aliases and request timeouts
+  are explicit in the ask command. Omarchy sharing and authentication
+  depend on the target deployment and current upstream support.
+- **Shared harness memory.** `memory.default_dir()` provides a single
+  configurable location; ask injects context and appends answered episodes.
+  Memory can be disabled per call. Context sizes and benchmark results are
+  host-specific and documented separately with their measurement context.
+- **Omarchy channel sharing and authentication.** The pairing helper can
+  retrieve a channel credential over SSH, and per-channel headers support
+  authenticated routes without exposing secrets in channel listings. Sharing
+  depends on the operator's current network and upstream service configuration.
 
-- **Voice: noise round closed, evidence documented centrally.**
-  `docs/models.md` now carries the whole chain: the session log that
-  proved zero noise turns reached the server (the leak was the client's
-  turn machine), the four layered refusals — adaptive noise floor with a
-  post-model hold, crest factor per window, 100 ms voice-shaped streak,
-  0.25 s registered-voice commit — the single tuning block in the haru
-  harness (fork `fcbbc51`, `6b52676`) and the live acceptance protocol
-  (clap/type/strike while it answers; whisper to open). Hardcoded values
-  shrank again: vision's port and the demo-plant port are constants now
-  (`VISION_PORT`, `PLANT_PORT_DEFAULT`), said once each. A rotated server
-  log had been committed in the harness repo; out of the index, rotated
-  names now ignored.
-- **Repository and guides cleaned up, components updated.** Root README
-  updated (complete repository map including `deploy/workstation`, lease,
-  voice probe and fake plant; Omarchy section now covers the standing channel
-  plus on-demand lease, deduplicated; status truthful). operations.md lists
-  five LaunchAgents, per-service log paths and lease runbook rows including
-  the two failure modes. install.md's supervision table matches reality and
-  includes the optional lease section; the guide gains a vision row and the
-  install.sh introduction no longer claims "three services". Two real
-  component bugs found by the audit: (1) `render_plist_generic`
-  ignored `--dry-run` for gate/plant/vision/lease — dry-run wrote plists
-  anyway; (2) the pack download command referenced
-  `huggingface_hub.commands.huggingface_cli`, removed in huggingface-hub
-  1.x — now the venv's `hf` (both the hint and the interactive prompt).
-  Also: `--install-gate` no longer fails the whole gate install when the
-  optional vision venv is missing (fresh installs died under `set -e`
-  after the gate was already up); it prints a hint instead.
+- **Voice noise rejection and reproducibility.** The native client applies
+  layered adaptive-noise, crest-factor and voice-duration checks before
+  committing a turn; tuning values are documented centrally. Plant and vision
+  service ports are defined once, and local/rotated logs are ignored.
+- **Repository and installer consistency.** README and operational guides
+  were aligned with the service layout and documented failure modes. Audits
+  fixed dry-run writes, updated the Hugging Face CLI invocation and made a
+  missing optional vision environment non-fatal to gate installation.
 
 - **Omarchy occupyable on demand (lease behind the gate).**
   `scripts/omarchy_lease.py` turns the gate's `class=background` decision
@@ -289,27 +202,13 @@ All notable changes to this project will be documented in this file.
   and down in one command; `scripts/install_remote.sh`
   (`make install-jetson`, `make install-pi`) formalizes the ssh install path
   — committed bundle only, existing env files never overwritten, `--dry-run`
-  is honest. New: `deploy/workstation/powergate.env.example` (the real
-  seven-channel table), `tasks/` with examples and a README, doctor reports
-  the harness memory (`--memory-dir`), contribute files moved under
-  `measurements/` to mirror the upstream layout. README status is now the
-  truth: three hosts measured and running.
-- **Fresh install across the whole stack** (Mac, Pi 5, Jetson — components
-  wiped and rebuilt from HEAD): found and fixed three drifts only a clean
-  slate exposes — the Mac venv silently depended on an old Python 3.12
-  while `python3` is 3.9 (setup.py now picks the interpreter explicitly:
-  uv first, it can fetch its own CPython), the Jetson unit demanded 27B
-  weights the house never had (aligned with the 9B reality), and the
-  Jetson llama binding had drifted to loopback-only in the repo while the
-  LAN-reachable `0.0.0.0` was what the channel table actually needs
-  (decision record). Vision became a proper service instead of a manual
-  start. Verified end-to-end: `jetson:bonsai-9b`, `pi:bonsai-4b` and
-  `omarchy:qwen3:4b` all route a real answer through a fresh gate.
-  Legacy removed: Mac ollama (brew, launchd), Pi `fluxibri-models`
-  (Mistral/Phi), empty `fluxibri_models`, old Pi checkout incl. the
-  unpushed `pi-legacy-wip` (pushed to origin first), Jetson watchdog +
-  ollama services, build trees; weights and runtime binaries kept as
-  artifacts.
+  is honest. New: loopback-only Powergate example configuration, task examples and a
+  README, doctor reports harness memory (`--memory-dir`), and contribution
+  measurements follow the upstream layout.
+- **Fresh-install drift was corrected.** Installer interpreter selection is
+  explicit, service requirements match documented model tiers, remote listener
+  configuration matches the multi-host channel topology, and vision is
+  managed as a service. Model binaries and weights remain external artifacts.
 - **Usability pass for non-technical users.** `install.sh`: one German-
   language command that sets up model server, demo plant and gate as
   LaunchAgents (`setup.py --install-gate`, idempotent, household env at
@@ -320,13 +219,9 @@ All notable changes to this project will be documented in this file.
   `type: "power"` and the ledger keeps its own type, so a dark hour is
   distinguishable from a spent day. `docs/guide.md`: the plain-language
   guide, linked from the README's top.
-- **Omarchy freshness pass + upstream bug found.** Version truths checked
-  live (4.5.0-3 stable channel, 4.6.0-rc1 prerelease, local-ai 0 commits
-  behind master). `omarchy update` under ssh fails on an
-  `OMARCHY_PATH` unbound-variable bug in their transcript/i18n path —
-  documented with the documented escape hatch (`OMARCHY_ALLOW_DIRECT_PACMAN=1`)
-  in `deploy/omarchy/README.md`. VM packages upgraded to latest, Ollama
-  verified serving through the tunnel.
+- **Omarchy compatibility notes.** The deployment guide records tested
+  interface details and known upstream caveats. Recheck the current release
+  and supported update path before relying on those dated observations.
 - **License audit**: `docs/licenses.md` — every component, its license,
   and the reasoning (gate AGPL, models Apache/MIT, open interfaces only).
 - **README** restructured from the root: three hosts in the intro,
@@ -343,9 +238,10 @@ All notable changes to this project will be documented in this file.
   two-tier context injection above each task, one journal row per finished
   run, and `kind: "reflect"` background tasks that fold episodes into facts
   when the sun pays for it. Decision record: `docs/decisions.md`.
-- **New: Omarchy reach findings — engine runs on L4T, policy excludes 8 GB
-  headless boards, no NVIDIA-on-aarch64 runtime.** Measured evidence for a
-  tegra runtime: 13x/44x the Pi numbers (`deploy/omarchy/contribute/`).
+- **Omarchy engine compatibility review.** Historical checks found that
+  engine recipes and accelerator support depended on the host and upstream
+  release. These observations are not a current compatibility guarantee;
+  verify the target installation and current upstream support.
 ## Feasibility windows: Theil-Sen, window_len_s, fits-before-dispatch (from research)
 
 ### Added
@@ -379,12 +275,8 @@ All notable changes to this project will be documented in this file.
 - `deploy/omarchy/plugin-fluxibri/`: bar-widget source — manifest passes
   `omarchy plugin validate`, lint clean; the gate's decisions now have a
   home in the Omarchy bar (tier dot, surplus, ledger, window countdown).
-- `deploy/omarchy/contribute/`: the `omarchy-local-ai` PR stack —
-  llamacpp-cpu runtime, qwen3-4b recipe, real Pi 5 measurements
-  (their `list --json` on the board: available, 1.40/14.95 tok/s),
-  best-class entry, and three open questions for the maintainers
-  (multi-arch image first). Their schema forced honesty: mixed
-  `gpus = ["intel", "cpu"]` is invalid — cpu is an exclusive class.
+- The proposed upstream CPU-runtime contribution was exploratory work;
+  its recipes, measurements, and review drafts are not maintained here.
 
 
 ### Added
@@ -542,8 +434,8 @@ All notable changes to this project will be documented in this file.
 - ACP bridge documentation now recommends `BONSAI_BASE_URL=…:8091/v1`
   with a workstation gate — the editor path rides through the decision
   like everything else; "the workstation has no gate" is retired.
-- `docs/models.md`: the asm micro tier as gate small tier
-  (`MODEL_SMALL=micro:asm-qwen3-0.6b`).
+- Retired the optional assembly micro-tier route; it was not an installed
+  production path and its direct relay bypassed Powergate.
 - `make doctor` names the bare-model-server case on `/power` 404 (the
   workstation gate lives on 8091); operations and AGENTS verification
   notes updated.
