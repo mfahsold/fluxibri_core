@@ -296,3 +296,114 @@ Operational notes:
 - VM size on a 16 GB workstation: 12 vCPU and at most 8 GiB, so the resident
   model servers keep their memory headroom. Powergate decides the sessions;
   the build and the model chain do not need to overlap.
+
+## Snapdragon/HTP runtime status (2026-12-07)
+
+The deployed build reaches the DSP and creates sessions, but inference does
+not start yet. Root cause was isolated on the target (generic Ubuntu
+Qualcomm kernel, DSP `cdsp`): what follows is the evidence chain so the next
+session does not re-derive it.
+
+Working: DSP `running` (remoteproc), `HD 0 was encoded as TARGET001` item
+skipped). The DSP binaries ship in the package and discover
+`HTP0`; `FASTRPC_IOCTL_INIT_CREATE` and control `FASTRPC_IOCTL_INVOKE`s
+return success; small dma-heap maps (`<= 16 MiB`) succeed; 23 control
+invokes answer normally. The DSP never crashes during the failures below.
+
+Two device-side blockers, both reachable without touching llama.cpp:
+
+1. **libadsprpc opens the secure CDSP node first.** `open_device_node()`
+   (Qualcomm fastrpc userland, `src/fastrpc_apps_user.c`) tries
+   `/dev/fastrpc-cdsp-secure` and only falls back to the non-secure node on
+   `ENOENT`/`EACCES`. Both nodes are group-accessible, so the process binds
+   to the secure context bank (`compute-cb@1` in the kernel log) and the
+   fastrpc driver rejects larger dma-heap maps there:
+   `failed to map buffer` / userland `FASTRPC_IOCTL_MEM_MAP` returns
+   `ENOMEM`. Reproduction-free workaround for the first blocker: a small
+   `LD_PRELOAD` shim (about ten lines of C, kept as
+   `lib/nosecure-preload.c` next to the deploy) that answers `ENOENT` for
+   paths containing `fastrpc-cdsp-secure` and lets the documented fallback
+   branch take over. After the shim, the same maps succeed on the
+   non-secure node.
+2. **The kernel fastrpc driver lacks DSPQUEUE notifications.**
+   `ggml-hexagon` drives every batch completion through `dspqueue_read`
+   (`ggml/src/ggml-hexagon/ggml-hexagon.cpp`, `push`/`pop`); on this kernel
+   the driver-side counterpart of the dspqueue signal path is absent
+   (fastRPC module is the mainline subset: buffer/ctx/ioctl symbols only, no
+   dspqueue/notify symbols). Result: every `dspqueue_read` waits on
+   `DSPQUEUE_SIGNAL_RESP_PACKET` and expires with error 12 once per second
+   (visible in the user journal: `dspqueue/dspqueue_cpu.c:2329`), the
+   process never aborts and hangs past `threadpool init`. `GGML_HEXAGON_OPPOLL`
+   only changes the timeout style of the same broken wait.
+
+Unblocking directions, in rising effort: get a Qualcomm-vendor fastrpc
+kernel module with DSPQUEUE support for the target kernel; or patch
+`ggml-hexagon` to complete batches through the legacy
+`FASTRPC_IOCTL_INVOKE` path (which demonstrably works) and keep dspqueue as
+an option. The build side of this repository needs no change for either.
+
+#### HTP runtime deep-dive, 2026-12-07/08 (status: root cause isolated,
+kernel-side fix in progress)
+
+First session result: the INIT-handle `-EPERM` refusal of the stock Ubuntu
+module (45 KB mainline subset) was the first blocker. A patched build of
+the upstream v7.2 fastrpc driver (INIT-handle guard removed, ~872 KB,
+deployed as module name `fastrpc3` next to the blacklisted stock
+`fastrpc.ko.zst`) fixed this: queue creation now succeeds on the DSP and
+the invoke-only tests pass.
+
+Measurements since then pin the remaining seam precisely:
+
+- A standalone `dspq_probe` against the CPU-side libdspqueue (v1.0.8
+  userland) shows the complete dspqueue CPU engine works against the
+  patched driver: `dspqueue_create` succeeds (ERP-queue handshake OK,
+  the DSP side is version-aware), `dspqueue_export` succeeds,
+  `dspqueue_write_noblock` places a packet (stats confirm 1 packet /
+  24 bytes in the write queue), `dspqueue_get_stat` works and returns
+  `DSPQUEUE_STAT_SIGNALING_PERF = 100` (`reduced signaling`) - the DSP
+  reports its mode. Only reads time out (`AEE_EEXPIRED`): no response
+  packet is ever delivered to the CPU.
+- The CPU-side receive thread of dspqueue sits in a blocking
+  `dspqueue_rpc_wait_signal` invoke on the DSP-side
+  `libdspqueue_rpc_skel.so` service (strace confirms one unfinished
+  `FASTRPC_IOCTL_INVOKE` for that thread). That service is the one that
+  would return "a queue has data" - it never returns.
+- The userland v1.0.8 never uses kernel driver signaling
+  (`ioctl_signal_*` are `AEE_EUNSUPPORTED` stubs and the capability probe
+  for `DSPSIGNAL_DRIVER_SUPPORT` (attr 259) short-circuits in
+  `ioctl_getdspinfo`), so both sides run in wait-counts mode. The
+  CPU-side waits on a condvar that only the receive thread wakes, and
+  that thread waits on the DSP.
+- The DSP shell answers the `wait_signal` service only through the
+  dedicated DSP-signal channel between the fastrpc driver and the DSP
+  root PD (Qualcomm series "misc: fastrpc: Add DSP signal support",
+  patch 14/16, lore 2024-02, plus the remote-heap patches of the
+  2024-05 follow-up). Without those patches the DSP never schedules the
+  wait_signal reply, hence the silence. This is the remaining kernel-side
+  gap to port into our `fastrpc3` module.
+- Inbound-message evidence: our instrumented driver hex-dumps unmatched
+  incoming messages. The recurring capture is the 24-byte PD-exit
+  notification with sentinel context `0xabcdabcd` (documented upstream as
+  `FASTRPC_DSP_PD_NOTIFY_CTX`); it is harmless noise, and a 2026 mainline
+  patch exists that simply drops it. It should be ported too, since it
+  can complete an unrelated in-flight context when idr slot 188 is
+  occupied.
+- During one `fastrpc_test` run the CDSP suffered a fatal error
+  (`sleep_statsi.c:537`) and recovered via remoteproc - consistent with
+  DSP-side services starving on unanswered CPU-side requests.
+- Operational lesson: the fastrpc driver's remove path self-deadlocks on
+  this kernel (a `modprobe -r` left the module mutex held, and a sysfs
+  unbind of the rpmsg device hung the same way). Runtime module swapping
+  is not possible on this device; drivers are selected at boot by
+  blacklisting stock `fastrpc` and shipping the own module under a
+  different module name (currently `fastrpc3.ko`, driver name
+  `qcom,fastrpc3`, chardev names unchanged `/dev/fastrpc-*`).
+
+Planned kernel-side fix (next session): port the dspsignal engine and the
+rpmsg signal handler of the Qualcomm series into `fastrpc3.c` together
+with the sentinel-drop, extend the UAPI header on the host, rebuild and
+reboot once, then verify `fastrpc_test` 3/3 PASS and rerun the HTP tests
+(0.5B, then Qwen3-4B with `-ngl 99`). Patch sources are cached under
+`~/llama.cpp/abmod/patches/` on the device.
+
+
