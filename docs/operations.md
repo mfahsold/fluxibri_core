@@ -406,4 +406,58 @@ reboot once, then verify `fastrpc_test` 3/3 PASS and rerun the HTP tests
 (0.5B, then Qwen3-4B with `-ngl 99`). Patch sources are cached under
 `~/llama.cpp/abmod/patches/` on the device.
 
+### Round 2 refinement (late evening): CPU-side dspqueue chain fully green,
+DSP-side skel worker silent
+
+A standalone probe (`abmod/dspq_probe4.c`, compiled against
+`~/npu/fastrpc/inc`, `-ladsprpc`, preload shim active) exercises the exact
+userland stack the ggml run uses, without ggml:
+
+- `remote_session_control(FASTRPC_GET_URI, ...)` yields the qualified
+  skel URI (`...&_dom=cdsp&_session=0`); `dspqueue_rpc_open` succeeds.
+- `dspqueue_create(CDSP)` → 0, `dspqueue_export` → qid, `is_imported → 0`
+  (expected: no DSP PD imported), `write_noblock` → 0, and an explicit
+  `dspqueue_rpc_signal(handle)` → 0: the CPU→DSP nudge RPC is accepted
+  cleanly by the DSP with this kernel driver.
+- `read(20 s)` expires with error 12 — correct for a queue that nobody
+  imports.
+
+So kernel path, root-PD dspq skel, queue handles, export hash, shared
+memory CPU→DSP and the signal RPC all work against `fastrpc3`. The signal
+LACK in the kernel is not what stalls the v1.0.8 userland path: in the
+populated source of truth (`~/npu/fastrpc`, up to v1.0.10) `ioctl_signal_*`
+is hardcoded `AEE_EUNSUPPORTED` and `ioctl_getdspinfo` forces
+`*capability = 0` for attrs ≥ 256 (`DSPSIGNAL_DRIVER_SUPPORT` = 259) — the
+library always runs its software fallback with wait-counts, so the
+kernel-side dspsignal port is not load-bearing for the current failure.
+
+The shadow run (fresh `cdsprpcd`, `qwen2.5-0.5b-instruct-q4_0.gguf`,
+`-ngl 99`) shows an identical stall pattern (`threadpool init`, then one
+`dspqueue_cpu.c:2329 wait_signal_locked` error 12 per second, only the
+0xabcdabcd PD-exit sentinel moving in the reverse direction). Spawn, load
+and `htp_iface_init` control invokes stay green. The open point is inside
+the DSP-side worker of the skel session (import of the CPU queue or its
+first wait), which no CPU-side trace can see.
+
+Operational lesson recorded: `cdsprpcd.service` (static unit,
+`RestartPreventExitStatus=32`) exits with 32 (`AEE_EITEMBUSY`) when a
+second root-PD session shows up — dspq probes and `fastrpc_test` runs kill
+it as a side effect. Restart the daemon after any probe or test before the
+next model run. It runs unprivileged with `ADSP_LIBRARY_PATH` set:
+attachguestos, adsp_default_listener and geteventfd all open green
+(spawn 12–13 ms).
+
+Rejected DSP-log route: mini-dm (from the SDK
+`tools/debug/mini-dm/Ubuntu`, x86_64) does run under
+`qemu-x86_64 <full interpreter> --library-path ...` with a hand-built
+rootfs of six host libs, but demands QUTS ( Qualcomm Unified Tracing
+Suite”) and reads logs over USB diag rather than glink — dead end on the
+T14s. DSP-side FARF stays invisible until the kernel reverse-RPC minimum
+(sentinel drop, apps_mem / signal routing) is in place.
+
+Artifacts on the device: `abmod/dspq_probe3.c`/`dspq_probe4.c` (variants),
+`abmod/htp_union-runner.sh` (runner that recycles `cdsprpcd` first, uses
+the correct `llama-completion` and GGUF paths, then dumps the run, daemon
+and journal tails), cleaned patch texts `abmod/patches/s{01,04,11,14}.patch`.
+
 
