@@ -215,6 +215,7 @@ def _render_help(persona_name: str) -> str:
         "",
         "  Was kannst du hier tun?",
         f"    [1] Sprechen   Drücke einfach Enter und sprich mit {persona_name}.",
+        "    [r] Fortsetzen Die letzte Unterhaltung weiterführen, wenn es eine gibt.",
         "    [2] Fragen     Stelle eine Frage per Tastatur (oder tippe sie",
         "                   direkt ins Hauptmenü ein!).",
         "    [3] Energie    Sieh auf einen Blick, was Sonne und Akku erlauben.",
@@ -261,12 +262,27 @@ def _display_session(session: Dict[str, Any]) -> None:
         print(f"{persona_name}: " + session["answer"])
 
 
-def _voice(client: ControlClient, profile: Optional[str]) -> int:
+def _voice(client: ControlClient, profile: Optional[str], resume: str = "") -> int:
     try:
-        return run_session(client, profile=profile)
+        return run_session(client, profile=profile, resume=resume)
     except (OSError, RuntimeError, ValueError) as error:
         print("Fluxibri Voice: %s" % error, file=sys.stderr)
         return 1
+
+
+def _saved_sessions(status: Optional[Dict[str, Any]]) -> list:
+    """Finished conversations, newest first - the ones worth resuming."""
+    sessions = [item for item in ((status or {}).get("sessions") or [])
+                if isinstance(item, dict)
+                and item.get("kind", "voice") == "voice"
+                and item.get("lifecycle") in ("closed", "failed")]
+    sessions.sort(key=lambda item: item.get("updated_at") or 0, reverse=True)
+    return sessions
+
+
+def _excerpt(text: Any, limit: int = 48) -> str:
+    words = " ".join(str(text or "").split())
+    return words if len(words) <= limit else words[:limit - 1] + "…"
 
 
 def _text(client: ControlClient, question: Optional[str] = None) -> int:
@@ -389,14 +405,22 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         task_badge = ""
         if pending or results:
             task_badge = f" ({len(pending)} offen, {len(results)} fertig)"
+        saved = _saved_sessions(status)
         print(f"  [1] Sprechen   Mit {persona_name} reden (Standard · Enter)")
+        if saved:
+            last = saved[0]
+            print("  [r] Fortsetzen Letzte Unterhaltung weiterführen: "
+                  f"„{_excerpt(last.get('transcript') or last.get('answer'))}“ "
+                  f"({last.get('history_turns', 0)} Turns)")
         print("  [2] Fragen     Frage eintippen und direkt Antwort bekommen")
         print("  [3] Energie    Sonne, Akku und was gerade möglich ist")
         print(f"  [4] Aufgaben   Für später vormerken & Ergebnisse lesen{task_badge}")
         print("  [5] Hilfe      Kurzanleitung & Alltagsbeispiele")
         print("  [q] Beenden")
         try:
-            raw_choice = input("\nAuswahl [1–5, Enter = Sprechen, q = Beenden]: ").strip()
+            raw_choice = input(
+                "\nAuswahl [1–5%s, Enter = Sprechen, q = Beenden]: "
+                % (", r = Fortsetzen" if saved else "")).strip()
         except (EOFError, KeyboardInterrupt):
             print("\nBis bald!")
             return 0
@@ -409,6 +433,14 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 result = _voice(client, profile)
                 if result == 0:
                     print("\nGespräch beendet.")
+            elif choice in ("r", "resume", "fortsetzen", "weiter"):
+                if saved:
+                    result = _voice(client, profile, resume=saved[0]["id"])
+                    if result == 0:
+                        print("\nGespräch fortgesetzt und beendet.")
+                else:
+                    print("Es gibt noch keine gespeicherte Unterhaltung.")
+                    result = 0
             elif choice in ("2", "t", "text", "fragen", "frage"):
                 result = _text(client)
             elif choice in ("3", "e", "energie", "status"):

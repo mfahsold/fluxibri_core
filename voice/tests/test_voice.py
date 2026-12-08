@@ -270,6 +270,24 @@ class FieldBugRegressionTests(unittest.TestCase):
     def setUp(self):
         self.server = chain.ChainServer("/unused")
 
+    def test_system_prompt_is_composed_once_per_session_and_variant(self):
+        from unittest.mock import patch
+        self.server._prompt_cache = {}
+        calls = []
+
+        def fake(persona=None, include_pi_guard=False, today=None):
+            calls.append(include_pi_guard)
+            return "prompt-%d" % len(calls)
+
+        with patch.object(chain, "compose_voice_system_prompt", fake):
+            first = self.server._system_prompt()
+            second = self.server._system_prompt()
+            guarded = self.server._system_prompt(pi_guard=True)
+        self.assertEqual(first, second)
+        self.assertEqual(first, "prompt-1")
+        self.assertEqual(guarded, "prompt-2")
+        self.assertEqual(calls, [False, True])
+
     def test_history_is_reloaded_from_the_session_owner(self):
         from unittest.mock import patch
         self.server.external_grant = True

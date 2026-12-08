@@ -136,6 +136,18 @@ class TuiTest(unittest.TestCase):
         self.assertNotIn("Gespräch beendet.", output.getvalue())
         self.assertIn("Aktion beendet mit Status 1.", output.getvalue())
 
+    def test_resume_entry_lists_finished_conversations_newest_first(self):
+        from fluxibri import tui
+        status = {"sessions": [
+            {"id": "live", "kind": "voice", "lifecycle": "active", "updated_at": 9},
+            {"id": "old", "kind": "voice", "lifecycle": "closed", "updated_at": 1},
+            {"id": "new", "kind": "voice", "lifecycle": "failed", "updated_at": 5},
+            {"id": "text", "kind": "text", "lifecycle": "closed", "updated_at": 9},
+        ]}
+        self.assertEqual([item["id"] for item in tui._saved_sessions(status)],
+                         ["new", "old"])
+        self.assertEqual(tui._saved_sessions(None), [])
+
     def test_status_view_is_plain_german_not_raw_json(self):
         from fluxibri import tui
         status = {

@@ -84,9 +84,12 @@ fluxibri voice --resume s_…       # continue a specific one
 ```
 
 Run `fluxibri` for the voice-first terminal menu, or `fluxibri voice` to start
-a managed conversation directly. A finished conversation is kept: resuming it
-restores the turns and the assistant's context, but asks the gate for a fresh
-lease first. `fluxibri talk` remains a compatibility alias. The menu opens with a plain-language solar banner (current PV, battery,
+a managed conversation directly. A finished conversation is kept: the menu
+shows `[r] Fortsetzen` for the newest one, and resuming it restores the turns
+and the assistant's context, but asks the gate for a fresh lease first.
+`fluxibri voice --list-sessions` shows all of them and
+`fluxibri voice --resume <id>` picks one. `fluxibri talk` remains a
+compatibility alias. The menu opens with a plain-language solar banner (current PV, battery,
 and what is currently allowed): press **Enter** (or `1`) to talk, press `2` or
 type a question straight into the menu to ask by text, press `3` for a
 readable energy overview, press `4` to add tasks for later and read finished

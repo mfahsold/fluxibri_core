@@ -678,6 +678,10 @@ class ChainServer:
             logger_obj=logger,
         )
         self.history = []          # (user, assistant) pairs of THIS session
+        # Composing the system prompt renders the date and time, so a per-turn
+        # call would change the prompt prefix every minute and throw away the
+        # model server's prefix cache. One prompt per session and variant.
+        self._prompt_cache = {}
         self.harness = os.environ.get("CHAIN_HARNESS", "pi").strip().lower()
         if self.harness not in ("pi", "chat"):
             raise ValueError("CHAIN_HARNESS must be 'pi' or 'chat'")
@@ -750,6 +754,19 @@ class ChainServer:
             return {"lifecycle": "failed", "power": "revoked",
                     "failure": {"code": "session_owner_unreachable",
                                 "detail": repr(error)}}
+
+    def _system_prompt(self, pi_guard: bool = False) -> str:
+        """The session's system prompt, stable across turns on purpose.
+
+        It carries the date and the session-start time; recomposing it per
+        turn would invalidate the prefix cache measured as the biggest lever
+        in agent work (docs/models.md, prompt-cache experiment).
+        """
+        key = bool(pi_guard)
+        if key not in self._prompt_cache:
+            self._prompt_cache[key] = compose_voice_system_prompt(
+                os.environ.get("CHAIN_PERSONA"), include_pi_guard=key)
+        return self._prompt_cache[key]
 
     def _load_session_history(self) -> list:
         """Reload the durable turn record the session owner kept.
@@ -896,6 +913,7 @@ class ChainServer:
         # One conversation, one memory - and the memory outlives this process:
         # the session owner keeps the completed turns as durable records.
         self.history = self._load_session_history()
+        self._prompt_cache = {}
         self.turn_count = 0
         if self.harness == "pi":
             try:
@@ -1341,8 +1359,7 @@ class ChainServer:
         try:
             bridge.start()
             tool_names = VOICE_TOOL_NAMES
-            prompt = compose_voice_system_prompt(
-                os.environ.get("CHAIN_PERSONA"), include_pi_guard=True)
+            prompt = self._system_prompt(pi_guard=True)
             session = PiRpcSession(
                 gate_url=self.chat_url, job_class="interactive", model=self.model,
                 tools=tool_names, system_prompt=prompt,
@@ -1495,7 +1512,7 @@ class ChainServer:
         instead of ~5 s behind the whole answer. Returns (text, first_audio).
         """
         heard = self._strip_assistant_echo(heard)
-        messages = [{"role": "system", "content": compose_voice_system_prompt(os.environ.get("CHAIN_PERSONA"))}]
+        messages = [{"role": "system", "content": self._system_prompt()}]
         for speaker, words in self.history[-8:]:
             messages.append({"role": speaker, "content": words})
         messages.append({"role": "user", "content": heard})
