@@ -12,6 +12,12 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Voice turns stay half-duplex.** Weather questions now force the web
+  search tool (the model used to promise a search and never call it), and the
+  Swift client keeps the model's floor while its audio queue is not empty -
+  a pause between TTS sentences no longer reopens the microphone and splits
+  the answer. `make voice-client` rebuilds the client.
+
 - **Sessions survive a restart; leases do not.** `fluxibri-sessiond` writes
   session records and completed turns under `~/.fluxibri/state/sessions/`
   (0700/0600) and reloads them at start. An interrupted session returns as

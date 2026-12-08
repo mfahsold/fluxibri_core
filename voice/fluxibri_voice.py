@@ -149,7 +149,10 @@ TEMPORAL_RE = re.compile(
     r"wochenende|weihnachtsm[äa]rkte?|m[äa]rkte?|veranstaltungen?|"
     r"termine?|öffnungszeiten|oeffnungszeiten|preise?|"
     r"dieses?\s+jahr|kommende?\w*)\b", re.IGNORECASE)
-WEATHER_RE = re.compile(r"\b(?:wetter\w*|temperatur\w*|regen\w*|vorhersage)\b", re.IGNORECASE)
+# Weather is live data: the model knows the season, not tomorrow's sky.
+# ``regen\w*`` is deliberately absent - it would also match Regenwald and
+# Regenwurm - and a bare temperature can be a cooking question.
+WEATHER_RE = re.compile(r"\b(?:wetter\w*|vorhersage)\b", re.IGNORECASE)
 YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 EXACT_DATE_RE = re.compile(
     r"\b(?:\d{1,2}\.\d{1,2}\.(?:(?:19|20)\d{2})?|(?:19|20)\d{2}-\d{1,2}-\d{1,2})\b")
@@ -1281,7 +1284,10 @@ class ChainServer:
                        if any(v in lowered for v in verbs)), "")
         if forced:
             return forced
-        if self._is_web_request(lowered):
+        if self._is_web_request(lowered) or WEATHER_RE.search(lowered):
+            # A weather question is a live-data question even when it is
+            # phrased without "suche": measured 2026-12-08, the model
+            # promised a search and never called the tool.
             return "web_search"
         if self._is_capability_question(lowered):
             # "Kannst du im Internet recherchieren?" asks about abilities.

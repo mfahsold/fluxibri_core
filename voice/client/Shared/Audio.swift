@@ -247,6 +247,15 @@ final class Player {
         os_unfair_lock_unlock(&lock)
     }
 
+    /// True while model audio is still queued for playback. Half-duplex keeps
+    /// the model's floor until this drains - a pause between two TTS sentences
+    /// is not the end of the answer, and the microphone must not open there.
+    func hasQueuedAudio() -> Bool {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        return !chunks.isEmpty || pad > 0
+    }
+
     func pull(_ out: UnsafeMutableBufferPointer<Float>, dac: Double) {
         let t = now()
         os_unfair_lock_lock(&lock)
@@ -716,7 +725,9 @@ final class DuplexAudio {
         let canOpen = t >= floorHoldUntil  // not while the room still rings
         switch turn {
         case .listening:
-            if sustainedVoice && canOpen {
+            // Do not open a turn while the model still has audio queued: the
+            // user's "Mhm" over a sentence pause used to split the answer.
+            if sustainedVoice && canOpen && !player.hasQueuedAudio() {
                 turn = .user
                 lastUserVoice = t
                 userCaptureReset(at: t)
@@ -796,7 +807,10 @@ final class DuplexAudio {
                 }
                 turn = .model
                 lastModelVoice = t
-            } else if turn == .model && t - lastModelVoice > modelSilence {
+            } else if turn == .model && t - lastModelVoice > modelSilence
+                        && !player.hasQueuedAudio() {
+                // Silence between sentences is still the model's turn while
+                // its audio is queued; only a drained player ends it.
                 turn = .listening
                 voiceStreak = 0
                 floorHoldUntil = t + floorHold  // room still carries the last words

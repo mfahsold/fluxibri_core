@@ -132,6 +132,15 @@ class ToolIntentTests(unittest.TestCase):
     def test_plain_greeting_forces_nothing(self):
         self.assertEqual(self.server._forced_tool("guten morgen"), "")
 
+    def test_weather_question_forces_the_search(self):
+        for text in ("wie wird das wetter morgen in hamburg",
+                     "gibt es eine wettervorhersage für heute"):
+            self.assertEqual(self.server._tool_for_turn(text), "web_search", text)
+
+    def test_rain_words_alone_do_not_force_a_search(self):
+        # "regen" prefixes Regenwald and Regenwurm; only weather words count.
+        self.assertEqual(self.server._tool_for_turn("was ist ein regenwald"), "")
+
     def test_explicit_energy_question_forces_power_but_open_question_does_not(self):
         self.assertEqual(self.server._forced_tool("wie viel überschuss haben wir"),
                          "power_status")
