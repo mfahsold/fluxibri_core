@@ -343,6 +343,26 @@ Sources: [Qwen4 model card](https://huggingface.co/Qwen/Qwen4-35B-A3B),
 [Qwen4 announcement](https://huggingface.co/blog/qwen4),
 [llama.cpp Qwen4 support](https://github.com/ggml-org/llama.cpp/pull/33626).
 
+### Playbook transfer experiments on T14s (2026-12-08)
+
+Three tests from a public consumer-GPU MoE tuning playbook were repeated on
+the T14s with `Qwen4-35B-A3B UD-IQ2_XS` (`-t 8 -tb 10 -c 8192`, greedy,
+200-token answers, three fixed prompts: German prose, Python code, JSON tool
+call). Decode numbers are single runs; treat deltas under 5 % as noise.
+
+| Test | Setup | Result |
+|---|---|---|
+| Page cache | Dropped all 24.5 GB of GGUF pages (`posix_fadvise(DONTNEED)` with the service stopped, verified by `fincore`), restarted, first run vs warm runs | Decode 14.58 / 14.18 / 13.77 tok/s cold vs 13.66 / 13.33 / 13.21 tok/s warm: inside the noise band. The engram shard is sparse - only ~1.9 MB of its 11.5 GB were resident after earlier runs. Lazy mmap costs nothing measurable here; do not chase `O_DIRECT`. |
+| Prompt cache | One 1,661-token prefix, sent twice, then a 45-token append | 33.75 s prefill cold → 0.18 s on the repeat (`cache_n=1670`) → 1.52 s for the append. In agent work the prefix cache is worth more than any prefill optimization. |
+| MTP | Same prompts with `QWEN4_MTP=0/1` | +3 % prose, +7 % code, +10 % JSON (accepted drafts 49-69 %). MTP is **not output-equivalent**: greedy hashes differ from plain decode, while two MTP runs are bit-identical. Keep it opt-in and validate tool-call quality separately. |
+
+Cost model from the same numbers: dropping the weight-miss rate from ~0 % to
+100 % moved decode by nothing, so `time ≈ constant + misses × cost` is
+constant-dominated on this host. The levers are threads, attention and kernel
+work, not weight placement. Revisit when the model, thread count or storage
+changes; THP runs in `madvise` mode and the server holds 2.4 GiB of anonymous
+huge pages with no file-backed PMD mappings.
+
 ### Magnitude.dev evaluation (no installation or migration)
 
 Magnitude's current compatibility matrix supports Linux ARM64 CPU inference,

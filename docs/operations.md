@@ -346,7 +346,9 @@ Its native build enables Vulkan and disables OpenMP (`-DGGML_VULKAN=ON
 -c 8192 -fa on -fit off` with `--load-mode mmap --lazy-mode on
 -ot per_layer_token_embd=CPU`, so the 11.52 GB engram shard stays paged on
 NVMe. Use FP16 KV (Q8 dequant is slower on Oryon); `QWEN4_MTP=1` adds
-`--spec-type draft-mtp` (+44% on structured tool calls).
+`--spec-type draft-mtp` (+44% on short tool calls, +3-10% on 200-token
+prose/code/JSON; output is not bit-identical to plain decode, so keep it
+opt-in and measure the workload).
 
 ### Adreno GPU via Vulkan
 
