@@ -1,0 +1,127 @@
+"""Tests for the centralized Fluxibri modules: prompts, tasks, presentation, and defaults."""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from fluxibri import config, presentation, prompts, tasks
+
+
+class PromptsTest(unittest.TestCase):
+    def test_defaults_load_from_repo_prompt_files_with_dynamic_date(self):
+        day = datetime.date(2027, 4, 15)
+        ask_prompt = prompts.ask_system_prompt(today=day)
+        self.assertIn("Fluxibri", ask_prompt)
+        self.assertIn("vollständigen Beispielcode", ask_prompt)
+
+        persona = prompts.resolve_persona("guenther", today=day)
+        self.assertIn("15.04.2027", persona)
+        self.assertIn("2027", persona)
+        self.assertIn("ohne Werkzeugaufruf", persona)
+
+    def test_user_prompt_directory_overrides_repo_defaults_and_adds_personas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            override_dir = Path(tmp)
+            (override_dir / "personas").mkdir()
+            (override_dir / "ask.txt").write_text("Eigener Ask-Prompt für {year}.", encoding="utf-8")
+            (override_dir / "personas" / "anna.txt").write_text(
+                "Du bist Anna am {date}.", encoding="utf-8"
+            )
+            with mock.patch.dict(os.environ, {"FLUXIBRI_PROMPTS_DIR": str(override_dir)}):
+                day = datetime.date(2028, 1, 2)
+                self.assertEqual(prompts.ask_system_prompt(today=day), "Eigener Ask-Prompt für 2028.")
+                self.assertEqual(prompts.resolve_persona("anna", today=day), "Du bist Anna am 02.01.2028.")
+                # Unknown multi-word strings remain inline prompt overrides
+                self.assertEqual(
+                    prompts.resolve_persona("Du bist ein Test-Bot am {date}.", today=day),
+                    "Du bist ein Test-Bot am 02.01.2028.",
+                )
+
+    def test_path_traversal_is_rejected(self):
+        with self.assertRaises(ValueError):
+            prompts.load_prompt("../README")
+
+    def test_persona_display_name(self):
+        self.assertEqual(prompts.persona_display_name("guenther"), "Günther")
+        self.assertEqual(prompts.persona_display_name(""), "Günther")
+        self.assertEqual(prompts.persona_display_name("anna"), "Anna")
+        self.assertEqual(prompts.persona_display_name("Du bist ein eigener Systemprompt."), "Fluxibri")
+
+
+class TasksStoreTest(unittest.TestCase):
+    def test_create_list_and_find_result_never_reuse_slots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "done").mkdir()
+            (root / "results").mkdir()
+            (root / "done" / "001.json").write_text(
+                json.dumps({"prompt": "Wochenplan erstellen"}), encoding="utf-8"
+            )
+            (root / "results" / "001.json").write_text(
+                json.dumps({"answer": "Montag: Suppe", "seconds": 1.8}), encoding="utf-8"
+            )
+            # Malformed pending file is ignored safely
+            (root / "bad.json").write_text("{broken", encoding="utf-8")
+
+            created = tasks.create_task("Einkaufsliste schreiben", tasks_dir=root, tier="small")
+            self.assertEqual(created.name, "002.json")
+
+            pending, results = tasks.list_tasks(root)
+            self.assertEqual([item["id"] for item in pending], ["002"])
+            self.assertEqual(pending[0]["prompt"], "Einkaufsliste schreiben")
+            self.assertEqual(len(results), 1)
+            self.assertEqual(results[0]["prompt"], "Wochenplan erstellen")
+
+            self.assertIsNotNone(tasks.find_result("1", results))
+            self.assertIsNotNone(tasks.find_result("001.json", results))
+            self.assertIsNone(tasks.find_result("999", results))
+
+
+class PresentationTest(unittest.TestCase):
+    def test_summarize_power_state_pause_and_full_sun(self):
+        pause = presentation.summarize_power_state({
+            "signals": {"pv_w": 0, "load_w": 400, "battery_soc": 22},
+            "decision": {
+                "allowed": False,
+                "surplus_w": -400,
+                "reason": "no production and battery below floor",
+                "retry_after_s": 300,
+            },
+            "voice": {"allowed": False, "reason": "surplus does not cover voice"},
+        })
+        self.assertEqual(pause["icon"], "🌙")
+        self.assertIn("Pause", pause["headline"])
+        self.assertIn("Schutzgrenze", pause["reason"])
+        self.assertEqual(pause["wait"], "ca. 5 Min.")
+
+        sunny = presentation.summarize_power_state({
+            "signals": {"pv_w": 1500, "load_w": 300, "battery_soc": 95},
+            "decision": {"allowed": True, "tier": "large", "surplus_w": 1200, "reason": "large surplus"},
+            "voice": {"allowed": True, "seconds": 180},
+        })
+        self.assertEqual(sunny["icon"], "☀️")
+        self.assertTrue(sunny["voice_ok"])
+        self.assertEqual(sunny["voice_minutes"], 3)
+
+
+class ConfigResolversTest(unittest.TestCase):
+    def test_default_gate_url_and_active_persona(self):
+        cfg = config.default_config()
+        cfg["profiles"]["household"]["persona"] = "anna"
+        cfg["runtime"]["gate_url"] = "http://127.0.0.1:8099"
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("FLUXIBRI_URL", None)
+            self.assertEqual(config.default_gate_url(cfg), "http://127.0.0.1:8099")
+            self.assertEqual(config.active_persona(config=cfg), "anna")
+        with mock.patch.dict(os.environ, {"FLUXIBRI_URL": "http://127.0.0.1:9999/"}):
+            self.assertEqual(config.default_gate_url(cfg), "http://127.0.0.1:9999")
+
+
+if __name__ == "__main__":
+    unittest.main()

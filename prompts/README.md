@@ -1,0 +1,29 @@
+# Fluxibri Prompts & Personas
+
+This directory holds the default system prompts and voice personas for
+Fluxibri. Prompts are kept as plain text files so tone, persona, and
+guardrails can be maintained and customized without editing Python code.
+
+## Override Order
+
+[`fluxibri/prompts.py`](../fluxibri/prompts.py) resolves every prompt in
+the following order (first match wins):
+
+1. `$FLUXIBRI_PROMPTS_DIR` (if set in the environment)
+2. `~/.fluxibri/prompts/` (user-local overrides; untouched by `git pull`)
+3. `prompts/` in this repository (defaults)
+
+## Files
+
+| File | Used by | Placeholders |
+|---|---|---|
+| `ask.txt` | `harness/ask.py` (text chat) | `{date}`, `{year}` |
+| `personas/guenther.txt` | Default voice persona (`guenther`) | `{date}`, `{year}` |
+| `voice_tools.txt` | Voice tool usage instructions | `{date}`, `{year}` |
+| `voice_grounded.txt` | Grounded web-search answer guardrail | `{date}`, `{year}` |
+| `voice_pi_guard.txt` | Pi tool sandbox guardrail for voice | `{date}`, `{year}` |
+| `voice_capability_only.txt` | Direct capability-question guidance | `{date}`, `{year}` |
+
+To add a custom persona (for example `anna`), place a file at
+`~/.fluxibri/prompts/personas/anna.txt` and set `"persona": "anna"` in
+`~/.fluxibri/config.json`.

@@ -21,6 +21,7 @@ from pathlib import Path
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[1]
@@ -28,12 +29,15 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from fluxibri.api import ApiError, ControlClient
-from fluxibri.config import default_socket
+from fluxibri.config import default_gate_url, default_socket, default_tasks_dir
+from fluxibri.presentation import summarize_power_state
+from fluxibri.tasks import VALID_TIERS, create_task
 from fluxibri.voice_client import run_session
+
 SCRIPTS = REPO / "scripts"
 HARNESS = REPO / "harness"
 VOICE = REPO / "voice"
-DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
+DEFAULT_URL = default_gate_url()
 
 
 def run_script(name, *args):
@@ -75,17 +79,18 @@ def status(argv):
         print("Fluxibri ist nicht erreichbar: %s" % error)
         print("Starte die Anmeldung neu oder führe im Projektordner aus: bash install.sh")
         return 1
-    signals = power.get("signals") or {}
-    decision = power.get("decision") or {}
     if power.get("error"):
         print("Energiemessung: %s" % power["error"])
-    else:
-        print("Sonne %.0f W | Haus %.0f W | Überschuss %.0f W" % (
-            signals.get("pv_w", 0), signals.get("load_w", 0),
-            decision.get("surplus_w", 0)))
-    print("Entscheidung: %s (%s)" % (
-        "erlaubt" if decision.get("allowed") else "gerade nicht",
-        decision.get("reason", "unbekannt")))
+    summary = summarize_power_state(power)
+    soc_part = " | Akku %.0f %%" % summary["soc"] if summary["soc"] is not None else ""
+    if not power.get("error"):
+        print("%s  Sonne %.0f W | Haus %.0f W | Überschuss %.0f W%s" % (
+            summary["icon"], summary["pv_w"], summary["load_w"],
+            summary["surplus_w"], soc_part))
+    wait_part = " — nächster Versuch in %s" % summary["wait"] if (not summary["allowed"] and summary["wait"]) else ""
+    print("Entscheidung: %s (%s%s)" % (
+        "erlaubt" if summary["allowed"] else "gerade nicht",
+        summary["reason"], wait_part))
     return 0
 
 
@@ -114,7 +119,6 @@ def hosts(argv):
     for c in table:
         parsed = urllib.parse.urlparse(c.get("base") or "")
         host = parsed.hostname or "?"
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
         by_host.setdefault(host, []).append(c)
     print("Fluxibri-Gate @ %s — %d Channels:" % (args.url, len(table)))
     for host in sorted(by_host):
@@ -133,21 +137,10 @@ def hosts(argv):
 def task(argv):
     parser = argparse.ArgumentParser(prog="fluxibri task")
     parser.add_argument("prompt", nargs="+")
-    parser.add_argument("--tier", choices=("small", "large", "background"), default="small")
+    parser.add_argument("--tier", choices=VALID_TIERS, default="small")
     args = parser.parse_args(argv)
-    tasks = REPO / "tasks"
-    tasks.mkdir(exist_ok=True)
-    # Never reuse a number whose result is already in the ledger.
-    used = {p.stem for folder in (tasks, tasks / "done", tasks / "results")
-            for p in folder.glob("*.json")}
-    for number in range(1, 10000):
-        name = "%03d" % number
-        if name not in used:
-            break
-    path = tasks / (name + ".json")
-    path.write_text(json.dumps({"prompt": " ".join(args.prompt),
-                                "min_tier": args.tier}, ensure_ascii=False) + "\n",
-                    encoding="utf-8")
+    tasks_dir = REPO / "tasks" if REPO != default_tasks_dir().parent else default_tasks_dir()
+    path = create_task(" ".join(args.prompt), tasks_dir=tasks_dir, tier=args.tier)
     print("Aufgabe %s wartet auf Sonne. Ergebnis später in tasks/results/." % path.name)
     return 0
 
@@ -168,10 +161,6 @@ def voice(argv, prog="fluxibri voice"):
     try:
         return subprocess.call([str(script)], cwd=str(voice_dir), env=env)
     except KeyboardInterrupt:
-        # Ctrl+C belongs to the conversation, not to a Python traceback.
-        # The terminal signals the whole foreground process group, so the
-        # script and server have already received it too. Return the
-        # conventional SIGINT status while talk.sh does its own cleanup.
         return 130
 
 

@@ -15,26 +15,23 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_URL = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
+_REPO = Path(__file__).resolve().parents[1]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from fluxibri.config import default_gate_url
+from fluxibri.presentation import explain_http_reply
+from fluxibri.prompts import ask_system_prompt
+
+DEFAULT_URL = default_gate_url()
 MEMORY_BUDGET_TOKENS = 600  # ask is a front door, not a document: facts+recall fit beside it
 DEFAULT_CHAT_TIMEOUT = 600.0  # match the Powergate text-channel deadline
-SYSTEM_PROMPT = (
-    "Du bist Fluxibri, ein hilfreicher deutschsprachiger Assistent. "
-    "Beantworte die Frage direkt und konkret. Bei Programmierfragen darfst "
-    "du vollständigen Beispielcode und lokale Build-/Startanweisungen "
-    "liefern, auch für 3D-Spiele. Sage nicht pauschal, dass du solche Spiele "
-    "nicht programmieren kannst; wenn Engine oder Zielplattform fehlen, wähle "
-    "eine einfache Option oder frage gezielt nach. Behaupte nicht, Code auf "
-    "dem Rechner des Nutzers geschrieben, "
-    "kompiliert oder gestartet zu haben, sofern du das nicht tatsächlich über "
-    "ein verfügbares Werkzeug getan hast. Für aktuelle Fakten nutze nur "
-    "Informationen, die in der Anfrage oder dem lokalen Kontext vorliegen; "
-    "wenn sie fehlen, sage das ehrlich und erfinde keine Quellen oder Details."
-)
+SYSTEM_PROMPT = ask_system_prompt()
 
 
 def _load_memory(arguments):
@@ -48,7 +45,7 @@ def _load_memory(arguments):
 
 def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None):
     payload = {"messages": [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": ask_system_prompt()},
         {"role": "user", "content": question},
     ]}
     # Naming is routing (gate contract): a model the table knows rides to its
@@ -82,47 +79,7 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None):
 
 def friendly(status, payload, headers):
     """One honest sentence per gate refusal, in the language of the house."""
-    if status == 200:
-        message = (payload.get("choices") or [{}])[0].get("message", {})
-        return str(message.get("content") or "").strip() or "(leere Antwort)"
-    error = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
-    kind = error.get("type", "")
-    retry = headers.get("Retry-After")
-    minutes = ""
-    if retry:
-        try:
-            minutes = " — frage in %d Minuten wieder" % max(1, int(retry) // 60)
-        except ValueError:
-            minutes = ""
-    if status == 429:
-        # the one-slot verdict arrives as type "session"; the slot conflict
-        # is its own sentence.
-        return "🎙️ Es spricht schon jemand mit dem Haus.%s" % minutes
-    if kind == "power":
-        return "☀️ Zu wenig Sonnenstrom gerade%s. Das Tor leiht keinen Netzstrom — versuch es später nochmal." % minutes
-    if kind == "power_budget":
-        return "🔋 Das Tages-Budget für Hintergrundarbeiten ist aufgebraucht (%s).%s" % (
-            error.get("message", ""), minutes)
-    if kind == "session":
-        return "🎙️ Sprachanfrage: %s" % error.get("message", "gerade nicht möglich.")
-    if kind == "unavailable":
-        return ("🔌 Das lokale Powergate ist nicht erreichbar (%s). "
-                "Prüfe den lokalen Powergate- und Energie-Dienst; es gibt "
-                "keinen Cloud-Fallback.") % error.get("message", "Verbindung fehlgeschlagen")
-    if kind == "timeout":
-        return ("⏱️ Die lokale Anfrage hat das Zeitlimit überschritten (%s). "
-                "Powergate wird nicht als unerreichbar eingestuft; prüfe "
-                "Modell und Kanal und versuche es erneut.") % error.get("message", "Timeout")
-    if kind == "upstream":
-        # The channel is in the table but nobody answered: for omarchy that
-        # is the normal look of a closed lease, not a malfunction.
-        return ("🔌 Der Kanal antwortet gerade nicht (%s). Bei omarchy heißt "
-                "das meist: der Leas ist zu — das Tor öffnet ihn bei Sonne "
-                "wieder, oder lass das Tor das Modell wählen."
-                % error.get("message", "upstream"))
-    if status == 503:
-        return "⏳ %s%s" % (error.get("message", "Das Tor sagt: nicht jetzt."), minutes)
-    return "⚠️ Unerwartete Antwort (%s): %s" % (status, error.get("message", payload))
+    return explain_http_reply(status, payload, headers)
 
 
 def main(argv=None):
@@ -161,7 +118,7 @@ def main(argv=None):
             with PiRpcSession(
                     gate_url=arguments.url, job_class="interactive",
                     model=arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL", "agent"),
-                    tools=(), system_prompt=SYSTEM_PROMPT,
+                    tools=(), system_prompt=ask_system_prompt(),
                     binary=arguments.pi_bin, timeout=arguments.timeout) as session:
                 result = session.prompt(prompt)
             status, payload, headers = 200, {

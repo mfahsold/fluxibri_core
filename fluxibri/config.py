@@ -56,6 +56,14 @@ class ConfigError(ValueError):
     pass
 
 
+def repo_root() -> Path:
+    """Checkout root containing ``fluxibri/``, ``harness/``, ``prompts/``, and ``tasks/``."""
+    override = os.environ.get("FLUXIBRI_CORE", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return Path(__file__).resolve().parents[1]
+
+
 def default_path() -> Path:
     override = os.environ.get("FLUXIBRI_CONFIG", "").strip()
     if override:
@@ -70,8 +78,56 @@ def default_socket() -> Path:
     return Path.home() / ".fluxibri" / "session.sock"
 
 
+def default_tasks_dir() -> Path:
+    override = os.environ.get("FLUXIBRI_TASKS_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return repo_root() / "tasks"
+
+
+def default_prompts_dir() -> Path:
+    override = os.environ.get("FLUXIBRI_PROMPTS_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / ".fluxibri" / "prompts"
+
+
 def default_config() -> Dict[str, Any]:
     return copy.deepcopy(DEFAULTS)
+
+
+def default_gate_url(config: Optional[Mapping[str, Any]] = None) -> str:
+    """Resolve the Powergate base URL from env, user config, or schema defaults."""
+    override = os.environ.get("FLUXIBRI_URL", "").strip()
+    if override:
+        return override.rstrip("/")
+    cfg: Optional[Mapping[str, Any]] = config
+    if cfg is None:
+        try:
+            cfg = load()
+        except ConfigError:
+            cfg = DEFAULTS
+    url = str((cfg.get("runtime") or {}).get("gate_url")
+              or DEFAULTS["runtime"]["gate_url"]).strip()
+    return url.rstrip("/")
+
+
+def active_persona(profile_name: Optional[str] = None,
+                   config: Optional[Mapping[str, Any]] = None) -> str:
+    """Return the configured persona ID for the active (or named) profile."""
+    cfg: Optional[Mapping[str, Any]] = config
+    if cfg is None:
+        try:
+            cfg = load()
+        except ConfigError:
+            cfg = DEFAULTS
+    profiles = cfg.get("profiles") if isinstance(cfg, Mapping) else {}
+    default_name = cfg.get("default_profile", DEFAULT_PROFILE) if isinstance(cfg, Mapping) else DEFAULT_PROFILE
+    chosen = profile_name or default_name
+    profile = profiles.get(chosen) if isinstance(profiles, Mapping) else None
+    if isinstance(profile, Mapping) and str(profile.get("persona", "")).strip():
+        return str(profile["persona"]).strip()
+    return str(DEFAULTS["profiles"][DEFAULT_PROFILE]["persona"])
 
 
 def _merge(base: Dict[str, Any], overlay: Mapping[str, Any]) -> Dict[str, Any]:

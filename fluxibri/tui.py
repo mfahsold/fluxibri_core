@@ -6,19 +6,32 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from .api import ApiError, ControlClient
-from .config import default_socket
+from .config import (
+    active_persona,
+    default_gate_url,
+    default_socket,
+    default_tasks_dir,
+    repo_root,
+)
+from .presentation import (
+    explain_api_error,
+    summarize_power_state,
+)
+from .prompts import persona_display_name
+from .tasks import (
+    create_task,
+    find_result,
+    list_tasks,
+)
 from .voice_client import run_session
 
-REPO = Path(__file__).resolve().parents[1]
-TASKS_DIR = REPO / "tasks"
-
-_ANSI_ENABLED_CACHE: Optional[bool] = None
+REPO = repo_root()
+TASKS_DIR = default_tasks_dir()
 
 
 def _use_color() -> bool:
@@ -48,92 +61,6 @@ def _client(socket_path: Path) -> ControlClient:
     return ControlClient(socket_path, timeout=10.0)
 
 
-def _format_wait(seconds: Any) -> str:
-    try:
-        sec = int(round(float(seconds)))
-    except (TypeError, ValueError):
-        return ""
-    if sec <= 0:
-        return ""
-    if sec < 90:
-        return f"ca. {sec} Sek."
-    minutes = max(1, round(sec / 60))
-    return f"ca. {minutes} Min."
-
-
-def _explain_reason(reason: str) -> str:
-    """Translate technical Powergate policy reasons into plain German."""
-    text = (reason or "").strip()
-    low = text.lower()
-    if not low:
-        return "Unbekannter Zustand"
-    if "development mode" in low or "phantom" in low:
-        return "Testmodus aktiv (simulierte Sonne)"
-    if "no production" in low and "battery below floor" in low:
-        return "Keine Solarproduktion und der Akku ist unter der Schutzgrenze"
-    if "no production" in low:
-        return "Gerade keine Solarproduktion"
-    if "battery below floor" in low:
-        return "Der Akku ist unter seiner Schutzgrenze"
-    if "stale power signal" in low or "missing" in low or "unreachable" in low:
-        return "Die Energiemessung liefert gerade keine aktuellen Werte"
-    if "does not cover" in low and "voice" in low:
-        return "Für ein Sprachgespräch reicht der Solar-Überschuss gerade nicht"
-    if "busy" in low:
-        return "Es läuft bereits ein anderes Sprachgespräch"
-    if "background" in low and "budget" in low:
-        return "Das heutige Energiebudget für Hintergrundaufgaben ist aufgebraucht"
-    if "background" in low:
-        return "Hintergrundaufgaben warten auf mehr Solar-Überschuss"
-    if "not enough surplus" in low or "below" in low:
-        return "Gerade noch zu wenig Solar-Überschuss"
-    if "large" in low and ("cover" in low or "surplus" in low):
-        return "Viel Sonne — volle Leistung für alle Funktionen"
-    if "battery buffer" in low:
-        return "Akku-Puffer aktiv — schnelle Antworten sind möglich"
-    if "cheap" in low or "tariff" in low or "price" in low:
-        return "Günstiger Stromtarif — Antworten sind erlaubt"
-    if "small" in low and ("cover" in low or "surplus" in low):
-        return "Genug Sonne für schnelle Antworten"
-    if "allowed" in low or "granted" in low or "ok" in low:
-        return "Genug Sonnenstrom vorhanden"
-    return text
-
-
-def _explain_api_error(code: str, message: str) -> Tuple[str, str]:
-    """Return a plain-German explanation and actionable tip for API errors."""
-    mapping = {
-        "power_insufficient": (
-            "Gerade reicht der Sonnenstrom nicht aus.",
-            "Warte auf mehr Sonne oder merke deine Aufgabe unter [4] Aufgaben für später vor.",
-        ),
-        "power_busy": (
-            "Es läuft bereits ein Sprachgespräch.",
-            "Beende zuerst das laufende Gespräch und versuche es dann erneut.",
-        ),
-        "power_unavailable": (
-            "Das Energie-Tor (Powergate) antwortet gerade nicht.",
-            "Prüfe mit 'd' (Systemprüfung), ob alle Dienste laufen.",
-        ),
-        "asr_unreachable": (
-            "Die Spracherkennung ist gerade nicht erreichbar.",
-            "Tippe deine Frage stattdessen über [2] Fragen ein oder prüfe mit 'd'.",
-        ),
-        "tts_unreachable": (
-            "Die Sprachausgabe ist gerade nicht erreichbar.",
-            "Nutze vorübergehend [2] Fragen oder prüfe den Pi mit 'd'.",
-        ),
-        "brain_unreachable": (
-            "Das Sprachmodell ist gerade nicht erreichbar.",
-            "Prüfe mit 'd' (Systemprüfung), welcher Rechner offline ist.",
-        ),
-    }
-    if code in mapping:
-        return mapping[code]
-    return (message or "Es ist ein Problem aufgetreten.",
-            "Tippe 'd' für eine Systemprüfung.")
-
-
 def _fetch_status(client: ControlClient) -> Optional[Dict[str, Any]]:
     try:
         data = client.call("status.get")
@@ -144,74 +71,8 @@ def _fetch_status(client: ControlClient) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _list_tasks(tasks_dir: Path = TASKS_DIR) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """Return (pending_tasks, completed_results) sorted by filename."""
-    pending: List[Dict[str, Any]] = []
-    results: List[Dict[str, Any]] = []
-    if tasks_dir.is_dir():
-        for path in sorted(tasks_dir.glob("*.json")):
-            try:
-                obj = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(obj, dict):
-                    pending.append({
-                        "id": path.stem,
-                        "file": path.name,
-                        "prompt": str(obj.get("prompt", "")).strip(),
-                        "tier": str(obj.get("min_tier", "small")),
-                    })
-            except (OSError, ValueError):
-                continue
-    results_dir = tasks_dir / "results"
-    if results_dir.is_dir():
-        for path in sorted(results_dir.glob("*.json"), reverse=True):
-            try:
-                obj = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(obj, dict):
-                    prompt = str(obj.get("prompt", "")).strip()
-                    if not prompt:
-                        done_file = tasks_dir / "done" / path.name
-                        if done_file.is_file():
-                            try:
-                                done_obj = json.loads(done_file.read_text(encoding="utf-8"))
-                                prompt = str(done_obj.get("prompt", "")).strip()
-                            except (OSError, ValueError):
-                                pass
-                    results.append({
-                        "id": path.stem,
-                        "file": path.name,
-                        "prompt": prompt,
-                        "answer": str(obj.get("answer", "")).strip(),
-                        "tier": str(obj.get("tier", "")),
-                        "model": str(obj.get("model", "")),
-                        "seconds": obj.get("seconds"),
-                    })
-            except (OSError, ValueError):
-                continue
-    return pending, results
-
-
-def _create_task(tasks_dir: Path, prompt: str, tier: str = "small") -> Path:
-    """Create the next numbered task file without reusing done/result IDs."""
-    tasks_dir.mkdir(parents=True, exist_ok=True)
-    used = {
-        p.stem
-        for folder in (tasks_dir, tasks_dir / "done", tasks_dir / "results")
-        if folder.is_dir()
-        for p in folder.glob("*.json")
-    }
-    name = "9999"
-    for number in range(1, 10000):
-        candidate = "%03d" % number
-        if candidate not in used:
-            name = candidate
-            break
-    path = tasks_dir / (name + ".json")
-    path.write_text(
-        json.dumps({"prompt": prompt.strip(), "min_tier": tier},
-                   ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    return path
+def _resolve_persona_name(profile: Optional[str] = None) -> str:
+    return persona_display_name(active_persona(profile))
 
 
 def _truncate(text: str, limit: int = 64) -> str:
@@ -239,46 +100,28 @@ def _render_banner(status: Optional[Dict[str, Any]],
         lines.append(_dim(rule))
         return "\n".join(lines)
 
-    signals = power.get("signals") or {}
-    decision = power.get("decision") or {}
-    voice = power.get("voice") or {}
-
-    pv_w = float(signals.get("pv_w", 0) or 0)
-    soc = signals.get("battery_soc")
-    surplus_w = float(decision.get("surplus_w", 0) or 0)
-    allowed = bool(decision.get("allowed"))
-    tier = str(decision.get("tier", "idle"))
-    voice_ok = bool(voice.get("allowed"))
-
+    summary = summarize_power_state(power)
+    soc = summary["soc"]
     soc_part = f" · Akku: {soc:.0f} %" if soc is not None else ""
-    if allowed and voice_ok:
-        icon = "☀️"
-        state = "Volle Sonne — bereit"
-    elif allowed:
-        icon = "⛅"
-        state = "Bereit für Fragen"
-    else:
-        icon = "🌙"
-        state = "Gerade Pause (spart Netzstrom)"
+    surplus_w = summary["surplus_w"]
+    surplus_part = f" · Überschuss: {surplus_w:+.0f} W" if summary["allowed"] or surplus_w > 0 else ""
+    lines.append(
+        f"{summary['icon']}  Sonne: {summary['pv_w']:.0f} W{soc_part}{surplus_part} · {summary['headline']}"
+    )
 
-    surplus_part = f" · Überschuss: {surplus_w:+.0f} W" if allowed or surplus_w > 0 else ""
-    lines.append(f"{icon}  Sonne: {pv_w:.0f} W{soc_part}{surplus_part} · {state}")
-
-    if allowed:
+    if summary["allowed"]:
         ready_items = []
-        if voice_ok:
-            mins = max(1, int(voice.get("seconds", 0) or 0) // 60)
+        if summary["voice_ok"]:
+            mins = summary["voice_minutes"]
             ready_items.append(f"Sprechen (bis {mins} Min.)" if mins else "Sprechen")
-        if tier == "large":
+        if summary["tier"] == "large":
             ready_items.append("Fragen (volle Stärke)")
         else:
             ready_items.append("Kurze Fragen")
         lines.append("   Möglich: " + " · ".join(ready_items))
     else:
-        reason = _explain_reason(str(decision.get("reason", "")))
-        wait = _format_wait(decision.get("retry_after_s"))
-        wait_part = f" (nächster Versuch in {wait})" if wait else ""
-        lines.append(f"   Grund: {reason}{wait_part}")
+        wait_part = f" (nächster Versuch in {summary['wait']})" if summary["wait"] else ""
+        lines.append(f"   Grund: {summary['reason']}{wait_part}")
         lines.append("   Tipp: Unter [4] Aufgaben kannst du trotzdem schon etwas für später vormerken.")
 
     if pending_count or result_count:
@@ -313,56 +156,37 @@ def _render_status_view(status: Optional[Dict[str, Any]],
         lines.append("  Tipp: Tippe 'd' für eine Systemprüfung.")
         return "\n".join(lines)
 
-    signals = power.get("signals") or {}
-    decision = power.get("decision") or {}
-    voice = power.get("voice") or {}
-    energy = power.get("energy") or {}
-
-    pv_w = float(signals.get("pv_w", 0) or 0)
-    load_w = float(signals.get("load_w", 0) or 0)
-    surplus_w = float(decision.get("surplus_w", 0) or 0)
-    soc = signals.get("battery_soc")
-    charge_w = float(signals.get("battery_charge_w", 0) or 0)
-
+    summary = summarize_power_state(power)
     lines.append("")
     lines.append("  Solaranlage & Haus:")
-    lines.append(f"    Sonnenstrom:     {pv_w:6.0f} W")
-    lines.append(f"    Hausverbrauch:   {load_w:6.0f} W")
-    if charge_w > 0:
-        lines.append(f"    Akku lädt mit:   {charge_w:6.0f} W")
-    lines.append(f"    Freier Überschuss:{surplus_w:5.0f} W")
-    if soc is not None:
-        lines.append(f"    Akku-Stand:      {soc:6.0f} %")
-
-    allowed = bool(decision.get("allowed"))
-    tier = str(decision.get("tier", "idle"))
-    voice_ok = bool(voice.get("allowed"))
-    reason = _explain_reason(str(decision.get("reason", "")))
-    voice_reason = _explain_reason(str(voice.get("reason", "")))
+    lines.append(f"    Sonnenstrom:     {summary['pv_w']:6.0f} W")
+    lines.append(f"    Hausverbrauch:   {summary['load_w']:6.0f} W")
+    if summary["charge_w"] > 0:
+        lines.append(f"    Akku lädt mit:   {summary['charge_w']:6.0f} W")
+    lines.append(f"    Freier Überschuss:{summary['surplus_w']:5.0f} W")
+    if summary["soc"] is not None:
+        lines.append(f"    Akku-Stand:      {summary['soc']:6.0f} %")
 
     lines.append("")
     lines.append("  Was geht gerade?")
-    if allowed:
-        strength = "volle Stärke (großes Modell)" if tier == "large" else "schnelles Modell"
+    if summary["allowed"]:
+        strength = "volle Stärke (großes Modell)" if summary["tier"] == "large" else "schnelles Modell"
         lines.append(f"    [2] Fragen:      ✓ Ja — {strength}")
     else:
-        wait = _format_wait(decision.get("retry_after_s"))
-        wait_note = f", nächster Versuch in {wait}" if wait else ""
-        lines.append(f"    [2] Fragen:      ✗ Pause ({reason}{wait_note})")
+        wait_note = f", nächster Versuch in {summary['wait']}" if summary["wait"] else ""
+        lines.append(f"    [2] Fragen:      ✗ Pause ({summary['reason']}{wait_note})")
 
-    if voice_ok:
-        mins = max(1, int(voice.get("seconds", 0) or 0) // 60)
+    if summary["voice_ok"]:
+        mins = summary["voice_minutes"] or 1
         lines.append(f"    [1] Sprechen:    ✓ Ja — bis {mins} Minuten am Stück")
     else:
-        lines.append(f"    [1] Sprechen:    ✗ Pause ({voice_reason})")
+        lines.append(f"    [1] Sprechen:    ✗ Pause ({summary['voice_reason']})")
 
     lines.append(f"    [4] Aufgaben:    {pending_count} offen · {result_count} fertig")
 
-    budget_wh = energy.get("budget_wh")
-    used_wh = energy.get("used_wh")
-    if budget_wh:
-        lines.append(f"    Tagesbudget:     {float(used_wh or 0):.2f} von {float(budget_wh):.0f} Wh "
-                     "für Hintergrundaufgaben genutzt")
+    if summary["budget_wh"]:
+        lines.append(f"    Tagesbudget:     {float(summary['used_wh'] or 0):.2f} von "
+                     f"{float(summary['budget_wh']):.0f} Wh für Hintergrundaufgaben genutzt")
 
     sessions = [s for s in (status.get("sessions") or [])
                 if s.get("lifecycle") not in ("closed", "failed")]
@@ -375,7 +199,7 @@ def _render_status_view(status: Optional[Dict[str, Any]],
     return "\n".join(lines)
 
 
-def _render_help() -> str:
+def _render_help(persona_name: str) -> str:
     return "\n".join([
         "",
         _bold("Kurzanleitung — So funktioniert Fluxibri"),
@@ -385,7 +209,7 @@ def _render_help() -> str:
         "  genug Sonnenstrom übrig ist.",
         "",
         "  Was kannst du hier tun?",
-        "    [1] Sprechen   Drücke einfach Enter und sprich mit Günther.",
+        f"    [1] Sprechen   Drücke einfach Enter und sprich mit {persona_name}.",
         "    [2] Fragen     Stelle eine Frage per Tastatur (oder tippe sie",
         "                   direkt ins Hauptmenü ein!).",
         "    [3] Energie    Sieh auf einen Blick, was Sonne und Akku erlauben.",
@@ -394,9 +218,9 @@ def _render_help() -> str:
         "    [d] Prüfen     Prüft alle Geräte im Haus (System-Check).",
         "",
         "  Beispiele für den Alltag:",
-        "    • \"Was kann ich abends schnell mit Zucchini, Eiern und Feta kochen?\"",
-        "    • \"Soll ich zuerst die Spülmaschine oder die Waschmaschine starten?\"",
-        "    • Aufgabe anlegen: \"Erstelle eine vegetarische Einkaufsliste für 3 Tage\"",
+        '    • "Was kann ich abends schnell mit Zucchini, Eiern und Feta kochen?"',
+        '    • "Soll ich zuerst die Spülmaschine oder die Waschmaschine starten?"',
+        '    • Aufgabe anlegen: "Erstelle eine vegetarische Einkaufsliste für 3 Tage"',
         "",
         "  Wenn die Sonne nicht reicht, sagt Fluxibri ehrlich Pause statt",
         "  Netzstrom zu verbrauchen. Das ist kein Fehler, sondern Absicht.",
@@ -409,8 +233,9 @@ def _display_session(session: Dict[str, Any]) -> None:
     audio = profile.get("audio") or {}
     power = session.get("power", "unknown")
     activity = session.get("activity", "idle")
+    persona_name = persona_display_name(profile.get("persona"))
     print("Fluxibri · {} · {} · {}".format(
-        profile.get("persona", "Günther"), voice.get("name", "DE-F"),
+        persona_name, voice.get("name", "DE-F"),
         voice.get("mode", "half_duplex")))
     print("Energie: {}{}".format(power,
           " · {} min".format(max(1, session.get("seconds_left", 0) // 60))
@@ -428,7 +253,7 @@ def _display_session(session: Dict[str, Any]) -> None:
     if session.get("transcript"):
         print("du: " + session["transcript"])
     if session.get("answer"):
-        print("Günther: " + session["answer"])
+        print(f"{persona_name}: " + session["answer"])
 
 
 def _voice(client: ControlClient, profile: Optional[str]) -> int:
@@ -449,9 +274,6 @@ def _text(client: ControlClient, question: Optional[str] = None) -> int:
     if not question:
         return 0
     print(_dim("Fluxibri denkt nach …"))
-    # Text goes through the existing power-gated harness entry point. Invoke
-    # the script as the CLI does so harness-local imports (for example,
-    # ``memory``) resolve when Fluxibri itself was launched from any directory.
     return subprocess.call([sys.executable, str(REPO / "harness" / "ask.py"),
                             question], cwd=str(REPO))
 
@@ -459,7 +281,7 @@ def _text(client: ControlClient, question: Optional[str] = None) -> int:
 def _doctor() -> int:
     return subprocess.call(
         [sys.executable, str(REPO / "scripts" / "doctor.py"),
-         "--url", os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")],
+         "--url", default_gate_url()],
         cwd=str(REPO),
     )
 
@@ -467,7 +289,7 @@ def _doctor() -> int:
 def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
     """Interactive household task list: add tasks for later and read results."""
     while True:
-        pending, results = _list_tasks(tasks_dir)
+        pending, results = list_tasks(tasks_dir)
         print()
         print(_bold("Aufgaben (laufen automatisch bei genug Sonne)"))
         if pending:
@@ -483,7 +305,7 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
                 label = item["prompt"] or item["answer"]
                 print(f"    ✓ [{item['id']}] {_truncate(label)}")
             if len(results) > 8:
-                print(_dim(f"    … und {len(results) - 8} weitere unter tasks/results/"))
+                print(_dim(f"    … und {len(results) - 8} weitere unter {tasks_dir / 'results'}"))
         else:
             print("  Fertige Ergebnisse: noch keine vorhanden.")
 
@@ -512,18 +334,12 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
             if not prompt:
                 print("Abgebrochen.")
                 continue
-            path = _create_task(tasks_dir, prompt)
+            path = create_task(prompt, tasks_dir=tasks_dir)
             print(f"✓ Aufgabe {path.stem} gespeichert. Sie startet automatisch, "
                   "sobald genug Sonnenstrom da ist.")
             continue
 
-        # Look up a finished result by ID (accepts "1" or "001")
-        cleaned = re.sub(r"\.json$", "", sub)
-        match = None
-        for item in results:
-            if item["id"] == cleaned or (cleaned.isdigit() and item["id"] == "%03d" % int(cleaned)):
-                match = item
-                break
+        match = find_result(sub, results)
         if match:
             print()
             print(_bold(f"Ergebnis [{match['id']}]"))
@@ -560,14 +376,15 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         print("Nicht unterstützte Session-API-Version.", file=sys.stderr)
         return 1
 
+    persona_name = _resolve_persona_name(profile)
     while True:
         status = _fetch_status(client)
-        pending, results = _list_tasks(TASKS_DIR)
+        pending, results = list_tasks(TASKS_DIR)
         print(_render_banner(status, len(pending), len(results)))
         task_badge = ""
         if pending or results:
             task_badge = f" ({len(pending)} offen, {len(results)} fertig)"
-        print("  [1] Sprechen   Mit Günther reden (Standard · Enter)")
+        print(f"  [1] Sprechen   Mit {persona_name} reden (Standard · Enter)")
         print("  [2] Fragen     Frage eintippen und direkt Antwort bekommen")
         print("  [3] Energie    Sonne, Akku und was gerade möglich ist")
         print(f"  [4] Aufgaben   Für später vormerken & Ergebnisse lesen{task_badge}")
@@ -596,7 +413,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             elif choice in ("4", "a", "aufgaben", "aufgabe", "task", "tasks"):
                 result = _tasks_menu(TASKS_DIR)
             elif choice in ("5", "h", "?", "hilfe", "help"):
-                print(_render_help())
+                print(_render_help(persona_name))
                 result = 0
             elif choice in ("d", "doctor", "prüfen", "pruefen", "check"):
                 result = _doctor()
@@ -609,25 +426,28 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             else:
                 print("Bitte 1–5 wählen, Enter zum Sprechen drücken, direkt eine Frage "
                       "eintippen oder 'q' zum Beenden.")
-                continue
+                result = 0
             if result:
-                print("Aktion beendet mit Status %s." % result)
+                print("Aktion beendet mit Status %d." % result)
         except ApiError as error:
-            friendly, tip = _explain_api_error(error.code, error.message)
-            print(f"⚠ {friendly}", file=sys.stderr)
-            print(f"  Tipp: {tip}", file=sys.stderr)
-            print(_dim(f"  (Code: {error.code})"), file=sys.stderr)
-        except (OSError, ValueError) as error:
-            print("Fluxibri: %s" % error, file=sys.stderr)
+            headline, tip = explain_api_error(error.code, error.message)
+            print(f"\n⚠️  {headline}")
+            if tip:
+                print(f"   Tipp: {tip}")
+            print(_dim(f"   (Code: {error.code})"))
+        except (OSError, ConnectionError) as error:
+            print("\n⚠️  Verbindung zum lokalen Fluxibri-Dienst verloren.")
+            print("   Tipp: Starte ihn neu mit 'fluxibri service start'.")
+            print(_dim(f"   ({error})"))
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--socket", type=Path, default=default_socket())
-    parser.add_argument("--profile")
+    parser = argparse.ArgumentParser(description="Fluxibri Terminal-Menü")
+    parser.add_argument("--socket", default=str(default_socket()))
+    parser.add_argument("--profile", default=None)
     args = parser.parse_args(argv)
-    return run(args.socket, args.profile)
+    return run(Path(args.socket).expanduser(), profile=args.profile)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

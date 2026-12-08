@@ -49,11 +49,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 import shutil
 import sys
 import time
 import urllib.error
 import urllib.request
+
+_REPO = Path(__file__).resolve().parents[1]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from fluxibri.config import default_gate_url
+from fluxibri.tasks import list_pending
 
 # Gate tiers. "background" is a task-side alias for the batch/large
 # decision, not a tier the gate ever returns. Before this entry an unknown
@@ -107,23 +115,7 @@ class GateClient:
 
 def load_tasks(directory):
     """Pending task files, oldest by name, as (path, dict)."""
-    try:
-        names = sorted(os.listdir(directory))
-    except OSError:
-        return []
-    out = []
-    for name in names:
-        if not name.endswith(".json"):
-            continue
-        path = os.path.join(directory, name)
-        try:
-            with open(path, encoding="utf-8") as handle:
-                task = json.load(handle)
-        except (OSError, ValueError):
-            continue  # malformed files wait to be noticed; the loop never dies on them
-        if isinstance(task, dict) and task.get("prompt"):
-            out.append((path, task))
-    return out
+    return [(str(item["path"]), item["raw"]) for item in list_pending(Path(directory))]
 
 
 def pi_provider_for_job_class(job_class):
@@ -135,12 +127,12 @@ class PiRunner:
     """One isolated Pi RPC session, pointed at the class-matched gate profile."""
 
     def __init__(self, binary="pi", provider=None, timeout=900.0,
-                 job_class="background", gate_url="http://127.0.0.1:8091",
+                 job_class="background", gate_url=None,
                  tools=("read", "bash", "edit", "write")):
         self.binary = binary
         self.provider = provider or pi_provider_for_job_class(job_class)
         self.job_class = job_class
-        self.gate_url = gate_url
+        self.gate_url = gate_url or default_gate_url()
         self.tools = tuple(tools)
         self.timeout = timeout
 
@@ -352,7 +344,7 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091"))
+    parser.add_argument("--url", default=default_gate_url())
     parser.add_argument("--tasks", default="tasks", help="directory of pending task files")
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds per gate probe")
     parser.add_argument("--once", action="store_true", help="run a single cycle and exit")

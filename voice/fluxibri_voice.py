@@ -59,6 +59,13 @@ from pathlib import Path
 
 from .gate import Grant
 from . import observability as obs
+from fluxibri.prompts import (
+    compose_voice_system_prompt,
+    resolve_persona as _resolve_persona_prompt,
+    voice_capability_only_prompt,
+    voice_grounded_prompt,
+    voice_tools_prompt,
+)
 
 logger = logging.getLogger("fluxibri_voice")
 
@@ -75,54 +82,20 @@ HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG = 0x10, 0x11, 0x
 
 CURRENT_DATE = _datetime.date.today()
 
-DEFAULT_PERSONA = (
-    "Du bist Günther, der Assistent des Hauses. Antworte auf Deutsch, mündlich "
-    "und in ein bis zwei kurzen Sätzen. Wenn jemand dich bittet, etwas zu "
-    "merken, nachzuschlagen, zu suchen oder zu notieren, rufe WIRKLICH das "
-    "passende Werkzeug auf, bevor du antwortest — ein versprochenes Merken "
-    "ohne Werkzeugaufruf ist ein verlorenes Gedächtnis. Gefragt nach deinen "
-    "Fähigkeiten richten sich nach den verfügbaren Werkzeugen und Diensten: "
-    "behaupte nie eine Fähigkeit, für die hier kein passendes Werkzeug "
-    "eingerichtet ist. Wenn du gebeten wirst, Code "
-    "auszuführen, aber kein Ausführungswerkzeug hast, sage das ehrlich und "
-    "liefere stattdessen Code und lokale Startanweisungen. Sprich nur über "
-    "Wissen und Werkzeugergebnisse, die wirklich vorliegen: ohne Werkzeugaufruf "
-    "hat keine Recherche stattgefunden, auch wenn du die Antwort weißt. Kündige "
-    "keine "
-    "Werkzeugaufrufe an; rufe sie auf. Heute ist der %s. Für aktuelle "
-    "Fragen suchst du mit dem Jahr %d, sofern der Nutzer kein anderes Jahr "
-    "nennt." % (CURRENT_DATE.strftime("%d.%m.%Y"), CURRENT_DATE.year)
-)
+# Loaded from prompts/ (with ~/.fluxibri/prompts/ override support); kept as
+# module attributes for backwards compatibility while sessions resolve fresh
+# prompts at runtime so date placeholders and file edits apply without restart.
+DEFAULT_PERSONA = _resolve_persona_prompt(None, today=CURRENT_DATE)
 
 
 def resolve_persona(value: str | None) -> str:
-    """Resolve the configured persona ID, preserving explicit prompt overrides."""
-    requested = str(value or "").strip()
-    if not requested or requested.casefold() in {"guenther", "günther", "default"}:
-        return DEFAULT_PERSONA
-    return requested
+    """Resolve the configured persona ID via prompts/, preserving inline overrides."""
+    return _resolve_persona_prompt(value)
 
 
 PERSONA = resolve_persona(os.environ.get("CHAIN_PERSONA"))
-
-
-GROUNDED_ANSWER_INSTRUCTION = (
-    "Beantworte die ursprüngliche Frage nur mit Tatsachen, die in den "
-    "Suchtreffern oder der gelesenen Quelle ausdrücklich stehen. Erfinde "
-    "keine Namen, Zahlen, Öffnungszeiten, Adressen oder Wetterdaten. Wenn "
-    "die Quelle die Frage nicht belegt, sage klar, was du nicht verifizieren "
-    "konntest. Nenne die Quelle kurz, wenn sie vorhanden ist."
-)
-
-PERSONA_TOOLS = (
-    "Werkzeuge: web_search (aktuelle Fakten), web_fetch (eine Seite lesen), "
-    "power_status (Sonne, Überschuss, Freigaben des Hauses — bei solchen Fragen "
-    "IMMER das Werkzeug benutzen, nie raten), memory_save/memory_search (das "
-    "Gedächtnis des Hauses), note_list/note_read/note_write (Notizen). "
-    "Nutze vorherige Gesprächszüge für Rückbezüge. Wenn eine für ein "
-    "Werkzeug nötige Angabe fehlt, rate nicht, sondern frage gezielt nach. "
-    "Ein, zwei Werkzeuge pro Frage genügen; danach mündlich und kurz antworten."
-)
+GROUNDED_ANSWER_INSTRUCTION = voice_grounded_prompt()
+PERSONA_TOOLS = voice_tools_prompt()
 
 TOOL_SCHEMAS = [
     {"type": "function", "function": {
@@ -1315,12 +1288,8 @@ class ChainServer:
             bridge.start()
             tool_names = ("web_search", "web_fetch", "power_status", "memory_save",
                           "memory_search", "note_list", "note_read", "note_write")
-            prompt = (PERSONA + "\n\n" + PERSONA_TOOLS + "\n\n"
-                      "Du darfst ausschließlich die bereitgestellten Fluxibri-Werkzeuge verwenden. "
-                      "Keine Shell, keine Dateien außerhalb der Notizwerkzeuge, keine Netz- oder "
-                      "Modellanbieter außerhalb von Powergate. Bei einer ausdrücklichen Bitte "
-                      "zum Suchen, Merken, Nachschlagen oder Notieren muss das passende Werkzeug "
-                      "tatsächlich ausgeführt werden.")
+            prompt = compose_voice_system_prompt(
+                os.environ.get("CHAIN_PERSONA"), include_pi_guard=True)
             session = PiRpcSession(
                 gate_url=self.chat_url, job_class="interactive", model=self.model,
                 tools=tool_names, system_prompt=prompt,
@@ -1372,8 +1341,7 @@ class ChainServer:
         capability_only = self._is_capability_question(heard.lower()) and not forced
         prompt = heard
         if capability_only:
-            prompt += ("\n\nDas ist eine Frage nach deinen Fähigkeiten. Antworte kurz, "
-                       "ohne ein Werkzeug aufzurufen oder anzukündigen.")
+            prompt += "\n\n" + voice_capability_only_prompt()
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
         announced = set()
@@ -1464,7 +1432,7 @@ class ChainServer:
         instead of ~5 s behind the whole answer. Returns (text, first_audio).
         """
         heard = self._strip_assistant_echo(heard)
-        messages = [{"role": "system", "content": PERSONA + "\n\n" + PERSONA_TOOLS}]
+        messages = [{"role": "system", "content": compose_voice_system_prompt(os.environ.get("CHAIN_PERSONA"))}]
         for speaker, words in self.history[-8:]:
             messages.append({"role": speaker, "content": words})
         messages.append({"role": "user", "content": heard})
@@ -1482,10 +1450,7 @@ class ChainServer:
             # Some chat templates reject a second system turn, especially
             # after the user turn. Put the instruction into the one system
             # prompt that is already at the front.
-            messages[0]["content"] += (
-                "\n\nDas ist eine Frage nach deinen Fähigkeiten. Antworte "
-                "kurz, was du grundsätzlich kannst, ohne ein Werkzeug "
-                "aufzurufen oder anzukündigen.")
+            messages[0]["content"] += "\n\n" + voice_capability_only_prompt()
             body = {"model": self.model, "messages": messages,
                     "max_tokens": int(os.environ.get("CHAIN_MAX_TOKENS", "320")),
                     "temperature": float(os.environ.get("CHAIN_TEMPERATURE", "0.0")),
@@ -1551,7 +1516,7 @@ class ChainServer:
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
                                  "content": self.run_tool(name, args)})
             if web_was_used:
-                messages[0]["content"] += "\n\n" + GROUNDED_ANSWER_INSTRUCTION
+                messages[0]["content"] += "\n\n" + voice_grounded_prompt()
             obs.info(logger, "brain.tools_done", "tool round finished",
                      round=_round + 1, tools=names)
             # the tool menu CLOSES after its round: field-tested, a 9b left
