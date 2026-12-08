@@ -174,10 +174,10 @@ from the repository. It sends a question as an audio file and saves the answer
 as a WAV file for `afplay`.
 
 > **Development mode:** `POWERGATE_MODE=off` gives the gate a simulated sun so
-> everything can be tested without waiting for the weather. Real behaviour is
-> `make dev-on`; then the rule is again "only when the sun pays for it" after
-> `make dev-off`. Development gives 120-minute voice grants and bypasses the
-> energy gate; it is not a measurement of real solar operation.
+> everything can be tested without waiting for the weather. Enable it with
+> `make dev-on`, and return to real solar gating with `make dev-off`.
+> Development mode grants 120-minute voice sessions and bypasses the energy
+> gate; it is not a measurement of real solar operation.
 
 ## Daily operation
 
@@ -187,8 +187,9 @@ as a WAV file for `afplay`.
 - **The demo plant lives a real day**: solar surplus during daylight, darkness
   and honest refusals at night. Once the real plant is connected, the gate
   shows real values.
-- **Logs** are in `~/Library/Logs/` (`bonsai-serve.log`, `powergate.log`,
-  `plant-sim.log`) when the doctor leaves questions open.
+- **Logs** are in `~/Library/Logs/` (`vision.log`, `powergate.log`,
+  `plant-sim.log`, `fluxibri-sessiond.log`) when the doctor leaves questions
+  open.
 
 ## Tasks for later
 
@@ -200,8 +201,8 @@ cp tasks/examples/digest.json.example tasks/001.json
 ```
 
 The task runner starts as soon as the sun permits. Leaving a task overnight
-does no harm; it simply waits. Finished tasks are marked `.done` or `.failed`
-and returned to the same directory.
+does no harm; it simply waits. Finished tasks are moved to `tasks/done/`,
+with answers saved under `tasks/results/`.
 
 The command does this without manual file editing:
 
@@ -229,7 +230,7 @@ python3 scripts/setup.py --install-gate     # restart the gate with the real pla
 ## When something does not work
 
 ```bash
-python3 scripts/doctor.py
+fluxibri doctor
 ```
 
 The doctor asks every participant in turn and says at the end what to do. The

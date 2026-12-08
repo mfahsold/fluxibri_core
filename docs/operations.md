@@ -5,13 +5,13 @@ The workstation uses LaunchAgents rendered by `scripts/setup.py`; Linux host
 profiles use systemd units. Installation is in [install.md](install.md); this
 page is the day-to-day runbook. The Powergate should remain on loopback unless
 an explicitly reviewed authenticated proxy is in front of it. The demo plant
-can be bound to a reachable interface for remote gates; set
+defaults to binding a reachable interface (`FLUXIBRI_PLANT_BIND=0.0.0.0`); set
 `FLUXIBRI_PLANT_BIND=127.0.0.1` when it must remain local.
 
 
 ## Development mode: the phantom sun (2026-12-01)
 
-`POWERGATE_MODE=off` in ~/.fluxibri/powergate.env makes the gate invent
+`POWERGATE_MODE=off` in `~/.fluxibri/powergate.env` makes the gate invent
 10 kW of PV and 0 kW of load. The plant is never read and everything is
 allowed. This is maximum power for development, **not** a switch that disables
 the logic: all contracts (session grants, tiers, retries) stay sharp and only
@@ -35,14 +35,14 @@ operation with `make dev-off`; the real or demo sun decides again.
 
 ## Daily commands
 
-| | Workstation | Jetson |
+| | Workstation | Jetson (CUDA worker) |
 |---|---|---|
-| Status | `make status` | `systemctl status llama powergate` |
-| Start | `make start` | `sudo systemctl start llama powergate` |
-| Stop | `make stop` | `sudo systemctl stop powergate llama` |
-| Logs | `tail -f ~/Library/Logs/<name>.log` — `bonsai-serve`, `powergate`, `plant-sim`, `vision`, `omarchy-lease` | `journalctl -u powergate -f` |
-| Gate config | `make config` | `make config ENV_FILE=/opt/fluxibri/powergate.env` |
-| Whole chain | `make doctor` | `python3 scripts/doctor.py --url http://127.0.0.1:8090` |
+| Status | `make status` | `systemctl status llama` |
+| Start | `make start` | `sudo systemctl start llama` |
+| Stop | `make stop` | `sudo systemctl stop llama` |
+| Logs | `tail -f ~/Library/Logs/<name>.log` — `vision` (`:8090` unified MLX), `powergate`, `plant-sim`, `fluxibri-sessiond`, `omarchy-lease` | `journalctl -u llama -f` |
+| Gate config | `make config ENV_FILE=~/.fluxibri/powergate.env` | — (workstation gate owns policy) |
+| Whole chain | `fluxibri doctor` / `make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'` | `python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080` |
 
 `make status` and `make config` are read-only. Neither starts a service, and
 both exit non-zero when something is wrong, so a cron or a CI step can use
@@ -59,33 +59,41 @@ unloads sessiond while preserving `~/.fluxibri/config.json`.
 
 ```text
 /opt/fluxibri/
-  models/bonsai-27b.gguf      # outside Git, never in the repository
-  llama-server                # ternary-capable aarch64 build
-  powergate.env               # root-owned, 0600
+  models/gemma4-e2b.gguf      # outside Git, never in the repository
+  llama-server                # CUDA sm_87 aarch64 build
   src/                        # git checkout of this repository
-    powergate/server.py       # what the unit runs
-    deploy/hosts/jetson/*.service
+    deploy/hosts/jetson/llama.service
 ```
 
 On the workstation the checkout is wherever you cloned it, and the generated
-plist lives in `~/Library/LaunchAgents/`. The plist has absolute paths; after
+plists live in `~/Library/LaunchAgents/`. The plists have absolute paths; after
 moving the repository run `make setup`.
 
 ## Units
 
-`deploy/hosts/jetson/llama.service` and `deploy/hosts/jetson/powergate.service` are
-templates. Install them, then:
+`deploy/hosts/jetson/llama.service` is the active Jetson worker unit (the
+legacy Jetson `powergate.service` on `:8090` is retired and disabled; the
+workstation gate on `:8091` is the sole decision authority). Install it, then:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now llama powergate
-curl -s localhost:8090/healthz
-curl -s localhost:8090/power | python3 -m json.tool
+sudo systemctl enable --now llama
+curl -s localhost:8080/health
+curl -s localhost:8080/v1/models | python3 -m json.tool
 ```
 
-`powergate.service` runs `server.py --check` before it binds the port, and
-`llama.service` checks that the weight file exists. A broken env file
-therefore produces one clear failure instead of a restart loop.
+`llama.service` runs `ExecStartPre` checks for `/opt/fluxibri/models/gemma4-e2b.gguf`
+and a visible CUDA device (`--list-devices`) before binding `:8080`. A missing
+weight or GPU init failure therefore produces one clear failure instead of
+falling back silently to CPU. If `/usr/local/cuda-12.6` lacks `libcublas.so.12`
+after a JetPack update while Ollama's CUDA JetPack 6 runtime is present, add
+`/usr/local/lib/ollama/cuda_jetpack6` to `/etc/ld.so.conf.d/fluxibri-llama.conf`
+and run `sudo ldconfig`.
+
+On the Pi 5, `npu-vision.service` (`:8082`), `pi-tts.service` (`:8085`), and
+`pi-asr.service` (`:8086`) are the active Sensorik & I/O units; CPU text units
+(`pi-llama.service` on `:8083`, `pi-inkling.service` on `:8084`) are retired
+and disabled.
 
 ## Configuration
 
@@ -101,11 +109,11 @@ file, so a one-off override stays a one-off.
 | `ENERGY_STALE_MAX` | 300 s | older than this and every request is refused |
 | `UPSTREAM_BASE` | `http://127.0.0.1:8080/v1` | model server |
 | `POWERGATE_BIND` | `127.0.0.1` | never expose the gate without a proxy |
-| `POWERGATE_PORT` | 8090 | on the workstation 8091 when MLX owns 8090 |
+| `POWERGATE_PORT` | 8090 | workstation gate uses 8091 (unified MLX owns 8090) |
 | `POWERGATE_MODE` | `on` | `off` bypasses the budget, for debugging |
 | `POLICY_JSON` | built-in defaults | overrides any `Policy` field |
 | `BYPASS_TOKEN` | empty | enables `X-Power-Bypass`; 12+ characters |
-| `MODEL_SMALL` / `MODEL_LARGE` | `bonsai-9b` / `bonsai-27b` | aliases sent upstream |
+| `MODEL_SMALL` / `MODEL_LARGE` | `bonsai-9b` / `bonsai-27b` | aliases sent upstream (consolidated fleet sets `jetson:gemma4-e2b` / `mlx-community/gemma-4-12B-it-4bit`) |
 
 The bridge has its own variables, all documented in
 [harness-acp-bridge.md](harness-acp-bridge.md): `BONSAI_BASE_URL`,
@@ -119,20 +127,23 @@ stop the gate with the exact field named. Threshold semantics are in
 
 ## Is it up?
 
-`make doctor` walks the chain from the outside: which service answers on
-the probed port (`:8090` on the Jetson, `:8091` for a workstation gate in
-front of the model server), what the gate decides right now, how old the
-signal is, and which models the endpoint lists. `make doctor DOCTOR_ARGS=--acp` also sends a real
+`make doctor` (and `fluxibri doctor`) walks the chain from the outside: which
+service answers on the probed port (`:8091` for the workstation gate, `:8090`
+for the unified local MLX model server, or a worker port such as `:8080` on
+Jetson), what the gate decides right now, how old the signal is, and which
+models the endpoint lists. Channel TCP probes run in parallel so a single
+offline host does not delay the entire report.
+`make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091 --acp'` also sends a real
 prompt through the bridge.
 
 A refusal is reported as `warn`, not `fail`. At night the gate is supposed to
 say no; a doctor that calls that a fault teaches the operator to ignore it.
 
 ```bash
-make doctor                                      # workstation model server
-make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'   # the workstation gate
-make doctor DOCTOR_ARGS='--url http://127.0.0.1:8090'   # the Jetson gate
-make doctor DOCTOR_ARGS='--url ... --acp'         # gate + bridge + prompt
+fluxibri doctor                                              # workstation gate (:8091)
+make doctor                                                  # workstation MLX server (:8090)
+make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'        # workstation gate
+make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091 --acp'  # gate + bridge + prompt
 ```
 
 ## Testing a whole day without waiting for one
@@ -147,8 +158,8 @@ gate yourself:
 
 ```bash
 make plant-day
-ENERGY_ENDPOINT=http://127.0.0.1:9123/energy python3 powergate/server.py
-watch -n1 curl -s localhost:8090/power
+ENERGY_ENDPOINT=http://127.0.0.1:9123/energy POWERGATE_PORT=8091 python3 powergate/server.py
+watch -n1 curl -s localhost:8091/power
 ```
 
 ## Optional: the Omarchy lease
@@ -180,7 +191,9 @@ scripts/omarchy_pair.py                              # paste-ready gate channel 
 | `cannot bind 127.0.0.1:8090` | something else owns the port, often the model server | `lsof -nP -iTCP:8090 -sTCP:LISTEN`, then set `POWERGATE_PORT` |
 | `configuration is not valid` | env file typo | the message names every field; `make config` repeats it |
 | launchd: `Could not find service` | plist not bootstrapped, or removed after a move | `make status`, then `make setup` |
-| coherent request, garbage answer | the 27B was loaded by a build without ternary support | restart with the PrismML build |
+| inline `<audio\|>` token in Gemma 4 MLX output | `logit_bias` missing or MTP speculative draft enabled on `mlx-vlm 0.8.1` | verify `params.logit_bias` (`258882`/`258883: -100`) on Mac channels and leave `MLX_DRAFT_MODEL` unset |
+| `libcublas.so.12: cannot open shared object file` on Jetson | JetPack CUDA library dir missing from `ldconfig` cache | add `/usr/local/lib/ollama/cuda_jetpack6` to `/etc/ld.so.conf.d/fluxibri-llama.conf` and run `sudo ldconfig` |
+| coherent request, garbage answer | a ternary GGUF was loaded by a build without ternary support | restart with the PrismML build |
 | `503` although the sun shines | `battery_charge_w` eats the surplus | `/power` shows the subtraction |
 | lease log: `only N MiB reclaimable — not booting the guest` | the host (coding/editor sessions) is the memory consumer | expected behaviour: the session keeps the RAM; close something or wait |
 | lease log: `use failed … needs 8 GiB for the desktop` | the engine's RAM floor: a 13 GiB guest is the minimum (`OMARCHY_VM_MEM`) | `OMARCHY_VM_MEM=13G deploy/hosts/omarchy/omarchy-vm.sh`, or read the engine PR question |
@@ -188,10 +201,11 @@ scripts/omarchy_pair.py                              # paste-ready gate channel 
 
 ## Logs
 
-The gate logs one line per request to stderr and nothing else; systemd keeps
-it in the journal, launchd in `~/Library/Logs/bonsai-serve.log`. A restart is
-cheap: the gate is stateless, and the model server reloads lazily on the next
-request.
+The gate logs one line per request to stderr and nothing else; launchd writes
+to `~/Library/Logs/powergate.log` (and `~/Library/Logs/vision.log` for the
+unified MLX server), while Linux worker units log to the systemd journal. A
+restart is cheap: the gate is stateless, and the model server reloads cleanly
+on startup.
 
 ### Voice: three views of one failure
 
@@ -232,10 +246,11 @@ length.
 
 ## Upgrades
 
-The gate is stateless: `git -C /opt/fluxibri/src pull`, then
-`sudo systemctl restart powergate`. On the workstation `git pull && make setup`
-re-renders the plist. Model changes mean a new file and a llama restart; there
-is no cache to invalidate.
+The workstation gate is stateless: `git pull && make setup` updates the
+workstation services (and `python3 scripts/setup.py --install-gate` refreshes
+the gate and `sessiond` LaunchAgents when templates change). On the Jetson
+worker, pull with `git -C /opt/fluxibri/src pull` and restart `llama` when the
+unit or model file changes; there is no cache to invalidate.
 
 ## Acceptance evidence
 
@@ -542,23 +557,56 @@ GPU0: deviceName = Adreno X1-85
 ```
 
 OpenCL is **not** exposed on this host: the `mesa-opencl-icd` is rusticl
-(Intel/AMD) and reports 0 devices. GPU compute goes through Vulkan only.
-No `libggml-vulkan` exists in the deployed `lib/` tree; the GPU is visible
-to the API but not yet wired into the ggml build. ROCm is not an option
-(AMD-only). Note for the GPU-side build: llama.cpp Vulkan supports
-`VK_KHR_portability_enumeration`, and ggml-vulkan needs a Vulkan SDK
-(`libvulkan-dev`) on the build host; the target runtime needs only the
-Mesa turnip ICD. Do not attempt an OpenCL path on this host.
+(Intel/AMD) and reports 0 devices. GPU compute goes through Vulkan only
+(ROCm is AMD-only). Do not attempt an OpenCL path on this host.
 
-#### GPU-facing consequences for the 35B lane
+#### Native ARM64 CPU + Vulkan build & `Qwen4-35B-A3B` SSD-engram offload (2026-12-08)
 
-Even with Vulkan wired in, the 35B cannot run: the model is 20.6 GiB at
-UD-Q4_K_M — and the Adreno X1-85 is a unified-memory GPU, so it does not
-give extra capacity beyond the 30 GiB system RAM. Freeing RAM helps the
-OOM side of the 35B attempt but does not lift the Hexagon per-session VA
-limit (~3 GiB each, 32-bit DMA mask). Any 3B-class model still fits the
-0.5B path; a 3B–4B candidate must be re-measured and re-verified before
-routing traffic to it.
+A native `llama.cpp` build on the T14s with Vulkan enabled and OpenMP disabled
+avoids OpenMP barrier overhead on the 12-core Oryon CPU while exposing the
+Adreno X1-85 GPU (`Vulkan0`):
+
+```bash
+cmake -B build-opt -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DGGML_VULKAN=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=ON \
+  -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF
+cmake --build build-opt -j "$(nproc)" --target llama-cli llama-server llama-completion llama-bench
+```
+
+Operational notes for this build:
+
+- **Always pass `-fit off` on T14s Vulkan runs.** Without it, `common_fit_params`
+  crashes in `ggml_backend_sched_split_graph` on some models (observed on LFM3).
+- **35B models on 30 GiB RAM:** Dense/full-RAM 22+ GiB weights remain out of
+  reach on Hexagon (32-bit SMMU per-session VA limit) and tight in unified RAM,
+  but **`Qwen4-35B-A3B UD-IQ2_XS`** runs cleanly on Oryon CPU when its 11.52 GB
+  per-layer engram table stays lazy-mmapped on NVMe:
+  `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU -ngl 0 -t 8 -tb 10 -c 8192 -fa on -fit off`.
+  Use FP16 KV cache (Q8 KV dequant is slower on Oryon) and optionally add
+  `--spec-type draft-mtp` for structured tool-calling workloads (+44% measured
+  on tool calls).
+- **On-demand user unit:** `fluxibri-qwen4.service` (`:8089`, alias
+  `qwen4-35b-a3b`) is installed as a disabled user systemd unit so it only
+  occupies page cache when explicitly started (`systemctl --user start
+  fluxibri-qwen4`).
+
+### T14s active Hexagon NPU service & IOVA stability (2026-12-08)
+
+`fluxibri-lfm3.service` runs `LFM3-1.7B-QAD-Q4_0` on Hexagon HTP v73 (`:8087`,
+alias `lfm3-1.7b`) as a persistent user systemd unit with user lingering
+enabled (`loginctl enable-linger <service-user>`).
+
+Key stability & tuning settings (verified via `llama-bench` and restart loops):
+
+- `GGML_HEXAGON_BACKEND=1`, `GGML_HEXAGON_HTP_ARCH=v73`,
+  `GGML_HEXAGON_OPPOLL=1`, `GGML_HEXAGON_OPBATCH=512`,
+  `GGML_HEXAGON_POWER_MODE=sustained_high_performance`,
+  `GGML_HEXAGON_FA_SELECT=3`, `GGML_HEXAGON_MBUF="256M,256M"`.
+- Keep `-ub 512 -c 16384 -fa on -fit off --parallel 1 --reasoning-budget 96`.
+  Raising `-ub 1024` at `-c 16384` triggers `ggml-hex: fastrpc_mmap failed`
+  during warmup; keeping `-ub 512` eliminates restart failures.
+- `TimeoutStopSec=5` ensures clean DSP teardown on service restarts without
+  wedging remoteproc.
 
 ### 35B/7B failure signatures (2026-12-08)
 

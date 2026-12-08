@@ -1,41 +1,90 @@
 ---
 title: "Models"
 summary: "What runs where, how it is installed, and how fast it actually goes"
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Models
 
-Two text tiers, plus voice and vision channels the gate routes to. The gate
-picks one per request and never loads or swaps a model itself. On the Jetson
-the text tiers are served by llama.cpp; on the workstation by
-[mlx_server.py](../workers/apple-text/server.py), which exposes the
-same OpenAI surface on the same port. Voice runs as a session, not a proxied
-request — see [decisions.md](decisions.md) and the voice row below.
+Best-of-breed model placement follows **one clear role per node**: the gate
+picks a channel per request and never loads or swaps weights itself. On the
+workstation one unified MLX server (`mlx_vlm` on `:8090`) serves both large
+text and vision; on the Jetson CUDA `llama-server` (`:8080`) serves the voice
+brain and small text; on the T14s Hexagon HTP v73 (`:8087`) serves fast
+compact text and tool calling; and the Pi 5 runs dedicated Sensorik & I/O
+(AX650 NPU vision, ASR, TTS) with CPU text retired. Voice runs as a session,
+not a proxied request — see [decisions.md](decisions.md) and the voice row
+below.
 
 ## Catalog
 
 This catalog describes the documented reference routing, not a live fleet
-inventory. Model freshness is reviewed separately; dated candidate notes
-record what was tested and what remains unknown.
+inventory. Model freshness is reviewed separately; dated benchmark sections
+below record the exact host, runtime, pack, and measurements.
 
-| Tier | Model | Weights | Why |
-|---|---|---|---|
-| large | Bonsai 2.5 27B (ternary, PrismML) | ~7.3 GB text pack | Best quality per watt; decoding is bandwidth-bound, which suits a small host |
-| small | Bonsai 2 9B | ~3.4 GB | Cheaper per token for short answers |
-| voice (chain, since 2026-12-01) | **split workers**: Vosk `de-0.21` (ASR) → text tier over the gate (brain) → `tiny-voca-de` (TTS) | 3.2 GB + model's own + 19.5 MB, **none on the workstation** | ear :8086, mouth :8085 on the Pi 5; the workstation orchestrates only; gated as a session, see below |
-| vision | Qwen2.5-VL 3B Instruct (4-bit MLX) | 3.1 GB | The forward-pass channel: one image in, one answer out; gated by `decide_vision`, served by mlx-vlm on `:8081` |
+| Tier / Channel | Host & Runtime | Model | Weights | Why |
+|---|---|---|---|---|
+| `large` & `vision` (unified) | Mac (M2 Pro 16 GB, `mlx_vlm` `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
+| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | 33.6–37.1 tok/s warm, 0.39 s tool calls, 2.23–2.72 tok/J measured on INA3221 `VDD_IN` rail, 1.7 GiB free RAM headroom |
+| `t14s-lfm3` (fast text) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 `:8087`) | `LiquidAI/LFM3-1.7B-QAD-Q4_0` (`lfm3-1.7b`) | 1.0 GiB | 45.2 tok/s decode and ~3700 tok/s prefill on NPU with native tool calling |
+| `t14s-qwen4` (on-demand) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy mmap `:8089`) | `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XS` (`qwen4-35b-a3b`) | 24.5 GB (11.5 GB lazy on NVMe) | Stopped at boot; verified on-demand 35B MoE lane (11.8 tok/s decode, 15.0 tok/s tool calls with MTP) |
+| `voice` (split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB (**none on workstation**) | Dedicated Sensorik & I/O on Pi 5; workstation orchestrates only; gated as a session |
+| `npu` (`ax-vision`) | Pi 5 (Axera AX650 NPU `:8082`) | YOLOv5s / AX650 vision | on NPU card | ~8 ms NPU inference (~1.0 s end-to-end) for dedicated object detection |
 
-Both are Apache 2.0. The 27B pack is ternary (`{-1, 0, +1}` with group-128
-FP16 scales, 1.76 bits per weight, Hadamard-rotated basis) on a Qwen3.8-27B
-base, 262 144 token context, text and image input.
+> **Legacy ternary Bonsai packs (archived / rollback):** `prism-ml/Ternary-Bonsai-2.5-27B`
+> (workstation) and `Ternary-Bonsai-2-9B` (Jetson, kept as a local rollback file)
+> remain documented below for historical measurements. **Ollama cannot serve
+> ternary Bonsai GGUFs** — it loads the tensors and emits gibberish instead of
+> failing. Always use a ternary-capable `llama.cpp` build or MLX.
 
-> **Ollama cannot serve the ternary 27B.** It loads the tensors and emits
-> gibberish instead of failing. Use llama.cpp builds with ternary support
-> (PrismML) or MLX on Apple Silicon. This is a silent-corruption trap, not a
-> performance note.
+## Unified Gemma 4 12B on the workstation (2026-12-08)
 
-## Voice on the workstation
+Measured on **Apple M2 Pro, 16 GB unified memory**, `mlx-vlm 0.8.1`, `mlx 0.32.5`,
+serving `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, 6.77 GB, Apache 2.0)
+on `127.0.0.1:8090` with `--max-num-seqs 1 --max-kv-size 8192`. One resident
+server backs both the `text` (`MODEL_LARGE`) and `vision` (`MODEL_VISION`)
+Powergate channels on the same base URL while preserving separate capability
+policies (`decide` vs `decide_vision`).
+
+| Configuration (M2 Pro 16 GB, `mlx-vlm 0.8.1`) | Warm decode | Tool call | Vision (64×64 PNG) | `<audio\|>` leak check | Status |
+|---|---|---|---|---|---|
+| **Plain 4-bit + `logit_bias` (`258882`/`258883: -100`)** | **10.7 tok/s** (79 tok / 7.37 s) | native `gemma4` (`finish=tool_calls`) | **3.52 s** (accurate DE description) | **0 leaks** (`"problemlos aufgefangen."`) | **Active production default** |
+| Plain 4-bit without `logit_bias` | 13.1–17.2 tok/s (`de_logic` 13.1, DE general 17.2) | 1.96 s | — | occasional inline `<audio\|>` leak | Not used without `logit_bias` |
+| Plain 4-bit + MTP assistant (`gemma-4-12B-it-qat-assistant-4bit`, `--draft-kind mtp`) | 15.3–23.9 tok/s | 1.42 s | 3.02 s | **still leaks `<audio\|>`** | **Opt-in (`MLX_DRAFT_MODEL`) until upstream fix** |
+
+**Important upstream caveat (`mlx-vlm 0.8.1`):** `gemma4_unified` declares
+`suppress_tokens: [258882, 258883]` (`<image|>`, `<audio|>`) in
+`generation_config.json`, which `mlx-vlm 0.8.1` does not apply automatically,
+producing occasional inline `<audio|>` tokens in German prose. Powergate
+suppresses both tokens reliably on the workstation `text` and `vision` channels
+via `"params": {"logit_bias": {"258882": -100, "258883": -100}}`. Testing the
+MTP assistant draft model (`--draft-kind mtp`) delivered a strong speedup
+(15.3–23.9 tok/s), but `mlx_vlm/speculative/` currently bypasses
+`logits_processors`/`logit_bias` during verification. MTP therefore stays
+opt-in via `MLX_DRAFT_MODEL` in `workers/apple-vision/start.sh` until upstream
+propagates `logits_processors` into speculative decoding.
+
+## Jetson Orin Nano Super 4-way A/B (2026-12-08)
+
+All four candidates were measured on **Jetson Orin Nano Super (7.4 GiB usable
+unified RAM, JetPack 6 / R36.5.2, CUDA `llama-server`)** using identical
+prompts: German voice answer (`de_voice`), German arithmetic
+(`de_logic`: `3 × 2.4 kWh × 75% = 5.4 kWh`), and an OpenAI `tool_call` schema,
+with power sampled on the onboard **INA3221 `VDD_IN`** rail.
+
+| Candidate (Jetson Orin Nano Super, CUDA) | Weights / ctx | `de_voice` (wall / pp) | `de_logic` (`5.4 kWh`) | `tool_call` (wall / pp) | Avg `VDD_IN` | `tok/J` | Peak RSS / avail RAM | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| **`gemma-4-E2B-it-qat-UD-Q4_K_XL`** | **2.5 GiB / 16384 (q8 KV)** | **33.61 tok/s** (1.76 s / pp 489) | **37.10 tok/s** (0.90 s, **OK**) | **36.32 tok/s** (**0.39 s** / pp 1113, `tool_calls`) | **12.35–16.27 W** | **2.23–2.72** | **3407 MiB / 1710 MiB avail** | **Active winner (deployed)** |
+| `bonsai-9b` (previous baseline) | 2.4 GiB / 16384 | 17.20 tok/s (4.83 s) | OK (`5.4 kWh`) | 16.65 tok/s (4.06 s / pp 243) | 14.5–15.3 W | 1.13–1.15 | 3713 MiB / ~1.2 GiB avail | Retired (kept on disk as rollback) |
+| `gemma-4-E4B-it-qat-UD-Q4_K_XL` | 4.0 GiB / 8192 (q8 KV) | 18.99 tok/s (3.60 s) | OK | 20.58 tok/s (1.35 s / pp 463) | 14.2–15.3 W | 1.34–1.35 | **4893 MiB / 97 MiB avail** | Rejected (OOM risk; MTP swapped 578 MiB → 11.8 tok/s) |
+| `gemma-4-E4B-it-qat-UD-Q2_K_XL` | 3.0 GiB / 16384 (q8 KV) | 11.60 tok/s (11.46 s) | **FAIL** (`1.8 kWh`) | 11.91 tok/s (1.65 s) | 11.8–12.9 W | 0.92–0.98 | 4094 MiB / 1062 MiB avail | Rejected (slow & math regression) |
+
+`gemma-4-E2B-it-qat-UD-Q4_K_XL` doubles warm decode throughput over `bonsai-9b`,
+cuts OpenAI tool-call wall time **10×** (4.06 s → 0.39 s), reaches **2.72 tok/J**
+on voice turns (2.4× higher energy efficiency), preserves exact German math,
+and leaves 1.7 GiB of free RAM with zero swap growth.
+
+## Voice on the workstation and Pi 5
 
 A dated split-chain benchmark used a Raspberry Pi 5 (8-core ARM, CPU-only)
 for Vosk ASR and `marselnenaj/tiny-voca-de` TTS. On synthetic German test
@@ -46,11 +95,11 @@ some test words. The TTS model has 4.5 M parameters (code v0.1.2, model v0.1.1)
 and uses Vocos big to reduce metallic artifacts; plain ONNX measured 22×
 realtime and the filter stage about 24× on that device. The workstation-side
 orchestrator holds no model weights. A gated end-to-end voice timing was
-measured at 2.5–3.4 s for that host/runtime combination. These are dated,
-test-set-specific observations, not live service availability or general
-speech-quality guarantees. Powergate grants a voice session as minutes of
-continuous draw (`voice_*` policy keys, alias `VOICE_ALIAS=voice:chain`) and
-does not proxy the frame stream.
+measured at 2.5–3.4 s for the earlier `bonsai-9b` host/runtime combination;
+with `jetson:gemma4-e2b` the brain stage drops further (1.76 s voice turns and
+0.39 s tool calls measured directly). Powergate grants a voice session as
+minutes of continuous draw (`voice_*` policy keys, alias `VOICE_ALIAS=voice:chain`)
+and does not proxy the frame stream.
 
 The retired end-to-end Haru-4B tier is archived under `archive/` and is
 **not** a fallback. It has no installed entry point and is not part of
@@ -80,316 +129,215 @@ server's word gate stays the last line of defense. For device acceptance,
 follow the microphone test in `voice/README.md`: background sounds must not
 interrupt a response, while quiet speech should still start a turn.
 
-A dated synthetic-audio benchmark identified two sources of voice latency:
-leading/trailing silence and competing GPU work. Turn audio is now trimmed to
-speech and shared by ASR and the model; endpointing and adaptive-noise
-thresholds are documented in the native client's tuning block. Evaluate
-latency with the relevant accelerator otherwise idle and use the acceptance
-procedure in `voice/README.md` for real microphone checks.
-
-## Vision on the workstation
-
-A dated workstation benchmark used `mlx-community/Qwen2.5-VL-3B-Instruct-4bit`
-(3.1 GB) with mlx-vlm and a small test image. Cold and warm latency differed
-substantially because startup includes model loading and kernel compilation.
-The server loads per-request memory; use the forward energy class to account
-for a single image request. Treat the values below as measurements of that
-specific host/runtime tuple, not general performance guarantees.
-
 ## Names
 
-The gate sends whatever `MODEL_SMALL` / `MODEL_LARGE` say (defaults
-`bonsai-9b`, `bonsai-27b`). They must match the `--alias` the llama.cpp
-server was started with, otherwise the upstream rejects the rewritten request.
-The MLX server answers to both names.
+The gate sends whatever `MODEL_SMALL` / `MODEL_LARGE` / `MODEL_VISION` say
+(for the consolidated fleet: `jetson:gemma4-e2b`,
+`mlx-community/gemma-4-12B-it-4bit`, and
+`vision:mlx-community/gemma-4-12B-it-4bit`). They must match the `--alias` or
+served model ID of the upstream worker, otherwise the upstream rejects the
+rewritten request.
 
-## Measured
+## Historical measurements (archived / superseded packs)
 
-The reference workstation measurement used Apple M2 Pro, 16 GB, MLX, unless
-noted. The number is wall time divided by generated tokens, so it includes
-prefill — that is what a turn feels like, not a kernel benchmark. These are
-historical measurements, not claims about current hardware availability.
+The reference measurements below were captured on earlier packs before the
+2026-12-08 Gemma 4 consolidation. Wall time includes prefill unless noted.
+
+### Earlier Apple M2 Pro (16 GB, MLX) — Ternary Bonsai & Qwen2.5-VL
 
 | Config | Decode | Note |
 |---|---|---|
-| 27B text pack, warm | 7.5–10.3 tok/s | 96-token answer, 9.2 s (2026-11-25) |
-| 27B text pack, cold | ~3.5 tok/s | first call pays model load and kernel compilation |
-| 27B vision tower loaded | 1.1 tok/s | pushes a 16 GB host into swap |
-| 9B multimodal | 6–27 tok/s | image input via `ask.py --image` |
-| MTP draft head | 0.5 tok/s | slower than plain decoding at these sizes; leave it off |
+| Bonsai 2.5 27B text pack, warm | 7.5–10.3 tok/s | 96-token answer, 9.2 s (2026-11-25) |
+| Bonsai 2.5 27B text pack, cold | ~3.5 tok/s | first call pays model load and kernel compilation |
+| Bonsai 2.5 27B vision tower loaded | 1.1 tok/s | pushes a 16 GB host into swap |
+| Bonsai 2 9B multimodal | 6–27 tok/s | image input via `ask.py --image` |
+| Bonsai MTP draft head | 0.5 tok/s | slower than plain decoding at these sizes; leave it off |
+| `Qwen2.5-VL-3B-Instruct-4bit` (3.1 GB, `:8081`) | — | retired standalone MLX vision worker; replaced by unified Gemma 4 12B on `:8090` |
 
-These agree with third-party benchmarks for the same pack (7.7–9.0 tok/s on a
-32 GB M2 Pro; published 12–21 tok/s figures are estimates that assume no
-memory pressure). Memory pressure and swap materially affect latency; repeat
-the measurement on the target host before using it for planning.
+### Earlier Jetson Orin Nano Super (8 GB, CUDA) — Bonsai 2 9B power sweep
 
-A dated Jetson Orin Nano Super (8 GB; JetPack 6 / R36.5.2) measurement used
-llama.cpp v1.1.0 built with CUDA (sm_87), serving `prism-ml/Ternary-Bonsai-2-9B-gguf` Q2_0 (2.56 GB) at
-`--ctx-size 8192 --parallel 2 -ngl 99` (window doubled 2026-12-01; 34.3 KB KV per
-context token measured, so 8192 reserves ~280 MB on this box) decodes **16–17 tok/s
-warm** — re-measured at 17.2 tok/s after the context increase. The 27B
-pack does not fit an 8 GB device, so a larger-tier alias must fall back to the
-9B alias where configured. CUDA initialization failure can silently fall back
-to CPU; the example unit therefore preflights the device and refuses to start
-without it. A power-mode sweep on the same host and pack used a fixed prompt
-(`temperature 0`) and the INA3221 `VDD_IN` rail: 15 W mode = 10.4 tok/s at
-10.7 W; 25 W mode = 16.1 tok/s at 14.9 W; MAXN_SUPER = 17.4 tok/s at 15.4 W.
-The measured tokens-per-joule values were 1.13 and 0.97 for the compared
-modes. Re-measure for another board, power profile or pack.
+A dated Jetson Orin Nano Super (JetPack 6 / R36.5.2) measurement used
+llama.cpp v1.1.0 with CUDA (`sm_87`) serving `prism-ml/Ternary-Bonsai-2-9B-gguf`
+Q2_0 (2.56 GB) at `--ctx-size 8192 --parallel 2 -ngl 99` (34.3 KB KV per token):
+15 W mode = 10.4 tok/s at 10.7 W; 25 W mode = 16.1 tok/s at 14.9 W;
+MAXN_SUPER = 17.4 tok/s at 15.4 W (1.13 tok/J). Superseded by `gemma4-e2b`
+above.
 
-A dated Raspberry Pi 5 CPU benchmark used llama.cpp with
-`Ternary-Bonsai-2-4B-gguf` Q2_0 (1.21 GB), a 32k context and four threads;
-warm decoding measured 4.4–4.8 tok/s. This is a background-work reference,
-not an interactive-speed promise. A separate AX650 test used the vendor
-sample and YOLOv5s: about 1.0 s round trip, with roughly 8 ms attributed to
-the NPU itself. These are hardware-specific measurements; see
-`deploy/hosts/pi5/` for the deployment shape.
+### Earlier Raspberry Pi 5 CPU text (retired 2026-12-08)
 
-An optional Raspberry Pi 5 batch-worker measurement used
-`Inkling-2-Mini-GGUF` UD-IQ2_XXS (8.49 GB) with `pi-inkling.service` on `:8084`.
-Warm decoding measured about 1.4 tok/s, so this configuration is for queued
-background work rather than interactive conversation. Load it only on demand
-and verify memory headroom for the actual host.
+- `Ternary-Bonsai-2-4B-gguf` Q2_0 (1.21 GB, `pi-llama.service` on `:8083`, 32k
+  ctx, 4 threads): warm decoding measured 4.4–4.8 tok/s (~0.44 tok/J). Retired
+  on 2026-12-08 so the Pi 5 stays dedicated to AX650 NPU vision, ASR, and TTS.
+- `Inkling-2-Mini-GGUF` UD-IQ2_XXS (8.49 GB, `pi-inkling.service` on `:8084`):
+  ~1.4 tok/s warm; retired.
+- AX650 NPU YOLOv5s (`npu-vision.service` on `:8082`): ~1.0 s round trip,
+  ~8 ms attributed to the NPU itself (**active**).
 
-### A second 9B head on the Mac (candidate, 2026-12-02)
+### Earlier candidate comparison on Mac (2026-12-02)
 
-`unsloth/Qwen3.5-9B-GGUF` UD-Q4_K_XL (5.97 GB, GGUF, Apache 2.0) was
-measured against the resident `jetson:bonsai-9b` through the same chain
-prompts (temperature 0, seed 42). It is **not a household service**: the
-measurement setup was a temporary `llama-server --jinja --reasoning off
--c 16384` on `127.0.0.1:8087`, stopped again after the run.
-
-| Measure | jetson:bonsai-9b | qwen3.5-9b (Mac) |
-|---|---|---|
-| batch task, 1 word | 2.0–2.7 s | 0.3–0.9 s |
-| one-sentence summary | 6.8 s | 2.6 s |
-| voice turn, short answer | 8.0 s | 4.3–9.0 s |
-| voice turn, one tool | 11.6 s | 10.3–11.4 s |
-| simple logic / instruction set | 5/5, then 6/8 | 5/5, then 6/8 |
-
-The quality difference is small; the latency difference is large. Qwen's
-cost is discipline: with the old persona it announced searches it never
-performed, and at `temperature 0.4` it did so even for general knowledge.
-The chain therefore gained `CHAIN_TEMPERATURE` (default **0.0**) and one
-persona sentence: without a tool call, no research has happened. The A/B
-files are not part of the gate contract; they are an operator decision:
-keep the ternary head on the Jetson for the room, and consider the Qwen
-head for text/background work where answer speed matters more than watts.
-
-A dated Jetson gate check used a simulated energy exporter. It verified the
-simulator-backed decision path only; it is not acceptance against a live
-inverter and does not establish current worker availability.
+`unsloth/Qwen3.5-9B-GGUF` UD-Q4_K_XL (5.97 GB, temporary `llama-server` on
+`127.0.0.1:8087`) was compared against `jetson:bonsai-9b` at `temperature 0`:
+1-word batch 0.3–0.9 s vs 2.0–2.7 s, summary 2.6 s vs 6.8 s, voice turn
+4.3–9.0 s vs 8.0 s, 5/5 then 6/8 logic on both. This experiment introduced
+`CHAIN_TEMPERATURE=0.0` and the persona rule that no search is announced
+without an actual tool call.
 
 ## Draw table (for the Wh budget)
 
 `draw_w` is what the upstream burns while serving, charged per second of
-proxied request time. One number is measured on the rail; the rest are
+proxied request time. One row is measured on the rail; the rest are
 estimates, marked as such, and all err high — an overstated draw spends
 the day's budget sooner, which is the safe direction:
 
 | channel | draw_w | tok/s warm | tok/J | how known |
 |---|---|---|---|---|
-| jetson `bonsai-9b` | 15.4 W | 17.4 | **1.13** | measured, INA3221 `VDD_IN` during decode |
-| pi `bonsai-4b` | 10 W | 4.4 | 0.44 | estimate, Pi 5 supply ceiling; no rail meter on the board |
-| mac `bonsai-27b` | 40 W | 7.5–10.3 | 0.22 | estimate, package power band under decode; battery telemetry here is unreliable and was not trusted |
-| npu `ax-vision` | 5 W | — | — | estimate, hat + chip + PCIe; NPU itself ~1–2 W |
-| omarchy VM `qwen3:4b` | 10 W | 25–29 | ~2.8 | estimate, 4 vCPU on shared host; VM has no rail meter |
-| mac `vision` (MLX VL) | unset | — | — | deliberately: forward passes are not budgeted yet, and an unmeasured number is worse than none |
+| **jetson `gemma4-e2b`** | **15.0 W** (12.35–16.27 W measured) | **33.6–37.1** | **2.23–2.72** | **measured**, INA3221 `VDD_IN` during decode (2026-12-08) |
+| **mac `gemma-4-12b` (`text`)** | **35.0 W** | **10.7** (13.1–17.2 raw; 15.3–23.9 MTP) | ~0.31 | estimate, Apple M2 Pro package power band under MLX decode |
+| **t14s `lfm3-1.7b` (Hexagon HTP v73)** | **15.0 W** | **45.2** | ~3.0 | estimate, conservative laptop NPU ceiling; hardware rail meter not yet calibrated |
+| **npu `ax-vision`** | **5.0 W** | — | — | estimate, hat + chip + PCIe; NPU itself ~1–2 W |
+| **mac `vision` (`gemma-4-12b`)** | unset (`0`) | — | — | deliberately: forward passes are not budgeted yet |
+| omarchy VM `qwen3:4b` (optional lease) | 10.0 W | 25–29 | ~2.8 | estimate, 4 vCPU on shared host; VM has no rail meter |
+| *retired: jetson `bonsai-9b`* | 15.4 W | 17.4 | 1.13 | measured, INA3221 `VDD_IN` (superseded by `gemma4-e2b`) |
+| *retired: pi `bonsai-4b`* | 10.0 W | 4.4 | 0.44 | estimate, Pi 5 supply ceiling (retired 2026-12-08) |
+| *retired: mac `bonsai-27b`* | 40.0 W | 7.5–10.3 | 0.22 | estimate, M2 Pro package power band (superseded by `gemma-4-12b`) |
 
 The tok/J values illustrate why throughput alone is not enough for this
-design. These dated measurements describe the specific host and packs listed
-above; the Jetson figure came from a rail measurement, while other entries
-are estimates. Re-measure on the target host before calibrating a budget.
-
-An additional dated capability test used Qwen3-4B with a CUDA build outside
-the gate: 18.3 tok/s decode and 660 tok/s prefill on the tested Jetson host.
-This was a runtime benchmark, not a production alias or an energy-acceptance
-test. Confirm model quality and gated behavior separately before routing.
-
+design. Re-measure on the target host before calibrating a household budget.
 A background request aimed at a channel with `draw_w` 0 is refused, not
 guessed — see [decisions.md](decisions.md).
 
-## Install (Apple Silicon)
+## Install and serve (Apple Silicon — unified Gemma 4 12B MLX)
 
 Prerequisites: macOS on Apple Silicon with 16 GB unified memory or more, `uv`,
-and ~11 GB of disk for both packs.
+and ~7 GB of disk for the 4-bit MLX pack.
 
 ```sh
-cd workers/apple-text
+cd workers/apple-vision
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -r requirements.txt
-
-.venv/bin/hf download prism-ml/Ternary-Bonsai-2-9B-mlx-2bit \
-  --local-dir "$(git rev-parse --show-toplevel)/models/bonsai-9b-mlx"
-.venv/bin/hf download prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit \
-  --local-dir "$(git rev-parse --show-toplevel)/models/bonsai-25-mlx"
+./start.sh                                      # binds 127.0.0.1:8090/v1
 ```
 
-`models/` is ignored by Git. Weight files must never be committed.
+For persistent operation, render and bootstrap
+`deploy/hosts/workstation/com.fluxibri.vision.plist.template` as LaunchAgent
+`com.fluxibri.vision` (`~/Library/Logs/vision.log`). `start.sh` defaults to
+`mlx-community/gemma-4-12B-it-4bit` on `127.0.0.1:8090` with
+`--max-num-seqs 1 --max-kv-size 8192` and waits for `/health` to report
+`"model_ready": true`. Set `MLX_DRAFT_MODEL` and `MLX_DRAFT_KIND=mtp` only
+when explicitly testing speculative decoding.
 
-### Derive the text pack from the full 27B pack
-
-The published 27B pack carries an FP16 vision tower in addition to the language
-model. On a 16 GB host that tower costs more memory than it returns, so the
-text pack drops it:
-
-1. Copy `models/bonsai-25-mlx` to `models/bonsai-25-text`.
-2. Remove every `vision_tower.*` tensor from `model.safetensors`
-   (333 tensors in the published pack) and keep the rest unchanged.
-3. Set `components.vision` to `false` in `config.json`.
-4. Install a schema-v2-capable loader at `models/bonsai-25-text/runtime/`;
-   the loader shipped with the pack only understands the v1 schema.
-
-The result is the same checkpoint without the tower. It produced identical
-answers to the full pack and roughly tripled throughput on the reference host.
-
-## Run
-
-```sh
-cd workers/apple-text
-.venv/bin/python ask.py "Explain RLHF in two sentences"
-.venv/bin/python ask.py                        # chat, model stays loaded
-.venv/bin/python ask.py --model 9b --image shot.png "What is in this picture?"
-.venv/bin/python ask.py --temp 0 -n 64 "Answer with the number only: 2 plus 2?"
-```
-
-`BONSAI_MODELS` overrides the model root, `BONSAI=9b` changes the default
-pack. Answers stream token by token; `/reset` and `/exit` work in chat mode.
-
-## Serve it
-
-The MLX server is the workstation's local text worker. It answers
-`/v1/chat/completions` from the MLX packs (one generation at a time, model
-stays loaded); ACP and other clients must address Powergate, which routes
-approved requests to the configured worker:
-
-```sh
-cd workers/apple-text
-.venv/bin/python mlx_server.py            # 127.0.0.1:8090/v1
-make serve                                # same, via make
-```
-
-For the DeepAI Code provider the server must be up whenever a prompt runs, so
-it runs as a LaunchAgent that survives reboots and crashes:
-
-```sh
-launchctl bootstrap gui/$(id -u) \
-  ~/Library/LaunchAgents/com.fluxibri.bonsai-serve.plist   # install
-curl -s http://127.0.0.1:8090/healthz                     # check
-launchctl bootout gui/$(id -u)/com.fluxibri.bonsai-serve  # stop
-```
-
-`make doctor` checks the worker and lists the models it answers to. Configure
-Powergate's text channel to reach this loopback worker; do not point editor
-integrations directly at `:8090`. The workstation ACP default is the gate on
+Configure Powergate's `text` and `vision` channels on `http://127.0.0.1:8090/v1`
+with `"params": {"logit_bias": {"258882": -100, "258883": -100}}` (see
+`deploy/hosts/workstation/powergate.env.example`). Do not point editor
+integrations directly at `:8090`; the workstation ACP default is the gate on
 `:8091`.
 
-The agent holds roughly 7–10 GB of unified memory while running. Stop it before
-memory-heavy work; `KeepAlive` restarts it on the next boot regardless. Logs
-land in `~/Library/Logs/bonsai-serve.log`.
-
-The worker is not an editor endpoint. Port `8090` is the workstation model
-worker; on a Jetson it is the gate. Use the explicitly configured Powergate
-URL for ACP, normally `http://127.0.0.1:8091/v1` on the workstation.
+> **Legacy `workers/apple-text/` (Bonsai MLX):** The older `mlx_server.py`
+> worker and `com.fluxibri.bonsai-serve` LaunchAgent remain in the repository
+> for operators who still serve ternary Bonsai packs, but they are no longer
+> the default workstation worker.
 
 ## Boundaries
 
-- The 262K context window is theoretical on 16 GB; the KV cache outgrows the
-  weights long before the window is full. Plan for 16K–32K in practice. At 16K
-  the same host decodes ~15 % slower than at 1K.
+- On 16 GB unified memory, `--max-kv-size 8192` and `--max-num-seqs 1` keep
+  `gemma-4-12B-it-4bit` (6.77 GB) comfortably resident without swap pressure.
 - One generation at a time. A second request waits for the lock; the gate's
   token caps exist to keep that wait short.
-- Both packs are third-party artifacts with their own licenses; check the pack
-  before redistributing anything derived from it.
-- The Pi 5 runs 4B-class only and will not run the 27B at interactive
-  speed on CPU. Treat any new host number as unmeasured until it appears in
-  the table above with its how-known column filled.
+- Model weights are third-party artifacts with their own licenses; check the
+  pack before redistributing anything derived from it.
+- Treat any new host number as unmeasured until it appears in the draw table
+  above with its how-known column filled.
 
-## Snapdragon X Elite (experimental; dated observation)
+## Snapdragon X Elite (T14s — active Hexagon NPU worker + native CPU/Vulkan lane)
 
-The T14s Snapdragon X Elite is not a production worker. No complete model
-inference, sustained-load safety envelope or repeatable power measurement has
-been established. Keep Hexagon artifacts isolated from existing runtimes and
-services; do not route production traffic to this host.
+All measurements below were made on the ThinkPad T14s Snapdragon X Elite
+(12-core Oryon CPU, Adreno X1-85 GPU, Hexagon HTP v73 NPU, 30 GiB usable
+unified RAM, kernel `7.2.0-18-qcom-x1e`, firmware
+`CDSP.HT.2.9.c1-00078-HAMOA-1`, Mesa `26.0.8` turnip, Ubuntu 26.04.1).
+Hardware rail power telemetry is not yet calibrated on this host; `draw_w`
+remains a conservative estimate (`15.0 W`) until measured on the rail.
 
-The dated checks established only that one QNN MobileNetV2 graph produced an
-output tensor, a short Vulkan presentation succeeded, and isolated llama.cpp
-Hexagon binaries passed version checks. They did **not** establish model
-loading, DSP execution through llama.cpp, text generation, sustained thermal
-safety or a charger-supported load test. Resolve power telemetry and define
-monitoring and abort criteria before considering a bounded hardware test.
+### Active Hexagon NPU channel: `LFM3-1.7B-QAD-Q4_0` (2026-12-08)
 
-### T14s findings (2026-12-08)
+`LiquidAI/LFM3-1.7B-QAD-Q4_0.gguf` (1.0 GiB, tool-calling and reasoning
+compact model) runs on the T14s Hexagon HTP v73 NPU via the patched
+`libcdsprpc` (Queue Monitor support; see [operations.md](operations.md)) as a
+persistent user systemd service (`fluxibri-lfm3.service` on `:8087`, alias
+`lfm3-1.7b`), routed behind the workstation Powergate as channel `t14s-lfm3`.
 
-Four dated measurements pin down what this host can and cannot run today.
-All of them were made on the `t14s` target (kernel `7.2.0-18-qcom-x1e`,
-firmware `CDSP.HT.2.9.c1-00078-HAMOA-1`, Ubuntu 26.04.1, 32 GB unified RAM).
+| Backend / tuning (`LFM3-1.7B-QAD-Q4_0`, T14s) | pp512 | tg128 | Note |
+|---|---|---|---|
+| Hexagon HTP v73 baseline (`-fa 1`) | 3722 tok/s | 40.6 tok/s | default Hexagon env |
+| **Hexagon HTP v73 tuned (`OPPOLL=1`, `OPBATCH=512`, `FA_SELECT=3`, `-fa 1`)** | **3679–3753 tok/s** | **45.2 tok/s** | **+11.5% decode, zero variance; active config** |
+| Hexagon HTP v73 without Flash Attention (`-fa 0`) | 1137 tok/s | 28.4 tok/s | keep `-fa on` mandatory |
+| Adreno X1-85 Vulkan (`turnip`, `-fit off`) | — | 34.4 tok/s | slower than Hexagon NPU |
 
-**0.5B on Hexagon (verified).** A patched libcdsprpc (Queue Monitor support,
-see `operations.md`) with the 0.5B Qwen2.5 Q4 model loads and decodes
-coherently: ~103 tok/s eval, ~133 tok/s prompt, exit 0. This is the one
-configuration that has survived a full run.
+Serving notes (verified 2026-12-08):
 
-**Vulkan GPU (verified, group fix).** `vulkaninfo --summary` on the T14s
-after adding the service user to the `render` group (the node is
-`root:render`) reports the Adreno X1-85 via the Mesa turnip driver
-(`DRIVER_ID_MESA_TURNIP`, Mesa 26.0.8). Before the group change the render
-node rejected access (`VK_ERROR_INCOMPLAPIBLE_DRIVER`, "Permission denied").
-The open-source Adreno OpenCL ICD is absent (only rusticl, 0 devices);
-Vulkan is the working GPU path. No `libggml-vulkan` exists in the deployed
-build — the GPU is currently visible but not yet wired into llama.cpp.
+- **IOVA stability envelope:** `-ub 512 -c 16384 -fit off` with
+  `GGML_HEXAGON_MBUF="256M,256M"` restarts cleanly; `-ub 1024` at `-c 16384`
+  hits `ggml-hex: fastrpc_mmap failed` during warmup.
+- **Reasoning budget:** `--reasoning-budget 96` balances German arithmetic and
+  structured tool calls (`finish_reason=tool_calls` verified on a solar-status
+  schema) against Powergate's `small_max_tokens=256` cap.
+- **Gate & thermal checks:** `fluxibri doctor` reports `ok channel
+  t14s-lfm3/text`, fail-closed `503` + `Retry-After: 120` verified when PV=0 W,
+  and DSP thermals stay around 54–55 °C at idle/light load.
 
-**35B not supported (measured).** The Qwen3.6-35B-A3B UD-Q4_K_M (22.1 GB,
-`qwen35moe`) aborts at load: `ggml-hex: fastrpc_mmap failed` / `failed to
-map buffer, fd = N`. The kernel rejects large single-buffer maps
-(`iommu_dma_map_sg` → `-ENOMEM` — the host IOMMU runs out of I/O VA for the
-NPU session; each session is one SMMU context bank with a 32-bit DMA mask,
-and the kernel aligns every buffer to the next power-of-two of its size).
-The largest tensor (`token_embd.weight`, ~540 MB, indivisible) needs a ~1 GiB-aligned gap and cannot be split by `GGML_HEXAGON_MBUF`. A 10-session
-`GGML_HEXAGON_DEVICES=10` attempt additionally fails in the ggml-side
-`FASTRPC_RESERVE_NEW_SESSION` call (`error 0x8a` at virtual 3). Freeing RAM
-helps the OOM side but not the per-session VA limit. Result: not adopted.
+### Earlier Hexagon NPU & native Vulkan measurements (2026-12-08)
 
-**7B Omni (measured).** The Qwen2.5-Omni-7B-Q4_K_M (`qwen2vl`, 4.7 GB) loads
-but the compute graph fails with `ggml-hex: fastrpc_mmap failed` (the kernel
-logs `failed to map buffer, fd = 21`). Not adopted.
+| Model / pack | Backend (T14s) | Prompt | Decode | Status / note |
+|---|---|---|---|---|
+| `Qwen2.5-0.5B-Instruct` Q4_0 | Hexagon HTP v73 | ~133 tok/s | ~103 tok/s | minimal smoke verification path |
+| `LFM2.5-1.2B-Thinking` Q4_K_M (731 MB) | Hexagon HTP v73 | ~73 tok/s | ~65 tok/s | coherent; superseded by `LFM3-1.7B-QAD-Q4_0` |
+| `Qwen2.5-0.5B-Instruct` Q4_0 | Vulkan (`Adreno X1-85`, `-fit off`) | 106.3 tok/s | 65.0 tok/s | native `llama.cpp` `-DGGML_VULKAN=ON` |
+| `Qwen3-4B` Q4_K_M | Vulkan (`Adreno X1-85`, `-fit off`) | 38.4 tok/s | 12.5 tok/s | native Vulkan benchmark only |
+| `Qwen2.5-Omni-7B` Q4_K_M (4.7 GB) | Hexagon HTP v73 | — | — | **unsupported**: compute graph hits `fastrpc_mmap failed` (32-bit SMMU IOVA limit) |
+| `Qwen3.6-35B-A3B` UD-Q4_K_M (22.1 GB) | Hexagon HTP v73 | — | — | **unsupported**: `token_embd.weight` (~540 MB) exceeds per-session 32-bit SMMU IOVA |
 
-**LFM2.5-1.2B-Thinking (verified on Hexagon, 2026-12-08).** A 1.2 B edge
-model released in the last week (LiquidAI, Apache 2.0): Q4_K_M ≈ 731 MB,
-`lfm2` hybrid shortconv, evaluated on this T14s against the same libcdsprpc
-fix as the 0.5B. Coherent output, ~65 tok/s eval / ~73 tok/s prompt, exit 0,
-no remoteproc reset needed after the run. The reference CPU numbers from the
-upstream card (335 tok/s prefill / 70 tok/s decode on a Qualcomm Snapdragon
-Gen4 phone, 2975 tok/s prefill on AMD Ryzen AI 9 HX 370) are for a different
-host and are not comparable to the T14s NPU path; the T14s numbers above are
-the relevant ones. Strong on-device fit for the T14s (one Hexagon session,
-well under the ~3 GiB VA limit) and for the Pi 5 and Jetson lanes.
+**Adreno X1-85 Vulkan notes:** Adding the service user to the `render` group
+resolves the `/dev/dri/renderD128` permission denial
+(`VK_ERROR_INCOMPATIBLE_DRIVER` before the fix). OpenCL is absent (only
+`rusticl`, 0 devices), so GPU compute uses Vulkan (`turnip` Mesa 26.0.8,
+`23581 MiB` heap). Always pass `-fit off` on T14s Vulkan builds to avoid a
+`common_fit_params` graph-split crash. Turnip exposes 32 KB shared memory and
+no matrix cores, so small models run faster on Hexagon NPU and large MoE
+models with big vocabularies run faster on the 12-core Oryon CPU.
 
-All of the above are not production aliases. The 0.5B is the only verified
-run; any 3B-class candidate must be re-measured before routing traffic to
-it.
+### `Qwen4-35B-A3B` evaluation on T14s (2026-12-08; verified on-demand)
 
-### Qwen4-35B-A3B candidate review (2026-12-07; not adopted)
+`unsloth/Qwen4-35B-A3B-GGUF` `UD-IQ2_XS` (two shards: 12.95 GB core + 11.52 GB
+`IQ4_NL` per-layer n-gram/engram table = 24.47 GB total) was built and measured
+natively on the T14s (`llama.cpp` master with `-DGGML_VULKAN=ON
+-DGGML_OPENMP=OFF -DGGML_NATIVE=ON`). Using SSD-backed lazy loading
+(`--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`) keeps the
+11.52 GB engram shard paged on NVMe instead of exhausting 30 GiB RAM, leaving
+13–14 GiB available RAM with zero swap growth while `fluxibri-lfm3.service`
+remains active on the Hexagon NPU (`41.1 tok/s` verified concurrently).
 
-Qwen4 is now a model-review item, not an active household alias. Qwen4-35B-A3B
-has around 3–3.8B active parameters per token, but the complete checkpoint and
-its large per-layer n-gram embedding table mean **active parameter count is not
-its memory footprint**. The official checkpoint supports Transformers, vLLM,
-SGLang and TokenSpeed; llama.cpp commit `321f8bb` includes Qwen4 conversion
-support. Neither fact proves a successful generation on our build or hardware.
-Evaluate a specific checkpoint + quantization + engine/kernel + host tuple.
+| Mode (`Qwen4-35B-A3B UD-IQ2_XS`, T14s, `-c 8192 -fa on -fit off`) | Ready | DE logic (tg) | Long prompt 864t (pp / tg) | Tool call (tg) | Peak RSS / avail RAM |
+|---|---|---|---|---|---|
+| **CPU (`-ngl 0 -t 8 -tb 10`, FP16 KV)** | **3 s** | **11.8 tok/s** | **42.3 / 10.9 tok/s** | 10.4 tok/s | **13.85 GiB** / 14 GiB |
+| **CPU + MTP (`--spec-type draft-mtp`, FP16 KV)** | **3 s** | **11.9 tok/s** (53.9% acc) | 40.0 / 9.2 tok/s (38.6% acc) | **15.0 tok/s** (87.5% acc, **+44%**) | 14.55 GiB / 13 GiB |
+| CPU + MTP (`--spec-draft-n-max 2`, `-ctk q8_0 -ctv q8_0`) | 4 s | 10.0 tok/s | 40.8 / 8.1 tok/s | 12.8 tok/s | slower due to ARM64 Q8 KV dequant |
+| Hybrid Vulkan (`--device Vulkan0 --cpu-moe` + MTP) | 4 s | 5.0 tok/s | 40.7 / 4.7 tok/s | 7.4 tok/s | 13.50 GiB + 2.5 GiB shared / 12 GiB |
+| Full Vulkan (`-ngl 99 --device Vulkan0`, CLI short prompt) | 20.7 s | — | 11.7 / 8.2 tok/s | — | slower than Oryon CPU |
 
-Plausible lanes are Qwen4 GGUF on the T14s Snapdragon path after the isolated
-build is verified, and a separate Mac MLX evaluation only if the required
-model support and memory fit are demonstrated. The 8 GB Jetson and Pi are not
-presumed to fit the complete model. No candidate has replaced the current
-Bonsai aliases; Powergate and live inference acceptance are unchanged.
+Key findings:
 
-For each candidate, record model/checkpoint and license, quantization and full
-artifact size, required engine revision and accelerator kernels, peak RAM,
-prompt/decode latency, fixed German task/tool quality, measured host power, and
-Powergate refusal behavior. Release novelty or kernel work is not by itself an
-adoption criterion.
+- **Eliminating OpenMP (`-DGGML_OPENMP=OFF -DGGML_NATIVE=ON`)** improved Oryon
+  CPU decode from `10.65–11.15 tok/s` to `11.44–11.8 tok/s`; `-t 8 -tb 10`
+  avoids contention with background system services (12 threads dropped to
+  `5.83 tok/s`).
+- **Quality & tool calling:** Fixed German PV-surplus arithmetic (4200 W − 900 W
+  − 1500 W = 1800 W vs 2000 W washer → −200 W deficit) and native `--jinja`
+  OpenAI tool calling (`get_solar_status`, `finish_reason=tool_calls`) both
+  passed cleanly.
+- **Thermals & status:** Peak CPU sensors reached 82–86 °C during back-to-back
+  benchmarks. Installed on T14s as an **on-demand** user systemd unit
+  (`fluxibri-qwen4.service` on `:8089`, disabled at boot). Not promoted to a
+  standing boot channel until hardware rail power draw is measured and gated
+  acceptance is completed.
 
 Sources: [Qwen4 model card](https://huggingface.co/Qwen/Qwen4-35B-A3B),
 [Qwen4 announcement](https://huggingface.co/blog/qwen4),
@@ -405,9 +353,9 @@ GPU. A CPU-only run might be possible but has not been installed, measured, or
 power-gated here. Magnitude does expose a local OpenAI-compatible API at
 `http://127.0.0.1:10100/inference/v1`; an adapter could in principle put
 Powergate in front of it, but that routing, refusal behavior, and absence of
-bypass paths are not verified. Upstream describes the repository as Apache
-2.0 and had CLI release 0.3.19 on 2026-12-06. It remains an evaluation
-candidate, not a Fluxibri runtime choice.
+bypass paths are not verified. Upstream describes the repository as Apache 2.0
+and had CLI release 0.3.19 on 2026-12-06. It remains an evaluation candidate,
+not a Fluxibri runtime choice.
 
 Sources: [Magnitude compatibility matrix](https://github.com/magnitudedev/magnitude/blob/main/inference/docs/compatibility.md),
 [local API](https://docs.magnitude.dev/api/overview),

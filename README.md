@@ -3,10 +3,10 @@
 **Local AI that runs only when the power is there for it.**
 
 Fluxibri is a household's private inference plant: a power gate in front of
-replaceable models on a Mac, Jetson, Raspberry Pi and the Omarchy VM. It
-measures PV generation, household consumption and battery state, then answers
-honestly with **now** or **not now**. No cloud fallback, no web interface, no
-cluster.
+replaceable models on a Mac, Jetson, Raspberry Pi, ThinkPad T14s, and optional
+Omarchy VM. It measures PV generation, household consumption and battery state,
+then answers honestly with **now** or **not now**. No cloud fallback, no web
+interface, no cluster.
 
 **Fluxibri Voice** is the voice interface. **Günther** is its configurable
 German persona, not the name of the runtime. **Haru-4B** remains the name of
@@ -18,9 +18,10 @@ PV + house + battery ──► energy JSON ──► Powergate ──► local m
                                              │
                                              └── 503 + Retry-After
 
-Mac:     fluxibri TUI / Fluxibri Voice / menu bar
-Pi:      Pi harness, ASR, TTS, batch
-Jetson:  voice brain and text
+Mac:     Powergate (:8091), unified MLX text + vision (:8090, Gemma 4 12B), fluxibri TUI / Voice / menu bar
+Jetson:  CUDA llama-server (:8080, Gemma 4 E2B QAT — voice brain and small text)
+T14s:    Hexagon NPU llama-server (:8087, LFM3-1.7B — fast text & tool calling; optional Qwen4-35B on-demand)
+Pi 5:    Sensorik & I/O — AX650 NPU vision (:8082), TTS (:8085), ASR (:8086), Pi harness
 Omarchy: optional leased capacity
 ```
 
@@ -30,17 +31,18 @@ The plain-language [user guide](docs/guide.md) needs no technical background.
 After installation there are three ways in:
 
 - the **sun icon** in the menu bar: status, question, diagnosis;
+- **`fluxibri`** in a terminal: a lightweight voice-first menu for voice,
+  text, status, and tasks;
 - explicit commands for scripts and other programs:
-  `fluxibri voice`, `fluxibri ask "…"`, `fluxibri status`,
+  `fluxibri voice`, `fluxibri "…"`, `fluxibri status`,
   `fluxibri doctor`, `fluxibri hosts`, and `fluxibri task "…"`.
 
-The interactive entry point is **`fluxibri`** in a terminal: a lightweight
-voice-first menu for voice, text, status, and tasks. `fluxibri voice` remains
-the direct session-based voice command, and `fluxibri talk` is its compatibility
-alias. Voice sessions are owned by the local `fluxibri-sessiond` service;
-Powergate remains the sole energy decision authority, and the native Swift
-client stays in the foreground for microphone and speaker access. The menu-bar
-app has not yet migrated to the shared session API.
+`fluxibri voice` remains the direct session-based voice command, and
+`fluxibri talk` is its compatibility alias. Voice sessions are owned by the
+local `fluxibri-sessiond` service; Powergate remains the sole energy decision
+authority, and the native Swift client stays in the foreground for microphone
+and speaker access. The menu-bar app has not yet migrated to the shared
+session API.
 
 The assistant's default persona is **Günther**. It answers in German, briefly
 and without tool syntax. A concrete internet research request is executed
@@ -75,7 +77,7 @@ make verify-local     # host-independent checks, including session/config tests
 | `harness/` | Questions, memory, and the solar-driven task scheduler |
 | `voice/` | Fluxibri Voice runtime, native client, and voice tests |
 | `archive/` | Retired Haru end-to-end model and its PyTorch, MLX and vLLM implementations; never started by `fluxibri voice` |
-| `workers/` | Replaceable model and relay services for Apple Silicon and the ASM channel |
+| `workers/` | Replaceable MLX model servers for Apple Silicon (`apple-vision/` unified multimodal MLX, legacy `apple-text/`) |
 | `bridges/acp/` | OpenAI-compatible model for DeepAI Code through the gate |
 | `deploy/hosts/` | Host profiles: workstation, Jetson, Pi 5, Omarchy |
 | `deploy/harness/` | Reference harness Pi integration |
@@ -105,12 +107,12 @@ no — never a silent switch to a cloud provider.
 ## Status
 
 The documented reference topology uses a workstation for orchestration and
-Apple services, optional Jetson/Pi workers, and an on-demand Omarchy host. This
-is deployment context, not a claim that those machines are currently online or
-accepted as a complete system. Dated model measurements in `docs/models.md`
-identify the tested host, pack and runtime; they should not be read as live
-availability. Small models remain small models: a latency gain is not evidence
-of intelligence.
+Apple MLX services, optional Jetson/T14s/Pi workers, and an on-demand Omarchy
+host. This is deployment context, not a claim that those machines are currently
+online or accepted as a complete system. Dated model measurements in
+`docs/models.md` identify the tested host, pack and runtime; they should not be
+read as live availability. Small models remain small models: a latency gain is
+not evidence of intelligence.
 
 Earlier incarnations — a K3s fleet, Go control plane, and custom agent
 frameworks — survive only in Git history. The reasons are recorded in

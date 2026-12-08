@@ -1,7 +1,7 @@
 ---
 title: "Vision"
 summary: "What Fluxibri is for, what counts as done, and what it will never be"
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Vision
@@ -54,7 +54,7 @@ build any of them. The seam between undercarriage and harness is
 ## Energy, honestly
 
 The gate is not a daily energy budget; it is an instantaneous one. A Jetson
-under load draws ~10–15 W, an answer takes seconds, so a single completion
+under load draws ~10–16 W, an answer takes seconds, so a single completion
 costs a few hundredths of a watt-hour — irrelevant next to a fridge. What
 matters is whether the request *adds* load at a moment when production already
 covers the house. That is why the policy works on watts of surplus and why the
@@ -69,27 +69,28 @@ product acceptance checklist lives in [prd.md](prd.md).
 | Stage | State | Proof / next gate |
 |---|---|---|
 | Gate and policy on a laptop | Implemented; automated coverage | Standard-library policy/config/HTTP/day-scenario tests; live gate and refusal observations are recorded separately in operations |
-| Workstation model and ACP | Implemented; model review stale | Previously measured packs and an ACP path exist; refresh model candidates (including Qwen4) per supported host/runtime before promoting anything |
+| Workstation model and ACP | Refreshed to unified Gemma 4 12B MLX (`:8090`) | `mlx-community/gemma-4-12B-it-4bit` serves both text and vision behind Powergate with `logit_bias` leak suppression; verify MTP speculative decoding once upstream `mlx-vlm` applies `logits_processors` during verification |
+| Jetson CUDA voice brain | Refreshed to Gemma 4 E2B QAT (`:8080`) | Measured 4-way A/B on Orin Nano Super (33.6–37.1 tok/s, 2.23–2.72 tok/J, 1.7 GiB free RAM); validate against the real exporter and calibrated policy |
 | Harness at the seam | Implemented; live success acceptance open | Pi adapters cover ask, voice, and scheduler with mocked refusals; real allowed model inference, retry headers, and no-bypass behavior still need acceptance |
 | Managed voice session ownership | Implemented; hardware acceptance open | Session/config/API tests cover lease lifecycle and cleanup; live Powergate/ASR/brain/TTS plus microphone/speaker acceptance remains open |
-| T14s Snapdragon X Elite | Experimental; disabled as a worker | One QNN graph and Vulkan presentation smoke tests; isolated llama.cpp/Hexagon binaries now version-check in the test directory, but HTP model use, generation, sustained safety and repeatability remain unproven |
-| Jetson on the real plant | Open | Units exist; validate against the real exporter and calibrated policy |
+| T14s Snapdragon X Elite | Active NPU text worker; 35B CPU/Vulkan evaluated | Patched `libcdsprpc` Queue Monitor unblocked Hexagon NPU (`lfm3-1.7b` at 45.2 tok/s decode behind Powergate on `:8087`); native Vulkan + ARM64 CPU builds verified (including `Qwen4-35B-A3B` via lazy mmap); hardware rail power telemetry remains open |
+| Pi 5 Sensorik & I/O | Consolidated | Retired CPU text (`pi-llama`, `pi-inkling`); serves AX650 NPU vision (`:8082`), TTS (`:8085`), and ASR (`:8086`) |
 | Real exporter (Shelly, HA, Modbus) | Household integration | Contract documented; verify the installed exporter and its signal quality |
 | Calibration against a week of real signals | Open | Thresholds remain reasoned until measured household history supports calibration |
 
 ## Near-term plan
 
-1. **Configuration and safety:** make session settings fail clearly, keep every
-   brain request on the Powergate origin, and test the session suite in the
-   default local verification target.
-2. **Model refresh:** compare Qwen4 and current production candidates on each
-   plausible host/runtime. Use fixed German tool-use and instruction tasks;
-   measure memory, latency, quality, and energy. Keep production aliases
-   unchanged until a candidate passes and live Powergate routing is verified.
-3. **Hardware acceptance:** the isolated Hexagon binaries are deployed outside
-   the production llama.cpp directory and version-check successfully. Perform a
-   bounded smoke generation only after charger/power telemetry is trustworthy;
-   expand workloads only after DSP health and the first run are reviewed.
+1. **Configuration and safety:** keep session settings failing clearly, keep
+   every brain request on the Powergate origin, and run the full local and
+   voice verification suites on every change.
+2. **Hardware power calibration:** calibrate real rail power draw on the T14s
+   (`draw_w` is currently a conservative 15 W estimate) and the workstation
+   (35 W estimate), and validate sustained thermal/charger behavior under
+   continuous workloads.
+3. **Upstream MLX speculative fix:** track `mlx-vlm` applying
+   `logits_processors`/`logit_bias` during MTP speculative verification so
+   `gemma-4-12B-it-qat-assistant-4bit` (measured 15.3–23.9 tok/s) can be
+   enabled cleanly without `<audio|>` token leaks.
 4. **Product acceptance:** test allowed Ask/task/voice behavior when the real
    gate permits it; separately finish microphone/speaker checks and migrate
    the menu-bar client to the shared session API.

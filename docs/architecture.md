@@ -5,23 +5,24 @@ The workstation controls and serves; it does not have to hold every weight.
 Models are replaceable; the energy promise is not.
 
 ```text
-                 ┌──────────────────────────────┐
-  PV, house,     │ Exporter: one JSON snapshot  │
+                 ┌─────────────────────────────┐
+  PV, house,     │ Exporter: one JSON snapshot │
   battery ──────►│ pv, load, soc, charging, price│
-                 └──────────────┬───────────────┘
+                 └──────────────┬──────────────┘
                                 │ HTTP, cached
                                 ▼
   fluxibri / Pi / ACP ──► ┌─────────────────────┐
-  Scheduler / Voice       │ Powergate           │
+  Scheduler / Voice       │ Powergate (:8091)   │
                           │ check → decide      │
                           │ route → measure     │
                           └───┬────────┬────┬───┘
                               │Text    │Image│Voice grant
                               ▼        ▼    ▼
                          ┌────────┐┌──────┐┌───────────────┐
-  Mac (MLX) ────────────►│ Text   ││Vision││ Fluxibri Voice│
-  Jetson (CUDA) ────────►│ Worker │└──────┘│ ASR→Brain→TTS │
-  Pi 5 (CPU/NPU) ───────►└────────┘        └───────────────┘
+  Mac (MLX unified :8090)►│ Text   ││Vision││ Fluxibri Voice│
+  Jetson (CUDA :8080) ───►│ Worker │└──▲───┘│ ASR→Brain→TTS │
+  T14s (Hexagon :8087) ──►└────────┘   │    └──────▲────────┘
+  Pi 5 (NPU/Audio) ────────────────────┴───────────┘
   Omarchy (lease) ──────► optional          Audio bypasses the gate
 ```
 
@@ -32,11 +33,11 @@ Models are replaceable; the energy promise is not.
 | **Powergate** | Validate signals, evaluate policy, choose channels, forward or reject | `powergate/server.py` |
 | **Policy** | Thresholds, classes, aliases, token and session limits | `powergate/policy.py` |
 | **Configuration** | Validate env file and channel table before opening a port | `powergate/config.py` |
-| **Front door** | `fluxibri`, `voice`, `ask`, `status`, `doctor`, `task` from any directory | `bin/fluxibri.py` |
+| **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
 | **Session service** | Own voice session lifecycle, lease handle, runtime and cleanup; exposes local control API | `fluxibri/` |
 | **Terminal menu** | Voice-first client with voice, text, status and tasks | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
 | **Menu-bar app** | Native status and question field on the Mac; migration to shared session API remains open | `app/` |
-| **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks, with legacy/direct paths retained | `harness/`, `voice/`, `fluxibri/` |
+| **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
 | **Workers** | Load and serve exactly one model service | `workers/` |
 | **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
@@ -62,7 +63,9 @@ the upstream implementations stay recognizable.
    yes only with sufficient surplus; battery buffer and cheap grid power are
    interactive concessions.
 5. A known channel model keeps its name. Routing is configuration, not a
-   silent model choice by the LLM.
+   silent model choice by the LLM. A unified multimodal server (such as Gemma 4
+   on MLX `:8090`) can back both the `text` and `vision` channels on one base
+   URL while keeping distinct capability policies (`decide` vs `decide_vision`).
 6. A refusal produces `503` with reason and `Retry-After`. An approval sets
    model and token limit, forwards the request, and returns the decision in
    `X-Power-*` headers.
@@ -118,8 +121,8 @@ seams are:
 
 - OpenAI-compatible chat and model endpoints for text and vision;
 - a harness adapter boundary: Pi RPC is the default behind adapters for
-  `ask`, managed voice, and background tasks; `CHAIN_HARNESS=chat` and
-  `ask --runner chat` keep legacy direct-chat paths available;
+  `ask`, managed voice, and background tasks (`CHAIN_HARNESS=chat` and
+  `ask --runner chat` remain available for direct-chat testing);
 - the JSON energy contract for callers and schedulers;
 - voice grants and audio workers as separate processes;
 - the harness contract and ACP bridge for external agents and editors;
@@ -134,39 +137,47 @@ other harnesses.
 ## Port convention
 
 One gate, one front door, one port per role — not per host. The workstation
-is the only decision authority; every remote host is a channel behind its
-single `http://127.0.0.1:8091/v1` gate.
+is the sole decision authority; every remote host is a worker channel behind
+its single `http://127.0.0.1:8091/v1` gate.
 
 | Port | Who | What |
 |---|---|---|
-| `8090` | workstation | MLX model server |
-| `8091` | workstation | Powergate (the gate) |
-| `8081` | workstation | vision (MLX) |
+| `8090` | workstation | Unified MLX server (`mlx_vlm`, Gemma 4 12B — text + vision) |
+| `8091` | workstation | Powergate (the sole gate) |
 | `9123` | workstation | plant-sim (demo PV) |
-| `8080` | Jetson | llama.cpp CUDA (bonsai-9b) |
-| `8090` | Jetson | Powergate (legacy fallback, see below) |
+| `8080` | Jetson | llama.cpp CUDA (`gemma4-e2b` QAT — voice brain & small text) |
 | `8082` | Pi 5 | AX650 NPU vision (`ax-vision`) |
-| `8083` | Pi 5 | CPU text (bonsai-4b) |
-| `8084` | Pi 5 | inkling-iq2 (parked, batch class) |
 | `8085` | Pi 5 | tiny-voca-de (TTS) |
 | `8086` | Pi 5 | vosk ASR |
-| `11435` | Omarchy VM | qwen3:4b (lease) |
+| `8087` | T14s (Snapdragon) | llama.cpp Hexagon NPU (`lfm3-1.7b`) |
+| `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`qwen4-35b-a3b`, stopped at boot) |
+| `11435` | Omarchy VM | `qwen3:4b` (lease) |
 
-`:8090` means **the model server on the workstation and the gate on the
-Jetson** — the single port number means two things across hosts. That is a
-deliberate legacy of when the Jetson was the only GPU-backed host and the
-workstation held no gate of its own. The workstation is now the canonical
-authority; the Jetson's `:8090` gate is a legacy fallback, not a second
-source of routing truth. `fluxibri hosts` prints this table from the gate's
-own channel table, so the table cannot drift from the configuration.
+The workstation's `:8091` Powergate is the sole decision authority, and `:8090`
+is owned by the workstation's unified MLX server (retiring the separate `:8081`
+vision server and legacy `bonsai-serve` worker). The Jetson serves purely as a
+CUDA `llama-server` worker on `:8080` — the historical Jetson `:8090` Powergate
+is retired and disabled. On the Pi 5, both CPU text slots (`:8083` `pi-llama`
+and `:8084` `pi-inkling`) are retired so the Pi serves exclusively as a
+dedicated Sensorik & I/O node (`:8082` NPU vision, `:8085` TTS, `:8086` ASR).
+`fluxibri hosts` prints this table from the gate's own channel configuration so
+the active routing stays inspectable in one command.
 
 ## Model placement
 
-- **Mac:** control, menu bar, Fluxibri command, Apple text/vision, and local
-  development. There is no production requirement to hold the voice brain
-  here.
-- **Jetson:** the measured voice brain and a CUDA text channel.
-- **Pi 5:** ASR, TTS, CPU text, NPU vision, and the reference harness.
+One clear role per node:
+
+- **Mac (M2 Pro, 16 GB, MLX):** control, Powergate (`:8091`), menu bar,
+  Fluxibri command, and one unified multimodal MLX worker (`:8090`,
+  `mlx-community/gemma-4-12B-it-4bit`) serving both large text/reasoning/tool
+  calling and vision.
+- **Jetson Orin Nano Super (8 GB, CUDA):** the measured voice brain and
+  always-ready small text/tool-calling worker (`:8080`, `gemma4-e2b` QAT).
+- **T14s (Snapdragon X Elite):** ultra-fast Hexagon HTP v73 NPU text/tool
+  worker (`:8087`, `lfm3-1.7b`), plus an on-demand native ARM64 CPU lane
+  (`:8089`, `qwen4-35b-a3b` via SSD-backed mmap/lazy-engram offload).
+- **Pi 5 (Sensorik & I/O):** AX650 NPU vision (`:8082`), TTS (`:8085`),
+  ASR (`:8086`), and the reference harness — no CPU LLM workers.
 - **Omarchy:** an optional channel or a time-limited lease; when permission is
   missing, the machine is stopped.
 
@@ -177,6 +188,8 @@ A faster small answer is not evidence of generally higher intelligence.
 
 - **One gate instead of a cluster.** A household needs a comprehensible
   decision, not an orchestration product.
+- **One role per node.** Every host runs its strongest hardware accelerator
+  instead of duplicating slow CPU or overlapping small-model tiers.
 - **Fail closed.** A silent false yes costs power and trust.
 - **Open seams.** OpenAI HTTP, a JSON energy contract, and simple process
   boundaries keep models and harnesses replaceable.

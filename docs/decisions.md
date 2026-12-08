@@ -1,13 +1,102 @@
 ---
 title: "Decisions"
 summary: "The choices that shape this repository, and what each one costs"
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Decisions
 
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
+
+## 2026-12-08 — Consolidate fleet to one role per node with Gemma 4 on Mac MLX and Jetson CUDA
+
+**Decision.** Consolidate the household fleet to one best-of-breed role per
+node: (1) On the Mac workstation, replace the separate MLX text (`bonsai-27b`
+on `:8090`) and MLX vision (`Qwen2.5-VL-3B` on `:8081`) servers with one
+unified multimodal MLX server (`workers/apple-vision/start.sh`, LaunchAgent
+`com.fluxibri.vision` on `:8090`) serving `mlx-community/gemma-4-12B-it-4bit`
+for both `text` (`MODEL_LARGE`) and `vision` (`MODEL_VISION`), allowing
+`powergate/config.py` to bind two distinct capabilities to one shared base
+URL. (2) On the Jetson Orin Nano Super (`:8080`), promote
+`unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, `--ctx-size 16384
+-ctk q8_0 -ctv q8_0`) as the voice brain and `MODEL_SMALL` channel, retiring
+`bonsai-9b` to a local rollback file. (3) On the Pi 5, disable `pi-llama.service`
+(`:8083`) and keep the Pi strictly as a dedicated Sensorik & I/O node
+(`npu-vision` `:8082`, `pi-tts` `:8085`, `pi-asr` `:8086`).
+
+**Why.** Running overlapping small/medium models across four hosts wasted RAM
+and complicated routing without improving answer quality. On the Mac, one
+6.77 GB `gemma-4-12B-it-4bit` process replaces two separate servers while
+providing modern German reasoning, native `gemma4` tool calling, and vision on
+16 GB unified memory (`--max-num-seqs 1 --max-kv-size 8192`). On the Jetson
+(7.4 GiB usable RAM), a 4-way A/B on identical German voice, arithmetic, and
+tool-calling prompts showed `gemma-4-E2B-it-qat-UD-Q4_K_XL` beats `bonsai-9b`
+on every axis: 33.6–37.1 tok/s vs 17.2 tok/s, 0.39 s vs 4.06 s tool calls
+(10× faster), 2.23–2.72 tok/J vs 1.13 tok/J on INA3221 `VDD_IN`, and 1.7 GiB
+free RAM (`E4B Q4` left only 97 MiB avail and risked OOM; `E4B Q2` dropped to
+11.6 tok/s and failed math). Retiring Pi 5 CPU text (`4.4 tok/s`, `0.44 tok/J`)
+frees CPU and memory headroom for ASR, TTS, and AX650 NPU vision while the
+T14s Hexagon NPU (`lfm3-1.7b`, 45.2 tok/s) handles fast compact text.
+
+**Cost.** `mlx-vlm 0.8.1` does not automatically enforce `suppress_tokens`
+(`[258882, 258883]` for `<image|>` / `<audio|>`) from `gemma4_unified`'s
+`generation_config.json`, causing occasional inline `<audio|>` leaks unless
+Powergate injects `"params": {"logit_bias": {"258882": -100, "258883": -100}}`
+on the workstation `text` and `vision` channels (verified 0 leaks, 10.7 tok/s
+warm). Enabling the MTP assistant draft model (`gemma-4-12B-it-qat-assistant-4bit`)
+reaches 15.3–23.9 tok/s, but `mlx_vlm/speculative/` currently bypasses
+`logits_processors`/`logit_bias` during verification; MTP therefore stays
+opt-in (`MLX_DRAFT_MODEL`) until upstream fixes that path. On the Jetson,
+JetPack hosts whose `/usr/local/cuda-12.6` lacks `libcublas.so.12` need
+`/usr/local/lib/ollama/cuda_jetpack6` registered via `ldconfig`.
+
+## 2026-12-08 — T14s Hexagon NPU joins the channel table (`lfm3-1.7b`); `Qwen4-35B-A3B` stays on-demand
+
+**Decision.** Add the ThinkPad T14s Snapdragon X Elite as an active text
+channel (`t14s-lfm3` on `:8087`, serving `LiquidAI/LFM3-1.7B-QAD-Q4_0` on
+Hexagon HTP v73 via the patched `libcdsprpc` Queue Monitor stack and a
+lingering user systemd service). Keep `Qwen4-35B-A3B UD-IQ2_XS` on the same
+host as a verified **on-demand** user systemd unit (`:8089`, native ARM64 CPU
+with `OPENMP=OFF` and SSD-backed lazy-engram mmap) rather than enabling it at
+boot or replacing the Bonsai production aliases.
+
+**Why.** Vision, ASR, and TTS already have dedicated lanes; the missing
+compact capability was a fast, current tool-calling and reasoning model. On
+Hexagon HTP v73 with `OPPOLL=1`, `OPBATCH=512`, `FA_SELECT=3`, and `-fa on`,
+`lfm3-1.7b` delivers 45.2 tok/s decode and ~3700 tok/s prefill at ~1.0 GiB
+footprint with native OpenAI tool calling and fail-closed Powergate gating.
+Meanwhile `Qwen4-35B-A3B` proved feasible on 30 GiB RAM via `--load-mode mmap
+--lazy-mode on -ot per_layer_token_embd=CPU` (11.8 tok/s decode, 15.0 tok/s
+on tool calls with `--spec-type draft-mtp`, concurrent with active `lfm3-1.7b`
+on NPU), but holding 14 GiB of page cache permanently on a multi-use laptop
+without calibrated rail power measurements is premature.
+
+**Cost.** The T14s `draw_w` (`15.0 W`) is a conservative estimate until
+hardware power telemetry is wired and calibrated, and the Hexagon runtime
+depends on the patched `libcdsprpc` (Queue Monitor) and `-ub 512` /
+`GGML_HEXAGON_MBUF="256M,256M"` IOVA envelope documented in
+[operations.md](operations.md).
+
+## 2026-12-08 — Active-only topology: retire legacy Jetson `:8090` gate, Pi `ollama`, and parked `pi-inkling`
+
+**Decision.** Standardize on the workstation Powergate (`:8091`) as the sole
+decision authority across live hosts, scripts, and documentation. Disable the
+retired Jetson `powergate.service` (`:8090`), stop the failing Pi 5
+`ollama.service`, remove the parked `pi-inkling` (`:8084`) entry from the
+active channel table, and update `scripts/install_remote.sh` so the Jetson
+profile installs and probes only `llama.service` (`:8080`).
+
+**Why.** Keeping disabled or crashing legacy units alongside active services
+contradicted the "one gate, N workers" architecture, created confusing dual
+meanings for `:8090` across hosts, and caused false alarms during diagnostics.
+Retiring unused paths leaves every running process and documented port mapped
+to one active role.
+
+**Cost.** Standalone Jetson-only deployments without a workstation gate are no
+longer installed by `install_remote.sh`; the historical Jetson Powergate unit
+and env example remain under `deploy/hosts/jetson/` only as reference
+artifacts.
 
 ## 2026-12-07 — Publish-ready pass: operator data and dated observations are not Git content
 
