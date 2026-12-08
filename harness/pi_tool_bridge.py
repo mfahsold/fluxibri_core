@@ -12,10 +12,11 @@ from typing import Callable, Optional
 
 MAX_REQUEST = 128 * 1024
 MAX_RESPONSE = 1024 * 1024
-ALLOWED_TOOLS = frozenset({
-    "web_search", "web_fetch", "power_status", "memory_save",
-    "memory_search", "note_list", "note_read", "note_write",
-})
+VOICE_TOOL_NAMES = (
+    "current_time", "web_search", "web_fetch", "power_status",
+    "memory_save", "memory_search", "note_list", "note_read", "note_write",
+)
+ALLOWED_TOOLS = frozenset(VOICE_TOOL_NAMES)
 
 
 class PiToolBridge:

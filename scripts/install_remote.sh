@@ -49,7 +49,7 @@ case "$device" in
     env_src=""
     env_dst=""
     sudo="sudo -n"
-    probe="curl -fsS -m 3 http://127.0.0.1:8082/health && echo '' && curl -fsS -m 3 http://127.0.0.1:8085/health && echo '' && curl -fsS -m 3 http://127.0.0.1:8086/health"
+    probe="curl -fsS -m 3 http://127.0.0.1:8082/health && curl -fsS -m 3 http://127.0.0.1:8085/health && curl -fsS -m 3 http://127.0.0.1:8086/health"
     ;;
   t14s)
     src_dir=\$HOME/fluxibri_core

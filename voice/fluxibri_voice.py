@@ -1301,7 +1301,7 @@ class ChainServer:
         """Start one isolated Pi RPC process after the voice grant is accepted."""
         import tempfile
         from harness.pi_adapter import PiRpcSession
-        from harness.pi_tool_bridge import PiToolBridge
+        from harness.pi_tool_bridge import PiToolBridge, VOICE_TOOL_NAMES
 
         runtime_root = Path(os.path.expanduser(
             os.environ.get("FLUXIBRI_PI_RUNTIME_DIR", "~/.fluxibri/runtime")))
@@ -1313,8 +1313,7 @@ class ChainServer:
         bridge = PiToolBridge(socket_path, self._pi_tool_call)
         try:
             bridge.start()
-            tool_names = ("current_time", "web_search", "web_fetch", "power_status",
-                          "memory_save", "memory_search", "note_list", "note_read", "note_write")
+            tool_names = VOICE_TOOL_NAMES
             prompt = compose_voice_system_prompt(
                 os.environ.get("CHAIN_PERSONA"), include_pi_guard=True)
             session = PiRpcSession(
