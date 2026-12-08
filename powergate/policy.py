@@ -126,7 +126,7 @@ class Decision:
     job_class: str = "interactive"
 
 
-DEFAULT_MODELS = {"small": "bonsai-9b", "large": "bonsai-27b"}
+DEFAULT_MODELS = {"small": "gemma4-e2b", "large": "mlx-community/gemma-4-12B-it-4bit"}
 
 # Energy classes are derived from a channel's capability, never configured:
 # a text request is a burst, a vision request a forward pass, voice is watts

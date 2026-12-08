@@ -138,7 +138,7 @@ class ChannelTest(unittest.TestCase):
     def test_without_channels_json_the_upstream_is_the_whole_table(self):
         settings = self.load({})
         self.assertEqual(list(settings.channels), ["text"])
-        self.assertEqual(settings.routes["bonsai-9b"], ("text", "bonsai-9b"))
+        self.assertEqual(settings.routes["gemma4-e2b"], ("text", "gemma4-e2b"))
 
     def test_aliases_route_by_channel_prefix(self):
         settings = self.load({

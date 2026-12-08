@@ -260,7 +260,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual(headers.get("X-Power-Tier"), "large")
         self.assertEqual(headers.get("X-Power-Surplus-W"), "900")
         sent = json.loads(STATE["requests"][-1]["body"])
-        self.assertEqual(sent["model"], "bonsai-27b")
+        self.assertEqual(sent["model"], "mlx-community/gemma-4-12B-it-4bit")
         self.assertEqual(sent["max_tokens"], 1024)
 
     def test_upstream_path_does_not_double_the_version_prefix(self):

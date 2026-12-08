@@ -734,7 +734,7 @@ class Agent:
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(
-        description="ACP agent that forwards prompts to a local Bonsai model."
+        description="ACP agent that forwards prompts to a local Fluxibri model."
     )
     parser.add_argument(
         "--base-url",
@@ -745,7 +745,7 @@ def parse_args(argv):
     )
     parser.add_argument(
         "--model",
-        default=os.environ.get("BONSAI_MODEL") or "bonsai-27b",
+        default=os.environ.get("BONSAI_MODEL") or "mlx-community/gemma-4-12B-it-4bit",
         help="Model alias sent to the endpoint.",
     )
     parser.add_argument(

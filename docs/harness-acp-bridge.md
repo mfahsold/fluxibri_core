@@ -77,14 +77,14 @@ ACP has no way to advertise models, so the picker is fed from the instance's
 picker:
 
 ```json
-"fluxibri-bonsai": {
+"fluxibri": {
   "driver": "acpRegistry",
-  "displayName": "Fluxibri (Bonsai, solar-gated)",
+  "displayName": "Fluxibri (solar-gated)",
   "enabled": true,
   "config": {
     "source": "local",
     "commandPath": "/absolute/path/to/bridges/acp/bridge.py",
-    "customModels": ["bonsai-27b"]
+    "customModels": ["mlx-community/gemma-4-12B-it-4bit"]
   }
 }
 ```
@@ -101,7 +101,7 @@ of the app process, or edit the defaults in the script.
 | Variable | Default | Meaning |
 |---|---|---|
 | `BONSAI_BASE_URL` (or `POWERGATE_BASE_URL`) | `http://127.0.0.1:8091/v1` | Powergate endpoint; do not use a worker URL |
-| `BONSAI_MODEL` | `bonsai-27b` | Model alias sent upstream |
+| `BONSAI_MODEL` | `mlx-community/gemma-4-12B-it-4bit` | Model alias sent upstream |
 | `POWERGATE_API_KEY` | `local` | Bearer token, only needed with `BYPASS_TOKEN` |
 | `BONSAI_MAX_STEPS` | `12` | Tool calls per prompt turn |
 | `BONSAI_MAX_TOKENS` | `512` | Token budget for one model reply |
@@ -134,7 +134,7 @@ failure. It is the gate doing its job, forwarded to the editor as text.
 - **No upstream streaming.** The bridge asks for a complete response and slices
   it into chunks; time-to-first-token is the model's full latency.
 - **Short memory.** The running context is trimmed to roughly 24k characters to
-  keep a 27B model responsive; long sessions forget early turns.
+  keep the model responsive; long sessions forget early turns.
 - **Four tools.** No glob, no grep, no patch — `run_command` covers those, at
   the price of a shell round trip.
 - **One model.** `customModels` and model switching are ignored; the alias comes
