@@ -1,0 +1,117 @@
+[
+  {
+    "name": "web_search",
+    "description": "Das Web nach aktuellen Fakten, Wetter, Veranstaltungen, Öffnungszeiten oder Nachrichten absuchen. Formuliere eine konkrete Suchanfrage aus dem Gesprächskontext; bewahre vom Nutzer genannte Zeiträume und Jahre.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Kurze Suchbegriffe (z. B. Ort + Thema)."
+        },
+        "max_results": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        }
+      },
+      "required": ["query"]
+    }
+  },
+  {
+    "name": "web_fetch",
+    "description": "Eine öffentliche Webseite als Text holen.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": ["url"]
+    }
+  },
+  {
+    "name": "current_time",
+    "description": "Aktuelle lokale Uhrzeit, Datum, Wochentag und Tageszeit.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "power_status",
+    "description": "Echte Energiedaten des Hauses vom Powergate: PV, Last, Akku, Überschuss, Tier, Freigaben und Testmodus.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "memory_save",
+    "description": "Dem Haus etwas merken (Dauer-Fakt) oder ein Ereignis ins Tagebuch schreiben.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["fact", "episode"]
+        }
+      },
+      "required": ["text"]
+    }
+  },
+  {
+    "name": "memory_search",
+    "description": "Im gemeinsamen Gedächtnis des Hauses nachschlagen.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": ["query"]
+    }
+  },
+  {
+    "name": "note_list",
+    "description": "Vorhandene Notizen des Hauses auflisten.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "note_read",
+    "description": "Eine Notiz des Hauses lesen.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": ["name"]
+    }
+  },
+  {
+    "name": "note_write",
+    "description": "Eine Notiz anlegen oder überschreiben (vollständiger Text, kein Anhängen).",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": ["name", "text"]
+    }
+  }
+]

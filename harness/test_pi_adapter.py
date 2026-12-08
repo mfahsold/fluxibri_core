@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import tempfile
 import textwrap
@@ -158,6 +159,17 @@ class PiToolBridgeTests(unittest.TestCase):
         result = self.request(payload)
         self.assertTrue(result["is_error"])
         self.assertEqual(self.calls, [])
+
+
+class ToolCatalogSyncTest(unittest.TestCase):
+    def test_pi_extension_registers_every_catalog_tool(self):
+        root = Path(__file__).resolve().parents[1]
+        specs = json.loads(
+            (root / "fluxibri" / "tools.json").read_text(encoding="utf-8"))
+        extension = (root / "harness" / "pi" / "fluxibri-tools.ts").read_text(
+            encoding="utf-8")
+        registered = set(re.findall(r'tool\("([a-z_]+)"', extension))
+        self.assertEqual({spec["name"] for spec in specs}, registered)
 
 
 if __name__ == "__main__":

@@ -67,6 +67,9 @@ from fluxibri.prompts import (
     voice_grounded_prompt,
     voice_tools_prompt,
 )
+from fluxibri.tools import (
+    FluxibriToolbox, TOOL_SCHEMAS, grounded_search_query,
+)
 
 logger = logging.getLogger("fluxibri_voice")
 
@@ -97,56 +100,6 @@ def resolve_persona(value: str | None) -> str:
 PERSONA = resolve_persona(os.environ.get("CHAIN_PERSONA"))
 GROUNDED_ANSWER_INSTRUCTION = voice_grounded_prompt()
 PERSONA_TOOLS = voice_tools_prompt()
-
-TOOL_SCHEMAS = [
-    {"type": "function", "function": {
-        "name": "web_search",
-        "description": "Das Web absuchen. Formuliere eine konkrete Suchanfrage aus dem Gesprächskontext; bewahre vom Nutzer genannte Zeiträume und Jahre.",
-        "parameters": {"type": "object", "properties": {
-            "query": {"type": "string"},
-            "max_results": {"type": "integer", "minimum": 1, "maximum": 8}},
-            "required": ["query"]}}},
-    {"type": "function", "function": {
-        "name": "web_fetch",
-        "description": "Eine Webseite als Text holen.",
-        "parameters": {"type": "object", "properties": {
-            "url": {"type": "string"}}, "required": ["url"]}}},
-    {"type": "function", "function": {
-        "name": "current_time",
-        "description": "Aktuelle lokale Uhrzeit, Datum, Wochentag und Tageszeit.",
-        "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {
-        "name": "power_status",
-        "description": "Echte Energiedaten des Hauses vom Tor: PV, surplus, Tier, Freigaben, Modus.",
-        "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {
-        "name": "memory_save",
-        "description": "Dem Haus etwas merken (Dauer-Fakt) oder ein Ereignis ins Tagebuch.",
-        "parameters": {"type": "object", "properties": {
-            "text": {"type": "string"},
-            "kind": {"type": "string", "enum": ["fact", "episode"]}},
-            "required": ["text"]}}},
-    {"type": "function", "function": {
-        "name": "memory_search",
-        "description": "Im Gedächtnis des Hauses nachschlagen.",
-        "parameters": {"type": "object", "properties": {
-            "query": {"type": "string"}}, "required": ["query"]}}},
-    {"type": "function", "function": {
-        "name": "note_list",
-        "description": "Notizen auflisten.",
-        "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {
-        "name": "note_read",
-        "description": "Eine Notiz lesen.",
-        "parameters": {"type": "object", "properties": {
-            "name": {"type": "string"}}, "required": ["name"]}}},
-    {"type": "function", "function": {
-        "name": "note_write",
-        "description": "Eine Notiz anlegen oder überschreiben (Text, kein Anhängen).",
-        "parameters": {"type": "object", "properties": {
-            "name": {"type": "string"},
-            "text": {"type": "string"}}, "required": ["name", "text"]}}},
-]
 
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) fluxibri-voice/1.0"
 _CA_BUNDLE_CANDIDATES = (
@@ -279,46 +232,6 @@ def _relaxed_search_queries(query: str) -> list[str]:
     return candidates
 
 
-def grounded_search_query(query: str, heard: str, today=None) -> str:
-    """Resolve relative time before a query leaves the house.
-
-    Small models keep answering "current" questions with a year from their
-    training data.  If the user asked for current information and did not
-    name a year, we do not let the model silently choose one: an explicit
-    stale year is replaced, and an absent year is added only for genuinely
-    time-sensitive topics.  A user-supplied year is never touched.  Model-
-    invented exact calendar dates (like "09.12.2026" when the user only said
-    "morgen") are stripped because they break Bing RSS geo relevance.
-    """
-    today = today or _datetime.date.today()
-    text = " ".join(str(query or "").split())
-    user_text = " ".join(str(heard or "").split())
-    if not EXACT_DATE_RE.search(user_text) and EXACT_DATE_RE.search(text):
-        stripped = search_query(EXACT_DATE_RE.sub(" ", text))
-        if stripped:
-            obs.info(logger, "tool.query_date_stripped",
-                     "model-invented exact calendar date stripped",
-                     original=text, stripped=stripped)
-            text = stripped
-    if YEAR_RE.search(user_text):
-        return text
-    if WEATHER_RE.search(user_text + " " + text):
-        # Weather forecasts perform worse on Bing RSS when a year is appended.
-        return search_query(YEAR_RE.sub(" ", text)) if YEAR_RE.search(text) else text
-    if not TEMPORAL_RE.search(user_text + " " + text):
-        return text
-    if YEAR_RE.search(text):
-        replaced = YEAR_RE.sub(str(today.year), text)
-        if replaced != text:
-            obs.info(logger, "tool.query_year_corrected", "stale model year corrected",
-                     original=text, grounded=replaced, current_year=today.year)
-        return replaced
-    grounded = (text + " " + str(today.year)).strip()
-    obs.info(logger, "tool.query_year_added", "current year added to search",
-             original=text, grounded=grounded, current_year=today.year)
-    return grounded
-
-
 def web_search(query: str, max_results: int = 5) -> str:
     """Bing's RSS output (`format=rss`) — real XML, no HTML scraping, no API
     key. DuckDuckGo turned to a 202-challenge page for non-JS clients
@@ -358,12 +271,6 @@ def result_urls(search_result: str) -> list[str]:
         if url and url not in urls:
             urls.append(url)
     return urls
-
-
-def top_result_url(search_result: str) -> str:
-    """First real result URL from the numbered RSS text, nothing invented."""
-    urls = result_urls(search_result)
-    return urls[0] if urls else ""
 
 
 def search_with_source(query: str, max_results: int = 5) -> str:
@@ -445,14 +352,6 @@ def web_fetch(url: str, max_chars: int = 1500) -> str:
     parser = Text()
     parser.feed(raw)
     return " ".join(parser.parts)[:max_chars]
-
-
-def safe_note_name(name: str) -> str:
-    """The edit sandbox is a name game: no paths, no parents, always .md."""
-    name = str(name).strip().lower().replace(" ", "-")
-    name = "".join(ch for ch in name if ch.isalnum() or ch in "-_.äöüß")
-    name = name.strip("._") or "notiz"
-    return (name[:40] + ".md").replace("..", "-")
 
 
 class WorkerError(Exception):
@@ -758,6 +657,23 @@ class ChainServer:
             "NOTES_DIR", os.path.expanduser("~/.fluxibri/notes"))
         self.grant_seconds = 0
         self._memory = None
+        # One executor for voice and text: schemas and dispatch live in
+        # fluxibri/tools.py; voice injects its own search, fetch and gate
+        # helpers so measured voice behavior stays behind the same catalog.
+        self.toolbox = FluxibriToolbox(
+            gate_url=self.gate_url,
+            notes_dir=self.notes_dir,
+            memory_factory=self._memory_for_tools,
+            model=self.model,
+            source_label="voice",
+            grant_seconds_fn=lambda: self.grant_seconds,
+            # Lambdas resolve the module globals at call time, so patching
+            # chain.web_fetch / chain.get_json keeps working in tests.
+            search_with_source_fn=lambda query, n: search_with_source(query, n),
+            web_fetch_fn=lambda url: web_fetch(url),
+            get_json_fn=lambda url, timeout: get_json(url, timeout),
+            logger_obj=logger,
+        )
         self.history = []          # (user, assistant) pairs of THIS session
         self.harness = os.environ.get("CHAIN_HARNESS", "pi").strip().lower()
         if self.harness not in ("pi", "chat"):
@@ -1148,137 +1064,19 @@ class ChainServer:
             return True
 
     # -- tools --------------------------------------------------------------
-    def run_tool(self, name: str, args: dict) -> str:
-        """One tool call, one audit record, one measured duration."""
-        started = time.monotonic()
-        if name == "web_search":
-            original = str(args.get("query", ""))
-            grounded = grounded_search_query(
-                original, getattr(self, "_current_heard", ""))
-            if grounded != original:
-                args = dict(args)
-                args["query"] = grounded
-                obs.info(logger, "tool.arguments_grounded", "tool arguments grounded",
-                         tool=name, original_query=original,
-                         grounded_query=grounded)
-        obs.info(logger, "tool.start", "tool call started", tool=name,
-                 arguments=args, query=args.get("query") if name == "web_search" else None)
-        try:
-            result = self._run_tool(name, args)
-        except Exception as error:
-            obs.error(logger, "tool.failed", "tool call failed", tool=name,
-                      error=repr(error),
-                      duration_ms=round((time.monotonic() - started) * 1000))
-            raise
-        failed = result.startswith("werkzeug-fehler:")
-        obs.log_event(logger, logging.WARNING if failed else logging.INFO,
-                      "tool.failed" if failed else "tool.complete",
-                      "tool call failed" if failed else "tool call finished",
-                      tool=name, duration_ms=round((time.monotonic() - started) * 1000),
-                      query=args.get("query") if name == "web_search" else None,
-                      result_chars=len(result), error=result if failed else None)
-        obs.debug(logger, "tool.result", "tool result", tool=name,
-                  result=result[:2000])
-        return result
+    def _memory_for_tools(self):
+        if self._memory is None:
+            self._memory = _memory_store()
+        return self._memory
 
-    def _run_tool(self, name: str, args: dict) -> str:
-        try:
-            if name == "web_search":
-                query = args.get("query", "")
-                return search_with_source(
-                    query, int(args.get("max_results", 5)))
-            if name == "web_fetch":
-                return web_fetch(args.get("url", ""))
-            if name == "current_time":
-                now = _datetime.datetime.now()
-                weekdays = ("Montag", "Dienstag", "Mittwoch", "Donnerstag",
-                            "Freitag", "Samstag", "Sonntag")
-                hour = now.hour
-                if 5 <= hour < 11:
-                    phase = "Morgen"
-                elif 11 <= hour < 14:
-                    phase = "Mittag"
-                elif 14 <= hour < 18:
-                    phase = "Nachmittag"
-                elif 18 <= hour < 22:
-                    phase = "Abend"
-                else:
-                    phase = "Nacht"
-                return (f"{weekdays[now.weekday()]}, {now.strftime('%d.%m.%Y')}, "
-                        f"{now.strftime('%H:%M')} Uhr ({phase})")
-            if name == "power_status":
-                if not self.gate_url:
-                    return "kein Gate konfiguriert (GATE_URL leer)"
-                power = get_json(self.gate_url + "/power", 8.0)
-                # structure lesson of 2026-12-01: the gate nests its signals
-                # (signals/decision/voice) and a top-level guess silently read
-                # as "no data" — the model then invented 119 W. Units spelled.
-                from fluxibri.presentation import summarize_power_state
-                summary = summarize_power_state(power)
-                sig = power.get("signals") or {}
-                dec = power.get("decision") or {}
-                voice = power.get("voice") or {}
-                soc = summary.get("soc")
-                soc_part = (" | Akku: %.0f %%" % float(soc)) if soc is not None else ""
-                parts = [
-                    "PV: %s W | Last: %s W | UEBERSCHUSS: %s W (Watt, nicht kWh)%s"
-                    % (sig.get("pv_w"), sig.get("load_w"), dec.get("surplus_w"), soc_part),
-                    "Testmodus: %s" % (
-                        "AKTIV (simulierte Sonne, Solargrenze übersprungen)"
-                        if summary["dev_mode"] else "AUS (normaler Solarbetrieb)"),
-                    "interaktiv erlaubt: %s | tier: %s | modell: %s | grund: %s"
-                    % (dec.get("allowed"), dec.get("tier"), dec.get("model"),
-                       dec.get("reason")),
-                ]
-                if voice:
-                    parts.append("voice: erlaubt=%s minuten=%s busy=%s"
-                                 % (voice.get("allowed"),
-                                    (self.grant_seconds or voice.get("seconds", 0)) // 60,
-                                    voice.get("busy")))
-                energy = power.get("energy") or {}
-                if energy:
-                    parts.append("background-budget: %s/%s Wh benutzt"
-                                 % (energy.get("used_wh"), energy.get("budget_wh")))
-                if power.get("next_window_s") is not None:
-                    parts.append("naechstes fenster in s: %s" % power["next_window_s"])
-                return "\n".join(parts)[:1200] or "keine signale"
-            if name == "memory_save":
-                if self._memory is None:
-                    self._memory = _memory_store()
-                text = args.get("text", "").strip()
-                if not text:
-                    return "leerer Text"
-                if args.get("kind", "fact") == "episode":
-                    self._memory.append({"task": "voice", "prompt": "(gesprochen)",
-                                         "answer": text, "model": self.model})
-                else:
-                    self._memory.add_fact(text, source="voice")
-                return "gemerkt"
-            if name == "memory_search":
-                if self._memory is None:
-                    self._memory = _memory_store()
-                hits = self._memory.recall(args.get("query", ""), k=4, max_tokens=400)
-                return "\n".join(h["text"] if isinstance(h, dict) else str(h)
-                                  for h in hits) or "nichts gefunden"
-            if name in ("note_list", "note_read", "note_write"):
-                os.makedirs(self.notes_dir, exist_ok=True)
-                if name == "note_list":
-                    files = sorted(f for f in os.listdir(self.notes_dir) if f.endswith(".md"))
-                    return "\n".join(files) or "keine notizen"
-                path = os.path.join(self.notes_dir, safe_note_name(args.get("name", "")))
-                if name == "note_read":
-                    try:
-                        with open(path, "r", encoding="utf-8") as handle:
-                            return handle.read(4000)
-                    except FileNotFoundError:
-                        return "notiz existiert nicht"
-                text = str(args.get("text", ""))[:20000]
-                with open(path, "w", encoding="utf-8") as handle:
-                    handle.write(text)
-                return "geschrieben: " + os.path.basename(path)
-            return "unbekanntes werkzeug: " + name
-        except Exception as error:                 # a tool fails into text, never into the loop
-            return "werkzeug-fehler: %r" % (error,)
+    def run_tool(self, name: str, args: dict) -> str:
+        """One household tool call through the shared executor."""
+        # The old inline executor read these at call time; keep that contract
+        # for callers that adjust the server after construction.
+        self.toolbox.gate_url = self.gate_url
+        self.toolbox.notes_dir = self.notes_dir
+        return self.toolbox.run_tool(
+            name, args, heard=getattr(self, "_current_heard", ""))
 
     # -- workers ----------------------------------------------------------
     def hear(self, raw: bytes) -> str:

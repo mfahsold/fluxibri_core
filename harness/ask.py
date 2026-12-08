@@ -16,7 +16,9 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 
@@ -27,6 +29,7 @@ if str(_REPO) not in sys.path:
 from fluxibri.config import default_gate_url
 from fluxibri.presentation import explain_http_reply
 from fluxibri.prompts import ask_system_prompt
+from fluxibri.tools import FLUXIBRI_TOOL_NAMES, FluxibriToolbox
 
 DEFAULT_URL = default_gate_url()
 MEMORY_BUDGET_TOKENS = 600  # ask is a front door, not a document: facts+recall fit beside it
@@ -114,11 +117,26 @@ def main(argv=None):
             prompt = block + "\n\n---\n\n" + question
     if arguments.runner == "pi":
         from pi_adapter import PiError, PiRpcSession
+        from pi_tool_bridge import PiToolBridge
+        # The same household tools as voice, from the same catalog. The Pi
+        # extension registers them; this bridge executes them in Python.
+        tool_names = FLUXIBRI_TOOL_NAMES
+        if arguments.no_memory:
+            tool_names = tuple(name for name in tool_names
+                               if not name.startswith("memory_"))
+        toolbox = FluxibriToolbox(gate_url=arguments.url, memory=memory,
+                                  source_label="ask")
+        bridge_dir = Path(tempfile.mkdtemp(prefix="fluxibri-ask-tools-"))
+        bridge = PiToolBridge(
+            bridge_dir / "tools.sock",
+            lambda name, args, heard: toolbox.run_tool(name, args, heard=heard))
         try:
+            bridge.start()
             with PiRpcSession(
                     gate_url=arguments.url, job_class="interactive",
                     model=arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL", "agent"),
-                    tools=(), system_prompt=ask_system_prompt(),
+                    tools=tool_names, tool_socket=bridge.path,
+                    system_prompt=ask_system_prompt(),
                     binary=arguments.pi_bin, timeout=arguments.timeout) as session:
                 result = session.prompt(prompt)
             status, payload, headers = 200, {
@@ -129,6 +147,9 @@ def main(argv=None):
                     "unavailable" if status == 0 else "upstream")
             payload = {"error": {"type": kind, "message": str(error)}}
             headers = {"Retry-After": error.retry_after} if error.retry_after else {}
+        finally:
+            bridge.close()
+            shutil.rmtree(bridge_dir, ignore_errors=True)
     else:
         status, payload, headers = post_chat(arguments.url, prompt,
                                              timeout=arguments.timeout,

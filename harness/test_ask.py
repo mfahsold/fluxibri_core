@@ -190,7 +190,11 @@ class RoutingTest(unittest.TestCase):
         self.assertIn("Pi antwortet lokal", out.getvalue())
         self.assertEqual(session_type.call_args.kwargs["job_class"], "interactive")
         self.assertEqual(session_type.call_args.kwargs["model"], "bonsai-9b")
-        self.assertEqual(session_type.call_args.kwargs["tools"], ())
+        from fluxibri.tools import FLUXIBRI_TOOL_NAMES
+        self.assertEqual(
+            session_type.call_args.kwargs["tools"],
+            tuple(name for name in FLUXIBRI_TOOL_NAMES
+                  if not name.startswith("memory_")))
         session.prompt.assert_called_once_with("Sonne?")
 
     def test_pi_power_refusal_is_not_retried_as_direct_chat(self):
