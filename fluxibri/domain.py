@@ -84,6 +84,10 @@ class Session:
     created_at: float = 0.0
     updated_at: float = 0.0
     metadata: Dict[str, Any] = field(default_factory=dict)
+    # Completed (user, assistant) turns.  This is conversation record, not
+    # lease state: it survives a service restart, the grant never does.
+    turns: list = field(default_factory=list)
+    pending_turn: Optional[Dict[str, Any]] = None
 
     def public(self) -> Dict[str, Any]:
         return {
@@ -99,4 +103,7 @@ class Session:
             "answer": self.answer,
             "failure": self.failure.public() if self.failure else None,
             "metadata": self.metadata,
+            "history_turns": len(self.turns),
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
         }

@@ -36,7 +36,7 @@ Models are replaceable; the energy promise is not.
 | **Policy** | Thresholds, classes, aliases, token and session limits | `powergate/policy.py` |
 | **Configuration** | Validate env file and channel table before opening a port | `powergate/config.py` |
 | **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
-| **Session service** | Own voice session lifecycle, lease handle, runtime and cleanup; exposes local control API | `fluxibri/` |
+| **Session service** | Own voice session lifecycle, durable conversation records, lease handle, runtime and cleanup; exposes local control API | `fluxibri/` |
 | **Terminal menu** | Voice-first client with voice, text, status and tasks | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
 | **Menu-bar app** | Native status and question field on the Mac; migration to shared session API remains open | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
@@ -99,6 +99,9 @@ Microphone → ASR → brain through the gate → TTS → speaker
    lets the model choose tools and formulate arguments. Explicit search intent
    can require the search tool, but the user's question is not rewritten into
    a query by transcript-specific rules; missing details can be clarified.
+   Completed turns are also written to the session record, and Pi's own
+   session file keeps the model-side context: a restarted service recovers the
+   conversation, while a resumed session acquires a new lease first.
 5. Pure capability questions stay tool-free. Tool rounds are silent; the
    brief announcement after an actual web call is spoken but stays out of
    history and the answer record.

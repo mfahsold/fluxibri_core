@@ -261,6 +261,37 @@ class FieldBugRegressionTests(unittest.TestCase):
     def setUp(self):
         self.server = chain.ChainServer("/unused")
 
+    def test_history_is_reloaded_from_the_session_owner(self):
+        from unittest.mock import patch
+        self.server.external_grant = True
+        self.server.legacy_grant = False
+        self.server.control_socket = "/tmp/control.sock"
+        self.server.external_session_id = "s_001122334455"
+        seen = {}
+
+        class Client:
+            def __init__(self, path, timeout=5.0):
+                seen["path"] = path
+
+            def call(self, method, **params):
+                seen["call"] = (method, params)
+                return {"turns": [
+                    {"turn_id": "t1", "user": "Frage", "assistant": "Antwort"},
+                    {"turn_id": "t2", "user": "Zweite", "assistant": ""},
+                ]}
+
+        with patch("fluxibri.api.ControlClient", Client):
+            history = self.server._load_session_history()
+        self.assertEqual(history, [("user", "Frage"), ("assistant", "Antwort"),
+                                   ("user", "Zweite")])
+        self.assertEqual(seen["call"], ("session.history",
+                                        {"session_id": "s_001122334455"}))
+
+    def test_history_stays_empty_for_a_standalone_runtime(self):
+        self.server.external_grant = False
+        self.server.legacy_grant = True
+        self.assertEqual(self.server._load_session_history(), [])
+
     def test_signal_handler_function_exists(self):
         # a refactor had deleted it: the NameError leaked the voice grant
         self.assertTrue(callable(chain._release_grant_on_signal))

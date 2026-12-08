@@ -166,6 +166,8 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return service.end(str(params["session_id"]))
         if method == "session.get":
             return service.get(str(params["session_id"]))
+        if method == "session.history":
+            return service.history(str(params["session_id"]))
         if method == "session.list":
             return {"sessions": service.list_sessions()}
         if method == "diagnostics.run":

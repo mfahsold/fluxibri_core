@@ -36,6 +36,23 @@ class PiProfileTests(unittest.TestCase):
         self.assertIn("--tools", command)
         self.assertNotIn("--print", command)
 
+    def test_durable_session_replaces_the_ephemeral_flag(self):
+        profile = PiProfile(gate_url="http://127.0.0.1:8091", job_class="interactive",
+                            model="agent", runtime_dir=self.root,
+                            session_id="s_001122334455",
+                            session_dir=self.root / "sessions")
+        self.addCleanup(profile.close)
+        command = profile.command()
+        self.assertIn("--session-id", command)
+        self.assertIn("s_001122334455", command)
+        self.assertIn("--session-dir", command)
+        self.assertNotIn("--no-session", command)
+        ephemeral = PiProfile(gate_url="http://127.0.0.1:8091",
+                              job_class="interactive", model="agent",
+                              runtime_dir=self.root)
+        self.addCleanup(ephemeral.close)
+        self.assertIn("--no-session", ephemeral.command())
+
     def test_profile_rejects_a_class_mismatched_provider(self):
         with self.assertRaisesRegex(ValueError, "X-Job-Class"):
             PiProfile(gate_url="http://127.0.0.1:8091", job_class="interactive",

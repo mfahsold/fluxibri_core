@@ -748,6 +748,37 @@ class ChainServer:
                     "failure": {"code": "session_owner_unreachable",
                                 "detail": repr(error)}}
 
+    def _load_session_history(self) -> list:
+        """Reload the durable turn record the session owner kept.
+
+        Only a sessiond-owned runtime has records; standalone development
+        starts empty.  A failed read is a warning, not a dead conversation:
+        the live session can still serve, it just cannot remember earlier ones.
+        """
+        if not (self.external_grant and not self.legacy_grant
+                and self.control_socket):
+            return []
+        try:
+            from fluxibri.api import ControlClient
+            record = ControlClient(Path(self.control_socket), timeout=5.0).call(
+                "session.history", session_id=self.external_session_id)
+        except Exception as error:
+            obs.warning(logger, "session_owner.history_failed",
+                        "conversation history could not be loaded",
+                        error=repr(error))
+            return []
+        history = []
+        for turn in (record.get("turns") or [])[-8:]:
+            if turn.get("user"):
+                history.append(("user", turn["user"]))
+            if turn.get("assistant"):
+                history.append(("assistant", turn["assistant"]))
+        if history:
+            obs.info(logger, "session.history_loaded",
+                     "conversation history restored",
+                     turns=len(history) // 2)
+        return history
+
     # -- session ----------------------------------------------------------
     def serve_client(self, conn: socket.socket) -> None:
         session_id = self.external_session_id or obs.new_id("s")
@@ -859,7 +890,9 @@ class ChainServer:
             self.send_json(conn, GRANT_MSG, {
                 "state": "granted",
                 "seconds_left": grant.seconds_left})
-        self.history = []           # one conversation, one memory
+        # One conversation, one memory - and the memory outlives this process:
+        # the session owner keeps the completed turns as durable records.
+        self.history = self._load_session_history()
         self.turn_count = 0
         if self.harness == "pi":
             try:
@@ -1280,6 +1313,21 @@ class ChainServer:
             os.environ.get("FLUXIBRI_PI_RUNTIME_DIR", "~/.fluxibri/runtime")))
         runtime_root.mkdir(parents=True, exist_ok=True, mode=0o700)
         os.chmod(runtime_root, 0o700)
+        # A sessiond-owned conversation resumes Pi's own session record, so a
+        # service restart loses neither our turns nor Pi's tool context.  The
+        # working directory must stay stable: Pi looks sessions up per
+        # project directory, not globally.  Standalone runs stay ephemeral.
+        session_id = (self.external_session_id
+                      if self.external_grant and not self.legacy_grant else "")
+        state_dir = os.environ.get("FLUXIBRI_STATE_DIR", "")
+        pi_session_dir = None
+        pi_cwd = None
+        if session_id and state_dir:
+            pi_session_dir = Path(state_dir) / "sessions" / session_id / "pi"
+            pi_cwd = pi_session_dir / "work"
+            for directory in (pi_session_dir, pi_cwd):
+                directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+                os.chmod(directory, 0o700)
         bridge_dir = Path(tempfile.mkdtemp(prefix="pi-", dir=str(runtime_root)))
         os.chmod(bridge_dir, 0o700)
         socket_path = bridge_dir / "tools.sock"
@@ -1294,7 +1342,9 @@ class ChainServer:
                 tools=tool_names, system_prompt=prompt,
                 binary=os.environ.get("FLUXIBRI_PI_BIN", "pi"),
                 timeout=float(os.environ.get("CHAIN_PI_TIMEOUT", "180")),
-                runtime_dir=runtime_root, tool_socket=socket_path)
+                runtime_dir=runtime_root, tool_socket=socket_path,
+                session_id=session_id, session_dir=pi_session_dir,
+                cwd=str(pi_cwd) if pi_cwd is not None else None)
         except Exception:
             bridge.close()
             try:
@@ -1307,7 +1357,7 @@ class ChainServer:
         self.pi_session = session
         obs.info(logger, "pi.session_started", "interactive Pi session started",
                  provider="fluxibri", model=self.model,
-                 tool_count=len(tool_names))
+                 tool_count=len(tool_names), durable=bool(session_id))
 
     def _pi_tool_call(self, name: str, args: dict, heard: str) -> str:
         self._current_heard = heard

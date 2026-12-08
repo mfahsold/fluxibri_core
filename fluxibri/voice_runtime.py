@@ -48,6 +48,7 @@ class VoiceRuntime:
         if env["FLUXIBRI_LOG_LEVEL"] == "DEBUG":
             env["FLUXIBRI_DEBUG"] = "1"
         env["FLUXIBRI_SESSION_ID"] = self.session_id
+        env["FLUXIBRI_STATE_DIR"] = str(self.profile.get("state_dir", ""))
         env["FLUXIBRI_SINGLE_SESSION"] = "1"
         env["FLUXIBRI_CONTROL_SOCKET"] = str(self.profile.get("control_socket", ""))
         env.setdefault("FLUXIBRI_LOG_JSON", str(self.root / "voice" / "voice-server.jsonl"))

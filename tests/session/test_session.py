@@ -216,6 +216,9 @@ class FakeRuntime:
 class ServiceTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        # LIFO: registered first, removed last - after every service the test
+        # added through _service_on_same_state has shut down.
+        self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.powers = []
         self.runtimes = []
@@ -236,7 +239,6 @@ class ServiceTests(unittest.TestCase):
 
     def tearDown(self):
         self.service.shutdown()
-        self.tmp.cleanup()
 
     def test_grant_owner_lifecycle_and_single_cleanup(self):
         session = self.service.create_session()
@@ -347,6 +349,96 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(session["profile"]["voice"]["name"], "DE-M")
         self.assertEqual(session["profile"]["profile"], "household")
 
+    def _service_on_same_state(self):
+        powers, runtimes = [], []
+
+        def power_factory(profile):
+            power = FakePower()
+            powers.append(power)
+            return power
+
+        def runtime_factory(root, socket_path, profile, grant_id):
+            runtime = FakeRuntime(root, socket_path, profile, grant_id)
+            runtimes.append(runtime)
+            return runtime
+
+        service = SessionService(
+            self.root, runtime_dir=self.root / "runtime",
+            runtime_factory=runtime_factory, power_factory=power_factory)
+        self.addCleanup(service.shutdown)
+        return service, powers, runtimes
+
+    def test_turns_and_records_survive_a_restart_but_not_the_lease(self):
+        session = self.service.create_session()
+        self.service.start(session["id"])
+        self.service.update_transcript(session["id"], "Wie spät ist es?", "t-1")
+        self.service.update_answer(session["id"], "Es ist Mittag.", "t-1")
+
+        restarted, powers, runtimes = self._service_on_same_state()
+        state = restarted.get(session["id"])
+        self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
+        self.assertEqual(state["power"], PowerState.UNKNOWN.value)
+        self.assertEqual(state["failure"]["code"], "session_owner_restarted")
+        self.assertEqual(state["history_turns"], 1)
+        turns = restarted.history(session["id"])["turns"]
+        self.assertEqual((turns[0]["user"], turns[0]["assistant"]),
+                         ("Wie spät ist es?", "Es ist Mittag."))
+        self.assertFalse(powers)
+        self.assertFalse(runtimes)
+
+        record = self.root / "state" / "sessions" / (session["id"] + ".json")
+        self.assertEqual(record.stat().st_mode & 0o777, 0o600)
+        raw = record.read_text(encoding="utf-8")
+        self.assertNotIn("grant-1", raw)
+        self.assertNotIn("audio_socket", raw)
+
+    def test_recovery_ignores_a_crafted_lease(self):
+        directory = self.root / "state" / "sessions"
+        directory.mkdir(parents=True, exist_ok=True)
+        session_id = "s_001122334455"
+        (directory / (session_id + ".json")).write_text(json.dumps({
+            "schema": 1, "id": session_id, "kind": "voice",
+            "profile": {"profile": "household"},
+            "lifecycle": "active", "power": "granted", "activity": "listening",
+            "grant_id": "stolen-grant", "seconds_left": 300,
+            "created_at": 1.0, "updated_at": 2.0,
+            "metadata": {"audio_socket": "/tmp/stale.sock", "started_at": 1.0},
+            "turns": [],
+        }), encoding="utf-8")
+
+        service, powers, runtimes = self._service_on_same_state()
+        state = service.get(session_id)
+        self.assertEqual(state["power"], PowerState.UNKNOWN.value)
+        self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
+        self.assertEqual(state["metadata"], {})
+        self.assertFalse(powers)
+        self.assertFalse(runtimes)
+
+    def test_a_closed_conversation_can_be_resumed_with_a_new_lease(self):
+        session = self.service.create_session()
+        self.service.start(session["id"])
+        self.service.update_transcript(session["id"], "Erste Frage", "t-1")
+        self.service.update_answer(session["id"], "Erste Antwort", "t-1")
+        self.service.end(session["id"])
+
+        restarted, powers, runtimes = self._service_on_same_state()
+        resumed = restarted.start(session["id"])
+        self.assertEqual(resumed["lifecycle"], Lifecycle.ACTIVE.value)
+        self.assertEqual(resumed["power"], PowerState.GRANTED.value)
+        self.assertEqual(
+            restarted.history(session["id"])["turns"][0]["user"], "Erste Frage")
+        self.assertTrue(runtimes and runtimes[0].started)
+        self.assertEqual(powers[0].acquire_calls, 1)
+
+    def test_record_retention_keeps_the_newest_terminal_sessions(self):
+        from unittest.mock import patch
+        with patch("fluxibri.service.MAX_SESSION_RECORDS", 3):
+            for _ in range(5):
+                session = self.service.create_session()
+                self.service.end(session["id"])
+        records = list((self.root / "state" / "sessions").glob("s_*.json"))
+        self.assertEqual(len(records), 3)
+
 
 def _unix_tempdir():
     # macOS default TMPDIR (/var/folders/...) can exceed the 104-byte AF_UNIX sun_path limit.
@@ -440,7 +532,8 @@ class ApiTests(unittest.TestCase):
             root = Path(tmp)
             root.mkdir(parents=True, exist_ok=True)
             nested = root / "private" / "socket"
-            server = ControlServer(nested, SessionService(root))
+            server = ControlServer(nested, SessionService(
+                root, runtime_dir=root / "runtime"))
             try:
                 import os
                 self.assertEqual((root / "private").stat().st_mode & 0o777, 0o700)
@@ -455,7 +548,8 @@ class ApiTests(unittest.TestCase):
         with _unix_tempdir() as tmp:
             root = Path(tmp)
             root.chmod(0o755)
-            server = ControlServer(root / "socket", SessionService(root))
+            server = ControlServer(root / "socket", SessionService(
+                root, runtime_dir=root / "runtime"))
             try:
                 self.assertEqual(root.stat().st_mode & 0o777, 0o755)
                 self.assertEqual((root / "socket").stat().st_mode & 0o777, 0o600)

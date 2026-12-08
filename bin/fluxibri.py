@@ -34,7 +34,7 @@ from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir
 from fluxibri.presentation import summarize_power_state
 from fluxibri.tasks import VALID_TIERS, create_task
-from fluxibri.voice_client import run_session
+from fluxibri.voice_client import list_sessions, run_session
 
 SCRIPTS = REPO / "scripts"
 HARNESS = REPO / "harness"
@@ -185,6 +185,10 @@ def managed_voice(argv, prog="fluxibri voice"):
     parser = argparse.ArgumentParser(prog=prog)
     parser.add_argument("--profile")
     parser.add_argument("--debug", action="store_true")
+    parser.add_argument("--resume", nargs="?", const="last", metavar="SESSION_ID",
+                        help="continue a saved conversation (default: the last one)")
+    parser.add_argument("--list-sessions", action="store_true",
+                        help="show saved conversations and exit")
     args = parser.parse_args(argv)
     socket_path = default_socket()
     try:
@@ -192,7 +196,10 @@ def managed_voice(argv, prog="fluxibri voice"):
         hello = client.call("system.hello")
         if hello.get("protocol") != 1:
             raise RuntimeError("unsupported session protocol")
-        return run_session(client, profile=args.profile, debug=args.debug)
+        if args.list_sessions:
+            return list_sessions(client)
+        return run_session(client, profile=args.profile, debug=args.debug,
+                           resume=args.resume or "")
     except (OSError, ConnectionError, ApiError, RuntimeError, ValueError) as error:
         print("Fluxibri Session-Dienst ist nicht verfügbar: %s" % error)
         return 1

@@ -9,6 +9,28 @@ updated: 2026-12-08
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-08 — A restarted session service recovers conversations, never leases
+
+**Decision.** Session records and completed turns are written atomically under
+`~/.fluxibri/state/sessions/` (directory `0700`, files `0600`) on every state
+change and reloaded when `fluxibri-sessiond` starts. A record that was not
+terminal comes back as `failed` with `session_owner_restarted` and power
+`unknown`; its transcript and turns stay. Starting such a session again (or a
+closed one) always asks Powergate for a fresh grant. Pi's own session file -
+stable per-session working directory plus `--session-dir` - carries the
+model-side context for the same session id. At most 100 records are kept.
+
+**Why.** The prompt-cache measurements (1,661-token prefix: 33.75 s cold →
+0.18 s repeated) make a stable conversation prefix the biggest lever in agent
+work. Losing the conversation on a restart throws that away. But a lease is a
+live grant from Powergate; restoring one from disk would be exactly the silent
+allow the gate forbids. So the split is: words are durable, watts are not.
+
+**Cost.** Transcripts and Pi tool output now live on disk, private per user;
+retention is a count, not a policy; Pi's context still grows until the model
+window ends because compaction stays disabled by design; and a crashed daemon
+can leave a voice grant in Powergate that a resume cannot use until it expires.
+
 ## 2026-12-08 — Consolidate fleet to one role per node with Gemma 4 on Mac MLX and Jetson CUDA
 
 **Decision.** Consolidate the household fleet to one best-of-breed role per

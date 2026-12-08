@@ -60,7 +60,9 @@ class PiProfile:
                  runtime_dir: Optional[Path] = None,
                  tool_socket: Optional[Path] = None,
                  provider: Optional[str] = None,
-                 load_fluxibri_tools: bool = True):
+                 load_fluxibri_tools: bool = True,
+                 session_id: str = "",
+                 session_dir: Optional[Path] = None):
         if job_class not in JOB_CLASSES:
             raise ValueError("job_class must be interactive or background")
         expected_provider = "fluxibri" if job_class == "interactive" else "fluxibri-background"
@@ -68,6 +70,10 @@ class PiProfile:
         self.job_class = job_class
         self.model = str(model or "agent")
         self.binary = binary
+        # A durable session resumes Pi's own conversation record.  Without an
+        # id the process stays ephemeral, as background tasks want.
+        self.session_id = str(session_id or "")
+        self.session_dir = Path(session_dir) if session_dir else None
         parent = Path(runtime_dir).expanduser() if runtime_dir else None
         if parent is not None:
             parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -123,9 +129,16 @@ class PiProfile:
                 extra_args: Iterable[str] = ()) -> list[str]:
         command = [self.binary, "--agent-dir", str(self.directory),
                    "--provider", self.provider, "--model", self.model,
-                   "--thinking", "off", "--no-session", "--no-extensions",
-                   "--no-mcp", "--no-skills", "--no-prompt-templates",
-                   "--no-themes", "--no-context-files"]
+                   "--thinking", "off"]
+        if self.session_id:
+            command.extend(("--session-id", self.session_id))
+            if self.session_dir is not None:
+                command.extend(("--session-dir", str(self.session_dir)))
+        else:
+            command.append("--no-session")
+        command.extend(("--no-extensions",
+                        "--no-mcp", "--no-skills", "--no-prompt-templates",
+                        "--no-themes", "--no-context-files"))
         if rpc:
             command.extend(("--mode", "rpc"))
         if tools:
@@ -168,14 +181,17 @@ class PiRpcSession:
                  tool_socket: Optional[Path] = None,
                  cwd: Optional[str] = None,
                  provider: Optional[str] = None,
-                 load_fluxibri_tools: bool = True):
+                 load_fluxibri_tools: bool = True,
+                 session_id: str = "",
+                 session_dir: Optional[Path] = None):
         self.timeout = float(timeout)
         self.tools = tuple(tools)
         self.profile = PiProfile(
             gate_url=gate_url, job_class=job_class, model=model, tools=self.tools,
             extension=extension, system_prompt=system_prompt, binary=binary,
             runtime_dir=runtime_dir, tool_socket=tool_socket, provider=provider,
-            load_fluxibri_tools=load_fluxibri_tools)
+            load_fluxibri_tools=load_fluxibri_tools,
+            session_id=session_id, session_dir=session_dir)
         self.process: Optional[subprocess.Popen] = None
         self._records: "queue.Queue[object]" = queue.Queue()
         self._stderr = deque(maxlen=80)
