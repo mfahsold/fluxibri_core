@@ -6,35 +6,38 @@ updated: 2026-12-08
 
 # Vision
 
-Fluxibri is an inference layer that runs on the power a balcony solar plant
-produces. Not "green AI" as a certificate, but a gate that reads the inverter,
-subtracts the house and the battery, and answers honestly: *now there is
-surplus, here is a model and a token budget* — or *now there is not, come back
-in five minutes*.
+Fluxibri is a persistent local agent on heterogeneous hardware that spends
+only the power a balcony solar plant produces. *Persistent* is the part that
+matters: conversations, their turns and the model-side context survive a
+restart. *Heterogeneous* is a household, not a cluster: a Mac, a Jetson, a Pi
+and a Snapdragon laptop are model channels behind one gate. And the gate reads
+the inverter, subtracts the house and the battery, and answers honestly: *now
+there is surplus, here is a model and a token budget* — or *now there is not,
+come back in five minutes*. Not "green AI" as a certificate.
 
 ## The problem it solves
 
 A household with a balcony plant has, on a good day, a few hundred watts it
 does not know what to do with, and in the evening none at all. Running a local
-model on that surplus is attractive (private, no API bill, no data leaving the
-flat) and awkward (the model is slow, the machine draws power, and nobody
+agent on that surplus is attractive (private, no API bill, no data leaving the
+flat) and awkward (the model is slow, the machines draw power, and nobody
 wants the coffee machine to dim because a chat completion started).
 
 The usual answer is a scheduler, a queue, a cluster, or a cloud fallback. All
-three add a component that must itself be powered and understood. Fluxibri's
+of them add a component that must itself be powered and understood. Fluxibri's
 answer is smaller: one gate in front of the household's local model
 channels — text requests, vision turns, voice sessions — deciding per request
 or per session, and refusing instead of borrowing from the grid.
 
 ## Who it is for
 
-One owner-operator with one plant, one small host, and a handful of model
-channels. The operator is also the developer, and brings their own agent:
-Fluxibri is the undercarriage — the watts answer — while the harness above
-it (Pi is the reference; anything OpenAI-speaking works) owns the
-conversation, the tools, and the queue. There is no tenant model, no
-sign-up, no billing, no support rotation — and therefore no reason to
-build any of them. The seam between undercarriage and harness is
+One owner-operator with one plant, one household, and a handful of model
+channels. The operator is also the developer, and brings their own harness:
+Fluxibri is the persistent local layer — sessions, memory, the watts answer —
+while the harness above it (Pi is the reference; anything OpenAI-speaking
+works) owns the model loop, the tools, and the queue. There is no tenant
+model, no sign-up, no billing, no support rotation — and therefore no reason
+to build any of them. The seam between undercarriage and harness is
 [harness-contract.md](harness-contract.md).
 
 ## What "works" means
@@ -50,6 +53,8 @@ build any of them. The seam between undercarriage and harness is
    as a background job, and a Pi-backed harness runs only inside windows the
    batch threshold calls affordable. Legacy direct-chat runners remain
    available for compatibility.
+7. A conversation survives a restart: its turns and model context are still
+   there, and continuing it acquires a new lease from the gate first.
 
 ## Energy, honestly
 
@@ -72,7 +77,7 @@ product acceptance checklist lives in [prd.md](prd.md).
 | Workstation model and ACP | Refreshed to unified Gemma 4 12B MLX (`:8090`) | `mlx-community/gemma-4-12B-it-4bit` serves both text and vision behind Powergate with `logit_bias` leak suppression; verify MTP speculative decoding once upstream `mlx-vlm` applies `logits_processors` during verification |
 | Jetson CUDA voice brain | Refreshed to Gemma 4 E2B QAT (`:8080`) | Measured 4-way A/B on Orin Nano Super (33.6–37.1 tok/s, 2.23–2.72 tok/J, 1.7 GiB free RAM); validate against the real exporter and calibrated policy |
 | Harness at the seam | Implemented; live success acceptance open | Pi adapters cover ask, voice, and scheduler with mocked refusals; real allowed model inference, retry headers, and no-bypass behavior still need acceptance |
-| Managed voice session ownership | Implemented; hardware acceptance open | Session/config/API tests cover lease lifecycle and cleanup; live Powergate/ASR/brain/TTS plus microphone/speaker acceptance remains open |
+| Managed voice session ownership | Implemented; hardware acceptance open | Session/config/API tests cover lease lifecycle, cleanup, durable turn records and resume-after-restart; live Powergate/ASR/brain/TTS plus microphone/speaker acceptance remains open |
 | T14s Snapdragon X Elite | Active NPU text worker; 35B CPU/Vulkan evaluated | Patched `libcdsprpc` Queue Monitor unblocked Hexagon NPU (`lfm3-1.7b` at 45.2 tok/s decode behind Powergate on `:8087`); native Vulkan + ARM64 CPU builds verified (including `Qwen4-35B-A3B` via lazy mmap); hardware rail power telemetry remains open |
 | Pi 5 Sensorik & I/O | Consolidated | Retired CPU text (`pi-llama`, `pi-inkling`); serves AX650 NPU vision (`:8082`), TTS (`:8085`), and ASR (`:8086`) |
 | Real exporter (Shelly, HA, Modbus) | Household integration | Contract documented; verify the installed exporter and its signal quality |
@@ -100,7 +105,9 @@ This ordered list is a short execution plan. Acceptance evidence remains in
 
 ## What it will never be
 
-- **A cluster or a control plane.** One host, a few channels, one household.
+- **A cluster or a control plane.** Several machines, yes — each a channel
+  behind one household gate, with no shared scheduler, no orchestration layer,
+  and no second decision authority.
 - **A multi-tenant service.** No accounts, no quotas, no isolation.
 - **A web UI.** Any OpenAI client is the UI.
 - **A training or fine-tuning stack.** It serves a model; it does not make one.

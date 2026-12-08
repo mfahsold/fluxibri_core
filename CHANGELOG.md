@@ -12,6 +12,26 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Sessions survive a restart; leases do not.** `fluxibri-sessiond` writes
+  session records and completed turns under `~/.fluxibri/state/sessions/`
+  (0700/0600) and reloads them at start. An interrupted session returns as
+  failed with `session_owner_restarted` and power `unknown`; resuming always
+  asks Powergate again. Pi's own session file carries the model-side context,
+  so `fluxibri voice --resume [ID]` (or `--list-sessions`) continues a
+  conversation instead of losing it. The reasoning is in `docs/decisions.md`.
+
+- **Measurement tools for the next round.** `scripts/memory_report.py`
+  (`make memory-report PID=…`) reports available memory, RSS, pinned memory,
+  cgroup charge and page cache separately, saying `n/a` where a platform does
+  not expose one. `scripts/quality_gate.py` (`make kv-gate …`) records and
+  checks exactness hashes over a server-counted ≥2K-token panel, so a KV
+  quantization must be output-equivalent, not just faster, before it counts.
+
+- **The vision names the product: a persistent local agent on heterogeneous
+  hardware.** The solar gate is unchanged; the document now says what
+  persistence means (conversation and context survive, power is always
+  re-acquired) and why several machines are a household, not a cluster.
+
 - **Remote installs remember their SSH targets.** `~/.fluxibri/hosts.json`
   (operator data, never committed) maps a device name to `user@host`, so
   `make install-t14s` works without `HOST=`; an explicit `HOST=` still wins.
