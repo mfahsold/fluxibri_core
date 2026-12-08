@@ -46,6 +46,7 @@ import logging
 import os
 import re
 import socket
+import ssl
 import struct
 import subprocess
 import sys
@@ -148,6 +149,35 @@ TOOL_SCHEMAS = [
 ]
 
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) fluxibri-voice/1.0"
+_CA_BUNDLE_CANDIDATES = (
+    "/opt/homebrew/etc/ca-certificates/cert.pem",
+    "/usr/local/etc/ca-certificates/cert.pem",
+    "/etc/ssl/certs/ca-certificates.crt",
+)
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """Return a verifying TLS context backed by an up-to-date CA bundle.
+
+    macOS's legacy /private/etc/ssl/cert.pem lacks newer root CAs (e.g. Sectigo
+    E46, Certum) that curl/Keychain and Homebrew's ca-certificates trust, which
+    broke web_fetch on public German municipal sites. Verification is never
+    disabled.
+    """
+    env_ca = os.environ.get("SSL_CERT_FILE", "").strip()
+    if env_ca and os.path.isfile(env_ca):
+        return ssl.create_default_context(cafile=env_ca)
+    try:
+        import certifi  # type: ignore[import-not-found]
+        ca = certifi.where()
+        if ca and os.path.isfile(ca):
+            return ssl.create_default_context(cafile=ca)
+    except Exception:
+        pass
+    for candidate in _CA_BUNDLE_CANDIDATES:
+        if os.path.isfile(candidate):
+            return ssl.create_default_context(cafile=candidate)
+    return ssl.create_default_context()
 
 
 def get_json(url: str, timeout: float = 15.0) -> dict:
@@ -164,9 +194,89 @@ def search_query(query: str) -> str:
 TEMPORAL_RE = re.compile(
     r"\b(?:aktuell\w*|news|neuigkeiten|nachrichten|heute|morgen|"
     r"wochenende|weihnachtsm[äa]rkte?|m[äa]rkte?|veranstaltungen?|"
-    r"termine?|öffnungszeiten|oeffnungszeiten|wetter|preise?|"
+    r"termine?|öffnungszeiten|oeffnungszeiten|preise?|"
     r"dieses?\s+jahr|kommende?\w*)\b", re.IGNORECASE)
+WEATHER_RE = re.compile(r"\b(?:wetter\w*|temperatur\w*|regen\w*|vorhersage)\b", re.IGNORECASE)
 YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
+EXACT_DATE_RE = re.compile(
+    r"\b(?:\d{1,2}\.\d{1,2}\.(?:(?:19|20)\d{2})?|(?:19|20)\d{2}-\d{1,2}-\d{1,2})\b")
+SEARCH_NOISE_WORDS = frozenset(
+    "heute heutige heutigen morgen morgige morgigen übermorgen uebermorgen "
+    "gestern aktuell aktuelle aktuellen kommende kommenden nächste nächsten "
+    "naechste naechsten offen offene offenen offener geöffnet geöffnete "
+    "geöffneten geoeffnet geoeffnete gerade jetzt bitte mal noch denn schon "
+    "welche welcher welches wann gibt haben sind findet statt".split())
+
+
+def _fold_search_text(text: str) -> str:
+    folded = str(text or "").casefold()
+    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        folded = folded.replace(src, dst)
+    return folded
+
+
+def _search_anchors(query: str) -> list[str]:
+    cleaned = YEAR_RE.sub(" ", EXACT_DATE_RE.sub(" ", str(query or "")))
+    anchors: list[str] = []
+    seen: set[str] = set()
+    for token in re.findall(r"[A-Za-zÄÖÜäöüß]{4,}", cleaned):
+        low = token.casefold()
+        if low in SEARCH_NOISE_WORDS:
+            continue
+        folded = _fold_search_text(low)
+        if folded not in seen:
+            seen.add(folded)
+            anchors.append(folded)
+    return anchors
+
+
+def _result_anchor_coverage(result: str, anchors: list[str]) -> float:
+    if not anchors:
+        return 1.0
+    if not result or result in ("keine treffer", "suche: unlesbare antwort", "kein suchbegriff"):
+        return 0.0
+    haystack = _fold_search_text(result)
+    return sum(1 for anchor in anchors if anchor in haystack) / len(anchors)
+
+
+def _relaxed_search_queries(query: str) -> list[str]:
+    base = search_query(query)
+    if not base:
+        return []
+    candidates: list[str] = []
+
+    def add(candidate: str) -> None:
+        norm = search_query(candidate)
+        if norm and norm != base and norm not in candidates:
+            candidates.append(norm)
+
+    year_match = YEAR_RE.search(base)
+    year = year_match.group(0) if year_match else ""
+    no_exact_date = search_query(EXACT_DATE_RE.sub(" ", base))
+    # Preserve the year if it only lived inside an exact date like 09.12.2026.
+    no_exact_with_year = (
+        f"{no_exact_date} {year}".strip()
+        if year and not YEAR_RE.search(no_exact_date) else no_exact_date
+    )
+    tokens = no_exact_with_year.split()
+    without_noise = " ".join(
+        t for t in tokens if t.casefold().strip(",.;:!?") not in SEARCH_NOISE_WORDS)
+    add(without_noise)
+    # German nouns/place names are capitalized: if adjectives/verbs still
+    # poison Bing RSS, fall back to capitalized content words (+ year).
+    cap_tokens = [
+        t for t in tokens
+        if (t[:1].isupper() and t.casefold().strip(",.;:!?") not in SEARCH_NOISE_WORDS)
+        or YEAR_RE.fullmatch(t)
+    ]
+    if len(cap_tokens) >= 2:
+        add(" ".join(cap_tokens))
+    add(no_exact_with_year)
+    without_year = search_query(YEAR_RE.sub(" ", no_exact_date))
+    add(without_year)
+    without_noise_or_year = search_query(YEAR_RE.sub(" ", without_noise))
+    add(without_noise_or_year)
+    return candidates
 
 
 def grounded_search_query(query: str, heard: str, today=None) -> str:
@@ -176,13 +286,25 @@ def grounded_search_query(query: str, heard: str, today=None) -> str:
     training data.  If the user asked for current information and did not
     name a year, we do not let the model silently choose one: an explicit
     stale year is replaced, and an absent year is added only for genuinely
-    time-sensitive topics.  A user-supplied year is never touched.
+    time-sensitive topics.  A user-supplied year is never touched.  Model-
+    invented exact calendar dates (like "09.12.2026" when the user only said
+    "morgen") are stripped because they break Bing RSS geo relevance.
     """
     today = today or _datetime.date.today()
     text = " ".join(str(query or "").split())
     user_text = " ".join(str(heard or "").split())
+    if not EXACT_DATE_RE.search(user_text) and EXACT_DATE_RE.search(text):
+        stripped = search_query(EXACT_DATE_RE.sub(" ", text))
+        if stripped:
+            obs.info(logger, "tool.query_date_stripped",
+                     "model-invented exact calendar date stripped",
+                     original=text, stripped=stripped)
+            text = stripped
     if YEAR_RE.search(user_text):
         return text
+    if WEATHER_RE.search(user_text + " " + text):
+        # Weather forecasts perform worse on Bing RSS when a year is appended.
+        return search_query(YEAR_RE.sub(" ", text)) if YEAR_RE.search(text) else text
     if not TEMPORAL_RE.search(user_text + " " + text):
         return text
     if YEAR_RE.search(text):
@@ -210,7 +332,7 @@ def web_search(query: str, max_results: int = 5) -> str:
     url = ("https://www.bing.com/search?q=" + urllib.parse.quote_plus(query)
            + "&format=rss&mkt=de-DE&setlang=de&cc=DE&count=10")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=15.0) as response:
+    with urllib.request.urlopen(request, timeout=15.0, context=_ssl_context()) as response:
         raw = response.read()
     try:
         root = ET.fromstring(raw)
@@ -228,43 +350,78 @@ def web_search(query: str, max_results: int = 5) -> str:
     return "\n".join(lines) if lines else "keine treffer"
 
 
+def result_urls(search_result: str) -> list[str]:
+    """All real result URLs from the numbered RSS text, deduplicated."""
+    urls: list[str] = []
+    for match in re.finditer(r"https?://[^\s]+", str(search_result or "")):
+        url = match.group(0).rstrip(".,);")
+        if url and url not in urls:
+            urls.append(url)
+    return urls
+
+
 def top_result_url(search_result: str) -> str:
     """First real result URL from the numbered RSS text, nothing invented."""
-    match = re.search(r"https?://[^\s]+", str(search_result or ""))
-    return match.group(0).rstrip(".,);") if match else ""
+    urls = result_urls(search_result)
+    return urls[0] if urls else ""
 
 
 def search_with_source(query: str, max_results: int = 5) -> str:
-    """Search, then read the best hit when the site lets a plain client in.
+    """Search, verify topic relevance, and read the best reachable hit.
 
-    A snippet says "24 markets"; a model asked for the *best* one cannot
-    answer that from snippets alone.  Fetch the first result once and append
-    its visible text.  A bot wall or timeout must not turn a working search
-    into a failed turn: the search results remain the complete fallback.
+    Bing RSS falls back to unrelated geo results when over-specific temporal
+    tokens ("morgen", "09.12.2026") yield no literal match.  If key query
+    anchors are missing from the results, retry once with a relaxed query
+    before fetching.  Try up to 3 result URLs so a single bot wall or TLS
+    quirk does not throw away a working search.
     """
     result = web_search(query, max_results)
-    url = top_result_url(result)
-    if not url:
+    anchors = _search_anchors(query)
+    best_score = _result_anchor_coverage(result, anchors)
+    if best_score < 1.0:
+        for relaxed in _relaxed_search_queries(query):
+            try:
+                candidate = web_search(relaxed, max_results)
+            except Exception as error:
+                obs.warning(logger, "tool.search_relax_failed",
+                            "relaxed fallback search failed",
+                            query=relaxed, error=repr(error))
+                continue
+            score = _result_anchor_coverage(candidate, anchors)
+            if score > best_score:
+                obs.info(logger, "tool.search_relaxed",
+                         "search query relaxed for better relevance",
+                         original_query=query, relaxed_query=relaxed,
+                         before_score=round(best_score, 2),
+                         after_score=round(score, 2))
+                result = candidate
+                best_score = score
+                if best_score >= 1.0:
+                    break
+    urls = result_urls(result)[:3]
+    if not urls:
         return result
-    try:
-        source = web_fetch(url, 3500).strip()
-    except Exception as error:
-        obs.warning(logger, "tool.source_fetch_failed",
-                    "search result source could not be read", url=url,
-                    error=repr(error))
-        return result
-    if not source:
-        return result
-    obs.info(logger, "tool.source_fetched", "top search result read",
-             url=url, chars=len(source))
-    return result + "\n\nQuelle: " + url + "\n" + source
+    for url in urls:
+        try:
+            source = web_fetch(url, 3500).strip()
+        except Exception as error:
+            obs.warning(logger, "tool.source_fetch_failed",
+                        "search result source could not be read", url=url,
+                        error=repr(error))
+            continue
+        if not source:
+            continue
+        obs.info(logger, "tool.source_fetched", "top search result read",
+                 url=url, chars=len(source))
+        return result + "\n\nQuelle: " + url + "\n" + source
+    return result
 
 
 def web_fetch(url: str, max_chars: int = 1500) -> str:
     if not url.startswith(("http://", "https://")):
         return "Fehler: nur http(s)"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=15.0) as response:
+    with urllib.request.urlopen(request, timeout=15.0, context=_ssl_context()) as response:
         raw = response.read(400_000).decode("utf-8", "replace")
     from html.parser import HTMLParser
 
@@ -1056,12 +1213,19 @@ class ChainServer:
                 # structure lesson of 2026-12-01: the gate nests its signals
                 # (signals/decision/voice) and a top-level guess silently read
                 # as "no data" — the model then invented 119 W. Units spelled.
+                from fluxibri.presentation import summarize_power_state
+                summary = summarize_power_state(power)
                 sig = power.get("signals") or {}
                 dec = power.get("decision") or {}
                 voice = power.get("voice") or {}
+                soc = summary.get("soc")
+                soc_part = (" | Akku: %.0f %%" % float(soc)) if soc is not None else ""
                 parts = [
-                    "PV: %s W | Last: %s W | UEBERSCHUSS: %s W (Watt, nicht kWh)"
-                    % (sig.get("pv_w"), sig.get("load_w"), dec.get("surplus_w")),
+                    "PV: %s W | Last: %s W | UEBERSCHUSS: %s W (Watt, nicht kWh)%s"
+                    % (sig.get("pv_w"), sig.get("load_w"), dec.get("surplus_w"), soc_part),
+                    "Testmodus: %s" % (
+                        "AKTIV (simulierte Sonne, Solargrenze übersprungen)"
+                        if summary["dev_mode"] else "AUS (normaler Solarbetrieb)"),
                     "interaktiv erlaubt: %s | tier: %s | modell: %s | grund: %s"
                     % (dec.get("allowed"), dec.get("tier"), dec.get("model"),
                        dec.get("reason")),
@@ -1176,7 +1340,8 @@ class ChainServer:
         ((r"\bnotiz\w*\b", r"\bschreib\s+in\b", r"\bschreib\s+mir\b", r"\bnotier\w*\b"), "note_write"),
         ((r"\bmerk(?:e)?\s+dir\b", r"\bvergiss\s+nicht\b", r"\bged(?:aechtnis|ächtnis)\b"), "memory_save"),
         ((r"\bwie\s+viel\s+uhr\b", r"\buhrzeit\b", r"\bwie\s+sp(?:ä|ae)t\b",
-          r"\bwelches\s+datum\b", r"\bwelcher\s+(?:tag|wochentag)\b"), "current_time"),
+          r"\bwelche[rnsm]?\s+(?:datum|tag|wochentag)\b",
+          r"\bheute\s+f(?:ü|ue)r\s+ein\s+tag\b"), "current_time"),
         # power before web: "wie viel Überschuss" is a meter question,
         # even though "wie viel" also occurs in web questions.
         ((r"\b(?:ü|u)berschuss\b", r"\bsonne(?:nstrom|nenergie)?\b", r"\bwatt\b",
@@ -1197,8 +1362,10 @@ class ChainServer:
         r"\b(recherchier\w*|googl\w*|herausfind\w*|rausfind\w*|"
         r"nachschau\w*|such\w*)\b", flags=re.IGNORECASE)
     WEB_REQUEST_FILLER = frozenset(
-        "aber bitte das dem den der die ein eine einen im in internet web netz "
-        "mal mir doch von vom zu zum zur über ueber und oder".split())
+        "aber auch bitte das dem den denn der die doch eben eigentlich ein eine "
+        "einen gar guenter guenther günter günther halt hier im in internet "
+        "jetzt mal mir netz nicht noch oder schon selbst selber ueber über "
+        "ueberhaupt überhaupt und vom von web wirklich zu zum zur".split())
     # "etwas/was", a named topic after "nach", or explicit information.
     # "kannst du im Internet recherchieren?" has none: it asks about a
     # capability. "kannst du etwas im Internet?" is an elliptical ORDER,
@@ -1231,20 +1398,28 @@ class ChainServer:
         the word "Internet" (field log 2026-12-02), and without this branch
         it fell through to the capability guard and was answered as talk.
         """
-        modal = cls.WEB_REQUEST_MODAL.search(lowered)
-        if not modal or re.match(r"^\s*was\s+kannst\b", lowered):
+        # Evaluate only the clause containing the modal so a second sentence
+        # ("Kannst du nicht im Internet recherchieren? Ich dachte, du hast
+        # solche Tools.") does not masquerade as a search topic.
+        clause = lowered
+        for segment in re.split(r"[.!?]+", lowered):
+            if cls.WEB_REQUEST_MODAL.search(segment):
+                clause = segment
+                break
+        modal = cls.WEB_REQUEST_MODAL.search(clause)
+        if not modal or re.match(r"^\s*was\s+kannst\b", clause):
             return False
-        place = cls.WEB_PLACE.search(lowered)
-        obj = cls.WEB_REQUEST_OBJECT.search(lowered)
+        place = cls.WEB_PLACE.search(clause)
+        obj = cls.WEB_REQUEST_OBJECT.search(clause)
         if place and obj:
             return True
-        verb = cls.WEB_SEARCH_VERB.search(lowered)
+        verb = cls.WEB_SEARCH_VERB.search(clause)
         if not verb:
             return False
         # A bare "kannst du suchen?" is still a capability question. Any
         # content word outside the modal, verb and grammatical filler is a
         # topic the user wants researched.
-        outside = lowered[modal.end():verb.start()] + " " + lowered[verb.end():]
+        outside = clause[modal.end():verb.start()] + " " + clause[verb.end():]
         words = re.findall(r"[a-zäöüß]+", outside)
         return any(len(word) >= 3 and word not in cls.WEB_REQUEST_FILLER
                    for word in words)
@@ -1338,7 +1513,12 @@ class ChainServer:
 
     def _pi_tool_call(self, name: str, args: dict, heard: str) -> str:
         self._current_heard = heard
-        return self.run_tool(name, args)
+        with obs.bind(session_id=self.session_id or None,
+                      turn_id=self.current_turn_id or None):
+            result = self.run_tool(name, args)
+        if name in ("web_search", "web_fetch") and not result.startswith("werkzeug-fehler:"):
+            return result + "\n\n[Antwortregel]\n" + voice_grounded_prompt()
+        return result
 
     def _stop_pi(self) -> None:
         session, self.pi_session = self.pi_session, None
@@ -1365,13 +1545,16 @@ class ChainServer:
         self._current_heard = heard
         forced = self._tool_for_turn(heard.lower())
         capability_only = self._is_capability_question(heard.lower()) and not forced
+        obs.info(logger, "brain.route", "tool route selected",
+                 forced_tool=forced or None, capability_only=capability_only,
+                 history_turns=len(self.history) // 2,
+                 transcript=heard, harness="pi")
         prompt = heard
         if capability_only:
             prompt += "\n\n" + voice_capability_only_prompt()
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
         announced = set()
-        capability_only = self._is_capability_question(heard.lower()) and not forced
         safe_to_stream = [capability_only]
         streamed_text = [""]
         model_started = time.monotonic()

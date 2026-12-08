@@ -102,7 +102,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     },
   });
 
-  pi.registerTool(tool("web_search", "Search public web results. Use a contextual query and preserve dates or years specified by the user.", Type.Object({
+  pi.registerTool(tool("web_search", "Search public web results for current facts, weather, events, opening hours, or news. Use concise keywords (place + topic); preserve explicit years specified by the user.", Type.Object({
     query: Type.String(), max_results: Type.Optional(Type.Integer({ minimum: 1, maximum: 8 })),
   })));
   pi.registerTool(tool("web_fetch", "Read a public web page as text.", Type.Object({ url: Type.String() })));

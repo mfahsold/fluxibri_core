@@ -742,3 +742,86 @@ class ToolRoutingRegressionTests(unittest.TestCase):
         result = server.run_tool("current_time", {})
         self.assertIn("Uhr", result)
         self.assertRegex(result, r"\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} Uhr")
+
+    def test_negated_capability_followup_is_not_forced_as_web_search(self):
+        server = chain.ChainServer("/unused")
+        heard = "äh, kannst du nicht im internet recherchieren? ich dachte, du hast solche tools."
+        self.assertFalse(server._is_web_request(heard))
+        self.assertTrue(server._is_capability_question(heard))
+        self.assertEqual(server._tool_for_turn(heard), "")
+
+    def test_accusative_day_question_routes_to_current_time(self):
+        server = chain.ChainServer("/unused")
+        self.assertEqual(server._tool_for_turn("welchen tag haben wir heute?"), "current_time")
+        self.assertEqual(server._tool_for_turn("was ist heute für ein tag?"), "current_time")
+
+    def test_search_with_source_relaxes_offtopic_query_and_falls_back_across_urls(self):
+        from unittest import mock
+
+        def fake_search(query, max_results=5):
+            if "morgen" in query:
+                return "1. Weihnachtsmärkte in Köln 2026 — koeln.de — https://www.koeln.de/wm"
+            return (
+                "1. Weihnachtsmarkt Hamburg 2026 — NDR — https://www.hamburg-fail.test/wm\n"
+                "2. Weihnachtsmärkte Hamburg 2026 — Orte — https://www.ndr.de/hamburg-wm"
+            )
+
+        def fake_fetch(url, max_chars=1500):
+            if "hamburg-fail" in url:
+                raise OSError("TLS or bot wall")
+            return "Rathausmarkt und Jungfernstieg sind täglich geöffnet."
+
+        with mock.patch.object(chain, "web_search", side_effect=fake_search) as search_mock, \
+                mock.patch.object(chain, "web_fetch", side_effect=fake_fetch) as fetch_mock:
+            out = chain.search_with_source("Weihnachtsmärkte Hamburg morgen 2026")
+        self.assertEqual(search_mock.call_count, 2)
+        self.assertEqual(search_mock.call_args_list[1].args[0], "Weihnachtsmärkte Hamburg 2026")
+        self.assertEqual(fetch_mock.call_count, 2)
+        self.assertIn("Quelle: https://www.ndr.de/hamburg-wm", out)
+        self.assertIn("Rathausmarkt", out)
+
+    def test_pi_tool_call_binds_session_context_and_grounds_web_results(self):
+        import io
+        import logging
+        from unittest import mock
+        from voice import observability as obs
+
+        server = chain.ChainServer("/unused")
+        server.session_id = "s_test123"
+        server.current_turn_id = "t_turn456"
+        stream = io.StringIO()
+        handler = logging.StreamHandler(stream)
+        handler.setFormatter(obs.JsonFormatter())
+        voice_logger = logging.getLogger("fluxibri_voice")
+        voice_logger.addHandler(handler)
+        prev_level = voice_logger.level
+        voice_logger.setLevel(logging.INFO)
+        try:
+            with mock.patch.object(chain, "search_with_source", return_value="1. Hamburg — https://ndr.de/h"):
+                out = server._pi_tool_call("web_search", {"query": "Weihnachtsmärkte Hamburg 2026"}, "Hamburg?")
+        finally:
+            voice_logger.removeHandler(handler)
+            voice_logger.setLevel(prev_level)
+        self.assertIn("[Antwortregel]", out)
+        self.assertIn("Behaupte niemals", out)
+        records = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
+        tool_starts = [r for r in records if r.get("event") == "tool.start"]
+        self.assertTrue(tool_starts)
+        self.assertEqual(tool_starts[0].get("session_id"), "s_test123")
+        self.assertEqual(tool_starts[0].get("turn_id"), "t_turn456")
+
+    def test_power_status_tool_includes_battery_soc_and_test_mode(self):
+        from unittest import mock
+
+        server = chain.ChainServer("/unused")
+        server.gate_url = "http://127.0.0.1:8091"
+        payload = {
+            "mode": "off",
+            "signals": {"pv_w": 10000, "load_w": 100, "battery_soc": 29.0},
+            "decision": {"allowed": True, "tier": "full", "model": "mac:gemma4-e4b",
+                         "surplus_w": 9900, "reason": "powergate off"},
+        }
+        with mock.patch.object(chain, "get_json", return_value=payload):
+            out = server.run_tool("power_status", {})
+        self.assertIn("Akku: 29 %", out)
+        self.assertIn("Testmodus: AKTIV", out)

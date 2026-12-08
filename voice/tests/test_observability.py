@@ -105,6 +105,22 @@ class GroundedQueryTests(unittest.TestCase):
                 "Python tutorial", "Was ist Python?", self.TODAY),
             "Python tutorial")
 
+    def test_model_invented_exact_date_is_stripped_when_user_said_morgen(self):
+        query = chain.grounded_search_query(
+            "Weihnachtsmärkte Hamburg morgen 09.12.2026",
+            "Okay, welche Weihnachtsmärkte haben denn morgen offen in Hamburg?",
+            self.TODAY)
+        self.assertNotIn("09.12.2026", query)
+        self.assertEqual(query, "Weihnachtsmärkte Hamburg morgen 2026")
+
+    def test_weather_query_does_not_get_a_year_appended(self):
+        self.assertEqual(
+            chain.grounded_search_query(
+                "Wetter Hamburg morgen",
+                "Wie wird das Wetter morgen in Hamburg?",
+                self.TODAY),
+            "Wetter Hamburg morgen")
+
 
 class VoiceFailureTests(unittest.TestCase):
     def setUp(self):

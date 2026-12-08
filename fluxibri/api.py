@@ -119,8 +119,11 @@ class ControlHandler(socketserver.StreamRequestHandler):
     def _reply(self, request_id: Any, result: Any, ok: bool = True) -> None:
         payload = {"id": request_id, "ok": ok}
         payload["result" if ok else "error"] = result
-        self.wfile.write(json.dumps(payload, ensure_ascii=False).encode("utf-8") + b"\n")
-        self.wfile.flush()
+        try:
+            self.wfile.write(json.dumps(payload, ensure_ascii=False).encode("utf-8") + b"\n")
+            self.wfile.flush()
+        except (ConnectionError, OSError):
+            return
 
     def _dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         service = self.server.service  # type: ignore[attr-defined]
