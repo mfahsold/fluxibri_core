@@ -1,0 +1,13 @@
+[Unit]
+Description=Fluxibri T14s Hexagon NPU — LFM3-1.7B-QAD-Q4_0 (:8087)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/llama.cpp/abmod/lfm3-npu-server.sh
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=5
+
+[Install]
+WantedBy=default.target

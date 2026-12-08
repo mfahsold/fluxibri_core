@@ -21,10 +21,14 @@ For day-to-day development, switch that mode without editing the household
 file by hand:
 
 ```bash
-make dev-on       # phantom 10 kW, 120-minute voice grant, no background Wh cap
-make dev-status
-make dev-off      # restore the prior POWERGATE_MODE and POLICY_JSON
+fluxibri dev on       # (or make dev-on) phantom 10 kW, 120-minute voice grant, no Wh cap
+fluxibri dev status   # (or make dev-status)
+fluxibri dev off      # (or make dev-off) restore the prior POWERGATE_MODE and POLICY_JSON
 ```
+
+When `POWERGATE_MODE=off` is active, `/power` reports `"mode": "off"` and the
+TUI, `fluxibri status`, and `fluxibri fleet` display a `🧪` test-mode reminder
+so development overrides are never left active unintentionally.
 
 `dev-on` stores the previous values in `~/.fluxibri/development-mode.json`
 and a full private backup in `~/.fluxibri/powergate.env.before-development`.
@@ -43,6 +47,8 @@ operation with `make dev-off`; the real or demo sun decides again.
 | Logs | `tail -f ~/Library/Logs/<name>.log` — `vision` (`:8090` unified MLX), `powergate`, `plant-sim`, `fluxibri-sessiond`, `omarchy-lease` | `journalctl -u llama -f` |
 | Gate config | `make config ENV_FILE=~/.fluxibri/powergate.env` | — (workstation gate owns policy) |
 | Whole chain | `fluxibri doctor` / `make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'` | `python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080` |
+| Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from workstation across all hosts (`:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8090`) |
+| Remote rollout | `make install-jetson HOST=...` · `make install-pi HOST=...` · `make install-t14s HOST=...` | Stamps `.fluxibri-release` (`commit`, `deployed_at`, `device`) on each target host |
 
 `make status` and `make config` are read-only. Neither starts a service, and
 both exit non-zero when something is wrong, so a cron or a CI step can use

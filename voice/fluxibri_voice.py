@@ -111,6 +111,10 @@ TOOL_SCHEMAS = [
         "parameters": {"type": "object", "properties": {
             "url": {"type": "string"}}, "required": ["url"]}}},
     {"type": "function", "function": {
+        "name": "current_time",
+        "description": "Aktuelle lokale Uhrzeit, Datum, Wochentag und Tageszeit.",
+        "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
         "name": "power_status",
         "description": "Echte Energiedaten des Hauses vom Tor: PV, surplus, Tier, Freigaben, Modus.",
         "parameters": {"type": "object", "properties": {}}}},
@@ -1028,6 +1032,23 @@ class ChainServer:
                     query, int(args.get("max_results", 5)))
             if name == "web_fetch":
                 return web_fetch(args.get("url", ""))
+            if name == "current_time":
+                now = _datetime.datetime.now()
+                weekdays = ("Montag", "Dienstag", "Mittwoch", "Donnerstag",
+                            "Freitag", "Samstag", "Sonntag")
+                hour = now.hour
+                if 5 <= hour < 11:
+                    phase = "Morgen"
+                elif 11 <= hour < 14:
+                    phase = "Mittag"
+                elif 14 <= hour < 18:
+                    phase = "Nachmittag"
+                elif 18 <= hour < 22:
+                    phase = "Abend"
+                else:
+                    phase = "Nacht"
+                return (f"{weekdays[now.weekday()]}, {now.strftime('%d.%m.%Y')}, "
+                        f"{now.strftime('%H:%M')} Uhr ({phase})")
             if name == "power_status":
                 if not self.gate_url:
                     return "kein Gate konfiguriert (GATE_URL leer)"
@@ -1149,14 +1170,20 @@ class ChainServer:
     # the deciding: intent verbs name the exact tool, and llama.cpp honours
     # a named tool_choice as a hard demand. Models lie; routing does not.
     # (verb fragments, matched lowercased and umlaut-insensitive)
+    # Compiled with word boundaries so English/German substrings (like "such a
+    # good idea", "versuchen", or "im Netz suchen") never force the wrong tool.
     INTENT_TOOLS = (
-        (("notiz", "schreib in", "schreib mir", "notier"), "note_write"),
-        (("merk dir", "merke dir", "vergiss nicht", "gedaechtnis", "gedächtnis"), "memory_save"),
+        ((r"\bnotiz\w*\b", r"\bschreib\s+in\b", r"\bschreib\s+mir\b", r"\bnotier\w*\b"), "note_write"),
+        ((r"\bmerk(?:e)?\s+dir\b", r"\bvergiss\s+nicht\b", r"\bged(?:aechtnis|ächtnis)\b"), "memory_save"),
+        ((r"\bwie\s+viel\s+uhr\b", r"\buhrzeit\b", r"\bwie\s+sp(?:ä|ae)t\b",
+          r"\bwelches\s+datum\b", r"\bwelcher\s+(?:tag|wochentag)\b"), "current_time"),
         # power before web: "wie viel Überschuss" is a meter question,
         # even though "wie viel" also occurs in web questions.
-        (("überschuss", "uberschuss", "sonne", "watt", "kwh", "akku", "energie",
-          "freigabe", "wie lange", "pv", "netz"), "power_status"),
-        (("such", "recherch", "googl", "nachschau"), "web_search"),
+        ((r"\b(?:ü|u)berschuss\b", r"\bsonne(?:nstrom|nenergie)?\b", r"\bwatt\b",
+          r"\bkwh\b", r"\bakku\b", r"\benergie\b", r"\bfreigabe\w*\b",
+          r"\bwie\s+lange\b", r"\bpv\b", r"\bnetzstrom\b", r"\bstromnetz\b"), "power_status"),
+        ((r"\bsuch(?:e|en|st|t)\b", r"\bsuch\s+(?:mal|bitte|nach|im)\b",
+          r"\brecherch\w*\b", r"\bgoogl\w*\b", r"\bnachschau\w*\b"), "web_search"),
     )
 
     CAPABILITY_QUESTION = re.compile(
@@ -1265,8 +1292,8 @@ class ChainServer:
         return bool(last) and heard == last[0] and (now - last[1]) < 10.0
 
     def _forced_tool(self, lowered: str) -> str:
-        for verbs, tool in self.INTENT_TOOLS:
-            if any(verb in lowered for verb in verbs):
+        for patterns, tool in self.INTENT_TOOLS:
+            if any(re.search(pattern, lowered) for pattern in patterns):
                 return tool
         return ""
 
@@ -1286,8 +1313,8 @@ class ChainServer:
         bridge = PiToolBridge(socket_path, self._pi_tool_call)
         try:
             bridge.start()
-            tool_names = ("web_search", "web_fetch", "power_status", "memory_save",
-                          "memory_search", "note_list", "note_read", "note_write")
+            tool_names = ("current_time", "web_search", "web_fetch", "power_status",
+                          "memory_save", "memory_search", "note_list", "note_read", "note_write")
             prompt = compose_voice_system_prompt(
                 os.environ.get("CHAIN_PERSONA"), include_pi_guard=True)
             session = PiRpcSession(

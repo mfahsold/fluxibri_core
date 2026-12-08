@@ -4,6 +4,8 @@
     fluxibri "Was ist der Plan für heute?"
     fluxibri doctor
     fluxibri status
+    fluxibri fleet      # live health, models and latency across all nodes
+    fluxibri dev on|off|status
     fluxibri hosts      # list the channels: host:port, capability, models
     fluxibri task "Fasse meine Notizen zusammen"
     fluxibri voice
@@ -91,7 +93,22 @@ def status(argv):
     print("Entscheidung: %s (%s%s)" % (
         "erlaubt" if summary["allowed"] else "gerade nicht",
         summary["reason"], wait_part))
+    if summary.get("dev_mode"):
+        print("Hinweis: Testmodus aktiv (POWERGATE_MODE=off) — beenden mit 'fluxibri dev off'.")
     return 0
+
+
+def fleet(argv):
+    from fluxibri.fleet import main as fleet_main
+    return fleet_main(argv)
+
+
+def dev(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri dev")
+    parser.add_argument("action", choices=("on", "off", "status"))
+    args = parser.parse_args(argv)
+    flag = {"on": "--dev-on", "off": "--dev-off", "status": "--dev-status"}[args.action]
+    return run_script("setup.py", flag)
 
 
 def hosts(argv):
@@ -253,6 +270,10 @@ def main(argv=None):
         return doctor(rest)
     if command == "status":
         return status(rest)
+    if command == "fleet":
+        return fleet(rest)
+    if command == "dev":
+        return dev(rest)
     if command == "task":
         return task(rest)
     if command == "hosts":

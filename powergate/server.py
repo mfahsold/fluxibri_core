@@ -450,6 +450,7 @@ class Handler(BaseHTTPRequestHandler):
                                     retry_after_s=decision.retry_after_s or 60)
             start_s, len_s = self.sampler.window(self.affordable_bar(wanted))
             payload = {
+                "mode": self.settings.mode,
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
                 "trend": self.sampler.trend(),

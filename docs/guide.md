@@ -179,7 +179,7 @@ as a WAV file for `afplay`.
 
 > **Development mode:** `POWERGATE_MODE=off` gives the gate a simulated sun so
 > everything can be tested without waiting for the weather. Enable it with
-> `make dev-on`, and return to real solar gating with `make dev-off`.
+> `fluxibri dev on` (or `make dev-on`), and return to real solar gating with `fluxibri dev off` (or `make dev-off`).
 > Development mode grants 120-minute voice sessions and bypasses the energy
 > gate; it is not a measurement of real solar operation.
 

@@ -69,13 +69,22 @@ def resolve_prompt_path(name: str) -> Optional[Path]:
     return None
 
 
+_WEEKDAYS_DE = (
+    "Montag", "Dienstag", "Mittwoch", "Donnerstag",
+    "Freitag", "Samstag", "Sonntag",
+)
+
+
 def _render_template(template: str,
                      variables: Optional[Mapping[str, Any]] = None,
                      today: Optional[_datetime.date] = None) -> str:
-    day = today or _datetime.date.today()
+    now = _datetime.datetime.now()
+    day = today or now.date()
     context = {
         "date": day.strftime("%d.%m.%Y"),
         "year": str(day.year),
+        "time": now.strftime("%H:%M"),
+        "weekday": _WEEKDAYS_DE[day.weekday()],
     }
     if variables:
         for key, value in variables.items():

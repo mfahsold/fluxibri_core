@@ -17,12 +17,12 @@ the following order (first match wins):
 
 | File | Used by | Placeholders |
 |---|---|---|
-| `ask.txt` | `harness/ask.py` (text chat) | `{date}`, `{year}` |
-| `personas/guenther.txt` | Default voice persona (`guenther`) | `{date}`, `{year}` |
-| `voice_tools.txt` | Voice tool usage instructions | `{date}`, `{year}` |
-| `voice_grounded.txt` | Grounded web-search answer guardrail | `{date}`, `{year}` |
-| `voice_pi_guard.txt` | Pi tool sandbox guardrail for voice | `{date}`, `{year}` |
-| `voice_capability_only.txt` | Direct capability-question guidance | `{date}`, `{year}` |
+| `ask.txt` | `harness/ask.py` (text chat) | `{date}`, `{year}`, `{time}`, `{weekday}` |
+| `personas/guenther.txt` | Default voice persona (`guenther`) | `{date}`, `{year}`, `{time}`, `{weekday}` |
+| `voice_tools.txt` | Voice tool usage instructions | `{date}`, `{year}`, `{time}`, `{weekday}` |
+| `voice_grounded.txt` | Grounded web-search answer guardrail | `{date}`, `{year}`, `{time}`, `{weekday}` |
+| `voice_pi_guard.txt` | Pi tool sandbox guardrail for voice | `{date}`, `{year}`, `{time}`, `{weekday}` |
+| `voice_capability_only.txt` | Direct capability-question guidance | `{date}`, `{year}`, `{time}`, `{weekday}` |
 
 To add a custom persona (for example `anna`), place a file at
 `~/.fluxibri/prompts/personas/anna.txt` and set `"persona": "anna"` in

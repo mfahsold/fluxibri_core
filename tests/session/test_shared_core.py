@@ -1,4 +1,4 @@
-"""Tests for the centralized Fluxibri modules: prompts, tasks, presentation, and defaults."""
+"""Tests for the centralized Fluxibri modules: prompts, tasks, presentation, fleet, and defaults."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fluxibri import config, presentation, prompts, tasks
+from fluxibri import config, fleet, presentation, prompts, tasks
 
 
 class PromptsTest(unittest.TestCase):
@@ -37,7 +37,6 @@ class PromptsTest(unittest.TestCase):
                 day = datetime.date(2028, 1, 2)
                 self.assertEqual(prompts.ask_system_prompt(today=day), "Eigener Ask-Prompt für 2028.")
                 self.assertEqual(prompts.resolve_persona("anna", today=day), "Du bist Anna am 02.01.2028.")
-                # Unknown multi-word strings remain inline prompt overrides
                 self.assertEqual(
                     prompts.resolve_persona("Du bist ein Test-Bot am {date}.", today=day),
                     "Du bist ein Test-Bot am 02.01.2028.",
@@ -66,7 +65,6 @@ class TasksStoreTest(unittest.TestCase):
             (root / "results" / "001.json").write_text(
                 json.dumps({"answer": "Montag: Suppe", "seconds": 1.8}), encoding="utf-8"
             )
-            # Malformed pending file is ignored safely
             (root / "bad.json").write_text("{broken", encoding="utf-8")
 
             created = tasks.create_task("Einkaufsliste schreiben", tasks_dir=root, tier="small")
@@ -84,8 +82,9 @@ class TasksStoreTest(unittest.TestCase):
 
 
 class PresentationTest(unittest.TestCase):
-    def test_summarize_power_state_pause_and_full_sun(self):
+    def test_summarize_power_state_pause_full_sun_and_dev_mode(self):
         pause = presentation.summarize_power_state({
+            "mode": "on",
             "signals": {"pv_w": 0, "load_w": 400, "battery_soc": 22},
             "decision": {
                 "allowed": False,
@@ -96,18 +95,86 @@ class PresentationTest(unittest.TestCase):
             "voice": {"allowed": False, "reason": "surplus does not cover voice"},
         })
         self.assertEqual(pause["icon"], "🌙")
+        self.assertFalse(pause["dev_mode"])
         self.assertIn("Pause", pause["headline"])
         self.assertIn("Schutzgrenze", pause["reason"])
         self.assertEqual(pause["wait"], "ca. 5 Min.")
 
         sunny = presentation.summarize_power_state({
+            "mode": "on",
             "signals": {"pv_w": 1500, "load_w": 300, "battery_soc": 95},
             "decision": {"allowed": True, "tier": "large", "surplus_w": 1200, "reason": "large surplus"},
             "voice": {"allowed": True, "seconds": 180},
         })
         self.assertEqual(sunny["icon"], "☀️")
+        self.assertFalse(sunny["dev_mode"])
         self.assertTrue(sunny["voice_ok"])
         self.assertEqual(sunny["voice_minutes"], 3)
+
+        dev = presentation.summarize_power_state({
+            "mode": "off",
+            "signals": {"pv_w": 10000, "load_w": 0, "battery_soc": 0},
+            "decision": {"allowed": True, "tier": "large", "surplus_w": 9900, "reason": "surplus covers a batch run"},
+            "voice": {"allowed": True, "seconds": 7200},
+        })
+        self.assertEqual(dev["icon"], "🧪")
+        self.assertTrue(dev["dev_mode"])
+        self.assertIn("Testmodus", dev["headline"])
+
+
+class FleetTest(unittest.TestCase):
+    def test_render_fleet_shows_hosts_workers_and_dev_mode_warning(self):
+        snapshot = {
+            "ok": True,
+            "gate": {
+                "url": "http://127.0.0.1:8091",
+                "ok": True,
+                "mode": "off",
+                "dev_mode": True,
+                "latency_ms": 4.2,
+                "voice_busy": False,
+                "power": presentation.summarize_power_state({
+                    "mode": "off",
+                    "signals": {"pv_w": 10000, "load_w": 0, "battery_soc": 0},
+                    "decision": {"allowed": True, "tier": "large", "surplus_w": 9900},
+                    "voice": {"allowed": True, "seconds": 7200},
+                }),
+                "error": "",
+            },
+            "sessiond": {"ok": True, "pid": 1234, "active_sessions": 0, "detail": "ok"},
+            "channels": [
+                {
+                    "name": "jetson",
+                    "capability": "text",
+                    "energy_class": "burst",
+                    "host": "127.0.0.1",
+                    "port": 8080,
+                    "draw_w": 15.0,
+                    "configured_models": ["gemma4-e2b"],
+                    "live_models": ["gemma4-e2b"],
+                    "ok": True,
+                    "latency_ms": 11.5,
+                    "detail": "ok",
+                }
+            ],
+            "workers": [
+                {
+                    "name": "voice-tts",
+                    "host": "127.0.0.1",
+                    "port": 8085,
+                    "ok": True,
+                    "latency_ms": 8.0,
+                    "model": "tiny-voca-de",
+                    "version": "v0.1.2 model:v0.1.1",
+                    "detail": "ok",
+                }
+            ],
+        }
+        rendered = fleet.render_fleet(snapshot)
+        self.assertIn("TESTMODUS", rendered)
+        self.assertIn("gemma4-e2b", rendered)
+        self.assertIn("tiny-voca-de", rendered)
+        self.assertIn("fluxibri dev off", rendered)
 
 
 class ConfigResolversTest(unittest.TestCase):

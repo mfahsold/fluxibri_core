@@ -1,0 +1,310 @@
+"""Unified hardware & service fleet probe for Fluxibri.
+
+Concurrently checks the local Powergate, every configured hardware channel
+(HTTP ``/healthz`` / ``/health`` and ``/v1/models``), the voice ASR/TTS
+workers from ``fluxibri/config.py``, and the local ``fluxibri-sessiond``
+control socket.  Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import sys
+import time
+from typing import Any, Dict, List, Optional, Tuple
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from .api import ControlClient
+from .config import default_gate_url, default_socket, load as load_config
+from .presentation import summarize_power_state
+
+
+def _http_json(url: str, timeout: float) -> Tuple[Optional[int], Dict[str, Any], float]:
+    started = time.monotonic()
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            raw = response.read()
+            status = response.status
+    except urllib.error.HTTPError as error:
+        raw = error.read()
+        status = error.code
+    except (urllib.error.URLError, OSError, TimeoutError) as error:
+        reason = getattr(error, "reason", error)
+        return None, {"error": str(reason)}, (time.monotonic() - started) * 1000.0
+    elapsed_ms = (time.monotonic() - started) * 1000.0
+    try:
+        body = json.loads(raw.decode("utf-8", "replace"))
+    except ValueError:
+        body = {"raw": raw[:200].decode("utf-8", "replace")}
+    if not isinstance(body, dict):
+        body = {"data": body}
+    return status, body, elapsed_ms
+
+
+def _origin(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def _probe_channel(channel: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+    name = str(channel.get("name", "?"))
+    base = str(channel.get("base", "")).rstrip("/")
+    parsed = urllib.parse.urlparse(base)
+    host = parsed.hostname or "?"
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    origin = _origin(base)
+    capability = str(channel.get("capability", "?"))
+
+    health_ok = False
+    health_ms = 0.0
+    health_detail = ""
+    for suffix in ("/health", "/healthz"):
+        status, body, ms = _http_json(origin + suffix, timeout)
+        health_ms = ms
+        if status == 200:
+            health_ok = True
+            health_detail = str(body.get("status") or body.get("model") or "ok")
+            break
+        if status is None:
+            health_detail = str(body.get("error") or "unreachable")
+            break
+        health_detail = f"HTTP {status}"
+
+    models_live: List[str] = []
+    if capability != "voice":
+        models_url = base + "/models" if base.endswith("/v1") else origin + "/v1/models"
+        m_status, m_body, m_ms = _http_json(models_url, timeout)
+        if m_status == 200:
+            if not health_ok:
+                health_ok = True
+                health_ms = m_ms
+                health_detail = "models ok"
+            for item in m_body.get("data") or []:
+                if isinstance(item, dict) and item.get("id"):
+                    # For MLX servers with multiple cached models, mark loaded ones first.
+                    if item.get("loaded") is False:
+                        continue
+                    models_live.append(str(item["id"]))
+            if not models_live:
+                for item in m_body.get("data") or []:
+                    if isinstance(item, dict) and item.get("id"):
+                        models_live.append(str(item["id"]))
+
+    return {
+        "name": name,
+        "capability": capability,
+        "energy_class": str(channel.get("energy_class", "?")),
+        "host": host,
+        "port": port,
+        "draw_w": float(channel.get("draw_w", 0) or 0),
+        "configured_models": list(channel.get("models") or []),
+        "live_models": models_live,
+        "ok": health_ok,
+        "latency_ms": round(health_ms, 1),
+        "detail": health_detail,
+    }
+
+
+def _probe_worker(name: str, url: str, timeout: float) -> Dict[str, Any]:
+    origin = _origin(url)
+    parsed = urllib.parse.urlparse(origin)
+    status, body, ms = _http_json(origin + "/health", timeout)
+    ok = status == 200
+    version = body.get("version")
+    version_str = ""
+    if isinstance(version, dict):
+        code = version.get("code", "")
+        model_v = version.get("model", "")
+        version_str = " ".join(p for p in (code, f"model:{model_v}" if model_v else "") if p)
+    elif version:
+        version_str = str(version)
+    return {
+        "name": name,
+        "host": parsed.hostname or "?",
+        "port": parsed.port or (443 if parsed.scheme == "https" else 80),
+        "ok": ok,
+        "latency_ms": round(ms, 1),
+        "model": str(body.get("model") or ""),
+        "version": version_str,
+        "detail": str(body.get("status") or body.get("error") or (f"HTTP {status}" if status else "unreachable")),
+    }
+
+
+def _probe_sessiond(socket_path: Path, timeout: float) -> Dict[str, Any]:
+    if not socket_path.exists():
+        return {"ok": False, "pid": None, "active_sessions": 0, "detail": "socket missing"}
+    try:
+        client = ControlClient(socket_path, timeout=timeout)
+        hello = client.call("system.hello")
+        status = client.call("status.get")
+        active = [
+            s for s in (status.get("sessions") or [])
+            if s.get("lifecycle") not in ("closed", "failed")
+        ]
+        return {
+            "ok": hello.get("protocol") == 1,
+            "pid": hello.get("pid"),
+            "active_sessions": len(active),
+            "detail": "ok",
+        }
+    except Exception as error:
+        return {"ok": False, "pid": None, "active_sessions": 0, "detail": str(error)}
+
+
+def collect_fleet(gate_url: Optional[str] = None,
+                  socket_path: Optional[Path] = None,
+                  timeout: float = 4.0) -> Dict[str, Any]:
+    """Collect a full live snapshot of Powergate, hardware channels, voice workers, and sessiond."""
+    url = (gate_url or default_gate_url()).rstrip("/")
+    sock = socket_path or default_socket()
+    try:
+        cfg = load_config()
+    except Exception:
+        cfg = {}
+    runtime_cfg = cfg.get("runtime") if isinstance(cfg, dict) else {}
+
+    h_status, h_body, h_ms = _http_json(url + "/healthz", timeout)
+    p_status, p_body, _ = _http_json(url + "/power", timeout)
+    c_status, c_body, _ = _http_json(url + "/channels", timeout)
+
+    gate_ok = h_status == 200 and p_status == 200
+    mode = str(h_body.get("mode") or p_body.get("mode") or "unknown")
+    if p_status == 200 and "mode" not in p_body and mode != "unknown":
+        p_body["mode"] = mode
+
+    channels_raw = c_body.get("channels") if (c_status == 200 and isinstance(c_body.get("channels"), list)) else []
+    worker_targets: List[Tuple[str, str]] = []
+    for key, label in (("asr_url", "voice-asr"), ("tts_url", "voice-tts")):
+        w_url = str((runtime_cfg or {}).get(key, "")).strip()
+        if w_url:
+            worker_targets.append((label, w_url))
+
+    channels: List[Dict[str, Any]] = []
+    workers: List[Dict[str, Any]] = []
+    total_jobs = len(channels_raw) + len(worker_targets) + 1
+    with ThreadPoolExecutor(max_workers=min(12, max(1, total_jobs))) as pool:
+        chan_futs = [pool.submit(_probe_channel, ch, timeout) for ch in channels_raw]
+        work_futs = [pool.submit(_probe_worker, name, w_url, timeout) for name, w_url in worker_targets]
+        sess_fut = pool.submit(_probe_sessiond, sock, timeout)
+        channels = [f.result() for f in chan_futs]
+        workers = [f.result() for f in work_futs]
+        sessiond = sess_fut.result()
+
+    summary = summarize_power_state(p_body) if p_status == 200 else None
+    all_ok = (
+        gate_ok
+        and sessiond["ok"]
+        and all(ch["ok"] for ch in channels)
+        and all(w["ok"] for w in workers)
+    )
+    return {
+        "ok": all_ok,
+        "gate": {
+            "url": url,
+            "ok": gate_ok,
+            "mode": mode,
+            "dev_mode": mode == "off",
+            "latency_ms": round(h_ms, 1),
+            "voice_busy": bool(c_body.get("voice_busy")) if c_status == 200 else False,
+            "power": summary,
+            "error": "" if gate_ok else str(h_body.get("error") or p_body.get("error") or f"HTTP {h_status}"),
+        },
+        "sessiond": sessiond,
+        "channels": channels,
+        "workers": workers,
+    }
+
+
+def render_fleet(snapshot: Dict[str, Any]) -> str:
+    gate = snapshot["gate"]
+    sessiond = snapshot["sessiond"]
+    channels = snapshot["channels"]
+    workers = snapshot["workers"]
+    lines: List[str] = []
+
+    lines.append(f"Fluxibri Fleet · Gate {gate['url']}")
+    if gate["ok"]:
+        power = gate.get("power") or {}
+        mode_tag = "🧪 TESTMODUS (POWERGATE_MODE=off)" if gate["dev_mode"] else "Solar-Regelung aktiv"
+        lines.append(
+            f"  Powergate:   OK ({gate['latency_ms']:.0f} ms) · {mode_tag}"
+        )
+        if power:
+            soc = power.get("soc")
+            soc_str = f" · Akku {soc:.0f} %" if soc is not None else ""
+            lines.append(
+                f"  Energie:     {power['icon']} Sonne {power['pv_w']:.0f} W · "
+                f"Haus {power['load_w']:.0f} W · Überschuss {power['surplus_w']:+.0f} W{soc_str}"
+            )
+    else:
+        lines.append(f"  Powergate:   FEHLER ({gate['error']})")
+
+    if sessiond["ok"]:
+        lines.append(
+            f"  Sessiond:    OK (PID {sessiond['pid']}, {sessiond['active_sessions']} aktive Sitzung(en))"
+        )
+    else:
+        lines.append(f"  Sessiond:    FEHLER ({sessiond['detail']})")
+
+    if channels:
+        lines.append("")
+        lines.append("  Hardware-Kanäle:")
+        by_host: Dict[str, List[Dict[str, Any]]] = {}
+        for ch in channels:
+            by_host.setdefault(ch["host"], []).append(ch)
+        for host in sorted(by_host):
+            total_w = max(ch["draw_w"] for ch in by_host[host])
+            lines.append(f"    Host {host} (max. ~{total_w:.0f} W):")
+            for ch in sorted(by_host[host], key=lambda item: (item["port"], item["name"])):
+                badge = "✓" if ch["ok"] else "✗"
+                models = ch["live_models"] or ch["configured_models"]
+                model_str = ", ".join(models) if models else "-"
+                lat = f"{ch['latency_ms']:.0f} ms" if ch["ok"] else ch["detail"]
+                lines.append(
+                    f"      {badge} {ch['name']:<11} :{ch['port']:<5} {ch['capability']:<7} "
+                    f"{ch['draw_w']:>4.0f} W  {lat:<12} {model_str}"
+                )
+
+    if workers:
+        lines.append("")
+        lines.append("  Sprach-Worker (ASR / TTS):")
+        for w in workers:
+            badge = "✓" if w["ok"] else "✗"
+            lat = f"{w['latency_ms']:.0f} ms" if w["ok"] else w["detail"]
+            meta = " ".join(p for p in (w["model"], w["version"]) if p) or "-"
+            lines.append(
+                f"    {badge} {w['name']:<11} {w['host']}:{w['port']:<5} {lat:<12} {meta}"
+            )
+
+    lines.append("")
+    if snapshot["ok"]:
+        if gate["dev_mode"]:
+            lines.append("Befund: Alle Hardware-Komponenten erreichbar (Hinweis: Testmodus aktiv — beenden mit 'fluxibri dev off').")
+        else:
+            lines.append("Befund: Alle Hardware-Komponenten gesund und erreichbar.")
+    else:
+        lines.append("Befund: Mindestens eine Komponente ist gestört — siehe ✗ oben.")
+    return "\n".join(lines)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Fluxibri Hardware- & Flotten-Status")
+    parser.add_argument("--url", default=None, help="Powergate-URL (Standard: aus Konfiguration)")
+    parser.add_argument("--timeout", type=float, default=4.0, help="Timeout je Probe in Sekunden")
+    parser.add_argument("--json", action="store_true", help="Maschinenlesbares JSON ausgeben")
+    args = parser.parse_args(argv)
+    snapshot = collect_fleet(gate_url=args.url, timeout=args.timeout)
+    if args.json:
+        print(json.dumps(snapshot, ensure_ascii=False, indent=2))
+    else:
+        print(render_fleet(snapshot))
+    return 0 if snapshot["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

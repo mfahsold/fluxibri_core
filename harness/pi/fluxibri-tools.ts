@@ -106,6 +106,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     query: Type.String(), max_results: Type.Optional(Type.Integer({ minimum: 1, maximum: 8 })),
   })));
   pi.registerTool(tool("web_fetch", "Read a public web page as text.", Type.Object({ url: Type.String() })));
+  pi.registerTool(tool("current_time", "Read the current local date, weekday, clock time, and time of day.", Type.Object({})));
   pi.registerTool(tool("power_status", "Read actual household energy, Powergate decision, and grant information.", Type.Object({})));
   pi.registerTool(tool("memory_save", "Save a durable household fact or journal episode.", Type.Object({
     text: Type.String(), kind: Type.Optional(Type.Union([Type.Literal("fact"), Type.Literal("episode")])),

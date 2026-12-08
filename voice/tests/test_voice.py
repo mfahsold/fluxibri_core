@@ -708,3 +708,37 @@ class ProductBoundaryTests(unittest.TestCase):
         self.assertNotIn('"-e"', setup)
         self.assertNotIn("haru_mlx", setup)
         self.assertFalse((root / "guenther").exists())
+
+
+class ToolRoutingRegressionTests(unittest.TestCase):
+    """Regressions from live voice traces (2026-12-08)."""
+
+    def test_english_such_and_german_versuchen_do_not_force_web_search(self):
+        server = chain.ChainServer("/unused")
+        self.assertEqual(
+            server._tool_for_turn("oh i guess that was a such a good idea. günter, wie geht's dir heute morgen?"),
+            "",
+        )
+        self.assertEqual(
+            server._tool_for_turn("wir versuchen das gleich noch einmal"),
+            "",
+        )
+
+    def test_im_netz_suchen_routes_to_web_search_not_power_status(self):
+        server = chain.ChainServer("/unused")
+        self.assertEqual(
+            server._tool_for_turn("such mal im netz nach kuchenrezepten"),
+            "web_search",
+        )
+        self.assertEqual(
+            server._tool_for_turn("wie viel netzstrom ziehen wir gerade?"),
+            "power_status",
+        )
+
+    def test_clock_questions_route_to_current_time_and_return_local_clock(self):
+        server = chain.ChainServer("/unused")
+        self.assertEqual(server._tool_for_turn("wie viel uhr ist es denn?"), "current_time")
+        self.assertEqual(server._tool_for_turn("wie spät ist es?"), "current_time")
+        result = server.run_tool("current_time", {})
+        self.assertIn("Uhr", result)
+        self.assertRegex(result, r"\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} Uhr")

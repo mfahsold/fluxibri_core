@@ -28,6 +28,7 @@ from .tasks import (
     find_result,
     list_tasks,
 )
+from .fleet import collect_fleet, render_fleet
 from .voice_client import run_session
 
 REPO = repo_root()
@@ -119,6 +120,8 @@ def _render_banner(status: Optional[Dict[str, Any]],
         else:
             ready_items.append("Kurze Fragen")
         lines.append("   Möglich: " + " · ".join(ready_items))
+        if summary.get("dev_mode"):
+            lines.append("   Hinweis: Testmodus überspringt die Solargrenze — beenden mit 'fluxibri dev off'.")
     else:
         wait_part = f" (nächster Versuch in {summary['wait']})" if summary["wait"] else ""
         lines.append(f"   Grund: {summary['reason']}{wait_part}")
@@ -195,7 +198,9 @@ def _render_status_view(status: Optional[Dict[str, Any]],
         lines.append(f"  Aktive Sprachsitzung: {len(sessions)}")
 
     lines.append("")
-    lines.append(_dim("  Tipp: Tippe 'd' für die Technik-Prüfung (Doctor) oder 'j' für Rohdaten."))
+    if summary.get("dev_mode"):
+        lines.append("  🧪 Hinweis: Testmodus (POWERGATE_MODE=off) aktiv — zurück auf Solar mit 'fluxibri dev off'.")
+    lines.append(_dim("  Tipp: Tippe 'f' für Geräte-Übersicht, 'd' für Technik-Prüfung oder 'j' für Rohdaten."))
     return "\n".join(lines)
 
 
@@ -414,6 +419,11 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 result = _tasks_menu(TASKS_DIR)
             elif choice in ("5", "h", "?", "hilfe", "help"):
                 print(_render_help(persona_name))
+                result = 0
+            elif choice in ("f", "fleet", "geräte", "geraete", "nodes"):
+                snap = collect_fleet()
+                print()
+                print(render_fleet(snap))
                 result = 0
             elif choice in ("d", "doctor", "prüfen", "pruefen", "check"):
                 result = _doctor()

@@ -160,7 +160,11 @@ def summarize_power_state(power: Mapping[str, Any]) -> Dict[str, Any]:
     voice_ok = bool(voice.get("allowed"))
     voice_seconds = int(voice.get("seconds", 0) or 0)
 
-    if allowed and voice_ok:
+    dev_mode = str(power.get("mode", "")).strip().lower() == "off"
+    if dev_mode:
+        icon = "🧪"
+        headline = "Testmodus aktiv (simulierte Sonne)"
+    elif allowed and voice_ok:
         icon = "☀️"
         headline = "Volle Sonne — bereit"
     elif allowed:
@@ -173,6 +177,7 @@ def summarize_power_state(power: Mapping[str, Any]) -> Dict[str, Any]:
     return {
         "icon": icon,
         "headline": headline,
+        "dev_mode": dev_mode,
         "pv_w": pv_w,
         "load_w": load_w,
         "charge_w": charge_w,
