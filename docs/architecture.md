@@ -20,10 +20,12 @@ Models are replaceable; the energy promise is not.
                               ▼        ▼    ▼
                          ┌────────┐┌──────┐┌───────────────┐
   Mac (MLX unified :8090)►│ Text   ││Vision││ Fluxibri Voice│
-  Jetson (CUDA :8080) ───►│ Worker │└──▲───┘│ ASR→Brain→TTS │
-  T14s (Hexagon :8087) ──►└────────┘   │    └──────▲────────┘
-  Pi 5 (NPU/Audio) ────────────────────┴───────────┘
-  Omarchy (lease) ──────► optional          Audio bypasses the gate
+  Jetson (CUDA :8080) ───►│ Worker ││Worker││ ASR→Brain→TTS │
+  T14s (Hexagon :8087) ──►└────────┘└──▲───┘└──────▲────────┘
+  Omarchy (lease) ──────► optional    │           │
+  Pi 5 (NPU :8082, audio :8085/:8086) ─┴───────────┘
+                          audio frames stay off the gate;
+                          the voice session is granted by it
 ```
 
 ## Responsibilities
@@ -147,6 +149,8 @@ its single `http://127.0.0.1:8091/v1` gate.
 | `9123` | workstation | plant-sim (demo PV) |
 | `8080` | Jetson | llama.cpp CUDA (`gemma4-e2b` QAT — voice brain & small text) |
 | `8082` | Pi 5 | AX650 NPU vision (`ax-vision`) |
+| `8083` | Pi 5 | retired `pi-llama` CPU text (disabled) |
+| `8084` | Pi 5 | retired `pi-inkling` (disabled) |
 | `8085` | Pi 5 | tiny-voca-de (TTS) |
 | `8086` | Pi 5 | vosk ASR |
 | `8087` | T14s (Snapdragon) | llama.cpp Hexagon NPU (`lfm3-1.7b`) |
@@ -161,7 +165,9 @@ is retired and disabled. On the Pi 5, both CPU text slots (`:8083` `pi-llama`
 and `:8084` `pi-inkling`) are retired so the Pi serves exclusively as a
 dedicated Sensorik & I/O node (`:8082` NPU vision, `:8085` TTS, `:8086` ASR).
 `fluxibri hosts` prints this table from the gate's own channel configuration so
-the active routing stays inspectable in one command.
+the active routing stays inspectable in one command. `scripts/check_ports.py`
+(part of `make verify-local`) fails when a tracked unit binds a port that is
+missing from this table.
 
 ## Model placement
 

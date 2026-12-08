@@ -1,6 +1,6 @@
 # Verification and operations for a small repository with no build system.
 .PHONY: help demo-window demo-hold ask test test-tools test-session test-acp verify verify-local verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
-        powergate plant plant-day agent links serve serve-gate doctor \
+        powergate plant plant-day agent links ports serve serve-gate doctor \
         setup app status start stop uninstall config check-exporter up down \
         install-jetson install-pi install-t14s fleet build-hexagon memory omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
 
@@ -109,6 +109,9 @@ setup-guenther: setup-voice ## Deprecated alias; use setup-voice
 links: ## Fail on links to missing files or headings
 	$(PY) scripts/check_links.py
 
+ports: ## Fail when a tracked unit binds a port missing from architecture.md
+	$(PY) scripts/check_ports.py
+
 setup: ## Install venv, dependencies and the LaunchAgent, then start it
 	$(PY) scripts/setup.py --install
 
@@ -171,6 +174,6 @@ serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
 serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 	cd workers/apple-text && .venv/bin/python server.py
 
-verify-local: test test-tools test-session test-acp links ## Everything that must pass before a commit
+verify-local: test test-tools test-session test-acp links ports ## Everything that must pass before a commit
 
 verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac

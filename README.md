@@ -13,17 +13,8 @@ German persona, not the name of the runtime. **Haru-4B** remains the name of
 the original end-to-end model and its upstream implementations; it is archived
 for research and is not a productive fallback.
 
-```text
-PV + house + battery ──► energy JSON ──► Powergate ──► local model
-                                             │
-                                             └── 503 + Retry-After
-
-Mac:     Powergate (:8091), unified MLX text + vision (:8090, Gemma 4 12B), fluxibri TUI / Voice / menu bar
-Jetson:  CUDA llama-server (:8080, Gemma 4 E2B QAT — voice brain and small text)
-T14s:    Hexagon NPU llama-server (:8087, LFM3-1.7B — fast text & tool calling; optional Qwen4-35B on-demand)
-Pi 5:    Sensorik & I/O — AX650 NPU vision (:8082), TTS (:8085), ASR (:8086), Pi harness
-Omarchy: optional leased capacity
-```
+The data-flow diagram, the host roles and the port table are in
+[Architecture](docs/architecture.md).
 
 ## For the household
 
