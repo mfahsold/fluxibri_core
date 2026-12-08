@@ -264,6 +264,13 @@ class ServiceTests(unittest.TestCase):
             if state["lifecycle"] == Lifecycle.FAILED.value:
                 break
             time.sleep(0.05)
+        # The watcher publishes the failed state before it reaps the runtime
+        # and releases the grant; wait for the whole cleanup, not just the
+        # state, so the assertion is about behaviour and not about timing.
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline and not (
+                self.runtimes[0].stopped and power.release_calls):
+            time.sleep(0.05)
         self.assertEqual(state["power"], PowerState.REVOKED.value)
         self.assertEqual(state["failure"]["code"], "power_lease_expired")
         self.assertTrue(self.runtimes[0].stopped)
