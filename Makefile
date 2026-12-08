@@ -2,7 +2,7 @@
 .PHONY: help demo-window demo-hold ask test test-tools test-session test-acp verify verify-local verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
         powergate plant plant-day agent links ports serve serve-gate doctor \
         setup app status start stop uninstall config check-exporter up down \
-        install-jetson install-pi install-t14s fleet build-hexagon memory omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
+        install-jetson install-pi install-t14s fleet build-hexagon memory memory-report kv-gate omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -50,6 +50,14 @@ down: ## Stop what `make up` started
 memory: ## Report the harness memory (MEMORY_DIR=...)
 	@$(PY) scripts/doctor.py --url $${FLUXIBRI_URL:-http://127.0.0.1:8091} \
 	  --memory-dir $(or $(MEMORY_DIR),tasks/memory) 2>/dev/null || true
+
+memory-report: ## Separate memory numbers (PID=1234, repeat PID for more)
+	$(PY) scripts/memory_report.py $(foreach pid,$(PID),--pid $(pid))
+
+kv-gate: ## Exactness gate for KV/quant (MODEL=... PANEL=... BASELINE=... [RECORD=1])
+	$(PY) scripts/quality_gate.py --model "$(MODEL)" --panel "$(PANEL)" \
+	  $(if $(URL),--url "$(URL)",) \
+	  $(if $(RECORD),--record "$(BASELINE)",--check "$(BASELINE)")
 
 install-jetson: ## Run remote installer (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)
 	bash scripts/install_remote.sh --device jetson $(if $(HOST),--host "$(HOST)",) \

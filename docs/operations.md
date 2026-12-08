@@ -152,6 +152,13 @@ make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'        # workstation gate
 make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091 --acp'  # gate + bridge + prompt
 ```
 
+For a memory question, `make memory-report PID=<pid>` separates available
+memory, RSS, pinned (`mlock`), cgroup charge and page cache instead of printing
+one "available" number; on macOS it says `n/a` for what the platform does not
+expose. For a KV-cache or quantization change, `make kv-gate MODEL=… PANEL=…
+BASELINE=… [RECORD=1]` is the exactness check described in
+[models.md](models.md#kv-cache-quantization-needs-an-exactness-gate).
+
 ## Testing a whole day without waiting for one
 
 `make plant-day` serves `scripts/plant_sim.py` on `:9123`: a deterministic

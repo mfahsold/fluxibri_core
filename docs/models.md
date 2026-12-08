@@ -363,6 +363,39 @@ work, not weight placement. Revisit when the model, thread count or storage
 changes; THP runs in `madvise` mode and the server holds 2.4 GiB of anonymous
 huge pages with no file-backed PMD mappings.
 
+### How memory numbers are reported
+
+"Available RAM" alone hides which of four different things moved. Every memory
+claim in this document names them separately where the host exposes them:
+
+| Number | Source | Why it is separate |
+|---|---|---|
+| RSS | `/proc/<pid>/status` `VmRSS` | what the process actually holds |
+| pinned | `VmLck` per process, `Mlocked` system-wide | cannot be reclaimed or swapped |
+| cgroup | `memory.current`, `memory.stat` (`anon`, `file`) | the charge the service manager enforces |
+| page cache | `/proc/meminfo` `Cached + SReclaimable`, cgroup `file` | clean file pages, evictable under pressure |
+
+`scripts/memory_report.py --pid <pid>` prints them side by side and says
+`n/a` where a platform does not expose one; `make memory-report PID=…` runs it.
+A cell that says only "avail" is a summary, not a measurement.
+
+### KV-cache quantization needs an exactness gate
+
+A KV-cache quantization is not accepted because it is faster. Greedy decoding
+is deterministic, so the same panel must produce identical tokens with and
+without the change - and only a panel of at least 2,048 prompt tokens exercises
+the cache at the length where quantized KV is known to drift. The script counts
+prompt tokens on the server side, fingerprints each answer, and refuses to
+record a shorter baseline:
+
+```bash
+python3 scripts/quality_gate.py --model voice:chain --panel panel.jsonl --record kv-fp16.json
+python3 scripts/quality_gate.py --model voice:chain --panel panel.jsonl --check kv-fp16.json
+```
+
+Q8 KV remains "slower, quality unverified" until it passes this check over a 2K
+panel.
+
 ### Magnitude.dev evaluation (no installation or migration)
 
 Magnitude's current compatibility matrix supports Linux ARM64 CPU inference,
