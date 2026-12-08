@@ -461,3 +461,61 @@ the correct `llama-completion` and GGUF paths, then dumps the run, daemon
 and journal tails), cleaned patch texts `abmod/patches/s{01,04,11,14}.patch`.
 
 
+
+### Queue Monitor root cause, 2026-12-08 (kernel-side patch obsoleted)
+
+The planned kernel-side fix (port `01/04/11/14` of the 2024-02 series into
+`fastrpc3.c`) is **not** the blocker. The root cause is in the DSP shell /
+libcdsprpc contract:
+
+- The installed shells (`fastrpc_shell_unsigned_3` and `fastrpc_shell_3`) are
+  `CDSP.HT.2.9.c1-00078-HAMOA-1`. `strings` on both confirm
+  `"Queue Monitor supported. Importing Queue 0x%08llx requires packet_callback"`
+  and the symbol `dspqueue_rpc_queue_monitor`. The ported 2024-05/2024-02
+  "dspsignal" path does nothing about this.
+- Queue Monitor mode creates no DSP-side consumer thread. Packets are
+  dequeued only inside a host-issued invoke of `dspqueue_rpc` **method 9**
+  (`dspqueue_rpc_queue_monitor`, one 8-byte in, one 4-byte out). Mainline
+  libcdsprpc (v1.0.8) never makes that call and never detects the mode, so the
+  host writes the request packet, signals the DSP (the signal RPC returns 0 —
+  the DSP receives it), and the DSP-side monitor never advances the REQ read
+  pointer. That is exactly the observed hang (one `wait_signal_locked` error 12
+  per second in `dspqueue_cpu.c:2329`), also seen on the X1E80100 Samsung
+  Galaxy Book4 Edge and X2 Elite per qualcomm/fastrpc#377.
+- Proven on this T14s (2026-12-08): `create_queue2` (RPC method 10) succeeds on
+  this shell and sets the mirror flag; a per-queue `queue_monitor` pump thread
+  driven from `dspqueue_write_noblock()` lets the full path complete. With the
+  patched lib, the 0.5B run finishes in under a second with coherent output;
+  the unpatched system lib hangs at threadpool init (timeout, error 12/s,
+  1 reboot-visible PD exit sentinel). `fastrpc_test -d 3 -U 1` on the patched
+  lib: 2/3 pass (calculator + multithreading), 1 fail is the known
+  `hap_example MEM dmahandle` 0x4e, unrelated to this fix.
+- The patch is the `0003-dspqueue-add-Queue-Monitor-support-for-newer-CDSP-fi.patch`
+  from the fastrpc#377 thread (n1c0la84, against libcdsprpc a56e9d4): adds
+  `dspqueue_rpc_queue_monitor`/`dspqueue_rpc_create_queue2` stubs (method 9 and
+  10), a `have_queue_monitor` flag and a per-queue `dspqueue_queue_monitor_thread`
+  signaled from `dspqueue_write_noblock()`, and `create_queue2` with method 3
+  fallback on older (non-QM) shells. It is conditional on
+  `create_queue2` succeeding, so non-QM firmware is untouched.
+- Kernel-side effect: the DSPSIGNAL ioctls and the PD-sentinel handling are
+  still absent, so the `0xabcdabcd` PD-exit sentinel is still logged as a
+  "No context ID matches response" on teardown — harmless, and the same noise
+  the upstream unhandled-DSP-exit-notification patch silences (v2 upstream).
+- `cdsprpcd` must be restarted after any probe/test (AEE_EITEMBUSY, exit 32)
+  before the next model run; this was not a problem for the above runs.
+
+Files on the device (under `abmod/`, not committed):
+- `abmod/fastrpc-qm/` — clean checkout worktree of `8f59273` with the
+  Queue Monitor patch applied, fully rebuilt (`make distclean` +
+  configure + make + install) for a self-contained, reproducible build.
+- `abmod/fastrpc-qm-install/` — the built prefix (`lib/`, `bin/`,
+  `share/fastrpc_test/`, `include/fastrpc/`). `lib/libcdsprpc.so.1*` is the
+  patched library; `bin/fastrpc_test` and `bin/fastrpc-healthcheck` are
+  rebuilt test tools.
+- `abmod/qm-sysroot/` — libyaml/libbsd/libmd when needed to rebuild
+  (configure uses `PKG_CONFIG_SYSROOT_DIR=abmod/qm-sysroot`).
+- `abmod/htp-runner.sh` — the production runner (fresh `cdsprpcd`, run with
+  the patched lib, daemon log + journal tails). Replaces the previous
+  `abmod/htp_union-runner.sh` (which uses the unpatched system lib and hangs).
+- `abmod/patches/0003-dspqueue-add-Queue-Monitor-support-newer-CDSP.patch` —
+  the Queue Monitor patch, re-usable for rebuilds.
