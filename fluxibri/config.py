@@ -44,7 +44,7 @@ DEFAULTS: Dict[str, Any] = {
         "asr_url": "http://127.0.0.1:8086/asr",
         "tts_url": "http://127.0.0.1:8085/tts",
         "chat_url": "http://127.0.0.1:8091/v1/chat/completions",
-        "model": "jetson:bonsai-9b",
+        "model": "jetson:gemma4-e2b",
     },
     "logging": {
         "level": "INFO",

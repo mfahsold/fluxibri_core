@@ -4,7 +4,7 @@
 knows and answers it with *workers* instead of an end-to-end speech model:
 
     utterance  ->  ASR worker   (Pi 5, :8086, vosk de-0.21)
-    text       ->  brain         (gate :8091 -> jetson:bonsai-9b, metered)
+    text       ->  brain         (gate :8091 -> jetson:gemma4-e2b, metered)
     answer     ->  TTS worker    (Pi 5, :8085, tiny-voca-de)  -> frames
 
 Decision record: fluxibri_core/docs/decisions.md, "the voice chain splits"
@@ -27,7 +27,7 @@ Environment (defaults are the household as installed 2026-12-01):
     ASR_URL              remote ASR worker         (http://pi.local:8086/asr)
     TTS_URL              TTS worker                (http://pi.local:8085/tts)
     CHAT_URL             chat endpoint             (http://127.0.0.1:8091/v1/chat/completions)
-    CHAIN_MODEL          model routed by the gate  (jetson:bonsai-9b)
+    CHAIN_MODEL          model routed by the gate  (jetson:gemma4-e2b)
     CHAIN_VOICE          DE-F | DE-M               (DE-F)
     CHAIN_PERSONA        system prompt override    (Günther, short)
     FLUXIBRI_CORE        fluxibri checkout          (this repository; override
@@ -616,7 +616,7 @@ class ChainServer:
         self.asr_url = os.environ.get("ASR_URL", "http://pi.local:8086/asr")
         self.tts_url = os.environ.get("TTS_URL", "http://pi.local:8085/tts")
         self.chat_url = os.environ.get("CHAT_URL", "http://127.0.0.1:8091/v1/chat/completions")
-        self.model = os.environ.get("CHAIN_MODEL", "jetson:bonsai-9b")
+        self.model = os.environ.get("CHAIN_MODEL", "jetson:gemma4-e2b")
         self.voice = os.environ.get("CHAIN_VOICE", "DE-F")
         self.lock = __import__("threading").Lock()
         self.gate_url = os.environ.get("GATE_URL", "").rstrip("/")

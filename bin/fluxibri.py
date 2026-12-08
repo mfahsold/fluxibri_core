@@ -94,7 +94,7 @@ def hosts(argv):
 
     Every channel has a host:port; the table makes the port convention
     (workstation gate :8091, MLX :8090, Jetson llama.cpp :8080,
-    Pi text :8083 + NPU :8082 + voice :8085/:8086) readable in one pass.
+    Pi NPU :8082 + voice :8085/:8086, T14s Hexagon :8087) readable in one pass.
     """
     parser = argparse.ArgumentParser(prog="fluxibri hosts")
     parser.add_argument("--url", default=DEFAULT_URL)

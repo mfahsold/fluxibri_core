@@ -348,9 +348,15 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(session["profile"]["profile"], "household")
 
 
+def _unix_tempdir():
+    # macOS default TMPDIR (/var/folders/...) can exceed the 104-byte AF_UNIX sun_path limit.
+    base = "/tmp" if Path("/tmp").is_dir() else None
+    return tempfile.TemporaryDirectory(prefix="flx-", dir=base)
+
+
 class ApiTests(unittest.TestCase):
     def test_local_api_handshake_config_and_session_lifecycle(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _unix_tempdir() as tmp:
             root = Path(tmp)
             path = root / "session.sock"
             power = FakePower()
@@ -390,7 +396,7 @@ class ApiTests(unittest.TestCase):
                 service.shutdown()
 
     def test_attachment_disconnect_ends_session_and_releases_grant(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with _unix_tempdir() as tmp:
             root = Path(tmp)
             path = root / "session.sock"
             power = FakePower()
@@ -430,7 +436,7 @@ class ApiTests(unittest.TestCase):
 
     def test_control_socket_is_owner_only(self):
         from fluxibri.api import ControlServer
-        with tempfile.TemporaryDirectory() as tmp:
+        with _unix_tempdir() as tmp:
             root = Path(tmp)
             root.mkdir(parents=True, exist_ok=True)
             nested = root / "private" / "socket"
@@ -446,7 +452,7 @@ class ApiTests(unittest.TestCase):
         import os
         if os.name != "posix":
             self.skipTest("Unix socket permissions require POSIX")
-        with tempfile.TemporaryDirectory() as tmp:
+        with _unix_tempdir() as tmp:
             root = Path(tmp)
             root.chmod(0o755)
             server = ControlServer(root / "socket", SessionService(root))

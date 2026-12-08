@@ -39,7 +39,7 @@ class VoiceRuntime:
         env["ASR_URL"] = str(runtime_config.get("asr_url", ""))
         env["TTS_URL"] = str(runtime_config.get("tts_url", ""))
         env["CHAT_URL"] = str(runtime_config.get("chat_url", ""))
-        env["CHAIN_MODEL"] = str(runtime_config.get("model", "jetson:bonsai-9b"))
+        env["CHAIN_MODEL"] = str(runtime_config.get("model", "jetson:gemma4-e2b"))
         env["CHAIN_VOICE"] = str(self.profile["voice"].get("name", "DE-F"))
         env["CHAIN_ASR"] = str(self.profile["voice"].get("asr", "auto"))
         env["CHAIN_PERSONA"] = str(self.profile.get("persona", "guenther"))

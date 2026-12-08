@@ -40,7 +40,7 @@ model behind it (llama.cpp, MLX, a future pack) is replaceable, the gate's
 refusal is not negotiable. A mid-run 503 leaves the task pending — the
 answer arrives or the file says why it did not.
 
-    python3 harness/scheduler.py --url http://127.0.0.1:8090 --tasks tasks/
+    python3 harness/scheduler.py --url http://127.0.0.1:8091 --tasks tasks/
     python3 harness/scheduler.py --once          # one cycle, then exit
 """
 
@@ -352,7 +352,7 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8090"))
+    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091"))
     parser.add_argument("--tasks", default="tasks", help="directory of pending task files")
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds per gate probe")
     parser.add_argument("--once", action="store_true", help="run a single cycle and exit")
