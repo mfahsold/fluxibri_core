@@ -1,9 +1,19 @@
-# Pi 5 deployment (CPU tier + Axera NPU hat)
+# Pi 5 deployment (Sensorik & I/O: Axera NPU vision + ASR + TTS)
 
-A Pi 5 can contribute a CPU text model (background work, summaries, notes)
-and an Axera AX650 NPU channel for detection. RAM capacity and memory
-bandwidth vary by board configuration; choose model packs and context lengths
-for the actual device.
+In the consolidated Fluxibri fleet, the Raspberry Pi 5 is a dedicated
+**Sensorik / I/O node** — no CPU text LLM runs here anymore:
+
+| Service | Port | Role | Notes |
+|---|---|---|---|
+| `npu-vision.service` | `:8082` | Axera AX650 NPU vision (`ax-vision`) | ~5 W, ~1 s/image (8 ms on NPU) |
+| `pi-tts.service` | `:8085` | German TTS (`tiny-voca-de` v0.1.2 + Vocos big) | ~0.4 GB RSS, ~24× realtime |
+| `pi-asr.service` | `:8086` | German ASR (`vosk-model-de-0.21`) | ~0.5 GB RSS warm, 1.4 s / 6 s speech |
+
+CPU LLM serving (`pi-llama` / `bonsai-4b` on `:8083` and `pi-inkling` on
+`:8084`) is **retired** from the productive fleet: small-tier text runs on the
+Jetson Orin Nano Super (CUDA) and fast low-power text runs on the ThinkPad
+T14s (Hexagon NPU). Keeping the Pi free of CPU LLMs leaves ~12 GiB RAM
+headroom and keeps ASR/TTS/NPU latency predictable.
 
 ## 1. Base
 
@@ -29,66 +39,20 @@ Ubuntu 24.04 / Raspberry Pi OS (trixie) with the `axclhost` package
 `ldconfig -p | grep axcl` after every package change: the shipped `.so`
 symlinks pointed at missing `.so.1.0` files and needed relinking).
 
-## 2. CPU llama
-
-```bash
-sudo install -d -o fluxibri -g fluxibri /opt/llama
-sudo -u fluxibri git clone --depth 1 https://github.com/ggml-org/llama.cpp /opt/llama/llama.cpp
-sudo -u fluxibri cmake -S /opt/llama/llama.cpp -B /opt/llama/llama.cpp/build \
-  -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DLLAMA_CURL=OFF
-sudo -u fluxibri cmake --build /opt/llama/llama.cpp/build -j4 --target llama-server
-
-sudo -u fluxibri curl -L -o /opt/llama/bonsai-4b.gguf \
-  https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf/resolve/main/Ternary-Bonsai-2-4B-Q2_0.gguf
-```
-
-`Q2_0` needs upstream llama.cpp b11556 or newer; the other packings need the
-PrismML fork (see `docs/models.md`). Install `llama.service` after the build.
-The units run as `fluxibri`; ensure downloaded models and build outputs are
-readable by that account. For NPU access, grant only the device groups
-required by the local driver.
-
-## 3. NPU hat
+## 2. NPU vision: `npu-vision` on :8082 (AX650)
 
 `npu-vision.py` is not in this repository: it wraps the vendor samples and
-lives with the box. The unit is here so the channel contract stays
-reviewable. Detection answers in ~1 s per image, mostly model load; the
-AX650 itself takes 8 ms.
-
-## 4. Prove it
+lives with the box. The unit (`deploy/hosts/pi5/npu-vision.service`) is kept
+here so the channel contract stays reviewable and deployable via
+`scripts/install_remote.sh --device pi`. Detection answers in ~1 s per image,
+mostly model load; the AX650 itself takes 8 ms.
 
 ```bash
-curl -s localhost:8083/v1/models | python3 -m json.tool   # bonsai-4b
+curl -s localhost:8082/health
 curl -s localhost:8082/v1/models                              # ax-vision
-python3 /path/to/fluxibri_core/scripts/doctor.py --url http://127.0.0.1:8083
 ```
 
-From the workstation gate:
-
-```bash
-curl -s localhost:8091/v1/chat/completions -H "Content-Type: application/json" \
-  -d '{"model":"bonsai-4b","messages":[{"role":"user","content":"ping"}]}'
-```
-
-## Second slot: Inkling-2-Mini parked from the Mac (`pi-inkling`)
-
-`pi-inkling.service` (installed, **not** enabled) runs
-`/opt/llama/inkling-iq2.gguf` on `:8084` — `--ctx-size 8192 --threads 8
---jinja`, `MemoryMax=10G`. The weights came from the Mac's pilot
-(unsloth UD-IQ2_XXS, 8.49 GB): on the Pi the model answers **1.4 tok/s**
-(160 tokens in 114 s, `reasoning_effort low`, 2026-12-01) — batch class,
-never the voice path; the interactive slot stays `pi-llama` (4.8 tok/s).
-
-```bash
-ssh <user>@<pi> sudo systemctl start pi-inkling    # load
-ssh <user>@<pi> sudo systemctl stop  pi-inkling    # unload, RAM back
-```
-
-Channel `pi-inkling` in the workstation gate routes by name
-(`make ask MOD="pi-inkling:inkling-iq2"`). Test the route only when
-Powergate grants the request.
-
-## German voice: `pi-tts` on :8085 (tiny-voca-de)
+## 3. German voice: `pi-tts` on :8085 (tiny-voca-de)
 
 `pi-tts.service` (installed, **enabled** — about 20 MB of speech model plus
 the post-filter, roughly 0.4 GB RSS with Vocos big) serves
@@ -151,9 +115,9 @@ must be measured on each target device.
 
 The active voice path is **ASR worker → brain over the gate → TTS worker**;
 Haru-4B end-to-end speech is retired from the productive path (see
-docs/decisions.md, "the voice chain splits").
+[docs/decisions.md](../../../docs/decisions.md), "the voice chain splits").
 
-## German ASR: `pi-asr` on :8086 (Vosk big model)
+## 4. German ASR: `pi-asr` on :8086 (Vosk big model)
 
 `pi-asr.service` (installed, **enabled**) serves
 [vosk-model-de-0.21](https://alphacephei.com/vosk/models) — Kaldi, Apache-2.0,
@@ -180,3 +144,10 @@ A dated end-to-end voice test exercised ASR, a Powergate-routed text request
 and TTS. Its timings are historical observations, not a live availability or
 general acceptance claim; see [models.md](../../../docs/models.md) for the
 benchmark context.
+
+## 5. Retired CPU LLM slots (`pi-llama`, `pi-inkling`)
+
+Both `llama.service` (`pi-llama`, `:8083`, `bonsai-4b`) and
+`pi-inkling.service` (`:8084`, `inkling-iq2`) are disabled and removed from
+the active channel table. Their unit templates remain in this directory only
+as historical reference.

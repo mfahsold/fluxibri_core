@@ -29,22 +29,24 @@ ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 [ -n "$key" ] && ssh_cmd+=(-i "$key")
 
 # Per-device truth. Adding a machine means adding a profile, not a flag soup.
+# Pi 5 is a dedicated Sensorik/I/O node (NPU vision + ASR + TTS); CPU LLM
+# serving (pi-llama) is retired from the productive fleet.
 case "$device" in
   jetson)
     src_dir=/opt/fluxibri/src
-    units="deploy/hosts/jetson/llama.service:llama.service deploy/hosts/jetson/powergate.service:powergate.service"
-    env_src=deploy/hosts/jetson/powergate.env.example
-    env_dst=/opt/fluxibri/powergate.env
-    sudo="sudo -n"
-    probe="curl -s -m 3 http://127.0.0.1:8090/power"
-    ;;
-  pi)
-    src_dir=\$HOME/fluxibri_core
-    units="deploy/hosts/pi5/llama.service:pi-llama.service deploy/hosts/pi5/npu-vision.service:npu-vision.service"
+    units="deploy/hosts/jetson/llama.service:llama.service"
     env_src=""
     env_dst=""
     sudo="sudo -n"
-    probe="curl -s -m 3 http://127.0.0.1:8083/v1/models"
+    probe="curl -s -m 3 http://127.0.0.1:8080/health"
+    ;;
+  pi)
+    src_dir=\$HOME/fluxibri_core
+    units="deploy/hosts/pi5/npu-vision.service:npu-vision.service"
+    env_src=""
+    env_dst=""
+    sudo="sudo -n"
+    probe="curl -s -m 3 http://127.0.0.1:8082/health"
     ;;
   *) echo "unknown device: $device (this script knows: jetson, pi)" >&2; exit 2 ;;
 esac
@@ -130,5 +132,5 @@ if [ "$dry" = 0 ]; then
 fi
 
 echo
-echo "verify on the box:  python3 <src dir>/scripts/doctor.py --url http://127.0.0.1:8090"
+echo "verify from the workstation:  fluxibri doctor"
 echo "done."

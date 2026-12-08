@@ -7,8 +7,9 @@
       "apiKey": "fluxibri",
       "headers": { "X-Job-Class": "interactive" },
       "models": [
-        { "id": "bonsai-27b", "name": "Bonsai 2.5 27B (power-gated)" },
-        { "id": "bonsai-9b", "name": "Bonsai 2 9B (power-gated)" }
+        { "id": "mlx-community/gemma-4-12B-it-4bit", "name": "Gemma 4 12B Unified MLX (power-gated)" },
+        { "id": "gemma4-e2b", "name": "Gemma 4 E2B QAT CUDA (power-gated)" },
+        { "id": "lfm3-1.7b", "name": "LFM3-1.7B Hexagon NPU (power-gated)" }
       ]
     },
     "fluxibri-background": {
@@ -17,8 +18,9 @@
       "apiKey": "fluxibri",
       "headers": { "X-Job-Class": "background" },
       "models": [
-        { "id": "bonsai-27b", "name": "Bonsai 2.5 27B (background)" },
-        { "id": "bonsai-9b", "name": "Bonsai 2 9B (background)" }
+        { "id": "mlx-community/gemma-4-12B-it-4bit", "name": "Gemma 4 12B Unified MLX (background)" },
+        { "id": "gemma4-e2b", "name": "Gemma 4 E2B QAT CUDA (background)" },
+        { "id": "lfm3-1.7b", "name": "LFM3-1.7B Hexagon NPU (background)" }
       ]
     }
   }

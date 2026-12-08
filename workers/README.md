@@ -1,16 +1,16 @@
 # Workers
 
-Replaceable model and relay services. The heavy dependencies live here; the
-Powergate stays free of them and talks to every worker through an open
+Replaceable model services. Heavy ML dependencies live here; Powergate stays
+free of them and talks to every worker through an OpenAI-compatible HTTP
 interface.
 
 | Path | Service |
 |---|---|
-| `apple-text/` | MLX OpenAI-compatible text server for Apple Silicon (`:8090`) |
-| `apple-vision/` | MLX vision server (`:8081`) |
+| `apple-vision/` | Unified Apple Silicon MLX worker (`mlx-vlm` on `:8090`, default `mlx-community/gemma-4-12B-it-4bit`, text + vision) |
+| `apple-text/` | Optional legacy Bonsai MLX text server (`:8090`, retained for compatibility) |
 
 Channel selection, token limits, and power assumptions do not live in the
 workers; they live in Powergate policy. Measured host/model values and
 operation are in [docs/models.md](../docs/models.md) and
-[docs/install.md](../docs/install.md). Weights live under `models/` and stay
-outside Git.
+[docs/install.md](../docs/install.md). Weights live in the Hugging Face cache
+or under `models/` and stay outside Git.

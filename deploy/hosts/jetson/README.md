@@ -1,7 +1,15 @@
 # Jetson deployment
 
-The gate is small; the host is the interesting part. This assumes JetPack 6,
-an Orin with at least 32 GB, and an account named `fluxibri`.
+The Jetson serves purely as a CUDA `llama-server` worker on `:8080` (the voice
+brain and CUDA small-tier text worker), routed behind the workstation Powergate
+(`:8091`). The legacy standalone Jetson Powergate (`powergate.service` on
+`:8090`) is retired and disabled; the workstation gate is the sole decision
+authority. (Legacy `powergate.service` and `powergate.env.example` remain in
+this directory only for historical and test compatibility and must not be
+enabled.)
+
+This assumes JetPack 6, a Jetson Orin Nano Super (7.4 GiB usable unified RAM)
+or larger, and a service account named `fluxibri`.
 
 ## 1. Base
 
@@ -10,11 +18,13 @@ sudo adduser --system --group --home /opt/fluxibri fluxibri
 sudo -u fluxibri mkdir -p /opt/fluxibri/models
 ```
 
-## 2. Ternary-capable llama.cpp
+## 2. CUDA-enabled llama.cpp
 
-Upstream llama.cpp and Ollama both load the ternary weights and produce
-gibberish. Build or download the PrismML aarch64 build instead, verify it on
-a short prompt, and only then install it:
+Build or install a CUDA-enabled `llama-server` with Gemma 4 support (verify
+with `/opt/fluxibri/llama-server --list-devices` that `CUDA0` is listed;
+ensure `/etc/ld.so.conf.d/fluxibri-llama.conf` includes `/opt/fluxibri` and
+the JetPack CUDA library directory containing `libcublas.so.12`, then run
+`sudo ldconfig`):
 
 ```bash
 sudo -u fluxibri cp llama-server /opt/fluxibri/llama-server
@@ -23,52 +33,53 @@ sudo -u fluxibri chmod +x /opt/fluxibri/llama-server
 
 ## 3. Model
 
-Copy the 27B GGUF to `/opt/fluxibri/models/bonsai-27b.gguf`. It is not in Git
-and must not be. If you only run the small tier, point `MODEL_LARGE` at the
-9B alias and skip this file.
+Install **Gemma 4 E2B QAT** (`unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL`,
+2.5 GiB, Apache-2.0) at `/opt/fluxibri/models/gemma4-e2b.gguf` (the pack wired
+into `llama.service`). Model weights stay outside Git and must never be
+committed. On a 7.4 GiB Jetson Orin Nano Super, this leaves ~1.7 GiB available
+RAM at `16384` context with `q8_0` KV cache (`33.6–37.1 tok/s`, `12.4–16.3 W`,
+`2.23–2.72 tok/J`, `0.39 s` tool calls).
 
-## 4. Units
+## 4. Unit
 
 ```bash
-# The units live inside the checkout, so clone first.
+# The unit lives inside the checkout, so clone first.
 sudo -u fluxibri git clone <this repo> /opt/fluxibri/src
-sudo cp /opt/fluxibri/src/deploy/hosts/jetson/llama.service \
-        /opt/fluxibri/src/deploy/hosts/jetson/powergate.service /etc/systemd/system/
-sudo cp /opt/fluxibri/src/deploy/hosts/jetson/powergate.env.example /opt/fluxibri/powergate.env
-sudo chmod 600 /opt/fluxibri/powergate.env && sudo chown fluxibri /opt/fluxibri/powergate.env
-sudo editor /opt/fluxibri/powergate.env
-
-# Validate before systemd does, as the same user that will run it.
-sudo -u fluxibri python3 /opt/fluxibri/src/powergate/server.py \
-  --check --env-file /opt/fluxibri/powergate.env
-
-sudo systemctl daemon-reload && sudo systemctl enable --now llama powergate
+sudo cp /opt/fluxibri/src/deploy/hosts/jetson/llama.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now llama
 ```
 
-The gate unit runs `server.py` from `/opt/fluxibri/src/powergate`, which is why
-the checkout path matters. Moving the repository means editing
-`WorkingDirectory` in the unit, not just the files. `ExecStartPre` runs the
-same `--check` as above, so a typo fails the start once instead of looping;
-`journalctl -u powergate -n 20` shows the field it named.
+`llama.service` runs two `ExecStartPre` guards before binding `:8080`: it
+checks that `/opt/fluxibri/models/gemma4-e2b.gguf` exists and waits up to 60 s
+for `--list-devices` to report CUDA. A missing weight or driver race fails
+cleanly instead of silently falling back to CPU.
+
+The worker listens on `0.0.0.0:8080` so the workstation gate can reach it over
+the trusted household LAN. Restrict `:8080` with the host firewall; worker
+ports carry no energy policy and must never be called directly to bypass
+Powergate.
 
 ## 5. Prove it
 
+On the Jetson (worker health only):
+
 ```bash
-curl -s localhost:8090/healthz
-curl -s localhost:8090/power | python3 -m json.tool   # signals + decision
-curl -s localhost:8090/v1/chat/completions \
+curl -s http://127.0.0.1:8080/health
+curl -s http://127.0.0.1:8080/v1/models | python3 -m json.tool
+python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080
+```
+
+From the workstation, through the sole Powergate (`:8091`):
+
+```bash
+fluxibri hosts
+curl -s http://127.0.0.1:8091/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"bonsai-27b","messages":[{"role":"user","content":"ping"}]}'
+  -d '{"model":"jetson:gemma4-e2b","messages":[{"role":"user","content":"ping"}]}'
 ```
 
 At night with a low battery the last call must answer `503` with a
-`Retry-After` header. If it does not, the budget is not wired up.
-
-For the same checks in one command, from the checkout:
-
-```bash
-python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8090
-```
+`Retry-After` header. If it does not, the energy gate is not wired up.
 
 There is no UI in this repository on purpose. Any OpenAI-compatible client
-works against the gate; point it at `http://127.0.0.1:8090/v1`.
+works against the workstation gate at `http://127.0.0.1:8091/v1`.

@@ -50,7 +50,7 @@ PLANT_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.t
 VISION_LABEL = "com.fluxibri.vision"
 VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
 VISION_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.vision.plist.template"
-VISION_PORT = 8081   # the one number of this channel; template and probe share it
+VISION_PORT = 8090   # unified MLX worker (Gemma 4 12B text+vision); template and probe share it
 VISION_ROOT = REPO / "workers/apple-vision"
 VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
 # Optional (the Omarchy lease: on-demand CPU/GPU behind the gate — only
@@ -68,7 +68,7 @@ SESSIOND_LOG = Path.home() / "Library/Logs/fluxibri-sessiond.log"
 SESSIOND_SOCKET = Path(os.environ.get(
     "FLUXIBRI_SESSION_SOCKET", str(Path.home() / ".fluxibri/session.sock"))).expanduser()
 SESSIOND_CONFIG = Path.home() / ".fluxibri/config.json"
-VISION_MODEL_DEFAULT = "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
+VISION_MODEL_DEFAULT = "mlx-community/gemma-4-12B-it-4bit"
 GATE_ENV_DIR = Path.home() / ".fluxibri"
 GATE_ENV = GATE_ENV_DIR / "powergate.env"
 DEV_MODE_MARKER = GATE_ENV_DIR / "development-mode.json"
@@ -601,7 +601,7 @@ def install_vision(args):
     render_plist_generic(VISION_TEMPLATE, VISION_PLIST, {
         "@LABEL@": VISION_LABEL,
         "@PYTHON@": str(VISION_PYTHON),
-        "@MODEL@": os.environ.get("VISION_MODEL", VISION_MODEL_DEFAULT),
+        "@MODEL@": os.environ.get("MLX_MODEL", os.environ.get("VISION_MODEL", VISION_MODEL_DEFAULT)),
         "@PORT@": str(VISION_PORT),
         "@WORKDIR@": str(VISION_ROOT),
         "@LOG@": str(VISION_LOG),

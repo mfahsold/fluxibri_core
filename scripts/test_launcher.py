@@ -172,7 +172,9 @@ class LocalInstallProfileTest(unittest.TestCase):
         values = config.read_env_file(str(path))
         settings = config.load(dict(values, POWERGATE_MODE="off"))
         self.assertIn("jetson", settings.channels)
-        self.assertIn("pi", settings.channels)
+        self.assertIn("t14s-lfm3", settings.channels)
+        self.assertIn("npu", settings.channels)
+        self.assertNotIn("pi", settings.channels)
 
     def test_microtier_direct_worker_path_is_retired(self):
         root = ROOT
