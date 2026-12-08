@@ -131,6 +131,35 @@ than replacing them. A lease or channel adapter is host integration below the
 power and API contracts; it must not become a dependency of the TUI or of
 other harnesses.
 
+## Port convention
+
+One gate, one front door, one port per role — not per host. The workstation
+is the only decision authority; every remote host is a channel behind its
+single `http://127.0.0.1:8091/v1` gate.
+
+| Port | Who | What |
+|---|---|---|
+| `8090` | workstation | MLX model server |
+| `8091` | workstation | Powergate (the gate) |
+| `8081` | workstation | vision (MLX) |
+| `9123` | workstation | plant-sim (demo PV) |
+| `8080` | Jetson | llama.cpp CUDA (bonsai-9b) |
+| `8090` | Jetson | Powergate (legacy fallback, see below) |
+| `8082` | Pi 5 | AX650 NPU vision (`ax-vision`) |
+| `8083` | Pi 5 | CPU text (bonsai-4b) |
+| `8084` | Pi 5 | inkling-iq2 (parked, batch class) |
+| `8085` | Pi 5 | tiny-voca-de (TTS) |
+| `8086` | Pi 5 | vosk ASR |
+| `11435` | Omarchy VM | qwen3:4b (lease) |
+
+`:8090` means **the model server on the workstation and the gate on the
+Jetson** — the single port number means two things across hosts. That is a
+deliberate legacy of when the Jetson was the only GPU-backed host and the
+workstation held no gate of its own. The workstation is now the canonical
+authority; the Jetson's `:8090` gate is a legacy fallback, not a second
+source of routing truth. `fluxibri hosts` prints this table from the gate's
+own channel table, so the table cannot drift from the configuration.
+
 ## Model placement
 
 - **Mac:** control, menu bar, Fluxibri command, Apple text/vision, and local

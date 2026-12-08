@@ -32,7 +32,7 @@ After installation there are three ways in:
 - the **sun icon** in the menu bar: status, question, diagnosis;
 - explicit commands for scripts and other programs:
   `fluxibri voice`, `fluxibri ask "…"`, `fluxibri status`,
-  `fluxibri doctor`, and `fluxibri task "…"`.
+  `fluxibri doctor`, `fluxibri hosts`, and `fluxibri task "…"`.
 
 The interactive entry point is **`fluxibri`** in a terminal: a lightweight
 voice-first menu for voice, text, status, and tasks. `fluxibri voice` remains

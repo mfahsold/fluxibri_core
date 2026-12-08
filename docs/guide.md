@@ -56,6 +56,7 @@ In a terminal, from any directory:
 fluxibri "What is the plan for today?"
 fluxibri status      # solar power, surplus, decision
 fluxibri doctor      # when something does not work
+fluxibri hosts       # list the gate's channels: host:port, capability, models
 ```
 
 If `fluxibri` is not found immediately after installation, close the terminal

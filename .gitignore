@@ -6,8 +6,8 @@ models/*
 *.mlx
 
 # Local configuration, credentials, and operator-specific state.
-.env
-.env.*
+# `*.env` matches `.env` and `.env.local`; `*.env.*` matches `.env.foo`.
+# The examples stay tracked.
 *.env
 *.env.*
 !.env.example
@@ -72,8 +72,16 @@ voice/audio/
 
 # Editors and operating-system metadata.
 .DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+*~
 .idea/
 .vscode/
+.project
+.settings/
+.classpath
 
 # Live task queue and private memory (examples and layout docs stay tracked).
 tasks/*.json

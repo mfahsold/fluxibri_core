@@ -519,3 +519,67 @@ Files on the device (under `abmod/`, not committed):
   `abmod/htp_union-runner.sh` (which uses the unpatched system lib and hangs).
 - `abmod/patches/0003-dspqueue-add-Queue-Monitor-support-newer-CDSP.patch` —
   the Queue Monitor patch, re-usable for rebuilds.
+
+### Adreno GPU via Vulkan (2026-12-08)
+
+`vulkaninfo --summary` on the T14s, before the fix, reports **no devices**
+(`rusticl` only, `0 devices`). The render node is
+`/dev/dri/renderD128`, owned by `root:render` (gid 991), while the service
+account sits in the `video` group — so the namespace cannot open it. The
+fix is one command, run once:
+
+```bash
+sudo usermod -aG render <service-user>
+```
+
+Then a new session (`newgrp render` or fresh SSH/login). After the change,
+`vulkaninfo` reports the Adreno X1-85 as the first GPU:
+
+```text
+GPU0: deviceName = Adreno X1-85
+       driverID   = DRIVER_ID_MESA_TURNIP
+       driverName = turnip Mesa driver (Mesa 26.0.8)
+```
+
+OpenCL is **not** exposed on this host: the `mesa-opencl-icd` is rusticl
+(Intel/AMD) and reports 0 devices. GPU compute goes through Vulkan only.
+No `libggml-vulkan` exists in the deployed `lib/` tree; the GPU is visible
+to the API but not yet wired into the ggml build. ROCm is not an option
+(AMD-only). Note for the GPU-side build: llama.cpp Vulkan supports
+`VK_KHR_portability_enumeration`, and ggml-vulkan needs a Vulkan SDK
+(`libvulkan-dev`) on the build host; the target runtime needs only the
+Mesa turnip ICD. Do not attempt an OpenCL path on this host.
+
+#### GPU-facing consequences for the 35B lane
+
+Even with Vulkan wired in, the 35B cannot run: the model is 20.6 GiB at
+UD-Q4_K_M — and the Adreno X1-85 is a unified-memory GPU, so it does not
+give extra capacity beyond the 30 GiB system RAM. Freeing RAM helps the
+OOM side of the 35B attempt but does not lift the Hexagon per-session VA
+limit (~3 GiB each, 32-bit DMA mask). Any 3B-class model still fits the
+0.5B path; a 3B–4B candidate must be re-measured and re-verified before
+routing traffic to it.
+
+### 35B/7B failure signatures (2026-12-08)
+
+Two dated failures pin the "larger model" boundary. Both wedge the DSP;
+restart the remoteproc after each before the next run.
+
+- **35B (Qwen3.6-35B-A3B, UD-Q4_K_M):** aborts at load. `ggml-hex:
+  fastrpc_mmap failed` / `failed to map buffer, fd = N`. The kernel logs
+  `qcom,fastrpc3-cb ... failed to map buffer, fd = N` with no size;
+  `iommu_dma_map_sg` returns `-ENOMEM` (host IOMMU ran out of I/O virtual
+  addresses). The embedding tensor (`token_embd.weight`, ~540 MB, indivisible)
+  needs a ~1 GiB-aligned gap and cannot be split by
+  `GGML_HEXAGON_MBUF`. A 10-session attempt fails earlier:
+  `FASTRPC_RESERVE_NEW_SESSION` returns `error 0x8a` at virtual 3
+  (ggml-side, not the kernel). Without a kernel-side IOMMU change this is
+  not reachable.
+- **7B Omni (Qwen2.5-Omni-7B-Q4_K_M):** loads but the compute graph fails
+  with the same `ggml-hex: fastrpc_mmap failed` signature (kernel logs
+  `failed to map buffer, fd = 21`). This is the same IOMMU-VA boundary,
+  not a ggml-side bug.
+
+The 0.5B Qwen2.5 Q4 remains the clean verification path. The Queue
+Monitor fix (libcdsprpc) is unchanged; the same model still decodes
+~103 tok/s eval / ~133 tok/s prompt, exit 0.

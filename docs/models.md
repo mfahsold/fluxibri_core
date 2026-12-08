@@ -319,6 +319,56 @@ loading, DSP execution through llama.cpp, text generation, sustained thermal
 safety or a charger-supported load test. Resolve power telemetry and define
 monitoring and abort criteria before considering a bounded hardware test.
 
+### T14s findings (2026-12-08)
+
+Four dated measurements pin down what this host can and cannot run today.
+All of them were made on the `t14s` target (kernel `7.2.0-18-qcom-x1e`,
+firmware `CDSP.HT.2.9.c1-00078-HAMOA-1`, Ubuntu 26.04.1, 32 GB unified RAM).
+
+**0.5B on Hexagon (verified).** A patched libcdsprpc (Queue Monitor support,
+see `operations.md`) with the 0.5B Qwen2.5 Q4 model loads and decodes
+coherently: ~103 tok/s eval, ~133 tok/s prompt, exit 0. This is the one
+configuration that has survived a full run.
+
+**Vulkan GPU (verified, group fix).** `vulkaninfo --summary` on the T14s
+after adding the service user to the `render` group (the node is
+`root:render`) reports the Adreno X1-85 via the Mesa turnip driver
+(`DRIVER_ID_MESA_TURNIP`, Mesa 26.0.8). Before the group change the render
+node rejected access (`VK_ERROR_INCOMPLAPIBLE_DRIVER`, "Permission denied").
+The open-source Adreno OpenCL ICD is absent (only rusticl, 0 devices);
+Vulkan is the working GPU path. No `libggml-vulkan` exists in the deployed
+build — the GPU is currently visible but not yet wired into llama.cpp.
+
+**35B not supported (measured).** The Qwen3.6-35B-A3B UD-Q4_K_M (22.1 GB,
+`qwen35moe`) aborts at load: `ggml-hex: fastrpc_mmap failed` / `failed to
+map buffer, fd = N`. The kernel rejects large single-buffer maps
+(`iommu_dma_map_sg` → `-ENOMEM` — the host IOMMU runs out of I/O VA for the
+NPU session; each session is one SMMU context bank with a 32-bit DMA mask,
+and the kernel aligns every buffer to the next power-of-two of its size).
+The largest tensor (`token_embd.weight`, ~540 MB, indivisible) needs a ~1 GiB-aligned gap and cannot be split by `GGML_HEXAGON_MBUF`. A 10-session
+`GGML_HEXAGON_DEVICES=10` attempt additionally fails in the ggml-side
+`FASTRPC_RESERVE_NEW_SESSION` call (`error 0x8a` at virtual 3). Freeing RAM
+helps the OOM side but not the per-session VA limit. Result: not adopted.
+
+**7B Omni (measured).** The Qwen2.5-Omni-7B-Q4_K_M (`qwen2vl`, 4.7 GB) loads
+but the compute graph fails with `ggml-hex: fastrpc_mmap failed` (the kernel
+logs `failed to map buffer, fd = 21`). Not adopted.
+
+**LFM2.5-1.2B-Thinking (verified on Hexagon, 2026-12-08).** A 1.2 B edge
+model released in the last week (LiquidAI, Apache 2.0): Q4_K_M ≈ 731 MB,
+`lfm2` hybrid shortconv, evaluated on this T14s against the same libcdsprpc
+fix as the 0.5B. Coherent output, ~65 tok/s eval / ~73 tok/s prompt, exit 0,
+no remoteproc reset needed after the run. The reference CPU numbers from the
+upstream card (335 tok/s prefill / 70 tok/s decode on a Qualcomm Snapdragon
+Gen4 phone, 2975 tok/s prefill on AMD Ryzen AI 9 HX 370) are for a different
+host and are not comparable to the T14s NPU path; the T14s numbers above are
+the relevant ones. Strong on-device fit for the T14s (one Hexagon session,
+well under the ~3 GiB VA limit) and for the Pi 5 and Jetson lanes.
+
+All of the above are not production aliases. The 0.5B is the only verified
+run; any 3B-class candidate must be re-measured before routing traffic to
+it.
+
 ### Qwen4-35B-A3B candidate review (2026-12-07; not adopted)
 
 Qwen4 is now a model-review item, not an active household alias. Qwen4-35B-A3B

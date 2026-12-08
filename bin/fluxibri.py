@@ -4,6 +4,7 @@
     fluxibri "Was ist der Plan für heute?"
     fluxibri doctor
     fluxibri status
+    fluxibri hosts      # list the channels: host:port, capability, models
     fluxibri task "Fasse meine Notizen zusammen"
     fluxibri voice
     fluxibri talk        # compatibility alias for voice
@@ -85,6 +86,47 @@ def status(argv):
     print("Entscheidung: %s (%s)" % (
         "erlaubt" if decision.get("allowed") else "gerade nicht",
         decision.get("reason", "unbekannt")))
+    return 0
+
+
+def hosts(argv):
+    """Print the gate's channel table, grouped by host.
+
+    Every channel has a host:port; the table makes the port convention
+    (workstation gate :8091, MLX :8090, Jetson llama.cpp :8080 + gate :8090,
+    Pi text :8083 + NPU :8082 + voice :8085/:8086) readable in one pass.
+    """
+    parser = argparse.ArgumentParser(prog="fluxibri hosts")
+    parser.add_argument("--url", default=DEFAULT_URL)
+    args = parser.parse_args(argv)
+    try:
+        with urllib.request.urlopen(args.url + "/channels", timeout=5) as response:
+            body = json.loads(response.read())
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        print("Fluxibri-Gate nicht erreichbar: %s" % error)
+        return 1
+    table = body.get("channels") or []
+    if not table:
+        print("Gate listet keine Channels.")
+        return 1
+    # Group by (host, scheme) so one host shows up once.
+    by_host: dict = {}
+    for c in table:
+        parsed = urllib.parse.urlparse(c.get("base") or "")
+        host = parsed.hostname or "?"
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        by_host.setdefault(host, []).append(c)
+    print("Fluxibri-Gate @ %s — %d Channels:" % (args.url, len(table)))
+    for host in sorted(by_host):
+        print("\n  %s" % host)
+        for c in sorted(by_host[host], key=lambda x: (x["name"])):
+            parsed = urllib.parse.urlparse(c["base"])
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            models = c.get("models") or []
+            model_str = ", ".join(models) if models else "-"
+            print("    %-12s %-8s %-7s port %-5s draw %-5sW models: %s" % (
+                c.get("name", "?"), c.get("capability", "?"),
+                c.get("energy_class", "?"), port, c.get("draw_w", 0), model_str))
     return 0
 
 
@@ -224,6 +266,8 @@ def main(argv=None):
         return status(rest)
     if command == "task":
         return task(rest)
+    if command == "hosts":
+        return hosts(rest)
     if command == "voice":
         return managed_voice(rest, prog="fluxibri voice")
     if command == "talk":

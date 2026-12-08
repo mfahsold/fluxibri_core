@@ -469,12 +469,22 @@ class Handler(BaseHTTPRequestHandler):
                 }
             return self.send_json(200, payload)
         if route == "/channels":
-            return self.send_json(200, {
-                "channels": [{
+            channels_out = []
+            for c in self.settings.channels.values():
+                # Mirror the models table so callers can see what routes
+                # to this channel without guessing the table.
+                model_names = sorted(
+                    m for m, (chan, _upstream) in self.settings.routes.items()
+                    if chan == c.name
+                )
+                channels_out.append({
                     "name": c.name, "capability": c.capability,
                     "energy_class": c.energy_class, "base": c.base,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
-                } for c in self.settings.channels.values()],
+                    "models": model_names,
+                })
+            return self.send_json(200, {
+                "channels": channels_out,
                 "voice_busy": self.grants.busy(),
             })
         if route.startswith("/v1/session/"):
