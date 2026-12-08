@@ -55,7 +55,7 @@ Silicon core, qwen3:4b Q4, 120-token completion): **25–29 tok/s** —
 fastest text channel in the house, and still only an *estimate* of watts
 (the VM shares the host; `draw_w: 10` marked estimated like the Pi row).
 
-**2. The engine — on demand, behind the gate's ledger (next section).**
+**3. The engine — on demand, behind the gate's ledger (next section).**
 
 ## Distribution omarchy's way: share, pair, network (2026-12-01)
 

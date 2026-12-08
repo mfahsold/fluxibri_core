@@ -51,19 +51,16 @@ memory: ## Report the harness memory (MEMORY_DIR=...)
 	@$(PY) scripts/doctor.py --url $${FLUXIBRI_URL:-http://127.0.0.1:8091} \
 	  --memory-dir $(or $(MEMORY_DIR),tasks/memory) 2>/dev/null || true
 
-install-jetson: ## Run remote installer (HOST=user@host; optional KEY=..., DRY=1)
-	@test -n "$(HOST)" || { echo "set HOST=user@host (and KEY=... if needed)" >&2; exit 2; }
-	bash scripts/install_remote.sh --device jetson --host "$(HOST)" \
+install-jetson: ## Run remote installer (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)
+	bash scripts/install_remote.sh --device jetson $(if $(HOST),--host "$(HOST)",) \
 	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
-install-pi: ## Run remote installer (HOST=user@host; optional KEY=..., DRY=1)
-	@test -n "$(HOST)" || { echo "set HOST=user@host (and KEY=... if needed)" >&2; exit 2; }
-	bash scripts/install_remote.sh --device pi --host "$(HOST)" \
+install-pi: ## Run remote installer (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)
+	bash scripts/install_remote.sh --device pi $(if $(HOST),--host "$(HOST)",) \
 	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
-install-t14s: ## Run remote installer for T14s Hexagon NPU (HOST=user@host; optional KEY=..., DRY=1)
-	@test -n "$(HOST)" || { echo "set HOST=user@host (and KEY=... if needed)" >&2; exit 2; }
-	bash scripts/install_remote.sh --device t14s --host "$(HOST)" \
+install-t14s: ## Run remote installer for T14s Hexagon NPU (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)
+	bash scripts/install_remote.sh --device t14s $(if $(HOST),--host "$(HOST)",) \
 	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
 fleet: ## Live hardware & service inventory across all configured nodes

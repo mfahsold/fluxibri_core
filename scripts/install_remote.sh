@@ -63,6 +63,23 @@ case "$device" in
   *) echo "unknown device: $device (this script knows: jetson, pi, t14s)" >&2; exit 2 ;;
 esac
 
+# SSH targets are operator data, not repository truth: --host wins, otherwise
+# look the device up in ~/.fluxibri/hosts.json (never committed).
+hosts_file=${FLUXIBRI_HOSTS_FILE:-$HOME/.fluxibri/hosts.json}
+if [ -z "$host" ] && [ -r "$hosts_file" ]; then
+  host=$(python3 -c 'import json, sys
+try:
+    table = json.load(open(sys.argv[1], encoding="utf-8"))
+except (OSError, ValueError):
+    sys.exit(0)
+value = table.get(sys.argv[2], "") if isinstance(table, dict) else ""
+print(value if isinstance(value, str) else "")' "$hosts_file" "$device")
+fi
+if [ -z "$host" ]; then
+  echo "no SSH target for $device: pass --host user@host or add \"$device\": \"user@host\" to $hosts_file" >&2
+  exit 2
+fi
+
 run() {  # echo, then run unless dry
   echo "+ $*"
   [ "$dry" = 1 ] && return 0

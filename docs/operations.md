@@ -48,7 +48,7 @@ operation with `make dev-off`; the real or demo sun decides again.
 | Gate config | `make config ENV_FILE=~/.fluxibri/powergate.env` | — (workstation gate owns policy) |
 | Whole chain | `fluxibri doctor` / `make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'` | `python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080` |
 | Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from workstation across all hosts (`:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8090`) |
-| Remote rollout | `make install-jetson HOST=...` · `make install-pi HOST=...` · `make install-t14s HOST=...` | Stamps `.fluxibri-release` (`commit`, `deployed_at`, `device`) on each target host |
+| Remote rollout | `make install-jetson` · `make install-pi` · `make install-t14s` (`HOST=user@host` or `~/.fluxibri/hosts.json`) | Stamps `.fluxibri-release` (`commit`, `deployed_at`, `device`) on each target host |
 
 `make status` and `make config` are read-only. Neither starts a service, and
 both exit non-zero when something is wrong, so a cron or a CI step can use
@@ -289,351 +289,77 @@ they differ per household, and automating them would add credentials and
 failure modes this layer does not need. [install.md](install.md) lists what
 the installer deliberately leaves out.
 
-## Snapdragon/HTP cross build
+## Snapdragon/HTP (T14s)
 
 The `ggml-hexagon` backend and the HTP skeleton libraries build only where the
-Hexagon tools run, and the Qualcomm toolchain is an x86_64 binary: the build
-host needs an amd64 environment while the target binary is aarch64 Linux. The
-upstream toolchain container carries the Hexagon SDK; on Apple Silicon the
-x86_64 colima profile with Rosetta translation serves as the build host.
-
-`scripts/build_hexagon.sh` wires the path: it starts or reuses the colima
-x86_64 profile, clones or reuses `~/Projects/llama.cpp`, and calls the upstream
-`scripts/snapdragon/build.py`. Run `make build-hexagon HOST=user@host` for a
-build plus SSH push, or `make build-hexagon PUSH=0` to build without
-deploying. Raw `build.py` arguments pass through after a `--`:
-`make build-hexagon HOST=user@host -- --hex-only --hex-arch v79`.
-
-Operational notes:
-
-- The toolchain image is ~7 GB; it is pulled once and then reused.
-- A first build takes one to two hours under Rosetta emulation; searches for
-  a finished `-j` phase dominate the log, and `cmake --install` plus the SCP
-  push are the last steps. Incremental rebuilds resume from the build tree.
-- The push cleans the target directory (`~/llama.cpp`) before copying. Move a
-  git checkout on the target aside first if it should survive.
-- The SVM/HTP smoke test on the target is `bin/llama-server --device HTP0`;
-  SoC-model acceptance depends on the Snapdragon build of llama.cpp.
-- VM size on a 16 GB workstation: 12 vCPU and at most 8 GiB, so the resident
-  model servers keep their memory headroom. Powergate decides the sessions;
-  the build and the model chain do not need to overlap.
-
-## Snapdragon/HTP runtime status (2026-12-07)
-
-The deployed build reaches the DSP and creates sessions, but inference does
-not start yet. Root cause was isolated on the target (generic Ubuntu
-Qualcomm kernel, DSP `cdsp`): what follows is the evidence chain so the next
-session does not re-derive it.
-
-Working: DSP `running` (remoteproc), `HD 0 was encoded as TARGET001` item
-skipped). The DSP binaries ship in the package and discover
-`HTP0`; `FASTRPC_IOCTL_INIT_CREATE` and control `FASTRPC_IOCTL_INVOKE`s
-return success; small dma-heap maps (`<= 16 MiB`) succeed; 23 control
-invokes answer normally. The DSP never crashes during the failures below.
-
-Two device-side blockers, both reachable without touching llama.cpp:
-
-1. **libadsprpc opens the secure CDSP node first.** `open_device_node()`
-   (Qualcomm fastrpc userland, `src/fastrpc_apps_user.c`) tries
-   `/dev/fastrpc-cdsp-secure` and only falls back to the non-secure node on
-   `ENOENT`/`EACCES`. Both nodes are group-accessible, so the process binds
-   to the secure context bank (`compute-cb@1` in the kernel log) and the
-   fastrpc driver rejects larger dma-heap maps there:
-   `failed to map buffer` / userland `FASTRPC_IOCTL_MEM_MAP` returns
-   `ENOMEM`. Reproduction-free workaround for the first blocker: a small
-   `LD_PRELOAD` shim (about ten lines of C, kept as
-   `lib/nosecure-preload.c` next to the deploy) that answers `ENOENT` for
-   paths containing `fastrpc-cdsp-secure` and lets the documented fallback
-   branch take over. After the shim, the same maps succeed on the
-   non-secure node.
-2. **The kernel fastrpc driver lacks DSPQUEUE notifications.**
-   `ggml-hexagon` drives every batch completion through `dspqueue_read`
-   (`ggml/src/ggml-hexagon/ggml-hexagon.cpp`, `push`/`pop`); on this kernel
-   the driver-side counterpart of the dspqueue signal path is absent
-   (fastRPC module is the mainline subset: buffer/ctx/ioctl symbols only, no
-   dspqueue/notify symbols). Result: every `dspqueue_read` waits on
-   `DSPQUEUE_SIGNAL_RESP_PACKET` and expires with error 12 once per second
-   (visible in the user journal: `dspqueue/dspqueue_cpu.c:2329`), the
-   process never aborts and hangs past `threadpool init`. `GGML_HEXAGON_OPPOLL`
-   only changes the timeout style of the same broken wait.
-
-Unblocking directions, in rising effort: get a Qualcomm-vendor fastrpc
-kernel module with DSPQUEUE support for the target kernel; or patch
-`ggml-hexagon` to complete batches through the legacy
-`FASTRPC_IOCTL_INVOKE` path (which demonstrably works) and keep dspqueue as
-an option. The build side of this repository needs no change for either.
-
-#### HTP runtime deep-dive, 2026-12-07/08 (status: root cause isolated,
-kernel-side fix in progress)
-
-First session result: the INIT-handle `-EPERM` refusal of the stock Ubuntu
-module (45 KB mainline subset) was the first blocker. A patched build of
-the upstream v7.2 fastrpc driver (INIT-handle guard removed, ~872 KB,
-deployed as module name `fastrpc3` next to the blacklisted stock
-`fastrpc.ko.zst`) fixed this: queue creation now succeeds on the DSP and
-the invoke-only tests pass.
-
-Measurements since then pin the remaining seam precisely:
-
-- A standalone `dspq_probe` against the CPU-side libdspqueue (v1.0.8
-  userland) shows the complete dspqueue CPU engine works against the
-  patched driver: `dspqueue_create` succeeds (ERP-queue handshake OK,
-  the DSP side is version-aware), `dspqueue_export` succeeds,
-  `dspqueue_write_noblock` places a packet (stats confirm 1 packet /
-  24 bytes in the write queue), `dspqueue_get_stat` works and returns
-  `DSPQUEUE_STAT_SIGNALING_PERF = 100` (`reduced signaling`) - the DSP
-  reports its mode. Only reads time out (`AEE_EEXPIRED`): no response
-  packet is ever delivered to the CPU.
-- The CPU-side receive thread of dspqueue sits in a blocking
-  `dspqueue_rpc_wait_signal` invoke on the DSP-side
-  `libdspqueue_rpc_skel.so` service (strace confirms one unfinished
-  `FASTRPC_IOCTL_INVOKE` for that thread). That service is the one that
-  would return "a queue has data" - it never returns.
-- The userland v1.0.8 never uses kernel driver signaling
-  (`ioctl_signal_*` are `AEE_EUNSUPPORTED` stubs and the capability probe
-  for `DSPSIGNAL_DRIVER_SUPPORT` (attr 259) short-circuits in
-  `ioctl_getdspinfo`), so both sides run in wait-counts mode. The
-  CPU-side waits on a condvar that only the receive thread wakes, and
-  that thread waits on the DSP.
-- The DSP shell answers the `wait_signal` service only through the
-  dedicated DSP-signal channel between the fastrpc driver and the DSP
-  root PD (Qualcomm series "misc: fastrpc: Add DSP signal support",
-  patch 14/16, lore 2024-02, plus the remote-heap patches of the
-  2024-05 follow-up). Without those patches the DSP never schedules the
-  wait_signal reply, hence the silence. This is the remaining kernel-side
-  gap to port into our `fastrpc3` module.
-- Inbound-message evidence: our instrumented driver hex-dumps unmatched
-  incoming messages. The recurring capture is the 24-byte PD-exit
-  notification with sentinel context `0xabcdabcd` (documented upstream as
-  `FASTRPC_DSP_PD_NOTIFY_CTX`); it is harmless noise, and a 2026 mainline
-  patch exists that simply drops it. It should be ported too, since it
-  can complete an unrelated in-flight context when idr slot 188 is
-  occupied.
-- During one `fastrpc_test` run the CDSP suffered a fatal error
-  (`sleep_statsi.c:537`) and recovered via remoteproc - consistent with
-  DSP-side services starving on unanswered CPU-side requests.
-- Operational lesson: the fastrpc driver's remove path self-deadlocks on
-  this kernel (a `modprobe -r` left the module mutex held, and a sysfs
-  unbind of the rpmsg device hung the same way). Runtime module swapping
-  is not possible on this device; drivers are selected at boot by
-  blacklisting stock `fastrpc` and shipping the own module under a
-  different module name (currently `fastrpc3.ko`, driver name
-  `qcom,fastrpc3`, chardev names unchanged `/dev/fastrpc-*`).
-
-Planned kernel-side fix (next session): port the dspsignal engine and the
-rpmsg signal handler of the Qualcomm series into `fastrpc3.c` together
-with the sentinel-drop, extend the UAPI header on the host, rebuild and
-reboot once, then verify `fastrpc_test` 3/3 PASS and rerun the HTP tests
-(0.5B, then Qwen3-4B with `-ngl 99`). Patch sources are cached under
-`~/llama.cpp/abmod/patches/` on the device.
-
-### Round 2 refinement (late evening): CPU-side dspqueue chain fully green,
-DSP-side skel worker silent
-
-A standalone probe (`abmod/dspq_probe4.c`, compiled against
-`~/npu/fastrpc/inc`, `-ladsprpc`, preload shim active) exercises the exact
-userland stack the ggml run uses, without ggml:
-
-- `remote_session_control(FASTRPC_GET_URI, ...)` yields the qualified
-  skel URI (`...&_dom=cdsp&_session=0`); `dspqueue_rpc_open` succeeds.
-- `dspqueue_create(CDSP)` → 0, `dspqueue_export` → qid, `is_imported → 0`
-  (expected: no DSP PD imported), `write_noblock` → 0, and an explicit
-  `dspqueue_rpc_signal(handle)` → 0: the CPU→DSP nudge RPC is accepted
-  cleanly by the DSP with this kernel driver.
-- `read(20 s)` expires with error 12 — correct for a queue that nobody
-  imports.
-
-So kernel path, root-PD dspq skel, queue handles, export hash, shared
-memory CPU→DSP and the signal RPC all work against `fastrpc3`. The signal
-LACK in the kernel is not what stalls the v1.0.8 userland path: in the
-populated source of truth (`~/npu/fastrpc`, up to v1.0.10) `ioctl_signal_*`
-is hardcoded `AEE_EUNSUPPORTED` and `ioctl_getdspinfo` forces
-`*capability = 0` for attrs ≥ 256 (`DSPSIGNAL_DRIVER_SUPPORT` = 259) — the
-library always runs its software fallback with wait-counts, so the
-kernel-side dspsignal port is not load-bearing for the current failure.
-
-The shadow run (fresh `cdsprpcd`, `qwen2.5-0.5b-instruct-q4_0.gguf`,
-`-ngl 99`) shows an identical stall pattern (`threadpool init`, then one
-`dspqueue_cpu.c:2329 wait_signal_locked` error 12 per second, only the
-0xabcdabcd PD-exit sentinel moving in the reverse direction). Spawn, load
-and `htp_iface_init` control invokes stay green. The open point is inside
-the DSP-side worker of the skel session (import of the CPU queue or its
-first wait), which no CPU-side trace can see.
-
-Operational lesson recorded: `cdsprpcd.service` (static unit,
-`RestartPreventExitStatus=32`) exits with 32 (`AEE_EITEMBUSY`) when a
-second root-PD session shows up — dspq probes and `fastrpc_test` runs kill
-it as a side effect. Restart the daemon after any probe or test before the
-next model run. It runs unprivileged with `ADSP_LIBRARY_PATH` set:
-attachguestos, adsp_default_listener and geteventfd all open green
-(spawn 12–13 ms).
-
-Rejected DSP-log route: mini-dm (from the SDK
-`tools/debug/mini-dm/Ubuntu`, x86_64) does run under
-`qemu-x86_64 <full interpreter> --library-path ...` with a hand-built
-rootfs of six host libs, but demands QUTS ( Qualcomm Unified Tracing
-Suite”) and reads logs over USB diag rather than glink — dead end on the
-T14s. DSP-side FARF stays invisible until the kernel reverse-RPC minimum
-(sentinel drop, apps_mem / signal routing) is in place.
-
-Artifacts on the device: `abmod/dspq_probe3.c`/`dspq_probe4.c` (variants),
-`abmod/htp_union-runner.sh` (runner that recycles `cdsprpcd` first, uses
-the correct `llama-completion` and GGUF paths, then dumps the run, daemon
-and journal tails), cleaned patch texts `abmod/patches/s{01,04,11,14}.patch`.
-
-
-
-### Queue Monitor root cause, 2026-12-08 (kernel-side patch obsoleted)
-
-The planned kernel-side fix (port `01/04/11/14` of the 2024-02 series into
-`fastrpc3.c`) is **not** the blocker. The root cause is in the DSP shell /
-libcdsprpc contract:
-
-- The installed shells (`fastrpc_shell_unsigned_3` and `fastrpc_shell_3`) are
-  `CDSP.HT.2.9.c1-00078-HAMOA-1`. `strings` on both confirm
-  `"Queue Monitor supported. Importing Queue 0x%08llx requires packet_callback"`
-  and the symbol `dspqueue_rpc_queue_monitor`. The ported 2024-05/2024-02
-  "dspsignal" path does nothing about this.
-- Queue Monitor mode creates no DSP-side consumer thread. Packets are
-  dequeued only inside a host-issued invoke of `dspqueue_rpc` **method 9**
-  (`dspqueue_rpc_queue_monitor`, one 8-byte in, one 4-byte out). Mainline
-  libcdsprpc (v1.0.8) never makes that call and never detects the mode, so the
-  host writes the request packet, signals the DSP (the signal RPC returns 0 —
-  the DSP receives it), and the DSP-side monitor never advances the REQ read
-  pointer. That is exactly the observed hang (one `wait_signal_locked` error 12
-  per second in `dspqueue_cpu.c:2329`), also seen on the X1E80100 Samsung
-  Galaxy Book4 Edge and X2 Elite per qualcomm/fastrpc#377.
-- Proven on this T14s (2026-12-08): `create_queue2` (RPC method 10) succeeds on
-  this shell and sets the mirror flag; a per-queue `queue_monitor` pump thread
-  driven from `dspqueue_write_noblock()` lets the full path complete. With the
-  patched lib, the 0.5B run finishes in under a second with coherent output;
-  the unpatched system lib hangs at threadpool init (timeout, error 12/s,
-  1 reboot-visible PD exit sentinel). `fastrpc_test -d 3 -U 1` on the patched
-  lib: 2/3 pass (calculator + multithreading), 1 fail is the known
-  `hap_example MEM dmahandle` 0x4e, unrelated to this fix.
-- The patch is the `0003-dspqueue-add-Queue-Monitor-support-for-newer-CDSP-fi.patch`
-  from the fastrpc#377 thread (n1c0la84, against libcdsprpc a56e9d4): adds
-  `dspqueue_rpc_queue_monitor`/`dspqueue_rpc_create_queue2` stubs (method 9 and
-  10), a `have_queue_monitor` flag and a per-queue `dspqueue_queue_monitor_thread`
-  signaled from `dspqueue_write_noblock()`, and `create_queue2` with method 3
-  fallback on older (non-QM) shells. It is conditional on
-  `create_queue2` succeeding, so non-QM firmware is untouched.
-- Kernel-side effect: the DSPSIGNAL ioctls and the PD-sentinel handling are
-  still absent, so the `0xabcdabcd` PD-exit sentinel is still logged as a
-  "No context ID matches response" on teardown — harmless, and the same noise
-  the upstream unhandled-DSP-exit-notification patch silences (v2 upstream).
-- `cdsprpcd` must be restarted after any probe/test (AEE_EITEMBUSY, exit 32)
-  before the next model run; this was not a problem for the above runs.
-
-Files on the device (under `abmod/`, not committed):
-- `abmod/fastrpc-qm/` — clean checkout worktree of `8f59273` with the
-  Queue Monitor patch applied, fully rebuilt (`make distclean` +
-  configure + make + install) for a self-contained, reproducible build.
-- `abmod/fastrpc-qm-install/` — the built prefix (`lib/`, `bin/`,
-  `share/fastrpc_test/`, `include/fastrpc/`). `lib/libcdsprpc.so.1*` is the
-  patched library; `bin/fastrpc_test` and `bin/fastrpc-healthcheck` are
-  rebuilt test tools.
-- `abmod/qm-sysroot/` — libyaml/libbsd/libmd when needed to rebuild
-  (configure uses `PKG_CONFIG_SYSROOT_DIR=abmod/qm-sysroot`).
-- `abmod/htp-runner.sh` — the production runner (fresh `cdsprpcd`, run with
-  the patched lib, daemon log + journal tails). Replaces the previous
-  `abmod/htp_union-runner.sh` (which uses the unpatched system lib and hangs).
-- `abmod/patches/0003-dspqueue-add-Queue-Monitor-support-newer-CDSP.patch` —
-  the Queue Monitor patch, re-usable for rebuilds.
-
-### Adreno GPU via Vulkan (2026-12-08)
-
-`vulkaninfo --summary` on the T14s, before the fix, reports **no devices**
-(`rusticl` only, `0 devices`). The render node is
-`/dev/dri/renderD128`, owned by `root:render` (gid 991), while the service
-account sits in the `video` group — so the namespace cannot open it. The
-fix is one command, run once:
+Qualcomm Hexagon tools run, and that toolchain is an x86_64 binary: the build
+host needs an amd64 environment while the target binary is aarch64 Linux.
+`scripts/build_hexagon.sh` wires the path: it starts or reuses the x86_64
+colima profile with Rosetta, clones or reuses `~/Projects/llama.cpp`, and calls
+the upstream `scripts/snapdragon/build.py`.
 
 ```bash
-sudo usermod -aG render <service-user>
+make build-hexagon HOST=user@host    # build plus SSH push
+make build-hexagon PUSH=0            # build only
+make build-hexagon HOST=user@host -- --hex-only --hex-arch v79
 ```
 
-Then a new session (`newgrp render` or fresh SSH/login). After the change,
-`vulkaninfo` reports the Adreno X1-85 as the first GPU:
+- The toolchain image is ~7 GB, pulled once and then reused.
+- A first build takes one to two hours under Rosetta emulation; incremental
+  rebuilds resume from the build tree.
+- The push cleans the target directory (`~/llama.cpp`) before copying: move a
+  checkout on the target aside first if it should survive.
 
-```text
-GPU0: deviceName = Adreno X1-85
-       driverID   = DRIVER_ID_MESA_TURNIP
-       driverName = turnip Mesa driver (Mesa 26.0.8)
-```
+### What runs today (2026-12-08)
 
-OpenCL is **not** exposed on this host: the `mesa-opencl-icd` is rusticl
-(Intel/AMD) and reports 0 devices. GPU compute goes through Vulkan only
-(ROCm is AMD-only). Do not attempt an OpenCL path on this host.
+The Hexagon NPU is an active channel: `fluxibri-lfm3.service` serves
+`LFM3-1.7B-QAD-Q4_0` on HTP v73 (`:8087`, alias `lfm3-1.7b`). The last blocker
+was the CDSP Queue Monitor contract between the DSP shell and `libcdsprpc`;
+a patched `libcdsprpc` (Queue Monitor pump, `create_queue2`) closed it. The
+full evidence chain lives in Git history; the dated decisions are in
+[decisions.md](decisions.md).
 
-#### Native ARM64 CPU + Vulkan build & `Qwen4-35B-A3B` SSD-engram offload (2026-12-08)
-
-A native `llama.cpp` build on the T14s with Vulkan enabled and OpenMP disabled
-avoids OpenMP barrier overhead on the 12-core Oryon CPU while exposing the
-Adreno X1-85 GPU (`Vulkan0`):
-
-```bash
-cmake -B build-opt -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DGGML_VULKAN=ON -DGGML_OPENMP=OFF -DGGML_NATIVE=ON \
-  -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF
-cmake --build build-opt -j "$(nproc)" --target llama-cli llama-server llama-completion llama-bench
-```
-
-Operational notes for this build:
-
-- **Always pass `-fit off` on T14s Vulkan runs.** Without it, `common_fit_params`
-  crashes in `ggml_backend_sched_split_graph` on some models (observed on LFM3).
-- **35B models on 30 GiB RAM:** Dense/full-RAM 22+ GiB weights remain out of
-  reach on Hexagon (32-bit SMMU per-session VA limit) and tight in unified RAM,
-  but **`Qwen4-35B-A3B UD-IQ2_XS`** runs cleanly on Oryon CPU when its 11.52 GB
-  per-layer engram table stays lazy-mmapped on NVMe:
-  `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU -ngl 0 -t 8 -tb 10 -c 8192 -fa on -fit off`.
-  Use FP16 KV cache (Q8 KV dequant is slower on Oryon) and optionally add
-  `--spec-type draft-mtp` for structured tool-calling workloads (+44% measured
-  on tool calls).
-- **On-demand user unit:** `fluxibri-qwen4.service` (`:8089`, alias
-  `qwen4-35b-a3b`) is installed as a disabled user systemd unit so it only
-  occupies page cache when explicitly started (`systemctl --user start
-  fluxibri-qwen4`).
-
-### T14s active Hexagon NPU service & IOVA stability (2026-12-08)
-
-`fluxibri-lfm3.service` runs `LFM3-1.7B-QAD-Q4_0` on Hexagon HTP v73 (`:8087`,
-alias `lfm3-1.7b`) as a persistent user systemd unit with user lingering
-enabled (`loginctl enable-linger <service-user>`).
-
-Key stability & tuning settings (verified via `llama-bench` and restart loops):
+Stability settings (verified with `llama-bench` and restart loops):
 
 - `GGML_HEXAGON_BACKEND=1`, `GGML_HEXAGON_HTP_ARCH=v73`,
   `GGML_HEXAGON_OPPOLL=1`, `GGML_HEXAGON_OPBATCH=512`,
   `GGML_HEXAGON_POWER_MODE=sustained_high_performance`,
   `GGML_HEXAGON_FA_SELECT=3`, `GGML_HEXAGON_MBUF="256M,256M"`.
 - Keep `-ub 512 -c 16384 -fa on -fit off --parallel 1 --reasoning-budget 96`.
-  Raising `-ub 1024` at `-c 16384` triggers `ggml-hex: fastrpc_mmap failed`
-  during warmup; keeping `-ub 512` eliminates restart failures.
-- `TimeoutStopSec=5` ensures clean DSP teardown on service restarts without
-  wedging remoteproc.
+  `-ub 1024` at `-c 16384` triggers `ggml-hex: fastrpc_mmap failed` during
+  warmup.
+- `TimeoutStopSec=5` gives a clean DSP teardown on restarts without wedging
+  remoteproc.
 
-### 35B/7B failure signatures (2026-12-08)
+### The on-demand CPU lane
 
-Two dated failures pin the "larger model" boundary. Both wedge the DSP;
-restart the remoteproc after each before the next run.
+`fluxibri-qwen4.service` (`:8089`, alias `qwen4-35b-a3b`) is a disabled user
+unit for `Qwen4-35B-A3B UD-IQ2_XS` on the Oryon CPU; start it only when
+needed:
 
-- **35B (Qwen3.6-35B-A3B, UD-Q4_K_M):** aborts at load. `ggml-hex:
-  fastrpc_mmap failed` / `failed to map buffer, fd = N`. The kernel logs
-  `qcom,fastrpc3-cb ... failed to map buffer, fd = N` with no size;
-  `iommu_dma_map_sg` returns `-ENOMEM` (host IOMMU ran out of I/O virtual
-  addresses). The embedding tensor (`token_embd.weight`, ~540 MB, indivisible)
-  needs a ~1 GiB-aligned gap and cannot be split by
-  `GGML_HEXAGON_MBUF`. A 10-session attempt fails earlier:
-  `FASTRPC_RESERVE_NEW_SESSION` returns `error 0x8a` at virtual 3
-  (ggml-side, not the kernel). Without a kernel-side IOMMU change this is
-  not reachable.
-- **7B Omni (Qwen2.5-Omni-7B-Q4_K_M):** loads but the compute graph fails
-  with the same `ggml-hex: fastrpc_mmap failed` signature (kernel logs
-  `failed to map buffer, fd = 21`). This is the same IOMMU-VA boundary,
-  not a ggml-side bug.
+```bash
+systemctl --user start fluxibri-qwen4      # stop / status likewise
+```
 
-The 0.5B Qwen2.5 Q4 remains the clean verification path. The Queue
-Monitor fix (libcdsprpc) is unchanged; the same model still decodes
-~103 tok/s eval / ~133 tok/s prompt, exit 0.
+Its native build enables Vulkan and disables OpenMP (`-DGGML_VULKAN=ON
+-DGGML_OPENMP=OFF -DGGML_NATIVE=ON`). The server runs `-ngl 0 -t 8 -tb 10
+-c 8192 -fa on -fit off` with `--load-mode mmap --lazy-mode on
+-ot per_layer_token_embd=CPU`, so the 11.52 GB engram shard stays paged on
+NVMe. Use FP16 KV (Q8 dequant is slower on Oryon); `QWEN4_MTP=1` adds
+`--spec-type draft-mtp` (+44% on structured tool calls).
+
+### Adreno GPU via Vulkan
+
+`/dev/dri/renderD128` is owned by `root:render`. A service account outside the
+`render` group sees no Vulkan device; OpenCL is absent on this host. Fix once
+with `sudo usermod -aG render <service-user>` and a fresh login. `vulkaninfo`
+then reports the Adreno X1-85 via turnip (Mesa). GPU compute uses Vulkan only.
+
+### Known limits
+
+The Hexagon SMMU has a 32-bit per-session IOVA window. Larger models fail to
+map: `Qwen3.6-35B-A3B UD-Q4_K_M` (22.1 GB) aborts at load with `ggml-hex:
+fastrpc_mmap failed` (`iommu_dma_map_sg` → `-ENOMEM`), and
+`Qwen2.5-Omni-7B-Q4_K_M` loads but fails in the compute graph with the same
+signature. Both wedge the DSP; restart the remoteproc before the next run.
+The 0.5B Qwen2.5 remains the clean verification path (~103 tok/s decode).

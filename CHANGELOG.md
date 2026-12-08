@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-02
+updated: 2026-12-08
 ---
 
 # Changelog
@@ -11,6 +11,19 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+- **Remote installs remember their SSH targets.** `~/.fluxibri/hosts.json`
+  (operator data, never committed) maps a device name to `user@host`, so
+  `make install-t14s` works without `HOST=`; an explicit `HOST=` still wins.
+
+- **One best-of-breed model role per node.** The fleet runs Gemma 4 12B
+  unified MLX on the workstation (`:8090`, text + vision), Gemma 4 E2B QAT on
+  the Jetson (`:8080`, voice brain and small text), LFM3-1.7B on the T14s
+  Hexagon NPU (`:8087`), with Qwen4-35B-A3B on the same host as an on-demand
+  CPU lane (`:8089`), and the Pi 5 as a dedicated Sensorik & I/O node. The
+  separate Bonsai text server, standalone MLX vision server and Pi CPU text
+  slots are retired. Measurements are in `docs/models.md`; the reasoning is
+  in `docs/decisions.md`.
 
 - **The Pi's voice moves to tiny-voca-de 0.1.2 with the current 0.1.1 speech
   model.** The existing worker was still on the original v0.1.0 ONNX graph;

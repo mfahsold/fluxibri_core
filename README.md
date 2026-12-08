@@ -51,7 +51,7 @@ search.
 
 ## Installation and operations
 
-- [Installation](docs/install.md) — Mac, Jetson, Pi and a fresh machine
+- [Installation](docs/install.md) — Mac, Jetson, T14s, Pi and a fresh machine
 - [Operations and diagnostics](docs/operations.md) — `make doctor`, logs, services
 - [Models and measurements](docs/models.md) — which pack runs on which host
 - [Energy signals](docs/power-signals.md) — the meter's JSON contract
@@ -79,7 +79,7 @@ make verify-local     # host-independent checks, including session/config tests
 | `archive/` | Retired Haru end-to-end model and its PyTorch, MLX and vLLM implementations; never started by `fluxibri voice` |
 | `workers/` | Replaceable MLX model servers for Apple Silicon (`apple-vision/` unified multimodal MLX, legacy `apple-text/`) |
 | `bridges/acp/` | OpenAI-compatible model for DeepAI Code through the gate |
-| `deploy/hosts/` | Host profiles: workstation, Jetson, Pi 5, Omarchy |
+| `deploy/hosts/` | Host profiles: workstation, Jetson, T14s, Pi 5, Omarchy |
 | `deploy/harness/` | Reference harness Pi integration |
 | `app/`, `bin/fluxibri.py` | Native menu-bar app and the `fluxibri` command |
 | `fluxibri/` | Local session service, versioned control API, voice runtime adapter and terminal client |

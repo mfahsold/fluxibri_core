@@ -19,6 +19,15 @@ From the workstation checkout:
 make install-t14s HOST=user@t14s-host
 ```
 
+The SSH target can be kept once in `~/.fluxibri/hosts.json` (operator data,
+never committed) instead of passing `HOST` every time:
+
+```json
+{"t14s": "user@t14s-host"}
+```
+
+Then `make install-t14s` alone resolves the host from that file.
+
 This syncs the committed tree to `~/fluxibri_core`, writes a
 `.fluxibri-release` stamp, installs the user-level systemd unit
 `~/.config/systemd/user/fluxibri-lfm3.service`, reloads `systemctl --user`,
@@ -39,3 +48,18 @@ journalctl --user -u fluxibri-lfm3 -f
 curl -s http://127.0.0.1:8087/health
 curl -s http://127.0.0.1:8087/v1/models
 ```
+
+## On-demand CPU lane: `Qwen4-35B-A3B` (`:8089`)
+
+`fluxibri-qwen4.service` is a disabled user unit that runs the 35B MoE on the
+Oryon CPU with the engram shard lazy-mapped from NVMe. Start it only when the
+extra capacity is wanted; it coexists with the NPU service:
+
+```bash
+systemctl --user start fluxibri-qwen4     # stop / status likewise
+curl -s http://127.0.0.1:8089/health
+```
+
+Build flags, memory notes and measured rates are in
+[../../../docs/operations.md](../../../docs/operations.md) and
+[../../../docs/models.md](../../../docs/models.md).

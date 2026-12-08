@@ -8,12 +8,12 @@ Jetson runs CUDA `llama-server` (`:8080`), the T14s runs Hexagon NPU
 Fluxibri Voice runtime and client are included in the same checkout under
 `voice/`. No path downloads weights behind your back.
 
-| | Workstation | Jetson | Pi 5 (Sensorik & I/O) |
-|---|---|---|---|
-| Model server | Unified MLX (`mlx_vlm`, Gemma 4 12B), `:8090` | llama.cpp CUDA (`gemma4-e2b`), `:8080` | NPU vision `:8082`, voice workers: TTS `:8085`, ASR `:8086` |
-| Supervision | launchd: `vision` (`:8090`), `powergate`, `plant-sim`, `sessiond` (+ optional `omarchy-lease`) | systemd (`llama`) | systemd (`npu-vision`, `pi-tts`, `pi-asr`) |
-| Gate | `com.fluxibri.powergate` on `:8091` (installed by `install.sh` or `--install-gate`; `make up` is the without-installation test variant) | none — it is a channel | none — it is a channel |
-| Installed by | `make setup` / `bash install.sh` (everything, German) | `make install-jetson HOST=user@host` | `make install-pi HOST=user@host` |
+| | Workstation | Jetson | T14s (Snapdragon) | Pi 5 (Sensorik & I/O) |
+|---|---|---|---|---|
+| Model server | Unified MLX (`mlx_vlm`, Gemma 4 12B), `:8090` | llama.cpp CUDA (`gemma4-e2b`), `:8080` | Hexagon NPU `:8087` (`lfm3-1.7b`); on-demand CPU `:8089` (`qwen4-35b-a3b`) | NPU vision `:8082`, voice workers: TTS `:8085`, ASR `:8086` |
+| Supervision | launchd: `vision` (`:8090`), `powergate`, `plant-sim`, `sessiond` (+ optional `omarchy-lease`) | systemd (`llama`) | systemd user (`fluxibri-lfm3`; `fluxibri-qwen4` on demand) | systemd (`npu-vision`, `pi-tts`, `pi-asr`) |
+| Gate | `com.fluxibri.powergate` on `:8091` (installed by `install.sh` or `--install-gate`; `make up` is the without-installation test variant) | none — it is a channel | none — it is a channel | none — it is a channel |
+| Installed by | `make setup` / `bash install.sh` (everything, German) | `make install-jetson` | `make install-t14s` | `make install-pi` |
 
 ## Workstation (macOS, Apple Silicon)
 
@@ -88,7 +88,7 @@ The exit code is 0 for a usable configuration and 2 for an invalid one.
 Registration as a provider is in
 [harness-acp-bridge.md](harness-acp-bridge.md).
 
-## Remote hosts in one command (Jetson, Pi)
+## Remote hosts in one command (Jetson, Pi, T14s)
 
 `scripts/install_remote.sh` ships the committed tree over ssh, unpacks it to
 the device profile's path, installs the units, creates any profile env file
@@ -96,17 +96,27 @@ the device profile's path, installs the units, creates any profile env file
 enables the units and probes the host. `--dry-run` prints every command first;
 a dirty tree refuses to pass as HEAD.
 
-```bash
-make install-jetson HOST=user@host DRY=1   # preview
-make install-jetson HOST=user@host         # jetson: /opt/fluxibri/src (llama.service)
-make install-pi HOST=user@host             # pi: ~/fluxibri_core (npu-vision)
+Keep the SSH target once per device in `~/.fluxibri/hosts.json` (operator
+data, never committed) and `HOST=` can be omitted:
+
+```json
+{"jetson": "user@jetson-host", "pi": "user@pi-host", "t14s": "user@t14s-host"}
 ```
 
-To restart units during an update, pass `--restart` directly to
-`scripts/install_remote.sh`. On the active plant, the Jetson runs only the
-CUDA `llama.service` worker (`:8080`) behind the workstation gate (`:8091`);
-keep the retired Jetson `powergate.service` (`:8090`) and Pi 5 CPU text units
-(`pi-llama.service`, `pi-inkling.service`) disabled.
+```bash
+make install-jetson DRY=1                # preview
+make install-jetson                     # jetson: /opt/fluxibri/src (llama.service)
+make install-pi                        # pi: ~/fluxibri_core (npu-vision)
+make install-t14s                      # t14s: ~/fluxibri_core (fluxibri-lfm3.service)
+```
+
+An explicit `HOST=user@host` still wins over the file. To restart units during
+an update, pass `--restart` directly to `scripts/install_remote.sh`. On the
+active plant, the Jetson runs only the CUDA `llama.service` worker (`:8080`)
+behind the workstation gate (`:8091`); keep the retired Jetson
+`powergate.service` (`:8090`) and Pi 5 CPU text units (`pi-llama.service`,
+`pi-inkling.service`) disabled. The T14s profile is documented in
+[deploy/hosts/t14s/README.md](../deploy/hosts/t14s/README.md).
 
 ## Optional: the Omarchy machine, occupied on demand
 
