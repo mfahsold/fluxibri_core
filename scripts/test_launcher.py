@@ -136,6 +136,75 @@ class TuiTest(unittest.TestCase):
         self.assertNotIn("Gespräch beendet.", output.getvalue())
         self.assertIn("Aktion beendet mit Status 1.", output.getvalue())
 
+    def test_status_view_is_plain_german_not_raw_json(self):
+        from fluxibri import tui
+        status = {
+            "power": {
+                "reachable": True,
+                "signals": {"pv_w": 0.0, "load_w": 180.0, "battery_soc": 28.0},
+                "decision": {
+                    "allowed": False, "tier": "idle", "surplus_w": -280.0,
+                    "reason": "no production, battery below floor", "retry_after_s": 300,
+                },
+                "voice": {
+                    "allowed": False,
+                    "reason": "surplus -280 W does not cover a 300 W voice session",
+                    "seconds": 0,
+                },
+                "energy": {"budget_wh": 40.0, "used_wh": 0.5},
+            },
+            "sessions": [],
+        }
+        banner = tui._render_banner(status, pending_count=1, result_count=2)
+        self.assertIn("Gerade Pause", banner)
+        self.assertIn("Keine Solarproduktion", banner)
+        self.assertIn("1 wartet auf Sonne", banner)
+        view = tui._render_status_view(status, pending_count=1, result_count=2)
+        self.assertIn("Solaranlage & Haus", view)
+        self.assertIn("Was geht gerade?", view)
+        self.assertNotIn('"battery_soc"', view)
+
+    def test_enter_starts_voice_and_direct_question_routes_to_text(self):
+        from fluxibri import tui
+        class Client:
+            def call(self, method):
+                return {"protocol": 1}
+
+        inputs = iter(("", "Was koche ich heute?", "5", "q"))
+        output = io.StringIO()
+        with mock.patch("builtins.input", side_effect=lambda _prompt="": next(inputs)), \
+                mock.patch.object(tui, "_client", return_value=Client()), \
+                mock.patch.object(tui, "_voice", return_value=0) as voice, \
+                mock.patch.object(tui, "_text", return_value=0) as ask, \
+                mock.patch("sys.stdout", output):
+            self.assertEqual(tui.run(Path("/unused.sock")), 0)
+        voice.assert_called_once()
+        ask.assert_called_once_with(mock.ANY, question="Was koche ich heute?")
+        self.assertIn("Kurzanleitung", output.getvalue())
+
+    def test_tasks_menu_creates_task_and_reads_finished_result(self):
+        from fluxibri import tui
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp) / "tasks"
+            (tdir / "results").mkdir(parents=True)
+            (tdir / "done").mkdir(parents=True)
+            (tdir / "done" / "001.json").write_text(
+                json.dumps({"prompt": "Wochenplan erstellen"}), encoding="utf-8")
+            (tdir / "results" / "001.json").write_text(
+                json.dumps({"answer": "Montag Pasta, Dienstag Suppe.", "seconds": 4.2}),
+                encoding="utf-8")
+            inputs = iter(("n", "Einkaufsliste schreiben", "1", ""))
+            output = io.StringIO()
+            with mock.patch("builtins.input", side_effect=lambda _prompt="": next(inputs)), \
+                    mock.patch("sys.stdout", output):
+                self.assertEqual(tui._tasks_menu(tdir), 0)
+            self.assertTrue((tdir / "002.json").is_file())
+            created = json.loads((tdir / "002.json").read_text(encoding="utf-8"))
+            self.assertEqual(created["prompt"], "Einkaufsliste schreiben")
+            rendered = output.getvalue()
+            self.assertIn("Aufgabe 002 gespeichert", rendered)
+            self.assertIn("Montag Pasta, Dienstag Suppe.", rendered)
+
 
 class WorkerPathTest(unittest.TestCase):
     def test_apple_workers_resolve_the_repository_after_the_move(self):

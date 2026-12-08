@@ -82,8 +82,12 @@ fluxibri voice
 
 Run `fluxibri` for the voice-first terminal menu, or `fluxibri voice` to start
 a managed conversation directly. `fluxibri talk` remains a compatibility
-alias. The menu uses the existing text harness and task command for those
-modes; voice sessions are owned by the local session service. The menu-bar
+alias. The menu opens with a plain-language solar banner (current PV, battery,
+and what is currently allowed): press **Enter** (or `1`) to talk, press `2` or
+type a question straight into the menu to ask by text, press `3` for a
+readable energy overview, press `4` to add tasks for later and read finished
+results, or press `5` for built-in help and everyday examples. Voice sessions
+are owned by the local session service. The menu-bar
 app still uses its older HTTP path and has not moved to the shared session
 API.
 
@@ -109,7 +113,7 @@ do not replace it. The session daemon validates it on start and when reloaded:
     "asr_url": "http://127.0.0.1:8086/asr",
     "tts_url": "http://127.0.0.1:8085/tts",
     "chat_url": "http://127.0.0.1:8091/v1/chat/completions",
-    "model": "jetson:bonsai-9b"
+    "model": "jetson:gemma4-e2b"
   },
   "logging": {"level": "INFO"}
 }
