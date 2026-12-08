@@ -376,7 +376,19 @@ def load(environ: Dict[str, str]) -> Settings:
         channel, model = resolved
         # The client sees the model name, so that is the routing key: decide()
         # answers with a name, and the server looks the channel up by it.
+        # A unified multimodal server (e.g. Gemma 4 MLX on one port) may serve
+        # both text and vision on the same base URL when the second alias spells
+        # out its channel (`vision:model`); keep the qualified key in routes so
+        # each capability keeps its own energy class without loading two copies.
         if model in routes and routes[model] != (channel.name, model):
+            existing = channels.get(routes[model][0])
+            qualified = "%s:%s" % (channel.name, model)
+            if (":" in raw and existing is not None
+                    and existing.base == channel.base
+                    and existing.capability != channel.capability):
+                routes[qualified] = (channel.name, model)
+                models[alias] = qualified
+                return
             problems.append("%s: model %r is already routed to channel %r by another alias"
                             % (key, model, routes[model][0]))
             return

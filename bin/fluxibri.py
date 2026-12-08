@@ -93,7 +93,7 @@ def hosts(argv):
     """Print the gate's channel table, grouped by host.
 
     Every channel has a host:port; the table makes the port convention
-    (workstation gate :8091, MLX :8090, Jetson llama.cpp :8080 + gate :8090,
+    (workstation gate :8091, MLX :8090, Jetson llama.cpp :8080,
     Pi text :8083 + NPU :8082 + voice :8085/:8086) readable in one pass.
     """
     parser = argparse.ArgumentParser(prog="fluxibri hosts")

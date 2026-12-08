@@ -285,3 +285,21 @@ class ChannelTest(unittest.TestCase):
         classes = {c.name: c.energy_class for c in settings.channels.values()}
         self.assertEqual(classes, {"text": "burst", "vision": "forward",
                                    "voice": "continuous", "x": "burst"})
+
+    def test_unified_multimodal_server_shares_one_base_across_text_and_vision(self):
+        settings = self.load({
+            "CHANNELS_JSON": '{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","draw_w":35.0},'
+                             '"vision":{"base":"http://127.0.0.1:8090/v1","capability":"vision","draw_w":35.0}}',
+            "MODEL_LARGE": "mlx-community/gemma-4-12B-it-4bit",
+            "MODEL_VISION": "vision:mlx-community/gemma-4-12B-it-4bit",
+        })
+        self.assertEqual(settings.models["large"], "mlx-community/gemma-4-12B-it-4bit")
+        self.assertEqual(settings.vision_model, "vision:mlx-community/gemma-4-12B-it-4bit")
+        self.assertEqual(
+            settings.route_for(settings.models["large"]),
+            ("text", "mlx-community/gemma-4-12B-it-4bit"),
+        )
+        self.assertEqual(
+            settings.route_for(settings.vision_model),
+            ("vision", "mlx-community/gemma-4-12B-it-4bit"),
+        )

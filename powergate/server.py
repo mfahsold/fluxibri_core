@@ -183,15 +183,8 @@ class Sampler:
         while self.samples and self.samples[0][0] < cutoff:
             self.samples.popleft()
 
-    def trend(self):
-        """Theil-Sen slope of surplus: the median of pairwise slopes. Robust
-        where least squares is not — one passing cloud moved every promise
-        built on an OLS slope (breakdown point 29 %: the promise survives
-        outliers that would otherwise flip yes and no). See arXiv 2310.19343
-        on quantile forecasts; the median is the degenerate quantile we can
-        afford to compute here. Points are strided so the quadratic pair
-        count stays in milliseconds."""
-        points = list(self.samples)
+    @staticmethod
+    def _trend_from(points):
         n = len(points)
         if n < TREND_MIN_SAMPLES:
             return {"w_per_min": None, "samples": n, "window_s": 0}
@@ -212,6 +205,18 @@ class Sampler:
         return {"w_per_min": round(slope, 2), "samples": n,
                 "window_s": round(points[-1][0] - points[0][0])}
 
+    def trend(self):
+        """Theil-Sen slope of surplus: the median of pairwise slopes. Robust
+        where least squares is not — one passing cloud moved every promise
+        built on an OLS slope (breakdown point 29 %: the promise survives
+        outliers that would otherwise flip yes and no). See arXiv 2310.19343
+        on quantile forecasts; the median is the degenerate quantile we can
+        afford to compute here. Points are strided so the quadratic pair
+        count stays in milliseconds."""
+        with self.lock:
+            points = list(self.samples)
+        return self._trend_from(points)
+
     def window(self, threshold_w):
         """(seconds_until_open, seconds_open) for an affordable bar, under
         the robust slope of the retained samples — the feasibility question
@@ -219,11 +224,13 @@ class Sampler:
         None means unknowable, never optimistic: a straight-line
         extrapolation cannot see a cloud, so a length beyond the retained
         horizon is reported as unknown rather than as a promise."""
-        trend = self.trend()
+        with self.lock:
+            points = list(self.samples)
+        trend = self._trend_from(points)
         slope = trend["w_per_min"]
-        if slope is None or not self.samples:
+        if slope is None or not points:
             return None, None
-        last_t, last_s = self.samples[-1]
+        last_t, last_s = points[-1]
         s_now = last_s + slope * (time.time() - last_t) / 60.0
         if s_now >= threshold_w:
             start = 0.0
@@ -779,6 +786,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(response.status)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.close_connection = True
         for key, value in extra_headers.items():
             self.send_header(key, value)
         self.end_headers()
@@ -849,6 +858,7 @@ def main(argv=None):
     Handler.grants = Grants()  # a restart starts from no grants, by design
     try:
         server = ThreadingHTTPServer((settings.bind, settings.port), Handler)
+        server.daemon_threads = True
     except OSError as exc:
         print("cannot bind %s:%d: %s" % (settings.bind, settings.port, exc), file=sys.stderr)
         print("another service on that port? set POWERGATE_PORT, or stop the model "

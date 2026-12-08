@@ -341,6 +341,7 @@ class GateTest(unittest.TestCase):
         started = time.time()
         with self._stream_request(gate, {"model": "x", "stream": True}) as response:
             self.assertEqual(response.headers.get("Content-Type"), "text/event-stream")
+            self.assertEqual(response.headers.get("Connection"), "close")
             self.assertIn("X-Power-Tier", response.headers)
             first = response.readline()
             waited_first = time.time() - started
@@ -1010,3 +1011,31 @@ class WindowFeasibilityTest(unittest.TestCase):
         sampler = self.make()
         sampler.samples.append((time.time(), 500.0))
         self.assertEqual(sampler.window(900.0), (None, None))
+
+    def test_trend_and_window_are_thread_safe_under_concurrent_writes(self):
+        sampler = self.make()
+        errors = []
+        stop = threading.Event()
+
+        def writer():
+            t = time.time()
+            for i in range(400):
+                with sampler.lock:
+                    sampler._record(t + i * 0.5, 500.0 + (i % 50) * 10.0)
+            stop.set()
+
+        def reader():
+            try:
+                while not stop.is_set():
+                    sampler.trend()
+                    sampler.window(700.0)
+            except Exception as exc:
+                errors.append(exc)
+
+        w = threading.Thread(target=writer)
+        r = threading.Thread(target=reader)
+        w.start()
+        r.start()
+        w.join(timeout=5)
+        r.join(timeout=5)
+        self.assertEqual(errors, [])

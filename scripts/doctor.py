@@ -19,6 +19,7 @@ Exit code 0 when nothing failed, 1 when a check failed.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import socket
@@ -143,7 +144,7 @@ def check(url, timeout, with_acp, report):
         mode = body.get("mode")
         report.add(OK if mode == "on" else WARN, "mode", str(mode),
                    None if mode == "on" else "POWERGATE_MODE=off bypasses the budget; "
-                   "do not leave it off on the Jetson.")
+                   "do not leave it off in production.")
         status, power, _ = get(url + "/power", timeout)
         if status != 200:
             report.add(FAIL, "/power", "HTTP %s" % status,
@@ -219,8 +220,26 @@ def check_channels(url, timeout, report):
         report.add(WARN, "channels", "HTTP %s from /channels" % status,
                    "the gate does not expose its channel table; update powergate.")
         return
+    def _probe(channel):
+        parsed = urllib.parse.urlparse(channel["base"])
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        try:
+            with socket.create_connection((parsed.hostname, port), timeout=timeout):
+                return True, parsed.hostname, port
+        except (OSError, socket.timeout):
+            return False, parsed.hostname, port
+
+    channels = body.get("channels") or []
+    to_probe = [c for c in channels if c.get("capability") != "voice"]
+    probed = {}
+    if to_probe:
+        with ThreadPoolExecutor(max_workers=min(8, len(to_probe))) as pool:
+            futures = {c["name"]: pool.submit(_probe, c) for c in to_probe}
+            for cname, fut in futures.items():
+                probed[cname] = fut.result()
+
     down = []
-    for channel in body.get("channels") or []:
+    for channel in channels:
         if channel.get("capability") == "voice":
             # A voice server answers to its own transport (often a local
             # socket) only while a conversation runs; the gate never
@@ -229,15 +248,12 @@ def check_channels(url, timeout, report):
             report.add(OK, "channel " + channel["name"] + "/voice",
                        "grant-controlled, not probed (see /power)")
             continue
-        parsed = urllib.parse.urlparse(channel["base"])
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        ok, host, port = probed[channel["name"]]
         name = "%s/%s" % (channel["name"], channel["capability"])
-        try:
-            with socket.create_connection((parsed.hostname, port), timeout=timeout):
-                report.add(OK, "channel " + name,
-                           "%s:%d (class %s)" % (parsed.hostname, port,
-                                                 channel["energy_class"]))
-        except (OSError, socket.timeout):
+        if ok:
+            report.add(OK, "channel " + name,
+                       "%s:%d (class %s)" % (host, port, channel["energy_class"]))
+        else:
             down.append(name)
     if down:
         report.add(WARN, "channels down", ", ".join(down),
