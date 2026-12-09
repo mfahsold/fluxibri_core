@@ -132,6 +132,18 @@ class ToolIntentTests(unittest.TestCase):
     def test_plain_greeting_forces_nothing(self):
         self.assertEqual(self.server._forced_tool("guten morgen"), "")
 
+    def test_a_tool_outside_the_forced_route_is_not_executed(self):
+        self.server._required_tool = "web_search"
+        calls = []
+        self.server.run_tool = lambda name, args: calls.append(name) or "ok"
+        refused = self.server._pi_tool_call("current_time", {}, "")
+        self.assertEqual(calls, [])
+        self.assertIn("web_search", refused)
+        allowed = self.server._pi_tool_call("web_search", {"query": "x"}, "")
+        self.assertTrue(allowed.startswith("ok"))
+        self.assertIn("[Antwortregel]", allowed)  # grounding still rides along
+        self.assertEqual(calls, ["web_search"])
+
     def test_weather_question_forces_the_search(self):
         for text in ("wie wird das wetter morgen in hamburg",
                      "gibt es eine wettervorhersage für heute"):

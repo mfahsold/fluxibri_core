@@ -434,6 +434,8 @@ class ChainServer:
         # call would change the prompt prefix every minute and throw away the
         # model server's prefix cache. One prompt per session and variant.
         self._prompt_cache = {}
+        self._required_tool = ""   # the route's hard demand for this turn
+        self._turn_tools = []      # what actually ran, for the log
         self.harness = os.environ.get("CHAIN_HARNESS", "pi").strip().lower()
         if self.harness not in ("pi", "chat"):
             raise ValueError("CHAIN_HARNESS must be 'pi' or 'chat'")
@@ -1135,6 +1137,17 @@ class ChainServer:
                  tool_count=len(tool_names), durable=bool(session_id))
 
     def _pi_tool_call(self, name: str, args: dict, heard: str) -> str:
+        # Defence in depth: the extension also removes every other tool from
+        # the request when one is forced, but the executor is the last place
+        # that can guarantee a forced turn runs only that tool.
+        required = getattr(self, "_required_tool", "")
+        if required and name != required:
+            obs.warning(logger, "tool.not_required",
+                        "tool call outside the forced route refused",
+                        tool=name, required=required)
+            return ("werkzeug-fehler: In diesem Turn ist nur %s erlaubt. "
+                    "Rufe %s auf." % (required, required))
+        self._turn_tools = getattr(self, "_turn_tools", []) + [name]
         self._current_heard = heard
         with obs.bind(session_id=self.session_id or None,
                       turn_id=self.current_turn_id or None):
@@ -1167,6 +1180,8 @@ class ChainServer:
         heard = self._strip_assistant_echo(heard)
         self._current_heard = heard
         forced = self._tool_for_turn(heard.lower())
+        self._required_tool = forced or ""
+        self._turn_tools = []
         capability_only = self._is_capability_question(heard.lower()) and not forced
         obs.info(logger, "brain.route", "tool route selected",
                  forced_tool=forced or None, capability_only=capability_only,
@@ -1249,7 +1264,8 @@ class ChainServer:
             self.pump_sentences(conn, rounds, counter, t_start, final=True)
         obs.info(logger, "brain.pi_done", "Pi turn finished",
                  duration_ms=round((time.monotonic() - model_started) * 1000),
-                 tool=forced or None, answer_chars=len(rounds["text"]))
+                 tool=",".join(self._turn_tools) or None,
+                 forced_tool=forced or None, answer_chars=len(rounds["text"]))
         return rounds["text"].strip(), rounds["first_audio"]
 
     def think_speak(self, conn, heard: str, t_start: float):

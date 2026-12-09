@@ -84,6 +84,14 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       delete payload.tools;
       delete payload.tool_choice;
     } else if (forcedTool) {
+      // Hard demand: the model cannot call what is not in the list.
+      // tool_choice alone is advisory - measured 2026-12-09: a forced
+      // web_search turn called current_time instead, spent the single tool
+      // round, and then could only promise an answer.
+      if (Array.isArray(payload.tools)) {
+        payload.tools = (payload.tools as any[]).filter(
+          (item) => (item?.function?.name ?? item?.name) === forcedTool);
+      }
       payload.tool_choice = { type: "function", function: { name: forcedTool } };
     }
     return payload;
