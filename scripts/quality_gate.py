@@ -29,6 +29,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -124,10 +125,14 @@ def fingerprint(response: Dict[str, Any]) -> Dict[str, Any]:
 
 def ask(endpoint: str, model: str, messages: List[Dict[str, Any]],
         max_tokens: int, timeout: float,
-        api_key: str = "") -> Dict[str, Any]:
-    body = json.dumps({"model": model, "messages": messages,
-                       "temperature": 0, "max_tokens": max_tokens,
-                       "stream": False}).encode("utf-8")
+        api_key: str = "", logprobs: bool = False,
+        top_logprobs: int = 5) -> Dict[str, Any]:
+    fields = {"model": model, "messages": messages,
+              "temperature": 0, "max_tokens": max_tokens, "stream": False}
+    if logprobs:
+        fields["logprobs"] = True
+        fields["top_logprobs"] = top_logprobs
+    body = json.dumps(fields).encode("utf-8")
     request = urllib.request.Request(endpoint, data=body, method="POST")
     request.add_header("Content-Type", "application/json")
     if api_key:
@@ -144,14 +149,79 @@ def ask(endpoint: str, model: str, messages: List[Dict[str, Any]],
         raise GateError("server answered with invalid JSON: %s" % error)
 
 
-def run_panel(args, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def token_logprobs(response: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Per-token logprobs and the server's top-k list, when it returns them.
+
+    llama.cpp returns the full top-k; some servers (MLX) return only the
+    chosen token's logprob.  Both are useful, so keep the shape and let the
+    metrics decide what is computable.
+    """
+    choices = response.get("choices") or [{}]
+    content = ((choices[0] or {}).get("logprobs") or {}).get("content")
+    if not isinstance(content, list):
+        return []
+    rows = []
+    for entry in content:
+        if not isinstance(entry, dict):
+            continue
+        top = []
+        for candidate in entry.get("top_logprobs") or []:
+            if isinstance(candidate, dict) and candidate.get("token") is not None:
+                top.append({"token": str(candidate["token"]),
+                            "logprob": float(candidate.get("logprob") or 0.0)})
+        rows.append({"token": str(entry.get("token", "")),
+                     "logprob": float(entry.get("logprob") or 0.0),
+                     "top": top})
+    return rows
+
+
+def probability_metrics(expected: List[Dict[str, Any]],
+                        actual: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """NLL delta and a KL that only claims what the data supports.
+
+    The NLL delta (baseline logprob - run logprob) is exact for every token.
+    The KL is computed on the intersection of both top-k lists, after
+    renormalizing each side over that intersection: that is the exact KL of
+    the two conditional distributions *given* the token is in the
+    intersection.  It is a necessary check, never a proof of equality - mass
+    outside the top-k is invisible.
+    """
+    nll, kls, top1 = [], [], 0
+    for wanted, got in zip(expected, actual):
+        nll.append(wanted["logprob"] - got["logprob"])
+        if wanted.get("top") and got.get("top"):
+            if wanted["top"][0]["token"] != got["top"][0]["token"]:
+                top1 += 1
+            p_raw = {row["token"]: math.exp(row["logprob"]) for row in wanted["top"]}
+            q_raw = {row["token"]: math.exp(row["logprob"]) for row in got["top"]}
+            shared = sorted(set(p_raw) & set(q_raw))
+            p_sum = sum(p_raw[token] for token in shared)
+            q_sum = sum(q_raw[token] for token in shared)
+            if shared and p_sum > 0 and q_sum > 0:
+                kls.append(sum(
+                    (p_raw[token] / p_sum)
+                    * math.log((p_raw[token] / p_sum) / (q_raw[token] / q_sum))
+                    for token in shared))
+    return {"positions": len(nll),
+            "nll_delta": sum(nll) / len(nll) if nll else None,
+            "kl": sum(kls) / len(kls) if kls else None,
+            "kl_positions": len(kls),
+            "top1_disagreements": top1}
+
+
+def run_panel(args, items: List[Dict[str, Any]],
+              logprobs: bool = False) -> List[Dict[str, Any]]:
     endpoint = chat_endpoint(args.url)
     results = []
     for item in items:
         response = ask(endpoint, args.model, item["messages"],
                        args.max_tokens, args.timeout,
-                       api_key=args.api_key or os.environ.get("OPENAI_API_KEY", ""))
+                       api_key=args.api_key or os.environ.get("OPENAI_API_KEY", ""),
+                       logprobs=logprobs)
         result = {"id": item["id"], **fingerprint(response)}
+        probs = token_logprobs(response) if logprobs else []
+        if probs:
+            result["logprobs"] = probs
         results.append(result)
         print("  %-24s prompt %5d tok · answer %3d tok · %s" % (
             result["id"], result["prompt_tokens"], result["completion_tokens"],
@@ -160,7 +230,7 @@ def run_panel(args, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def record(args, items: List[Dict[str, Any]]) -> int:
-    results = run_panel(args, items)
+    results = run_panel(args, items, logprobs=args.logprobs)
     short = [item for item in results
              if item["prompt_tokens"] < args.min_prompt_tokens]
     if short and not args.allow_short_panel:
@@ -177,6 +247,7 @@ def record(args, items: List[Dict[str, Any]]) -> int:
         "endpoint": chat_endpoint(args.url),
         "min_prompt_tokens": args.min_prompt_tokens,
         "max_tokens": args.max_tokens,
+        "logprobs": bool(args.logprobs),
         "items": results,
     }
     target = Path(args.record)
@@ -200,9 +271,12 @@ def check(args, items: List[Dict[str, Any]]) -> int:
     if baseline.get("model") and baseline["model"] != args.model:
         print("warning: baseline was recorded for model %r, checking %r" % (
             baseline["model"], args.model), file=sys.stderr)
-    results = run_panel(args, items)
+    want_logprobs = bool(args.logprobs or baseline.get("logprobs"))
+    results = run_panel(args, items, logprobs=want_logprobs)
     actual = {str(item["id"]): item for item in results}
     problems = []
+    nll_values, kl_values = [], []
+    seen_logprobs = False
     for item_id, wanted in expected.items():
         got = actual.get(item_id)
         if got is None:
@@ -214,16 +288,53 @@ def check(args, items: List[Dict[str, Any]]) -> int:
         if got["fingerprint"] != wanted.get("fingerprint"):
             problems.append("%s: output changed (%s -> %s)" % (
                 item_id, wanted.get("fingerprint"), got["fingerprint"]))
+        if want_logprobs:
+            wanted_probs = wanted.get("logprobs") or []
+            got_probs = got.get("logprobs") or []
+            if wanted_probs or got_probs:
+                seen_logprobs = True
+                if len(wanted_probs) != len(got_probs):
+                    problems.append("%s: token count %d -> %d" % (
+                        item_id, len(wanted_probs), len(got_probs)))
+                metrics = probability_metrics(wanted_probs, got_probs)
+                if metrics["nll_delta"] is not None:
+                    nll_values.append(metrics["nll_delta"])
+                    if (args.max_nll_delta is not None
+                            and abs(metrics["nll_delta"]) > args.max_nll_delta):
+                        problems.append("%s: mean NLL delta %+.5f exceeds %.5f" % (
+                            item_id, metrics["nll_delta"], args.max_nll_delta))
+                if metrics["kl"] is not None:
+                    kl_values.append(metrics["kl"])
+                    if args.max_kl is not None and metrics["kl"] > args.max_kl:
+                        problems.append("%s: mean top-k KL %.5f exceeds %.5f" % (
+                            item_id, metrics["kl"], args.max_kl))
     for item_id in actual:
         if item_id not in expected:
             problems.append("%s: not in the baseline" % item_id)
+    if want_logprobs and not seen_logprobs:
+        print("warning: the server returned no logprobs; only the text hash "
+              "was checked", file=sys.stderr)
+    detail = _metrics_line(nll_values, kl_values)
     if problems:
         print("FAIL - the KV/quant setting is not output-equivalent:")
         for problem in problems:
             print("  - " + problem)
+        if detail:
+            print("  " + detail)
         return 1
-    print("PASS - %d item(s) bit-identical to %s" % (len(expected), args.check))
+    print("PASS - %d item(s) bit-identical to %s%s" % (
+        len(expected), args.check, (" · " + detail) if detail else ""))
     return 0
+
+
+def _metrics_line(nll: List[float], kl: List[float]) -> str:
+    parts = []
+    if nll:
+        parts.append("NLL delta %+.5f" % (sum(nll) / len(nll)))
+    if kl:
+        parts.append("KL(top-k) %.5f over %d token(s)" % (
+            sum(kl) / len(kl), len(kl)))
+    return " · ".join(parts)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -238,6 +349,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     group.add_argument("--check", metavar="BASELINE")
     parser.add_argument("--max-tokens", type=int, default=32)
     parser.add_argument("--min-prompt-tokens", type=int, default=2048)
+    parser.add_argument("--logprobs", action="store_true",
+                        help="also record per-token logprobs and compare top-k "
+                             "distributions (the baseline remembers this)")
+    parser.add_argument("--max-kl", type=float, default=None,
+                        help="fail when the mean top-k KL exceeds this (nats)")
+    parser.add_argument("--max-nll-delta", type=float, default=None,
+                        help="fail when |mean NLL delta| exceeds this")
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--api-key", default="")
     parser.add_argument("--allow-short-panel", action="store_true",

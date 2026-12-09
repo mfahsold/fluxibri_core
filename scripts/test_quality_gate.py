@@ -25,9 +25,22 @@ class _Handler(BaseHTTPRequestHandler):
         prompt = " ".join(str(message.get("content", ""))
                           for message in body.get("messages", []))
         answer = ("GEDREHT " if self.server.flip else "ANTWORT ") + prompt[:12]
+        logprobs = None
+        if body.get("logprobs") and not self.server.omit_logprobs:
+            content = []
+            for index, token in enumerate(answer.split(" ")):
+                content.append({
+                    "token": token,
+                    "logprob": -0.1 * (index + 1),
+                    "top_logprobs": [
+                        {"token": token, "logprob": -0.1 * (index + 1)},
+                        {"token": "KONSTANT",
+                         "logprob": -0.5 if self.server.flip_tops else -2.0},
+                    ]})
+            logprobs = {"content": content}
         payload = {
             "choices": [{"message": {"role": "assistant", "content": answer},
-                         "finish_reason": "stop"}],
+                         "finish_reason": "stop", "logprobs": logprobs}],
             "usage": {"prompt_tokens": len(prompt) + self.server.count_offset,
                       "completion_tokens": len(answer)},
         }
@@ -43,6 +56,8 @@ class _Server:
     def __init__(self):
         self.httpd = HTTPServer(("127.0.0.1", 0), _Handler)
         self.httpd.flip = False
+        self.httpd.flip_tops = False
+        self.httpd.omit_logprobs = False
         self.httpd.count_offset = 0
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
@@ -99,6 +114,35 @@ class QualityGateTests(unittest.TestCase):
         self.assertEqual(_quiet(gate.main, self._args("--record")), 0)
         self.server.httpd.count_offset = 1
         self.assertEqual(_quiet(gate.main, self._args("--check")), 1)
+
+    def test_logprob_baseline_is_remembered_and_checked(self):
+        self.assertEqual(_quiet(gate.main, self._args("--record", "--logprobs")), 0)
+        saved = json.loads(self.baseline.read_text())
+        self.assertTrue(saved["logprobs"])
+        self.assertIn("logprobs", saved["items"][0])
+        # --logprobs is not repeated: the baseline itself turns it on.
+        self.assertEqual(_quiet(gate.main, self._args("--check")), 0)
+
+    def test_topk_shift_fails_the_kl_gate_with_identical_text(self):
+        self.assertEqual(_quiet(gate.main, self._args("--record", "--logprobs")), 0)
+        self.server.httpd.flip_tops = True
+        self.assertEqual(
+            _quiet(gate.main, self._args("--check", "--max-kl", "0.0001")), 1)
+        # Without a threshold the text hash still passes: KL is the second layer.
+        self.assertEqual(_quiet(gate.main, self._args("--check")), 0)
+
+    def test_a_server_without_logprobs_only_checks_the_text(self):
+        self.server.httpd.omit_logprobs = True
+        self.assertEqual(_quiet(gate.main, self._args("--record", "--logprobs")), 0)
+        self.assertEqual(
+            _quiet(gate.main, self._args("--check", "--max-kl", "0.0")), 0)
+
+    def test_probability_metrics_are_empty_on_the_chosen_token_alone(self):
+        expected = [{"token": "a", "logprob": -0.5, "top": []}]
+        actual = [{"token": "a", "logprob": -0.7, "top": []}]
+        metrics = gate.probability_metrics(expected, actual)
+        self.assertAlmostEqual(metrics["nll_delta"], 0.2)
+        self.assertIsNone(metrics["kl"])
 
     def test_short_panel_is_refused_unless_explicit(self):
         self.assertEqual(_quiet(gate.main, self._args("--record", threshold="1000")), 2)

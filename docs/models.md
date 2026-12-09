@@ -400,8 +400,14 @@ python3 scripts/quality_gate.py --model voice:chain --panel panel.jsonl --record
 python3 scripts/quality_gate.py --model voice:chain --panel panel.jsonl --check kv-fp16.json
 ```
 
-Q8 KV remains "slower, quality unverified" until it passes this check over a 2K
-panel.
+Q8 KV remains "slower, quality unverified" until it passes this check over a
+2K panel. With `--logprobs` the same run also records per-token logprobs: the
+NLL delta is exact everywhere, and the top-k KL is computed on the
+intersection of both distributions (renormalized), so a non-zero value is a
+certificate of difference, while zero is only necessary - mass outside the
+top-k stays invisible. `scripts/kv_lab.py` is the dependency-free playground
+for the mechanism: a seeded tiny transformer with an exact KV cache, useful
+for testing the metric itself, not for certifying a model.
 
 ### Syzygy Mach-1 Small evaluation on T14s (2026-12-09; runs, too slow)
 
