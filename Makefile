@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve serve-gate doctor \
         dev-on dev-off dev-status \
         setup app status start stop uninstall config check-exporter up down \
-        install-jetson install-pi install-t14s fleet build-hexagon memory memory-report kv-gate omarchy-lease omarchy-lease-off
+        install-jetson install-pi install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate omarchy-lease omarchy-lease-off
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -51,6 +51,9 @@ down: ## Stop what `make up` started
 memory: ## Report the harness memory (MEMORY_DIR=...)
 	@$(PY) scripts/doctor.py --url $${FLUXIBRI_URL:-http://127.0.0.1:8091} \
 	  --memory-dir $(or $(MEMORY_DIR),tasks/memory) 2>/dev/null || true
+
+memory-consolidate: ## Merge exact duplicate facts and compact old episodes (archive kept)
+	$(PY) -c "import sys; sys.path.insert(0, 'harness'); from memory import Memory, default_dir; print(Memory(default_dir()).consolidate())"
 
 memory-report: ## Separate memory numbers (PID=1234, repeat PID for more)
 	$(PY) scripts/memory_report.py $(foreach pid,$(PID),--pid $(pid))

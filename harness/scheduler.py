@@ -325,6 +325,13 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
                 apply_facts(mem, result.get("answer", ""),
                             source="reflect@" + time.strftime("%Y-%m-%d", time.localtime(now())),
                             log=log)
+                # The dream pass: no model, no grant - just merging the
+                # duplicates reflect may have produced and compacting old
+                # episodes into daily digests (originals stay archived).
+                report = mem.consolidate(now=now())
+                log("reflect: consolidated %(facts_merged)d fact(s), archived "
+                    "%(episodes_archived)d episode(s) into %(digests)d digest(s)"
+                    % report)
         done_dir = os.path.join(tasks_dir, "done")
         results_dir = os.path.join(tasks_dir, "results")
         os.makedirs(done_dir, exist_ok=True)

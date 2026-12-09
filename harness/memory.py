@@ -43,9 +43,9 @@ _THREAD_LOCK = threading.Lock()
 def _exclusive(root):
     """One writer at a time per memory directory, across threads and processes.
 
-    The journal only ever appends (O_APPEND is atomic for a whole line), but
-    facts are read-modify-written: without this, two reflections or a
-    reflection and a voice turn can drop each other's facts.
+    Facts are read-modify-written and the journal is periodically rewritten
+    by consolidation: without this, two reflections, or a reflection and a
+    voice turn, can drop each other's words.
     """
     os.makedirs(root, exist_ok=True)
     with _THREAD_LOCK:
@@ -60,6 +60,10 @@ def _exclusive(root):
 # used only to size the injection, never to bill energy.
 CHARS_PER_TOKEN = 4
 RECENCY_HALF_LIFE_S = 14 * 86400.0  # two weeks until an episode is half as interesting
+# Consolidation: raw episodes stay hot this long, then one digest per day
+# replaces them in the active journal while the originals move to the archive.
+JOURNAL_KEEP_DAYS = 30
+DIGEST_MAX_CHARS = 600
 
 
 def default_dir():
@@ -114,15 +118,18 @@ class Memory:
         self.root = root
         self.journal_path = os.path.join(root, "journal.jsonl")
         self.facts_path = os.path.join(root, "facts.jsonl")
+        self.archive_path = os.path.join(root, "journal-archive.jsonl")
 
     # ---------------------------------------------------------------- write
 
     def append(self, entry):
-        os.makedirs(self.root, exist_ok=True)
         entry = dict(entry)
         entry.setdefault("ts", time.time())
-        with open(self.journal_path, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        # The same lock as consolidation: an append that lands between its
+        # read and its atomic replace would otherwise be dropped.
+        with _exclusive(self.root):
+            with open(self.journal_path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
         return entry
 
     def _load_facts(self):
@@ -181,22 +188,140 @@ class Memory:
             self._write_facts(updated)
         return {"added": True, "superseded": replaced}
 
-    def _write_facts(self, facts):
-        """Replace the facts file atomically: a crash leaves the old one."""
+    def _atomic_lines(self, path, rows):
+        """Replace one JSONL file atomically: a crash leaves the old one.
+
+        Rows may be objects or raw lines (the journal keeps unparsable lines
+        exactly as they were written).
+        """
         handle = tempfile.NamedTemporaryFile(
-            "w", dir=self.root, prefix="facts.", suffix=".tmp",
+            "w", dir=self.root, prefix=".tmp-", suffix=".jsonl",
             delete=False, encoding="utf-8")
         try:
             with handle:
-                for fact in facts:
-                    handle.write(json.dumps(fact, ensure_ascii=False) + "\n")
-            os.replace(handle.name, self.facts_path)
+                for row in rows:
+                    handle.write(row if isinstance(row, str)
+                                 else json.dumps(row, ensure_ascii=False))
+                    handle.write("\n")
+            os.replace(handle.name, path)
         except BaseException:
             try:
                 os.unlink(handle.name)
             except OSError:
                 pass
             raise
+
+    def _write_facts(self, facts):
+        self._atomic_lines(self.facts_path, facts)
+
+    # --------------------------------------------------------- consolidate
+
+    @staticmethod
+    def _fact_key(text):
+        """Exact-duplicate key: case, whitespace and trailing punctuation.
+
+        Word order is kept on purpose - "Hund beißt Mann" and "Mann beißt
+        Hund" are different facts with the same words.
+        """
+        return " ".join(str(text or "").casefold().split()).rstrip(" .!?;:")
+
+    def _consolidate_facts(self, now):
+        with _exclusive(self.root):
+            facts = self._load_facts()
+            seen = {}
+            changed = 0
+            for index, fact in enumerate(facts):
+                if fact.get("valid_to") is not None:
+                    continue
+                key = self._fact_key(fact.get("text"))
+                if not key:
+                    continue
+                if key in seen:
+                    keeper = facts[seen[key]]
+                    # superseded_by points at the surviving claim's
+                    # valid_from: facts have no ids, and a timestamp is the
+                    # one stable reference they already carry.
+                    facts[index] = dict(fact, valid_to=now,
+                                        superseded_by=keeper.get("valid_from"))
+                    changed += 1
+                else:
+                    seen[key] = index
+            if changed:
+                self._write_facts(facts)
+            return changed
+
+    def _compact_journal(self, now, keep_days):
+        cutoff = now - keep_days * 86400
+        with _exclusive(self.root):
+            kept, archived = [], []
+            if os.path.exists(self.journal_path):
+                with open(self.journal_path, encoding="utf-8") as handle:
+                    for line in handle:
+                        line = line.rstrip("\n")
+                        if not line.strip():
+                            continue
+                        try:
+                            row = json.loads(line)
+                        except ValueError:
+                            kept.append(line)  # a broken line is evidence
+                            continue
+                        # A digest is already the compacted form; its ts is
+                        # old by construction and must not be re-archived.
+                        if (isinstance(row, dict) and not row.get("digest")
+                                and row.get("ts", now) < cutoff):
+                            archived.append(line)
+                        else:
+                            kept.append(line)
+            if not archived:
+                return {"episodes": 0, "digests": 0}
+            days = {}
+            for line in archived:
+                row = json.loads(line)
+                day = time.strftime("%Y-%m-%d",
+                                    time.localtime(row.get("ts", now)))
+                bucket = days.setdefault(day, {"count": 0, "ts": 0, "texts": []})
+                bucket["count"] += 1
+                bucket["ts"] = max(bucket["ts"], row.get("ts", 0))
+                summary = (row.get("summary") or row.get("prompt") or "").strip()
+                if summary:
+                    bucket["texts"].append(summary)
+            digests = [{
+                "ts": bucket["ts"], "kind": "digest", "digest": True,
+                "day": day, "episodes": bucket["count"],
+                "summary": ("Tagesdigest %s: %s" % (
+                    day, " · ".join(bucket["texts"])[:DIGEST_MAX_CHARS])).rstrip(),
+                "archive": os.path.basename(self.archive_path),
+            } for day, bucket in sorted(days.items())]
+            # Archive first, journal second: a crash in between duplicates
+            # lines on the next run, it can never lose them.
+            with open(self.archive_path, "a", encoding="utf-8") as handle:
+                for line in archived:
+                    handle.write(line + "\n")
+            self._atomic_lines(self.journal_path, digests + kept)
+            return {"episodes": len(archived), "digests": len(digests)}
+
+    def consolidate(self, now=None, keep_days=JOURNAL_KEEP_DAYS):
+        """The dream pass: merge exact duplicate facts, compact old episodes.
+
+        No model runs here, so it needs no grant and spends no watts.  The
+        properties are the point, and each one has a test:
+
+        I1 conservation - the multiset of fact texts is unchanged, and
+           archive + journal still contains every original journal line;
+        I2 history - a retired fact keeps its row with valid_to set;
+        I3 idempotence - with the same ``now`` a second run writes nothing;
+        I4 reachability - each compacted day leaves one digest in the hot
+           journal, so recall still sees the first DIGEST_MAX_CHARS of it,
+           and the whole text stays in the archive;
+        I5 crash safety - the archive is appended before the journal is
+           replaced, so an interrupted run can duplicate, never lose.
+        """
+        now = now or time.time()
+        merged = self._consolidate_facts(now)
+        compacted = self._compact_journal(now, keep_days)
+        return {"facts_merged": merged,
+                "episodes_archived": compacted["episodes"],
+                "digests": compacted["digests"]}
 
     # ----------------------------------------------------------------- read
 

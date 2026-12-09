@@ -9,6 +9,30 @@ updated: 2026-12-08
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-09 — Memory consolidates without a model, and the archive is the proof
+
+**Decision.** `harness/memory.py` gains `consolidate()`: exact-duplicate live
+facts are retired (`valid_to` set, `superseded_by` pointing at the survivor's
+`valid_from`) and journal episodes older than 30 days are replaced by one
+daily digest, with the original lines appended to `journal-archive.jsonl`
+first. The scheduler runs it after each reflect task; `make
+memory-consolidate` runs it by hand. Every journal write, including a plain
+append, takes the same directory lock, so an append cannot land inside a
+compaction.
+
+**Why.** Reflect proposes facts, but nothing merged duplicates or compacted
+the journal, so the injected context would slowly fill with repetitions.
+Doing it without a model keeps it outside the power budget: no grant, no
+watts. The invariants are the design, each with a test: no fact text or
+journal line is lost (archive + journal still contains every original line),
+retired facts keep their row, and a second run with the same clock writes
+nothing. The archive makes the compression a projection, not a deletion.
+
+**Cost.** Recall sees only the first 600 characters of a compacted day; the
+rest is reachable only in the archive. The digest is mechanical concatenation,
+not a summary the model wrote - dense but dumb. Pruning the archive stays an
+operator decision.
+
 ## 2026-12-08 — A restarted session service recovers conversations, never leases
 
 **Decision.** Session records and completed turns are written atomically under

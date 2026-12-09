@@ -165,8 +165,12 @@ proposed facts through the gate's background class. `harness/ask.py` shares
 the same store: it injects the same block above a question and appends one
 episode per answered question, resolved through one function
 (`memory.default_dir()`: `$FLUXIBRI_MEMORY` or `tasks/memory`) — front doors
-are many, memory is one. None of this crosses the gate as state: the gate
-meters, the harness remembers.
+are many, memory is one. After each reflect, `Memory.consolidate()` merges
+exact-duplicate facts and replaces episodes older than 30 days with one daily
+digest per day; the original journal lines move to `journal-archive.jsonl`
+first, so the compression can be undone by hand. It runs no model and needs no
+grant. None of this crosses the gate as state: the gate meters, the harness
+remembers.
 
 ## What the gate will never do
 

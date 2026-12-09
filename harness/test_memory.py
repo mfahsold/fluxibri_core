@@ -1,8 +1,10 @@
+import json
 import os
 import shutil
 import tempfile
 import time
 import unittest
+from collections import Counter
 
 from memory import Memory, est_tokens, _tfidf_rank, default_dir
 
@@ -112,6 +114,80 @@ class MemoryTest(unittest.TestCase):
     def test_est_tokens_bounds(self):
         self.assertEqual(est_tokens(""), 1)
         self.assertGreater(est_tokens("x" * 400), 90)
+
+    def test_fact_key_normalizes_case_and_space_but_not_word_order(self):
+        self.assertEqual(Memory._fact_key("  Der  Hafen ist offen. "),
+                         Memory._fact_key("der hafen ist OFFEN"))
+        self.assertNotEqual(Memory._fact_key("Hund beißt Mann"),
+                            Memory._fact_key("Mann beißt Hund"))
+
+    def test_consolidate_merges_exact_duplicate_facts_and_keeps_history(self):
+        self.m.add_fact("Der Hafen ist offen", now=1.0)
+        # add_fact supersedes near-duplicates, so plant the exact duplicate an
+        # older or concurrent writer could have left behind.
+        with open(self.m.facts_path, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"text": "der hafen ist OFFEN.",
+                                     "valid_from": 2.0, "valid_to": None,
+                                     "source": "legacy"}) + "\n")
+        report = self.m.consolidate(now=10.0)
+        self.assertEqual(report["facts_merged"], 1)
+        rows = self.m._load_facts()
+        live = [row for row in rows if row.get("valid_to") is None]
+        retired = [row for row in rows if row.get("valid_to") == 10.0]
+        self.assertEqual([row["text"] for row in live], ["Der Hafen ist offen"])
+        self.assertEqual(retired[0]["superseded_by"], 1.0)
+        self.assertEqual(len(rows), 2)  # I1/I2: retired, never deleted
+
+    def test_consolidate_compacts_the_journal_losslessly(self):
+        base = 1_000_000.0
+        for i in range(5):
+            self.m.append({"ts": base + i, "summary": "Alte Episode Thema%d" % i,
+                           "prompt": "p"})
+        self.m.append({"ts": base + 40 * 86400, "summary": "Neue Episode"})
+        before = Counter(open(self.m.journal_path, encoding="utf-8").read().splitlines())
+        report = self.m.consolidate(now=base + 40 * 86400, keep_days=30)
+        self.assertEqual(report["episodes_archived"], 5)
+        self.assertEqual(report["digests"], 1)
+        after_lines = open(self.m.journal_path, encoding="utf-8").read().splitlines()
+        archive = Counter(open(self.m.archive_path, encoding="utf-8").read().splitlines())
+        kept = Counter(line for line in after_lines
+                       if not json.loads(line).get("digest"))
+        self.assertEqual(before, kept + archive)  # I1: nothing lost
+        text = "\n".join(after_lines)
+        self.assertIn("Tagesdigest", text)
+        self.assertIn("Thema0", text)   # I4: inside the digest's hot path
+        self.assertIn("Neue Episode", text)
+
+    def test_consolidate_is_idempotent(self):
+        base = 1_000_000.0
+        self.m.append({"ts": base, "summary": "Alte Episode"})
+        self.m.append({"ts": base + 40 * 86400, "summary": "Neue Episode"})
+        self.m.add_fact("Fakt eins", now=base)
+        with open(self.m.facts_path, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"text": "FAKT EINS", "valid_from": base + 1,
+                                     "valid_to": None, "source": ""}) + "\n")
+        now = base + 40 * 86400
+        self.m.consolidate(now=now)
+
+        def snapshot():
+            return tuple(open(path, "rb").read() if os.path.exists(path) else b""
+                         for path in (self.m.journal_path, self.m.facts_path,
+                                      self.m.archive_path))
+
+        first = snapshot()
+        second_run = self.m.consolidate(now=now)
+        self.assertEqual(second_run, {"facts_merged": 0, "episodes_archived": 0,
+                                      "digests": 0})
+        self.assertEqual(first, snapshot())  # I3: no write on the second pass
+
+    def test_a_broken_journal_line_survives_consolidation(self):
+        base = 1_000_000.0
+        with open(self.m.journal_path, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"ts": base, "summary": "alt"}) + "\n")
+            handle.write("kaputt{\n")
+        self.m.consolidate(now=base + 40 * 86400, keep_days=30)
+        with open(self.m.journal_path, encoding="utf-8") as handle:
+            self.assertIn("kaputt{", handle.read())
 
 
 if __name__ == "__main__":

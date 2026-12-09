@@ -115,11 +115,11 @@ file, so a one-off override stays a one-off.
 | `ENERGY_STALE_MAX` | 300 s | older than this and every request is refused |
 | `UPSTREAM_BASE` | `http://127.0.0.1:8080/v1` | model server |
 | `POWERGATE_BIND` | `127.0.0.1` | never expose the gate without a proxy |
-| `POWERGATE_PORT` | 8090 | workstation gate uses 8091 (unified MLX owns 8090) |
+| `POWERGATE_PORT` | 8091 | the one gate port; the unified MLX server owns 8090 |
 | `POWERGATE_MODE` | `on` | `off` bypasses the budget, for debugging |
 | `POLICY_JSON` | built-in defaults | overrides any `Policy` field |
 | `BYPASS_TOKEN` | empty | enables `X-Power-Bypass`; 12+ characters |
-| `MODEL_SMALL` / `MODEL_LARGE` | `bonsai-9b` / `bonsai-27b` | aliases sent upstream (consolidated fleet sets `jetson:gemma4-e2b` / `mlx-community/gemma-4-12B-it-4bit`) |
+| `MODEL_SMALL` / `MODEL_LARGE` | `gemma4-e2b` / `mlx-community/gemma-4-12B-it-4bit` | tier aliases sent upstream; a deployment overrides them and the gate warns when they are unset |
 
 The bridge has its own variables, all documented in
 [harness-acp-bridge.md](harness-acp-bridge.md): `BONSAI_BASE_URL`,
