@@ -607,6 +607,32 @@ class ApiTests(unittest.TestCase):
                 thread.join(timeout=1)
                 service.shutdown()
 
+    def test_a_malformed_control_line_is_an_error_not_a_crash(self):
+        import socket
+        with _unix_tempdir() as tmp:
+            root = Path(tmp)
+            path = root / "session.sock"
+            service = SessionService(root, runtime_dir=root / "runtime")
+            server = ControlServer(path, service)
+            thread = threading.Thread(target=server.serve_forever,
+                                      kwargs={"poll_interval": 0.01}, daemon=True)
+            thread.start()
+            deadline = time.monotonic() + 3
+            while not path.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            try:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                    client.connect(str(path))
+                    client.sendall(b"das ist kein json\n")
+                    reply = json.loads(client.recv(4096))
+                self.assertFalse(reply["ok"])
+                self.assertEqual(reply["error"]["code"], "bad_request")
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=1)
+                service.shutdown()
+
     def test_control_socket_is_owner_only(self):
         from fluxibri.api import ControlServer
         with _unix_tempdir() as tmp:

@@ -109,14 +109,41 @@ class LauncherTest(unittest.TestCase):
 class TuiTest(unittest.TestCase):
     def test_text_uses_harness_script_entrypoint_from_repository(self):
         from fluxibri import tui
+
+        class Process:
+            returncode = 0
+
+            def poll(self):
+                return 0
+
         with mock.patch("builtins.input", return_value="Frage aus dem TUI"), \
-                mock.patch.object(tui.subprocess, "call", return_value=0) as call:
+                mock.patch.object(tui.subprocess, "Popen",
+                                  return_value=Process()) as popen, \
+                mock.patch.object(tui.time, "sleep"):
             self.assertEqual(tui._text(object()), 0)
-        command = call.call_args.args[0]
+        command = popen.call_args.args[0]
         self.assertEqual(command[0], sys.executable)
         self.assertEqual(Path(command[1]), ROOT / "harness" / "ask.py")
         self.assertEqual(command[2], "Frage aus dem TUI")
-        self.assertEqual(call.call_args.kwargs["cwd"], str(ROOT))
+        self.assertEqual(popen.call_args.kwargs["cwd"], str(ROOT))
+
+    def test_the_resume_picker_defaults_to_the_newest_and_can_cancel(self):
+        from fluxibri import tui
+        saved = [{"id": "s_new", "history_turns": 2,
+                  "last_turn": {"user": "neu"}},
+                 {"id": "s_old", "history_turns": 1,
+                  "last_turn": {"user": "alt"}}]
+        for typed, expected in (("", "s_new"), ("1", "s_new"),
+                                ("2", "s_old"), ("q", None)):
+            with self.subTest(typed=typed), \
+                    mock.patch("builtins.input", return_value=typed), \
+                    mock.patch("sys.stdout", io.StringIO()):
+                chosen = tui._choose_session(saved)
+            self.assertEqual(chosen["id"] if chosen else None, expected)
+        with mock.patch("builtins.input",
+                        side_effect=AssertionError("must not prompt")), \
+                mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(tui._choose_session([saved[0]])["id"], "s_new")
 
     def test_voice_refusal_is_not_reported_as_a_completed_conversation(self):
         from fluxibri import tui

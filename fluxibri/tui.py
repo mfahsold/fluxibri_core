@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 from typing import Any, Dict, Optional
 
 from .api import ApiError, ControlClient
@@ -266,6 +267,44 @@ def _excerpt(text: Any, limit: int = 48) -> str:
     return words if len(words) <= limit else words[:limit - 1] + "…"
 
 
+def _session_title(session: Dict[str, Any]) -> str:
+    """One line a household member can recognise a conversation by."""
+    previous = session.get("last_turn") or {}
+    hint = (session.get("transcript") or session.get("answer")
+            or previous.get("user") or previous.get("assistant") or "")
+    stamp = ""
+    if session.get("updated_at"):
+        stamp = time.strftime(" %d.%m.", time.localtime(session["updated_at"]))
+    return "%s%s · %s" % (_excerpt(hint, 56), stamp,
+                         _rounds(session.get("history_turns", 0)))
+
+
+def _choose_session(saved: list) -> Optional[Dict[str, Any]]:
+    """Numbered picker over the saved conversations; Enter takes the newest.
+
+    Only shown when there is more than one - a single conversation needs no
+    menu between the person and their last chat.
+    """
+    if not saved:
+        print("Es gibt noch keine gespeicherte Unterhaltung.")
+        return None
+    if len(saved) == 1:
+        return saved[0]
+    print()
+    for index, session in enumerate(saved[:10], 1):
+        print("  [%d] %s" % (index, _session_title(session)))
+    raw = input("Welche Unterhaltung? [1-%d, Enter = 1, q = zurück]: "
+                % min(len(saved), 10)).strip().lower()
+    if raw in ("", "1"):
+        return saved[0]
+    if raw == "q":
+        return None
+    if raw.isdigit() and 2 <= int(raw) <= min(len(saved), 10):
+        return saved[int(raw) - 1]
+    print("Bitte eine Nummer aus der Liste wählen.")
+    return None
+
+
 def _text(client: ControlClient, question: Optional[str] = None) -> int:
     if question is None:
         print(_dim("Stelle eine Frage (z. B. Rezept, Solar-Rechnung, Text formulieren). "
@@ -276,8 +315,22 @@ def _text(client: ControlClient, question: Optional[str] = None) -> int:
     if not question:
         return 0
     print(_dim("Fluxibri denkt nach …"))
-    return subprocess.call([sys.executable, str(REPO / "harness" / "ask.py"),
-                            question], cwd=str(REPO))
+    process = subprocess.Popen([sys.executable, str(REPO / "harness" / "ask.py"),
+                                question], cwd=str(REPO))
+    # The answer arrives as one block; count the seconds in place so the
+    # wait is visible instead of looking like a hang.
+    started = time.monotonic()
+    interactive = sys.stdout.isatty()
+    while process.poll() is None:
+        time.sleep(0.5)
+        if interactive:
+            sys.stdout.write("\r\033[K" + _dim(
+                "Fluxibri denkt nach … (%.0f s)" % (time.monotonic() - started)))
+            sys.stdout.flush()
+    if interactive:
+        sys.stdout.write("\r\033[K")
+        sys.stdout.flush()
+    return process.returncode
 
 
 def _doctor() -> int:
@@ -418,13 +471,13 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 if result == 0:
                     print("\nGespräch beendet.")
             elif choice in ("r", "resume", "fortsetzen", "weiter"):
-                if saved:
-                    result = _voice(client, profile, resume=saved[0]["id"])
+                chosen = _choose_session(saved)
+                if chosen is None:
+                    result = 0
+                else:
+                    result = _voice(client, profile, resume=chosen["id"])
                     if result == 0:
                         print("\nGespräch fortgesetzt und beendet.")
-                else:
-                    print("Es gibt noch keine gespeicherte Unterhaltung.")
-                    result = 0
             elif choice in ("2", "t", "text", "fragen", "frage"):
                 result = _text(client)
             elif choice in ("3", "e", "energie", "status"):
