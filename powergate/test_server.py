@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -173,12 +174,21 @@ class Gate:
         if env_file:
             env = clean_env()       # the file is the only source, so it must be read
             args += ["--env-file", env_file]
+        # The decision log is part of what the gate does; keep it for assertions.
+        self.log_file = tempfile.NamedTemporaryFile(
+            "w+", suffix=".log", prefix="fluxibri-gate-", delete=False,
+            encoding="utf-8")
         self.process = subprocess.Popen(
             args, cwd=HERE, env=env,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=self.log_file,
         )
         self.url = "http://127.0.0.1:%d" % self.port
         self.wait_until_up()
+
+    def log_text(self):
+        self.log_file.flush()
+        with open(self.log_file.name, encoding="utf-8") as handle:
+            return handle.read()
 
     def wait_until_up(self):
         deadline = time.time() + 10
@@ -218,6 +228,32 @@ class Gate:
             self.process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             self.process.kill()
+        self.log_file.close()
+        try:
+            os.unlink(self.log_file.name)
+        except OSError:
+            pass
+
+
+def log_events(gate):
+    """Parse the gate's decision lines into (event, fields) pairs."""
+    events = []
+    for line in gate.log_text().splitlines():
+        match = re.match(r"^\S+ (gate\.\w+) (.*)$", line)
+        if not match:
+            continue
+        fields = {}
+        for field in re.finditer(r'(\w+)=("[^"]*"|\S+)', match.group(2)):
+            fields[field.group(1)] = field.group(2).strip('"')
+        events.append((match.group(1), fields))
+    return events
+
+
+def one_event(gate, name):
+    matches = [fields for event, fields in log_events(gate) if event == name]
+    if len(matches) != 1:
+        raise AssertionError("expected one %s, got %r" % (name, matches))
+    return matches[0]
 
 
 def write_env(endpoint, upstream, port, extra=""):
@@ -413,6 +449,97 @@ class GateTest(unittest.TestCase):
         self.assertTrue(payload["decision"]["allowed"])
         self.assertEqual(payload["signals"]["pv_w"], 1000.0)
         self.assertLess(payload["age_s"], 5)
+
+
+    def test_decision_log_explains_an_allowed_text_request(self):
+        gate = self.start()
+        status, headers, _body = gate.post({
+            "model": "gpt-4", "max_tokens": 99999,
+            "messages": [{"role": "user", "content": "hi"}]})
+        self.assertEqual(status, 200)
+        request = one_event(gate, "gate.request")
+        self.assertEqual(request["capability"], "text")
+        self.assertEqual(request["job_class"], "interactive")
+        self.assertEqual(request["requested"], "gpt-4")
+        self.assertEqual(request["model"], "mlx-community/gemma-4-12B-it-4bit")
+        self.assertEqual(request["channel"], "text")
+        self.assertEqual(request["tier"], "large")
+        self.assertEqual(request["allowed"], "true")
+        self.assertEqual(request["max_tokens"], "1024")
+        self.assertEqual(headers.get("X-Fluxibri-Request"), request["id"])
+        forward = one_event(gate, "gate.forward")
+        self.assertEqual(forward["id"], request["id"])
+        self.assertEqual(forward["status"], "200")
+
+    def test_decision_log_explains_a_refusal_and_never_forwards(self):
+        STATE["snapshot"] = {"pv_w": 0.0, "load_w": 120.0, "battery_soc": 10.0}
+        gate = self.start()
+        status, headers, _body = gate.post({"model": "x", "messages": []})
+        self.assertEqual(status, 503)
+        request = one_event(gate, "gate.request")
+        self.assertEqual(request["allowed"], "false")
+        self.assertEqual(request["retry_after_s"], "300")
+        self.assertIn("no production", request["reason"])
+        self.assertEqual(headers.get("Retry-After"), "300")
+        self.assertNotIn("gate.forward", [event for event, _ in log_events(gate)])
+
+    def test_decision_log_names_a_missing_vision_channel(self):
+        gate = self.start()
+        status, _headers, _body = gate.post({"model": "x", "messages": [
+            {"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}]}]})
+        self.assertEqual(status, 503)
+        request = one_event(gate, "gate.request")
+        self.assertEqual(request["capability"], "vision")
+        self.assertEqual(request["allowed"], "false")
+        self.assertIn("no vision channel", request["reason"])
+
+    def test_bypass_is_named_in_the_log(self):
+        gate = self.start(BYPASS_TOKEN="secret-token-1234")
+        status, _headers, _body = gate.post(
+            {"model": "gpt-4", "messages": []},
+            headers={"X-Power-Bypass": "secret-token-1234"})
+        self.assertEqual(status, 200)
+        request = one_event(gate, "gate.request")
+        self.assertEqual(request["bypass"], "true")
+        self.assertEqual(request["reason"], "gating bypassed")
+        self.assertEqual(request["model"], "gpt-4")
+
+    def test_named_model_log_says_when_it_was_kept(self):
+        worker = Stub(tagged_upstream("worker"))
+        self.addCleanup(worker.close)
+        channels = {
+            "text": {"base": self.upstream.url + "/v1", "capability": "text",
+                     "draw_w": 15.4},
+            "worker": {"base": worker.url + "/v1", "capability": "text",
+                       "models": ["bonsai-4b"], "draw_w": 5.0},
+        }
+        gate = self.start(CHANNELS_JSON=json.dumps(channels))
+        status, _headers, _body = gate.post({"model": "bonsai-4b", "max_tokens": 8,
+                                             "messages": [{"role": "user", "content": "hi"}]})
+        self.assertEqual(status, 200)
+        request = one_event(gate, "gate.request")
+        self.assertEqual(request["named"], "named model kept")
+        self.assertEqual(request["model"], "bonsai-4b")
+        self.assertEqual(request["channel"], "worker")
+
+    def test_named_model_log_says_when_the_watts_rejected_it(self):
+        worker = Stub(tagged_upstream("worker"))
+        self.addCleanup(worker.close)
+        channels = {
+            "text": {"base": self.upstream.url + "/v1", "capability": "text",
+                     "draw_w": 15.4},
+            "worker": {"base": worker.url + "/v1", "capability": "text",
+                       "models": ["big-pack"], "draw_w": 40.0},
+        }
+        gate = self.start(CHANNELS_JSON=json.dumps(channels))
+        STATE["snapshot"] = {"pv_w": 300.0, "load_w": 100.0, "battery_soc": 50.0}
+        status, _headers, _body = gate.post({"model": "big-pack", "max_tokens": 8,
+                                             "messages": [{"role": "user", "content": "hi"}]})
+        self.assertEqual(status, 200)
+        request = one_event(gate, "gate.request")
+        self.assertEqual(request["named"], "named channel above the granted watts")
+        self.assertEqual(request["channel"], "text")
 
 
 class EnergyMeterTest(unittest.TestCase):
@@ -800,6 +927,46 @@ class ChannelTest(unittest.TestCase):
         status, headers, _body = self.gate.request("/v1/session", {"capability": "voice"})
         self.assertEqual(status, 503)
         self.assertIn("Retry-After", headers)
+
+    def test_vision_log_records_channel_and_image_count(self):
+        status, _headers, _body = self.gate.post({
+            "model": "anything",
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "was ist das?"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}}]}]})
+        self.assertEqual(status, 200)
+        request = one_event(self.gate, "gate.request")
+        self.assertEqual(request["capability"], "vision")
+        self.assertEqual(request["image_parts"], "1")
+        self.assertEqual(request["channel"], "vision")
+        self.assertEqual(request["model"], "qwen-vl")
+
+    def test_voice_log_records_start_renew_and_end(self):
+        status, _headers, grant = self.gate.request("/v1/session", {"capability": "voice"})
+        self.assertEqual(status, 200)
+        grant_id = grant["grant_id"]
+        self.gate.request("/v1/session/renew", {"grant_id": grant_id})
+        self.gate.request("/v1/session/end", {"grant_id": grant_id})
+        events = [fields for event, fields in log_events(self.gate)
+                  if event == "gate.session"]
+        self.assertEqual([event["action"] for event in events],
+                         ["start", "renew", "end"])
+        self.assertEqual(events[0]["channel"], "voice")
+        self.assertEqual(events[0]["model"], "haru")
+        self.assertEqual(events[0]["grant"], grant_id)
+        self.assertEqual(events[0]["allowed"], "true")
+        self.assertEqual(events[1]["allowed"], "true")
+        self.assertEqual(events[2]["released"], "true")
+
+    def test_voice_busy_refusal_is_logged(self):
+        self.gate.request("/v1/session", {"capability": "voice"})
+        status, _headers, _body = self.gate.request("/v1/session",
+                                                    {"capability": "voice"})
+        self.assertEqual(status, 429)
+        starts = [fields for event, fields in log_events(self.gate)
+                  if event == "gate.session" and fields.get("action") == "start"]
+        self.assertEqual(starts[-1]["allowed"], "false")
+        self.assertIn("one voice session", starts[-1]["reason"])
 
 
 class JobClassTest(unittest.TestCase):

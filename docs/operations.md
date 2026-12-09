@@ -152,6 +152,25 @@ make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'        # workstation gate
 make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091 --acp'  # gate + bridge + prompt
 ```
 
+### Reading a gate decision
+
+Powergate writes one `gate.request` line per gated request, one
+`gate.forward` line when the upstream answered, and `gate.session` lines for
+voice grants. All lines of one request share an `id`; the same value is
+returned as `X-Fluxibri-Request` (and a client's own `X-Request-ID` is reused
+when it is a safe token):
+
+```text
+gate.request id=r_1a2b3c4d capability=text job_class=interactive requested=lfm3-1.7b model=lfm3-1.7b channel=t14s-lfm3 tier=large allowed=true surplus_w=9900.0 reason="surplus covers a batch run" max_tokens=512 messages=3 tools=9 stream=false
+gate.forward id=r_1a2b3c4d channel=t14s-lfm3 status=200 stream=false duration_ms=1432
+```
+
+`capability` is `text`, `vision` or `voice`; `requested` is what the client
+asked for and `model` what the upstream actually saw; `named` says why a named
+model was kept or rejected (cheaper than the verdict is kept, dearer is not);
+a refusal has `allowed=false`, the reason and `retry_after_s`. Prompt content
+is never logged - counts (`messages`, `tools`, `image_parts`) stand in for it.
+
 For a memory question, `make memory-report PID=<pid>` separates available
 memory, RSS, pinned (`mlock`), cgroup charge and page cache instead of printing
 one "available" number; on macOS it says `n/a` for what the platform does not

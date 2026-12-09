@@ -49,6 +49,7 @@ import argparse
 import json
 import os
 from dataclasses import replace as _replace
+import re
 import secrets
 import signal
 import sys
@@ -369,6 +370,42 @@ def seconds_to_midnight():
     return max(60, int(end - time.time()))
 
 
+_LOG_LOCK = threading.Lock()
+
+
+def gate_log(event, **fields):
+    """One greppable line per decision, next to the access log on stderr.
+
+    Values are ``key=value``; text with spaces is quoted.  Prompt content
+    never goes here - counts, model names, watts and verdicts do.
+    """
+    parts = []
+    for key, value in fields.items():
+        if value is None:
+            continue
+        if isinstance(value, bool):
+            text = "true" if value else "false"
+        elif isinstance(value, float):
+            text = "%.1f" % value
+        else:
+            text = str(value)
+        if not text or any(ch.isspace() or ch in '="' for ch in text):
+            text = '"' + text.replace('"', "'") + '"'
+        parts.append("%s=%s" % (key, text))
+    with _LOG_LOCK:
+        sys.stderr.write("%s %s %s\n" % (
+            time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            event, " ".join(parts)))
+
+
+def request_id(supplied: str = "") -> str:
+    """Correlate a client request with its log lines; never trust the header."""
+    value = str(supplied or "").strip()
+    if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", value):
+        return value
+    return "r_" + secrets.token_hex(4)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     sampler = None
@@ -379,11 +416,17 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
 
+    def begin_request(self):
+        """Every request gets one id, echoed in the answer and in the log."""
+        self.request_id = request_id(self.headers.get("X-Request-ID", ""))
+
     def send_json(self, status, body, extra_headers=None):
         blob = json.dumps(body).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(blob)))
+        if getattr(self, "request_id", ""):
+            self.send_header("X-Fluxibri-Request", self.request_id)
         for key, value in (extra_headers or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -422,6 +465,7 @@ class Handler(BaseHTTPRequestHandler):
         return raw
 
     def do_GET(self):
+        self.begin_request()
         route, query = self.path_and_query(self.path)
         if route == "/healthz":
             return self.send_json(200, {"status": "ok", "mode": self.settings.mode})
@@ -505,6 +549,7 @@ class Handler(BaseHTTPRequestHandler):
         self.proxy(gated=False)
 
     def do_POST(self):
+        self.begin_request()
         if self.path_and_query(self.path)[0] == "/v1/session":
             return self.session_start()
         if self.path_and_query(self.path)[0] == "/v1/session/renew":
@@ -518,16 +563,22 @@ class Handler(BaseHTTPRequestHandler):
         return bool(token) and self.headers.get("X-Power-Bypass", "") == token
 
     @staticmethod
-    def body_has_image(payload):
-        """A chat body carrying any image content part asks for the vision class."""
+    def image_parts(payload):
+        """How many image content parts a chat body carries."""
         if not isinstance(payload, dict):
-            return False
+            return 0
+        count = 0
         for message in payload.get("messages") or []:
             content = message.get("content") if isinstance(message, dict) else None
-            if isinstance(content, list) and any(
-                    isinstance(part, dict) and "image_url" in part for part in content):
-                return True
-        return False
+            if isinstance(content, list):
+                count += sum(1 for part in content
+                             if isinstance(part, dict) and "image_url" in part)
+        return count
+
+    @classmethod
+    def body_has_image(cls, payload):
+        """A chat body carrying any image content part asks for the vision class."""
+        return cls.image_parts(payload) > 0
 
     def refuse(self, decision, error, stale=False):
         reason = "stale power signal" if stale else decision.reason
@@ -552,28 +603,51 @@ class Handler(BaseHTTPRequestHandler):
         body, payload = self.read_body()
         capability = (payload or {}).get("capability", "voice") if isinstance(payload, dict) else "voice"
         if capability != "voice":
+            gate_log("gate.session", id=self.request_id, action="start",
+                     capability=capability, allowed=False,
+                     reason="only voice needs a session")
             return self.send_json(400, {"error": {
                 "type": "session", "message":
                     "only voice needs a session; %s is gated per request" % capability}})
         channel = self.settings.channel_for_capability("voice")
         if channel is None or not self.settings.voice_model:
+            gate_log("gate.session", id=self.request_id, action="start",
+                     capability="voice", allowed=False,
+                     reason="no voice channel configured", retry_after_s=3600)
             return self.send_json(503, {
                 "error": {"type": "session", "message": "no voice channel configured"},
             }, {"Retry-After": "3600"})
+        decision = None
         if not self.bypassed():
             signals, age, error = self.collect_signals()
             stale = error and age > self.settings.stale_max
             decision = decide_voice(signals, self.settings.policy, self.settings.voice_model)
             if stale or not decision.allowed:
+                gate_log("gate.session", id=self.request_id, action="start",
+                         capability="voice", channel=channel.name,
+                         model=self.settings.voice_model, allowed=False,
+                         surplus_w=decision.surplus_w,
+                         reason="stale power signal" if stale else decision.reason,
+                         retry_after_s=decision.retry_after_s or 60)
                 return self.refuse(decision, error, stale)
             seconds = decision.seconds
         else:
             seconds = int(self.settings.policy.voice_max_minutes * 60)
         grant_id = self.grants.start(channel.name, self.settings.voice_model, seconds)
         if grant_id is None:
+            gate_log("gate.session", id=self.request_id, action="start",
+                     capability="voice", channel=channel.name,
+                     model=self.settings.voice_model, allowed=False,
+                     reason="one voice session at a time", retry_after_s=30)
             return self.send_json(429, {"error": {
                 "type": "session", "message": "one voice session at a time; end the other first",
             }}, {"Retry-After": "30"})
+        gate_log("gate.session", id=self.request_id, action="start",
+                 capability="voice", grant=grant_id, channel=channel.name,
+                 model=self.settings.voice_model, allowed=True, seconds=seconds,
+                 surplus_w=decision.surplus_w if decision else None,
+                 reason=decision.reason if decision else "gating bypassed",
+                 bypass=decision is None)
         return self.send_json(200, {
             "ok": True, "grant_id": grant_id, "capability": "voice",
             "model": self.settings.voice_model, "base_url": channel.base,
@@ -586,6 +660,9 @@ class Handler(BaseHTTPRequestHandler):
         grant_id = (payload or {}).get("grant_id", "") if isinstance(payload, dict) else ""
         grant, left = self.grants.info(grant_id)
         if grant is None:
+            gate_log("gate.session", id=self.request_id, action="renew",
+                     grant=grant_id or "-", allowed=False,
+                     reason="grant expired or unknown", retry_after_s=30)
             return self.send_json(410, {"error": {
                 "type": "session", "message": "grant expired or unknown; the voice "
                     "session must end with a spoken goodbye, then ask again"}})
@@ -595,19 +672,27 @@ class Handler(BaseHTTPRequestHandler):
             decision = decide_voice(signals, self.settings.policy, self.settings.voice_model)
             if stale or not decision.allowed:
                 self.grants.drop(grant_id)
+                reason = "stale power signal" if stale else decision.reason
+                gate_log("gate.session", id=self.request_id, action="renew",
+                         grant=grant_id, allowed=False, surplus_w=decision.surplus_w,
+                         reason="revoked: " + reason,
+                         retry_after_s=decision.retry_after_s or 60)
                 return self.send_json(410, {
-                    "error": {"type": "session",
-                              "message": "revoked: " + ("stale power signal" if stale
-                                                        else decision.reason)},
+                    "error": {"type": "session", "message": "revoked: " + reason},
                     "power": {**decision.__dict__, "error": error},
                 })
             left = self.grants.extend(grant_id, decision.seconds)
+        gate_log("gate.session", id=self.request_id, action="renew",
+                 grant=grant_id, allowed=True, seconds_left=int(left))
         return self.send_json(200, {"ok": True, "seconds_left": int(left)})
 
     def session_end(self):
         _body, payload = self.read_body()
         grant_id = (payload or {}).get("grant_id", "") if isinstance(payload, dict) else ""
-        return self.send_json(200, {"ok": True, "released": self.grants.drop(grant_id)})
+        released = self.grants.drop(grant_id)
+        gate_log("gate.session", id=self.request_id, action="end",
+                 grant=grant_id or "-", released=bool(released))
+        return self.send_json(200, {"ok": True, "released": released})
 
     def budget_block(self, channel):
         """The ledger's refusal for background traffic, or None. One
@@ -635,16 +720,16 @@ class Handler(BaseHTTPRequestHandler):
         unknown is a no.
         """
         if not decision.allowed or not model or not self.settings.routes_model(model):
-            return decision
+            return decision, ""
         named = self.settings.channels[self.settings.route_for(model)[0]]
         if named.capability != want:
-            return decision
+            return decision, ""
         granted = self.settings.channels[self.settings.route_for(decision.model)[0]]
         if granted.draw_w and not named.draw_w:
-            return decision  # would trade a measured channel for a guess
+            return decision, "named channel has no measured draw"
         if granted.draw_w and named.draw_w > granted.draw_w:
-            return decision  # above the verdict's watts: rewrite, do not run
-        return _replace(decision, model=model)
+            return decision, "named channel above the granted watts"
+        return _replace(decision, model=model), "named model kept"
 
     def proxy(self, gated):
         body, payload = self.read_body()
@@ -654,13 +739,20 @@ class Handler(BaseHTTPRequestHandler):
         if job_class is None:
             return  # job_class() already answered 400
         metered = gated and not self.bypassed()
+        decision, named = None, ""
+        image_parts = self.image_parts(payload)
+        capability = "vision" if image_parts else "text"
         if metered:
             signals, age, error = self.collect_signals()
             stale = error and age > self.settings.stale_max
-            wants_vision = self.body_has_image(payload)
+            wants_vision = image_parts > 0
             if wants_vision and not self.settings.vision_model:
                 # Fail closed: an unmetered forward pass is not a silent detour
                 # through the text model.
+                gate_log("gate.request", id=self.request_id, capability="vision",
+                         job_class=job_class, requested=model or "-",
+                         allowed=False, reason="vision request but no vision channel",
+                         retry_after_s=3600, image_parts=image_parts)
                 return self.send_json(503, {
                     "error": {"type": "power_budget",
                               "message": "vision request but no MODEL_VISION channel"},
@@ -668,16 +760,27 @@ class Handler(BaseHTTPRequestHandler):
             if wants_vision:
                 decision = decide_vision(signals, self.settings.policy,
                                          self.settings.vision_model)
-                decision = self.keep_named(decision, model, "vision")
+                decision, named = self.keep_named(decision, model, "vision")
             else:
                 if self.settings.voice_model and model == self.settings.voice_model:
+                    gate_log("gate.request", id=self.request_id, capability="text",
+                             job_class=job_class, requested=model, allowed=False,
+                             reason="voice is a session, not a request",
+                             retry_after_s=30)
                     return self.send_json(400, {"error": {
                         "type": "session", "message":
                             "voice is a session, not a request: POST /v1/session first"}})
                 decision = decide(signals, self.settings.policy, self.settings.models,
                                   job_class=job_class)
-                decision = self.keep_named(decision, model, "text")
+                decision, named = self.keep_named(decision, model, "text")
             if stale or not decision.allowed:
+                gate_log("gate.request", id=self.request_id, capability=capability,
+                         job_class=job_class, requested=model or "-",
+                         model=decision.model, tier=decision.tier,
+                         allowed=False, surplus_w=decision.surplus_w,
+                         reason="stale power signal" if stale else decision.reason,
+                         retry_after_s=decision.retry_after_s or 60,
+                         image_parts=image_parts or None, named=named or None)
                 return self.refuse(decision, error, stale)
             headers["X-Power-Tier"] = decision.tier
             headers["X-Power-Surplus-W"] = str(int(decision.surplus_w))
@@ -698,6 +801,10 @@ class Handler(BaseHTTPRequestHandler):
             blocked = self.budget_block(channel)
             if blocked:
                 reason, retry = blocked
+                gate_log("gate.request", id=self.request_id, capability=capability,
+                         job_class=job_class, requested=model or "-",
+                         model=routed or "-", channel=channel.name,
+                         allowed=False, reason=reason, retry_after_s=retry)
                 return self.send_json(503, {"error": {
                     "type": "power_budget", "message": reason,
                     "budget_wh": self.settings.policy.background_energy_budget_wh,
@@ -711,6 +818,24 @@ class Handler(BaseHTTPRequestHandler):
             for key, value in (channel.params or {}).items():
                 payload.setdefault(key, value)
             body = json.dumps(payload).encode("utf-8")
+        headers["X-Fluxibri-Request"] = self.request_id
+        if gated:
+            # The one line that answers "why this model, for what": the
+            # requested name, the served name, the channel it went to, the
+            # verdict, its reason and the watts behind it.
+            gate_log(
+                "gate.request", id=self.request_id, capability=capability,
+                job_class=job_class, requested=model or "-", model=routed or "-",
+                channel=channel.name,
+                tier=decision.tier if decision else "-",
+                allowed=True, bypass=not metered,
+                surplus_w=decision.surplus_w if decision else None,
+                reason=decision.reason if decision else "gating bypassed",
+                max_tokens=payload.get("max_tokens") if isinstance(payload, dict) else None,
+                messages=len(payload.get("messages") or []) if isinstance(payload, dict) else None,
+                tools=len(payload.get("tools") or []) if isinstance(payload, dict) else None,
+                stream=bool(payload.get("stream")) if isinstance(payload, dict) else False,
+                image_parts=image_parts or None, named=named or None)
         started = time.monotonic()
         if (isinstance(payload, dict) and payload.get("stream") is True
                 and self.path.startswith("/v1/chat")):
@@ -720,6 +845,10 @@ class Handler(BaseHTTPRequestHandler):
         status, resp_headers, data = self.forward(body, channel)
         if metered and job_class == "background" and status < 400:
             self.energy.charge(channel.draw_w * (time.monotonic() - started) / 3600.0)
+        if gated:
+            gate_log("gate.forward", id=self.request_id, channel=channel.name,
+                     status=status, stream=False,
+                     duration_ms=round((time.monotonic() - started) * 1000))
         self.send_response(status)
         for key, value in resp_headers:
             if key.lower() in ("transfer-encoding", "connection", "content-length"):
@@ -779,10 +908,16 @@ class Handler(BaseHTTPRequestHandler):
             response = urllib.request.urlopen(
                 self.build_request(body, channel), timeout=channel.timeout)
         except urllib.error.HTTPError as exc:
+            gate_log("gate.forward", id=self.request_id, channel=channel.name,
+                     status=exc.code, stream=True,
+                     duration_ms=round((time.monotonic() - started) * 1000))
             return self.emit(exc.code, list(exc.headers.items()), exc.read(), extra_headers)
         except (urllib.error.URLError, OSError) as exc:
             data = json.dumps({"error": {"type": "upstream",
                                          "message": "%s: %s" % (channel.name, exc)}}).encode("utf-8")
+            gate_log("gate.forward", id=self.request_id, channel=channel.name,
+                     status=502, stream=True,
+                     duration_ms=round((time.monotonic() - started) * 1000))
             return self.emit(502, [("Content-Type", "application/json")], data, extra_headers)
         self.send_response(response.status)
         self.send_header("Content-Type", "text/event-stream")
@@ -792,6 +927,7 @@ class Handler(BaseHTTPRequestHandler):
         for key, value in extra_headers.items():
             self.send_header(key, value)
         self.end_headers()
+        gone = False
         try:
             # line-wise, because that is what an event stream is: a buffered
             # block read would sit on 64 kB of hurry and arrive too late
@@ -803,11 +939,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(line)
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, OSError):
-            pass                      # the listener left; stop generating
+            gone = True               # the listener left; stop generating
         finally:
             response.close()
         if metered and job_class == "background":
             self.energy.charge(channel.draw_w * (time.monotonic() - started) / 3600.0)
+        gate_log("gate.forward", id=self.request_id, channel=channel.name,
+                 status=response.status, stream=True,
+                 duration_ms=round((time.monotonic() - started) * 1000),
+                 client_gone=gone or None)
 
     def forward(self, body, channel=None):
         channel = channel or self.settings.default_channel()
@@ -870,6 +1010,12 @@ def main(argv=None):
           % (settings.bind, settings.port, settings.upstream, settings.mode,
              ", ".join("%s/%s" % (c.name, c.capability)
                        for c in settings.channels.values())), file=sys.stderr)
+    # The routing table once per start: a decision line is only readable if
+    # the reader knows which name maps to which channel.
+    print("  routes: " + (", ".join(
+        "%s -> %s" % (model, channel)
+        for model, (channel, _upstream) in sorted(settings.routes.items()))
+        or "(none)"), file=sys.stderr)
 
     def stop(signum, _frame):
         print("powergate stopping (signal %d)" % signum, file=sys.stderr)
