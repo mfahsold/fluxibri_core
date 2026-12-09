@@ -338,6 +338,13 @@ Key findings:
   (`fluxibri-qwen4.service` on `:8089`, disabled at boot). Not promoted to a
   standing boot channel until hardware rail power draw is measured and gated
   acceptance is completed.
+- **Gate lane:** the on-demand server is a named text channel (`t14s-cpu`,
+  model `qwen4-35b-a3b`, `draw_w` 35 W estimated until rail telemetry exists).
+  A client asks for `qwen4-35b-a3b` explicitly; Powergate still decides
+  whether the surplus pays, and a 502 means the unit is off. First turn after
+  idle pays the prefill (194 tokens at 6.8 tok/s = 28.5 s measured
+  2026-12-09); follow-ups reuse the prefix cache (4-token prefill, 12.2 tok/s
+  decode). It is a heavy/background lane, not a voice brain.
 
 Sources: [Qwen4 model card](https://huggingface.co/Qwen/Qwen4-35B-A3B),
 [Qwen4 announcement](https://huggingface.co/blog/qwen4),
