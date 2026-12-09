@@ -1,0 +1,9 @@
+{
+  "device": "pi",
+  "root": "$HOME/fluxibri_core",
+  "owner": "",
+  "scope": "system",
+  "sudo": true,
+  "units": ["deploy/hosts/pi5/npu-vision.service:npu-vision.service"],
+  "probe": "curl -fsS -m 3 http://127.0.0.1:8082/health && curl -fsS -m 3 http://127.0.0.1:8085/health && curl -fsS -m 3 http://127.0.0.1:8086/health"
+}

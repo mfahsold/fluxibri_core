@@ -30,38 +30,42 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 [ -n "$key" ] && ssh_cmd+=(-i "$key")
 
-# Per-device truth. Adding a machine means adding a profile, not a flag soup.
-# Pi 5 is a dedicated Sensorik/I/O node (NPU vision + ASR + TTS); CPU LLM
-# serving (pi-llama) is retired from the productive fleet.
-systemd_scope="system"
-case "$device" in
-  jetson)
-    src_dir=/opt/fluxibri/src
-    units="deploy/hosts/jetson/llama.service:llama.service"
-    env_src=""
-    env_dst=""
-    sudo="sudo -n"
-    probe="curl -s -m 3 http://127.0.0.1:8080/health"
-    ;;
-  pi)
-    src_dir=\$HOME/fluxibri_core
-    units="deploy/hosts/pi5/npu-vision.service:npu-vision.service"
-    env_src=""
-    env_dst=""
-    sudo="sudo -n"
-    probe="curl -fsS -m 3 http://127.0.0.1:8082/health && curl -fsS -m 3 http://127.0.0.1:8085/health && curl -fsS -m 3 http://127.0.0.1:8086/health"
-    ;;
-  t14s)
-    src_dir=\$HOME/fluxibri_core
-    units="deploy/hosts/t14s/fluxibri-lfm3.service:fluxibri-lfm3.service"
-    env_src=""
-    env_dst=""
-    sudo=""
-    systemd_scope="user"
-    probe="curl -s -m 3 http://127.0.0.1:8087/health"
-    ;;
-  *) echo "unknown device: $device (this script knows: jetson, pi, t14s)" >&2; exit 2 ;;
-esac
+# Per-device truth lives in deploy/hosts/*/install.json next to the units,
+# not in a case statement: adding a machine means adding a profile.  The same
+# manifest drives the release audit.
+profile=$(python3 - "$repo" "$device" <<'PY'
+import json, sys
+from pathlib import Path
+repo, device = Path(sys.argv[1]), sys.argv[2]
+for path in sorted((repo / "deploy" / "hosts").glob("*/install.json")):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("device") == device:
+        print(json.dumps(data, ensure_ascii=False))
+        raise SystemExit(0)
+raise SystemExit("unknown device: %s (no deploy/hosts/*/install.json names it)" % device)
+PY
+) || exit 2
+
+field() {
+  python3 -c 'import json, sys
+value = json.loads(sys.argv[1]).get(sys.argv[2])
+if isinstance(value, list):
+    print(" ".join(value))
+elif isinstance(value, bool):
+    print("1" if value else "")
+else:
+    print(value or "")' "$profile" "$1"
+}
+
+src_dir=$(field root)
+root_owner=$(field owner)
+systemd_scope=$(field scope)
+sudo=""
+[ "$(field sudo)" = "1" ] && sudo="sudo -n"
+units=$(field units)
+env_src=$(field env_source)
+env_dst=$(field env_target)
+probe=$(field probe)
 
 # SSH targets are operator data, not repository truth: --host wins, otherwise
 # look the device up in ~/.fluxibri/hosts.json (never committed).
@@ -112,10 +116,10 @@ fi
 
 # 2. Unpack and stamp .fluxibri-release so fleet audits can verify deployed HEAD.
 release_line="commit=$commit_sha deployed_at=$deployed_at device=$device"
-if [ "$device" = jetson ]; then
-  remote "sudo -n install -d -o fluxibri -g fluxibri $src_dir && sudo -n tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && sudo -n rm -f /tmp/fluxibri-bundle.tar && printf '%s\n' '$release_line' | sudo -n tee $src_dir/.fluxibri-release >/dev/null"
+if [ -n "$root_owner" ]; then
+  remote "$sudo install -d -o ${root_owner%%:*} -g ${root_owner##*:} $src_dir && $sudo tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && $sudo rm -f /tmp/fluxibri-bundle.tar && printf '%s\n' '$release_line' | $sudo tee $src_dir/.fluxibri-release >/dev/null"
 else
-  remote "mkdir -p \$HOME/fluxibri_core && tar -C \$HOME/fluxibri_core -xf /tmp/fluxibri-bundle.tar && rm -f /tmp/fluxibri-bundle.tar && printf '%s\n' '$release_line' > \$HOME/fluxibri_core/.fluxibri-release"
+  remote "mkdir -p $src_dir && tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && rm -f /tmp/fluxibri-bundle.tar && printf '%s\n' '$release_line' > $src_dir/.fluxibri-release"
 fi
 
 # 3. The env file is household truth: created from the example once, never
@@ -136,7 +140,7 @@ if [ "$systemd_scope" = "user" ]; then
   remote "mkdir -p \$HOME/.config/systemd/user"
   for pair in $units; do
     unit_src=${pair%%:*}; unit_dst=${pair##*:}
-    remote "cp \$HOME/fluxibri_core/$unit_src \$HOME/.config/systemd/user/$unit_dst"
+    remote "cp $src_dir/$unit_src \$HOME/.config/systemd/user/$unit_dst"
   done
   remote "systemctl --user daemon-reload"
   for pair in $units; do
@@ -150,11 +154,7 @@ if [ "$systemd_scope" = "user" ]; then
 else
   for pair in $units; do
     unit_src=${pair%%:*}; unit_dst=${pair##*:}
-    if [ "$device" = jetson ]; then
-      remote "sudo -n cp $src_dir/$unit_src /etc/systemd/system/$unit_dst"
-    else
-      remote "sudo -n cp \$HOME/fluxibri_core/$unit_src /etc/systemd/system/$unit_dst"
-    fi
+    remote "$sudo cp $src_dir/$unit_src /etc/systemd/system/$unit_dst"
   done
   remote "sudo -n systemctl daemon-reload"
   for pair in $units; do

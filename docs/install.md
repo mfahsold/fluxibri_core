@@ -111,7 +111,13 @@ make install-t14s                      # t14s: ~/fluxibri_core (fluxibri-lfm3.se
 ```
 
 An explicit `HOST=user@host` still wins over the file. To restart units during
-an update, pass `--restart` directly to `scripts/install_remote.sh`. On the
+an update, pass `--restart` directly to `scripts/install_remote.sh`.
+
+The per-device truth - install root, units, scope, sudo, probe - lives in
+`deploy/hosts/*/install.json` next to the units. Adding a machine means adding
+a profile, not editing the installer, and the same manifest drives the audit:
+`make release-audit` reads each host's `.fluxibri-release` stamp back and names
+every node that is not on HEAD. On the
 active plant, the Jetson runs only the CUDA `llama.service` worker (`:8080`)
 behind the workstation gate (`:8091`); keep the retired Jetson
 `powergate.service` (`:8090`) and Pi 5 CPU text units (`pi-llama.service`,

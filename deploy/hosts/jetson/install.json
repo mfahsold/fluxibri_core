@@ -1,0 +1,9 @@
+{
+  "device": "jetson",
+  "root": "/opt/fluxibri/src",
+  "owner": "fluxibri:fluxibri",
+  "scope": "system",
+  "sudo": true,
+  "units": ["deploy/hosts/jetson/llama.service:llama.service"],
+  "probe": "curl -s -m 3 http://127.0.0.1:8080/health"
+}
