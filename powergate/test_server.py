@@ -492,7 +492,7 @@ class GateTest(unittest.TestCase):
         request = one_event(gate, "gate.request")
         self.assertEqual(request["capability"], "vision")
         self.assertEqual(request["allowed"], "false")
-        self.assertIn("no vision channel", request["reason"])
+        self.assertIn("no MODEL_VISION channel", request["reason"])
 
     def test_bypass_is_named_in_the_log(self):
         gate = self.start(BYPASS_TOKEN="secret-token-1234")

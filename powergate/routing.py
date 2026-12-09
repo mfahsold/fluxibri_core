@@ -1,0 +1,148 @@
+"""Pure model selection: request plus verdict in, one Route out.
+
+``Handler.proxy`` used to decide capability, tier, named-model overrides and
+channel in one 200-line method.  This module is the whole decision as a total,
+deterministic function over its inputs - no sockets, no clock - so every
+branch is a unit test and the decision log is derived from the result instead
+of being written in parallel.
+
+The precedence is fixed (docs/architecture.md):
+
+1. content picks the capability (an image part means vision; voice is a
+   session, so its model name on a chat request is a 400);
+2. surplus picks the tier (``policy.decide``);
+3. a named model stays only within the granted watts;
+4. the channel table routes the served name.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace as _replace
+from typing import Any, Dict, Optional
+
+from config import Channel, Settings
+from policy import Decision, decide, decide_vision
+
+
+@dataclass(frozen=True)
+class Route:
+    """One selection result: what to run, where, or why not."""
+
+    capability: str
+    requested: str
+    decision: Optional[Decision] = None
+    channel: Optional[Channel] = None
+    served_model: str = ""
+    named_note: str = ""
+    refused: bool = False       # the gate said no: answer with its verdict
+    stale: bool = False
+    status: int = 200
+    error_type: str = ""
+    error_message: str = ""
+    retry_after_s: int = 0
+
+    def log_fields(self) -> Dict[str, Any]:
+        """The decision-log fields, from the one place that knows them."""
+        decision = self.decision
+        return {
+            "capability": self.capability,
+            "requested": self.requested or "-",
+            "model": self.served_model or (decision.model if decision else "-"),
+            "channel": self.channel.name if self.channel else None,
+            "tier": decision.tier if decision else "-",
+            "allowed": self.status < 400,
+            "surplus_w": decision.surplus_w if decision else None,
+            "reason": (self.error_message if self.status >= 400 and not self.refused
+                       else "stale power signal" if self.stale
+                       else decision.reason if decision else "gating bypassed"),
+            "retry_after_s": (self.retry_after_s
+                              if self.status >= 400 else None),
+            "named": self.named_note or None,
+        }
+
+
+def image_parts(payload: Any) -> int:
+    """How many image content parts a chat body carries."""
+    if not isinstance(payload, dict):
+        return 0
+    count = 0
+    for message in payload.get("messages") or []:
+        content = message.get("content") if isinstance(message, dict) else None
+        if isinstance(content, list):
+            count += sum(1 for part in content
+                         if isinstance(part, dict) and "image_url" in part)
+    return count
+
+
+def keep_named(decision: Decision, model: str, want: str,
+               settings: Settings):
+    """A model the client named and the table knows keeps its name only
+    within the granted energy class: naming is routing, the verdict is
+    permission.  Cheaper than granted is always allowed; an unmeasured channel
+    is not, while the granted one is measured (unknown is a no).
+
+    Returns the decision and a note for the decision log.
+    """
+    if not decision.allowed or not model or not settings.routes_model(model):
+        return decision, ""
+    named = settings.channels[settings.route_for(model)[0]]
+    if named.capability != want:
+        return decision, ""
+    granted = settings.channels[settings.route_for(decision.model)[0]]
+    if granted.draw_w and not named.draw_w:
+        return decision, "named channel has no measured draw"
+    if granted.draw_w and named.draw_w > granted.draw_w:
+        return decision, "named channel above the granted watts"
+    return _replace(decision, model=model), "named model kept"
+
+
+def select_route(*, payload: Any, job_class: str, metered: bool,
+                 settings: Settings, signals=None, stale: bool = False,
+                 error: str = "") -> Route:
+    """Choose the channel and served model for one request.
+
+    ``metered`` is False for a bypassed or ungated request: the human token
+    moves the model choice verbatim and no verdict exists.
+    """
+    requested = payload.get("model", "") if isinstance(payload, dict) else ""
+    images = image_parts(payload)
+    capability = "vision" if images else "text"
+
+    def route(model: str):
+        channel_name, upstream = settings.route_for(model)
+        return settings.channels[channel_name], upstream
+
+    if not metered:
+        channel, served = route(requested) if requested else (
+            settings.default_channel(), requested)
+        return Route(capability=capability, requested=requested,
+                     channel=channel, served_model=served)
+
+    if capability == "vision" and not settings.vision_model:
+        # Fail closed: an unmetered forward pass is not a silent detour
+        # through the text model.
+        return Route(capability="vision", requested=requested, status=503,
+                     error_type="power_budget",
+                     error_message="vision request but no MODEL_VISION channel",
+                     retry_after_s=3600)
+    if capability == "vision":
+        decision = decide_vision(signals, settings.policy, settings.vision_model)
+        decision, note = keep_named(decision, requested, "vision", settings)
+    else:
+        if settings.voice_model and requested == settings.voice_model:
+            return Route(capability="text", requested=requested, status=400,
+                         error_type="session",
+                         error_message=("voice is a session, not a request: "
+                                        "POST /v1/session first"))
+        decision = decide(signals, settings.policy, settings.models,
+                          job_class=job_class)
+        decision, note = keep_named(decision, requested, "text", settings)
+    if stale or not decision.allowed:
+        return Route(capability=capability, requested=requested,
+                     decision=decision, refused=True, stale=bool(stale),
+                     status=503,
+                     retry_after_s=decision.retry_after_s or 60)
+    channel, served = route(decision.model)
+    return Route(capability=capability, requested=requested,
+                 decision=decision, channel=channel, served_model=served,
+                 named_note=note)

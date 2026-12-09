@@ -67,10 +67,10 @@ import config  # noqa: E402 - path set above
 from policy import (  # noqa: E402 - path set above
     Signals,
     decide,
-    decide_vision,
     decide_voice,
     surplus_w,
 )
+from routing import image_parts, select_route  # noqa: E402 - path set above
 
 PV_KEYS = ("pv_w", "solar_generation_w", "generation_w", "pv_power_w")
 LOAD_KEYS = ("load_w", "house_load_w", "consumption_w")
@@ -552,19 +552,6 @@ class Handler(BaseHTTPRequestHandler):
         token = self.settings.bypass
         return bool(token) and self.headers.get("X-Power-Bypass", "") == token
 
-    @staticmethod
-    def image_parts(payload):
-        """How many image content parts a chat body carries."""
-        if not isinstance(payload, dict):
-            return 0
-        count = 0
-        for message in payload.get("messages") or []:
-            content = message.get("content") if isinstance(message, dict) else None
-            if isinstance(content, list):
-                count += sum(1 for part in content
-                             if isinstance(part, dict) and "image_url" in part)
-        return count
-
     def refuse(self, decision, error, stale=False):
         reason = "stale power signal" if stale else decision.reason
         # "power" is the gate saying not now; "power_budget" stays reserved
@@ -695,78 +682,48 @@ class Handler(BaseHTTPRequestHandler):
             return ("background energy budget spent for today", seconds_to_midnight())
         return None
 
-    def keep_named(self, decision, model, want):
-        """A model the client named and the table knows for this modality
-        keeps its name within the granted energy class: naming is routing,
-        the verdict is permission — and a verdict of 15 W must not run 40 W
-        because a request spelled the expensive name. Cheaper than granted
-        is always allowed (the sun already paid for more); a channel whose
-        draw is unknown is not, while the granted model's draw is known:
-        unknown is a no.
-        """
-        if not decision.allowed or not model or not self.settings.routes_model(model):
-            return decision, ""
-        named = self.settings.channels[self.settings.route_for(model)[0]]
-        if named.capability != want:
-            return decision, ""
-        granted = self.settings.channels[self.settings.route_for(decision.model)[0]]
-        if granted.draw_w and not named.draw_w:
-            return decision, "named channel has no measured draw"
-        if granted.draw_w and named.draw_w > granted.draw_w:
-            return decision, "named channel above the granted watts"
-        return _replace(decision, model=model), "named model kept"
+    def _log_route(self, route, job_class, metered, payload=None):
+        fields = route.log_fields()
+        fields.update(
+            id=self.request_id, job_class=job_class, bypass=not metered,
+            image_parts=image_parts(payload) or None)
+        if isinstance(payload, dict):
+            fields.update(
+                max_tokens=payload.get("max_tokens"),
+                messages=len(payload.get("messages") or []),
+                tools=len(payload.get("tools") or []),
+                stream=bool(payload.get("stream")))
+        gate_log("gate.request", **fields)
 
     def proxy(self, gated):
         body, payload = self.read_body()
         headers = {}
-        model = payload.get("model", "") if isinstance(payload, dict) else ""
         job_class = self.job_class() if gated else "interactive"
         if job_class is None:
             return  # job_class() already answered 400
         metered = gated and not self.bypassed()
-        decision, named = None, ""
-        image_parts = self.image_parts(payload)
-        capability = "vision" if image_parts else "text"
+        # One pure selection: capability, tier, named-model override, channel.
+        # The log line below is derived from its result, never written twice.
+        signals, stale, error = None, False, ""
         if metered:
             signals, age, error = self.collect_signals()
             stale = error and age > self.settings.stale_max
-            wants_vision = image_parts > 0
-            if wants_vision and not self.settings.vision_model:
-                # Fail closed: an unmetered forward pass is not a silent detour
-                # through the text model.
-                gate_log("gate.request", id=self.request_id, capability="vision",
-                         job_class=job_class, requested=model or "-",
-                         allowed=False, reason="vision request but no vision channel",
-                         retry_after_s=3600, image_parts=image_parts)
-                return self.send_json(503, {
-                    "error": {"type": "power_budget",
-                              "message": "vision request but no MODEL_VISION channel"},
-                }, {"Retry-After": "3600"})
-            if wants_vision:
-                decision = decide_vision(signals, self.settings.policy,
-                                         self.settings.vision_model)
-                decision, named = self.keep_named(decision, model, "vision")
-            else:
-                if self.settings.voice_model and model == self.settings.voice_model:
-                    gate_log("gate.request", id=self.request_id, capability="text",
-                             job_class=job_class, requested=model, allowed=False,
-                             reason="voice is a session, not a request",
-                             retry_after_s=30)
-                    return self.send_json(400, {"error": {
-                        "type": "session", "message":
-                            "voice is a session, not a request: POST /v1/session first"}})
-                decision = decide(signals, self.settings.policy, self.settings.models,
-                                  job_class=job_class)
-                decision, named = self.keep_named(decision, model, "text")
-            if stale or not decision.allowed:
-                gate_log("gate.request", id=self.request_id, capability=capability,
-                         job_class=job_class, requested=model or "-",
-                         model=decision.model, tier=decision.tier,
-                         allowed=False, surplus_w=decision.surplus_w,
-                         reason="stale power signal" if stale else decision.reason,
-                         retry_after_s=decision.retry_after_s or 60,
-                         image_parts=image_parts or None, named=named or None)
-                return self.refuse(decision, error, stale)
+        route = select_route(payload=payload, job_class=job_class,
+                             metered=metered, settings=self.settings,
+                             signals=signals, stale=stale, error=error)
+        channel, routed = route.channel, route.served_model
+        if route.status >= 400:
+            if gated:
+                self._log_route(route, job_class, metered)
+            if route.refused:
+                return self.refuse(route.decision, error, route.stale)
+            extra = ({"Retry-After": str(route.retry_after_s)}
+                     if route.retry_after_s and route.status == 503 else None)
+            return self.send_json(route.status, {"error": {
+                "type": route.error_type,
+                "message": route.error_message}}, extra)
+        decision = route.decision
+        if decision is not None:
             headers["X-Power-Tier"] = decision.tier
             headers["X-Power-Surplus-W"] = str(int(decision.surplus_w))
             headers["X-Power-Model"] = decision.model
@@ -775,19 +732,14 @@ class Handler(BaseHTTPRequestHandler):
                 requested = payload.get("max_tokens")
                 if not isinstance(requested, int) or requested > decision.max_tokens:
                     payload["max_tokens"] = decision.max_tokens
-            channel, routed = self.route(decision.model)
-        elif not gated:
-            channel, routed = self.settings.default_channel(), model
-        else:  # bypassed: the human token moves the model choice verbatim
-            channel, routed = self.route(model) if model \
-                else (self.settings.default_channel(), model)
         if (metered and job_class == "background"
                 and self.settings.policy.background_energy_budget_wh > 0):
             blocked = self.budget_block(channel)
             if blocked:
                 reason, retry = blocked
-                gate_log("gate.request", id=self.request_id, capability=capability,
-                         job_class=job_class, requested=model or "-",
+                gate_log("gate.request", id=self.request_id,
+                         capability=route.capability, job_class=job_class,
+                         requested=route.requested or "-",
                          model=routed or "-", channel=channel.name,
                          allowed=False, reason=reason, retry_after_s=retry)
                 return self.send_json(503, {"error": {
@@ -805,22 +757,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.dumps(payload).encode("utf-8")
         headers["X-Fluxibri-Request"] = self.request_id
         if gated:
-            # The one line that answers "why this model, for what": the
-            # requested name, the served name, the channel it went to, the
-            # verdict, its reason and the watts behind it.
-            gate_log(
-                "gate.request", id=self.request_id, capability=capability,
-                job_class=job_class, requested=model or "-", model=routed or "-",
-                channel=channel.name,
-                tier=decision.tier if decision else "-",
-                allowed=True, bypass=not metered,
-                surplus_w=decision.surplus_w if decision else None,
-                reason=decision.reason if decision else "gating bypassed",
-                max_tokens=payload.get("max_tokens") if isinstance(payload, dict) else None,
-                messages=len(payload.get("messages") or []) if isinstance(payload, dict) else None,
-                tools=len(payload.get("tools") or []) if isinstance(payload, dict) else None,
-                stream=bool(payload.get("stream")) if isinstance(payload, dict) else False,
-                image_parts=image_parts or None, named=named or None)
+            self._log_route(route, job_class, metered, payload=payload)
         started = time.monotonic()
         if (isinstance(payload, dict) and payload.get("stream") is True
                 and self.path.startswith("/v1/chat")):
