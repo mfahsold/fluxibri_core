@@ -560,6 +560,8 @@ class GateTest(unittest.TestCase):
         self.assertIn("cooling down", body["error"]["message"])
         self.assertIn("Retry-After", headers)
         self.assertEqual(last_event(gate, "gate.request")["circuit"], "open")
+        _status, channels = gate.get("/channels")
+        self.assertEqual(channels["channels"][0]["wanted"], 1)
 
     def test_the_channel_ledger_books_watt_hours(self):
         gate = self.start(CHANNELS_JSON=json.dumps({

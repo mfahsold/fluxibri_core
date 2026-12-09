@@ -489,6 +489,10 @@ class Handler(BaseHTTPRequestHandler):
     energy = EnergyMeter()
     circuits = Circuits()
     ledger = ChannelLedger()
+    # How often a request wanted a channel that was cooling down.  A host-side
+    # lease reads this to decide whether starting an on-demand unit is useful;
+    # it is a demand signal, never a permission.
+    wanted = {}
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
@@ -612,6 +616,7 @@ class Handler(BaseHTTPRequestHandler):
                     "energy_class": c.energy_class, "base": c.base,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
                     "models": model_names, "energy": ledger.get(c.name),
+                    "wanted": self.wanted.get(c.name, 0),
                 })
             return self.send_json(200, {
                 "channels": channels_out,
@@ -841,6 +846,7 @@ class Handler(BaseHTTPRequestHandler):
         if wait:
             # Fail closed and fast: the channel just failed repeatedly, so the
             # honest answer is a refusal with its name - never a quiet reroute.
+            self.wanted[channel.name] = self.wanted.get(channel.name, 0) + 1
             gate_log("gate.request", id=self.request_id,
                      capability=route.capability, job_class=job_class,
                      requested=route.requested or "-", model=routed or "-",
@@ -1035,6 +1041,7 @@ def main(argv=None):
     Handler.grants = Grants()  # a restart starts from no grants, by design
     Handler.circuits = Circuits()
     Handler.ledger = ChannelLedger()
+    Handler.wanted = {}
     try:
         server = ThreadingHTTPServer((settings.bind, settings.port), Handler)
         server.daemon_threads = True

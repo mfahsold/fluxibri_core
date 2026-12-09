@@ -171,6 +171,14 @@ model was kept or rejected (cheaper than the verdict is kept, dearer is not);
 a refusal has `allowed=false`, the reason and `retry_after_s`. Prompt content
 is never logged - counts (`messages`, `tools`, `image_parts`) stand in for it.
 
+`/channels` also reports each channel's served watt-hours (the ledger) and its
+`wanted` count - requests refused while the channel was cooling down. The
+on-demand T14s CPU lane is leased from that: `python3 scripts/channel_lease.py
+--once` starts the whitelisted `fluxibri-qwen4.service` only when demand went
+unserved and `/power` allows the work, and stops it after an idle window. The
+unit table in the script is the whitelist; no command-line argument can name
+another unit or grant power.
+
 For a memory question, `make memory-report PID=<pid>` separates available
 memory, RSS, pinned (`mlock`), cgroup charge and page cache instead of printing
 one "available" number; on macOS it says `n/a` for what the platform does not
