@@ -186,6 +186,10 @@ prompt content is printed. `make stats SINCE=24h` limits the window,
 `JSON=1` is machine-readable, and `scripts/stats.py --url <gate>` adds the
 gate's live in-memory ledger (which a restart forgets).
 
+`scripts/loadtest.py` is the bounded load probe behind the fleet pass: a
+fixed number of requests at a fixed concurrency, reported as p50/p95/max,
+throughput and status kinds (it found the session socket's backlog).
+
 For a memory question, `make memory-report PID=<pid>` separates available
 memory, RSS, pinned (`mlock`), cgroup charge and page cache instead of printing
 one "available" number; on macOS it says `n/a` for what the platform does not

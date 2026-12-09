@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Changelog
@@ -11,6 +11,46 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+- **The gate says why.** Every gated request logs one `gate.request` line
+  (capability, job class, requested vs served model, channel, tier, verdict,
+  reason, surplus, token cap, message/tool/image counts), a `gate.forward`
+  line with status and duration, and `gate.session` lines for voice grants.
+  Lines share an id that is also returned as `X-Fluxibri-Request`; prompt
+  content is never logged. The routing table is printed once at startup.
+
+- **One pure route selector.** `powergate/routing.py` owns the selection
+  (capability from content, tier from surplus, named model within the
+  granted watts, channel from the table) and `Handler.proxy` applies it. Its
+  11 tests run in a millisecond instead of starting a server.
+
+- **Per-channel circuit breaker and energy ledger.** Repeated upstream
+  failures open a channel for a cooldown: the request is refused fast with
+  503, the channel's name and `Retry-After`, never rerouted. `/channels`
+  reports served Wh (P x t) and the `wanted` count;
+  `scripts/channel_lease.py` starts a whitelisted on-demand unit only on
+  unserved demand and an allowing `/power`, and stops it after idle.
+
+- **Conversations and leases are separate objects.** `Conversation` holds
+  id, profile, turns and metadata; `Session` holds the lease. A resume keeps
+  the conversation id and issues a new lease id, and at most one lease
+  exists per conversation. Records store both halves and still read the old
+  flat format; the menu's resume line falls back to the last completed turn
+  when an aborted turn left the live fields empty.
+
+- **Statistics without new telemetry.** `make stats` aggregates the gate
+  log, the voice JSONL and the session records locally - requests by
+  channel/model, refusals, latency percentiles, turns, tools, failures,
+  conversations - with a time window and a JSON form. No prompt content
+  leaves the machine, because nothing leaves the machine.
+
+- **A bounded load probe.** `scripts/loadtest.py` reports p50/p95/max,
+  throughput and status kinds at a fixed concurrency. The fleet pass found
+  the session control socket's listen backlog (5 → 64).
+
+- **Search fails closed.** A web result covering less than half the query's
+  content words is not fetched; the tool says `keine passenden treffer` and
+  the prompts tell the model to say so instead of inventing.
 
 - **Voice turns stay half-duplex.** Weather questions now force the web
   search tool (the model used to promise a search and never call it), and the
