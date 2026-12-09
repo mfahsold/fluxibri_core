@@ -1,7 +1,7 @@
 # Verification and operations for a small repository with no build system.
 .PHONY: help demo-window demo-hold ask test test-tools test-session test-acp verify verify-local verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
         powergate plant plant-day agent links ports serve serve-gate doctor \
-        dev-on dev-off dev-status \
+        dev-on dev-off dev-status stats \
         setup app status start stop uninstall config check-exporter up down \
         install-jetson install-pi install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate omarchy-lease omarchy-lease-off
 
@@ -51,6 +51,9 @@ down: ## Stop what `make up` started
 memory: ## Report the harness memory (MEMORY_DIR=...)
 	@$(PY) scripts/doctor.py --url $${FLUXIBRI_URL:-http://127.0.0.1:8091} \
 	  --memory-dir $(or $(MEMORY_DIR),tasks/memory) 2>/dev/null || true
+
+stats: ## Statistics from the installed system's own logs (SINCE=24h, JSON=1)
+	$(PY) scripts/stats.py $(if $(SINCE),--since $(SINCE),) $(if $(JSON),--json,)
 
 memory-consolidate: ## Merge exact duplicate facts and compact old episodes (archive kept)
 	$(PY) -c "import sys; sys.path.insert(0, 'harness'); from memory import Memory, default_dir; print(Memory(default_dir()).consolidate())"

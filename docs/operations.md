@@ -179,6 +179,13 @@ unserved and `/power` allows the work, and stops it after an idle window. The
 unit table in the script is the whitelist; no command-line argument can name
 another unit or grant power.
 
+`make stats` aggregates the installed system's own logs - gate decisions,
+per-channel latency, voice turns, tool calls, refusals and durable
+conversations - without new telemetry: nothing leaves the machine and no
+prompt content is printed. `make stats SINCE=24h` limits the window,
+`JSON=1` is machine-readable, and `scripts/stats.py --url <gate>` adds the
+gate's live in-memory ledger (which a restart forgets).
+
 For a memory question, `make memory-report PID=<pid>` separates available
 memory, RSS, pinned (`mlock`), cgroup charge and page cache instead of printing
 one "available" number; on macOS it says `n/a` for what the platform does not
