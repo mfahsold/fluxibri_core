@@ -67,8 +67,8 @@ from fluxibri.prompts import (
     voice_tools_prompt,
 )
 from fluxibri.tools import (
-    SEARCH_NOISE_WORDS, FluxibriToolbox, TOOL_SCHEMAS, grounded_search_query,
-    result_urls, search_query, ssl_context, web_search,
+    FluxibriToolbox, TOOL_SCHEMAS, get_json, grounded_search_query,
+    search_with_source, web_fetch,
 )
 
 logger = logging.getLogger("fluxibri_voice")
@@ -101,13 +101,6 @@ PERSONA = resolve_persona(os.environ.get("CHAIN_PERSONA"))
 GROUNDED_ANSWER_INSTRUCTION = voice_grounded_prompt()
 PERSONA_TOOLS = voice_tools_prompt()
 
-USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) fluxibri-voice/1.0"
-def get_json(url: str, timeout: float = 15.0) -> dict:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read() or b"{}")
-
-
 # Weather is live data: the model knows the season, not tomorrow's sky.
 # ``regen\w*`` is deliberately absent - it would also match Regenwald and
 # Regenwurm - and a bare temperature can be a cooking question.
@@ -119,169 +112,6 @@ EXACT_DATE_RE = re.compile(
 # 2026-12-09: a relevant query covered 1.0 of its anchors, the AfD research
 # queries 0.0-0.25 (Bing RSS returned the AfD homepage or Google's own page).
 ANCHOR_MIN_COVERAGE = 0.5
-
-
-def _fold_search_text(text: str) -> str:
-    folded = str(text or "").casefold()
-    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
-        folded = folded.replace(src, dst)
-    return folded
-
-
-def _search_anchors(query: str) -> list[str]:
-    cleaned = YEAR_RE.sub(" ", EXACT_DATE_RE.sub(" ", str(query or "")))
-    anchors: list[str] = []
-    seen: set[str] = set()
-    for token in re.findall(r"[A-Za-zÄÖÜäöüß]{4,}", cleaned):
-        low = token.casefold()
-        if low in SEARCH_NOISE_WORDS:
-            continue
-        folded = _fold_search_text(low)
-        if folded not in seen:
-            seen.add(folded)
-            anchors.append(folded)
-    return anchors
-
-
-def _result_anchor_coverage(result: str, anchors: list[str]) -> float:
-    if not anchors:
-        return 1.0
-    if not result or result in ("keine treffer", "suche: unlesbare antwort", "kein suchbegriff"):
-        return 0.0
-    haystack = _fold_search_text(result)
-    return sum(1 for anchor in anchors if anchor in haystack) / len(anchors)
-
-
-def _relaxed_search_queries(query: str) -> list[str]:
-    base = search_query(query)
-    if not base:
-        return []
-    candidates: list[str] = []
-
-    def add(candidate: str) -> None:
-        norm = search_query(candidate)
-        if norm and norm != base and norm not in candidates:
-            candidates.append(norm)
-
-    year_match = YEAR_RE.search(base)
-    year = year_match.group(0) if year_match else ""
-    no_exact_date = search_query(EXACT_DATE_RE.sub(" ", base))
-    # Preserve the year if it only lived inside an exact date like 09.12.2026.
-    no_exact_with_year = (
-        f"{no_exact_date} {year}".strip()
-        if year and not YEAR_RE.search(no_exact_date) else no_exact_date
-    )
-    tokens = no_exact_with_year.split()
-    without_noise = " ".join(
-        t for t in tokens if t.casefold().strip(",.;:!?") not in SEARCH_NOISE_WORDS)
-    add(without_noise)
-    # German nouns/place names are capitalized: if adjectives/verbs still
-    # poison Bing RSS, fall back to capitalized content words (+ year).
-    cap_tokens = [
-        t for t in tokens
-        if (t[:1].isupper() and t.casefold().strip(",.;:!?") not in SEARCH_NOISE_WORDS)
-        or YEAR_RE.fullmatch(t)
-    ]
-    if len(cap_tokens) >= 2:
-        add(" ".join(cap_tokens))
-    add(no_exact_with_year)
-    without_year = search_query(YEAR_RE.sub(" ", no_exact_date))
-    add(without_year)
-    without_noise_or_year = search_query(YEAR_RE.sub(" ", without_noise))
-    add(without_noise_or_year)
-    return candidates
-
-
-def search_with_source(query: str, max_results: int = 5) -> str:
-    """Search, verify topic relevance, and read the best reachable hit.
-
-    Bing RSS falls back to unrelated geo results when over-specific temporal
-    tokens ("morgen", "09.12.2026") yield no literal match.  If key query
-    anchors are missing from the results, retry once with a relaxed query
-    before fetching.  Try up to 3 result URLs so a single bot wall or TLS
-    quirk does not throw away a working search.
-    """
-    result = web_search(query, max_results)
-    anchors = _search_anchors(query)
-    best_score = _result_anchor_coverage(result, anchors)
-    if best_score < 1.0:
-        for relaxed in _relaxed_search_queries(query):
-            try:
-                candidate = web_search(relaxed, max_results)
-            except Exception as error:
-                obs.warning(logger, "tool.search_relax_failed",
-                            "relaxed fallback search failed",
-                            query=relaxed, error=repr(error))
-                continue
-            score = _result_anchor_coverage(candidate, anchors)
-            if score > best_score:
-                obs.info(logger, "tool.search_relaxed",
-                         "search query relaxed for better relevance",
-                         original_query=query, relaxed_query=relaxed,
-                         before_score=round(best_score, 2),
-                         after_score=round(score, 2))
-                result = candidate
-                best_score = score
-                if best_score >= 1.0:
-                    break
-    if anchors and best_score < ANCHOR_MIN_COVERAGE:
-        # Fail closed: a fetched page is expensive and lands in the prompt.
-        # Measured 2026-12-09 - a relevant query covers 1.0 of its anchors, the
-        # AfD research queries 0.0-0.25 because Bing RSS returned the AfD
-        # homepage or Google's own page. Saying "nothing matching" is honest;
-        # fetching noise makes the model answer from the wrong material.
-        obs.warning(logger, "tool.search_unmatched",
-                    "no result covers the query",
-                    query=query, coverage=round(best_score, 2),
-                    anchors=len(anchors))
-        return "keine passenden treffer zu: %s" % query
-    urls = result_urls(result)[:3]
-    if not urls:
-        return result
-    for url in urls:
-        try:
-            source = web_fetch(url, 3500).strip()
-        except Exception as error:
-            obs.warning(logger, "tool.source_fetch_failed",
-                        "search result source could not be read", url=url,
-                        error=repr(error))
-            continue
-        if not source:
-            continue
-        obs.info(logger, "tool.source_fetched", "top search result read",
-                 url=url, chars=len(source))
-        return result + "\n\nQuelle: " + url + "\n" + source
-    return result
-
-
-def web_fetch(url: str, max_chars: int = 1500) -> str:
-    if not url.startswith(("http://", "https://")):
-        return "Fehler: nur http(s)"
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=15.0, context=ssl_context()) as response:
-        raw = response.read(400_000).decode("utf-8", "replace")
-    from html.parser import HTMLParser
-
-    class Text(HTMLParser):
-        def __init__(self):
-            super().__init__(convert_charrefs=True)
-            self.parts, self._skip = [], 0
-
-        def handle_starttag(self, tag, attrs):
-            if tag in ("script", "style", "nav", "footer"):
-                self._skip += 1
-
-        def handle_endtag(self, tag):
-            if tag in ("script", "style", "nav", "footer") and self._skip:
-                self._skip -= 1
-
-        def handle_data(self, data):
-            if not self._skip and data.strip():
-                self.parts.append(data.strip())
-
-    parser = Text()
-    parser.feed(raw)
-    return " ".join(parser.parts)[:max_chars]
 
 
 class WorkerError(Exception):
@@ -593,7 +423,8 @@ class ChainServer:
             grant_seconds_fn=lambda: self.grant_seconds,
             # Lambdas resolve the module globals at call time, so patching
             # chain.web_fetch / chain.get_json keeps working in tests.
-            search_with_source_fn=lambda query, n: search_with_source(query, n),
+            search_with_source_fn=lambda query, n: search_with_source(
+                query, n, logger_obj=logger),
             web_fetch_fn=lambda url: web_fetch(url),
             get_json_fn=lambda url, timeout: get_json(url, timeout),
             logger_obj=logger,

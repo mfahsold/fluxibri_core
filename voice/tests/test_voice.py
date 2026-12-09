@@ -148,15 +148,16 @@ class ToolIntentTests(unittest.TestCase):
                          "")
 
     def test_search_query_normalizes_whitespace_only(self):
-        self.assertEqual(chain.search_query("  Balkonsola  800 Watt Einspeisu "),
+        from fluxibri.tools import search_query
+        self.assertEqual(search_query("  Balkonsola  800 Watt Einspeisu "),
                          "Balkonsola 800 Watt Einspeisu")
 
     def test_search_primitives_are_the_shared_ones(self):
         # Identity, not equality: a second copy would drift again.
         from fluxibri import tools
-        self.assertIs(chain.web_search, tools.web_search)
-        self.assertIs(chain.result_urls, tools.result_urls)
-        self.assertIs(chain.search_query, tools.search_query)
+        self.assertIs(chain.search_with_source, tools.search_with_source)
+        self.assertIs(chain.web_fetch, tools.web_fetch)
+        self.assertIs(chain.get_json, tools.get_json)
 
     def test_spoken_text_strips_emoji_and_markdown(self):
         raw = "Gemerkt! 🍅📝 **wichtig** _hier_"
@@ -231,8 +232,8 @@ class SearchToolTests(unittest.TestCase):
         from unittest import mock
         result = ("1. Weihnachtsmärkte Hamburg 2026 — https://example.test/maerkte\n"
                   "2. Mehr — https://example.test/mehr")
-        with mock.patch.object(chain, "web_search", return_value=result), \
-                mock.patch.object(chain, "web_fetch",
+        with mock.patch("fluxibri.tools.web_search", return_value=result), \
+                mock.patch("fluxibri.tools.web_fetch",
                                   return_value="24 Märkte sind geöffnet.") as fetch:
             enriched = chain.search_with_source("Weihnachtsmärkte Hamburg")
         fetch.assert_called_once_with("https://example.test/maerkte", 3500)
@@ -243,8 +244,8 @@ class SearchToolTests(unittest.TestCase):
     def test_source_bot_wall_keeps_the_search_results(self):
         from unittest import mock
         result = "1. Märkte — https://example.test/maerkte"
-        with mock.patch.object(chain, "web_search", return_value=result), \
-                mock.patch.object(chain, "web_fetch",
+        with mock.patch("fluxibri.tools.web_search", return_value=result), \
+                mock.patch("fluxibri.tools.web_fetch",
                                   side_effect=OSError("bot wall")):
             self.assertEqual(chain.search_with_source("Märkte"), result)
 
@@ -253,8 +254,8 @@ class SearchToolTests(unittest.TestCase):
         # none of "Zuwachs Sachsen-Anhalt". Fetching it only misleads.
         from unittest import mock
         result = "1. AfD - Alternative für Deutschland | https://www.afd.de/"
-        with mock.patch.object(chain, "web_search", return_value=result), \
-                mock.patch.object(chain, "web_fetch") as fetch:
+        with mock.patch("fluxibri.tools.web_search", return_value=result), \
+                mock.patch("fluxibri.tools.web_fetch") as fetch:
             answer = chain.search_with_source("AfD Zuwachs Sachsen-Anhalt")
         fetch.assert_not_called()
         self.assertIn("keine passenden treffer", answer)
@@ -847,8 +848,8 @@ class ToolRoutingRegressionTests(unittest.TestCase):
                 raise OSError("TLS or bot wall")
             return "Rathausmarkt und Jungfernstieg sind täglich geöffnet."
 
-        with mock.patch.object(chain, "web_search", side_effect=fake_search) as search_mock, \
-                mock.patch.object(chain, "web_fetch", side_effect=fake_fetch) as fetch_mock:
+        with mock.patch("fluxibri.tools.web_search", side_effect=fake_search) as search_mock, \
+                mock.patch("fluxibri.tools.web_fetch", side_effect=fake_fetch) as fetch_mock:
             out = chain.search_with_source("Weihnachtsmärkte Hamburg morgen 2026")
         self.assertEqual(search_mock.call_count, 2)
         self.assertEqual(search_mock.call_args_list[1].args[0], "Weihnachtsmärkte Hamburg 2026")

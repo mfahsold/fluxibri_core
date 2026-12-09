@@ -208,8 +208,8 @@ class VoiceFailureTests(unittest.TestCase):
         self.assertIn("0x01", body["detail"])
 
     def test_web_tool_failure_is_returned_as_tool_result(self):
-        with mock.patch.object(chain, "web_search",
-                               side_effect=OSError("network down")):
+        with mock.patch("fluxibri.tools.web_search",
+                        side_effect=OSError("network down")):
             result = self.server.run_tool(
                 "web_search", {"query": "Hamburg Nachrichten", "max_results": 3})
         self.assertTrue(result.startswith("werkzeug-fehler:"))

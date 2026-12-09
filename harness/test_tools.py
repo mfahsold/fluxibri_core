@@ -31,6 +31,54 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(READ_ONLY_TOOLS & REPEAT_SAFE_TOOLS, set())
 
 
+class SearchTest(unittest.TestCase):
+    """The one search stack: relevant feed kept, unrelated feed replaced."""
+
+    class Response:
+        def __init__(self, body):
+            self.body = body
+
+        def read(self):
+            return self.body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    @staticmethod
+    def feed(title, link, description="x"):
+        return ("<rss><channel><item><title>%s</title><link>%s</link>"
+                "<description>%s</description></item></channel></rss>"
+                % (title, link, description)).encode()
+
+    def search(self, query, bing, wiki=b'{"query": {"search": []}}'):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        def fake_urlopen(request, timeout=None, context=None):
+            return self.Response(wiki if "wikipedia" in request.full_url else bing)
+
+        with mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen):
+            return tools.web_search(query)
+
+    def test_a_relevant_feed_is_kept_as_is(self):
+        result = self.search("Wetter Hamburg",
+                             self.feed("Wetter Hamburg", "https://wetter.test"))
+        self.assertIn("Wetter Hamburg", result)
+        self.assertNotIn("Wikipedia", result)
+
+    def test_an_unrelated_feed_falls_back_to_wikipedia(self):
+        import json
+        wiki = json.dumps({"query": {"search": [
+            {"title": "AfD", "snippet": "Partei in Deutschland"}]}}).encode()
+        result = self.search("AfD Zuwachs Sachsen-Anhalt",
+                             self.feed("AfD - Alternative", "https://afd.test"), wiki)
+        self.assertIn("Wikipedia: AfD", result)
+        self.assertIn("enzyklopäd", result)
+
+
 class ToolboxTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="fluxibri-tools-test-"))

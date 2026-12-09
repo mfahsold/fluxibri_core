@@ -58,6 +58,11 @@ SEARCH_NOISE_WORDS = frozenset(
     "schaue stelle mach schlau diskutiere strukturiert ergebnisse "
     "journalistische wissenschaftliche".split())
 
+# A fetched source is expensive and lands in the prompt. Measured
+# 2026-12-09: a relevant query covered 1.0 of its anchors, the AfD research
+# queries 0.0-0.25 (Bing RSS returned the AfD homepage or Google's own page).
+ANCHOR_MIN_COVERAGE = 0.5
+
 _DEFAULT_LOGGER = logging.getLogger("fluxibri.tools")
 
 
@@ -275,7 +280,40 @@ def web_search(query: str, max_results: int = 5) -> str:
             lines.append("%d. %s — %s — %s" % (len(lines) + 1, title, desc[:200], link))
         if len(lines) >= max_results:
             break
-    return "\n".join(lines) if lines else "keine treffer"
+    result = "\n".join(lines) if lines else "keine treffer"
+    if _result_anchor_coverage(result, _search_anchors(query)) < ANCHOR_MIN_COVERAGE:
+        # The feed answered with an entity's homepage or an unrelated page.
+        # Wikipedia's search API needs no key and no captcha, and the
+        # encyclopedic floor beats fetching a page that is not about the
+        # question. It is background, not analysis - the note says so.
+        background = wikipedia_search(query)
+        if background:
+            return ("Hinweis: die Web-Suche lieferte keine passenden Treffer; "
+                    "hier ist der enzyklopädische Hintergrund:\n" + background)
+    return result
+
+
+def wikipedia_search(query: str, limit: int = 3) -> str:
+    """Encyclopedic background from de.wikipedia's search API."""
+    url = ("https://de.wikipedia.org/w/api.php?action=query&list=search"
+           "&format=json&srlimit=%d&srsearch=%s"
+           % (limit, urllib.parse.quote_plus(search_query(query))))
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=15.0,
+                                    context=ssl_context()) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except Exception:
+        return ""
+    lines = []
+    for hit in (data.get("query") or {}).get("search") or []:
+        title = str(hit.get("title") or "").strip()
+        snippet = re.sub(r"<[^>]+>", "", str(hit.get("snippet") or "")).strip()
+        if title:
+            lines.append("%d. Wikipedia: %s — %s — https://de.wikipedia.org/wiki/%s"
+                         % (len(lines) + 1, title, snippet[:200],
+                            urllib.parse.quote(title.replace(" ", "_"))))
+    return "\n".join(lines)
 
 
 def result_urls(search_result: str) -> List[str]:
@@ -352,6 +390,13 @@ def search_with_source(
                 best_score = score
                 if best_score >= 1.0:
                     break
+    if anchors and best_score < ANCHOR_MIN_COVERAGE:
+        # Fail closed: saying "nothing matching" is honest; fetching noise
+        # makes the model answer from the wrong material.
+        _emit(logger_obj, logging.WARNING, "tool.search_unmatched",
+              "no result covers the query",
+              query=query, coverage=round(best_score, 2), anchors=len(anchors))
+        return "keine passenden treffer zu: %s" % query
     urls = result_urls(result)[:3]
     if not urls:
         return result
