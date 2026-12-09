@@ -24,11 +24,37 @@ module holds words. The split is the decision record in docs/.
 """
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import math
 import os
 import re
+import tempfile
+import threading
 import time
+
+# flock is per open file description; two threads of this process would
+# deadlock on it, so the thread lock wraps the file lock.
+_THREAD_LOCK = threading.Lock()
+
+
+@contextlib.contextmanager
+def _exclusive(root):
+    """One writer at a time per memory directory, across threads and processes.
+
+    The journal only ever appends (O_APPEND is atomic for a whole line), but
+    facts are read-modify-written: without this, two reflections or a
+    reflection and a voice turn can drop each other's facts.
+    """
+    os.makedirs(root, exist_ok=True)
+    with _THREAD_LOCK:
+        with open(os.path.join(root, ".lock"), "a", encoding="utf-8") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 # ~4 chars per token: crude, shared by the models behind this gate, and
 # used only to size the injection, never to bill energy.
@@ -134,28 +160,43 @@ class Memory:
         purpose — reflection is a human-auditable proposal stream, not an
         oracle."""
         now = now or time.time()
-        facts = self._load_facts()
-        rare = set(t for t in _words(text) if len(t) > 4)
-        new_topic, new_nums = self._topic(text), self._numbers(text)
-        updated = []
-        replaced = False
-        for f in facts:
-            if f.get("valid_to") is None:
-                same_claim = rare and rare.issubset(set(_words(f["text"])))
-                old_topic, old_nums = self._topic(f["text"]), self._numbers(f["text"])
-                update = bool(old_topic) and old_topic.issubset(new_topic) and (
-                    not old_nums or (new_nums and new_nums != old_nums))
-                if same_claim or update:
-                    f = dict(f, valid_to=now, superseded_by=None)
-                    replaced = True
-            updated.append(f)
-        updated.append({"text": text, "valid_from": now, "valid_to": None,
-                        "source": source or ""})
-        os.makedirs(self.root, exist_ok=True)
-        with open(self.facts_path, "w", encoding="utf-8") as handle:
-            for f in updated:
-                handle.write(json.dumps(f, ensure_ascii=False) + "\n")
+        with _exclusive(self.root):
+            facts = self._load_facts()
+            rare = set(t for t in _words(text) if len(t) > 4)
+            new_topic, new_nums = self._topic(text), self._numbers(text)
+            updated = []
+            replaced = False
+            for f in facts:
+                if f.get("valid_to") is None:
+                    same_claim = rare and rare.issubset(set(_words(f["text"])))
+                    old_topic, old_nums = self._topic(f["text"]), self._numbers(f["text"])
+                    update = bool(old_topic) and old_topic.issubset(new_topic) and (
+                        not old_nums or (new_nums and new_nums != old_nums))
+                    if same_claim or update:
+                        f = dict(f, valid_to=now, superseded_by=None)
+                        replaced = True
+                updated.append(f)
+            updated.append({"text": text, "valid_from": now, "valid_to": None,
+                            "source": source or ""})
+            self._write_facts(updated)
         return {"added": True, "superseded": replaced}
+
+    def _write_facts(self, facts):
+        """Replace the facts file atomically: a crash leaves the old one."""
+        handle = tempfile.NamedTemporaryFile(
+            "w", dir=self.root, prefix="facts.", suffix=".tmp",
+            delete=False, encoding="utf-8")
+        try:
+            with handle:
+                for fact in facts:
+                    handle.write(json.dumps(fact, ensure_ascii=False) + "\n")
+            os.replace(handle.name, self.facts_path)
+        except BaseException:
+            try:
+                os.unlink(handle.name)
+            except OSError:
+                pass
+            raise
 
     # ----------------------------------------------------------------- read
 

@@ -68,6 +68,34 @@ class MemoryTest(unittest.TestCase):
         retired = [f for f in self.m._load_facts() if f.get("valid_to")]
         self.assertTrue(retired and "8091" in retired[0]["text"])
 
+    def test_concurrent_fact_writers_do_not_lose_facts(self):
+        import threading
+        barrier = threading.Barrier(8)
+
+        def write(number):
+            barrier.wait()
+            self.m.add_fact("Notiz%d betrifft Projekt%d" % (number, number))
+
+        threads = [threading.Thread(target=write, args=(i,)) for i in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        live = " | ".join(f["text"] for f in self.m.facts())
+        for i in range(8):
+            self.assertIn("Notiz%d betrifft Projekt%d" % (i, i), live)
+
+    def test_a_failed_facts_write_keeps_the_old_file(self):
+        from unittest import mock
+        self.m.add_fact("Der Hafen ist offen")
+        with mock.patch("memory.os.replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                self.m.add_fact("Der Hafen ist zu")
+        self.assertEqual([f["text"] for f in self.m.facts()],
+                         ["Der Hafen ist offen"])
+        self.assertEqual([name for name in os.listdir(self.dir)
+                          if name.endswith(".tmp")], [])
+
     def test_context_block_keeps_facts_under_pressure(self):
         self.m.add_fact("Dauervorgabe: Antworten auf Deutsch")
         for i in range(400):
