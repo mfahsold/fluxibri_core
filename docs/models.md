@@ -396,6 +396,28 @@ python3 scripts/quality_gate.py --model voice:chain --panel panel.jsonl --check 
 Q8 KV remains "slower, quality unverified" until it passes this check over a 2K
 panel.
 
+### Syzygy Mach-1 Small evaluation on T14s (2026-12-09; runs, too slow)
+
+`SyzygyResearch/Mach-1-Additive-35B-GGUF` `Mach-1-Additive-35B.mach1.gguf`
+(7.87 GB, 35B-A3B MoE, 262k context, Apache-2.0) was built from
+`llama.cpp-mach` `31261ba` with `-DGGML_VULKAN=ON -DGGML_NATIVE=ON` and run on
+the T14s. This is the one model of the family whose runtime fits our hardware:
+the newer Majorana-1 ships only as a vLLM/CUDA materialization with a
+Trainium-native codec.
+
+| Backend | Result |
+|---|---|
+| Vulkan (Adreno X1-85, turnip) | **fails graph allocation**: `cache_k_l3 ... cannot run the operation (NONE)`; `-nkvo` moves the failure to `output.m1_qp`; `-fa on` does not help |
+| CPU NEON, 10 threads (`llama-bench`) | **pp64 6.64 t/s, tg16 2.52 t/s** |
+
+The CPU numbers are the verdict on this host: the existing T14s lanes do
+11.8 tok/s (Qwen4-35B-A3B IQ2_XS, CPU) and 45.2 tok/s (LFM3-1.7B, Hexagon NPU),
+so Mach-1 Small is ~4.7x slower than the 35B we already run and ~18x slower
+than the NPU model, at 7.3 GiB of weights. The additive codec's promise is
+memory density, not speed on a general-purpose CPU. A quality evaluation
+(German, tool calling, exactness panel) is not warranted until a backend runs
+it at a usable rate; the GGUF and checkout stay on the T14s for that check.
+
 ### Magnitude.dev evaluation (no installation or migration)
 
 Magnitude's current compatibility matrix supports Linux ARM64 CPU inference,
