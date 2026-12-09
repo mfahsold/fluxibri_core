@@ -317,6 +317,91 @@ class Grants:
             del self.by_id[key]
 
 
+class Circuits:
+    """Per-channel upstream health: closed -> open -> half-open.
+
+    It can only refuse, never reroute: while a channel is open the set of
+    requests allowed to it is empty, and after the cooldown exactly one probe
+    is let through. A success closes it; a failed probe opens it again.
+    """
+
+    def __init__(self, failures: int = 3, cooldown_s: float = 60.0):
+        self.failures = failures
+        self.cooldown_s = float(cooldown_s)
+        self._lock = threading.Lock()
+        self._rows = {}
+
+    def blocked(self, channel: str) -> int:
+        """Seconds to wait, or 0 when a request may run (one probe if half-open)."""
+        now = time.monotonic()
+        with self._lock:
+            row = self._rows.get(channel)
+            if not row or not row["open_until"]:
+                return 0
+            if now < row["open_until"]:
+                return max(1, int(row["open_until"] - now + 0.999))
+            if row["probing"]:
+                return max(1, int(row["open_until"] + self.cooldown_s - now + 0.999))
+            row["probing"] = True
+            return 0
+
+    def record(self, channel: str, ok: bool) -> None:
+        now = time.monotonic()
+        with self._lock:
+            row = self._rows.setdefault(
+                channel, {"failures": 0, "open_until": 0.0, "probing": False})
+            if ok:
+                row.update(failures=0, open_until=0.0, probing=False)
+                return
+            if row["probing"]:
+                row.update(open_until=now + self.cooldown_s, probing=False,
+                           failures=0)
+                return
+            if row["open_until"] and now < row["open_until"]:
+                return  # already open: one verdict per cooldown
+            row["failures"] += 1
+            if row["failures"] >= self.failures:
+                row.update(open_until=now + self.cooldown_s, failures=0)
+
+    def snapshot(self):
+        with self._lock:
+            return {name: {"open": bool(row["open_until"]),
+                           "failures": row["failures"]}
+                    for name, row in self._rows.items()}
+
+
+class ChannelLedger:
+    """Display-only watt-hours per channel: the arithmetic is P x t, nothing else.
+
+    It never gates anything - the background budget stays in EnergyMeter - but
+    it turns the estimated ``draw_w`` into an observable number, so the
+    estimates can be calibrated instead of believed.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._rows = {}
+
+    def charge(self, channel: str, draw_w: float, seconds: float) -> None:
+        if seconds <= 0:
+            return
+        with self._lock:
+            row = self._rows.setdefault(
+                channel, {"wh": 0.0, "seconds": 0.0, "requests": 0})
+            row["requests"] += 1
+            row["seconds"] += seconds
+            if draw_w > 0:
+                row["wh"] += draw_w * seconds / 3600.0
+
+    def snapshot(self):
+        with self._lock:
+            # Raw numbers: the ledger is arithmetic and a caller may want to
+            # prove wh == draw_w * seconds / 3600, which rounding would break.
+            return {name: {"wh": row["wh"], "seconds": row["seconds"],
+                           "requests": row["requests"]}
+                    for name, row in self._rows.items()}
+
+
 class EnergyMeter:
     """Wh accounting for background traffic: E = sum of P * t, per request,
     reset at the household's midnight. Budget semantics follow codecarbon
@@ -402,6 +487,8 @@ class Handler(BaseHTTPRequestHandler):
     settings = None
     grants = Grants()
     energy = EnergyMeter()
+    circuits = Circuits()
+    ledger = ChannelLedger()
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
@@ -512,6 +599,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, payload)
         if route == "/channels":
             channels_out = []
+            ledger = self.ledger.snapshot()
             for c in self.settings.channels.values():
                 # Mirror the models table so callers can see what routes
                 # to this channel without guessing the table.
@@ -523,11 +611,12 @@ class Handler(BaseHTTPRequestHandler):
                     "name": c.name, "capability": c.capability,
                     "energy_class": c.energy_class, "base": c.base,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
-                    "models": model_names,
+                    "models": model_names, "energy": ledger.get(c.name),
                 })
             return self.send_json(200, {
                 "channels": channels_out,
                 "voice_busy": self.grants.busy(),
+                "energy": ledger,
             })
         if route.startswith("/v1/session/"):
             grant, left = self.grants.info(self.path.rsplit("/", 1)[1])
@@ -748,6 +837,20 @@ class Handler(BaseHTTPRequestHandler):
                 }}, {"Retry-After": str(retry)})
             headers["X-Power-Wh-Remaining"] = str(self.energy.snapshot(
                 self.settings.policy.background_energy_budget_wh)["remaining_wh"])
+        wait = self.circuits.blocked(channel.name)
+        if wait:
+            # Fail closed and fast: the channel just failed repeatedly, so the
+            # honest answer is a refusal with its name - never a quiet reroute.
+            gate_log("gate.request", id=self.request_id,
+                     capability=route.capability, job_class=job_class,
+                     requested=route.requested or "-", model=routed or "-",
+                     channel=channel.name, allowed=False, circuit="open",
+                     reason="channel cooling down after upstream errors",
+                     retry_after_s=wait)
+            return self.send_json(503, {"error": {
+                "type": "upstream", "message":
+                    "channel %r is cooling down after upstream errors; retry in %d s"
+                    % (channel.name, wait)}}, {"Retry-After": str(wait)})
         if isinstance(payload, dict):
             payload["model"] = routed
             # Channel defaults ride along last: caller fields win, so a client
@@ -765,8 +868,13 @@ class Handler(BaseHTTPRequestHandler):
             # never got here (they are answered above, before any byte)
             return self.forward_stream(body, channel, headers, metered, job_class, started)
         status, resp_headers, data = self.forward(body, channel)
-        if metered and job_class == "background" and status < 400:
-            self.energy.charge(channel.draw_w * (time.monotonic() - started) / 3600.0)
+        if gated:
+            self.circuits.record(channel.name, ok=status < 500)
+        if metered:
+            seconds = time.monotonic() - started
+            self.ledger.charge(channel.name, channel.draw_w, seconds)
+            if job_class == "background" and status < 400:
+                self.energy.charge(channel.draw_w * seconds / 3600.0)
         if gated:
             gate_log("gate.forward", id=self.request_id, channel=channel.name,
                      status=status, stream=False,
@@ -830,11 +938,13 @@ class Handler(BaseHTTPRequestHandler):
             response = urllib.request.urlopen(
                 self.build_request(body, channel), timeout=channel.timeout)
         except urllib.error.HTTPError as exc:
+            self.circuits.record(channel.name, ok=exc.code < 500)
             gate_log("gate.forward", id=self.request_id, channel=channel.name,
                      status=exc.code, stream=True,
                      duration_ms=round((time.monotonic() - started) * 1000))
             return self.emit(exc.code, list(exc.headers.items()), exc.read(), extra_headers)
         except (urllib.error.URLError, OSError) as exc:
+            self.circuits.record(channel.name, ok=False)
             data = json.dumps({"error": {"type": "upstream",
                                          "message": "%s: %s" % (channel.name, exc)}}).encode("utf-8")
             gate_log("gate.forward", id=self.request_id, channel=channel.name,
@@ -864,8 +974,12 @@ class Handler(BaseHTTPRequestHandler):
             gone = True               # the listener left; stop generating
         finally:
             response.close()
-        if metered and job_class == "background":
-            self.energy.charge(channel.draw_w * (time.monotonic() - started) / 3600.0)
+        self.circuits.record(channel.name, ok=True)
+        if metered:
+            seconds = time.monotonic() - started
+            self.ledger.charge(channel.name, channel.draw_w, seconds)
+            if job_class == "background":
+                self.energy.charge(channel.draw_w * seconds / 3600.0)
         gate_log("gate.forward", id=self.request_id, channel=channel.name,
                  status=response.status, stream=True,
                  duration_ms=round((time.monotonic() - started) * 1000),
@@ -919,6 +1033,8 @@ def main(argv=None):
     Handler.sampler = Sampler(settings.endpoint, settings.timeout, settings.ttl,
                               settings.policy)
     Handler.grants = Grants()  # a restart starts from no grants, by design
+    Handler.circuits = Circuits()
+    Handler.ledger = ChannelLedger()
     try:
         server = ThreadingHTTPServer((settings.bind, settings.port), Handler)
         server.daemon_threads = True

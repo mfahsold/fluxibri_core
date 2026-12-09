@@ -256,6 +256,13 @@ def one_event(gate, name):
     return matches[0]
 
 
+def last_event(gate, name):
+    matches = [fields for event, fields in log_events(gate) if event == name]
+    if not matches:
+        raise AssertionError("no %s in the log" % name)
+    return matches[-1]
+
+
 def write_env(endpoint, upstream, port, extra=""):
     """A minimal EnvironmentFile, which is what systemd hands the unit."""
     handle = tempfile.NamedTemporaryFile("w", suffix=".env", delete=False, encoding="utf-8")
@@ -540,6 +547,91 @@ class GateTest(unittest.TestCase):
         request = one_event(gate, "gate.request")
         self.assertEqual(request["named"], "named channel above the granted watts")
         self.assertEqual(request["channel"], "text")
+
+
+    def test_a_dead_channel_opens_the_breaker_and_is_refused_fast(self):
+        gate = self.start(CHANNELS_JSON=json.dumps({
+            "text": {"base": "http://127.0.0.1:1/v1", "capability": "text"}}))
+        for _ in range(3):
+            status, _headers, _body = gate.post({"model": "x", "messages": []})
+            self.assertEqual(status, 502)
+        status, headers, body = gate.post({"model": "x", "messages": []})
+        self.assertEqual(status, 503)
+        self.assertIn("cooling down", body["error"]["message"])
+        self.assertIn("Retry-After", headers)
+        self.assertEqual(last_event(gate, "gate.request")["circuit"], "open")
+
+    def test_the_channel_ledger_books_watt_hours(self):
+        gate = self.start(CHANNELS_JSON=json.dumps({
+            "text": {"base": self.upstream.url, "capability": "text",
+                     "draw_w": 10.0}}))
+        status, _headers, _body = gate.post({"model": "x", "messages": []})
+        self.assertEqual(status, 200)
+        status, body = gate.get("/channels")
+        self.assertEqual(status, 200)
+        row = body["channels"][0]["energy"]
+        self.assertEqual(row["requests"], 1)
+        self.assertGreater(row["seconds"], 0.0)
+        self.assertAlmostEqual(row["wh"], 10.0 * row["seconds"] / 3600, places=9)
+
+
+class ChannelLedgerTest(unittest.TestCase):
+    """P x t, in-process: the ledger is arithmetic, not a model."""
+
+    def setUp(self):
+        import server
+        self.server = server
+
+    def test_watt_hours_are_power_times_time(self):
+        ledger = self.server.ChannelLedger()
+        ledger.charge("text", 10.0, 36.0)   # 10 W for 36 s = 0.1 Wh
+        ledger.charge("text", 10.0, 18.0)   # = 0.05 Wh
+        row = ledger.snapshot()["text"]
+        self.assertAlmostEqual(row["wh"], 0.15, places=4)
+        self.assertEqual(row["requests"], 2)
+        self.assertAlmostEqual(row["seconds"], 54.0)
+
+    def test_unknown_draw_still_counts_time_and_requests(self):
+        ledger = self.server.ChannelLedger()
+        ledger.charge("npu", 0.0, 10.0)
+        row = ledger.snapshot()["npu"]
+        self.assertEqual(row["wh"], 0.0)
+        self.assertEqual(row["requests"], 1)
+        self.assertEqual(row["seconds"], 10.0)
+
+    def test_a_zero_length_request_books_nothing(self):
+        ledger = self.server.ChannelLedger()
+        ledger.charge("text", 10.0, 0.0)
+        self.assertEqual(ledger.snapshot(), {})
+
+
+class CircuitTest(unittest.TestCase):
+    """The state machine in-process: no HTTP, no sleeps longer than a tick."""
+
+    def setUp(self):
+        import server
+        self.server = server
+
+    def test_failures_open_one_probe_and_success_closes(self):
+        circuits = self.server.Circuits(failures=2, cooldown_s=0.05)
+        self.assertEqual(circuits.blocked("text"), 0)
+        circuits.record("text", ok=False)
+        self.assertEqual(circuits.blocked("text"), 0)   # one failure is not open
+        circuits.record("text", ok=False)
+        self.assertGreater(circuits.blocked("text"), 0)  # open: refuse
+        time.sleep(0.06)
+        self.assertEqual(circuits.blocked("text"), 0)   # half-open: one probe
+        self.assertGreater(circuits.blocked("text"), 0)  # probe in flight: refuse
+        circuits.record("text", ok=True)
+        self.assertEqual(circuits.blocked("text"), 0)   # closed again
+
+    def test_a_failed_probe_reopens_the_channel(self):
+        circuits = self.server.Circuits(failures=1, cooldown_s=0.05)
+        circuits.record("x", ok=False)
+        time.sleep(0.06)
+        self.assertEqual(circuits.blocked("x"), 0)
+        circuits.record("x", ok=False)
+        self.assertGreater(circuits.blocked("x"), 0)
 
 
 class EnergyMeterTest(unittest.TestCase):
