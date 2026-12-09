@@ -1,0 +1,114 @@
+"""Bi-temporal facts: a fact is superseded, never overwritten.
+
+A retired fact keeps its row with ``valid_to`` set, so the past stays
+auditable.  ``superseded_by`` points at the surviving claim's
+``valid_from``: facts have no ids, and a timestamp is the one stable
+reference they already carry.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+
+from memory_base import atomic_lines, exclusive, words
+
+
+class Facts:
+    def __init__(self, root):
+        self.root = root
+        self.path = os.path.join(root, "facts.jsonl")
+
+    def load(self):
+        facts = []
+        if not os.path.exists(self.path):
+            return facts
+        with open(self.path, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    facts.append(json.loads(line))
+                except ValueError:
+                    continue  # loud would be a crash; the next line is still good
+        return facts
+
+    def live(self):
+        return [fact for fact in self.load() if fact.get("valid_to") is None]
+
+    @staticmethod
+    def topic(text):
+        return set(token for token in words(text)
+                   if len(token) >= 4 and not token.isdigit())
+
+    @staticmethod
+    def numbers(text):
+        return set(token for token in words(text) if token.isdigit())
+
+    @staticmethod
+    def key(text):
+        """Exact-duplicate key: case, whitespace and trailing punctuation.
+
+        Word order is kept on purpose - "Hund beißt Mann" and "Mann beißt
+        Hund" are different facts with the same words.
+        """
+        return " ".join(str(text or "").casefold().split()).rstrip(" .!?;:")
+
+    def add(self, text, source=None, now=None):
+        """Supersede-never-overwrite. A live fact is retired when the new
+        one speaks about its whole topic (topics of the old are contained
+        in the new) and either restates it verbatim-ish or changes a
+        number - the bi-temporal update pattern from Zep. Coarse on
+        purpose: reflection is a human-auditable proposal stream, not an
+        oracle."""
+        now = now or time.time()
+        with exclusive(self.root):
+            facts = self.load()
+            rare = set(token for token in words(text) if len(token) > 4)
+            new_topic, new_nums = self.topic(text), self.numbers(text)
+            updated = []
+            replaced = False
+            for fact in facts:
+                if fact.get("valid_to") is None:
+                    same_claim = rare and rare.issubset(set(words(fact["text"])))
+                    old_topic = self.topic(fact["text"])
+                    old_nums = self.numbers(fact["text"])
+                    update = bool(old_topic) and old_topic.issubset(new_topic) and (
+                        not old_nums or (new_nums and new_nums != old_nums))
+                    if same_claim or update:
+                        fact = dict(fact, valid_to=now, superseded_by=None)
+                        replaced = True
+                updated.append(fact)
+            updated.append({"text": text, "valid_from": now, "valid_to": None,
+                            "source": source or ""})
+            atomic_lines(self.root, self.path, updated)
+        return {"added": True, "superseded": replaced}
+
+    def merge_duplicates(self, now):
+        """Retire exact duplicates among the live facts, keeping the oldest.
+
+        Returns how many rows were retired.  The multiset of texts is
+        unchanged (I1) and every retired row keeps its place (I2).
+        """
+        with exclusive(self.root):
+            facts = self.load()
+            seen = {}
+            changed = 0
+            for index, fact in enumerate(facts):
+                if fact.get("valid_to") is not None:
+                    continue
+                key = self.key(fact.get("text"))
+                if not key:
+                    continue
+                if key in seen:
+                    keeper = facts[seen[key]]
+                    facts[index] = dict(fact, valid_to=now,
+                                        superseded_by=keeper.get("valid_from"))
+                    changed += 1
+                else:
+                    seen[key] = index
+            if changed:
+                atomic_lines(self.root, self.path, facts)
+            return changed

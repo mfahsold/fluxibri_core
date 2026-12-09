@@ -1,0 +1,102 @@
+"""The episodic journal: append-only, compacted into daily digests.
+
+Raw episodes stay hot for a while; older lines move to
+``journal-archive.jsonl`` and one digest per day replaces them in the active
+journal.  The archive is written first, so a crash can duplicate lines but
+never lose them.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+
+from memory_base import atomic_lines, exclusive
+
+
+class Journal:
+    def __init__(self, root):
+        self.root = root
+        self.path = os.path.join(root, "journal.jsonl")
+        self.archive_path = os.path.join(root, "journal-archive.jsonl")
+
+    def append(self, entry):
+        entry = dict(entry)
+        entry.setdefault("ts", time.time())
+        # The same lock as compaction: an append that lands between its read
+        # and its atomic replace would otherwise be dropped.
+        with exclusive(self.root):
+            with open(self.path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        return entry
+
+    def load(self):
+        rows = []
+        if not os.path.exists(self.path):
+            return rows
+        with open(self.path, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+        return rows
+
+    def compact(self, now, keep_days, digest_max_chars):
+        """Archive episodes older than the cutoff, leave one digest per day.
+
+        Returns ``{"episodes": n, "digests": m}``; a second run with the same
+        clock archives nothing (the digests themselves are never re-archived).
+        """
+        cutoff = now - keep_days * 86400
+        with exclusive(self.root):
+            kept, archived = [], []
+            if os.path.exists(self.path):
+                with open(self.path, encoding="utf-8") as handle:
+                    for line in handle:
+                        line = line.rstrip("\n")
+                        if not line.strip():
+                            continue
+                        try:
+                            row = json.loads(line)
+                        except ValueError:
+                            kept.append(line)  # a broken line is evidence
+                            continue
+                        # A digest is already the compacted form; its ts is
+                        # old by construction and must not be re-archived.
+                        if (isinstance(row, dict) and not row.get("digest")
+                                and row.get("ts", now) < cutoff):
+                            archived.append(line)
+                        else:
+                            kept.append(line)
+            if not archived:
+                return {"episodes": 0, "digests": 0}
+            days = {}
+            for line in archived:
+                row = json.loads(line)
+                day = time.strftime("%Y-%m-%d",
+                                    time.localtime(row.get("ts", now)))
+                bucket = days.setdefault(day, {"count": 0, "ts": 0, "texts": []})
+                bucket["count"] += 1
+                bucket["ts"] = max(bucket["ts"], row.get("ts", 0))
+                summary = (row.get("summary") or row.get("prompt") or "").strip()
+                if summary:
+                    bucket["texts"].append(summary)
+            digests = [{
+                "ts": bucket["ts"], "kind": "digest", "digest": True,
+                "day": day, "episodes": bucket["count"],
+                "summary": ("Tagesdigest %s: %s" % (
+                    day, " · ".join(bucket["texts"])[:digest_max_chars])).rstrip(),
+                "archive": os.path.basename(self.archive_path),
+            } for day, bucket in sorted(days.items())]
+            # Archive first, journal second: a crash in between duplicates
+            # lines on the next run, it can never lose them.
+            with open(self.archive_path, "a", encoding="utf-8") as handle:
+                for line in archived:
+                    handle.write(line + "\n")
+            atomic_lines(self.root, self.path, digests + kept)
+            return {"episodes": len(archived), "digests": len(digests)}
