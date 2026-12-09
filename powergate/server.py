@@ -21,12 +21,12 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   ENERGY_STALE_MAX   seconds before stale signals fail closed, default 300
   UPSTREAM_BASE      default http://127.0.0.1:8080/v1
   POWERGATE_BIND     default 127.0.0.1
-  POWERGATE_PORT     default 8090
+  POWERGATE_PORT     default 8091 (the one gate port, docs/architecture.md)
   POWERGATE_MODE     on (default) or off to bypass gating
   POLICY_JSON        JSON object overriding Policy fields
   BYPASS_TOKEN       when set, X-Power-Bypass must match to skip gating
-  MODEL_SMALL        default bonsai-9b; "channel:name" pins it to a channel
-  MODEL_LARGE        default bonsai-27b
+  MODEL_SMALL        tier model; "channel:name" pins it to a channel
+  MODEL_LARGE        tier model (tier defaults live in policy.py)
   CHANNELS_JSON      JSON {name: {base, capability, timeout_s?, session_base?,
                      models?[]}}; capability is text|vision|voice, the energy
                      class follows from it.

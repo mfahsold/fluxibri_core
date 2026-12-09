@@ -15,6 +15,8 @@ import sys
 import time
 from typing import Optional
 
+from .config import DEFAULT_VOICE_MODEL
+
 
 class VoiceRuntime:
     def __init__(self, root: Path, socket_path: Path, profile: dict, grant_id: str = ""):
@@ -39,7 +41,7 @@ class VoiceRuntime:
         env["ASR_URL"] = str(runtime_config.get("asr_url", ""))
         env["TTS_URL"] = str(runtime_config.get("tts_url", ""))
         env["CHAT_URL"] = str(runtime_config.get("chat_url", ""))
-        env["CHAIN_MODEL"] = str(runtime_config.get("model", "jetson:gemma4-e2b"))
+        env["CHAIN_MODEL"] = str(runtime_config.get("model", DEFAULT_VOICE_MODEL))
         env["CHAIN_VOICE"] = str(self.profile["voice"].get("name", "DE-F"))
         env["CHAIN_ASR"] = str(self.profile["voice"].get("asr", "auto"))
         env["CHAIN_PERSONA"] = str(self.profile.get("persona", "guenther"))

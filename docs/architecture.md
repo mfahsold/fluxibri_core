@@ -119,6 +119,57 @@ mode and no `--native` switch. The active package has no `haru` or `haru_mlx`
 import, and installation does not install the archived model packages. The
 Swift client survives because it is only the audio surface, not the model.
 
+## How a request picks a model
+
+The client names a model; the gate decides whether and where it runs. The
+order is fixed, and every step is visible in the decision log
+([operations.md](operations.md#reading-a-gate-decision)):
+
+1. **Content picks the capability.** Any `image_url` part makes it a vision
+   request (`decide_vision`). Voice is never a chat request: the voice model
+   name on `/v1/chat/completions` is a 400 that points at `/v1/session`.
+2. **Surplus picks the tier.** `policy.decide()` maps the current surplus to
+   small, large or batch for interactive work, and to the batch bar for
+   background work. The battery buffer and a cheap tariff are interactive
+   doors only; voice has its own continuous-watt threshold.
+3. **A named model stays only within the granted watts.**
+   `channel:model` (or a name the channel table advertises) is kept when its
+   channel is no dearer than the granted one. A dearer or unmeasured channel
+   is not run; the log's `named=` field says which case applied.
+4. **The channel table routes the name.** `routes` maps the served model to
+   one channel; an unknown name rides the default text channel. The
+   `X-Power-Model` header tells the client what the upstream actually saw.
+
+Model names are deployment data: `MODEL_SMALL`, `MODEL_LARGE`,
+`MODEL_VISION` and `VOICE_ALIAS` in the gate's environment file, plus the
+channel table in `CHANNELS_JSON`. Code-level defaults exist only so a bare
+checkout starts, and the gate warns at startup when the tier models are not
+set explicitly.
+
+## The session control API
+
+`fluxibri-sessiond` speaks one JSON object per line over
+`~/.fluxibri/session.sock` (mode `0600`); audio uses its own binary socket.
+
+| Method | Purpose |
+|---|---|
+| `system.hello`, `system.capabilities` | protocol version, service pid, what it supports |
+| `config.effective`, `config.reload` | resolved profile snapshot; re-read the user file |
+| `session.create`, `session.start` | new conversation; acquire a lease, start the runtime |
+| `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
+| `session.transcript`, `session.answer` | record one turn (persisted, see below) |
+| `session.history` | durable turns of one conversation |
+| `session.get`, `session.list` | inspect one session or all of them |
+| `session.end` | stop the runtime and release the lease |
+| `session.attach`, `session.subscribe` | frontend attachment; event stream |
+| `diagnostics.run` | sessions plus the current power state |
+
+Records live under `~/.fluxibri/state/sessions/` (directory `0700`, files
+`0600`). A restart recovers the words and never the lease: interrupted
+sessions return as `failed` with `session_owner_restarted`, and starting one
+again asks Powergate first. Pi's own session file continues the model-side
+context for the same session id.
+
 ## Integration and host adaptation
 
 The TUI is one consumer of the system, not its integration layer. The stable

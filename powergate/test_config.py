@@ -72,7 +72,7 @@ class ValidationTest(unittest.TestCase):
     def test_valid_configuration_is_described(self):
         settings = self.load()
         self.assertEqual(settings.mode, "on")
-        self.assertEqual(settings.port, 8090)
+        self.assertEqual(settings.port, 8091)
         text = config.describe(settings)
         self.assertIn("powergate config ok", text)
         self.assertIn("http://127.0.0.1:9100/energy", text)
@@ -139,6 +139,14 @@ class ChannelTest(unittest.TestCase):
         settings = self.load({})
         self.assertEqual(list(settings.channels), ["text"])
         self.assertEqual(settings.routes["gemma4-e2b"], ("text", "gemma4-e2b"))
+
+    def test_unset_tier_models_are_named_in_a_warning(self):
+        settings = self.load({})
+        self.assertTrue(any("MODEL_SMALL is not set" in w for w in settings.warnings))
+        self.assertTrue(any("MODEL_LARGE is not set" in w for w in settings.warnings))
+        explicit = self.load({"MODEL_SMALL": "gemma4-e2b",
+                              "MODEL_LARGE": "mlx-community/gemma-4-12B-it-4bit"})
+        self.assertFalse(any("MODEL_SMALL is not set" in w for w in explicit.warnings))
 
     def test_aliases_route_by_channel_prefix(self):
         settings = self.load({

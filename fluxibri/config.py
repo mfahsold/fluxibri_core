@@ -20,6 +20,16 @@ from urllib.parse import urlsplit
 SCHEMA_VERSION = 1
 DEFAULT_PROFILE = "household"
 
+# The local defaults, named once.  Deployments override them in
+# ~/.fluxibri/config.json; code that needs a fallback imports these instead of
+# copying the literal (voice_runtime does, for example).  Ports are the
+# documented fleet convention (docs/architecture.md), not free choices.
+DEFAULT_GATE_URL = "http://127.0.0.1:8091"
+DEFAULT_ASR_URL = "http://127.0.0.1:8086/asr"
+DEFAULT_TTS_URL = "http://127.0.0.1:8085/tts"
+DEFAULT_CHAT_URL = DEFAULT_GATE_URL + "/v1/chat/completions"
+DEFAULT_VOICE_MODEL = "jetson:gemma4-e2b"
+
 DEFAULTS: Dict[str, Any] = {
     "schema": SCHEMA_VERSION,
     "default_profile": DEFAULT_PROFILE,
@@ -40,11 +50,11 @@ DEFAULTS: Dict[str, Any] = {
         }
     },
     "runtime": {
-        "gate_url": "http://127.0.0.1:8091",
-        "asr_url": "http://127.0.0.1:8086/asr",
-        "tts_url": "http://127.0.0.1:8085/tts",
-        "chat_url": "http://127.0.0.1:8091/v1/chat/completions",
-        "model": "jetson:gemma4-e2b",
+        "gate_url": DEFAULT_GATE_URL,
+        "asr_url": DEFAULT_ASR_URL,
+        "tts_url": DEFAULT_TTS_URL,
+        "chat_url": DEFAULT_CHAT_URL,
+        "model": DEFAULT_VOICE_MODEL,
     },
     "logging": {
         "level": "INFO",

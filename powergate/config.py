@@ -13,7 +13,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
-from policy import ENERGY_CLASSES, Policy, policy_from_json
+from policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
 
 # Seconds one request to a channel may take. Derived from the energy class:
 # a burst decodes for a while, a forward pass is one shot, voice is not
@@ -22,7 +22,7 @@ DEFAULT_TIMEOUTS = {"text": 600.0, "vision": 120.0, "voice": 30.0}
 
 DEFAULTS = {
     "POWERGATE_BIND": "127.0.0.1",
-    "POWERGATE_PORT": "8090",
+    "POWERGATE_PORT": "8091",
     "POWERGATE_MODE": "on",
     "UPSTREAM_BASE": "http://127.0.0.1:8080/v1",
     "ENERGY_ENDPOINT": "",
@@ -30,8 +30,9 @@ DEFAULTS = {
     "ENERGY_TTL": "10",
     "ENERGY_STALE_MAX": "300",
     "BYPASS_TOKEN": "",
-    "MODEL_SMALL": "gemma4-e2b",
-    "MODEL_LARGE": "mlx-community/gemma-4-12B-it-4bit",
+    # One source with the policy's tier defaults; a deployment overrides both.
+    "MODEL_SMALL": DEFAULT_MODELS["small"],
+    "MODEL_LARGE": DEFAULT_MODELS["large"],
     "POLICY_JSON": "",
     "CHANNELS_JSON": "",
     "MODEL_VISION": "",
@@ -230,6 +231,12 @@ def load(environ: Dict[str, str]) -> Settings:
     model_large = values["MODEL_LARGE"].strip()
     if not model_small or not model_large:
         problems.append("MODEL_SMALL and MODEL_LARGE must not be empty")
+    # A code default is a guess about a deployment, not a fact.  Say it out
+    # loud instead of silently routing to a model this house may not run.
+    if not environ.get("MODEL_SMALL"):
+        warnings.append("MODEL_SMALL is not set; using the default %r" % model_small)
+    if not environ.get("MODEL_LARGE"):
+        warnings.append("MODEL_LARGE is not set; using the default %r" % model_large)
 
     channels: Dict[str, Channel] = {}
     # Routing tables: names a client may ask for. Channel extras register
