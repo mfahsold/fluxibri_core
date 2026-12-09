@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 import uuid
 
 
@@ -429,5 +429,4 @@ class PiRpcSession:
             pass
 
 
-def pi_available(binary: str = DEFAULT_PI) -> bool:
-    return shutil.which(binary) is not None
+

@@ -612,7 +612,7 @@ def tagged_upstream(tag):
 
 CHANNEL_ENV = {
     "MODEL_VISION": "vision:qwen-vl",
-    "MODEL_VOICE": "voice:haru",
+    "MODEL_VOICE": "voice:chain",
 }
 
 
@@ -876,7 +876,7 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual([r for r in STATE["requests"] if r["from"] == "vision"], [])
 
     def test_the_voice_model_is_a_session_not_a_chat_request(self):
-        status, _headers, body = self.gate.post({"model": "haru", "messages": []})
+        status, _headers, body = self.gate.post({"model": "chain", "messages": []})
         self.assertEqual(status, 400)
         self.assertIn("/v1/session", body["error"]["message"])
 
@@ -897,7 +897,7 @@ class ChannelTest(unittest.TestCase):
         status, body = self.gate.get("/v1/session/" + grant_id)
         self.assertEqual(status, 200)
         self.assertTrue(body["alive"])
-        self.assertEqual(body["model"], "haru")
+        self.assertEqual(body["model"], "chain")
 
         # one voice slot: a second session must not slip in next to the first
         second, _h, _b = self.gate.request("/v1/session", {"capability": "voice"})
@@ -952,7 +952,7 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual([event["action"] for event in events],
                          ["start", "renew", "end"])
         self.assertEqual(events[0]["channel"], "voice")
-        self.assertEqual(events[0]["model"], "haru")
+        self.assertEqual(events[0]["model"], "chain")
         self.assertEqual(events[0]["grant"], grant_id)
         self.assertEqual(events[0]["allowed"], "true")
         self.assertEqual(events[1]["allowed"], "true")
@@ -1089,7 +1089,7 @@ class PowerVoiceBlockTest(unittest.TestCase):
 
     def test_a_configured_voice_channel_shows_its_verdict(self):
         gate = self.gate_with({"CHANNELS_JSON": self.channels(),
-                               "MODEL_VOICE": "voice:haru"})
+                               "MODEL_VOICE": "voice:chain"})
         status, power = gate.get("/power")
         self.assertEqual(status, 200)
         self.assertIn("voice", power)
@@ -1100,7 +1100,7 @@ class PowerVoiceBlockTest(unittest.TestCase):
     def test_darkness_refuses_voice_on_the_control_channel(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 60.0}
         gate = self.gate_with({"CHANNELS_JSON": self.channels(),
-                               "MODEL_VOICE": "voice:haru"})
+                               "MODEL_VOICE": "voice:chain"})
         _status, power = gate.get("/power")
         self.assertFalse(power["voice"]["allowed"])
         self.assertIn("voice", power["voice"]["reason"].lower())

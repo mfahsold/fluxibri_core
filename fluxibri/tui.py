@@ -233,35 +233,6 @@ def _render_help(persona_name: str) -> str:
     ])
 
 
-def _display_session(session: Dict[str, Any]) -> None:
-    profile = session.get("profile") or {}
-    voice = profile.get("voice") or {}
-    audio = profile.get("audio") or {}
-    power = session.get("power", "unknown")
-    activity = session.get("activity", "idle")
-    persona_name = persona_display_name(profile.get("persona"))
-    print("Fluxibri · {} · {} · {}".format(
-        persona_name, voice.get("name", "DE-F"),
-        voice.get("mode", "half_duplex")))
-    print("Energie: {}{}".format(power,
-          " · {} min".format(max(1, session.get("seconds_left", 0) // 60))
-          if session.get("seconds_left") else ""))
-    if audio.get("input") or audio.get("output"):
-        print("Audio: {} → {}".format(audio.get("input") or "Systemeingang",
-                                      audio.get("output") or "Systemausgang"))
-    if session.get("failure"):
-        failure = session["failure"]
-        print("⚠ [{}] {}".format(failure.get("code"), failure.get("message")))
-        if failure.get("hint"):
-            print("  Tipp: " + failure["hint"])
-    else:
-        print("Status: {} · {}".format(session.get("lifecycle"), activity))
-    if session.get("transcript"):
-        print("du: " + session["transcript"])
-    if session.get("answer"):
-        print(f"{persona_name}: " + session["answer"])
-
-
 def _voice(client: ControlClient, profile: Optional[str], resume: str = "") -> int:
     try:
         return run_session(client, profile=profile, resume=resume)

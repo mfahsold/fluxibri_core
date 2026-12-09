@@ -250,16 +250,6 @@ class Sampler:
             return 0.0, None
         return 0.0, round(max(0.0, close), 1)
 
-    def next_window_s(self, decision, threshold_w):
-        """When this slope could carry the class's affordable bar.
-
-        Only meaningful while refused; everything the forecast cannot
-        answer honestly stays None.
-        """
-        if decision.allowed:
-            return None
-        return self.window(threshold_w)[0]
-
 
 class Grants:
     """Live voice session grants. The first state the gate has ever kept.
@@ -574,11 +564,6 @@ class Handler(BaseHTTPRequestHandler):
                 count += sum(1 for part in content
                              if isinstance(part, dict) and "image_url" in part)
         return count
-
-    @classmethod
-    def body_has_image(cls, payload):
-        """A chat body carrying any image content part asks for the vision class."""
-        return cls.image_parts(payload) > 0
 
     def refuse(self, decision, error, stale=False):
         reason = "stale power signal" if stale else decision.reason

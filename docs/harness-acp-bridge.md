@@ -7,7 +7,7 @@ catalog: it has no field for a custom endpoint. What it does have is the
 this bridge uses.
 
 ```text
-DeepAI Code ──ACP over stdio──► acp_bridge.py ──HTTP──► powergate ──► llama.cpp
+DeepAI Code ──ACP over stdio──► bridges/acp/bridge.py ──HTTP──► powergate ──► local model
               (prompt, fs,                      (decide, cap,
                terminal,                        proxy or 503)
                permission)

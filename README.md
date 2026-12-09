@@ -2,10 +2,10 @@
 
 **Local AI that runs only when the power is there for it.**
 
-Fluxibri is a household's private inference plant: a power gate in front of
-replaceable models on a Mac, Jetson, Raspberry Pi, ThinkPad T14s, and optional
-Omarchy VM. It measures PV generation, household consumption and battery state,
-then answers honestly with **now** or **not now**. No cloud fallback, no web
+Fluxibri is a persistent local agent on a household's own hardware - a Mac,
+Jetson, Raspberry Pi, ThinkPad T14s, and optional Omarchy VM - behind one power
+gate. It measures PV generation, household consumption and battery state, then
+answers honestly with **now** or **not now**. No cloud fallback, no web
 interface, no cluster.
 
 **Fluxibri Voice** is the voice interface. **Günther** is its configurable

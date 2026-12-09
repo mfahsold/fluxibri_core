@@ -532,16 +532,6 @@ class SessionService:
             "grant_released": released is True,
         })
 
-    def reconcile(self) -> None:
-        """Drop orphan runtimes and release sessions left by a dead owner."""
-
-        with self._global_lock:
-            ids = list(self._sessions)
-        for session_id in ids:
-            session = self._sessions[session_id]
-            if session.lifecycle in (Lifecycle.CLOSED, Lifecycle.FAILED):
-                self._cleanup(session_id)
-
     def shutdown(self) -> None:
         with self._global_lock:
             self._shutting_down = True

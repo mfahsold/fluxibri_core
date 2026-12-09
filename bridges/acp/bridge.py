@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent Client Protocol (ACP) bridge for a local Bonsai model behind the gate.
+"""Agent Client Protocol (ACP) bridge for a local Fluxibri model behind the gate.
 
 DeepAI Code speaks ACP over stdio to every provider that uses the acpRegistry
 driver. This script is such an agent: it receives prompts, runs a small tool

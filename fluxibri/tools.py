@@ -269,12 +269,6 @@ def result_urls(search_result: str) -> List[str]:
     return urls
 
 
-def top_result_url(search_result: str) -> str:
-    """First real result URL from the numbered RSS text, nothing invented."""
-    urls = result_urls(search_result)
-    return urls[0] if urls else ""
-
-
 def web_fetch(url: str, max_chars: int = 1500) -> str:
     if not url.startswith(("http://", "https://")):
         return "Fehler: nur http(s)"

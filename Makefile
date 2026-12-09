@@ -1,8 +1,9 @@
 # Verification and operations for a small repository with no build system.
 .PHONY: help demo-window demo-hold ask test test-tools test-session test-acp verify verify-local verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
         powergate plant plant-day agent links ports serve serve-gate doctor \
+        dev-on dev-off dev-status \
         setup app status start stop uninstall config check-exporter up down \
-        install-jetson install-pi install-t14s fleet build-hexagon memory memory-report kv-gate omarchy-lease omarchy-lease-off omarchy-tunnel omarchy-tunnel-off
+        install-jetson install-pi install-t14s fleet build-hexagon memory memory-report kv-gate omarchy-lease omarchy-lease-off
 
 .DEFAULT_GOAL := help
 RUN := .run

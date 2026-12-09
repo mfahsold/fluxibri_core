@@ -156,12 +156,12 @@ class ChannelTest(unittest.TestCase):
                              '"voice":{"base":"http://d","capability":"voice"}}',
             "MODEL_LARGE": "worker:big",
             "MODEL_VISION": "vision:vl",
-            "MODEL_VOICE": "voice:haru",
+            "MODEL_VOICE": "voice:chain",
         })
         self.assertEqual(settings.route_for("big"), ("worker", "big"))
         self.assertEqual(settings.route_for("vl"), ("vision", "vl"))
         self.assertEqual(settings.vision_model, "vl")
-        self.assertEqual(settings.voice_model, "haru")
+        self.assertEqual(settings.voice_model, "chain")
 
     def test_voice_alias_is_the_honest_name(self):
         settings = self.load({"CHANNELS_JSON":
@@ -176,8 +176,8 @@ class ChannelTest(unittest.TestCase):
         settings = self.load({"CHANNELS_JSON":
                               '{"text":{"base":"http://a/v1","capability":"text"},'
                               '"voice":{"base":"http://d","capability":"voice"}}',
-                              "MODEL_VOICE": "voice:haru"})
-        self.assertEqual(settings.voice_model, "haru")
+                              "MODEL_VOICE": "voice:chain"})
+        self.assertEqual(settings.voice_model, "chain")
         self.assertTrue(any("VOICE_ALIAS" in w for w in settings.warnings))
 
     def test_channel_models_register_verbatim_routes(self):
@@ -259,7 +259,7 @@ class ChannelTest(unittest.TestCase):
             self.load({
                 "CHANNELS_JSON": '{"text":{"base":"http://a/v1","capability":"text"},'
                                  '"voice":{"base":"http://d","capability":"voice"}}',
-                "MODEL_SMALL": "voice:haru",
+                "MODEL_SMALL": "voice:chain",
             })
         self.assertTrue(any("needs text" in p for p in caught.exception.problems))
 
@@ -289,7 +289,7 @@ class ChannelTest(unittest.TestCase):
                               '"voice":{"base":"http://d","capability":"voice"},'
                               '"x":{"base":"http://e/v1","capability":"text"}}',
                               "MODEL_SMALL": "x:m", "MODEL_LARGE": "x:m",
-                              "MODEL_VISION": "vision:vl", "MODEL_VOICE": "voice:haru"})
+                              "MODEL_VISION": "vision:vl", "MODEL_VOICE": "voice:chain"})
         classes = {c.name: c.energy_class for c in settings.channels.values()}
         self.assertEqual(classes, {"text": "burst", "vision": "forward",
                                    "voice": "continuous", "x": "burst"})

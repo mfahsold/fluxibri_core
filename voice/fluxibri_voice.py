@@ -68,7 +68,7 @@ from fluxibri.prompts import (
     voice_tools_prompt,
 )
 from fluxibri.tools import (
-    FluxibriToolbox, TOOL_SCHEMAS, grounded_search_query,
+    FluxibriToolbox, TOOL_SCHEMAS,
 )
 
 logger = logging.getLogger("fluxibri_voice")
@@ -398,12 +398,6 @@ def post_bytes(url: str, body: bytes, ctype: str, timeout: float) -> bytes:
     request = urllib.request.Request(url, data=body, headers={"content-type": ctype})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read()
-
-
-def post_json(url: str, payload: dict, timeout: float) -> dict:
-    body = json.dumps(payload).encode("utf-8")
-    raw = post_bytes(url, body, "application/json", timeout)
-    return json.loads(raw or b"{}")
 
 
 def pcm16_from_float32(raw: bytes) -> bytes:
