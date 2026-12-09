@@ -64,8 +64,14 @@ class Facts:
         purpose: reflection is a human-auditable proposal stream, not an
         oracle."""
         now = now or time.time()
+        key = self.key(text)
         with exclusive(self.root):
             facts = self.load()
+            if key and any(fact.get("valid_to") is None
+                           and self.key(fact.get("text")) == key for fact in facts):
+                # A repeated write (a resumed tool call) must not duplicate
+                # the fact: the live row already says exactly this.
+                return {"added": False, "superseded": False}
             rare = set(token for token in words(text) if len(token) > 4)
             new_topic, new_nums = self.topic(text), self.numbers(text)
             updated = []

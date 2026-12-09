@@ -22,6 +22,14 @@ class CatalogTest(unittest.TestCase):
         for spec in load_tool_specs():
             self.assertEqual(spec["parameters"].get("type"), "object", spec["name"])
 
+    def test_every_tool_is_declared_read_only_or_repeat_safe(self):
+        # A resumed session can replay the last tool call; a new tool must
+        # say which side it is on instead of inheriting "probably fine".
+        from fluxibri.tools import READ_ONLY_TOOLS, REPEAT_SAFE_TOOLS
+        self.assertEqual(set(FLUXIBRI_TOOL_NAMES),
+                         READ_ONLY_TOOLS | REPEAT_SAFE_TOOLS)
+        self.assertEqual(READ_ONLY_TOOLS & REPEAT_SAFE_TOOLS, set())
+
 
 class ToolboxTest(unittest.TestCase):
     def setUp(self):
@@ -38,6 +46,19 @@ class ToolboxTest(unittest.TestCase):
 
     def test_unknown_tool_is_text_not_an_exception(self):
         self.assertEqual(self.toolbox.run_tool("shell", {}), "unbekanntes werkzeug: shell")
+
+    def test_note_write_repeated_is_the_same_note(self):
+        self.toolbox.run_tool("note_write", {"name": "plan", "text": "A"})
+        self.toolbox.run_tool("note_write", {"name": "plan", "text": "A"})
+        self.assertEqual(self.toolbox.run_tool("note_read", {"name": "plan"}), "A")
+
+    def test_memory_save_repeated_leaves_one_live_fact(self):
+        from memory import Memory
+        store = Memory(str(self.root / "memory"))
+        toolbox = FluxibriToolbox(memory=store)
+        toolbox.run_tool("memory_save", {"text": "Der Hafen ist offen"})
+        toolbox.run_tool("memory_save", {"text": "Der Hafen ist offen"})
+        self.assertEqual(len(store.facts()), 1)
 
     def test_current_time_names_the_weekday(self):
         answer = self.toolbox.run_tool("current_time", {})

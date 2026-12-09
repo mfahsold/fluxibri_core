@@ -61,6 +61,14 @@ class MemoryTest(unittest.TestCase):
         got = self.m.recall("wort", k=1, max_tokens=20)
         self.assertEqual(got, [])  # doesn't fit whole: say nothing, not half
 
+    def test_adding_the_same_fact_twice_is_a_no_op(self):
+        first = self.m.add_fact("Der Hafen ist offen")
+        second = self.m.add_fact("der hafen ist OFFEN.")
+        self.assertTrue(first["added"])
+        self.assertFalse(second["added"])
+        live = [f for f in self.m._load_facts() if f.get("valid_to") is None]
+        self.assertEqual(len(live), 1)
+
     def test_facts_supersede_never_overwrite(self):
         t0 = 1000.0
         self.m.add_fact("Der Gate-Port ist 8091", now=t0)

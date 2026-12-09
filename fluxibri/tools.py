@@ -78,6 +78,20 @@ TOOL_SPECS: Tuple[Dict[str, Any], ...] = tuple(load_tool_specs())
 FLUXIBRI_TOOL_NAMES: Tuple[str, ...] = tuple(str(spec["name"]) for spec in TOOL_SPECS)
 ALLOWED_TOOLS = frozenset(FLUXIBRI_TOOL_NAMES)
 
+# Repeating a tool call must be harmless: a resumed session can replay the
+# last call and the bridge carries no idempotency key.  Every catalog tool is
+# therefore read-only or repeat-safe, and the split is explicit so a new tool
+# has to choose a side.
+#   note_write  overwrites by name - exactly-once by construction.
+#   memory_save fact mode is idempotent (an identical live fact is refused);
+#               episode mode is at-least-once: a duplicated episode is recall
+#               noise, never a duplicated action.
+READ_ONLY_TOOLS = frozenset({
+    "web_search", "web_fetch", "current_time", "power_status",
+    "memory_search", "note_list", "note_read",
+})
+REPEAT_SAFE_TOOLS = frozenset({"memory_save", "note_write"})
+
 
 def openai_tool_schemas(specs: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     items = list(TOOL_SPECS) if specs is None else specs
