@@ -96,8 +96,10 @@ readable energy overview, press `4` to add tasks for later and read finished
 results, or press `5` for built-in help and everyday examples. Voice sessions
 are owned by the local session service. The menu-bar
 app still uses its older HTTP path and has not moved to the shared session
-API. Besides the numbers, `r` continues the last conversation, `f` shows the
-devices, `d` runs the system check, and `j` dumps the raw status for support.
+API. Besides the numbers, `r` continues a saved conversation - with several
+saved ones it shows a short numbered list, Enter takes the newest - `f` shows
+the devices, `d` runs the system check, and `j` dumps the raw status for
+support.
 
 ### Personal voice settings
 

@@ -12,6 +12,18 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The menu resumes what you pick.** `[r]` now lists the saved conversations
+  when there is more than one (Enter takes the newest, `q` cancels), titles
+  them with rounds and date, and falls back to the last completed turn when an
+  aborted one left the live fields empty. A text question shows the elapsed
+  seconds while it runs instead of a static line.
+
+- **Context budget documented.** `docs/models.md` now carries the exact KV
+  arithmetic per model (82 KiB/token on Qwen4, 192 KiB on LFM3, 37 KiB bound
+  on the Jetson, the Mac's sliding/global split), the current windows and the
+  step order for raising them - cheapest headroom and biggest agent value
+  first, the Jetson last because RAM is its ceiling.
+
 - **The gate says why.** Every gated request logs one `gate.request` line
   (capability, job class, requested vs served model, channel, tier, verdict,
   reason, surplus, token cap, message/tool/image counts), a `gate.forward`

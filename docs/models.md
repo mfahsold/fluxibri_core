@@ -37,6 +37,32 @@ below record the exact host, runtime, pack, and measurements.
 > ternary Bonsai GGUFs** — it loads the tensors and emits gibberish instead of
 > failing. Always use a ternary-capable `llama.cpp` build or MLX.
 
+## Context and KV budget (2026-12-09)
+
+The effective window of one conversation is the **smallest** of: the model's
+context, the KV memory the host can spare, and the harness's own session
+budget. Today the model setting is the binding limit; the Pi session grows
+without compaction, so raising model windows without a session budget would
+only move the cliff.
+
+KV per token is exact arithmetic from the checkpoint metadata
+(`kv_bytes = layers × 2 × kv_heads × head_dim × bytes_per_element`; q8_0 is
+1.0625 B/element, f16 is 2). Measured architecture values:
+
+| Model (host) | Layers / KV heads / head dim | KV type | KV per token | Context now | KV at context | Next step |
+|---|---|---|---|---|---|---|
+| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 640 MiB | **raise to 32K first**: +1.9 GiB, T14s has 12 GiB available; best value for the heavy agent lane |
+| `lfm3-1.7b` (T14s NPU) | 24 / 16 / 128 | f16 | **192 KiB** | 16,384 | 3 GiB | test 32K (+3 GiB); watch the Hexagon IOVA envelope and decode speed |
+| `gemma4-e2b` (Jetson) | 35 / 1 / 512 (256 SWA) | q8_0 | **37 KiB** (upper bound; SWA is window-bounded) | 16,384 | ≤595 MiB | **do not raise**: 940 MiB RAM available, no margin |
+| `gemma-4-12B-it-4bit` (Mac MLX) | 48 / 8 sliding + 1 global / 256 (512 global) | f16 (supports `--kv-bits`) | 14 KiB global + sliding window | 8,192 (`--max-kv-size`) | footprint 6.7 GiB total | raise `MAX_KV_SIZE`, measure footprint; if tight, `--kv-bits` only with the 2K quality gate |
+
+The step order is the plan: cheapest KV headroom and biggest agent value
+first (Qwen4), then the Mac's small window, then the NPU, and the Jetson last
+because its RAM is the real ceiling. Every step is a config change plus a
+restart plus a measurement (`scripts/memory_report.py`, and the 2K panel for
+any KV-bits change) - never a number copied from here without measuring the
+new context.
+
 ## Unified Gemma 4 12B on the workstation (2026-12-08)
 
 Measured on **Apple M2 Pro, 16 GB unified memory**, `mlx-vlm 0.8.1`, `mlx 0.32.5`,

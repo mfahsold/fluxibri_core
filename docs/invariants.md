@@ -51,6 +51,7 @@ over from; a paragraph cannot.
 | Recovery | A restarted service never yields `power = granted` from disk; a non-terminal record becomes `failed` with `session_owner_restarted` | `test_session.py` (crafted record) | - |
 | `SessionStore` | Record id matches its file name and cannot escape the directory; a byte-identical payload is not rewritten; the flat legacy format is readable | `test_session.py` | corruption (no checksum/backup) |
 | Retention | At most `MAX_SESSION_RECORDS` terminal records; live sessions are never pruned | `test_session.py` | - |
+| Control API | A malformed line is answered with `bad_request`; a gone peer is a clean close - never a traceback | `test_session.py` (raw socket), live probe | concurrent writers not modelled |
 
 ## Memory (`harness/memory_*.py`)
 

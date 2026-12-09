@@ -131,6 +131,29 @@ token caps outside 1–4096, or a `battery_floor` above `battery_buffer` all
 stop the gate with the exact field named. Threshold semantics are in
 [power-signals.md](power-signals.md#tiers).
 
+## Versions (checked 2026-12-09)
+
+A dated snapshot, not a promise: it exists so a future "why does this not
+build or run" starts from what was actually there.
+
+| Where | What | Version |
+|---|---|---|
+| Mac | macOS (arm64) | 27.2.1 (26B131) |
+| Mac | Python / venv | 3.9.6 system · 3.12.16 in voice and worker venvs |
+| Mac | Node / Pi harness | 26.13.0 / 1.7.0 |
+| Mac | Swift | 6.4.2 |
+| Mac | MLX / mlx-vlm | 0.32.5 / 0.8.1 |
+| Jetson | Ubuntu / kernel | 22.04.5 LTS / 5.15.199-tegra |
+| Jetson | JetPack (L4T) | R36.5.2 |
+| Jetson | llama.cpp | 1.1.0-dev (`8d0323c`) |
+| T14s | Ubuntu / kernel | 26.04.1 LTS / 7.2.0-18-qcom-x1e |
+| Pi 5 | tiny-voca-de | code v0.1.2 · model v0.1.1 · Vocos big |
+| Pi 5 | ASR | vosk-de-0.21 |
+| Pi 5 | NPU vision | ax-vision (AX650) |
+
+The Pi's OS version is absent because this workstation has no SSH target for
+it; its services are probed over HTTP instead.
+
 ## Is it up?
 
 `make doctor` (and `fluxibri doctor`) walks the chain from the outside: which

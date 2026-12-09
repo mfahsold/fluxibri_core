@@ -130,6 +130,18 @@ closes. The conversation record stays for a later resume.
 After a sessiond restart the conversation is `failed` with
 `session_owner_restarted` - or `closed` after a clean exit. `[r]` starts the
 same conversation: new lease, same turns, Pi continues its own session file.
+With more than one saved conversation it first shows a numbered list (newest
+first, `Enter` takes number 1, `q` cancels); one conversation resumes without
+a menu. Each line reads like `… · 3 Runden · 09.12.` and never shows an empty
+title: if the last turn was aborted, the excerpt comes from the last
+completed exchange.
+
+### G. Wait while a text question runs
+
+`[2]` (or typing a question at the menu) runs the answer in a child process
+that replies in one block. The line `Fluxibri denkt nach …` counts the
+elapsed seconds in place (`(12 s)`) so the wait is visible; the menu returns
+when the answer is printed.
 
 ### F. Text question with a search
 
