@@ -447,6 +447,43 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(service.list_sessions(), [])
         self.assertFalse((self.root / "escape.json").exists())
 
+    def test_resume_keeps_the_conversation_and_replaces_the_lease(self):
+        session = self.service.create_session()
+        first = self.service.start(session["id"])
+        lease_one = first["lease_id"]
+        self.service.end(session["id"])
+        second = self.service.start(session["id"])
+        self.assertEqual(second["id"], session["id"])
+        self.assertNotEqual(lease_one, second["lease_id"])
+
+    def test_a_second_start_does_not_open_a_second_lease(self):
+        session = self.service.create_session()
+        self.service.start(session["id"])
+        again = self.service.start(session["id"])
+        self.assertEqual(again["lifecycle"], Lifecycle.ACTIVE.value)
+        self.assertEqual(len(self.runtimes), 1)
+        self.assertEqual(len(self.powers), 1)
+
+    def test_a_flat_legacy_record_is_migrated_on_read(self):
+        directory = self.root / "state" / "sessions"
+        directory.mkdir(parents=True, exist_ok=True)
+        session_id = "s_aabbccddeeff"
+        (directory / (session_id + ".json")).write_text(json.dumps({
+            "schema": 1, "id": session_id, "kind": "voice",
+            "profile": {"profile": "household"},
+            "lifecycle": "closed", "power": "released", "activity": "idle",
+            "turn": 2, "transcript": "Frage", "answer": "Antwort",
+            "created_at": 1.0, "updated_at": 2.0, "metadata": {},
+            "turns": [{"turn_id": "t1", "user": "Frage",
+                       "assistant": "Antwort", "at": 2.0}],
+        }), encoding="utf-8")
+        service, _powers, _runtimes = self._service_on_same_state()
+        state = service.get(session_id)
+        self.assertEqual(state["lifecycle"], Lifecycle.CLOSED.value)
+        self.assertEqual(state["history_turns"], 1)
+        self.assertEqual(service.history(session_id)["turns"][0]["assistant"],
+                         "Antwort")
+
     def test_record_retention_keeps_the_newest_terminal_sessions(self):
         from unittest.mock import patch
         with patch("fluxibri.store.MAX_SESSION_RECORDS", 3):

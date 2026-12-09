@@ -165,10 +165,14 @@ set explicitly.
 | `diagnostics.run` | sessions plus the current power state |
 
 Records live under `~/.fluxibri/state/sessions/` (directory `0700`, files
-`0600`). A restart recovers the words and never the lease: interrupted
-sessions return as `failed` with `session_owner_restarted`, and starting one
-again asks Powergate first. Pi's own session file continues the model-side
-context for the same session id.
+`0600`). A record is split in two: the **conversation** (id, profile, turns,
+transcript, metadata - durable) and the **lease** (lease id, lifecycle, power,
+grant, deadline - never restored). One conversation has at most one live
+lease; starting it again keeps the conversation id and issues a new lease id.
+A restart recovers the words and never the lease: interrupted sessions return
+as `failed` with `session_owner_restarted`, and starting one again asks
+Powergate first. Pi's own session file continues the model-side context for
+the same session id.
 
 ## Integration and host adaptation
 

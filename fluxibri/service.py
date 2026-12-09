@@ -10,7 +10,8 @@ import uuid
 from typing import Any, Callable, Dict, Mapping, Optional
 
 from . import config as config_module
-from .domain import Failure, Lifecycle, PowerState, Session, SessionKind, VoiceActivity
+from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
+                     SessionKind, VoiceActivity)
 from .events import EventBus
 from .power import PowerClient
 from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
@@ -153,9 +154,14 @@ class SessionService:
                 raise KeyError("unknown session %s" % session_id)
 
     def _update(self, session: Session, **changes: Any) -> None:
+        # Durable names belong to the conversation, lease names to the
+        # session; the caller should not have to know which is which.
         for name, value in changes.items():
-            setattr(session, name, value)
-        session.updated_at = time.time()
+            if hasattr(session.conversation, name):
+                setattr(session.conversation, name, value)
+            else:
+                setattr(session, name, value)
+        session.conversation.updated_at = time.time()
         self._persist(session)
         self.events.publish("session.changed", self._public(session))
 
@@ -178,10 +184,11 @@ class SessionService:
         if session_kind != SessionKind.VOICE:
             raise ValueError("only voice sessions are currently supported")
         snapshot = config_module.resolve(self._config, profile, overrides)
-        session = Session(
+        now = time.time()
+        conversation = Conversation(
             id=new_id("s"), kind=session_kind, profile=snapshot,
-            created_at=time.time(), updated_at=time.time(),
-        )
+            created_at=now, updated_at=now)
+        session = Session(conversation=conversation)
         with self._global_lock:
             self._sessions[session.id] = session
         self._persist(session)
@@ -199,8 +206,10 @@ class SessionService:
             if session.lifecycle not in (Lifecycle.CREATED, Lifecycle.FAILED,
                                          Lifecycle.CLOSED):
                 return session.public()
+            # A new lease id per start: the conversation id survives, the
+            # lease identity never does.
             self._update(session, lifecycle=Lifecycle.STARTING,
-                         power=PowerState.REQUESTING,
+                         power=PowerState.REQUESTING, lease_id=new_id("l"),
                          failure=None, pending_turn=None)
             try:
                 power = self.power_factory(session.profile)
@@ -365,7 +374,7 @@ class SessionService:
                 "at": time.time(),
             })
             del session.turns[:-MAX_HISTORY_TURNS]
-            session.pending_turn = None
+            session.conversation.pending_turn = None
             self._update(session, answer=str(answer)[:8000])
             self.events.publish("response.text", {
                 "session_id": session_id, "turn_id": turn,

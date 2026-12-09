@@ -19,7 +19,8 @@ import re
 import shutil
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
-from .domain import Failure, Lifecycle, PowerState, Session, SessionKind, VoiceActivity
+from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
+                     SessionKind, VoiceActivity)
 
 log = logging.getLogger("fluxibri.session")
 
@@ -54,27 +55,36 @@ class SessionStore:
                 if key not in VOLATILE_METADATA}
 
     def record(self, session: Session) -> Dict[str, Any]:
+        conversation = session.conversation
         failure = session.failure
         return {
             "schema": STATE_SCHEMA,
-            "id": session.id,
-            "kind": session.kind.value,
-            "profile": session.profile,
-            "lifecycle": session.lifecycle.value,
-            "power": session.power.value,
-            "activity": session.activity.value,
-            "turn": session.turn,
-            "transcript": session.transcript,
-            "answer": session.answer,
-            "created_at": session.created_at,
-            "updated_at": session.updated_at,
-            "failure": None if failure is None else {
-                "code": failure.code, "message": failure.message,
-                "stage": failure.stage, "retryable": failure.retryable,
-                "hint": failure.hint,
+            # Words and identity outlive the process ...
+            "conversation": {
+                "id": conversation.id,
+                "kind": conversation.kind.value,
+                "profile": conversation.profile,
+                "transcript": conversation.transcript,
+                "answer": conversation.answer,
+                "created_at": conversation.created_at,
+                "updated_at": conversation.updated_at,
+                "metadata": self.durable_metadata(conversation.metadata),
+                "turns": [dict(turn)
+                          for turn in conversation.turns[-MAX_HISTORY_TURNS:]],
             },
-            "metadata": self.durable_metadata(session.metadata),
-            "turns": [dict(turn) for turn in session.turns[-MAX_HISTORY_TURNS:]],
+            # ... the lease does not, and reading it back never grants one.
+            "lease": {
+                "lease_id": session.lease_id,
+                "lifecycle": session.lifecycle.value,
+                "power": session.power.value,
+                "activity": session.activity.value,
+                "turn": session.turn,
+                "failure": None if failure is None else {
+                    "code": failure.code, "message": failure.message,
+                    "stage": failure.stage, "retryable": failure.retryable,
+                    "hint": failure.hint,
+                },
+            },
         }
 
     def save(self, session: Session) -> bool:
@@ -99,32 +109,45 @@ class SessionStore:
     def from_record(self, data: Any) -> Optional[Session]:
         if not isinstance(data, dict):
             return None
+        # Before the conversation/lease split a record was one flat object.
+        # Reading it is the migration: no separate tool, no data loss.
+        conversation_data = data.get("conversation")
+        if isinstance(conversation_data, dict):
+            lease = data.get("lease") if isinstance(data.get("lease"), dict) else {}
+        else:
+            conversation_data = data
+            lease = data
         try:
-            session_id = str(data["id"])
+            session_id = str(conversation_data["id"])
             if not SESSION_ID.fullmatch(session_id):
                 raise ValueError("invalid session id")
-            profile = data.get("profile")
+            profile = conversation_data.get("profile")
             if not isinstance(profile, dict):
                 raise ValueError("profile is not an object")
-            session = Session(
+            conversation = Conversation(
                 id=session_id,
-                kind=SessionKind(str(data["kind"])),
+                kind=SessionKind(str(conversation_data["kind"])),
                 profile=profile,
-                lifecycle=Lifecycle(str(data.get("lifecycle", "failed"))),
-                power=PowerState(str(data.get("power", "unknown"))),
-                activity=VoiceActivity(str(data.get("activity", "idle"))),
-                turn=int(data.get("turn", 0)),
-                transcript=str(data.get("transcript", ""))[:4000],
-                answer=str(data.get("answer", ""))[:8000],
-                created_at=float(data.get("created_at", 0.0)),
-                updated_at=float(data.get("updated_at", 0.0)),
+                transcript=str(conversation_data.get("transcript", ""))[:4000],
+                answer=str(conversation_data.get("answer", ""))[:8000],
+                created_at=float(conversation_data.get("created_at", 0.0)),
+                updated_at=float(conversation_data.get("updated_at", 0.0)),
                 metadata=self.durable_metadata(
-                    data.get("metadata") if isinstance(data.get("metadata"), dict) else {}),
+                    conversation_data.get("metadata")
+                    if isinstance(conversation_data.get("metadata"), dict) else {}),
+            )
+            session = Session(
+                conversation=conversation,
+                lease_id=str(lease.get("lease_id", "")),
+                lifecycle=Lifecycle(str(lease.get("lifecycle", "failed"))),
+                power=PowerState(str(lease.get("power", "unknown"))),
+                activity=VoiceActivity(str(lease.get("activity", "idle"))),
+                turn=int(lease.get("turn", 0)),
             )
         except (KeyError, TypeError, ValueError) as error:
             log.warning("ignoring unreadable session record: %s", error)
             return None
-        failure = data.get("failure")
+        failure = lease.get("failure")
         if isinstance(failure, dict):
             session.failure = Failure(
                 code=str(failure.get("code", "unknown")),
@@ -132,12 +155,12 @@ class SessionStore:
                 stage=str(failure.get("stage", "session")),
                 retryable=bool(failure.get("retryable", False)),
                 hint=str(failure.get("hint", "")))
-        turns = data.get("turns")
+        turns = conversation_data.get("turns")
         if isinstance(turns, list):
             for turn in turns[-MAX_HISTORY_TURNS:]:
                 if not isinstance(turn, dict):
                     continue
-                session.turns.append({
+                conversation.turns.append({
                     "turn_id": str(turn.get("turn_id", ""))[:64],
                     "user": str(turn.get("user", ""))[:4000],
                     "assistant": str(turn.get("assistant", ""))[:8000],

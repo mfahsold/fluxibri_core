@@ -66,12 +66,37 @@ class Failure:
 
 
 @dataclass
-class Session:
-    """One application session, owned by the session service."""
+class Conversation:
+    """The durable part of a session: identity, profile and said words.
+
+    A conversation outlives every lease.  It is what a restart recovers and
+    what a client resumes; nothing in it may grant power.
+    """
 
     id: str
     kind: SessionKind
     profile: Dict[str, Any]
+    # Completed (user, assistant) turns plus the one in flight.
+    turns: list = field(default_factory=list)
+    pending_turn: Optional[Dict[str, Any]] = None
+    transcript: str = ""
+    answer: str = ""
+    created_at: float = 0.0
+    updated_at: float = 0.0
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class Session:
+    """One live lease over a conversation; at most one per conversation.
+
+    ``session.id`` stays the conversation id - the stable identity every
+    front door, the Pi session file and the durable record already use -
+    while ``lease_id`` is new for every start and dies with the process.
+    """
+
+    conversation: Conversation
+    lease_id: str = ""
     lifecycle: Lifecycle = Lifecycle.CREATED
     power: PowerState = PowerState.UNKNOWN
     activity: VoiceActivity = VoiceActivity.IDLE
@@ -79,15 +104,13 @@ class Session:
     seconds_left: int = 0
     failure: Optional[Failure] = None
     turn: int = 0
-    transcript: str = ""
-    answer: str = ""
-    created_at: float = 0.0
-    updated_at: float = 0.0
-    metadata: Dict[str, Any] = field(default_factory=dict)
-    # Completed (user, assistant) turns.  This is conversation record, not
-    # lease state: it survives a service restart, the grant never does.
-    turns: list = field(default_factory=list)
-    pending_turn: Optional[Dict[str, Any]] = None
+
+    def __getattr__(self, name):
+        # Durable fields live on the conversation; the lease fields above are
+        # found first by normal lookup.  object.__getattribute__ keeps a
+        # missing conversation from recursing through __getattr__.
+        conversation = object.__getattribute__(self, "conversation")
+        return getattr(conversation, name)
 
     def public(self) -> Dict[str, Any]:
         return {
@@ -106,4 +129,5 @@ class Session:
             "history_turns": len(self.turns),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
+            "lease_id": self.lease_id,
         }
