@@ -2,12 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import os
 from pathlib import Path
-import re
-import shutil
 import threading
 import time
 import uuid
@@ -17,24 +13,13 @@ from . import config as config_module
 from .domain import Failure, Lifecycle, PowerState, Session, SessionKind, VoiceActivity
 from .events import EventBus
 from .power import PowerClient
+from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
 from .voice_runtime import VoiceRuntime
 
 log = logging.getLogger("fluxibri.session")
 
 RuntimeFactory = Callable[[Path, Path, dict, str], VoiceRuntime]
 PowerFactory = Callable[[dict], PowerClient]
-
-# Conversation records outlive the process; leases never do.  A record is
-# small, but it is written on every state change, so keep the format flat and
-# the retention bounded.
-STATE_SCHEMA = 1
-MAX_SESSION_RECORDS = 100
-MAX_HISTORY_TURNS = 100
-TERMINAL_LIFECYCLES = (Lifecycle.CLOSED, Lifecycle.FAILED)
-# Runtime-only facts: a restarted service must not inherit a stale audio
-# endpoint or a lease it cannot own.
-VOLATILE_METADATA = ("audio_socket", "started_at")
-SESSION_ID = re.compile(r"s_[0-9a-f]{12}")
 
 
 def new_id(prefix: str) -> str:
@@ -76,9 +61,7 @@ class SessionService:
         # Sockets are runtime; session records and Pi session files are state.
         self.state_dir = Path(state_dir) if state_dir else (
             self.runtime_dir.parent / "state")
-        self._sessions_dir = self.state_dir / "sessions"
-        self._sessions_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self._sessions_dir.chmod(0o700)
+        self.store = SessionStore(self.state_dir)
         self.runtime_factory = runtime_factory
         self.power_factory = power_factory
         self.power_required = power_required
@@ -95,107 +78,9 @@ class SessionService:
         self._recover()
 
     # -- durable records --------------------------------------------------
-    def _record_path(self, session_id: str) -> Path:
-        return self._sessions_dir / (session_id + ".json")
-
-    def _session_dir(self, session_id: str) -> Path:
-        return self._sessions_dir / session_id
-
-    @staticmethod
-    def _durable_metadata(metadata: Mapping[str, Any]) -> Dict[str, Any]:
-        return {key: value for key, value in metadata.items()
-                if key not in VOLATILE_METADATA}
-
-    def _record(self, session: Session) -> Dict[str, Any]:
-        failure = session.failure
-        return {
-            "schema": STATE_SCHEMA,
-            "id": session.id,
-            "kind": session.kind.value,
-            "profile": session.profile,
-            "lifecycle": session.lifecycle.value,
-            "power": session.power.value,
-            "activity": session.activity.value,
-            "turn": session.turn,
-            "transcript": session.transcript,
-            "answer": session.answer,
-            "created_at": session.created_at,
-            "updated_at": session.updated_at,
-            "failure": None if failure is None else {
-                "code": failure.code, "message": failure.message,
-                "stage": failure.stage, "retryable": failure.retryable,
-                "hint": failure.hint,
-            },
-            "metadata": self._durable_metadata(session.metadata),
-            "turns": [dict(turn) for turn in session.turns[-MAX_HISTORY_TURNS:]],
-        }
-
     def _persist(self, session: Session) -> None:
-        """Atomically write the durable part of one session.
-
-        A full disk or a permission problem must never end a live voice
-        session, so persistence failures are logged and dropped.
-        """
-        try:
-            with self._lock_for(session.id):
-                path = self._record_path(session.id)
-                temp = path.with_name(path.name + ".tmp")
-                with open(temp, "w", encoding="utf-8") as handle:
-                    json.dump(self._record(session), handle, ensure_ascii=False,
-                              separators=(",", ":"))
-                os.chmod(temp, 0o600)
-                os.replace(temp, path)
-        except (OSError, TypeError, ValueError):
-            log.warning("could not persist session %s", session.id, exc_info=True)
-
-    def _from_record(self, data: Any) -> Optional[Session]:
-        if not isinstance(data, dict):
-            return None
-        try:
-            session_id = str(data["id"])
-            if not SESSION_ID.fullmatch(session_id):
-                raise ValueError("invalid session id")
-            profile = data.get("profile")
-            if not isinstance(profile, dict):
-                raise ValueError("profile is not an object")
-            session = Session(
-                id=session_id,
-                kind=SessionKind(str(data["kind"])),
-                profile=profile,
-                lifecycle=Lifecycle(str(data.get("lifecycle", "failed"))),
-                power=PowerState(str(data.get("power", "unknown"))),
-                activity=VoiceActivity(str(data.get("activity", "idle"))),
-                turn=int(data.get("turn", 0)),
-                transcript=str(data.get("transcript", ""))[:4000],
-                answer=str(data.get("answer", ""))[:8000],
-                created_at=float(data.get("created_at", 0.0)),
-                updated_at=float(data.get("updated_at", 0.0)),
-                metadata=self._durable_metadata(
-                    data.get("metadata") if isinstance(data.get("metadata"), dict) else {}),
-            )
-        except (KeyError, TypeError, ValueError) as error:
-            log.warning("ignoring unreadable session record: %s", error)
-            return None
-        failure = data.get("failure")
-        if isinstance(failure, dict):
-            session.failure = Failure(
-                code=str(failure.get("code", "unknown")),
-                message=str(failure.get("message", "")),
-                stage=str(failure.get("stage", "session")),
-                retryable=bool(failure.get("retryable", False)),
-                hint=str(failure.get("hint", "")))
-        turns = data.get("turns")
-        if isinstance(turns, list):
-            for turn in turns[-MAX_HISTORY_TURNS:]:
-                if not isinstance(turn, dict):
-                    continue
-                session.turns.append({
-                    "turn_id": str(turn.get("turn_id", ""))[:64],
-                    "user": str(turn.get("user", ""))[:4000],
-                    "assistant": str(turn.get("assistant", ""))[:8000],
-                    "at": float(turn.get("at", 0.0)),
-                })
-        return session
+        with self._lock_for(session.id):
+            self.store.save(session)
 
     def _recover(self) -> None:
         """Load conversation records, never leases.
@@ -206,16 +91,7 @@ class SessionService:
         """
         recovered = 0
         interrupted = 0
-        for path in sorted(self._sessions_dir.glob("s_*.json")):
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as error:
-                log.warning("ignoring unreadable session record %s: %r",
-                            path.name, error)
-                continue
-            session = self._from_record(data)
-            if session is None or path != self._record_path(session.id):
-                continue
+        for session in self.store.load():
             with self._global_lock:
                 self._sessions[session.id] = session
             recovered += 1
@@ -242,21 +118,10 @@ class SessionService:
 
     def _prune(self) -> None:
         with self._global_lock:
-            ordered = sorted(self._sessions.values(),
-                             key=lambda item: item.updated_at, reverse=True)
-        live = [item for item in ordered
-                if item.lifecycle not in TERMINAL_LIFECYCLES]
-        terminal = [item for item in ordered
-                    if item.lifecycle in TERMINAL_LIFECYCLES]
-        excess = terminal[max(0, MAX_SESSION_RECORDS - len(live)):]
-        for session in excess:
+            sessions = list(self._sessions.values())
+        for session_id in self.store.prune(sessions):
             with self._global_lock:
-                self._sessions.pop(session.id, None)
-            try:
-                self._record_path(session.id).unlink()
-            except FileNotFoundError:
-                pass
-            shutil.rmtree(self._session_dir(session.id), ignore_errors=True)
+                self._sessions.pop(session_id, None)
 
     # -- configuration ---------------------------------------------------
     def reload_config(self) -> None:

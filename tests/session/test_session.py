@@ -437,9 +437,19 @@ class ServiceTests(unittest.TestCase):
         self.assertTrue(runtimes and runtimes[0].started)
         self.assertEqual(powers[0].acquire_calls, 1)
 
+    def test_a_record_cannot_escape_its_directory(self):
+        directory = self.root / "state" / "sessions"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "s_aaaaaaaaaaaa.json").write_text(json.dumps({
+            "id": "../../escape", "kind": "voice", "profile": {}}),
+            encoding="utf-8")
+        service, _powers, _runtimes = self._service_on_same_state()
+        self.assertEqual(service.list_sessions(), [])
+        self.assertFalse((self.root / "escape.json").exists())
+
     def test_record_retention_keeps_the_newest_terminal_sessions(self):
         from unittest.mock import patch
-        with patch("fluxibri.service.MAX_SESSION_RECORDS", 3):
+        with patch("fluxibri.store.MAX_SESSION_RECORDS", 3):
             for _ in range(5):
                 session = self.service.create_session()
                 self.service.end(session["id"])
