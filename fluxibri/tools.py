@@ -51,7 +51,12 @@ SEARCH_NOISE_WORDS = frozenset(
     "gestern aktuell aktuelle aktuellen kommende kommenden nächste nächsten "
     "naechste naechsten offen offene offenen offener geöffnet geöffnete "
     "geöffneten geoeffnet geoeffnete gerade jetzt bitte mal noch denn schon "
-    "welche welcher welches wann gibt haben sind findet statt".split())
+    "welche welcher welches wann gibt haben sind findet statt "
+    # spoken request words: they name the task, not the topic (measured
+    # 2026-12-09 on "schaue dir journalistische und wissenschaftliche
+    # Quellen an und stelle mir deine Ergebnisse strukturiert vor")
+    "schaue stelle mach schlau diskutiere strukturiert ergebnisse "
+    "journalistische wissenschaftliche".split())
 
 _DEFAULT_LOGGER = logging.getLogger("fluxibri.tools")
 

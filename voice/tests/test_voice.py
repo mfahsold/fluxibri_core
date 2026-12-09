@@ -229,7 +229,7 @@ class SessionLifecycleTests(unittest.TestCase):
 class SearchToolTests(unittest.TestCase):
     def test_search_reads_the_top_source_for_the_actual_answer(self):
         from unittest import mock
-        result = ("1. Märkte — https://example.test/maerkte\n"
+        result = ("1. Weihnachtsmärkte Hamburg 2026 — https://example.test/maerkte\n"
                   "2. Mehr — https://example.test/mehr")
         with mock.patch.object(chain, "web_search", return_value=result), \
                 mock.patch.object(chain, "web_fetch",
@@ -247,6 +247,17 @@ class SearchToolTests(unittest.TestCase):
                 mock.patch.object(chain, "web_fetch",
                                   side_effect=OSError("bot wall")):
             self.assertEqual(chain.search_with_source("Märkte"), result)
+
+    def test_unmatched_results_skip_the_fetch(self):
+        # Measured: the AfD queries return the AfD homepage, which covers
+        # none of "Zuwachs Sachsen-Anhalt". Fetching it only misleads.
+        from unittest import mock
+        result = "1. AfD - Alternative für Deutschland | https://www.afd.de/"
+        with mock.patch.object(chain, "web_search", return_value=result), \
+                mock.patch.object(chain, "web_fetch") as fetch:
+            answer = chain.search_with_source("AfD Zuwachs Sachsen-Anhalt")
+        fetch.assert_not_called()
+        self.assertIn("keine passenden treffer", answer)
 
 
 class SentencePumpTests(unittest.TestCase):

@@ -67,8 +67,8 @@ from fluxibri.prompts import (
     voice_tools_prompt,
 )
 from fluxibri.tools import (
-    FluxibriToolbox, TOOL_SCHEMAS, grounded_search_query, result_urls,
-    search_query, ssl_context, web_search,
+    SEARCH_NOISE_WORDS, FluxibriToolbox, TOOL_SCHEMAS, grounded_search_query,
+    result_urls, search_query, ssl_context, web_search,
 )
 
 logger = logging.getLogger("fluxibri_voice")
@@ -108,11 +108,6 @@ def get_json(url: str, timeout: float = 15.0) -> dict:
         return json.loads(response.read() or b"{}")
 
 
-TEMPORAL_RE = re.compile(
-    r"\b(?:aktuell\w*|news|neuigkeiten|nachrichten|heute|morgen|"
-    r"wochenende|weihnachtsm[äa]rkte?|m[äa]rkte?|veranstaltungen?|"
-    r"termine?|öffnungszeiten|oeffnungszeiten|preise?|"
-    r"dieses?\s+jahr|kommende?\w*)\b", re.IGNORECASE)
 # Weather is live data: the model knows the season, not tomorrow's sky.
 # ``regen\w*`` is deliberately absent - it would also match Regenwald and
 # Regenwurm - and a bare temperature can be a cooking question.
@@ -120,12 +115,10 @@ WEATHER_RE = re.compile(r"\b(?:wetter\w*|vorhersage)\b", re.IGNORECASE)
 YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 EXACT_DATE_RE = re.compile(
     r"\b(?:\d{1,2}\.\d{1,2}\.(?:(?:19|20)\d{2})?|(?:19|20)\d{2}-\d{1,2}-\d{1,2})\b")
-SEARCH_NOISE_WORDS = frozenset(
-    "heute heutige heutigen morgen morgige morgigen übermorgen uebermorgen "
-    "gestern aktuell aktuelle aktuellen kommende kommenden nächste nächsten "
-    "naechste naechsten offen offene offenen offener geöffnet geöffnete "
-    "geöffneten geoeffnet geoeffnete gerade jetzt bitte mal noch denn schon "
-    "welche welcher welches wann gibt haben sind findet statt".split())
+# A fetched source is expensive and lands in the prompt. Measured
+# 2026-12-09: a relevant query covered 1.0 of its anchors, the AfD research
+# queries 0.0-0.25 (Bing RSS returned the AfD homepage or Google's own page).
+ANCHOR_MIN_COVERAGE = 0.5
 
 
 def _fold_search_text(text: str) -> str:
@@ -231,6 +224,17 @@ def search_with_source(query: str, max_results: int = 5) -> str:
                 best_score = score
                 if best_score >= 1.0:
                     break
+    if anchors and best_score < ANCHOR_MIN_COVERAGE:
+        # Fail closed: a fetched page is expensive and lands in the prompt.
+        # Measured 2026-12-09 - a relevant query covers 1.0 of its anchors, the
+        # AfD research queries 0.0-0.25 because Bing RSS returned the AfD
+        # homepage or Google's own page. Saying "nothing matching" is honest;
+        # fetching noise makes the model answer from the wrong material.
+        obs.warning(logger, "tool.search_unmatched",
+                    "no result covers the query",
+                    query=query, coverage=round(best_score, 2),
+                    anchors=len(anchors))
+        return "keine passenden treffer zu: %s" % query
     urls = result_urls(result)[:3]
     if not urls:
         return result
