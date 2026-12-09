@@ -151,6 +151,13 @@ class ToolIntentTests(unittest.TestCase):
         self.assertEqual(chain.search_query("  Balkonsola  800 Watt Einspeisu "),
                          "Balkonsola 800 Watt Einspeisu")
 
+    def test_search_primitives_are_the_shared_ones(self):
+        # Identity, not equality: a second copy would drift again.
+        from fluxibri import tools
+        self.assertIs(chain.web_search, tools.web_search)
+        self.assertIs(chain.result_urls, tools.result_urls)
+        self.assertIs(chain.search_query, tools.search_query)
+
     def test_spoken_text_strips_emoji_and_markdown(self):
         raw = "Gemerkt! 🍅📝 **wichtig** _hier_"
         clean = chain.ChainServer.spoken_text(raw)

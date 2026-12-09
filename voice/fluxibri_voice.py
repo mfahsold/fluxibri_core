@@ -46,7 +46,6 @@ import logging
 import os
 import re
 import socket
-import ssl
 import struct
 import subprocess
 import sys
@@ -68,7 +67,8 @@ from fluxibri.prompts import (
     voice_tools_prompt,
 )
 from fluxibri.tools import (
-    FluxibriToolbox, TOOL_SCHEMAS,
+    FluxibriToolbox, TOOL_SCHEMAS, grounded_search_query, result_urls,
+    search_query, ssl_context, web_search,
 )
 
 logger = logging.getLogger("fluxibri_voice")
@@ -102,46 +102,10 @@ GROUNDED_ANSWER_INSTRUCTION = voice_grounded_prompt()
 PERSONA_TOOLS = voice_tools_prompt()
 
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) fluxibri-voice/1.0"
-_CA_BUNDLE_CANDIDATES = (
-    "/opt/homebrew/etc/ca-certificates/cert.pem",
-    "/usr/local/etc/ca-certificates/cert.pem",
-    "/etc/ssl/certs/ca-certificates.crt",
-)
-
-
-def _ssl_context() -> ssl.SSLContext:
-    """Return a verifying TLS context backed by an up-to-date CA bundle.
-
-    macOS's legacy /private/etc/ssl/cert.pem lacks newer root CAs (e.g. Sectigo
-    E46, Certum) that curl/Keychain and Homebrew's ca-certificates trust, which
-    broke web_fetch on public German municipal sites. Verification is never
-    disabled.
-    """
-    env_ca = os.environ.get("SSL_CERT_FILE", "").strip()
-    if env_ca and os.path.isfile(env_ca):
-        return ssl.create_default_context(cafile=env_ca)
-    try:
-        import certifi  # type: ignore[import-not-found]
-        ca = certifi.where()
-        if ca and os.path.isfile(ca):
-            return ssl.create_default_context(cafile=ca)
-    except Exception:
-        pass
-    for candidate in _CA_BUNDLE_CANDIDATES:
-        if os.path.isfile(candidate):
-            return ssl.create_default_context(cafile=candidate)
-    return ssl.create_default_context()
-
-
 def get_json(url: str, timeout: float = 15.0) -> dict:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return json.loads(response.read() or b"{}")
-
-
-def search_query(query: str) -> str:
-    """Normalize whitespace without rewriting the user's search semantics."""
-    return " ".join(str(query or "").split())
 
 
 TEMPORAL_RE = re.compile(
@@ -235,47 +199,6 @@ def _relaxed_search_queries(query: str) -> list[str]:
     return candidates
 
 
-def web_search(query: str, max_results: int = 5) -> str:
-    """Bing's RSS output (`format=rss`) — real XML, no HTML scraping, no API
-    key. DuckDuckGo turned to a 202-challenge page for non-JS clients
-    (measured 2026-12-01); rule 7 forbids API *providers* for compute, but
-    reading a public search feed with a GET is neither cloud nor fallback.
-    The results are the web's words, not the model's, which is the point."""
-    import xml.etree.ElementTree as ET
-    query = search_query(query)
-    if not query:
-        return "kein suchbegriff"
-    url = ("https://www.bing.com/search?q=" + urllib.parse.quote_plus(query)
-           + "&format=rss&mkt=de-DE&setlang=de&cc=DE&count=10")
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=15.0, context=_ssl_context()) as response:
-        raw = response.read()
-    try:
-        root = ET.fromstring(raw)
-    except ET.ParseError:
-        return "suche: unlesbare antwort"
-    lines = []
-    for item in root.iter("item"):
-        title = (item.findtext("title") or "").strip()
-        link = (item.findtext("link") or "").strip()
-        desc = (item.findtext("description") or "").strip()
-        if title:
-            lines.append("%d. %s — %s — %s" % (len(lines) + 1, title, desc[:200], link))
-        if len(lines) >= max_results:
-            break
-    return "\n".join(lines) if lines else "keine treffer"
-
-
-def result_urls(search_result: str) -> list[str]:
-    """All real result URLs from the numbered RSS text, deduplicated."""
-    urls: list[str] = []
-    for match in re.finditer(r"https?://[^\s]+", str(search_result or "")):
-        url = match.group(0).rstrip(".,);")
-        if url and url not in urls:
-            urls.append(url)
-    return urls
-
-
 def search_with_source(query: str, max_results: int = 5) -> str:
     """Search, verify topic relevance, and read the best reachable hit.
 
@@ -331,7 +254,7 @@ def web_fetch(url: str, max_chars: int = 1500) -> str:
     if not url.startswith(("http://", "https://")):
         return "Fehler: nur http(s)"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=15.0, context=_ssl_context()) as response:
+    with urllib.request.urlopen(request, timeout=15.0, context=ssl_context()) as response:
         raw = response.read(400_000).decode("utf-8", "replace")
     from html.parser import HTMLParser
 
