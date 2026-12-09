@@ -156,12 +156,17 @@ class SessionService:
     def _update(self, session: Session, **changes: Any) -> None:
         # Durable names belong to the conversation, lease names to the
         # session; the caller should not have to know which is which.
+        durable = False
         for name, value in changes.items():
             if hasattr(session.conversation, name):
                 setattr(session.conversation, name, value)
+                durable = True
             else:
                 setattr(session, name, value)
-        session.conversation.updated_at = time.time()
+        if durable:
+            # The record's clock follows durable change only: an activity
+            # update must not extend retention or force a rewrite.
+            session.conversation.updated_at = time.time()
         self._persist(session)
         self.events.publish("session.changed", self._public(session))
 

@@ -447,6 +447,20 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(service.list_sessions(), [])
         self.assertFalse((self.root / "escape.json").exists())
 
+    def test_activity_updates_do_not_rewrite_the_record(self):
+        session = self.service.create_session()
+        self.service.start(session["id"])
+        path = self.root / "state" / "sessions" / (session["id"] + ".json")
+        first = path.read_bytes()
+        stamp = path.stat().st_mtime_ns
+        self.service.set_activity(session["id"], "thinking")
+        self.service.set_activity(session["id"], "speaking")
+        self.assertEqual(path.read_bytes(), first)
+        self.assertEqual(path.stat().st_mtime_ns, stamp)
+        # A durable change still writes.
+        self.service.update_transcript(session["id"], "Frage", "t-1")
+        self.assertNotEqual(path.read_bytes(), first)
+
     def test_resume_keeps_the_conversation_and_replaces_the_lease(self):
         session = self.service.create_session()
         first = self.service.start(session["id"])

@@ -42,6 +42,10 @@ class SessionStore:
         self.sessions_dir = self.state_dir / "sessions"
         self.sessions_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.sessions_dir.chmod(0o700)
+        # Last bytes this process wrote per record.  Activity updates change
+        # nothing durable, and rewriting the whole record (up to 100 turns)
+        # for them is write amplification, not durability.
+        self._written = {}
 
     def record_path(self, session_id: str) -> Path:
         return self.sessions_dir / (session_id + ".json")
@@ -73,11 +77,13 @@ class SessionStore:
                           for turn in conversation.turns[-MAX_HISTORY_TURNS:]],
             },
             # ... the lease does not, and reading it back never grants one.
+            # `activity` is deliberately absent: it is live display state
+            # (recovery sets it to idle anyway), and persisting it turned
+            # every "thinking"/"speaking" update into a full record rewrite.
             "lease": {
                 "lease_id": session.lease_id,
                 "lifecycle": session.lifecycle.value,
                 "power": session.power.value,
-                "activity": session.activity.value,
                 "turn": session.turn,
                 "failure": None if failure is None else {
                     "code": failure.code, "message": failure.message,
@@ -90,17 +96,23 @@ class SessionStore:
     def save(self, session: Session) -> bool:
         """Atomically write the durable part of one session.
 
-        A full disk or a permission problem must never end a live voice
-        session, so persistence failures are logged and dropped.
+        Identical bytes are not written twice: the invariant is "the file
+        holds this payload", not "the file was touched".  A full disk or a
+        permission problem must never end a live voice session, so
+        persistence failures are logged and dropped.
         """
         try:
             path = self.record_path(session.id)
+            payload = json.dumps(self.record(session), ensure_ascii=False,
+                                 separators=(",", ":"))
+            if path.exists() and self._written.get(path) == payload:
+                return True
             temp = path.with_name(path.name + ".tmp")
             with open(temp, "w", encoding="utf-8") as handle:
-                json.dump(self.record(session), handle, ensure_ascii=False,
-                          separators=(",", ":"))
+                handle.write(payload)
             os.chmod(temp, 0o600)
             os.replace(temp, path)
+            self._written[path] = payload
             return True
         except (OSError, TypeError, ValueError):
             log.warning("could not persist session %s", session.id, exc_info=True)
@@ -180,6 +192,10 @@ class SessionStore:
             session = self.from_record(data)
             if session is None or path != self.record_path(session.id):
                 continue
+            # Seed the write cache with the canonical form: the first update
+            # after a restart does not rewrite what is already there.
+            self._written[path] = json.dumps(
+                self.record(session), ensure_ascii=False, separators=(",", ":"))
             sessions.append(session)
         return sessions
 
@@ -198,6 +214,7 @@ class SessionStore:
         removed = []
         for session in excess:
             removed.append(session.id)
+            self._written.pop(self.record_path(session.id), None)
             try:
                 self.record_path(session.id).unlink()
             except FileNotFoundError:
