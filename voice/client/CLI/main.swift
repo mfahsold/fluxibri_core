@@ -425,14 +425,26 @@ do {
          code: "audio_start_failed", detail: String(describing: error),
          hint: "Prüfe Mikrofonberechtigung, Eingabegerät und ob eine andere App es blockiert.")
 }
-FileHandle.standardError.write("""
-    Mikrofon: \(inDevice.name) (\(Int(inDevice.rate)) Hz)
-    Ausgabe:  \(outDevice.name) (\(Int(outDevice.rate)) Hz) \
-    | Puffer: \(String(format: "%.1f/%.1f", audio.inputBufferMs, audio.outputBufferMs)) ms | Gerätelatenz: \(Int(audio.inLatency * 1000))/\(Int(audio.outLatency * 1000)) ms \
-    | Takt: \(Int(stepMs)) ms | Vorlauf: \(Int(audio.lead * 1000)) ms | Reserve: \(Int(audio.marginMs)) ms \
-    | Modus: \(options.halfDuplex ? "abwechselnd — du sprichst zuerst, Günther antwortet" : "gleichzeitig — Günther und du"). \
-    Jetzt sprechen (Ctrl+C beendet).\n\n
-    """.data(using: .utf8)!)
+// The household reads two lines about its devices; the timing numbers are
+// for whoever debugs the audio path and appear only with --debug.
+var greeting = """
+    Mikrofon: \(inDevice.name)
+    Ausgabe:  \(outDevice.name)
+    """
+if options.debug {
+    greeting += String(format: """
+        | Puffer: %.1f/%.1f ms | Gerätelatenz: %d/%d ms | Takt: %.0f ms | Vorlauf: %.0f ms | Reserve: %.0f ms
+
+        """, audio.inputBufferMs, audio.outputBufferMs, Int(audio.inLatency * 1000),
+        Int(audio.outLatency * 1000), stepMs, audio.lead * 1000, audio.marginMs)
+} else {
+    greeting += "\n"
+}
+greeting += """
+    Modus: \(options.halfDuplex ? "abwechselnd — du sprichst zuerst, Günther antwortet" : "gleichzeitig — Günther und du"). Jetzt sprechen (Ctrl+C beendet).
+
+    """
+FileHandle.standardError.write(greeting.data(using: .utf8)!)
 // Status: what the client is doing with the audio right now, redrawn 7 times a second.
 Thread.detachNewThread {
     var previous = DuplexAudio.TurnState.listening
@@ -512,7 +524,7 @@ if !conn.lastError.isEmpty {
     ])
 }
 
-if r.frames > 0 {
+if r.frames > 0 && options.debug {
     print(String(format: "\n[latency] %d frames: user frame end (ADC) -> model reply (DAC) p50 %.0f ms, p95 %.0f ms, min %.0f ms, max %.0f ms | underruns %d, caught up %.0f ms",
                  r.frames, r.p50 * 1000, r.p95 * 1000, r.minimum * 1000, r.maximum * 1000,
                  r.underruns, r.caughtUpMs))

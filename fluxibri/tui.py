@@ -90,7 +90,7 @@ def _render_banner(status: Optional[Dict[str, Any]],
     rule = "─" * 58
     lines = ["", _dim(rule), _bold("Fluxibri · Dein Solar-Assistent für zuhause")]
     if not status or not isinstance(status.get("power"), dict):
-        lines.append("ℹ️  Verbindung zum lokalen Dienst steht.")
+        lines.append("ℹ️  Der lokale Dienst liefert gerade keine Statusdaten.")
         lines.append(_dim(rule))
         return "\n".join(lines)
 
@@ -121,7 +121,7 @@ def _render_banner(status: Optional[Dict[str, Any]],
             ready_items.append("Kurze Fragen")
         lines.append("   Möglich: " + " · ".join(ready_items))
         if summary.get("dev_mode"):
-            lines.append("   Hinweis: Testmodus überspringt die Solargrenze — beenden mit 'fluxibri dev off'.")
+            lines.append("   Hinweis: Testmodus (simulierte Sonne) — beenden mit 'fluxibri dev off'.")
     else:
         wait_part = f" (nächster Versuch in {summary['wait']})" if summary["wait"] else ""
         lines.append(f"   Grund: {summary['reason']}{wait_part}")
@@ -188,18 +188,19 @@ def _render_status_view(status: Optional[Dict[str, Any]],
     lines.append(f"    [4] Aufgaben:    {pending_count} offen · {result_count} fertig")
 
     if summary["budget_wh"]:
-        lines.append(f"    Tagesbudget:     {float(summary['used_wh'] or 0):.2f} von "
+        lines.append(f"    Heute verbraucht:{float(summary['used_wh'] or 0):.2f} von "
                      f"{float(summary['budget_wh']):.0f} Wh für Hintergrundaufgaben genutzt")
 
     sessions = [s for s in (status.get("sessions") or [])
                 if s.get("lifecycle") not in ("closed", "failed")]
     if sessions:
         lines.append("")
-        lines.append(f"  Aktive Sprachsitzung: {len(sessions)}")
+        lines.append(f"  Gerade im Gespräch: {len(sessions)}")
 
     lines.append("")
     if summary.get("dev_mode"):
-        lines.append("  🧪 Hinweis: Testmodus (POWERGATE_MODE=off) aktiv — zurück auf Solar mit 'fluxibri dev off'.")
+        lines.append("  🧪 Hinweis: Testmodus (simulierte Sonne) — zurück zum echten "
+                     "Sonnenstrom mit 'fluxibri dev off'.")
     lines.append(_dim("  Tipp: Tippe 'f' für Geräte-Übersicht, 'd' für Technik-Prüfung oder 'j' für Rohdaten."))
     return "\n".join(lines)
 
@@ -249,6 +250,15 @@ def _saved_sessions(status: Optional[Dict[str, Any]]) -> list:
                 and item.get("lifecycle") in ("closed", "failed")]
     sessions.sort(key=lambda item: item.get("updated_at") or 0, reverse=True)
     return sessions
+
+
+def _rounds(count: Any) -> str:
+    """A conversation's turns, in German: 1 Runde, 3 Runden."""
+    try:
+        number = int(count)
+    except (TypeError, ValueError):
+        number = 0
+    return "1 Runde" if number == 1 else "%d Runden" % number
 
 
 def _excerpt(text: Any, limit: int = 48) -> str:
@@ -382,7 +392,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             last = saved[0]
             print("  [r] Fortsetzen Letzte Unterhaltung weiterführen: "
                   f"„{_excerpt(last.get('transcript') or last.get('answer'))}“ "
-                  f"({last.get('history_turns', 0)} Turns)")
+                  f"({_rounds(last.get('history_turns', 0))})")
         print("  [2] Fragen     Frage eintippen und direkt Antwort bekommen")
         print("  [3] Energie    Sonne, Akku und was gerade möglich ist")
         print(f"  [4] Aufgaben   Für später vormerken & Ergebnisse lesen{task_badge}")
@@ -441,7 +451,8 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                       "eintippen oder 'q' zum Beenden.")
                 result = 0
             if result:
-                print("Aktion beendet mit Status %d." % result)
+                print("Das hat gerade nicht geklappt (Status %d). Tippe 'd' für eine Prüfung."
+                      % result)
         except ApiError as error:
             headline, tip = explain_api_error(error.code, error.message)
             print(f"\n⚠️  {headline}")

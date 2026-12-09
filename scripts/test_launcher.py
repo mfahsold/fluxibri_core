@@ -134,7 +134,28 @@ class TuiTest(unittest.TestCase):
                 mock.patch("sys.stdout", output):
             self.assertEqual(tui.run(Path("/unused.sock")), 0)
         self.assertNotIn("Gespräch beendet.", output.getvalue())
-        self.assertIn("Aktion beendet mit Status 1.", output.getvalue())
+        self.assertIn("Das hat gerade nicht geklappt (Status 1).", output.getvalue())
+
+    def test_dynamic_session_fields_never_crash_the_household_text(self):
+        from fluxibri import tui, voice_client
+        # Records from older versions may miss fields or carry None.
+        self.assertEqual(tui._rounds(None), "0 Runden")
+        self.assertEqual(tui._rounds(1), "1 Runde")
+        self.assertEqual(tui._rounds("3"), "3 Runden")
+        self.assertEqual(tui._rounds("kaputt"), "0 Runden")
+        self.assertEqual(tui._excerpt(None), "")
+        excerpt = tui._excerpt("wort " * 100)
+        self.assertEqual(len(excerpt), 48)
+        self.assertTrue(excerpt.endswith("…"))
+
+        line = voice_client._summary({"id": "s_abc", "lifecycle": "closed",
+                                      "history_turns": 1, "updated_at": None,
+                                      "transcript": "Frage"})
+        self.assertIn("beendet", line)
+        self.assertIn("1 Runde", line)
+        self.assertNotIn("turns", line)
+        unknown = voice_client._summary({"id": "s_x"})
+        self.assertIn("0 Runden", unknown)
 
     def test_resume_entry_lists_finished_conversations_newest_first(self):
         from fluxibri import tui

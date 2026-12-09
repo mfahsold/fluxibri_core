@@ -90,6 +90,8 @@ voices stay outside Git.
   responsibilities.
 - **[Invariants](docs/invariants.md)** — what must always hold in each part,
   the evidence today, and where a formal check would start.
+- **[User journey](docs/user-journey.md)** — every path a household member
+  takes, played through, with the test that covers each step.
 - **[Vision](docs/vision.md)** — where the plant is heading.
 - **[Decisions](docs/decisions.md)** — why it took its current shape.
 

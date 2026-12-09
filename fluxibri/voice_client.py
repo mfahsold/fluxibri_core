@@ -48,6 +48,12 @@ def _voice_sessions(client: ControlClient) -> list:
             if item.get("kind", "voice") == "voice" and "id" in item]
 
 
+LIFECYCLE_WORDS = {
+    "created": "neu", "starting": "startet", "active": "läuft",
+    "stopping": "endet", "closed": "beendet", "failed": "unterbrochen",
+}
+
+
 def _summary(session: Dict[str, Any]) -> str:
     stamp = time.strftime("%Y-%m-%d %H:%M",
                           time.localtime(session.get("updated_at") or 0))
@@ -55,9 +61,11 @@ def _summary(session: Dict[str, Any]) -> str:
     last = " ".join(last.split())
     if len(last) > 60:
         last = last[:57] + "..."
-    return "%s  %-6s  %2d turns  %s  %s" % (
-        session["id"], session.get("lifecycle", "?"),
-        session.get("history_turns", 0), stamp, last)
+    rounds = int(session.get("history_turns") or 0)
+    return "%s  %-12s %2d %s  %s  %s" % (
+        session["id"],
+        LIFECYCLE_WORDS.get(str(session.get("lifecycle", "")), "?"),
+        rounds, "Runde" if rounds == 1 else "Runden", stamp, last)
 
 
 def list_sessions(client: Optional[ControlClient] = None,
