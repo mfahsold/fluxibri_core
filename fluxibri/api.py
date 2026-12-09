@@ -32,6 +32,10 @@ class ApiError(Exception):
 class ControlServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
     allow_reuse_addr = True
+    # One household has several local clients at once (TUI, menu bar, voice
+    # runtime, doctor, a resumed session): the socketserver default backlog of
+    # 5 refused connections under an 8-thread load test.
+    request_queue_size = 64
 
     def __init__(self, path: Path, service: SessionService):
         self.service = service
