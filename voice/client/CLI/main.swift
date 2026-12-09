@@ -436,6 +436,7 @@ FileHandle.standardError.write("""
 // Status: what the client is doing with the audio right now, redrawn 7 times a second.
 Thread.detachNewThread {
     var previous = DuplexAudio.TurnState.listening
+    var waitingSince = Date()
     var lastReportedConnectionError = ""
     while true {
         let meterLength = min(10, Int(audio.inputLevel * 100))
@@ -454,6 +455,9 @@ Thread.detachNewThread {
                                                         "level": audio.inputLevel])
             }
         }
+        if turn == .waiting && previous != .waiting {
+            waitingSince = Date()
+        }
         previous = turn
         var label: String
         if !options.halfDuplex {
@@ -462,7 +466,13 @@ Thread.detachNewThread {
             switch turn {
             case .listening: label = "bereit: sprich, Günther hört zu"
             case .user: label = "du sprichst"
-            case .waiting: label = "du bist still, Günther antwortet"
+            case .waiting:
+                // After an idle pause the first answer can take tens of
+                // seconds (measured 15-45 s on the MLX host); say so instead
+                // of looking dead.
+                label = Date().timeIntervalSince(waitingSince) >= 3
+                    ? "Günther wacht auf … die erste Antwort nach einer Pause dauert manchmal"
+                    : "du bist still, Günther antwortet"
             case .model: label = "Günther spricht (Mikrofon stumm)"
             }
         }
