@@ -136,6 +136,28 @@ class TuiTest(unittest.TestCase):
         self.assertNotIn("Gespräch beendet.", output.getvalue())
         self.assertIn("Das hat gerade nicht geklappt (Status 1).", output.getvalue())
 
+    def test_resume_line_falls_back_to_the_last_turn_text(self):
+        from fluxibri import tui
+
+        class Client:
+            def call(self, method):
+                if method == "status.get":
+                    return {"power": {}, "sessions": [{
+                        "id": "s_1", "kind": "voice", "lifecycle": "closed",
+                        "history_turns": 3, "updated_at": 1.0,
+                        "transcript": "", "answer": "",
+                        "last_turn": {"user": "Was ist mit der AfD?",
+                                      "assistant": "Die Suche fand nichts."}}]}
+                return {"protocol": 1}
+
+        output = io.StringIO()
+        with mock.patch("builtins.input", return_value="q"), \
+                mock.patch.object(tui, "_client", return_value=Client()), \
+                mock.patch("sys.stdout", output):
+            tui.run(Path("/unused.sock"))
+        self.assertIn("Was ist mit der AfD?", output.getvalue())
+        self.assertIn("3 Runden", output.getvalue())
+
     def test_dynamic_session_fields_never_crash_the_household_text(self):
         from fluxibri import tui, voice_client
         # Records from older versions may miss fields or carry None.

@@ -390,8 +390,11 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         print(f"  [1] Sprechen   Mit {persona_name} reden (Standard · Enter)")
         if saved:
             last = saved[0]
+            previous = last.get("last_turn") or {}
+            hint = (last.get("transcript") or last.get("answer")
+                    or previous.get("user") or previous.get("assistant") or "")
             print("  [r] Fortsetzen Letzte Unterhaltung weiterführen: "
-                  f"„{_excerpt(last.get('transcript') or last.get('answer'))}“ "
+                  f"„{_excerpt(hint)}“ "
                   f"({_rounds(last.get('history_turns', 0))})")
         print("  [2] Fragen     Frage eintippen und direkt Antwort bekommen")
         print("  [3] Energie    Sonne, Akku und was gerade möglich ist")

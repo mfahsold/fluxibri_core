@@ -127,6 +127,13 @@ class Session:
             "failure": self.failure.public() if self.failure else None,
             "metadata": self.metadata,
             "history_turns": len(self.turns),
+            # The newest completed exchange, short enough for a menu line.
+            # transcript/answer are cleared at every turn boundary, so after
+            # an aborted turn they can be empty while the record is not.
+            "last_turn": ({
+                "user": str(self.turns[-1].get("user", ""))[:120],
+                "assistant": str(self.turns[-1].get("assistant", ""))[:120],
+            } if self.turns else None),
             "created_at": self.created_at,
             "updated_at": self.updated_at,
             "lease_id": self.lease_id,

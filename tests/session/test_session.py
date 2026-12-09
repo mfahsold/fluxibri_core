@@ -461,6 +461,19 @@ class ServiceTests(unittest.TestCase):
         self.service.update_transcript(session["id"], "Frage", "t-1")
         self.assertNotEqual(path.read_bytes(), first)
 
+    def test_the_last_completed_turn_is_part_of_the_session_view(self):
+        session = self.service.create_session()
+        self.service.start(session["id"])
+        self.service.update_transcript(session["id"], "Frage", "t1")
+        state = self.service.update_answer(session["id"], "Antwort", "t1")
+        self.assertEqual(state["last_turn"],
+                         {"user": "Frage", "assistant": "Antwort"})
+        # A turn boundary clears transcript/answer but not the record.
+        self.service.renew(session["id"])
+        state = self.service.get(session["id"])
+        self.assertEqual(state["transcript"], "")
+        self.assertEqual(state["last_turn"]["user"], "Frage")
+
     def test_resume_keeps_the_conversation_and_replaces_the_lease(self):
         session = self.service.create_session()
         first = self.service.start(session["id"])
