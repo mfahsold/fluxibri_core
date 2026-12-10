@@ -245,9 +245,15 @@ class RoutingTest(unittest.TestCase):
         self.assertIsNone(seen["model"])
         self.assertEqual(seen["required_tier"], "")
 
+    def test_the_ask_prompt_names_the_web_tools_instead_of_forbidding_them(self):
+        self.assertIn("web_search", ask.SYSTEM_PROMPT)
+        self.assertIn("web_fetch", ask.SYSTEM_PROMPT)
+        self.assertNotIn("nur Informationen, die in der Anfrage", ask.SYSTEM_PROMPT)
+
     def test_pi_runner_uses_the_interactive_gate_profile(self):
         from pi_adapter import PiRpcSession
-        with mock.patch("pi_adapter.PiRpcSession") as session_type:
+        with mock.patch("pi_adapter.PiRpcSession") as session_type, \
+                mock.patch.object(ask, "FluxibriToolbox") as toolbox_type:
             session = session_type.return_value.__enter__.return_value
             session.prompt.return_value = {"text": "Pi antwortet lokal."}
             out = io.StringIO()
@@ -264,6 +270,7 @@ class RoutingTest(unittest.TestCase):
             tuple(name for name in FLUXIBRI_TOOL_NAMES
                   if not name.startswith("memory_")))
         session.prompt.assert_called_once_with("Sonne?", required_tier="")
+        self.assertIs(toolbox_type.call_args.kwargs["grounded_web"], True)
 
     def test_pi_power_refusal_is_not_retried_as_direct_chat(self):
         from pi_adapter import PiError

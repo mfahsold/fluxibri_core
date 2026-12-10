@@ -161,8 +161,10 @@ def main(argv=None):
         if arguments.no_memory:
             tool_names = tuple(name for name in tool_names
                                if not name.startswith("memory_"))
+        # Same grounding rule as voice after a web tool: the model must not
+        # turn snippets into invented facts just because the medium is text.
         toolbox = FluxibriToolbox(gate_url=arguments.url, memory=memory,
-                                  source_label="ask")
+                                  source_label="ask", grounded_web=True)
         bridge_dir = Path(tempfile.mkdtemp(prefix="fluxibri-ask-tools-"))
         bridge = PiToolBridge(
             bridge_dir / "tools.sock",

@@ -12,6 +12,12 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Ask and voice share the grounding rule.** The ask prompt now names
+  `web_search`/`web_fetch` instead of telling the model to rely only on the
+  request, and the ask toolbox attaches the same post-search answer rule as
+  voice. One grounding function, both front doors; the personas stay
+  separate because text and spoken answers are different media.
+
 - **Voice labels itself, once per conversation.** After a voice session the
   menu asks one optional question (`g` = gut, `s` = schlecht, Enter =
   überspringen) and stores the label for the last turn. Nothing is asked per
