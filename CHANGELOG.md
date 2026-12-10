@@ -12,6 +12,15 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The fresh web hit is read before the encyclopedia.** When the search door
+  returns hits that do not fully cover the query, `web_search` keeps them but
+  used to put the Wikipedia background first - so `search_with_source` fetched
+  Wikipedia while the current articles sat unread below it. The kept web hits
+  now come first and the background follows as the labelled floor. Ranking
+  adjectives ("wichtigste", "neueste") no longer dilute anchor coverage; on
+  the fusion dossier query they flipped one identical result set between 0.40
+  and 0.60.
+
 - **One port, one agent.** `make setup` no longer loads the legacy
   `bonsai-serve` LaunchAgent next to the unified MLX server on `:8090`; it
   removes the stale agent instead of waiting for a `/healthz` that the unified

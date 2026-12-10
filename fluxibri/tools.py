@@ -354,12 +354,16 @@ def web_search(query: str, max_results: int = 5) -> str:
             return result
         background = wikipedia_search(query)
         if background:
-            # Keep what the door found, but label the encyclopedic floor
-            # first: search_with_source recognises the prefix and no longer
-            # throws the background away.
+            # Keep what the door found and put it FIRST: search_with_source
+            # recognises the prefix and no longer throws the background away,
+            # but it fetches the first URL - and that must be a fresh web hit,
+            # not the encyclopedia (measured 2026-12-10: the fusion dossier
+            # read the Wikipedia page while the door held the current EU
+            # strategy articles).
             kept = ("" if not result or result == "keine treffer"
-                    else "\n\nWeb-Treffer (unbewertet):\n" + result)
-            return WIKIPEDIA_BACKGROUND_PREFIX + "\n" + background + kept
+                    else "Web-Treffer (unbewertet):\n" + result + "\n\n")
+            return (WIKIPEDIA_BACKGROUND_PREFIX + "\n" + kept
+                    + "Enzyklopädischer Hintergrund:\n" + background)
         return result or "keine treffer"
     url = ("https://www.bing.com/search?q=" + urllib.parse.quote_plus(query)
            + "&format=rss&mkt=de-DE&setlang=de&cc=DE&count=10")

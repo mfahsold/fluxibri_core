@@ -29,7 +29,11 @@ SEARCH_NOISE_WORDS = frozenset(
     # 2026-12-09 on "schaue dir journalistische und wissenschaftliche
     # Quellen an und stelle mir deine Ergebnisse strukturiert vor")
     "schaue stelle mach schlau diskutiere strukturiert ergebnisse "
-    "journalistische wissenschaftliche".split())
+    "journalistische wissenschaftliche "
+    # ranking adjectives: they say which answer is wanted, not what it is
+    # about. Measured 2026-12-10: they made one fusion query flip between
+    # 0.40 and 0.60 anchor coverage on identical door results.
+    "wichtigste wichtigsten neueste neuesten neusten".split())
 
 _TOKEN = re.compile(r"[a-z0-9äöüß]{3,}")
 

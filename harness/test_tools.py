@@ -166,6 +166,16 @@ class SearchTest(unittest.TestCase):
         self.assertIn("Wikipedia: Fusionsenergie", result)
         self.assertIn("Web-Treffer (unbewertet)", result)
         self.assertIn("https://ikea.test", result)
+        # The fresh web hit comes first so search_with_source reads it, not
+        # the encyclopedia it already has.
+        self.assertLess(result.index("https://ikea.test"),
+                        result.index("https://de.wikipedia.org"))
+
+    def test_ranking_adjectives_do_not_dilute_the_anchors(self):
+        import fluxibri.tools as tools
+        anchors = tools._search_anchors(
+            "wichtigste und neueste Entwicklungen Fusionskraftwerke Europa")
+        self.assertEqual(anchors, ["entwicklungen", "fusionskraftwerke", "europa"])
 
     def test_searxng_failure_falls_back_to_wikipedia(self):
         import json
