@@ -9,6 +9,32 @@ updated: 2026-12-10
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-10 — Placement is an exact assignment, applied by a human
+
+**Decision.** `fluxibri/placement.py` states where a function should run as a
+small exact assignment problem. A node carries RAM, accelerator tags, storage
+class and measured speed/draw; a function carries its RAM, needs, storage
+floor, latency class and weight. The solver maximizes placed weight, then
+utility (speed for interactive work, tokens per watt for background), then
+prefers fewer nodes. `make placement MANIFEST=...` prints the plan and the
+reason for every line; applying it - systemd units, the gate channel table -
+stays an explicit operator step.
+
+**Why.** The household's nodes are heterogeneous, and role decisions were made
+by intuition and revised whenever a workload moved. A greedy pick is not
+neutral: it can spend a node's RAM on a low-weight function and block a better
+set (`test_exact_beats_greedy` is that counterexample). The problem is tiny, so
+an exact search is both cheaper to trust and easier to explain than a
+heuristic. Keeping the application manual preserves the rule that no model and
+no daemon silently moves services between machines.
+
+**Cost.** The plan is only as good as the manifest: RAM is exact, draw and
+tok/s are estimates until measured, and an unknown speed is scored
+conservatively rather than invented. It assumes additive RAM and at most one
+exclusive worker per node - true for today's workers, not a general
+scheduler. A stale manifest yields a stale plan, and nothing applies it for
+you.
+
 ## 2026-12-10 — One skill format, two loaders
 
 **Decision.** The repository ships Agent Skills in `.agents/skills/`

@@ -1,0 +1,23 @@
+{
+  "nodes": [
+    {"name": "workstation", "ram_gb": 16, "accelerators": ["cpu", "mlx"],
+     "storage": "nvme", "draw_w": 35, "speed": 10.7},
+    {"name": "edge-gpu", "ram_gb": 8, "accelerators": ["cpu", "cuda"],
+     "storage": "sd", "draw_w": 15, "speed": 34},
+    {"name": "edge-npu", "ram_gb": 32, "accelerators": ["cpu", "htp"],
+     "storage": "nvme", "draw_w": 15, "speed": 45},
+    {"name": "tiny-node", "ram_gb": 16, "accelerators": ["cpu"],
+     "storage": "sd", "draw_w": 6, "speed": 14}
+  ],
+  "functions": [
+    {"name": "large-text", "ram_gb": 7, "needs": ["mlx"],
+     "latency": "interactive", "weight": 3, "exclusive": true},
+    {"name": "voice-brain", "ram_gb": 3, "needs": ["cuda"],
+     "latency": "interactive", "weight": 3, "exclusive": true},
+    {"name": "fast-text", "ram_gb": 1, "needs": ["htp"],
+     "latency": "interactive", "weight": 2},
+    {"name": "background-model", "ram_gb": 5,
+     "latency": "background", "weight": 1, "exclusive": true},
+    {"name": "search-door", "ram_gb": 1, "storage": "sd", "weight": 1}
+  ]
+}

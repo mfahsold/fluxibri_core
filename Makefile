@@ -1,7 +1,7 @@
 # Verification and operations for a small repository with no build system.
 .PHONY: help demo-window demo-hold ask test test-tools test-session test-acp verify verify-local verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
         powergate plant plant-day agent links ports serve serve-gate doctor \
-        dev-on dev-off dev-status stats routing-report release-audit \
+        dev-on dev-off dev-status stats routing-report placement release-audit \
         setup app status start stop uninstall config check-exporter up down \
         install-jetson install-pi install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate omarchy-lease omarchy-lease-off
 
@@ -60,6 +60,9 @@ stats: ## Statistics from the installed system's own logs (SINCE=24h, JSON=1)
 
 routing-report: ## Calibrate model choice from feedback labels (WRITE=1 stores it)
 	$(PY) scripts/routing_report.py $(if $(WRITE),--write,)
+
+placement: ## Plan where functions should run (MANIFEST=..., default the example)
+	$(PY) scripts/placement_report.py $(or $(MANIFEST),deploy/placement.example.json)
 
 memory-consolidate: ## Merge exact duplicate facts and compact old episodes (archive kept)
 	$(PY) -c "import sys; sys.path.insert(0, 'harness'); from memory import Memory, default_dir; print(Memory(default_dir()).consolidate())"

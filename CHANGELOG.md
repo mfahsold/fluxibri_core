@@ -12,6 +12,13 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Placement is a solved assignment.** `fluxibri/placement.py` and
+  `make placement MANIFEST=...` turn a node/function manifest into an exact
+  plan: hard RAM, accelerator and storage constraints; measured speed for
+  interactive work and tokens per watt for background work; fewer nodes on
+  ties. The plan prints its reasons and changes nothing - units and the gate
+  table stay a human step.
+
 - **One skill library, two harnesses.** `.agents/skills/` holds
   `household-research`, `dossier-note` and `llm-wiki` in the Agent Skills
   format. OpenCode discovers them directly; the household chain selects at
