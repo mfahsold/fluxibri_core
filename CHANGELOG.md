@@ -12,6 +12,13 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+# 0.0.1 - 2026-12-10
+
+- **First public version.** The household agent, the solar power gate, the
+  voice chain, the harness and the documentation site are one tree. Fluxibri
+  decides with the sun, not with a cloud: every request is routed or refused
+  by Powergate, and a refusal states why and when to look again.
+
 - **Placement is a solved assignment.** `fluxibri/placement.py` and
   `make placement MANIFEST=...` turn a node/function manifest into an exact
   plan: hard RAM, accelerator and storage constraints; measured speed for
