@@ -217,6 +217,7 @@ def _render_help(persona_name: str) -> str:
         "",
         "  Was kannst du hier tun?",
         f"    [1] Sprechen   Drücke einfach Enter und sprich mit {persona_name}.",
+        "                   Ctrl+C beendet das Gespräch und führt zurück ins Menü.",
         "    [r] Fortsetzen Die letzte Unterhaltung weiterführen, wenn es eine gibt.",
         "    [2] Fragen     Stelle eine Frage per Tastatur (oder tippe sie",
         "                   direkt ins Hauptmenü ein!).",
@@ -236,6 +237,7 @@ def _render_help(persona_name: str) -> str:
 
 
 def _voice(client: ControlClient, profile: Optional[str], resume: str = "") -> int:
+    print(_dim("Sprachmodus: Ctrl+C beendet das Gespräch und bringt dich ins Menü zurück."))
     try:
         return run_session(client, profile=profile, resume=resume)
     except (OSError, RuntimeError, ValueError) as error:
@@ -293,8 +295,12 @@ def _choose_session(saved: list) -> Optional[Dict[str, Any]]:
     print()
     for index, session in enumerate(saved[:10], 1):
         print("  [%d] %s" % (index, _session_title(session)))
-    raw = input("Welche Unterhaltung? [1-%d, Enter = 1, q = zurück]: "
-                % min(len(saved), 10)).strip().lower()
+    try:
+        raw = input("Welche Unterhaltung? [1-%d, Enter = 1, q = zurück]: "
+                    % min(len(saved), 10)).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return None
     if raw in ("", "1"):
         return saved[0]
     if raw == "q":
@@ -321,24 +327,37 @@ def _text(client: ControlClient, question: Optional[str] = None) -> int:
     # wait is visible instead of looking like a hang.
     started = time.monotonic()
     interactive = sys.stdout.isatty()
-    while process.poll() is None:
-        time.sleep(0.5)
+    try:
+        while process.poll() is None:
+            time.sleep(0.5)
+            if interactive:
+                sys.stdout.write("\r\033[K" + _dim(
+                    "Fluxibri denkt nach … (%.0f s)" % (time.monotonic() - started)))
+                sys.stdout.flush()
+    except KeyboardInterrupt:
+        # Ctrl+C reached the child too; reap it before the menu redraws.
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        return 130
+    finally:
         if interactive:
-            sys.stdout.write("\r\033[K" + _dim(
-                "Fluxibri denkt nach … (%.0f s)" % (time.monotonic() - started)))
+            sys.stdout.write("\r\033[K")
             sys.stdout.flush()
-    if interactive:
-        sys.stdout.write("\r\033[K")
-        sys.stdout.flush()
     return process.returncode
 
 
 def _doctor() -> int:
-    return subprocess.call(
-        [sys.executable, str(REPO / "scripts" / "doctor.py"),
-         "--url", default_gate_url()],
-        cwd=str(REPO),
-    )
+    try:
+        return subprocess.call(
+            [sys.executable, str(REPO / "scripts" / "doctor.py"),
+             "--url", default_gate_url()],
+            cwd=str(REPO),
+        )
+    except KeyboardInterrupt:
+        return 130
 
 
 def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
@@ -468,16 +487,20 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 return 0
             if choice in ("", "1", "s", "stimme", "sprechen", "voice"):
                 result = _voice(client, profile)
-                if result == 0:
+                # Ctrl+C is how a voice session normally ends; it is not an
+                # error the menu should report as one.
+                if result in (0, 130):
                     print("\nGespräch beendet.")
+                    result = 0
             elif choice in ("r", "resume", "fortsetzen", "weiter"):
                 chosen = _choose_session(saved)
                 if chosen is None:
                     result = 0
                 else:
                     result = _voice(client, profile, resume=chosen["id"])
-                    if result == 0:
+                    if result in (0, 130):
                         print("\nGespräch fortgesetzt und beendet.")
+                        result = 0
             elif choice in ("2", "t", "text", "fragen", "frage"):
                 result = _text(client)
             elif choice in ("3", "e", "energie", "status"):
@@ -506,9 +529,14 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 print("Bitte 1–5 wählen, Enter zum Sprechen drücken, direkt eine Frage "
                       "eintippen oder 'q' zum Beenden.")
                 result = 0
+            if result == 130:
+                print("\nAbgebrochen – zurück zum Menü.")
+                result = 0
             if result:
                 print("Das hat gerade nicht geklappt (Status %d). Tippe 'd' für eine Prüfung."
                       % result)
+        except KeyboardInterrupt:
+            print("\nAbgebrochen – zurück zum Menü.")
         except ApiError as error:
             headline, tip = explain_api_error(error.code, error.message)
             print(f"\n⚠️  {headline}")

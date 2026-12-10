@@ -174,7 +174,10 @@ cd /path/to/fluxibri_core/voice && GATE_URL=http://127.0.0.1:8091 ./talk.sh
 Speak into the microphone; you speak first, and a pause of about one second
 ends your turn. While you wait, the status line names the stage - Günther
 denkt nach, sucht im Netz, liest eine Quelle, antwortet - instead of only
-showing a microphone meter. What the assistant can do:
+showing a microphone meter. **Ctrl+C** ends the voice mode: from the menu you
+land back in the menu, from a direct `fluxibri voice` you land back in the
+shell. The conversation stays saved for `[r] Fortsetzen`. What the assistant
+can do:
 
 - **Listen and answer** — speech recognition runs locally or on the Pi, the
   brain runs on the Jetson, and a small German speech model on the Pi provides

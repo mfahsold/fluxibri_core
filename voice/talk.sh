@@ -91,7 +91,8 @@ fi
 
 "$CLIENT" --socket "$SOCK" "$@"
 CLIENT_STATUS=$?
-if [[ $CLIENT_STATUS -ne 0 ]]; then
+# Ctrl+C is the normal end of a voice session, not a client failure.
+if [[ $CLIENT_STATUS -ne 0 && $CLIENT_STATUS -ne 130 ]]; then
   say_error "Der Sprachclient wurde mit Status $CLIENT_STATUS beendet."
   echo "  Server:  $LOG / $FLUXIBRI_LOG_JSON" >&2
   echo "  Client:  $CLIENT_LOG" >&2

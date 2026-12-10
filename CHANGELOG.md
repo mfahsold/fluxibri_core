@@ -12,6 +12,12 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Ctrl+C is the way back, not a crash.** The terminal menu treats an
+  interrupted voice, text or doctor command as a normal end and returns to the
+  menu; the resume picker survives Ctrl+D; `talk.sh` no longer calls status 130
+  a client failure. The help and the voice start name the key, so leaving voice
+  mode is discoverable instead of guessed.
+
 - **A heavy voice turn gets a second tool round.** The tool budget is now a
   per-turn marker as well as a process setting: a dossier turn may search and
   then write its note, while small talk keeps one round. The turn prompt also

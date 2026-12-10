@@ -132,6 +132,43 @@ class TuiTest(unittest.TestCase):
         self.assertEqual(command[2], "Frage aus dem TUI")
         self.assertEqual(popen.call_args.kwargs["cwd"], str(ROOT))
 
+    def test_text_question_ctrl_c_stops_the_child_and_returns_130(self):
+        from fluxibri import tui
+
+        class Process:
+            returncode = None
+            terminated = False
+
+            def poll(self):
+                return None
+
+            def terminate(self):
+                self.terminated = True
+
+            def wait(self, timeout=None):
+                return 0
+
+        process = Process()
+        with mock.patch.object(tui.subprocess, "Popen", return_value=process), \
+                mock.patch.object(tui.time, "sleep",
+                                  side_effect=KeyboardInterrupt), \
+                mock.patch.object(tui.sys, "stdout",
+                                  mock.Mock(isatty=lambda: False)):
+            self.assertEqual(tui._text(object(), "Frage"), 130)
+        self.assertTrue(process.terminated)
+
+    def test_doctor_ctrl_c_is_a_cancel_not_a_traceback(self):
+        from fluxibri import tui
+        with mock.patch.object(tui.subprocess, "call",
+                               side_effect=KeyboardInterrupt):
+            self.assertEqual(tui._doctor(), 130)
+
+    def test_the_resume_picker_survives_ctrl_d(self):
+        from fluxibri import tui
+        saved = [{"id": "s_1"}, {"id": "s_2"}]
+        with mock.patch.object(tui, "input", side_effect=EOFError, create=True):
+            self.assertIsNone(tui._choose_session(saved))
+
     def test_the_resume_picker_defaults_to_the_newest_and_can_cancel(self):
         from fluxibri import tui
         saved = [{"id": "s_new", "history_turns": 2,
