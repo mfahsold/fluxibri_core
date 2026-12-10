@@ -144,6 +144,10 @@ operation is a sun icon and a command.
 3. Performance figures name host, model, quantization, and measurement setup.
 4. A small speed improvement is not presented as a general intelligence gain.
 5. Models, tokens, and private voices do not live in Git.
+6. Function placement is computed as an exact assignment under RAM,
+   accelerator, storage, and exclusivity constraints from an operator
+   manifest with measured speed and draw where available. The plan prints its
+   reasons; applying it (units, gate table) remains a human step.
 
 ## 5. Non-goals
 
@@ -194,6 +198,9 @@ operation is a sun icon and a command.
   impression.
 - Add home-automation actions only with an explicit tool, feedback, and their
   own policy.
+- Feed the placement plan with live node and function data and design the
+  application step (units, gate channel table) so Fluxibri can configure
+  itself without a human editing every host by hand.
 - Assess signing/notarization and a global shortcut for the menu-bar app.
 - Reassess stable SenseNova Loop operation once the required llama.cpp support
   is available.
