@@ -42,6 +42,10 @@ class VoiceRuntime:
         env["TTS_URL"] = str(runtime_config.get("tts_url", ""))
         env["CHAT_URL"] = str(runtime_config.get("chat_url", ""))
         env["CHAIN_MODEL"] = str(runtime_config.get("model", DEFAULT_VOICE_MODEL))
+        # Freeze the search door into this session's snapshot. Always set,
+        # even empty: an empty value means "no door" and must not fall back to
+        # a config file that changed after the session started.
+        env["FLUXIBRI_SEARXNG_URL"] = str(runtime_config.get("searxng_url", ""))
         env["CHAIN_VOICE"] = str(self.profile["voice"].get("name", "DE-F"))
         env["CHAIN_ASR"] = str(self.profile["voice"].get("asr", "auto"))
         env["CHAIN_PERSONA"] = str(self.profile.get("persona", "guenther"))

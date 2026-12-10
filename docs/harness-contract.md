@@ -1,7 +1,7 @@
 ---
 title: "Harness contract"
 summary: "What the gate promises a harness, what a harness owes the gate, and how Pi plugs in"
-updated: 2026-11-30
+updated: 2026-12-10
 ---
 
 # Harness contract
@@ -124,6 +124,16 @@ exposes only Fluxibri tools over a private Unix socket bridge, streams safe
 text deltas to sentence-level TTS, and maps Powergate refusals to structured
 voice failures without fallback. `CHAIN_HARNESS=chat` keeps the legacy voice
 turn runner.
+
+Two harness-side budgets stay separate. `FLUXIBRI_PI_TOOL_ROUNDS` (default
+`1`) caps how many tool rounds one prompt may run; `harness/ask.py` sets it to
+`3` for text work, while managed voice keeps the single-round latency budget.
+A forced tool is a demand, not a permanent filter: it narrows the request to
+itself until it runs successfully, then the list is released and exactly one
+follow-up round is granted. A voice turn can therefore search and write the
+note in the same turn; a failed forced tool keeps the demand. The extension
+implements the narrowing; the Python bridge implements the same release as
+defence in depth.
 
 The background scheduler uses the same RPC adapter:
 

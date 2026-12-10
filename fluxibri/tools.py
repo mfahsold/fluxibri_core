@@ -13,23 +13,61 @@ from __future__ import annotations
 import datetime as _datetime
 from html.parser import HTMLParser
 import importlib.util
+import ipaddress
 import json
 import logging
 import os
 from pathlib import Path
 import re
+import socket
 import ssl
+import stat
+import tempfile
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+try:  # optional: the stdlib extractor still reads pages without it
+    import trafilatura
+except ImportError:  # pragma: no cover - exercised by the fallback tests via patching
+    trafilatura = None
+
 from .presentation import summarize_power_state
 from .prompts import voice_grounded_prompt
+from .search_core import (
+    SEARCH_NOISE_WORDS, SearchHit, dedupe_hits, fold_text, normalize_query,
+    select_passages)
 
 TOOLS_SPEC_PATH = Path(__file__).resolve().with_name("tools.json")
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) fluxibri-voice/1.0"
+# A self-hosted SearXNG is the household search door. Empty keeps the legacy
+# Bing-RSS path: Bing retired its Search APIs on 2025-08-11, so that path is a
+# fallback, not the plan.
+
+
+def searxng_url() -> str:
+    """The configured SearXNG base URL, or empty for the legacy Bing path.
+
+    Environment first (tests, one-off runs, and the managed voice runtime,
+    which passes its session snapshot), then the user runtime config
+    (``~/.fluxibri/config.json`` ``runtime.searxng_url``). An explicitly set
+    but empty environment value means "no door", so a session cannot pick up a
+    URL that was added after it started. A broken config must not break every
+    search, so it reads as "not configured".
+    """
+    if "FLUXIBRI_SEARXNG_URL" in os.environ:
+        return os.environ["FLUXIBRI_SEARXNG_URL"].strip().rstrip("/")
+    try:
+        from .config import load
+        runtime = load().get("runtime") or {}
+    except (OSError, ValueError):
+        return ""
+    return str(runtime.get("searxng_url") or "").strip().rstrip("/")
+
+
 _CA_BUNDLE_CANDIDATES = (
     "/opt/homebrew/etc/ca-certificates/cert.pem",
     "/usr/local/etc/ca-certificates/cert.pem",
@@ -46,22 +84,17 @@ WEATHER_RE = re.compile(
 YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 EXACT_DATE_RE = re.compile(
     r"\b(?:\d{1,2}\.\d{1,2}\.(?:(?:19|20)\d{2})?|(?:19|20)\d{2}-\d{1,2}-\d{1,2})\b")
-SEARCH_NOISE_WORDS = frozenset(
-    "heute heutige heutigen morgen morgige morgigen übermorgen uebermorgen "
-    "gestern aktuell aktuelle aktuellen kommende kommenden nächste nächsten "
-    "naechste naechsten offen offene offenen offener geöffnet geöffnete "
-    "geöffneten geoeffnet geoeffnete gerade jetzt bitte mal noch denn schon "
-    "welche welcher welches wann gibt haben sind findet statt "
-    # spoken request words: they name the task, not the topic (measured
-    # 2026-12-09 on "schaue dir journalistische und wissenschaftliche
-    # Quellen an und stelle mir deine Ergebnisse strukturiert vor")
-    "schaue stelle mach schlau diskutiere strukturiert ergebnisse "
-    "journalistische wissenschaftliche".split())
-
 # A fetched source is expensive and lands in the prompt. Measured
 # 2026-12-09: a relevant query covered 1.0 of its anchors, the AfD research
 # queries 0.0-0.25 (Bing RSS returned the AfD homepage or Google's own page).
 ANCHOR_MIN_COVERAGE = 0.5
+# German compounds and inflection change the ending, not the topic:
+# "modernstes" vs "modernste", "Fusionskraftwerk" vs "Fusionskraftwerke".
+# Six characters keep those together without matching unrelated short words.
+ANCHOR_PREFIX_CHARS = 6
+WIKIPEDIA_BACKGROUND_PREFIX = (
+    "Hinweis: die Web-Suche lieferte keine passenden Treffer; "
+    "hier ist der enzyklopädische Hintergrund:")
 
 _DEFAULT_LOGGER = logging.getLogger("fluxibri.tools")
 
@@ -153,14 +186,16 @@ def get_json(url: str, timeout: float = 15.0) -> dict:
 
 def search_query(query: str) -> str:
     """Normalize whitespace without rewriting the user's search semantics."""
-    return " ".join(str(query or "").split())
+    return normalize_query(query)
 
 
-def _fold_search_text(text: str) -> str:
-    folded = str(text or "").casefold()
-    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
-        folded = folded.replace(src, dst)
-    return folded
+def _result_limit(value: Any, default: int = 5, maximum: int = 8) -> int:
+    """A model-supplied limit, clamped to what the tool schema promises."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(1, min(maximum, number))
 
 
 def _search_anchors(query: str) -> List[str]:
@@ -171,7 +206,7 @@ def _search_anchors(query: str) -> List[str]:
         low = token.casefold()
         if low in SEARCH_NOISE_WORDS:
             continue
-        folded = _fold_search_text(low)
+        folded = fold_text(low)
         if folded not in seen:
             seen.add(folded)
             anchors.append(folded)
@@ -183,8 +218,9 @@ def _result_anchor_coverage(result: str, anchors: List[str]) -> float:
         return 1.0
     if not result or result in ("keine treffer", "suche: unlesbare antwort", "kein suchbegriff"):
         return 0.0
-    haystack = _fold_search_text(result)
-    return sum(1 for anchor in anchors if anchor in haystack) / len(anchors)
+    haystack = fold_text(result)
+    return sum(1 for anchor in anchors
+               if anchor[:ANCHOR_PREFIX_CHARS] in haystack) / len(anchors)
 
 
 def _relaxed_search_queries(query: str) -> List[str]:
@@ -241,7 +277,12 @@ def grounded_search_query(query: str, heard: str, today=None, *,
         return text
     if WEATHER_RE.search(user_text + " " + text):
         return search_query(YEAR_RE.sub(" ", text)) if YEAR_RE.search(text) else text
-    if not TEMPORAL_RE.search(user_text + " " + text):
+    # Only the query decides whether a year belongs in it. Small talk in the
+    # request ("heute", "aktuell") must not date an unrelated topic:
+    # measured 2026-12-09, "Also Personalgefühlung" became
+    # "Also Personalgefühlung 2026" and "modernstes fusionskraftwerk europa"
+    # became "modernstes fusionskraftwerk europa 2026".
+    if not TEMPORAL_RE.search(text):
         return text
     if YEAR_RE.search(text):
         replaced = YEAR_RE.sub(str(today.year), text)
@@ -257,11 +298,69 @@ def grounded_search_query(query: str, heard: str, today=None, *,
     return grounded
 
 
+def searxng_search(query: str, max_results: int = 5, base_url: str = "") -> str:
+    """Ask a self-hosted SearXNG for JSON results.
+
+    SearXNG aggregates the engines; this function only turns its result list
+    into the same numbered text the model already knows. The JSON format has
+    to be enabled in the instance's settings.
+    """
+    base = (base_url or searxng_url()).rstrip("/")
+    if not base:
+        return "keine treffer"
+    max_results = _result_limit(max_results)
+    params = urllib.parse.urlencode({
+        "q": search_query(query), "format": "json", "language": "de"})
+    request = urllib.request.Request(base + "/search?" + params,
+                                     headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=15.0,
+                                context=ssl_context()) as response:
+        data = json.loads(response.read().decode("utf-8", "replace"))
+    hits = []
+    for item in (data.get("results") if isinstance(data, dict) else []) or []:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or "").strip()
+        link = str(item.get("url") or "").strip()
+        if not title or not link:
+            continue
+        hits.append(SearchHit(
+            url=link, title=title,
+            snippet=" ".join(str(item.get("content") or "").split()),
+            engine=str(item.get("engine") or "").strip()))
+    lines = []
+    for index, hit in enumerate(dedupe_hits(hits)[:max_results], 1):
+        suffix = " [%s]" % hit.engine if hit.engine else ""
+        lines.append("%d. %s%s — %s — %s"
+                     % (index, hit.title, suffix, hit.snippet[:200], hit.url))
+    return "\n".join(lines) if lines else "keine treffer"
+
+
 def web_search(query: str, max_results: int = 5) -> str:
-    """Read Bing's public RSS feed (`format=rss`) — XML, no key, no scraping."""
+    """Search the configured door: SearXNG if set, else Bing's public RSS feed."""
     query = search_query(query)
     if not query:
         return "kein suchbegriff"
+    door = searxng_url()
+    if door:
+        try:
+            result = searxng_search(query, max_results, base_url=door)
+        except Exception as error:
+            _DEFAULT_LOGGER.warning("searxng search failed: %r", error)
+            result = ""
+        if (result and result != "keine treffer"
+                and _result_anchor_coverage(
+                    result, _search_anchors(query)) >= ANCHOR_MIN_COVERAGE):
+            return result
+        background = wikipedia_search(query)
+        if background:
+            # Keep what the door found, but label the encyclopedic floor
+            # first: search_with_source recognises the prefix and no longer
+            # throws the background away.
+            kept = ("" if not result or result == "keine treffer"
+                    else "\n\nWeb-Treffer (unbewertet):\n" + result)
+            return WIKIPEDIA_BACKGROUND_PREFIX + "\n" + background + kept
+        return result or "keine treffer"
     url = ("https://www.bing.com/search?q=" + urllib.parse.quote_plus(query)
            + "&format=rss&mkt=de-DE&setlang=de&cc=DE&count=10")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -288,8 +387,7 @@ def web_search(query: str, max_results: int = 5) -> str:
         # question. It is background, not analysis - the note says so.
         background = wikipedia_search(query)
         if background:
-            return ("Hinweis: die Web-Suche lieferte keine passenden Treffer; "
-                    "hier ist der enzyklopädische Hintergrund:\n" + background)
+            return WIKIPEDIA_BACKGROUND_PREFIX + "\n" + background
     return result
 
 
@@ -326,34 +424,142 @@ def result_urls(search_result: str) -> List[str]:
     return urls
 
 
+_CHROME_TAGS = frozenset({
+    "script", "style", "nav", "footer", "header", "aside", "form", "noscript"})
+
+
+class _MainTextExtractor(HTMLParser):
+    """Stdlib fallback: drop page chrome and keep the readable body.
+
+    The skip stack (instead of a counter) keeps nested chrome balanced: a
+    ``<div role="navigation">`` closes on its own ``</div>``, not on the next
+    ``</nav>``.
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: List[str] = []
+        self._skip: List[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _CHROME_TAGS or dict(attrs).get("role") == "navigation":
+            self._skip.append(tag)
+
+    def handle_endtag(self, tag):
+        if self._skip and self._skip[-1] == tag:
+            self._skip.pop()
+
+    def handle_data(self, data):
+        if not self._skip and data.strip():
+            self.parts.append(data.strip())
+
+
+def _normalize_text(text: str) -> str:
+    """Collapse runs of spaces, keep the line structure Trafilatura emits."""
+    lines = [" ".join(line.split()) for line in str(text or "").splitlines()]
+    return "\n".join(line for line in lines if line)
+
+
+def extract_main_text(raw: str, url: str = "", max_chars: int = 1500) -> str:
+    """Readable article text instead of navigation and boilerplate.
+
+    Trafilatura is the measured choice (WCXB held-out F1 0.833 vs 0.791 for
+    the hand-rolled parser class); the stdlib extractor keeps the runtime
+    working when it is not installed.
+    """
+    try:
+        budget = max(0, int(max_chars))
+    except (TypeError, ValueError):
+        budget = 0
+    if trafilatura is not None:
+        try:
+            extracted = trafilatura.extract(
+                raw, url=url or None, include_comments=False,
+                include_tables=True, favor_recall=True, output_format="txt")
+        except Exception:
+            extracted = ""
+        if extracted:
+            return _normalize_text(extracted)[:budget]
+    parser = _MainTextExtractor()
+    try:
+        parser.feed(raw)
+    except Exception:
+        pass
+    return " ".join(parser.parts)[:budget]
+
+
+def _is_public_host(host: str) -> bool:
+    """True only if every resolved address is globally routable."""
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    seen = False
+    for info in infos:
+        address = str(info[4][0]).split("%", 1)[0]
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            return False
+        seen = True
+        if not ip.is_global:
+            return False
+    return seen
+
+
+def _public_http_url(url: str) -> bool:
+    """An http(s) URL whose host resolves only to public addresses.
+
+    This keeps a model-chosen URL away from loopback, LAN and link-local
+    services (Powergate, model servers, the metadata address). A hostname
+    that changes its DNS answer between this check and the connection is a
+    known residual; the redirect handler closes the easy redirect path.
+    """
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    if parsed.username or parsed.password:
+        return False
+    return _is_public_host(parsed.hostname)
+
+
+class _PublicRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Re-check every redirect target before following it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _public_http_url(newurl):
+            raise urllib.error.URLError(
+                "redirect to a non-public address refused: %s" % newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open_url(request, timeout):
+    opener = urllib.request.build_opener(
+        _PublicRedirectHandler(),
+        urllib.request.HTTPSHandler(context=ssl_context()))
+    return opener.open(request, timeout=timeout)
+
+
 def web_fetch(url: str, max_chars: int = 1500) -> str:
     if not url.startswith(("http://", "https://")):
         return "Fehler: nur http(s)"
+    if not _public_http_url(url):
+        return "Fehler: Ziel ist nicht öffentlich erreichbar"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=15.0, context=ssl_context()) as response:
-        raw = response.read(400_000).decode("utf-8", "replace")
-
-    class _TextExtractor(HTMLParser):
-        def __init__(self):
-            super().__init__(convert_charrefs=True)
-            self.parts: List[str] = []
-            self._skip = 0
-
-        def handle_starttag(self, tag, attrs):
-            if tag in ("script", "style", "nav", "footer"):
-                self._skip += 1
-
-        def handle_endtag(self, tag):
-            if tag in ("script", "style", "nav", "footer") and self._skip:
-                self._skip -= 1
-
-        def handle_data(self, data):
-            if not self._skip and data.strip():
-                self.parts.append(data.strip())
-
-    parser = _TextExtractor()
-    parser.feed(raw)
-    return " ".join(parser.parts)[:max_chars]
+    with _open_url(request, 15.0) as response:
+        payload = response.read(400_000)
+        try:
+            charset = response.headers.get_content_charset() or ""
+        except AttributeError:
+            charset = ""
+    try:
+        raw = payload.decode(charset or "utf-8", "replace")
+    except LookupError:
+        raw = payload.decode("utf-8", "replace")
+    return extract_main_text(raw, url=url, max_chars=max_chars)
 
 
 def search_with_source(
@@ -368,9 +574,10 @@ def search_with_source(
     do_search = search_fn or web_search
     do_fetch = fetch_fn or web_fetch
     result = do_search(query, max_results)
+    background = result.startswith(WIKIPEDIA_BACKGROUND_PREFIX)
     anchors = _search_anchors(query)
     best_score = _result_anchor_coverage(result, anchors)
-    if best_score < 1.0:
+    if not background and best_score < 1.0:
         for relaxed in _relaxed_search_queries(query):
             try:
                 candidate = do_search(relaxed, max_results)
@@ -390,7 +597,14 @@ def search_with_source(
                 best_score = score
                 if best_score >= 1.0:
                     break
-    if anchors and best_score < ANCHOR_MIN_COVERAGE:
+    if background:
+        # web_search already rejected the feed and labelled the Wikipedia
+        # floor. Re-scoring it with the same anchors only throws it away
+        # (measured 2026-12-09: "modernstes fusionskraftwerk europa").
+        _emit(logger_obj, logging.INFO, "tool.search_background_kept",
+              "encyclopedic background kept after an unmatched web feed",
+              query=query, chars=len(result))
+    elif anchors and best_score < ANCHOR_MIN_COVERAGE:
         # Fail closed: saying "nothing matching" is honest; fetching noise
         # makes the model answer from the wrong material.
         _emit(logger_obj, logging.WARNING, "tool.search_unmatched",
@@ -402,16 +616,18 @@ def search_with_source(
         return result
     for url in urls:
         try:
-            source = do_fetch(url, 3500).strip()
+            raw_source = do_fetch(url, 20000).strip()
         except Exception as error:
             _emit(logger_obj, logging.WARNING, "tool.source_fetch_failed",
                   "search result source could not be read",
                   url=url, error=repr(error))
             continue
-        if not source:
+        if not raw_source:
             continue
+        source = select_passages(raw_source, query, 3500)
         _emit(logger_obj, logging.INFO, "tool.source_fetched",
-              "top search result read", url=url, chars=len(source))
+              "top search result read", url=url, chars=len(source),
+              raw_chars=len(raw_source))
         return result + "\n\nQuelle: " + url + "\n" + source
     return result
 
@@ -422,6 +638,35 @@ def safe_note_name(name: str) -> str:
     name = "".join(ch for ch in name if ch.isalnum() or ch in "-_.äöüß")
     name = name.strip("._") or "notiz"
     return (name[:40] + ".md").replace("..", "-")
+
+
+def _write_text_atomic(path: str, text: str) -> None:
+    """Replace one file atomically: a crash leaves the old content.
+
+    ``mkstemp`` gives the temporary file mode ``0600`` whatever the umask;
+    an existing note keeps its own mode so a deliberate group-readable note
+    does not silently become private. ``fsync`` before the rename is the
+    price of the promise on a power loss, not just a process crash.
+    """
+    directory = os.path.dirname(path) or "."
+    try:
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+    except FileNotFoundError:
+        mode = 0o600
+    fd, temp = tempfile.mkstemp(prefix=".note-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temp, mode)
+        os.replace(temp, path)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
 
 
 def default_memory_store(memory_dir: Optional[str] = None):
@@ -571,7 +816,7 @@ class FluxibriToolbox:
         try:
             if name == "web_search":
                 query = str(args.get("query", ""))
-                max_results = int(args.get("max_results", 5))
+                max_results = _result_limit(args.get("max_results", 5))
                 if self._search_with_source_fn is not None:
                     return self._search_with_source_fn(query, max_results)
                 return search_with_source(query, max_results, logger_obj=self._logger)
@@ -622,8 +867,7 @@ class FluxibriToolbox:
                     except FileNotFoundError:
                         return "notiz existiert nicht"
                 text = str(args.get("text", ""))[:20000]
-                with open(path, "w", encoding="utf-8") as handle:
-                    handle.write(text)
+                _write_text_atomic(path, text)
                 return "geschrieben: " + os.path.basename(path)
             return "unbekanntes werkzeug: " + name
         except Exception as error:

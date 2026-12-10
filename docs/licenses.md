@@ -1,7 +1,7 @@
 # Licenses
 
 What this house is built from, and what each piece asks of us. Checked
-2026-12-06 against the live upstreams; re-run the audit when a component
+2026-12-10 against the live upstreams; re-run the audit when a component
 moves.
 
 | Component | Role | License | What it means here |
@@ -19,6 +19,8 @@ moves.
 | Bonsai 2.5-27B / 2-9B packs | weights + runtime | **Apache-2.0** (`models/*/NOTICE.txt`) | permissive; attribution notice shipped with the pack |
 | Qwen3-4B (GGUF) | Omarchy-channel weights | **Apache-2.0** | permissive |
 | MLX, mlx-lm, mlx-vlm, transformers, huggingface-hub, jinja2 | workstation model runtime | MIT/Apache-2.0 mix (PyPI metadata) | permissive; pinned in `requirements.txt` |
+| Trafilatura (+ lxml, courlan, justext, htmldate) | main-text extraction in the search path (optional) | **Apache-2.0** (lxml BSD) | permissive; imported when present, the stdlib extractor keeps the runtime working without it |
+| SearXNG | self-hosted search door on the T14s (`:8092`) | **AGPL-3.0** | runs as its own Docker service; its copyleft stays in that container, Fluxibri only speaks its HTTP JSON |
 
 ## The line that matters
 
@@ -32,8 +34,10 @@ are not redistributed by this repository.
 
 ## Checked against
 
-- PyPI (pinned dependencies, `workers/apple-text/requirements.txt`)
-- GitHub: omacom/omarchy, omacom/omarchy-local-ai, ggml-org/llama.cpp
+- PyPI (pinned dependencies, `workers/apple-text/requirements.txt`,
+  `trafilatura` and its dependencies)
+- GitHub: omacom/omarchy, omacom/omarchy-local-ai, ggml-org/llama.cpp,
+  searxng/searxng
 - HuggingFace: Qwen/Qwen3-4B-GGUF
 - Local files: `LICENSE`, `models/*/NOTICE.txt`, `archive/LICENSE` +
   `archive/THIRD_PARTY_NOTICES.md`

@@ -1,13 +1,135 @@
 ---
 title: "Decisions"
 summary: "The choices that shape this repository, and what each one costs"
-updated: 2026-12-08
+updated: 2026-12-10
 ---
 
 # Decisions
 
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
+
+## 2026-12-10 — A forced tool is released after its first success
+
+**Decision.** A forced tool stays a hard demand only until it has run
+successfully. The Pi extension then removes the narrowing, leaves
+`tool_choice` free, and grants exactly one follow-up tool round; the Python
+executor (`_pi_tool_call`) accepts the other tools from the same moment. A
+failed forced tool keeps the demand. The legacy chat runner behaves the same
+after a successful forced call and closes the tool menu after the released
+round, as before.
+
+**Why.** The 2026-12-09 fusion turn shows the dead end: the forced search
+spent the only tool round, so the answer could describe a dossier but never
+write the note it was asked for. "Search, then note" is the smallest real
+dossier, and it needs two executions in one turn. Releasing only after a
+success keeps the original protection - the model cannot ignore the demanded
+tool - and removes the part that turned the demand into a trap.
+
+**Cost.** A forced turn can now make one more model call, so its latency
+budget grows by a round; that is the price of a dossier, and it applies only
+after the demanded tool actually succeeded. The released round runs in
+"auto", where a weak model can shop for tools again - bounded by exactly one
+round and the existing round cap. The success signal is the tool result's
+error prefix on both sides of the bridge, so a future tool that reports
+failure differently must be taught there too.
+
+## 2026-12-10 — One tool round is a voice budget, not a harness law
+
+**Decision.** The Pi extension reads `FLUXIBRI_PI_TOOL_ROUNDS` (default `1`)
+and removes the tool list only after that many tool rounds. `harness/ask.py`
+sets the budget to `3`; managed voice keeps the default single round, plus the
+one released follow-up after a successful forced tool (the record above).
+
+**Why.** The one-round rule was learned on the voice channel - a 9b left in
+"auto" went note_list → note_write through an internet question - but the
+extension is shared by `ask`, where a dossier needs search, read and
+`note_write` in the same turn. In the 2026-12-09 fusion turn the forced search
+spent the only round, so the requested dossier could never be written. The
+budget is now a front-door parameter: voice stays short, text work gets depth.
+
+**Cost.** More rounds mean more model calls and more chances to shop for
+tools; the cap is the only guard. A forced tool still narrows the list to
+itself until it succeeds; the release then grants exactly one follow-up round
+(the record above).
+
+## 2026-12-10 — The retrieval core is pure; effects stay at the edge
+
+**Decision.** `fluxibri/search_core.py` holds the total, deterministic
+functions: query normalization, text folding, paragraph splitting, BM25,
+passage selection, hit identity and de-duplication. `fluxibri/tools.py` keeps
+the effects - network, configuration, clock, provider choice - and consumes the
+core. A search result is a provider-neutral `SearchHit`, not a preformatted
+German string.
+
+**Why.** A LEAN proof over the whole system (sockets, models, audio, wall
+clock) would prove the wrong thing. It is meaningful over a pure core: total
+functions from finite strings to finite values, with invariants we can state
+and test - output never exceeds its budget, every returned piece is a
+substring of the input, BM25 is permutation-equivariant, normalization is
+idempotent. Keeping effects outside that boundary is what makes the claim
+honest instead of decorative. Performance measured before optimizing:
+passage selection over 20,000 characters takes 0.9 ms and BM25 over 300
+documents 0.8 ms; the 11-34 s voice latency is the model and the network, not
+this core.
+
+**Cost.** Two modules to navigate, and the pure core can drift from the
+effectful adapter if a change lands only on one side. The German noise list
+stays inside the core as policy data, so "pure" does not mean
+"language-neutral".
+
+## 2026-12-10 — Web search is a self-hosted door, not a Bing RSS scrape
+
+**Decision.** `web_search` asks a self-hosted SearXNG (`:8092` on the T14s,
+Docker, JSON API) when one is configured. `runtime.searxng_url` in
+`~/.fluxibri/config.json` names it; `FLUXIBRI_SEARXNG_URL` overrides it for
+one-off runs and tests. Without a URL the old Bing-RSS path stays as a
+fallback, and Wikipedia remains the labelled encyclopedic floor. Fetched pages
+are extracted with Trafilatura (optional dependency; the stdlib extractor is
+the fallback) and reduced to the most query-relevant passages with BM25 before
+they enter the prompt. `web_fetch` refuses hosts that resolve to a non-public
+address and re-checks every redirect, so a model-chosen URL cannot reach
+Powergate, a model server or the metadata address.
+
+**Why.** Microsoft retired the Bing Search APIs on 2025-08-11, so the RSS
+endpoint we read was an unsupported leftover. The 2026-12-09 voice log shows
+what that means: "modernstes fusionskraftwerk europa" came back with IKEA and
+Zhihu entries. The same query against SearXNG returned 20 results naming
+Proxima Fusion, Wendelstein 7-X, Tagesschau and the Garching fusion site -
+before any reranker. Self-hosting fits the house: no key, no per-query bill,
+JSON output, and the provider is a URL instead of code.
+
+**Cost.** SearXNG is a metasearch front end, not an index: queries still leave
+the house to the upstream engines, and each engine can rate-limit or captcha
+independently (in the first measurement Google CSE answered; Brave,
+DuckDuckGo and Startpage were unresponsive). It is an AGPL service in a
+Docker container on the T14s, so it adds a power-gate draw and one more
+runtime to keep alive. Trafilatura brings lxml and urllib3 into the voice
+virtualenv; installs without it keep the weaker stdlib extractor. The Bing
+fallback and the German anchor heuristics still exist; replacing them with
+reranking is the next step, not this one.
+
+## 2026-12-09 — Voice progress is a stage code, not a spoken guess
+
+**Decision.** The voice socket gains `STATUS` (`0x18`). The server sends JSON
+stage codes - `thinking`, `tool` with the tool name, `speaking`, `done` - and
+the Swift client localises them into the existing status line. A status write
+is best-effort: a broken socket never turns a working answer into a failed
+turn. The client clears the stage on a new turn and on an error frame.
+
+**Why.** The terminal client redrew the microphone meter seven times a second,
+but during the long brain phase it had nothing to say beyond "Günther
+antwortet". In the 2026-12-09 log, "Ähm, Günther, suchst du immer noch?" was
+routed into a new web search and spent 22.6 s before answering: the person
+could not tell waiting from working. A stage code is language-neutral - the
+protocol carries no German, the client owns the wording - and it is the first
+piece of the turn state that routing and UI both need.
+
+**Cost.** One more message kind on both ends; older clients ignore it. The
+stage is advisory, not yet a state machine: a dropped `done` leaves the last
+label until the next turn, and the code cannot say *which* query is running.
+That belongs to the next step, together with removing language-specific
+routing.
 
 ## 2026-12-09 — Memory consolidates without a model, and the archive is the proof
 

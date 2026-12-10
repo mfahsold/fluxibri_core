@@ -82,7 +82,8 @@ IN_RATE = 48000                 # the client speaks 48 kHz float32
 ASR_RATE = 16000                # what Vosk wants to hear
 
 AUDIO, START, PREPARE, UTTERANCE = 0x01, 0x02, 0x03, 0x04
-HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG = 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17
+HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG, STATUS = (
+    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18)
 
 CURRENT_DATE = _datetime.date.today()
 
@@ -105,13 +106,6 @@ PERSONA_TOOLS = voice_tools_prompt()
 # ``regen\w*`` is deliberately absent - it would also match Regenwald and
 # Regenwurm - and a bare temperature can be a cooking question.
 WEATHER_RE = re.compile(r"\b(?:wetter\w*|vorhersage)\b", re.IGNORECASE)
-YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
-EXACT_DATE_RE = re.compile(
-    r"\b(?:\d{1,2}\.\d{1,2}\.(?:(?:19|20)\d{2})?|(?:19|20)\d{2}-\d{1,2}-\d{1,2})\b")
-# A fetched source is expensive and lands in the prompt. Measured
-# 2026-12-09: a relevant query covered 1.0 of its anchors, the AfD research
-# queries 0.0-0.25 (Bing RSS returned the AfD homepage or Google's own page).
-ANCHOR_MIN_COVERAGE = 0.5
 
 
 class WorkerError(Exception):
@@ -455,6 +449,18 @@ class ChainServer:
 
     def send_json(self, conn, kind, obj) -> None:
         self.send(conn, kind, json.dumps(obj).encode("utf-8"))
+
+    def send_status(self, conn, stage: str, **fields) -> None:
+        """A short, language-neutral progress note for the client.
+
+        The stage is a code (``thinking``, ``tool``, ``speaking``, ``done``);
+        the client owns the wording. A status write is cosmetic: a broken
+        socket must never turn a working answer into a failed turn.
+        """
+        try:
+            self.send_json(conn, STATUS, {"stage": stage, **fields})
+        except OSError:
+            pass
 
     def send_failure(self, conn, failure: VoiceFailure,
                      event_name: str = "client.error", **fields) -> None:
@@ -953,8 +959,14 @@ class ChainServer:
         ((r"\b(?:ü|u)berschuss\b", r"\bsonne(?:nstrom|nenergie)?\b", r"\bwatt\b",
           r"\bkwh\b", r"\bakku\b", r"\benergie\b", r"\bfreigabe\w*\b",
           r"\bwie\s+lange\b", r"\bpv\b", r"\bnetzstrom\b", r"\bstromnetz\b"), "power_status"),
-        ((r"\bsuch(?:e|en|st|t)\b", r"\bsuch\s+(?:mal|bitte|nach|im)\b",
-          r"\brecherch\w*\b", r"\bgoogl\w*\b", r"\bnachschau\w*\b"), "web_search"),
+        # Imperative and first person only. "Suchst du immer noch?" is a
+        # status question; the 2026-12-09 log shows it spent a forced search
+        # and 22.6 s instead of answering. The model may still call the tool
+        # in auto mode when a second-person question really needs it.
+        ((r"\bsuch(?:e|en)\b", r"\bsuch\s+(?:mal|bitte|nach|im)\b",
+          r"\bsucht\s+(?:mal|bitte|nach|im)\b",
+          r"\brecherchier(?:e|t|en)\b", r"\bgoogle(?:n|t)?\b",
+          r"\bnachschau\w*\b"), "web_search"),
     )
 
     CAPABILITY_QUESTION = re.compile(
@@ -1152,6 +1164,15 @@ class ChainServer:
         with obs.bind(session_id=self.session_id or None,
                       turn_id=self.current_turn_id or None):
             result = self.run_tool(name, args)
+        if required and name == required and not result.startswith("werkzeug-fehler:"):
+            # The hard demand is satisfied: release the rest of the tool list
+            # so this turn can still chain a second step (search, then note).
+            # The extension grants the matching extra round from the same
+            # success signal (is_error on the bridge result).
+            self._required_tool = ""
+            obs.info(logger, "tool.required_released",
+                     "forced tool succeeded; tool list released",
+                     tool=name)
         if name in ("web_search", "web_fetch") and not result.startswith("werkzeug-fehler:"):
             return result + "\n\n[Antwortregel]\n" + voice_grounded_prompt()
         return result
@@ -1196,10 +1217,12 @@ class ChainServer:
         safe_to_stream = [capability_only]
         streamed_text = [""]
         model_started = time.monotonic()
+        self.send_status(conn, "thinking")
 
         def on_event(event):
             if event.get("type") == "tool_execution_start":
                 tool = event.get("toolName", "")
+                self.send_status(conn, "tool", tool=tool)
                 if tool in ("web_search", "web_fetch") and tool not in announced:
                     self.say(conn, "Ich schaue kurz im Netz.", rounds, counter,
                              t_start, record=False)
@@ -1215,6 +1238,8 @@ class ChainServer:
                 if safe_to_stream[0] and update.get("type") == "text_delta":
                     fragment = str(update.get("delta", ""))
                     if fragment:
+                        if not streamed_text[0]:
+                            self.send_status(conn, "speaking")
                         streamed_text[0] += fragment
                         rounds["buf"] += fragment
                         self.pump_sentences(conn, rounds, counter, t_start,
@@ -1266,6 +1291,7 @@ class ChainServer:
                  duration_ms=round((time.monotonic() - model_started) * 1000),
                  tool=",".join(self._turn_tools) or None,
                  forced_tool=forced or None, answer_chars=len(rounds["text"]))
+        self.send_status(conn, "done")
         return rounds["text"].strip(), rounds["first_audio"]
 
     def think_speak(self, conn, heard: str, t_start: float):
@@ -1318,6 +1344,8 @@ class ChainServer:
             # transcript-to-query rules cannot resolve references or reliably
             # distinguish an ASR correction from the requested topic.
             body["max_tokens"] = min(int(body["max_tokens"]), TOOL_CALL_MAX_TOKENS)
+        released = False
+        grounded = False
         for _round in range(4):
             announced = []
 
@@ -1347,6 +1375,7 @@ class ChainServer:
                              "tool_calls": calls})
             names = []
             web_was_used = False
+            forced_ok = False
             for call in calls:
                 function = call.get("function") or {}
                 try:
@@ -1361,12 +1390,39 @@ class ChainServer:
                 name = function.get("name", "")
                 names.append(name or "?")
                 web_was_used = web_was_used or name in ("web_search", "web_fetch")
+                if forced and name != forced:
+                    # Same hard demand as the Pi executor: tool_choice is
+                    # advisory, so a model that calls past it is refused here.
+                    obs.warning(logger, "tool.not_required",
+                                "tool call outside the forced route refused",
+                                tool=name, required=forced)
+                    result = ("werkzeug-fehler: In diesem Turn ist nur %s erlaubt. "
+                              "Rufe %s auf." % (forced, forced))
+                else:
+                    result = self.run_tool(name, args)
+                if forced and name == forced and not result.startswith("werkzeug-fehler:"):
+                    forced_ok = True
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
-                                 "content": self.run_tool(name, args)})
-            if web_was_used:
+                                 "content": result})
+            if web_was_used and not grounded:
                 messages[0]["content"] += "\n\n" + voice_grounded_prompt()
+                grounded = True
             obs.info(logger, "brain.tools_done", "tool round finished",
                      round=_round + 1, tools=names)
+            if forced_ok and not released:
+                # The hard demand is satisfied. Keep the menu for exactly one
+                # more round, free of tool_choice, so a dossier can be
+                # searched AND written; after that it closes as before.
+                released = True
+                forced = ""
+                body["tool_choice"] = "auto"
+                # One cap for both endings of the released round: a second
+                # tool call (its JSON is content) or the final answer.
+                body["max_tokens"] = min(
+                    int(os.environ.get("CHAIN_MAX_TOKENS", "320")), FINAL_MAX_TOKENS)
+                obs.info(logger, "tool.required_released",
+                         "forced tool succeeded; one free tool round follows")
+                continue
             # the tool menu CLOSES after its round: field-tested, a 9b left
             # in "auto" went note_list→note_write→note_write through an
             # internet question — 45 s of tool shopping on a voice channel.

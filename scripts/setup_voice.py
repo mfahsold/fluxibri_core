@@ -54,12 +54,13 @@ def main(argv=None):
     # worker is optional: Pi ASR is a supported path and must not require MLX.
     # Install the old MLX runtime only for the local ear, and never install
     # Haru or its end-to-end model.
-    worker_deps = ["numpy>=1.26", "parakeet-mlx>=0.3", "pytest>=8"]
+    worker_deps = ["numpy>=1.26", "parakeet-mlx>=0.3", "trafilatura>=2",
+                   "pytest>=8"]
     if args.force or args.dry_run:
         needs_install = True
     else:
         probe = subprocess.run(
-            [str(PYTHON), "-c", "import numpy, parakeet_mlx"],
+            [str(PYTHON), "-c", "import numpy, parakeet_mlx, trafilatura"],
             cwd=str(REPO), capture_output=True)
         needs_install = probe.returncode != 0
     if needs_install:

@@ -1,7 +1,7 @@
 ---
 title: "User journey"
 summary: "Every path a household member takes, step by step, and which test covers it"
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # User journey
@@ -65,7 +65,10 @@ One durable object, two halves (see [architecture.md](architecture.md)):
                          ├──────────────────────────────────────┤
   Rede beginnt  ───────► │ „du sprichst"                       │
   1 s Stille    ───────► │ „du bist still, Günther antwortet"   │
-  nach Pause    ───────► │ „Günther wacht auf …" (nach 3 s)     │
+  Brain beginnt ───────► │ „Günther denkt nach"      (Server)   │
+  Werkzeug läuft───────► │ „Günther sucht im Netz"   (Server)   │
+                         │ „Günther liest eine Quelle"          │
+  erste Wörter  ───────► │ „Günther antwortet"       (Server)   │
   Antwort klingt────────► │ „Günther spricht (Mikrofon stumm)"  │
   Satzpause     ───────► │ bleibt „Günther spricht"            │
                          │ (Mikrofon öffnet erst, wenn die      │
@@ -73,6 +76,11 @@ One durable object, two halves (see [architecture.md](architecture.md)):
   Antwort fertig───────► │ „bereit: sprich, Günther hört zu"    │
                          └──────────────────────────────────────┘
 ```
+
+The server's stage (`thinking`, `tool` with the tool name, `speaking`)
+replaces the audio line while it applies; `done` clears it and the audio
+state shows again. The client owns the German wording, the server sends
+language-neutral codes.
 
 ## Where a request decides
 
@@ -147,7 +155,9 @@ when the answer is printed.
 
 `[2]` → `Ich schaue kurz im Netz.` is spoken, the search tool runs, the answer
 carries the grounding rule. If the model only *promises* a search, the routing
-forces the tool for explicit search and weather intents.
+forces the tool for explicit search and weather intents. Once that forced
+search succeeds, the tool list is released for one follow-up round: the same
+turn can still write the note it researched instead of only describing it.
 
 ## Coverage today
 
@@ -158,6 +168,7 @@ forces the tool for explicit search and weather intents.
 | Resume entry: only finished conversations, newest first | `tui._saved_sessions` | `test_launcher.TuiTest` | yes |
 | Resume line text (rounds, excerpt) | `tui._rounds`, `_excerpt` | `test_launcher.TuiTest` | **added** |
 | Voice start / refusal / revoke | `voice_client.run_session`, `SessionService` | `tests/session`, `powergate/test_server` | yes |
+| Progress stages (thinking, tool, speaking) | `ChainServer.send_status`, Swift `stageLine` | `test_pi_reports_progress_stages_for_the_client` | yes |
 | Grant refusal wording | `presentation.explain_power_reason` | `test_launcher` (banner) | partial |
 | Refusal wording for HTTP errors | `presentation.explain_http_reply` | - | **gap** |
 | Session list wording (German lifecycle) | `voice_client._summary` | - | **gap** |

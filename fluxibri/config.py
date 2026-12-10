@@ -55,6 +55,7 @@ DEFAULTS: Dict[str, Any] = {
         "tts_url": DEFAULT_TTS_URL,
         "chat_url": DEFAULT_CHAT_URL,
         "model": DEFAULT_VOICE_MODEL,
+        "searxng_url": "",
     },
     "logging": {
         "level": "INFO",
@@ -211,6 +212,22 @@ def _http_url(value: Any, label: str):
             port or (443 if parsed.scheme == "https" else 80), path)
 
 
+def _private_worker_url(value: Any, label: str):
+    """An HTTP(S) worker on loopback, the LAN, or a private name."""
+    service = _http_url(value, label)
+    hostname = service[1]
+    try:
+        local = (ipaddress.ip_address(hostname).is_private
+                 or ipaddress.ip_address(hostname).is_loopback
+                 or ipaddress.ip_address(hostname).is_link_local)
+    except ValueError:
+        local = hostname == "localhost" or hostname.endswith(
+            (".local", ".lan", ".home", ".home.arpa", ".internal"))
+    if not local:
+        raise ConfigError("%s must point to a local or private-network worker" % label)
+    return service
+
+
 def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -> None:
     config = _mapping(config, "configuration")
     _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "logging"},
@@ -262,8 +279,8 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
                 raise ConfigError("profile %s: audio.%s must be a finite number in 0..1000" % (name, key))
 
     runtime = _mapping(config.get("runtime", {}), "runtime")
-    _unknown_keys(runtime, {"gate_url", "asr_url", "tts_url", "chat_url", "model", "control_socket"},
-                  "runtime")
+    _unknown_keys(runtime, {"gate_url", "asr_url", "tts_url", "chat_url", "model",
+                            "searxng_url", "control_socket"}, "runtime")
     gate = _http_url(runtime.get("gate_url"), "runtime.gate_url")
     try:
         gate_is_loopback = (gate[1] == "localhost"
@@ -278,17 +295,9 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
     if chat[:3] != gate[:3] or chat[3] != "/v1/chat/completions":
         raise ConfigError("runtime.chat_url must use runtime.gate_url and end in /v1/chat/completions")
     for key in ("asr_url", "tts_url"):
-        service = _http_url(runtime.get(key), "runtime.%s" % key)
-        hostname = service[1]
-        try:
-            local = (ipaddress.ip_address(hostname).is_private
-                     or ipaddress.ip_address(hostname).is_loopback
-                     or ipaddress.ip_address(hostname).is_link_local)
-        except ValueError:
-            local = hostname == "localhost" or hostname.endswith(
-                (".local", ".lan", ".home", ".home.arpa", ".internal"))
-        if not local:
-            raise ConfigError("runtime.%s must point to a local or private-network worker" % key)
+        _private_worker_url(runtime.get(key), "runtime.%s" % key)
+    if runtime.get("searxng_url"):
+        _private_worker_url(runtime.get("searxng_url"), "runtime.searxng_url")
     value = runtime.get("model")
     if not isinstance(value, str) or not value.strip():
         raise ConfigError("runtime.model must be a non-empty string")

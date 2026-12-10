@@ -63,3 +63,29 @@ curl -s http://127.0.0.1:8089/health
 Build flags, memory notes and measured rates are in
 [../../../docs/operations.md](../../../docs/operations.md) and
 [../../../docs/models.md](../../../docs/models.md).
+
+## Self-hosted search door: SearXNG (`:8092`)
+
+The household's web search runs against a local SearXNG container. It is
+operator-managed Docker, not part of `make install-t14s`:
+
+```bash
+cd deploy/hosts/t14s/searxng
+cp .env.example .env
+# set SEARXNG_SECRET (openssl rand -hex 32) and the real base URL in .env
+docker compose up -d
+curl -s 'http://127.0.0.1:8092/search?q=Wetter+Hamburg&format=json' | head -c 200
+```
+
+Then point the household runtime at it in `~/.fluxibri/config.json`
+(operator data, never committed):
+
+```json
+{"runtime": {"searxng_url": "http://<t14s-host>:8092"}}
+```
+
+`FLUXIBRI_SEARXNG_URL` overrides the config for one-off runs and tests. With
+no URL configured, the legacy Bing-RSS path stays as a fallback. SearXNG's
+JSON format is enabled in `settings.yml`; without it the endpoint answers 403.
+Upstream engines rate-limit independently - check `unresponsive_engines` in
+the JSON when a query suddenly returns nothing.

@@ -85,7 +85,11 @@ final class LiveView {
     private let lock = NSLock()
     private var userText = ""
     private var reply = ""
-    private var status = ""
+    private var audioLabel = ""
+    private var meter = ""
+    private var connectionError = false
+    private var notice = ""
+    private var stage = ""
     private var drawnLines = 0
     private var closed = false
     /// Set when the user starts a turn: the next ASR result and the next model
@@ -101,9 +105,26 @@ final class LiveView {
     private let userIndent = "    "
     private let replyIndent = "      "
 
-    func setStatus(_ text: String) {
+    /// The audio thread's turn state and microphone meter.
+    func setAudioStatus(label: String, meter: String, connectionError: Bool) {
         lock.lock(); defer { lock.unlock() }
-        status = text
+        audioLabel = label
+        self.meter = meter
+        self.connectionError = connectionError
+        draw()
+    }
+
+    /// A short-lived note such as the power grant; replaced by the next turn.
+    func setNotice(_ text: String) {
+        lock.lock(); defer { lock.unlock() }
+        notice = text
+        draw()
+    }
+
+    /// The server's progress stage, already localised by the caller.
+    func setStage(_ text: String) {
+        lock.lock(); defer { lock.unlock() }
+        stage = text
         draw()
     }
 
@@ -141,6 +162,8 @@ final class LiveView {
         lock.lock(); defer { lock.unlock() }
         replaceOnNextUser = true
         replaceOnNextReply = true
+        stage = ""
+        notice = ""
     }
 
     /// Leaves the last drawn block in place and puts the cursor below it.
@@ -170,7 +193,13 @@ final class LiveView {
             lines.append("günther:" + replyIndent + shown[0])
             for line in shown.dropFirst() { lines.append(replyIndent + line) }
         }
-        lines.append(status)
+        if !notice.isEmpty { lines.append(notice) }
+        let headline = stage.isEmpty ? audioLabel : stage
+        var statusLine = "● \(headline)"
+        if !meter.isEmpty { statusLine += "   Mikrofon \(meter)" }
+        if connectionError { statusLine += "   ⚠ Verbindung gestört" }
+        if statusLine.count > width { statusLine = String(statusLine.prefix(width)) }
+        lines.append(statusLine)
         let up = drawnLines > 0 ? "\u{1B}[\(drawnLines)A" : ""
         write(up + "\r\u{1B}[J" + lines.joined(separator: "\n"))
         drawnLines = lines.count - 1
@@ -329,7 +358,11 @@ Thread.detachNewThread {
         } else if kind == Message.grant.rawValue {
             let note = decodeJSON(payload)
             diagnostics.event("grant.received", note)
-            view.setStatus(grantLine(note))
+            view.setNotice(grantLine(note))
+        } else if kind == Message.status.rawValue {
+            let body = decodeJSON(payload)
+            diagnostics.debug("turn.status", body)
+            view.setStage(stageLine(body))
         } else if kind == Message.error.rawValue {
             let body = decodeJSON(payload)
             let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
@@ -339,6 +372,7 @@ Thread.detachNewThread {
                               stage: body["stage"] as? String ?? "",
                               retryable: body["retryable"] as? Bool ?? false,
                               hint: body["hint"] as? String ?? "")
+            view.setStage("")
             view.log(errorLine(body, fallback: message))
             if let detail = errorDetail(body) {
                 view.log("  " + detail)
@@ -367,6 +401,26 @@ func grantLine(_ note: [String: Any]) -> String {
         return "\u{26a0} fluxibri: " + (note["reason"] as? String ?? "kein \"\u{00dc}berschuss\"")
     default:
         return "fluxibri: \(note["state"] ?? "?")"
+    }
+}
+
+/// The server sends stage codes, not sentences: the client owns the German.
+func stageLine(_ body: [String: Any]) -> String {
+    switch body["stage"] as? String {
+    case "thinking":
+        return "Günther denkt nach"
+    case "tool":
+        let tool = body["tool"] as? String ?? ""
+        switch tool {
+        case "web_search": return "Günther sucht im Netz"
+        case "web_fetch": return "Günther liest eine Quelle"
+        case "": return "Günther nutzt ein Werkzeug"
+        default: return "Günther nutzt \(tool)"
+        }
+    case "speaking":
+        return "Günther antwortet"
+    default:
+        return ""
     }
 }
 
@@ -488,18 +542,15 @@ Thread.detachNewThread {
             case .model: label = "Günther spricht (Mikrofon stumm)"
             }
         }
-        var status = "● \(label)   Mikrofon \(meter)"
-        if !conn.lastError.isEmpty {
-            status += "   ⚠ Verbindung gestört"
-            if conn.lastError != lastReportedConnectionError {
-                lastReportedConnectionError = conn.lastError
-                diagnostics.error("connection.status", code: "socket_error",
-                                  message: "Die Verbindung zum Sprachserver ist gestört.",
-                                  detail: conn.lastError, stage: "connection",
-                                  retryable: true)
-            }
+        if !conn.lastError.isEmpty && conn.lastError != lastReportedConnectionError {
+            lastReportedConnectionError = conn.lastError
+            diagnostics.error("connection.status", code: "socket_error",
+                              message: "Die Verbindung zum Sprachserver ist gestört.",
+                              detail: conn.lastError, stage: "connection",
+                              retryable: true)
         }
-        view.setStatus(status)
+        view.setAudioStatus(label: label, meter: meter,
+                            connectionError: !conn.lastError.isEmpty)
         Thread.sleep(forTimeInterval: 0.15)
     }
 }

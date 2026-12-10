@@ -1,0 +1,20 @@
+use_default_settings: true
+
+general:
+  instance_name: "Fluxibri Suche"
+  debug: false
+
+server:
+  # The secret comes from SEARXNG_SECRET in the host's .env.
+  limiter: false
+  image_proxy: false
+  bind_address: "0.0.0.0"
+  port: 8080
+
+search:
+  safe_search: 0
+  default_lang: "de"
+  # The household tool speaks JSON; HTML stays for a human with a browser.
+  formats:
+    - html
+    - json

@@ -256,6 +256,9 @@ the model server; the plist and the units do not need to change.
 - No credentials, no TLS, no reverse proxy. Workstation services bind to
   loopback by default.
 - No exporter for your inverter. That is one JSON endpoint per household.
+- No search engine stack. A self-hosted SearXNG is operator-managed
+  ([T14s profile](../deploy/hosts/t14s/README.md)); without a configured URL
+  the built-in public search fallback stays.
 - No calibration of the thresholds. The defaults are guesses until a week of
   real signals exists; `POLICY_JSON` is the knob.
 - No silent weight download. It asks first; a declined or non-interactive

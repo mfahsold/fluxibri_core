@@ -43,8 +43,9 @@ class StatsTest(unittest.TestCase):
         self.voice = root / "voice.jsonl"
         self.voice.write_text(VOICE_LOG, encoding="utf-8")
 
-    def report(self, cutoff=None, records=RECORDS):
-        return stats.summarize([self.gate], [self.voice], records, cutoff=cutoff)
+    def report(self, cutoff=None, records=RECORDS, url=""):
+        return stats.summarize([self.gate], [self.voice], records,
+                               cutoff=cutoff, url=url)
 
     def test_gate_lines_aggregate_with_quoted_reasons(self):
         report = self.report()
@@ -111,6 +112,24 @@ class StatsTest(unittest.TestCase):
     def test_an_unreachable_gate_is_named_not_invented(self):
         self.assertEqual(stats.live_gate("http://127.0.0.1:1"),
                          {"reachable": False})
+
+    def test_energy_is_estimated_from_serving_time_and_live_draw(self):
+        from unittest import mock
+        live = {"reachable": True, "voice_busy": 0,
+                "channels": [{"name": "t14s-lfm3", "draw_w": 15.0,
+                              "energy": {}, "wanted": 0}]}
+        with mock.patch.object(stats, "live_gate", return_value=live):
+            report = self.report(url="http://gate")
+        # 15 W over the logged 1.2 s of serving = 0.005 Wh
+        self.assertEqual(report["upstream"]["estimated_wh"], {"t14s-lfm3": 0.005})
+        text = stats.render(report)
+        self.assertIn("Energie (geschätzt)", text)
+        self.assertIn("0.005 Wh", text)
+
+    def test_without_a_live_gate_no_energy_is_invented(self):
+        report = self.report()
+        self.assertEqual(report["upstream"]["estimated_wh"], {})
+        self.assertNotIn("Energie (geschätzt)", stats.render(report))
 
     def test_missing_sources_are_empty_not_errors(self):
         report = stats.summarize([Path(self.tmp.name) / "missing.log"], [], [])

@@ -49,18 +49,27 @@ make -C voice verify
 ```
 
 The tests cover PCM/WAV conversion, resampling, intent routing, direct search,
-silent tool rounds, framing and worker/session regressions. They require no
-weights and never start Haru. Failure-path tests break ASR, brain, TTS and
+silent tool rounds, forced-tool release, framing and worker/session
+regressions. They require no weights and never start Haru. Failure-path tests break ASR, brain, TTS and
 the power grant one at a time and assert both the client's structured error
 and the correlated log record.
 
 For a direct current-information question the server builds a concise query
-itself, appends the current year where appropriate, and reads the first real
-search result before asking the brain. The browser-facing model therefore
-gets page text for counts, dates and recommendations, not only snippets. A
-blocked page degrades to the snippets instead of failing the turn. Logs name
-the query and source under `tool.start`, `tool.source_fetched` and
-`tool.complete`.
+itself, appends the current year only when the query is temporal, and reads
+the first real search result before asking the brain. Web search uses the
+household's SearXNG door when `runtime.searxng_url` (or
+`FLUXIBRI_SEARXNG_URL`) names one, otherwise the public fallback; a fetched
+page is reduced to the passages that match the query. The browser-facing
+model therefore gets page text for counts, dates and recommendations, not
+only snippets. A blocked page degrades to the snippets instead of failing the
+turn. Logs name the query and source under `tool.start`,
+`tool.source_fetched` and `tool.complete`.
+
+A forced tool (explicit search, weather, note, memory, time or power intent)
+is a hard demand only until it succeeds: the tool list is then released for
+one follow-up round, so the turn can search and write its note. The server
+also sends language-neutral progress stages (`thinking`, `tool`, `speaking`,
+`done`) that the Swift client words in German.
 
 ## Logs and debugging
 

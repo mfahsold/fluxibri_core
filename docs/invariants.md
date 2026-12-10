@@ -1,7 +1,7 @@
 ---
 title: "Invariants"
 summary: "What must always hold in each part, and how we check it today"
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Invariants
@@ -33,6 +33,18 @@ over from; a paragraph cannot.
 | A named model is kept only if `draw(named) ≤ draw(granted)` and both are measured | `test_routing.py`, `test_server.py` | - |
 | The channel always comes from the table (`route_for`), never invented | `test_routing.py` | - |
 | Refusal carries a reason and `retry_after_s > 0` | `test_routing.py` | - |
+
+## Retrieval core (`fluxibri/search_core.py`)
+
+Pure functions only: no network, clock, filesystem or model. That is what
+makes these rows quantifiable over all inputs.
+
+| Part | Invariant | Evidence today | Gap |
+|---|---|---|---|
+| `normalize_query`, `fold_text` | Total on every `str`; NFC; idempotent | `test_search_core.py` | no property-based fuzzing |
+| `canonical_url`, `dedupe_hits` | Stable identity (scheme/host case, per-scheme default port, trailing slash, fragment); the first hit wins; total on malformed URLs | `test_search_core.py` | userinfo is ignored by design |
+| `bm25_scores` | Permutation-equivariant; finite and non-negative; one score per document | `test_search_core.py` | says nothing about ranking quality |
+| `select_passages` | Output length ≤ budget; every returned piece is a substring of the input; deterministic; total on odd inputs | `test_search_core.py` | no Alloy/Lean model yet |
 
 ## Live state
 

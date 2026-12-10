@@ -40,6 +40,7 @@ Models are replaceable; the energy promise is not.
 | **Terminal menu** | Voice-first client with voice, text, status and tasks | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
 | **Menu-bar app** | Native status and question field on the Mac; migration to shared session API remains open | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
+| **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
 | **Workers** | Load and serve exactly one model service | `workers/` |
 | **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
@@ -99,12 +100,22 @@ Microphone → ASR → brain through the gate → TTS → speaker
    lets the model choose tools and formulate arguments. Explicit search intent
    can require the search tool, but the user's question is not rewritten into
    a query by transcript-specific rules; missing details can be clarified.
-   Completed turns are also written to the session record, and Pi's own
-   session file keeps the model-side context: a restarted service recovers the
-   conversation, while a resumed session acquires a new lease first.
+   A forced tool is a hard demand only until it succeeds: the rest of the tool
+   list is then released for one follow-up round, so a turn can search and
+   write the note it was asked for. Completed turns are also written to the
+   session record, and Pi's own session file keeps the model-side context: a
+   restarted service recovers the conversation, while a resumed session
+   acquires a new lease first.
 5. Pure capability questions stay tool-free. Tool rounds are silent; the
    brief announcement after an actual web call is spoken but stays out of
-   history and the answer record.
+   history and the answer record. The client shows the server's stage codes
+   (`thinking`, `tool`, `speaking`) instead of guessing progress from the
+   microphone meter.
+
+Web search is one seam with two providers: a self-hosted SearXNG on the T14s
+(`:8092`) when `runtime.searxng_url` names one, otherwise the Bing-RSS
+fallback. Wikipedia is the labelled encyclopedic floor, and a fetched page is
+reduced to the passages that match the query before it enters the prompt.
 
 Günther is the default persona used by this chain. It is not the name of the
 chain's runtime. The runtime is `voice.fluxibri_voice`, started by the
@@ -213,6 +224,7 @@ its single `http://127.0.0.1:8091/v1` gate.
 | `8086` | Pi 5 | vosk ASR |
 | `8087` | T14s (Snapdragon) | llama.cpp Hexagon NPU (`lfm3-1.7b`) |
 | `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`qwen4-35b-a3b`, stopped at boot) |
+| `8092` | T14s (Snapdragon) | SearXNG metasearch (self-hosted search door, JSON API) |
 | `11435` | Omarchy VM | `qwen3:4b` (lease) |
 
 The workstation's `:8091` Powergate is the sole decision authority, and `:8090`
@@ -245,8 +257,11 @@ One clear role per node:
 - **Omarchy:** an optional channel or a time-limited lease; when permission is
   missing, the machine is stopped.
 
-Actual models, quantizations, and measurements are in [models.md](models.md).
-A faster small answer is not evidence of generally higher intelligence.
+The T14s also hosts the optional SearXNG search door on `:8092`; it is a web
+service for the search tool, not a model channel, and the gate never routes to
+it. Actual models, quantizations, and measurements are in
+[models.md](models.md). A faster small answer is not evidence of generally
+higher intelligence.
 
 ## Why this shape
 

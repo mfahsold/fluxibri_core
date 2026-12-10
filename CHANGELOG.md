@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Changelog
@@ -11,6 +11,53 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+- **A note write is atomic.** `note_write` writes a validated temporary file,
+  fsyncs it and `os.replace`s it into place: a crash or full disk leaves the
+  old note intact instead of truncating it, and an existing note keeps its
+  mode. The pattern comes from the hot-reload discipline in `llm.asm`.
+
+- **`stats` estimates energy per channel.** With `--url <gate>` it combines
+  the logged serving time with the gate's own `draw_w` table and prints Wh per
+  channel (labelled as an estimate). Without a reachable gate nothing is
+  invented.
+
+- **A forced tool is released after its first success.** On a forced voice
+  turn the tool list now opens for exactly one follow-up round once the
+  demanded tool succeeded, so "search, then note" works in one turn instead of
+  spending the round on the search alone. A failed forced tool keeps the
+  demand; the legacy chat runner does the same and closes the menu after the
+  released round.
+
+- **Tool rounds are a budget.** `FLUXIBRI_PI_TOOL_ROUNDS` (default `1`) caps
+  the rounds; `harness/ask.py` sets `3` for text work while managed voice
+  keeps the single-round latency budget. The Pi extension removes the tool
+  list only when the budget is spent, not after the first round.
+
+- **Voice shows its stage.** The voice socket gains `STATUS` (`0x18`): the
+  server sends `thinking`, `tool` (with the name), `speaking` and `done`, and
+  the Swift client words them in German instead of leaving a microphone meter
+  as the only sign of life.
+
+- **Search is a door, not a scrape.** `web_search` asks a self-hosted
+  SearXNG when `runtime.searxng_url` (or `FLUXIBRI_SEARXNG_URL`) names one;
+  the Bing-RSS path stays as a fallback and Wikipedia as the labelled floor.
+  Fetched pages are extracted with Trafilatura (stdlib fallback) and reduced
+  to query-relevant passages with BM25. `web_fetch` refuses hosts that
+  resolve to non-public addresses and re-checks every redirect.
+
+- **A pure retrieval core.** `fluxibri/search_core.py` holds normalization,
+  folding, hit identity and de-duplication, BM25 and passage selection as
+  total, deterministic functions; `fluxibri/tools.py` keeps the effects
+  (network, config, clock, provider choice).
+
+- **Grounding follows the query, not the small talk.** A year is only added
+  or corrected when the query itself is temporal; "aktuell" in the request no
+  longer dates "modernstes fusionskraftwerk europa" to 2026.
+
+- **The search door has a deployment.** `deploy/hosts/t14s/searxng/` carries
+  the Docker compose file, settings and env example for `:8092`, and the T14s
+  README says how to point the household at it.
 
 - **The menu resumes what you pick.** `[r]` now lists the saved conversations
   when there is more than one (Enter takes the newest, `q` cancels), titles

@@ -118,6 +118,9 @@ def main(argv=None):
     if arguments.runner == "pi":
         from pi_adapter import PiError, PiRpcSession
         from pi_tool_bridge import PiToolBridge
+        # Text Q&A may search, read a source and write a note in one turn;
+        # managed voice keeps the single-round latency budget.
+        os.environ.setdefault("FLUXIBRI_PI_TOOL_ROUNDS", "3")
         # The same household tools as voice, from the same catalog. The Pi
         # extension registers them; this bridge executes them in Python.
         tool_names = FLUXIBRI_TOOL_NAMES

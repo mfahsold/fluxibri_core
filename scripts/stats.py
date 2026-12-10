@@ -125,7 +125,7 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url=""):
                      "by_capability": {}, "by_channel": {}, "by_model": {},
                      "refused_reasons": {}, "named_kept": 0, "named_rejected": 0},
         "upstream": {"count": 0, "statuses": {}, "by_channel": {},
-                     "latency_ms": {}},
+                     "latency_ms": {}, "estimated_wh": {}},
         "voice_sessions": {"started": 0, "renewed": 0, "ended": 0,
                            "refused": 0},
         "turns": {"count": 0, "asr_ms": [], "brain_ms": [], "total_ms": [],
@@ -214,7 +214,18 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url=""):
         conversations["turns"].append(len(conversation.get("turns") or []))
 
     if url:
-        report["sources"]["live"] = live_gate(url)
+        live = live_gate(url)
+        report["sources"]["live"] = live
+        # Wh per channel from the logged serving time and the gate's own
+        # draw table. draw_w is an estimate for most channels, so the number
+        # is labelled as one; without a reachable gate it is simply absent.
+        draw = {str(row.get("name")): float(row["draw_w"])
+                for row in live.get("channels") or []
+                if row.get("draw_w")}
+        for channel, values in report["upstream"]["latency_ms"].items():
+            if channel in draw and values:
+                wh = draw[channel] * (sum(values) / 1000.0) / 3600.0
+                report["upstream"]["estimated_wh"][channel] = round(wh, 4)
     report["sources"].update({
         "gate_log": [str(path) for path in gate_paths if path and path.exists()],
         "voice_log": [str(path) for path in voice_paths if path.exists()],
@@ -235,6 +246,7 @@ def live_gate(url):
     rows = []
     for channel in channels.get("channels") or []:
         rows.append({"name": channel.get("name"),
+                     "draw_w": channel.get("draw_w"),
                      "energy": channel.get("energy"),
                      "wanted": channel.get("wanted", 0)})
     return {"reachable": True, "channels": rows,
@@ -282,6 +294,11 @@ def render(report) -> str:
     for channel, values in sorted(upstream["latency_ms"].items()):
         lines.append("    Latenz             %-12s p50 %s · p95 %s" % (
             channel, _ms(percentile(values, 50)), _ms(percentile(values, 95))))
+    if upstream["estimated_wh"]:
+        lines.append("    Energie (geschätzt) " + " · ".join(
+            "%s %.3f Wh / %d Anfragen" % (
+                channel, wh, upstream["by_channel"].get(channel, 0))
+            for channel, wh in sorted(upstream["estimated_wh"].items())))
     lines.append("  Sprache              %d Grants · %d verlängert · %d beendet · %d verweigert"
                  % (sessions["started"], sessions["renewed"], sessions["ended"],
                     sessions["refused"]))

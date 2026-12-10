@@ -188,6 +188,26 @@ class ToolCatalogSyncTest(unittest.TestCase):
         registered = set(re.findall(r'tool\("([a-z_]+)"', extension))
         self.assertEqual({spec["name"] for spec in specs}, registered)
 
+    def test_tool_round_budget_is_a_parameter_not_a_constant(self):
+        root = Path(__file__).resolve().parents[1]
+        extension = (root / "harness" / "pi" / "fluxibri-tools.ts").read_text(
+            encoding="utf-8")
+        self.assertIn("FLUXIBRI_PI_TOOL_ROUNDS", extension)
+        self.assertIn("toolRounds >= maxToolRounds", extension)
+        ask = (root / "harness" / "ask.py").read_text(encoding="utf-8")
+        self.assertIn('FLUXIBRI_PI_TOOL_ROUNDS", "3"', ask)
+
+    def test_a_successful_forced_tool_releases_one_follow_up_round(self):
+        # A forced voice turn must be able to search AND write the note.
+        root = Path(__file__).resolve().parents[1]
+        extension = (root / "harness" / "pi" / "fluxibri-tools.ts").read_text(
+            encoding="utf-8")
+        self.assertIn("event.toolName === forcedTool && !event.isError", extension)
+        self.assertIn(
+            "maxToolRounds = Math.max(maxToolRounds, toolRounds + 1)", extension)
+        # the extra round belongs to that turn, not to the rest of the session
+        self.assertIn("maxToolRounds = configuredToolRounds", extension)
+
 
 if __name__ == "__main__":
     unittest.main()

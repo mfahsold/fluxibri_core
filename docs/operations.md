@@ -207,7 +207,9 @@ per-channel latency, voice turns, tool calls, refusals and durable
 conversations - without new telemetry: nothing leaves the machine and no
 prompt content is printed. `make stats SINCE=24h` limits the window,
 `JSON=1` is machine-readable, and `scripts/stats.py --url <gate>` adds the
-gate's live in-memory ledger (which a restart forgets).
+gate's live in-memory ledger (which a restart forgets) and estimates Wh per
+channel from the logged serving time times the gate's own `draw_w` table.
+The energy line is labelled as an estimate because most draw values are.
 
 `scripts/loadtest.py` is the bounded load probe behind the fleet pass: a
 fixed number of requests at a fixed concurrency, reported as p50/p95/max,
@@ -269,6 +271,8 @@ scripts/omarchy_pair.py                              # paste-ready gate channel 
 | `libcublas.so.12: cannot open shared object file` on Jetson | JetPack CUDA library dir missing from `ldconfig` cache | add `/usr/local/lib/ollama/cuda_jetpack6` to `/etc/ld.so.conf.d/fluxibri-llama.conf` and run `sudo ldconfig` |
 | coherent request, garbage answer | a ternary GGUF was loaded by a build without ternary support | restart with the PrismML build |
 | `503` although the sun shines | `battery_charge_w` eats the surplus | `/power` shows the subtraction |
+| search answers with Wikipedia only | SearXNG is down, misconfigured, or every upstream engine rate-limited | `curl 'http://<t14s-host>:8092/search?q=test&format=json'`, `docker compose logs -f searxng`, and the JSON's `unresponsive_engines` |
+| search still uses the old fallback | `runtime.searxng_url` is empty in `~/.fluxibri/config.json` | `fluxibri service config` shows the effective runtime; `FLUXIBRI_SEARXNG_URL` overrides it for one run |
 | lease log: `only N MiB reclaimable — not booting the guest` | the host (coding/editor sessions) is the memory consumer | expected behaviour: the session keeps the RAM; close something or wait |
 | lease log: `use failed … needs 8 GiB for the desktop` | the engine's RAM floor: a 13 GiB guest is the minimum (`OMARCHY_VM_MEM`) | `OMARCHY_VM_MEM=13G deploy/hosts/omarchy/omarchy-vm.sh`, or read the engine PR question |
 | doctor: `channels down` → `omarchy/text` | the guest is leased off (its tailscaled is down too) or the share was never published | open the lease (`--once --share`) or run `scripts/omarchy_pair.py` and paste the channel it prints |
@@ -280,6 +284,11 @@ to `~/Library/Logs/powergate.log` (and `~/Library/Logs/vision.log` for the
 unified MLX server), while Linux worker units log to the systemd journal. A
 restart is cheap: the gate is stateless, and the model server reloads cleanly
 on startup.
+
+The self-hosted search door (SearXNG on the T14s) is operator-managed Docker:
+its log is `docker compose logs -f searxng` in `deploy/hosts/t14s/searxng/`.
+Its JSON also names `unresponsive_engines`; a query that suddenly returns
+nothing is usually an upstream engine, not the door.
 
 ### Voice: three views of one failure
 

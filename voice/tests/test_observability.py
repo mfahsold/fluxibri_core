@@ -105,6 +105,36 @@ class GroundedQueryTests(unittest.TestCase):
                 "Python tutorial", "Was ist Python?", self.TODAY),
             "Python tutorial")
 
+    def test_user_small_talk_does_not_date_an_unrelated_query(self):
+        # Field log 2026-12-09: "aktuell" in the request turned
+        # "modernstes fusionskraftwerk europa" into "... europa 2026".
+        self.assertEqual(
+            chain.grounded_search_query(
+                "modernstes fusionskraftwerk europa",
+                "Was ist denn das aktuell wichtigste Fusionskraftwerk?",
+                self.TODAY),
+            "modernstes fusionskraftwerk europa")
+
+    def test_grounding_matrix_for_odd_requests(self):
+        cases = {
+            ("", "irgendwas"): "",
+            ("Wetter Hamburg", "Mir ist heute kalt"): "Wetter Hamburg",
+            ("Fusionskraftwerk Europa", "Was ist aktuell das modernste?"):
+                "Fusionskraftwerk Europa",
+            ("Weihnachtsmärkte Hamburg", "Wo sind die?"):
+                "Weihnachtsmärkte Hamburg 2026",
+            ("Weihnachtsmärkte Hamburg 2024", "Wo sind die?"):
+                "Weihnachtsmärkte Hamburg 2026",
+            ("Weihnachtsmärkte Hamburg 2024", "Was gab es 2024?"):
+                "Weihnachtsmärkte Hamburg 2024",
+            ("Python tutorial", "Das ist heute interessant"):
+                "Python tutorial",
+        }
+        for (query, heard), expected in cases.items():
+            with self.subTest(query=query, heard=heard):
+                self.assertEqual(
+                    chain.grounded_search_query(query, heard, self.TODAY), expected)
+
     def test_model_invented_exact_date_is_stripped_when_user_said_morgen(self):
         query = chain.grounded_search_query(
             "Weihnachtsmärkte Hamburg morgen 09.12.2026",

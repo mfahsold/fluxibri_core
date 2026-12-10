@@ -46,6 +46,9 @@ DerivedData/
 .swiftpm/
 node_modules/
 
+# Self-hosted SearXNG cache (operator runtime data).
+deploy/hosts/t14s/searxng/cache/
+
 # Runtime logs, telemetry, local databases, and process state.
 *.log
 *.log.*

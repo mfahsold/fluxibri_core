@@ -94,7 +94,11 @@ class ConfigTests(unittest.TestCase):
         data = config.default_config()
         data["runtime"]["asr_url"] = "http://asr.local:8086/asr"
         data["runtime"]["tts_url"] = "http://tts.local:8085/tts"
+        data["runtime"]["searxng_url"] = "http://searx.local:8092"
         config.validate(data)
+        data["runtime"]["searxng_url"] = "https://example.com/search"
+        with self.assertRaisesRegex(config.ConfigError, "searxng_url"):
+            config.validate(data)
 
     def test_powergate_must_be_local_and_use_its_known_route(self):
         for endpoint in (

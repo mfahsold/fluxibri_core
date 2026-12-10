@@ -12,7 +12,7 @@ let defaultSocket = (NSTemporaryDirectory() as NSString).appendingPathComponent(
 
 enum Message: UInt8 {
     case audio = 0x01, start = 0x02, prepare = 0x03, utterance = 0x04
-    case hello = 0x10, frame = 0x11, text = 0x12, assets = 0x13, error = 0x14, ready = 0x15, transcript = 0x16, grant = 0x17
+    case hello = 0x10, frame = 0x11, text = 0x12, assets = 0x13, error = 0x14, ready = 0x15, transcript = 0x16, grant = 0x17, status = 0x18
 }
 
 final class Connection {

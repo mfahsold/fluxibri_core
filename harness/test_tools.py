@@ -4,6 +4,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fluxibri.tools import (  # noqa: E402
     FLUXIBRI_TOOL_NAMES, TOOL_SCHEMAS, FluxibriToolbox, load_tool_specs,
@@ -60,7 +61,8 @@ class SearchTest(unittest.TestCase):
         def fake_urlopen(request, timeout=None, context=None):
             return self.Response(wiki if "wikipedia" in request.full_url else bing)
 
-        with mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen):
+        with mock.patch.object(tools, "searxng_url", return_value=""), \
+                mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen):
             return tools.web_search(query)
 
     def test_a_relevant_feed_is_kept_as_is(self):
@@ -77,6 +79,336 @@ class SearchTest(unittest.TestCase):
                              self.feed("AfD - Alternative", "https://afd.test"), wiki)
         self.assertIn("Wikipedia: AfD", result)
         self.assertIn("enzyklopäd", result)
+
+    def searx(self, query, results, wiki=b'{"query": {"search": []}}'):
+        import json
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        payload = json.dumps({"results": results}).encode()
+
+        def fake_urlopen(request, timeout=None, context=None):
+            if "wikipedia" in request.full_url:
+                return self.Response(wiki)
+            if "searx.test" in request.full_url:
+                return self.Response(payload)
+            raise AssertionError("unexpected URL: " + request.full_url)
+
+        with mock.patch.object(tools, "searxng_url", return_value="http://searx.test"), \
+                mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen):
+            return tools.web_search(query)
+
+    def test_searxng_is_the_configured_door(self):
+        result = self.searx("Wetter Hamburg", [
+            {"title": "Wetter Hamburg", "url": "https://wetter.test",
+             "content": "Regen", "engine": "bing"}])
+        self.assertIn("1. Wetter Hamburg [bing]", result)
+        self.assertIn("https://wetter.test", result)
+        self.assertNotIn("Wikipedia", result)
+
+    def test_the_environment_door_wins_even_when_empty(self):
+        # A managed voice session passes its frozen snapshot; an empty value
+        # means "no door" and must not read a config file changed later.
+        import os
+        from unittest import mock
+        import fluxibri.tools as tools
+        configured = {"runtime": {"searxng_url": "http://searx.test"}}
+        with mock.patch.dict(os.environ, {"FLUXIBRI_SEARXNG_URL": ""}), \
+                mock.patch("fluxibri.config.load", return_value=configured):
+            self.assertEqual(tools.searxng_url(), "")
+        with mock.patch.dict(os.environ, {"FLUXIBRI_SEARXNG_URL": "http://env.test/"}), \
+                mock.patch("fluxibri.config.load", return_value=configured):
+            self.assertEqual(tools.searxng_url(), "http://env.test")
+
+    def test_result_limit_is_clamped(self):
+        import fluxibri.tools as tools
+        self.assertEqual(tools._result_limit("abc"), 5)
+        self.assertEqual(tools._result_limit(-3), 1)
+        self.assertEqual(tools._result_limit(99), 8)
+        self.assertEqual(tools._result_limit("3"), 3)
+
+    def test_searxng_duplicate_urls_are_kept_once(self):
+        result = self.searx("Wetter Hamburg", [
+            {"title": "Wetter Hamburg A", "url": "https://wetter.test/x",
+             "content": "Regen"},
+            {"title": "Wetter Hamburg B", "url": "https://wetter.test/x/",
+             "content": "Regen"}])
+        self.assertEqual(result.count("https://wetter.test/x"), 1)
+
+    def test_malformed_searxng_json_falls_back_to_wikipedia(self):
+        import json
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        wiki = json.dumps({"query": {"search": [
+            {"title": "Fusionsenergie", "snippet": "Kernfusion"}]}}).encode()
+
+        def fake_urlopen(request, timeout=None, context=None):
+            if "wikipedia" in request.full_url:
+                return self.Response(wiki)
+            return self.Response(b'["not", "an", "object"]')
+
+        with mock.patch.object(tools, "searxng_url",
+                               return_value="http://searx.test"), \
+                mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen):
+            result = tools.web_search("Fusionskraftwerk Europa")
+        self.assertIn("Wikipedia: Fusionsenergie", result)
+
+    def test_searxng_miss_keeps_web_results_and_adds_wikipedia(self):
+        import json
+        wiki = json.dumps({"query": {"search": [
+            {"title": "Fusionsenergie", "snippet": "Kernfusion"}]}}).encode()
+        result = self.searx("modernstes fusionskraftwerk europa", [
+            {"title": "IKEA Möbel", "url": "https://ikea.test",
+             "content": "Einrichtung"}], wiki)
+        from fluxibri import tools
+        self.assertTrue(result.startswith(tools.WIKIPEDIA_BACKGROUND_PREFIX))
+        self.assertIn("Wikipedia: Fusionsenergie", result)
+        self.assertIn("Web-Treffer (unbewertet)", result)
+        self.assertIn("https://ikea.test", result)
+
+    def test_searxng_failure_falls_back_to_wikipedia(self):
+        import json
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        wiki = json.dumps({"query": {"search": [
+            {"title": "Fusionsenergie", "snippet": "Kernfusion"}]}}).encode()
+
+        def fake_urlopen(request, timeout=None, context=None):
+            if "wikipedia" in request.full_url:
+                return self.Response(wiki)
+            raise OSError("searx down")
+
+        with mock.patch.object(tools, "searxng_url", return_value="http://searx.test"), \
+                mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen), \
+                self.assertLogs("fluxibri.tools", level="WARNING"):
+            result = tools.web_search("Fusionskraftwerk Europa")
+        self.assertTrue(result.startswith(tools.WIKIPEDIA_BACKGROUND_PREFIX))
+        self.assertIn("Wikipedia: Fusionsenergie", result)
+
+
+class SearchWithSourceTest(unittest.TestCase):
+    """The shared search stack keeps useful material and drops noise."""
+
+    def test_inflected_query_words_still_match_the_result(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        feed = ("1. Modernste Fusionskraftwerke in Europa - Überblick — "
+                "https://example.test/fusion")
+        with mock.patch.object(tools, "web_search", return_value=feed), \
+                mock.patch.object(tools, "web_fetch",
+                                  return_value="ITER steht in Cadarache.") as fetch:
+            out = tools.search_with_source("modernstes fusionskraftwerk europa")
+        fetch.assert_called_once_with("https://example.test/fusion", 20000)
+        self.assertNotIn("keine passenden treffer", out)
+        self.assertIn("Quelle: https://example.test/fusion", out)
+
+    def test_wikipedia_background_survives_the_relevance_gate(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        background = (tools.WIKIPEDIA_BACKGROUND_PREFIX + "\n"
+                      "1. Wikipedia: Kernfusionsreaktor — Es existieren noch "
+                      "keine Fusionskraftwerke zur Stromerzeugung. — "
+                      "https://de.wikipedia.org/wiki/Kernfusionsreaktor")
+        with mock.patch.object(tools, "web_search", return_value=background), \
+                mock.patch.object(tools, "web_fetch",
+                                  return_value="Die Forschung konzentriert sich auf ITER."):
+            out = tools.search_with_source("modernstes fusionskraftwerk europa")
+        self.assertIn("Kernfusionsreaktor", out)
+        self.assertIn("Quelle: https://de.wikipedia.org/wiki/Kernfusionsreaktor", out)
+        self.assertNotIn("keine passenden treffer", out)
+
+    def test_unmatched_result_without_background_still_fails_closed(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        feed = "1. AfD - Alternative für Deutschland | https://www.afd.de/"
+        with mock.patch.object(tools, "web_search", return_value=feed), \
+                mock.patch.object(tools, "web_fetch") as fetch:
+            out = tools.search_with_source("AfD Zuwachs Sachsen-Anhalt")
+        fetch.assert_not_called()
+        self.assertIn("keine passenden treffer", out)
+
+
+class ExtractionTest(unittest.TestCase):
+    def test_trafilatura_is_used_when_available(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        fake = mock.Mock()
+        fake.extract.return_value = "Sauberer Artikeltext."
+        with mock.patch.object(tools, "trafilatura", fake):
+            out = tools.extract_main_text(
+                "<html><nav>Menü</nav><p>Text</p></html>",
+                url="https://example.test/a", max_chars=500)
+        self.assertEqual(out, "Sauberer Artikeltext.")
+        kwargs = fake.extract.call_args.kwargs
+        self.assertEqual(kwargs["url"], "https://example.test/a")
+        self.assertEqual(kwargs["output_format"], "txt")
+
+    def test_stdlib_fallback_drops_chrome(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        html = ("<html><header>Kopf</header><nav>Menü</nav>"
+                "<main>Der Artikel.</main><footer>Fuß</footer></html>")
+        with mock.patch.object(tools, "trafilatura", None):
+            out = tools.extract_main_text(html, max_chars=500)
+        self.assertIn("Der Artikel.", out)
+        for chrome in ("Kopf", "Menü", "Fuß"):
+            self.assertNotIn(chrome, out)
+
+    def test_negative_budget_is_empty_not_all_but_the_last_chars(self):
+        import fluxibri.tools as tools
+        self.assertEqual(tools.extract_main_text("<p>Hallo</p>", max_chars=-1), "")
+
+    def test_trafilatura_failure_falls_back_to_the_stdlib_extractor(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        fake = mock.Mock()
+        fake.extract.side_effect = RuntimeError("boom")
+        with mock.patch.object(tools, "trafilatura", fake):
+            out = tools.extract_main_text("<main>Der Artikel.</main>")
+        self.assertIn("Der Artikel.", out)
+
+
+class WebFetchSafetyTest(unittest.TestCase):
+    class Headers:
+        def __init__(self, charset):
+            self.charset = charset
+
+        def get_content_charset(self):
+            return self.charset
+
+    class Response:
+        def __init__(self, body, charset=None):
+            self.body = body
+            self.headers = WebFetchSafetyTest.Headers(charset)
+
+        def read(self, _limit):
+            return self.body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def test_private_loopback_and_file_targets_are_refused(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        for url in ("http://127.0.0.1:8091/power", "http://192.168.1.5/",
+                    "http://localhost:8080/", "file:///etc/passwd",
+                    "http://user:pass@example.com/"):
+            with self.subTest(url=url), \
+                    mock.patch.object(tools, "_open_url") as opened:
+                out = tools.web_fetch(url)
+            opened.assert_not_called()
+            self.assertTrue(out.startswith("Fehler:"), out)
+
+    def test_public_target_uses_the_response_charset(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        body = "Grüße aus Hamburg".encode("iso-8859-1")
+        with mock.patch.object(
+                tools, "_open_url",
+                return_value=self.Response(body, "iso-8859-1")), \
+                mock.patch.object(tools, "trafilatura", None):
+            out = tools.web_fetch("http://8.8.8.8/")
+        self.assertIn("Grüße", out)
+
+    def test_unknown_charset_falls_back_to_utf8(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        body = "Grüße".encode("utf-8")
+        with mock.patch.object(
+                tools, "_open_url",
+                return_value=self.Response(body, "not-a-codec")), \
+                mock.patch.object(tools, "trafilatura", None):
+            out = tools.web_fetch("http://8.8.8.8/")
+        self.assertIn("Grüße", out)
+
+    def test_redirect_to_a_private_address_is_refused(self):
+        import urllib.error
+        import urllib.request
+        import fluxibri.tools as tools
+
+        handler = tools._PublicRedirectHandler()
+        request = urllib.request.Request("http://8.8.8.8/")
+        with self.assertRaises(urllib.error.URLError):
+            handler.redirect_request(
+                request, None, 302, "Found", {},
+                "http://127.0.0.1:8091/power")
+
+    def test_public_host_check_is_address_based(self):
+        import fluxibri.tools as tools
+
+        self.assertTrue(tools._is_public_host("8.8.8.8"))
+        for host in ("127.0.0.1", "192.168.1.5", "::1", "localhost"):
+            self.assertFalse(tools._is_public_host(host), host)
+
+
+class PassageSelectionTest(unittest.TestCase):
+    def test_relevant_paragraph_survives_and_boilerplate_does_not(self):
+        import fluxibri.tools as tools
+
+        text = "\n\n".join([
+            "Cookie-Hinweis: Diese Seite verwendet Cookies und Werbung.",
+            "Impressum und Datenschutz. Kontakt und Haftung.",
+            "Das modernste Fusionskraftwerk Europas: ITER in Cadarache "
+            "ist der größte Tokamak und ein internationales Projekt.",
+            "Weitere Cookie-Einstellungen und Partnerangebote.",
+        ])
+        out = tools.select_passages(text, "modernstes Fusionskraftwerk Europa",
+                                    max_chars=200)
+        self.assertIn("ITER", out)
+        self.assertNotIn("Cookie", out)
+
+    def test_single_newline_paragraphs_are_separated(self):
+        import fluxibri.tools as tools
+        lines = ["Füllzeile %d über etwas anderes." % index for index in range(20)]
+        lines.insert(10, "ITER ist das modernste Fusionskraftwerk in Europa.")
+        out = tools.select_passages("\n".join(lines),
+                                    "modernstes Fusionskraftwerk Europa",
+                                    max_chars=120)
+        self.assertIn("ITER", out)
+
+    def test_short_text_is_returned_unchanged(self):
+        import fluxibri.tools as tools
+        self.assertEqual(tools.select_passages("kurz", "egal", max_chars=100),
+                         "kurz")
+
+    def test_no_matching_term_degrades_to_the_opening(self):
+        import fluxibri.tools as tools
+        out = tools.select_passages("Erster Absatz.\n\nZweiter Absatz.",
+                                    "qqqq", max_chars=15)
+        self.assertTrue(out.startswith("Erster"))
+
+    def test_search_with_source_reads_more_and_selects_the_answer(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        long_page = "\n\n".join([
+            "Navigationsleiste und Cookie-Banner. " * 20,
+            "Der relevante Absatz über ITER und Fusionskraftwerke in Europa.",
+            "Fußzeile und Werbung. " * 20,
+        ])
+        with mock.patch.object(
+                tools, "web_search",
+                return_value="1. Modernstes Fusionskraftwerk in Europa — "
+                             "https://example.test/fusion"), \
+                mock.patch.object(tools, "web_fetch",
+                                  return_value=long_page) as fetch:
+            out = tools.search_with_source("modernstes Fusionskraftwerk Europa")
+        fetch.assert_called_once_with("https://example.test/fusion", 20000)
+        self.assertIn("ITER", out)
 
 
 class ToolboxTest(unittest.TestCase):
@@ -99,6 +431,22 @@ class ToolboxTest(unittest.TestCase):
         self.toolbox.run_tool("note_write", {"name": "plan", "text": "A"})
         self.toolbox.run_tool("note_write", {"name": "plan", "text": "A"})
         self.assertEqual(self.toolbox.run_tool("note_read", {"name": "plan"}), "A")
+
+    def test_a_failed_note_write_leaves_the_old_note_intact(self):
+        # Hot-reload discipline: a new version is validated first, then
+        # swapped in; a crash must never truncate the running one.
+        import os
+        from unittest import mock
+        import fluxibri.tools as tools
+        self.toolbox.run_tool("note_write", {"name": "plan", "text": "alt"})
+        with mock.patch.object(tools.os, "replace", side_effect=OSError("voll")):
+            result = self.toolbox.run_tool(
+                "note_write", {"name": "plan", "text": "neu"})
+        self.assertIn("werkzeug-fehler", result)
+        self.assertEqual(self.toolbox.run_tool("note_read", {"name": "plan"}), "alt")
+        leftovers = [name for name in os.listdir(self.root / "notes")
+                     if name.startswith(".note-")]
+        self.assertEqual(leftovers, [])
 
     def test_memory_save_repeated_leaves_one_live_fact(self):
         from memory import Memory

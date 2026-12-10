@@ -123,7 +123,8 @@ do not replace it. The session daemon validates it on start and when reloaded:
     "asr_url": "http://127.0.0.1:8086/asr",
     "tts_url": "http://127.0.0.1:8085/tts",
     "chat_url": "http://127.0.0.1:8091/v1/chat/completions",
-    "model": "jetson:gemma4-e2b"
+    "model": "jetson:gemma4-e2b",
+    "searxng_url": ""
   },
   "logging": {"level": "INFO"}
 }
@@ -135,7 +136,9 @@ device names use the macOS default. Audio buffer and margin are milliseconds.
 `persona` may be `guenther` or a custom system-prompt string. Worker URLs must
 be local/private-network endpoints; the gate must be local and the chat route
 must be Powergate's `/v1/chat/completions` on that same origin. URLs cannot
-contain credentials, query strings, or fragments. `model` is only the
+contain credentials, query strings, or fragments. `searxng_url` is optional:
+it names the household's self-hosted search door (for example
+`http://<t14s-host>:8092`); empty uses the built-in search fallback. `model` is only the
 requested alias sent through Powergate; it is not an endpoint selector or a
 gate bypass. Session-request overrides are restricted to voice/audio
 presentation, never runtime URLs or policy.
@@ -169,7 +172,9 @@ cd /path/to/fluxibri_core/voice && GATE_URL=http://127.0.0.1:8091 ./talk.sh
 ```
 
 Speak into the microphone; you speak first, and a pause of about one second
-ends your turn. What the assistant can do:
+ends your turn. While you wait, the status line names the stage - Günther
+denkt nach, sucht im Netz, liest eine Quelle, antwortet - instead of only
+showing a microphone meter. What the assistant can do:
 
 - **Listen and answer** — speech recognition runs locally or on the Pi, the
   brain runs on the Jetson, and a small German speech model on the Pi provides
@@ -177,8 +182,10 @@ ends your turn. What the assistant can do:
 - **Remember things** — "Remember that the tomatoes are red" goes into the
   house's shared memory, the same store used by text requests.
 - **Write and read notes** — "Write milk and bread in the shopping note."
-- **Search the web** — "Search the web for who the chancellor is." Public
-  search results, no subscription and no cloud inference.
+- **Search the web** — "Search the web for who the chancellor is." The
+  household's self-hosted search door when one is configured, otherwise the
+  built-in public fallback; no subscription and no cloud inference. After a
+  successful search the same turn may still write a note with what it found.
 - **Report honest energy figures** — "How much surplus do we have?" reads the
   gate instead of guessing. When solar power runs out, it says goodbye in a
   spoken sentence instead of going silently dead.

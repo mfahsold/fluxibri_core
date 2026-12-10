@@ -63,12 +63,22 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   const socketPath = process.env.FLUXIBRI_PI_TOOLS_SOCKET;
   if (!socketPath) return;
 
+  // One tool round is a voice-latency budget, not a law of the harness.
+  // `ask` sets a larger budget for multi-step work; managed voice keeps 1.
+  const configuredToolRounds = Math.max(
+    1, Math.floor(Number(process.env.FLUXIBRI_PI_TOOL_ROUNDS) || 1));
+  let maxToolRounds = configuredToolRounds;
+  let toolRounds = 0;
   let forcedTool = "";
   let disableTools = false;
   let toolRoundComplete = false;
   pi.on("input", (event) => {
     const marker = /^\[fluxibri-required-tool:([a-z_]+)\]\n/.exec(event.text);
     const noToolsMarker = /^\[fluxibri-no-tools\]\n/.exec(event.text);
+    toolRounds = 0;
+    // A released forced turn grants a round for that turn only; the next
+    // prompt starts again from the configured budget.
+    maxToolRounds = configuredToolRounds;
     toolRoundComplete = false;
     forcedTool = marker?.[1] ?? "";
     disableTools = Boolean(noToolsMarker);
@@ -77,7 +87,18 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       ? { action: "transform", text: event.text.slice(hiddenMarker[0].length) }
       : { action: "continue" };
   });
-  pi.on("tool_execution_end", () => { toolRoundComplete = true; });
+  pi.on("tool_execution_end", (event) => {
+    toolRounds += 1;
+    // The hard demand is satisfied once the forced tool ran successfully.
+    // Release the narrowing and grant exactly one follow-up round, so a
+    // voice turn can search AND write the note instead of choosing one.
+    // A failed forced tool keeps the demand: the model has not done it yet.
+    if (forcedTool && event.toolName === forcedTool && !event.isError) {
+      forcedTool = "";
+      maxToolRounds = Math.max(maxToolRounds, toolRounds + 1);
+    }
+    toolRoundComplete = toolRounds >= maxToolRounds;
+  });
   pi.on("before_provider_request", (event) => {
     const payload = { ...(event.payload as Record<string, unknown>) };
     if (toolRoundComplete || disableTools) {

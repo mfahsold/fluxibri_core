@@ -1,6 +1,6 @@
 # Product Requirements — Fluxibri
 
-Status: 2026-12-07. This document describes product requirements and
+Status: 2026-12-10. This document describes product requirements and
 acceptance, not a feature-complete implementation. The technical shape lives in
 [architecture.md](architecture.md), and the reasoning in
 [decisions.md](decisions.md). Implementation status is summarized in
@@ -116,9 +116,12 @@ operation is a sun icon and a command.
    nor in the answer log or a later summary.
 8. The final answer is streamed and spoken sentence by sentence. The tool
    decision round stays silent.
-9. A voice session ends with an audible, honest goodbye when permission is
-   revoked.
-10. The active voice runtime has no Haru import or end-to-end fallback. Haru
+9. A forced tool is released after its first success: the turn may chain one
+   further tool (for example search, then note) without reopening an
+   unbounded tool menu.
+10. A voice session ends with an audible, honest goodbye when permission is
+    revoked.
+11. The active voice runtime has no Haru import or end-to-end fallback. Haru
     remains archived upstream research; ASR and TTS are separate workers.
 
 ### 4.5 Tasks and memory
@@ -156,7 +159,7 @@ operation is a sun icon and a command.
 |---|---|---|
 | Gate | `make verify-local`: policy, configuration, HTTP, and daily scenarios green | Automated gate/tool/bridge coverage exists; rerun on the final tree before release |
 | Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the final tree before release |
-| Voice routing | Tests for concrete search, capability question, silent tool round, and one fixed announcement | Covered by automated voice tests; live speech acceptance still open |
+| Voice routing | Tests for concrete search, capability question, silent tool round, forced-tool release, and one fixed announcement | Covered by automated voice tests; live speech acceptance still open |
 | Terminal client / CLI | `fluxibri` opens the voice-first menu; `fluxibri voice/talk` starts managed voice; commands resolve from a foreign directory | Implemented; local path covered, but fresh-install and all-subcommand smoke checks remain open |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Design target; verify with contract tests and no-TUI smoke checks |
 | Session service | Managed voice sessions acquire/renew/release Powergate leases, clean up on refusal/expiry/disconnect, and expose a private local API | Unit/session tests run in `make verify-local`; live Powergate/worker/audio acceptance open |
