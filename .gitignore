@@ -45,6 +45,7 @@ target/
 DerivedData/
 .swiftpm/
 node_modules/
+site/            # MkDocs output for GitHub Pages
 
 # Self-hosted SearXNG cache (operator runtime data).
 deploy/hosts/t14s/searxng/cache/

@@ -1,0 +1,72 @@
+site_name: Fluxibri
+site_description: >-
+  Local AI that runs only when the power is there for it - a solar-powered
+  household agent on its own hardware, behind one power gate.
+site_url: https://mfahsold.github.io/fluxibri_core/
+repo_url: https://github.com/mfahsold/fluxibri_core
+repo_name: mfahsold/fluxibri_core
+edit_uri: edit/main/docs/
+docs_dir: docs
+copyright: AGPL-3.0 · Fluxibri
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-night
+        name: Switch to light mode
+
+nav:
+  - Home: index.md
+  - Household guide: guide.md
+  - Installation: install.md
+  - Architecture: architecture.md
+  - Models & measurements: models.md
+  - Power signals: power-signals.md
+  - Operations: operations.md
+  - Invariants: invariants.md
+  - Harness contract: harness-contract.md
+  - ACP bridge: harness-acp-bridge.md
+  - User journey: user-journey.md
+  - Vision: vision.md
+  - Decisions: decisions.md
+  - PRD: prd.md
+  - Licenses: licenses.md
+
+markdown_extensions:
+  - admonition
+  - tables
+  - attr_list
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+plugins:
+  - search
+
+# The docs link to files outside docs/ (deploy profiles, models.json.example).
+# Those links work on GitHub but are not part of the site. scripts/check_links.py
+# is the authority for link integrity inside the repository, so the site build
+# only needs to stay strict about everything else.
+validation:
+  links:
+    not_found: ignore
