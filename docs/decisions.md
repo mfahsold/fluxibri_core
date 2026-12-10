@@ -9,6 +9,26 @@ updated: 2026-12-10
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-10 — The project license is MIT
+
+**Decision.** Fluxibri's own code is MIT (`LICENSE`). Third-party components
+keep their own licenses (`docs/licenses.md`): the archived Haru
+implementations stay Apache-2.0, the model packs stay Apache-2.0/MIT, and
+SearXNG stays AGPL-3.0 inside its container.
+
+**Why.** The project is meant to be used, forked and extended - by the
+household and by the community. AGPL's network copyleft assumed the gate
+would be operated as a service by someone else; in practice it runs on the
+household's own hardware, and the code is what we want to spread. MIT keeps
+the source open by choice instead of legal obligation, and removes a
+licensing question from every downstream integration (the ACP bridge, editor
+clients, other harnesses).
+
+**Cost.** Anyone may close a fork; there is no legal lever against that. The
+interfaces stay open and the household deployment stays the reference. It
+does not relicense what was not ours: archived upstream code, model weights
+and SearXNG keep their terms.
+
 ## 2026-12-10 — Placement is an exact assignment, applied by a human
 
 **Decision.** `fluxibri/placement.py` states where a function should run as a

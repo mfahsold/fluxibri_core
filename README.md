@@ -4,7 +4,7 @@
 
 [![Docs](https://img.shields.io/badge/docs-mfahsold.github.io%2Ffluxibri__core-2ea44f)](https://mfahsold.github.io/fluxibri_core/)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)](powergate/)
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![No cloud fallback](https://img.shields.io/badge/cloud-none-critical)](#the-central-rule)
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20ARM64-lightgrey)](#installation-and-operations)
 

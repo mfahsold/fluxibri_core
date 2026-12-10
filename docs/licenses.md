@@ -6,8 +6,8 @@ moves.
 
 | Component | Role | License | What it means here |
 |---|---|---|---|
-| Fluxibri (this repo) | gate, harness tooling | **AGPL-3.0** (`LICENSE`) | network-copyleft: running the gate as a service means the source of *this* repo stays available under AGPL |
-| haru-4b (upstream, archived in `archive/`) | retired end-to-end voice model and upstream implementations | **Apache-2.0** | permissive; archived research only, not installed or started by Fluxibri Voice. The active `voice/` runtime is AGPL-3.0 with this repository |
+| Fluxibri (this repo) | gate, harness tooling | **MIT** (`LICENSE`) | permissive: use, modify and redistribute, keeping the copyright notice |
+| haru-4b (upstream, archived in `archive/`) | retired end-to-end voice model and upstream implementations | **Apache-2.0** | permissive; archived research only, not installed or started by Fluxibri Voice. The active `voice/` runtime is part of this repository under MIT |
 | VibeVoice codec (in `archive/`) | acoustic tokenizer of the retired tier | Apache-2.0 | included upstream, notices in `archive/THIRD_PARTY_NOTICES.md` |
 | vosk (`vosk-model-de-0.21`) | the chain's ear, on the Pi | **Apache-2.0** | model + library; weights downloaded outside Git (rule 4) |
 | tiny-voca-de (code v0.1.2 + model v0.1.1 + Vocos big) | the chain's mouth, on the Pi | **Apache-2.0** | 4.5 M-parameter ONNX model and 54 MB post-filter, artifacts from GitHub releases, outside Git; output carries the upstream AI-generated watermark |
@@ -24,13 +24,14 @@ moves.
 
 ## The line that matters
 
-Fluxibri is AGPL because the gate is the product and the product should not
-close. The models, the voice stack and the engines behind it are Apache/MIT
-*and are reached over open interfaces only* — an OpenAI-shaped HTTP endpoint
-or a unix socket. That keeps each license in its own box: AGPL governs the
-gate's source, Apache/MIT govern the components; none of them bleeds into
-the others. Weights are artifacts outside Git (see `models/README.md`) and
-are not redistributed by this repository.
+Fluxibri is MIT so the gate, the harness and the voice runtime stay freely
+usable, forkable and extendable by the household and by the community. The
+models, the voice stack and the engines behind it keep their own
+Apache/MIT/AGPL terms *and are reached over open interfaces only* - an
+OpenAI-shaped HTTP endpoint or a unix socket. That keeps each license in its
+own box: MIT governs this repository's source, the components keep theirs;
+none of them bleeds into the others. Weights are artifacts outside Git (see
+`models/README.md`) and are not redistributed by this repository.
 
 ## Checked against
 

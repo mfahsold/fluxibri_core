@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The project license is MIT.** The gate, harness and voice runtime are
+  permissively licensed so the household and the community can fork and
+  extend them; third-party components (archived Haru code, model packs,
+  SearXNG) keep their own licenses.
+
 # 0.0.1 - 2026-12-10
 
 - **First public version.** The household agent, the solar power gate, the

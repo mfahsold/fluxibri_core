@@ -7,7 +7,7 @@ repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
 edit_uri: edit/main/docs/
 docs_dir: docs
-copyright: AGPL-3.0 · Fluxibri
+copyright: MIT · Fluxibri
 
 theme:
   name: material
