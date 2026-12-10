@@ -312,7 +312,7 @@ class WebFetchSafetyTest(unittest.TestCase):
         from unittest import mock
         import fluxibri.tools as tools
 
-        for url in ("http://127.0.0.1:8091/power", "http://192.168.1.5/",
+        for url in ("http://127.0.0.1:8091/power", "http://192.0.2.10/",
                     "http://localhost:8080/", "file:///etc/passwd",
                     "http://user:pass@example.com/"):
             with self.subTest(url=url), \
@@ -361,7 +361,7 @@ class WebFetchSafetyTest(unittest.TestCase):
         import fluxibri.tools as tools
 
         self.assertTrue(tools._is_public_host("8.8.8.8"))
-        for host in ("127.0.0.1", "192.168.1.5", "::1", "localhost"):
+        for host in ("127.0.0.1", "192.0.2.10", "::1", "localhost"):
             self.assertFalse(tools._is_public_host(host), host)
 
 
