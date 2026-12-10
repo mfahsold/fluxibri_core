@@ -1,0 +1,9 @@
+{
+  "device": "pi-worker",
+  "root": "$HOME/fluxibri_core",
+  "owner": "",
+  "scope": "system",
+  "sudo": false,
+  "units": [],
+  "probe": "hostname"
+}
