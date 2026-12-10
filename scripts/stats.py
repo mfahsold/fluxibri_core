@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Household statistics from the local logs - no new telemetry, no network.
+"""Household statistics from local logs and optional loopback power samples.
 
 The installed system already writes what it does: the gate's decision lines,
 the voice server's JSONL events, and the durable session records.  This reads
@@ -10,6 +10,7 @@ many conversations exist.  Prompt content is never printed.
     python3 scripts/stats.py                 # everything on disk
     python3 scripts/stats.py --since 24h     # the last day (also 90m, 7d, ISO)
     python3 scripts/stats.py --json          # machine-readable
+    python3 scripts/stats.py --sample-power  # take one private local sample
 
 Standard library only.  Missing sources are named, not invented.
 """
@@ -17,26 +18,33 @@ Standard library only.  Missing sources are named, not invented.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
+import math
 import os
 import re
 import statistics
 import sys
 import time
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from fluxibri.feedback import feedback_path  # noqa: E402
+from fluxibri.feedback import feedback_path, state_dir as default_state_dir  # noqa: E402
 from fluxibri.routing_evidence import (  # noqa: E402
-    read_labels, summary as routing_summary, turn_rows)
+    read_labels, read_rows, summary as routing_summary, turn_rows)
 
 GATE_LINE = re.compile(r"^(\S+) (gate\.\w+) (.*)$")
 FIELD = re.compile(r'(\w+)=("[^"]*"|\S+)')
+POWER_DEFAULT_URL = "http://127.0.0.1:8091"
+POWER_RETENTION_DAYS = 30
+POWER_LOG_NAME = re.compile(r"\d{4}-\d{2}-\d{2}\.jsonl")
+SIGNAL_KEYS = ("pv_w", "load_w", "battery_soc", "battery_charge_w")
 
 
 def default_gate_log() -> Path:
@@ -52,9 +60,13 @@ def voice_logs() -> list:
 
 
 def session_records(state_dir=None) -> list:
-    directory = Path(state_dir or Path.home() / ".fluxibri" / "state" / "sessions")
+    root = Path(state_dir) if state_dir else default_state_dir()
+    paths = sorted((root / "sessions").glob("s_*.json"))
+    if state_dir and not paths:
+        # Older callers of --state-dir passed the sessions directory itself.
+        paths = sorted(root.glob("s_*.json"))
     records = []
-    for path in sorted(directory.glob("s_*.json")):
+    for path in paths:
         try:
             records.append(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
@@ -86,16 +98,128 @@ def gate_events(paths):
 
 
 def voice_events(paths):
-    for path in paths:
-        if not path.exists():
+    for row in read_rows(paths):
+        yield parse_ts(row.get("ts")), str(row.get("event", "")), row
+
+
+def _power_reply(origin, job_class):
+    connection = http.client.HTTPConnection(origin.hostname, origin.port, timeout=5)
+    try:
+        connection.request("GET", "/power?class=" + job_class)
+        with connection.getresponse() as response:
+            if response.status != 200:
+                return {"status": "gate_http_error", "http_status": response.status}
+            payload = json.loads(response.read(65536))
+    except (OSError, http.client.HTTPException):
+        return {"status": "gate_unreachable"}
+    except ValueError:
+        return {"status": "invalid_response"}
+    finally:
+        connection.close()
+
+    if not isinstance(payload, dict) or payload.get("mode") not in ("on", "off"):
+        return {"status": "invalid_response"}
+    if payload["mode"] == "off":
+        return {"status": "gate_off"}
+    if payload.get("error"):
+        return {"status": "exporter_error"}
+
+    signals = _numbers(payload.get("signals"), SIGNAL_KEYS + ("price_eur_kwh",))
+    decision = payload.get("decision")
+    age = _numbers(payload, ("age_s",))
+    if (not all(key in signals for key in SIGNAL_KEYS)
+            or "age_s" not in age or not isinstance(decision, dict)
+            or not isinstance(decision.get("allowed"), bool)):
+        return {"status": "invalid_response"}
+    sample = {"status": "exporter_reported", **age, "allowed": decision["allowed"]}
+    if decision.get("tier") in ("small", "large", "idle"):
+        sample["tier"] = decision["tier"]
+    sample.update(_numbers(decision, ("max_tokens", "surplus_w", "retry_after_s")))
+    sample.update(_numbers(payload, ("affordable_above_w", "next_window_s", "window_len_s")))
+    if job_class == "interactive":
+        sample["signals"] = signals
+        sample["trend"] = _numbers(payload.get("trend"), ("w_per_min", "samples", "window_s"))
+        voice = payload.get("voice")
+        if isinstance(voice, dict):
+            sample["voice"] = _numbers(voice, ("seconds", "surplus_w"))
+            sample["voice"].update(
+                (key, voice[key]) for key in ("allowed", "busy")
+                if isinstance(voice.get(key), bool)
+            )
+    else:
+        sample["energy"] = _numbers(payload.get("energy"),
+                                    ("budget_wh", "used_wh", "remaining_wh"))
+    return sample
+
+
+def _numbers(source, names):
+    if not isinstance(source, dict):
+        return {}
+    return {key: source[key] for key in names
+            if type(source.get(key)) is int
+            or (type(source.get(key)) is float and math.isfinite(source[key]))}
+
+
+def sample_power(url, state_dir, now=None):
+    """Append one run to the UTC-day file, with 30 UTC days of retention."""
+    origin = urlsplit(url)
+    if (origin.scheme != "http" or origin.hostname not in ("127.0.0.1", "::1")
+            or origin.username or origin.password or origin.path not in ("", "/")
+            or origin.query or origin.fragment):
+        raise ValueError("--sample-power needs a loopback HTTP origin")
+
+    now = now or datetime.now(timezone.utc)
+    interactive = _power_reply(origin, "interactive")
+    row = {"ts": now.isoformat(), "interactive": interactive}
+    if interactive["status"] == "exporter_reported":
+        row["background"] = _power_reply(origin, "background")
+
+    directory = state_dir / "power-samples"
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = directory / (now.date().isoformat() + ".jsonl")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+    with os.fdopen(os.open(path, flags, 0o600), "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(row, separators=(",", ":"), allow_nan=False) + "\n")
+    oldest = (now.date() - timedelta(days=POWER_RETENTION_DAYS - 1)).isoformat()
+    for old in directory.glob("*.jsonl"):
+        if POWER_LOG_NAME.fullmatch(old.name) and old.stem < oldest:
+            old.unlink(missing_ok=True)
+    return row
+
+
+def power_summary(state_dir, cutoff):
+    """Availability from exporter-reported samples only."""
+    paths = sorted((state_dir / "power-samples").glob("*.jsonl"))
+    result = {"samples": {}, "allowed": {}, "available": {}}
+    for row in read_rows(path for path in paths if POWER_LOG_NAME.fullmatch(path.name)):
+        stamp = parse_ts(row.get("ts"))
+        if stamp is None or not _inside(stamp, cutoff):
             continue
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                row = json.loads(line)
-            except ValueError:
+        interactive = row.get("interactive")
+        if not isinstance(interactive, dict):
+            continue
+        status = interactive.get("status")
+        if status not in ("exporter_reported", "exporter_error", "gate_off",
+                          "gate_unreachable", "gate_http_error", "invalid_response"):
+            continue
+        counts = result["samples"]
+        counts[status] = counts.get(status, 0) + 1
+        if status != "exporter_reported":
+            continue
+        candidates = {"interactive": interactive, "voice": interactive.get("voice")}
+        background = row.get("background")
+        if isinstance(background, dict) and background.get("status") == "exporter_reported":
+            candidates["background"] = background
+        for key, sample in candidates.items():
+            if not isinstance(sample, dict):
                 continue
-            if isinstance(row, dict):
-                yield parse_ts(row.get("ts")), str(row.get("event", "")), row
+            allowed = sample.get("allowed")
+            if isinstance(allowed, bool):
+                counts = result["available"]
+                counts[key] = counts.get(key, 0) + 1
+                counts = result["allowed"]
+                counts[key] = counts.get(key, 0) + int(allowed)
+    return result
 
 
 def percentile(values, q):
@@ -364,6 +488,14 @@ def render(report) -> str:
             if row.get("wanted")))
     elif live:
         lines.append("  Live-Ledger          Gate nicht erreichbar")
+    power = report.get("power", {})
+    if power.get("samples"):
+        lines.append("  Stromstichproben     " + " · ".join(
+            "%s %d" % item for item in sorted(power["samples"].items())))
+        if power["available"]:
+            lines.append("    Verfügbarkeit     " + " · ".join(
+                "%s %d/%d" % (key, power["allowed"][key], count)
+                for key, count in sorted(power["available"].items())))
     lines.append("  Quellen              Gate-Log %d · Voice-Log %d · Records %d"
                  % (len(report["sources"]["gate_log"]),
                     len(report["sources"]["voice_log"]),
@@ -381,16 +513,26 @@ def main(argv=None):
                         help="session records and feedback (default ~/.fluxibri/state)")
     parser.add_argument("--since", default="", help="24h, 7d, 90m or an ISO time")
     parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", ""),
-                        help="include the gate's live ledger from this URL")
+                        help="gate URL for the live ledger or --sample-power")
+    parser.add_argument("--sample-power", action="store_true",
+                        help="append one power sample from localhost and exit")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     gate_paths = [Path(args.gate_log).expanduser() if args.gate_log
                   else default_gate_log()]
     voice_paths = [Path(path).expanduser() for path in args.voice_log] or voice_logs()
-    state_dir = Path(args.state_dir).expanduser() if args.state_dir else None
-    report = summarize(gate_paths, voice_paths, session_records(args.state_dir),
-                       cutoff=since_cutoff(args.since), url=args.url,
+    state_dir = Path(args.state_dir).expanduser() if args.state_dir else default_state_dir()
+    if args.sample_power:
+        try:
+            sample_power(args.url or POWER_DEFAULT_URL, state_dir)
+        except ValueError as error:
+            parser.error(str(error))
+        return 0
+    cutoff = since_cutoff(args.since)
+    report = summarize(gate_paths, voice_paths, session_records(state_dir),
+                       cutoff=cutoff, url=args.url,
                        labels_path=feedback_path(state_dir))
+    report["power"] = power_summary(state_dir, cutoff)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
     else:

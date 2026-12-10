@@ -1,6 +1,10 @@
 """Release-audit tests with an injected SSH runner; no host is contacted."""
 
+import contextlib
+import io
+import subprocess
 import unittest
+from unittest.mock import patch
 
 import release_audit
 
@@ -46,6 +50,24 @@ class AuditTest(unittest.TestCase):
         rows = release_audit.audit(PROFILES[:1], {"jetson": "user@jetson"}, "abc",
                                    self.runner({}))
         self.assertEqual(rows[0]["status"], "kein Stamp / nicht lesbar")
+
+    def test_ssh_timeout_still_audits_other_targets_and_fails(self):
+        reachable = self.runner({"user@t14s": (0, "commit=abc")})
+
+        def runner(host, command):
+            if host == "user@jetson":
+                raise subprocess.TimeoutExpired("ssh", 15)
+            return reachable(host, command)
+
+        hosts = {"jetson": "user@jetson", "t14s": "user@t14s"}
+        rows = release_audit.audit(PROFILES, hosts, "abc", runner)
+        self.assertEqual([row["status"] for row in rows],
+                         ["SSH fehlgeschlagen", "gleich", "kein SSH-Target"])
+        with patch.object(release_audit, "local_head", return_value="abc"), \
+                patch.object(release_audit, "load_hosts", return_value=hosts), \
+                patch.object(release_audit, "audit", return_value=rows), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(release_audit.main([]), 1)
 
     def test_stamp_parsing_ignores_junk(self):
         self.assertEqual(

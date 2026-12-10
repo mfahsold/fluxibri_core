@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve serve-gate doctor \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         setup app status start stop uninstall config check-exporter up down \
-        install-jetson install-pi install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate omarchy-lease omarchy-lease-off
+        install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate omarchy-lease omarchy-lease-off
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -81,6 +81,10 @@ install-jetson: ## Run remote installer (HOST=user@host or ~/.fluxibri/hosts.jso
 
 install-pi: ## Run remote installer (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)
 	bash scripts/install_remote.sh --device pi $(if $(HOST),--host "$(HOST)",) \
+	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
+
+install-pi-worker: ## Update the second Pi's checkout (HOST=user@host or ~/.fluxibri/hosts.json)
+	bash scripts/install_remote.sh --device pi-worker $(if $(HOST),--host "$(HOST)",) \
 	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
 
 install-t14s: ## Run remote installer for T14s Hexagon NPU (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)

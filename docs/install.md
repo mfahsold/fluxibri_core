@@ -109,6 +109,7 @@ data, never committed) and `HOST=` can be omitted:
 make install-jetson DRY=1                # preview
 make install-jetson                     # jetson: /opt/fluxibri/src (llama.service)
 make install-pi                        # pi: ~/fluxibri_core (npu-vision)
+make install-pi-worker                 # second Pi: join profile, checkout only
 make install-t14s                      # t14s: ~/fluxibri_core (fluxibri-lfm3.service)
 ```
 
@@ -117,9 +118,12 @@ an update, pass `--restart` directly to `scripts/install_remote.sh`.
 
 The per-device truth - install root, units, scope, sudo, probe - lives in
 `deploy/hosts/*/install.json` next to the units. Adding a machine means adding
-a profile, not editing the installer, and the same manifest drives the audit:
-`make release-audit` reads each host's `.fluxibri-release` stamp back and names
-every node that is not on HEAD. On the
+a profile. The second Pi's join profile updates its checkout without
+requiring sudo or installing units. The same manifest drives
+`make release-audit`, which reads the stamps and fails when a configured
+target differs from HEAD or its stamp cannot be read. The installer writes
+the stamp after the configured unit commands succeed. Check worker health
+separately with `fluxibri fleet`. On the
 active plant, the Jetson runs only the CUDA `llama.service` worker (`:8080`)
 behind the workstation gate (`:8091`); keep the retired Jetson
 `powergate.service` (`:8090`) and Pi 5 CPU text units (`pi-llama.service`,

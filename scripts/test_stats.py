@@ -1,9 +1,11 @@
 """Statistics tests on synthetic logs; no host state is read."""
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 import stats
 
@@ -149,6 +151,93 @@ class StatsTest(unittest.TestCase):
         report = stats.summarize([Path(self.tmp.name) / "missing.log"], [], [])
         self.assertEqual(report["requests"]["total"], 0)
         self.assertEqual(report["sources"]["gate_log"], [])
+
+    def test_power_samples_filter_payloads_and_mark_unmeasured_modes(self):
+        state = Path(self.tmp.name)
+        now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+        signals = {"pv_w": 500, "load_w": 120, "battery_soc": 50,
+                   "battery_charge_w": 0, "source_url": "private"}
+        decision = {"allowed": True, "surplus_w": 280, "tier": "small",
+                    "reason": "unpersisted raw text"}
+        live = {"mode": "on", "signals": signals, "decision": decision,
+                "age_s": 1, "voice": {"allowed": False, "busy": False}}
+        off = dict(live, mode="off")
+        stale = dict(live, error="exporter failure at private LAN endpoint")
+        background = dict(live, decision=dict(decision, allowed=False, tier="idle"))
+        with mock.patch.object(stats.http.client, "HTTPConnection") as connection:
+            response = connection.return_value.getresponse.return_value.__enter__.return_value
+            response.status = 200
+            response.read.side_effect = [json.dumps(payload) for payload in
+                                         (off, stale, live, background)]
+            for _ in range(3):
+                stats.sample_power(stats.POWER_DEFAULT_URL, state, now)
+
+        calls = connection.return_value.request.call_args_list
+        self.assertEqual(calls, [mock.call("GET", "/power?class=interactive")] * 3 +
+                         [mock.call("GET", "/power?class=background")])
+        path = state / "power-samples" / "2026-12-10.jsonl"
+        data = path.read_text(encoding="utf-8")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn("private", data)
+        self.assertNotIn("raw text", data)
+        off_row, stale_row, live_row = map(json.loads, data.splitlines())
+        self.assertEqual(off_row["interactive"], {"status": "gate_off"})
+        self.assertEqual(stale_row["interactive"], {"status": "exporter_error"})
+        self.assertEqual(live_row["interactive"]["surplus_w"], 280)
+        self.assertEqual(live_row["interactive"]["signals"]["pv_w"], 500)
+        self.assertEqual(stats.power_summary(state, None), {
+            "samples": {"gate_off": 1, "exporter_error": 1, "exporter_reported": 1},
+            "available": {"interactive": 1, "voice": 1, "background": 1},
+            "allowed": {"interactive": 1, "voice": 0, "background": 0},
+        })
+
+    def test_power_sample_prunes_only_old_day_files_and_records_unreachable_gate(self):
+        state = Path(self.tmp.name)
+        directory = state / "power-samples"
+        directory.mkdir()
+        old = directory / "2026-11-10.jsonl"
+        kept = directory / "2026-11-11.jsonl"
+        other = directory / "notes.jsonl"
+        for path in (old, kept, other):
+            path.touch()
+        now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+        with mock.patch.object(stats.http.client, "HTTPConnection") as connection:
+            connection.return_value.request.side_effect = ConnectionRefusedError
+            row = stats.sample_power(stats.POWER_DEFAULT_URL, state, now)
+        self.assertEqual(row["interactive"], {"status": "gate_unreachable"})
+        self.assertFalse(old.exists())
+        self.assertTrue(kept.exists())
+        self.assertTrue(other.exists())
+        self.assertEqual(stats.power_summary(state, now.timestamp() + 1)["samples"], {})
+
+    def test_power_sample_accepts_only_loopback(self):
+        with self.assertRaisesRegex(ValueError, "loopback"):
+            stats.sample_power("http://192.0.2.1:8091", Path(self.tmp.name))
+
+    def test_session_records_use_the_state_root(self):
+        state = Path(self.tmp.name)
+        directory = state / "sessions"
+        directory.mkdir()
+        (directory / "s_1.json").write_text(json.dumps(RECORDS[0]), encoding="utf-8")
+        self.assertEqual(stats.session_records(state), RECORDS[:1])
+        self.assertEqual(stats.session_records(str(directory)), RECORDS[:1])
+
+    def test_partial_or_malformed_power_samples_do_not_count_as_available(self):
+        state = Path(self.tmp.name)
+        directory = state / "power-samples"
+        directory.mkdir()
+        path = directory / "2026-12-10.jsonl"
+        timestamp = "2026-12-10T12:00:00+00:00"
+        rows = [{"ts": timestamp, "interactive": None},
+                {"ts": timestamp, "interactive": {"status": ["oops"]}},
+                {"ts": timestamp, "interactive": {"status": "gate_off", "allowed": True}},
+                {"ts": timestamp, "interactive": {"status": "exporter_reported", "voice": 1},
+                 "background": None}]
+        path.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+        self.assertEqual(stats.power_summary(state, None), {
+            "samples": {"gate_off": 1, "exporter_reported": 1},
+            "allowed": {}, "available": {},
+        })
 
 
 if __name__ == "__main__":

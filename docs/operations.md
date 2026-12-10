@@ -48,7 +48,7 @@ operation with `make dev-off`; the real or demo sun decides again.
 | Gate config | `make config ENV_FILE=~/.fluxibri/powergate.env` | — (workstation gate owns policy) |
 | Whole chain | `fluxibri doctor` / `make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'` | `python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080` |
 | Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from workstation across all hosts (`:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8090`) |
-| Remote rollout | `make install-jetson` · `make install-pi` · `make install-t14s` (`HOST=user@host` or `~/.fluxibri/hosts.json`) | Stamps `.fluxibri-release` (`commit`, `deployed_at`, `device`) on each target host |
+| Remote rollout | `make install-jetson` · `make install-pi` · `make install-t14s` · `make install-pi-worker` (`HOST=user@host` or `~/.fluxibri/hosts.json`) | Stamps `.fluxibri-release` (`commit`, `deployed_at`, `device`) after installation |
 
 `make status` and `make config` are read-only. Neither starts a service, and
 both exit non-zero when something is wrong, so a cron or a CI step can use
@@ -206,12 +206,24 @@ another unit or grant power.
 
 `make stats` aggregates the installed system's own logs - gate decisions,
 per-channel latency, voice turns, tool calls, refusals and durable
-conversations - without new telemetry: nothing leaves the machine and no
-prompt content is printed. `make stats SINCE=24h` limits the window,
+conversations. The aggregation stays local and omits prompt content.
+`make stats SINCE=24h` limits the window,
 `JSON=1` is machine-readable, and `scripts/stats.py --url <gate>` adds the
 gate's live in-memory ledger (which a restart forgets) and estimates Wh per
 channel from the logged serving time times the gate's own `draw_w` table.
 The energy line is labelled as an estimate because most draw values are.
+
+For a power-availability baseline, run `python3 scripts/stats.py --sample-power`
+once a minute from a local scheduler. It polls the loopback gate without
+starting a model or acquiring a lease. Daily samples in
+`~/.fluxibri/state/power-samples/` retain 30 UTC days. They include exporter
+signals, sample age, interactive and background decisions, voice availability,
+and energy-budget counters when present. Gate-off, exporter-error, malformed
+and unreachable responses are counted separately from exporter-reported
+samples. An exporter can serve the plant simulator, so verify its source
+before interpreting the samples as household measurements. `make stats`
+shows the share of observed samples that allowed interactive, background,
+or voice work. Times when the workstation is asleep have no samples.
 
 `make routing-report` is the calibration loop for the model choice: it joins
 the voice routing records with the explicit `fluxibri feedback gut|schlecht`
@@ -346,11 +358,13 @@ length.
 
 ## Upgrades
 
-The workstation gate is stateless: `git pull && make setup` updates the
-workstation services (and `python3 scripts/setup.py --install-gate` refreshes
-the gate and `sessiond` LaunchAgents when templates change). On the Jetson
-worker, pull with `git -C /opt/fluxibri/src pull` and restart `llama` when the
-unit or model file changes; there is no cache to invalidate.
+Update the workstation checkout and use
+`python3 scripts/setup.py --install-gate` to refresh its LaunchAgents.
+Deploy the same commit to the Linux hosts with the profile-based installer in
+[install.md](install.md#remote-hosts-in-one-command-jetson-pi-t14s). Pass
+`--restart` to reload already-running managed units when their code or unit
+definition changes. After deployment, run `make release-audit` for stamps
+and `fluxibri fleet` for service readiness.
 
 ## Acceptance evidence
 

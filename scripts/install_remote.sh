@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Install or update Fluxibri on a remote Linux host (Jetson, Pi 5, T14s) from
-# this repository, the way the machines in this house are actually run: bundle
-# the committed tree, unpack, stamp .fluxibri-release, install systemd units,
-# and keep existing config sacred.
+# Install or update Fluxibri on a remote Linux host from its device profile.
+# Ship the committed tree, install any systemd units the profile manages,
+# and preserve existing operator configuration.
 #
 #   scripts/install_remote.sh --device jetson --host user@ip [--key PATH]
 #   scripts/install_remote.sh --device pi     --host user@ip --dry-run
+#   scripts/install_remote.sh --device pi-worker
 #   scripts/install_remote.sh --device t14s   --host user@ip
 #
 # Nothing here downloads weights, edits an existing env file, or touches a
@@ -103,10 +103,9 @@ if [ -n "$(git -C "$repo" status --porcelain)" ] && [ "$allow_dirty" = 0 ]; then
 fi
 
 commit_sha=$(git -C "$repo" rev-parse --short HEAD)
-deployed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 echo "== fluxibri install: $device at $host ($commit_sha)"
 
-# 1. Bundle the committed tree through a pipe: no temp files on either side.
+# 1. Bundle the committed tree through a pipe to the remote staging file.
 if [ "$dry" = 0 ]; then
   echo "+ git archive HEAD | ssh $host 'cat > /tmp/fluxibri-bundle.tar'"
   git -C "$repo" archive HEAD | "${ssh_cmd[@]}" "$host" 'cat > /tmp/fluxibri-bundle.tar'
@@ -114,12 +113,11 @@ else
   echo "+ git archive HEAD | ssh $host 'cat > /tmp/fluxibri-bundle.tar'   (dry)"
 fi
 
-# 2. Unpack and stamp .fluxibri-release so fleet audits can verify deployed HEAD.
-release_line="commit=$commit_sha deployed_at=$deployed_at device=$device"
+# 2. Unpack into the install root.
 if [ -n "$root_owner" ]; then
-  remote "$sudo install -d -o ${root_owner%%:*} -g ${root_owner##*:} $src_dir && $sudo tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && $sudo rm -f /tmp/fluxibri-bundle.tar && printf '%s\n' '$release_line' | $sudo tee $src_dir/.fluxibri-release >/dev/null"
+  remote "$sudo install -d -o ${root_owner%%:*} -g ${root_owner##*:} $src_dir && $sudo tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && $sudo rm -f /tmp/fluxibri-bundle.tar"
 else
-  remote "mkdir -p $src_dir && tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && rm -f /tmp/fluxibri-bundle.tar && printf '%s\n' '$release_line' > $src_dir/.fluxibri-release"
+  remote "mkdir -p $src_dir && tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && rm -f /tmp/fluxibri-bundle.tar"
 fi
 
 # 3. The env file is household truth: created from the example once, never
@@ -136,7 +134,9 @@ fi
 # 4. Units: install, then enable. Model paths inside are checked by the
 #    units themselves (ExecStartPre), so a missing weight fails one start
 #    with a message, not a restart loop.
-if [ "$systemd_scope" = "user" ]; then
+if [ -z "$units" ]; then
+  echo "join profile: no systemd units to install"
+elif [ "$systemd_scope" = "user" ]; then
   remote "mkdir -p \$HOME/.config/systemd/user"
   for pair in $units; do
     unit_src=${pair%%:*}; unit_dst=${pair##*:}
@@ -167,7 +167,16 @@ else
   done
 fi
 
-# 5. One honest probe. Loading a model takes up to a minute; this checks the
+# 5. Record the completed install, after all configured unit commands succeed.
+deployed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+release_line="commit=$commit_sha deployed_at=$deployed_at device=$device"
+if [ -n "$root_owner" ]; then
+  remote "printf '%s\n' '$release_line' | $sudo tee $src_dir/.fluxibri-release >/dev/null"
+else
+  remote "printf '%s\n' '$release_line' > $src_dir/.fluxibri-release"
+fi
+
+# 6. One advisory probe. Loading a model takes up to a minute; this checks the
 #    port answers something, doctor/fleet judges the rest.
 echo "+ ssh $host '$probe'"
 if [ "$dry" = 0 ]; then

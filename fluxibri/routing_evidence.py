@@ -17,16 +17,17 @@ from .calibration import bucket_name
 def read_rows(paths: Iterable[Path]) -> Iterable[Dict[str, Any]]:
     """Every parseable JSON object from the given JSONL files, in order."""
     for path in paths:
-        path = Path(path)
-        if not path.exists():
-            continue
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(row, dict):
-                yield row
+        try:
+            with Path(path).open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(row, dict):
+                        yield row
+        except FileNotFoundError:
+            continue  # The writer can rotate or prune a listed file.
 
 
 def read_labels(path: Optional[Path]) -> Dict[str, str]:

@@ -10,8 +10,9 @@ from HEAD.
     python3 scripts/release_audit.py
     python3 scripts/release_audit.py --json
 
-Exit code 0 when every reachable host matches HEAD (or has no target yet),
-1 when a host runs a different commit.  Standard library only.
+Exit code 0 when every configured target has a matching stamp,
+1 when a configured target cannot be verified. Unconfigured profiles are
+listed separately. Standard library only.
 """
 
 from __future__ import annotations
@@ -83,13 +84,18 @@ def audit(profiles, hosts, head, runner=run_ssh):
         if not host:
             row["status"] = "kein SSH-Target"
         else:
-            code, output = runner(
-                host, "cat %s/.fluxibri-release 2>/dev/null"
-                      % str(profile.get("root", "")))
+            try:
+                code, output = runner(
+                    host, "cat %s/.fluxibri-release 2>/dev/null"
+                          % str(profile.get("root", "")))
+            except (OSError, subprocess.TimeoutExpired):
+                code, output = 255, ""
             stamp = parse_stamp(output)
             row["commit"] = stamp.get("commit", "")
             row["deployed_at"] = stamp.get("deployed_at", "")
-            if code != 0 or not row["commit"]:
+            if code == 255:
+                row["status"] = "SSH fehlgeschlagen"
+            elif code != 0 or not row["commit"]:
                 row["status"] = "kein Stamp / nicht lesbar"
             elif row["commit"] == head:
                 row["status"] = "gleich"
@@ -124,7 +130,8 @@ def main(argv=None):
         print(json.dumps({"head": head, "rows": rows}, ensure_ascii=False, indent=2))
     else:
         print(render(rows, head))
-    return 1 if any(row["status"] == "abweichend" for row in rows) else 0
+    return 1 if any(row["status"] not in ("gleich", "kein SSH-Target")
+                    for row in rows) else 0
 
 
 if __name__ == "__main__":
