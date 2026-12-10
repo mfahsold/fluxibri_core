@@ -157,21 +157,47 @@ final class LiveView {
     }
 
     /// A new user turn: the next ASR result and the next model reply replace
-    /// what's on screen now.
+    /// what's on screen now - after the finished turn moved to scrollback.
     func expectNewTurn() {
         lock.lock(); defer { lock.unlock() }
+        commit()
         replaceOnNextUser = true
         replaceOnNextReply = true
         stage = ""
         notice = ""
     }
 
-    /// Leaves the last drawn block in place and puts the cursor below it.
+    /// Makes the last turn permanent and puts the cursor below it.
     func finish() {
         lock.lock(); defer { lock.unlock() }
-        draw()
-        write("\n")
+        commit()
         closed = true
+        write("\n")
+    }
+
+    /// The live block is a preview; this writes the FULL question and answer
+    /// into the scrollback once, then resets the block. Without it a dossier
+    /// scrolls past as four redrawn lines and is gone.
+    private func commit() {
+        guard !closed, !userText.isEmpty || !reply.isEmpty else { return }
+        var lines: [String] = []
+        if !userText.isEmpty {
+            let prefix = "du:" + userIndent
+            let wrapped = wrap(userText, margin: prefix.count)
+            lines.append(prefix + wrapped[0])
+            for line in wrapped.dropFirst() { lines.append(userIndent + line) }
+        }
+        if reply.contains(where: { !$0.isWhitespace }) {
+            let prefix = "günther:" + replyIndent
+            let wrapped = wrap(reply, margin: prefix.count)
+            lines.append(prefix + wrapped[0])
+            for line in wrapped.dropFirst() { lines.append(replyIndent + line) }
+        }
+        let up = drawnLines > 0 ? "\u{1B}[\(drawnLines)A" : ""
+        write(up + "\r\u{1B}[J" + lines.joined(separator: "\n") + "\n")
+        drawnLines = 0
+        userText = ""
+        reply = ""
     }
 
     private func draw() {
@@ -501,7 +527,7 @@ if options.debug {
     greeting += "\n"
 }
 greeting += """
-    Modus: \(options.halfDuplex ? "abwechselnd — du sprichst zuerst, Günther antwortet" : "gleichzeitig — Günther und du"). Jetzt sprechen (Ctrl+C beendet).
+    Modus: \(options.halfDuplex ? "abwechselnd — du sprichst zuerst, Günther antwortet" : "gleichzeitig — Günther und du"). Jetzt sprechen (q, Esc oder Ctrl+C beendet).
 
     """
 FileHandle.standardError.write(greeting.data(using: .utf8)!)
@@ -561,7 +587,52 @@ Thread.detachNewThread {
     }
 }
 signal(SIGINT) { _ in done.signal() }
+
+// A second way out that does not depend on the terminal's signal: q, Esc
+// (a lone one; arrow keys share the prefix) or Ctrl+D. Raw mode only turns
+// off line buffering and echo - ISIG stays, so Ctrl+C keeps working.
+var quitTermios: termios?
+func startQuitWatcher() {
+    guard isatty(STDIN_FILENO) != 0, quitTermios == nil else { return }
+    var old = termios()
+    guard tcgetattr(STDIN_FILENO, &old) == 0 else { return }
+    var raw = old
+    raw.c_lflag &= ~tcflag_t(ICANON | ECHO)
+    withUnsafeMutablePointer(to: &raw.c_cc) {
+        $0.withMemoryRebound(to: cc_t.self, capacity: Int(NCCS)) {
+            $0[Int(VMIN)] = 1
+            $0[Int(VTIME)] = 0
+        }
+    }
+    guard tcsetattr(STDIN_FILENO, TCSANOW, &raw) == 0 else { return }
+    quitTermios = old
+    Thread.detachNewThread {
+        while true {
+            var byte: UInt8 = 0
+            let count = read(STDIN_FILENO, &byte, 1)
+            if count <= 0 || byte == UInt8(ascii: "q") || byte == UInt8(ascii: "Q")
+                || byte == 0x04 {
+                done.signal()
+                return
+            }
+            if byte == 0x1B {
+                var pending = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+                if poll(&pending, 1, 30) == 0 {   // a lone Esc, not an arrow key
+                    done.signal()
+                    return
+                }
+            }
+        }
+    }
+}
+func restoreQuitWatcher() {
+    guard var old = quitTermios else { return }
+    quitTermios = nil
+    tcsetattr(STDIN_FILENO, TCSANOW, &old)
+}
+startQuitWatcher()
 _ = done.wait(timeout: options.seconds.map { .now() + $0 } ?? .distantFuture)
+restoreQuitWatcher()
 let r = audio.report()  // before stopping: once the input stops, no more frames come
 audio.stop()
 conn.close()

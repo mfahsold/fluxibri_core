@@ -12,6 +12,22 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Leaving voice mode is a key, not a guess.** Beside Ctrl+C, the client now
+  ends on `q`, a lone `Esc` or Ctrl+D (raw mode keeps ISIG, so Ctrl+C still
+  works), and restores the terminal on every exit path. The greeting names
+  them.
+
+- **The full turn stays in the scrollback.** The live block was only a
+  four-line preview; when the next turn starts or the session ends, the
+  complete question and answer are written once into the scrollback and the
+  block resets. A long dossier is readable afterwards instead of scrolling
+  away.
+
+- **`fluxibri feedback gut|schlecht`.** One explicit label for the last turn,
+  keyed by its turn id and appended to `~/.fluxibri/state/feedback.jsonl` -
+  no question or answer content is copied. This is the calibration signal the
+  model router was missing.
+
 - **Ctrl+C is the way back, not a crash.** The terminal menu treats an
   interrupted voice, text or doctor command as a normal end and returns to the
   menu; the resume picker survives Ctrl+D; `talk.sh` no longer calls status 130

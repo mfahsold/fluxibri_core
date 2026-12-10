@@ -82,11 +82,13 @@ replaces the audio line while it applies; `done` clears it and the audio
 state shows again. The client owns the German wording, the server sends
 language-neutral codes.
 
-**Ending:** Ctrl+C is the way out of voice mode. Started from the `fluxibri`
-menu it returns to the menu (`Gespräch beendet.`); started as
-`fluxibri voice` it returns to the shell. The conversation record stays, so
-`[r] Fortsetzen` can continue it. An interrupt is not an error and must not
-print a traceback or a failure status.
+**Ending:** Ctrl+C (or `q`, `Esc`, Ctrl+D) is the way out of voice mode.
+Started from the `fluxibri` menu it returns to the menu (`Gespräch beendet.`);
+started as `fluxibri voice` it returns to the shell. The conversation record
+stays, so `[r] Fortsetzen` can continue it, and the complete last exchange
+stays in the scrollback instead of disappearing with the live preview. An
+interrupt is not an error and must not print a traceback or a failure status.
+`fluxibri feedback gut|schlecht` labels the last turn for later calibration.
 
 ## Where a request decides
 

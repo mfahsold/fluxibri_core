@@ -8,6 +8,7 @@
     fluxibri dev on|off|status
     fluxibri hosts      # list the channels: host:port, capability, models
     fluxibri task "Fasse meine Notizen zusammen"
+    fluxibri feedback gut|schlecht   # label the last turn for the router
     fluxibri voice
     fluxibri talk        # compatibility alias for voice
 
@@ -162,6 +163,22 @@ def task(argv):
     return 0
 
 
+def feedback(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri feedback")
+    parser.add_argument("label", choices=("gut", "schlecht"))
+    parser.add_argument("--state-dir", default=None)
+    args = parser.parse_args(argv)
+    from fluxibri.feedback import record
+    try:
+        row = record(args.label,
+                     Path(args.state_dir) if args.state_dir else None)
+    except ValueError as error:
+        print(error)
+        return 1
+    print("Notiert: Turn %s als %s bewertet." % (row["turn_id"], args.label))
+    return 0
+
+
 def voice(argv, prog="fluxibri voice"):
     parser = argparse.ArgumentParser(prog=prog)
     parser.add_argument("--voice-dir", default=os.environ.get(
@@ -283,6 +300,8 @@ def main(argv=None):
         return dev(rest)
     if command == "task":
         return task(rest)
+    if command == "feedback":
+        return feedback(rest)
     if command == "hosts":
         return hosts(rest)
     if command == "voice":

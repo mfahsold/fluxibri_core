@@ -178,6 +178,10 @@ operation is a sun icon and a command.
   background job classes, and no fallback around refusals.
 - Run fresh managed-voice hardware acceptance: microphone, ASR, TTS, streaming,
   interruption, lease renewal/refusal, expiry, disconnect, and cleanup.
+- Calibrate the model router from evidence before replacing the task prior:
+  join `task.requirement` and the gate's served model with explicit
+  `fluxibri feedback` labels, estimate per-bucket failure rates with their
+  confidence bounds, and only then move a bucket to the small model.
 - Migrate the menu-bar app to the shared session API; until then it remains on
   its older HTTP path.
 - Complete installation and acceptance on a genuinely fresh Mac, including menu
