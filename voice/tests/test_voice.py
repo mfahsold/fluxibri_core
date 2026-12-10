@@ -664,7 +664,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
     def test_pi_uses_a_required_fluxibri_tool_and_speaks_the_final_event(self):
         class Session:
             def prompt(inner, prompt, on_event=None, required_tool="",
-                       disable_tools=False, required_tier=""):
+                       disable_tools=False, required_tier="", tool_budget=0):
                 inner.request = (prompt, required_tool)
                 on_event({"type": "tool_execution_start", "toolName": "web_search"})
                 on_event({"type": "message_end", "message": {
@@ -689,7 +689,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
 
         class Session:
             def prompt(inner, prompt, on_event=None, required_tool="",
-                       disable_tools=False, required_tier=""):
+                       disable_tools=False, required_tier="", tool_budget=0):
                 on_event({"type": "tool_execution_start", "toolName": "web_search"})
                 on_event({"type": "tool_execution_end", "toolName": "web_search"})
                 on_event({"type": "message_update",
@@ -720,8 +720,10 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 switched.append((provider, model))
 
             def prompt(inner, prompt, on_event=None, required_tool="",
-                       disable_tools=False, required_tier=""):
-                inner.request = (prompt, required_tier)
+                       disable_tools=False, required_tier="", tool_budget=0):
+                inner.request = {"prompt": prompt,
+                                  "required_tier": required_tier,
+                                  "tool_budget": tool_budget}
                 return {"text": "Antwort."}
 
         self.server.pi_session = Session()
@@ -733,7 +735,8 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.assertEqual(switched, [
             ("fluxibri", "mlx-community/gemma-4-12B-it-4bit"),
             ("fluxibri", "jetson:gemma4-e2b")])
-        self.assertEqual(self.server.pi_session.request[1], "large")
+        self.assertEqual(self.server.pi_session.request["required_tier"], "large")
+        self.assertEqual(self.server.pi_session.request["tool_budget"], 2)
 
     def test_a_large_task_without_the_grant_keeps_the_model_and_says_so(self):
         from unittest import mock
@@ -745,8 +748,10 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 switched.append(args)
 
             def prompt(inner, prompt, on_event=None, required_tool="",
-                       disable_tools=False, required_tier=""):
-                inner.request = (prompt, required_tier)
+                       disable_tools=False, required_tier="", tool_budget=0):
+                inner.request = {"prompt": prompt,
+                                  "required_tier": required_tier,
+                                  "tool_budget": tool_budget}
                 return {"text": "Kurze Antwort."}
 
         self.server.pi_session = Session()
@@ -755,24 +760,28 @@ class PiVoiceHarnessTests(unittest.TestCase):
             self.server.think_speak(
                 None, "Ich brauche ein Dossier über Fusionskraftwerke", 0.0)
         self.assertEqual(switched, [])
-        prompt, required_tier = self.server.pi_session.request
-        self.assertIn("nur das kleine, schnelle Modell", prompt)
-        self.assertEqual(required_tier, "")
+        request = self.server.pi_session.request
+        self.assertIn("nur das kleine, schnelle Modell", request["prompt"])
+        self.assertEqual(request["required_tier"], "")
+        self.assertEqual(request["tool_budget"], 2)
 
     def test_a_simple_turn_does_not_read_the_gate_for_routing(self):
         from unittest import mock
 
         class Session:
             def prompt(inner, prompt, on_event=None, required_tool="",
-                       disable_tools=False, required_tier=""):
-                inner.request = (prompt, required_tier)
+                       disable_tools=False, required_tier="", tool_budget=0):
+                inner.request = {"prompt": prompt,
+                                  "required_tier": required_tier,
+                                  "tool_budget": tool_budget}
                 return {"text": "Hallo."}
 
         self.server.pi_session = Session()
         with mock.patch.object(chain, "get_json",
                                side_effect=AssertionError("must not ask")):
             self.server.think_speak(None, "Hallo Günther", 0.0)
-        self.assertEqual(self.server.pi_session.request[1], "small")
+        self.assertEqual(self.server.pi_session.request["required_tier"], "small")
+        self.assertEqual(self.server.pi_session.request["tool_budget"], 0)
 
     def test_pi_gate_refusal_is_structured_and_never_falls_back(self):
         from harness.pi_adapter import PiError

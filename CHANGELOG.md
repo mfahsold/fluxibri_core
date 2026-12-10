@@ -12,6 +12,19 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **A heavy voice turn gets a second tool round.** The tool budget is now a
+  per-turn marker as well as a process setting: a dossier turn may search and
+  then write its note, while small talk keeps one round. The turn prompt also
+  logs `answer.claim_without_tool` when the model says it wrote a dossier but
+  no `note_write` ran - the 2026-12-10 field turn did exactly that.
+
+- **The terminal block can no longer wrap unseen.** Wrapping now reserves the
+  longest prefix (first line or continuation), so the redraw's line count is
+  the terminal's. The first reply line no longer comes back as a fragment.
+
+- **Ctrl+C exits cleanly.** The managed voice launcher reaps the audio client
+  on an interrupt and returns 130 instead of leaking a traceback.
+
 - **The gate's answer comes back with its name.** The Pi extension records
   `X-Power-Model` and `X-Fluxibri-Request` beside status and `Retry-After`;
   the adapter returns `served_model` and `request_id` with the answer, and the

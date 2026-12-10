@@ -305,12 +305,13 @@ class PiRpcSession:
 
     def prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
                required_tool: str = "", disable_tools: bool = False,
-               required_tier: str = "") -> dict:
+               required_tier: str = "", tool_budget: int = 0) -> dict:
         with self._prompt_lock:
             return self._prompt(message, on_event=on_event,
                                 required_tool=required_tool,
                                 disable_tools=disable_tools,
-                                required_tier=required_tier)
+                                required_tier=required_tier,
+                                tool_budget=tool_budget)
 
     def set_model(self, provider: str, model_id: str) -> dict:
         """Switch this session's model; the conversation stays.
@@ -328,7 +329,7 @@ class PiRpcSession:
 
     def _prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
                 required_tool: str = "", disable_tools: bool = False,
-                required_tier: str = "") -> dict:
+                required_tier: str = "", tool_budget: int = 0) -> dict:
         if self._closed:
             raise PiError("Pi session is closed")
         try:
@@ -351,6 +352,13 @@ class PiRpcSession:
             # The extension turns this into X-Required-Tier for the gate and
             # hides the marker from the model.
             text = "[fluxibri-required-tier:%s]\n%s" % (tier, text)
+        budget = int(tool_budget or 0)
+        if budget:
+            if not 1 <= budget <= 8:
+                raise ValueError("tool_budget must be between 1 and 8")
+            # A per-turn budget: a dossier needs search AND note, small talk
+            # keeps the voice default of one round.
+            text = "[fluxibri-tool-budget:%d]\n%s" % (budget, text)
         self._send({"id": request_id, "type": "prompt", "message": text})
         deadline = time.monotonic() + self.timeout
         accepted = False

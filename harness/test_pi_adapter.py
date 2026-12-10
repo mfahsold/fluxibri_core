@@ -136,15 +136,18 @@ class PiRpcSessionTests(unittest.TestCase):
 
     def test_required_tier_marker_and_model_switch_are_rpc_contract(self):
         with self.session() as session:
-            session.prompt("hello", required_tier="large")
+            session.prompt("hello", required_tier="large", tool_budget=2)
             switched = session.set_model("fluxibri", "gemma4-e2b")
             with self.assertRaises(ValueError):
                 session.prompt("hello", required_tier="riesig")
+            with self.assertRaises(ValueError):
+                session.prompt("hello", tool_budget=99)
         self.assertEqual(switched["id"], "gemma4-e2b")
         requests = [json.loads(line) for line in self.log.read_text().splitlines()]
         prompt = next(r for r in requests if r["type"] == "prompt")
-        self.assertTrue(prompt["message"].startswith(
-            "[fluxibri-required-tier:large]\n"))
+        self.assertIn("[fluxibri-required-tier:large]\n", prompt["message"])
+        self.assertTrue(prompt["message"].startswith("[fluxibri-tool-budget:2]\n"))
+        self.assertTrue(prompt["message"].endswith("\nhello"))
         switch = next(r for r in requests if r["type"] == "set_model")
         self.assertEqual((switch["provider"], switch["modelId"]),
                          ("fluxibri", "gemma4-e2b"))
@@ -228,6 +231,7 @@ class ToolCatalogSyncTest(unittest.TestCase):
             encoding="utf-8")
         self.assertIn("fluxibri-required-tier", extension)
         self.assertIn('event.headers["X-Required-Tier"] = requiredTier', extension)
+        self.assertIn("fluxibri-tool-budget", extension)
 
     def test_a_successful_forced_tool_releases_one_follow_up_round(self):
         # A forced voice turn must be able to search AND write the note.

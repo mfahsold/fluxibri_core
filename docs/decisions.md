@@ -74,7 +74,9 @@ failure differently must be taught there too.
 **Decision.** The Pi extension reads `FLUXIBRI_PI_TOOL_ROUNDS` (default `1`)
 and removes the tool list only after that many tool rounds. `harness/ask.py`
 sets the budget to `3`; managed voice keeps the default single round, plus the
-one released follow-up after a successful forced tool (the record above).
+one released follow-up after a successful forced tool (the record above). A
+per-turn marker may raise the budget for one prompt: a heavy voice turn gets
+two rounds, enough to search and then write the note.
 
 **Why.** The one-round rule was learned on the voice channel - a 9b left in
 "auto" went note_list → note_write through an internet question - but the

@@ -90,8 +90,15 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     let text = event.text;
     let forced = "";
     let tier = "";
+    let budget = 0;
     let noTools = false;
     for (;;) {
+      const budgetMarker = /^\[fluxibri-tool-budget:(\d+)\]\n/.exec(text);
+      if (budgetMarker) {
+        budget = Number(budgetMarker[1]);
+        text = text.slice(budgetMarker[0].length);
+        continue;
+      }
       const tierMarker = /^\[fluxibri-required-tier:(small|large)\]\n/.exec(text);
       if (tierMarker) {
         tier = tierMarker[1] ?? "";
@@ -113,9 +120,10 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       break;
     }
     toolRounds = 0;
-    // A released forced turn grants a round for that turn only; the next
-    // prompt starts again from the configured budget.
-    maxToolRounds = configuredToolRounds;
+    // The configured budget is the default; a per-turn marker may raise it
+    // (a dossier needs search AND note). A released forced turn grants a
+    // round for that turn only; the next prompt starts again from here.
+    maxToolRounds = Math.min(8, Math.max(configuredToolRounds, budget));
     toolRoundComplete = false;
     forcedTool = forced;
     requiredTier = tier;

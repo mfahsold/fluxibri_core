@@ -11,7 +11,7 @@ from fluxibri import config
 from fluxibri.api import ControlClient, ControlServer
 from fluxibri.domain import Lifecycle, PowerState, VoiceActivity
 from fluxibri.service import SessionService
-from fluxibri.voice_client import audio_arguments
+from fluxibri.voice_client import _wait_for_client, audio_arguments
 
 
 class ConfigTests(unittest.TestCase):
@@ -163,6 +163,39 @@ class ConfigTests(unittest.TestCase):
     def test_unknown_profile_fails_explicitly(self):
         with self.assertRaises(config.ConfigError):
             config.resolve(config.default_config(), "missing")
+
+
+class VoiceClientWaitTest(unittest.TestCase):
+    class Process:
+        def __init__(self, outcomes):
+            self.outcomes = list(outcomes)
+            self.calls = []
+            self.terminated = False
+
+        def wait(self, timeout=None):
+            self.calls.append(timeout)
+            outcome = self.outcomes.pop(0)
+            if isinstance(outcome, BaseException):
+                raise outcome
+            return outcome
+
+        def terminate(self):
+            self.terminated = True
+
+    def test_ctrl_c_returns_130_after_reaping(self):
+        process = self.Process([KeyboardInterrupt(), 0])
+        self.assertEqual(_wait_for_client(process), 130)
+        self.assertEqual(process.calls, [None, 5])
+
+    def test_a_child_that_ignores_the_interrupt_is_terminated(self):
+        import subprocess
+        process = self.Process([KeyboardInterrupt(),
+                                subprocess.TimeoutExpired("client", 5), 0])
+        self.assertEqual(_wait_for_client(process), 130)
+        self.assertTrue(process.terminated)
+
+    def test_a_normal_exit_is_returned_unchanged(self):
+        self.assertEqual(_wait_for_client(self.Process([7])), 7)
 
 
 class FakePower:

@@ -97,6 +97,27 @@ def _resume_target(client: ControlClient, wanted: str) -> str:
                key=lambda item: item.get("updated_at") or 0)["id"]
 
 
+def _wait_for_client(process) -> int:
+    """Wait for the audio client; Ctrl+C is an exit, not a traceback.
+
+    The child receives the same SIGINT and shuts its audio down; the parent
+    only has to reap it without letting KeyboardInterrupt escape through the
+    launcher.
+    """
+    try:
+        return process.wait()
+    except KeyboardInterrupt:
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        return 130
+
+
 def run_session(client: Optional[ControlClient] = None,
                 profile: Optional[str] = None, debug: bool = False,
                 service_started: bool = False,
@@ -134,7 +155,8 @@ def run_session(client: Optional[ControlClient] = None,
         environment["FLUXIBRI_CLIENT_LOG"] = str(REPO / "voice" / "voice-client.jsonl")
         with client.attach(session["id"]):
             command = [str(AUDIO_CLIENT), *audio_arguments(session, debug=debug)]
-            return subprocess.call(command, cwd=str(REPO), env=environment)
+            process = subprocess.Popen(command, cwd=str(REPO), env=environment)
+            return _wait_for_client(process)
     finally:
         if session is not None and not service_started:
             try:

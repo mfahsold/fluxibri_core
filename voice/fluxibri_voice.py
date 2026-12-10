@@ -1322,7 +1322,10 @@ class ChainServer:
             result = self.pi_session.prompt(
                 prompt, on_event=on_event, required_tool=forced,
                 disable_tools=capability_only,
-                required_tier="" if limited else requirement.tier)
+                required_tier="" if limited else requirement.tier,
+                # A heavy turn may search and then write its note; a light
+                # one keeps the single-round voice budget.
+                tool_budget=2 if requirement.tier == "large" else 0)
         except PiError as error:
             raise VoiceFailure(
                 "brain_power_refused" if error.status == 503 else "brain_failed",
@@ -1346,6 +1349,16 @@ class ChainServer:
             self.pump_sentences(conn, rounds, counter, t_start, final=False)
             rounds["buf"] += answer
             self.pump_sentences(conn, rounds, counter, t_start, final=True)
+        spoken = rounds["text"].strip()
+        if (re.search(r"\b(dossier|notiz)\b.{0,80}\b(erstellt|geschrieben|gespeichert)\b",
+                      spoken, re.IGNORECASE)
+                and "note_write" not in self._turn_tools):
+            # The model may describe an artifact it never wrote. Keep the
+            # claim visible in the log; a spoken correction belongs to the
+            # next turn, not a second voice over the answer.
+            obs.warning(logger, "answer.claim_without_tool",
+                        "answer claims a written artifact but no note_write ran",
+                        answer=spoken[:240])
         obs.info(logger, "brain.pi_done", "Pi turn finished",
                  duration_ms=round((time.monotonic() - model_started) * 1000),
                  tool=",".join(self._turn_tools) or None,

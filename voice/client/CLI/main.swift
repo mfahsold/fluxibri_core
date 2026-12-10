@@ -178,19 +178,25 @@ final class LiveView {
         guard !closed else { return }
         var lines: [String] = []
         if !userText.isEmpty {
-            let wrapped = wrap(userText, margin: userIndent.count)
+            let prefix = "du:" + userIndent
+            // The first line carries the prefix AND the truncation mark; wrap
+            // for the longest of them or the terminal wraps it for us and the
+            // redraw loses its line count (field log 2026-12-10: the first
+            // reply line came back as "errolle glänzt ...").
+            let wrapped = wrap(userText, margin: prefix.count + 2)
             let truncated = wrapped.count > userMaxLines
             // Long turns should show their END, not their first 72 chars:
             // that is where a clipped word or an unintended second question
             // becomes visible while Günther is still answering it.
             let shown = Array(wrapped.suffix(userMaxLines))
-            lines.append("du:" + userIndent + (truncated ? "… " : "") + shown[0])
+            lines.append(prefix + (truncated ? "… " : "") + shown[0])
             for line in shown.dropFirst() { lines.append(userIndent + line) }
         }
         if reply.contains(where: { !$0.isWhitespace }) {
-            let wrapped = wrap(reply, margin: replyIndent.count)
+            let prefix = "günther:" + replyIndent
+            let wrapped = wrap(reply, margin: prefix.count)
             let shown = Array(wrapped.suffix(replyMaxLines))
-            lines.append("günther:" + replyIndent + shown[0])
+            lines.append(prefix + shown[0])
             for line in shown.dropFirst() { lines.append(replyIndent + line) }
         }
         if !notice.isEmpty { lines.append(notice) }
@@ -205,9 +211,9 @@ final class LiveView {
         drawnLines = lines.count - 1
     }
 
-    /// Wraps `text` so each line is at most ``width`` characters, leaving
-    /// ``margin`` characters of slack on every line (the caller prepends the
-    /// ``du:`` / ``günther:`` prefix to the first line).
+    /// Wraps `text` so each line plus its prefix stays within ``width``;
+    /// ``margin`` is the longest prefix the caller prepends (first line or
+    /// continuation), so no line can wrap in the terminal unseen.
     private func wrap(_ text: String, margin: Int) -> [String] {
         let limit = max(1, width - margin)
         var lines: [String] = []
