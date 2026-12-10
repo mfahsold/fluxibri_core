@@ -216,7 +216,9 @@ The energy line is labelled as an estimate because most draw values are.
 `make routing-report` is the calibration loop for the model choice: it joins
 the voice routing records with the explicit `fluxibri feedback gut|schlecht`
 labels and prints, per feature bucket, how many labelled turns ran on each tier
-and the Wilson upper bound of their error rate. `make routing-report WRITE=1`
+and the Wilson upper bound of their error rate. `make stats` shows the same
+evidence compactly (turns, switches, limited turns, served models and
+good/bad per bucket); the shared parser is `fluxibri/routing_evidence.py`. `make routing-report WRITE=1`
 stores the table; only buckets with at least 20 labels and a bound below
 `alpha` (default 0.1) override the deterministic prior. Deleting
 `~/.fluxibri/state/routing-calibration.json` returns to the prior.

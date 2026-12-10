@@ -236,13 +236,40 @@ def _render_help(persona_name: str) -> str:
     ])
 
 
+def _rate_last_turn() -> None:
+    """One optional label per conversation - never one per answer."""
+    from .feedback import last_turn, record
+    if last_turn() is None or not sys.stdin.isatty():
+        return
+    try:
+        raw = input("\nWar die letzte Antwort gut? "
+                    "[Enter = überspringen, g = gut, s = schlecht]: ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return
+    label = {"g": "gut", "gut": "gut",
+             "s": "schlecht", "schlecht": "schlecht"}.get(raw)
+    if not label:
+        return
+    try:
+        record(label)
+    except ValueError as error:
+        print("Feedback nicht gespeichert: %s" % error)
+        return
+    print("Danke – als %s notiert." % label)
+
+
 def _voice(client: ControlClient, profile: Optional[str], resume: str = "") -> int:
     print(_dim("Sprachmodus: Ctrl+C beendet das Gespräch und bringt dich ins Menü zurück."))
     try:
-        return run_session(client, profile=profile, resume=resume)
+        result = run_session(client, profile=profile, resume=resume)
     except (OSError, RuntimeError, ValueError) as error:
         print("Fluxibri Voice: %s" % error, file=sys.stderr)
         return 1
+    if result in (0, 130):
+        _rate_last_turn()
+        return 0
+    return result
 
 
 def _saved_sessions(status: Optional[Dict[str, Any]]) -> list:

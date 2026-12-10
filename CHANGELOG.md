@@ -12,6 +12,20 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Voice labels itself, once per conversation.** After a voice session the
+  menu asks one optional question (`g` = gut, `s` = schlecht, Enter =
+  überspringen) and stores the label for the last turn. Nothing is asked per
+  answer.
+
+- **`stats` shows the routing evidence.** It joins `task.requirement`,
+  `brain.pi_done` (`served_model`, `request_id`) and the feedback labels per
+  turn: turns, model switches, limited turns, served models and good/bad per
+  feature bucket. The parsing lives once in `fluxibri/routing_evidence.py`
+  and feeds both `stats` and the calibration report.
+
+- **Scrollback turns are separated.** A dim `···` marks the boundary between
+  committed rounds, so a long session stays readable.
+
 - **The router can learn, but only with evidence.** `make routing-report`
   joins `task.requirement`/`served_model` with the `fluxibri feedback` labels
   and writes a calibration table. A bucket overrides the deterministic prior

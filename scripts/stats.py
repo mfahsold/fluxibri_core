@@ -28,6 +28,13 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from fluxibri.feedback import feedback_path  # noqa: E402
+from fluxibri.routing_evidence import (  # noqa: E402
+    read_labels, summary as routing_summary, turn_rows)
+
 GATE_LINE = re.compile(r"^(\S+) (gate\.\w+) (.*)$")
 FIELD = re.compile(r'(\w+)=("[^"]*"|\S+)')
 
@@ -118,7 +125,8 @@ def _inside(stamp, cutoff):
     return cutoff is None or stamp is None or stamp >= cutoff
 
 
-def summarize(gate_paths, voice_paths, records, cutoff=None, url=""):
+def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
+              labels_path=None):
     report = {
         "window_cutoff": cutoff,
         "requests": {"total": 0, "allowed": 0, "refused": 0, "bypass": 0,
@@ -181,9 +189,12 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url=""):
             elif action == "end":
                 sessions["ended"] += 1
 
+    routing_rows = []
     for stamp, event, row in voice_events(voice_paths):
         if not _inside(stamp, cutoff):
             continue
+        if event in ("task.requirement", "brain.pi_done"):
+            routing_rows.append(row)
         if event == "turn.complete":
             turns = report["turns"]
             turns["count"] += 1
@@ -200,6 +211,10 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url=""):
                 tools["errors"] += 1
         elif event and ("failed" in event or event.endswith(".error")):
             bump(report["failures"], event)
+
+    report["routing"] = routing_summary(
+        turn_rows(routing_rows),
+        read_labels(labels_path) if labels_path is not None else {})
 
     conversations = report["conversations"]
     for record in records:
@@ -313,6 +328,24 @@ def render(report) -> str:
                  % (tools["count"], " · ".join(
                      "%s %d" % item for item in sorted(tools["by_name"].items())) or "-",
                     _ms(percentile(tools["duration_ms"], 50)), tools["errors"]))
+    routing = report.get("routing") or {}
+    if routing.get("turns"):
+        lines.append("  Routing              %d Turns · %d gewechselt · %d begrenzt"
+                     % (routing["turns"], routing["switched"], routing["limited"]))
+        if routing.get("served_models"):
+            lines.append("    Modell             " + " · ".join(
+                "%s %d" % item for item in sorted(routing["served_models"].items())))
+        if routing.get("required"):
+            lines.append("    angefordert        " + " · ".join(
+                "%s %d" % item for item in sorted(routing["required"].items())))
+        feedback = routing.get("feedback") or {}
+        if feedback.get("good") or feedback.get("bad"):
+            lines.append("    Feedback           gut %d · schlecht %d"
+                         % (feedback.get("good", 0), feedback.get("bad", 0)))
+            if feedback.get("by_bucket"):
+                lines.append("      nach Bucket      " + " · ".join(
+                    "%s %d/%d" % (name, counts["good"], counts["bad"])
+                    for name, counts in sorted(feedback["by_bucket"].items())))
     if report["failures"]:
         lines.append("  Fehler               " + " · ".join(
             "%s %d" % item for item in sorted(report["failures"].items())))
@@ -345,7 +378,7 @@ def main(argv=None):
     parser.add_argument("--voice-log", action="append", default=[],
                         help="repeatable; default: voice/voice-server.jsonl(.1)")
     parser.add_argument("--state-dir", default=None,
-                        help="session records (default ~/.fluxibri/state/sessions)")
+                        help="session records and feedback (default ~/.fluxibri/state)")
     parser.add_argument("--since", default="", help="24h, 7d, 90m or an ISO time")
     parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", ""),
                         help="include the gate's live ledger from this URL")
@@ -354,8 +387,10 @@ def main(argv=None):
     gate_paths = [Path(args.gate_log).expanduser() if args.gate_log
                   else default_gate_log()]
     voice_paths = [Path(path).expanduser() for path in args.voice_log] or voice_logs()
+    state_dir = Path(args.state_dir).expanduser() if args.state_dir else None
     report = summarize(gate_paths, voice_paths, session_records(args.state_dir),
-                       cutoff=since_cutoff(args.since), url=args.url)
+                       cutoff=since_cutoff(args.since), url=args.url,
+                       labels_path=feedback_path(state_dir))
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
     else:

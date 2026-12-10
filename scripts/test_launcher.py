@@ -169,6 +169,28 @@ class TuiTest(unittest.TestCase):
         with mock.patch.object(tui, "input", side_effect=EOFError, create=True):
             self.assertIsNone(tui._choose_session(saved))
 
+    def test_one_optional_label_per_conversation_and_enter_skips(self):
+        from fluxibri import tui
+        with mock.patch("fluxibri.feedback.last_turn",
+                        return_value={"turn_id": "t_1"}), \
+                mock.patch("fluxibri.feedback.record") as record, \
+                mock.patch.object(tui.sys, "stdin",
+                                  mock.Mock(isatty=lambda: True)), \
+                mock.patch("builtins.input", return_value=""):
+            tui._rate_last_turn()
+        record.assert_not_called()
+
+    def test_a_voice_label_is_recorded_for_the_last_turn(self):
+        from fluxibri import tui
+        with mock.patch("fluxibri.feedback.last_turn",
+                        return_value={"turn_id": "t_1"}), \
+                mock.patch("fluxibri.feedback.record") as record, \
+                mock.patch.object(tui.sys, "stdin",
+                                  mock.Mock(isatty=lambda: True)), \
+                mock.patch("builtins.input", return_value="s"):
+            tui._rate_last_turn()
+        record.assert_called_once_with("schlecht")
+
     def test_the_resume_picker_defaults_to_the_newest_and_can_cancel(self):
         from fluxibri import tui
         saved = [{"id": "s_new", "history_turns": 2,

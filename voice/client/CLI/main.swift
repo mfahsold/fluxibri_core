@@ -91,6 +91,8 @@ final class LiveView {
     private var notice = ""
     private var stage = ""
     private var drawnLines = 0
+    /// Turns already moved into the scrollback; separates them subtly.
+    private var committedTurns = 0
     private var closed = false
     /// Set when the user starts a turn: the next ASR result and the next model
     /// reply replace whatever is on screen now.
@@ -193,9 +195,13 @@ final class LiveView {
             lines.append(prefix + wrapped[0])
             for line in wrapped.dropFirst() { lines.append(replyIndent + line) }
         }
+        if committedTurns > 0 {
+            lines.insert("\u{1B}[2m···\u{1B}[0m", at: 0)
+        }
         let up = drawnLines > 0 ? "\u{1B}[\(drawnLines)A" : ""
         write(up + "\r\u{1B}[J" + lines.joined(separator: "\n") + "\n")
         drawnLines = 0
+        committedTurns += 1
         userText = ""
         reply = ""
     }

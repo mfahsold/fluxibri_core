@@ -8,10 +8,7 @@
 Sources: the voice JSONL for ``task.requirement`` / ``brain.pi_done`` and
 ``~/.fluxibri/state/feedback.jsonl`` for the explicit ``fluxibri feedback``
 labels. Only counts and bucket names are printed - no prompt or answer text.
-
-The served tier is inferred from the gate's grant and the logged model switch,
-not from a model name: switched means large; otherwise the granted tier is
-used, and a turn without a grant counts as the session's small default.
+The shared evidence model lives in ``fluxibri/routing_evidence.py``.
 """
 
 from __future__ import annotations
@@ -26,83 +23,15 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from fluxibri.calibration import (  # noqa: E402
-    DEFAULT_ALPHA, DEFAULT_MIN_SAMPLES, SCHEMA, bucket_name, calibration_path,
-    decide_bucket)
+    DEFAULT_ALPHA, DEFAULT_MIN_SAMPLES, SCHEMA, calibration_path, decide_bucket)
 from fluxibri.feedback import feedback_path  # noqa: E402
+from fluxibri.routing_evidence import (  # noqa: E402
+    collect, read_labels, read_rows, turn_rows)
 
 
 def voice_logs() -> list:
     base = REPO / "voice"
     return [base / "voice-server.jsonl.1", base / "voice-server.jsonl"]
-
-
-def load_turns(paths) -> dict:
-    """turn_id -> features, tiers and the model the gate reported."""
-    turns: dict = {}
-    for path in paths:
-        path = Path(path)
-        if not path.exists():
-            continue
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(row, dict):
-                continue
-            turn_id = str(row.get("turn_id") or "")
-            if not turn_id:
-                continue
-            entry = turns.setdefault(turn_id, {})
-            event = row.get("event")
-            if event == "task.requirement":
-                raw = str(row.get("features") or "")
-                entry["features"] = [item for item in raw.split(",") if item]
-                entry["required_tier"] = row.get("required_tier") or ""
-                entry["granted_tier"] = row.get("granted_tier") or ""
-                entry["switched_model"] = row.get("switched_model") or ""
-            elif event == "brain.pi_done":
-                entry["served_model"] = row.get("served_model") or ""
-    return turns
-
-
-def load_labels(path) -> dict:
-    """turn_id -> good|bad; the last label for a turn wins."""
-    labels: dict = {}
-    path = Path(path)
-    if not path.exists():
-        return labels
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        try:
-            row = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(row, dict) and row.get("turn_id") and row.get("label") in ("good", "bad"):
-            labels[str(row["turn_id"])] = str(row["label"])
-    return labels
-
-
-def served_tier(turn: dict) -> str:
-    if turn.get("switched_model"):
-        return "large"
-    return turn.get("granted_tier") or "small"
-
-
-def collect(turns: dict, labels: dict) -> dict:
-    """bucket -> {"small": {"n", "bad"}, "large": {...}} over labelled turns."""
-    buckets: dict = {}
-    for turn_id, label in labels.items():
-        turn = turns.get(turn_id)
-        if not turn:
-            continue
-        bucket = buckets.setdefault(
-            bucket_name(turn.get("features") or []),
-            {"small": {"n": 0, "bad": 0}, "large": {"n": 0, "bad": 0}})
-        tier = served_tier(turn)
-        bucket[tier]["n"] += 1
-        if label == "bad":
-            bucket[tier]["bad"] += 1
-    return buckets
 
 
 def build_table(buckets: dict, *, alpha: float = DEFAULT_ALPHA,
@@ -153,12 +82,14 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     logs = [Path(path).expanduser() for path in args.voice_log] or voice_logs()
+    state_dir = Path(args.state_dir) if args.state_dir else None
     labels_path = (Path(args.feedback).expanduser() if args.feedback
-                   else feedback_path(Path(args.state_dir) if args.state_dir else None))
-    table = build_table(collect(load_turns(logs), load_labels(labels_path)),
+                   else feedback_path(state_dir))
+    table = build_table(collect(turn_rows(read_rows(logs)),
+                                read_labels(labels_path)),
                         alpha=args.alpha, min_samples=args.min_samples)
     if args.write:
-        target = calibration_path(Path(args.state_dir) if args.state_dir else None)
+        target = calibration_path(state_dir)
         target.parent.mkdir(parents=True, exist_ok=True)
         temp = target.with_name(target.name + ".tmp")
         temp.write_text(json.dumps(table, ensure_ascii=False, indent=2) + "\n",

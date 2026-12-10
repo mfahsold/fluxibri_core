@@ -1,4 +1,4 @@
-"""The calibration report on synthetic logs; no host state is read."""
+"""The shared routing evidence and its calibration report on synthetic logs."""
 
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import routing_report  # noqa: E402
-from fluxibri import calibration  # noqa: E402
+from fluxibri import calibration, routing_evidence  # noqa: E402
 from fluxibri.task_profile import required_tier  # noqa: E402
 
 VOICE = "\n".join([
@@ -18,7 +18,7 @@ VOICE = "\n".join([
                 "required_tier": "large", "granted_tier": "large",
                 "features": "analysis", "switched_model": "big"}),
     json.dumps({"event": "brain.pi_done", "turn_id": "t_1",
-                "served_model": "big"}),
+                "served_model": "big", "request_id": "r_1"}),
     json.dumps({"event": "task.requirement", "turn_id": "t_2",
                 "required_tier": "small", "granted_tier": "small",
                 "features": None, "switched_model": None}),
@@ -35,7 +35,7 @@ FEEDBACK = "\n".join([
 ])
 
 
-class RoutingReportTest(unittest.TestCase):
+class RoutingEvidenceTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -44,32 +44,45 @@ class RoutingReportTest(unittest.TestCase):
         self.voice.write_text(VOICE, encoding="utf-8")
         self.feedback = self.root / "feedback.jsonl"
         self.feedback.write_text(FEEDBACK, encoding="utf-8")
+        self.turns = routing_evidence.turn_rows(
+            routing_evidence.read_rows([self.voice]))
+        self.labels = routing_evidence.read_labels(self.feedback)
 
     def table(self, **kwargs):
         return routing_report.build_table(
-            routing_report.collect(routing_report.load_turns([self.voice]),
-                                   routing_report.load_labels(self.feedback)),
-            **kwargs)
+            routing_evidence.collect(self.turns, self.labels), **kwargs)
 
-    def test_turns_merge_requirement_and_served_model(self):
-        turns = routing_report.load_turns([self.voice])
-        self.assertEqual(sorted(turns), ["t_1", "t_2", "t_3"])
-        self.assertEqual(turns["t_1"]["served_model"], "big")
-        self.assertEqual(turns["t_1"]["features"], ["analysis"])
+    def test_turns_merge_requirement_served_model_and_request_id(self):
+        self.assertEqual(sorted(self.turns), ["t_1", "t_2", "t_3"])
+        self.assertEqual(self.turns["t_1"]["served_model"], "big")
+        self.assertEqual(self.turns["t_1"]["request_id"], "r_1")
+        self.assertEqual(self.turns["t_1"]["features"], ["analysis"])
 
     def test_served_tier_is_inferred_from_grant_and_switch(self):
-        turns = routing_report.load_turns([self.voice])
-        self.assertEqual(routing_report.served_tier(turns["t_1"]), "large")
-        self.assertEqual(routing_report.served_tier(turns["t_2"]), "small")
-        self.assertEqual(routing_report.served_tier({"granted_tier": ""}), "small")
+        self.assertEqual(routing_evidence.served_tier(self.turns["t_1"]), "large")
+        self.assertEqual(routing_evidence.served_tier(self.turns["t_2"]), "small")
+        self.assertEqual(routing_evidence.served_tier({"granted_tier": ""}),
+                         "small")
 
     def test_labels_group_by_feature_bucket(self):
-        buckets = routing_report.collect(
-            routing_report.load_turns([self.voice]),
-            routing_report.load_labels(self.feedback))
+        buckets = routing_evidence.collect(self.turns, self.labels)
         self.assertEqual(buckets["analysis"]["large"], {"n": 2, "bad": 1})
         self.assertEqual(buckets["short_conversation"]["small"],
                          {"n": 1, "bad": 0})
+
+    def test_summary_is_the_compact_view_stats_renders(self):
+        summary = routing_evidence.summary(
+            {**self.turns, "t_empty": {}}, self.labels)
+        self.assertEqual(summary["turns"], 3)
+        self.assertEqual(summary["switched"], 2)
+        self.assertEqual(summary["limited"], 0)
+        self.assertEqual(summary["served_models"], {"big": 1})
+        self.assertEqual(summary["feedback"]["good"], 2)
+        self.assertEqual(summary["feedback"]["bad"], 1)
+        self.assertEqual(summary["feedback"]["by_bucket"]["analysis"],
+                         {"good": 1, "bad": 1})
+        self.assertEqual(summary["feedback"]["by_bucket"]["short_conversation"],
+                         {"good": 1, "bad": 0})
 
     def test_a_bucket_moves_only_with_enough_evidence(self):
         decided = self.table(alpha=1.0, min_samples=1)["buckets"]

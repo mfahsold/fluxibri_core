@@ -22,6 +22,8 @@ VOICE_LOG = """\
 {"ts":"2026-12-09T10:00:06+00:00","event":"tool.complete","tool":"web_search","duration_ms":700,"error":null}
 {"ts":"2026-12-09T10:00:07+00:00","event":"tool.complete","tool":"note_write","duration_ms":20,"error":"boom"}
 {"ts":"2026-12-09T10:00:08+00:00","event":"brain.failed"}
+{"ts":"2026-12-09T10:00:09+00:00","event":"task.requirement","turn_id":"t_v","required_tier":"large","granted_tier":"large","features":"analysis","switched_model":"big"}
+{"ts":"2026-12-09T10:00:10+00:00","event":"brain.pi_done","turn_id":"t_v","served_model":"big","request_id":"r_v"}
 {"kaputt": 1
 """
 
@@ -43,9 +45,9 @@ class StatsTest(unittest.TestCase):
         self.voice = root / "voice.jsonl"
         self.voice.write_text(VOICE_LOG, encoding="utf-8")
 
-    def report(self, cutoff=None, records=RECORDS, url=""):
+    def report(self, cutoff=None, records=RECORDS, url="", labels_path=None):
         return stats.summarize([self.gate], [self.voice], records,
-                               cutoff=cutoff, url=url)
+                               cutoff=cutoff, url=url, labels_path=labels_path)
 
     def test_gate_lines_aggregate_with_quoted_reasons(self):
         report = self.report()
@@ -74,6 +76,18 @@ class StatsTest(unittest.TestCase):
                          {"web_search": 1, "note_write": 1})
         self.assertEqual(report["tools"]["errors"], 1)
         self.assertEqual(report["failures"], {"brain.failed": 1})
+
+    def test_routing_and_feedback_join_into_the_report(self):
+        labels = Path(self.tmp.name) / "feedback.jsonl"
+        labels.write_text(json.dumps({"turn_id": "t_v", "label": "bad"}) + "\n",
+                          encoding="utf-8")
+        routing = self.report(labels_path=labels)["routing"]
+        self.assertEqual(routing["turns"], 1)
+        self.assertEqual(routing["switched"], 1)
+        self.assertEqual(routing["served_models"], {"big": 1})
+        self.assertEqual(routing["feedback"]["bad"], 1)
+        self.assertEqual(routing["feedback"]["by_bucket"]["analysis"],
+                         {"good": 0, "bad": 1})
 
     def test_records_count_both_formats(self):
         conversations = self.report()["conversations"]

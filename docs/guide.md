@@ -178,9 +178,10 @@ showing a microphone meter. **Ctrl+C** ends the voice mode: from the menu you
 land back in the menu, from a direct `fluxibri voice` you land back in the
 shell; `q`, `Esc` or Ctrl+D work too. The conversation stays saved for
 `[r] Fortsetzen`, and the full question and answer stay in the terminal
-scrollback. Judge the last turn with `fluxibri feedback gut` or
-`fluxibri feedback schlecht` - that explicit label is what a future model
-router learns from. What the assistant can do:
+scrollback. After a voice session the menu asks once whether the last answer
+was good (`g`/`s`/Enter); the same label can be given later with
+`fluxibri feedback gut` or `fluxibri feedback schlecht` - that explicit label
+is what a future model router learns from. What the assistant can do:
 
 - **Listen and answer** — speech recognition runs locally or on the Pi, the
   brain runs on the Jetson, and a small German speech model on the Pi provides

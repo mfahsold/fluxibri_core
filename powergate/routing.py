@@ -26,6 +26,8 @@ from policy import Decision, decide, decide_vision
 
 # The gate's text tiers, ordered. A declared requirement is a floor, never a
 # reservation: the energy verdict still decides whether the floor is paid.
+# Local on purpose: powergate deploys without the harness package and cannot
+# import fluxibri.task_profile. The order is the same contract on both sides.
 TIER_RANK = {"idle": 0, "small": 1, "large": 2}
 
 
