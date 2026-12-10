@@ -1,3 +1,7 @@
+---
+description: Connect DeepAI Code to a local language model through Fluxibri Powergate and the Agent Client Protocol bridge.
+---
+
 # Local model in DeepAI Code
 
 The gate speaks OpenAI's API, but DeepAI Code picks models from its own

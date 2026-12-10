@@ -49,7 +49,7 @@
   },
   {
     "name": "memory_save",
-    "description": "Dem Haus etwas merken (Dauer-Fakt) oder ein Ereignis ins Tagebuch schreiben.",
+    "description": "Dem Haus etwas merken. Lass kind für einen Dauer-Fakt weg. Nutze kind=episode ausschließlich für einen Tagebucheintrag.",
     "parameters": {
       "type": "object",
       "properties": {

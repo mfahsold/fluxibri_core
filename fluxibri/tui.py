@@ -347,20 +347,10 @@ def _text(client: ControlClient, question: Optional[str] = None) -> int:
         question = question.strip()
     if not question:
         return 0
-    print(_dim("Fluxibri denkt nach …"))
     process = subprocess.Popen([sys.executable, str(REPO / "harness" / "ask.py"),
-                                question], cwd=str(REPO))
-    # The answer arrives as one block; count the seconds in place so the
-    # wait is visible instead of looking like a hang.
-    started = time.monotonic()
-    interactive = sys.stdout.isatty()
+                                "--progress", "--", question], cwd=str(REPO))
     try:
-        while process.poll() is None:
-            time.sleep(0.5)
-            if interactive:
-                sys.stdout.write("\r\033[K" + _dim(
-                    "Fluxibri denkt nach … (%.0f s)" % (time.monotonic() - started)))
-                sys.stdout.flush()
+        return process.wait()
     except KeyboardInterrupt:
         # Ctrl+C reached the child too; reap it before the menu redraws.
         process.terminate()
@@ -368,12 +358,8 @@ def _text(client: ControlClient, question: Optional[str] = None) -> int:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             process.kill()
+            process.wait()
         return 130
-    finally:
-        if interactive:
-            sys.stdout.write("\r\033[K")
-            sys.stdout.flush()
-    return process.returncode
 
 
 def _doctor() -> int:

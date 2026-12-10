@@ -855,9 +855,8 @@ class FluxibriToolbox:
                 return "gemerkt"
             if name == "memory_search":
                 memory = self._ensure_memory()
-                hits = memory.recall(str(args.get("query", "")), k=4, max_tokens=400)
-                return "\n".join(h["text"] if isinstance(h, dict) else str(h)
-                                 for h in hits) or "nichts gefunden"
+                hits = memory.search(str(args.get("query", "")), k=4, max_tokens=400)
+                return "\n".join(hits) or "nichts gefunden"
             if name in ("note_list", "note_read", "note_write"):
                 os.makedirs(self.notes_dir, exist_ok=True)
                 if name == "note_list":

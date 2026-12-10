@@ -1,157 +1,136 @@
-# Fluxibri
+# Fluxibri — solar-aware local AI and voice assistant
 
-**Local AI that runs only when the power is there for it.**
+Fluxibri is an open-source, self-hosted household assistant that runs language
+models on local hardware. **Powergate**, its energy-aware inference gateway,
+uses solar generation, household demand, battery state, and a configurable policy to
+route voice and text requests. When the available energy falls below a task's
+requirements, Fluxibri explains the refusal and gives a retry hint.
 
-[![Docs](https://img.shields.io/badge/docs-mfahsold.github.io%2Ffluxibri__core-2ea44f)](https://mfahsold.github.io/fluxibri_core/)
+[Documentation site](https://mfahsold.github.io/fluxibri_core/) ·
+[Household guide](docs/guide.md) · [Installation](docs/install.md) ·
+[Architecture](docs/architecture.md)
+
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)](powergate/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![No cloud fallback](https://img.shields.io/badge/cloud-none-critical)](#the-central-rule)
-[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20ARM64-lightgrey)](#installation-and-operations)
-
-Fluxibri is a persistent local agent on a household's own hardware - a Mac,
-Jetson, Raspberry Pi, ThinkPad T14s, and optional Omarchy VM - behind one
-power gate. It measures PV generation, household consumption and battery
-state, then answers honestly with **now** or **not now**. No cloud fallback,
-no web interface, no cluster.
-
-**Fluxibri Voice** is the voice interface. **Günther** is its configurable
-German persona, not the name of the runtime. **Haru-4B** remains the name of
-the original end-to-end model and its upstream implementations; it is
-archived for research and is not a productive fallback.
 
 ## The central rule
 
-**The gate decides, not the model.** A missing, stale, or unreadable energy
-signal means no. Without solar power the answer is no - never a silent switch
-to a cloud provider. Every uncertain signal leads to "no", never to a silent
-allow.
+**Powergate makes every energy decision.** It reads the meter's JSON feed,
+subtracts the household load, battery charging, and power reserve, then applies
+the energy policy. The policy can allow small interactive requests on battery
+power. Background work waits for the configured solar surplus. Missing or
+stale energy data causes a refusal, and model inference stays local.
 
 ```text
-   sun / PV ──► energy meter ──► Powergate ──► the model that fits the surplus
-   house load ─►   (JSON)        (decision)     (Mac · Jetson · T14s · Pi)
-   battery   ─►                                or: no answer, and why
+PV + household demand + battery → Powergate → local model or retry hint
 ```
 
-The data-flow diagram, the host roles and the port table are in
-[Architecture](docs/architecture.md).
+[Energy signals and policy](docs/power-signals.md)
 
 ## What you get
 
-- **One energy authority.** Powergate validates measurements, evaluates the
-  policy and routes or rejects every request; it depends only on the Python
-  standard library.
-- **Honest refusals.** Each "no" carries a reason and a retry hint - plain
-  German in the household UIs, a stable JSON contract for programs.
-- **A household, not a cluster.** Mac MLX, Jetson CUDA, T14s Hexagon NPU,
-  Raspberry Pi sensorik - each node keeps one clear role.
-- **Voice and text.** Fluxibri Voice (ASR → brain → TTS) runs as a gated
-  session with minutes-sized grants; the native client stays in the
-  foreground for microphone and speaker access.
-- **No hidden fallback.** No hosted model, no web UI, no control plane. If
-  the sun is gone, the answer is no.
+- **Local model routing.** Powergate selects from the configured model servers.
+  The reference topology uses Apple Silicon with MLX, Jetson CUDA, a Snapdragon
+  ThinkPad, and Raspberry Pi workers. [Models and measurements](docs/models.md)
+- **Voice and text.** Use the terminal menu, a direct text command, or the macOS
+  menu-bar app. Managed Fluxibri Voice connects speech recognition, a language
+  model, and speech synthesis. Günther is the default German persona.
+  [Household guide](docs/guide.md)
+- **Resumable research and writing.** Ask for a report or guide, or request a
+  current dossier that uses web research. Fluxibri stores confirmed steps and
+  the resulting Markdown filename. You can continue the same task by topic in
+  a later voice or text turn within the same profile. [Work and tool contract](docs/harness-contract.md)
+- **Solar-aware background tasks.** Queue work for a later energy window.
+  Powergate checks the request when it runs. [Operations and diagnostics](docs/operations.md)
+- **Open interfaces.** Check the energy verdict with `GET /power`, send
+  model requests through `/v1/chat/completions`, or integrate an editor through
+  ACP. [OpenAI-compatible harness contract](docs/harness-contract.md) ·
+  [Agent Client Protocol bridge](docs/harness-acp-bridge.md)
 
 ## Quickstart
+
+Try the energy gateway with the included solar simulator. This checkout-only
+example exercises the policy verdict using simulated readings.
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
-./install.sh                 # local install
-make verify-local            # host-independent checks
-make up                      # plant + gate for a local try
-curl -s localhost:8091/power  # the gate's opinion
+make up
+curl -fsS http://localhost:8091/power
+make down
 ```
 
-Requirements: Python 3.9+ for the gate; macOS or Linux for the household
-services. Models are artifacts outside Git.
+The workstation setup for local inference on an Apple Silicon Mac covers
+Python 3.9 or newer, the Xcode command line tools, the configurable model server,
+and the interactive installer. Model weights are installed separately from Git.
+[Workstation installation](docs/install.md#workstation-macos-apple-silicon)
 
 ## For the household
 
-The plain-language [user guide](docs/guide.md) needs no technical background.
-After installation there are three ways in:
+After installation, run `fluxibri` to open the voice-first terminal menu or
+select the sun icon in the macOS menu bar to type a question. The terminal also
+accepts direct commands.
 
-- the **sun icon** in the menu bar: status, question, diagnosis;
-- **`fluxibri`** in a terminal: a lightweight voice-first menu for voice,
-  text, status, and tasks;
-- explicit commands for scripts and other programs:
-  `fluxibri voice`, `fluxibri "…"`, `fluxibri status`,
-  `fluxibri doctor`, `fluxibri hosts`, and `fluxibri task "…"`.
+```bash
+fluxibri voice
+fluxibri "Schreibe einen Bericht zur Dachbegrünung."
+fluxibri "Setze den Bericht zur Dachbegrünung fort."
+fluxibri task "Fasse meine Notizen zusammen."
+fluxibri status
+```
 
-`fluxibri voice` remains the direct session-based voice command, and
-`fluxibri talk` is its compatibility alias. Voice sessions are owned by the
-local `fluxibri-sessiond` service; Powergate remains the sole energy decision
-authority. The menu-bar app has not yet migrated to the shared session API.
-
-The assistant's default persona is **Günther**. It answers in German,
-briefly and without tool syntax. A concrete internet research request is
-executed through a real tool; a question about its capabilities does not
-trigger a search.
+You can also speak the continuation request. When sources have been gathered,
+Fluxibri can reuse them for writing. When the note is already saved, Fluxibri
+reports the existing file. Ambiguous topics prompt a clarification. Powergate
+checks remaining model calls as the work progresses. The default Markdown
+note directory is `~/.fluxibri/notes/`. `fluxibri talk` is the compatibility
+alias for `fluxibri voice`.
 
 ## Installation and operations
 
-- [Documentation site](https://mfahsold.github.io/fluxibri_core/) - all docs, searchable
-- [Installation](docs/install.md) - Mac, Jetson, T14s, Pi and a fresh machine
-- [Operations and diagnostics](docs/operations.md) - `make doctor`, logs, services
-- [Models and measurements](docs/models.md) - which pack runs on which host
-- [Energy signals](docs/power-signals.md) - the meter's JSON contract
-- [Harness contract](docs/harness-contract.md) - OpenAI-compatible integration
-- [ACP bridge](docs/harness-acp-bridge.md) - integration with DeepAI Code
-- [Omarchy host](deploy/hosts/omarchy/README.md) - the host and adapter seam
-
-The gate itself depends only on the Python standard library and runs with
-Python 3.9 or newer:
+- Set up the workstation and optional Jetson, ThinkPad, Raspberry Pi, or
+  Omarchy hosts. [Installation](docs/install.md)
+- Check the runtime with `fluxibri doctor`, inspect logs, and verify a rollout.
+  [Operations and diagnostics](docs/operations.md)
+- Understand the session owner, the gate, the harness, and the worker contracts.
+  [Architecture](docs/architecture.md)
+- Look up tested hardware, model packs, and runtime settings.
+  [Models and measurements](docs/models.md)
 
 ```bash
-make setup-voice      # optional local ASR environment under voice/.venv
-make voice-client     # build the native voice client
-make verify           # gate, harness, session/config, ACP and voice tests; build native client
-make verify-local     # host-independent checks, including session/config tests
+make verify-local  # Gate, harness, session, ACP, and documentation checks
+make verify        # Also test voice and build the native macOS client
+make doctor        # Check the configured runtime
 ```
 
 ## What lives in the repository
 
 | Path | Responsibility |
 |---|---|
-| `powergate/` | Validate measurements, evaluate policy, route or reject requests |
-| `harness/` | Questions, memory, and the solar-driven task scheduler |
-| `voice/` | Fluxibri Voice runtime, native client, and voice tests |
-| `archive/` | Retired Haru end-to-end model and its PyTorch, MLX and vLLM implementations; never started by `fluxibri voice` |
-| `workers/` | Replaceable MLX model servers for Apple Silicon (`apple-vision/` unified multimodal MLX, legacy `apple-text/`) |
-| `bridges/acp/` | OpenAI-compatible model for DeepAI Code through the gate |
-| `deploy/hosts/` | Host profiles: workstation, Jetson, T14s, Pi 5, Omarchy |
-| `deploy/harness/` | Reference harness Pi integration |
-| `app/`, `bin/fluxibri.py` | Native menu-bar app and the `fluxibri` command |
-| `fluxibri/` | Local session service, versioned control API, voice runtime adapter and terminal client |
-| `scripts/` | Installer, doctor, exporter check, and host tools |
-| `tasks/` | Local tasks and memory; never models or secrets |
-| `docs/` | Product, architecture, operations, and decisions |
-
-Models are artifacts outside Git. The voice runtime is part of this same
-repository; local environments (`voice/.venv`, `voice/**/.build`) and private
-voices stay outside Git.
+| `powergate/` | Energy measurements, policy, and model routing (Python standard library) |
+| `harness/` | Interactive questions, memory, and the solar-driven task scheduler |
+| `voice/`, `app/`, `bin/fluxibri.py` | Voice runtime, native audio client, macOS menu-bar app, and CLI |
+| `fluxibri/` | Session service, turn planning, and terminal menu |
+| `workers/`, `deploy/` | Model servers, host profiles, and harness wiring |
+| `bridges/acp/` | Agent Client Protocol integration |
+| `docs/` | Product, installation, architecture, and operations |
+| `archive/` | Retired upstream Haru voice implementation and license notices |
 
 ## Product and architecture
 
-- **[PRD](docs/prd.md)** - audience, requirements, acceptance criteria, and
-  explicit non-goals.
-- **[Architecture](docs/architecture.md)** - components, data flows, and
-  responsibilities.
-- **[Invariants](docs/invariants.md)** - what must always hold in each part,
-  the evidence today, and where a formal check would start.
-- **[User journey](docs/user-journey.md)** - every path a household member
-  takes, played through, with the test that covers each step.
-- **[Vision](docs/vision.md)** - where the plant is heading.
-- **[Decisions](docs/decisions.md)** - why it took its current shape.
+[Product requirements](docs/prd.md) · [User journeys](docs/user-journey.md) ·
+[System invariants](docs/invariants.md) · [Project vision](docs/vision.md) ·
+[Architecture decisions](docs/decisions.md)
 
 ## Status
 
-The documented reference topology uses a workstation for orchestration and
-Apple MLX services, optional Jetson/T14s/Pi workers, and an on-demand Omarchy
-host. This is deployment context, not a claim that those machines are
-currently online or accepted as a complete system. Dated model measurements
-in `docs/models.md` identify the tested host, pack and runtime; they should
-not be read as live availability. Small models remain small models: a
-latency gain is not evidence of intelligence.
+The workstation is the reference orchestrator. Additional hosts are optional
+workers, and the Omarchy virtual machine can run on demand. Published
+measurements identify the tested hardware, model pack, and runtime.
+[Models and measurements](docs/models.md) · [Acceptance evidence](docs/operations.md#acceptance-evidence)
 
-Earlier incarnations - a K3s fleet, Go control plane, and custom agent
-frameworks - survive only in Git history. The reasons are recorded in
-[docs/decisions.md](docs/decisions.md).
+## License
+
+Fluxibri's own gate, harness, and active voice runtime use the MIT license.
+Archived Haru code, other upstream components, and model packs have their own
+terms. [MIT license](LICENSE) · [Licenses and attribution](docs/licenses.md)

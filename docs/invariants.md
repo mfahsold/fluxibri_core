@@ -1,6 +1,6 @@
 ---
 title: "Invariants"
-summary: "What must always hold in each part, and how we check it today"
+description: "The energy, routing, session, and tool guarantees that Fluxibri enforces and how the project tests them."
 updated: 2026-12-10
 ---
 

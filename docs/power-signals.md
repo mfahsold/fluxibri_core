@@ -1,3 +1,7 @@
+---
+description: Powergate's JSON contract for solar production, household electricity use, battery charging, and the surplus calculation used for local AI.
+---
+
 # Power signals
 
 The gate consumes exactly one thing: a JSON object behind an HTTP GET.

@@ -44,6 +44,7 @@ if _HERE not in sys.path:
 from memory_base import (  # noqa: F401 - re-exported for callers
     CHARS_PER_TOKEN,
     est_tokens,
+    words,
 )
 from memory_dream import (  # noqa: F401 - re-exported for callers
     DIGEST_MAX_CHARS,
@@ -113,6 +114,22 @@ class Memory:
     def recall(self, query, k=4, max_tokens=512, now=None):
         return recall_lines(self.journal_store.load(), query, k=k,
                             max_tokens=max_tokens, now=now)
+
+    def search(self, query, k=4, max_tokens=512):
+        """Find matching live facts, then fill the remaining budget with episodes."""
+        facts = [fact["text"] for fact in self.facts()]
+        scores = tfidf_rank(query, [words(text) for text in facts])
+        hits = []
+        for score, text in sorted(zip(scores, facts), key=lambda hit: -hit[0]):
+            if score <= 0 or len(hits) >= k:
+                break
+            cost = est_tokens(text)
+            if cost <= max_tokens:
+                hits.append(text)
+                max_tokens -= cost
+        if len(hits) < k and max_tokens > 0:
+            hits.extend(self.recall(query, k=k - len(hits), max_tokens=max_tokens))
+        return hits
 
     def context_block(self, query, budget_tokens=900, fact_share=0.4, now=None):
         """The injectable global-context block: live facts first (they are

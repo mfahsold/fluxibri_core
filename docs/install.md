@@ -1,3 +1,7 @@
+---
+description: Install Fluxibri on Apple Silicon or set up optional NVIDIA Jetson, Raspberry Pi 5, ThinkPad T14s, and Omarchy workers.
+---
+
 # Install
 
 Four host roles, one repository. The workstation runs the unified MLX model
@@ -36,8 +40,8 @@ opens the terminal menu, `fluxibri voice` starts a managed voice session,
 shows the energy verdict. `--install-gate` installs the per-user
 `com.fluxibri.sessiond` LaunchAgent and creates `~/.fluxibri/config.json` only
 when missing; `--uninstall-gate` removes the agent but preserves user settings.
-The menu-bar app (`~/Applications/Fluxibri.app`) still uses its existing HTTP
-path and has not migrated to the session API.
+The menu-bar app (`~/Applications/Fluxibri.app`) launches the same Ask
+harness as the terminal. It reads energy status directly from Powergate.
 
 The unified workstation MLX worker runs via `workers/apple-vision/start.sh`
 and `deploy/hosts/workstation/com.fluxibri.vision.plist.template` on
@@ -128,7 +132,7 @@ active plant, the Jetson runs only the CUDA `llama.service` worker (`:8080`)
 behind the workstation gate (`:8091`); keep the retired Jetson
 `powergate.service` (`:8090`) and Pi 5 CPU text units (`pi-llama.service`,
 `pi-inkling.service`) disabled. The T14s profile is documented in
-[deploy/hosts/t14s/README.md](../deploy/hosts/t14s/README.md).
+[T14s host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/t14s).
 
 ## Optional: the Omarchy machine, occupied on demand
 
@@ -142,7 +146,7 @@ make omarchy-lease-off  # remove it again (models and VM stay as they are)
 ```
 
 Semantics, proofs and the engine's 4.6 standard verbs are in
-[deploy/hosts/omarchy/README.md](../deploy/hosts/omarchy/README.md); the day-to-day rows
+[Omarchy host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/omarchy). The day-to-day rows
 are in [operations.md](operations.md).
 
 ## Jetson (Linux)
@@ -150,7 +154,7 @@ are in [operations.md](operations.md).
 The Jetson serves purely as a CUDA `llama-server` worker on `:8080` behind the
 workstation gate (`:8091`); the legacy standalone Jetson Powergate (`:8090`) is
 retired and disabled. The full sequence, including the `fluxibri` user and the
-model file, is in [deploy/hosts/jetson/README.md](../deploy/hosts/jetson/README.md).
+model file, is in the [Jetson host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/jetson).
 The short version:
 
 ```bash
@@ -244,7 +248,7 @@ The Pi 5 serves dedicated Sensorik & I/O services: `deploy/hosts/pi5/npu-vision.
 and `pi-inkling.service` on `:8084`) are retired so the Pi keeps memory and CPU
 headroom for audio and NPU work. The Pi runs no gate; the workstation's gate
 carries it as a channel, and the Pi itself is the reference harness
-([../deploy/hosts/pi5/README.md](../deploy/hosts/pi5/README.md)). Install with
+([Pi 5 host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/pi5)). Install with
 `make install-pi HOST=user@host`.
 
 ## Upgrades
@@ -263,7 +267,7 @@ the model server; the plist and the units do not need to change.
   loopback by default.
 - No exporter for your inverter. That is one JSON endpoint per household.
 - No search engine stack. A self-hosted SearXNG is operator-managed
-  ([T14s profile](../deploy/hosts/t14s/README.md)); without a configured URL
+  ([T14s profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/t14s)). Without a configured URL
   the built-in public search fallback stays.
 - No calibration of the thresholds. The defaults are guesses until a week of
   real signals exists; `POLICY_JSON` is the knob.

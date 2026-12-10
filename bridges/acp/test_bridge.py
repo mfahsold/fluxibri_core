@@ -231,7 +231,7 @@ class BridgeTest(unittest.TestCase):
             {"sessionId": session_id, "prompt": [{"type": "text", "text": "Hi"}]},
         )
         self.assertEqual(result["stopReason"], "end_turn")
-        self.assertEqual(stub.requests[0]["model"], "mlx-community/gemma-4-12B-it-4bit")
+        self.assertEqual(stub.requests[0]["model"], "fluxibri-small")
         self.assertEqual(stub.requests[0]["messages"][-1]["content"], "Hi")
         chunks = client.drain_notifications(0.5)
         self.assertTrue(any("Hallo" in json.dumps(c) for c in chunks))

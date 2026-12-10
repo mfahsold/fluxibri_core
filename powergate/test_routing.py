@@ -124,6 +124,16 @@ class SelectRouteTest(unittest.TestCase):
         self.assertEqual(route.served_model, "big")
         self.assertEqual(route.log_fields()["reason"], "gating bypassed")
 
+    def test_bypass_resolves_the_internal_text_alias(self):
+        for tier, channel, model in (("small", "small", "tiny"),
+                                     ("large", "text", "mlx-community/gemma-4-12B-it-4bit")):
+            with self.subTest(tier=tier):
+                result = self.route({"model": routing.SMALL_ROUTE}, metered=False,
+                                    required_tier=tier)
+                self.assertIsNone(result.decision)
+                self.assertEqual(result.channel.name, channel)
+                self.assertEqual(result.served_model, model)
+
     def test_background_waits_for_the_batch_bar(self):
         route = self.route({"model": "x"}, job_class="background",
                            signals=Signals(pv_w=700.0, load_w=100.0,
@@ -154,6 +164,20 @@ class SelectRouteTest(unittest.TestCase):
         route = self.route({"model": "x"}, required_tier="large")
         self.assertEqual(route.status, 200)
         self.assertEqual(route.log_fields()["required"], "large")
+
+    def test_large_floor_cannot_be_met_by_the_named_small_model(self):
+        route = self.route({"model": "tiny"}, required_tier="large")
+        self.assertEqual(route.status, 200)
+        self.assertEqual(route.channel.name, "text")
+        self.assertEqual(route.named_note, "named model does not meet the large tier")
+
+    def test_small_alias_keeps_the_small_budget_during_large_surplus(self):
+        route = self.route({"model": routing.SMALL_ROUTE}, required_tier="small")
+        self.assertEqual(route.decision.tier, "large")
+        self.assertEqual(route.served_model, "tiny")
+        self.assertEqual(route.decision.max_tokens, settings().policy.small_max_tokens)
+        refused = self.route({"model": routing.SMALL_ROUTE}, signals=DARK)
+        self.assertEqual(refused.status, 503)
 
     def test_an_unknown_required_tier_is_a_client_error(self):
         route = self.route({"model": "x"}, required_tier="riesig")

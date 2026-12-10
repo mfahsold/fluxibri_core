@@ -4,6 +4,7 @@ import Foundation
 struct Config: Codable {
     let repo: String
     let url: String
+    let piBin: String?
 }
 
 func loadConfig() -> Config {
@@ -14,7 +15,7 @@ func loadConfig() -> Config {
     }
     return Config(repo: FileManager.default.homeDirectoryForCurrentUser
                     .appendingPathComponent("Projects/fluxibri_core").path,
-                  url: "http://127.0.0.1:8091")
+                  url: "http://127.0.0.1:8091", piBin: nil)
 }
 
 final class FluxibriController: NSViewController {
@@ -24,6 +25,7 @@ final class FluxibriController: NSViewController {
     private let energy = NSTextField(labelWithString: "Fluxibri wird geprüft …")
     private let askButton = NSButton(title: "Fragen", target: nil, action: nil)
     private let doctorButton = NSButton(title: "Prüfen", target: nil, action: nil)
+    private var runningHarness: Process?
 
     override func loadView() {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 420))
@@ -85,10 +87,6 @@ final class FluxibriController: NSViewController {
         answer.string = text
     }
 
-    private func append(_ text: String) {
-        answer.string += text
-    }
-
     @objc private func refreshStatus() {
         guard let url = URL(string: config.url + "/power") else { return }
         URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
@@ -110,61 +108,69 @@ final class FluxibriController: NSViewController {
     @objc private func ask() {
         let text = question.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        guard let url = URL(string: config.url + "/v1/chat/completions") else {
-            show("Die Adresse von Fluxibri ist ungültig.")
-            return
-        }
-        askButton.isEnabled = false
-        show("Fluxibri denkt nach …")
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: [
-            "messages": [["role": "user", "content": text]]
-        ])
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
-            var text = "Fluxibri ist nicht erreichbar. Starte die Anmeldung neu oder öffne die Prüfung."
-            if let data = data,
-               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                if let choices = obj["choices"] as? [[String: Any]],
-                   let message = choices.first?["message"] as? [String: Any],
-                   let content = message["content"] as? String {
-                    text = content
-                } else if let error = obj["error"] as? [String: Any],
-                          let message = error["message"] as? String {
-                    text = "☀️ " + message
-                }
-            } else if let error = error {
-                text += "\n" + error.localizedDescription
-            }
-            DispatchQueue.main.async {
-                self?.show(text)
-                self?.askButton.isEnabled = true
-                self?.refreshStatus()
-            }
-        }.resume()
+        runHarness("harness/ask.py", ["--progress", "--", text],
+                   opening: "Fluxibri denkt nach …")
     }
 
     @objc private func runDoctor() {
-        show("Prüfung läuft …")
+        runHarness("scripts/doctor.py", [], opening: "Prüfung läuft …")
+    }
+
+    private func runHarness(_ path: String, _ arguments: [String], opening: String) {
+        guard askButton.isEnabled else { return }
+        askButton.isEnabled = false
+        doctorButton.isEnabled = false
+        show(opening)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = ["python3", config.repo + "/scripts/doctor.py",
-                             "--url", config.url]
+        process.arguments = ["python3", config.repo + "/" + path, "--url", config.url]
+            + arguments
+        process.currentDirectoryURL = URL(fileURLWithPath: config.repo, isDirectory: true)
+        var environment = ProcessInfo.processInfo.environment
+        environment["PYTHONUNBUFFERED"] = "1"
+        if let pi = config.piBin {
+            let directory = URL(fileURLWithPath: pi).deletingLastPathComponent().path
+            environment["FLUXIBRI_PI_BIN"] = pi
+            environment["PATH"] = directory + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
+        }
+        process.environment = environment
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe
-        process.terminationHandler = { [weak self] _ in
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let text = String(data: data, encoding: .utf8) ?? "Keine Ausgabe."
-            DispatchQueue.main.async { self?.show(text) }
-        }
         do {
             try process.run()
         } catch {
-            show("Die Prüfung konnte nicht starten: \(error.localizedDescription)")
+            show("Fluxibri konnte nicht starten: \(error.localizedDescription)")
+            askButton.isEnabled = true
+            doctorButton.isEnabled = true
+            return
+        }
+        runningHarness = process
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var output = Data()
+            while true {
+                let chunk = pipe.fileHandleForReading.availableData
+                if chunk.isEmpty { break }
+                output.append(chunk)
+                let text = String(decoding: output, as: UTF8.self)
+                DispatchQueue.main.async { self?.show(text) }
+            }
+            process.waitUntilExit()
+            let emptyOutput = output.isEmpty
+            DispatchQueue.main.async {
+                self?.runningHarness = nil
+                if emptyOutput { self?.show("Fluxibri hat keine Antwort geliefert.") }
+                self?.askButton.isEnabled = true
+                self?.doctorButton.isEnabled = true
+                self?.refreshStatus()
+            }
         }
     }
+
+    func cancelHarness() {
+        if runningHarness?.isRunning == true { runningHarness?.interrupt() }
+    }
+
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -182,6 +188,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.target = self
             button.action = #selector(togglePopover)
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        (popover.contentViewController as? FluxibriController)?.cancelHarness()
     }
 
     @objc private func togglePopover() {

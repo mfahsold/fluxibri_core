@@ -28,7 +28,7 @@ def check():
     assert (APP / "FluxibriApp.swift").is_file()
     assert (APP / "Info.plist").is_file()
     text = (APP / "FluxibriApp.swift").read_text(encoding="utf-8")
-    assert '"/v1/chat/completions"' in text
+    assert '"harness/ask.py"' in text
     assert '"/power"' in text
     import plistlib
     with (APP / "Info.plist").open("rb") as handle:
@@ -50,7 +50,8 @@ def build(install=False, launch=False, url=URL):
     resources.mkdir(parents=True)
     shutil.copy2(APP / "Info.plist", TARGET / "Contents" / "Info.plist")
     (resources / "config.json").write_text(json.dumps({
-        "repo": str(REPO), "url": url.rstrip("/")}, indent=1) + "\n",
+        "repo": str(REPO), "url": url.rstrip("/"),
+        "piBin": os.environ.get("FLUXIBRI_PI_BIN") or shutil.which("pi")}, indent=1) + "\n",
         encoding="utf-8")
     subprocess.run(["swiftc", str(APP / "FluxibriApp.swift"),
                     "-o", str(macos / "Fluxibri"),

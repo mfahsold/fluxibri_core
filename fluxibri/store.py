@@ -21,6 +21,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
                      SessionKind, VoiceActivity)
+from .work_checkpoint import MAX_WORK_PER_CONVERSATION, checkpoint
 
 log = logging.getLogger("fluxibri.session")
 
@@ -75,6 +76,9 @@ class SessionStore:
                 "metadata": self.durable_metadata(conversation.metadata),
                 "turns": [dict(turn)
                           for turn in conversation.turns[-MAX_HISTORY_TURNS:]],
+                **({"work_items": list(conversation.work_items.values())}
+                   if conversation.work_items else {}),
+                **({"work_ref": conversation.work_ref} if conversation.work_ref else {}),
             },
             # ... the lease does not, and reading it back never grants one.
             # `activity` is deliberately absent: it is live display state
@@ -159,6 +163,20 @@ class SessionStore:
         except (KeyError, TypeError, ValueError) as error:
             log.warning("ignoring unreadable session record: %s", error)
             return None
+        items = conversation_data.get("work_items")
+        if isinstance(items, list):
+            for value in items[-MAX_WORK_PER_CONVERSATION:]:
+                item = checkpoint(value, session_id)
+                if item:
+                    conversation.work_items[item["id"]] = item
+        elif "work_checkpoint" in conversation_data:
+            item = checkpoint(conversation_data["work_checkpoint"], session_id)
+            if item:
+                conversation.work_items[item["id"]] = item
+                conversation.work_ref = item["id"]
+        ref = conversation_data.get("work_ref")
+        if isinstance(ref, str):
+            conversation.work_ref = ref[:97]
         failure = lease.get("failure")
         if isinstance(failure, dict):
             session.failure = Failure(
@@ -199,7 +217,7 @@ class SessionStore:
             sessions.append(session)
         return sessions
 
-    def prune(self, sessions: Iterable[Session]) -> List[str]:
+    def prune(self, sessions: Iterable[Session], protected=()) -> List[str]:
         """Delete the oldest terminal records beyond the cap.
 
         Returns the ids that are gone, so the caller can drop them from its
@@ -208,8 +226,10 @@ class SessionStore:
         ordered = sorted(sessions, key=lambda item: item.updated_at, reverse=True)
         live = [item for item in ordered
                 if item.lifecycle not in TERMINAL_LIFECYCLES]
-        terminal = [item for item in ordered
-                    if item.lifecycle in TERMINAL_LIFECYCLES]
+        live.extend(item for item in ordered if item.id in protected
+                    and item.lifecycle in TERMINAL_LIFECYCLES)
+        terminal = [item for item in ordered if item.lifecycle in TERMINAL_LIFECYCLES
+                    and item.id not in protected]
         excess = terminal[max(0, MAX_SESSION_RECORDS - len(live)):]
         removed = []
         for session in excess:

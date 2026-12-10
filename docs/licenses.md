@@ -1,3 +1,7 @@
+---
+description: Fluxibri source is MIT licensed. Review separate licenses for archived components, local model weights, voice workers, and search services.
+---
+
 # Licenses
 
 What this house is built from, and what each piece asks of us. Checked

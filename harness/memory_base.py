@@ -25,6 +25,14 @@ _THREAD_LOCK = threading.Lock()
 CHARS_PER_TOKEN = 4
 
 
+def episode_text(row):
+    """Text to recall, including older episodes saved explicitly by a tool."""
+    prompt = row.get("prompt") or ""
+    if prompt in ("(gesprochen)", "(ask)"):
+        return row.get("summary") or row.get("answer") or ""
+    return row.get("summary") or prompt
+
+
 @contextlib.contextmanager
 def exclusive(root):
     """One writer at a time per memory directory, across threads and processes."""

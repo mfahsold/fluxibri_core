@@ -330,9 +330,9 @@ class ServiceTests(unittest.TestCase):
         self.assertTrue(broken_runtime.stopped)
         self.assertEqual(power.release_calls, ["grant-1"])
 
-    def test_only_voice_session_kind_is_currently_supported(self):
+    def test_scheduler_tasks_are_not_created_as_conversations(self):
         with self.assertRaises(ValueError):
-            self.service.create_session(kind="text")
+            self.service.create_session(kind="task")
 
     def test_unavailable_powergate_is_not_reported_as_low_sun(self):
         power = FakePower(grant=(False,
@@ -458,6 +458,114 @@ class ServiceTests(unittest.TestCase):
         self.assertFalse(powers)
         self.assertFalse(runtimes)
 
+    def test_interrupted_work_checkpoint_survives_without_restoring_power(self):
+        sid = self.service.create_session()["id"]
+        self.service.start(sid)
+        self.service.update_transcript(sid, "Dossier zum aktuellen Stand", "t1")
+        work = self.service.update_work_checkpoint(sid, "t1", {
+            "origin_turn": "t1", "request": "Dossier zum aktuellen Stand",
+        })
+        self.service.update_work_checkpoint(sid, "t1", {
+            **work, "evidence": "Quelle: https://example.com/report",
+        })
+        self.service.update_transcript(sid, "Fahre fort.", "t2")
+        with self.assertRaises(ValueError):
+            self.service.update_work_checkpoint(sid, "t1", None)
+        recovered, powers, _ = self._service_on_same_state()
+        history = recovered.history(sid)
+        self.assertEqual(history["turns"], [])
+        self.assertEqual(history["work_checkpoint"]["origin_turn"], "t1")
+        self.assertIn("example.com/report", history["work_checkpoint"]["evidence"])
+        self.assertEqual(recovered.get(sid)["power"], PowerState.UNKNOWN.value)
+        self.assertFalse(powers)
+
+    def test_dossier_progress_follows_origin_across_sessions(self):
+        original = self.service.create_session(kind="text")["id"]
+        state = self.service.start(original)
+        self.assertEqual(state["power"], PowerState.UNKNOWN.value)
+        self.assertFalse(state["lease_id"])
+        self.assertFalse(state["metadata"].get("audio_socket"))
+        self.assertFalse(self.powers)
+        request = "Erstelle ein Dossier zu Fusionskraftwerken in Europa."
+        self.service.update_transcript(original, request, "t1")
+        requested = self.service.update_work_checkpoint(original, "t1", {
+            "origin_turn": "t1", "request": request,
+        })
+        with self.assertRaises(ValueError):
+            self.service.update_work_checkpoint(original, "t1", {
+                **requested, "evidence": "https://example.com/report", "note": "report.md",
+            })
+        researched = self.service.update_work_checkpoint(original, "t1", {
+            **requested, "evidence": "Quelle: https://example.com/report",
+        })
+        self.assertEqual(researched["stage"], "researched")
+        self.assertEqual(researched["search_turn"], "t1")
+
+        later = self.service.create_session()["id"]
+        self.service.start(later)
+        self.service.update_transcript(later, "Mach beim Dossier zu Fusionskraftwerken weiter.", "t2")
+        self.assertEqual(self.service.recall_work(later, "t2", "Fusionskraftwerke")["status"],
+                         "busy")
+        self.service.release_work(original, "t0")
+        self.assertEqual(self.service.recall_work(later, "t2", "Fusionskraftwerke")["status"],
+                         "busy")
+        self.service.release_work(original, "t1")
+        selected = self.service.recall_work(later, "t2", "Fusionskraftwerke")["work"]
+        self.assertEqual(selected, researched)
+        self.service.update_transcript(original, "Ein anderes Thema.", "t3")
+        self.service.update_work_checkpoint(original, "t3", None)
+        self.assertNotIn("work_checkpoint", self.service.history(original))
+        with self.assertRaises(ValueError):
+            self.service.update_work_checkpoint(original, "t3", {
+                **selected, "note": "wrong.md",
+            })
+        saved = self.service.update_work_checkpoint(later, "t2", {**selected, "note": "report.md"})
+        self.assertEqual(saved["stage"], "saved")
+        self.assertEqual(saved["session_id"], original)
+        self.assertEqual(saved["note_session_id"], later)
+
+        recovered, powers, _ = self._service_on_same_state()
+        self.assertEqual(recovered.history(later)["work_checkpoint"], saved)
+        self.assertFalse(powers)
+        recovered.start(original)
+        recovered.update_transcript(original, "Fahre fort.", "t4")
+        recalled = recovered.recall_work(original, "t4", "")["work"]
+        self.assertEqual(recalled, saved)
+
+    def test_write_only_work_can_finish_without_fabricated_research(self):
+        sid = self.service.create_session(kind="text")["id"]
+        self.service.start(sid)
+        turn = "report-turn"
+        request = "Schreibe einen Bericht zur Dachbegrünung."
+        self.service.update_transcript(sid, request, turn)
+        work = self.service.update_work_checkpoint(sid, turn, {
+            "origin_turn": turn, "request": request, "steps": ["note_write"],
+        })
+        with self.assertRaises(ValueError):
+            self.service.update_work_checkpoint(sid, turn, {
+                **work, "steps": ["web_search", "note_write"],
+            })
+        completed = self.service.update_work_checkpoint(sid, turn, {**work, "note": "report.md"})
+        self.assertEqual(completed["stage"], "saved")
+        self.assertEqual(completed["steps"], ("note_write",))
+        self.assertEqual(completed["note_turn"], turn)
+        self.assertFalse(completed["search_turn"])
+
+    def test_legacy_checkpoint_keeps_its_provenance_after_upgrade(self):
+        sid = self.service.create_session()["id"]
+        file = self.service.store.record_path(sid)
+        data = json.loads(file.read_text(encoding="utf-8"))
+        data["conversation"]["work_checkpoint"] = {
+            "origin_turn": "t-old", "request": "Dossier zum ITER",
+            "evidence": "Quelle: https://example.com/iter", "note": "iter.md",
+        }
+        file.write_text(json.dumps(data), encoding="utf-8")
+        recovered, _, _ = self._service_on_same_state()
+        work = recovered.history(sid)["work_checkpoint"]
+        self.assertEqual(work["id"], sid + "/t-old")
+        self.assertEqual(work["stage"], "saved")
+        self.assertEqual(work["note"], "iter.md")
+
     def test_a_closed_conversation_can_be_resumed_with_a_new_lease(self):
         session = self.service.create_session()
         self.service.start(session["id"])
@@ -568,15 +676,23 @@ class ApiTests(unittest.TestCase):
     def test_local_api_handshake_config_and_session_lifecycle(self):
         with _unix_tempdir() as tmp:
             root = Path(tmp)
-            path = root / "session.sock"
+            path = root / "custom.sock"
+            service_config = config.default_config()
+            service_config["runtime"]["control_socket"] = str(path)
             power = FakePower()
+            runtimes = []
 
             def power_factory(profile):
                 return power
 
+            def runtime_factory(*args):
+                runtime = FakeRuntime(*args)
+                runtimes.append(runtime)
+                return runtime
+
             service = SessionService(
-                root, runtime_dir=root / "runtime", power_factory=power_factory,
-                runtime_factory=lambda *args: FakeRuntime(*args))
+                root, config=service_config, runtime_dir=root / "runtime",
+                power_factory=power_factory, runtime_factory=runtime_factory)
             path.parent.mkdir(parents=True, exist_ok=True)
             server = ControlServer(path, service)
             path.chmod(0o600)
@@ -596,6 +712,24 @@ class ApiTests(unittest.TestCase):
                 session = client.call("session.create", kind="voice")
                 active = client.call("session.start", session_id=session["id"])
                 self.assertEqual(active["lifecycle"], "active")
+                self.assertEqual(runtimes[0].profile["control_socket"], str(path))
+                for turn, topic in (("t1", "Strompreise"), ("t2", "Balkonkraftwerke")):
+                    request = "Dossier zu " + topic
+                    client.call("session.transcript", session_id=session["id"],
+                                turn=turn, transcript=request)
+                    client.call("session.work_checkpoint", session_id=session["id"], turn=turn,
+                                checkpoint={"origin_turn": turn, "request": request})
+                client.call("session.work_checkpoint", session_id=session["id"], turn="t2",
+                            checkpoint=None)
+                client.call("session.transcript", session_id=session["id"], turn="t3",
+                            transcript="Fahre gerne fort.")
+                recall = client.call("session.work_recall", session_id=session["id"], turn="t3")
+                self.assertEqual(recall["status"], "ambiguous")
+                self.assertEqual(len(recall["choices"]), 2)
+                self.assertEqual(set(recall["choices"][0]), {"id", "request", "stage"})
+                selected = client.call("session.work_recall", session_id=session["id"], turn="t3",
+                                       candidate_ids=[recall["choices"][0]["id"]])["work"]
+                self.assertEqual(selected["id"], recall["choices"][0]["id"])
                 ended = client.call("session.end", session_id=session["id"])
                 self.assertEqual(ended["lifecycle"], "closed")
                 self.assertEqual(power.release_calls, ["grant-1"])

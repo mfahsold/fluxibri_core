@@ -2,7 +2,9 @@ import contextlib
 import io
 import json
 import os
+from pathlib import Path
 import shutil
+import socket
 import tempfile
 import threading
 import unittest
@@ -204,7 +206,7 @@ class RoutingTest(unittest.TestCase):
             ask.post_chat("http://gate", "frage", required_tier="large")
         self.assertEqual(captured.get("x-required-tier"), "large")
 
-    def test_a_heavy_question_uses_the_gate_model_when_it_is_granted(self):
+    def test_a_heavy_question_leaves_placement_to_the_gate(self):
         seen = {}
 
         def fake_post(base, question, timeout=90, model=None, required_tier=""):
@@ -214,16 +216,14 @@ class RoutingTest(unittest.TestCase):
         original = ask.post_chat
         ask.post_chat = fake_post
         self.addCleanup(setattr, ask, "post_chat", original)
-        with mock.patch.object(ask, "gate_decision",
-                               return_value={"tier": "large", "model": "big"}), \
-                contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()):
             code = ask.main(["--runner", "chat", "--no-memory",
                              "Ich brauche ein Dossier über Fusion"])
         self.assertEqual(code, 0)
-        self.assertEqual(seen["model"], "big")
+        self.assertIsNone(seen["model"])
         self.assertEqual(seen["required_tier"], "large")
 
-    def test_a_heavy_question_without_the_grant_says_it_stays_short(self):
+    def test_a_small_question_prefers_the_configured_small_model(self):
         seen = {}
 
         def fake_post(base, question, timeout=90, model=None, required_tier=""):
@@ -233,17 +233,12 @@ class RoutingTest(unittest.TestCase):
         original = ask.post_chat
         ask.post_chat = fake_post
         self.addCleanup(setattr, ask, "post_chat", original)
-        err = io.StringIO()
-        with mock.patch.object(ask, "gate_decision",
-                               return_value={"tier": "small", "model": "tiny"}), \
-                contextlib.redirect_stderr(err), \
-                contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stdout(io.StringIO()):
             code = ask.main(["--runner", "chat", "--no-memory",
-                             "Ich brauche ein Dossier über Fusion"])
+                             "Wie spät ist es?"])
         self.assertEqual(code, 0)
-        self.assertIn("große Modell", err.getvalue())
-        self.assertIsNone(seen["model"])
-        self.assertEqual(seen["required_tier"], "")
+        self.assertEqual(seen["model"], "fluxibri-small")
+        self.assertEqual(seen["required_tier"], "small")
 
     def test_the_ask_prompt_names_the_web_tools_instead_of_forbidding_them(self):
         self.assertIn("web_search", ask.SYSTEM_PROMPT)
@@ -259,7 +254,7 @@ class RoutingTest(unittest.TestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 code = ask.main(["--runner", "pi", "--no-memory", "--url",
-                                 "http://127.0.0.1:8091", "--model", "bonsai-9b", "Sonne?"])
+                                 "http://127.0.0.1:8091", "--model", "bonsai-9b", "Hallo?"])
         self.assertEqual(code, 0)
         self.assertIn("Pi antwortet lokal", out.getvalue())
         self.assertEqual(session_type.call_args.kwargs["job_class"], "interactive")
@@ -269,7 +264,7 @@ class RoutingTest(unittest.TestCase):
             session_type.call_args.kwargs["tools"],
             tuple(name for name in FLUXIBRI_TOOL_NAMES
                   if not name.startswith("memory_")))
-        session.prompt.assert_called_once_with("Sonne?", required_tier="")
+        session.prompt.assert_called_once_with("Hallo?", required_tier="")
         self.assertIs(toolbox_type.call_args.kwargs["grounded_web"], True)
 
     def test_pi_power_refusal_is_not_retried_as_direct_chat(self):
@@ -285,7 +280,8 @@ class RoutingTest(unittest.TestCase):
         self.assertIn("Sonnenstrom", out.getvalue())
         self.assertIn("15 Minuten", out.getvalue())
         self.assertFalse(session_type.called is False)
-        session.prompt.assert_called_once_with("Sonne?", required_tier="small")
+        session.prompt.assert_called_once_with(
+            "Sonne?", required_tier="small", required_tool="power_status", prefer_small=True)
 
     def test_flags_from_the_command_line_reach_the_request(self):
         seen = {}
@@ -332,6 +328,127 @@ class RoutingTest(unittest.TestCase):
         self.assertIn("lokale Powergate", message)
         self.assertIn("nicht erreichbar", message)
         self.assertNotIn("https://", message)
+
+
+class ContinuedWorkTest(unittest.TestCase):
+    def setUp(self):
+        from fluxibri.api import ControlServer
+        from fluxibri.config import default_config
+        from fluxibri.service import SessionService
+
+        temporary = tempfile.TemporaryDirectory(prefix="flx-ask-", dir="/tmp")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.notes = self.root / "notes"
+        service = SessionService(self.root, config=default_config(),
+                                 runtime_dir=self.root / "run",
+                                 power_factory=mock.Mock(side_effect=AssertionError("voice lease")),
+                                 runtime_factory=mock.Mock(side_effect=AssertionError("voice runtime")))
+        self.service = service
+        server = ControlServer(service.control_socket, service)
+        thread = threading.Thread(target=server.serve_forever,
+                                  kwargs={"poll_interval": 0.01}, daemon=True)
+        thread.start()
+
+        def stop():
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=1)
+            service.shutdown()
+
+        self.addCleanup(stop)
+        patchers = (
+            mock.patch.object(ask, "default_socket", return_value=service.control_socket),
+            mock.patch.dict(os.environ, {"NOTES_DIR": str(self.notes),
+                                         "FLUXIBRI_MEMORY": str(self.root / "memory")}),
+            mock.patch("pi_adapter.PiRpcSession"),
+        )
+        for patcher in patchers:
+            self.addCleanup(patcher.stop)
+            patched = patcher.start()
+        self.pi_type = patched
+        self.pi = self.pi_type.return_value.__enter__.return_value
+
+    def tool(self, tool, args):
+        path = self.pi_type.call_args.kwargs["tool_socket"]
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(3)
+            connection.connect(str(path))
+            connection.sendall(json.dumps({"name": tool, "args": args}).encode() + b"\n")
+            with connection.makefile("rb") as reply:
+                return json.loads(reply.readline())
+
+    def ask(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = ask.main(["--runner", "pi", *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_confirmed_search_survives_timeout_and_note_is_written_once(self):
+        from pi_adapter import PiTimeout
+        from fluxibri.tools import FluxibriToolbox
+
+        evidence = "Quelle: https://example.com/iter\nITER ist ein Versuchskraftwerk."
+
+        def research(prompt, **options):
+            self.assertEqual(options["prepare_tool"], "web_search")
+            self.assertTrue(self.tool("web_search", {"query": "ITER"})["is_error"])
+            self.assertTrue(self.tool("note_write", {"text": "Keine bestätigte Quelle"})["is_error"])
+            self.assertFalse(self.tool("web_search", {"query": "ITER"})["is_error"])
+            raise PiTimeout("deadline")
+
+        searches = mock.Mock(side_effect=["Keine Ergebnisse", evidence])
+        self.pi.prompt.side_effect = research
+        with mock.patch.object(ask, "FluxibriToolbox", side_effect=lambda **kwargs: (
+                FluxibriToolbox(search_with_source_fn=searches, **kwargs))):
+            code, _, progress = self.ask("Schreibe ein Dossier zum aktuellen Stand des ITER.")
+        self.assertEqual(code, 1)
+        self.assertIn("Quellen sind gespeichert", progress)
+        original = self.service.list_sessions()[0]
+        self.assertEqual(original["lifecycle"], "closed")
+        snapshot = self.service.history(original["id"])["work_checkpoint"]
+        self.assertEqual(snapshot["evidence"], evidence)
+        self.assertEqual(snapshot["stage"], "researched")
+
+        def write(prompt, **options):
+            self.assertIn(evidence, prompt)
+            self.assertEqual(options["required_tier"], "large")
+            self.assertEqual(options["required_tool"], "note_write")
+            self.assertNotIn("prepare_tool", options)
+            self.assertTrue(self.tool("web_search", {"query": "ITER"})["is_error"])
+            self.assertTrue(self.tool("note_write", {"text": " "})["is_error"])
+            self.assertFalse(self.tool("note_write", {"name": "first", "text": "ITER."})["is_error"])
+            self.assertTrue(self.tool("note_write", {"name": "second", "text": "Nochmal"})["is_error"])
+            raise PiTimeout("no final model response")
+
+        self.pi.prompt.side_effect = write
+        code, answer, _ = self.ask("Setze das Dossier über ITER fort.")
+        self.assertEqual(code, 0)
+        self.assertEqual(searches.call_count, 2)
+        files = list(self.notes.glob("*.md"))
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0].read_text(encoding="utf-8"), "ITER.")
+        self.assertIn(str(files[0]), answer)
+        self.pi_type.reset_mock()
+        code, answer, _ = self.ask("--resume", snapshot["id"])
+        self.assertEqual(code, 0)
+        self.assertIn(str(files[0]), answer)
+        self.pi_type.assert_not_called()
+        self.assertTrue(all(item["lifecycle"] == "closed" for item in self.service.list_sessions()))
+
+    def test_no_memory_keeps_a_write_only_plan_inside_the_request(self):
+        def write(prompt, **options):
+            self.assertEqual(options["required_tool"], "note_write")
+            self.assertNotIn("prepare_tool", options)
+            self.assertFalse(self.tool("note_write", {"name": "plan", "text": "Ein Plan."})["is_error"])
+            return {"text": "Eine unbelegte Angabe"}
+
+        self.pi.prompt.side_effect = write
+        code, answer, _ = self.ask("--no-memory", "Erstelle einen Bericht über die Gartenplanung.")
+        self.assertEqual(code, 0)
+        self.assertIn("plan.md", answer)
+        self.assertNotIn("unbelegte Angabe", answer)
+        self.assertEqual(self.service.list_sessions(), [])
 
 
 if __name__ == "__main__":

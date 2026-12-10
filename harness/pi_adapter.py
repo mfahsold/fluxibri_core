@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,6 +21,8 @@ import threading
 import time
 from typing import Any, Callable, Iterable, Optional
 import uuid
+
+from fluxibri.task_profile import PREPARATION_TOOLS
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +37,9 @@ class PiError(RuntimeError):
         self.status = status
         self.retry_after = retry_after
         self.response = response or {}
+
+class PiTimeout(PiError):
+    """A Pi run or command did not settle before its deadline."""
 
 
 def _gate_base(url: str) -> str:
@@ -270,11 +276,11 @@ class PiRpcSession:
     def _next(self, deadline: float) -> dict:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise PiError("Pi RPC timed out after %.0f seconds" % self.timeout)
+            raise PiTimeout("Pi RPC timed out after %.0f seconds" % self.timeout)
         try:
             record = self._records.get(timeout=remaining)
         except queue.Empty:
-            raise PiError("Pi RPC timed out after %.0f seconds" % self.timeout)
+            raise PiTimeout("Pi RPC timed out after %.0f seconds" % self.timeout)
         if record is None:
             raise PiError("Pi process exited: %s" % self._stderr_text())
         if record.get("type") == "adapter_error":
@@ -305,13 +311,16 @@ class PiRpcSession:
 
     def prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
                required_tool: str = "", disable_tools: bool = False,
-               required_tier: str = "", tool_budget: int = 0) -> dict:
+               required_tier: str = "", tool_budget: int = 0,
+               prepare_tool: str = "", followup_tool: str = "",
+               prefer_small: bool = False) -> dict:
         with self._prompt_lock:
             return self._prompt(message, on_event=on_event,
                                 required_tool=required_tool,
                                 disable_tools=disable_tools,
                                 required_tier=required_tier,
-                                tool_budget=tool_budget)
+                                tool_budget=tool_budget, prepare_tool=prepare_tool,
+                                followup_tool=followup_tool, prefer_small=prefer_small)
 
     def set_model(self, provider: str, model_id: str) -> dict:
         """Switch this session's model; the conversation stays.
@@ -329,7 +338,9 @@ class PiRpcSession:
 
     def _prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
                 required_tool: str = "", disable_tools: bool = False,
-                required_tier: str = "", tool_budget: int = 0) -> dict:
+                required_tier: str = "", tool_budget: int = 0,
+                prepare_tool: str = "", followup_tool: str = "",
+                prefer_small: bool = False) -> dict:
         if self._closed:
             raise PiError("Pi session is closed")
         try:
@@ -339,11 +350,27 @@ class PiRpcSession:
         self._counter += 1
         request_id = "fluxibri-prompt-%d-%s" % (self._counter, uuid.uuid4().hex[:6])
         text = str(message)
+        if self.profile.extension == ROOT / "harness" / "pi" / "fluxibri-tools.ts":
+            text = "[fluxibri-end-plan]\n" + text
         tier = str(required_tier or "").strip().lower()
         if tier and tier not in ("small", "large"):
             raise ValueError("required_tier must be small or large")
         if required_tool and disable_tools:
             raise ValueError("required_tool and disable_tools are mutually exclusive")
+        if any(name and not re.fullmatch(r"[a-z_]+", name)
+               for name in (required_tool, prepare_tool, followup_tool)):
+            raise ValueError("invalid tool name")
+        if prepare_tool and (prepare_tool != required_tool
+                             or prepare_tool not in PREPARATION_TOOLS or tier != "large"):
+            raise ValueError("preparation requires an initial read-only tool and a large floor")
+        if followup_tool and not required_tool:
+            raise ValueError("a follow-up tool requires an initial tool")
+        if prepare_tool:
+            text = "[fluxibri-prepare-tool:%s]\n%s" % (prepare_tool, text)
+        if followup_tool:
+            text = "[fluxibri-followup-tool:%s]\n%s" % (followup_tool, text)
+        if prefer_small and tier == "small":
+            text = "[fluxibri-prefer-small]\n" + text
         if required_tool:
             text = "[fluxibri-required-tool:%s]\n%s" % (required_tool, text)
         elif disable_tools:

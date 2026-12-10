@@ -1,7 +1,7 @@
 site_name: Fluxibri
 site_description: >-
-  Local AI that runs only when the power is there for it - a solar-powered
-  household agent on its own hardware, behind one power gate.
+  Documentation for Fluxibri, a solar-aware local AI assistant with voice,
+  text, and power-gated inference on household hardware.
 site_url: https://mfahsold.github.io/fluxibri_core/
 repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
@@ -11,6 +11,7 @@ copyright: MIT · Fluxibri
 
 theme:
   name: material
+  custom_dir: docs_overrides
   language: en
   features:
     - navigation.sections
@@ -63,10 +64,6 @@ markdown_extensions:
 plugins:
   - search
 
-# The docs link to files outside docs/ (deploy profiles, models.json.example).
-# Those links work on GitHub but are not part of the site. scripts/check_links.py
-# is the authority for link integrity inside the repository, so the site build
-# only needs to stay strict about everything else.
 validation:
   links:
-    not_found: ignore
+    not_found: warn

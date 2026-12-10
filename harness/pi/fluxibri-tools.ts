@@ -4,6 +4,10 @@ import { writeFileSync } from "node:fs";
 import { connect } from "node:net";
 
 const MAX_TOOL_BYTES = 1024 * 1024;
+const PREPARATION_TOOLS = new Set([
+  "web_search", "web_fetch", "memory_search", "note_list", "note_read",
+  "current_time", "power_status",
+]);
 
 function pythonTool(socketPath: string, name: string, args: unknown, ctx: any) {
   const branch = ctx.sessionManager.getBranch();
@@ -84,6 +88,14 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   let requiredTier = "";
   let disableTools = false;
   let toolRoundComplete = false;
+  let repairedArguments = false;
+  let prepareTool = "";
+  let followupTool = "";
+  let orderedTurn = false;
+  let preferSmall = false;
+  const researching = () => !disableTools && !toolRoundComplete &&
+    requiredTier === "large" && prepareTool === forcedTool &&
+    PREPARATION_TOOLS.has(forcedTool);
   pi.on("input", (event) => {
     // Markers are a small prefix language, parsed in any order: required
     // tier, required tool, no tools. None of them reaches the model.
@@ -92,7 +104,26 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     let tier = "";
     let budget = 0;
     let noTools = false;
+    prepareTool = "";
+    followupTool = "";
+    preferSmall = false;
     for (;;) {
+      if (text.startsWith("[fluxibri-end-plan]\n")) {
+        text = text.slice("[fluxibri-end-plan]\n".length);
+        break;
+      }
+      const step = /^\[fluxibri-(prepare|followup)-tool:([a-z_]+)\]\n/.exec(text);
+      if (step) {
+        if (step[1] === "prepare") prepareTool = step[2];
+        else followupTool = step[2];
+        text = text.slice(step[0].length);
+        continue;
+      }
+      if (text.startsWith("[fluxibri-prefer-small]\n")) {
+        preferSmall = true;
+        text = text.slice("[fluxibri-prefer-small]\n".length);
+        continue;
+      }
       const budgetMarker = /^\[fluxibri-tool-budget:(\d+)\]\n/.exec(text);
       if (budgetMarker) {
         budget = Number(budgetMarker[1]);
@@ -125,7 +156,9 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     // round for that turn only; the next prompt starts again from here.
     maxToolRounds = Math.min(8, Math.max(configuredToolRounds, budget));
     toolRoundComplete = false;
+    repairedArguments = false;
     forcedTool = forced;
+    orderedTurn = Boolean(forcedTool && followupTool);
     requiredTier = tier;
     disableTools = noTools;
     return text === event.text
@@ -135,23 +168,47 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   pi.on("before_provider_headers", (event) => {
     // Per-turn contract for the gate: the caller's declared floor. The gate
     // refuses rather than silently serving a weaker model below it.
-    if (requiredTier) event.headers["X-Required-Tier"] = requiredTier;
+    if (researching()) event.headers["X-Required-Tier"] = "small";
+    else if (requiredTier) event.headers["X-Required-Tier"] = requiredTier;
     else delete event.headers["X-Required-Tier"];
   });
   pi.on("tool_execution_end", (event) => {
+    // Pi rejected the arguments before running the tool. Let the model
+    // correct them once without retrying a possibly completed side effect.
+    if (!repairedArguments && event.toolName === forcedTool && event.isError &&
+        event.durationMs === undefined && Array.isArray(event.result?.content) &&
+        event.result.content.some(
+          (part: any) => part.type === "text" &&
+            typeof part.text === "string" &&
+            part.text.startsWith("Validation failed for tool "))) {
+      repairedArguments = true;
+      return;
+    }
     toolRounds += 1;
+    if (orderedTurn && event.toolName === forcedTool && event.isError) {
+      toolRoundComplete = true;
+      return;
+    }
     // The hard demand is satisfied once the forced tool ran successfully.
     // Release the narrowing and grant exactly one follow-up round, so a
     // voice turn can search AND write the note instead of choosing one.
     // A failed forced tool keeps the demand: the model has not done it yet.
     if (forcedTool && event.toolName === forcedTool && !event.isError) {
-      forcedTool = "";
-      maxToolRounds = Math.max(maxToolRounds, toolRounds + 1);
+      forcedTool = followupTool;
+      if (followupTool) followupTool = "";
+      else if (orderedTurn) {
+        toolRoundComplete = true;
+        return;
+      }
+      else if (toolRounds === 1) maxToolRounds = Math.max(maxToolRounds, toolRounds + 1);
     }
     toolRoundComplete = toolRounds >= maxToolRounds;
   });
   pi.on("before_provider_request", (event) => {
     const payload = { ...(event.payload as Record<string, unknown>) };
+    if (researching() || (preferSmall && requiredTier === "small")) {
+      payload.model = "fluxibri-small";
+    }
     if (toolRoundComplete || disableTools) {
       delete payload.tools;
       delete payload.tool_choice;

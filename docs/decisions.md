@@ -1,6 +1,6 @@
 ---
 title: "Decisions"
-summary: "The choices that shape this repository, and what each one costs"
+description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
 updated: 2026-12-10
 ---
 
@@ -8,6 +8,153 @@ updated: 2026-12-10
 
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
+
+## 2026-12-10 — Resume ordered work across text and voice
+
+**Decision.** A resumable `TurnPlan` records its required tool sequence
+before it runs. The shared checkpoint contract validates a tool result,
+keeps its provenance, and supplies the unfinished suffix on continuation.
+Managed Pi voice and Ask both use it. A named deliverable such as a report,
+dossier, comparison or guide can be a write-only task. When the request
+calls for current research, confirmed sources precede the write. A completed
+outcome is available to either client.
+
+**Why.** The medium and model can change while the work remains the same.
+One rule determines what a completed step means, which context can be carried
+forward, and whether a further side effect is due. A resumed model call
+declares the same floor to Powergate, also when the operator pins a model.
+The saved filename comes from the write receipt. A retry of that operation
+targets the same filename.
+
+**Cost.** Text work attaches to the session owner for the duration of a
+turn. Text model requests still go through Powergate and acquire no voice
+lease. Standalone Ask can execute the same plan in memory. Persisted recall
+requires the session service and is scoped to the same profile. Ordinary
+tool use, edits to existing notes, and unrelated chat stay on their own
+paths. A hard exit after an artifact write can leave the receipt unsaved.
+The stable filename keeps a retry on the existing artifact.
+
+## 2026-12-10 — Resume dossier work across voice conversations
+
+**Decision.** The session owner retains a bounded set of dossiers with their
+original request and originating turn. A dossier advances from `requested`
+through `researched` to `saved`. The latter two stages come from a confirmed
+source result and a successful note write. The session that started the work
+owns the record. Another conversation of the same profile can focus that
+record and confirm its next step. A live turn claims unfinished work while
+editing it. The claim is never restored after a restart.
+
+**Why.** Each model can continue with the same evidence even when its
+predecessor ran on another host. A conversational detour no longer erases
+progress. Voice resolves a named topic against the original requests and asks
+for clarification when several fit. A bare continuation uses the focused
+dossier or the sole unfinished candidate. Powergate evaluates all remaining
+model calls with the appropriate floor.
+
+**Cost.** The catalog follows session retention and keeps up to eight items
+per originating conversation. Lookup uses local request text with German
+inflection and compound matching. It can miss a paraphrase with no shared
+terms. Only the selected record supplies model context. Existing one-dossier
+records migrate on read. The tracked flow starts when the shared turn plan
+requires both web search and a saved dossier. Model-based retrieval remains
+an offline experiment.
+
+The [offline recall panel](https://github.com/mfahsold/fluxibri_core/blob/main/scripts/eval_work_recall.swift) contains 16
+synthetic dossier requests and 33 German queries, including 16 paraphrases,
+five ambiguous queries and four topics outside the catalog. On a Mac14,10
+with macOS 27.2.1, the native German sentence embedding ranked 2 of 16
+paraphrases first and mean-pooled contextual embeddings ranked 5 first.
+Median warm lookup took 3.3 ms and 10.5 ms respectively, including query
+embedding and an exact scan. At a cosine cutoff of 0.50 and a runner-up
+margin of 0.07, the sentence route accepted six incorrect selections.
+The contextual route accepted one correct selection and no incorrect ones.
+The production lexical lookup accepted seven correct selections and no
+incorrect ones on the same panel. These synthetic cases do not establish
+quality on live speech. They give no reason to enable an embedding fallback
+or add a reranker to the voice path yet.
+
+## 2026-12-10 — Resume a voice dossier from confirmed work
+
+**Decision.** A managed Pi voice conversation can keep one local dossier
+checkpoint. It stores the original request and turn ID, a bounded excerpt
+from a successful source retrieval, and the filename returned by a
+successful note write. The session owner accepts an update only for the
+active turn. The checkpoint travels with the conversation record across a
+restart and has the same retention and file permissions.
+
+**Why.** A short continuation request can outlive a timed-out model call
+even when that call never wrote a completed conversation turn. Reusing the
+confirmed search results takes the next turn straight to the writing step.
+If the note was already saved, the voice runtime reports the file instead
+of executing the write again. A new substantive request clears the old
+checkpoint.
+
+**Cost.** This is scoped to the current dossier in a managed conversation.
+The retained evidence is capped at 5,500 characters. A resumed write
+still needs a fresh grant from Powergate at the large floor. Historical
+conversations without a checkpoint still use their local turn history.
+
+## 2026-12-10 — One turn plan across entry points
+
+**Decision.** The harness translates intent into a `TurnPlan`: the
+requested floor, optional small-model preference, and required tools in
+order. A read-only first step may receive a small floor before a later step
+needs the large floor. A planned write runs under the turn's own floor.
+Search followed by a saved dossier is the first two-tool plan. The
+executor verifies each tool outcome before advancing. No plan grants power
+or gives a frontend tools that it did not already expose.
+
+**Why.** Text and voice previously decided placement differently, and
+voice used a power preflight to change Pi's selected model. The same plan
+now travels in the request, so every actual call sees the fresh gate
+verdict. Menu-bar questions use Ask directly. The scheduler declares its
+stored minimum again at execution, and automatic ACP requests use the same
+classifier.
+
+**Cost.** Clients with different tool catalogs can execute different stages.
+Queued coding tasks keep their coding tools. Direct OpenAI callers declare
+their own intent. Local tools and artifact writes remain with their owners,
+and the final answer is still subject to the selected model's quality and
+latency.
+
+## 2026-12-10 — Research and synthesis may use different local models
+
+**Decision.** Ask prefers the gate's configured small model for a small turn
+via the logical `fluxibri-small` request name. A Pi turn declaring a large
+floor and a required web search uses the small preference for the
+search-call phase, then requests the large floor for synthesis and any
+subsequent tool work. The research tool passes the source material back in
+the same Pi turn. Every provider request is admitted independently by
+Powergate. A large floor selects the configured large route even when the
+client also names a smaller model. An explicit `--model` in Ask leaves the
+model choice to the operator within the gate's energy verdict.
+
+**Why.** [RouteLLM](https://arxiv.org/abs/2406.18665) evaluates model
+selection learned from paired preferences. [FrugalGPT](https://arxiv.org/abs/2305.05176)
+and [Cascade Routing](https://proceedings.mlr.press/v267/dekoninck25a.html)
+show how a later model can be conditional on work already done.
+[Mixture of Agents](https://arxiv.org/abs/2406.04692) combines independent
+proposals, which adds parallel generation and a further aggregation call.
+Fluxibri already has a natural boundary between choosing a search query and
+writing from its results. It can exercise model specialization at that
+boundary with one designated writer and the existing tool budget. API cost
+or benchmark accuracy in those papers does not establish a local gain.
+[Adaptive-RAG](https://aclanthology.org/2024.naacl-long.389/) likewise varies
+retrieval work with the question. [ServerlessLLM](https://www.usenix.org/conference/osdi24/presentation/fu)
+accounts for checkpoint locality and startup time when scheduling.
+[DistServe](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)
+optimizes separate serving phases under bandwidth constraints. For this
+fleet, measure cold starts and the cost of transferring context before
+moving weights, caches or model stages between machines.
+
+**Cost.** The search phase can complete while the large tier subsequently
+becomes unavailable. The turn then reports the refusal or missing note.
+Changing models may lose a prefix cache and add time. Compare paired runs
+on the same fixtures, recording served route, total elapsed time, verified
+search coverage, actual artifact and word count, and measured energy where
+available. Use explicit household feedback before changing the calibrated
+prior. General parallel proposals and a model that judges every response
+remain experiments until they improve those outcomes at a matched budget.
 
 ## 2026-12-10 — The project license is MIT
 
@@ -116,10 +263,8 @@ verdict and `Retry-After` instead of quietly serving a weaker model. The
 harness decides the floor from the task's shape (`fluxibri/task_profile.py`, a
 deterministic prior with named features), or takes an explicit operator
 override. Pi carries the declaration as a hidden prompt marker that its
-extension turns into the header per turn. Managed voice reads `/power` once
-per heavy turn, switches the Pi session to the gate's own model when the tier
-is granted (and back afterwards), and otherwise answers with the small model
-plus an explicit short-answer note.
+extension turns into the header for each call. The later shared turn plan
+supersedes the original managed-voice preflight and model switch.
 
 **Why.** Selecting a model is an optimization under a hard constraint:
 
@@ -137,10 +282,8 @@ model choice can spend watts the verdict did not grant.
 **Cost.** The prior is a heuristic, not a calibrated router: it can over- or
 under-shoot, which is why every decision is logged with its features
 (`task.requirement`, gate `required=`) and why a learned router can replace it
-without touching the call sites. A heavy voice turn pays one `/power` read and
-possibly one model switch; the switch back runs in a `finally`. An explicit
-`--model` is an operator override and carries no declared floor. Live voice
-acceptance of the switch is still open.
+without touching the call sites. An explicit `--model` is an operator
+override and carries no declared floor.
 
 ## 2026-12-10 — A forced tool is released after its first success
 

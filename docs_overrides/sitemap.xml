@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{% for file in pages if file.page.canonical_url and not file.page.is_link %}
+  <url>
+    <loc>{{ file.page.canonical_url | e }}</loc>
+    {# Use the document's recorded date; a site rebuild does not update every page. #}
+    {% if file.page.meta.updated %}<lastmod>{{ file.page.meta.updated | e }}</lastmod>{% endif %}
+  </url>
+{% endfor %}
+</urlset>

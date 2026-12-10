@@ -1,3 +1,7 @@
+---
+description: Product requirements and acceptance criteria for Fluxibri's solar-aware local AI assistant, voice sessions, and host integrations.
+---
+
 # Product Requirements — Fluxibri
 
 Status: 2026-12-10. This document describes product requirements and

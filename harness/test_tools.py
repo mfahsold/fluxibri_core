@@ -465,6 +465,13 @@ class ToolboxTest(unittest.TestCase):
         toolbox.run_tool("memory_save", {"text": "Der Hafen ist offen"})
         toolbox.run_tool("memory_save", {"text": "Der Hafen ist offen"})
         self.assertEqual(len(store.facts()), 1)
+        self.assertEqual(toolbox.run_tool("memory_search", {"query": "Hafen"}),
+                         "Der Hafen ist offen")
+        self.assertEqual(toolbox.run_tool("memory_search", {"query": "Wüste"}),
+                         "nichts gefunden")
+        toolbox.run_tool("memory_save", {"kind": "episode", "text": "Besuch im Planetarium"})
+        self.assertIn("Besuch im Planetarium",
+                      toolbox.run_tool("memory_search", {"query": "Planetarium"}))
 
     def test_current_time_names_the_weekday(self):
         answer = self.toolbox.run_tool("current_time", {})
@@ -502,8 +509,8 @@ class ToolboxTest(unittest.TestCase):
             def add_fact(self, text, source=""):
                 self.facts.append((text, source))
 
-            def recall(self, query, k=4, max_tokens=400):
-                return [{"text": text} for text, _ in self.facts if query in text]
+            def search(self, query, k=4, max_tokens=400):
+                return [text for text, _ in self.facts if query in text]
 
         memory = Memory()
         toolbox = FluxibriToolbox(memory=memory)

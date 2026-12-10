@@ -1,3 +1,7 @@
+---
+description: Learn how to talk to Fluxibri, ask a question, check available power, and queue work for solar surplus.
+---
+
 # Fluxibri — the simple guide
 
 This guide is for anyone who wants to use Fluxibri without learning the
@@ -93,13 +97,13 @@ compatibility alias. The menu opens with a plain-language solar banner (current 
 and what is currently allowed): press **Enter** (or `1`) to talk, press `2` or
 type a question straight into the menu to ask by text, press `3` for a
 readable energy overview, press `4` to add tasks for later and read finished
-results, or press `5` for built-in help and everyday examples. Voice sessions
-are owned by the local session service. The menu-bar
-app still uses its older HTTP path and has not moved to the shared session
-API. Besides the numbers, `r` continues a saved conversation - with several
-saved ones it shows a short numbered list, Enter takes the newest - `f` shows
-the devices, `d` runs the system check, and `j` dumps the raw status for
-support.
+results, or press `5` for built-in help and everyday examples. The local
+session service owns voice sessions. The menu-bar app uses the same text
+harness as the terminal. `r` continues a saved conversation. When there are
+several, Enter selects the newest. `f` shows devices, `d` runs the system
+check, and `j` dumps the raw status for support.
+
+[Resume research and writing in text or voice](operations.md#resume-research-and-writing-in-text-or-voice).
 
 ### Personal voice settings
 

@@ -63,17 +63,21 @@ from fluxibri.prompts import (
     compose_voice_system_prompt,
     resolve_persona as _resolve_persona_prompt,
     voice_capability_only_prompt,
-    voice_depth_limited_prompt,
     voice_grounded_prompt,
     voice_tools_prompt,
 )
-from fluxibri.calibration import choose_tier, load as load_calibration
+from fluxibri.calibration import load as load_calibration
 from fluxibri.skills import for_turn as skills_for_turn
-from fluxibri.task_profile import Requirement, exceeds, required_tier
+from fluxibri.task_profile import SMALL_ROUTE, plan_turn
+from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import (
-    FluxibriToolbox, TOOL_SCHEMAS, get_json, grounded_search_query,
-    search_with_source, web_fetch,
+    FLUXIBRI_TOOL_NAMES, FluxibriToolbox, TOOL_SCHEMAS, get_json, search_with_source, web_fetch,
 )
+from fluxibri.tools import grounded_search_query as grounded_search_query
+from fluxibri.work_checkpoint import (
+    checkpoint, confirm_step, prepare_step, remaining_steps, work_prompt,
+)
+from fluxibri.work_recall import continuation_topic, recall_work
 
 logger = logging.getLogger("fluxibri_voice")
 
@@ -109,7 +113,6 @@ PERSONA_TOOLS = voice_tools_prompt()
 # Weather is live data: the model knows the season, not tomorrow's sky.
 # ``regen\w*`` is deliberately absent - it would also match Regenwald and
 # Regenwurm - and a bare temperature can be a cooking question.
-WEATHER_RE = re.compile(r"\b(?:wetter\w*|vorhersage)\b", re.IGNORECASE)
 
 
 class WorkerError(Exception):
@@ -369,7 +372,7 @@ def _memory_store():
     return module.Memory(root)
 
 
-class ChainServer:
+class ChainServer(ToolIntent):
     """One client at a time, like the model server was.
 
     A session-service started runtime receives the already acquired lease via
@@ -433,12 +436,21 @@ class ChainServer:
         # model server's prefix cache. One prompt per session and variant.
         self._prompt_cache = {}
         self._required_tool = ""   # the route's hard demand for this turn
+        self._tools_disabled = False
         self._turn_tools = []      # what actually ran, for the log
         self.harness = os.environ.get("CHAIN_HARNESS", "pi").strip().lower()
         if self.harness not in ("pi", "chat"):
             raise ValueError("CHAIN_HARNESS must be 'pi' or 'chat'")
         self.pi_session = None
         self.pi_tool_bridge = None
+        self._successful_tools = set()
+        self.work_checkpoint = None
+        self._work_choices = []
+        self._pending_note_receipt = None
+        self._work_tool_lock = threading.Lock()
+        self._active_work_turn = ""
+        self._finished_work_turn = ""
+        self._simulated_power = False
         self.active_grant = None   # what a SIGTERM still owes the gate
         self._last_answered = None  # (transcript, monotonic) for the echo window
 
@@ -552,6 +564,7 @@ class ChainServer:
                         error=repr(error))
             return []
         history = []
+        self.work_checkpoint = checkpoint(record.get("work_checkpoint"))
         for turn in (record.get("turns") or [])[-8:]:
             if turn.get("user"):
                 history.append(("user", turn["user"]))
@@ -676,6 +689,8 @@ class ChainServer:
                 "seconds_left": grant.seconds_left})
         # One conversation, one memory - and the memory outlives this process:
         # the session owner keeps the completed turns as durable records.
+        self.work_checkpoint = None
+        self._work_choices = []
         self.history = self._load_session_history()
         self._prompt_cache = {}
         self.turn_count = 0
@@ -763,6 +778,7 @@ class ChainServer:
                     "seconds_left": grant.seconds_left})
                 self.grant_seconds = grant.seconds_left
 
+            self.send_status(conn, "transcribing")
             asr_started = time.monotonic()
             try:
                 heard = self.hear(raw)
@@ -856,6 +872,12 @@ class ChainServer:
                     duration_ms=round((time.monotonic() - brain_started) * 1000))
                 return True
             brain_ms = round((time.monotonic() - brain_started) * 1000)
+            if not answer:
+                self.send_failure(conn, VoiceFailure(
+                    "brain_empty_answer", "Ich habe keine abschließende Antwort erhalten.",
+                    stage="brain", detail="assistant returned no speakable text",
+                    retryable=True), event_name="brain.failed")
+                return True
             if answer:
                 if self.external_grant and not self.legacy_grant:
                     try:
@@ -879,6 +901,7 @@ class ChainServer:
                      first_audio_ms=(round(first_audio * 1000)
                                      if first_audio is not None else None),
                      total_ms=total_ms, transcript=heard, answer=answer)
+            self.send_status(conn, "done")
             return True
 
     # -- tools --------------------------------------------------------------
@@ -945,107 +968,6 @@ class ChainServer:
                  chars=len(text), url=self.asr_url)
         return text
 
-    # A 9b that "decides" to use memory often just claims it did (measured
-    # 2026-12-01: "Ich habe mir gemerkt…" — nothing on disk). The chain does
-    # the deciding: intent verbs name the exact tool, and llama.cpp honours
-    # a named tool_choice as a hard demand. Models lie; routing does not.
-    # (verb fragments, matched lowercased and umlaut-insensitive)
-    # Compiled with word boundaries so English/German substrings (like "such a
-    # good idea", "versuchen", or "im Netz suchen") never force the wrong tool.
-    INTENT_TOOLS = (
-        ((r"\bnotiz\w*\b", r"\bschreib\s+in\b", r"\bschreib\s+mir\b", r"\bnotier\w*\b"), "note_write"),
-        ((r"\bmerk(?:e)?\s+dir\b", r"\bvergiss\s+nicht\b", r"\bged(?:aechtnis|ächtnis)\b"), "memory_save"),
-        ((r"\bwie\s+viel\s+uhr\b", r"\buhrzeit\b", r"\bwie\s+sp(?:ä|ae)t\b",
-          r"\bwelche[rnsm]?\s+(?:datum|tag|wochentag)\b",
-          r"\bheute\s+f(?:ü|ue)r\s+ein\s+tag\b"), "current_time"),
-        # power before web: "wie viel Überschuss" is a meter question,
-        # even though "wie viel" also occurs in web questions.
-        ((r"\b(?:ü|u)berschuss\b", r"\bsonne(?:nstrom|nenergie)?\b", r"\bwatt\b",
-          r"\bkwh\b", r"\bakku\b", r"\benergie\b", r"\bfreigabe\w*\b",
-          r"\bwie\s+lange\b", r"\bpv\b", r"\bnetzstrom\b", r"\bstromnetz\b"), "power_status"),
-        # Imperative and first person only. "Suchst du immer noch?" is a
-        # status question; the 2026-12-09 log shows it spent a forced search
-        # and 22.6 s instead of answering. The model may still call the tool
-        # in auto mode when a second-person question really needs it.
-        ((r"\bsuch(?:e|en)\b", r"\bsuch\s+(?:mal|bitte|nach|im)\b",
-          r"\bsucht\s+(?:mal|bitte|nach|im)\b",
-          r"\brecherchier(?:e|t|en)\b", r"\bgoogle(?:n|t)?\b",
-          r"\bnachschau\w*\b"), "web_search"),
-    )
-
-    CAPABILITY_QUESTION = re.compile(
-        r"\b(kannst du|koennen sie|können sie|was kannst|welche aufgaben|"
-        r"welche werkzeuge|bist du in der lage)\b")
-    WEB_REQUEST_MODAL = re.compile(
-        r"\b(kannst du|kannste|koenntest du|könntest du|wuerdest du|würdest du|"
-        r"koennen sie|können sie)\b")
-    WEB_PLACE = re.compile(r"\b(internet|web|netz)\b")
-    WEB_SEARCH_VERB = re.compile(
-        r"\b(recherchier\w*|googl\w*|herausfind\w*|rausfind\w*|"
-        r"nachschau\w*|such\w*)\b", flags=re.IGNORECASE)
-    WEB_REQUEST_FILLER = frozenset(
-        "aber auch bitte das dem den denn der die doch eben eigentlich ein eine "
-        "einen gar guenter guenther günter günther halt hier im in internet "
-        "jetzt mal mir netz nicht noch oder schon selbst selber ueber über "
-        "ueberhaupt überhaupt und vom von web wirklich zu zum zur".split())
-    # "etwas/was", a named topic after "nach", or explicit information.
-    # "kannst du im Internet recherchieren?" has none: it asks about a
-    # capability. "kannst du etwas im Internet?" is an elliptical ORDER,
-    # even though the verb fell off the end (field case, 2026-12-02).
-    WEB_REQUEST_OBJECT = re.compile(
-        r"\b(etwas|was|infos?|informationen|das|dies|jenes|"
-        r"nach\s+\S+|herausfinden|rausfinden)\b")
-
-    # Two tiers, learned the field way (2026-12-02): Germans phrase orders
-    # as questions — "Kannst du dir merken, dass…" is an ORDER, while
-    # "Kannst du im Internet recherchieren?" is small talk about abilities.
-    # Tier 1 wins over the modal guard; a concrete web request is tier 1 too.
-    STRONG_INTENTS = (
-        (("merk dir", "dir merken", "merke dir", "vergiss nicht", "behalt",
-          "ins gedächtnis", "ins gedaechtnis"), "memory_save"),
-        (("notiz", "notier", "schreib mir", "schreib in"), "note_write"),
-    )
-
-    @classmethod
-    def _is_capability_question(cls, lowered: str) -> bool:
-        return bool(cls.CAPABILITY_QUESTION.search(lowered))
-
-    @classmethod
-    def _is_web_request(cls, lowered: str) -> bool:
-        """A polite question is an order once it names the work or topic.
-
-        "Kannst du im Internet recherchieren?" asks about an ability and stays
-        free. "Kannst du etwas im Internet?" and "Kannst du recherchieren,
-        was es ... gibt?" are real searches: the second one never even needs
-        the word "Internet" (field log 2026-12-02), and without this branch
-        it fell through to the capability guard and was answered as talk.
-        """
-        # Evaluate only the clause containing the modal so a second sentence
-        # ("Kannst du nicht im Internet recherchieren? Ich dachte, du hast
-        # solche Tools.") does not masquerade as a search topic.
-        clause = lowered
-        for segment in re.split(r"[.!?]+", lowered):
-            if cls.WEB_REQUEST_MODAL.search(segment):
-                clause = segment
-                break
-        modal = cls.WEB_REQUEST_MODAL.search(clause)
-        if not modal or re.match(r"^\s*was\s+kannst\b", clause):
-            return False
-        place = cls.WEB_PLACE.search(clause)
-        obj = cls.WEB_REQUEST_OBJECT.search(clause)
-        if place and obj:
-            return True
-        verb = cls.WEB_SEARCH_VERB.search(clause)
-        if not verb:
-            return False
-        # A bare "kannst du suchen?" is still a capability question. Any
-        # content word outside the modal, verb and grammatical filler is a
-        # topic the user wants researched.
-        outside = clause[modal.end():verb.start()] + " " + clause[verb.end():]
-        words = re.findall(r"[a-zäöüß]+", outside)
-        return any(len(word) >= 3 and word not in cls.WEB_REQUEST_FILLER
-                   for word in words)
-
     def _strip_assistant_echo(self, heard: str) -> str:
         """Remove a spoken assistant question echoed into the next ASR turn.
 
@@ -1067,21 +989,187 @@ class ChainServer:
                 return heard[match.end():].lstrip(" \t,.;:!?—-")
         return heard
 
-    def _tool_for_turn(self, lowered: str) -> str:
-        forced = next((tool for verbs, tool in self.STRONG_INTENTS
-                       if any(v in lowered for v in verbs)), "")
-        if forced:
-            return forced
-        if self._is_web_request(lowered) or WEATHER_RE.search(lowered):
-            # A weather question is a live-data question even when it is
-            # phrased without "suche": measured 2026-12-08, the model
-            # promised a search and never called the tool.
-            return "web_search"
-        if self._is_capability_question(lowered):
-            # "Kannst du im Internet recherchieren?" asks about abilities.
-            # No forced search, and the answer must not claim one is running.
-            return ""
-        return self._forced_tool(lowered)
+    def _research_context(self, heard: str) -> str:
+        """Resolve a short confirmation against the latest substantive request."""
+        if continuation_topic(heard) == "":
+            for role, words in reversed(self.history[-8:]):
+                if role != "user" or continuation_topic(words) is not None:
+                    continue
+                # A continuation can carry a read-only research request.
+                # Repeating it must not replay a write to notes or memory.
+                if self._tool_for_turn(words.lower()) == "web_search":
+                    return words
+                break
+        return heard
+
+    def _managed_work(self) -> bool:
+        return self.external_grant and not self.legacy_grant
+
+    def _call_session_work(self, method: str, *, turn: str = "", **params) -> dict:
+        try:
+            from fluxibri.api import ControlClient
+            return ControlClient(Path(self.control_socket), timeout=5.0).call(
+                method, session_id=self.external_session_id,
+                turn=turn or self.current_turn_id, **params)
+        except Exception as error:
+            raise VoiceFailure("work_state_unavailable",
+                               "Der Arbeitsstand ist gerade nicht verfügbar.",
+                               stage="brain", detail=str(error), retryable=True) from error
+
+    def _save_work(self, value) -> None:
+        saved = checkpoint(value)
+        if value is not None and saved is None:
+            raise VoiceFailure("work_state_unavailable",
+                               "Ich konnte den Arbeitsstand nicht speichern.",
+                               stage="brain", retryable=True)
+        if self._managed_work():
+            result = self._call_session_work("session.work_checkpoint", checkpoint=saved)
+            saved = checkpoint(result.get("work"))
+            if value is not None and saved is None:
+                raise VoiceFailure("work_state_unavailable",
+                                   "Ich konnte den Arbeitsstand nicht speichern.",
+                                   stage="brain", retryable=True)
+            if saved is None:
+                self._active_work_turn = ""
+            elif saved["stage"] == "requested":
+                self._active_work_turn = self.current_turn_id
+        self.work_checkpoint = saved
+
+    def _finish_work_turn(self) -> None:
+        turn, self._active_work_turn = self._active_work_turn, ""
+        if not turn:
+            return
+        self._finished_work_turn = turn
+        if not self._managed_work():
+            return
+
+        def release():
+            with self._work_tool_lock:
+                try:
+                    self._call_session_work("session.work_release", turn=turn)
+                except VoiceFailure as error:
+                    if turn == self.current_turn_id:
+                        obs.warning(logger, "work.release_failed",
+                                    "work claim could not be released", error=error.detail)
+
+        if self._work_tool_lock.locked():
+            threading.Thread(target=release, name="fluxibri-work-release", daemon=True).start()
+        else:
+            release()
+
+    @staticmethod
+    def _work_choice_question(choices: list) -> str:
+        entries = []
+        for index, choice in enumerate(choices, 1):
+            request = " ".join(choice["request"].split())
+            label = request[:90].rstrip(" .!?")
+            entries.append("Nummer %d, %s." % (index, label))
+        return ("Welchen Auftrag meinst du? " + " ".join(entries)
+                + " Sag mir die Nummer oder das Thema.")
+
+    def _resume_pi_work(self, heard: str):
+        """Resolve a continuation with the session owner before running tools."""
+        phrase = (" ".join(heard.casefold().split()).rstrip(".!? ")
+                  .removeprefix("bitte ").removesuffix(" bitte").rstrip(", "))
+        topic = continuation_topic(heard)
+        bare = topic == ""
+
+        candidate_ids = []
+        if self._work_choices and topic == "":
+            return None, self._work_choice_question(self._work_choices)
+        if self._work_choices and topic is None:
+            choice = re.fullmatch(r"(?:(?:nummer|die|das) )?"
+                                  r"(1|2|3|eins|zwei|drei|erste|zweite|dritte)s?", phrase)
+            if choice:
+                index = {"1": 1, "2": 2, "3": 3, "eins": 1, "zwei": 2, "drei": 3,
+                         "erste": 1, "zweite": 2, "dritte": 3}[choice[1]]
+                if index > len(self._work_choices):
+                    return None, self._work_choice_question(self._work_choices)
+                candidate_ids = [self._work_choices[index - 1]["id"]]
+                topic = ""
+            elif (0 < len(phrase.split()) <= 10 and "?" not in heard
+                  and not self._tool_for_turn(phrase)):
+                candidate_ids = [choice["id"] for choice in self._work_choices]
+                topic = phrase
+
+        if topic is None:
+            self._work_choices = []
+            return None, ""
+        if not self._managed_work():
+            candidates = [self.work_checkpoint] if self.work_checkpoint else []
+            selection = recall_work(candidates, topic, current=self.work_checkpoint)
+            if selection["status"] == "match":
+                return selection["work"], ""
+            if bare:
+                return None, ""
+            return None, "Ich finde dazu keinen Arbeitsstand in diesem Gespräch."
+
+        if bare and not self.work_checkpoint:
+            if any(role == "user" and continuation_topic(words) is None
+                   for role, words in self.history[-8:]):
+                return None, ""
+
+        params = {"topic": topic}
+        if candidate_ids:
+            params["candidate_ids"] = candidate_ids
+        result = self._call_session_work("session.work_recall", **params)
+        status = result.get("status")
+        work = checkpoint(result.get("work")) if status == "match" else None
+        obs.info(logger, "work.recall", "work continuation checked",
+                 status=status, named=bool(topic),
+                 stage=work["stage"] if work else None)
+        if work:
+            self._work_choices = []
+            self.work_checkpoint = work
+            if work["stage"] != "saved":
+                self._active_work_turn = self.current_turn_id
+            pending = self._pending_note_receipt
+            if pending and work["id"] == pending[0]:
+                if not work["note"]:
+                    self._record_note_receipt(work, pending[1])
+                else:
+                    self._pending_note_receipt = None
+            return self.work_checkpoint, ""
+        if status == "ambiguous":
+            self._work_choices = result["choices"][:3]
+            return None, self._work_choice_question(self._work_choices)
+        if status == "busy":
+            return None, "Dieser Auftrag läuft gerade in einer anderen Unterhaltung."
+        if status != "missing":
+            raise VoiceFailure("work_state_unavailable",
+                               "Der Arbeitsstand ist gerade nicht verfügbar.",
+                               stage="brain", retryable=True)
+        if candidate_ids:
+            return None, self._work_choice_question(self._work_choices)
+        self._work_choices = []
+        return None, ("Ich finde dazu keinen gespeicherten Arbeitsstand. "
+                      "Nenne das Thema beim Fortsetzen oder wiederhole den ursprünglichen Auftrag.")
+
+    def _record_note_receipt(self, work: dict, note: str) -> None:
+        updated = {**work, "note": note}
+        try:
+            self._save_work(updated)
+        except VoiceFailure as error:
+            # The file already exists. In this runtime retain the receipt so
+            # a failed state write cannot cause another artifact write.
+            self._pending_note_receipt = (work["id"], note)
+            self.work_checkpoint = checkpoint(updated)
+            obs.warning(logger, "work.checkpoint_failed",
+                        "note receipt could not be persisted", error=error.detail)
+        else:
+            self._pending_note_receipt = None
+
+    def _speak_work_reply(self, conn, message: str, t_start: float):
+        rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
+        self.send_status(conn, "speaking")
+        self.say(conn, message, rounds, [0], t_start)
+        return rounds["text"], rounds["first_audio"]
+
+    def _speak_saved_note(self, conn, note: str, t_start: float):
+        exists = Path(note).name == note and (Path(self.notes_dir) / note).is_file()
+        message = ("Die Notiz %s ist gespeichert." % note if exists else
+                   "Für den Auftrag wurde eine Notiz gespeichert. Ich finde die Datei gerade nicht.")
+        return self._speak_work_reply(conn, message, t_start)
 
     def _should_drop_duplicate(self, heard, now):
         """Reverb and queue backlogs hand the same sentence in several pieces
@@ -1090,12 +1178,6 @@ class ChainServer:
         """
         last = getattr(self, "_last_answered", None)
         return bool(last) and heard == last[0] and (now - last[1]) < 10.0
-
-    def _forced_tool(self, lowered: str) -> str:
-        for patterns, tool in self.INTENT_TOOLS:
-            if any(re.search(pattern, lowered) for pattern in patterns):
-                return tool
-        return ""
 
     def _start_pi(self) -> None:
         """Start one isolated Pi RPC process after the voice grant is accepted."""
@@ -1153,10 +1235,29 @@ class ChainServer:
                  tool_count=len(tool_names), durable=bool(session_id))
 
     def _pi_tool_call(self, name: str, args: dict, heard: str) -> str:
+        # The private bridge can receive parallel calls in one model message.
+        # Check each planned step after the previous result has been recorded.
+        turn_id = self.current_turn_id
+        if not self.work_checkpoint:
+            return self._run_pi_tool(name, args, heard, turn_id)
+        with self._work_tool_lock:
+            if turn_id != self.current_turn_id or (turn_id and turn_id == self._finished_work_turn):
+                return "werkzeug-fehler: Der zugehörige Sprachturn ist beendet."
+            return self._run_pi_tool(name, args, heard, turn_id)
+
+    def _run_pi_tool(self, name: str, args: dict, heard: str, turn_id: str) -> str:
         # Defence in depth: the extension also removes every other tool from
         # the request when one is forced, but the executor is the last place
         # that can guarantee a forced turn runs only that tool.
         required = getattr(self, "_required_tool", "")
+        if self._tools_disabled:
+            return "werkzeug-fehler: In diesem Turn stehen keine Werkzeuge zur Verfügung."
+        work = self.work_checkpoint
+        if work:
+            try:
+                args = prepare_step(work, name, args, durable=self._managed_work())
+            except ValueError as error:
+                return "werkzeug-fehler: " + str(error)
         if required and name != required:
             obs.warning(logger, "tool.not_required",
                         "tool call outside the forced route refused",
@@ -1164,20 +1265,42 @@ class ChainServer:
             return ("werkzeug-fehler: In diesem Turn ist nur %s erlaubt. "
                     "Rufe %s auf." % (required, required))
         self._turn_tools = getattr(self, "_turn_tools", []) + [name]
-        self._current_heard = heard
+        self._current_heard = work["request"] if work else heard
         with obs.bind(session_id=self.session_id or None,
-                      turn_id=self.current_turn_id or None):
+                      turn_id=turn_id or None):
             result = self.run_tool(name, args)
-        if required and name == required and not result.startswith("werkzeug-fehler:"):
+            if turn_id != self.current_turn_id:
+                return "werkzeug-fehler: Der zugehörige Sprachturn ist beendet."
+            if work and not result.startswith("werkzeug-fehler:"):
+                try:
+                    confirmed = confirm_step(work, name, args, result)
+                except ValueError as error:
+                    return "werkzeug-fehler: " + str(error)
+                if confirmed["note"]:
+                    self._record_note_receipt(work, confirmed["note"])
+                else:
+                    try:
+                        self._save_work(confirmed)
+                    except VoiceFailure as error:
+                        obs.warning(logger, "work.checkpoint_failed",
+                                    "work step could not be persisted", error=error.detail)
+                        return "werkzeug-fehler: Ich konnte das Zwischenergebnis nicht sichern."
+        succeeded = not result.startswith("werkzeug-fehler:")
+        if succeeded:
+            self._successful_tools.add(name)
+            if name == "power_status":
+                self._simulated_power = "Testmodus: AKTIV" in result
+        if required and name == required and succeeded:
             # The hard demand is satisfied: release the rest of the tool list
             # so this turn can still chain a second step (search, then note).
             # The extension grants the matching extra round from the same
             # success signal (is_error on the bridge result).
-            self._required_tool = ""
+            self._required_tool = getattr(self, "_followup_tool", "")
+            self._followup_tool = ""
             obs.info(logger, "tool.required_released",
-                     "forced tool succeeded; tool list released",
-                     tool=name)
-        if name in ("web_search", "web_fetch") and not result.startswith("werkzeug-fehler:"):
+                     "required tool succeeded",
+                     tool=name, next_tool=self._required_tool or None)
+        if name in ("web_search", "web_fetch") and succeeded:
             return result + "\n\n[Antwortregel]\n" + voice_grounded_prompt()
         return result
 
@@ -1198,74 +1321,58 @@ class ChainServer:
         if session is not None:
             obs.info(logger, "pi.session_stopped", "interactive Pi session stopped")
 
-    def _turn_power(self):
-        """The gate's current verdict for planning one turn, or {}."""
-        if not self.gate_url:
-            return {}
-        try:
-            return get_json(self.gate_url + "/power", 8.0)
-        except Exception as error:
-            obs.warning(logger, "power.unreadable",
-                        "power state unreadable for the turn", error=repr(error))
-            return {}
-
     def _think_speak_pi(self, conn, heard: str, t_start: float):
         """Use Pi for dialogue/tool orchestration, then speak its final answer."""
-        from harness.pi_adapter import PiError, PiRpcSession
+        from harness.pi_adapter import PiError, PiRpcSession, PiTimeout
 
         heard = self._strip_assistant_echo(heard)
         self._current_heard = heard
-        forced = self._tool_for_turn(heard.lower())
-        self._required_tool = forced or ""
+        work, reply = self._resume_pi_work(heard)
+        if reply:
+            return self._speak_work_reply(conn, reply, t_start)
+        if work and not remaining_steps(work):
+            return self._speak_saved_note(conn, work["note"], t_start)
+        if not work and self.work_checkpoint:
+            self._save_work(None)
+        context = work["request"] if work else self._research_context(heard)
+        plan = plan_turn(
+            context, calibration=load_calibration(), tools=FLUXIBRI_TOOL_NAMES,
+            required_tool=self._tool_for_turn(context.lower()),
+            capability_only=self.capability_only(heard.lower()),
+            infer_work=context == heard,
+            work_steps=remaining_steps(work) if work else None)
+        if not work and plan.work_steps and self.current_turn_id:
+            self._save_work({"origin_turn": self.current_turn_id, "request": context,
+                             "steps": plan.work_steps})
+        tracking = self.work_checkpoint is not None
+        if tracking:
+            self._active_work_turn = self.current_turn_id
+        expected = set(plan.tools)
+        forced = plan.tools[0] if plan.tools else ""
+        self._required_tool = forced
+        self._tools_disabled = plan.tools_disabled
+        self._followup_tool = plan.tools[1] if len(plan.tools) > 1 else ""
         self._turn_tools = []
-        capability_only = self._is_capability_question(heard.lower()) and not forced
+        self._successful_tools = set()
+        self._simulated_power = False
+        if self.pi_session is None:
+            self._start_pi()
+        capability_only = plan.tools_disabled
         obs.info(logger, "brain.route", "tool route selected",
                  forced_tool=forced or None, capability_only=capability_only,
                  history_turns=len(self.history) // 2,
                  transcript=heard, harness="pi")
-        # Two-level decision: the gate owns feasibility, the harness owns the
-        # quality/latency trade-off. The requirement is a prior over the
-        # task's shape; the gate's own model name is used when it can pay.
-        # Prior first, then the measured table (if any), then the hard
-        # capability rule: "kannst du suchen?" never needs the large model.
-        requirement = choose_tier(required_tier(heard), load_calibration())
-        if capability_only:
-            requirement = Requirement("small", "capability_question", ())
-        granted_tier = ""
-        switched_model = ""
-        target_model = ""
-        large_granted = True
-        pi_provider = getattr(getattr(self.pi_session, "profile", None),
-                              "provider", "fluxibri")
-        if requirement.tier == "large" and self.gate_url:
-            decision = self._turn_power().get("decision") or {}
-            granted_tier = str(decision.get("tier") or "")
-            large_granted = not exceeds(requirement.tier, granted_tier)
-            target_model = str(decision.get("model") or "")
-            if large_granted and target_model and target_model != self.model:
-                try:
-                    self.pi_session.set_model(pi_provider, target_model)
-                    switched_model = target_model
-                except Exception as error:
-                    obs.warning(logger, "model.switch_failed",
-                                "could not switch to the granted model",
-                                model=target_model, error=repr(error))
-        # A grant we could not turn into the model that serves it is not a
-        # grant: say the answer is short instead of pretending.
-        large_served = large_granted and (
-            not target_model or target_model == self.model or bool(switched_model))
-        limited = requirement.tier == "large" and not large_served
+        requirement = plan.requirement
         obs.info(logger, "task.requirement", "task requirement classified",
-                 required_tier=requirement.tier, reason=requirement.reason,
-                 features=",".join(requirement.features) or None,
-                 granted_tier=granted_tier or None, model=self.model,
-                 switched_model=switched_model or None)
+                 **requirement.log_fields(), model=self.model)
         prompt = heard
+        if work:
+            prompt += "\n\n" + work_prompt(work)
+        elif context != heard:
+            prompt += "\n\n[Aktuelle Aufgabe aus dem Gespräch]\n" + context
         if capability_only:
             prompt += "\n\n" + voice_capability_only_prompt()
-        elif limited:
-            prompt += "\n\n" + voice_depth_limited_prompt()
-        loaded_skills = skills_for_turn(heard, requirement, forced_tool=forced)
+        loaded_skills = skills_for_turn(context, requirement, forced_tool=forced)
         if loaded_skills.text:
             prompt += "\n\n" + loaded_skills.text
             obs.info(logger, "skill.loaded", "task skills loaded",
@@ -1276,7 +1383,11 @@ class ChainServer:
         safe_to_stream = [capability_only]
         streamed_text = [""]
         model_started = time.monotonic()
-        self.send_status(conn, "thinking")
+
+        def clarify_power(text):
+            if self._simulated_power:
+                return "Die Leistungswerte stammen aus dem Testmodus. " + text
+            return text
 
         def on_event(event):
             if event.get("type") == "tool_execution_start":
@@ -1287,11 +1398,11 @@ class ChainServer:
                              t_start, record=False)
                     announced.add(tool)
             elif event.get("type") == "tool_execution_end":
-                # The adapter removes tools from the next provider request,
-                # so its final answer is safe to stream without speaking a
-                # tool-call preamble first.
-                safe_to_stream[0] = True
-                streamed_text[0] = ""
+                self.send_status(conn, "processing")
+                if event.get("isError"):
+                    obs.warning(logger, "tool.execution_error",
+                                "Pi reported a failed tool attempt",
+                                tool=event.get("toolName", ""))
             elif event.get("type") == "message_update":
                 update = event.get("assistantMessageEvent") or {}
                 if safe_to_stream[0] and update.get("type") == "text_delta":
@@ -1314,6 +1425,10 @@ class ChainServer:
                     streamed_text[0] = ""
                     return
                 if message.get("stopReason") == "stop":
+                    if not expected <= self._successful_tools:
+                        return
+                    if tracking:
+                        return  # the confirmed artifact determines the reply
                     text = PiRpcSession._assistant_text(message).strip()
                     if text:
                         if safe_to_stream[0] and streamed_text[0]:
@@ -1321,47 +1436,77 @@ class ChainServer:
                                     if text.startswith(streamed_text[0]) else "")
                             rounds["buf"] += tail
                         else:
-                            rounds["buf"] += text
+                            self.send_status(conn, "speaking")
+                            rounds["buf"] += clarify_power(text)
                         self.pump_sentences(conn, rounds, counter, t_start,
                                             final=True)
                     safe_to_stream[0] = capability_only
                     streamed_text[0] = ""
 
         try:
+            if work and work["evidence"]:
+                self.send_status(conn, "processing")
+                self.say(conn, "Die Quellen liegen vor. Ich arbeite die Notiz aus.",
+                         rounds, counter, t_start, record=False)
             result = self.pi_session.prompt(
-                prompt, on_event=on_event, required_tool=forced,
-                disable_tools=capability_only,
-                required_tier="" if limited else requirement.tier,
-                # A heavy turn may search and then write its note; a light
-                # one keeps the single-round voice budget.
-                tool_budget=2 if requirement.tier == "large" else 0)
+                prompt, on_event=on_event, **plan.pi_options())
+        except PiTimeout as error:
+            self._stop_pi()
+            if tracking and self.work_checkpoint["note"]:
+                return self._speak_saved_note(conn, self.work_checkpoint["note"], t_start)
+            message = "Das Modell hat die Sprachrunde nicht rechtzeitig abgeschlossen."
+            if tracking:
+                if self.work_checkpoint["evidence"]:
+                    message += " Die Suche war erfolgreich."
+                message += " Die Notiz wurde nicht gespeichert. Du kannst später fortfahren."
+            raise VoiceFailure("brain_timeout", message, stage="brain",
+                               detail=str(error), retryable=True) from error
         except PiError as error:
+            if tracking and self.work_checkpoint["note"]:
+                return self._speak_saved_note(conn, self.work_checkpoint["note"], t_start)
+            message = ("Die Sonne reicht für eine neue Modellanfrage gerade nicht."
+                       if error.status == 503 else "Der gemeinsame Assistent hat nicht geantwortet.")
+            if tracking:
+                if self.work_checkpoint["evidence"]:
+                    message += " Die Quellen sind gespeichert."
+                message += " Du kannst später fortfahren."
             raise VoiceFailure(
                 "brain_power_refused" if error.status == 503 else "brain_failed",
-                "Die Sonne reicht für eine neue Modellanfrage gerade nicht."
-                if error.status == 503 else "Der gemeinsame Assistent hat nicht geantwortet.",
+                message,
                 stage="brain", detail="%s%s" % (
                     error, ("; Retry-After=" + error.retry_after)
                     if error.retry_after else ""),
                 retryable=error.status in (0, 502, 503, 504),
                 hint="Prüfe Powergate und beachte Retry-After, bevor du erneut fragst.")
-        finally:
-            if switched_model:
-                try:
-                    self.pi_session.set_model(pi_provider, self.model)
-                except Exception as error:
-                    obs.warning(logger, "model.switch_back_failed",
-                                "could not switch back to the session model",
-                                model=self.model, error=repr(error))
         answer = result["text"].strip()
+        if tracking and self.work_checkpoint["note"]:
+            self.send_status(conn, "speaking")
+            note = self.work_checkpoint["note"]
+            self.say(conn, "Die Notiz %s ist gespeichert." % note,
+                     rounds, counter, t_start)
+        missing = expected - self._successful_tools
+        if missing:
+            if "web_search" in missing:
+                answer = "Ich konnte die Recherche nicht erfolgreich ausführen."
+                if "note_write" in missing:
+                    answer += " Die Notiz wurde nicht gespeichert."
+            elif "note_write" in missing:
+                answer = "Ich konnte die gewünschte Notiz nicht speichern."
+            else:
+                answer = "Ich konnte die gewünschte Aktion nicht erfolgreich ausführen."
+            if tracking:
+                answer += " Du kannst später fortfahren."
+            obs.warning(logger, "answer.tools_incomplete",
+                        "turn ended without all required tools", tools=sorted(missing))
         if answer and not rounds["text"]:
+            self.send_status(conn, "speaking")
             self.pump_sentences(conn, rounds, counter, t_start, final=False)
-            rounds["buf"] += answer
+            rounds["buf"] += clarify_power(answer)
             self.pump_sentences(conn, rounds, counter, t_start, final=True)
         spoken = rounds["text"].strip()
         if (re.search(r"\b(dossier|notiz)\b.{0,80}\b(erstellt|geschrieben|gespeichert)\b",
                       spoken, re.IGNORECASE)
-                and "note_write" not in self._turn_tools):
+                and "note_write" not in self._successful_tools):
             # The model may describe an artifact it never wrote. Keep the
             # claim visible in the log; a spoken correction belongs to the
             # next turn, not a second voice over the answer.
@@ -1374,13 +1519,16 @@ class ChainServer:
                  forced_tool=forced or None, answer_chars=len(rounds["text"]),
                  served_model=result.get("served_model") or None,
                  request_id=result.get("request_id") or None)
-        self.send_status(conn, "done")
         return rounds["text"].strip(), rounds["first_audio"]
 
     def think_speak(self, conn, heard: str, t_start: float):
         """Dispatch the dialogue turn to the configured shared harness."""
+        self.send_status(conn, "thinking")
         if self.harness == "pi":
-            return self._think_speak_pi(conn, heard, t_start)
+            try:
+                return self._think_speak_pi(conn, heard, t_start)
+            finally:
+                self._finish_work_turn()
         # Legacy OpenAI chat adapter remains available with CHAIN_HARNESS=chat.
         """Think out loud: tool rounds are request/response, the FINAL round
         streams SSE through the gate and every finished sentence goes
@@ -1394,9 +1542,15 @@ class ChainServer:
             messages.append({"role": speaker, "content": words})
         messages.append({"role": "user", "content": heard})
         self._current_heard = heard
-        lowered = heard.lower()
-        forced = self._tool_for_turn(lowered)
-        capability_only = self._is_capability_question(lowered) and not forced
+        context = self._research_context(heard)
+        plan = plan_turn(context, calibration=load_calibration(), tools=FLUXIBRI_TOOL_NAMES,
+                         required_tool=self._tool_for_turn(context.lower()),
+                         capability_only=self.capability_only(heard.lower()),
+                         infer_work=context == heard)
+        pending = list(plan.tools)
+        forced = pending[0] if pending else ""
+        capability_only = plan.tools_disabled
+        staged = len(pending) > 1
         obs.info(logger, "brain.route", "tool route selected",
                  forced_tool=forced or None, capability_only=capability_only,
                  history_turns=len(self.history) // 2,
@@ -1430,10 +1584,13 @@ class ChainServer:
         released = False
         grounded = False
         for _round in range(4):
+            preparing = plan.prepare and bool(pending) and len(pending) == len(plan.tools)
+            body["model"] = SMALL_ROUTE if preparing else plan.model or self.model
             announced = []
 
             def announce_tool(call, announced=announced):
                 name = (call.get("function") or {}).get("name", "")
+                self.send_status(conn, "tool", tool=name)
                 if name in ("web_search", "web_fetch") and not announced:
                     # Spoken once, after the model has committed to the real
                     # call. It is stage direction and stays out of the answer.
@@ -1447,12 +1604,17 @@ class ChainServer:
                      tools_enabled=bool(body.get("tools")),
                      forced_tool=forced or None)
             content, calls = self._stream_round(
-                conn, body, rounds, counter, t_start, on_tool=announce_tool)
+                conn, body, rounds, counter, t_start, on_tool=announce_tool,
+                required_tier="small" if preparing else plan.floor,
+                hold_reply=staged and bool(pending))
             obs.info(logger, "brain.round_done", "answer model round finished",
                      round=_round + 1,
                      duration_ms=round((time.monotonic() - round_started) * 1000),
                      tool_calls=len(calls), answer_chars=len(rounds["text"]))
             if not calls:
+                if staged and pending:
+                    self.say(conn, "Ich konnte die Dossier-Notiz nicht fertigstellen.",
+                             rounds, counter, t_start)
                 return rounds["text"].strip(), rounds["first_audio"]
             messages.append({"role": "assistant", "content": content or None,
                              "tool_calls": calls})
@@ -1492,6 +1654,16 @@ class ChainServer:
                 grounded = True
             obs.info(logger, "brain.tools_done", "tool round finished",
                      round=_round + 1, tools=names)
+            if forced_ok and pending:
+                pending.pop(0)
+                if pending:
+                    forced = pending[0]
+                    body["tool_choice"] = {"type": "function", "function": {"name": forced}}
+                    body["tools"] = TOOL_SCHEMAS
+                    continue
+                if staged:
+                    forced = ""
+                    released = True
             if forced_ok and not released:
                 # The hard demand is satisfied. Keep the menu for exactly one
                 # more round, free of tool_choice, so a dossier can be
@@ -1516,7 +1688,7 @@ class ChainServer:
         return rounds["text"].strip(), rounds["first_audio"]
 
     def _stream_round(self, conn, body: dict, rounds: dict, counter: list, t_start,
-                      on_tool=None):
+                      on_tool=None, required_tier="", hold_reply=False):
         """One SSE round. A non-event reply (older engine behind the gate)
         degrades to the old one-shot path instead of breaking the voice.
 
@@ -1525,9 +1697,12 @@ class ChainServer:
         round itself took ~9 s, so speaking "Ich schaue ..." before the call
         left the user listening to silence all over again.
         """
+        headers = {"Content-Type": "application/json"}
+        if required_tier:
+            headers["X-Required-Tier"] = required_tier
         request = urllib.request.Request(
             self.chat_url, data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json"})
+            headers=headers)
         model_started = time.monotonic()
         try:
             response_context = urllib.request.urlopen(request, timeout=90.0)
@@ -1576,7 +1751,7 @@ class ChainServer:
                 # a tool-choice round may carry "Gerne, ich suche …" beside
                 # the real call. Speaking it before the filler produces two
                 # competing announcements; only the tool round is silent.
-                if text and not calls:
+                if text and not calls and not hold_reply:
                     self.say(conn, text, rounds, counter, t_start)
                 for call in calls:
                     if on_tool:
@@ -1592,7 +1767,7 @@ class ChainServer:
             # same response. Hold that text back until we know whether this
             # round actually called a tool; otherwise the mouth would promise
             # a search before the tool has even run.
-            hold_text = "tool_choice" in body or bool(body.get("tools"))
+            hold_text = hold_reply or "tool_choice" in body or bool(body.get("tools"))
             for raw in response:
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):
@@ -1643,7 +1818,7 @@ class ChainServer:
                 for call in calls:
                     if on_tool:
                         on_tool(call)
-            else:
+            elif not hold_reply:
                 if hold_text:
                     rounds["buf"] += "".join(parts)
                 self.pump_sentences(conn, rounds, counter, t_start, final=True)
@@ -1681,15 +1856,17 @@ class ChainServer:
         text = self.spoken_text(sentence)
         if not text or not re.search(r"[0-9A-Za-zÄÖÜäöüß]", text):
             return                                  # nothing a mouth can say
-        prefix = b" " if rounds["said"] else b""
+        prefix = b" " if rounds["text"] else b""
         # The mouth delivered it; the ANSWER must learn it too. rounds["text"]
         # feeds history, the echo window and the turn log. Stage directions
         # ("Ich schaue kurz im Netz.") must not become part of that answer:
         # otherwise Günther remembers announcing a search as his reply.
         if record:
-            rounds["text"] = (rounds["text"] + " " + text) if rounds["said"] else text
+            if not rounds["text"] and self.harness != "pi":
+                self.send_status(conn, "speaking")
+            rounds["text"] = (rounds["text"] + " " + text) if rounds["text"] else text
+            self.send(conn, TEXT, prefix + text.encode("utf-8"))
         rounds["said"] = True
-        self.send(conn, TEXT, prefix + text.encode("utf-8"))
         tts_started = time.monotonic()
         try:
             raw = post_bytes(

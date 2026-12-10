@@ -399,8 +399,12 @@ Thread.detachNewThread {
             view.setNotice(grantLine(note))
         } else if kind == Message.status.rawValue {
             let body = decodeJSON(payload)
-            diagnostics.debug("turn.status", body)
-            view.setStage(stageLine(body))
+            diagnostics.event("turn.status", body)
+            if body["stage"] as? String == "done" {
+                view.expectNewTurn()
+            } else {
+                view.setStage(stageLine(body))
+            }
         } else if kind == Message.error.rawValue {
             let body = decodeJSON(payload)
             let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
@@ -445,13 +449,24 @@ func grantLine(_ note: [String: Any]) -> String {
 /// The server sends stage codes, not sentences: the client owns the German.
 func stageLine(_ body: [String: Any]) -> String {
     switch body["stage"] as? String {
+    case "transcribing":
+        return "Günther erkennt die Sprache"
     case "thinking":
         return "Günther denkt nach"
+    case "processing":
+        return "Günther verarbeitet das Werkzeugergebnis"
     case "tool":
         let tool = body["tool"] as? String ?? ""
         switch tool {
         case "web_search": return "Günther sucht im Netz"
         case "web_fetch": return "Günther liest eine Quelle"
+        case "note_write": return "Günther speichert die Notiz"
+        case "note_read": return "Günther liest die Notiz"
+        case "note_list": return "Günther schaut in die Notizen"
+        case "memory_save": return "Günther merkt sich das"
+        case "memory_search": return "Günther sucht im Gedächtnis"
+        case "current_time": return "Günther schaut auf die Uhr"
+        case "power_status": return "Günther prüft den Stromüberschuss"
         case "": return "Günther nutzt ein Werkzeug"
         default: return "Günther nutzt \(tool)"
         }

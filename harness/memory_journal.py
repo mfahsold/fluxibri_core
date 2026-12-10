@@ -12,7 +12,7 @@ import json
 import os
 import time
 
-from memory_base import atomic_lines, exclusive
+from memory_base import atomic_lines, episode_text, exclusive
 
 
 class Journal:
@@ -83,7 +83,7 @@ class Journal:
                 bucket = days.setdefault(day, {"count": 0, "ts": 0, "texts": []})
                 bucket["count"] += 1
                 bucket["ts"] = max(bucket["ts"], row.get("ts", 0))
-                summary = (row.get("summary") or row.get("prompt") or "").strip()
+                summary = episode_text(row).strip()
                 if summary:
                     bucket["texts"].append(summary)
             digests = [{

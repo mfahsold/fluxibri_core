@@ -1,6 +1,6 @@
 ---
 title: "Models"
-summary: "What runs where, how it is installed, and how fast it actually goes"
+description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
 updated: 2026-12-08
 ---
 

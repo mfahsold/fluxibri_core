@@ -16,6 +16,8 @@ from .events import EventBus
 from .power import PowerClient
 from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
 from .voice_runtime import VoiceRuntime
+from .work_checkpoint import MAX_WORK_PER_CONVERSATION, advance_work, checkpoint
+from .work_recall import recall_work
 
 log = logging.getLogger("fluxibri.session")
 
@@ -62,6 +64,9 @@ class SessionService:
         # Sockets are runtime; session records and Pi session files are state.
         self.state_dir = Path(state_dir) if state_dir else (
             self.runtime_dir.parent / "state")
+        runtime_config = self._config.get("runtime", {})
+        self.control_socket = Path(runtime_config.get("control_socket")
+                                   or self.runtime_dir.parent / "session.sock")
         self.store = SessionStore(self.state_dir)
         self.runtime_factory = runtime_factory
         self.power_factory = power_factory
@@ -75,6 +80,8 @@ class SessionService:
         self._lease_deadlines: Dict[str, float] = {}
         self._revocation_deadlines: Dict[str, float] = {}
         self._global_lock = threading.RLock()
+        # Acquire before any session lock when resolving work across sessions.
+        self._work_lock = threading.RLock()
         self._shutting_down = False
         self._recover()
 
@@ -118,11 +125,14 @@ class SessionService:
         self._prune()
 
     def _prune(self) -> None:
-        with self._global_lock:
-            sessions = list(self._sessions.values())
-        for session_id in self.store.prune(sessions):
+        with self._work_lock:
             with self._global_lock:
-                self._sessions.pop(session_id, None)
+                sessions = list(self._sessions.values())
+            protected = {session.work_ref.partition("/")[0] for session in sessions
+                         if session.lifecycle == Lifecycle.ACTIVE}
+            for session_id in self.store.prune(sessions, protected):
+                with self._global_lock:
+                    self._sessions.pop(session_id, None)
 
     # -- configuration ---------------------------------------------------
     def reload_config(self) -> None:
@@ -186,8 +196,8 @@ class SessionService:
             session_kind = SessionKind(kind)
         except ValueError:
             raise ValueError("unknown session kind %r" % kind)
-        if session_kind != SessionKind.VOICE:
-            raise ValueError("only voice sessions are currently supported")
+        if session_kind not in (SessionKind.VOICE, SessionKind.TEXT):
+            raise ValueError("unsupported session kind %r" % kind)
         snapshot = config_module.resolve(self._config, profile, overrides)
         now = time.time()
         conversation = Conversation(
@@ -211,11 +221,16 @@ class SessionService:
             if session.lifecycle not in (Lifecycle.CREATED, Lifecycle.FAILED,
                                          Lifecycle.CLOSED):
                 return session.public()
+            if session.kind == SessionKind.TEXT:
+                # The text client makes its own model requests through Powergate.
+                self._update(session, lifecycle=Lifecycle.ACTIVE, pending_turn=None,
+                             failure=None, work_turn="")
+                return session.public()
             # A new lease id per start: the conversation id survives, the
             # lease identity never does.
             self._update(session, lifecycle=Lifecycle.STARTING,
                          power=PowerState.REQUESTING, lease_id=new_id("l"),
-                         failure=None, pending_turn=None)
+                         failure=None, pending_turn=None, work_turn="")
             try:
                 power = self.power_factory(session.profile)
                 self._power_clients[session_id] = power
@@ -264,9 +279,7 @@ class SessionService:
                 runtime_profile["session_id"] = session.id
                 runtime_profile["state_dir"] = str(self.state_dir)
                 runtime_profile["grant_seconds"] = seconds
-                runtime_profile["control_socket"] = str(
-                    session.profile["runtime"].get("control_socket") or
-                    (self.runtime_dir.parent / "session.sock"))
+                runtime_profile["control_socket"] = str(self.control_socket)
                 try:
                     runtime = self.runtime_factory(
                         self.root, runtime_socket, runtime_profile, grant_id)
@@ -355,9 +368,9 @@ class SessionService:
         session = self._require(session_id)
         with self._lock_for(session_id):
             session.metadata["turn_id"] = turn
-            session.pending_turn = {"turn_id": turn,
-                                    "user": str(transcript)[:4000],
-                                    "at": time.time()}
+            session.conversation.pending_turn = {"turn_id": turn,
+                                                 "user": str(transcript)[:4000],
+                                                 "at": time.time()}
             self._update(session, transcript=str(transcript)[:4000])
             self.events.publish("transcript.final", {
                 "session_id": session_id, "turn_id": turn,
@@ -390,9 +403,126 @@ class SessionService:
     def history(self, session_id: str) -> Dict[str, Any]:
         """The durable conversation record, separate from the live lease."""
         session = self._require(session_id)
-        with self._lock_for(session_id):
+        with self._work_lock, self._lock_for(session_id):
+            work = self._focused_work(session)
             return {"session_id": session.id,
-                    "turns": [dict(turn) for turn in session.turns]}
+                    "turns": [dict(turn) for turn in session.turns],
+                    **({"work_checkpoint": dict(work)} if work else {})}
+
+    def _focused_work(self, session: Session) -> Optional[dict]:
+        with self._global_lock:
+            origin = self._sessions.get(session.work_ref.partition("/")[0])
+        return origin.work_items.get(session.work_ref) if origin else None
+
+    @staticmethod
+    def _require_work_turn(session: Session, turn: str) -> None:
+        if (session.lifecycle != Lifecycle.ACTIVE or not 1 <= len(turn) <= 64
+                or (session.pending_turn or {}).get("turn_id") != turn):
+            raise ValueError("work progress requires the current active turn")
+
+    @staticmethod
+    def _claimed_by_other(work_id: str, session: Session, sessions) -> bool:
+        return any(other.id != session.id and other.lifecycle == Lifecycle.ACTIVE
+                   and other.work_ref == work_id and other.work_turn
+                   and (other.pending_turn or {}).get("turn_id") == other.work_turn
+                   for other in sessions)
+
+    def _save_work_state(self, session: Session, *, items=None, ref=None) -> None:
+        conversation = session.conversation
+        previous = conversation.work_items, conversation.work_ref, conversation.updated_at
+        if items is not None:
+            conversation.work_items = items
+        if ref is not None:
+            conversation.work_ref = ref
+        conversation.updated_at = time.time()
+        if not self.store.save(session):
+            conversation.work_items, conversation.work_ref, conversation.updated_at = previous
+            raise ValueError("work progress could not be saved")
+
+    def recall_work(self, session_id: str, turn: str, topic: str, candidate_ids=None) -> dict:
+        session = self._require(session_id)
+        if candidate_ids is not None and (not isinstance(candidate_ids, list)
+                or not 1 <= len(candidate_ids) <= 3
+                or any(not isinstance(key, str) or not 1 <= len(key) <= 97
+                       for key in candidate_ids)):
+            raise ValueError("invalid work candidates")
+        with self._work_lock, self._lock_for(session_id):
+            self._require_work_turn(session, turn)
+            with self._global_lock:
+                sessions = list(self._sessions.values())
+            candidates = [item for origin in sorted(sessions, key=lambda s: s.updated_at, reverse=True)
+                          if origin.profile.get("profile") == session.profile.get("profile")
+                          for item in reversed(origin.work_items.values())
+                          if candidate_ids is None or item["id"] in candidate_ids]
+            result = recall_work(candidates, topic[:4000],
+                                 self._focused_work(session) if candidate_ids is None else None)
+            if result["status"] == "match":
+                work = result["work"]
+                if (work["stage"] != "saved"
+                        and self._claimed_by_other(work["id"], session, sessions)):
+                    return {"status": "busy"}
+                if session.work_ref != work["id"]:
+                    self._save_work_state(session, ref=work["id"])
+                session.work_turn = "" if work["stage"] == "saved" else turn
+                return {"status": "match", "work": dict(work)}
+            if result["status"] == "ambiguous":
+                return {"status": "ambiguous", "choices": [
+                    {"id": item["id"], "request": item["request"][:240], "stage": item["stage"]}
+                    for item in result["choices"]]}
+            return result
+
+    def release_work(self, session_id: str, turn: str) -> None:
+        session = self._require(session_id)
+        with self._work_lock, self._lock_for(session_id):
+            if session.work_turn == turn:
+                session.work_turn = ""
+
+    def update_work_checkpoint(self, session_id: str, turn: str, value) -> Optional[dict]:
+        session = self._require(session_id)
+        with self._work_lock, self._lock_for(session_id):
+            self._require_work_turn(session, turn)
+            if value is None:
+                if session.work_ref:
+                    self._save_work_state(session, ref="")
+                session.work_turn = ""
+                return None
+            work = checkpoint(value)
+            if work is None:
+                raise ValueError("invalid work checkpoint")
+
+            current = self._focused_work(session)
+            if not current or work["origin_turn"] != current["origin_turn"]:
+                if (work["origin_turn"] != turn or work["stage"] != "requested"
+                        or work["session_id"] not in ("", session_id)):
+                    raise ValueError("new work must start at the current request")
+                work = checkpoint({"origin_turn": turn, "request": work["request"],
+                                   "steps": work["steps"]}, session_id)
+                items = dict(session.work_items)
+                if work["id"] in items:
+                    raise ValueError("work for this turn already exists")
+                if len(items) >= MAX_WORK_PER_CONVERSATION:
+                    with self._global_lock:
+                        sessions = list(self._sessions.values())
+                    oldest = next((key for key in items
+                                   if not self._claimed_by_other(key, session, sessions)), None)
+                    if oldest is None:
+                        raise ValueError("all saved work in this conversation is in use")
+                    del items[oldest]
+                items[work["id"]] = work
+                self._save_work_state(session, items=items, ref=work["id"])
+                session.work_turn = turn
+                return dict(work)
+
+            if (session.work_turn != turn or work["id"] != current["id"]
+                    or work["request"] != current["request"]):
+                raise ValueError("work progress requires the selected work and active turn")
+            work = advance_work(current, work, session_id, turn)
+            if work is current:
+                return dict(current)
+            origin = self._require(work["session_id"])
+            with self._lock_for(origin.id):
+                self._save_work_state(origin, items={**origin.work_items, work["id"]: work})
+            return dict(work)
 
     def set_activity(self, session_id: str, activity: str) -> Dict[str, Any]:
         """Update user-visible activity without making an energy decision."""
@@ -502,7 +632,7 @@ class SessionService:
             self._cleanup(session_id)
             self._update(session, lifecycle=Lifecycle.CLOSED,
                          activity=VoiceActivity.IDLE,
-                         power=(PowerState.RELEASED if session.power in
+                         power=(PowerState.RELEASED if session.kind == SessionKind.VOICE and session.power in
                                 (PowerState.GRANTED, PowerState.UNKNOWN)
                                 else session.power))
             return session.public()

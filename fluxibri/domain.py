@@ -79,6 +79,8 @@ class Conversation:
     # Completed (user, assistant) turns plus the one in flight.
     turns: list = field(default_factory=list)
     pending_turn: Optional[Dict[str, Any]] = None
+    work_items: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    work_ref: str = ""
     transcript: str = ""
     answer: str = ""
     created_at: float = 0.0
@@ -104,6 +106,7 @@ class Session:
     seconds_left: int = 0
     failure: Optional[Failure] = None
     turn: int = 0
+    work_turn: str = ""
 
     def __getattr__(self, name):
         # Durable fields live on the conversation; the lease fields above are

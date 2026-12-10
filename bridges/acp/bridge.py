@@ -15,12 +15,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from pathlib import Path
 import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from fluxibri.task_profile import plan_turn
 
 PROTOCOL_VERSION = 1
 MAX_TOOL_RESULT_CHARS = 20000
@@ -285,8 +292,17 @@ class ModelClient:
         self.connect_delay = max(0.0, float(connect_delay))
 
     def complete(self, messages, tools=None):
+        headers = {"content-type": "application/json",
+                   "authorization": "Bearer " + self.api_key}
+        model = self.model
+        if model == "auto":
+            question = next((message.get("content", "") for message in reversed(messages)
+                             if message.get("role") == "user"), "")
+            plan = plan_turn(question)
+            model = plan.model or "agent"
+            headers["X-Required-Tier"] = plan.floor
         body = {
-            "model": self.model,
+            "model": model,
             "messages": messages,
             "temperature": 0.2,
             "stream": False,
@@ -299,10 +315,7 @@ class ModelClient:
         request = urllib.request.Request(
             self.base_url + "/chat/completions",
             data=json.dumps(body).encode("utf-8"),
-            headers={
-                "content-type": "application/json",
-                "authorization": "Bearer " + self.api_key,
-            },
+            headers=headers,
             method="POST",
         )
         last_reason = None
@@ -745,8 +758,8 @@ def parse_args(argv):
     )
     parser.add_argument(
         "--model",
-        default=os.environ.get("BONSAI_MODEL") or "mlx-community/gemma-4-12B-it-4bit",
-        help="Model alias sent to the endpoint.",
+        default=os.environ.get("BONSAI_MODEL") or "auto",
+        help="Model alias sent to the endpoint, or auto for task-based selection.",
     )
     parser.add_argument(
         "--api-key",

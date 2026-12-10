@@ -137,7 +137,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     "capabilities": ["voice", "sessions", "profiles", "events", "diagnostics"]}
         if method == "system.capabilities":
             return {"voice": True, "text": False, "tasks": False,
-                    "audio": True, "events": True}
+                    "audio": True, "events": True, "text_work": True}
         if method == "config.effective":
             return service.effective_config(params.get("profile"))
         if method == "config.reload":
@@ -172,6 +172,17 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return service.get(str(params["session_id"]))
         if method == "session.history":
             return service.history(str(params["session_id"]))
+        if method == "session.work_checkpoint":
+            work = service.update_work_checkpoint(str(params["session_id"]),
+                                                  str(params.get("turn", "")),
+                                                  params.get("checkpoint"))
+            return {"work": work}
+        if method == "session.work_recall":
+            return service.recall_work(str(params["session_id"]), str(params.get("turn", "")),
+                                       str(params.get("topic") or ""), params.get("candidate_ids"))
+        if method == "session.work_release":
+            service.release_work(str(params["session_id"]), str(params.get("turn", "")))
+            return {}
         if method == "session.list":
             return {"sessions": service.list_sessions()}
         if method == "diagnostics.run":

@@ -1,6 +1,6 @@
 ---
 title: "User journey"
-summary: "Every path a household member takes, step by step, and which test covers it"
+description: "How household members start Fluxibri, speak or type, resume conversations, and check which tests cover each user flow."
 updated: 2026-12-10
 ---
 

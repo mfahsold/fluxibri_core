@@ -1,3 +1,7 @@
+---
+description: Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
+---
+
 # Operations
 
 Fluxibri supports local workstation and optional remote-worker deployments.
@@ -269,7 +273,7 @@ gate's `class=background` answer every 30 s); `make omarchy-lease-off`
 removes it. It is deliberately outside the default install and holds no
 configuration: the gate is its whole input, `powergate.env` is never
 touched. Commands and semantics are in
-[deploy/hosts/omarchy/README.md](../deploy/hosts/omarchy/README.md); the log is
+[Omarchy host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/omarchy). The log is
 `~/Library/Logs/omarchy-lease.log`. Useful rows:
 
 ```bash
@@ -301,6 +305,20 @@ scripts/omarchy_pair.py                              # paste-ready gate channel 
 | lease log: `use failed … needs 8 GiB for the desktop` | the engine's RAM floor: a 13 GiB guest is the minimum (`OMARCHY_VM_MEM`) | `OMARCHY_VM_MEM=13G deploy/hosts/omarchy/omarchy-vm.sh`, or read the engine PR question |
 | doctor: `channels down` → `omarchy/text` | the guest is leased off (its tailscaled is down too) or the share was never published | open the lease (`--once --share`) or run `scripts/omarchy_pair.py` and paste the channel it prints |
 
+## Resume research and writing in text or voice
+
+Say or type “Fahre gerne fort” to continue the focused work. To name an
+earlier task, say “Setze den Bericht zur Dachbegrünung fort.” You can switch
+between speaking and asking by text within a profile. When more than one
+task matches, Fluxibri asks for a choice. Voice accepts a number. For text,
+add the topic or use the ID with `python3 harness/ask.py --resume ID`.
+
+A current dossier starts with web search. A named report that needs no fresh
+research can go straight to writing. Fluxibri checks tool results before
+advancing. When sources have been saved, it continues with the write step.
+When a file has already been saved, it reports the confirmed filename.
+`--no-memory` runs Ask without stored work state or household memory.
+
 ## Logs
 
 The gate logs one line per request to stderr and nothing else; launchd writes
@@ -315,6 +333,19 @@ Its JSON also names `unresponsive_engines`; a query that suddenly returns
 nothing is usually an upstream engine, not the door.
 
 ### Voice: three views of one failure
+
+The terminal client records received progress stages as `turn.status`.
+Correlate those with `brain.route` and tool execution in the server log.
+The terminal keeps completed answers in scrollback. A single turn can show
+transcription, thinking, tool activity and spoken output.
+Memory lookup searches matching live facts and journal entries, including
+episodes saved from earlier voice or text sessions.
+
+The terminal text view uses `harness/ask.py --progress` to show search and
+save stages, the model that answered, and the path and word count of notes
+written during that turn. A current dossier can use the small model for
+the required search call and the large model after the sources arrive.
+Check the separate gate request lines to see both routes.
 
 `fluxibri voice` keeps three correlated local files in `voice/`:
 

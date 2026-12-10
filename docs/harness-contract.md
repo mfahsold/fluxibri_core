@@ -1,6 +1,6 @@
 ---
 title: "Harness contract"
-summary: "What the gate promises a harness, what a harness owes the gate, and how Pi plugs in"
+description: "Integrate with Fluxibri's OpenAI-compatible endpoints, power decisions, tools, and shared text and voice work state."
 updated: 2026-12-10
 ---
 
@@ -101,7 +101,7 @@ the floor of the class that can wait, not a fourth tier.
 ## Pi as the reference harness
 
 Pi connects through its documented `models.json` mechanism — copy
-[`deploy/harness/pi/models.json.example`](../deploy/harness/pi/models.json.example) as
+[`deploy/harness/pi/models.json.example`](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/harness/pi/models.json.example) as
 a reference. Fluxibri's `harness/pi_adapter.py` materializes isolated,
 throwaway Pi profiles from that same provider shape so it does not modify a
 user's global Pi settings. The example defines two providers against the same
@@ -130,6 +130,39 @@ The Pi extension also carries two per-turn declarations that never reach the
 model: `[fluxibri-required-tool:<name>]` narrows the tool list, and
 `[fluxibri-required-tier:<small|large>]` becomes the `X-Required-Tier` header
 on the provider request. Both are stripped from the prompt text.
+
+The logical request model `fluxibri-small` prefers the interactive small
+route with its token cap when metered. The alias also resolves to a configured
+model in development bypass mode. The shared turn plan may declare a read-only
+preparation tool and a required follow-up tool. Pi uses the small preference
+and floor during preparation, restores the turn floor for the follow-up,
+and closes the tool list after the final required tool succeeds. Subsequent
+provider calls pass through Powergate again. Keep the final served model
+and request ID separate from the initial research route when reporting a
+turn. The adapter strips the planning markers up to the plan delimiter before
+passing the user text to the model.
+
+Managed Pi voice and Ask send confirmed progress to `session.work_checkpoint`
+with `session_id`, `turn`, and `checkpoint`. The initial record has the original
+`request`, `origin_turn`, and the ordered `steps` from the shared turn plan.
+The owner returns canonical `work` with a stable `id`. A write-only plan
+advances from `requested` to `saved`. A research plan passes through `researched`
+after a source result. Recovery keeps bounded evidence and the confirmed filename
+along with the session and turn that produced each. Passing a null checkpoint
+clears the conversation's focus and leaves the work available.
+
+`session.work_recall` takes `session_id`, `turn`, and an optional `topic`.
+The outcome is `match` with the selected `work`, `ambiguous` with up to
+three request previews, `missing`, or `busy`. A clarification can supply
+the previously offered `candidate_ids`. `session.work_release` relinquishes
+the turn's claim after it finishes and leaves the focus available through
+`session.history`. Ask opens a `text` session for a participating turn and
+keeps a control attachment open so disconnects release the claim. Voice still
+acquires a fresh lease when it opens. Any remaining model step goes through
+Powergate with the plan's floor. A resumed write uses the original request
+and any confirmed evidence. Managed writes use a stable filename
+derived from the work ID so a retry targets the same artifact if the daemon
+missed a receipt. Clients report a saved file locally.
 
 Skills are instructions, not authority. The household chain starts Pi with
 `--no-skills` and selects at most two bodies from `.agents/skills/` itself

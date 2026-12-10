@@ -29,6 +29,7 @@ from policy import Decision, decide, decide_vision
 # Local on purpose: powergate deploys without the harness package and cannot
 # import fluxibri.task_profile. The order is the same contract on both sides.
 TIER_RANK = {"idle": 0, "small": 1, "large": 2}
+SMALL_ROUTE = "fluxibri-small"
 
 
 @dataclass(frozen=True)
@@ -110,8 +111,9 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                  error: str = "", required_tier: str = "") -> Route:
     """Choose the channel and served model for one request.
 
-    ``metered`` is False for a bypassed or ungated request: the human token
-    moves the model choice verbatim and no verdict exists.
+    ``metered`` is False for a bypassed or ungated request. Named models
+    pass through without an energy verdict. The logical small route still
+    resolves to a configured model before reaching a backend.
 
     ``required_tier`` is the caller's declared floor (``X-Required-Tier``).
     It is a requirement, not a reservation: the energy verdict still decides,
@@ -122,7 +124,7 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
     images = image_parts(payload)
     capability = "vision" if images else "text"
     required = str(required_tier or "").strip().lower()
-    if required and required not in TIER_RANK:
+    if required and required not in ("small", "large"):
         return Route(capability=capability, requested=requested, status=400,
                      error_type="bad_request",
                      error_message="X-Required-Tier must be small or large")
@@ -132,8 +134,10 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
         return settings.channels[channel_name], upstream
 
     if not metered:
-        channel, served = route(requested) if requested else (
-            settings.default_channel(), requested)
+        model = requested
+        if requested == SMALL_ROUTE and capability == "text" and job_class == "interactive":
+            model = settings.models["large" if required == "large" else "small"]
+        channel, served = route(model) if model else (settings.default_channel(), model)
         return Route(capability=capability, requested=requested,
                      channel=channel, served_model=served)
 
@@ -155,7 +159,21 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                                         "POST /v1/session first"))
         decision = decide(signals, settings.policy, settings.models,
                           job_class=job_class)
-        decision, note = keep_named(decision, requested, "text", settings)
+        if required == "large":
+            # A large energy grant does not make an explicitly named small
+            # model a large one. Only the configured large route certifies it.
+            if (settings.routes_model(requested)
+                    and settings.route_for(requested) != settings.route_for(settings.models["large"])):
+                note = "named model does not meet the large tier"
+            else:
+                decision, note = keep_named(decision, requested, "text", settings)
+        elif requested == SMALL_ROUTE and job_class == "interactive":
+            decision, note = keep_named(decision, settings.models["small"], "text", settings)
+            if note == "named model kept":
+                decision = _replace(decision, max_tokens=settings.policy.small_max_tokens)
+                note = "configured small model preferred"
+        else:
+            decision, note = keep_named(decision, requested, "text", settings)
     if stale or not decision.allowed:
         # The energy verdict is the first answer: its reason and retry time
         # are more useful than "your floor was not reached".

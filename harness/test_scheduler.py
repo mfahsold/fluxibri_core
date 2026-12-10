@@ -273,7 +273,7 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
                           gate_url=self.client.base)
         with mock.patch("pi_adapter.PiRpcSession") as session_type:
             session = session_type.return_value.__enter__.return_value
-            session.prompt.return_value = {"text": "pi answered"}
+            session.prompt.return_value = {"text": "pi answered", "served_model": "served-pack"}
             if error is not None:
                 session.prompt.side_effect = error
             run_cycle(self.client, self.dir, self.log, now=time_clock,
@@ -309,11 +309,11 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         self.assertEqual(session_type.call_args.kwargs["provider"], "fluxibri-background")
         self.assertEqual(session_type.call_args.kwargs["model"], "bonsai-27b")
         self.assertIn("bash", session_type.call_args.kwargs["tools"])
-        session.prompt.assert_called_once_with("rechne")
+        session.prompt.assert_called_once_with("rechne", required_tier="small")
         self.assertEqual(self.pending(), [])
         with open(os.path.join(self.dir, "results", "001.json"), encoding="utf-8") as handle:
             result = json.load(handle)
-        self.assertEqual(result["model"], "bonsai-27b")   # the gate named it
+        self.assertEqual(result["model"], "served-pack")   # the gate served it
         self.assertEqual(result["tier"], "large")         # from the decision
 
     def test_a_gated_pi_refusal_waits_the_full_retry_after(self):

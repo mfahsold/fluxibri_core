@@ -1,3 +1,7 @@
+---
+description: Fluxibri architecture covering the Powergate router, local model workers, voice pipeline, and shared work state for text and voice.
+---
+
 # Architecture
 
 Fluxibri is a small distributed inference plant with one decision authority.
@@ -36,7 +40,7 @@ Models are replaceable; the energy promise is not.
 | **Policy** | Thresholds, classes, aliases, token and session limits | `powergate/policy.py` |
 | **Configuration** | Validate env file and channel table before opening a port | `powergate/config.py` |
 | **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
-| **Session service** | Own voice session lifecycle, durable conversation records, lease handle, runtime and cleanup; exposes local control API | `fluxibri/` |
+| **Session service** | Own durable conversation and work records, voice leases, runtime and cleanup; exposes local control API | `fluxibri/` |
 | **Terminal menu** | Voice-first client with voice, text, status and tasks | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
 | **Menu-bar app** | Native status and question field on the Mac; migration to shared session API remains open | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
@@ -102,23 +106,24 @@ Microphone → ASR → brain through the gate → TTS → speaker
    lets the model choose tools and formulate arguments. Explicit search intent
    can require the search tool, but the user's question is not rewritten into
    a query by transcript-specific rules; missing details can be clarified.
-   A forced tool is a hard demand only until it succeeds: the rest of the tool
-   list is then released for one follow-up round, so a turn can search and
-   write the note it was asked for. Completed turns are also written to the
+   A planned tool advances the turn only after its result is confirmed. A
+   research-and-write plan opens the write step after sources arrive and
+   closes the tool list after the write. Completed turns are written to the
    session record, and Pi's own session file keeps the model-side context: a
    restarted service recovers the conversation, while a resumed session
-   acquires a new lease first.
+   acquires a new lease first. Planned work keeps its original request,
+   required steps and confirmed results under its originating conversation.
+   Another conversation of the same profile can select that work by topic
+   and continue from the last confirmed step in voice or Ask.
 5. Pure capability questions stay tool-free. Tool rounds are silent; the
    brief announcement after an actual web call is spoken but stays out of
    history and the answer record. The client shows the server's stage codes
    (`thinking`, `tool`, `speaking`) instead of guessing progress from the
    microphone meter.
-6. A heavy turn declares its floor. When the gate grants that tier, the
-   runtime switches the Pi session to the gate's own model for the turn and
-   back afterwards; when it does not, the answer stays on the small model and
-   says it is a short answer. The floor is a heuristic prior
-   (`fluxibri/task_profile.py`), logged with its features, not a learned
-   router.
+6. Voice submits the shared turn plan. A read-only preparation step may
+   select the small route; synthesis and a planned write retain the declared
+   floor. Powergate evaluates each call against the live budget. The session
+   keeps its conversation while the served route can change between calls.
 7. A skill is instruction, not authority. The chain selects at most two
    bodies from `.agents/skills/` per turn and appends them to the prompt; a
    skill can never add a tool or leave the sandbox. Pi's own skill loading
@@ -164,6 +169,10 @@ order is fixed, and every step is visible in the decision log
    If the verdict pays for it, the request is served normally; if not, it is a
    `503` naming the tier, the verdict and `Retry-After`. The floor never
    changes the energy verdict and never buys watts.
+   The configured large model supplies a large text floor, including when a
+   caller supplies a different model name. Interactive text can request
+   `fluxibri-small` to prefer the configured small route and its token cap
+   within the same verdict.
 5. **The channel table routes the name.** `routes` maps the served model to
    one channel; an unknown name rides the default text channel. The
    `X-Power-Model` header tells the client what the upstream actually saw.
@@ -189,20 +198,23 @@ set explicitly.
 |---|---|
 | `system.hello`, `system.capabilities` | protocol version, service pid, what it supports |
 | `config.effective`, `config.reload` | resolved profile snapshot; re-read the user file |
-| `session.create`, `session.start` | new conversation; acquire a lease, start the runtime |
+| `session.create`, `session.start` | open a conversation and start its voice runtime when applicable |
 | `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
 | `session.transcript`, `session.answer` | record one turn (persisted, see below) |
-| `session.history` | durable turns of one conversation |
+| `session.history` | durable turns and optional focused work checkpoint |
+| `session.work_checkpoint`, `session.work_release` | record progress or release the active turn's claim |
+| `session.work_recall` | focus work by topic, or return choices for clarification |
 | `session.get`, `session.list` | inspect one session or all of them |
 | `session.end` | stop the runtime and release the lease |
 | `session.attach`, `session.subscribe` | frontend attachment; event stream |
 | `diagnostics.run` | sessions plus the current power state |
 
 Records live under `~/.fluxibri/state/sessions/` (directory `0700`, files
-`0600`). A record is split in two: the **conversation** (id, profile, turns,
-transcript, metadata - durable) and the **lease** (lease id, lifecycle, power,
-grant, deadline - never restored). One conversation has at most one live
-lease; starting it again keeps the conversation id and issues a new lease id.
+`0600`). The **conversation** retains identity, profile, turns, metadata, and
+planned work. The **lease** tracks the live voice grant and deadline. Starting
+a voice conversation again keeps its id and issues a new lease id. A text
+turn attaches to the same service for work records and sends model requests
+through the gate from its own harness.
 A restart recovers the words and never the lease: interrupted sessions return
 as `failed` with `session_owner_restarted`, and starting one again asks
 Powergate first. Pi's own session file continues the model-side context for
@@ -263,6 +275,24 @@ the active routing stays inspectable in one command. `scripts/check_ports.py`
 missing from this table.
 
 ## Model placement
+
+Placement chooses where a function can live. The shared turn plan
+(`fluxibri/task_profile.py`) describes the model floor, a small-model
+preference and ordered tool steps for one request. The household intent
+rules (`fluxibri/tool_intent.py`) are shared by text and voice. The tool
+bridge carries evidence between model calls in the same conversation.
+
+| Entry point | How it uses the plan |
+|---|---|
+| Terminal and menu-bar questions | The same Ask harness renders progress and reports the saved artifact |
+| Managed and standalone voice | The voice runtime feeds the plan to Pi or the legacy chat runner and reports stages to the audio client |
+| Queued tasks | The scheduler carries the recorded floor into the actual request and records the model served |
+| ACP | Automatic mode applies the floor to each editor request; explicit model selection remains available |
+| Direct OpenAI clients | Powergate honors the model preference and floor supplied by the caller |
+| Vision and energy status | Images select the vision capability; status reads the gate without model inference |
+
+See [the routing decision](decisions.md#2026-12-10-research-and-synthesis-may-use-different-local-models)
+for the research and acceptance criteria.
 
 One clear role per node:
 

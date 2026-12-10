@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import time
 
-from memory_base import est_tokens, words
+from memory_base import episode_text, est_tokens, words
 
 RECENCY_HALF_LIFE_S = 14 * 86400.0  # two weeks until an episode is half as interesting
 
@@ -48,7 +48,7 @@ def tfidf_rank(query, docs):
 def recall_lines(rows, query, k=4, max_tokens=512, now=None):
     """Top-k episodes by TF-IDF x recency decay, rendered within the budget."""
     now = now or time.time()
-    docs = [words(row.get("summary") or row.get("prompt", "")) for row in rows]
+    docs = [words(episode_text(row)) for row in rows]
     scores = tfidf_rank(query, docs)
     ranked = []
     for row, score in zip(rows, scores):
@@ -61,7 +61,7 @@ def recall_lines(rows, query, k=4, max_tokens=512, now=None):
         if score <= 0 or len(picked) >= k:
             continue
         line = "- %s (%s)" % (
-            row.get("summary") or row.get("prompt", ""),
+            episode_text(row),
             time.strftime("%Y-%m-%d", time.localtime(row.get("ts", now))))
         cost = est_tokens(line)
         if used + cost > max_tokens:

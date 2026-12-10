@@ -61,7 +61,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from fluxibri.config import default_gate_url
-from fluxibri.task_profile import TIER_RANK as GATE_TIER_RANK
+from fluxibri.task_profile import TIER_RANK as GATE_TIER_RANK, plan_turn
 from fluxibri.tasks import list_pending
 
 # Gate tiers, ordered once in fluxibri/task_profile.py. "background" is a
@@ -93,9 +93,9 @@ class GateClient:
         with urllib.request.urlopen(url, timeout=self.timeout) as r:
             return json.loads(r.read())
 
-    def chat(self, prompt, headers=None):
+    def chat(self, prompt, headers=None, model="agent"):
         body = json.dumps({
-            "model": "agent",           # the gate rewrites it; any client value works
+            "model": model,
             "messages": [{"role": "user", "content": prompt}],
         }).encode("utf-8")
         request = urllib.request.Request(self.base + "/v1/chat/completions",
@@ -137,15 +137,15 @@ class PiRunner:
         self.tools = tuple(tools)
         self.timeout = timeout
 
-    def __call__(self, prompt, model, cwd=""):
+    def __call__(self, prompt, model, cwd="", *, plan=None):
         from pi_adapter import PiError, PiRpcSession
         try:
             with PiRpcSession(
                     gate_url=self.gate_url, job_class=self.job_class,
                     provider=self.provider, model=model, tools=self.tools,
                     binary=self.binary, timeout=self.timeout, cwd=cwd or None) as session:
-                result = session.prompt(prompt)
-            return {"answer": result["text"], "model": model}
+                result = session.prompt(prompt, **(plan.pi_options() if plan else {}))
+            return {"answer": result["text"], "model": result.get("served_model") or model}
         except (OSError, ValueError, PiError) as error:
             raise ChatRefused("Pi RPC task failed: %s" % error,
                               status=getattr(error, "status", 0),
@@ -254,6 +254,8 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
         need = TIER_RANK[requested_tier]
         if need > rank:
             continue  # this tier cannot pay for it; later tiers may
+        plan = plan_turn(task["prompt"], explicit_tier="large" if need == 2 else "small",
+                         job_class=getattr(client, "job_class", "background"))
         est = task.get("est_s")
         wlen = power.get("window_len_s")
         if est and wlen is not None and float(est) > float(wlen):
@@ -277,13 +279,14 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
             else:
                 prompt = compose_prompt(mem, task, log)
             if runner is not None:
-                result = runner(prompt, decision.get("model", ""),
-                                task.get("cwd", ""))
+                args = (prompt, plan.model or decision.get("model", ""), task.get("cwd", ""))
+                result = runner(*args, plan=plan) if isinstance(runner, PiRunner) else runner(*args)
                 result.setdefault("tier", decision.get("tier", ""))
                 result.setdefault("model", decision.get("model", ""))
                 result.setdefault("surplus_w", decision.get("surplus_w", 0))
             else:
-                result = client.chat(prompt)
+                result = client.chat(prompt, headers={"X-Required-Tier": plan.floor},
+                                     model=plan.model or "agent")
         except ChatRefused as error:
             # A gated refusal is a scheduling answer, not a transient failure.
             # Keep the task and never let Pi retry before Powergate's deadline.

@@ -118,18 +118,17 @@ class TuiTest(unittest.TestCase):
         class Process:
             returncode = 0
 
-            def poll(self):
+            def wait(self):
                 return 0
 
         with mock.patch("builtins.input", return_value="Frage aus dem TUI"), \
                 mock.patch.object(tui.subprocess, "Popen",
-                                  return_value=Process()) as popen, \
-                mock.patch.object(tui.time, "sleep"):
+                                  return_value=Process()) as popen:
             self.assertEqual(tui._text(object()), 0)
         command = popen.call_args.args[0]
         self.assertEqual(command[0], sys.executable)
         self.assertEqual(Path(command[1]), ROOT / "harness" / "ask.py")
-        self.assertEqual(command[2], "Frage aus dem TUI")
+        self.assertEqual(command[2:], ["--progress", "--", "Frage aus dem TUI"])
         self.assertEqual(popen.call_args.kwargs["cwd"], str(ROOT))
 
     def test_text_question_ctrl_c_stops_the_child_and_returns_130(self):
@@ -139,21 +138,16 @@ class TuiTest(unittest.TestCase):
             returncode = None
             terminated = False
 
-            def poll(self):
-                return None
-
             def terminate(self):
                 self.terminated = True
 
             def wait(self, timeout=None):
+                if timeout is None:
+                    raise KeyboardInterrupt
                 return 0
 
         process = Process()
-        with mock.patch.object(tui.subprocess, "Popen", return_value=process), \
-                mock.patch.object(tui.time, "sleep",
-                                  side_effect=KeyboardInterrupt), \
-                mock.patch.object(tui.sys, "stdout",
-                                  mock.Mock(isatty=lambda: False)):
+        with mock.patch.object(tui.subprocess, "Popen", return_value=process):
             self.assertEqual(tui._text(object(), "Frage"), 130)
         self.assertTrue(process.terminated)
 

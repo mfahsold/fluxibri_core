@@ -1,6 +1,6 @@
 ---
 title: "Vision"
-summary: "What Fluxibri is for, what counts as done, and what it will never be"
+description: "Fluxibri's vision for household-owned model inference, energy-aware scheduling, and composable local voice workers."
 updated: 2026-12-08
 ---
 
