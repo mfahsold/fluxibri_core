@@ -30,6 +30,7 @@ from fluxibri.config import default_gate_url
 from fluxibri.presentation import explain_http_reply
 from fluxibri.prompts import ask_system_prompt
 from fluxibri.calibration import choose_tier, load as load_calibration
+from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import exceeds, required_tier
 from fluxibri.tools import FLUXIBRI_TOOL_NAMES, FluxibriToolbox
 
@@ -149,6 +150,9 @@ def main(argv=None):
         block = memory.context_block(question, budget_tokens=MEMORY_BUDGET_TOKENS)
         if block:
             prompt = block + "\n\n---\n\n" + question
+    loaded_skills = skills_for_turn(question, requirement)
+    if loaded_skills.text:
+        prompt += "\n\n" + loaded_skills.text
     if arguments.runner == "pi":
         from pi_adapter import PiError, PiRpcSession
         from pi_tool_bridge import PiToolBridge

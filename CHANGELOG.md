@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **One skill library, two harnesses.** `.agents/skills/` holds
+  `household-research`, `dossier-note` and `llm-wiki` in the Agent Skills
+  format. OpenCode discovers them directly; the household chain selects at
+  most two bodies per turn from the task profile (`fluxibri/skills.py`) and
+  keeps Pi's own skill loading off, so a skill can never add a tool or leave
+  the sandbox. The LLM Wiki pattern maps onto the existing note tools instead
+  of a new subsystem.
+
 - **Ask and voice share the grounding rule.** The ask prompt now names
   `web_search`/`web_fetch` instead of telling the model to rely only on the
   request, and the ask toolbox attaches the same post-search answer rule as

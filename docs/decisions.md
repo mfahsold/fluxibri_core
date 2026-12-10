@@ -9,6 +9,33 @@ updated: 2026-12-10
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-10 — One skill format, two loaders
+
+**Decision.** The repository ships Agent Skills in `.agents/skills/`
+(`household-research`, `dossier-note`, `llm-wiki`), following the open Agent
+Skills specification both harnesses already read. OpenCode - the developer
+harness - advertises them and the model invokes one. The household chain has
+no file reader for the model, so `fluxibri/skills.py` selects the skill body
+per turn from the same task profile that routes tools, and Pi keeps
+`--no-skills`. The directory is the shared contract; the loading policy is
+not.
+
+**Why.** gstack, pstack and mstack are not libraries to vendor: they are one
+person's workflow written as skills, and the useful common denominator is the
+format plus a few principles - small on-demand instructions, a check at the
+end, a persistent knowledge base. The LLM Wiki pattern is the same idea for
+knowledge: ingest, query and lint a durable markdown base. Fluxibri already
+has the tools for that (notes, memory, web search), so the skills are text
+over existing tools, not new authority. Letting the model choose its own
+skill in the voice chain would bypass the tool routing and load context
+nobody verified; the chain decides, as it does for tools.
+
+**Cost.** Three skills are a start, not a library: the selection rules are as
+heuristic as the task prior, and every loaded skill spends context on a small
+model. The upstream packs stay installable for the developer's own harness;
+the repository does not track them, so their updates remain the user's
+choice.
+
 ## 2026-12-10 — The router may overrule its prior only with measured evidence
 
 **Decision.** `fluxibri/calibration.py` applies an optional table from

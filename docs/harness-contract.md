@@ -131,6 +131,13 @@ model: `[fluxibri-required-tool:<name>]` narrows the tool list, and
 `[fluxibri-required-tier:<small|large>]` becomes the `X-Required-Tier` header
 on the provider request. Both are stripped from the prompt text.
 
+Skills are instructions, not authority. The household chain starts Pi with
+`--no-skills` and selects at most two bodies from `.agents/skills/` itself
+(`fluxibri/skills.py`), appending them to the prompt. A skill cannot add a
+tool, change the model, or leave the sandbox; a harness that lets the model
+invoke skills (OpenCode does) reads the same directory but owns a different
+trust decision.
+
 Two harness-side budgets stay separate. `FLUXIBRI_PI_TOOL_ROUNDS` (default
 `1`) caps how many tool rounds one prompt may run; `harness/ask.py` sets it to
 `3` for text work, while managed voice keeps the single-round latency budget.

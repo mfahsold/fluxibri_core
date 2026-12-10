@@ -41,6 +41,7 @@ Models are replaceable; the energy promise is not.
 | **Menu-bar app** | Native status and question field on the Mac; migration to shared session API remains open | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
 | **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
+| **Skills** | On-demand instructions in the Agent Skills format, discovered by the developer harness and selected per turn by the household chain | `.agents/skills/`, `fluxibri/skills.py` |
 | **Workers** | Load and serve exactly one model service | `workers/` |
 | **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
@@ -117,6 +118,10 @@ Microphone → ASR → brain through the gate → TTS → speaker
    says it is a short answer. The floor is a heuristic prior
    (`fluxibri/task_profile.py`), logged with its features, not a learned
    router.
+7. A skill is instruction, not authority. The chain selects at most two
+   bodies from `.agents/skills/` per turn and appends them to the prompt; a
+   skill can never add a tool or leave the sandbox. Pi's own skill loading
+   stays off (`--no-skills`) so the same library has one loader per harness.
 
 Web search is one seam with two providers: a self-hosted SearXNG on the T14s
 (`:8092`) when `runtime.searxng_url` names one, otherwise the Bing-RSS

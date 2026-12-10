@@ -68,6 +68,7 @@ from fluxibri.prompts import (
     voice_tools_prompt,
 )
 from fluxibri.calibration import choose_tier, load as load_calibration
+from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import Requirement, exceeds, required_tier
 from fluxibri.tools import (
     FluxibriToolbox, TOOL_SCHEMAS, get_json, grounded_search_query,
@@ -1264,6 +1265,11 @@ class ChainServer:
             prompt += "\n\n" + voice_capability_only_prompt()
         elif limited:
             prompt += "\n\n" + voice_depth_limited_prompt()
+        loaded_skills = skills_for_turn(heard, requirement, forced_tool=forced)
+        if loaded_skills.text:
+            prompt += "\n\n" + loaded_skills.text
+            obs.info(logger, "skill.loaded", "task skills loaded",
+                     skills=",".join(loaded_skills.names))
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
         announced = set()
