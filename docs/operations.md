@@ -213,6 +213,14 @@ gate's live in-memory ledger (which a restart forgets) and estimates Wh per
 channel from the logged serving time times the gate's own `draw_w` table.
 The energy line is labelled as an estimate because most draw values are.
 
+`make routing-report` is the calibration loop for the model choice: it joins
+the voice routing records with the explicit `fluxibri feedback gut|schlecht`
+labels and prints, per feature bucket, how many labelled turns ran on each tier
+and the Wilson upper bound of their error rate. `make routing-report WRITE=1`
+stores the table; only buckets with at least 20 labels and a bound below
+`alpha` (default 0.1) override the deterministic prior. Deleting
+`~/.fluxibri/state/routing-calibration.json` returns to the prior.
+
 `scripts/loadtest.py` is the bounded load probe behind the fleet pass: a
 fixed number of requests at a fixed concurrency, reported as p50/p95/max,
 throughput and status kinds (it found the session socket's backlog).

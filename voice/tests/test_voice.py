@@ -19,6 +19,9 @@ os.environ["CHAIN_HARNESS"] = "chat"
 
 from voice import fluxibri_voice as chain
 
+# Operator calibration is home-directory data; tests stay hermetic.
+chain.load_calibration = lambda: {}
+
 
 def floats(values):
     a = array.array("f")

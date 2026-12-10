@@ -9,6 +9,31 @@ updated: 2026-12-10
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-10 — The router may overrule its prior only with measured evidence
+
+**Decision.** `fluxibri/calibration.py` applies an optional table from
+`~/.fluxibri/state/routing-calibration.json`. `make routing-report` joins the
+voice log (`task.requirement`, `brain.pi_done`) with explicit
+`fluxibri feedback` labels, groups by feature bucket, and stores a tier per
+bucket only when the Wilson upper bound of the bad-answer rate is at or below
+`alpha` (default 0.1) and at least 20 labelled turns exist. Without a table,
+or below those numbers, `task_profile`'s prior decides. The table is data,
+not code: deleting the file returns the system to the prior.
+
+**Why.** The prior is a guess; a router that never learns is a hardcoded
+consideration with better marketing. But a learned router without labels is
+also a guess. The explicit label plus the gate's served model is the smallest
+honest dataset, and a risk bound is the smallest honest decision rule: it
+states the failure rate it is willing to accept instead of maximizing an
+unvalidated score. A bucket can move in either direction - a cheap bucket
+that measures badly goes back to large.
+
+**Cost.** The bound is only as good as the labels: `fluxibri feedback` is
+voluntary and sparse, so most buckets will stay on the prior for a long time,
+and a biased label distribution biases the table. The report reads local logs
+only; nothing is trained or uploaded. `alpha` and `min_samples` are policy
+knobs, not measurements, and changing them changes the decision.
+
 ## 2026-12-10 — The gate owns feasibility, the harness owns the task's floor
 
 **Decision.** A request may declare a minimum text tier with

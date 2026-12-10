@@ -48,6 +48,14 @@ makes these rows quantifiable over all inputs.
 | `bm25_scores` | Permutation-equivariant; finite and non-negative; one score per document | `test_search_core.py` | says nothing about ranking quality |
 | `select_passages` | Output length ≤ budget; every returned piece is a substring of the input; deterministic; total on odd inputs | `test_search_core.py` | no Alloy/Lean model yet |
 
+## Model choice (`fluxibri/task_profile.py`, `fluxibri/calibration.py`)
+
+| Property | Evidence today | Gap |
+|---|---|---|
+| A bucket overrides the prior only if `n >= min_samples` and its Wilson upper bound `<= alpha` | `test_routing_report.py` | labels are voluntary and possibly biased |
+| An unusable calibration table is ignored, never half-applied | `test_routing_report.py` | - |
+| An explicit tier or an operator `--model` beats any prior or table | `test_task_profile.py`, `test_ask.py` | - |
+
 ## Live state
 
 | Part | Invariant | Evidence today | Gap |

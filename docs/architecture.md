@@ -162,6 +162,12 @@ order is fixed, and every step is visible in the decision log
    one channel; an unknown name rides the default text channel. The
    `X-Power-Model` header tells the client what the upstream actually saw.
 
+The task floor (step 4) comes from `fluxibri/task_profile.py`: a deterministic
+prior over the request's shape with named features. A measured table built by
+`make routing-report` may override one bucket, but only with enough labelled
+turns and a bounded error rate; the gate's energy verdict is never part of that
+override.
+
 Model names are deployment data: `MODEL_SMALL`, `MODEL_LARGE`,
 `MODEL_VISION` and `VOICE_ALIAS` in the gate's environment file, plus the
 channel table in `CHANNELS_JSON`. Code-level defaults exist only so a bare

@@ -29,6 +29,7 @@ if str(_REPO) not in sys.path:
 from fluxibri.config import default_gate_url
 from fluxibri.presentation import explain_http_reply
 from fluxibri.prompts import ask_system_prompt
+from fluxibri.calibration import choose_tier, load as load_calibration
 from fluxibri.task_profile import exceeds, required_tier
 from fluxibri.tools import FLUXIBRI_TOOL_NAMES, FluxibriToolbox
 
@@ -129,7 +130,7 @@ def main(argv=None):
     # operator override and carries no declared floor. Otherwise a heavy task
     # gets the gate's model when the sun pays for it, and says so honestly when
     # it does not.
-    requirement = required_tier(question)
+    requirement = choose_tier(required_tier(question), load_calibration())
     chosen_model = arguments.model
     gate_required = "" if arguments.model else requirement.tier
     if not arguments.model and requirement.tier == "large":

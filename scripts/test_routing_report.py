@@ -1,0 +1,112 @@
+"""The calibration report on synthetic logs; no host state is read."""
+
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import routing_report  # noqa: E402
+from fluxibri import calibration  # noqa: E402
+from fluxibri.task_profile import required_tier  # noqa: E402
+
+VOICE = "\n".join([
+    json.dumps({"event": "task.requirement", "turn_id": "t_1",
+                "required_tier": "large", "granted_tier": "large",
+                "features": "analysis", "switched_model": "big"}),
+    json.dumps({"event": "brain.pi_done", "turn_id": "t_1",
+                "served_model": "big"}),
+    json.dumps({"event": "task.requirement", "turn_id": "t_2",
+                "required_tier": "small", "granted_tier": "small",
+                "features": None, "switched_model": None}),
+    json.dumps({"event": "task.requirement", "turn_id": "t_3",
+                "required_tier": "large", "granted_tier": "large",
+                "features": "analysis", "switched_model": "big"}),
+    "not json",
+])
+
+FEEDBACK = "\n".join([
+    json.dumps({"turn_id": "t_1", "label": "bad"}),
+    json.dumps({"turn_id": "t_2", "label": "good"}),
+    json.dumps({"turn_id": "t_3", "label": "good"}),
+])
+
+
+class RoutingReportTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.voice = self.root / "voice.jsonl"
+        self.voice.write_text(VOICE, encoding="utf-8")
+        self.feedback = self.root / "feedback.jsonl"
+        self.feedback.write_text(FEEDBACK, encoding="utf-8")
+
+    def table(self, **kwargs):
+        return routing_report.build_table(
+            routing_report.collect(routing_report.load_turns([self.voice]),
+                                   routing_report.load_labels(self.feedback)),
+            **kwargs)
+
+    def test_turns_merge_requirement_and_served_model(self):
+        turns = routing_report.load_turns([self.voice])
+        self.assertEqual(sorted(turns), ["t_1", "t_2", "t_3"])
+        self.assertEqual(turns["t_1"]["served_model"], "big")
+        self.assertEqual(turns["t_1"]["features"], ["analysis"])
+
+    def test_served_tier_is_inferred_from_grant_and_switch(self):
+        turns = routing_report.load_turns([self.voice])
+        self.assertEqual(routing_report.served_tier(turns["t_1"]), "large")
+        self.assertEqual(routing_report.served_tier(turns["t_2"]), "small")
+        self.assertEqual(routing_report.served_tier({"granted_tier": ""}), "small")
+
+    def test_labels_group_by_feature_bucket(self):
+        buckets = routing_report.collect(
+            routing_report.load_turns([self.voice]),
+            routing_report.load_labels(self.feedback))
+        self.assertEqual(buckets["analysis"]["large"], {"n": 2, "bad": 1})
+        self.assertEqual(buckets["short_conversation"]["small"],
+                         {"n": 1, "bad": 0})
+
+    def test_a_bucket_moves_only_with_enough_evidence(self):
+        decided = self.table(alpha=1.0, min_samples=1)["buckets"]
+        self.assertEqual(decided["analysis"]["tier"], "large")
+        self.assertEqual(decided["short_conversation"]["tier"], "small")
+        # With the default minimum, one turn is not evidence.
+        self.assertEqual(self.table()["buckets"]["short_conversation"]["tier"], "")
+
+    def test_the_measured_table_overrides_the_prior(self):
+        table = {"schema": 1, "buckets": {
+            "analysis": {"tier": "small", "n_small": 30, "ucb_small": 0.05}}}
+        chosen = calibration.choose_tier(required_tier("Dossier über Fusion"), table)
+        self.assertEqual(chosen.tier, "small")
+        self.assertEqual(chosen.reason, "calibrated")
+        # No table, no override.
+        self.assertEqual(calibration.choose_tier(
+            required_tier("Dossier über Fusion"), {}).tier, "large")
+
+    def test_an_unusable_table_is_ignored(self):
+        path = self.root / "broken.json"
+        path.write_text('{"schema": 99, "buckets": {}}', encoding="utf-8")
+        self.assertEqual(calibration.load(path), {})
+        path.write_text("not json", encoding="utf-8")
+        self.assertEqual(calibration.load(path), {})
+
+    def test_wilson_bound_is_honest_at_the_edges(self):
+        self.assertEqual(calibration.wilson_upper(0, 0), 1.0)
+        self.assertLess(calibration.wilson_upper(0, 100), 0.1)
+        self.assertEqual(calibration.wilson_upper(100, 100), 1.0)
+        self.assertLess(calibration.wilson_upper(0, 100),
+                        calibration.wilson_upper(0, 5))
+
+    def test_render_names_counts_not_content(self):
+        text = routing_report.render(self.table(alpha=1.0, min_samples=1))
+        self.assertIn("analysis", text)
+        self.assertIn("Routing-Kalibrierung", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -67,6 +67,7 @@ from fluxibri.prompts import (
     voice_grounded_prompt,
     voice_tools_prompt,
 )
+from fluxibri.calibration import choose_tier, load as load_calibration
 from fluxibri.task_profile import Requirement, exceeds, required_tier
 from fluxibri.tools import (
     FluxibriToolbox, TOOL_SCHEMAS, get_json, grounded_search_query,
@@ -1224,7 +1225,9 @@ class ChainServer:
         # Two-level decision: the gate owns feasibility, the harness owns the
         # quality/latency trade-off. The requirement is a prior over the
         # task's shape; the gate's own model name is used when it can pay.
-        requirement = required_tier(heard)
+        # Prior first, then the measured table (if any), then the hard
+        # capability rule: "kannst du suchen?" never needs the large model.
+        requirement = choose_tier(required_tier(heard), load_calibration())
         if capability_only:
             requirement = Requirement("small", "capability_question", ())
         granted_tier = ""

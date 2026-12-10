@@ -12,6 +12,13 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The router can learn, but only with evidence.** `make routing-report`
+  joins `task.requirement`/`served_model` with the `fluxibri feedback` labels
+  and writes a calibration table. A bucket overrides the deterministic prior
+  only with at least 20 labelled turns and a Wilson upper bound at or below
+  `alpha` (default 0.1); no table, no change. Deleting the table returns to
+  the prior.
+
 - **Leaving voice mode is a key, not a guess.** Beside Ctrl+C, the client now
   ends on `q`, a lone `Esc` or Ctrl+D (raw mode keeps ISIG, so Ctrl+C still
   works), and restores the terminal on every exit path. The greeting names

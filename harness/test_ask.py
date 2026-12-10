@@ -11,6 +11,9 @@ from unittest import mock
 import ask
 from ask import friendly
 
+# Operator calibration is home-directory data; tests stay hermetic.
+ask.load_calibration = lambda: {}
+
 
 class FriendlyTest(unittest.TestCase):
     """The refusals a person reads must be one honest sentence each."""
