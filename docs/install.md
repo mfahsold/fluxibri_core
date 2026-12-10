@@ -44,9 +44,11 @@ and `deploy/hosts/workstation/com.fluxibri.vision.plist.template` on
 `127.0.0.1:8090` (`com.fluxibri.vision`, serving both text and vision through
 `mlx-community/gemma-4-12B-it-4bit`). The legacy `workers/apple-text/` worker
 (`com.fluxibri.bonsai-serve`) remains available for ternary Bonsai packs when
-needed. `make setup` (`scripts/setup.py --install`) is idempotent, backs up
-older plists as `.plist.bak`, and asks interactively before any download; the
-packs and their sizes are in [models.md](models.md#catalog).
+needed, but steps aside while the unified server owns `:8090`: two agents
+cannot share one port, so `make setup` removes the stale legacy agent instead
+of loading it. `make setup` (`scripts/setup.py --install`) is idempotent,
+backs up older plists as `.plist.bak`, and asks interactively before any
+download; the packs and their sizes are in [models.md](models.md#catalog).
 
 ```bash
 make start | make stop | make status | make uninstall

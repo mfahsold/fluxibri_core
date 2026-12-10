@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **One port, one agent.** `make setup` no longer loads the legacy
+  `bonsai-serve` LaunchAgent next to the unified MLX server on `:8090`; it
+  removes the stale agent instead of waiting for a `/healthz` that the unified
+  server does not serve.
+
 - **A note write is atomic.** `note_write` writes a validated temporary file,
   fsyncs it and `os.replace`s it into place: a crash or full disk leaves the
   old note intact instead of truncating it, and an existing note keeps its

@@ -330,6 +330,19 @@ def venv_interpreter():
 
 
 def install(args):
+    # The unified MLX server owns :8090. A second agent on the same port only
+    # produces "Address already in use" restarts, so the legacy Bonsai server
+    # steps aside instead of fighting it.
+    if loaded(VISION_LABEL) or (VISION_PLIST.exists() and vision_ready()):
+        print("vision server owns :%d; legacy bonsai-serve is not installed"
+              % VISION_PORT)
+        if loaded(LABEL):
+            run(["launchctl", "bootout", "gui/%d/%s" % (os.getuid(), LABEL)],
+                check=False)
+        if PLIST.exists() and not args.dry_run:
+            PLIST.unlink()
+            print("$ rm %s" % PLIST)
+        return 0
     if not VENV_PYTHON.exists():
         run(venv_interpreter(), dry=args.dry_run)
     if deps_ok() and not args.force:

@@ -20,6 +20,11 @@ CLI_SPEC = importlib.util.spec_from_file_location(
 fluxibri = importlib.util.module_from_spec(CLI_SPEC)
 CLI_SPEC.loader.exec_module(fluxibri)
 
+SETUP_SPEC = importlib.util.spec_from_file_location(
+    "fluxibri_setup", ROOT / "scripts" / "setup.py")
+setup = importlib.util.module_from_spec(SETUP_SPEC)
+SETUP_SPEC.loader.exec_module(setup)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "powergate"))
 import config
 
@@ -302,6 +307,23 @@ class WorkerPathTest(unittest.TestCase):
 
 
 class LocalInstallProfileTest(unittest.TestCase):
+    def test_legacy_model_server_steps_aside_for_the_unified_one(self):
+        # One port, one agent: installing both only produces bind errors.
+        args = mock.Mock(dry_run=False, force=False, no_start=False,
+                         port=8090, host="127.0.0.1")
+        with mock.patch.object(
+                setup, "loaded",
+                side_effect=lambda label=setup.LABEL: label == setup.VISION_LABEL), \
+                mock.patch.object(setup, "VISION_PLIST") as vision_plist, \
+                mock.patch.object(setup, "PLIST") as plist, \
+                mock.patch.object(setup, "render_plist") as render, \
+                mock.patch.object(setup, "run") as run:
+            vision_plist.exists.return_value = True
+            plist.exists.return_value = False
+            self.assertEqual(setup.install(args), 0)
+        render.assert_not_called()
+        run.assert_not_called()
+
     def test_voice_lives_in_this_checkout(self):
         self.assertEqual(fluxibri.VOICE, fluxibri.REPO / "voice")
         self.assertTrue((fluxibri.VOICE / "fluxibri_voice.py").is_file())
