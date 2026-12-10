@@ -309,8 +309,10 @@ At startup the server probes the configured brain, ASR, TTS and gate sockets
 without delaying the listener; `dependency.reachable` / `dependency.unreachable`
 make a dead worker visible before the first sentence is lost.
 `task.requirement` names the classified model floor of a turn, its features,
-the gate's granted tier and any model switch, so a banal answer can be traced
-to the material or to the model instead of being guessed about.
+the gate's granted tier and any model switch; `brain.pi_done` carries the
+gate's served model and request id in the same record. A banal answer can
+therefore be traced to the material or to the model - and joined with the
+gate log - instead of being guessed about.
 
 Stable error codes include `asr_unreachable`, `asr_no_speech`,
 `brain_unreachable`, `tts_unreachable`, `power_busy`,

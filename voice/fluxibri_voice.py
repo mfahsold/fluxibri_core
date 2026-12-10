@@ -1349,7 +1349,9 @@ class ChainServer:
         obs.info(logger, "brain.pi_done", "Pi turn finished",
                  duration_ms=round((time.monotonic() - model_started) * 1000),
                  tool=",".join(self._turn_tools) or None,
-                 forced_tool=forced or None, answer_chars=len(rounds["text"]))
+                 forced_tool=forced or None, answer_chars=len(rounds["text"]),
+                 served_model=result.get("served_model") or None,
+                 request_id=result.get("request_id") or None)
         self.send_status(conn, "done")
         return rounds["text"].strip(), rounds["first_audio"]
 

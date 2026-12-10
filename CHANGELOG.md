@@ -12,6 +12,12 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **The gate's answer comes back with its name.** The Pi extension records
+  `X-Power-Model` and `X-Fluxibri-Request` beside status and `Retry-After`;
+  the adapter returns `served_model` and `request_id` with the answer, and the
+  voice log keeps them in `brain.pi_done`. A turn can now be joined exactly
+  with the gate log instead of by timestamp.
+
 - **A task declares its model floor.** `fluxibri/task_profile.py` classifies a
   request deterministically - dossier/analysis work, code, long
   multi-question prompts, a long output wish - into the smallest acceptable

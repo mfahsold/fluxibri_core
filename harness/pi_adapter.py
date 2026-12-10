@@ -403,7 +403,11 @@ class PiRpcSession:
             raise PiError(message_text, status=status, retry_after=retry_after,
                           response=response)
         return {"text": text, "status": status or 200,
-                "retry_after": retry_after, "error": ""}
+                "retry_after": retry_after, "error": "",
+                # The return channel from the gate: what was actually served,
+                # and the request id that joins the gate log.
+                "served_model": str(response.get("model") or ""),
+                "request_id": str(response.get("request_id") or "")}
 
     def _stderr_text(self) -> str:
         return " | ".join(self._stderr)[-3000:]

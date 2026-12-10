@@ -90,6 +90,9 @@ class PiRpcSessionTests(unittest.TestCase):
                             "role": "assistant", "content": "refused",
                             "stopReason": "error", "errorMessage": "gate refused"}})
                     else:
+                        with open(os.environ["FLUXIBRI_PI_RESPONSE_FILE"], "w") as f:
+                            json.dump({"status": 200, "model": "gate-served",
+                                       "request_id": "r_live"}, f)
                         emit({"type": "message_end", "message": {
                             "role": "assistant", "content": [{"type": "text", "text": "local answer"}],
                             "stopReason": "stop"}})
@@ -120,6 +123,9 @@ class PiRpcSessionTests(unittest.TestCase):
             result = session.prompt("hello", on_event=events.append)
             process = session.process
         self.assertEqual(result["text"], "local answer")
+        # The return channel from the gate travels with the answer.
+        self.assertEqual(result["served_model"], "gate-served")
+        self.assertEqual(result["request_id"], "r_live")
         self.assertTrue(any(event.get("type") == "agent_settled" for event in events))
         requests = [json.loads(line) for line in self.log.read_text().splitlines()]
         retry = next(request for request in requests if request["type"] == "set_auto_retry")

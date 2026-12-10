@@ -52,10 +52,20 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   pi.on("after_provider_response", (event) => {
     if (!responseFile) return;
     const headers = event.headers ?? {};
+    const header = (name: string) => {
+      const wanted = name.toLowerCase();
+      const key = Object.keys(headers).find(
+        (item) => item.toLowerCase() === wanted);
+      return key ? String(headers[key] ?? "") : "";
+    };
     try {
       writeFileSync(responseFile, JSON.stringify({
         status: Number(event.status ?? 0),
-        retry_after: String(headers["retry-after"] ?? headers["Retry-After"] ?? ""),
+        retry_after: header("retry-after"),
+        // The return channel: what the gate actually served, and which
+        // request it was, so a turn can be joined with the gate log exactly.
+        model: header("x-power-model"),
+        request_id: header("x-fluxibri-request"),
       }) + "\n", { mode: 0o600 });
     } catch { /* telemetry must not break a model request */ }
   });
