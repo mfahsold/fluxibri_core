@@ -12,6 +12,22 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **A task declares its model floor.** `fluxibri/task_profile.py` classifies a
+  request deterministically - dossier/analysis work, code, long
+  multi-question prompts, a long output wish - into the smallest acceptable
+  tier, with named features. Ask and voice use it; an explicit `--model` is an
+  operator override.
+
+- **The gate refuses a floor it cannot pay.** `X-Required-Tier: small|large`
+  is a requirement, not a reservation: Powergate serves at least that tier or
+  answers `503` with the verdict and `Retry-After`. Pi carries the declaration
+  as a hidden per-turn marker that its extension turns into the header.
+
+- **Voice switches brains per heavy turn.** When the gate grants the large
+  tier, the runtime switches the Pi session to the gate's own model for that
+  turn and back in a `finally`; when it does not, the answer stays on the
+  small model and says explicitly that it is a short answer.
+
 - **The fresh web hit is read before the encyclopedia.** When the search door
   returns hits that do not fully cover the query, `web_search` keeps them but
   used to put the Wikipedia background first - so `search_with_source` fetched

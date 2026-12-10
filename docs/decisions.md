@@ -9,6 +9,41 @@ updated: 2026-12-10
 Short records, newest first. Each one exists because the alternative was
 proposed and rejected; the cost column is the part that gets forgotten.
 
+## 2026-12-10 — The gate owns feasibility, the harness owns the task's floor
+
+**Decision.** A request may declare a minimum text tier with
+`X-Required-Tier: small|large`. Powergate still decides from the plant; if the
+verdict cannot pay the declared tier, it answers 503 with the tier, the
+verdict and `Retry-After` instead of quietly serving a weaker model. The
+harness decides the floor from the task's shape (`fluxibri/task_profile.py`, a
+deterministic prior with named features), or takes an explicit operator
+override. Pi carries the declaration as a hidden prompt marker that its
+extension turns into the header per turn. Managed voice reads `/power` once
+per heavy turn, switches the Pi session to the gate's own model when the tier
+is granted (and back afterwards), and otherwise answers with the small model
+plus an explicit short-answer note.
+
+**Why.** Selecting a model is an optimization under a hard constraint:
+
+```text
+serve(t) = argmax over m in M with P(m) <= B of Q(m, t)
+```
+
+`B` is the surplus the gate measures; `Q` is unknown. A router that pretends
+to know `Q` would be a guess. What is knowable is a floor: a dossier is not
+answered by the smallest model. Declaring that floor makes the failure
+visible - refused with a retry time, or explicitly shortened - instead of a
+confident but banal answer. The energy constraint stays where it was: no
+model choice can spend watts the verdict did not grant.
+
+**Cost.** The prior is a heuristic, not a calibrated router: it can over- or
+under-shoot, which is why every decision is logged with its features
+(`task.requirement`, gate `required=`) and why a learned router can replace it
+without touching the call sites. A heavy voice turn pays one `/power` read and
+possibly one model switch; the switch back runs in a `finally`. An explicit
+`--model` is an operator override and carries no declared floor. Live voice
+acceptance of the switch is still open.
+
 ## 2026-12-10 — A forced tool is released after its first success
 
 **Decision.** A forced tool stays a hard demand only until it has run

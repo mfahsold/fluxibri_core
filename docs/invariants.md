@@ -33,6 +33,8 @@ over from; a paragraph cannot.
 | A named model is kept only if `draw(named) ≤ draw(granted)` and both are measured | `test_routing.py`, `test_server.py` | - |
 | The channel always comes from the table (`route_for`), never invented | `test_routing.py` | - |
 | Refusal carries a reason and `retry_after_s > 0` | `test_routing.py` | - |
+| A declared required tier is served or refused, never silently downgraded | `test_routing.py`, `test_server.py` | the classifier that declares it is a heuristic |
+| A model choice never exceeds the granted channel draw | `test_routing.py` | draw values are estimates off the rail |
 
 ## Retrieval core (`fluxibri/search_core.py`)
 

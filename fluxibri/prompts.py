@@ -163,6 +163,10 @@ def voice_capability_only_prompt(*, today: Optional[_datetime.date] = None) -> s
     return load_prompt("voice_capability_only", today=today)
 
 
+def voice_depth_limited_prompt(*, today: Optional[_datetime.date] = None) -> str:
+    return load_prompt("voice_depth_limited", today=today)
+
+
 def compose_voice_system_prompt(persona_value: Optional[str] = None, *,
                                 include_pi_guard: bool = False,
                                 today: Optional[_datetime.date] = None) -> str:

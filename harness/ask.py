@@ -29,6 +29,7 @@ if str(_REPO) not in sys.path:
 from fluxibri.config import default_gate_url
 from fluxibri.presentation import explain_http_reply
 from fluxibri.prompts import ask_system_prompt
+from fluxibri.task_profile import exceeds, required_tier
 from fluxibri.tools import FLUXIBRI_TOOL_NAMES, FluxibriToolbox
 
 DEFAULT_URL = default_gate_url()
@@ -46,7 +47,17 @@ def _load_memory(arguments):
     return Memory(os.path.expanduser(arguments.memory_dir or default_dir()))
 
 
-def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None):
+def gate_decision(base):
+    """The gate's current text verdict, or {} when it cannot be read."""
+    try:
+        with urllib.request.urlopen(base.rstrip("/") + "/power", timeout=8) as response:
+            return (json.loads(response.read()) or {}).get("decision") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
+              required_tier=""):
     payload = {"messages": [
         {"role": "system", "content": ask_system_prompt()},
         {"role": "user", "content": question},
@@ -56,9 +67,14 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None):
     if model:
         payload["model"] = model
     body = json.dumps(payload).encode("utf-8")
+    headers = {"Content-Type": "application/json"}
+    if required_tier:
+        # The declared floor: the gate refuses instead of silently serving a
+        # weaker model when the sun cannot pay for it.
+        headers["X-Required-Tier"] = required_tier
     request = urllib.request.Request(
         base.rstrip("/") + "/v1/chat/completions",
-        data=body, headers={"Content-Type": "application/json"})
+        data=body, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.status, json.loads(response.read().decode("utf-8")), {}
@@ -109,6 +125,23 @@ def main(argv=None):
     question = " ".join(arguments.question).strip()
     if not question:
         parser.error("Frage fehlt: python3 harness/ask.py \"...\"")
+    # Task prior, then the gate's own verdict: an explicit --model is an
+    # operator override and carries no declared floor. Otherwise a heavy task
+    # gets the gate's model when the sun pays for it, and says so honestly when
+    # it does not.
+    requirement = required_tier(question)
+    chosen_model = arguments.model
+    gate_required = "" if arguments.model else requirement.tier
+    if not arguments.model and requirement.tier == "large":
+        decision = gate_decision(arguments.url)
+        granted = str(decision.get("tier") or "")
+        if granted and not exceeds(requirement.tier, granted):
+            chosen_model = str(decision.get("model") or "") or None
+        elif granted:
+            print("Hinweis: Für diese Aufgabe wäre das große Modell nötig; "
+                  "die Sonne erlaubt gerade nur %s. Die Antwort bleibt kurz."
+                  % granted, file=sys.stderr)
+            gate_required = ""
     memory = _load_memory(arguments)
     prompt = question
     if memory is not None:
@@ -137,11 +170,12 @@ def main(argv=None):
             bridge.start()
             with PiRpcSession(
                     gate_url=arguments.url, job_class="interactive",
-                    model=arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL", "agent"),
+                    model=(chosen_model
+                           or os.environ.get("FLUXIBRI_ASK_MODEL", "agent")),
                     tools=tool_names, tool_socket=bridge.path,
                     system_prompt=ask_system_prompt(),
                     binary=arguments.pi_bin, timeout=arguments.timeout) as session:
-                result = session.prompt(prompt)
+                result = session.prompt(prompt, required_tier=gate_required)
             status, payload, headers = 200, {
                 "choices": [{"message": {"content": result["text"]}}]}, {}
         except PiError as error:
@@ -156,7 +190,8 @@ def main(argv=None):
     else:
         status, payload, headers = post_chat(arguments.url, prompt,
                                              timeout=arguments.timeout,
-                                             model=arguments.model)
+                                             model=chosen_model,
+                                             required_tier=gate_required)
     answer = friendly(status, payload, headers)
     print(answer)
     if memory is not None and status == 200:

@@ -23,6 +23,7 @@ the following order (first match wins):
 | `voice_grounded.txt` | Grounded web-search answer guardrail | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `voice_pi_guard.txt` | Pi tool sandbox guardrail for voice | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `voice_capability_only.txt` | Direct capability-question guidance | `{date}`, `{year}`, `{time}`, `{weekday}` |
+| `voice_depth_limited.txt` | Honest short answer when a task wants more than the granted model | `{date}`, `{year}`, `{time}`, `{weekday}` |
 
 To add a custom persona (for example `anna`), place a file at
 `~/.fluxibri/prompts/personas/anna.txt` and set `"persona": "anna"` in

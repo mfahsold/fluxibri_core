@@ -53,7 +53,7 @@ class SharedMemoryTest(unittest.TestCase):
         self.seen = {}
         self.answer = "Es scheint Sonne auf den Speicher."
 
-        def fake_post(base, question, timeout=90, model=None):
+        def fake_post(base, question, timeout=90, model=None, required_tier=""):
             self.seen["question"] = question
             return 200, {"choices": [{"message": {"content": self.answer}}]}, {}
 
@@ -108,7 +108,7 @@ class SharedMemoryTest(unittest.TestCase):
         self.assertEqual(self.journal(), [])
 
     def test_a_refusal_is_not_a_memory_worth_having(self):
-        def refuse(base, question, timeout=90, model=None):
+        def refuse(base, question, timeout=90, model=None, required_tier=""):
             return 503, {"error": {"type": "power", "message": "no"}}, {"Retry-After": "60"}
         original = ask.post_chat
         ask.post_chat = refuse
@@ -177,6 +177,71 @@ class RoutingTest(unittest.TestCase):
         self.assertNotIn("model", seen)
         self.assertEqual(seen["messages"][0]["role"], "system")
 
+    def test_required_tier_is_sent_as_a_gate_header(self):
+        captured = {}
+
+        class FakeResponse:
+            status = 200
+
+            def read(self):
+                return b'{"choices":[{"message":{"content":"ok"}}]}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(request, timeout=None):
+            captured.update({key.lower(): value
+                             for key, value in request.header_items()})
+            return FakeResponse()
+
+        with mock.patch.object(ask.urllib.request, "urlopen", fake_urlopen):
+            ask.post_chat("http://gate", "frage", required_tier="large")
+        self.assertEqual(captured.get("x-required-tier"), "large")
+
+    def test_a_heavy_question_uses_the_gate_model_when_it_is_granted(self):
+        seen = {}
+
+        def fake_post(base, question, timeout=90, model=None, required_tier=""):
+            seen.update(model=model, required_tier=required_tier)
+            return 200, {"choices": [{"message": {"content": "ok"}}]}, {}
+
+        original = ask.post_chat
+        ask.post_chat = fake_post
+        self.addCleanup(setattr, ask, "post_chat", original)
+        with mock.patch.object(ask, "gate_decision",
+                               return_value={"tier": "large", "model": "big"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = ask.main(["--runner", "chat", "--no-memory",
+                             "Ich brauche ein Dossier über Fusion"])
+        self.assertEqual(code, 0)
+        self.assertEqual(seen["model"], "big")
+        self.assertEqual(seen["required_tier"], "large")
+
+    def test_a_heavy_question_without_the_grant_says_it_stays_short(self):
+        seen = {}
+
+        def fake_post(base, question, timeout=90, model=None, required_tier=""):
+            seen.update(model=model, required_tier=required_tier)
+            return 200, {"choices": [{"message": {"content": "ok"}}]}, {}
+
+        original = ask.post_chat
+        ask.post_chat = fake_post
+        self.addCleanup(setattr, ask, "post_chat", original)
+        err = io.StringIO()
+        with mock.patch.object(ask, "gate_decision",
+                               return_value={"tier": "small", "model": "tiny"}), \
+                contextlib.redirect_stderr(err), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = ask.main(["--runner", "chat", "--no-memory",
+                             "Ich brauche ein Dossier über Fusion"])
+        self.assertEqual(code, 0)
+        self.assertIn("große Modell", err.getvalue())
+        self.assertIsNone(seen["model"])
+        self.assertEqual(seen["required_tier"], "")
+
     def test_pi_runner_uses_the_interactive_gate_profile(self):
         from pi_adapter import PiRpcSession
         with mock.patch("pi_adapter.PiRpcSession") as session_type:
@@ -195,7 +260,7 @@ class RoutingTest(unittest.TestCase):
             session_type.call_args.kwargs["tools"],
             tuple(name for name in FLUXIBRI_TOOL_NAMES
                   if not name.startswith("memory_")))
-        session.prompt.assert_called_once_with("Sonne?")
+        session.prompt.assert_called_once_with("Sonne?", required_tier="")
 
     def test_pi_power_refusal_is_not_retried_as_direct_chat(self):
         from pi_adapter import PiError
@@ -210,13 +275,14 @@ class RoutingTest(unittest.TestCase):
         self.assertIn("Sonnenstrom", out.getvalue())
         self.assertIn("15 Minuten", out.getvalue())
         self.assertFalse(session_type.called is False)
-        session.prompt.assert_called_once_with("Sonne?")
+        session.prompt.assert_called_once_with("Sonne?", required_tier="small")
 
     def test_flags_from_the_command_line_reach_the_request(self):
         seen = {}
 
-        def capture(base, question, timeout=90, model=None):
-            seen.update(base=base, timeout=timeout, model=model)
+        def capture(base, question, timeout=90, model=None, required_tier=""):
+            seen.update(base=base, timeout=timeout, model=model,
+                        required_tier=required_tier)
             return 200, {"choices": [{"message": {"content": "ja"}}]}, {}
 
         original = ask.post_chat

@@ -119,9 +119,12 @@ operation is a sun icon and a command.
 9. A forced tool is released after its first success: the turn may chain one
    further tool (for example search, then note) without reopening an
    unbounded tool menu.
-10. A voice session ends with an audible, honest goodbye when permission is
+10. A heavy request declares its model floor. It is either served at that
+    tier or answered with an explicit limit or refusal - never silently
+    downgraded to a weaker model.
+11. A voice session ends with an audible, honest goodbye when permission is
     revoked.
-11. The active voice runtime has no Haru import or end-to-end fallback. Haru
+12. The active voice runtime has no Haru import or end-to-end fallback. Haru
     remains archived upstream research; ASR and TTS are separate workers.
 
 ### 4.5 Tasks and memory

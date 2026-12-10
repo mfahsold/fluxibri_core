@@ -50,11 +50,12 @@ def image_request(model=""):
 
 class SelectRouteTest(unittest.TestCase):
     def route(self, payload, metered=True, signals=SUNNY, stale=False,
-              job_class="interactive", **env):
+              job_class="interactive", required_tier="", **env):
         return routing.select_route(
             payload=payload, job_class=job_class, metered=metered,
             settings=settings(**env), signals=signals, stale=stale,
-            error="stale plant" if stale else "")
+            error="stale plant" if stale else "",
+            required_tier=required_tier)
 
     def test_text_request_picks_the_granted_tier(self):
         route = self.route({"model": ""})
@@ -130,6 +131,39 @@ class SelectRouteTest(unittest.TestCase):
         self.assertTrue(route.refused)
         self.assertEqual(route.retry_after_s, 900)
         self.assertIn("batch surplus", route.decision.reason)
+
+    def test_a_required_tier_is_a_floor_not_a_wish(self):
+        route = self.route({"model": "tiny"},
+                           signals=Signals(pv_w=300.0, load_w=100.0,
+                                           battery_soc=50.0),
+                           required_tier="large")
+        self.assertEqual(route.status, 503)
+        self.assertEqual(route.error_type, "power_budget")
+        self.assertEqual(route.required_tier, "large")
+        self.assertIn("required tier large", route.error_message)
+        self.assertGreater(route.retry_after_s, 0)
+        self.assertIsNone(route.channel)
+
+    def test_the_energy_verdict_is_answered_before_the_floor(self):
+        route = self.route({"model": "x"}, signals=DARK,
+                           required_tier="large")
+        self.assertTrue(route.refused)
+        self.assertIn("no production", route.log_fields()["reason"])
+
+    def test_a_required_tier_that_is_paid_is_served_and_logged(self):
+        route = self.route({"model": "x"}, required_tier="large")
+        self.assertEqual(route.status, 200)
+        self.assertEqual(route.log_fields()["required"], "large")
+
+    def test_an_unknown_required_tier_is_a_client_error(self):
+        route = self.route({"model": "x"}, required_tier="riesig")
+        self.assertEqual(route.status, 400)
+        self.assertIn("small or large", route.error_message)
+
+    def test_required_tier_does_not_block_a_bypass(self):
+        route = self.route({"model": "big"}, metered=False,
+                           required_tier="large")
+        self.assertEqual(route.status, 200)
 
     def test_log_fields_are_derived_from_the_route(self):
         fields = self.route({"model": "tiny"}).log_fields()

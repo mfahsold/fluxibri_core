@@ -63,9 +63,11 @@ from fluxibri.prompts import (
     compose_voice_system_prompt,
     resolve_persona as _resolve_persona_prompt,
     voice_capability_only_prompt,
+    voice_depth_limited_prompt,
     voice_grounded_prompt,
     voice_tools_prompt,
 )
+from fluxibri.task_profile import Requirement, exceeds, required_tier
 from fluxibri.tools import (
     FluxibriToolbox, TOOL_SCHEMAS, get_json, grounded_search_query,
     search_with_source, web_fetch,
@@ -1194,6 +1196,17 @@ class ChainServer:
         if session is not None:
             obs.info(logger, "pi.session_stopped", "interactive Pi session stopped")
 
+    def _turn_power(self):
+        """The gate's current verdict for planning one turn, or {}."""
+        if not self.gate_url:
+            return {}
+        try:
+            return get_json(self.gate_url + "/power", 8.0)
+        except Exception as error:
+            obs.warning(logger, "power.unreadable",
+                        "power state unreadable for the turn", error=repr(error))
+            return {}
+
     def _think_speak_pi(self, conn, heard: str, t_start: float):
         """Use Pi for dialogue/tool orchestration, then speak its final answer."""
         from harness.pi_adapter import PiError, PiRpcSession
@@ -1208,9 +1221,46 @@ class ChainServer:
                  forced_tool=forced or None, capability_only=capability_only,
                  history_turns=len(self.history) // 2,
                  transcript=heard, harness="pi")
+        # Two-level decision: the gate owns feasibility, the harness owns the
+        # quality/latency trade-off. The requirement is a prior over the
+        # task's shape; the gate's own model name is used when it can pay.
+        requirement = required_tier(heard)
+        if capability_only:
+            requirement = Requirement("small", "capability_question", ())
+        granted_tier = ""
+        switched_model = ""
+        target_model = ""
+        large_granted = True
+        pi_provider = getattr(getattr(self.pi_session, "profile", None),
+                              "provider", "fluxibri")
+        if requirement.tier == "large" and self.gate_url:
+            decision = self._turn_power().get("decision") or {}
+            granted_tier = str(decision.get("tier") or "")
+            large_granted = not exceeds(requirement.tier, granted_tier)
+            target_model = str(decision.get("model") or "")
+            if large_granted and target_model and target_model != self.model:
+                try:
+                    self.pi_session.set_model(pi_provider, target_model)
+                    switched_model = target_model
+                except Exception as error:
+                    obs.warning(logger, "model.switch_failed",
+                                "could not switch to the granted model",
+                                model=target_model, error=repr(error))
+        # A grant we could not turn into the model that serves it is not a
+        # grant: say the answer is short instead of pretending.
+        large_served = large_granted and (
+            not target_model or target_model == self.model or bool(switched_model))
+        limited = requirement.tier == "large" and not large_served
+        obs.info(logger, "task.requirement", "task requirement classified",
+                 required_tier=requirement.tier, reason=requirement.reason,
+                 features=",".join(requirement.features) or None,
+                 granted_tier=granted_tier or None, model=self.model,
+                 switched_model=switched_model or None)
         prompt = heard
         if capability_only:
             prompt += "\n\n" + voice_capability_only_prompt()
+        elif limited:
+            prompt += "\n\n" + voice_depth_limited_prompt()
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
         announced = set()
@@ -1271,7 +1321,8 @@ class ChainServer:
         try:
             result = self.pi_session.prompt(
                 prompt, on_event=on_event, required_tool=forced,
-                disable_tools=capability_only)
+                disable_tools=capability_only,
+                required_tier="" if limited else requirement.tier)
         except PiError as error:
             raise VoiceFailure(
                 "brain_power_refused" if error.status == 503 else "brain_failed",
@@ -1282,6 +1333,14 @@ class ChainServer:
                     if error.retry_after else ""),
                 retryable=error.status in (0, 502, 503, 504),
                 hint="Prüfe Powergate und beachte Retry-After, bevor du erneut fragst.")
+        finally:
+            if switched_model:
+                try:
+                    self.pi_session.set_model(pi_provider, self.model)
+                except Exception as error:
+                    obs.warning(logger, "model.switch_back_failed",
+                                "could not switch back to the session model",
+                                model=self.model, error=repr(error))
         answer = result["text"].strip()
         if answer and not rounds["text"]:
             self.pump_sentences(conn, rounds, counter, t_start, final=False)

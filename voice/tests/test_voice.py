@@ -664,7 +664,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
     def test_pi_uses_a_required_fluxibri_tool_and_speaks_the_final_event(self):
         class Session:
             def prompt(inner, prompt, on_event=None, required_tool="",
-                       disable_tools=False):
+                       disable_tools=False, required_tier=""):
                 inner.request = (prompt, required_tool)
                 on_event({"type": "tool_execution_start", "toolName": "web_search"})
                 on_event({"type": "message_end", "message": {
@@ -689,7 +689,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
 
         class Session:
             def prompt(inner, prompt, on_event=None, required_tool="",
-                       disable_tools=False):
+                       disable_tools=False, required_tier=""):
                 on_event({"type": "tool_execution_start", "toolName": "web_search"})
                 on_event({"type": "tool_execution_end", "toolName": "web_search"})
                 on_event({"type": "message_update",
@@ -706,6 +706,73 @@ class PiVoiceHarnessTests(unittest.TestCase):
         stages = [obj.get("stage") for kind, obj in statuses if kind == chain.STATUS]
         self.assertEqual(stages, ["thinking", "tool", "speaking", "done"])
         self.assertEqual(statuses[1][1].get("tool"), "web_search")
+
+    def test_a_large_task_switches_to_the_gate_granted_model_and_back(self):
+        from unittest import mock
+        self.server.gate_url = "http://gate.test"
+        self.server.model = "jetson:gemma4-e2b"
+        switched = []
+
+        class Session:
+            profile = type("Profile", (), {"provider": "fluxibri"})()
+
+            def set_model(inner, provider, model):
+                switched.append((provider, model))
+
+            def prompt(inner, prompt, on_event=None, required_tool="",
+                       disable_tools=False, required_tier=""):
+                inner.request = (prompt, required_tier)
+                return {"text": "Antwort."}
+
+        self.server.pi_session = Session()
+        with mock.patch.object(chain, "get_json", return_value={
+                "decision": {"tier": "large",
+                             "model": "mlx-community/gemma-4-12B-it-4bit"}}):
+            self.server.think_speak(
+                None, "Ich brauche ein Dossier über Fusionskraftwerke", 0.0)
+        self.assertEqual(switched, [
+            ("fluxibri", "mlx-community/gemma-4-12B-it-4bit"),
+            ("fluxibri", "jetson:gemma4-e2b")])
+        self.assertEqual(self.server.pi_session.request[1], "large")
+
+    def test_a_large_task_without_the_grant_keeps_the_model_and_says_so(self):
+        from unittest import mock
+        self.server.gate_url = "http://gate.test"
+        switched = []
+
+        class Session:
+            def set_model(inner, *args):
+                switched.append(args)
+
+            def prompt(inner, prompt, on_event=None, required_tool="",
+                       disable_tools=False, required_tier=""):
+                inner.request = (prompt, required_tier)
+                return {"text": "Kurze Antwort."}
+
+        self.server.pi_session = Session()
+        with mock.patch.object(chain, "get_json", return_value={
+                "decision": {"tier": "small", "model": "gemma4-e2b"}}):
+            self.server.think_speak(
+                None, "Ich brauche ein Dossier über Fusionskraftwerke", 0.0)
+        self.assertEqual(switched, [])
+        prompt, required_tier = self.server.pi_session.request
+        self.assertIn("nur das kleine, schnelle Modell", prompt)
+        self.assertEqual(required_tier, "")
+
+    def test_a_simple_turn_does_not_read_the_gate_for_routing(self):
+        from unittest import mock
+
+        class Session:
+            def prompt(inner, prompt, on_event=None, required_tool="",
+                       disable_tools=False, required_tier=""):
+                inner.request = (prompt, required_tier)
+                return {"text": "Hallo."}
+
+        self.server.pi_session = Session()
+        with mock.patch.object(chain, "get_json",
+                               side_effect=AssertionError("must not ask")):
+            self.server.think_speak(None, "Hallo Günther", 0.0)
+        self.assertEqual(self.server.pi_session.request[1], "small")
 
     def test_pi_gate_refusal_is_structured_and_never_falls_back(self):
         from harness.pi_adapter import PiError

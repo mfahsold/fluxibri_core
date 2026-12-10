@@ -191,7 +191,9 @@ gate.forward id=r_1a2b3c4d channel=t14s-lfm3 status=200 stream=false duration_ms
 `capability` is `text`, `vision` or `voice`; `requested` is what the client
 asked for and `model` what the upstream actually saw; `named` says why a named
 model was kept or rejected (cheaper than the verdict is kept, dearer is not);
-a refusal has `allowed=false`, the reason and `retry_after_s`. Prompt content
+`required` is the caller's declared floor (`X-Required-Tier`), if any, and a
+floor above the verdict is refused rather than downgraded; a refusal has
+`allowed=false`, the reason and `retry_after_s`. Prompt content
 is never logged - counts (`messages`, `tools`, `image_parts`) stand in for it.
 
 `/channels` also reports each channel's served watt-hours (the ledger) and its
@@ -306,6 +308,9 @@ Use it when a turn does not open. Without it, normal operation stays quiet.
 At startup the server probes the configured brain, ASR, TTS and gate sockets
 without delaying the listener; `dependency.reachable` / `dependency.unreachable`
 make a dead worker visible before the first sentence is lost.
+`task.requirement` names the classified model floor of a turn, its features,
+the gate's granted tier and any model switch, so a banal answer can be traced
+to the material or to the model instead of being guessed about.
 
 Stable error codes include `asr_unreachable`, `asr_no_speech`,
 `brain_unreachable`, `tts_unreachable`, `power_busy`,

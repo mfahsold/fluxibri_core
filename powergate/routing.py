@@ -24,6 +24,11 @@ from config import Channel, Settings
 from policy import Decision, decide, decide_vision
 
 
+# The gate's text tiers, ordered. A declared requirement is a floor, never a
+# reservation: the energy verdict still decides whether the floor is paid.
+TIER_RANK = {"idle": 0, "small": 1, "large": 2}
+
+
 @dataclass(frozen=True)
 class Route:
     """One selection result: what to run, where, or why not."""
@@ -34,6 +39,7 @@ class Route:
     channel: Optional[Channel] = None
     served_model: str = ""
     named_note: str = ""
+    required_tier: str = ""
     refused: bool = False       # the gate said no: answer with its verdict
     stale: bool = False
     status: int = 200
@@ -50,6 +56,7 @@ class Route:
             "model": self.served_model or (decision.model if decision else "-"),
             "channel": self.channel.name if self.channel else None,
             "tier": decision.tier if decision else "-",
+            "required": self.required_tier or None,
             "allowed": self.status < 400,
             "surplus_w": decision.surplus_w if decision else None,
             "reason": (self.error_message if self.status >= 400 and not self.refused
@@ -98,15 +105,25 @@ def keep_named(decision: Decision, model: str, want: str,
 
 def select_route(*, payload: Any, job_class: str, metered: bool,
                  settings: Settings, signals=None, stale: bool = False,
-                 error: str = "") -> Route:
+                 error: str = "", required_tier: str = "") -> Route:
     """Choose the channel and served model for one request.
 
     ``metered`` is False for a bypassed or ungated request: the human token
     moves the model choice verbatim and no verdict exists.
+
+    ``required_tier`` is the caller's declared floor (``X-Required-Tier``).
+    It is a requirement, not a reservation: the energy verdict still decides,
+    and a request that cannot be paid at its floor is refused instead of
+    silently served by a weaker model.
     """
     requested = payload.get("model", "") if isinstance(payload, dict) else ""
     images = image_parts(payload)
     capability = "vision" if images else "text"
+    required = str(required_tier or "").strip().lower()
+    if required and required not in TIER_RANK:
+        return Route(capability=capability, requested=requested, status=400,
+                     error_type="bad_request",
+                     error_message="X-Required-Tier must be small or large")
 
     def route(model: str):
         channel_name, upstream = settings.route_for(model)
@@ -138,11 +155,27 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                           job_class=job_class)
         decision, note = keep_named(decision, requested, "text", settings)
     if stale or not decision.allowed:
+        # The energy verdict is the first answer: its reason and retry time
+        # are more useful than "your floor was not reached".
         return Route(capability=capability, requested=requested,
-                     decision=decision, refused=True, stale=bool(stale),
-                     status=503,
+                     decision=decision, required_tier=required or "",
+                     refused=True, stale=bool(stale), status=503,
                      retry_after_s=decision.retry_after_s or 60)
+    if (metered and required and capability == "text"
+            and TIER_RANK[required] > TIER_RANK.get(decision.tier, 0)):
+        wait = decision.retry_after_s
+        if not wait:
+            wait = (settings.policy.background_retry_after_s
+                    if job_class == "background" else 120)
+        return Route(capability=capability, requested=requested,
+                     decision=decision, required_tier=required, status=503,
+                     error_type="power_budget",
+                     error_message=("required tier %s not granted "
+                                    "(tier %s): %s"
+                                    % (required, decision.tier,
+                                       decision.reason)),
+                     retry_after_s=wait)
     channel, served = route(decision.model)
     return Route(capability=capability, requested=requested,
                  decision=decision, channel=channel, served_model=served,
-                 named_note=note)
+                 named_note=note, required_tier=required or "")

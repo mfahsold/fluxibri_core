@@ -78,6 +78,10 @@ class PiRpcSessionTests(unittest.TestCase):
                     f.write(json.dumps(request) + "\\n")
                 if request["type"] == "set_auto_retry":
                     emit({"type": "response", "id": request["id"], "success": True})
+                elif request["type"] == "set_model":
+                    emit({"type": "response", "id": request["id"], "success": True,
+                          "data": {"provider": request["provider"],
+                                   "id": request["modelId"]}})
                 elif request["type"] == "prompt":
                     if os.environ.get("FAKE_PI_STATUS") == "503":
                         with open(os.environ["FLUXIBRI_PI_RESPONSE_FILE"], "w") as f:
@@ -123,6 +127,21 @@ class PiRpcSessionTests(unittest.TestCase):
         self.assertEqual([r["type"] for r in requests].count("prompt"), 1)
         self.assertIsNotNone(process.poll())
         self.assertFalse(directory.exists())
+
+    def test_required_tier_marker_and_model_switch_are_rpc_contract(self):
+        with self.session() as session:
+            session.prompt("hello", required_tier="large")
+            switched = session.set_model("fluxibri", "gemma4-e2b")
+            with self.assertRaises(ValueError):
+                session.prompt("hello", required_tier="riesig")
+        self.assertEqual(switched["id"], "gemma4-e2b")
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        prompt = next(r for r in requests if r["type"] == "prompt")
+        self.assertTrue(prompt["message"].startswith(
+            "[fluxibri-required-tier:large]\n"))
+        switch = next(r for r in requests if r["type"] == "set_model")
+        self.assertEqual((switch["provider"], switch["modelId"]),
+                         ("fluxibri", "gemma4-e2b"))
 
     def test_propagates_gate_retry_after_without_another_prompt(self):
         os.environ["FAKE_PI_STATUS"] = "503"
@@ -196,6 +215,13 @@ class ToolCatalogSyncTest(unittest.TestCase):
         self.assertIn("toolRounds >= maxToolRounds", extension)
         ask = (root / "harness" / "ask.py").read_text(encoding="utf-8")
         self.assertIn('FLUXIBRI_PI_TOOL_ROUNDS", "3"', ask)
+
+    def test_required_tier_becomes_a_per_turn_gate_header(self):
+        root = Path(__file__).resolve().parents[1]
+        extension = (root / "harness" / "pi" / "fluxibri-tools.ts").read_text(
+            encoding="utf-8")
+        self.assertIn("fluxibri-required-tier", extension)
+        self.assertIn('event.headers["X-Required-Tier"] = requiredTier', extension)
 
     def test_a_successful_forced_tool_releases_one_follow_up_round(self):
         # A forced voice turn must be able to search AND write the note.

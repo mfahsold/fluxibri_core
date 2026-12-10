@@ -111,6 +111,12 @@ Microphone → ASR → brain through the gate → TTS → speaker
    history and the answer record. The client shows the server's stage codes
    (`thinking`, `tool`, `speaking`) instead of guessing progress from the
    microphone meter.
+6. A heavy turn declares its floor. When the gate grants that tier, the
+   runtime switches the Pi session to the gate's own model for the turn and
+   back afterwards; when it does not, the answer stays on the small model and
+   says it is a short answer. The floor is a heuristic prior
+   (`fluxibri/task_profile.py`), logged with its features, not a learned
+   router.
 
 Web search is one seam with two providers: a self-hosted SearXNG on the T14s
 (`:8092`) when `runtime.searxng_url` names one, otherwise the Bing-RSS
@@ -147,7 +153,12 @@ order is fixed, and every step is visible in the decision log
    `channel:model` (or a name the channel table advertises) is kept when its
    channel is no dearer than the granted one. A dearer or unmeasured channel
    is not run; the log's `named=` field says which case applied.
-4. **The channel table routes the name.** `routes` maps the served model to
+4. **A declared floor is a requirement, not a reservation.**
+   `X-Required-Tier: small|large` names the weakest model the caller accepts.
+   If the verdict pays for it, the request is served normally; if not, it is a
+   `503` naming the tier, the verdict and `Retry-After`. The floor never
+   changes the energy verdict and never buys watts.
+5. **The channel table routes the name.** `routes` maps the served model to
    one channel; an unknown name rides the default text channel. The
    `X-Power-Model` header tells the client what the upstream actually saw.
 

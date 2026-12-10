@@ -804,7 +804,9 @@ class Handler(BaseHTTPRequestHandler):
             stale = error and age > self.settings.stale_max
         route = select_route(payload=payload, job_class=job_class,
                              metered=metered, settings=self.settings,
-                             signals=signals, stale=stale, error=error)
+                             signals=signals, stale=stale, error=error,
+                             required_tier=self.headers.get(
+                                 "X-Required-Tier", ""))
         channel, routed = route.channel, route.served_model
         if route.status >= 400:
             if gated:
@@ -905,7 +907,8 @@ class Handler(BaseHTTPRequestHandler):
         request = urllib.request.Request(url, data=body or None, method=self.command)
         sent = set()
         for key, value in self.headers.items():
-            if key.lower() in ("host", "content-length", "connection"):
+            if key.lower() in ("host", "content-length", "connection",
+                               "x-required-tier"):
                 continue
             sent.add(key.lower())
             request.add_header(key, value)

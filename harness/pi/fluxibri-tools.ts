@@ -60,8 +60,9 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     } catch { /* telemetry must not break a model request */ }
   });
 
+  // Request shaping (markers, round budget, headers) works without the
+  // Python bridge; only the household tools below need its socket.
   const socketPath = process.env.FLUXIBRI_PI_TOOLS_SOCKET;
-  if (!socketPath) return;
 
   // One tool round is a voice-latency budget, not a law of the harness.
   // `ask` sets a larger budget for multi-step work; managed voice keeps 1.
@@ -70,22 +71,54 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   let maxToolRounds = configuredToolRounds;
   let toolRounds = 0;
   let forcedTool = "";
+  let requiredTier = "";
   let disableTools = false;
   let toolRoundComplete = false;
   pi.on("input", (event) => {
-    const marker = /^\[fluxibri-required-tool:([a-z_]+)\]\n/.exec(event.text);
-    const noToolsMarker = /^\[fluxibri-no-tools\]\n/.exec(event.text);
+    // Markers are a small prefix language, parsed in any order: required
+    // tier, required tool, no tools. None of them reaches the model.
+    let text = event.text;
+    let forced = "";
+    let tier = "";
+    let noTools = false;
+    for (;;) {
+      const tierMarker = /^\[fluxibri-required-tier:(small|large)\]\n/.exec(text);
+      if (tierMarker) {
+        tier = tierMarker[1] ?? "";
+        text = text.slice(tierMarker[0].length);
+        continue;
+      }
+      const toolMarker = /^\[fluxibri-required-tool:([a-z_]+)\]\n/.exec(text);
+      if (toolMarker) {
+        forced = toolMarker[1] ?? "";
+        text = text.slice(toolMarker[0].length);
+        continue;
+      }
+      const noToolsMarker = /^\[fluxibri-no-tools\]\n/.exec(text);
+      if (noToolsMarker) {
+        noTools = true;
+        text = text.slice(noToolsMarker[0].length);
+        continue;
+      }
+      break;
+    }
     toolRounds = 0;
     // A released forced turn grants a round for that turn only; the next
     // prompt starts again from the configured budget.
     maxToolRounds = configuredToolRounds;
     toolRoundComplete = false;
-    forcedTool = marker?.[1] ?? "";
-    disableTools = Boolean(noToolsMarker);
-    const hiddenMarker = marker ?? noToolsMarker;
-    return hiddenMarker
-      ? { action: "transform", text: event.text.slice(hiddenMarker[0].length) }
-      : { action: "continue" };
+    forcedTool = forced;
+    requiredTier = tier;
+    disableTools = noTools;
+    return text === event.text
+      ? { action: "continue" }
+      : { action: "transform", text };
+  });
+  pi.on("before_provider_headers", (event) => {
+    // Per-turn contract for the gate: the caller's declared floor. The gate
+    // refuses rather than silently serving a weaker model below it.
+    if (requiredTier) event.headers["X-Required-Tier"] = requiredTier;
+    else delete event.headers["X-Required-Tier"];
   });
   pi.on("tool_execution_end", (event) => {
     toolRounds += 1;
@@ -118,6 +151,9 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     return payload;
   });
 
+  if (!socketPath) return;
+  const toolsSocket: string = socketPath;
+
   const tool = (name: string, description: string, parameters: any) => ({
     name,
     label: name,
@@ -125,7 +161,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     parameters,
     async execute(_id: string, args: unknown, _signal: AbortSignal,
                   _onUpdate: (result: any) => void, ctx: any) {
-      const result = await pythonTool(socketPath, name, args, ctx);
+      const result = await pythonTool(toolsSocket, name, args, ctx);
       return { content: [{ type: "text" as const, text: result.result }],
                details: {}, isError: result.isError };
     },

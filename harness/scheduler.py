@@ -61,13 +61,14 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from fluxibri.config import default_gate_url
+from fluxibri.task_profile import TIER_RANK as GATE_TIER_RANK
 from fluxibri.tasks import list_pending
 
-# Gate tiers. "background" is a task-side alias for the batch/large
-# decision, not a tier the gate ever returns. Before this entry an unknown
-# min_tier silently became "small" and ran without batch surplus.
-TIER_RANK = {"idle": 0, "small": 1, "large": 2, "batch": 2,
-             "background": 2, "vision": 1}
+# Gate tiers, ordered once in fluxibri/task_profile.py. "background" is a
+# task-side alias for the batch/large decision, not a tier the gate returns.
+# Before this entry an unknown min_tier silently became "small" and ran
+# without batch surplus.
+TIER_RANK = {**GATE_TIER_RANK, "batch": 2, "background": 2, "vision": 1}
 MAX_SLEEP = 900.0
 MIN_POLL = 60.0
 RETRY_WHEN_UNREACHABLE = 15.0

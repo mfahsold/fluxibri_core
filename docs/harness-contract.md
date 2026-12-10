@@ -35,6 +35,7 @@ is the scheduling answer, already timed by `Retry-After`.
 | Signal | Where | A harness must |
 |---|---|---|
 | `X-Job-Class: interactive \| background` | request header | say which class the request is. Unknown values are a `400`, never a silent default. Omitted means `interactive`. |
+| `X-Required-Tier: small \| large` | request header | declare the weakest model the task accepts. The gate serves at least that tier or refuses with `503` + `Retry-After`; it never silently downgrades. Omit it when any tier can do the job, and never use it as a reservation. |
 | `503` + `Retry-After` | refusal | do not send another **model request** before that time. Re-asking early is stealing from the next window. `120 s` interactive, `900 s` background by default. Polling `/power` sooner is allowed — the control channel reads a cached snapshot, never the inverter twice inside `ENERGY_TTL` — and when `next_window_s` names a moment, waking at it is the point of asking. |
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class` | response headers | treat as observation, not control. The gate already picked and rewrote. |
 | model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
@@ -124,6 +125,11 @@ exposes only Fluxibri tools over a private Unix socket bridge, streams safe
 text deltas to sentence-level TTS, and maps Powergate refusals to structured
 voice failures without fallback. `CHAIN_HARNESS=chat` keeps the legacy voice
 turn runner.
+
+The Pi extension also carries two per-turn declarations that never reach the
+model: `[fluxibri-required-tool:<name>]` narrows the tool list, and
+`[fluxibri-required-tier:<small|large>]` becomes the `X-Required-Tier` header
+on the provider request. Both are stripped from the prompt text.
 
 Two harness-side budgets stay separate. `FLUXIBRI_PI_TOOL_ROUNDS` (default
 `1`) caps how many tool rounds one prompt may run; `harness/ask.py` sets it to

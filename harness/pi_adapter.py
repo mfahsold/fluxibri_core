@@ -304,14 +304,31 @@ class PiRpcSession:
                        if isinstance(item, dict) and item.get("type") == "text")
 
     def prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
-               required_tool: str = "", disable_tools: bool = False) -> dict:
+               required_tool: str = "", disable_tools: bool = False,
+               required_tier: str = "") -> dict:
         with self._prompt_lock:
             return self._prompt(message, on_event=on_event,
                                 required_tool=required_tool,
-                                disable_tools=disable_tools)
+                                disable_tools=disable_tools,
+                                required_tier=required_tier)
+
+    def set_model(self, provider: str, model_id: str) -> dict:
+        """Switch this session's model; the conversation stays.
+
+        The RPC command is Pi's own contract. A failed switch is an error, not
+        a silent stay on the old model.
+        """
+        with self._prompt_lock:
+            response = self._send_command("set_model", provider=provider,
+                                          modelId=model_id)
+        if not response.get("success"):
+            raise PiError("Pi could not switch to %s/%s: %s"
+                          % (provider, model_id, response.get("error")))
+        return response.get("data") or {}
 
     def _prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
-                required_tool: str = "", disable_tools: bool = False) -> dict:
+                required_tool: str = "", disable_tools: bool = False,
+                required_tier: str = "") -> dict:
         if self._closed:
             raise PiError("Pi session is closed")
         try:
@@ -321,12 +338,19 @@ class PiRpcSession:
         self._counter += 1
         request_id = "fluxibri-prompt-%d-%s" % (self._counter, uuid.uuid4().hex[:6])
         text = str(message)
+        tier = str(required_tier or "").strip().lower()
+        if tier and tier not in ("small", "large"):
+            raise ValueError("required_tier must be small or large")
         if required_tool and disable_tools:
             raise ValueError("required_tool and disable_tools are mutually exclusive")
         if required_tool:
             text = "[fluxibri-required-tool:%s]\n%s" % (required_tool, text)
         elif disable_tools:
             text = "[fluxibri-no-tools]\n%s" % text
+        if tier:
+            # The extension turns this into X-Required-Tier for the gate and
+            # hides the marker from the model.
+            text = "[fluxibri-required-tier:%s]\n%s" % (tier, text)
         self._send({"id": request_id, "type": "prompt", "message": text})
         deadline = time.monotonic() + self.timeout
         accepted = False

@@ -306,6 +306,24 @@ class GateTest(unittest.TestCase):
         self.assertEqual(sent["model"], "mlx-community/gemma-4-12B-it-4bit")
         self.assertEqual(sent["max_tokens"], 1024)
 
+    def test_a_required_tier_above_the_grant_is_refused_not_downgraded(self):
+        STATE["snapshot"] = {"pv_w": 300.0, "load_w": 100.0, "battery_soc": 50.0}
+        gate = self.start()
+        status, headers, body = gate.post({"model": "x"},
+                                          headers={"X-Required-Tier": "large"})
+        self.assertEqual(status, 503)
+        self.assertIn("Retry-After", headers)
+        self.assertEqual(body["error"]["type"], "power_budget")
+        self.assertIn("required tier large", body["error"]["message"])
+        self.assertEqual(STATE["requests"], [])
+
+    def test_required_tier_header_is_gate_contract_not_upstream_data(self):
+        gate = self.start()
+        status, _, _ = gate.post({"model": "x"},
+                                 headers={"X-Required-Tier": "small"})
+        self.assertEqual(status, 200)
+        self.assertNotIn("x-required-tier", STATE["requests"][-1])
+
     def test_upstream_path_does_not_double_the_version_prefix(self):
         gate = self.start()
         gate.post({"model": "x"})
