@@ -41,11 +41,19 @@ symlinks pointed at missing `.so.1.0` files and needed relinking).
 
 ## 2. NPU vision: `npu-vision` on :8082 (AX650)
 
-`npu-vision.py` is not in this repository: it wraps the vendor samples and
-lives with the box. The unit (`deploy/hosts/pi5/npu-vision.service`) is kept
-here so the channel contract stays reviewable and deployable via
-`scripts/install_remote.sh --device pi`. Detection answers in ~1 s per image,
-mostly model load; the AX650 itself takes 8 ms.
+The host provides `/opt/npu-vision/npu_server.py`, which wraps the vendor
+samples. Before installing the unit, provision the vendor executables
+`axcl_sample_yolov5s` and `axcl_sample_classification` and the model files
+`yolov5s.axmodel` and `mobilenetv2.axmodel` in
+`/opt/npu-vision/axcl_tests/cv_demo/`. The `fluxibri` service user needs
+access to these files and the AX650 device. Use a systemd drop-in to set
+`NPU_BASE` if the kit lives elsewhere. The unit skips startup if its
+required artifacts are inaccessible.
+
+Install with `scripts/install_remote.sh --device pi`. After the endpoint
+checks below, send a known image through Powergate and verify a detection
+or classification. Endpoint health alone only checks the HTTP wrapper.
+Detection has been measured at ~1 s per image, mostly model load.
 
 ```bash
 curl -s localhost:8082/health

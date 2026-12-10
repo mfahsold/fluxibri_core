@@ -7,6 +7,10 @@ Wants=network-online.target
 Type=simple
 User=fluxibri
 Environment=NPU_BASE=/opt/npu-vision/axcl_tests
+ExecCondition=/usr/bin/test -x ${NPU_BASE}/cv_demo/axcl_sample_yolov5s
+ExecCondition=/usr/bin/test -r ${NPU_BASE}/cv_demo/yolov5s.axmodel
+ExecCondition=/usr/bin/test -x ${NPU_BASE}/cv_demo/axcl_sample_classification
+ExecCondition=/usr/bin/test -r ${NPU_BASE}/cv_demo/mobilenetv2.axmodel
 ExecStart=/usr/bin/python3 /opt/npu-vision/npu_server.py
 Restart=on-failure
 RestartSec=5
