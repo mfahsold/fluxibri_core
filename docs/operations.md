@@ -320,8 +320,10 @@ add the topic or use the ID with `python3 harness/ask.py --resume ID`.
 
 A current dossier starts with web search. A named report that needs no fresh
 research can go straight to writing. Fluxibri checks tool results before
-advancing. When sources have been saved, it continues with the write step.
-When a file has already been saved, it reports the confirmed filename.
+advancing. When the checkpoint holds a retrieved page and its address,
+it continues with the write step. A search with previews alone leaves the
+read step pending. When a file has already been saved, Fluxibri reports
+the confirmed filename.
 `--no-memory` runs Ask without stored work state or household memory.
 
 ## Logs
@@ -401,6 +403,11 @@ energy-control boundary. `BYPASS_TOKEN` is an operator escape hatch: use a long
 random value, never a shared default. `make config` and `--check` show only its
 length.
 
+On December 11, 2026, GitHub Dependabot reported zero open alerts and nine
+fixed alerts after the Vite and esbuild updates for the archived Haru web
+client. This result covers the repository's tracked dependency alerts.
+[Dependency update](https://github.com/mfahsold/fluxibri_core/commit/7263980f8fa87bd9618d2b2493b1fe7ba5ed9ab6)
+
 ## Upgrades
 
 Update the workstation checkout and use
@@ -408,8 +415,10 @@ Update the workstation checkout and use
 Deploy the same commit to the Linux hosts with the profile-based installer in
 [install.md](install.md#remote-hosts-in-one-command-jetson-pi-t14s). Pass
 `--restart` to reload already-running managed units when their code or unit
-definition changes. After deployment, run `make release-audit` for stamps
-and `fluxibri fleet` for service readiness.
+definition changes. The installer uses a per-host lock. When the deployed
+commit is available locally, it removes files retired since that commit
+if their installed contents still match the old tree. After deployment,
+run `make release-audit` for stamps and `fluxibri fleet` for service readiness.
 
 ## Acceptance evidence
 

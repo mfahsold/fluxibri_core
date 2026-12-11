@@ -113,22 +113,54 @@ if [ -n "$(git -C "$repo" status --porcelain)" ] && [ "$allow_dirty" = 0 ]; then
   exit 1
 fi
 
-commit_sha=$(git -C "$repo" rev-parse --short HEAD)
+commit_ref=$(git -C "$repo" rev-parse HEAD)
+commit_sha=$(git -C "$repo" rev-parse --short "$commit_ref")
 echo "== fluxibri install: $device at $host ($commit_sha)"
 
-# 1. Bundle the committed tree through a pipe to the remote staging file.
-if [ "$dry" = 0 ]; then
-  echo "+ git archive HEAD | ssh $host 'cat > /tmp/fluxibri-bundle.tar'"
-  git -C "$repo" archive HEAD | "${ssh_cmd[@]}" "$host" 'cat > /tmp/fluxibri-bundle.tar'
-else
-  echo "+ git archive HEAD | ssh $host 'cat > /tmp/fluxibri-bundle.tar'   (dry)"
-fi
-
-# 2. Unpack into the install root.
+# 1. Prepare and lock the install root before reading its deployment stamp.
 if [ -n "$root_owner" ]; then
-  remote "$sudo install -d -o ${root_owner%%:*} -g ${root_owner##*:} $src_dir && $sudo tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && $sudo rm -f /tmp/fluxibri-bundle.tar"
+  remote "$sudo install -d -o ${root_owner%%:*} -g ${root_owner##*:} $src_dir"
 else
-  remote "mkdir -p $src_dir && tar -C $src_dir -xf /tmp/fluxibri-bundle.tar && rm -f /tmp/fluxibri-bundle.tar"
+  remote "mkdir -p $src_dir"
+fi
+lock="$src_dir/.fluxibri-deploy-lock"
+remote "$sudo mkdir $lock" || {
+  echo "could not lock $device; check for another deployment" >&2
+  exit 1
+}
+bundle=""
+cleanup() {
+  [ "$dry" = 0 ] || return 0
+  "${ssh_cmd[@]}" "$host" "[ -z '$bundle' ] || rm -f '$bundle'; $sudo rmdir $lock" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# 2. Unpack the selected commit and reconcile files retired since the stamp.
+if [ "$dry" = 0 ]; then
+  stamp=$("${ssh_cmd[@]}" "$host" "if [ -f $src_dir/.fluxibri-release ]; then cat $src_dir/.fluxibri-release; fi")
+  previous=${stamp#commit=}
+  previous=${previous%% *}
+  retirement=$(python3 "$repo/scripts/reconcile_release.py" plan "$repo" "$previous" "$commit_ref")
+  bundle=$("${ssh_cmd[@]}" "$host" 'mktemp /tmp/fluxibri-bundle.XXXXXXXX')
+  if [[ ! "$bundle" =~ ^/tmp/fluxibri-bundle\.[a-zA-Z0-9]+$ ]]; then
+    bundle=""
+    echo "unexpected staging path on $device" >&2
+    exit 1
+  fi
+  echo "+ git archive $commit_sha | ssh $host 'cat > $bundle'"
+  git -C "$repo" archive "$commit_ref" | "${ssh_cmd[@]}" "$host" "cat > '$bundle'"
+  if [ "$retirement" != "[]" ]; then
+    reconcile_code=$(python3 -c 'from pathlib import Path; import shlex, sys
+print(shlex.quote(Path(sys.argv[1]).read_text(encoding="utf-8")))' "$repo/scripts/reconcile_release.py")
+    echo "+ reconcile files retired since $previous"
+    printf '%s\n' "$retirement" | "${ssh_cmd[@]}" "$host" \
+      "$sudo python3 -c $reconcile_code prune $src_dir"
+  fi
+  remote "$sudo tar -C $src_dir -xf '$bundle'"
+else
+  echo "+ ship git archive $commit_sha through a private staging file and reconcile retired paths (dry)"
 fi
 
 # 3. The env file is household truth: created from the example once, never

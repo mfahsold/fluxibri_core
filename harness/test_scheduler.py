@@ -84,7 +84,7 @@ class StubGate(BaseHTTPRequestHandler):
         if STATE["chat_status"] != 200:
             return self._blob({"error": {"message": "not admitted"}}, STATE["chat_status"],
                               {"Retry-After": STATE["chat_retry_after"]})
-        self._blob({"choices": [{"message": {"role": "assistant", "content": "done"},
+        self._blob({"choices": [{"message": {"role": "assistant", "content": STATE["chat_answer"]},
                                  "finish_reason": STATE["chat_finish_reason"]}]},
                    headers={"X-Power-Tier": STATE["decision"]["tier"],
                             "X-Power-Model": "bonsai-27b",
@@ -98,6 +98,7 @@ class AgentLoopHarness:
         STATE["chat_status"] = 200
         STATE["chat_retry_after"] = "90"
         STATE["chat_finish_reason"] = "stop"
+        STATE["chat_answer"] = "done"
         STATE["chat_requests"] = []
         STATE["chat_headers"] = []
         STATE["required_tier"] = []
@@ -548,36 +549,43 @@ class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
             row = json.loads(handle.read().strip().splitlines()[-1])
         self.assertEqual(row["task"], "t.json")
 
-    def test_reflect_task_proposes_facts(self):
+    def test_reflect_task_saves_a_proposal_without_writing_a_fact_or_recalling_it(self):
         from memory import Memory
         directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, directory, True)
         mem = Memory(directory)
-        mem.append({"ts": time.time(), "summary": "Heute lief der Testkanal mit 26 t/s"})
+        quote = "Ab Januar wird die Papiertonne donnerstags abgeholt."
+        mem.append({"ts": time.time(), "prompt": quote, "summary": "Ungeprüfte Modellantwort"})
         self.task("r.json", prompt="ignored", kind="reflect")
-        run_cycle(self.client, self.dir, self.log, now=lambda: time.time(),
-                  sleep=self.sleep, mem=mem)
-        prompt = STATE["chat_requests"][0]["messages"][0]["content"]
-        self.assertIn("Episoden", prompt)
-        self.assertIn("Testkanal", prompt)
-        # The stub answer has no bullet prefix, so it proposes no facts.
-        self.assertEqual(mem.facts(), [])
-
-    def test_reflect_applies_bullet_lines(self):
-        from memory import Memory
-        directory = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, directory, True)
-        mem = Memory(directory)
-        mem.append({"ts": time.time(), "summary": "Heute lief der Testkanal mit 26 t/s"})
-        self.task("r.json", prompt="ignored", kind="reflect")
+        STATE["chat_answer"] = json.dumps([
+            {"text": quote, "evidence": "e1", "change": "new", "replaces": None},
+        ])
         run_cycle(self.client, self.dir, self.log, now=lambda: time.time(),
                   sleep=self.sleep, mem=mem,
-                  runner=lambda prompt, model, cwd: {
-                      "answer": "- Der Testkanal liefert 26 Token pro Sekunde"
-                                "\nnur Fließtext ohne Strich"})
-        facts = mem.facts()
-        self.assertTrue(any("26 Token" in f["text"] for f in facts))
-        self.assertFalse(any("Fließtext" in f["text"] for f in facts))
+                  runner=lambda *_: self.fail("reflection used the tool-capable runner"))
+        prompt = STATE["chat_requests"][0]["messages"][0]["content"]
+        self.assertIn(quote, prompt)
+        self.assertNotIn("Ungeprüfte Modellantwort", prompt)
+        self.assertEqual(STATE["chat_headers"], ["background"])
+        self.assertNotIn("tools", STATE["chat_requests"][0])
+        result = json.loads((Path(self.dir) / "results" / "r.json").read_text())
+        self.assertEqual(result["kind"], "reflect")
+        self.assertEqual(result["memory_proposals"][0]["evidence"]["quote"], quote)
+        self.assertEqual(len(mem.journal_store.load()), 1)
+        self.assertEqual(mem.facts(), [])
+
+    def test_reflect_with_unstructured_output_stays_pending(self):
+        from memory import Memory
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory, True)
+        mem = Memory(directory)
+        mem.append({"ts": time.time(), "prompt": "Heute lief der Testkanal mit 26 t/s"})
+        self.task("r.json", prompt="ignored", kind="reflect")
+        STATE["chat_answer"] = "- Der Testkanal liefert 26 Token pro Sekunde"
+        run_cycle(self.client, self.dir, self.log, now=lambda: time.time(),
+                  sleep=self.sleep, mem=mem)
+        self.assertEqual(self.pending(), ["r.json"])
+        self.assertEqual(mem.facts(), [])
 
 
 def time_clock():

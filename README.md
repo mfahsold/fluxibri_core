@@ -1,17 +1,18 @@
-# Fluxibri — solar-powered inference across local hardware
+# Fluxibri — solar-powered local AI inference
 
-Fluxibri is an open-source, solar-powered inference layer for dynamic local
-model systems. **Powergate** admits each request and routes it to an eligible
-model on a swarm of local CPU, GPU, and NPU workers. The route can change
-with the task, energy budget, and worker availability.
+Fluxibri is open-source software for running AI on your own hardware. Its
+gateway, **Powergate**, uses measured solar surplus and the availability of
+your local model servers to decide whether a request can run and where to
+send it. The model and device can change from one request to the next.
 
-A household solar installation is the reference deployment. Its terminal
-assistant and voice client use the same layer that applications can reach over
-OpenAI-compatible HTTP or ACP. Pi is the reference agent harness.
+Use the included text and voice assistant, or connect an application through
+the OpenAI-compatible API for text and vision. A household solar installation
+is the reference deployment. Pi is the reference agent harness.
 
 [Documentation site](https://mfahsold.github.io/fluxibri_core/) ·
+[Try the solar simulator](#quickstart) ·
 [Household guide](docs/guide.md) · [Installation](docs/install.md) ·
-[Architecture](docs/architecture.md)
+[API and integration](docs/harness-contract.md)
 
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)](powergate/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)

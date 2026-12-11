@@ -44,8 +44,10 @@ answer arrives or the file says why it did not.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import fcntl
 import hashlib
+import ipaddress
 import json
 import math
 import os
@@ -54,6 +56,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 _REPO = Path(__file__).resolve().parents[1]
@@ -64,6 +67,7 @@ from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url
 from fluxibri.task_profile import (TIER_RANK as GATE_TIER_RANK,
                                    needs_artifact_research, plan_turn)
 from fluxibri.tasks import list_pending
+from harness.memory_compiler import compile_review, episode_sources
 
 # Gate tiers, ordered once in fluxibri/task_profile.py. "background" is a
 # task-side alias for the batch/large decision, not a tier the gate returns.
@@ -84,14 +88,15 @@ class GateClient:
     are for interactive chat, not for queued work.
     """
 
-    def __init__(self, url, timeout, job_class="background"):
+    def __init__(self, url, timeout, job_class="background", opener=None):
         self.base = url.rstrip("/")
         self.timeout = timeout
         self.job_class = job_class
+        self.open = opener.open if opener is not None else urllib.request.urlopen
 
     def power(self):
         url = self.base + "/power?class=" + self.job_class
-        with urllib.request.urlopen(url, timeout=self.timeout) as r:
+        with self.open(url, timeout=self.timeout) as r:
             return json.loads(r.read())
 
     def chat(self, prompt, headers=None, model=AUTO_TEXT_MODEL):
@@ -104,7 +109,7 @@ class GateClient:
                                          headers={"content-type": "application/json",
                                                   "X-Job-Class": self.job_class,
                                                   **(headers or {})})
-        with urllib.request.urlopen(request, timeout=self.timeout * 8) as response:
+        with self.open(request, timeout=self.timeout * 8) as response:
             payload = json.loads(response.read())
             choices = payload.get("choices") if isinstance(payload, dict) else None
             choice = choices[0] if isinstance(choices, list) and choices else None
@@ -121,6 +126,28 @@ class GateClient:
 def load_tasks(directory):
     """Pending task files, oldest by name, as (path, dict)."""
     return [(str(item["path"]), item["raw"]) for item in list_pending(Path(directory))]
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def local_review_gate(url, timeout):
+    """Keep memory evidence on this host's Powergate connection."""
+    parsed = urllib.parse.urlsplit(url)
+    host = parsed.hostname or ""
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = host == "localhost"
+    if (not loopback or parsed.scheme not in ("http", "https")
+            or parsed.username is not None or parsed.query or parsed.fragment
+            or parsed.path.rstrip("/") not in ("", "/v1")):
+        raise ValueError("Für die Prüfung muss Powergate lokal auf diesem Gerät laufen.")
+    base = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+    return GateClient(base, timeout, job_class="background", opener=opener)
 
 
 def _task_digest(task):
@@ -237,42 +264,22 @@ def compose_prompt(mem, task, log, budget=CONTEXT_BUDGET_TOKENS):
     return block + "\n\n---\n\n" + prompt
 
 
-def reflect_digest(mem, now=None, cap=3800):
-    """Today's episode summaries, newest first, capped — the raw material
-    a reflect task turns into candidate facts."""
-    now = time.time() if now is None else now
-    local = time.localtime(now)
-    day_start = now - (now % 86400) - local.tm_hour * 3600 - local.tm_min * 60 - local.tm_sec
-    lines = []
-    used = 0
-    for row in reversed(mem._load_journal()):
-        if row.get("ts", 0) < day_start:
-            continue
-        text = (row.get("summary") or row.get("prompt") or "").strip()
-        if not text:
-            continue
-        line = "- " + text[:200]
-        used += len(line)
-        if used > cap:
-            break
-        lines.append(line)
-    return "\n".join(lines)
+def _review_reflection(client, memory, sources, task, route, floor):
+    """Run reflection without tools and leave a review in the task result."""
+    result = {"tier": "", "model": "", "surplus_w": 0.0}
+    if isinstance(client, GateClient):
+        client = local_review_gate(client.base, client.timeout)
 
+    def generate(prompt):
+        result.update(client.chat(prompt, headers={"X-Required-Tier": floor}, model=route))
+        if result.get("finish_reason") not in (None, "stop"):
+            raise ChatRefused("model did not complete the memory review")
+        return result.get("answer")
 
-
-def apply_facts(mem, answer, source, log):
-    """Reflect answers are proposal streams: take '- ' lines, supersede
-    inside the store, keep the journal honest about how many."""
-    added = 0
-    for line in (answer or "").splitlines():
-        line = line.strip()
-        if line.startswith("- ") and len(line) > 3:
-            mem.add_fact(line[2:].strip(), source=source)
-            added += 1
-            if added >= 8:
-                break
-    log("reflect proposed %d facts" % added)
-    return added
+    proposals = compile_review(memory, sources, generate, focus=task["prompt"])
+    result.update(kind="reflect", memory_proposals=proposals,
+                  answer=("Erinnerungsvorschläge zur Prüfung: %d." % len(proposals)))
+    return result
 
 
 def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, mem=None):
@@ -344,12 +351,13 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
         if not isinstance(task["prompt"], str) or not task["prompt"].strip():
             log("task %s needs a nonempty prompt; leaving it for the operator" % path.name)
             continue
+        reflect = task.get("kind") == "reflect"
         standalone = runner is None or isinstance(runner, PiRunner)
-        if standalone and not task.get("cwd") and needs_artifact_research(task["prompt"]):
+        if not reflect and standalone and not task.get("cwd") and needs_artifact_research(task["prompt"]):
             log("task %s needs current sources and a Fluxibri note. "
                 "Use Ask or managed voice for this task. The task stays pending." % path.name)
             continue
-        needs_large = TIER_RANK[requested_tier] == 2 or task.get("kind") == "reflect"
+        needs_large = TIER_RANK[requested_tier] == 2 or reflect
         plan = plan_turn(task["prompt"], explicit_tier="large" if needs_large else "",
                          job_class=getattr(client, "job_class", "background"))
         if TIER_RANK[plan.floor] > rank:
@@ -369,18 +377,17 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
             continue
         started = now()
         try:
-            prompt = task["prompt"]
-            if mem is not None and task.get("kind") == "reflect":
-                digest = reflect_digest(mem, now=now())
-                if not digest:
-                    log("reflect: nothing to digest today")
-                    continue
-                prompt = ("Fasse diese heutigen Episoden zu dauerhaften Fakten zusammen. "
-                          "Jede Zeile mit '- ' beginnen; nur was auch morgen noch gilt:\n\n" + digest)
-            else:
-                prompt = compose_prompt(mem, task, log)
             route = plan.model or AUTO_TEXT_MODEL
-            if runner is not None:
+            if reflect:
+                day_start = datetime.fromtimestamp(started).replace(
+                    hour=0, minute=0, second=0, microsecond=0).timestamp()
+                sources = episode_sources(mem, day_start) if mem is not None else []
+                if not sources:
+                    log("reflect: no recorded user prompts to review")
+                    continue
+                result = _review_reflection(client, mem, sources, task, route, plan.floor)
+            elif runner is not None:
+                prompt = compose_prompt(mem, task, log)
                 cwd = task.get("cwd", "")
                 if isinstance(runner, PiRunner):
                     result = runner(prompt, route, cwd, plan=plan)
@@ -392,7 +399,8 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                 result.setdefault("model", decision.get("model", ""))
                 result.setdefault("surplus_w", decision.get("surplus_w", 0))
             else:
-                result = client.chat(prompt, headers={"X-Required-Tier": plan.floor},
+                result = client.chat(compose_prompt(mem, task, log),
+                                     headers={"X-Required-Tier": plan.floor},
                                      model=route)
             if result.pop("finish_reason", None) == "length":
                 raise ChatRefused("model reached its output limit")
@@ -431,7 +439,7 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
         target.parent.mkdir(parents=True, exist_ok=True)
         _publish_result(tasks_dir / "results" / path.name, result)
         path.replace(target)
-        if mem is not None:
+        if mem is not None and not reflect:
             mem.append({"task": os.path.basename(path),
                         "kind": task.get("kind", "chat"),
                         "prompt": task["prompt"][:200],
@@ -439,17 +447,10 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                         "model": result.get("model", ""),
                         "tier": result.get("tier", ""),
                         "seconds": result["seconds"]})
-            if task.get("kind") == "reflect":
-                apply_facts(mem, result.get("answer", ""),
-                            source="reflect@" + time.strftime("%Y-%m-%d", time.localtime(now())),
-                            log=log)
-                # The dream pass: no model, no grant - just merging the
-                # duplicates reflect may have produced and compacting old
-                # episodes into daily digests (originals stay archived).
-                report = mem.consolidate(now=now())
-                log("reflect: consolidated %(facts_merged)d fact(s), archived "
-                    "%(episodes_archived)d episode(s) into %(digests)d digest(s)"
-                    % report)
+        if reflect:
+            report = mem.consolidate(now=now())
+            log("reflect: %d proposals await review; archived %d episode(s)"
+                % (len(result["memory_proposals"]), report["episodes_archived"]))
         log("ran %s on tier %s (%s, %.0f W surplus) in %.1f s"
             % (os.path.basename(path), result["tier"], result["model"],
                result["surplus_w"], result["seconds"]))

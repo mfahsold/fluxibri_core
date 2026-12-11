@@ -1,14 +1,14 @@
 ---
 name: household-research
-description: Recherchiere eine aktuelle Haushaltsfrage mit web_search und web_fetch und antworte nur aus den gelesenen Quellen. Nutze das bei Nachrichten, Wetter, Öffnungszeiten, Veranstaltungen oder allem, was sich seit dem Training geändert haben kann.
+description: Nutze web_search und web_fetch für aktuelle Fakten oder ausdrücklich gewünschte Recherche. Belege Tatsachen mit Quellen und kennzeichne eigene Einordnungen.
 ---
 
 # Haushaltsrecherche
 
 1. Eine knappe Suchanfrage: Ort, Thema und Jahr nur dann, wenn das Thema zeitgebunden ist.
-2. `web_search` zuerst; bei unklaren Treffern `web_fetch` auf die beste URL.
-3. Trenne Belegtes von eigener Einordnung: erst die Quelle, danach höchstens ein Satz „Aus meinem eigenen Wissen: …“.
-4. Nenne die Quelle kurz (Titel oder Host).
+2. Suche mit `web_search`. Wenn ein Treffer für die Antwort nicht ausreicht und ein weiterer Werkzeugaufruf möglich ist, lies die relevante Seite mit `web_fetch`. Bei einem Auftrag zum Lesen einer bestimmten Seite beginne mit `web_fetch`.
+3. Kennzeichne, was die Quelle belegt und welche Schlüsse oder Empfehlungen du daraus ableitest.
+4. Nenne bei Aussagen aus der Recherche den Titel oder Host der Quelle.
 5. Liefert die Suche nichts Belastbares: ein Satz, was nicht belegt werden konnte – keine erfundenen Namen, Zahlen oder Öffnungszeiten.
 
-Keine Recherche behaupten, die nicht als Werkzeugergebnis vorliegt. Bei einer gewünschten längeren Ausarbeitung das Ergebnis mit `note_write` sichern und den Notiznamen nennen.
+Beziehe dich auf tatsächlich vorliegende Werkzeugergebnisse. Speichere das Ergebnis mit `note_write`, wenn die Person eine gespeicherte Ausarbeitung verlangt und der Schreibschritt verfügbar ist.

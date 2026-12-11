@@ -30,6 +30,7 @@ from .tasks import (
     find_result,
     list_tasks,
 )
+from .terminal import read_text, show_copy_status
 from .fleet import collect_fleet, render_fleet
 from .voice_client import run_session
 
@@ -213,6 +214,8 @@ def _render_help(persona_name: str) -> str:
         "    [3] Energie    Sieh auf einen Blick, was Sonne und Akku erlauben.",
         "    [4] Aufgaben   Notiere Aufgaben für später — Fluxibri erledigt sie",
         "                   automatisch, sobald die Sonne scheint.",
+        "    [m] Erinnerungen  Prüfe Vorschläge aus einem Gespräch, einer Notiz",
+        "                      oder einer fertigen Erinnerungsaufgabe.",
         "    [d] Prüfen     Prüft alle Geräte im Haus (System-Check).",
         "",
         "  Beispiele für den Alltag:",
@@ -249,7 +252,7 @@ def _rate_last_turn(since: float = 0.0) -> None:
     print("Danke – als %s notiert." % label)
 
 
-def _voice(client: ControlClient, profile: Optional[str], resume: str = "") -> int:
+def _voice(client: ControlClient, profile: Optional[str], resume: str = "", *, on_answer=None) -> int:
     print(_dim("Sprachmodus: Ctrl+C beendet das Gespräch und bringt dich ins Menü zurück."))
     previous = _read_history(client, resume) if resume else {}
     started = time.time()
@@ -259,7 +262,8 @@ def _voice(client: ControlClient, profile: Optional[str], resume: str = "") -> i
     except (OSError, RuntimeError, ValueError) as error:
         print("Fluxibri Voice: %s" % error, file=sys.stderr)
         return 1
-    has_outcome = bool(sessions) and _show_outcome(client, sessions[0], after=started, previous=previous)
+    has_outcome = bool(sessions) and _show_outcome(
+        client, sessions[0], after=started, previous=previous, on_answer=on_answer)
     if result in (0, 130):
         if not has_outcome:
             _rate_last_turn(since=started)
@@ -287,7 +291,8 @@ def _rounds(count: Any) -> str:
 
 
 def _excerpt(text: Any, limit: int = 48) -> str:
-    words = " ".join(str(text or "").split())
+    clean = "".join(ch for ch in str(text or "") if ch.isprintable() or ch.isspace())
+    words = " ".join(clean.split())
     return words if len(words) <= limit else words[:limit - 1] + "…"
 
 
@@ -303,29 +308,26 @@ def _session_title(session: Dict[str, Any]) -> str:
                          _rounds(session.get("history_turns", 0)))
 
 
-def _choose_session(saved: list) -> Optional[Dict[str, Any]]:
-    """Numbered picker over the saved conversations; Enter takes the newest.
-
-    Only shown when there is more than one - a single conversation needs no
-    menu between the person and their last chat.
-    """
+def _choose_session(saved: list, *, explicit: bool = False) -> Optional[Dict[str, Any]]:
+    """Choose a saved conversation, with an explicit choice for memory review."""
     if not saved:
         print("Es gibt noch keine gespeicherte Unterhaltung.")
         return None
-    if len(saved) == 1:
+    if len(saved) == 1 and not explicit:
         return saved[0]
     print()
     for index, session in enumerate(saved[:10], 1):
         print("  [%d] %s" % (index, _session_title(session)))
     try:
-        raw = input("Welche Unterhaltung? [1-%d, Enter = 1, q = zurück]: "
-                    % min(len(saved), 10)).strip().lower()
+        default = "zurück" if explicit else "1"
+        raw = input("Welche Unterhaltung? [1-%d, Enter = %s, q = zurück]: "
+                    % (min(len(saved), 10), default)).strip().lower()
     except (EOFError, KeyboardInterrupt):
         print()
         return None
-    if raw in ("", "1"):
+    if raw == "1" or (not raw and not explicit):
         return saved[0]
-    if raw == "q":
+    if raw in ("", "q"):
         return None
     if raw.isdigit() and 2 <= int(raw) <= min(len(saved), 10):
         return saved[int(raw) - 1]
@@ -371,9 +373,11 @@ def _offer_notes(names, continue_voice=None) -> bool:
                 return True
             paths = [paths[int(choice) - 1]]
         voice_action = " · [s] Weiterreden" if continue_voice else ""
-        action = input(f"[Enter] Lesen · [o] Öffnen{voice_action} · [q] Zurück: ").strip().lower()
+        action = input(f"[Enter] Lesen · [o] Öffnen · [k] Kopieren{voice_action} · [q] Zurück: ").strip().lower()
         if action in ("", "o"):
             read_or_open_note(paths[0], open_in_app=(action == "o"))
+        elif action == "k":
+            read_or_open_note(paths[0], copy=True)
         elif action == "s" and continue_voice:
             continue_voice()
     except (EOFError, KeyboardInterrupt):
@@ -387,7 +391,8 @@ def _work_status(work: dict) -> str:
     return "Der Auftrag ist gespeichert. Die Notiz steht noch aus."
 
 
-def _show_outcome(client, session_id: str, *, after: float, names=(), previous=None) -> bool:
+def _show_outcome(client, session_id: str, *, after: float, names=(), previous=None,
+                  on_answer=None) -> bool:
     history = _read_history(client, session_id)
     unanswered = history.get("unanswered") or {}
     old_unanswered = ((previous or {}).get("unanswered") or {}).get("turn_id")
@@ -395,6 +400,11 @@ def _show_outcome(client, session_id: str, *, after: float, names=(), previous=N
              if (turn.get("at") or 0) >= after and turn.get("turn_id")
              and turn["turn_id"] != old_unanswered}
     recent_notes = [item["file"] for item in history.get("notes", ()) if item["turn_id"] in fresh]
+    if on_answer:
+        for turn in reversed(history.get("turns", ())):
+            if turn.get("turn_id") in fresh and turn.get("assistant"):
+                on_answer(turn["assistant"])
+                break
     if _offer_notes([*names, *recent_notes]):
         return True
     work = history.get("work_checkpoint") or {}
@@ -407,7 +417,7 @@ def _show_outcome(client, session_id: str, *, after: float, names=(), previous=N
     return False
 
 
-def _continue_chat(client, chosen: dict, profile: Optional[str]) -> int:
+def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=None) -> int:
     from .chat_view import show_chat
 
     session_id = chosen["id"]
@@ -421,34 +431,36 @@ def _continue_chat(client, chosen: dict, profile: Optional[str]) -> int:
         if not unanswered or work.get("note_turn") == turn_id:
             notes = [work["note"]]
     is_voice = chosen.get("kind", "voice") == "voice"
-    continue_voice = (lambda: _voice(client, profile, resume=session_id)) if is_voice else None
+    continue_voice = (lambda: _voice(client, profile, resume=session_id, on_answer=on_answer)) if is_voice else None
     if _offer_notes(notes, continue_voice):
         return 0
     if work.get("stage") in ("requested", "researched") and work.get("id"):
         print(_work_status(work))
         if input("[a] Auftrag fortsetzen · [q] Zurück: ").strip().lower() == "a":
-            return _text(client, work_id=work["id"])
+            return _text(client, work_id=work["id"], on_answer=on_answer)
         return 0
     if unanswered.get("user"):
         print("Deine Frage ist erhalten. Die Antwort steht noch aus.")
         print(f"  „{_excerpt(unanswered['user'], 150)}“")
         action = input("[e] Erneut versuchen · [v] Chat ansehen · [q] Zurück: ").strip().lower()
         if action == "e":
-            revised = input("Frage anpassen [Enter = unverändert, q = abbrechen]: ").strip()
-            return 0 if revised.lower() == "q" else _text(client, revised or unanswered["user"])
+            revised = read_text("Frage anpassen [Enter = unverändert, q = abbrechen]: ").strip()
+            return 0 if revised.lower() == "q" else _text(
+                client, revised or unanswered["user"], on_answer=on_answer)
         if action == "v":
             return show_chat(client, session_id)
         return 0
     if is_voice:
-        return _voice(client, profile, resume=session_id)
+        return _voice(client, profile, resume=session_id, on_answer=on_answer)
     return show_chat(client, session_id)
 
 
-def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str = "") -> int:
+def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str = "",
+          on_answer=None) -> int:
     if question is None and not work_id:
         print(_dim("Stelle eine Frage (z. B. Rezept, Solar-Rechnung, Text formulieren). "
                    "Leer + Enter = zurück."))
-        question = input("Frage: ").strip()
+        question = read_text("Frage: ").strip()
     question = (question or "").strip()
     if not question and not work_id:
         return 0
@@ -475,10 +487,12 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
             receipt = {}
     clarification = receipt.get("clarification")
     if clarification:
-        reply = input(f"{clarification['prompt']} [Leer = abbrechen]: ").strip()
+        reply = read_text(f"{clarification['prompt']} [Leer = abbrechen]: ").strip()
         if reply.lower() in ("", "q", "zurück", "zurueck"):
             return 0
-        return _text(client, f"{question}\n{clarification['field']}: {reply}")
+        return _text(client, f"{question}\n{clarification['field']}: {reply}", on_answer=on_answer)
+    if on_answer and receipt.get("answer"):
+        on_answer(receipt["answer"])
     _show_outcome(client, receipt.get("session_id", ""), after=started, names=receipt.get("notes", ()))
     return result
 
@@ -535,7 +549,7 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
         if low in ("n", "neu", "new", "+"):
             print(_dim("Beschreibe kurz, was Fluxibri erledigen soll. Leer + Enter = abbrechen."))
             try:
-                prompt = input("Neue Aufgabe: ").strip()
+                prompt = read_text("Neue Aufgabe: ").strip()
             except (EOFError, KeyboardInterrupt):
                 print()
                 return 0
@@ -568,7 +582,39 @@ def _looks_like_question(raw: str) -> bool:
     text = raw.strip()
     if len(text) < 4:
         return False
-    return (" " in text) or text.endswith("?")
+    return len(text.split()) > 1 or text.endswith("?")
+
+
+def _memory_menu(client, saved, results) -> int:
+    from .chat_view import notes_dir
+    from harness.memory_cli import main as memory_main, terminal_text
+
+    reflections = [item["id"] for item in results if item["raw"].get("kind") == "reflect"
+                   and "memory_proposals" in item["raw"]]
+    print("\n  Erinnerungen prüfen")
+    print("  [1] Gespeichertes Gespräch")
+    print("  [2] Haushaltsnotiz")
+    if reflections:
+        print("  [3] Fertige Erinnerungsaufgabe")
+    choice = input("Quelle wählen [Enter = zurück]: ").strip()
+    if choice == "1":
+        session = _choose_session(saved, explicit=True)
+        if session:
+            return memory_main(["review", "--session", session["id"]], client=client)
+    elif choice == "2":
+        notes = sorted(path.name for path in notes_dir().glob("*.md")
+                       if not path.is_symlink() and path.is_file())
+        for name in notes[:8]:
+            print("  " + terminal_text(name))
+        name = input("Dateiname der Notiz [Enter = zurück]: ").strip()
+        if name:
+            return memory_main(["review", f"--note={name}"])
+    elif choice == "3" and reflections:
+        print("  Fertige Erinnerungsaufgaben: " + ", ".join(map(terminal_text, reflections[:8])))
+        result = input("Nummer der Aufgabe [Enter = zurück]: ").strip()
+        if result:
+            return memory_main(["review", f"--task={result}", "--tasks-dir", str(TASKS_DIR)])
+    return 0
 
 
 def run(socket_path: Path, profile: Optional[str] = None) -> int:
@@ -585,6 +631,12 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         return 1
 
     persona_name = _resolve_persona_name(profile)
+    answer_to_copy = ""
+
+    def remember_answer(answer):
+        nonlocal answer_to_copy
+        answer_to_copy = answer
+
     while True:
         status = _fetch_status(client)
         pending, results = list_tasks(TASKS_DIR)
@@ -605,11 +657,14 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         print("  [3] Energie    Sonne, Akku und was gerade möglich ist")
         print("  [4] Aufgaben   Für später vormerken & Ergebnisse lesen")
         print("  [5] Hilfe      Kurzanleitung & Alltagsbeispiele")
+        print("  [m] Erinnerungen  Vorschläge prüfen")
         if saved_chats:
             print("  [v] Chat ansehen  Gespräche und Notizen lesen")
+        if answer_to_copy:
+            print("  [k] Antwort kopieren")
         print("  [q] Beenden")
         try:
-            raw_choice = input(
+            raw_choice = read_text(
                 "\nAuswahl oder Frage: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nBis bald!")
@@ -620,7 +675,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 print("Bis bald!")
                 return 0
             if choice in ("", "1", "s", "stimme", "sprechen", "voice"):
-                result = _voice(client, profile)
+                result = _voice(client, profile, on_answer=remember_answer)
                 # Ctrl+C is how a voice session normally ends; it is not an
                 # error the menu should report as one.
                 if result in (0, 130):
@@ -628,15 +683,17 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                     result = 0
             elif choice in ("r", "resume", "fortsetzen", "weiter"):
                 chosen = _choose_session(saved_chats)
-                result = _continue_chat(client, chosen, profile) if chosen else 0
+                result = _continue_chat(client, chosen, profile, on_answer=remember_answer) if chosen else 0
             elif choice in ("2", "t", "text", "fragen", "frage"):
-                result = _text(client)
+                result = _text(client, on_answer=remember_answer)
             elif choice in ("3", "e", "energie", "status"):
                 fresh = _fetch_status(client) or status
                 print(_render_status_view(fresh, len(pending), len(results)))
                 result = 0
             elif choice in ("4", "a", "aufgaben", "aufgabe", "task", "tasks"):
                 result = _tasks_menu(TASKS_DIR)
+            elif choice in ("m", "erinnerungen", "memory"):
+                result = _memory_menu(client, saved_chats, results)
             elif choice in ("5", "h", "?", "hilfe", "help"):
                 print(_render_help(persona_name))
                 result = 0
@@ -644,6 +701,9 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 from .chat_view import show_chat
                 chosen = _choose_session(saved_chats)
                 result = show_chat(client, chosen["id"]) if chosen else 0
+            elif choice == "k" and answer_to_copy:
+                show_copy_status(answer_to_copy)
+                result = 0
             elif choice in ("f", "fleet", "geräte", "geraete", "nodes"):
                 snap = collect_fleet()
                 print()
@@ -656,7 +716,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 print(json.dumps(raw_status, ensure_ascii=False, indent=2))
                 result = 0
             elif _looks_like_question(raw_choice):
-                result = _text(client, question=raw_choice)
+                result = _text(client, question=raw_choice, on_answer=remember_answer)
             else:
                 print("Bitte 1–5 wählen, Enter zum Sprechen drücken, direkt eine Frage "
                       "eintippen oder 'q' zum Beenden.")

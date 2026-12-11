@@ -88,6 +88,13 @@ MTP assistant draft model (`--draft-kind mtp`) delivered a strong speedup
 opt-in via `MLX_DRAFT_MODEL` in `workers/apple-vision/start.sh` until upstream
 propagates `logits_processors` into speculative decoding.
 
+A workstation probe on the M2 Pro (16 GB, same Gemma pack and runtime)
+received its first token after about 60 seconds under system memory
+pressure. The worker reported under one second for prefill compute once it
+ran. System swap-ins increased by about 16 GiB during the wait. This is a
+latency observation under competing workloads. Evaluate residency before
+changing token limits or adding a retry.
+
 ## Jetson Orin Nano Super 4-way A/B (2026-12-08)
 
 All four candidates were measured on **Jetson Orin Nano Super (7.4 GiB usable
@@ -153,6 +160,48 @@ with `jetson:gemma4-e2b` the brain stage drops further (1.76 s voice turns and
 0.39 s tool calls measured directly). Powergate grants a voice session as
 minutes of continuous draw (`voice_*` policy keys, alias `VOICE_ALIAS=voice:chain`)
 and does not proxy the frame stream.
+
+### Synthetic German ASR (2026-12-11)
+
+The same 20 clips were passed to Mac ASR and the Pi 5 ASR endpoint. The Mac
+used the M2 Pro GPU and `mlx-community/parakeet-tdt-0.6b-v3` through
+`parakeet-mlx` 0.8.0. The Raspberry Pi 5 used Vosk `de-0.21` on CPU.
+Mac timing includes 48 kHz to 16 kHz conversion, features and decoding
+after model warm-up. Pi timing includes its client conversion and LAN
+request to the running worker.
+
+| Recognizer | Median time | Target terms | B-Movie | Word edits |
+|---|---:|---:|---:|---:|
+| Parakeet, default greedy decoder | 96 ms | 18/26 | 3/6 | 22/172 |
+| Vosk | 977 ms | 19/26 | 4/6 | 26/172 |
+
+Target terms were B-Movie, A-Film, C-Movie, PDF, CC-BY, USB-Stick,
+Mockumentary, Roadmovie, DAB-Antenne and UKW-Radio. Both scores ignore case
+and punctuation and count `Road Movie` and `D A B` as `Roadmovie` and
+`DAB`. Parakeet beam search with a beam of two, boxcar resampling and a
+97-tap low-pass resampler each still recognized 3/6 B-Movie instances.
+Parakeet also produced `D-Movie` with a higher score on the incorrect
+letter than on one correctly recognized `B`. The runtime uses the existing
+Pi fallback for an empty local transcript. On a direct replay, the Pi
+recovered words from the local empty result and misheard one phrase in
+that sentence. These clips exercise recognizer behavior on synthetic audio.
+
+Use the German Anna and Reed voices with macOS `say` for each of the
+following lines and convert each clip to mono 48 kHz float32 PCM. Use the
+runtime's regular audio conversion for each recognizer.
+
+```text
+Wir schauen heute Abend einen B-Movie.
+Welchen B-Movie würdest du empfehlen?
+War das ein A-Film oder ein B-Movie?
+Die Reihe beginnt mit einem C-Movie und endet mit einem A-Film.
+Zeig mir bitte das PDF mit der CC-BY-Lizenz.
+Nimm für den nächsten Test den USB-Stick.
+Ist dieser Film ein Mockumentary oder ein Roadmovie?
+Die DAB-Antenne steht neben dem alten UKW-Radio.
+Spiele bitte die dritte Folge des deutschen Hörspiels.
+Wie lange dauert der Film im kleinen Kino?
+```
 
 ### Pi 5 shared voice CPU (2026-12-10)
 
@@ -455,6 +504,15 @@ Key findings:
 Sources: [Qwen4 model card](https://huggingface.co/Qwen/Qwen4-35B-A3B),
 [Qwen4 announcement](https://huggingface.co/blog/qwen4),
 [llama.cpp Qwen4 support](https://github.com/ggml-org/llama.cpp/pull/33626).
+
+#### Research latency under simulated power (2026-12-11)
+
+One German film recommendation through Ask and Pi took 176 s wall-clock.
+The answer came from Qwen4-35B-A3B UD-IQ2_XS on the ThinkPad T14s CPU.
+The model cited the one page it read and flagged conflicting dates in the
+excerpt. The run is a text check under simulated power. The elapsed time
+is close to the managed voice turn's 180 s Pi deadline before the answer is
+sent to speech synthesis.
 
 ### Playbook transfer experiments on T14s (2026-12-08)
 

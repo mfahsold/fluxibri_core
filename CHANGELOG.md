@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Changelog
@@ -11,6 +11,23 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 # Unreleased
+
+- **Base web answers on pages Fluxibri read.** Search uses previews to find
+  a candidate page. The answer model receives the retrieved page and its
+  address. A search that finds only previews reports a source read failure.
+
+- **Retry an empty local speech transcript.** When the local recognizer
+  returns no words for submitted audio, Fluxibri Voice can try those same
+  frames on the configured Pi recognizer.
+
+- **Review and export memory facts.** Propose fact changes from a saved
+  conversation, note, or scheduled reflection. The terminal shows the source
+  excerpt and the fact a proposal would replace. Approve each change separately.
+  Export active facts as a private OKF 0.3 Markdown bundle.
+
+- **Updated documentation and archived dependencies.** Pages uses updated
+  GitHub Actions. The archived Haru web client's Vite and esbuild updates
+  resolved its nine tracked Dependabot alerts on December 11, 2026.
 
 - **Automatic native model pools.** Powergate resolves each text step using
   the task's floor, the energy verdict and the free backend slots. Qualified

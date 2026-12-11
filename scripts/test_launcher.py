@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -77,6 +78,43 @@ class LauncherTest(unittest.TestCase):
         with mock.patch.object(fluxibri, "ask", return_value=0) as ask:
             fluxibri.main(["Wie", "spät", "ist", "es?"])
             ask.assert_called_once_with(["Wie", "spät", "ist", "es?"])
+
+    def test_memory_review_sends_only_saved_user_text_and_requires_each_approval(self):
+        from harness import memory_cli
+
+        source = "My dog's name is Sora.\nThe guest room has two beds."
+        session = mock.Mock()
+        session.call.return_value = {"session_id": "s_example", "turns": [
+            {"turn_id": "old", "user": "Other source text"},
+            {"turn_id": "chosen", "user": source, "assistant": "Assistant assertion",
+             "tool": "Tool output"},
+        ]}
+        gate = mock.Mock()
+        gate.power.return_value = {"decision": {"allowed": True}}
+        gate.chat.return_value = {"finish_reason": "stop", "answer": json.dumps([
+            {"text": "The dog's name is Sora.", "evidence": "e1", "change": "new", "replaces": None},
+            {"text": "The guest room has two beds.", "evidence": "e2", "change": "new", "replaces": None},
+        ])}
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as memory_dir, \
+                mock.patch.object(memory_cli, "ControlClient", return_value=session), \
+                mock.patch.object(memory_cli, "local_review_gate", return_value=gate), \
+                mock.patch("sys.stdout", output), \
+                mock.patch.object(output, "isatty", return_value=True), \
+                mock.patch("sys.stdin.isatty", return_value=True), \
+                mock.patch("builtins.input", side_effect=["speichern 1", ""]):
+            self.assertEqual(fluxibri.main(["memory", "review", "--session", "s_example",
+                                            "--turn", "chosen", "--memory-dir", memory_dir]), 0)
+            facts = memory_cli.Memory(memory_dir).facts()
+
+        prompt = gate.chat.call_args.args[0]
+        for line in source.splitlines():
+            self.assertIn(line, prompt)
+        for excluded in ("Other source text", "Assistant assertion", "Tool output"):
+            self.assertNotIn(excluded, prompt)
+        self.assertIn("Wortlaut", output.getvalue())
+        self.assertEqual([fact["text"] for fact in facts], ["The dog's name is Sora."])
+        self.assertEqual(facts[0]["evidence"]["quote"], "My dog's name is Sora.")
 
     def test_voice_ctrl_c_is_a_clean_exit_not_a_traceback(self):
         with mock.patch.object(fluxibri.subprocess, "call",
@@ -178,7 +216,7 @@ class TuiTest(unittest.TestCase):
                 mock.patch.object(tui, "_text", return_value=0) as text, \
                 mock.patch.object(tui, "_voice") as voice:
             self.assertEqual(tui._continue_chat(client, {"id": "s_demo", "kind": "voice"}, None), 0)
-        text.assert_called_once_with(client, work_id="s_demo/t1")
+        text.assert_called_once_with(client, work_id="s_demo/t1", on_answer=None)
         voice.assert_not_called()
 
     def test_interrupted_question_can_be_corrected_before_retry(self):
@@ -188,7 +226,7 @@ class TuiTest(unittest.TestCase):
         with mock.patch("builtins.input", side_effect=("e", "Korrigierte Frage")), \
                 mock.patch.object(tui, "_text", return_value=0) as text:
             self.assertEqual(tui._continue_chat(client, {"id": "s_demo"}, None), 0)
-        text.assert_called_once_with(client, "Korrigierte Frage")
+        text.assert_called_once_with(client, "Korrigierte Frage", on_answer=None)
 
     def test_voice_offers_new_notes_before_feedback(self):
         from fluxibri import tui
@@ -429,8 +467,80 @@ class TuiTest(unittest.TestCase):
                 mock.patch("sys.stdout", output):
             self.assertEqual(tui.run(Path("/unused.sock")), 0)
         voice.assert_called_once()
-        ask.assert_called_once_with(mock.ANY, question="Was koche ich heute?")
+        ask.assert_called_once_with(mock.ANY, question="Was koche ich heute?", on_answer=mock.ANY)
         self.assertIn("Kurzanleitung", output.getvalue())
+
+    def test_text_copy_uses_the_answer_and_preserves_line_breaks(self):
+        from fluxibri import tui
+
+        answer = "Erste Zeile\n\n    eingerückter Code\n"
+
+        def finish(command, **_kwargs):
+            receipt = Path(command[command.index("--result-receipt") + 1])
+            receipt.write_text(json.dumps({"answer": answer}), encoding="utf-8")
+            return mock.Mock(wait=mock.Mock(return_value=0))
+
+        with mock.patch.object(tui, "_client") as client, \
+                mock.patch.object(tui.subprocess, "Popen", side_effect=finish), \
+                mock.patch.object(tui, "show_copy_status") as copy, \
+                mock.patch("builtins.input", side_effect=["Was ist das Ergebnis?", "k", "q"]), \
+                mock.patch("sys.stdout", io.StringIO()):
+            client.return_value.call.return_value = {"protocol": 1}
+            self.assertEqual(tui.run(Path("/unused.sock")), 0)
+        copy.assert_called_once_with(answer)
+
+    def test_pi_editor_pastes_one_multiline_question_until_enter(self):
+        import fcntl
+        import pty
+        import select
+        import struct
+        import termios
+        from fluxibri import terminal
+
+        if not terminal._helper("compose"):
+            self.skipTest("the Pi editor requires Node and Pi")
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 90, 0, 0))
+        with tempfile.TemporaryDirectory() as directory:
+            result = Path(directory) / "input"
+            command = [*terminal._helper("compose"), "Fluxibri test input", str(result)]
+            process = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave,
+                                       env=dict(os.environ, TERM="xterm-256color"))
+            self.addCleanup(os.close, master)
+            os.close(slave)
+            try:
+                rendered = b""
+                deadline = time.monotonic() + 6
+                while b"Fluxibri test input" not in rendered and time.monotonic() < deadline:
+                    if select.select([master], [], [], max(0, deadline - time.monotonic()))[0]:
+                        try:
+                            chunk = os.read(master, 8192)
+                        except OSError:
+                            break
+                        if not chunk:
+                            break
+                        rendered += chunk
+                self.assertIn(b"Fluxibri test input", rendered, rendered[-500:])
+                paste = "Erste Zeile\n\n" + "    Größe nachmessen\n" * 24 + "Ende"
+                os.write(master, ("\033[200~" + paste + "\033[201~").encode())
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    process.wait(timeout=0.15)
+                self.assertFalse(result.exists())
+                os.write(master, b"\r")
+                end = time.monotonic() + 6
+                while process.poll() is None and time.monotonic() < end:
+                    if select.select([master], [], [], 0.1)[0]:
+                        try:
+                            if not os.read(master, 8192):
+                                break
+                        except OSError:
+                            break
+                self.assertEqual(process.wait(timeout=1), 0)
+                self.assertEqual(result.read_text(encoding="utf-8"), paste)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=5)
 
     def test_tasks_menu_creates_task_and_reads_finished_result(self):
         from fluxibri import tui

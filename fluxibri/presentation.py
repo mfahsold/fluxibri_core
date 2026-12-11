@@ -137,6 +137,8 @@ def explain_http_reply(status: int, payload: Any,
         return "Das Modell hat keine sichtbare Antwort geliefert."
     if kind == "output_limit":
         return "Das Modell hat sein Ausgabelimit erreicht, bevor es eine sichtbare Antwort liefern konnte."
+    if kind == "tool_protocol_output":
+        return "Das Modell konnte den Werkzeugschritt nicht in eine Antwort umsetzen. Du kannst es erneut versuchen."
     if kind == "upstream":
         return ("🔌 Der Modellserver antwortet gerade nicht (%s). "
                 "Prüfe den Kanal oder lass Powergate das Modell automatisch wählen."

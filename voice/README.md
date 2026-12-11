@@ -38,9 +38,14 @@ post-filter by default. `/health` reports the active combination; speech
 carries the upstream AI-generated watermark in both filtered and unfiltered
 mode. `TINY_VOCA_VOCOS=small` trades some accuracy for lower latency, `off`
 restores the plain ONNX path.
-`CHAIN_ASR=pi` forces the Pi ear. `FLUXIBRI_VOICE_DIR` may point
-`fluxibri voice` at another checkout of this runtime; there is no Haru
-fallback.
+Vosk receives the same audio when the local ear is unavailable or returns
+no words for a submitted utterance. When one recognizer repeatedly
+mishears a term, you can choose the other for a new conversation: use
+`fluxibri voice --profile NAME` with that profile's `voice.asr` set to
+`"local"` or `"pi"`. See the [operator guide](../docs/guide.md) for voice
+profile configuration. `CHAIN_ASR=pi` selects Vosk for direct runtime
+launches. `FLUXIBRI_VOICE_DIR` may point `fluxibri voice` at another
+checkout of this runtime.
 
 ## Verification
 
@@ -59,15 +64,15 @@ itself, appends the current year only when the query is temporal, and reads
 the first real search result before asking the brain. Web search uses the
 household's SearXNG door when `runtime.searxng_url` (or
 `FLUXIBRI_SEARXNG_URL`) names one, otherwise the public fallback; a fetched
-page is reduced to the passages that match the query. The browser-facing
-model therefore gets page text for counts, dates and recommendations, not
-only snippets. A blocked page degrades to the snippets instead of failing the
-turn. Logs name the query and source under `tool.start`,
+page is reduced to the passages that match the query. The model receives
+read text and the page address. If no matching page can be read, the tool
+reports a source read failure. Logs record the query and result under `tool.start`,
 `tool.source_fetched` and `tool.complete`.
 
 A forced tool (explicit search, weather, note, memory, time or power intent)
-is a hard demand only until it succeeds: the tool list is then released for
-one follow-up round, so the turn can search and write its note. The server
+stays required until it succeeds or its budget runs out. An ordered plan
+can then move from the confirmed source to writing its note. A standalone
+prepared web lookup limits its optional follow-up round to web reads. The server
 also sends language-neutral progress stages (`thinking`, `tool`, `speaking`,
 `done`) that the Swift client words in German.
 

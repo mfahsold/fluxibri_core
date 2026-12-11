@@ -1,23 +1,38 @@
 ---
-title: Solar-powered local inference
-description: Fluxibri routes text, vision, and voice inference across your CPU, GPU, and NPU workers based on solar energy, model requirements, and worker availability.
+title: Solar-powered local AI inference
+description: Run AI on your own hardware with Fluxibri. Its open-source gateway routes text, vision, and voice requests based on available solar power and local workers.
 updated: 2026-12-11
 ---
 
-# Fluxibri — solar-powered inference across local hardware
+# Fluxibri — solar-powered local AI inference
 
-Fluxibri is an open-source inference layer for dynamic local model systems.
-**Powergate** admits and routes work across a swarm of local CPU, GPU, and
-NPU workers. The route can change with the task, available power, and worker
-capacity. A household solar installation is the reference deployment, with
-a terminal assistant and voice client built on the same interfaces that
-external applications can use.
-[Source code](https://github.com/mfahsold/fluxibri_core)
+Fluxibri runs AI on your own hardware and uses your household's solar surplus
+to decide when to run it. Its open-source gateway, **Powergate**, routes each
+request to an available local model server that fits the task and energy
+budget. Use the included text and voice assistant, or connect an existing
+OpenAI-compatible application for text and vision.
+
+[Try the solar simulator](#quickstart) · [Install Fluxibri](install.md) ·
+[Integrate an application](harness-contract.md) ·
+[Source code on GitHub](https://github.com/mfahsold/fluxibri_core)
 
 ```text
 energy readings + model request → Powergate → eligible local worker
                                             ↘ refusal with retry guidance
 ```
+
+## How does power-aware routing work?
+
+Powergate subtracts household use, battery charging, and a reserve from
+measured solar production. A queued task such as summarizing your notes can
+run when there is enough surplus and an eligible worker has a free slot.
+Powergate checks again on the next request, so work can wait when household
+demand rises.
+
+Interactive text can use an allowed battery buffer or an explicitly enabled
+cheap tariff. Voice and background work have their own surplus thresholds.
+If the energy reading is missing, invalid, or too old, Powergate refuses
+the request and explains why. [Power signals and thresholds](power-signals.md)
 
 ## Use Fluxibri
 
@@ -40,15 +55,6 @@ harness. Model servers run on their own devices. The operator declares
 their capabilities in the channel table.
 [Harness contract](harness-contract.md) · [ACP bridge](harness-acp-bridge.md)
 
-## How does power-aware routing work?
-
-Powergate subtracts household use, battery charging, and a reserve from
-solar production. Interactive text can use an allowed battery buffer or an
-explicitly enabled cheap tariff. Voice and background work have their own
-surplus thresholds. In normal operation, Powergate refuses when it has no
-valid, fresh signal or no eligible route; clients receive a reason and retry
-guidance where applicable. [Power signals and thresholds](power-signals.md)
-
 ## Where does it run?
 
 The reference setup uses Apple Silicon for workstation inference and
@@ -60,7 +66,9 @@ local. [Architecture](architecture.md) · [Models and measurements](models.md)
 
 ## Quickstart
 
-Try the gateway on a machine without running Fluxibri services.
+Try the gateway on a machine without running Fluxibri services. You need
+Git, Make, curl, and Python 3.9 or later. A solar installation and model
+weights are unnecessary for this example.
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
@@ -70,9 +78,9 @@ curl -fsS http://localhost:8091/power
 make down
 ```
 
-The gate requires Python 3.9 or later. This example starts a simulated plant
-and exercises admission. For generation, install and start the chosen model
-worker. [Installation by host](install.md)
+The `/power` response shows the admission decision for the simulated reading.
+To generate a model response, set up and start a local model worker.
+[Installation by host](install.md)
 
 ## Where to go next
 

@@ -160,8 +160,9 @@ completed exchange.
 
 `[v] Chat ansehen` opens a saved voice conversation or a saved text request
 in Pi. A confirmed note appears below the turn that saved it. Use
-`/ergebnisse` to read the note in the chat or open it in the system's
-default app. `/zurueck` returns to the Fluxibri menu. Reviewing saved turns
+`/kopieren` to copy a selected message as text. Use `/ergebnisse` to read,
+copy, or open a note in the system's default app. `/zurueck` returns to
+the Fluxibri menu. Reviewing saved turns
 and notes requires neither an inference request nor a voice lease.
 
 ### G. Wait while a text question runs
@@ -173,6 +174,9 @@ when the answer is printed. A read-only turn that reaches the small model's
 output limit can try the large tier once if no tool ran. Powergate evaluates
 that request within the original time limit. If the reply is still
 incomplete, Ask shows any partial text with a warning and leaves it out of recall.
+Paste blocks into the Pi editor and press Enter to submit them as one
+question. Use `[k] Antwort kopieren` to copy the most recent response from
+the menu, with its source line breaks and indentation.
 If the weather question needs a location, answer it with a place name in the
 same prompt. After a successful note write, Enter reads the note and `[o]`
 opens it in the default app. The original conversation still shows the

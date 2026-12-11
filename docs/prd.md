@@ -125,8 +125,9 @@ the reference household installation.
    stage, without reading model names or tool syntax aloud.
 7. That announcement is not part of the answer: it appears neither in history
    nor in the answer log or a later summary.
-8. The final answer is streamed and spoken sentence by sentence. The tool
-   decision round stays silent.
+8. Voice validates the completed model reply before starting answer audio.
+   It can synthesize and play the validated reply sentence by sentence.
+   Tool progress comes from observed execution events.
 9. A forced tool is released after its first success: the turn may chain one
    further tool (for example search, then note) without reopening an
    unbounded tool menu.
@@ -155,6 +156,9 @@ the reference household installation.
 8. Tool results distinguish confirmed writes, absent data, and execution
    failures. Notes and memory require authorization from the user's request
    or the saved work plan.
+9. A compiled memory proposal shows the exact source excerpt and any fact it
+   would replace. Each proposal requires separate approval. An approved
+   replacement retains the previous version and the approved source reference.
 
 ### 4.6 Operations and measurement
 
@@ -183,19 +187,42 @@ the reference household installation.
 
 ## 6. Acceptance criteria
 
+### Published and development versions
+
+Fluxibri v0.0.1 is the named release as of December 11, 2026.
+[Release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.1)
+
+The documentation site builds from the repository's main branch. The deploy
+history identifies the source of the live site. The changelog's **Unreleased**
+section records development changes. Check the deployed commit separately
+when verifying a local installation. [Pages deploy history](https://github.com/mfahsold/fluxibri_core/actions/workflows/pages.yml)
+· [Changelog](https://github.com/mfahsold/fluxibri_core/blob/main/CHANGELOG.md#unreleased)
+· [Deployment audit](operations.md#upgrades)
+
 | Area | Evidence | Status |
 |---|---|---|
 | Gate | `make verify-local`: policy, configuration, HTTP, and daily scenarios green | Automated gate/tool/bridge coverage exists; rerun on the release commit |
 | Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the release commit |
 | Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Covered by automated voice tests; physical capture-to-playback acceptance remains open |
+| Speech recognition | Retry submitted audio on the Pi recognizer if the local one produces no words. Keep any nonempty local transcript | Automated fallback tests passed. A synthetic German replay went from an empty local transcript to a Pi transcript with recognition errors. Physical microphone and speaker acceptance remain open |
 | Terminal client / CLI | Open the menu and managed voice, resolve commands from outside the checkout, and read a confirmed note from its receipt | Local menu and note read exercised with real inference under simulated power; fresh-install and all-subcommand checks remain open |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Automated HTTP, harness, and ACP coverage. Verify no-TUI access on the target installation |
 | Session service | Managed voice sessions acquire/renew/release Powergate leases, clean up on refusal/expiry/disconnect, and expose a private local API | Automated coverage and a session using injected audio under simulated power; physical microphone and speaker acceptance open |
 | Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; local inference and refusals preserve the gate contract | Local Ask and voice inference exercised under simulated power. Live refusal handling and background execution on a real plant remain open |
-| Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | Automated and live probes cover several paths. Reliable date-specific grounding remains open |
+| Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | Automated regressions cover preview-only results, direct fetch errors, and a source with the wrong year. Correct interpretation of dated sources in live answers remains open |
+| Reviewed memory | Show the exact source excerpt and any prior fact. Approve a replacement from the terminal and check recall, history, and export | Synthetic replacement and upstream OKF tool checks passed in the development checkout |
 | Installation | Repetition leaves the household env unchanged; uninstall preserves user data | Partially covered by scripts/tests; fresh-Mac acceptance open |
 | Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
 | Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
+
+### Reviewed memory evidence
+
+Under simulated power, local Qwen on a Snapdragon ThinkPad proposed a
+replacement from a synthetic note and showed the exact quote. Interactive
+approval retained the previous fact in history. A piped preview changed zero
+facts. Knowledge Compiler v1.4.2 linted populated and empty OKF 0.3 exports
+in strict mode, and its query tool found the approved fact.
+[Review and export memories](guide.md#review-memories)
 
 ## 7. Open follow-up work
 
@@ -216,6 +243,8 @@ the reference household installation.
   candidates, including Qwen4, on fixed German tasks and per-host runtimes.
   Record host, checkpoint, quantization, engine/kernel, memory, latency,
   quality, and energy; do not promote a candidate from release notes alone.
+- Check the T14s platform's firmware provenance and Qualcomm telemetry.
+  [Open issue #3368](https://github.com/mfahsold/fluxibri_core/issues/3368)
 - Evaluate Günther persona changes on fixed German tasks, not a single
   impression.
 - Add home-automation actions only with an explicit tool, feedback, and their

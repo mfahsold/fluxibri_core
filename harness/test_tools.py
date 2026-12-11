@@ -753,6 +753,26 @@ class ToolboxTest(unittest.TestCase):
         toolbox = FluxibriToolbox(source_instructions=False)
         self.assertNotIn("[Antwortregel]", toolbox.run_tool("current_time", {}))
 
+    def test_web_tool_exposes_only_the_read_page_to_the_answer_model(self):
+        source = "Quelle: https://example.test/films\nA read page describes Cube."
+        preview = "Collider mentions another title — https://example.test/preview"
+        result = source + tools.SEARCH_PREVIEWS_SEPARATOR + preview
+        toolbox = FluxibriToolbox(search_with_source_fn=lambda *_: result,
+                                  source_instructions=True)
+        output = toolbox.run_tool("web_search", {"query": "B films in the 1990s"})
+        self.assertEqual(tools.tool_evidence_text(output), source)
+        self.assertNotIn("Collider", output)
+        self.assertNotIn("/preview", output)
+
+    def test_preview_only_search_is_a_failed_source_read(self):
+        toolbox = FluxibriToolbox(
+            search_with_source_fn=lambda *_: (
+                "Suchtreffer (Seiten nicht gelesen):\nQuelle: https://example.test/preview\nA snippet"))
+        output = toolbox.run_tool("web_search", {"query": "B films in the 1990s"})
+        self.assertTrue(output.startswith("werkzeug-fehler:"))
+        self.assertNotIn("example.test", output)
+        self.assertNotIn("snippet", output)
+
     def test_direct_fetch_cannot_confirm_opening_without_matching_date(self):
         requests = []
 

@@ -15,6 +15,7 @@ from typing import Optional
 from uuid import uuid4
 
 from .config import repo_root
+from .terminal import show_copy_status
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 _NOTE_TYPE = "fluxibri-saved-note"
@@ -44,7 +45,7 @@ def note_path(root: Path, name: str) -> Optional[Path]:
     return path if path.is_file() and not path.is_symlink() else None
 
 
-def read_or_open_note(path: Path, open_in_app: bool = False) -> None:
+def read_or_open_note(path: Path, open_in_app: bool = False, *, copy: bool = False) -> None:
     try:
         if open_in_app:
             opener = "open" if sys.platform == "darwin" else "xdg-open"
@@ -52,6 +53,9 @@ def read_or_open_note(path: Path, open_in_app: bool = False) -> None:
                 print(f"Die Standard-App konnte die Notiz nicht öffnen. Datei: {path}")
             return
         text = _CONTROL.sub("", path.read_text(encoding="utf-8", errors="replace"))
+        if copy:
+            show_copy_status(text)
+            return
         less = shutil.which("less") if sys.stdout.isatty() else None
         if less:
             subprocess.run([less, "-FX"], input=text, text=True, env=dict(os.environ, LESSSECURE="1"))

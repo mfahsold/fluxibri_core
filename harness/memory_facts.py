@@ -8,6 +8,7 @@ reference they already carry.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -30,9 +31,11 @@ class Facts:
                 if not line:
                     continue
                 try:
-                    facts.append(json.loads(line))
+                    fact = json.loads(line)
                 except ValueError:
                     continue  # loud would be a crash; the next line is still good
+                if isinstance(fact, dict) and isinstance(fact.get("text"), str):
+                    facts.append(fact)
         return facts
 
     def live(self):
@@ -55,6 +58,33 @@ class Facts:
         Hund" are different facts with the same words.
         """
         return " ".join(str(text or "").casefold().split()).rstrip(" .!?;:")
+
+    @staticmethod
+    def fingerprint(fact):
+        """Identify one fact version across a preview and a later approval."""
+        value = json.dumps([fact.get("valid_from"), fact.get("text")], ensure_ascii=True)
+        return hashlib.sha256(value.encode("ascii")).hexdigest()
+
+    def accept_review(self, text, evidence, target=None, now=None):
+        """Write a reviewed version, retiring only the approved target."""
+        now = time.time() if now is None else now
+        key = self.key(text)
+        with exclusive(self.root):
+            facts = self.load()
+            live = [index for index, fact in enumerate(facts) if fact.get("valid_to") is None]
+            if any(self.key(facts[index]["text"]) == key for index in live):
+                return False
+            if target is not None:
+                matches = [index for index in live if facts[index]["text"] == target["text"]
+                           and self.fingerprint(facts[index]) == target["id"]]
+                if len(matches) != 1:
+                    raise ValueError("The fact changed since this proposal was prepared")
+                index = matches[0]
+                facts[index] = dict(facts[index], valid_to=now, superseded_by=now)
+            facts.append({"text": text, "valid_from": now, "valid_to": None,
+                          "source": evidence["ref"], "evidence": dict(evidence)})
+            atomic_lines(self.root, self.path, facts)
+        return True
 
     def add(self, text, source=None, now=None):
         """Supersede-never-overwrite. A live fact is retired when the new

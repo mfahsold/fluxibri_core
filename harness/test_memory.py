@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 from collections import Counter
+from pathlib import Path
 
 from memory import Memory, est_tokens, _tfidf_rank, default_dir
 
@@ -156,12 +157,12 @@ class MemoryTest(unittest.TestCase):
             self.m.append({"ts": base + i, "summary": "Alte Episode Thema%d" % i,
                            "prompt": "p"})
         self.m.append({"ts": base + 40 * 86400, "summary": "Neue Episode"})
-        before = Counter(open(self.m.journal_path, encoding="utf-8").read().splitlines())
+        before = Counter(Path(self.m.journal_path).read_text(encoding="utf-8").splitlines())
         report = self.m.consolidate(now=base + 40 * 86400, keep_days=30)
         self.assertEqual(report["episodes_archived"], 5)
         self.assertEqual(report["digests"], 1)
-        after_lines = open(self.m.journal_path, encoding="utf-8").read().splitlines()
-        archive = Counter(open(self.m.archive_path, encoding="utf-8").read().splitlines())
+        after_lines = Path(self.m.journal_path).read_text(encoding="utf-8").splitlines()
+        archive = Counter(Path(self.m.archive_path).read_text(encoding="utf-8").splitlines())
         kept = Counter(line for line in after_lines
                        if not json.loads(line).get("digest"))
         self.assertEqual(before, kept + archive)  # I1: nothing lost
@@ -182,7 +183,7 @@ class MemoryTest(unittest.TestCase):
         self.m.consolidate(now=now)
 
         def snapshot():
-            return tuple(open(path, "rb").read() if os.path.exists(path) else b""
+            return tuple(Path(path).read_bytes() if os.path.exists(path) else b""
                          for path in (self.m.journal_path, self.m.facts_path,
                                       self.m.archive_path))
 

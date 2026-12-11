@@ -58,6 +58,13 @@ class SkillsTest(unittest.TestCase):
         self.assertEqual(requirement.tier, "large")
         self.assertEqual(skills.choose(text, requirement), ())
 
+    def test_research_skill_follows_the_tool_plan_even_for_current_preferences(self):
+        question = "Was ist dein aktuelles Lieblingsrezept?"
+        self.assertEqual(skills.choose(question, required_tier(question)), ())
+        question = "Was ist dein Lieblingsrezept basierend auf deiner Recherche?"
+        self.assertIn("household-research",
+                      skills.choose(question, required_tier(question), "web_search"))
+
     def test_for_turn_loads_only_existing_bodies(self):
         write(self.root, "dossier-note", "Dossier.", "Dossier-Body.")
         loaded = skills.for_turn("Dossier über Fusion",

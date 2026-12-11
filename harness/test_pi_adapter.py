@@ -116,6 +116,9 @@ class PiRpcSessionTests(unittest.TestCase):
                                        "request_id": "r_live"}, f)
                         content = ([{"type": "thinking", "thinking": "draft"}] if message == "only thinking"
                                    else [{"type": "text", "text": "local answer"}])
+                        if message == "raw tool syntax":
+                            content = [{"type": "text", "text": "Sure. <tool"},
+                                       {"type": "text", "text": "_call><function=web_fetch>"}]
                         emit({"type": "message_end", "message": {
                             "role": "assistant", "content": content,
                             "stopReason": "length" if message in ("partial", "only thinking") else "stop"}})
@@ -208,6 +211,15 @@ class PiRpcSessionTests(unittest.TestCase):
             self.assertEqual(caught.exception.retry_after, "3600")
         requests = [json.loads(line) for line in self.log.read_text().splitlines()]
         self.assertEqual([r["type"] for r in requests].count("prompt"), 1)
+
+    def test_rejects_leaked_tool_protocol_even_after_prose(self):
+        with self.session() as session:
+            with self.assertRaises(PiError) as caught:
+                session.prompt("raw tool syntax")
+            self.assertEqual(caught.exception.error_type, "tool_protocol_output")
+            self.assertEqual(caught.exception.response["request_id"], "r_live")
+            self.assertNotIn("web_fetch", str(caught.exception))
+            self.assertEqual(session.prompt("a regular reply")["text"], "local answer")
 
     def test_propagates_structured_admission_error(self):
         os.environ["FAKE_PI_STATUS"] = "429"

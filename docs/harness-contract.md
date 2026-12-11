@@ -238,20 +238,23 @@ contract.
 
 ## Memory and context (harness side)
 
-The reference loop runs two-tier context: durable facts and recalled episodes
-(`harness/memory.py`) are injected above the task within a token budget;
-the task's own words always survive it. Every finished run appends to the
-episodic journal; a `kind: "reflect"` task folds the day's episodes into
-proposed facts through the gate's background class. `harness/ask.py` shares
-the same store: it injects the same block above a question and appends one
-episode per answered question, resolved through one function
-(`memory.default_dir()`: `$FLUXIBRI_MEMORY` or `tasks/memory`) — front doors
-are many, memory is one. After each reflect, `Memory.consolidate()` merges
-exact-duplicate facts and replaces episodes older than 30 days with one daily
-digest per day; the original journal lines move to `journal-archive.jsonl`
-first, so the compression can be undone by hand. It runs no model and needs no
-grant. None of this crosses the gate as state: the gate meters, the harness
-remembers.
+The reference loop adds durable facts and recalled episodes to a task's
+context within a token budget that preserves the task's own words. Ask and
+the scheduler share the store resolved by `memory.default_dir()`
+(`$FLUXIBRI_MEMORY` or `tasks/memory`). Completed, persistent interactions
+can add episodes to the local journal.
+
+A `kind: "reflect"` task sends the day's recorded user prompts through the
+background gate to propose fact changes. The scheduler saves proposals with
+their source text for individual approval. Each proposal enters the live
+fact store only after approval. The compiler can also use saved conversation
+turns or a household note. An OKF 0.3 export contains active facts and local
+source labels. [Review and export memories](guide.md#review-memories)
+
+After a completed reflection, `Memory.consolidate()` merges exact duplicate
+facts and replaces episodes older than 30 days with daily digests. The
+original journal lines go to `journal-archive.jsonl` before they are replaced.
+Consolidation is local and requires no inference grant.
 
 ## What the gate will never do
 

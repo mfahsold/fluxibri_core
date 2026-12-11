@@ -72,9 +72,12 @@ When the installation can run the question, you get an answer. When it cannot,
 you get a reason and, when available, a retry time. If the work can wait,
 queue it as a task.
 
-After Fluxibri saves a note, press Enter to read it or `o` to open it.
-Later, choose `[v] Chat ansehen` in the menu and use `/ergebnisse` in the
-saved chat to find its notes.
+Paste with your terminal's usual shortcut. A multiline paste stays in the
+editor until you press Enter. Shift+Enter or Ctrl+J adds a line manually.
+Choose `[k] Antwort kopieren` in the main menu for the most recent answer.
+After Fluxibri saves a note, press Enter to read it, `o` to open it, or
+`k` to copy it. In a saved chat, use `/kopieren` to choose a message or
+`/ergebnisse` to find its notes.
 
 ## Talk to the house
 
@@ -191,15 +194,19 @@ is what a future model router learns from. What the assistant can do:
 
 - **Listen and answer** — speech recognition, the language model, and the
   speaking voice can run on separate devices. Powergate determines which
-  language model can run. Speech can begin while the answer is still being
-  generated.
+  language model can run. Fluxibri validates the model's reply before
+  speaking it. Tool progress can be heard while the turn is still running.
+  If the local recognizer returns no words, a development build can retry the
+  submitted audio on the configured Pi recognizer. Günther can ask about an
+  unclear constraint before answering.
 - **Remember things** — "Remember that the tomatoes are red" goes into the
   house's shared memory, the same store used by text requests.
 - **Write and read notes** — "Write milk and bread in the shopping note."
 - **Search the web** — "Search the web for who the chancellor is." The
   household's self-hosted search door when one is configured, otherwise the
-  built-in public fallback; no subscription and no cloud inference. After a
-  successful search the same turn may still write a note with what it found.
+  built-in public fallback. Fluxibri uses search previews to find pages. The
+  answer uses the text and address of a page it could read. If you ask for a
+  note with the research, the write step follows a successful page read.
 - **Read the energy status** — "How much surplus do we have?" asks Powergate.
   In development mode Fluxibri labels the simulation. The energy menu shows
   the simulated readings separately. If a voice session loses its grant,
@@ -245,6 +252,48 @@ The command does this without manual file editing:
 ```bash
 fluxibri task "Summarize my notes"
 ```
+
+## Review memories
+
+This workflow is available in the development checkout. Check the
+[published version and development status](prd.md#published-and-development-versions)
+if an installed `fluxibri` command lacks the memory menu.
+
+Choose **[m] Erinnerungen** in the terminal to review a saved conversation,
+a household note, or the result of a scheduled reflection. The command
+line accepts the same sources.
+
+```bash
+fluxibri memory review --session s_0123456789ab
+fluxibri memory review --session s_0123456789ab --turn turn-14
+fluxibri memory review --note "Waste collection.md"
+fluxibri memory review --task 1
+```
+
+Conversation reviews use saved user statements. Each proposal displays the
+exact excerpt and any existing fact it would replace. Type the confirmation
+shown for that item to save it. Enter skips the item and `q` ends the review.
+Piped output can show a preview. Approval requires an interactive terminal.
+If another change has superseded the displayed fact, prepare a new review.
+
+Preparing proposals uses a local background request through Powergate.
+Reviewing a completed task uses its stored proposals. A scheduled
+`"kind": "reflect"` task uses the day's recorded prompts and saves its
+proposals under `tasks/results/`.
+
+Export the active facts to a new directory. The OKF 0.3 Markdown bundle is
+private and portable. It includes local source-reference labels. Exact
+quotes, earlier fact versions, and the conversation journal stay in the
+local memory store. Keep that store to retain review history.
+
+```bash
+fluxibri memory export ~/fluxibri-knowledge
+python3 /path/to/knowledge-compiler/scripts/vault_lint.py ~/fluxibri-knowledge --strict
+python3 /path/to/knowledge-compiler/scripts/vault_query.py "Papiertonne" --vault ~/fluxibri-knowledge
+```
+
+The last two commands use the upstream tools reviewed with synthetic exports.
+[Knowledge Compiler v1.4.2](https://github.com/GoogleCloudPlatform/knowledge-compiler/tree/v1.4.2)
 
 ## Connect the inverter
 

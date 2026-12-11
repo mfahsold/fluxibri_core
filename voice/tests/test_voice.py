@@ -802,7 +802,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.server.control_socket = "/unused"
         self.server.current_turn_id = "t2"
 
-    def test_pi_uses_a_required_fluxibri_tool_and_speaks_the_final_event(self):
+    def test_pi_uses_a_required_fluxibri_tool_and_speaks_the_validated_reply(self):
         class Session:
             def prompt(inner, prompt, on_event=None, required_tool="",
                        disable_tools=False, required_tier="", tool_budget=0, **_options):
@@ -813,6 +813,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                     "role": "assistant", "content": [
                         {"type": "text", "text": "Die Quelle nennt morgen Regen."}],
                     "stopReason": "stop"}})
+                self.assertEqual(self.spoken, [("Ich schaue kurz im Netz.", False)])
                 return {"text": "Die Quelle nennt morgen Regen."}
 
         self.server.pi_session = Session()
@@ -824,6 +825,29 @@ class PiVoiceHarnessTests(unittest.TestCase):
             ("Ich schaue kurz im Netz.", False),
             ("Die Quelle nennt morgen Regen.", True),
         ])
+
+    def test_pi_does_not_speak_prose_or_tool_markup_before_validation(self):
+        from harness.pi_adapter import PiError
+
+        class Session:
+            closed = False
+
+            def prompt(inner, prompt, on_event, **options):
+                on_event({"type": "message_update",
+                          "assistantMessageEvent": {"type": "text_delta",
+                                                    "delta": "Ich kann suchen. "}})
+                on_event({"type": "message_end", "message": {
+                    "role": "assistant", "stopReason": "stop", "content": [
+                        {"type": "text", "text": "Ich kann suchen. <tool_call>"}]}})
+                raise PiError("invalid answer", status=200,
+                              response={"error_type": "tool_protocol_output"})
+
+        self.server.pi_session = Session()
+        with self.assertRaises(chain.VoiceFailure) as error:
+            self.server.think_speak(None, "Kannst du im Internet recherchieren?", 0.0)
+        self.assertEqual(error.exception.code, "brain_tool_protocol_output")
+        self.assertTrue(error.exception.retryable)
+        self.assertEqual(self.spoken, [])
 
     def test_pi_reports_progress_stages_for_the_client(self):
         statuses = []
@@ -1678,6 +1702,31 @@ class SessionRobustnessTests(unittest.TestCase):
         self.assertEqual(rounds["buf"], "")
         self.assertEqual(spoken, [])
 
+    def test_streaming_reply_does_not_speak_a_prefix_before_tool_markup(self):
+        import io
+        import json
+        from unittest import mock
+
+        class FakeResponse(io.BytesIO):
+            headers = {"Content-Type": "text/event-stream"}
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+
+        fragments = ("Eine Einleitung. ", "<tool_", "call><function=web_fetch>")
+        events = b"".join(
+            ("data: " + json.dumps({"choices": [{"delta": {"content": text}}]}) + "\n").encode()
+            for text in fragments
+        )
+        server = chain.ChainServer("/unused")
+        server.say = mock.Mock()
+        rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
+        with mock.patch("urllib.request.urlopen", return_value=FakeResponse(events)):
+            with self.assertRaises(chain.VoiceFailure) as error:
+                server._stream_round(None, {}, rounds, [0], 0.0)
+        self.assertEqual(error.exception.code, "brain_tool_protocol_output")
+        server.say.assert_not_called()
+        self.assertEqual(rounds["buf"], "")
+
     def test_streaming_tool_round_never_speaks_a_preamble_in_auto_mode(self):
         import io
         from unittest import mock
@@ -1867,13 +1916,17 @@ class ToolRoutingRegressionTests(unittest.TestCase):
         prev_level = voice_logger.level
         voice_logger.setLevel(logging.INFO)
         try:
-            with mock.patch.object(chain, "search_with_source", return_value="1. Hamburg — https://ndr.de/h"):
+            source = ("Quelle: https://example.test/markets\nEin gelesener Marktbericht.\n\n"
+                      "Suchtreffer (nicht verifiziert):\nThe other page — https://example.test/snippet")
+            with mock.patch.object(chain, "search_with_source", return_value=source):
                 out = server._pi_tool_call("web_search", {"query": "Weihnachtsmärkte Hamburg 2026"}, "Hamburg?")
         finally:
             voice_logger.removeHandler(handler)
             voice_logger.setLevel(prev_level)
         self.assertIn("[Antwortregel]", out)
-        self.assertIn("Behaupte niemals", out)
+        self.assertIn("tatsächlich gelesenen Seitentext", out)
+        self.assertIn("https://example.test/markets", out)
+        self.assertNotIn("https://example.test/snippet", out)
         records = [json.loads(line) for line in stream.getvalue().splitlines() if line.strip()]
         tool_starts = [r for r in records if r.get("event") == "tool.start"]
         self.assertTrue(tool_starts)

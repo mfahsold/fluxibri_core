@@ -1,7 +1,7 @@
 site_name: Fluxibri
 site_description: >-
-  Documentation for Fluxibri, a solar-powered inference layer for dynamic
-  model systems running across local CPU, GPU, and NPU workers.
+  Documentation for Fluxibri, an open-source gateway for solar-aware AI
+  inference across local CPU, GPU, and NPU workers.
 site_url: https://mfahsold.github.io/fluxibri_core/
 repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core

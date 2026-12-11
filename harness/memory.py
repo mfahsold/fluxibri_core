@@ -13,9 +13,9 @@ house holds:
           live facts, inside a token budget the caller sets.
 
   writes  append(): every finished task is one journal entry, now.
-          reflect(): a background-class pass that proposes facts from
-          today's episodes; the gate runs that when the sun pays for it,
-          and fact updates are supersede, never overwrite.
+          scheduled reflection drafts proposals from recorded prompts.
+          Approval writes each fact alongside its evidence. Replacements
+          supersede the reviewed version under the fact store lock.
 
 The parts live next to this file: memory_base (lock, atomic write, words),
 memory_facts (bi-temporal store), memory_journal (episodes and archive),

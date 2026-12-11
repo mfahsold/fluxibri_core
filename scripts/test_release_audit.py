@@ -2,11 +2,15 @@
 
 import contextlib
 import io
+from pathlib import Path
+import shutil
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import release_audit
+import reconcile_release
 
 
 PROFILES = [
@@ -86,6 +90,42 @@ class AuditTest(unittest.TestCase):
         self.assertIn("t14s", devices)
         self.assertIn("jetson", devices)
         self.assertIn("pi", devices)
+
+
+@unittest.skipUnless(shutil.which("git"), "release plans require Git")
+class ReconcileTest(unittest.TestCase):
+    def test_only_unchanged_files_from_the_previous_tree_are_removed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source, installed = root / "repo", root / "installed"
+            source.mkdir()
+            installed.mkdir()
+
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(source), *args],
+                                               stderr=subprocess.DEVNULL, text=True).strip()
+
+            git("init")
+            for name in ("retired.py", "changed.md", "active.py"):
+                (source / name).write_bytes(b"tracked\n")
+                (installed / name).write_bytes(b"tracked\n")
+            git("add", ".")
+            git("-c", "user.name=Fluxibri", "-c", "user.email=fluxibri@example.test",
+                "commit", "-m", "Register worker files")
+            previous = git("rev-parse", "HEAD")
+            (installed / "changed.md").write_bytes(b"operator data\n")
+            (installed / ".env").write_bytes(b"local\n")
+            git("rm", "retired.py", "changed.md")
+            git("-c", "user.name=Fluxibri", "-c", "user.email=fluxibri@example.test",
+                "commit", "-m", "Retire worker files")
+
+            manifest = reconcile_release.plan(str(source), previous, "HEAD")
+            self.assertEqual(reconcile_release.prune(installed, manifest), (1, 1))
+            self.assertEqual(reconcile_release.prune(installed, manifest), (0, 1))
+            self.assertFalse((installed / "retired.py").exists())
+            self.assertEqual((installed / "changed.md").read_bytes(), b"operator data\n")
+            self.assertTrue((installed / ".env").is_file())
+            self.assertTrue((installed / "active.py").is_file())
 
 
 if __name__ == "__main__":

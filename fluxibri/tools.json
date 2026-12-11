@@ -1,7 +1,7 @@
 [
   {
     "name": "web_search",
-    "description": "Das Web nach aktuellen Fakten, Wetter, Veranstaltungen, Öffnungszeiten oder Nachrichten absuchen. Formuliere eine konkrete Suchanfrage aus dem Gesprächskontext; bewahre vom Nutzer genannte Zeiträume und Jahre.",
+    "description": "Das Web durchsuchen und eine passende Seite lesen. Formuliere die Suchanfrage aus dem Gesprächskontext und bewahre Thema, Ort, Zeiträume und Jahre. Das Ergebnis enthält gelesenen Quellentext oder meldet einen fehlenden Beleg.",
     "parameters": {
       "type": "object",
       "properties": {

@@ -69,6 +69,7 @@ from fluxibri.prompts import (
 )
 from fluxibri.calibration import load as load_calibration
 from fluxibri.config import DEFAULT_VOICE_MODEL
+from fluxibri.model_output import has_tool_protocol
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (SMALL_ROUTE, intent_text, note_append_requested,
@@ -132,6 +133,17 @@ _BRAIN_BUSY = {
     "capacity": "Die passenden lokalen Modelle sind gerade belegt.",
     "power_busy": "Der Solarüberschuss reicht gerade für die laufenden Modellanfragen.",
 }
+_BRAIN_REPLY_FAILURES = {
+    "tool_protocol_output": (
+        "brain_tool_protocol_output",
+        "Das Modell konnte den Werkzeugschritt nicht in eine Antwort umsetzen."),
+    "output_limit": (
+        "brain_output_limit",
+        "Das Modell hat sein Ausgabelimit erreicht. Die Antwort ist unvollständig."),
+    "empty_assistant": (
+        "brain_empty_answer",
+        "Das Modell hat keine sichtbare Antwort geliefert."),
+}
 
 
 def _brain_busy_message(error_type: str, status: int) -> str:
@@ -164,6 +176,15 @@ class VoiceFailure(Exception):
             body["hint"] = self.hint
         body.update(obs.context())
         return body
+
+
+def _validate_voice_answer(text: str) -> None:
+    if has_tool_protocol(text):
+        code, message = _BRAIN_REPLY_FAILURES["tool_protocol_output"]
+        raise VoiceFailure(
+            code, message,
+            stage="brain", detail="model returned tool protocol in answer text",
+            retryable=True, hint="Du kannst die Anfrage erneut versuchen.")
 
 
 def post_bytes(url: str, body: bytes, ctype: str, timeout: float) -> bytes:
@@ -944,18 +965,19 @@ class ChainServer(ToolIntent):
         if self.asr_mode == "local":
             started = time.monotonic()
             text = self.ear.transcribe(raw)   # the worker eats 48k float directly
+            duration_ms = round((time.monotonic() - started) * 1000)
             if text is not None:
                 obs.info(logger, "asr.local_done", "local ASR finished",
-                         duration_ms=round((time.monotonic() - started) * 1000),
-                         chars=len(text))
-                return text
-            # None: starved or absent — the Pi ear still answers this turn.
-            # The local duration is logged because it is part of the turn's
-            # latency even when the fallback is the one that hears it.
-            obs.warning(logger, "asr.local_unavailable",
-                        "local ASR unavailable; falling back to Pi",
-                        duration_ms=round((time.monotonic() - started) * 1000),
-                        local_ear_retry_at=self.ear.retry_at)
+                         duration_ms=duration_ms, chars=len(text))
+                if text or not raw:
+                    return text
+                # The audio client already selected an utterance, so let the
+                # other recognizer try the same frames before reporting silence.
+                obs.info(logger, "asr.local_empty", "local ASR heard no words; trying Pi")
+            else:
+                obs.warning(logger, "asr.local_unavailable",
+                            "local ASR unavailable; falling back to Pi",
+                            duration_ms=duration_ms, local_ear_retry_at=self.ear.retry_at)
         started = time.monotonic()
         try:
             pcm = downsample_int16(pcm16_from_float32(raw), IN_RATE, ASR_RATE)
@@ -1384,7 +1406,7 @@ class ChainServer(ToolIntent):
 
     def _think_speak_pi(self, conn, heard: str, t_start: float):
         """Use Pi for dialogue/tool orchestration, then speak its final answer."""
-        from harness.pi_adapter import PiError, PiRpcSession, PiTimeout
+        from harness.pi_adapter import PiError, PiTimeout
 
         self._current_heard = heard
         work, reply = self._resume_pi_work(heard)
@@ -1444,7 +1466,6 @@ class ChainServer(ToolIntent):
             prompt += "\n\n" + self._NOTE_APPEND_INSTRUCTION
         loaded_skills = skills_for_turn(context, requirement, forced_tool=forced)
         if loaded_skills.text:
-            prompt += "\n\n" + loaded_skills.text
             obs.info(logger, "skill.loaded", "task skills loaded",
                      skills=",".join(loaded_skills.names))
         if tracking and (instructions := note_instructions(context)):
@@ -1452,8 +1473,6 @@ class ChainServer(ToolIntent):
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
         announced = set()
-        safe_to_stream = [capability_only]
-        streamed_text = [""]
         model_started = time.monotonic()
 
         def clarify_power(text):
@@ -1499,45 +1518,6 @@ class ChainServer(ToolIntent):
                     obs.warning(logger, "tool.execution_error",
                                 "Pi reported a failed tool attempt",
                                 tool=event.get("toolName", ""))
-            elif event.get("type") == "message_update":
-                update = event.get("assistantMessageEvent") or {}
-                if safe_to_stream[0] and update.get("type") == "text_delta":
-                    fragment = str(update.get("delta", ""))
-                    if fragment:
-                        if not streamed_text[0]:
-                            self.send_status(conn, "speaking")
-                        streamed_text[0] += fragment
-                        rounds["buf"] += fragment
-                        self.pump_sentences(conn, rounds, counter, t_start,
-                                            final=False)
-            elif event.get("type") == "message_end":
-                message = event.get("message") or {}
-                if message.get("role") != "assistant":
-                    return
-                if message.get("stopReason") == "toolUse":
-                    # Text emitted before a tool call is an untrusted
-                    # preamble; never put it in the spoken answer.
-                    safe_to_stream[0] = False
-                    streamed_text[0] = ""
-                    return
-                if message.get("stopReason") == "stop":
-                    if not expected <= self._successful_tools:
-                        return
-                    if tracking:
-                        return  # the confirmed artifact determines the reply
-                    text = PiRpcSession._assistant_text(message).strip()
-                    if text:
-                        if safe_to_stream[0] and streamed_text[0]:
-                            tail = (text[len(streamed_text[0]):]
-                                    if text.startswith(streamed_text[0]) else "")
-                            rounds["buf"] += tail
-                        else:
-                            self.send_status(conn, "speaking")
-                            rounds["buf"] += clarify_power(text)
-                        self.pump_sentences(conn, rounds, counter, t_start,
-                                            final=True)
-                    safe_to_stream[0] = capability_only
-                    streamed_text[0] = ""
 
         try:
             if tracking and not work and self._managed_work() and forced in ("web_search", "web_fetch"):
@@ -1551,6 +1531,8 @@ class ChainServer(ToolIntent):
                            else "Die Suchergebnisse liegen vor.")
                 speak_progress(subject + " Ich arbeite die Notiz aus.")
             pi_options = plan.pi_options()
+            if loaded_skills.text:
+                pi_options["turn_instructions"] = loaded_skills.text
             if tracking and plan.tools[-1:] == ("note_write",):
                 pi_options["finish_after_tool"] = "note_write"
             result = self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
@@ -1573,8 +1555,14 @@ class ChainServer(ToolIntent):
             if tracking and self.work_checkpoint["note"]:
                 return confirm_saved_note()
             busy = _brain_busy_message(error.error_type, error.status)
+            reply_failure = _BRAIN_REPLY_FAILURES.get(error.error_type)
             if busy:
                 code, message = "brain_busy", busy
+            elif reply_failure:
+                code, message = reply_failure
+                obs.warning(logger, "brain.reply_rejected", "model reply rejected",
+                            code=code, served_model=error.response.get("model"),
+                            request_id=error.response.get("request_id"))
             elif error.status == 503:
                 code = "brain_power_refused"
                 message = "Die Sonne reicht für eine neue Modellanfrage gerade nicht."
@@ -1585,20 +1573,22 @@ class ChainServer(ToolIntent):
                 if self.work_checkpoint["evidence"]:
                     message += " Der Quellentext ist gespeichert."
                 message += " Du kannst später fortfahren."
+            hint = ("Du kannst die Anfrage erneut versuchen."
+                    if busy or reply_failure
+                    else "Prüfe Powergate und beachte Retry-After, bevor du erneut fragst.")
             raise VoiceFailure(
                 code, message,
                 stage="brain", detail="%s%s" % (
                     error, ("; Retry-After=" + error.retry_after)
                     if error.retry_after else ""),
-                retryable=error.status in (0, 429, 502, 503, 504),
-                hint=("Versuche es gleich noch einmal." if busy else
-                      "Prüfe Powergate und beachte Retry-After, bevor du erneut fragst."))
+                retryable=bool(reply_failure) or error.status in (0, 429, 502, 503, 504),
+                hint=hint)
         if result.get("stop_reason") == "length" and not (
                 tracking and self.work_checkpoint["note"]):
-            message = "Das Modell hat sein Ausgabelimit erreicht. Die Antwort ist unvollständig."
+            code, message = _BRAIN_REPLY_FAILURES["output_limit"]
             if tracking:
                 message += " Du kannst den Auftrag später fortsetzen."
-            raise VoiceFailure("brain_output_limit", message, stage="brain",
+            raise VoiceFailure(code, message, stage="brain",
                                retryable=True, hint="Bitte um eine kürzere Antwort.")
         answer = result["text"].strip()
         if tracking and self.work_checkpoint["note"]:
@@ -1620,8 +1610,8 @@ class ChainServer(ToolIntent):
             obs.warning(logger, "answer.tools_incomplete",
                         "turn ended without all required tools", tools=sorted(missing))
         if answer and not rounds["text"]:
+            _validate_voice_answer(answer)
             self.send_status(conn, "speaking")
-            self.pump_sentences(conn, rounds, counter, t_start, final=False)
             rounds["buf"] += clarify_power(answer)
             self.pump_sentences(conn, rounds, counter, t_start, final=True)
         spoken = rounds["text"].strip()
@@ -1907,6 +1897,7 @@ class ChainServer(ToolIntent):
                 # the real call. Speaking it before the filler produces two
                 # competing announcements; only the tool round is silent.
                 if text and not calls and not hold_reply:
+                    _validate_voice_answer(text)
                     self.say(conn, text, rounds, counter, t_start)
                 for call in calls:
                     if on_tool:
@@ -1918,11 +1909,8 @@ class ChainServer(ToolIntent):
                 return text, calls
             parts = []
             by_index = {}
-            # A forced tool can be followed by a natural sentence in the
-            # same response. Hold that text back until we know whether this
-            # round actually called a tool; otherwise the mouth would promise
-            # a search before the tool has even run.
-            hold_text = hold_reply or "tool_choice" in body or bool(body.get("tools"))
+            # Validate the completed reply before any audio. Tool markup can
+            # follow a natural sentence or be split across stream chunks.
             for raw in response:
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):
@@ -1951,9 +1939,6 @@ class ChainServer(ToolIntent):
                 frag = delta.get("content")
                 if frag:
                     parts.append(frag)
-                    if not hold_text:
-                        rounds["buf"] += frag
-                        self.pump_sentences(conn, rounds, counter, t_start, final=False)
                 for call in delta.get("tool_calls") or []:
                     slot = by_index.setdefault(call.get("index", 0),
                                                {"id": "", "type": "function",
@@ -1974,8 +1959,9 @@ class ChainServer(ToolIntent):
                     if on_tool:
                         on_tool(call)
             elif not hold_reply:
-                if hold_text:
-                    rounds["buf"] += "".join(parts)
+                reply = "".join(parts)
+                _validate_voice_answer(reply)
+                rounds["buf"] += reply
                 self.pump_sentences(conn, rounds, counter, t_start, final=True)
         obs.info(logger, "brain.stream_done", "answer stream consumed",
                  duration_ms=round((time.monotonic() - model_started) * 1000),

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP = {".git", ".venv", "__pycache__", "models", "node_modules"}
+SKIP = {".git", ".venv", ".worktrees", "__pycache__", "models", "node_modules"}
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*#*$", re.MULTILINE)
 CODE_SPAN = re.compile(r"`[^`]*`")
@@ -19,7 +19,7 @@ CODE_SPAN = re.compile(r"`[^`]*`")
 
 def markdown_files():
     for path in ROOT.rglob("*.md"):
-        if SKIP & set(path.relative_to(ROOT).parts):
+        if path.name.startswith("._") or SKIP & set(path.relative_to(ROOT).parts):
             continue
         yield path
 

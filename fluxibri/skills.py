@@ -102,9 +102,6 @@ def discover(root: Optional[Path] = None) -> Dict[str, Skill]:
 
 _WIKI = re.compile(r"\b(wiki|wissensbasis|wissensdatenbank|wissensspeicher)\b")
 _DOSSIER = re.compile(rf"\b{ARTIFACT_TYPES}\b")
-_RESEARCH = re.compile(
-    r"\b(such\w*|recherch\w*|nachschau\w*|aktuell\w*|neuigkeit\w*|"
-    r"nachricht\w*|wetter\w*|oeffnungszeit\w*|veranstaltung\w*|preis\w*)\b")
 
 
 def choose(text: str, requirement=None, forced_tool: str = "") -> Tuple[str, ...]:
@@ -117,7 +114,7 @@ def choose(text: str, requirement=None, forced_tool: str = "") -> Tuple[str, ...
         request = intent_text(text)
         if _DOSSIER.search(request) and not prohibits_writes(request):
             names.append("dossier-note")
-    if forced_tool in ("web_search", "web_fetch") or _RESEARCH.search(folded):
+    if forced_tool in ("web_search", "web_fetch"):
         names.append("household-research")
     return tuple(dict.fromkeys(names))[:MAX_SKILLS]
 

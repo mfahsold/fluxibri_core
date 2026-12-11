@@ -8,6 +8,7 @@
     fluxibri dev on|off|status
     fluxibri hosts      # list the channels: host:port, capability, models
     fluxibri task "Fasse meine Notizen zusammen"
+    fluxibri memory review|export
     fluxibri browser https://example.com/
     fluxibri feedback gut|schlecht   # label the last turn for the router
     fluxibri voice
@@ -313,6 +314,9 @@ def main(argv=None):
         return dev(rest)
     if command == "task":
         return task(rest)
+    if command == "memory":
+        from harness.memory_cli import main as memory_main
+        return memory_main(rest)
     if command == "browser":
         return browser(rest)
     if command == "feedback":

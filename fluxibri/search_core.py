@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 import math
 import re
-from typing import Iterable, List, Sequence, Tuple
+from typing import Iterable, List, Optional, Sequence, Tuple
 import unicodedata
 from urllib.parse import urlsplit, urlunsplit
 
@@ -38,6 +38,36 @@ SEARCH_NOISE_WORDS = frozenset(
 
 _TOKEN = re.compile(r"[a-z0-9äöüß]{3,}")
 PAGE_URL = re.compile(r'https?://[^\s<>"“”„«»`]+', re.IGNORECASE)
+SEARCH_PREVIEWS_SEPARATOR = "\n\nSuchtreffer (nicht verifiziert):\n"
+SOURCE_INSTRUCTIONS_SEPARATOR = "\n\n[Antwortregel]\n"
+NO_READ_SOURCE = "werkzeug-fehler: Für die Anfrage liegt kein gelesener Quellentext vor."
+
+
+def tool_evidence_text(output: str) -> str:
+    """Return tool data without the answer instructions appended for a model."""
+    return output.split(SOURCE_INSTRUCTIONS_SEPARATOR, 1)[0]
+
+
+def read_source_block(output: str, *, max_chars: Optional[int] = None) -> str:
+    """Keep the text of a successfully read page and its source address."""
+    source = tool_evidence_text(output).split(SEARCH_PREVIEWS_SEPARATOR, 1)[0]
+    header, _, body = source.strip()[:max_chars].partition("\n")
+    if not header.startswith("Quelle: "):
+        return ""
+    address = header.removeprefix("Quelle: ")
+    if any(char.isspace() for char in address):
+        return ""
+    try:
+        url = urlsplit(address)
+        if (url.scheme not in ("http", "https") or not url.hostname
+                or url.username is not None or url.password is not None):
+            return ""
+    except ValueError:
+        return ""
+    body = body.strip()
+    if not body or body.startswith(("Fehler:", "werkzeug-fehler:")):
+        return ""
+    return header + "\n" + body
 
 
 def single_page_url(text: str) -> str:

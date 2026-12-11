@@ -9,6 +9,7 @@ allowed.
 from __future__ import annotations
 
 from collections import deque
+from base64 import b64encode
 import json
 import os
 from pathlib import Path
@@ -23,6 +24,8 @@ import time
 from typing import Any, Callable, Iterable, Optional
 import uuid
 
+from fluxibri.model_output import TOOL_PROTOCOL_PATTERN, has_tool_protocol
+from fluxibri.search_core import NO_READ_SOURCE, SEARCH_PREVIEWS_SEPARATOR
 from fluxibri.task_profile import PREPARATION_TOOLS
 
 
@@ -132,6 +135,7 @@ class PiProfile:
             "compaction": {"enabled": False},
             "enableAnalytics": False,
             "quietStartup": True,
+            "tuiMode": "regular",
         }
         _write_private(self.directory / "settings.json",
                        json.dumps(settings, ensure_ascii=False) + "\n")
@@ -171,6 +175,9 @@ class PiProfile:
         env = dict(os.environ)
         env["PI_OFFLINE"] = "1"
         env["FLUXIBRI_PI_RESPONSE_FILE"] = str(self.response_path)
+        env["FLUXIBRI_PI_TOOL_PROTOCOL_PATTERN"] = TOOL_PROTOCOL_PATTERN
+        env["FLUXIBRI_PI_SEARCH_PREVIEWS_SEPARATOR"] = SEARCH_PREVIEWS_SEPARATOR
+        env["FLUXIBRI_PI_NO_READ_SOURCE"] = NO_READ_SOURCE
         if self.tool_socket:
             env["FLUXIBRI_PI_TOOLS_SOCKET"] = str(self.tool_socket)
         else:
@@ -345,7 +352,7 @@ class PiRpcSession:
                required_tier: str = "", tool_budget: int = 0,
                prepare_tool: str = "", followup_tool: str = "",
                prefer_small: bool = False, denied_tools: Iterable[str] = (),
-               finish_after_tool: str = "") -> dict:
+               finish_after_tool: str = "", turn_instructions: str = "") -> dict:
         with self._prompt_lock:
             try:
                 return self._prompt(message, on_event=on_event,
@@ -355,7 +362,8 @@ class PiRpcSession:
                                     tool_budget=tool_budget, prepare_tool=prepare_tool,
                                     followup_tool=followup_tool, prefer_small=prefer_small,
                                     denied_tools=denied_tools,
-                                    finish_after_tool=finish_after_tool)
+                                    finish_after_tool=finish_after_tool,
+                                    turn_instructions=turn_instructions)
             except (PiProtocolError, PiTimeout):
                 self.close()
                 raise
@@ -379,7 +387,7 @@ class PiRpcSession:
                 required_tier: str = "", tool_budget: int = 0,
                 prepare_tool: str = "", followup_tool: str = "",
                 prefer_small: bool = False, denied_tools: Iterable[str] = (),
-                finish_after_tool: str = "") -> dict:
+                finish_after_tool: str = "", turn_instructions: str = "") -> dict:
         if self._closed:
             raise PiError("Pi session is closed")
         try:
@@ -391,6 +399,9 @@ class PiRpcSession:
         text = str(message)
         if self.profile.extension == ROOT / "harness" / "pi" / "fluxibri-tools.ts":
             text = "[fluxibri-end-plan]\n" + text
+            if turn_instructions:
+                encoded = b64encode(turn_instructions.encode("utf-8")).decode("ascii")
+                text = "[fluxibri-turn-instructions:%s]\n%s" % (encoded, text)
         tier = str(required_tier or "").strip().lower()
         if tier and tier not in ("small", "large"):
             raise ValueError("required_tier must be small or large")
@@ -504,10 +515,16 @@ class PiRpcSession:
             if not error_message and status < 400 and final_messages:
                 if final_messages[-1].get("stopReason") == "length":
                     response["error_type"] = "output_limit"
+                elif not response.get("error_type"):
+                    response["error_type"] = "empty_assistant"
             message_text = error_message or (
                 "Pi model request returned HTTP %d" % status if status >= 400
                 else "Pi returned no final assistant text")
             raise PiError(message_text, status=status, retry_after=retry_after,
+                          response=response)
+        if has_tool_protocol(text):
+            response["error_type"] = "tool_protocol_output"
+            raise PiError("Pi returned tool protocol in assistant text", status=status,
                           response=response)
         return {"text": text, "status": status or 200, "stop_reason": stop_reason,
                 "retry_after": retry_after, "error": "",

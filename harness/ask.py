@@ -33,6 +33,7 @@ if str(_REPO) not in sys.path:
 
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
+from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import explain_http_reply
 from fluxibri.prompts import ask_system_prompt, capability_prompt, note_instructions
 from fluxibri.search_core import dated_opening_request, single_page_url
@@ -328,8 +329,6 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             prompt = block + "\n\n---\n\n" + question
     loaded_skills = skills_for_turn(task, plan.requirement,
                                   forced_tool=plan.tools[0] if plan.tools else "")
-    if loaded_skills.text:
-        prompt += "\n\n" + loaded_skills.text
     if work and (instructions := note_instructions(task)):
         prompt += "\n\n" + instructions
     if append_note and arguments.runner == "pi":
@@ -432,6 +431,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         try:
             bridge.start()
             pi_options = plan.pi_options()
+            if loaded_skills.text:
+                pi_options["turn_instructions"] = loaded_skills.text
             if work and plan.tools[-1:] == ("note_write",):
                 pi_options["finish_after_tool"] = "note_write"
             deadline = time.monotonic() + arguments.timeout
@@ -516,6 +517,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             print("Die Quelle liegt vor. Die Notiz wurde noch nicht gespeichert.",
                   file=sys.stderr, flush=True)
     else:
+        if loaded_skills.text:
+            system_prompt += "\n\n" + loaded_skills.text
         status, payload, headers = post_chat(arguments.url, prompt,
                                              timeout=arguments.timeout,
                                              model=chosen_model,
@@ -523,6 +526,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                                              system_prompt=system_prompt)
         if arguments.progress and status == 200 and headers.get("X-Power-Model"):
             print("Antwortmodell: " + headers["X-Power-Model"], file=sys.stderr, flush=True)
+        if status == 200:
+            message = (payload.get("choices") or [{}])[0].get("message") or {}
+            if has_tool_protocol(str(message.get("content") or "")):
+                status, payload = 502, {"error": {"type": "tool_protocol_output"}}
     answer = friendly(status, payload, headers)
     if browser_receipt:
         answer = browser_receipt + "\n\n" + answer
@@ -537,6 +544,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                  (payload.get("choices") or [{}])[0].get("finish_reason") == "length")
     if not shown_by_terminal or unconfirmed_date or simulated_power:
         print(answer, flush=truncated)
+    if status == 200 and not incomplete and not truncated and not shown_by_terminal:
+        report(answer=answer)
     if truncated:
         print("Die Antwort ist unvollständig. Das Modell hat sein Ausgabelimit erreicht.",
               file=sys.stderr, flush=True)

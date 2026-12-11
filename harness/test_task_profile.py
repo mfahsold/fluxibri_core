@@ -203,6 +203,23 @@ class TaskProfileTest(unittest.TestCase):
         self.assertEqual(plan.work_steps, ("web_search", "note_write"))
         self.assertEqual(plan.pi_options()["followup_tool"], "note_write")
 
+    def test_a_research_based_recommendation_requires_evidence(self):
+        intent = ToolIntent()
+        for request in (
+            "Berichte mir ausführlich, was dein liebstes B- oder C-Movie aus den 90ern ist, "
+            "basierend auf deiner Recherche.",
+            "Vergleiche die Geräte auf Grundlage deiner Recherchen.",
+        ):
+            with self.subTest(request=request):
+                tool = intent._tool_for_turn(request)
+                self.assertEqual(tool, "web_search")
+                plan = plan_turn(request, tools=("web_search",), required_tool=tool)
+                self.assertEqual(plan.floor, "large")
+                self.assertTrue(plan.prepare)
+                self.assertEqual(intent._tool_for_turn(request + " Recherchiere nicht im Netz."), "")
+        self.assertEqual(intent._tool_for_turn(
+            "Was ist dein aktueller Favorit aus den Neunzigern?"), "")
+
     def test_explicit_page_and_note_are_an_ordered_read_and_write(self):
         intent = ToolIntent()
         for request in (

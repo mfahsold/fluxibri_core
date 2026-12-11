@@ -50,6 +50,9 @@ _WEB_COMMAND = re.compile(
     r"(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)*"
     r"(?:suche\b|such (?:mal|bitte|nach|im)\b|recherchiere\b|"
     r"google\b|schau(?:e)? (?:bitte )?nach\b)")
+_RESEARCH_BASIS = re.compile(
+    r"\b(?:basierend auf|auf (?:der )?(?:grundlage|basis))\s+"
+    r"(?:dein(?:er|en)|einer|neuer|eigener)\s+(?:eigenen?\s+)?recherch(?:e|en)\b")
 _NOTE_LABEL = r"(?:[\w-]*notiz|einkaufsliste)"
 
 
@@ -170,7 +173,7 @@ class ToolIntent:
         if not web_denied and explicit_fetch_requested(folded):
             return "web_fetch"
         writes = () if prohibits_writes(folded) else write_intents(folded)
-        web_command = _WEB_COMMAND.search(folded)
+        web_command = _WEB_COMMAND.search(folded) or _RESEARCH_BASIS.search(folded)
         if not web_denied and (
                 needs_artifact_research(folded)
                 or (web_command and (not writes or web_command.start() <= writes[0][0]))):

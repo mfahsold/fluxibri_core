@@ -4,7 +4,8 @@ from hashlib import blake2s
 from pathlib import PurePath
 import re
 from typing import Optional
-from urllib.parse import urlsplit
+
+from .search_core import read_source_block
 
 
 MAX_WORK_PER_CONVERSATION = 8
@@ -18,27 +19,7 @@ MAX_EVIDENCE_CHARS = 5500
 
 
 def _read_source(output: str) -> str:
-    """Keep the fetched page block, never a URL from a search snippet."""
-    from .tools import SEARCH_PREVIEWS_SEPARATOR, tool_evidence_text
-
-    text = tool_evidence_text(output).strip()[:MAX_EVIDENCE_CHARS]
-    header, _, body = text.partition("\n")
-    if not header.startswith("Quelle: "):
-        return ""
-    address = header.removeprefix("Quelle: ")
-    if any(char.isspace() for char in address):
-        return ""
-    try:
-        url = urlsplit(address)
-        if (url.scheme not in ("http", "https") or not url.hostname
-                or url.username is not None or url.password is not None):
-            return ""
-    except ValueError:
-        return ""
-    body = body.split(SEARCH_PREVIEWS_SEPARATOR, 1)[0].strip()
-    if not body or body.startswith(("Fehler:", "werkzeug-fehler:")):
-        return ""
-    return header + "\n" + body
+    return read_source_block(output, max_chars=MAX_EVIDENCE_CHARS)
 
 
 def checkpoint(value, session_id: str = "") -> Optional[dict]:

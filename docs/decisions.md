@@ -1,7 +1,7 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Decisions
@@ -10,6 +10,68 @@ These records explain the choices behind the inference layer and its
 reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
+
+## 2026-12-11 — Retry a wordless voice turn on the Pi
+
+**Decision.** When the local recognizer returns no words for submitted
+audio, the voice runtime sends those same frames through its existing Pi
+Vosk fallback. A local transcript with words still goes directly to the
+brain. The session profile continues to select the primary recognizer.
+
+**Why.** Parakeet returned an empty transcript on one synthetic German
+utterance that Vosk partly recovered. Both recognizers also substituted
+words. The [paired measurements](models.md#synthetic-german-asr-2026-12-11)
+support retrying the empty result and keeping operator control over
+recognizer selection.
+
+**Cost.** A wordless turn can now pay for one additional ASR request. The
+Pi request uses the existing deadline and error handling.
+
+## 2026-12-11 — Review compiled memories against their evidence
+
+**Decision.** A local Powergate request produces memory suggestions from
+selected conversation turns, household notes, or the recorded prompts of
+a scheduled reflection. Each suggestion carries an exact source excerpt
+and optionally identifies the specific live fact it would replace. The
+terminal displays both versions and accepts each change separately. The
+fact store applies replacements under its existing lock and preserves the
+previous row and the approved source reference. The terminal and scheduler
+share the compiler. Reflection results wait for approval and stay out of
+ordinary recall.
+
+**Why.** A model summary can contain an incorrect transcription, an
+unconfirmed assertion, or a stale value. Keeping the evidence separate
+from the proposed fact makes the change inspectable. The
+[Knowledge Compiler](https://github.com/GoogleCloudPlatform/knowledge-compiler/tree/v1.4.2)
+uses the same separation in its Markdown vault. Fluxibri can export its
+active facts as an OKF 0.3 bundle for the upstream linter and query tool.
+
+**Cost.** Compilation needs a background grant and review needs a person.
+The host can approve completed reviews and export facts without a model
+call. Export creates a private directory and includes local reference
+labels for reviewed facts. Journal entries and source excerpts remain in
+Fluxibri. Existing activity logs and facts remain readable.
+
+## 2026-12-11 — Keep tool execution separate from assistant replies
+
+**Decision.** Research instructions follow the selected web step and apply
+only to the current request. A planned read-only lookup requests one tool
+call with no reasoning budget from the local provider. Once the tool
+budget closes, Pi supplies the collected results as data to the answer
+model and keeps native tool messages in the session record.
+The adapter rejects leaked tool markup in assistant text and Pi excludes
+that text from subsequent model context. Voice sends only validated
+answers to synthesis. Tool progress and confirmed write receipts can be
+spoken as soon as the corresponding events arrive.
+
+**Why.** A compact tool request can spend its token budget on reasoning
+before emitting a call. A model can also return raw tool syntax as
+assistant text after its tool budget closes. Treating that text as an
+answer can expose it in speech, scrollback and restored conversation.
+
+**Cost.** Voice validates the complete model reply before starting answer
+audio. The provider reasoning budget applies to planned reads. Synthesis
+and artifact writing keep their model configuration and Powergate caps.
 
 ## 2026-12-11 — Offer the action for the saved outcome
 
@@ -68,11 +130,15 @@ conversation, and the session owner retains completed work steps.
 
 **Decision.** A research-and-write checkpoint moves from search to writing
 only after the tool returns a source URL and text read from that page.
-Search previews can inform a conversation and stay out of the durable
-receipt. An explicit read-and-save request can pin one supplied URL and
-use a fetch step before writing. Dated opening-hour checks pick passages
-where the date and opening or closure information occur together. Ask and voice use the
-same source evidence and dated-note instructions. A durable note
+Search previews help select a page for retrieval. The toolbox sends only
+read text and its address to the model. Pi applies the same boundary to
+older web tool results when it resumes a saved conversation, preserving
+the original transcript. A prepared web lookup exposes only web reads
+during its optional follow-up round. An explicit read-and-save request
+can pin one supplied URL and fetch it before writing. Dated opening-hour
+checks select passages where the date and opening or closure information
+occur together. Ask and voice share the source evidence and dated-note
+instructions. A durable note
 attempt publishes one stable task file. If the file already exists after
 a failed acknowledgement, the retry confirms the same file and preserves
 its content. Web reads skip PDF and other binary responses so search can
@@ -125,6 +191,34 @@ publishes it. A search result alone cannot choose the household's location.
 forecast through Ask takes a new question containing the place. A failed
 background attempt can have performed a tool action before its final
 response, so retries still need repeatable operations.
+
+## 2026-12-11 — Use Pi's terminal editor and clipboard
+
+**Decision.** The terminal menu delegates free-form text entry to Pi's
+main-screen editor when Pi and Node are available. The editor keeps a
+bracketed paste together. The terminal and saved chat use Pi's clipboard
+handling and copy the underlying message or note. Ask returns completed
+answers through its private receipt for the active menu.
+
+**Why.** Line input splits a paste at its first newline. Terminal cells
+wrap messages and can insert display whitespace when copied.
+
+**Cost.** Without Pi the menu uses line input. Clipboard availability also
+depends on the platform and terminal.
+
+## 2026-12-11 — Remove retired files during a deployment
+
+**Decision.** The remote installer locks the target, stages one Git commit
+in a private temporary file, and checks paths retired since the target's
+deployment stamp. It removes a retired path only when its content matches
+the preceding commit. The installer writes the new stamp after the unit
+commands succeed.
+
+**Why.** Archive extraction alone leaves removed modules and tests on the
+target. The previous deployed tree provides provenance for safe removal.
+
+**Cost.** Reconciliation requires the previous commit to be available in
+the local checkout. Local changes to retired paths survive the deployment.
 
 ## 2026-12-11 — Use tool evidence for model answers
 

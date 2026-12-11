@@ -99,7 +99,10 @@ Registration as a provider is in
 `scripts/install_remote.sh` ships the committed tree over ssh, unpacks it to
 the device profile's path, installs the units, creates any profile env file
 **only when missing** (existing household config is never overwritten),
-enables the units and probes the host. `--dry-run` prints every command first;
+enables the units and probes the host. When the preceding release stamp
+names a commit in the local Git history, the installer removes retired paths
+whose contents still match that commit. It keeps local modifications and
+operator files. `--dry-run` prints the planned steps;
 a dirty tree refuses to pass as HEAD.
 
 Keep the SSH target once per device in `~/.fluxibri/hosts.json` (operator
