@@ -21,9 +21,10 @@ from dataclasses import dataclass
 import re
 from typing import Tuple
 
-from .search_core import fold_text
+from .search_core import PAGE_URL, dated_opening_request, fold_text, single_page_url
 from .calibration import choose_tier
-from .work_checkpoint import ARTIFACT_TYPES, RESEARCH_AND_WRITE, WRITE_NOTE, WORK_SEQUENCES
+from .work_checkpoint import (ARTIFACT_TYPES, FETCH_AND_WRITE, RESEARCH_AND_WRITE,
+                              WRITE_NOTE, WORK_SEQUENCES)
 
 # The gate's text tiers, ordered. "idle" is a refusal, not a tier.
 TIER_RANK = {"idle": 0, "small": 1, "large": 2}
@@ -33,46 +34,219 @@ _ARTIFACT_TOPIC = re.compile(
     rf"\b{ARTIFACT_TYPES}\b.*?\b(?:zu(?:m|r)?|ueber|fuer)\s+\w")
 _CREATE = r"(?:erstell(?:e|en)?|verfass(?:e|en)?|schreib(?:e|en)?|entwirf|entwerfen|mach(?:e|en)?)"
 _RESEARCH = r"(?:recherchier\w*|(?:im (?:web|internet|netz)|online) such\w*)"
-_REQUEST_PREFIX = r"^(?:(?:also|okay|ok|bitte|hallo|hey|guenther)[, ]+)*"
+_REQUEST_PREFIX = r"^(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)*"
+_MODAL = r"(?:kannst du|koenntest du|wuerdest du|koennen sie|koennten sie|wuerden sie)"
+_COURTESY = r"(?:(?:mir|uns|bitte|mal)\s+)*"
+_ARTICLE = r"(?:ein(?:e[ns]?)?\s+(?:(?!(?:fuer|zu(?:m|r)?|ueber|in|als)\b)[\w-]+\s+){0,3})?"
 _CREATE_REQUEST = re.compile(
-    _REQUEST_PREFIX + rf"(?:{_CREATE}\b|{_RESEARCH}\b(?=.*\b{_CREATE}\b)|"
-    rf"(?:kannst du|koenntest du|wuerdest du|koennen sie|koennten sie|wuerden sie)"
-    rf"\b(?=.*\b{_CREATE}\b)|"
+    _REQUEST_PREFIX + rf"(?:{_CREATE}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b|"
+    rf"{_RESEARCH}\b(?=.*\b{_CREATE}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b)|"
+    rf"{_MODAL}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b(?=.*\b{_CREATE}\b)|"
     rf"{ARTIFACT_TYPES}\b(?=.*\b(?:erstellen|verfassen|schreiben|machen)\b))")
 _ARTIFACT_HEADLINE = re.compile(_REQUEST_PREFIX + r"(?:dossier|bericht)\b")
 _EXISTING_ARTIFACT = re.compile(
     r"\b(?:den|das|die|dem|der|mein\w*|unser\w*|bestehend\w*|vorhanden\w*)\s*$")
 _NO_ARTIFACT = re.compile(r"\bkein(?:e[nmrs]?)?(?:\s+\w+){0,3}\s*$")
+_SAVE = r"(?:speicher(?:e|n)?|notier(?:e|en)?|festhalten|(?:auf)?schreib(?:e|en)?)"
 _NO_SAVE = re.compile(
-    r"\b(?:nicht (?:als notiz )?speichern|speicher(?:e)? (?:ihn |sie |das )?nicht)\b")
+    rf"\b(?:nicht\s+(?:(?:als (?:eine )?notiz|dauerhaft|bitte)\s+)*{_SAVE}|"
+    rf"{_SAVE}\s+(?:(?:ihn|sie|es|das|bitte|dir|jetzt)\s+)*(?:nichts|nicht)|"
+    rf"ohne\s+(?:[\w-]+\s+){{0,5}}{_SAVE}|nichts\s+{_SAVE}|"
+    r"keine\s+notiz\s+(?:anlegen|erstellen|speichern)|"
+    r"(?:leg(?:e)?|erstell(?:e)?)\s+(?:bitte\s+)?keine\s+notiz|"
+    r"(?:merk(?:e)? dir das nicht|nicht (?:dauerhaft )?merken|nur (?:hier )?im chat))\b")
+_SAVE_VERB = rf"(?:{_SAVE}|merk(?:e|en)?|anleg(?:e|en)?)"
+_SAVE_NEGATION = re.compile(
+    rf"\b{_SAVE_VERB}\b[^.!?;]*?\b(?:auf keinen fall|keinesfalls|"
+    r"keine notiz|nichts|nicht (?:dauerhaft|als (?:eine )?notiz|"
+    r"(?:in|auf) (?:meine[rn]?|die|der|das)\s+\w+))\b|"
+    rf"\b(?:auf keinen fall|keinesfalls)\s+(?:\w+\s+){{0,4}}{_SAVE_VERB}\b")
 _CURRENT_OR_RESEARCH = re.compile(
     rf"\b(?:aktuell\w*|neuest\w*|derzeitig\w*|stand\s+heute|{_RESEARCH})\b")
+_REFERENT = r"(?:dazu|darueber|hierzu)"
+_REFERENCED_ARTIFACT = (rf"(?:{_REFERENT}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}|"
+                        rf"{_ARTICLE}{ARTIFACT_TYPES}\s+{_REFERENT})")
+_REFERENCED_CREATE = re.compile(
+    _REQUEST_PREFIX + rf"(?:{_CREATE}\s+{_COURTESY}{_REFERENCED_ARTIFACT}|"
+    rf"{_MODAL}\s+{_COURTESY}{_REFERENCED_ARTIFACT}\s+{_COURTESY}{_CREATE})"
+    r"\b(?:\s+bitte\b)?")
+_CONTEXT_TOPIC = re.compile(
+    r"\b(?:mit|ueber|zu(?:m|r)?|bei|um|von|fuer|in|einer?)\s+"
+    r"(?:(?:den|der|das|die|dem)\s+)?"
+    r"(?!(?:den|der|das|die|dem|dir|mir|uns|was|wem|dies\w*)\b)\w{3,}")
+_STATUS_QUESTION = re.compile(
+    r"\b(?:wie sieht es(?: denn)?(?: da| damit)? aus|"
+    r"wie sieht es(?: denn)? (?:mit|bei|um) .*\baus|wie steht es(?: denn)? um)\b")
+_CANCEL_ARTIFACT = re.compile(
+    rf"^(?:(?:aber|nein|doch|bitte|{_REFERENT})[, ]+)*kein(?:e[nrms]?)?\s+{ARTIFACT_TYPES}\b")
 _WITHOUT_RESEARCH = re.compile(
-    r"\b(?:ohne (?:websuche|online[- ]recherche|recherche|internet)|"
-    r"(?:recherchier\w*|such\w*) (?:bitte )?nicht|nicht (?:online|im (?:web|internet|netz))|"
+    r"\b(?:ohne (?:eine |weitere )?(?:websuche|online[- ]recherche|recherche|internet|"
+    r"im (?:web|internet|netz) zu suchen)|"
+    r"(?:recherchier\w*|such\w*|googl\w*) (?:(?:bitte|mal|jetzt) )*nicht|"
+    r"nicht (?:suchen|recherchieren|googeln|online|im (?:web|internet|netz))|"
+    r"keine (?:websuche|internetrecherche|recherche|suchmaschine|webseiten|websites)|"
+    r"nicht (?:auf (?:webseiten|websites)|im internet)\b|"
     r"nur (?:anhand|aus|mit|auf basis) (?:der|den|dem|dieser|diesen|meiner|meinen))\b")
+_LOCAL_LOOKUP = re.compile(
+    r"(?:^|[.!?;]\s*)(?=[^.!?;]*\b(?:such\w*|find\w*|schau\w*|lies|nachschlag\w*)\b)[^.!?;]*?"
+    r"\bin\s+(?:(?:mein\w*|unser\w*|dein\w*|den|dem|der)\s+)?"
+    r"(?P<scope>notizen|gedaechtnis)\b")
+_WEATHER_WITHOUT_LOCATION = re.compile(
+    _REQUEST_PREFIX + r"(?:"
+    r"(?:wie (?:ist|wird) (?:denn )?(?:das )?wetter|wetter(?:vorhersage)?)"
+    r"(?:\s+(?:heute|morgen|uebermorgen|am wochenende)(?:\s+(?:frueh|abend))?)?"
+    r"|(?:regnet|schneit) es (?:heute|morgen|uebermorgen)"
+    r"|gibt es (?:eine )?wettervorhersage fuer (?:heute|morgen|uebermorgen))"
+    r"[?.!]*$")
+
+# Quoted examples and titles are arguments, not additional commands. Keep
+# a placeholder so “Notiere «Milch»” still names something to write.
+_QUOTED = re.compile(
+    r'```[\s\S]*?```|\`[^`\n]*\`|„[^“”\n]*[“”]|“[^”\n]*”|«[^»\n]*»|"[^"\n]*"'
+    r"|‚[^‘’\n]*[‘’]|‘[^’\n]*’|(?<!\w)'[^'\n]+'(?!\w)")
+_ACTION_PREFIX = (
+    r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
+    + _REQUEST_PREFIX[1:])
+_FETCH_COMMAND = re.compile(r"\b(?:lies|oeffne|web_fetch)\b[^.!?]*https?://\S")
+_BROWSER_VIEW = re.compile(
+    _REQUEST_PREFIX
+    + r"(?=[^.!?;]*\b(?:im|in (?:dem|einem|deinem|unserem)) (?:fluxibri[- ]?)?browser\b)"
+    + r"(?=[^.!?;]*\b(?:link|seite|webseite|website|quelle|url)\b)"
+    + rf"(?:oeffne|zeig(?:e)?|ruf(?:e)?|{_MODAL}\s+[^.!?;]*"
+      r"\b(?:oeffnen|zeigen|aufrufen))\b")
+_BROWSER_META = re.compile(r"\b(?:erklaer\w*|beschreib\w*|wie (?:man|ich|du)|was (?:auf|in|im))\b")
+_BROWSER_NEGATION = re.compile(r"\b(?:nicht|kein\w*|ohne|auf keinen fall)\b")
+_NOTE_APPEND = re.compile(
+    _ACTION_PREFIX + r"(?:ergaenz(?:e)?\s+(?:bitte\s+)?"
+    r"(?:(?:in\s+)?(?:die|der|meine[r]?|unsere[r]?)\s+)?"
+    r"(?:[\w-]*notiz|einkaufsliste)\b|"
+    r"ergaenz(?:e)?\s+[^.!?;]*\b(?:in|auf)\s+(?:die|der|meine[r]?|unsere[r]?)"
+    r"\s+(?:[\w-]*notiz|einkaufsliste)\b|"
+    r"(?:setz(?:e)?|schreib(?:e)?)\s+[^.!?;]*"
+    r"\b(?:auf|in)\s+(?:die|meine|unsere) einkaufsliste\b|"
+    rf"{_MODAL}\s+[^.!?;]*\b(?:auf|in)\s+(?:die|meine|unsere) einkaufsliste"
+    r"\s+(?:setzen|schreiben|hinzufuegen)\b)")
+_WRITE_INTENTS = (
+    ("note_write", _NOTE_APPEND),
+    ("note_write", re.compile(
+        _ACTION_PREFIX + r"(?:"
+        r"notier(?:e)?\s+\S|"
+        r"(?:erstell(?:e)?|leg(?:e)?)\s+(?:bitte\s+)?(?:eine|die|meine)\s+(?:[\w-]+\s+)?notiz\b|"
+        r"(?:schreib(?:e)?|speicher(?:e)?|ergaenz(?:e)?|ersetz(?:e)?)\b[^.!?;]*?"
+        r"\b(?:als\s+(?:eine\s+)?notiz|"
+        r"in\s+(?:(?:die|eine|einer|meine|deine|der|unserer)\s+)?(?:[\w-]*notiz|einkaufsliste))\b|"
+        rf"{_MODAL}\s+{_COURTESY}(?:das|es|sie|dies|den|die|eine|meine|in)\b[^.!?;]*?"
+        r"\b(?:als\s+(?:eine\s+)?notiz\s+speichern|"
+        r"(?:eine|die|meine)\s+notiz\s+(?:erstellen|anlegen)|"
+        r"in\s+(?:eine|die|meine)\s+[\w-]*notiz\s+schreiben)\b)")),
+    ("memory_save", re.compile(
+        _ACTION_PREFIX + r"(?:merk(?:e)?\s+dir\s*[:,]?\s+\S|vergiss\s+nicht\s+\S|"
+        r"nicht\s+vergessen\s*[:,]?\s+\S|"
+        rf"{_MODAL}\s+(?:bitte\s+)?dir\s+merken\s*[:,]?\s+\S)")),
+)
+_WIKI_EDIT = re.compile(
+    _ACTION_PREFIX + rf"(?:(?:{_MODAL})\s+{_COURTESY}[^.!?;]*?\b)?"
+    r"(?:pfleg(?:e|en)?|aktualisier(?:e|en)?|ergaenz(?:e|en)?|korrigier(?:e|en)?|erstell(?:e|en)?|leg(?:e)?)"
+    r"\b[^.!?;]*\b(?:wiki|wissensbasis|wissensdatenbank|wissensspeicher)\b")
+
+
+def intent_text(text: str) -> str:
+    """Normalize command words while keeping opaque quoted arguments."""
+    return " ".join(_QUOTED.sub(" «inhalt» ", fold_text(text)).split())
+
+
+def _browser_action(text: str) -> str:
+    folded = intent_text(PAGE_URL.sub(" link ", text))
+    return folded if _BROWSER_VIEW.search(folded) and not _BROWSER_META.search(folded) else ""
+
+
+def browser_requested(text: str) -> bool:
+    """Whether the current user asks to show a page in the browser."""
+    action = _browser_action(text)
+    if not action or _BROWSER_NEGATION.search(action):
+        return False
+    return not prohibits_web(action)
+
+
+def browser_target(text: str) -> str:
+    """The one supplied HTTP(S) URL for an affirmative browser action."""
+    return single_page_url(text) if browser_requested(text) else ""
+
+
+def explicit_fetch_requested(folded: str) -> bool:
+    return bool(_FETCH_COMMAND.search(folded))
+
+
+def write_intents(folded: str) -> Tuple[Tuple[int, str], ...]:
+    matches = ((pattern.search(folded), tool) for tool, pattern in _WRITE_INTENTS)
+    return tuple(sorted((match.start(), tool) for match, tool in matches if match))
+
+
+def note_append_requested(folded: str) -> bool:
+    return bool(_NOTE_APPEND.search(folded))
+
+
+def local_lookup_scope(folded: str) -> str:
+    match = _LOCAL_LOOKUP.search(folded)
+    if not match:
+        return ""
+    return "notes" if match["scope"] == "notizen" else "memory"
+
+
+def weather_needs_location(text: str) -> bool:
+    folded = intent_text(text)
+    return bool(_WEATHER_WITHOUT_LOCATION.fullmatch(folded))
+
+
+def prohibits_web(folded: str) -> bool:
+    return bool(_WITHOUT_RESEARCH.search(folded) or local_lookup_scope(folded))
+
+
+def prohibits_writes(folded: str) -> bool:
+    topic = _ARTIFACT_TOPIC.search(folded)
+    return bool(_NO_SAVE.search(folded) or _SAVE_NEGATION.search(folded)
+                or (topic and _NO_ARTIFACT.search(folded[:topic.start()])))
 
 
 def _artifact_steps(text: str) -> Tuple[str, ...]:
-    folded = " ".join(fold_text(text).split())
-    topic = _ARTIFACT_TOPIC.search(folded)
-    if (not topic or _EXISTING_ARTIFACT.search(folded[:topic.start()])
-            or _excludes_artifact(folded, topic)):
+    folded = intent_text(text)
+    if prohibits_writes(folded):
         return ()
-    creates_artifact = _CREATE_REQUEST.match(folded)
-    if ((creates_artifact or _ARTIFACT_HEADLINE.match(folded))
-            and _CURRENT_OR_RESEARCH.search(folded) and not _WITHOUT_RESEARCH.search(folded)):
+    allows_web = not prohibits_web(folded)
+    if (explicit_fetch_requested(folded) and single_page_url(text) and allows_web
+            and any(tool == "note_write" for _, tool in write_intents(folded))):
+        return FETCH_AND_WRITE
+    if (allows_web and re.match(_REQUEST_PREFIX + r"(?:such(?:e)?|recherchier(?:e)?)\b", folded)
+            and re.search(r"\b(?:im web|im netz|im internet|online|offizielle quellen?)\b", folded)
+            and any(tool == "note_write" for _, tool in write_intents(folded))):
         return RESEARCH_AND_WRITE
-    return WRITE_NOTE if creates_artifact else ()
-
-
-def _excludes_artifact(folded: str, topic) -> bool:
-    return bool(_NO_ARTIFACT.search(folded[:topic.start()]) or _NO_SAVE.search(folded))
+    topic = _ARTIFACT_TOPIC.search(folded)
+    if topic and not _EXISTING_ARTIFACT.search(folded[:topic.start()]):
+        creates_artifact = _CREATE_REQUEST.match(folded)
+        if ((creates_artifact or _ARTIFACT_HEADLINE.match(folded))
+                and _CURRENT_OR_RESEARCH.search(folded) and allows_web):
+            return RESEARCH_AND_WRITE
+        if creates_artifact:
+            return WRITE_NOTE
+    clauses = [clause.strip() for clause in re.split(r"[.!?;]+", folded)]
+    if any(_CANCEL_ARTIFACT.match(clause) for clause in clauses):
+        return ()
+    for preceding, request in zip(clauses, clauses[1:]):
+        action = _REFERENCED_CREATE.match(request)
+        if not action or not _CONTEXT_TOPIC.search(preceding):
+            continue
+        tail = request[action.end():].strip(" ,")
+        if tail and not _WITHOUT_RESEARCH.fullmatch(tail):
+            continue
+        if allows_web and (_CURRENT_OR_RESEARCH.search(preceding) or _STATUS_QUESTION.search(preceding)):
+            return RESEARCH_AND_WRITE
+        return WRITE_NOTE
+    return ()
 
 
 def needs_artifact_research(text: str) -> bool:
     """Whether a named long-form task explicitly needs current sources."""
-    return _artifact_steps(text) == RESEARCH_AND_WRITE
+    return _artifact_steps(text) in (RESEARCH_AND_WRITE, FETCH_AND_WRITE)
 
 _LONG_PROMPT_CHARS = 500
 _MANY_QUESTIONS = 2
@@ -90,7 +264,23 @@ _MULTI_STEP = re.compile(
     r"schritt fuer schritt|zum einen|zum anderen)\b")
 _CODE = re.compile(
     r"```|\b(traceback|refactor\w*|debug\w*|implementier\w*|"
-    r"unit test|klasse|funktion)\b")
+    r"unit test|klasse|funktion)\b|"
+    r"\b(?:ein(?:e[ns]?)?|das|den|die)\s+[^.!?\n]+\bprogrammieren\b")
+_SOFTWARE_ARTIFACT = (
+    r"\b(?:(?:3d|cad)[ -]modell\w*|(?:[23]d[ -])?spiel|"
+    r"openscad[ -](?:modell\w*|code|skript\w*)|app|programm|skript|code)\b")
+_DEVELOP = rf"(?:{_CREATE}|programmier(?:e|en)?)"
+_SOFTWARE_REQUEST = re.compile(
+    _REQUEST_PREFIX + rf"(?:{_DEVELOP}\b[^.!?]*{_SOFTWARE_ARTIFACT}|"
+    rf"{_MODAL}\s+[^.!?]*{_SOFTWARE_ARTIFACT}[^.!?]*\b{_DEVELOP}\b)")
+_UNIT_AMOUNT = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:kw|kwh|w|wh|watt|stunden?|minuten?)\b")
+_CALCULATION = re.compile(r"\b(?:berechn\w*|rechne\w*|wie\s*viel|verbrauch\w*|kost\w*|mal|durch|fuer)\b")
+_OUTPUT_SIZE = re.compile(
+    r"\b([1-9]\d{0,2}(?:\.\d{3}){1,2}|[1-9]\d{2,5})\s+(woerter(?:n)?|zeichen)\b")
+
+
+def is_unit_calculation(folded: str) -> bool:
+    return bool(_CALCULATION.search(folded) and len(_UNIT_AMOUNT.findall(folded)) >= 2)
 
 
 @dataclass(frozen=True)
@@ -115,7 +305,7 @@ def required_tier(text: str, *, explicit: str = "",
     """
     if explicit:
         tier = str(explicit).strip().lower()
-        if tier not in TIER_RANK:
+        if tier not in {"small", "large"}:
             raise ValueError("unknown tier %r; expected small or large" % explicit)
         return Requirement(tier, "explicit", ("explicit",))
     raw = str(text or "")
@@ -127,15 +317,21 @@ def required_tier(text: str, *, explicit: str = "",
         features.append("many_questions")
     if _ANALYSIS.search(folded):
         features.append("analysis")
+    if dated_opening_request(raw):
+        features.append("dated_source")
     if _MULTI_STEP.search(folded):
         features.append("multi_step")
-    if _CODE.search(folded):
+    if _CODE.search(folded) or _SOFTWARE_REQUEST.search(folded):
         features.append("code")
+    if is_unit_calculation(folded):
+        features.append("calculation")
     try:
         wanted_tokens = int(max_tokens or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         wanted_tokens = 0
-    if wanted_tokens > _LONG_OUTPUT_TOKENS:
+    if wanted_tokens > _LONG_OUTPUT_TOKENS or any(
+            int(match[1].replace(".", "")) >= (500 if match[2].startswith("woerter") else 2500)
+            for match in _OUTPUT_SIZE.finditer(folded)):
         features.append("long_output")
     return Requirement("large" if features else "small",
                        "features" if features else "short_conversation",
@@ -157,6 +353,17 @@ PREPARATION_TOOLS = frozenset({
     "web_search", "web_fetch", "memory_search", "note_list", "note_read",
     "current_time", "power_status",
 })
+MUTATING_TOOLS = frozenset({"note_write", "memory_save"})
+_WEB_TOOLS = frozenset({"web_search", "web_fetch"})
+
+
+def tool_prohibitions(text: str) -> frozenset[str]:
+    """Explicit limits on the current request, including a continuation."""
+    folded = intent_text(text)
+    denied = _WEB_TOOLS if prohibits_web(folded) or _browser_action(text) else frozenset()
+    if not browser_target(text):
+        denied = denied | {"browser_open"}
+    return denied | MUTATING_TOOLS if prohibits_writes(folded) else denied
 
 
 @dataclass(frozen=True)
@@ -169,6 +376,7 @@ class TurnPlan:
     tools_disabled: bool = False
     tool_budget: int = 0
     work_steps: Tuple[str, ...] = ()
+    denied_tools: Tuple[str, ...] = ()
 
     def pi_options(self) -> dict:
         options = {"required_tier": self.floor}
@@ -182,6 +390,8 @@ class TurnPlan:
             options["prefer_small"] = True
         if self.tools_disabled:
             options["disable_tools"] = True
+        elif self.denied_tools:
+            options["denied_tools"] = self.denied_tools
         if self.tool_budget:
             options["tool_budget"] = self.tool_budget
         return options
@@ -191,20 +401,19 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
               operator_model: str = "", job_class: str = "interactive",
               tools=(), required_tool: str = "", capability_only: bool = False,
               infer_work: bool = True, tool_budget: int = 0,
-              work_steps=None) -> TurnPlan:
+              work_steps=None, permission_text: str | None = None) -> TurnPlan:
     """Plan a turn from intent and the tools the caller actually exposes."""
     available = frozenset(tools)
-    folded = fold_text(text)
-    topic = _ARTIFACT_TOPIC.search(folded)
-    no_write = (work_steps is None and topic is not None and _excludes_artifact(folded, topic)
-                and required_tool in ("", "note_write"))
-    if no_write:
+    permission_text = text if permission_text is None else permission_text
+    folded = intent_text(permission_text)
+    denied = set(tool_prohibitions(permission_text))
+    if required_tool in denied:
         required_tool = ""
     inferred = ()
     if work_steps is None and infer_work and required_tool in (
-            "", "web_search", "note_write", "power_status", "current_time"):
+            "", "web_search", "web_fetch", "note_write", "power_status", "current_time"):
         inferred = _artifact_steps(text)
-        if not available.issuperset(inferred):
+        if not available.issuperset(inferred) or denied.intersection(inferred):
             inferred = ()
     if work_steps is not None:
         work_steps = tuple(work_steps)
@@ -212,8 +421,19 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
             raise ValueError("unsupported remaining work steps")
         if not available.issuperset(work_steps):
             raise ValueError("remaining work requires unavailable tools")
+        if denied.intersection(work_steps):
+            raise ValueError("remaining work conflicts with tool permissions")
     planned_work = inferred if work_steps is None else work_steps
     completed_work = work_steps == ()
+    # An automatic tool round may still read/search. Writes need a command
+    # addressed to the assistant, an explicit wiki edit, or recorded work.
+    permitted_writes = set(planned_work)
+    permitted_writes.update(tool for _, tool in write_intents(folded))
+    if _WIKI_EDIT.search(folded):
+        permitted_writes.add("note_write")
+    denied.update(MUTATING_TOOLS - permitted_writes)
+    if required_tool in denied:
+        required_tool = ""
     if planned_work or completed_work:
         sequence = planned_work
         requirement = required_tier(text, explicit="large")
@@ -226,14 +446,13 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
         if not explicit_tier:
             requirement = choose_tier(requirement, calibration)
     floor = "" if operator_model and not (planned_work or completed_work) else requirement.tier
-    model = operator_model or (
-        SMALL_ROUTE if job_class == "interactive" and floor == "small" else "")
+    model = operator_model or (SMALL_ROUTE if floor == "small" else "")
     return TurnPlan(requirement, floor, model, sequence,
                     prepare=(not operator_model and job_class == "interactive"
                              and floor == "large" and bool(sequence)
                              and sequence[0] in PREPARATION_TOOLS),
-                    tools_disabled=completed_work or no_write or (capability_only and not sequence),
+                    tools_disabled=completed_work or (capability_only and not sequence),
                     tool_budget=0 if completed_work else max(
                         tool_budget, 2 if floor == "large" and available else 0,
                         len(sequence) if len(sequence) > 1 else 0),
-                    work_steps=planned_work)
+                    work_steps=planned_work, denied_tools=tuple(sorted(available & denied)))

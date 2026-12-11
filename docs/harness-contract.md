@@ -1,24 +1,25 @@
 ---
 title: "Harness contract"
 description: "Integrate with Fluxibri's OpenAI-compatible endpoints, power decisions, tools, and shared text and voice work state."
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Harness contract
 
-Fluxibri is the undercarriage: it turns a household's watts into yes/no
-answers. Everything above that answer — the conversation, the tools, the
-queue — belongs to a harness. This document is the seam. The reference
-harness is [Pi](https://github.com/badlogic/pi-mono), wired below; nothing
-here is Pi-specific.
+Fluxibri exposes local model workers through Powergate. The gate admits each
+request and selects an eligible worker. A harness handles conversation,
+tool execution, retries, and its own queue. Managed Fluxibri clients use the
+local session service for durable conversations and confirmed work.
+[Pi](https://github.com/badlogic/pi-mono) is the reference agent harness.
+The HTTP and energy contracts are available to independent clients.
 
 ```text
         what a harness owns                what the gate owns
  ┌─────────────────────────────┐   ┌─────────────────────────────┐
  │ Pi (or any agent harness)   │   │ powergate :8091             │
  │  conversation, tools,       │   │  read plant → decide →      │
- │  retries, the queue, the    │◄─►│  allow (rewrite, cap,       │
- │  session state              │   │  proxy) or refuse (503 +    │
+ │  retries, and queues       │◄─►│  allow (rewrite, cap,       │
+ │                             │   │  proxy) or refuse (503 +    │
  │                             │   │  Retry-After)               │
  │  harness/scheduler.py is   │   └──────────┬──────────────────┘
  │  the thin scheduler between │              │
@@ -36,12 +37,16 @@ is the scheduling answer, already timed by `Retry-After`.
 |---|---|---|
 | `X-Job-Class: interactive \| background` | request header | say which class the request is. Unknown values are a `400`, never a silent default. Omitted means `interactive`. |
 | `X-Required-Tier: small \| large` | request header | declare the weakest model the task accepts. The gate serves at least that tier or refuses with `503` + `Retry-After`; it never silently downgrades. Omit it when any tier can do the job, and never use it as a reservation. |
+| `agent`, `fluxibri-small` | logical text model names | choose the granted text pool or prefer its small pool under the current energy decision. Calls naming a physical model retain the named-model routing rules. |
 | `503` + `Retry-After` | refusal | do not send another **model request** before that time. Re-asking early is stealing from the next window. `120 s` interactive, `900 s` background by default. Polling `/power` sooner is allowed — the control channel reads a cached snapshot, never the inverter twice inside `ENERGY_TTL` — and when `next_window_s` names a moment, waking at it is the point of asking. |
+| `429` capacity or `503` power_busy | refusal | all suitable slots are occupied, or simultaneous workers exceed the surplus estimate. Honour `Retry-After`. The body and `X-Fluxibri-Error-Type` identify the reason before any generation or tool call. |
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class` | response headers | treat as observation, not control. The gate already picked and rewrote. |
+| `X-Fluxibri-Channel` | response header | records the selected backend channel, including when multiple channels publish the same model name. |
 | model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
 | `max_tokens` cap | request body | the gate lowers it under the tier's budget; raising a body's cap is not something a harness can do through this door. |
-| `stream: true` | chat request | SSE pass-through (decision 2026-12-01): a granted chat stream is forwarded line-by-line as `text/event-stream`, the tier headers travel, and a refusal is still a JSON 503 with `Retry-After` **before any byte** — streaming changes latency, never authority. A client that disconnects closes the upstream too. |
+| `stream: true` | chat request | A granted SSE stream is forwarded line by line until `[DONE]`. If the upstream closes early, the gate sends an SSE error and records the failed stream. Buffered worker responses retain their content type. Refusals before dispatch use JSON and `Retry-After`. A client disconnect closes the upstream stream. |
 | channel `params` | request defaults | set per channel in `CHANNELS_JSON` (`"params": {...}`); merged into every forwarded body, **caller fields always win**. A thinking model's channel carries `num_predict` high enough that reasoning + answer fit the class cap. |
+| channel `headers` | upstream request defaults | set per channel in the local `CHANNELS_JSON` configuration. Powergate fills in headers the caller omitted and keeps configured values out of the `/channels` response. |
 | `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, when the next window is nameable (`next_window_s`) — and with a voice channel configured,
  a `voice` block: the same verdict `POST /v1/session` would reach
  (`allowed, reason, seconds, busy`), readable without occupying the slot. When an energy budget is set, a matching `energy` block shows the day's ledger (`budget_wh, used_wh, remaining_wh`). For the wanted class it also names the feasibility window: `next_window_s` until the affordable bar could open, `window_len_s` how long it could hold — `null` whenever the retained slope cannot say. |
@@ -142,6 +147,19 @@ and request ID separate from the initial research route when reporting a
 turn. The adapter strips the planning markers up to the plan delimiter before
 passing the user text to the model.
 
+An unpinned, read-only Ask turn can retry at the large tier within the
+original deadline if the small model reached its output limit before any
+tool ran. Browser handoffs and saved work keep their own execution paths.
+Powergate evaluates the retry separately. Any retained partial text is
+marked incomplete and stays out of recall.
+
+Pi and the voice adapters use the tool definitions in `fluxibri/tools.json`.
+Capability questions describe the configured tools without running them.
+Tool results report confirmed actions or absent data, such as a note lookup
+with `status: not_found`. Power-status results identify simulation and
+withhold synthetic readings from model reasoning. Operator energy views
+can inspect the simulated readings.
+
 Managed Pi voice and Ask send confirmed progress to `session.work_checkpoint`
 with `session_id`, `turn`, and `checkpoint`. The initial record has the original
 `request`, `origin_turn`, and the ordered `steps` from the shared turn plan.
@@ -162,7 +180,9 @@ acquires a fresh lease when it opens. Any remaining model step goes through
 Powergate with the plan's floor. A resumed write uses the original request
 and any confirmed evidence. Managed writes use a stable filename
 derived from the work ID so a retry targets the same artifact if the daemon
-missed a receipt. Clients report a saved file locally.
+missed a receipt. Clients report confirmed files locally. The conversation
+review uses the returned note references to read or open the artifact
+without another inference request.
 
 Skills are instructions, not authority. The household chain starts Pi with
 `--no-skills` and selects at most two bodies from `.agents/skills/` itself
@@ -189,23 +209,28 @@ python3 harness/scheduler.py --url http://127.0.0.1:8091 \
 ```
 
 It reads `/power?class=background`, and only while that answer is yes does it
-run the queued task through a class-matched Pi RPC session with the model name
-the gate just gave. Tasks are JSON files (`prompt`, optional `cwd` and
+run the queued task through a class-matched Pi RPC session that declares its
+minimum tier. Tasks are JSON files (`prompt`, optional `cwd` and
 `min_tier`). `min_tier: small` may run on a small allowance, `large` waits for
 the large tier, and `background` waits for the gate's batch-sized background
 decision — an unknown value stays queued instead of being silently treated as
-`small`. Finished inputs move to `done/`; answers land in `results/`. With
-`--runner chat` the same loop makes a single OpenAI call instead, for machines
-without Pi.
+`small`. Each local task directory admits one scheduler at a time. The answer
+is published atomically in `results/` before the input moves to `done/`. A
+later cycle can finish moving the input using the saved result, even if the
+gate currently refuses model work. With `--runner chat` the same loop makes
+a single OpenAI call, for machines without Pi.
 
 **What a refusal looks like inside a Pi run.** The scheduler refuses before
 the harness starts, which is the cheap case. If the sun sets while Pi is
 mid-run, Pi's next provider call gets the `503`, Pi surfaces a provider
 error, and the task stays in the queue — the work Pi already did in memory is
-lost. The adapter preserves the refusal status and `Retry-After` so callers do
-not retry blindly. Background tasks are therefore written as small one-shots,
-not long sessions; that is a harness-side rule, because the gate will not
-queue.
+lost. The adapter preserves the status and `Retry-After`. A timed-out or
+invalid RPC stream is closed before the caller starts another prompt. Write
+background tasks as small, repeatable one-shots. A tool effect made before
+the final answer reaches `results/` can recur on retry. For a household
+dossier requiring current sources and a saved Fluxibri note, use Ask or
+managed voice. Recognized dossier requests without a coding working directory
+stay pending and the scheduler logs the missing capabilities.
 
 DeepAI Code connects the same gate over ACP instead
 ([harness-acp-bridge.md](harness-acp-bridge.md)). Different wire, same

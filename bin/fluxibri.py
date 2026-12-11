@@ -8,6 +8,7 @@
     fluxibri dev on|off|status
     fluxibri hosts      # list the channels: host:port, capability, models
     fluxibri task "Fasse meine Notizen zusammen"
+    fluxibri browser https://example.com/
     fluxibri feedback gut|schlecht   # label the last turn for the router
     fluxibri voice
     fluxibri talk        # compatibility alias for voice
@@ -62,6 +63,18 @@ def ask(argv):
         command += ["--model", args.model]
     command.append(" ".join(args.question))
     return run_harness("ask.py", *command)
+
+
+def browser(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri browser",
+                                     description="Öffne eine öffentliche Seite im Fluxibri-Browser.")
+    parser.add_argument("url")
+    args = parser.parse_args(argv)
+    from fluxibri.tools import BROWSER_TOOL, FluxibriToolbox
+
+    result = FluxibriToolbox(browser_enabled=True).run_tool(BROWSER_TOOL, {"url": args.url})
+    print(result)
+    return 1 if result.startswith("werkzeug-fehler:") else 0
 
 
 def doctor(argv):
@@ -300,6 +313,8 @@ def main(argv=None):
         return dev(rest)
     if command == "task":
         return task(rest)
+    if command == "browser":
+        return browser(rest)
     if command == "feedback":
         return feedback(rest)
     if command == "hosts":

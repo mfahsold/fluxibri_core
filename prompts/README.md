@@ -20,7 +20,7 @@ the following order (first match wins):
 | `ask.txt` | `harness/ask.py` (text chat) | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `personas/guenther.txt` | Default voice persona (`guenther`) | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `voice_tools.txt` | Voice tool usage instructions | `{date}`, `{year}`, `{time}`, `{weekday}` |
-| `voice_grounded.txt` | Grounded web-search answer guardrail | `{date}`, `{year}`, `{time}`, `{weekday}` |
+| `answer_from_sources.txt` | How to answer from source evidence | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `voice_pi_guard.txt` | Pi tool sandbox guardrail for voice | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `voice_capability_only.txt` | Direct capability-question guidance | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `voice_depth_limited.txt` | Honest short answer when a task wants more than the granted model | `{date}`, `{year}`, `{time}`, `{weekday}` |

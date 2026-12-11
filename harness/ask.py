@@ -21,6 +21,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import threading
 import urllib.error
 import urllib.request
@@ -31,14 +32,16 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from fluxibri.api import ApiError, ControlClient
-from fluxibri.config import default_gate_url, default_socket
+from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
 from fluxibri.presentation import explain_http_reply
-from fluxibri.prompts import ask_system_prompt
+from fluxibri.prompts import ask_system_prompt, capability_prompt, note_instructions
+from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.calibration import load as load_calibration
 from fluxibri.skills import for_turn as skills_for_turn
-from fluxibri.task_profile import plan_turn
+from fluxibri.task_profile import (MUTATING_TOOLS, browser_requested, browser_target, intent_text, note_append_requested, plan_turn,
+                                   prohibits_writes, tool_prohibitions, weather_needs_location)
 from fluxibri.tool_intent import ToolIntent
-from fluxibri.tools import FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
+from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
 from fluxibri.work_checkpoint import (checkpoint, confirm_step, prepare_step, remaining_steps,
                                       work_prompt)
 from fluxibri.work_recall import continuation_topic
@@ -59,9 +62,9 @@ def _load_memory(arguments):
 
 
 def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
-              required_tier=""):
+              required_tier="", system_prompt=None):
     payload = {"messages": [
-        {"role": "system", "content": ask_system_prompt()},
+        {"role": "system", "content": system_prompt or ask_system_prompt()},
         {"role": "user", "content": question},
     ]}
     # Naming is routing (gate contract): a model the table knows rides to its
@@ -79,7 +82,8 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         data=body, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return response.status, json.loads(response.read().decode("utf-8")), {}
+            return response.status, json.loads(response.read().decode("utf-8")), {
+                "X-Power-Model": response.headers.get("X-Power-Model", "")}
     except urllib.error.HTTPError as error:
         try:
             payload = json.loads(error.read().decode("utf-8"))
@@ -108,7 +112,7 @@ class WorkUnavailable(Exception):
 
 
 @contextmanager
-def _text_work_session(question, turn, enabled):
+def _text_work_session(question, turn, enabled, report):
     if not enabled:
         yield None
         return
@@ -142,6 +146,7 @@ def _text_work_session(question, turn, enabled):
             except (ApiError, OSError) as error:
                 raise WorkUnavailable from error
             call("session.transcript", transcript=question)
+            report(session_id=sid)
             yield call
     finally:
         with suppress(WorkUnavailable):
@@ -187,8 +192,8 @@ def main(argv=None):
     parser.add_argument("question", nargs="*", help="deine Frage")
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--model", default=None,
-                        help="Routing erzwingen, z.B. omarchy:qwen3-4b-llamacpp "
-                             "(Default: das Tor lässt sich das Modell aussuchen)")
+                        help="Modell vorgeben, z. B. jetson:gemma4-e2b "
+                             "(Standard: Powergate wählt automatisch)")
     parser.add_argument("--timeout", type=float, default=DEFAULT_CHAT_TIMEOUT,
                         help="Sekunden auf die Antwort warten (Standard: 600, "
                              "entspricht dem lokalen Powergate-Textlimit)")
@@ -206,42 +211,81 @@ def main(argv=None):
                         help="Arbeitsschritte und erzeugte Notizen auf stderr anzeigen")
     parser.add_argument("--resume", nargs="?", const="", metavar="THEMA_ODER_ID",
                         help="eine gespeicherte Aufgabe fortsetzen")
+    parser.add_argument("--result-receipt", type=Path, help=argparse.SUPPRESS)
     arguments = parser.parse_args(argv)
+    receipt = {}
+
+    def report(**fields):
+        path = arguments.result_receipt
+        if path is not None:
+            receipt.update(fields)
+            pending = path.with_suffix(".tmp")
+            try:
+                pending.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8")
+                pending.replace(path)
+                return True
+            except OSError:
+                pass  # The answer and the durable workflow can still be used.
+        return False
+
     question = " ".join(arguments.question).strip()
     if not question and arguments.resume is None:
         parser.error("Frage fehlt: python3 harness/ask.py \"...\"")
     if arguments.resume is not None and question:
         parser.error("Gib entweder eine Frage oder --resume mit einem Thema an.")
+    if weather_needs_location(question):
+        prompt = "Für welchen Ort soll ich das Wetter nachsehen?"
+        if not report(clarification={"prompt": prompt, "field": "Ort"}):
+            print(prompt + " Bitte nenne den Ort in deiner Wetterfrage.")
+        return 0
+    requested_browser_url = browser_target(question)
+    if browser_requested(question) and not requested_browser_url:
+        print("Welche Seite soll ich im Fluxibri-Browser öffnen? Gib eine öffentliche URL an.")
+        return 0
+    if requested_browser_url and arguments.runner != "pi":
+        print("Öffne die Seite mit 'fluxibri browser <URL>'.")
+        return 1
     topic = arguments.resume if arguments.resume is not None else continuation_topic(question)
     if topic is not None and (arguments.no_memory or arguments.runner != "pi"):
         print("Zum Fortsetzen brauchst du den Pi-Assistenten mit eingeschaltetem Gedächtnis.")
         return 1
-    tool_names = tuple(name for name in FLUXIBRI_TOOL_NAMES
-                       if not arguments.no_memory or not name.startswith("memory_"))
+    tool_names = ((BROWSER_TOOL,) if requested_browser_url else
+                  tuple(name for name in FLUXIBRI_TOOL_NAMES
+                        if name != BROWSER_TOOL
+                        and (not arguments.no_memory or not name.startswith("memory_"))))
     intent = ToolIntent()
     lowered = question.lower()
+    operator_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
+    if operator_model == AUTO_TEXT_MODEL:
+        operator_model = ""
     plan = plan_turn(question, calibration=load_calibration(),
-                     operator_model=arguments.model or "",
+                     operator_model=operator_model,
                      tools=tool_names if arguments.runner == "pi" else (),
-                     required_tool=intent._tool_for_turn(lowered),
+                     required_tool=BROWSER_TOOL if requested_browser_url else intent._tool_for_turn(lowered),
                      capability_only=intent.capability_only(lowered))
     turn = "t_" + uuid.uuid4().hex[:12]
     persist = not arguments.no_memory and bool(plan.work_steps or topic is not None)
     try:
-        with _text_work_session(question or topic or "Fahre fort.", turn, persist) as owner:
+        with _text_work_session(question or topic or "Fahre fort.", turn, persist, report) as owner:
             if topic is not None:
                 work = _select_work(owner, topic)
                 if work is None:
+                    return 1
+                if not question:
+                    owner("session.transcript", transcript="Auftrag fortsetzen · " + work["request"])
+                if tool_prohibitions(question).intersection(remaining_steps(work)):
+                    print("Der gespeicherte Auftrag braucht einen Arbeitsschritt, den du gerade ausgeschlossen hast.")
                     return 1
                 if not remaining_steps(work):
                     path = Path(FluxibriToolbox().notes_dir) / work["note"]
                     answer = _report_note(path, arguments.progress)
                     with suppress(WorkUnavailable):
                         owner("session.answer", answer=answer)
-                    print(answer)
+                    if not (path.is_file() and report(notes=[path.name])):
+                        print(answer)
                     return 0 if path.is_file() else 1
                 plan = plan_turn(work["request"], tools=tool_names,
-                                 operator_model=arguments.model or "",
+                                 operator_model=operator_model,
                                  work_steps=remaining_steps(work))
             elif plan.work_steps:
                 work = checkpoint({"origin_turn": turn, "request": question,
@@ -252,25 +296,32 @@ def main(argv=None):
                     raise WorkUnavailable
             else:
                 work = None
-            return _answer(arguments, question, tool_names, plan, work, owner, topic is not None)
+            return _answer(arguments, question, tool_names, plan, work, owner, topic is not None, report)
     except WorkUnavailable:
         print("Der Arbeitsstand ist gerade nicht verfügbar. Versuche es später noch einmal.")
         return 1
 
 
-def _answer(arguments, question, tool_names, plan, work, owner, resuming):
-    chosen_model = arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or plan.model
+def _answer(arguments, question, tool_names, plan, work, owner, resuming, report):
+    chosen_model = plan.model or AUTO_TEXT_MODEL
+    allowed_browser_url = browser_target(question)
+    memory = None if allowed_browser_url else _load_memory(arguments)
+    task = work["request"] if work else question
+    requested_dates = dated_opening_request(task)
     if arguments.progress:
         if resuming and work["evidence"]:
-            message = "Fluxibri verwendet die vorhandenen Quellen …"
+            message = "Fluxibri verwendet den gespeicherten Beleg …"
         elif plan.prepare and work:
-            message = "Fluxibri bereitet die Websuche vor …"
+            message = ("Fluxibri bereitet den Quellenabruf vor …"
+                       if plan.tools[0] == "web_fetch" else "Fluxibri bereitet die Websuche vor …")
         else:
             message = "Fluxibri denkt nach …"
         print(message, file=sys.stderr, flush=True)
-    memory = _load_memory(arguments)
-    task = work["request"] if work else question
+    append_note = not work and note_append_requested(intent_text(task))
     prompt = work_prompt(work) if resuming else question
+    system_prompt = ask_system_prompt()
+    if plan.tools_disabled:
+        system_prompt += "\n\n" + capability_prompt(tool_names if arguments.runner == "pi" else ())
     if memory is not None and not resuming:
         block = memory.context_block(question, budget_tokens=MEMORY_BUDGET_TOKENS)
         if block:
@@ -279,7 +330,16 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming):
                                   forced_tool=plan.tools[0] if plan.tools else "")
     if loaded_skills.text:
         prompt += "\n\n" + loaded_skills.text
+    if work and (instructions := note_instructions(task)):
+        prompt += "\n\n" + instructions
+    if append_note and arguments.runner == "pi":
+        prompt += ("\n\nErgänze die bestehende Notiz mit note_write. Übergib in text "
+                   "nur die neuen Einträge. Die vorhandenen Einträge bleiben automatisch erhalten.")
     incomplete = False
+    simulated_power = False
+    unconfirmed_date = False
+    browser_receipt = ""
+    shown_by_terminal = False
     if arguments.runner == "pi":
         from pi_adapter import PiError, PiRpcSession, PiTimeout
         from pi_tool_bridge import PiToolBridge
@@ -291,19 +351,31 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming):
         # Same grounding rule as voice after a web tool: the model must not
         # turn snippets into invented facts just because the medium is text.
         toolbox = FluxibriToolbox(gate_url=arguments.url, memory=memory,
-                                  source_label="ask", grounded_web=True)
+                                  source_label="ask", source_instructions=True,
+                                  browser_enabled=bool(allowed_browser_url))
         written = []
         pending = list(plan.tools)
+        source_failed = False
+        tool_executed = False
+        requested_url = single_page_url(task) if not work and plan.tools == ("web_fetch",) else ""
         tool_lock = threading.Lock()
         finished = threading.Event()
 
-        def execute_tool(name, args, heard):
-            nonlocal work
+        def execute_tool(name, args, _heard):
+            nonlocal work, simulated_power, browser_receipt, source_failed, tool_executed
             with tool_lock:
-                if plan.tools_disabled or name not in tool_names:
+                if plan.tools_disabled or name in plan.denied_tools or name not in tool_names:
                     return "werkzeug-fehler: Dieses Werkzeug ist für die Anfrage nicht verfügbar."
                 if finished.is_set():
                     return "werkzeug-fehler: Die Aufgabe ist abgeschlossen."
+                if append_note and name == "note_write":
+                    args = {**args, "operation": "append"}
+                if name == "web_fetch" and requested_url:
+                    args = {**args, "url": requested_url}
+                if name == BROWSER_TOOL:
+                    if not allowed_browser_url or browser_receipt:
+                        return "werkzeug-fehler: Für diese Anfrage ist kein weiterer Tab freigegeben."
+                    args = {"url": allowed_browser_url}
                 if work:
                     try:
                         args = prepare_step(work, name, args, durable=owner is not None)
@@ -313,12 +385,20 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming):
                     return "werkzeug-fehler: Der nächste Schritt ist %s." % pending[0]
                 if arguments.progress:
                     label = {"web_search": "sucht im Netz", "web_fetch": "liest eine Quelle",
-                             "note_write": "speichert die Notiz"}.get(name)
+                             "note_write": "speichert die Notiz",
+                             BROWSER_TOOL: "öffnet die Seite im Browser"}.get(name)
                     if label:
                         print("Fluxibri " + label + " …", file=sys.stderr, flush=True)
-                output = toolbox.run_tool(name, args, heard=task if work else heard)
+                tool_executed = True
+                output = toolbox.run_tool(name, args, heard=task)
                 if output.startswith("werkzeug-fehler:"):
+                    if name in ("web_search", "web_fetch"):
+                        source_failed = True
                     return output
+                if name == BROWSER_TOOL:
+                    browser_receipt = output.split("\nSichtbarer Seitentext:\n", 1)[0]
+                if name == "power_status":
+                    simulated_power = "Testmodus: AKTIV" in output
                 if work:
                     try:
                         confirmed = confirm_step(work, name, args, output)
@@ -342,31 +422,63 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming):
                 if name == "note_write" and output.startswith("geschrieben: "):
                     note = work["note"] if work else safe_note_name(args.get("name", ""))
                     written.append(Path(toolbox.notes_dir) / note)
-                if work and name == "web_search" and arguments.progress:
-                    print("Fluxibri wertet die Suchergebnisse aus …", file=sys.stderr, flush=True)
+                    report(notes=list(dict.fromkeys(path.name for path in written)))
+                if work and name in ("web_search", "web_fetch") and arguments.progress:
+                    print("Quelle gelesen. Fluxibri schreibt die Notiz …", file=sys.stderr, flush=True)
                 return output
 
         bridge_dir = Path(tempfile.mkdtemp(prefix="fluxibri-ask-tools-"))
         bridge = PiToolBridge(bridge_dir / "tools.sock", execute_tool)
         try:
             bridge.start()
-            with PiRpcSession(
-                    gate_url=arguments.url, job_class="interactive",
-                    model=chosen_model or "agent",
-                    tools=tool_names, tool_socket=bridge.path,
-                    system_prompt=ask_system_prompt(),
-                    binary=arguments.pi_bin, timeout=arguments.timeout) as session:
-                options = plan.pi_options()
-                if chosen_model != plan.model:
-                    options.pop("prefer_small", None)
-                result = session.prompt(prompt, **options)
+            pi_options = plan.pi_options()
+            if work and plan.tools[-1:] == ("note_write",):
+                pi_options["finish_after_tool"] = "note_write"
+            deadline = time.monotonic() + arguments.timeout
+
+            def ask_model(model, options):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise PiTimeout("prompt deadline reached")
+                with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
+                                  tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
+                                  binary=arguments.pi_bin, timeout=remaining) as session:
+                    return session.prompt(prompt, **options)
+
+            limit_error = None
+            try:
+                result = ask_model(chosen_model, pi_options)
+            except PiError as error:
+                if error.error_type != "output_limit":
+                    raise
+                limit_error = error
+                result = {"stop_reason": "length"}
+            if (result.get("stop_reason") == "length" and plan.floor == "small"
+                    and not allowed_browser_url and not work and not tool_executed
+                    and (MUTATING_TOOLS.intersection(tool_names) <= set(plan.denied_tools)
+                         or plan.tools_disabled)
+                    and time.monotonic() < deadline):
+                if arguments.progress:
+                    print("Die Antwort war unvollständig. Fluxibri versucht es mit einem größeren Modell …",
+                          file=sys.stderr, flush=True)
+                retry_options = {**pi_options, "required_tier": "large", "prefer_small": False}
+                try:
+                    result = ask_model(AUTO_TEXT_MODEL, retry_options)
+                except PiError:
+                    if not result.get("text", "").strip():
+                        raise
+            elif limit_error is not None:
+                raise limit_error
             status, payload, headers = 200, {
-                "choices": [{"message": {"content": result["text"]}}]}, {}
+                "choices": [{"message": {"content": result["text"]},
+                             "finish_reason": result.get("stop_reason")}]}, {}
         except PiError as error:
             status = error.status if error.status >= 400 else 0
-            kind = ("timeout" if isinstance(error, PiTimeout) else
-                    "power" if status == 503 else
-                    "unavailable" if status == 0 else "upstream")
+            kind = error.error_type or (
+                "timeout" if isinstance(error, PiTimeout) else
+                "empty_assistant" if 200 <= error.status < 300 else
+                "capacity" if status == 429 else "power" if status == 503 else
+                "unavailable" if status == 0 else "upstream")
             payload = {"error": {"type": kind, "message": str(error)}}
             headers = {"Retry-After": error.retry_after} if error.retry_after else {}
         finally:
@@ -380,42 +492,65 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming):
             if status == 200 and result.get("served_model"):
                 print("Antwortmodell: " + result["served_model"],
                       file=sys.stderr, flush=True)
-            for path in dict.fromkeys(written):
-                _report_note(path, arguments.progress)
+            if arguments.result_receipt is None:
+                for path in dict.fromkeys(written):
+                    _report_note(path, arguments.progress)
+        unconfirmed_date = (bool(requested_dates) and source_failed and bool(pending)
+                            and pending[0] in ("web_search", "web_fetch"))
         if work and work["note"]:
             path = Path(toolbox.notes_dir) / work["note"]
             status, payload, headers = 200, {"choices": [{"message": {
                 "content": _report_note(path, False)}}]}, {}
             incomplete = not path.is_file()
+            shown_by_terminal = not incomplete and report(notes=[path.name])
         elif status == 200 and pending:
             incomplete = True
             payload = {"choices": [{"message": {
                 "content": ("Die Notiz wurde noch nicht gespeichert." if work else
                             "Ich konnte das erforderliche Werkzeug nicht erfolgreich ausführen.")}}]}
         if work and owner is not None and pending:
-            message = ("Die Quellen sind gespeichert." if work["evidence"] else
+            message = ("Der Quellenbeleg ist gespeichert." if work["evidence"] else
                        "Der Auftrag ist gespeichert.")
             print(message + " Du kannst später fortfahren.", file=sys.stderr, flush=True)
         elif work and work["evidence"] and pending and arguments.progress:
-            print("Die Suche ist abgeschlossen. Die Notiz wurde noch nicht gespeichert.",
+            print("Die Quelle liegt vor. Die Notiz wurde noch nicht gespeichert.",
                   file=sys.stderr, flush=True)
     else:
         status, payload, headers = post_chat(arguments.url, prompt,
                                              timeout=arguments.timeout,
-                                             model=chosen_model or None,
-                                             required_tier=plan.floor)
+                                             model=chosen_model,
+                                             required_tier=plan.floor,
+                                             system_prompt=system_prompt)
+        if arguments.progress and status == 200 and headers.get("X-Power-Model"):
+            print("Antwortmodell: " + headers["X-Power-Model"], file=sys.stderr, flush=True)
     answer = friendly(status, payload, headers)
-    print(answer)
-    if owner is not None and status == 200:
+    if browser_receipt:
+        answer = browser_receipt + "\n\n" + answer
+    if unconfirmed_date:
+        answer = ("Die Öffnung am genannten Datum konnte ich anhand einer gelesenen "
+                  "Quelle nicht bestätigen."
+                  + ("\n\n" + answer if work or status >= 400 else ""))
+    if status == 200 and simulated_power:
+        answer = ("Die Energiedaten stammen aus dem Testmodus. Der tatsächliche "
+                  "Solarüberschuss lässt sich daraus nicht ableiten.\n\n" + answer)
+    truncated = (status == 200 and
+                 (payload.get("choices") or [{}])[0].get("finish_reason") == "length")
+    if not shown_by_terminal or unconfirmed_date or simulated_power:
+        print(answer, flush=truncated)
+    if truncated:
+        print("Die Antwort ist unvollständig. Das Modell hat sein Ausgabelimit erreicht.",
+              file=sys.stderr, flush=True)
+    if owner is not None and status == 200 and not truncated:
         with suppress(WorkUnavailable):
             owner("session.answer", answer=answer)
-    if memory is not None and status == 200 and not incomplete:
+    if (memory is not None and status == 200 and not incomplete and not truncated
+            and not prohibits_writes(intent_text(question))):
         # One episode per answered question; refusals teach nothing worth
         # recalling. The journal keeps the human's words, not the injected
         # block — recall must return what was asked, not what was reminded.
         memory.append({"kind": "ask", "prompt": question or task,
                        "summary": answer[:300]})
-    return 0 if status == 200 and not incomplete else 1
+    return 0 if status == 200 and not incomplete and not truncated else 1
 
 
 if __name__ == "__main__":

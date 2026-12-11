@@ -171,6 +171,15 @@ class SelectRouteTest(unittest.TestCase):
         self.assertEqual(route.channel.name, "text")
         self.assertEqual(route.named_note, "named model does not meet the large tier")
 
+    def test_large_floor_accepts_a_qualified_pinned_peer(self):
+        channels = dict(CHANNELS, dear=dict(CHANNELS["dear"], draw_w=30, max_inflight=1))
+        route = self.route({"model": "dear:big"}, required_tier="large",
+                           CHANNELS_JSON=json.dumps(channels),
+                           MODEL_POOLS_JSON='{"large":[{"model":"dear:big"}]}')
+        self.assertEqual(route.status, 200)
+        self.assertEqual(route.channel.name, "dear")
+        self.assertEqual(route.pool_tier, "")
+
     def test_small_alias_keeps_the_small_budget_during_large_surplus(self):
         route = self.route({"model": routing.SMALL_ROUTE}, required_tier="small")
         self.assertEqual(route.decision.tier, "large")

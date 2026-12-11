@@ -54,7 +54,7 @@ def recall_lines(rows, query, k=4, max_tokens=512, now=None):
     for row, score in zip(rows, scores):
         age = max(0.0, now - row.get("ts", now))
         decay = 0.5 ** (age / RECENCY_HALF_LIFE_S)
-        ranked.append((score * decay + (1e-9 if score == 0 else 0.0), row))
+        ranked.append((score * decay, row))
     ranked.sort(key=lambda pair: pair[0], reverse=True)
     used, picked = 0, []
     for score, row in ranked:

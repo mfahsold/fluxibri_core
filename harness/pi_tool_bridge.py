@@ -14,9 +14,9 @@ MAX_REQUEST = 128 * 1024
 MAX_RESPONSE = 1024 * 1024
 # The catalog is fluxibri/tools.json; this module must not keep a second list.
 _SPEC = Path(__file__).resolve().parents[1] / "fluxibri" / "tools.json"
-VOICE_TOOL_NAMES = tuple(
+TOOL_NAMES = tuple(
     str(entry["name"]) for entry in json.loads(_SPEC.read_text(encoding="utf-8")))
-ALLOWED_TOOLS = frozenset(VOICE_TOOL_NAMES)
+ALLOWED_TOOLS = frozenset(TOOL_NAMES)
 
 
 class PiToolBridge:

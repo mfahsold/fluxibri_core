@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import selectors
 import shutil
 import subprocess
 import tempfile
@@ -37,9 +38,14 @@ class PiError(RuntimeError):
         self.status = status
         self.retry_after = retry_after
         self.response = response or {}
+        self.error_type = str(self.response.get("error_type") or "")
 
 class PiTimeout(PiError):
     """A Pi run or command did not settle before its deadline."""
+
+
+class PiProtocolError(PiError):
+    """Pi's RPC stream cannot be reused after a transport or protocol failure."""
 
 
 def _gate_base(url: str) -> str:
@@ -132,11 +138,13 @@ class PiProfile:
         _write_private(self.response_path, "{}\n")
 
     def command(self, *, rpc: bool = True, tools: Optional[Iterable[str]] = None,
-                extra_args: Iterable[str] = ()) -> list[str]:
+                session_file: Optional[Path] = None, extra_args: Iterable[str] = ()) -> list[str]:
         command = [self.binary, "--agent-dir", str(self.directory),
                    "--provider", self.provider, "--model", self.model,
                    "--thinking", "off"]
-        if self.session_id:
+        if session_file is not None:
+            command.extend(("--session", str(session_file), "--session-dir", str(session_file.parent)))
+        elif self.session_id:
             command.extend(("--session-id", self.session_id))
             if self.session_dir is not None:
                 command.extend(("--session-dir", str(self.session_dir)))
@@ -243,12 +251,13 @@ class PiRpcSession:
                     break
                 try:
                     record = json.loads(raw.decode("utf-8"))
-                except (UnicodeDecodeError, ValueError):
+                    if not isinstance(record, dict):
+                        raise ValueError("RPC record must be an object")
+                except ValueError:
                     self._records.put({"type": "adapter_error",
                                        "message": "Pi emitted invalid RPC JSON"})
-                    continue
-                if isinstance(record, dict):
-                    self._records.put(record)
+                    break
+                self._records.put(record)
         finally:
             self._records.put(None)
 
@@ -261,41 +270,63 @@ class PiRpcSession:
             if text:
                 self._stderr.append(text[:1000])
 
-    def _send(self, record: dict) -> None:
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def _timeout_error(self) -> PiTimeout:
+        return PiTimeout("Pi RPC timed out after %g seconds" % self.timeout)
+
+    def _send(self, record: dict, deadline: float) -> None:
         process = self.process
         if process is None or process.poll() is not None or process.stdin is None:
-            raise PiError("Pi process exited: %s" % self._stderr_text())
+            raise PiProtocolError("Pi process exited: %s" % self._stderr_text())
         data = (json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
-        with self._write_lock:
+        remaining_data = memoryview(data)
+        with self._write_lock, selectors.DefaultSelector() as selector:
             try:
-                process.stdin.write(data)
-                process.stdin.flush()
-            except (BrokenPipeError, OSError) as error:
-                raise PiError("Pi RPC stdin closed: %s" % error)
+                fd = process.stdin.fileno()
+                os.set_blocking(fd, False)
+                selector.register(fd, selectors.EVENT_WRITE)
+                while remaining_data:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or not selector.select(remaining):
+                        raise self._timeout_error()
+                    try:
+                        written = os.write(fd, remaining_data)
+                    except BlockingIOError:
+                        continue
+                    remaining_data = remaining_data[written:]
+            except (OSError, ValueError) as error:
+                raise PiProtocolError("Pi RPC stdin closed: %s" % error) from error
 
     def _next(self, deadline: float) -> dict:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise PiTimeout("Pi RPC timed out after %.0f seconds" % self.timeout)
+            raise self._timeout_error()
         try:
             record = self._records.get(timeout=remaining)
         except queue.Empty:
-            raise PiTimeout("Pi RPC timed out after %.0f seconds" % self.timeout)
+            raise self._timeout_error() from None
         if record is None:
-            raise PiError("Pi process exited: %s" % self._stderr_text())
+            raise PiProtocolError("Pi process exited: %s" % self._stderr_text())
         if record.get("type") == "adapter_error":
-            raise PiError(record.get("message", "Pi RPC protocol error"))
+            raise PiProtocolError(record.get("message", "Pi RPC protocol error"))
         return record
 
     def _send_command(self, command: str, **fields: Any) -> dict:
         self._counter += 1
         request_id = "fluxibri-%d-%s" % (self._counter, uuid.uuid4().hex[:6])
-        self._send({"id": request_id, "type": command, **fields})
         deadline = time.monotonic() + min(self.timeout, 30.0)
-        while True:
-            record = self._next(deadline)
-            if record.get("type") == "response" and record.get("id") == request_id:
-                return record
+        try:
+            self._send({"id": request_id, "type": command, **fields}, deadline)
+            while True:
+                record = self._next(deadline)
+                if record.get("type") == "response" and record.get("id") == request_id:
+                    return record
+        except (PiProtocolError, PiTimeout):
+            self.close()
+            raise
 
     @staticmethod
     def _assistant_text(message: Any) -> str:
@@ -313,14 +344,21 @@ class PiRpcSession:
                required_tool: str = "", disable_tools: bool = False,
                required_tier: str = "", tool_budget: int = 0,
                prepare_tool: str = "", followup_tool: str = "",
-               prefer_small: bool = False) -> dict:
+               prefer_small: bool = False, denied_tools: Iterable[str] = (),
+               finish_after_tool: str = "") -> dict:
         with self._prompt_lock:
-            return self._prompt(message, on_event=on_event,
-                                required_tool=required_tool,
-                                disable_tools=disable_tools,
-                                required_tier=required_tier,
-                                tool_budget=tool_budget, prepare_tool=prepare_tool,
-                                followup_tool=followup_tool, prefer_small=prefer_small)
+            try:
+                return self._prompt(message, on_event=on_event,
+                                    required_tool=required_tool,
+                                    disable_tools=disable_tools,
+                                    required_tier=required_tier,
+                                    tool_budget=tool_budget, prepare_tool=prepare_tool,
+                                    followup_tool=followup_tool, prefer_small=prefer_small,
+                                    denied_tools=denied_tools,
+                                    finish_after_tool=finish_after_tool)
+            except (PiProtocolError, PiTimeout):
+                self.close()
+                raise
 
     def set_model(self, provider: str, model_id: str) -> dict:
         """Switch this session's model; the conversation stays.
@@ -340,7 +378,8 @@ class PiRpcSession:
                 required_tool: str = "", disable_tools: bool = False,
                 required_tier: str = "", tool_budget: int = 0,
                 prepare_tool: str = "", followup_tool: str = "",
-                prefer_small: bool = False) -> dict:
+                prefer_small: bool = False, denied_tools: Iterable[str] = (),
+                finish_after_tool: str = "") -> dict:
         if self._closed:
             raise PiError("Pi session is closed")
         try:
@@ -360,11 +399,23 @@ class PiRpcSession:
         if any(name and not re.fullmatch(r"[a-z_]+", name)
                for name in (required_tool, prepare_tool, followup_tool)):
             raise ValueError("invalid tool name")
+        if isinstance(denied_tools, (str, bytes)):
+            raise ValueError("denied_tools must be a sequence of tool names")
+        denied = tuple(denied_tools)
+        if any(not isinstance(name, str) or not re.fullmatch(r"[a-z_]+", name)
+               for name in denied):
+            raise ValueError("invalid denied tool name")
+        if any(name in denied for name in (required_tool, prepare_tool, followup_tool)):
+            raise ValueError("a planned tool is denied")
         if prepare_tool and (prepare_tool != required_tool
                              or prepare_tool not in PREPARATION_TOOLS or tier != "large"):
             raise ValueError("preparation requires an initial read-only tool and a large floor")
         if followup_tool and not required_tool:
             raise ValueError("a follow-up tool requires an initial tool")
+        if finish_after_tool and finish_after_tool != (followup_tool or required_tool):
+            raise ValueError("early completion requires the final planned tool")
+        if finish_after_tool:
+            text = "[fluxibri-finish-after-tool:%s]\n%s" % (finish_after_tool, text)
         if prepare_tool:
             text = "[fluxibri-prepare-tool:%s]\n%s" % (prepare_tool, text)
         if followup_tool:
@@ -375,6 +426,8 @@ class PiRpcSession:
             text = "[fluxibri-required-tool:%s]\n%s" % (required_tool, text)
         elif disable_tools:
             text = "[fluxibri-no-tools]\n%s" % text
+        if denied and not disable_tools:
+            text = "[fluxibri-denied-tools:%s]\n%s" % (",".join(denied), text)
         if tier:
             # The extension turns this into X-Required-Tier for the gate and
             # hides the marker from the model.
@@ -386,8 +439,8 @@ class PiRpcSession:
             # A per-turn budget: a dossier needs search AND note, small talk
             # keeps the voice default of one round.
             text = "[fluxibri-tool-budget:%d]\n%s" % (budget, text)
-        self._send({"id": request_id, "type": "prompt", "message": text})
         deadline = time.monotonic() + self.timeout
+        self._send({"id": request_id, "type": "prompt", "message": text}, deadline)
         accepted = False
         settled = False
         aborted = False
@@ -399,7 +452,8 @@ class PiRpcSession:
                 if not record.get("success"):
                     raise PiError("Pi rejected prompt: %s" % record.get("error", "unknown error"))
                 accepted = True
-                if (record.get("data") or {}).get("disposition") == "handled":
+                data = record.get("data")
+                if isinstance(data, dict) and data.get("disposition") == "handled":
                     return {"text": "", "status": 200, "retry_after": "",
                             "error": "Pi extension handled prompt without a response"}
                 if settled:
@@ -407,6 +461,8 @@ class PiRpcSession:
                 continue
             if record.get("type") == "message_end":
                 msg = record.get("message") or {}
+                if not isinstance(msg, dict):
+                    raise PiProtocolError("Pi emitted an invalid message")
                 if msg.get("role") == "assistant":
                     final_messages.append(msg)
                     if msg.get("stopReason") == "error":
@@ -415,29 +471,45 @@ class PiRpcSession:
                 settled = True
                 aborted = bool(record.get("aborted"))
             if on_event is not None:
-                on_event(record)
+                try:
+                    on_event(record)
+                except BaseException:
+                    self.close()
+                    raise
             if accepted and settled:
                 break
         text = ""
+        stop_reason = ""
         for msg in reversed(final_messages):
-            if msg.get("stopReason") not in ("error", "aborted"):
+            if msg.get("stopReason") not in ("error", "aborted", "toolUse"):
                 text = self._assistant_text(msg).strip()
                 if text:
+                    stop_reason = str(msg.get("stopReason") or "")
                     break
         if aborted:
             raise PiError("Pi run was aborted")
         response = {}
         try:
-            response = json.loads(self.profile.response_path.read_text(encoding="utf-8"))
+            record = json.loads(self.profile.response_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
-        status = int(response.get("status") or (503 if "503" in error_message else 0))
+        else:
+            if isinstance(record, dict):
+                response = record
+        status = response.get("status")
+        if type(status) is not int or not 100 <= status <= 599:
+            status = 503 if "503" in error_message else 0
         retry_after = str(response.get("retry_after") or "")
-        if error_message or not text:
-            message_text = error_message or "Pi returned no final assistant text"
+        if error_message or status >= 400 or not text:
+            if not error_message and status < 400 and final_messages:
+                if final_messages[-1].get("stopReason") == "length":
+                    response["error_type"] = "output_limit"
+            message_text = error_message or (
+                "Pi model request returned HTTP %d" % status if status >= 400
+                else "Pi returned no final assistant text")
             raise PiError(message_text, status=status, retry_after=retry_after,
                           response=response)
-        return {"text": text, "status": status or 200,
+        return {"text": text, "status": status or 200, "stop_reason": stop_reason,
                 "retry_after": retry_after, "error": "",
                 # The return channel from the gate: what was actually served,
                 # and the request id that joins the gate log.

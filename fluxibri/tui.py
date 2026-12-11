@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any, Dict, Optional
 
@@ -89,7 +90,7 @@ def _render_banner(status: Optional[Dict[str, Any]],
                    result_count: int = 0) -> str:
     """Build a compact, plain-German solar status header for the main menu."""
     rule = "─" * 58
-    lines = ["", _dim(rule), _bold("Fluxibri · Dein Solar-Assistent für zuhause")]
+    lines = ["", _dim(rule), _bold("Fluxibri · Lokale KI mit Solarstrom")]
     if not status or not isinstance(status.get("power"), dict):
         lines.append("ℹ️  Der lokale Dienst liefert gerade keine Statusdaten.")
         lines.append(_dim(rule))
@@ -103,29 +104,17 @@ def _render_banner(status: Optional[Dict[str, Any]],
         return "\n".join(lines)
 
     summary = summarize_power_state(power)
-    soc = summary["soc"]
-    soc_part = f" · Akku: {soc:.0f} %" if soc is not None else ""
-    surplus_w = summary["surplus_w"]
-    surplus_part = f" · Überschuss: {surplus_w:+.0f} W" if summary["allowed"] or surplus_w > 0 else ""
-    lines.append(
-        f"{summary['icon']}  Sonne: {summary['pv_w']:.0f} W{soc_part}{surplus_part} · {summary['headline']}"
-    )
-
+    ready = []
+    if summary["voice_ok"]:
+        ready.append("Sprechen möglich")
     if summary["allowed"]:
-        ready_items = []
-        if summary["voice_ok"]:
-            mins = summary["voice_minutes"]
-            ready_items.append(f"Sprechen (bis {mins} Min.)" if mins else "Sprechen")
-        if summary["tier"] == "large":
-            ready_items.append("Fragen (volle Stärke)")
-        else:
-            ready_items.append("Kurze Fragen")
-        lines.append("   Möglich: " + " · ".join(ready_items))
-        if summary.get("dev_mode"):
-            lines.append("   Hinweis: Testmodus (simulierte Sonne) — beenden mit 'fluxibri dev off'.")
-    else:
-        wait_part = f" (nächster Versuch in {summary['wait']})" if summary["wait"] else ""
-        lines.append(f"   Grund: {summary['reason']}{wait_part}")
+        ready.append("Fragen möglich" if summary["tier"] == "large" else "Kurze Fragen möglich")
+    lines.append(f"{summary['icon']}  " + (" · ".join(ready) or "Gerade Pause"))
+    if summary["dev_mode"]:
+        lines.append("   Testmodus (simulierte Sonne) · Details unter [3] Energie")
+    if not ready:
+        wait_part = f" · erneut prüfen in {summary['wait']}" if summary["wait"] else ""
+        lines.append(f"   {summary['reason']}{wait_part}")
         lines.append("   Tipp: Unter [4] Aufgaben kannst du trotzdem schon etwas für später vormerken.")
 
     if pending_count or result_count:
@@ -177,7 +166,7 @@ def _render_status_view(status: Optional[Dict[str, Any]],
         strength = "volle Stärke (großes Modell)" if summary["tier"] == "large" else "schnelles Modell"
         lines.append(f"    [2] Fragen:      ✓ Ja — {strength}")
     else:
-        wait_note = f", nächster Versuch in {summary['wait']}" if summary["wait"] else ""
+        wait_note = f", erneut prüfen in {summary['wait']}" if summary["wait"] else ""
         lines.append(f"    [2] Fragen:      ✗ Pause ({summary['reason']}{wait_note})")
 
     if summary["voice_ok"]:
@@ -211,14 +200,14 @@ def _render_help(persona_name: str) -> str:
         "",
         _bold("Kurzanleitung — So funktioniert Fluxibri"),
         "",
-        "  Fluxibri ist dein privater Haus-Assistent. Alles läuft auf deinen",
-        "  eigenen Geräten zuhause — ohne Cloud, ohne Abo und nur dann, wenn",
-        "  genug Sonnenstrom übrig ist.",
+        "  Fluxibri verteilt deine Anfragen auf lokale KI-Modelle und Geräte.",
+        "  Die Energieprüfung entscheidet, welche Anfrage gerade möglich ist.",
         "",
         "  Was kannst du hier tun?",
         f"    [1] Sprechen   Drücke einfach Enter und sprich mit {persona_name}.",
         "                   Ctrl+C beendet das Gespräch und führt zurück ins Menü.",
-        "    [r] Fortsetzen Die letzte Unterhaltung weiterführen, wenn es eine gibt.",
+        "    [r] Fortsetzen Öffnet den passenden nächsten Schritt für eine gespeicherte Anfrage.",
+        "    [v] Chat ansehen  Gespräche und ihre gespeicherten Notizen in Pi lesen.",
         "    [2] Fragen     Stelle eine Frage per Tastatur (oder tippe sie",
         "                   direkt ins Hauptmenü ein!).",
         "    [3] Energie    Sieh auf einen Blick, was Sonne und Akku erlauben.",
@@ -236,10 +225,11 @@ def _render_help(persona_name: str) -> str:
     ])
 
 
-def _rate_last_turn() -> None:
+def _rate_last_turn(since: float = 0.0) -> None:
     """One optional label per conversation - never one per answer."""
     from .feedback import last_turn, record
-    if last_turn() is None or not sys.stdin.isatty():
+    turn = last_turn()
+    if not sys.stdin.isatty() or turn is None or (since and (turn.get("at") or 0) < since):
         return
     try:
         raw = input("\nWar die letzte Antwort gut? "
@@ -261,22 +251,27 @@ def _rate_last_turn() -> None:
 
 def _voice(client: ControlClient, profile: Optional[str], resume: str = "") -> int:
     print(_dim("Sprachmodus: Ctrl+C beendet das Gespräch und bringt dich ins Menü zurück."))
+    previous = _read_history(client, resume) if resume else {}
+    started = time.time()
+    sessions = []
     try:
-        result = run_session(client, profile=profile, resume=resume)
+        result = run_session(client, profile=profile, resume=resume, on_session=sessions.append)
     except (OSError, RuntimeError, ValueError) as error:
         print("Fluxibri Voice: %s" % error, file=sys.stderr)
         return 1
+    has_outcome = bool(sessions) and _show_outcome(client, sessions[0], after=started, previous=previous)
     if result in (0, 130):
-        _rate_last_turn()
+        if not has_outcome:
+            _rate_last_turn(since=started)
         return 0
     return result
 
 
-def _saved_sessions(status: Optional[Dict[str, Any]]) -> list:
-    """Finished conversations, newest first - the ones worth resuming."""
+def _saved_sessions(status: Optional[Dict[str, Any]], *, voice_only: bool = True) -> list:
+    """Finished conversations, newest first."""
     sessions = [item for item in ((status or {}).get("sessions") or [])
                 if isinstance(item, dict)
-                and item.get("kind", "voice") == "voice"
+                and (not voice_only or item.get("kind", "voice") == "voice")
                 and item.get("lifecycle") in ("closed", "failed")]
     sessions.sort(key=lambda item: item.get("updated_at") or 0, reverse=True)
     return sessions
@@ -338,28 +333,154 @@ def _choose_session(saved: list) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _text(client: ControlClient, question: Optional[str] = None) -> int:
-    if question is None:
+def _read_history(client, session_id: str) -> dict:
+    if not session_id:
+        return {}
+    try:
+        return client.call("session.history", session_id=session_id)
+    except (ApiError, OSError):
+        return {}
+
+
+def _offer_notes(names, continue_voice=None) -> bool:
+    if not names:
+        return False
+    from .chat_view import note_path, note_title, notes_dir, read_or_open_note
+
+    root = notes_dir()
+    paths = []
+    for name in dict.fromkeys(names):
+        path = note_path(root, name)
+        if path is None:
+            print(f"Gespeicherte Notiz gerade nicht auffindbar: {_excerpt(name)}")
+        else:
+            paths.append(path)
+    if not paths:
+        return bool(names)
+    if len(paths) == 1:
+        print(f"\nNotiz gespeichert · {note_title(paths[0])}")
+    else:
+        for number, path in enumerate(paths, 1):
+            print(f"  [{number}] {note_title(path)}")
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        return True
+    try:
+        if len(paths) > 1:
+            choice = input("Welche Notiz? [Nummer, leer = zurück]: ").strip()
+            if not choice.isdigit() or not 1 <= int(choice) <= len(paths):
+                return True
+            paths = [paths[int(choice) - 1]]
+        voice_action = " · [s] Weiterreden" if continue_voice else ""
+        action = input(f"[Enter] Lesen · [o] Öffnen{voice_action} · [q] Zurück: ").strip().lower()
+        if action in ("", "o"):
+            read_or_open_note(paths[0], open_in_app=(action == "o"))
+        elif action == "s" and continue_voice:
+            continue_voice()
+    except (EOFError, KeyboardInterrupt):
+        print()
+    return True
+
+
+def _work_status(work: dict) -> str:
+    if work.get("stage") == "researched":
+        return "Eine Quelle ist gespeichert. Die Notiz steht noch aus."
+    return "Der Auftrag ist gespeichert. Die Notiz steht noch aus."
+
+
+def _show_outcome(client, session_id: str, *, after: float, names=(), previous=None) -> bool:
+    history = _read_history(client, session_id)
+    unanswered = history.get("unanswered") or {}
+    old_unanswered = ((previous or {}).get("unanswered") or {}).get("turn_id")
+    fresh = {turn["turn_id"] for turn in [*history.get("turns", ()), unanswered]
+             if (turn.get("at") or 0) >= after and turn.get("turn_id")
+             and turn["turn_id"] != old_unanswered}
+    recent_notes = [item["file"] for item in history.get("notes", ()) if item["turn_id"] in fresh]
+    if _offer_notes([*names, *recent_notes]):
+        return True
+    work = history.get("work_checkpoint") or {}
+    if work.get("stage") in ("requested", "researched"):
+        print(_work_status(work) + " Wähle [r], um den Auftrag fortzusetzen.")
+        return True
+    if unanswered.get("turn_id") in fresh:
+        print("Deine Frage ist erhalten. Wähle [r], um es erneut zu versuchen.")
+        return True
+    return False
+
+
+def _continue_chat(client, chosen: dict, profile: Optional[str]) -> int:
+    from .chat_view import show_chat
+
+    session_id = chosen["id"]
+    history = _read_history(client, session_id)
+    work = history.get("work_checkpoint") or {}
+    unanswered = history.get("unanswered") or {}
+    last = history.get("turns", [])[-1:]
+    turn_id = (unanswered or (last[0] if last else {})).get("turn_id")
+    notes = [item["file"] for item in history.get("notes", ()) if item["turn_id"] == turn_id]
+    if not notes and work.get("stage") == "saved" and work.get("note"):
+        if not unanswered or work.get("note_turn") == turn_id:
+            notes = [work["note"]]
+    is_voice = chosen.get("kind", "voice") == "voice"
+    continue_voice = (lambda: _voice(client, profile, resume=session_id)) if is_voice else None
+    if _offer_notes(notes, continue_voice):
+        return 0
+    if work.get("stage") in ("requested", "researched") and work.get("id"):
+        print(_work_status(work))
+        if input("[a] Auftrag fortsetzen · [q] Zurück: ").strip().lower() == "a":
+            return _text(client, work_id=work["id"])
+        return 0
+    if unanswered.get("user"):
+        print("Deine Frage ist erhalten. Die Antwort steht noch aus.")
+        print(f"  „{_excerpt(unanswered['user'], 150)}“")
+        action = input("[e] Erneut versuchen · [v] Chat ansehen · [q] Zurück: ").strip().lower()
+        if action == "e":
+            revised = input("Frage anpassen [Enter = unverändert, q = abbrechen]: ").strip()
+            return 0 if revised.lower() == "q" else _text(client, revised or unanswered["user"])
+        if action == "v":
+            return show_chat(client, session_id)
+        return 0
+    if is_voice:
+        return _voice(client, profile, resume=session_id)
+    return show_chat(client, session_id)
+
+
+def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str = "") -> int:
+    if question is None and not work_id:
         print(_dim("Stelle eine Frage (z. B. Rezept, Solar-Rechnung, Text formulieren). "
                    "Leer + Enter = zurück."))
         question = input("Frage: ").strip()
-    else:
-        question = question.strip()
-    if not question:
+    question = (question or "").strip()
+    if not question and not work_id:
         return 0
-    process = subprocess.Popen([sys.executable, str(REPO / "harness" / "ask.py"),
-                                "--progress", "--", question], cwd=str(REPO))
-    try:
-        return process.wait()
-    except KeyboardInterrupt:
-        # Ctrl+C reached the child too; reap it before the menu redraws.
-        process.terminate()
+    started = time.time()
+    with tempfile.TemporaryDirectory(prefix="fluxibri-result-") as temporary:
+        receipt_path = Path(temporary) / "result.json"
+        command = [sys.executable, str(REPO / "harness" / "ask.py"),
+                   "--progress", "--result-receipt", str(receipt_path)]
+        command += ["--resume", work_id] if work_id else ["--", question]
+        process = subprocess.Popen(command, cwd=str(REPO))
         try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
-        return 130
+            result = process.wait()
+        except KeyboardInterrupt:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            result = 130
+        try:
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            receipt = {}
+    clarification = receipt.get("clarification")
+    if clarification:
+        reply = input(f"{clarification['prompt']} [Leer = abbrechen]: ").strip()
+        if reply.lower() in ("", "q", "zurück", "zurueck"):
+            return 0
+        return _text(client, f"{question}\n{clarification['field']}: {reply}")
+    _show_outcome(client, receipt.get("session_id", ""), after=started, names=receipt.get("notes", ()))
+    return result
 
 
 def _doctor() -> int:
@@ -468,28 +589,28 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         status = _fetch_status(client)
         pending, results = list_tasks(TASKS_DIR)
         print(_render_banner(status, len(pending), len(results)))
-        task_badge = ""
-        if pending or results:
-            task_badge = f" ({len(pending)} offen, {len(results)} fertig)"
-        saved = _saved_sessions(status)
-        print(f"  [1] Sprechen   Mit {persona_name} reden (Standard · Enter)")
-        if saved:
-            last = saved[0]
+        saved_chats = _saved_sessions(status, voice_only=False)
+        print(f"  [1] Sprechen   Enter startet das Mikrofon für {persona_name}")
+        if saved_chats:
+            last = saved_chats[0]
             previous = last.get("last_turn") or {}
             hint = (last.get("transcript") or last.get("answer")
                     or previous.get("user") or previous.get("assistant") or "")
-            print("  [r] Fortsetzen Letzte Unterhaltung weiterführen: "
-                  f"„{_excerpt(hint)}“ "
-                  f"({_rounds(last.get('history_turns', 0))})")
-        print("  [2] Fragen     Frage eintippen und direkt Antwort bekommen")
+            turn_id = (last.get("metadata") or {}).get("turn_id")
+            unanswered = last.get("transcript") and (
+                turn_id != previous.get("turn_id") if turn_id else not last.get("answer"))
+            label = "Antwort offen" if unanswered else _rounds(last.get("history_turns", 0))
+            print(f"  [r] Fortsetzen  „{_excerpt(hint)}“ ({label})")
+        print("  [2] Fragen     Frage eintippen")
         print("  [3] Energie    Sonne, Akku und was gerade möglich ist")
-        print(f"  [4] Aufgaben   Für später vormerken & Ergebnisse lesen{task_badge}")
+        print("  [4] Aufgaben   Für später vormerken & Ergebnisse lesen")
         print("  [5] Hilfe      Kurzanleitung & Alltagsbeispiele")
+        if saved_chats:
+            print("  [v] Chat ansehen  Gespräche und Notizen lesen")
         print("  [q] Beenden")
         try:
             raw_choice = input(
-                "\nAuswahl [1–5%s, Enter = Sprechen, q = Beenden]: "
-                % (", r = Fortsetzen" if saved else "")).strip()
+                "\nAuswahl oder Frage: ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nBis bald!")
             return 0
@@ -506,14 +627,8 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                     print("\nGespräch beendet.")
                     result = 0
             elif choice in ("r", "resume", "fortsetzen", "weiter"):
-                chosen = _choose_session(saved)
-                if chosen is None:
-                    result = 0
-                else:
-                    result = _voice(client, profile, resume=chosen["id"])
-                    if result in (0, 130):
-                        print("\nGespräch fortgesetzt und beendet.")
-                        result = 0
+                chosen = _choose_session(saved_chats)
+                result = _continue_chat(client, chosen, profile) if chosen else 0
             elif choice in ("2", "t", "text", "fragen", "frage"):
                 result = _text(client)
             elif choice in ("3", "e", "energie", "status"):
@@ -525,6 +640,10 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             elif choice in ("5", "h", "?", "hilfe", "help"):
                 print(_render_help(persona_name))
                 result = 0
+            elif choice in ("v", "chat", "ansehen"):
+                from .chat_view import show_chat
+                chosen = _choose_session(saved_chats)
+                result = show_chat(client, chosen["id"]) if chosen else 0
             elif choice in ("f", "fleet", "geräte", "geraete", "nodes"):
                 snap = collect_fleet()
                 print()
@@ -546,9 +665,8 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 print("\nAbgebrochen – zurück zum Menü.")
                 result = 0
             if result:
-                print("Das hat gerade nicht geklappt (Status %d). Tippe 'd' für eine Prüfung."
-                      % result)
-        except KeyboardInterrupt:
+                print("Zurück im Menü · [d] Systemprüfung")
+        except (EOFError, KeyboardInterrupt):
             print("\nAbgebrochen – zurück zum Menü.")
         except ApiError as error:
             headline, tip = explain_api_error(error.code, error.message)

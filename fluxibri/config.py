@@ -28,7 +28,8 @@ DEFAULT_GATE_URL = "http://127.0.0.1:8091"
 DEFAULT_ASR_URL = "http://127.0.0.1:8086/asr"
 DEFAULT_TTS_URL = "http://127.0.0.1:8085/tts"
 DEFAULT_CHAT_URL = DEFAULT_GATE_URL + "/v1/chat/completions"
-DEFAULT_VOICE_MODEL = "jetson:gemma4-e2b"
+AUTO_TEXT_MODEL = "agent"
+DEFAULT_VOICE_MODEL = AUTO_TEXT_MODEL
 
 DEFAULTS: Dict[str, Any] = {
     "schema": SCHEMA_VERSION,

@@ -78,9 +78,8 @@ struct Options {
     }
 }
 
-/// The terminal view: what you just said (one wrapped line, prefixed ``du:``),
-/// Günther's words of the current turn (wrapped, the last four lines), and one
-/// status line with the microphone meter. Redrawn in place.
+/// The last four lines from each speaker and a status line with the microphone
+/// meter, redrawn in place until the turn moves into the scrollback.
 final class LiveView {
     private let lock = NSLock()
     private var userText = ""
@@ -98,14 +97,14 @@ final class LiveView {
     /// reply replace whatever is on screen now.
     private var replaceOnNextUser = false
     private var replaceOnNextReply = false
-    private let width = 76  // a fixed wrap width: no terminal size without C varargs
-    /// Last lines shown for the Günther reply.
-    private let replyMaxLines = 4
-    /// Lines shown for ``du:``; longer transcripts are cut with ``...``.
-    /// Four lines fit a normal kitchen question without hiding its ending.
-    private let userMaxLines = 4
-    private let userIndent = "    "
-    private let replyIndent = "      "
+    private let previewLines = 4
+    private let userPrefix = "du: "
+    private let replyPrefix = "günther: "
+    private let displayLocale = newlocale(LC_CTYPE_MASK, "en_US.UTF-8", nil)
+
+    deinit {
+        if let displayLocale { freelocale(displayLocale) }
+    }
 
     /// The audio thread's turn state and microphone meter.
     func setAudioStatus(label: String, meter: String, connectionError: Bool) {
@@ -182,19 +181,9 @@ final class LiveView {
     /// scrolls past as four redrawn lines and is gone.
     private func commit() {
         guard !closed, !userText.isEmpty || !reply.isEmpty else { return }
-        var lines: [String] = []
-        if !userText.isEmpty {
-            let prefix = "du:" + userIndent
-            let wrapped = wrap(userText, margin: prefix.count)
-            lines.append(prefix + wrapped[0])
-            for line in wrapped.dropFirst() { lines.append(userIndent + line) }
-        }
-        if reply.contains(where: { !$0.isWhitespace }) {
-            let prefix = "günther:" + replyIndent
-            let wrapped = wrap(reply, margin: prefix.count)
-            lines.append(prefix + wrapped[0])
-            for line in wrapped.dropFirst() { lines.append(replyIndent + line) }
-        }
+        let width = terminalWidth()
+        var lines = speakerLines(userText, prefix: userPrefix, width: width)
+        lines += speakerLines(reply, prefix: replyPrefix, width: width)
         if committedTurns > 0 {
             lines.insert("\u{1B}[2m···\u{1B}[0m", at: 0)
         }
@@ -208,56 +197,75 @@ final class LiveView {
 
     private func draw() {
         guard !closed else { return }
-        var lines: [String] = []
-        if !userText.isEmpty {
-            let prefix = "du:" + userIndent
-            // The first line carries the prefix AND the truncation mark; wrap
-            // for the longest of them or the terminal wraps it for us and the
-            // redraw loses its line count (field log 2026-12-10: the first
-            // reply line came back as "errolle glänzt ...").
-            let wrapped = wrap(userText, margin: prefix.count + 2)
-            let truncated = wrapped.count > userMaxLines
-            // Long turns should show their END, not their first 72 chars:
-            // that is where a clipped word or an unintended second question
-            // becomes visible while Günther is still answering it.
-            let shown = Array(wrapped.suffix(userMaxLines))
-            lines.append(prefix + (truncated ? "… " : "") + shown[0])
-            for line in shown.dropFirst() { lines.append(userIndent + line) }
-        }
-        if reply.contains(where: { !$0.isWhitespace }) {
-            let prefix = "günther:" + replyIndent
-            let wrapped = wrap(reply, margin: prefix.count)
-            let shown = Array(wrapped.suffix(replyMaxLines))
-            lines.append(prefix + shown[0])
-            for line in shown.dropFirst() { lines.append(replyIndent + line) }
-        }
-        if !notice.isEmpty { lines.append(notice) }
+        let width = terminalWidth()
+        var lines = speakerLines(userText, prefix: userPrefix, width: width, preview: true)
+        lines += speakerLines(reply, prefix: replyPrefix, width: width, preview: true)
+        if !notice.isEmpty { lines += wrap(notice, width: width) }
         let headline = stage.isEmpty ? audioLabel : stage
         var statusLine = "● \(headline)"
         if !meter.isEmpty { statusLine += "   Mikrofon \(meter)" }
         if connectionError { statusLine += "   ⚠ Verbindung gestört" }
-        if statusLine.count > width { statusLine = String(statusLine.prefix(width)) }
-        lines.append(statusLine)
+        lines.append(wrap(statusLine, width: width)[0])
         let up = drawnLines > 0 ? "\u{1B}[\(drawnLines)A" : ""
         write(up + "\r\u{1B}[J" + lines.joined(separator: "\n"))
         drawnLines = lines.count - 1
     }
 
-    /// Wraps `text` so each line plus its prefix stays within ``width``;
-    /// ``margin`` is the longest prefix the caller prepends (first line or
-    /// continuation), so no line can wrap in the terminal unseen.
-    private func wrap(_ text: String, margin: Int) -> [String] {
-        let limit = max(1, width - margin)
+    private func terminalWidth() -> Int {
+        var size = winsize()
+        if ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0, size.ws_col > 1 {
+            // Leave a column for the cursor to avoid implicit terminal wrapping.
+            return min(76, Int(size.ws_col) - 1)
+        }
+        return 76
+    }
+
+    private func speakerLines(_ text: String, prefix: String, width: Int,
+                              preview: Bool = false) -> [String] {
+        guard text.contains(where: { !$0.isWhitespace }) else { return [] }
+        let indent = String(repeating: " ", count: prefix.count)
+        let marker = "… "
+        let wrapped = wrap(text, width: width - prefix.count - (preview ? marker.count : 0))
+        let shown = wrapped.suffix(preview ? previewLines : wrapped.count)
+        let first = prefix + (wrapped.count > shown.count ? marker : "") + shown[shown.startIndex]
+        return [first] + shown.dropFirst().map { indent + $0 }
+    }
+
+    private func wrap(_ text: String, width: Int) -> [String] {
+        let previousLocale = uselocale(displayLocale)
+        defer { uselocale(previousLocale) }
+        let limit = max(1, width)
         var lines: [String] = []
-        for paragraph in text.components(separatedBy: "\n") {
-            var line = ""
-            for ch in paragraph {
-                if line.count >= limit { lines.append(line); line = "" }
-                line.append(ch)
-            }
-            lines.append(line)
+        let paragraphs = text.replacingOccurrences(of: "\t", with: " ")
+            .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        for paragraph in paragraphs {
+            var remaining = paragraph.drop(while: \.isWhitespace)
+            repeat {
+                var end = remaining.startIndex
+                var lastSpace: String.Index?
+                var columns = 0
+                while end < remaining.endIndex {
+                    let character = remaining[end]
+                    let cells = columnWidth(character)
+                    if character.isWhitespace { lastSpace = end }
+                    if columns + cells > limit, end != remaining.startIndex { break }
+                    columns += cells
+                    remaining.formIndex(after: &end)
+                }
+                if end < remaining.endIndex, let lastSpace { end = lastSpace }
+                lines.append(remaining[..<end].trimmingCharacters(in: .whitespaces))
+                remaining = remaining[end...].drop(while: \.isWhitespace)
+            } while !remaining.isEmpty
         }
         return lines
+    }
+
+    private func columnWidth(_ character: Character) -> Int {
+        let scalars = character.unicodeScalars
+        if scalars.contains("\u{FE0F}") || scalars.first?.properties.isEmojiPresentation == true {
+            return 2
+        }
+        return scalars.reduce(1) { max($0, Int(wcwidth(wchar_t($1.value)))) }
     }
 
     private func write(_ text: String) {
@@ -337,7 +345,7 @@ while kind != Message.hello.rawValue {
     if kind == Message.grant.rawValue {
         let note = decodeJSON(payload)
         diagnostics.event("grant.received", note)
-        FileHandle.standardError.write(("fluxibri: " + grantLine(note) + "\n").data(using: .utf8)!)
+        FileHandle.standardError.write((grantLine(note) + "\n").data(using: .utf8)!)
     } else if kind == Message.error.rawValue {
         let body = decodeJSON(payload)
         let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
@@ -379,7 +387,32 @@ let audio = DuplexAudio(input: inDevice, output: outDevice, bufferMs: options.bu
                         onAudio: { conn.sendAudio($0) })
 audio.halfDuplex = options.halfDuplex
 
-let done = DispatchSemaphore(value: 0)
+final class SessionExit {
+    private let lock = NSLock()
+    private let ready = DispatchSemaphore(value: 0)
+    private var requested: String?
+
+    var reason: String? {
+        lock.lock(); defer { lock.unlock() }
+        return requested
+    }
+
+    func request(_ reason: String) {
+        lock.lock(); defer { lock.unlock() }
+        guard requested == nil else { return }
+        requested = reason
+        ready.signal()
+    }
+
+    func wait(seconds: Double?) -> String {
+        if ready.wait(timeout: seconds.map({ .now() + $0 }) ?? .distantFuture) == .timedOut {
+            request("time_limit")
+        }
+        return reason ?? "time_limit"
+    }
+}
+
+let ending = SessionExit()
 let view = LiveView()
 Thread.detachNewThread {
     while let (kind, payload) = conn.readMessage() {
@@ -401,6 +434,7 @@ Thread.detachNewThread {
             let body = decodeJSON(payload)
             diagnostics.event("turn.status", body)
             if body["stage"] as? String == "done" {
+                audio.finishReply()
                 view.expectNewTurn()
             } else {
                 view.setStage(stageLine(body))
@@ -422,15 +456,15 @@ Thread.detachNewThread {
             if body["reason"] as? String == "power" {
                 view.setUser("Leistung: " + message)
                 speakFarewell(message)
+                ending.request("power")
+                return
             }
-            break
         } else {
             diagnostics.debug("protocol.unknown_message", ["kind": kind,
                                                             "bytes": payload.count])
         }
     }
-    diagnostics.event("server.disconnected")
-    done.signal()
+    ending.request(conn.lastError.isEmpty ? "server_closed" : "socket_error")
 }
 
 /// One line for the power gate's voice verdict, shown as the status line.
@@ -454,7 +488,9 @@ func stageLine(_ body: [String: Any]) -> String {
     case "thinking":
         return "Günther denkt nach"
     case "processing":
-        return "Günther verarbeitet das Werkzeugergebnis"
+        return "Günther arbeitet an der Antwort"
+    case "writing":
+        return "Günther schreibt die Notiz"
     case "tool":
         let tool = body["tool"] as? String ?? ""
         switch tool {
@@ -500,10 +536,10 @@ func speakFarewell(_ text: String) {
     withExtendedLifetime(delegate) { _ = finished.wait(timeout: .now() + 8) }
 }
 // ASR is off the audio thread: pull each finished user turn from DuplexAudio
-// and send it to the server as a single 0x04 message. Stops when done fires.
+// and send it to the server as a single 0x04 message.
 Thread.detachNewThread {
-    while done.wait(timeout: .now() + 0.05) == .timedOut {
-        while let (_, pcm) = audio.takePendingUserUtterance() {
+    while ending.reason == nil {
+        while ending.reason == nil, let (_, pcm) = audio.takePendingUserUtterance() {
             let seconds = Double(pcm.count) / 48_000
             diagnostics.event("audio.utterance_captured", [
                 "seconds": seconds, "samples": pcm.count,
@@ -514,9 +550,10 @@ Thread.detachNewThread {
             }
             pcm.withUnsafeBufferPointer { conn.sendUtterance($0) }
             if !conn.lastError.isEmpty {
-                view.log("⚠ FEHLER [socket_write_failed]: " + conn.lastError)
+                ending.request("socket_error")
             }
         }
+        Thread.sleep(forTimeInterval: 0.05)
     }
 }
 
@@ -557,7 +594,7 @@ Thread.detachNewThread {
     var previous = DuplexAudio.TurnState.listening
     var waitingSince = Date()
     var lastReportedConnectionError = ""
-    while true {
+    while ending.reason == nil {
         let meterLength = min(10, Int(audio.inputLevel * 100))
         let meter = "[" + String(repeating: "#", count: meterLength)
             + String(repeating: "-", count: 10 - meterLength) + "]"
@@ -583,7 +620,9 @@ Thread.detachNewThread {
             label = "gleichzeitig: Günther und du"
         } else {
             switch turn {
-            case .listening: label = "bereit: sprich, Günther hört zu"
+            case .listening:
+                label = audio.awaitingReply ? "Günther bearbeitet deine Anfrage"
+                    : "bereit: sprich, Günther hört zu"
             case .user: label = "du sprichst"
             case .waiting:
                 // After an idle pause the first answer can take tens of
@@ -607,7 +646,10 @@ Thread.detachNewThread {
         Thread.sleep(forTimeInterval: 0.15)
     }
 }
-signal(SIGINT) { _ in done.signal() }
+signal(SIGINT, SIG_IGN)
+let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
+interrupt.setEventHandler { ending.request("interrupt") }
+interrupt.resume()
 
 // A second way out that does not depend on the terminal's signal: q, Esc
 // (a lone one; arrow keys share the prefix) or Ctrl+D. Raw mode only turns
@@ -631,15 +673,19 @@ func startQuitWatcher() {
         while true {
             var byte: UInt8 = 0
             let count = read(STDIN_FILENO, &byte, 1)
-            if count <= 0 || byte == UInt8(ascii: "q") || byte == UInt8(ascii: "Q")
-                || byte == 0x04 {
-                done.signal()
+            if count < 0 && errno == EINTR { continue }
+            if count <= 0 || byte == 0x04 {
+                ending.request("terminal_closed")
+                return
+            }
+            if byte == UInt8(ascii: "q") || byte == UInt8(ascii: "Q") {
+                ending.request("quit_key")
                 return
             }
             if byte == 0x1B {
                 var pending = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
                 if poll(&pending, 1, 30) == 0 {   // a lone Esc, not an arrow key
-                    done.signal()
+                    ending.request("escape_key")
                     return
                 }
             }
@@ -652,25 +698,25 @@ func restoreQuitWatcher() {
     tcsetattr(STDIN_FILENO, TCSANOW, &old)
 }
 startQuitWatcher()
-_ = done.wait(timeout: options.seconds.map { .now() + $0 } ?? .distantFuture)
+let exitReason = ending.wait(seconds: options.seconds)
 restoreQuitWatcher()
+conn.close()  // unblock in-flight I/O before stopping audio callbacks
 let r = audio.report()  // before stopping: once the input stops, no more frames come
 audio.stop()
-conn.close()
 view.finish()
-if !conn.lastError.isEmpty {
-    diagnostics.event("client.end", [
-        "socket_error": conn.lastError, "frames": r.frames,
-        "underruns": r.underruns, "latency_p50_ms": r.p50 * 1000,
-        "latency_p95_ms": r.p95 * 1000, "latency_max_ms": r.maximum * 1000,
-    ])
-    FileHandle.standardError.write(("fluxibri: Verbindung beendet: " + conn.lastError + "\n").data(using: .utf8)!)
-} else {
-    diagnostics.event("client.end", [
-        "frames": r.frames, "underruns": r.underruns,
-        "latency_p50_ms": r.p50 * 1000, "latency_p95_ms": r.p95 * 1000,
-        "latency_max_ms": r.maximum * 1000,
-    ])
+var endFields: [String: Any] = [
+    "reason": exitReason, "reply_pending": audio.awaitingReply,
+    "frames": r.frames, "frames_received": r.receivedFrames, "frames_played": r.playedFrames,
+    "underruns": r.underruns, "latency_p50_ms": r.p50 * 1000,
+    "latency_p95_ms": r.p95 * 1000, "latency_max_ms": r.maximum * 1000,
+]
+if !conn.lastError.isEmpty { endFields["socket_error"] = conn.lastError }
+diagnostics.event("client.end", endFields)
+diagnostics.flush()
+let connectionLost = exitReason == "server_closed" || exitReason == "socket_error"
+if connectionLost {
+    let message = "Fluxibri Voice: Die Verbindung zum Sprachserver wurde unterbrochen.\n"
+    FileHandle.standardError.write(Data(message.utf8))
 }
 
 if r.frames > 0 && options.debug {
@@ -680,3 +726,5 @@ if r.frames > 0 && options.debug {
     print("[latency] p50 parts: " + r.parts.map { String(format: "%@ %.1f ms", $0.0, $0.1 * 1000) }
         .joined(separator: ", "))
 }
+if connectionLost || exitReason == "power" { exit(1) }
+if exitReason == "interrupt" { exit(130) }

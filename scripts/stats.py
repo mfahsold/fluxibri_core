@@ -255,9 +255,11 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
         "window_cutoff": cutoff,
         "requests": {"total": 0, "allowed": 0, "refused": 0, "bypass": 0,
                      "by_capability": {}, "by_channel": {}, "by_model": {},
+                     "by_route_request": {}, "by_mode": {},
+                     "pool_peers": {},
                      "refused_reasons": {}, "named_kept": 0, "named_rejected": 0},
         "upstream": {"count": 0, "statuses": {}, "by_channel": {},
-                     "latency_ms": {}, "estimated_wh": {}},
+                     "outcomes": {}, "latency_ms": {}, "first_data_ms": {}, "estimated_wh": {}},
         "voice_sessions": {"started": 0, "renewed": 0, "ended": 0,
                            "refused": 0},
         "turns": {"count": 0, "asr_ms": [], "brain_ms": [], "total_ms": [],
@@ -281,9 +283,18 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
             requests["allowed" if allowed else "refused"] += 1
             if fields.get("bypass") == "true":
                 requests["bypass"] += 1
+            mode = fields.get("mode")
+            if mode in ("on", "off"):
+                bump(requests["by_mode"], mode)
+            requested = fields.get("requested")
+            if requested is not None:
+                auto = requested in ("-", "agent", "fluxibri-small")
+                bump(requests["by_route_request"], "automatic" if auto else "named")
             bump(requests["by_capability"], fields.get("capability", "?"))
             if fields.get("channel"):
                 bump(requests["by_channel"], fields["channel"])
+                if allowed and fields.get("pool_peer") == "true":
+                    bump(requests["pool_peers"], fields["channel"])
             if fields.get("model"):
                 bump(requests["by_model"], fields["model"])
             if not allowed and fields.get("reason"):
@@ -291,17 +302,22 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
             named = fields.get("named", "")
             if named == "named model kept":
                 requests["named_kept"] += 1
-            elif named:
+            elif named.startswith("named "):
                 requests["named_rejected"] += 1
         elif event == "gate.forward":
             upstream = report["upstream"]
             upstream["count"] += 1
             bump(upstream["statuses"], fields.get("status", "?"))
+            if fields.get("outcome"):
+                bump(upstream["outcomes"], fields["outcome"])
             channel = fields.get("channel", "?")
             bump(upstream["by_channel"], channel)
             if fields.get("duration_ms"):
                 upstream["latency_ms"].setdefault(channel, []).append(
                     float(fields["duration_ms"]))
+            if fields.get("first_data_ms"):
+                upstream["first_data_ms"].setdefault(channel, []).append(
+                    float(fields["first_data_ms"]))
         elif event == "gate.session":
             sessions = report["voice_sessions"]
             action = fields.get("action", "")
@@ -420,19 +436,38 @@ def render(report) -> str:
     if requests["by_model"]:
         lines.append("    nach Modell        " + " · ".join(
             "%s %d" % item for item in sorted(requests["by_model"].items())))
+    route_request = requests["by_route_request"]
+    if route_request:
+        lines.append("    Modellwahl         %d automatisch · %d vorgegeben"
+                     % (route_request.get("automatic", 0), route_request.get("named", 0)))
+    if requests["by_mode"]:
+        lines.append("    Gate-Modus         %d normal · %d Testmodus"
+                     % (requests["by_mode"].get("on", 0), requests["by_mode"].get("off", 0)))
+    if requests["pool_peers"]:
+        lines.append("    Pool-Ausweichroute " + " · ".join(
+            "%s %d" % item for item in sorted(requests["pool_peers"].items())))
     if requests["refused_reasons"]:
         lines.append("    verweigert         " + " · ".join(
             "%s (%d)" % item for item in sorted(
                 requests["refused_reasons"].items(), key=lambda i: -i[1])[:5]))
-    lines.append("    benanntes Modell   %d behalten · %d wegen Watt verworfen"
+    lines.append("    benanntes Modell   %d behalten · %d verworfen"
                  % (requests["named_kept"], requests["named_rejected"]))
     lines.append("  Upstream             %d Antworten · %s"
                  % (upstream["count"], " · ".join(
                      "%s: %d" % item for item in sorted(upstream["statuses"].items()))
                     or "-"))
+    if upstream["outcomes"]:
+        names = {"complete": "vollständig", "upstream_error": "Workerfehler",
+                 "upstream_truncated": "Stream unvollständig", "client_closed": "Client getrennt"}
+        lines.append("    Transport          " + " · ".join(
+            "%s %d" % (names.get(outcome, outcome), count)
+            for outcome, count in sorted(upstream["outcomes"].items())))
     for channel, values in sorted(upstream["latency_ms"].items()):
         lines.append("    Latenz             %-12s p50 %s · p95 %s" % (
             channel, _ms(percentile(values, 50)), _ms(percentile(values, 95))))
+    for channel, values in sorted(upstream["first_data_ms"].items()):
+        lines.append("    Erste Streamdaten  %-12s p50 %s · p95 %s"
+                     % (channel, _ms(percentile(values, 50)), _ms(percentile(values, 95))))
     if upstream["estimated_wh"]:
         lines.append("    Energie (geschätzt) " + " · ".join(
             "%s %.3f Wh / %d Anfragen" % (

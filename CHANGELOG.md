@@ -12,6 +12,16 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Automatic native model pools.** Powergate resolves each text step using
+  the task's floor, the energy verdict and the free backend slots. Qualified
+  forced status tools can overflow from CUDA to Hexagon. Jetson's CUDA
+  backend uses two independent 16,384-token slots.
+
+- **Retired the experimental Omarchy VM integration.** The dedicated
+  launcher, lease, share helper, and widget have been removed. An
+  independently managed OpenAI-compatible server can join as a
+  configured Powergate channel.
+
 - **The project license is MIT.** The gate, harness and voice runtime are
   permissively licensed so the household and the community can fork and
   extend them; third-party components (archived Haru code, model packs,
@@ -266,7 +276,7 @@ All notable changes to this project will be documented in this file.
   (operator data, never committed) maps a device name to `user@host`, so
   `make install-t14s` works without `HOST=`; an explicit `HOST=` still wins.
 
-- **One best-of-breed model role per node.** The fleet runs Gemma 4 12B
+- **Native model roles per node.** The fleet runs Gemma 4 12B
   unified MLX on the workstation (`:8090`, text + vision), Gemma 4 E2B QAT on
   the Jetson (`:8080`, voice brain and small text), LFM3-1.7B on the T14s
   Hexagon NPU (`:8087`), with Qwen4-35B-A3B on the same host as an on-demand

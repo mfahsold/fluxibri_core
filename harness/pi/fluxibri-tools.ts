@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 
 const MAX_TOOL_BYTES = 1024 * 1024;
@@ -66,6 +66,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       writeFileSync(responseFile, JSON.stringify({
         status: Number(event.status ?? 0),
         retry_after: header("retry-after"),
+        error_type: header("x-fluxibri-error-type"),
         // The return channel: what the gate actually served, and which
         // request it was, so a turn can be joined with the gate log exactly.
         model: header("x-power-model"),
@@ -87,10 +88,12 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   let forcedTool = "";
   let requiredTier = "";
   let disableTools = false;
+  let deniedTools = new Set<string>();
   let toolRoundComplete = false;
   let repairedArguments = false;
   let prepareTool = "";
   let followupTool = "";
+  let finishAfterTool = "";
   let orderedTurn = false;
   let preferSmall = false;
   const researching = () => !disableTools && !toolRoundComplete &&
@@ -98,24 +101,27 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     PREPARATION_TOOLS.has(forcedTool);
   pi.on("input", (event) => {
     // Markers are a small prefix language, parsed in any order: required
-    // tier, required tool, no tools. None of them reaches the model.
+    // tier and tool permissions. None of them reaches the model.
     let text = event.text;
     let forced = "";
     let tier = "";
     let budget = 0;
     let noTools = false;
+    deniedTools = new Set<string>();
     prepareTool = "";
     followupTool = "";
+    finishAfterTool = "";
     preferSmall = false;
     for (;;) {
       if (text.startsWith("[fluxibri-end-plan]\n")) {
         text = text.slice("[fluxibri-end-plan]\n".length);
         break;
       }
-      const step = /^\[fluxibri-(prepare|followup)-tool:([a-z_]+)\]\n/.exec(text);
+      const step = /^\[fluxibri-(prepare|followup|finish-after)-tool:([a-z_]+)\]\n/.exec(text);
       if (step) {
         if (step[1] === "prepare") prepareTool = step[2];
-        else followupTool = step[2];
+        else if (step[1] === "followup") followupTool = step[2];
+        else finishAfterTool = step[2];
         text = text.slice(step[0].length);
         continue;
       }
@@ -148,6 +154,12 @@ export default function fluxibriTools(pi: ExtensionAPI) {
         text = text.slice(noToolsMarker[0].length);
         continue;
       }
+      const deniedMarker = /^\[fluxibri-denied-tools:([a-z_,]+)\]\n/.exec(text);
+      if (deniedMarker) {
+        deniedTools = new Set(deniedMarker[1].split(","));
+        text = text.slice(deniedMarker[0].length);
+        continue;
+      }
       break;
     }
     toolRounds = 0;
@@ -172,7 +184,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     else if (requiredTier) event.headers["X-Required-Tier"] = requiredTier;
     else delete event.headers["X-Required-Tier"];
   });
-  pi.on("tool_execution_end", (event) => {
+  pi.on("tool_execution_end", (event, ctx) => {
     // Pi rejected the arguments before running the tool. Let the model
     // correct them once without retrying a possibly completed side effect.
     if (!repairedArguments && event.toolName === forcedTool && event.isError &&
@@ -194,6 +206,11 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     // voice turn can search AND write the note instead of choosing one.
     // A failed forced tool keeps the demand: the model has not done it yet.
     if (forcedTool && event.toolName === forcedTool && !event.isError) {
+      if (event.toolName === finishAfterTool) {
+        toolRoundComplete = true;
+        ctx.abort(); // The caller supplies the reply from the successful tool receipt.
+        return;
+      }
       forcedTool = followupTool;
       if (followupTool) followupTool = "";
       else if (orderedTurn) {
@@ -212,16 +229,18 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     if (toolRoundComplete || disableTools) {
       delete payload.tools;
       delete payload.tool_choice;
-    } else if (forcedTool) {
+    } else {
       // Hard demand: the model cannot call what is not in the list.
       // tool_choice alone is advisory - measured 2026-12-09: a forced
       // web_search turn called current_time instead, spent the single tool
       // round, and then could only promise an answer.
       if (Array.isArray(payload.tools)) {
-        payload.tools = (payload.tools as any[]).filter(
-          (item) => (item?.function?.name ?? item?.name) === forcedTool);
+        payload.tools = (payload.tools as any[]).filter((item) => {
+          const name = item?.function?.name ?? item?.name;
+          return !deniedTools.has(name) && (!forcedTool || name === forcedTool);
+        });
       }
-      payload.tool_choice = { type: "function", function: { name: forcedTool } };
+      if (forcedTool) payload.tool_choice = { type: "function", function: { name: forcedTool } };
     }
     return payload;
   });
@@ -236,25 +255,18 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     parameters,
     async execute(_id: string, args: unknown, _signal: AbortSignal,
                   _onUpdate: (result: any) => void, ctx: any) {
+      if (deniedTools.has(name)) {
+        return { content: [{ type: "text" as const, text: "Dieses Werkzeug ist für die Anfrage nicht verfügbar." }],
+                 details: {}, isError: true };
+      }
       const result = await pythonTool(toolsSocket, name, args, ctx);
       return { content: [{ type: "text" as const, text: result.result }],
                details: {}, isError: result.isError };
     },
   });
 
-  pi.registerTool(tool("web_search", "Search public web results for current facts, weather, events, opening hours, or news. Use concise keywords (place + topic); preserve explicit years specified by the user.", Type.Object({
-    query: Type.String(), max_results: Type.Optional(Type.Integer({ minimum: 1, maximum: 8 })),
-  })));
-  pi.registerTool(tool("web_fetch", "Read a public web page as text.", Type.Object({ url: Type.String() })));
-  pi.registerTool(tool("current_time", "Read the current local date, weekday, clock time, and time of day.", Type.Object({})));
-  pi.registerTool(tool("power_status", "Read actual household energy, Powergate decision, and grant information.", Type.Object({})));
-  pi.registerTool(tool("memory_save", "Save a durable household fact or journal episode.", Type.Object({
-    text: Type.String(), kind: Type.Optional(Type.Union([Type.Literal("fact"), Type.Literal("episode")])),
-  })));
-  pi.registerTool(tool("memory_search", "Search the shared household memory.", Type.Object({ query: Type.String() })));
-  pi.registerTool(tool("note_list", "List household notes.", Type.Object({})));
-  pi.registerTool(tool("note_read", "Read one household note.", Type.Object({ name: Type.String() })));
-  pi.registerTool(tool("note_write", "Create or overwrite one household note.", Type.Object({
-    name: Type.String(), text: Type.String(),
-  })));
+  const catalog = JSON.parse(readFileSync(new URL("../../fluxibri/tools.json", import.meta.url), "utf8"));
+  for (const { name, description, parameters } of catalog) {
+    pi.registerTool(tool(name, description, Type.Unsafe(parameters)));
+  }
 }

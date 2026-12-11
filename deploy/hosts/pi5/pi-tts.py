@@ -75,7 +75,11 @@ def sentences(text):
     return [part for part in parts if any(ch.isalnum() for ch in part)]
 
 CFG = json.loads((REPO / "tiny-voca-de.json").read_text(encoding="utf-8"))
+SESSION_OPTIONS = ort.SessionOptions()
+# Let the shared Pi cores run Vosk and the Vocos filter between ONNX kernels.
+SESSION_OPTIONS.add_session_config_entry("session.intra_op.allow_spinning", "0")
 SESSION = ort.InferenceSession(str(REPO / "tiny-voca-de.onnx"),
+                               sess_options=SESSION_OPTIONS,
                                providers=["CPUExecutionProvider"])
 VOICES = {name: i for i, name in enumerate(CFG["voices"])}
 RATE = int(CFG["sample_rate"])

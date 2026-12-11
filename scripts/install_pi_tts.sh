@@ -10,7 +10,7 @@
 # model is kept once for a manual rollback; no voice data leaves the house.
 set -euo pipefail
 
-CODE_TAG="v0.1.2"             # latest upstream code release
+CODE_TAG="v0.1.2"             # pinned upstream code release
 MODEL_TAG="v0.1.1"            # v0.1.2 ships post-filters, not a new base model
 MODEL_SHA256="2820b4238ee9ac6a62684e3a4a4496c9c9d78b24c3f24993dc0e793029d3be74"
 JSON_SHA256="aadf3fa588925e21744ff7684fb1e22f8df0509a3eb8d1fdd1c5078e9382adf6"

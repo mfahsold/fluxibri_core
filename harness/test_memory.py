@@ -61,6 +61,10 @@ class MemoryTest(unittest.TestCase):
         got = self.m.recall("wort", k=1, max_tokens=20)
         self.assertEqual(got, [])  # doesn't fit whole: say nothing, not half
 
+    def test_explicit_search_does_not_return_unrelated_recent_episodes(self):
+        self.m.append({"summary": "Hafermilch eingekauft"})
+        self.assertEqual(self.m.search("Fahrradanhänger"), [])
+
     def test_adding_the_same_fact_twice_is_a_no_op(self):
         first = self.m.add_fact("Der Hafen ist offen")
         second = self.m.add_fact("der hafen ist OFFEN.")

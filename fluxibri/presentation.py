@@ -113,6 +113,10 @@ def explain_http_reply(status: int, payload: Any,
             minutes = " — frage in %d Minuten wieder" % max(1, int(retry) // 60)
         except ValueError:
             minutes = ""
+    if kind == "capacity":
+        return "🔌 Die passenden lokalen Modelle sind gerade belegt. Versuche es gleich noch einmal."
+    if kind == "power_busy":
+        return "☀️ Gerade reicht der Überschuss nur für die laufenden Modellanfragen. Versuche es gleich noch einmal."
     if status == 429:
         return "🎙️ Es spricht schon jemand mit dem Haus.%s" % minutes
     if kind == "power":
@@ -128,13 +132,14 @@ def explain_http_reply(status: int, payload: Any,
                 "Prüfe den lokalen Powergate- und Energie-Dienst; es gibt "
                 "keinen Cloud-Fallback." % error.get("message", "Verbindung fehlgeschlagen"))
     if kind == "timeout":
-        return ("⏱️ Die lokale Anfrage hat das Zeitlimit überschritten (%s). "
-                "Powergate wird nicht als unerreichbar eingestuft; prüfe "
-                "Modell und Kanal und versuche es erneut." % error.get("message", "Timeout"))
+        return "⏱️ Die Antwort hat zu lange gedauert. Du kannst es erneut versuchen."
+    if kind == "empty_assistant":
+        return "Das Modell hat keine sichtbare Antwort geliefert."
+    if kind == "output_limit":
+        return "Das Modell hat sein Ausgabelimit erreicht, bevor es eine sichtbare Antwort liefern konnte."
     if kind == "upstream":
-        return ("🔌 Der Kanal antwortet gerade nicht (%s). Bei omarchy heißt "
-                "das meist: der Lease ist zu — das Tor öffnet ihn bei Sonne "
-                "wieder, oder lass das Tor das Modell wählen."
+        return ("🔌 Der Modellserver antwortet gerade nicht (%s). "
+                "Prüfe den Kanal oder lass Powergate das Modell automatisch wählen."
                 % error.get("message", "upstream"))
     if status == 503:
         raw_msg = str(error.get("message", "")).strip()

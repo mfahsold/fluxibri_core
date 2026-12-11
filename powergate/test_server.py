@@ -66,7 +66,7 @@ STATE = {"snapshot": {"pv_w": 1000.0, "load_w": 100.0, "battery_soc": 50.0},
          "status": 200, "requests": []}
 
 
-def serve_sse(handler, gap=0.6):
+def serve_sse(handler, gap=0.6, truncated=False):
     """Two events with a sleep between them: if the gate forwards, the
     client reads the first event while the upstream still owes the second.
     If the gate buffers, both arrive at once and the timing asserts fail."""
@@ -76,6 +76,8 @@ def serve_sse(handler, gap=0.6):
     handler.end_headers()
     events = ('data: {"choices":[{"delta":{"content":"mor"}}]}\n\n',
               "data: [DONE]\n\n")
+    if truncated:
+        events = events[:1]
     for i, frag in enumerate(events):
         raw = frag.encode("utf-8")
         handler.wfile.write(b"%X\r\n%s\r\n" % (len(raw), raw))
@@ -95,6 +97,7 @@ class Plant(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        STATE["plant_fetches"] = STATE.get("plant_fetches", 0) + 1
         status = STATE["status"]
         blob = json.dumps(STATE["snapshot"]).encode("utf-8")
         self.send_response(status)
@@ -129,8 +132,9 @@ class Upstream(BaseHTTPRequestHandler):
         body = self.rfile.read(length).decode("utf-8")
         STATE["requests"].append({"path": self.path, "body": body,
                                   "authorization": self.headers.get("Authorization", "")})
-        if '"stream": true' in body:
-            return serve_sse(self)
+        if '"stream": true' in body and STATE["stream_case"] != "json":
+            truncated = STATE["stream_case"] == "truncated"
+            return serve_sse(self, gap=0 if truncated else 0.6, truncated=truncated)
         blob = json.dumps({
             "id": "stub",
             "choices": [{"index": 0, "message": {"role": "assistant", "content": "pong"}}],
@@ -149,7 +153,7 @@ class Upstream(BaseHTTPRequestHandler):
 CONFIG_KEYS = ("ENERGY_ENDPOINT", "ENERGY_TIMEOUT", "ENERGY_TTL", "ENERGY_STALE_MAX",
                "UPSTREAM_BASE", "POWERGATE_BIND", "POWERGATE_PORT", "POWERGATE_MODE",
                "POLICY_JSON", "BYPASS_TOKEN", "MODEL_SMALL", "MODEL_LARGE",
-               "CHANNELS_JSON", "MODEL_VISION", "MODEL_VOICE", "VOICE_ALIAS")
+               "CHANNELS_JSON", "MODEL_POOLS_JSON", "MODEL_VISION", "MODEL_VOICE", "VOICE_ALIAS")
 
 
 def clean_env():
@@ -280,6 +284,7 @@ class GateTest(unittest.TestCase):
         STATE["snapshot"] = {"pv_w": 1000.0, "load_w": 100.0, "battery_soc": 50.0}
         STATE["status"] = 200
         STATE["requests"] = []
+        STATE["stream_case"] = "default"
         self.plant = Stub(Plant)
         self.upstream = Stub(Upstream)
         self.gates = []
@@ -369,6 +374,14 @@ class GateTest(unittest.TestCase):
         gate.post({"model": "x", "max_tokens": 32})
         self.assertEqual(json.loads(STATE["requests"][-1]["body"])["max_tokens"], 32)
 
+    def test_completion_cap_normalizes_alias_and_unlimited_value(self):
+        gate = self.start()
+        self.assertEqual(gate.post({"model": "x", "max_tokens": -1,
+                                    "max_completion_tokens": 23})[0], 200)
+        sent = json.loads(STATE["requests"][-1]["body"])
+        self.assertEqual(sent["max_tokens"], 23)
+        self.assertNotIn("max_completion_tokens", sent)
+
     def test_no_surplus_is_refused_with_retry_after(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 300.0, "battery_soc": 10.0}
         gate = self.start()
@@ -389,6 +402,36 @@ class GateTest(unittest.TestCase):
         status, headers, body = gate.post({"model": "x"})
         self.assertEqual(status, 503)
         self.assertEqual(body["error"]["message"], "stale power signal")
+
+    def test_invalid_fresh_reading_cannot_extend_cached_permission(self):
+        gate = self.start(ENERGY_TTL="0")
+        self.assertEqual(gate.post({"model": "x"})[0], 200)
+        STATE["snapshot"] = {"pv_w": 1000, "load_w": "unavailable", "battery_soc": 95}
+        status, _headers, body = gate.post({"model": "x"})
+        self.assertEqual(status, 503)
+        self.assertEqual(body["error"]["message"], "stale power signal")
+        self.assertFalse(body["power"]["allowed"])
+        self.assertIn("load_w", body["power"]["error"])
+        self.assertEqual(len(STATE["requests"]), 1)
+
+    def test_successful_http_refresh_cannot_revalidate_old_source_data(self):
+        STATE["snapshot"] = {"pv_w": 1000, "load_w": 100,
+                             "timestamp": time.time() - 300}
+        gate = self.start()
+        power = gate.get("/power")[1]
+        self.assertFalse(power["decision"]["allowed"])
+        self.assertIsNone(power["next_window_s"])
+        self.assertIn("ENERGY_STALE_MAX", power["error"])
+        self.assertEqual(gate.post({"model": "x"})[0], 503)
+        self.assertEqual(STATE["requests"], [])
+
+    def test_exporter_failure_is_cached_without_granting_again(self):
+        STATE["status"] = 500
+        STATE["plant_fetches"] = 0
+        gate = self.start(ENERGY_TTL="5", ENERGY_STALE_MAX="30")
+        for _ in range(3):
+            self.assertEqual(gate.post({"model": "x"})[0], 503)
+        self.assertEqual(STATE["plant_fetches"], 1)
 
     def _stream_request(self, gate, payload):
         body = json.dumps(payload).encode("utf-8")
@@ -427,6 +470,32 @@ class GateTest(unittest.TestCase):
         self.assertIn("Retry-After", headers)
         self.assertEqual(body["error"]["type"], "power")
         self.assertEqual(STATE["requests"], [])       # the stream never opened upstream
+
+    def test_midstream_termination_surfaces_error_and_opens_circuit(self):
+        STATE["stream_case"] = "truncated"
+        gate = self.start()
+        for _ in range(3):
+            with self._stream_request(gate, {"model": "x", "stream": True}) as response:
+                body = response.read()
+                self.assertIn(b"mor", body)
+                self.assertIn(b"event: error", body)
+                self.assertIn(b"completion marker", body)
+                self.assertNotIn(b"[DONE]", body)
+        denied, headers, _ = gate.post({"model": "x"})
+        self.assertEqual(denied, 503)
+        self.assertIn("Retry-After", headers)
+        self.assertEqual(len(STATE["requests"]), 3)
+        logged = [fields for event, fields in log_events(gate) if event == "gate.forward"]
+        self.assertEqual([fields["outcome"] for fields in logged], ["upstream_truncated"] * 3)
+        self.assertTrue(all("first_data_ms" in fields for fields in logged))
+
+    def test_non_streaming_worker_response_keeps_its_json_content_type(self):
+        STATE["stream_case"] = "json"
+        gate = self.start()
+        status, headers, response = gate.post({"model": "x", "stream": True})
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "application/json")
+        self.assertEqual(response["choices"][0]["message"]["content"], "pong")
 
     def test_bypass_token_skips_the_budget(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 300.0, "battery_soc": 10.0}
@@ -653,6 +722,19 @@ class CircuitTest(unittest.TestCase):
         circuits.record("x", ok=False)
         self.assertGreater(circuits.blocked("x"), 0)
 
+    def test_an_older_request_cannot_complete_or_cancel_the_half_open_probe(self):
+        circuits = self.server.Circuits(failures=1, cooldown_s=0.05)
+        circuits.record("x", ok=False, attempt=1)
+        time.sleep(0.06)
+        self.assertEqual(circuits.blocked("x", attempt=3), 0)
+        circuits.record("x", ok=True, attempt=2)
+        circuits.cancel_probe("x", attempt=2)
+        self.assertGreater(circuits.blocked("x", attempt=4), 0)
+        circuits.cancel_probe("x", attempt=3)
+        self.assertEqual(circuits.blocked("x", attempt=4), 0)
+        circuits.record("x", ok=True, attempt=4)
+        self.assertFalse(circuits.snapshot()["x"]["open"])
+
 
 class EnergyMeterTest(unittest.TestCase):
     """The ledger's arithmetic, in-process: charge, reset, disabled."""
@@ -683,7 +765,7 @@ class EnergyMeterTest(unittest.TestCase):
 
 
 
-def tagged_upstream(tag):
+def tagged_upstream(tag, hold=None):
     """An upstream stub that records which channel answered."""
 
     class Up(BaseHTTPRequestHandler):
@@ -706,6 +788,10 @@ def tagged_upstream(tag):
             length = int(self.headers.get("Content-Length", "0") or 0)
             body = self.rfile.read(length).decode("utf-8")
             STATE["requests"].append({"from": tag, "path": self.path, "body": body})
+            if hold:
+                entered, released = hold
+                entered.set()
+                released.wait(7)
             if '"stream": true' in body:
                 return serve_sse(self)
             blob = json.dumps({"choices": [
@@ -726,6 +812,89 @@ CHANNEL_ENV = {
     "MODEL_VISION": "vision:qwen-vl",
     "MODEL_VOICE": "voice:chain",
 }
+
+
+class ModelPoolTest(unittest.TestCase):
+    def test_shared_slots_reserve_board_power_once_and_count_other_workers(self):
+        import config
+        import server
+        from routing import Route
+
+        settings = config.load({"POWERGATE_MODE": "off", "MODEL_VISION": "vision:vl",
+                                "CHANNELS_JSON": json.dumps({
+            "text": {"base": "http://main/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 2},
+            "vision": {"base": "http://main/v1", "capability": "vision", "draw_w": 20},
+            "edge": {"base": "http://edge/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1},
+        })})
+        load = server.InFlight()
+        circuits = server.Circuits()
+        main, vision, edge = [Route(capability=settings.channels[name].capability,
+                                   requested="", channel=settings.channels[name])
+                              for name in ("text", "vision", "edge")]
+        self.assertEqual(load.acquire([main], settings, circuits, 30), (main, None))
+        self.assertEqual(load.acquire([vision], settings, circuits, 30), (vision, None))
+        self.assertEqual(load.acquire([main], settings, circuits, 30), (None, ("busy", 5)))
+        self.assertEqual(load.acquire([edge], settings, circuits, 30), (None, ("power", 5)))
+        load.release(main.channel)
+        load.release(vision.channel)
+        self.assertEqual(load.acquire([edge], settings, circuits, 30), (edge, None))
+        load.release(edge.channel)
+        self.assertEqual(load.snapshot(), {})
+
+    def test_saturated_primary_sends_only_qualified_tool_calls_to_the_peer(self):
+        STATE["snapshot"] = {"pv_w": 1500, "load_w": 100, "battery_soc": 50}
+        STATE["status"] = 200
+        STATE["requests"] = []
+        entered, released = threading.Event(), threading.Event()
+        plant = Stub(Plant)
+        primary = Stub(tagged_upstream("primary", hold=(entered, released)))
+        peer = Stub(tagged_upstream("peer"))
+        for stub in (plant, primary, peer):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": primary.url + "/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1},
+            "edge": {"base": peer.url + "/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1, "models": ["peer"]},
+        }
+        gate = Gate(plant.url, primary.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:tiny",
+            "MODEL_POOLS_JSON": '{"small":[{"model":"edge:peer","tools":["current_time"]}]}',
+        })
+        self.addCleanup(gate.close)
+        simple = {"model": "fluxibri-small", "messages": [{"role": "user", "content": "ping"}]}
+        current_time = {"type": "function", "function": {"name": "current_time"}}
+        outcome = []
+        request = threading.Thread(target=lambda: outcome.append(gate.post(simple)))
+        request.start()
+        try:
+            self.assertTrue(entered.wait(4))
+            code, headers, _reply = gate.post(dict(
+                simple, tools=[current_time], tool_choice=current_time),
+                {"X-Job-Class": "background", "X-Required-Tier": "small"})
+            self.assertEqual(code, 200)
+            self.assertEqual(headers["X-Fluxibri-Channel"], "edge")
+            self.assertEqual(headers["X-Power-Model"], "edge:peer")
+            self.assertEqual([entry["from"] for entry in STATE["requests"]],
+                             ["primary", "peer"])
+            other_tool = {"type": "function", "function": {"name": "other"}}
+            for ineligible in (simple, dict(simple, tools=[current_time]),
+                               dict(simple, tools=[current_time, other_tool],
+                                    tool_choice=current_time),
+                               dict(simple, model="text:tiny", tools=[current_time],
+                                    tool_choice=current_time)):
+                code, headers, reply = gate.post(ineligible)
+                self.assertEqual(code, 429)
+                self.assertEqual(headers["Retry-After"], "5")
+                self.assertEqual(reply["error"]["type"], "capacity")
+            self.assertEqual(len(STATE["requests"]), 2)
+        finally:
+            released.set()
+            request.join(10)
+        self.assertEqual(outcome[0][0], 200)
+        self.assertEqual(gate.post(simple)[0], 200)
 
 
 class ChannelTest(unittest.TestCase):
@@ -752,6 +921,21 @@ class ChannelTest(unittest.TestCase):
         self.gate = Gate(self.plant.url, self.text.url, env)
         self.addCleanup(self.gate.close)
 
+    def test_voice_preview_and_renew_both_refuse_invalid_battery_report(self):
+        status, _headers, grant = self.gate.request("/v1/session", {"capability": "voice"})
+        self.assertEqual(status, 200)
+        STATE["snapshot"] = {"pv_w": 1000, "load_w": 100, "battery_soc": float("nan")}
+        time.sleep(0.35)
+        snapshot = self.gate.get("/power")[1]
+        self.assertFalse(snapshot["decision"]["allowed"])
+        self.assertFalse(snapshot["voice"]["allowed"])
+        self.assertEqual(snapshot["voice"]["seconds"], 0)
+        status, _headers, result = self.gate.request(
+            "/v1/session/renew", {"grant_id": grant["grant_id"]})
+        self.assertEqual(status, 410)
+        self.assertFalse(result["power"]["allowed"])
+        self.assertEqual(result["power"]["seconds"], 0)
+
     def test_text_still_routes_to_the_text_channel(self):
         status, _headers, _body = self.gate.post({"model": "anything", "max_tokens": 10})
         self.assertEqual(status, 200)
@@ -776,6 +960,7 @@ class ChannelTest(unittest.TestCase):
     def test_background_energy_budget_stops_when_spent(self):
         policy = dict(POLICY)
         policy["background_energy_budget_wh"] = 0.0001
+        STATE["snapshot"]["pv_w"] = 5000
         channels = {
             "text": {"base": self.text.url + "/v1", "capability": "text",
                      "draw_w": 3600.0},
@@ -911,9 +1096,7 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(body["model"], "ax-vision")
 
     def test_a_spelled_channel_routes_there_and_bare_name_travels_on(self):
-        # `worker:big-pack` is the form the README and omarchy_pair promise;
-        # found 2026-12-01 that only the bare name worked: the prefix must
-        # resolve to its channel, and the upstream must receive the bare name.
+        # Resolve the prefix to its channel and send the bare name upstream.
         worker = Stub(tagged_upstream("worker"))
         self.addCleanup(worker.close)
         channels = {
@@ -938,9 +1121,7 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(headers.get("X-Power-Model"), "worker:big-pack")
 
     def test_a_spelled_channel_for_an_unlisted_model_still_routes(self):
-        # the prefix form is channel routing, not a whitelist check: the
-        # engine may serve names the table never listed (qwen3-4b-llamacpp
-        # style aliases arrive only after the first share of a new recipe).
+        # A channel can serve a model name absent from the table.
         worker = Stub(tagged_upstream("worker"))
         self.addCleanup(worker.close)
         channels = {
@@ -1237,7 +1418,7 @@ class WindowFeasibilityTest(unittest.TestCase):
         return server.Sampler(None, 1.0, 0.0, None)
 
     def feed(self, sampler, values, step=60.0):
-        now = time.time() - step * len(values)
+        now = time.monotonic() - step * len(values)
         for i, v in enumerate(values):
             sampler.samples.append((now + i * step, v))
 
@@ -1288,7 +1469,7 @@ class WindowFeasibilityTest(unittest.TestCase):
 
     def test_too_few_samples_answer_none_not_zero(self):
         sampler = self.make()
-        sampler.samples.append((time.time(), 500.0))
+        sampler.samples.append((time.monotonic(), 500.0))
         self.assertEqual(sampler.window(900.0), (None, None))
 
     def test_trend_and_window_are_thread_safe_under_concurrent_writes(self):
@@ -1297,7 +1478,7 @@ class WindowFeasibilityTest(unittest.TestCase):
         stop = threading.Event()
 
         def writer():
-            t = time.time()
+            t = time.monotonic()
             for i in range(400):
                 with sampler.lock:
                     sampler._record(t + i * 0.5, 500.0 + (i % 50) * 10.0)

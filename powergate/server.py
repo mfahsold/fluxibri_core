@@ -18,7 +18,7 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   ENERGY_ENDPOINT    http://exporter:9100/energy, JSON snapshot
   ENERGY_TIMEOUT     seconds per signal fetch, default 3
   ENERGY_TTL         seconds a snapshot stays fresh, default 10
-  ENERGY_STALE_MAX   seconds before stale signals fail closed, default 300
+  ENERGY_STALE_MAX   maximum age of a usable signal, default 30 seconds
   UPSTREAM_BASE      default http://127.0.0.1:8080/v1
   POWERGATE_BIND     default 127.0.0.1
   POWERGATE_PORT     default 8091 (the one gate port, docs/architecture.md)
@@ -28,9 +28,10 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   MODEL_SMALL        tier model; "channel:name" pins it to a channel
   MODEL_LARGE        tier model (tier defaults live in policy.py)
   CHANNELS_JSON      JSON {name: {base, capability, timeout_s?, session_base?,
-                     models?[]}}; capability is text|vision|voice, the energy
+                     models?[], max_inflight?}}; capability is text|vision|voice, the energy
                      class follows from it.
                      Without it the single UPSTREAM_BASE is the whole table.
+  MODEL_POOLS_JSON   optional same-tier model peers for automatic text routing
   MODEL_VISION       alias for the vision channel (required when one exists)
   VOICE_ALIAS        alias for the voice session (required when a voice
                      channel exists; legacy name: MODEL_VOICE)
@@ -46,9 +47,12 @@ directly. One concurrent voice session.
 """
 
 import argparse
+import http.client
 import json
+import math
 import os
-from dataclasses import replace as _replace
+from dataclasses import dataclass, replace as _replace
+from datetime import datetime, timezone
 import re
 import secrets
 import signal
@@ -60,6 +64,7 @@ import urllib.parse
 import urllib.request
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -70,45 +75,83 @@ from policy import (  # noqa: E402 - path set above
     decide_voice,
     surplus_w,
 )
-from routing import image_parts, select_route  # noqa: E402 - path set above
+from routing import image_parts, pool_routes, select_route  # noqa: E402 - path set above
 
 PV_KEYS = ("pv_w", "solar_generation_w", "generation_w", "pv_power_w")
 LOAD_KEYS = ("load_w", "house_load_w", "consumption_w")
 SOC_KEYS = ("battery_soc", "battery_percent", "soc", "battery_state_percent")
 CHARGE_KEYS = ("battery_charge_w", "battery_charging_w")
 PRICE_KEYS = ("price_eur_kwh", "eur_per_kwh", "electricity_price_eur_kwh")
+TIME_KEYS = ("ts", "timestamp", "updated_at", "time")
 
 
-def first(payload, keys, default=0.0):
+def finite_number(raw):
+    if isinstance(raw, bool):
+        raise ValueError("boolean is not a measurement")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("expected a finite number") from exc
+    if not math.isfinite(value):
+        raise ValueError("expected a finite number")
+    return value
+
+
+def signal_value(payload, keys, default=None, minimum=None, maximum=None):
     for key in keys:
         if key in payload:
             try:
-                return float(payload[key])
-            except (TypeError, ValueError):
-                continue
-    return float(default)
+                value = finite_number(payload[key])
+                if ((minimum is not None and value < minimum)
+                        or (maximum is not None and value > maximum)):
+                    raise ValueError("outside the supported range")
+                return value
+            except ValueError as exc:
+                raise ValueError("%s: %s" % (key, exc)) from exc
+    return default
 
 
 def signals_from(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("expected a JSON object")
+    pv = signal_value(payload, PV_KEYS, minimum=0)
+    if pv is None:
+        raise ValueError("no PV field; accepted: %s" % ", ".join(PV_KEYS))
+    price = signal_value(payload, PRICE_KEYS)
+    if price is None and "price_cents" in payload:
+        price = signal_value(payload, ("price_cents",)) / 100
     signals = Signals(
-        pv_w=first(payload, PV_KEYS),
-        load_w=first(payload, LOAD_KEYS, 120.0),
-        battery_soc=first(payload, SOC_KEYS, 0.0),
-        battery_charge_w=first(payload, CHARGE_KEYS, 0.0),
+        pv_w=pv,
+        load_w=signal_value(payload, LOAD_KEYS, 120.0, minimum=0),
+        battery_soc=signal_value(payload, SOC_KEYS, 0.0, minimum=0, maximum=100),
+        battery_charge_w=signal_value(payload, CHARGE_KEYS, 0.0, minimum=0),
+        price_eur_kwh=price,
     )
-    for key in PRICE_KEYS:
-        if key in payload:
-            try:
-                return Signals(**{**signals.__dict__, "price_eur_kwh": float(payload[key])})
-            except (TypeError, ValueError):
-                break
-    if "price_cents" in payload:
-        try:
-            return Signals(**{**signals.__dict__,
-                              "price_eur_kwh": float(payload["price_cents"]) / 100})
-        except (TypeError, ValueError):
-            pass
+    if not math.isfinite(signals.pv_w - signals.load_w - signals.battery_charge_w):
+        raise ValueError("measurements do not yield a finite surplus")
     return signals
+
+
+def sample_timestamp(payload):
+    for key in TIME_KEYS:
+        if key not in payload:
+            continue
+        raw = payload[key]
+        try:
+            try:
+                seconds = finite_number(raw)
+                return seconds / 1000 if seconds > 1e11 else seconds
+            except ValueError:
+                if not isinstance(raw, str):
+                    raise
+                parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                return parsed.timestamp()
+        except (ValueError, OverflowError, OSError) as exc:
+            raise ValueError("%s: expected a timestamp in epoch seconds, milliseconds or ISO 8601"
+                             % key) from exc
+    return None
 
 
 def upstream_url(base, path):
@@ -138,6 +181,19 @@ def median(values):
     return ordered[mid] if n % 2 else (ordered[mid - 1] + ordered[mid]) / 2.0
 
 
+@dataclass(frozen=True)
+class PowerReading:
+    signals: Signals
+    age: Optional[float] = 0.0
+    error: str = ""
+    stale: bool = False
+
+
+def stale_verdict(decision):
+    return _replace(decision, allowed=False, tier="idle", max_tokens=0, seconds=0,
+                    reason="stale power signal", retry_after_s=decision.retry_after_s or 60)
+
+
 class Sampler:
     """Caches the plant snapshot so a burst of requests costs one fetch.
 
@@ -148,35 +204,75 @@ class Sampler:
     means no number at all, never a guessed one.
     """
 
-    def __init__(self, endpoint, timeout, ttl, policy):
+    def __init__(self, endpoint, timeout, ttl, policy, stale_max=30.0):
         self.endpoint = endpoint
         self.timeout = timeout
         self.ttl = ttl
         self.policy = policy
+        self.stale_max = stale_max
         self.lock = threading.Lock()
         self.signals = Signals()
-        self.fetched_at = 0.0
+        self.checked_at = None
+        self.sample_at = None
+        self.source_timestamp = None
         self.last_error = ""
+        self.invalid_sample = False
         self.samples = deque(maxlen=512)
 
     def snapshot(self):
         with self.lock:
-            age = time.time() - self.fetched_at
-            if age <= self.ttl and not self.last_error:
-                return self.signals, age, self.last_error
-            if not self.endpoint:
-                self.last_error = "ENERGY_ENDPOINT not configured"
-                return self.signals, age, self.last_error
-            try:
-                with urllib.request.urlopen(self.endpoint, timeout=self.timeout) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
-                self.signals = signals_from(payload)
-                self.fetched_at = time.time()
-                self.last_error = ""
-                self._record(self.fetched_at, surplus_w(self.signals, self.policy))
-            except (urllib.error.URLError, OSError, ValueError, json.JSONDecodeError) as exc:
-                self.last_error = str(exc)
-            return self.signals, time.time() - self.fetched_at, self.last_error
+            now = time.monotonic()
+            if self.checked_at is None or now - self.checked_at >= self.ttl:
+                self._fetch()
+                now = time.monotonic()
+                self.checked_at = now
+            age = None if self.sample_at is None else now - self.sample_at
+            stale = self.invalid_sample or age is None or age > self.stale_max
+            error = self.last_error
+            if stale and not error:
+                error = "exporter sample is older than ENERGY_STALE_MAX"
+            return PowerReading(self.signals, age, error, stale)
+
+    def _fetch(self):
+        if not self.endpoint:
+            self.last_error = "ENERGY_ENDPOINT not configured"
+            return
+        try:
+            with urllib.request.urlopen(self.endpoint, timeout=self.timeout) as response:
+                body = response.read()
+        except (OSError, http.client.HTTPException) as exc:
+            self.last_error = str(exc)
+            return
+        now = time.monotonic()
+        try:
+            payload = json.loads(body)
+            signals = signals_from(payload)
+            source_time = sample_timestamp(payload)
+            source_age = 0.0 if source_time is None else time.time() - source_time
+            repeated_source = source_time is not None and source_time == self.source_timestamp
+            if source_time is not None and self.source_timestamp is not None:
+                if source_time < self.source_timestamp:
+                    raise ValueError("exporter timestamp moved backwards")
+                if repeated_source:
+                    source_age = max(source_age, now - self.sample_at)
+            if source_age < -self.ttl:
+                raise ValueError("exporter timestamp is in the future")
+            if source_age > self.stale_max:
+                raise ValueError("exporter sample is older than ENERGY_STALE_MAX")
+            surplus = surplus_w(signals, self.policy)
+            if not math.isfinite(surplus):
+                raise ValueError("sample and policy do not yield a finite surplus")
+        except ValueError as exc:
+            self.invalid_sample = True
+            self.last_error = str(exc)
+            return
+        self.signals = signals
+        self.source_timestamp = source_time
+        self.sample_at = now - max(0.0, source_age)
+        self.invalid_sample = False
+        self.last_error = ""
+        if not repeated_source and (not self.samples or self.sample_at > self.samples[-1][0]):
+            self._record(self.sample_at, surplus)
 
     def _record(self, when, surplus):
         cutoff = when - TREND_RETENTION_S
@@ -232,7 +328,7 @@ class Sampler:
         if slope is None or not points:
             return None, None
         last_t, last_s = points[-1]
-        s_now = last_s + slope * (time.time() - last_t) / 60.0
+        s_now = last_s + slope * (time.monotonic() - last_t) / 60.0
         if s_now >= threshold_w:
             start = 0.0
         elif slope <= TREND_DEADBAND_W_PER_MIN:
@@ -331,7 +427,7 @@ class Circuits:
         self._lock = threading.Lock()
         self._rows = {}
 
-    def blocked(self, channel: str) -> int:
+    def blocked(self, channel: str, attempt=None) -> int:
         """Seconds to wait, or 0 when a request may run (one probe if half-open)."""
         now = time.monotonic()
         with self._lock:
@@ -342,20 +438,24 @@ class Circuits:
                 return max(1, int(row["open_until"] - now + 0.999))
             if row["probing"]:
                 return max(1, int(row["open_until"] + self.cooldown_s - now + 0.999))
-            row["probing"] = True
+            row.update(probing=True, probe_attempt=attempt)
             return 0
 
-    def record(self, channel: str, ok: bool) -> None:
+    def record(self, channel: str, ok: bool, attempt=None) -> None:
         now = time.monotonic()
         with self._lock:
             row = self._rows.setdefault(
-                channel, {"failures": 0, "open_until": 0.0, "probing": False})
+                channel, {"failures": 0, "open_until": 0.0, "probing": False,
+                          "probe_attempt": None})
+            if (row["open_until"] and attempt is not None
+                    and (not row["probing"] or row["probe_attempt"] != attempt)):
+                return
             if ok:
-                row.update(failures=0, open_until=0.0, probing=False)
+                row.update(failures=0, open_until=0.0, probing=False, probe_attempt=None)
                 return
             if row["probing"]:
                 row.update(open_until=now + self.cooldown_s, probing=False,
-                           failures=0)
+                           probe_attempt=None, failures=0)
                 return
             if row["open_until"] and now < row["open_until"]:
                 return  # already open: one verdict per cooldown
@@ -368,6 +468,63 @@ class Circuits:
             return {name: {"open": bool(row["open_until"]),
                            "failures": row["failures"]}
                     for name, row in self._rows.items()}
+
+    def cancel_probe(self, channel, attempt):
+        """A disconnected caller provides no backend health verdict."""
+        with self._lock:
+            row = self._rows.get(channel)
+            if row and row["probing"] and row["probe_attempt"] == attempt:
+                row.update(probing=False, probe_attempt=None)
+
+
+class InFlight:
+    """Reserve one backend slot before sending a request. There is no queue."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.active = {}
+
+    def snapshot(self):
+        with self.lock:
+            return {base: len(draws) for base, draws in self.active.items()}
+
+    def acquire(self, candidates, settings, circuits, available_w=None, single=False,
+                attempt=None):
+        with self.lock:
+            # A backend reserves its board draw once, even with multiple slots.
+            reserved = sum(max(draws) for draws in self.active.values())
+            ready = []
+            failure = None
+            for candidate in candidates:
+                channel = candidate.channel
+                active = self.active.get(channel.base, [])
+                limit = settings.max_inflight(channel)
+                if limit and len(active) >= limit:
+                    failure = ("busy", 5)
+                    continue
+                additional = max(0, channel.draw_w - max(active, default=0))
+                if (available_w is not None
+                        and ((single and self.active)
+                             or (not single and reserved + additional > available_w))):
+                    failure = ("power", 5)
+                    continue
+                ready.append((len(active) / (limit or 1), candidate))
+            for _, candidate in sorted(ready, key=lambda entry: entry[0]):
+                channel = candidate.channel
+                wait = circuits.blocked(channel.name, attempt=attempt)
+                if wait:
+                    failure = failure or ("circuit", wait)
+                    continue
+                self.active.setdefault(channel.base, []).append(channel.draw_w)
+                return candidate, None
+            return None, failure
+
+    def release(self, channel):
+        with self.lock:
+            active = self.active[channel.base]
+            active.remove(channel.draw_w)
+            if not active:
+                del self.active[channel.base]
 
 
 class ChannelLedger:
@@ -488,6 +645,7 @@ class Handler(BaseHTTPRequestHandler):
     grants = Grants()
     energy = EnergyMeter()
     circuits = Circuits()
+    inflight = InFlight()
     ledger = ChannelLedger()
     # How often a request wanted a channel that was cooling down.  A host-side
     # lease reads this to decide whether starting an on-demand unit is useful;
@@ -515,7 +673,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def collect_signals(self):
         if self.settings.mode == "off":
-            return Signals(pv_w=10_000, load_w=0), 0.0, ""
+            return PowerReading(Signals(pv_w=10_000, load_w=0))
         return self.sampler.snapshot()
 
     @staticmethod
@@ -555,8 +713,8 @@ class Handler(BaseHTTPRequestHandler):
             if wanted not in ("interactive", "background"):
                 return self.send_json(400, {"error": {
                     "type": "job_class", "message": "class must be interactive or background"}})
-            signals, age, error = self.collect_signals()
-            stale = error and age > self.settings.stale_max
+            reading = self.collect_signals()
+            signals, stale = reading.signals, reading.stale
             decision = decide(signals, self.settings.policy, self.settings.models,
                               job_class=wanted)
             if wanted == "background" and decision.allowed and not stale:
@@ -567,13 +725,12 @@ class Handler(BaseHTTPRequestHandler):
                 if blocked:
                     decision = _replace(decision, allowed=False, reason=blocked[0],
                                         retry_after_s=blocked[1])
-            if stale and decision.allowed:
+            if stale:
                 # A stale snapshot means "we do not know", and unknown is a
                 # no — the proxy refuses on it, so /power must not promise.
-                decision = _replace(decision, allowed=False,
-                                    reason="stale power signal",
-                                    retry_after_s=decision.retry_after_s or 60)
-            start_s, len_s = self.sampler.window(self.affordable_bar(wanted))
+                decision = stale_verdict(decision)
+            start_s, len_s = ((None, None) if stale
+                              else self.sampler.window(self.affordable_bar(wanted)))
             payload = {
                 "mode": self.settings.mode,
                 "signals": signals.__dict__,
@@ -584,8 +741,8 @@ class Handler(BaseHTTPRequestHandler):
                 "affordable_above_w": self.affordable_bar(wanted),
                 "energy": self.energy.snapshot(self.settings.policy
                                                .background_energy_budget_wh),
-                "age_s": round(age, 1),
-                "error": error,
+                "age_s": round(reading.age, 1) if reading.age is not None else None,
+                "error": reading.error,
             }
             # Per-channel availability: the same verdict POST /v1/session
             # would reach, readable without occupying anything. A harness
@@ -596,14 +753,16 @@ class Handler(BaseHTTPRequestHandler):
                 voice = decide_voice(signals, self.settings.policy,
                                      self.settings.voice_model)
                 payload["voice"] = {
-                    "allowed": voice.allowed, "reason": voice.reason,
-                    "seconds": voice.seconds, "surplus_w": voice.surplus_w,
+                    "allowed": voice.allowed and not stale,
+                    "reason": "stale power signal" if stale else voice.reason,
+                    "seconds": 0 if stale else voice.seconds, "surplus_w": voice.surplus_w,
                     "busy": self.grants.busy(),
                 }
             return self.send_json(200, payload)
         if route == "/channels":
             channels_out = []
             ledger = self.ledger.snapshot()
+            occupied = self.inflight.snapshot()
             for c in self.settings.channels.values():
                 # Mirror the models table so callers can see what routes
                 # to this channel without guessing the table.
@@ -616,6 +775,8 @@ class Handler(BaseHTTPRequestHandler):
                     "energy_class": c.energy_class, "base": c.base,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
                     "models": model_names, "energy": ledger.get(c.name),
+                    "inflight": occupied.get(c.base, 0),
+                    "max_inflight": self.settings.max_inflight(c) or None,
                     "wanted": self.wanted.get(c.name, 0),
                 })
             return self.send_json(200, {
@@ -647,12 +808,13 @@ class Handler(BaseHTTPRequestHandler):
         return bool(token) and self.headers.get("X-Power-Bypass", "") == token
 
     def refuse(self, decision, error, stale=False):
-        reason = "stale power signal" if stale else decision.reason
+        if stale:
+            decision = stale_verdict(decision)
         # "power" is the gate saying not now; "power_budget" stays reserved
         # for the ledger's spent-for-today verdict, so clients can tell a
         # dark hour from a full day.
         return self.send_json(503, {
-            "error": {"type": "power", "message": reason},
+            "error": {"type": "power", "message": decision.reason},
             "power": {**decision.__dict__, "error": error},
         }, {"Retry-After": str(decision.retry_after_s or 60)})
 
@@ -685,8 +847,8 @@ class Handler(BaseHTTPRequestHandler):
             }, {"Retry-After": "3600"})
         decision = None
         if not self.bypassed():
-            signals, age, error = self.collect_signals()
-            stale = error and age > self.settings.stale_max
+            reading = self.collect_signals()
+            signals, stale = reading.signals, reading.stale
             decision = decide_voice(signals, self.settings.policy, self.settings.voice_model)
             if stale or not decision.allowed:
                 gate_log("gate.session", id=self.request_id, action="start",
@@ -695,7 +857,7 @@ class Handler(BaseHTTPRequestHandler):
                          surplus_w=decision.surplus_w,
                          reason="stale power signal" if stale else decision.reason,
                          retry_after_s=decision.retry_after_s or 60)
-                return self.refuse(decision, error, stale)
+                return self.refuse(decision, reading.error, stale)
             seconds = decision.seconds
         else:
             seconds = int(self.settings.policy.voice_max_minutes * 60)
@@ -733,19 +895,21 @@ class Handler(BaseHTTPRequestHandler):
                 "type": "session", "message": "grant expired or unknown; the voice "
                     "session must end with a spoken goodbye, then ask again"}})
         if not self.bypassed():
-            signals, age, error = self.collect_signals()
-            stale = error and age > self.settings.stale_max
+            reading = self.collect_signals()
+            signals, stale = reading.signals, reading.stale
             decision = decide_voice(signals, self.settings.policy, self.settings.voice_model)
             if stale or not decision.allowed:
                 self.grants.drop(grant_id)
-                reason = "stale power signal" if stale else decision.reason
+                if stale:
+                    decision = stale_verdict(decision)
+                reason = decision.reason
                 gate_log("gate.session", id=self.request_id, action="renew",
                          grant=grant_id, allowed=False, surplus_w=decision.surplus_w,
                          reason="revoked: " + reason,
                          retry_after_s=decision.retry_after_s or 60)
                 return self.send_json(410, {
                     "error": {"type": "session", "message": "revoked: " + reason},
-                    "power": {**decision.__dict__, "error": error},
+                    "power": {**decision.__dict__, "error": reading.error},
                 })
             left = self.grants.extend(grant_id, decision.seconds)
         gate_log("gate.session", id=self.request_id, action="renew",
@@ -776,22 +940,22 @@ class Handler(BaseHTTPRequestHandler):
             return ("background energy budget spent for today", seconds_to_midnight())
         return None
 
-    def _log_route(self, route, job_class, metered, payload=None):
+    def _log_route(self, route, job_class, metered, payload=None, **extra):
         fields = route.log_fields()
         fields.update(
-            id=self.request_id, job_class=job_class, bypass=not metered,
+            id=self.request_id, job_class=job_class, bypass=not metered, mode=self.settings.mode,
             image_parts=image_parts(payload) or None)
         if isinstance(payload, dict):
+            messages, tools = payload.get("messages"), payload.get("tools")
             fields.update(
                 max_tokens=payload.get("max_tokens"),
-                messages=len(payload.get("messages") or []),
-                tools=len(payload.get("tools") or []),
+                messages=len(messages) if isinstance(messages, list) else None,
+                tools=len(tools) if isinstance(tools, list) else None,
                 stream=bool(payload.get("stream")))
-        gate_log("gate.request", **fields)
+        gate_log("gate.request", **fields, **extra)
 
     def proxy(self, gated):
         body, payload = self.read_body()
-        headers = {}
         job_class = self.job_class() if gated else "interactive"
         if job_class is None:
             return  # job_class() already answered 400
@@ -800,14 +964,13 @@ class Handler(BaseHTTPRequestHandler):
         # The log line below is derived from its result, never written twice.
         signals, stale, error = None, False, ""
         if metered:
-            signals, age, error = self.collect_signals()
-            stale = error and age > self.settings.stale_max
+            reading = self.collect_signals()
+            signals, stale, error = reading.signals, reading.stale, reading.error
         route = select_route(payload=payload, job_class=job_class,
                              metered=metered, settings=self.settings,
                              signals=signals, stale=stale, error=error,
                              required_tier=self.headers.get(
                                  "X-Required-Tier", ""))
-        channel, routed = route.channel, route.served_model
         if route.status >= 400:
             if gated:
                 self._log_route(route, job_class, metered)
@@ -818,85 +981,112 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(route.status, {"error": {
                 "type": route.error_type,
                 "message": route.error_message}}, extra)
+        if not gated:
+            return self.emit(*self.forward(body, route.channel),
+                             {"X-Fluxibri-Request": self.request_id})
+
+        budget_wh = self.settings.policy.background_energy_budget_wh
+        if metered and job_class == "background" and budget_wh:
+            # Pool peers have known draw inside the primary's envelope. The
+            # energy ledger is checked before reserving a half-open probe.
+            blocked = self.budget_block(route.channel)
+            if blocked:
+                reason, retry = blocked
+                denied = _replace(route, status=503, error_type="power_budget",
+                                  error_message=reason, retry_after_s=retry)
+                self._log_route(denied, job_class, metered)
+                return self.send_json(503, {"error": {
+                    "type": "power_budget", "message": reason,
+                    "budget_wh": budget_wh}}, {"Retry-After": str(retry)})
+
+        candidates = pool_routes(route, payload, self.settings)
+        available = surplus_w(signals, self.settings.policy) if metered else None
+        # A battery or tariff grant can pay for one small request. It cannot
+        # extend that grant to concurrent work on additional workers.
+        single = (metered and route.decision.tier == "small"
+                  and available < self.settings.policy.small_threshold_w)
+        started = time.monotonic()
+        chosen, blocked = self.inflight.acquire(candidates, self.settings, self.circuits,
+                                               available_w=available, single=single,
+                                               attempt=started)
+        if blocked:
+            kind, wait = blocked
+            channel = route.channel.name
+            if kind == "circuit":
+                self.wanted[channel] = self.wanted.get(channel, 0) + 1
+                status, error_type = 503, "upstream"
+                reason = "channel %r is cooling down after upstream errors" % channel
+            elif kind == "busy":
+                status, error_type = 429, "capacity"
+                reason = "all eligible model slots are busy"
+            else:
+                status, error_type = 503, "power_busy"
+                reason = "not enough surplus for another active model request"
+            denied = _replace(route, status=status, error_type=error_type,
+                              error_message=reason, retry_after_s=wait)
+            self._log_route(denied, job_class, metered,
+                            circuit="open" if kind == "circuit" else None)
+            return self.send_json(status, {"error": {
+                "type": error_type, "message": reason}},
+                {"Retry-After": str(wait), "X-Fluxibri-Error-Type": error_type})
+        try:
+            return self.forward_admitted(body, payload, chosen, job_class, metered, started)
+        finally:
+            self.inflight.release(chosen.channel)
+
+    def forward_admitted(self, body, payload, route, job_class, metered, started):
+        channel, routed = route.channel, route.served_model
+        headers = {}
         decision = route.decision
         if decision is not None:
             headers["X-Power-Tier"] = decision.tier
             headers["X-Power-Surplus-W"] = str(int(decision.surplus_w))
             headers["X-Power-Model"] = decision.model
             headers["X-Power-Job-Class"] = job_class
-            if decision.max_tokens and isinstance(payload, dict):
-                requested = payload.get("max_tokens")
-                if not isinstance(requested, int) or requested > decision.max_tokens:
-                    payload["max_tokens"] = decision.max_tokens
+        elif route.pool_tier:
+            headers["X-Power-Model"] = routed
         if (metered and job_class == "background"
                 and self.settings.policy.background_energy_budget_wh > 0):
-            blocked = self.budget_block(channel)
-            if blocked:
-                reason, retry = blocked
-                gate_log("gate.request", id=self.request_id,
-                         capability=route.capability, job_class=job_class,
-                         requested=route.requested or "-",
-                         model=routed or "-", channel=channel.name,
-                         allowed=False, reason=reason, retry_after_s=retry)
-                return self.send_json(503, {"error": {
-                    "type": "power_budget", "message": reason,
-                    "budget_wh": self.settings.policy.background_energy_budget_wh,
-                }}, {"Retry-After": str(retry)})
             headers["X-Power-Wh-Remaining"] = str(self.energy.snapshot(
                 self.settings.policy.background_energy_budget_wh)["remaining_wh"])
-        wait = self.circuits.blocked(channel.name)
-        if wait:
-            # Fail closed and fast: the channel just failed repeatedly, so the
-            # honest answer is a refusal with its name - never a quiet reroute.
-            self.wanted[channel.name] = self.wanted.get(channel.name, 0) + 1
-            gate_log("gate.request", id=self.request_id,
-                     capability=route.capability, job_class=job_class,
-                     requested=route.requested or "-", model=routed or "-",
-                     channel=channel.name, allowed=False, circuit="open",
-                     reason="channel cooling down after upstream errors",
-                     retry_after_s=wait)
-            return self.send_json(503, {"error": {
-                "type": "upstream", "message":
-                    "channel %r is cooling down after upstream errors; retry in %d s"
-                    % (channel.name, wait)}}, {"Retry-After": str(wait)})
         if isinstance(payload, dict):
             payload["model"] = routed
             # Channel defaults ride along last: caller fields win, so a client
             # that knows what it wants is never overridden by the channel.
             for key, value in (channel.params or {}).items():
                 payload.setdefault(key, value)
+            if decision is not None and decision.max_tokens:
+                requested = (payload.get("max_tokens"), payload.pop("max_completion_tokens", None))
+                payload["max_tokens"] = min(
+                    [decision.max_tokens] + [n for n in requested if type(n) is int and n > 0])
             body = json.dumps(payload).encode("utf-8")
         headers["X-Fluxibri-Request"] = self.request_id
-        if gated:
-            self._log_route(route, job_class, metered, payload=payload)
-        started = time.monotonic()
+        headers["X-Fluxibri-Channel"] = channel.name
+        self._log_route(route, job_class, metered, payload=payload)
         if (isinstance(payload, dict) and payload.get("stream") is True
                 and self.path.startswith("/v1/chat")):
             # the answer flows as SSE; tier headers still travel, refusals
             # never got here (they are answered above, before any byte)
             return self.forward_stream(body, channel, headers, metered, job_class, started)
         status, resp_headers, data = self.forward(body, channel)
-        if gated:
-            self.circuits.record(channel.name, ok=status < 500)
+        outcome = "complete" if status < 500 else "upstream_error"
+        self.finish_forward(channel, metered, job_class, started, status, False, outcome)
+        return self.emit(status, resp_headers, data, headers)
+
+    def finish_forward(self, channel, metered, job_class, started, status, streaming,
+                       outcome, first_data_ms=None):
+        seconds = time.monotonic() - started
+        if outcome == "client_closed":
+            self.circuits.cancel_probe(channel.name, started)
+        else:
+            self.circuits.record(channel.name, ok=outcome == "complete", attempt=started)
         if metered:
-            seconds = time.monotonic() - started
             self.ledger.charge(channel.name, channel.draw_w, seconds)
-            if job_class == "background" and status < 400:
+            if job_class == "background":
                 self.energy.charge(channel.draw_w * seconds / 3600.0)
-        if gated:
-            gate_log("gate.forward", id=self.request_id, channel=channel.name,
-                     status=status, stream=False,
-                     duration_ms=round((time.monotonic() - started) * 1000))
-        self.send_response(status)
-        for key, value in resp_headers:
-            if key.lower() in ("transfer-encoding", "connection", "content-length"):
-                continue
-            self.send_header(key, value)
-        for key, value in headers.items():
-            self.send_header(key, value)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        gate_log("gate.forward", id=self.request_id, channel=channel.name,
+                 status=status, stream=streaming, outcome=outcome,
+                 first_data_ms=first_data_ms, duration_ms=round(seconds * 1000))
 
     def route(self, model):
         channel_name, upstream_model = self.settings.route_for(model)
@@ -912,10 +1102,8 @@ class Handler(BaseHTTPRequestHandler):
                 continue
             sent.add(key.lower())
             request.add_header(key, value)
-        # A keyed upstream (omarchy's share proxy keeps the recipe's key check)
-        # gets its header from the channel: the caller's own header wins, the
-        # channel fills only what the caller did not send. Nobody outside the
-        # gate ever learns the key, and no client can be locked out by it.
+        # A keyed upstream gets its header from the channel when the caller
+        # does not supply one. The gate never returns the configured key.
         for key, value in (channel.headers or {}).items():
             if key.lower() not in sent:
                 request.add_header(key, value)
@@ -925,8 +1113,10 @@ class Handler(BaseHTTPRequestHandler):
         """One buffered answer to the client — the shape the streaming path
         falls back to when the upstream errored before any event."""
         self.send_response(status)
+        overridden = {key.lower() for key in extra_headers}
         for key, value in resp_headers:
-            if key.lower() in ("transfer-encoding", "connection", "content-length"):
+            if key.lower() in overridden or key.lower() in (
+                    "transfer-encoding", "connection", "content-length"):
                 continue
             self.send_header(key, value)
         for key, value in extra_headers.items():
@@ -936,76 +1126,85 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def forward_stream(self, body, channel, extra_headers, metered, job_class, started):
-        """SSE pass-through (decision record 2026-12-01): the decision stays
-        the gate's — refusals were answered as 503 JSON BEFORE this point —
-        but a granted stream moves chunk by chunk, so the voice chain can
-        speak while the engine is still generating. A client that leaves
-        mid-stream closes the upstream too: nobody keeps generating for a
-        room that stopped listening.
-        """
+        """Forward immediately and distinguish a completed stream from a dropped one."""
         try:
-            response = urllib.request.urlopen(
-                self.build_request(body, channel), timeout=channel.timeout)
-        except urllib.error.HTTPError as exc:
-            self.circuits.record(channel.name, ok=exc.code < 500)
-            gate_log("gate.forward", id=self.request_id, channel=channel.name,
-                     status=exc.code, stream=True,
-                     duration_ms=round((time.monotonic() - started) * 1000))
-            return self.emit(exc.code, list(exc.headers.items()), exc.read(), extra_headers)
-        except (urllib.error.URLError, OSError) as exc:
-            self.circuits.record(channel.name, ok=False)
-            data = json.dumps({"error": {"type": "upstream",
-                                         "message": "%s: %s" % (channel.name, exc)}}).encode("utf-8")
-            gate_log("gate.forward", id=self.request_id, channel=channel.name,
-                     status=502, stream=True,
-                     duration_ms=round((time.monotonic() - started) * 1000))
-            return self.emit(502, [("Content-Type", "application/json")], data, extra_headers)
-        self.send_response(response.status)
-        self.send_header("Content-Type", "text/event-stream")
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("Connection", "close")
-        self.close_connection = True
-        for key, value in extra_headers.items():
-            self.send_header(key, value)
-        self.end_headers()
-        gone = False
+            response = self.open_upstream(body, channel)
+        except (OSError, http.client.HTTPException) as exc:
+            self.finish_forward(channel, metered, job_class, started, 502, False, "upstream_error")
+            return self.emit(502, [("Content-Type", "application/json")],
+                             self.upstream_error(channel, str(exc)), extra_headers)
+        if response.headers.get_content_type() != "text/event-stream" or response.status >= 400:
+            status, headers, data = self.read_upstream(response, channel)
+            outcome = "complete" if status < 500 else "upstream_error"
+            self.finish_forward(channel, metered, job_class, started, status, False, outcome)
+            return self.emit(status, headers, data, extra_headers)
+
+        outcome, first_data_ms, done = None, None, False
         try:
-            # line-wise, because that is what an event stream is: a buffered
-            # block read would sit on 64 kB of hurry and arrive too late
-            # for a voice that already knows its first sentence
+            self.send_response(response.status)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.close_connection = True
+            for key, value in extra_headers.items():
+                self.send_header(key, value)
+            self.end_headers()
             while True:
-                line = response.readline()
-                if not line:
+                try:
+                    line = response.readline()
+                except (OSError, http.client.HTTPException):
+                    outcome = "upstream_error"
                     break
+                if not line:
+                    outcome = "upstream_truncated"
+                    break
+                stripped = line.strip()
+                if stripped.startswith(b"data:"):
+                    data = stripped[5:].strip()
+                    if data == b"[DONE]":
+                        done = True
+                    elif data and first_data_ms is None:
+                        first_data_ms = round((time.monotonic() - started) * 1000)
                 self.wfile.write(line)
                 self.wfile.flush()
-        except (BrokenPipeError, ConnectionResetError, OSError):
-            gone = True               # the listener left; stop generating
+                if done and not stripped:
+                    outcome = "complete"
+                    break
+            if outcome in ("upstream_error", "upstream_truncated"):
+                message = self.upstream_error(channel, "stream ended before its completion marker")
+                self.wfile.write(b"\n\nevent: error\ndata: " + message + b"\n\n")
+                self.wfile.flush()
+        except OSError:
+            outcome = outcome or "client_closed"
         finally:
             response.close()
-        self.circuits.record(channel.name, ok=True)
-        if metered:
-            seconds = time.monotonic() - started
-            self.ledger.charge(channel.name, channel.draw_w, seconds)
-            if job_class == "background":
-                self.energy.charge(channel.draw_w * seconds / 3600.0)
-        gate_log("gate.forward", id=self.request_id, channel=channel.name,
-                 status=response.status, stream=True,
-                 duration_ms=round((time.monotonic() - started) * 1000),
-                 client_gone=gone or None)
+            self.finish_forward(channel, metered, job_class, started, response.status,
+                                True, outcome, first_data_ms=first_data_ms)
+
+    @staticmethod
+    def upstream_error(channel, detail):
+        return json.dumps({"error": {"type": "upstream",
+                                     "message": "%s: %s" % (channel.name, detail)}}).encode()
+
+    def open_upstream(self, body, channel):
+        try:
+            return urllib.request.urlopen(self.build_request(body, channel), timeout=channel.timeout)
+        except urllib.error.HTTPError as error:
+            return error
+
+    def read_upstream(self, response, channel):
+        with response:
+            try:
+                return response.status, list(response.headers.items()), response.read()
+            except (OSError, http.client.HTTPException) as exc:
+                return 502, [("Content-Type", "application/json")], self.upstream_error(channel, str(exc))
 
     def forward(self, body, channel=None):
         channel = channel or self.settings.default_channel()
-        request = self.build_request(body, channel)
         try:
-            with urllib.request.urlopen(request, timeout=channel.timeout) as response:
-                return response.status, list(response.headers.items()), response.read()
-        except urllib.error.HTTPError as exc:
-            return exc.code, list(exc.headers.items()), exc.read()
-        except (urllib.error.URLError, OSError) as exc:
-            return 502, [("Content-Type", "application/json")], json.dumps(
-                {"error": {"type": "upstream", "message": "%s: %s" % (channel.name, exc)}}
-            ).encode("utf-8")
+            return self.read_upstream(self.open_upstream(body, channel), channel)
+        except (OSError, http.client.HTTPException) as exc:
+            return 502, [("Content-Type", "application/json")], self.upstream_error(channel, str(exc))
 
 
 def parse_args(argv=None):
@@ -1040,9 +1239,10 @@ def main(argv=None):
 
     Handler.settings = settings
     Handler.sampler = Sampler(settings.endpoint, settings.timeout, settings.ttl,
-                              settings.policy)
+                              settings.policy, stale_max=settings.stale_max)
     Handler.grants = Grants()  # a restart starts from no grants, by design
     Handler.circuits = Circuits()
+    Handler.inflight = InFlight()
     Handler.ledger = ChannelLedger()
     Handler.wanted = {}
     try:

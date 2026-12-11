@@ -134,6 +134,7 @@ class Session:
             # transcript/answer are cleared at every turn boundary, so after
             # an aborted turn they can be empty while the record is not.
             "last_turn": ({
+                "turn_id": self.turns[-1].get("turn_id"),
                 "user": str(self.turns[-1].get("user", ""))[:120],
                 "assistant": str(self.turns[-1].get("assistant", ""))[:120],
             } if self.turns else None),

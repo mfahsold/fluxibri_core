@@ -160,13 +160,16 @@ def check(url, timeout, with_acp, report):
                 "allowed" if decision.get("allowed") else "refused: " + str(decision.get("reason")),
             )
             report.add(OK, "/power", detail)
-            report.add(OK, "signal", "age %.1f s (pv %.0f W, load %.0f W, soc %.0f %%)" % (
-                power.get("age_s", 0.0), signals.get("pv_w", 0.0),
-                signals.get("load_w", 0.0), signals.get("battery_soc", 0.0)))
+            age = power.get("age_s")
+            if age is None:
+                report.add(WARN, "signal", "no accepted exporter sample")
+            else:
+                report.add(OK, "signal", "age %.1f s (pv %.0f W, load %.0f W, soc %.0f %%)" % (
+                    age, signals.get("pv_w", 0.0), signals.get("load_w", 0.0),
+                    signals.get("battery_soc", 0.0)))
             if power.get("error"):
                 report.add(WARN, "exporter", str(power["error"]),
-                           "the exporter is unreachable; the gate fails closed after "
-                           "ENERGY_STALE_MAX seconds.")
+                           "check the exporter data and timestamp with make check-exporter.")
             energy = power.get("energy")
             if energy:
                 report.add(OK, "ledger", "background %g of %g Wh spent today" % (

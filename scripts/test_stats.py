@@ -79,6 +79,26 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(report["tools"]["errors"], 1)
         self.assertEqual(report["failures"], {"brain.failed": 1})
 
+    def test_pool_peer_is_reported_as_automatic_routing(self):
+        self.gate.write_text(
+            '2026-12-10T10:00:00Z gate.request channel=peer allowed=true mode=off requested=agent '
+            'pool=small pool_peer=true named="configured small model preferred"\n',
+            encoding="utf-8")
+        requests = self.report()["requests"]
+        self.assertEqual(requests["pool_peers"], {"peer": 1})
+        self.assertEqual(requests["named_rejected"], 0)
+        self.assertEqual(requests["by_route_request"], {"automatic": 1})
+        self.assertEqual(requests["by_mode"], {"off": 1})
+
+    def test_incomplete_stream_is_distinct_from_its_http_status(self):
+        self.gate.write_text(
+            '2026-12-10T10:00:00Z gate.forward channel=peer status=200 stream=true '
+            'outcome=upstream_truncated first_data_ms=24 duration_ms=63\n',
+            encoding="utf-8")
+        upstream = self.report()["upstream"]
+        self.assertEqual(upstream["outcomes"], {"upstream_truncated": 1})
+        self.assertEqual(upstream["first_data_ms"], {"peer": [24]})
+
     def test_routing_and_feedback_join_into_the_report(self):
         labels = Path(self.tmp.name) / "feedback.jsonl"
         labels.write_text(json.dumps({"turn_id": "t_v", "label": "bad"}) + "\n",

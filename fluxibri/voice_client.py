@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from .api import ControlClient
 from .config import default_socket
@@ -121,7 +121,8 @@ def _wait_for_client(process) -> int:
 def run_session(client: Optional[ControlClient] = None,
                 profile: Optional[str] = None, debug: bool = False,
                 service_started: bool = False,
-                resume: str = "") -> int:
+                resume: str = "",
+                on_session: Optional[Callable[[str], None]] = None) -> int:
     """Create and run one voice session in the current terminal.
 
     With ``resume`` (a session id or ``"last"``) an existing conversation is
@@ -148,6 +149,8 @@ def run_session(client: Optional[ControlClient] = None,
                 return 1
         else:
             session = service_started
+        if on_session is not None:
+            on_session(session["id"])
         if not AUDIO_CLIENT.is_file():
             print("Der native Audio-Client fehlt. Baue ihn mit `make voice-client`.")
             return 1

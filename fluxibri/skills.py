@@ -19,6 +19,8 @@ import re
 from typing import Dict, Iterator, Optional, Tuple
 
 from .search_core import fold_text
+from .task_profile import intent_text, prohibits_writes
+from .work_checkpoint import ARTIFACT_TYPES
 
 ROOT = Path(__file__).resolve().parents[1] / ".agents" / "skills"
 # Two is a context budget, not a law: the smallest voice turn still fits.
@@ -99,6 +101,7 @@ def discover(root: Optional[Path] = None) -> Dict[str, Skill]:
 
 
 _WIKI = re.compile(r"\b(wiki|wissensbasis|wissensdatenbank|wissensspeicher)\b")
+_DOSSIER = re.compile(rf"\b{ARTIFACT_TYPES}\b")
 _RESEARCH = re.compile(
     r"\b(such\w*|recherch\w*|nachschau\w*|aktuell\w*|neuigkeit\w*|"
     r"nachricht\w*|wetter\w*|oeffnungszeit\w*|veranstaltung\w*|preis\w*)\b")
@@ -111,7 +114,9 @@ def choose(text: str, requirement=None, forced_tool: str = "") -> Tuple[str, ...
     if _WIKI.search(folded):
         names.append("llm-wiki")
     if requirement is not None and getattr(requirement, "tier", "small") == "large":
-        names.append("dossier-note")
+        request = intent_text(text)
+        if _DOSSIER.search(request) and not prohibits_writes(request):
+            names.append("dossier-note")
     if forced_tool in ("web_search", "web_fetch") or _RESEARCH.search(folded):
         names.append("household-research")
     return tuple(dict.fromkeys(names))[:MAX_SKILLS]

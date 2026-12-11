@@ -1,1 +1,1 @@
-Das ist eine Frage nach deinen Fähigkeiten. Antworte kurz, was du grundsätzlich kannst, ohne ein Werkzeug aufzurufen oder anzukündigen.
+Das ist eine Frage nach den Fähigkeiten von Fluxibri in diesem Modus. Erkläre kurz die Funktionen, nach denen gefragt wurde, anhand der konfigurierten Werkzeuge. Die Werkzeuge bleiben in dieser Antwort inaktiv. Eine grundsätzliche Fähigkeit ist keine Bestätigung, dass jetzt eine Aktion ausgeführt wurde.

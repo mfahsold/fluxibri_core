@@ -1,21 +1,21 @@
 ---
-description: Install Fluxibri on Apple Silicon or set up optional NVIDIA Jetson, Raspberry Pi 5, ThinkPad T14s, and Omarchy workers.
+description: Install Fluxibri on Apple Silicon or set up optional NVIDIA Jetson, Raspberry Pi 5, and ThinkPad T14s workers.
+updated: 2026-12-11
 ---
 
 # Install
 
-Four host roles, one repository. The workstation runs the unified MLX model
-server (`:8090`), the sole Powergate (`:8091`), and the solar scheduler; the
-Jetson runs CUDA `llama-server` (`:8080`), the T14s runs Hexagon NPU
-`llama-server` (`:8087`), and the Pi 5 runs dedicated Sensorik & I/O services
-(AX650 NPU vision plus ASR/TTS) in systemd behind the workstation gate. The
-Fluxibri Voice runtime and client are included in the same checkout under
-`voice/`. No path downloads weights behind your back.
+Start with the workstation and add workers for the capabilities you need.
+The reference workstation runs Powergate, the solar scheduler, and a native
+MLX worker. Jetson, ThinkPad T14s, and Raspberry Pi 5 profiles add CUDA,
+Hexagon NPU, CPU, vision, or audio workers. Operators declare the channels
+in Powergate's configuration and run the workers under each host's service
+manager. The installer asks before downloading weights.
 
-| | Workstation | Jetson | T14s (Snapdragon) | Pi 5 (Sensorik & I/O) |
+| | Workstation | Jetson | T14s (Snapdragon) | Pi 5 (vision and audio) |
 |---|---|---|---|---|
 | Model server | Unified MLX (`mlx_vlm`, Gemma 4 12B), `:8090` | llama.cpp CUDA (`gemma4-e2b`), `:8080` | Hexagon NPU `:8087` (`lfm3-1.7b`); on-demand CPU `:8089` (`qwen4-35b-a3b`) | NPU vision `:8082`, voice workers: TTS `:8085`, ASR `:8086` |
-| Supervision | launchd: `vision` (`:8090`), `powergate`, `plant-sim`, `sessiond` (+ optional `omarchy-lease`) | systemd (`llama`) | systemd user (`fluxibri-lfm3`; `fluxibri-qwen4` on demand) | systemd (`npu-vision`, `pi-tts`, `pi-asr`) |
+| Supervision | launchd: `vision` (`:8090`), `powergate`, `plant-sim`, `sessiond` | systemd (`llama`) | systemd user (`fluxibri-lfm3`; `fluxibri-qwen4` on demand) | systemd (`npu-vision`, `pi-tts`, `pi-asr`) |
 | Gate | `com.fluxibri.powergate` on `:8091` (installed by `install.sh` or `--install-gate`; `make up` is the without-installation test variant) | none — it is a channel | none — it is a channel | none — it is a channel |
 | Installed by | `make setup` / `bash install.sh` (everything, German) | `make install-jetson` | `make install-t14s` | `make install-pi` |
 
@@ -134,21 +134,6 @@ behind the workstation gate (`:8091`); keep the retired Jetson
 `pi-inkling.service`) disabled. The T14s profile is documented in
 [T14s host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/t14s).
 
-## Optional: the Omarchy machine, occupied on demand
-
-Not part of any default install — it only makes sense where an Omarchy host
-exists, and it holds no configuration of its own:
-
-```bash
-make omarchy-lease      # launchd: polls the gate, occupies CPU/GPU only
-                        # while /power allows a background run
-make omarchy-lease-off  # remove it again (models and VM stay as they are)
-```
-
-Semantics, proofs and the engine's 4.6 standard verbs are in
-[Omarchy host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/omarchy). The day-to-day rows
-are in [operations.md](operations.md).
-
 ## Jetson (Linux)
 
 The Jetson serves purely as a CUDA `llama-server` worker on `:8080` behind the
@@ -170,6 +155,19 @@ python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080
 exists and that CUDA is visible (`--list-devices`) in `ExecStartPre` before
 binding `:8080`. A missing weight or GPU init failure therefore fails cleanly
 instead of falling back silently to CPU.
+
+On an upgrade, set the workstation Jetson channel's `draw_w` to `20.0` and
+`max_inflight` to `2` alongside the two-slot service from
+`make install-jetson RESTART=1`. See the
+[Jetson benchmark](models.md#jetson-native-concurrency-2026-12-10) for the
+16,384-token per-slot limit and measured module power.
+
+The [workstation worker profile](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/workstation/powergate.env.example)
+also shows `MODEL_POOLS_JSON`. Each tier lists optional peers by configured
+model name. The primary is implied by `MODEL_SMALL` or `MODEL_LARGE`. A peer
+must have an explicit concurrency limit and a positive `draw_w` within the
+primary's draw. List the exact forced tools a specialist is qualified for.
+Omitting `tools` makes the peer eligible for any text request in that tier.
 
 ## The three third parties
 
@@ -218,8 +216,8 @@ polled with `/rpc/Shelly.GetStatus`. Both end in the same JSON.
 
 The exporter must answer within `ENERGY_TIMEOUT` (default 3 s). The gate
 caches for `ENERGY_TTL` (default 10 s) and fails closed once a signal is older
-than `ENERGY_STALE_MAX` (default 300 s). Those three numbers are the whole
-freshness policy; they are in [power-signals.md](power-signals.md#when-the-signal-is-missing).
+than `ENERGY_STALE_MAX` (default 30 s). Invalid readings close admission
+immediately. [Power signal freshness](power-signals.md#when-the-signal-is-missing)
 
 ### Model server
 
@@ -240,16 +238,19 @@ reachable when a prompt starts, not before the editor starts. The bridge
 retries a refused connection three times, two seconds apart, then prints the
 start command.
 
-## Pi 5 (Linux, SBC — Sensorik & I/O)
+<a id="pi-5-linux-sbc-sensorik-io"></a>
 
-The Pi 5 serves dedicated Sensorik & I/O services: `deploy/hosts/pi5/npu-vision.service`
-(Axera AX650 vision server on `:8082`) plus the voice worker units (`pi-tts` on
-`:8085`, `pi-asr` on `:8086`). CPU text units (`pi-llama.service` on `:8083`
+## Pi 5 (Linux, vision and audio)
+
+The Pi 5 runs the Axera AXCL vision server on `:8082` and the `pi-tts` and
+`pi-asr` workers on `:8085` and `:8086`. CPU text units (`pi-llama.service` on `:8083`
 and `pi-inkling.service` on `:8084`) are retired so the Pi keeps memory and CPU
 headroom for audio and NPU work. The Pi runs no gate; the workstation's gate
 carries it as a channel, and the Pi itself is the reference harness
 ([Pi 5 host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/pi5)). Install with
-`make install-pi HOST=user@host`.
+`make install-pi HOST=user@host RESTART=1`. The Pi profile copies the vision
+wrapper into `/opt/npu-vision/` and restarts the vision unit. Provision the
+vendor tools and weights described in the host profile before installation.
 
 ## Upgrades
 

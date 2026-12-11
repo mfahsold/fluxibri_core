@@ -12,7 +12,8 @@ The precedence is fixed (docs/architecture.md):
    session, so its model name on a chat request is a 400);
 2. surplus picks the tier (``policy.decide``);
 3. a named model stays only within the granted watts;
-4. the channel table routes the served name.
+4. the channel table routes the served name or supplies eligible same-tier
+   peers for admission before dispatch.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from policy import Decision, decide, decide_vision
 # import fluxibri.task_profile. The order is the same contract on both sides.
 TIER_RANK = {"idle": 0, "small": 1, "large": 2}
 SMALL_ROUTE = "fluxibri-small"
+AUTO_ROUTE = "agent"
 
 
 @dataclass(frozen=True)
@@ -49,6 +51,8 @@ class Route:
     error_type: str = ""
     error_message: str = ""
     retry_after_s: int = 0
+    pool_tier: str = ""
+    pool_peer: bool = False
 
     def log_fields(self) -> Dict[str, Any]:
         """The decision-log fields, from the one place that knows them."""
@@ -68,6 +72,8 @@ class Route:
             "retry_after_s": (self.retry_after_s
                               if self.status >= 400 else None),
             "named": self.named_note or None,
+            "pool": self.pool_tier or None,
+            "pool_peer": self.pool_peer or None,
         }
 
 
@@ -76,7 +82,8 @@ def image_parts(payload: Any) -> int:
     if not isinstance(payload, dict):
         return 0
     count = 0
-    for message in payload.get("messages") or []:
+    messages = payload.get("messages")
+    for message in messages if isinstance(messages, list) else ():
         content = message.get("content") if isinstance(message, dict) else None
         if isinstance(content, list):
             count += sum(1 for part in content
@@ -106,14 +113,46 @@ def keep_named(decision: Decision, model: str, want: str,
     return _replace(decision, model=model), "named model kept"
 
 
+def eligible_peers(settings: Settings, tier: str, payload: Any):
+    """Only configured peers, with a matching forced tool for specialists."""
+    members = settings.model_pools.get(tier, ())
+    if not members or not isinstance(payload, dict):
+        return ()
+    choice = payload.get("tool_choice")
+    tool = None
+    if isinstance(choice, dict) and choice.get("type") == "function":
+        function = choice.get("function")
+        name = function.get("name") if isinstance(function, dict) else None
+        offered = payload.get("tools")
+        if isinstance(name, str) and isinstance(offered, list) and len(offered) == 1:
+            item = offered[0]
+            function = item.get("function") if isinstance(item, dict) else None
+            if (isinstance(function, dict) and function.get("name") == name
+                    and item.get("type") == "function"):
+                tool = name
+    return tuple(member for member in members if not member.tools or tool in member.tools)
+
+
+def pool_routes(route: Route, payload: Any, settings: Settings):
+    candidates = [route]
+    for member in eligible_peers(settings, route.pool_tier, payload):
+        channel, model = settings.route_for(member.model)
+        decision = (_replace(route.decision, model=member.model)
+                    if route.decision else None)
+        candidates.append(_replace(route, channel=settings.channels[channel],
+                                   served_model=model, decision=decision,
+                                   named_note="", pool_peer=True))
+    return candidates
+
+
 def select_route(*, payload: Any, job_class: str, metered: bool,
                  settings: Settings, signals=None, stale: bool = False,
                  error: str = "", required_tier: str = "") -> Route:
     """Choose the channel and served model for one request.
 
     ``metered`` is False for a bypassed or ungated request. Named models
-    pass through without an energy verdict. The logical small route still
-    resolves to a configured model before reaching a backend.
+    pass through without an energy verdict. Logical text names still resolve
+    to the configured model and pool before reaching a backend.
 
     ``required_tier`` is the caller's declared floor (``X-Required-Tier``).
     It is a requirement, not a reservation: the energy verdict still decides,
@@ -121,6 +160,8 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
     silently served by a weaker model.
     """
     requested = payload.get("model", "") if isinstance(payload, dict) else ""
+    if not isinstance(requested, str):
+        requested = ""
     images = image_parts(payload)
     capability = "vision" if images else "text"
     required = str(required_tier or "").strip().lower()
@@ -135,11 +176,13 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
 
     if not metered:
         model = requested
-        if requested == SMALL_ROUTE and capability == "text" and job_class == "interactive":
-            model = settings.models["large" if required == "large" else "small"]
+        pool = ""
+        if requested in (AUTO_ROUTE, SMALL_ROUTE) and capability == "text":
+            pool = "small" if requested == SMALL_ROUTE and required != "large" else "large"
+            model = settings.models[pool]
         channel, served = route(model) if model else (settings.default_channel(), model)
         return Route(capability=capability, requested=requested,
-                     channel=channel, served_model=served)
+                     channel=channel, served_model=served, pool_tier=pool)
 
     if capability == "vision" and not settings.vision_model:
         # Fail closed: an unmetered forward pass is not a silent detour
@@ -148,6 +191,7 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                      error_type="power_budget",
                      error_message="vision request but no MODEL_VISION channel",
                      retry_after_s=3600)
+    pool = ""
     if capability == "vision":
         decision = decide_vision(signals, settings.policy, settings.vision_model)
         decision, note = keep_named(decision, requested, "vision", settings)
@@ -159,17 +203,23 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                                         "POST /v1/session first"))
         decision = decide(signals, settings.policy, settings.models,
                           job_class=job_class)
+        if requested in ("", AUTO_ROUTE, SMALL_ROUTE):
+            pool = decision.tier
         if required == "large":
             # A large energy grant does not make an explicitly named small
-            # model a large one. Only the configured large route certifies it.
+            # model a large one. The primary and qualified large peers can run.
+            qualified = (settings.models["large"], *(member.model for member
+                         in eligible_peers(settings, "large", payload)))
             if (settings.routes_model(requested)
-                    and settings.route_for(requested) != settings.route_for(settings.models["large"])):
+                    and all(settings.route_for(requested) != settings.route_for(model)
+                            for model in qualified)):
                 note = "named model does not meet the large tier"
             else:
                 decision, note = keep_named(decision, requested, "text", settings)
-        elif requested == SMALL_ROUTE and job_class == "interactive":
+        elif requested == SMALL_ROUTE:
             decision, note = keep_named(decision, settings.models["small"], "text", settings)
             if note == "named model kept":
+                pool = "small"
                 decision = _replace(decision, max_tokens=settings.policy.small_max_tokens)
                 note = "configured small model preferred"
         else:
@@ -198,4 +248,4 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
     channel, served = route(decision.model)
     return Route(capability=capability, requested=requested,
                  decision=decision, channel=channel, served_model=served,
-                 named_note=note, required_tier=required or "")
+                 named_note=note, required_tier=required or "", pool_tier=pool)

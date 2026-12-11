@@ -128,8 +128,89 @@ class TuiTest(unittest.TestCase):
         command = popen.call_args.args[0]
         self.assertEqual(command[0], sys.executable)
         self.assertEqual(Path(command[1]), ROOT / "harness" / "ask.py")
-        self.assertEqual(command[2:], ["--progress", "--", "Frage aus dem TUI"])
+        self.assertEqual(command[2:4], ["--progress", "--result-receipt"])
+        self.assertEqual(command[-2:], ["--", "Frage aus dem TUI"])
         self.assertEqual(popen.call_args.kwargs["cwd"], str(ROOT))
+
+    def test_weather_follows_up_in_questions_and_keeps_the_time(self):
+        from fluxibri import tui
+        def finish(command, **_kwargs):
+            if command[-1] == "Wie wird das Wetter morgen?":
+                path = Path(command[command.index("--result-receipt") + 1])
+                path.write_text('{"clarification":{"prompt":"Für welchen Ort?","field":"Ort"}}')
+            child = mock.Mock()
+            child.wait.return_value = 0
+            return child
+
+        with mock.patch("builtins.input", return_value="Hamburg"), \
+                mock.patch.object(tui.subprocess, "Popen", side_effect=finish) as popen:
+            self.assertEqual(tui._text(object(), "Wie wird das Wetter morgen?"), 0)
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual(popen.call_args.args[0][-1], "Wie wird das Wetter morgen?\nOrt: Hamburg")
+
+    def test_note_receipt_offers_the_exact_written_file(self):
+        from fluxibri import chat_view, tui
+
+        def finish(command, **_kwargs):
+            path = Path(command[command.index("--result-receipt") + 1])
+            path.write_text('{"notes":["test.md"]}')
+            child = mock.Mock()
+            child.wait.return_value = 0
+            return child
+
+        with tempfile.TemporaryDirectory() as directory:
+            note = Path(directory) / "test.md"
+            note.write_text("# Eine Testnotiz\n")
+            with mock.patch.object(chat_view, "notes_dir", return_value=note.parent), \
+                    mock.patch.object(chat_view, "read_or_open_note") as read, \
+                    mock.patch.object(tui.subprocess, "Popen", side_effect=finish), \
+                    mock.patch.object(tui.sys.stdin, "isatty", return_value=True), \
+                    mock.patch.object(tui.sys.stdout, "isatty", return_value=True), \
+                    mock.patch("builtins.input", return_value="o"):
+                self.assertEqual(tui._text(object(), "Schreib eine Notiz."), 0)
+        read.assert_called_once_with(note, open_in_app=True)
+
+    def test_continue_uses_the_work_id_instead_of_starting_the_microphone(self):
+        from fluxibri import tui
+        client = mock.Mock()
+        client.call.return_value = {"work_checkpoint": {"stage": "researched", "id": "s_demo/t1"}}
+        with mock.patch("builtins.input", return_value="a"), \
+                mock.patch.object(tui, "_text", return_value=0) as text, \
+                mock.patch.object(tui, "_voice") as voice:
+            self.assertEqual(tui._continue_chat(client, {"id": "s_demo", "kind": "voice"}, None), 0)
+        text.assert_called_once_with(client, work_id="s_demo/t1")
+        voice.assert_not_called()
+
+    def test_interrupted_question_can_be_corrected_before_retry(self):
+        from fluxibri import tui
+        client = mock.Mock()
+        client.call.return_value = {"unanswered": {"turn_id": "t1", "user": "Alte Frage"}}
+        with mock.patch("builtins.input", side_effect=("e", "Korrigierte Frage")), \
+                mock.patch.object(tui, "_text", return_value=0) as text:
+            self.assertEqual(tui._continue_chat(client, {"id": "s_demo"}, None), 0)
+        text.assert_called_once_with(client, "Korrigierte Frage")
+
+    def test_voice_offers_new_notes_before_feedback(self):
+        from fluxibri import tui
+        client = mock.Mock()
+        client.call.return_value = {
+            "turns": [{"turn_id": "new", "at": 5.0}],
+            "notes": [{"turn_id": "old", "file": "old.md"},
+                      {"turn_id": "new", "file": "new.md"}],
+        }
+
+        def finish(_client, *, on_session, **_kwargs):
+            on_session("s_current")
+            return 0
+
+        with mock.patch.object(tui, "run_session", side_effect=finish), \
+                mock.patch.object(tui.time, "time", return_value=4.0), \
+                mock.patch.object(tui, "_offer_notes", return_value=True) as offer, \
+                mock.patch.object(tui, "_rate_last_turn") as feedback:
+            self.assertEqual(tui._voice(client, None), 0)
+        client.call.assert_called_once_with("session.history", session_id="s_current")
+        offer.assert_called_once_with(["new.md"])
+        feedback.assert_not_called()
 
     def test_text_question_ctrl_c_stops_the_child_and_returns_130(self):
         from fluxibri import tui
@@ -185,6 +266,33 @@ class TuiTest(unittest.TestCase):
             tui._rate_last_turn()
         record.assert_called_once_with("schlecht")
 
+    def test_interrupted_voice_turn_does_not_prompt_for_an_earlier_answer(self):
+        from fluxibri import tui
+        with mock.patch("fluxibri.feedback.last_turn",
+                        return_value={"turn_id": "t_prior", "at": 10.0}), \
+                mock.patch.object(tui.sys, "stdin", mock.Mock(isatty=lambda: True)), \
+                mock.patch("builtins.input") as ask:
+            tui._rate_last_turn(since=11.0)
+        ask.assert_not_called()
+
+    def test_pi_snapshot_places_the_note_after_the_turn_that_saved_it(self):
+        from fluxibri.chat_view import _snapshot
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "chat.jsonl"
+            (path.parent / "note.md").write_text("# Dachbegrünung\n", encoding="utf-8")
+            turns = [{"turn_id": "t1", "user": "Hallo", "assistant": "Hallo"},
+                     {"turn_id": "t2", "user": "Schreibe ein Dossier", "assistant": "Gespeichert"},
+                     {"turn_id": "t3", "user": "Danke", "assistant": "Gerne"}]
+            _snapshot(path, turns, [{"turn_id": "t2", "file": "note.md"}], path.parent)
+            entries = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(entries[4]["message"]["content"][0]["text"], "Gespeichert")
+        self.assertEqual(entries[5]["customType"], "fluxibri-saved-note")
+        self.assertEqual(entries[5]["data"], {"title": "Dachbegrünung", "file": "note.md"})
+        self.assertEqual(entries[5]["parentId"], entries[4]["id"])
+        self.assertEqual(entries[6]["message"]["content"][0]["text"], "Danke")
+
     def test_the_resume_picker_defaults_to_the_newest_and_can_cancel(self):
         from fluxibri import tui
         saved = [{"id": "s_new", "history_turns": 2,
@@ -219,7 +327,7 @@ class TuiTest(unittest.TestCase):
                 mock.patch("sys.stdout", output):
             self.assertEqual(tui.run(Path("/unused.sock")), 0)
         self.assertNotIn("Gespräch beendet.", output.getvalue())
-        self.assertIn("Das hat gerade nicht geklappt (Status 1).", output.getvalue())
+        self.assertIn("Zurück im Menü · [d] Systemprüfung", output.getvalue())
 
     def test_resume_line_falls_back_to_the_last_turn_text(self):
         from fluxibri import tui
@@ -274,6 +382,8 @@ class TuiTest(unittest.TestCase):
         ]}
         self.assertEqual([item["id"] for item in tui._saved_sessions(status)],
                          ["new", "old"])
+        self.assertEqual([item["id"] for item in tui._saved_sessions(status, voice_only=False)],
+                         ["text", "new", "old"])
         self.assertEqual(tui._saved_sessions(None), [])
 
     def test_status_view_is_plain_german_not_raw_json(self):
@@ -422,7 +532,7 @@ class LocalInstallProfileTest(unittest.TestCase):
             "voice/voice-server.jsonl.1": True,
             "tasks/memory/facts.jsonl": True,
             ".run/voice_reply.wav": True,
-            "deploy/hosts/omarchy/plugin-fluxibri/manifest.json": False,
+            "deploy/placement.example.json": False,
             "tasks/examples/digest.json.example": False,
         }
         for path, ignored in paths.items():
@@ -436,7 +546,7 @@ class LocalInstallProfileTest(unittest.TestCase):
             ROOT / "deploy/hosts/workstation/powergate.local.env.example",
             ROOT / "deploy/hosts/jetson/powergate.env.example",
             ROOT / "deploy/hosts/pi5/README.md",
-            ROOT / "deploy/hosts/omarchy/plugin-fluxibri/manifest.json",
+            ROOT / "deploy/placement.example.json",
         ]
         text = "\n".join(path.read_text() for path in files)
         self.assertNotRegex(text, r"(?:192\.168\.|10\.\d+\.|172\.(?:1[6-9]|2\d|3[01])\.)")

@@ -5,7 +5,7 @@ In the consolidated Fluxibri fleet, the Raspberry Pi 5 is a dedicated
 
 | Service | Port | Role | Notes |
 |---|---|---|---|
-| `npu-vision.service` | `:8082` | Axera AX650 NPU vision (`ax-vision`) | ~5 W, ~1 s/image (8 ms on NPU) |
+| `npu-vision.service` | `:8082` | Axera AXCL NPU vision (`ax-vision`) | ~5 W estimated, 0.73 s median per image in the AX8850 panel |
 | `pi-tts.service` | `:8085` | German TTS (`tiny-voca-de` v0.1.2 + Vocos big) | ~0.4 GB RSS, ~24× realtime |
 | `pi-asr.service` | `:8086` | German ASR (`vosk-model-de-0.21`) | ~0.5 GB RSS warm, 1.4 s / 6 s speech |
 
@@ -39,10 +39,10 @@ Ubuntu 24.04 / Raspberry Pi OS (trixie) with the `axclhost` package
 `ldconfig -p | grep axcl` after every package change: the shipped `.so`
 symlinks pointed at missing `.so.1.0` files and needed relinking).
 
-## 2. NPU vision: `npu-vision` on :8082 (AX650)
+## 2. NPU vision: `npu-vision` on :8082 (Axera AXCL)
 
-The host provides `/opt/npu-vision/npu_server.py`, which wraps the vendor
-samples. Before installing the unit, provision the vendor executables
+The Pi profile installs the [vision worker](../../../workers/pi-vision/npu_server.py)
+at `/opt/npu-vision/fluxibri_server.py`. Provision the vendor executables
 `axcl_sample_yolov5s` and `axcl_sample_classification` and the model files
 `yolov5s.axmodel` and `mobilenetv2.axmodel` in
 `/opt/npu-vision/axcl_tests/cv_demo/`. The `fluxibri` service user needs
@@ -50,10 +50,12 @@ access to these files and the AX650 device. Use a systemd drop-in to set
 `NPU_BASE` if the kit lives elsewhere. The unit skips startup if its
 required artifacts are inaccessible.
 
-Install with `scripts/install_remote.sh --device pi`. After the endpoint
-checks below, send a known image through Powergate and verify a detection
-or classification. Endpoint health alone only checks the HTTP wrapper.
-Detection has been measured at ~1 s per image, mostly model load.
+Install or upgrade with `make install-pi RESTART=1`. The previous host-owned
+`/opt/npu-vision/npu_server.py` remains available for rollback with the previous
+unit. After the endpoint checks below, send a known image through Powergate and
+verify the detection and classification. Each accepted image runs both vendor
+commands concurrently. Keep the Powergate `npu` channel at `max_inflight: 1`.
+See the [AX8850 measurements](../../../docs/models.md#pi-5-ax8850-vision-2026-12-10).
 
 ```bash
 curl -s localhost:8082/health
@@ -72,6 +74,11 @@ It resynthesises the model's output to reduce the metallic 2–5 kHz edge that
 small speakers bring forward. On the Pi it runs about **24× realtime**;
 the small filter is about 96× but has more word errors. Both filters carry
 the upstream AI-generated watermark, as does the unfiltered graph.
+
+The ONNX thread pool sleeps between operations so that Vosk and Vocos can
+use the shared CPU cores. The worker keeps the runtime's default thread
+count. In a paired Vosk/TTS test, synthesis fell from about 0.61 s to 0.44 s
+median. See the [Pi voice benchmark](../../../docs/models.md#pi-5-shared-voice-cpu-2026-12-10).
 
 For reference, the plain ONNX mouth measured **4.5 s of audio in 0.20 s
 (22× realtime)** on this Pi, short sentence 21 ms. Vocos adds its own

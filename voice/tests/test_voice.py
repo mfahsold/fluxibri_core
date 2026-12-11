@@ -195,6 +195,61 @@ class ToolIntentTests(unittest.TestCase):
 
 
 class SessionLifecycleTests(unittest.TestCase):
+    def _utterance_frames(self, server, count):
+        from unittest import mock
+
+        def frame(kind, value):
+            return struct.pack("<BI", kind, len(value)) + value
+
+        left, right = socket.socketpair()
+        with left, right:
+            left.settimeout(1)
+            left.sendall(frame(chain.START, b"{}") + frame(chain.UTTERANCE, b"test") * count)
+            left.shutdown(socket.SHUT_WR)
+            with mock.patch.dict(os.environ, {"CHAIN_EXTERNAL_GRANT_ID": ""}), \
+                    mock.patch.object(chain.Grant, "from_env", return_value=None):
+                server.serve_client(right)
+            right.shutdown(socket.SHUT_WR)
+            frames = []
+            while (message := server.read_message(left)) is not None:
+                frames.append(message)
+            return frames
+
+    def test_every_continuing_utterance_signals_done_even_without_a_reply(self):
+        server = chain.ChainServer("/unused")
+        server.harness = "chat"
+        server.external_grant = False
+        transcripts = iter(("", "Erster Turn", "Erster Turn", "Fehlversuch", "Zweiter Turn"))
+        server.hear = lambda raw: next(transcripts)
+        processed = []
+
+        def reply(conn, heard, started):
+            processed.append(heard)
+            if heard == "Fehlversuch":
+                raise chain.VoiceFailure("brain_timeout", "Zeitlimit", stage="brain",
+                                         retryable=True)
+            return "Antwort", None
+
+        server.think_speak = reply
+        frames = self._utterance_frames(server, 5)
+        statuses = [json.loads(payload)["stage"] for kind, payload in frames if kind == chain.STATUS]
+        self.assertEqual(statuses, ["transcribing", "done"] * 5)
+        errors = [json.loads(payload)["code"] for kind, payload in frames if kind == chain.ERROR]
+        self.assertEqual(errors, ["asr_no_speech", "brain_timeout"])
+        self.assertEqual(processed, ["Erster Turn", "Fehlversuch", "Zweiter Turn"])
+
+    def test_revoked_power_ends_the_session_without_issuing_done(self):
+        server = chain.ChainServer("/unused")
+        server.harness = "chat"
+        server.external_grant = True
+        server.legacy_grant = False
+        server._load_session_history = lambda: []
+        server.renew_session_service = lambda activity: {"power": "revoked"}
+        server.hear = lambda raw: self.fail("revoked power must prevent transcription")
+        frames = self._utterance_frames(server, 1)
+        self.assertEqual([kind for kind, _ in frames],
+                         [chain.ASSETS, chain.HELLO, chain.GRANT_MSG, chain.ERROR])
+
     def test_a_reset_socket_is_a_disconnect_not_an_exception(self):
         import socket
         left, right = socket.socketpair()
@@ -274,7 +329,8 @@ class SearchToolTests(unittest.TestCase):
         with mock.patch("fluxibri.tools.web_search", return_value=result), \
                 mock.patch("fluxibri.tools.web_fetch",
                                   side_effect=OSError("bot wall")):
-            self.assertEqual(chain.search_with_source("Märkte"), result)
+            self.assertEqual(chain.search_with_source("Märkte"),
+                             "Suchtreffer (Seiten nicht gelesen):\n" + result)
 
     def test_unmatched_results_skip_the_fetch(self):
         # Measured: the AfD queries return the AfD homepage, which covers
@@ -459,13 +515,15 @@ class FieldBugRegressionTests(unittest.TestCase):
         self.assertEqual(user_messages, [original, followup])
         self.assertEqual(bodies[0]["tool_choice"], {
             "type": "function", "function": {"name": "web_search"}})
+        self.assertEqual([tool["function"]["name"] for tool in bodies[0]["tools"]],
+                         ["web_search"])
         self.assertIn("Erfinde keine Namen", bodies[1]["messages"][0]["content"])
         # The forced search succeeded, so one free round keeps the menu:
         # a dossier may still write its note before the menu closes.
         self.assertEqual(bodies[1]["tool_choice"], "auto")
         self.assertIn("tools", bodies[1])
 
-    def test_a_successful_forced_tool_releases_exactly_one_free_round(self):
+    def test_an_explicit_search_and_write_runs_in_order(self):
         search = {"id": "call-1", "type": "function", "function": {
             "name": "web_search", "arguments": json.dumps({"query": "Wetter Hamburg"})}}
         note = {"id": "call-2", "type": "function", "function": {
@@ -489,15 +547,17 @@ class FieldBugRegressionTests(unittest.TestCase):
             return content, tool_calls
 
         self.server._stream_round = fake_stream
-        answer, _ = self.server.think_speak(None, "Such im Web nach dem Wetter", 0.0)
+        answer, _ = self.server.think_speak(
+            None, "Such im Web nach dem Wetter in Freiburg und speichere das Ergebnis als Notiz.", 0.0)
 
         self.assertEqual(answer, "Notiert.")
         self.assertEqual(calls, ["web_search", "note_write"])
         self.assertEqual(bodies[0]["tool_choice"], {
             "type": "function", "function": {"name": "web_search"}})
-        self.assertEqual(bodies[1]["tool_choice"], "auto")
+        self.assertEqual(bodies[1]["tool_choice"], {
+            "type": "function", "function": {"name": "note_write"}})
         self.assertIn("tools", bodies[1])
-        # after the released round the menu closes again
+        # After the planned write, the tool menu closes again.
         self.assertNotIn("tools", bodies[2])
         self.assertNotIn("tool_choice", bodies[2])
 
@@ -524,7 +584,7 @@ class FieldBugRegressionTests(unittest.TestCase):
             return content, tool_calls
 
         self.server._stream_round = fake_stream
-        self.server.think_speak(None, "Such im Web nach dem Wetter", 0.0)
+        self.server.think_speak(None, "Such im Web nach dem Wetter in Freiburg", 0.0)
         self.assertEqual(calls, ["web_search"])
         # The refusal is a tool result the model sees, not a silent drop.
         tool_results = [m.get("content", "") for m in bodies[1]["messages"]
@@ -584,11 +644,64 @@ class FieldBugRegressionTests(unittest.TestCase):
             rounds["text"] = "Für welchen Ort soll ich nachsehen?"
             return rounds["text"], []
         self.server._stream_round = fake_stream
-        answer, _ = self.server.think_speak(None, "Wie wird das Wetter morgen?", 0.0)
+        answer, _ = self.server.think_speak(None, "Such bitte nach dem nächsten Konzert.", 0.0)
         self.assertEqual(answer, "Für welchen Ort soll ich nachsehen?")
         self.assertEqual(calls, [])
         self.assertIn("Wenn eine für ein Werkzeug nötige Angabe fehlt",
                       bodies[0]["messages"][0]["content"])
+
+    def test_legacy_direct_fetch_uses_the_users_exact_url(self):
+        original = "https://example.test/Markt/Details?ID=DE42"
+        requested = "https://other.example.test/Bad"
+        call = {"id": "fetch", "type": "function", "function": {
+            "name": "web_fetch", "arguments": json.dumps({"url": requested})}}
+        responses = iter([(None, [call]), ("Ergebnis.", [])])
+        fetched = []
+
+        def fake_stream(conn, body, rounds, counter, t_start, **_options):
+            content, calls = next(responses)
+            if not calls:
+                rounds["text"] = content
+            return content, calls
+
+        self.server.run_tool = lambda name, args: fetched.append(args["url"]) or "Lesbarer Text."
+        self.server._stream_round = fake_stream
+        self.server.think_speak(None, "Lies die Seite " + original, 0.0)
+        self.assertEqual(fetched, [original])
+
+    def test_legacy_read_and_save_pins_the_page_before_the_write(self):
+        source = "https://example.test/Markt/Details?ID=DE42"
+        request = "Lies die Seite " + source + " und speichere das Ergebnis in einer Notiz."
+        fetch = {"id": "fetch", "type": "function", "function": {
+            "name": "web_fetch", "arguments": '{"url":"https://other.example.test/Bad"}'}}
+        note = {"id": "note", "type": "function", "function": {
+            "name": "note_write", "arguments": '{"name":"markt","text":"Lesbarer Inhalt."}'}}
+        responses = iter([(None, [fetch]), (None, [note]), ("Ergebnis gespeichert.", [])])
+        seen = []
+        forced = []
+
+        def fake_stream(conn, body, rounds, counter, t_start, **_options):
+            content, calls = next(responses)
+            choice = body.get("tool_choice")
+            if isinstance(choice, dict):
+                forced.append(choice["function"]["name"])
+            if not calls:
+                rounds["text"] = content
+            return content, calls
+
+        def run_tool(name, args):
+            seen.append((name, args))
+            return ("Quelle: " + args["url"] + "\nLesbarer Inhalt."
+                    if name == "web_fetch" else "geschrieben: markt.md")
+
+        self.server.run_tool = run_tool
+        self.server._stream_round = fake_stream
+        self.server.think_speak(None, request, 0.0)
+        self.assertEqual(forced, ["web_fetch", "note_write"])
+        self.assertEqual(seen, [
+            ("web_fetch", {"url": source}),
+            ("note_write", {"name": "markt", "text": "Lesbarer Inhalt."}),
+        ])
     def test_real_capability_question_stays_cheap(self):
         for text in (
             "kannst du im internet recherchieren?",
@@ -614,11 +727,8 @@ class FieldBugRegressionTests(unittest.TestCase):
     def test_polite_order_beats_capability_guard(self):
         # field lesson: "Kannst du dir merken…" is an ORDER, not smalltalk
         low = "kannst du dir merken, dass ich testfahrer heiße"
-        forced = next((tool for verbs, tool in chain.ChainServer.STRONG_INTENTS
-                       if any(v in low for v in verbs)), "")
-        self.assertEqual(forced, "memory_save")
-        self.assertTrue(chain.ChainServer._is_capability_question(low))  # guard fires too...
-        # ...and think_speak lets the strong intent win (visible in wiring test)
+        self.assertEqual(self.server._tool_for_turn(low), "memory_save")
+        self.assertFalse(self.server.capability_only(low))
 
     def test_capability_beats_forcing_order(self):
         # "suchen" alone forces; the capability guard in front answers first
@@ -677,7 +787,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.server.send_json = lambda *args: None
         self.spoken = []
 
-        def say(_conn, sentence, rounds, _counter, _started, record=True):
+        def say(_conn, sentence, rounds, _counter, _started, record=True, **_options):
             self.spoken.append((sentence, record))
             if record:
                 rounds["text"] = (rounds["text"] + " " + sentence).strip()
@@ -707,7 +817,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
 
         self.server.pi_session = Session()
         answer, _ = self.server.think_speak(
-            None, "Such im Web nach dem Wetter für morgen.", 0.0)
+            None, "Such im Web nach dem Wetter für morgen in Freiburg.", 0.0)
         self.assertEqual(self.server.pi_session.request[1], "web_search")
         self.assertEqual(answer, "Die Quelle nennt morgen Regen.")
         self.assertEqual(self.spoken, [
@@ -735,10 +845,317 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 return {"text": "Regen."}
 
         self.server.pi_session = Session()
-        self.server.think_speak(None, "Such im Web nach dem Wetter.", 0.0)
+        self.server.think_speak(None, "Such im Web nach dem Wetter in Freiburg.", 0.0)
         stages = [obj.get("stage") for kind, obj in statuses if kind == chain.STATUS]
         self.assertEqual(stages, ["thinking", "tool", "processing", "speaking"])
         self.assertEqual(statuses[1][1].get("tool"), "web_search")
+
+    def test_new_managed_research_announces_once_even_if_progress_tts_fails(self):
+        from unittest import mock
+
+        self._managed_runtime()
+        announcements = []
+        original_say = self.server.say
+
+        def say(conn, sentence, rounds, counter, started, record=True, **options):
+            if record:
+                return original_say(conn, sentence, rounds, counter, started, record)
+            announcements.append((sentence, options.get("timeout_s")))
+            raise chain.VoiceFailure("tts_unreachable", "Testfehler", stage="tts")
+
+        class Session:
+            def prompt(inner, prompt, on_event=None, **options):
+                self.assertEqual(announcements, [("Ich schaue kurz im Netz.", 3.0)])
+                on_event({"type": "tool_execution_start", "toolName": "web_search"})
+                inner.ran = True
+                return {"text": "Testantwort."}
+
+        def owner(method, **params):
+            return {"work": params.get("checkpoint")}
+
+        self.server.say = say
+        self.server.pi_session = Session()
+        with mock.patch("fluxibri.api.ControlClient.call", side_effect=owner):
+            self.server.think_speak(
+                None, "Erstelle ein Dossier zum aktuellen Stand von ITER.", 0.0)
+        self.assertTrue(self.server.pi_session.ran)
+        self.assertEqual(len(announcements), 1)
+
+    def test_client_disconnect_during_early_progress_propagates(self):
+        from unittest import mock
+
+        self._managed_runtime()
+        self.server.say = mock.Mock(side_effect=chain.ClientGone)
+        self.server.pi_session = mock.Mock()
+        with mock.patch("fluxibri.api.ControlClient.call",
+                        side_effect=lambda method, **params: {"work": params.get("checkpoint")}), \
+                self.assertRaises(chain.ClientGone):
+            self.server.think_speak(
+                None, "Erstelle ein Dossier zum aktuellen Stand von ITER.", 0.0)
+        self.server.pi_session.prompt.assert_not_called()
+
+    def test_short_dossier_confirms_the_saved_note_before_final_model_completion(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest import mock
+        from harness.pi_adapter import PiError, PiTimeout
+
+        request = ("Hallo Günther, sag mal, mit Fusionsenergie in Europa, wie sieht es denn da aus? "
+                   "Kannst du mir ein kleines Dossier dazu schreiben?")
+        url = "https://example.test/fusionsforschung"
+        note_text = "Die Quelle beschreibt laufende Forschung.\n\nQuelle: " + url
+
+        for final in ("abort", "timeout", "text"):
+            with self.subTest(final=final), TemporaryDirectory() as directory:
+                self.setUp()
+                self._managed_runtime()
+                self.server.notes_dir = directory
+                self.server.toolbox._search_with_source_fn = (
+                    lambda *args, **kwargs: "Quelle: " + url + "\nLaufende Fusionsforschung.")
+
+                class Session:
+                    def prompt(inner, prompt, on_event=None, **options):
+                        self.assertIn("höchstens 120 Wörter", prompt)
+                        self.assertIn("einem vollständigen note_write-Aufruf", prompt)
+                        self.assertEqual(options["prepare_tool"], "web_search")
+                        self.assertEqual(options["followup_tool"], "note_write")
+                        self.assertEqual(options["finish_after_tool"], "note_write")
+                        self.server._pi_tool_call("web_search", {"query": "Fusionsenergie Europa"}, prompt)
+                        note_event = {"type": "tool_execution_end", "toolName": "note_write",
+                                      "isError": False}
+                        on_event(note_event)
+                        self.assertEqual([text for text, record in self.spoken if record], [])
+                        receipt = self.server._pi_tool_call(
+                            "note_write", {"name": "fusion", "text": note_text}, prompt)
+                        name = self.server.work_checkpoint["note"]
+                        self.assertEqual(receipt, "geschrieben: " + name)
+                        self.assertEqual((Path(directory) / name).read_text(), note_text)
+                        on_event(note_event)
+                        inner.confirmation = "Die Notiz %s ist gespeichert." % name
+                        self.assertEqual([text for text, record in self.spoken if record],
+                                         [inner.confirmation])
+                        if final == "abort":
+                            raise PiError("Pi run was aborted")
+                        if final == "timeout":
+                            raise PiTimeout("deadline reached after saving the file")
+                        unrelated = "Das Wetter ist sonnig."
+                        on_event({"type": "message_end", "message": {
+                            "role": "assistant", "stopReason": "stop",
+                            "content": [{"type": "text", "text": unrelated}],
+                        }})
+                        return {"text": unrelated, "stop_reason": "stop"}
+
+                    def close(inner):
+                        pass
+
+                session = self.server.pi_session = Session()
+                with mock.patch("fluxibri.api.ControlClient.call",
+                                side_effect=lambda method, **params: {"work": params.get("checkpoint")}):
+                    answer, _ = self.server.think_speak(None, request, 0.0)
+                self.assertEqual(answer, session.confirmation)
+                self.assertEqual([text for text, record in self.spoken if record],
+                                 [session.confirmation])
+
+    def test_weather_without_a_place_asks_before_using_either_harness(self):
+        question = "Wie wird das Wetter morgen?"
+        self.server.pi_session = object()
+        self.server._stream_round = lambda *args, **kwargs: self.fail("unexpected model call")
+        for harness in ("pi", "chat"):
+            with self.subTest(harness=harness):
+                self.server.harness = harness
+                answer, _ = self.server.think_speak(None, question, 0.0)
+                self.assertEqual(answer, "Für welchen Ort soll ich das Wetter nachschauen?")
+
+    def test_weather_reuses_a_recent_explicit_place_or_the_clarification_reply(self):
+        class Session:
+            def prompt(inner, prompt, on_event=None, **options):
+                inner.request = (prompt, options)
+                self.server._successful_tools.add("web_search")
+                return {"text": "Für Freiburg ist Regen gemeldet."}
+
+        self.server.pi_session = Session()
+        cases = (
+            ([("user", "Wie wird das Wetter heute in Freiburg?"),
+              ("assistant", "Heute regnet es.")], "Wie wird das Wetter morgen?"),
+            ([("user", "Wie wird das Wetter morgen?"),
+              ("assistant", "Für welchen Ort soll ich das Wetter nachschauen?")],
+             "In Freiburg."),
+            ([("user", "Wie wird das Wetter morgen?"),
+              ("assistant", "Für welchen Ort soll ich das Wetter nachschauen?")],
+             "Freiburg."),
+        )
+        for history, heard in cases:
+            with self.subTest(heard=heard):
+                self.server.history = history
+                self.server.think_speak(None, heard, 0.0)
+                prompt, options = self.server.pi_session.request
+                self.assertTrue(prompt.startswith("Wie wird das Wetter morgen in Freiburg?"))
+                self.assertEqual(options["required_tool"], "web_search")
+
+    def test_append_preserves_the_note_even_if_model_omits_the_operation(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        class Session:
+            def prompt(inner, prompt, on_event=None, **options):
+                inner.request = (prompt, options)
+                inner.result = self.server._pi_tool_call(
+                    "note_write", {"name": "Einkauf", "text": "- Eier"}, prompt)
+                return {"text": "Eier stehen auf der Liste."}
+
+        self.server.pi_session = Session()
+        with TemporaryDirectory() as directory:
+            self.server.notes_dir = directory
+            note = Path(directory) / "einkauf.md"
+            note.write_text("- Milch\n", encoding="utf-8")
+            answer, _ = self.server.think_speak(
+                None, "Ergänze in der Einkaufsnotiz Eier.", 0.0)
+            self.assertEqual(note.read_text(encoding="utf-8").splitlines(),
+                             ["- Milch", "- Eier"])
+        prompt, options = self.server.pi_session.request
+        self.assertIn("nur die neuen Einträge", prompt)
+        self.assertEqual(options["required_tool"], "note_write")
+        self.assertEqual(self.server.pi_session.result, "geschrieben: einkauf.md")
+        self.assertEqual(answer, "Eier stehen auf der Liste.")
+
+    def test_pi_output_limit_is_a_voice_failure_instead_of_a_completed_fragment(self):
+        class Session:
+            def prompt(inner, prompt, on_event=None, **options):
+                fragment = "Die kleine Eule flog über den"
+                on_event({"type": "message_end", "message": {
+                    "role": "assistant", "stopReason": "length",
+                    "content": [{"type": "text", "text": fragment}],
+                }})
+                return {"text": fragment, "stop_reason": "length"}
+
+        self.server.pi_session = Session()
+        with self.assertRaises(chain.VoiceFailure) as result:
+            self.server.think_speak(None, "Erzähl eine Geschichte über den Mond.", 0.0)
+        self.assertEqual(result.exception.code, "brain_output_limit")
+        self.assertEqual(self.spoken, [])
+
+    def test_pi_direct_fetch_does_not_change_optional_followup_fetch(self):
+        original = "https://example.test/Markt/Details?ID=DE42"
+        model_url = "https://other.example.test/Following"
+        fetched = []
+        self.server.run_tool = lambda name, args: (
+            fetched.append(args["url"]) or "Lesbarer Text."
+            if name == "web_fetch" else "Suchergebnis: " + model_url)
+
+        class Session:
+            def prompt(inner, prompt, on_event=None, required_tool="", **options):
+                inner.required_tool = required_tool
+                if required_tool == "web_search":
+                    self.server._pi_tool_call("web_search", {"query": "Markt"}, prompt)
+                self.server._pi_tool_call("web_fetch", {"url": model_url}, prompt)
+                return {"text": "Ergebnis."}
+
+        self.server.pi_session = Session()
+        self.server.think_speak(None, "Lies die Seite " + original, 0.0)
+        self.assertEqual(self.server.pi_session.required_tool, "web_fetch")
+        self.assertEqual(fetched, [original])
+        self.server.think_speak(None, "Suche nach Wochenmärkten.", 0.0)
+        self.assertEqual(self.server.pi_session.required_tool, "web_search")
+        self.assertEqual(fetched, [original, model_url])
+
+    def test_pi_read_and_save_pins_the_original_url_for_new_and_resumed_work(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest import mock
+        from fluxibri.work_checkpoint import FETCH_AND_WRITE, checkpoint
+
+        source = "https://example.test/Markt/Details?ID=DE42"
+        request = "Lies die Seite " + source + " und speichere das Ergebnis in einer Notiz."
+        for resumed in (False, True):
+            with self.subTest(resumed=resumed), TemporaryDirectory() as directory:
+                self.setUp()
+                self.server.notes_dir = directory
+                self.server.current_turn_id = "t2"
+                if resumed:
+                    self._managed_runtime()
+                stored = checkpoint({
+                    "origin_turn": "t1", "request": request,
+                    "session_id": "s_000000000001", "steps": FETCH_AND_WRITE,
+                })
+                fetches = []
+                original_tool = self.server.run_tool
+
+                def run_tool(name, args):
+                    if name == "web_fetch":
+                        fetches.append(args["url"])
+                        return "Quelle: " + args["url"] + "\nLesbarer Inhalt."
+                    return original_tool(name, args)
+
+                class Session:
+                    def prompt(inner, prompt, on_event=None, **options):
+                        inner.options = options
+                        inner.read = self.server._pi_tool_call(
+                            "web_fetch", {"url": "https://other.example.test/Bad"}, prompt)
+                        inner.write = self.server._pi_tool_call(
+                            "note_write", {"name": "markt", "text": "Lesbarer Inhalt."}, prompt)
+                        return {"text": "Ergebnis gespeichert."}
+
+                def owner(method, **params):
+                    if method == "session.work_recall":
+                        return {"status": "match", "work": stored}
+                    if method == "session.work_checkpoint":
+                        return {"work": params["checkpoint"]}
+                    return {}
+
+                self.server.pi_session = Session()
+                self.server.run_tool = run_tool
+                with mock.patch("fluxibri.api.ControlClient.call", side_effect=owner):
+                    answer, _ = self.server.think_speak(
+                        None, "Fahre fort." if resumed else request, 0.0)
+                self.assertEqual(fetches, [source])
+                self.assertEqual(self.server.pi_session.options["prepare_tool"], "web_fetch")
+                self.assertEqual(self.server.pi_session.options["followup_tool"], "note_write")
+                self.assertIn("Quelle: " + source, self.server.work_checkpoint["evidence"])
+                name = self.server.work_checkpoint["note"]
+                self.assertEqual((Path(directory) / name).read_text(), "Lesbarer Inhalt.")
+                self.assertIn(name, answer)
+
+    def test_pi_note_success_checks_that_the_written_file_still_exists(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        class Session:
+            def prompt(inner, prompt, on_event=None, **options):
+                self.server._pi_tool_call(
+                    "note_write", {"name": "kompost", "text": "Aufbau in drei Schritten."},
+                    prompt)
+                (Path(self.server.notes_dir) / "kompost.md").unlink()
+                return {"text": "Die Notiz ist gespeichert."}
+
+        self.server.pi_session = Session()
+        self.server.current_turn_id = "t1"
+        with TemporaryDirectory() as directory:
+            self.server.notes_dir = directory
+            answer, _ = self.server.think_speak(
+                None, "Schreibe einen Bericht über den Aufbau eines Komposts.", 0.0)
+        self.assertIn("Ich finde die Datei gerade nicht", answer)
+
+    def test_dated_note_requires_retrieved_source_and_keeps_visit_date_guidance(self):
+        question = ("Suche im Web nach den Öffnungszeiten des Museums am 24.12.2026 "
+                    "und speichere Ergebnis, Beleg und URL in einer Notiz.")
+        self.server.current_turn_id = "t1"
+        self.server.run_tool = lambda *args: "Suchtreffer: https://example.test/museum"
+
+        class Session:
+            def prompt(inner, prompt, on_event=None, **options):
+                inner.prompt_text = prompt
+                inner.result = self.server._pi_tool_call(
+                    "web_search", {"query": "Museum Öffnungszeiten"}, prompt)
+                return {"text": "Das Museum ist geöffnet."}
+
+        self.server.pi_session = Session()
+        answer, _ = self.server.think_speak(None, question, 0.0)
+        self.assertIn("Das Datum in der Notiz ist das gefragte Besuchsdatum",
+                      self.server.pi_session.prompt_text)
+        self.assertIn("keine lesbare Quelle", self.server.pi_session.result)
+        self.assertFalse(self.server.work_checkpoint["evidence"])
+        self.assertIn("konnte ich anhand einer gelesenen Quelle nicht bestätigen", answer)
+        self.assertNotIn("Museum ist geöffnet", answer)
 
     def test_dossier_without_successful_search_reports_failure(self):
         statuses = []
@@ -770,7 +1187,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
     def test_timeout_discloses_search_without_note_and_closes_pi(self):
         from harness.pi_adapter import PiTimeout
         self.server.current_turn_id = "t1"
-        self.server.run_tool = lambda *args: "Quelle: https://example.com/report"
+        self.server.run_tool = lambda *args: "Quelle: https://example.com/report\nGelesener Bericht."
 
         class Session:
             closed = False
@@ -806,7 +1223,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.server.work_checkpoint = checkpoint({
             "origin_turn": "t1",
             "request": "Erstelle ein Dossier zum aktuellen Stand von ITER.",
-            "evidence": "Quelle: https://example.com/report",
+            "evidence": "Quelle: https://example.com/report\nGelesener Bericht.",
         })
         filename = "dossier.md"
 
@@ -845,7 +1262,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         work = checkpoint({
             "origin_turn": "t1", "session_id": "s_000000000001",
             "request": "Erstelle ein Dossier zum aktuellen Stand von ITER.",
-            "evidence": "ITER-Bericht: https://example.com/iter",
+            "evidence": "Quelle: https://example.com/iter\nGelesener ITER-Bericht.",
         })
         self.server.work_checkpoint = checkpoint({
             "origin_turn": "t0", "request": "Solarstrom", "evidence": "alter Arbeitsstand",
@@ -893,7 +1310,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         work = checkpoint({
             "origin_turn": "t1", "session_id": "s_000000000001",
             "request": "Erstelle ein Dossier zum aktuellen Stand von ITER.",
-            "evidence": "ITER-Bericht: https://example.com/iter",
+            "evidence": "Quelle: https://example.com/iter\nGelesener ITER-Bericht.",
         })
         self.server.pi_session = mock.Mock()
         self.server.pi_session.prompt.side_effect = PiTimeout("test timeout")
@@ -904,7 +1321,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 self.server.think_speak(None, "Fahre gerne fort.", 0.0)
         self.assertIn("Die Suche war erfolgreich.", result.exception.message)
         self.assertIn("nicht gespeichert", result.exception.message)
-        self.assertEqual(self.spoken, [("Die Quellen liegen vor. Ich arbeite die Notiz aus.", False)])
+        self.assertEqual(self.spoken, [("Die Suchergebnisse liegen vor. Ich arbeite die Notiz aus.", False)])
         self.assertEqual(control.call_args, mock.call(
             "session.work_release", session_id="s_000000000002", turn="t2"))
         self.assertEqual(self.server.work_checkpoint, work)
@@ -920,7 +1337,8 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self._managed_runtime()
         work = checkpoint({
             "origin_turn": "t1", "session_id": "s_000000000001",
-            "request": "Dossier zum aktuellen Stand von ITER", "evidence": "https://example.com/iter",
+            "request": "Dossier zum aktuellen Stand von ITER",
+            "evidence": "Quelle: https://example.com/iter\nGelesener ITER-Bericht.",
         })
         self.server.pi_session = mock.Mock()
 
@@ -1063,7 +1481,23 @@ class PiVoiceHarnessTests(unittest.TestCase):
             self.server.think_speak(
                 None, "Vergleiche die Vor- und Nachteile von Fusionskraftwerken.", 0.0)
         self.assertEqual(self.server.pi_session.options,
-                         {"required_tier": "large", "tool_budget": 2})
+                         {"required_tier": "large", "tool_budget": 2,
+                          "denied_tools": ("memory_save", "note_write")})
+
+    def test_managed_voice_denies_unsolicited_tool_writes_at_execution(self):
+        from unittest import mock
+        self.server.run_tool = mock.Mock(side_effect=AssertionError("must not execute"))
+
+        def prompt(_prompt, **options):
+            self.assertIn("note_write", options["denied_tools"])
+            self.assertIn("nicht verfügbar", self.server._pi_tool_call(
+                "note_write", {"name": "test", "text": "Probe"}, ""))
+            return {"text": "Hallo."}
+
+        self.server.pi_session = mock.Mock()
+        self.server.pi_session.prompt.side_effect = prompt
+        self.server.think_speak(None, "Hallo Günther.", 0.0)
+        self.server.run_tool.assert_not_called()
 
     def test_a_simple_turn_does_not_read_the_gate_for_routing(self):
         from unittest import mock
@@ -1096,6 +1530,26 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "brain_power_refused")
         self.assertIn("Retry-After=900", caught.exception.detail)
         self.assertEqual(self.spoken, [])
+
+    def test_pi_reports_model_slots_and_running_power_demands_separately(self):
+        from harness.pi_adapter import PiError
+        from unittest import mock
+
+        for status, error_type, wording in (
+                (429, "capacity", "gerade belegt"),
+                (503, "power_busy", "laufenden Modellanfragen")):
+            with self.subTest(error_type=error_type):
+                self.server.pi_session = mock.Mock()
+                self.server.pi_session.prompt.side_effect = PiError(
+                    "not admitted", status=status, retry_after="5",
+                    response={"error_type": error_type})
+                with self.assertRaises(chain.VoiceFailure) as caught:
+                    self.server.think_speak(None, "Erzähl mir etwas.", 0.0)
+                self.assertEqual(caught.exception.code, "brain_busy")
+                self.assertIn(wording, caught.exception.message)
+                self.assertIn("Retry-After=5", caught.exception.detail)
+                self.assertTrue(caught.exception.retryable)
+                self.server.pi_session.prompt.assert_called_once()
 
 
 class FramingTests(unittest.TestCase):
@@ -1426,7 +1880,7 @@ class ToolRoutingRegressionTests(unittest.TestCase):
         self.assertEqual(tool_starts[0].get("session_id"), "s_test123")
         self.assertEqual(tool_starts[0].get("turn_id"), "t_turn456")
 
-    def test_power_status_tool_includes_battery_soc_and_test_mode(self):
+    def test_power_status_tool_excludes_simulated_measurements(self):
         from unittest import mock
 
         server = chain.ChainServer("/unused")
@@ -1439,5 +1893,6 @@ class ToolRoutingRegressionTests(unittest.TestCase):
         }
         with mock.patch.object(chain, "get_json", return_value=payload):
             out = server.run_tool("power_status", {})
-        self.assertIn("Akku: 29 %", out)
+        self.assertNotIn("Akku: 29 %", out)
+        self.assertNotIn("9900", out)
         self.assertIn("Testmodus: AKTIV", out)

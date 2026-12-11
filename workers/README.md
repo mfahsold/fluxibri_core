@@ -8,6 +8,7 @@ interface.
 |---|---|
 | `apple-vision/` | Unified Apple Silicon MLX worker (`mlx-vlm` on `:8090`, default `mlx-community/gemma-4-12B-it-4bit`, text + vision) |
 | `apple-text/` | Optional legacy Bonsai MLX text server (`:8090`, retained for compatibility) |
+| `pi-vision/` | Raspberry Pi AXCL vision HTTP worker (`:8082`, YOLOv5s detection and MobileNetV2 classification) |
 
 Channel selection, token limits, and power assumptions do not live in the
 workers; they live in Powergate policy. Measured host/model values and

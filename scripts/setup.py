@@ -53,13 +53,6 @@ VISION_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.vision.plist.tem
 VISION_PORT = 8090   # unified MLX worker (Gemma 4 12B text+vision); template and probe share it
 VISION_ROOT = REPO / "workers/apple-vision"
 VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
-# Optional (the Omarchy lease: on-demand CPU/GPU behind the gate — only
-# useful when an Omarchy machine exists, therefore NOT part of --install /
-# --install-gate).
-LEASE_LABEL = "com.fluxibri.omarchy-lease"
-LEASE_PLIST = PLIST_DIR / (LEASE_LABEL + ".plist")
-LEASE_TEMPLATE = REPO / "deploy/hosts/omarchy/omarchy-lease.plist.template"
-LEASE_LOG = Path.home() / "Library/Logs/omarchy-lease.log"
 VISION_LOG = Path.home() / "Library/Logs/vision.log"
 SESSIOND_LABEL = "com.fluxibri.sessiond"
 SESSIOND_PLIST = PLIST_DIR / (SESSIOND_LABEL + ".plist")
@@ -839,47 +832,6 @@ def uninstall_gate(args):
           "Konfiguration auch weg willst." % GATE_ENV)
 
 
-def install_omarchy_lease(args):
-    """The Omarchy lease as a service (optional, for machines where an
-    Omarchy host exists). Deliberately outside --install and --install-gate:
-    it never touches the household env file — the gate is all the
-    configuration it needs. Idempotent."""
-    if not LEASE_TEMPLATE.exists():
-        print("template missing: %s" % LEASE_TEMPLATE)
-        return 1
-    render_plist_generic(LEASE_TEMPLATE, LEASE_PLIST, {
-        "@LABEL@": LEASE_LABEL,
-        "@PYTHON@": sys.executable,
-        "@SCRIPT@": str(REPO / "scripts/omarchy_lease.py"),
-        "@WORKDIR@": str(REPO),
-        "@LOG@": str(LEASE_LOG),
-    }, LEASE_LOG, dry=args.dry_run)
-    if args.dry_run:
-        print("(dry-run: Lease nicht gestartet)")
-        return 0
-    uid = os.getuid()
-    if loaded(LEASE_LABEL):
-        run(["launchctl", "kickstart", "-k", "gui/%d/%s" % (uid, LEASE_LABEL)])
-        print("Omarchy-Lease neu gestartet (Log: %s)" % LEASE_LOG)
-    else:
-        run(["launchctl", "bootstrap", "gui/%d" % uid, str(LEASE_PLIST)])
-        print("Omarchy-Lease installiert: pollt das Tor und mietet die "
-              "Omarchy-CPU/GPU nur bei Sonne (Log: %s)" % LEASE_LOG)
-    return 0
-
-
-def uninstall_omarchy_lease(args):
-    uid = os.getuid()
-    if loaded(LEASE_LABEL):
-        run(["launchctl", "bootout", "gui/%d/%s" % (uid, LEASE_LABEL)], check=False)
-    if LEASE_PLIST.exists() and not args.dry_run:
-        LEASE_PLIST.unlink()
-        print("$ rm %s" % LEASE_PLIST)
-    print("behalten: %s (Log); das Modell und die Omarchy-Maschine selbst "
-          "bleiben unveraendert" % LEASE_LOG)
-    return 0
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group()
@@ -904,11 +856,6 @@ def main(argv=None):
                         help="stop the per-user session service")
     action.add_argument("--restart-session", action="store_true",
                         help="restart the per-user session service")
-    action.add_argument("--install-omarchy-lease", action="store_true",
-                        help="the on-demand Omarchy CPU/GPU lease as a service "
-                             "(optional: only where an Omarchy host exists)")
-    action.add_argument("--uninstall-omarchy-lease", action="store_true",
-                        help="remove the omarchy lease service")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-start", action="store_true",
@@ -919,9 +866,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     dev_flags = (args.dev_on or args.dev_off or args.dev_status)
-    lease_flags = (args.install_omarchy_lease or args.uninstall_omarchy_lease)
     if args.check or not (args.install or args.start or args.stop or args.uninstall
-                          or args.install_gate or args.uninstall_gate or lease_flags
+                          or args.install_gate or args.uninstall_gate
                           or args.start_session or args.stop_session
                           or args.restart_session or dev_flags):
         return check(args.port)
@@ -945,10 +891,6 @@ def main(argv=None):
         return stop_session_service(dry=args.dry_run)
     if args.restart_session:
         return install_session_service(args, restart=True)
-    if args.install_omarchy_lease:
-        return install_omarchy_lease(args)
-    if args.uninstall_omarchy_lease:
-        return uninstall_omarchy_lease(args)
     if args.install:
         return install(args)
     if args.install_gate:

@@ -1,7 +1,7 @@
 site_name: Fluxibri
 site_description: >-
-  Documentation for Fluxibri, a solar-aware local AI assistant with voice,
-  text, and power-gated inference on household hardware.
+  Documentation for Fluxibri, a solar-powered inference layer for dynamic
+  model systems running across local CPU, GPU, and NPU workers.
 site_url: https://mfahsold.github.io/fluxibri_core/
 repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
@@ -34,20 +34,24 @@ theme:
 
 nav:
   - Home: index.md
-  - Household guide: guide.md
-  - Installation: install.md
-  - Architecture: architecture.md
-  - Models & measurements: models.md
-  - Power signals: power-signals.md
-  - Operations: operations.md
-  - Invariants: invariants.md
-  - Harness contract: harness-contract.md
-  - ACP bridge: harness-acp-bridge.md
-  - User journey: user-journey.md
-  - Vision: vision.md
-  - Decisions: decisions.md
-  - PRD: prd.md
-  - Licenses: licenses.md
+  - Use Fluxibri:
+      - Household guide: guide.md
+      - User journeys: user-journey.md
+  - Deploy and operate:
+      - Installation: install.md
+      - Power signals: power-signals.md
+      - Operations: operations.md
+      - Models & measurements: models.md
+  - Architecture and integration:
+      - Architecture: architecture.md
+      - Harness contract: harness-contract.md
+      - ACP bridge: harness-acp-bridge.md
+      - Invariants: invariants.md
+  - Project:
+      - Vision: vision.md
+      - Product requirements: prd.md
+      - Decisions: decisions.md
+      - Licenses: licenses.md
 
 markdown_extensions:
   - admonition

@@ -1,5 +1,6 @@
 ---
 description: Learn how to talk to Fluxibri, ask a question, check available power, and queue work for solar surplus.
+updated: 2026-12-11
 ---
 
 # Fluxibri — the simple guide
@@ -10,12 +11,12 @@ in [install.md](install.md) and [operations.md](operations.md).
 
 ## What is it?
 
-Fluxibri is a household assistant that computes only when your own solar
-installation has enough power to spare. You ask a question; the house decides
-whether it can answer now or tells you when it can. The installation's power
-belongs to the household first, and artificial intelligence receives only the
-surplus. That is why a "no" from Fluxibri always has a reason, and why you get
-to hear that reason.
+This guide covers the voice and text assistant included with Fluxibri. The
+models run on your own devices. Fluxibri uses the energy policy for your
+installation to decide what can run now. Background tasks wait for solar
+surplus. Your setup can allow small text questions on battery power or at an
+enabled low electricity tariff. When work has to wait, the menu shows why.
+[How Fluxibri works](vision.md)
 
 ## Installation
 
@@ -67,14 +68,13 @@ If `fluxibri` is not found immediately after installation, close the terminal
 and open it again. From the project directory, the long form remains
 available: `python3 harness/ask.py "…"`.
 
-When there is enough solar power, the answer arrives. When there is not, you
-get **one honest sentence**, for example:
+When the installation can run the question, you get an answer. When it cannot,
+you get a reason and, when available, a retry time. If the work can wait,
+queue it as a task.
 
-> ☀️ Too little solar power right now — ask again in 15 minutes. The gate does
-> not borrow grid power.
-
-There is no error and no hidden waiting loop: "not now, but then" is the
-system's promise.
+After Fluxibri saves a note, press Enter to read it or `o` to open it.
+Later, choose `[v] Chat ansehen` in the menu and use `/ergebnisse` in the
+saved chat to find its notes.
 
 ## Talk to the house
 
@@ -127,7 +127,7 @@ do not replace it. The session daemon validates it on start and when reloaded:
     "asr_url": "http://127.0.0.1:8086/asr",
     "tts_url": "http://127.0.0.1:8085/tts",
     "chat_url": "http://127.0.0.1:8091/v1/chat/completions",
-    "model": "jetson:gemma4-e2b",
+    "model": "agent",
     "searxng_url": ""
   },
   "logging": {"level": "INFO"}
@@ -181,15 +181,18 @@ denkt nach, sucht im Netz, liest eine Quelle, antwortet - instead of only
 showing a microphone meter. **Ctrl+C** ends the voice mode: from the menu you
 land back in the menu, from a direct `fluxibri voice` you land back in the
 shell; `q`, `Esc` or Ctrl+D work too. The conversation stays saved for
-`[r] Fortsetzen`, and the full question and answer stay in the terminal
-scrollback. After a voice session the menu asks once whether the last answer
+`[r] Fortsetzen`, and the question and answer stay in the terminal
+scrollback. The live preview and scrollback wrap at word boundaries within
+the available terminal width whenever a word fits on one line. After a voice
+session the menu asks once whether the last answer
 was good (`g`/`s`/Enter); the same label can be given later with
 `fluxibri feedback gut` or `fluxibri feedback schlecht` - that explicit label
 is what a future model router learns from. What the assistant can do:
 
-- **Listen and answer** — speech recognition runs locally or on the Pi, the
-  brain runs on the Jetson, and a small German speech model on the Pi provides
-  the mouth. It begins answering while the rest is still being generated.
+- **Listen and answer** — speech recognition, the language model, and the
+  speaking voice can run on separate devices. Powergate determines which
+  language model can run. Speech can begin while the answer is still being
+  generated.
 - **Remember things** — "Remember that the tomatoes are red" goes into the
   house's shared memory, the same store used by text requests.
 - **Write and read notes** — "Write milk and bread in the shopping note."
@@ -197,9 +200,10 @@ is what a future model router learns from. What the assistant can do:
   household's self-hosted search door when one is configured, otherwise the
   built-in public fallback; no subscription and no cloud inference. After a
   successful search the same turn may still write a note with what it found.
-- **Report honest energy figures** — "How much surplus do we have?" reads the
-  gate instead of guessing. When solar power runs out, it says goodbye in a
-  spoken sentence instead of going silently dead.
+- **Read the energy status** — "How much surplus do we have?" asks Powergate.
+  In development mode Fluxibri labels the simulation. The energy menu shows
+  the simulated readings separately. If a voice session loses its grant,
+  the runtime sends a spoken goodbye when the connection is still open.
 
 To test without a microphone, run `python3 scripts/voice_probe.py --seconds 20`
 from the repository. It sends a question as an audio file and saves the answer
@@ -274,6 +278,6 @@ three most common cases:
 | "daily budget exhausted" | Background tasks reached their daily limit; continue tomorrow |
 | first answer takes a long time | Models are loading, up to a minute; later answers are faster |
 
-Everything else — editor integration, Raspberry Pi, Jetson, Omarchy hosts,
-and privacy — is in the technical documentation, starting with
+The technical documentation covers editor integration, Raspberry Pi, Jetson,
+ThinkPad workers, and privacy. Start with
 [install.md](install.md).

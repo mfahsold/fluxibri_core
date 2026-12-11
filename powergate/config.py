@@ -9,8 +9,9 @@ override on the command line a one-off.
 """
 
 import json
+import math
 import urllib.parse
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
 from policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
@@ -28,13 +29,14 @@ DEFAULTS = {
     "ENERGY_ENDPOINT": "",
     "ENERGY_TIMEOUT": "3",
     "ENERGY_TTL": "10",
-    "ENERGY_STALE_MAX": "300",
+    "ENERGY_STALE_MAX": "30",
     "BYPASS_TOKEN": "",
     # One source with the policy's tier defaults; a deployment overrides both.
     "MODEL_SMALL": DEFAULT_MODELS["small"],
     "MODEL_LARGE": DEFAULT_MODELS["large"],
     "POLICY_JSON": "",
     "CHANNELS_JSON": "",
+    "MODEL_POOLS_JSON": "",
     "MODEL_VISION": "",
     "MODEL_VOICE": "",
     "VOICE_ALIAS": "",
@@ -64,7 +66,7 @@ class Channel:
                   required for energy accounting while a budget is set
     params        request fields merged into the JSON body (caller fields win)
     headers       request headers for this channel only: an upstream key the
-                  caller never sees (omarchy share, a local server token).
+                  caller never sees (for example a local server token).
                   A header the caller sent itself wins.
     """
 
@@ -77,10 +79,17 @@ class Channel:
     draw_w: float = 0.0
     params: dict = ()  # dict at runtime; () keeps the dataclass hashable default
     headers: dict = ()  # same idiom: caller-visible intent merged here
+    max_inflight: int = 0  # 0 retains the backend's own admission behavior
 
     @property
     def energy_class(self) -> str:
         return ENERGY_CLASSES[self.capability]
+
+
+@dataclass(frozen=True)
+class PoolMember:
+    model: str
+    tools: Tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -101,6 +110,7 @@ class Settings:
     voice_model: str
     vision_model: str
     warnings: Tuple[str, ...] = ()
+    model_pools: Dict[str, Tuple[PoolMember, ...]] = field(default_factory=dict)
 
     def route_for(self, model: str) -> tuple:
         """Where an advertised model is served; unknown names ride the text
@@ -136,6 +146,11 @@ class Settings:
             if channel.capability == capability:
                 return channel
         return None
+
+    def max_inflight(self, channel: Channel) -> int:
+        # Text and vision can share one physical model server.
+        return max(c.max_inflight for c in self.channels.values()
+                   if c.base == channel.base)
 
 
 def read_env_file(path: str) -> Dict[str, str]:
@@ -175,6 +190,9 @@ def _number(values, key, cast, problems, minimum=None):
     except (TypeError, ValueError):
         problems.append("%s must be a number, got %r" % (key, raw))
         return cast(DEFAULTS[key])
+    if isinstance(number, float) and not math.isfinite(number):
+        problems.append("%s must be finite" % key)
+        return cast(DEFAULTS[key])
     if minimum is not None and number < minimum:
         problems.append("%s must be >= %s, got %s" % (key, minimum, number))
     return number
@@ -192,7 +210,7 @@ def load(environ: Dict[str, str]) -> Settings:
     port = _number(values, "POWERGATE_PORT", int, problems, 1)
     if port > 65535:
         problems.append("POWERGATE_PORT must be <= 65535, got %d" % port)
-    timeout = _number(values, "ENERGY_TIMEOUT", float, problems, 0.1)
+    energy_timeout = _number(values, "ENERGY_TIMEOUT", float, problems, 0.1)
     ttl = _number(values, "ENERGY_TTL", float, problems, 0.0)
     stale_max = _number(values, "ENERGY_STALE_MAX", float, problems, 0.0)
     if ttl > stale_max:
@@ -260,7 +278,8 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r must be an object" % name)
                     continue
                 unknown = set(entry) - {"base", "capability", "timeout_s", "session_base",
-                                        "models", "draw_w", "params", "headers"}
+                                        "models", "draw_w", "params", "headers",
+                                        "max_inflight"}
                 if unknown:
                     problems.append("channel %r has unknown keys: %s"
                                     % (name, ", ".join(sorted(unknown))))
@@ -282,7 +301,7 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r: timeout_s must be a number, got %r"
                                     % (name, entry.get("timeout_s")))
                     continue
-                if timeout <= 0:
+                if not math.isfinite(timeout) or timeout <= 0:
                     problems.append("channel %r: timeout_s must be > 0" % name)
                     continue
                 extra = entry.get("models", []) or []
@@ -298,7 +317,7 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r: draw_w must be a number, got %r"
                                     % (name, entry.get("draw_w")))
                     continue
-                if draw < 0:
+                if not math.isfinite(draw) or draw < 0:
                     problems.append("channel %r: draw_w must be >= 0" % name)
                     continue
                 params = entry.get("params", {}) or {}
@@ -314,11 +333,17 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r: headers must be an object of "
                                     "string name/value pairs" % name)
                     continue
+                capacity = entry.get("max_inflight", 0)
+                if type(capacity) is not int or capacity < 0:
+                    problems.append("channel %r: max_inflight must be a nonnegative integer"
+                                    % name)
+                    continue
                 channels[name] = Channel(name=name, base=base, capability=capability,
                                          timeout=timeout,
                                          session_base=str(entry.get("session_base", "")).rstrip("/"),
                                          models=tuple(m.strip() for m in extra),
-                                         draw_w=draw, params=params, headers=headers)
+                                         draw_w=draw, params=params, headers=headers,
+                                         max_inflight=capacity)
                 # Extra names ride straight to this channel, unrenamed; a clash
                 # with an alias is caught where the alias binds.
                 for m in channels[name].models:
@@ -330,6 +355,14 @@ def load(environ: Dict[str, str]) -> Settings:
     if not channels and not any("channel" in problem for problem in problems):
         channels["text"] = Channel(name="text", base=upstream, capability="text",
                                    timeout=DEFAULT_TIMEOUTS["text"])
+
+    capacity_by_base = {}
+    for channel in channels.values():
+        if channel.max_inflight:
+            previous = capacity_by_base.setdefault(channel.base, channel.max_inflight)
+            if previous != channel.max_inflight:
+                problems.append("channel %r: max_inflight conflicts with a shared endpoint"
+                                % channel.name)
 
     text_channels = [c for c in channels.values() if c.capability == "text"]
     if channels and not text_channels:
@@ -446,6 +479,8 @@ def load(environ: Dict[str, str]) -> Settings:
                     "channel %r has no draw_w: background requests on it are "
                     "refused while the energy budget is set" % channel.name)
 
+    model_pools = _load_model_pools(values["MODEL_POOLS_JSON"], models, routes,
+                                    channels, problems)
     if problems:
         raise ConfigError(problems)
     return Settings(
@@ -454,7 +489,7 @@ def load(environ: Dict[str, str]) -> Settings:
         mode=mode,
         upstream=default_text.base if default_text else upstream,
         endpoint=endpoint,
-        timeout=timeout,
+        timeout=energy_timeout,
         ttl=ttl,
         stale_max=stale_max,
         bypass=bypass,
@@ -465,7 +500,62 @@ def load(environ: Dict[str, str]) -> Settings:
         voice_model=voice_model,
         vision_model=vision_model,
         warnings=tuple(warnings),
+        model_pools=model_pools,
     )
+
+
+def _load_model_pools(raw, models, routes, channels, problems):
+    """Validate opt-in peers against their tier's existing power envelope."""
+    if not raw.strip():
+        return {}
+    try:
+        entries = json.loads(raw)
+    except ValueError as exc:
+        problems.append("MODEL_POOLS_JSON is not valid JSON: %s" % exc)
+        return {}
+    if not isinstance(entries, dict) or set(entries) - {"small", "large"}:
+        problems.append("MODEL_POOLS_JSON must be an object with small or large keys")
+        return {}
+
+    pools = {}
+    for tier, members in entries.items():
+        if not isinstance(members, list):
+            problems.append("MODEL_POOLS_JSON %s pool must be a list" % tier)
+            continue
+        primary = routes.get(models.get(tier, ""))
+        configured = []
+        seen = {primary}
+        for member in members:
+            if not isinstance(member, dict) or set(member) - {"model", "tools"}:
+                problems.append("MODEL_POOLS_JSON %s member must have model and optional tools"
+                                % tier)
+                continue
+            model = member.get("model")
+            tools = member.get("tools", [])
+            if (not isinstance(model, str) or not model.strip() or model.strip() != model
+                    or not isinstance(tools, list)
+                    or any(not isinstance(tool, str) or not tool.strip()
+                           or tool.strip() != tool for tool in tools)):
+                problems.append("MODEL_POOLS_JSON %s needs a model name and a list of tool names"
+                                % tier)
+                continue
+            channel_name, sep, served = model.partition(":")
+            channel = channels.get(channel_name) if sep else None
+            target = ((channel.name, served) if channel and served in channel.models
+                      else routes.get(model))
+            if target not in seen and target and primary:
+                channel = channels[target[0]]
+                if (channel.capability == "text"
+                        and 0 < channel.draw_w <= channels[primary[0]].draw_w
+                        and channel.max_inflight > 0):
+                    seen.add(target)
+                    configured.append(PoolMember(model, tuple(tools)))
+                    continue
+            problems.append("MODEL_POOLS_JSON %s model %r must be a distinct configured text "
+                            "route with max_inflight and draw_w within the primary budget"
+                            % (tier, model))
+        pools[tier] = tuple(configured)
+    return pools
 
 
 def describe(settings: Settings) -> str:
@@ -488,6 +578,9 @@ def describe(settings: Settings) -> str:
         "  energy          %s" % energy,
         "  models          small=%s large=%s"
         % (settings.models["small"], settings.models["large"]),
+        "  model peers     " + (", ".join(
+            "%s=%s" % (tier, "/".join(member.model for member in members))
+            for tier, members in settings.model_pools.items() if members) or "none"),
         "  policy          reserve %g W, small >= %g W, large >= %g W, batch >= %g W"
         % (policy.reserve_w, policy.small_threshold_w,
            policy.large_threshold_w, policy.batch_threshold_w),

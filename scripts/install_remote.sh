@@ -34,12 +34,22 @@ ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 # not in a case statement: adding a machine means adding a profile.  The same
 # manifest drives the release audit.
 profile=$(python3 - "$repo" "$device" <<'PY'
-import json, sys
+import json, re, sys
 from pathlib import Path
 repo, device = Path(sys.argv[1]), sys.argv[2]
 for path in sorted((repo / "deploy" / "hosts").glob("*/install.json")):
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("device") == device:
+        files = data.get("files", [])
+        if not isinstance(files, list):
+            raise SystemExit("files must be a list in %s" % path.name)
+        for pair in files:
+            if not isinstance(pair, str) or not re.fullmatch(r"[\w./-]+:/[\w./-]+", pair, re.ASCII):
+                raise SystemExit("invalid runtime file mapping in %s" % path.name)
+            source, target = map(Path, pair.split(":"))
+            if (source.is_absolute() or ".." in source.parts or ".." in target.parts
+                    or not (repo / source).is_file() or not target.name):
+                raise SystemExit("invalid runtime file path in %s" % path.name)
         print(json.dumps(data, ensure_ascii=False))
         raise SystemExit(0)
 raise SystemExit("unknown device: %s (no deploy/hosts/*/install.json names it)" % device)
@@ -62,6 +72,7 @@ root_owner=$(field owner)
 systemd_scope=$(field scope)
 sudo=""
 [ "$(field sudo)" = "1" ] && sudo="sudo -n"
+files=$(field files)
 units=$(field units)
 env_src=$(field env_source)
 env_dst=$(field env_target)
@@ -131,7 +142,13 @@ if [ -n "$env_src" ]; then
   fi
 fi
 
-# 4. Units: install, then enable. Model paths inside are checked by the
+# 4. Managed runtime files must be present before their units can start.
+for pair in $files; do
+  file_src=${pair%%:*}; file_dst=${pair#*:}
+  remote "$sudo install -D -m 0644 $src_dir/$file_src $file_dst"
+done
+
+# 5. Units: install, then enable. Model paths inside are checked by the
 #    units themselves (ExecStartPre), so a missing weight fails one start
 #    with a message, not a restart loop.
 if [ -z "$units" ]; then
@@ -167,7 +184,7 @@ else
   done
 fi
 
-# 5. Record the completed install, after all configured unit commands succeed.
+# 6. Record the completed install, after all configured unit commands succeed.
 deployed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 release_line="commit=$commit_sha deployed_at=$deployed_at device=$device"
 if [ -n "$root_owner" ]; then
@@ -176,7 +193,7 @@ else
   remote "printf '%s\n' '$release_line' > $src_dir/.fluxibri-release"
 fi
 
-# 6. One advisory probe. Loading a model takes up to a minute; this checks the
+# 7. One advisory probe. Loading a model takes up to a minute; this checks the
 #    port answers something, doctor/fleet judges the rest.
 echo "+ ssh $host '$probe'"
 if [ "$dry" = 0 ]; then

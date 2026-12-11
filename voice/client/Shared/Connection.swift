@@ -20,13 +20,17 @@ final class Connection {
     private let writeLock = NSLock()
     private let stateLock = NSLock()
     private var _lastError = ""
+    private var closing = false
     /// Why the socket last failed, for a useful end-of-session message.
     var lastError: String {
         stateLock.lock(); defer { stateLock.unlock() }
         return _lastError
     }
-    private func setError(_ text: String) {
-        stateLock.lock(); _lastError = text; stateLock.unlock()
+    private func recordError(_ text: String) -> Bool {
+        stateLock.lock(); defer { stateLock.unlock() }
+        guard !closing, _lastError.isEmpty else { return false }
+        _lastError = text
+        return true
     }
 
     init?(path: String) {
@@ -52,6 +56,9 @@ final class Connection {
     /// thread can still read it: closing it here would let the next connection
     /// reuse the number while a reader of this one is between reads.
     func close() {
+        stateLock.lock()
+        closing = true
+        stateLock.unlock()
         shutdown(fd, SHUT_RDWR)
     }
 
@@ -66,12 +73,15 @@ final class Connection {
             let n = data.withUnsafeMutableBytes { read(fd, $0.baseAddress! + got, count - got) }
             if n < 0 {
                 let code = errno
-                setError("read failed: \(code) " + String(cString: strerror(code)))
-                diagnostics.error("connection.read_failed",
-                                  code: "socket_read_failed",
-                                  message: "Die Verbindung zum Sprachserver wurde unterbrochen.",
-                                  detail: lastError, stage: "connection",
-                                  retryable: true)
+                if code == EINTR { continue }
+                let detail = "read failed: \(code) " + String(cString: strerror(code))
+                if recordError(detail) {
+                    diagnostics.error("connection.read_failed",
+                                      code: "socket_read_failed",
+                                      message: "Die Verbindung zum Sprachserver wurde unterbrochen.",
+                                      detail: detail, stage: "connection",
+                                      retryable: true)
+                }
                 return nil
             }
             if n == 0 { return nil }  // orderly server shutdown
@@ -85,11 +95,13 @@ final class Connection {
         guard let header = readExactly(5) else { return nil }
         let length = header[1...4].enumerated().reduce(0) { $0 | Int($1.element) << (8 * $1.offset) }
         guard length <= 8 * 1024 * 1024 else {
-            setError("frame too large: \(length) bytes")
-            diagnostics.error("protocol.oversized_frame",
-                              code: "protocol_oversized_frame",
-                              message: "Der Server hat einen ungültigen Frame gesendet.",
-                              detail: lastError, stage: "protocol")
+            let detail = "frame too large: \(length) bytes"
+            if recordError(detail) {
+                diagnostics.error("protocol.oversized_frame",
+                                  code: "protocol_oversized_frame",
+                                  message: "Der Server hat einen ungültigen Frame gesendet.",
+                                  detail: detail, stage: "protocol")
+            }
             return nil
         }
         guard let payload = readExactly(length) else { return nil }
@@ -103,32 +115,29 @@ final class Connection {
         for i in 0..<4 { header[1 + i] = UInt8((length >> (8 * UInt32(i))) & 0xff) }
         writeLock.lock()
         defer { writeLock.unlock() }
-        let headerWritten = header.withUnsafeBytes { write(fd, $0.baseAddress!, 5) }
-        if headerWritten != 5 {
-            let code = errno
-            setError("write failed: \(code) " + String(cString: strerror(code)))
-            diagnostics.error("connection.write_failed",
-                              code: "socket_write_failed",
-                              message: "Audio kann nicht an den Sprachserver gesendet werden.",
-                              detail: lastError, stage: "connection",
-                              retryable: true)
-            return
-        }
+        if header.withUnsafeBytes(writeFully) { _ = writeFully(bytes) }
+    }
+
+    private func writeFully(_ bytes: UnsafeRawBufferPointer) -> Bool {
         var offset = 0
         while offset < bytes.count {
             let n = write(fd, bytes.baseAddress! + offset, bytes.count - offset)
             if n <= 0 {
-                let code = errno
-                setError("write failed: \(code) " + String(cString: strerror(code)))
-                diagnostics.error("connection.write_failed",
-                                  code: "socket_write_failed",
-                                  message: "Audio kann nicht an den Sprachserver gesendet werden.",
-                                  detail: lastError, stage: "connection",
-                                  retryable: true)
-                return
+                let code = n == 0 ? EIO : errno
+                if code == EINTR { continue }
+                let detail = "write failed: \(code) " + String(cString: strerror(code))
+                if recordError(detail) {
+                    diagnostics.error("connection.write_failed",
+                                      code: "socket_write_failed",
+                                      message: "Audio kann nicht an den Sprachserver gesendet werden.",
+                                      detail: detail, stage: "connection",
+                                      retryable: true)
+                }
+                return false
             }
             offset += n
         }
+        return true
     }
 
     func sendAudio(_ samples: UnsafeBufferPointer<Float>) {

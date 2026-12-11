@@ -36,9 +36,11 @@ sudo -u fluxibri chmod +x /opt/fluxibri/llama-server
 Install **Gemma 4 E2B QAT** (`unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL`,
 2.5 GiB, Apache-2.0) at `/opt/fluxibri/models/gemma4-e2b.gguf` (the pack wired
 into `llama.service`). Model weights stay outside Git and must never be
-committed. On a 7.4 GiB Jetson Orin Nano Super, this leaves ~1.7 GiB available
-RAM at `16384` context with `q8_0` KV cache (`33.6–37.1 tok/s`, `12.4–16.3 W`,
-`2.23–2.72 tok/J`, `0.39 s` tool calls).
+committed. The native CUDA service uses continuous batching with two separate
+16,384-token slots and `q8_0` KV. The dual-request benchmark on Jetson Orin
+Nano Super peaked at 6,000 MiB used out of 7,607 MiB and 18.66 W on the module
+rail. Use `draw_w: 20.0` for the Jetson channel in workstation Powergate.
+See the [dated load test](../../../docs/models.md#jetson-native-concurrency-2026-12-10).
 
 ## 4. Unit
 
@@ -53,6 +55,11 @@ sudo systemctl daemon-reload && sudo systemctl enable --now llama
 checks that `/opt/fluxibri/models/gemma4-e2b.gguf` exists and waits up to 60 s
 for `--list-devices` to report CUDA. A missing weight or driver race fails
 cleanly instead of silently falling back to CPU.
+
+For an existing deployment, update the channel estimate on the workstation,
+then run `make install-jetson RESTART=1` from the workstation after committing
+the unit. This replaces the active configuration and interrupts any requests
+still running on the worker.
 
 The worker listens on `0.0.0.0:8080` so the workstation gate can reach it over
 the trusted household LAN. Restrict `:8080` with the host firewall; worker

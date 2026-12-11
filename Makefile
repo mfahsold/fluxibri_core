@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve serve-gate doctor \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         setup app status start stop uninstall config check-exporter up down \
-        install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate omarchy-lease omarchy-lease-off
+        install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -75,13 +75,15 @@ kv-gate: ## Exactness gate for KV/quant (MODEL=... PANEL=... BASELINE=... [RECOR
 	  $(if $(URL),--url "$(URL)",) \
 	  $(if $(RECORD),--record "$(BASELINE)",--check "$(BASELINE)")
 
-install-jetson: ## Run remote installer (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)
+install-jetson: ## Run remote installer (optional HOST=..., KEY=..., DRY=1, RESTART=1)
 	bash scripts/install_remote.sh --device jetson $(if $(HOST),--host "$(HOST)",) \
-	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
+	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,) \
+	  $(if $(filter 1,$(RESTART)),--restart,)
 
-install-pi: ## Run remote installer (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)
+install-pi: ## Run remote installer (optional HOST=..., KEY=..., DRY=1, RESTART=1)
 	bash scripts/install_remote.sh --device pi $(if $(HOST),--host "$(HOST)",) \
-	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
+	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,) \
+	  $(if $(filter 1,$(RESTART)),--restart,)
 
 install-pi-worker: ## Update the second Pi's checkout (HOST=user@host or ~/.fluxibri/hosts.json)
 	bash scripts/install_remote.sh --device pi-worker $(if $(HOST),--host "$(HOST)",) \
@@ -106,6 +108,7 @@ test: ## Gate tests: policy, configuration, HTTP (standard library only)
 test-tools: ## Harness + script tests: scheduler, memory, front doors, exporter
 	$(PY) -m unittest discover -s harness -p "test_*.py"
 	$(PY) -m unittest discover -s scripts -p "test_*.py"
+	$(PY) -m unittest discover -s bridges/browser -p "test_*.py"
 
 test-session: ## Fluxibri session service, API, and user configuration tests
 	$(PY) -m unittest discover -s tests/session -p "test_*.py"
@@ -184,12 +187,6 @@ agent: ## Run the ambient agent (FLUXIBRI_URL=..., TASKS=tasks)
 
 check-exporter: ## Validate a real exporter (URL=http://host:9100/energy)
 	$(PY) scripts/exporter_check.py --url "$(URL)"
-
-omarchy-lease: ## Optional: the Omarchy on-demand lease as a service (guarded by the gate)
-	$(PY) scripts/setup.py --install-omarchy-lease
-
-omarchy-lease-off: ## Remove the Omarchy lease service (models and VM stay as they are)
-	$(PY) scripts/setup.py --uninstall-omarchy-lease
 
 doctor: ## Check the running chain; DOCTOR_ARGS=--acp also sends a real prompt
 	$(PY) scripts/doctor.py $(DOCTOR_ARGS)

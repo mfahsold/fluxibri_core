@@ -8,19 +8,16 @@ A loop, not a framework:
   2. refused or stale  -> sleep the gate's Retry-After (or wake at
                           the window its trend names, never poll under 60 s),
                           ask nothing
-  3. allowed           -> run the oldest queued task whose min_tier the
-                          current tier covers (background = batch), with
-                          the agent harness
+  3. allowed           -> run the oldest queued task whose required floor
+                          the current tier covers (background = batch)
 
 Two runners, one contract with the gate:
 
-  --runner pi    (default) the agentic work belongs to Pi
-                 (https://github.com/badlogic/pi-mono):
-                 `pi --provider fluxibri-background --model <the model the gate
-                 just named> --print <prompt>`. Pi owns the tools, the
-                 session, and the context; this loop owns nothing but the
-                 question "can the sun pay for it right now". Pi is
-                 connected through its documented models.json
+  --runner pi    (default) Pi owns the tools, the session, and the context.
+                 Its class-matched provider sends a logical model route
+                 and the required floor on each call. The power preview
+                 decides when the loop should try a task. Pi is connected
+                 through its documented models.json
                  OpenAI-compatible mechanism (deploy/harness/pi/), so replacing
                  Pi with any harness is a config change, not a rewrite.
 
@@ -47,11 +44,14 @@ answer arrives or the file says why it did not.
 from __future__ import annotations
 
 import argparse
+import fcntl
+import hashlib
 import json
+import math
 import os
 from pathlib import Path
-import shutil
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -60,8 +60,9 @@ _REPO = Path(__file__).resolve().parents[1]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from fluxibri.config import default_gate_url
-from fluxibri.task_profile import TIER_RANK as GATE_TIER_RANK, plan_turn
+from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url
+from fluxibri.task_profile import (TIER_RANK as GATE_TIER_RANK,
+                                   needs_artifact_research, plan_turn)
 from fluxibri.tasks import list_pending
 
 # Gate tiers, ordered once in fluxibri/task_profile.py. "background" is a
@@ -93,7 +94,7 @@ class GateClient:
         with urllib.request.urlopen(url, timeout=self.timeout) as r:
             return json.loads(r.read())
 
-    def chat(self, prompt, headers=None, model="agent"):
+    def chat(self, prompt, headers=None, model=AUTO_TEXT_MODEL):
         body = json.dumps({
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
@@ -105,9 +106,12 @@ class GateClient:
                                                   **(headers or {})})
         with urllib.request.urlopen(request, timeout=self.timeout * 8) as response:
             payload = json.loads(response.read())
-            choice = (payload.get("choices") or [{}])[0]
+            choices = payload.get("choices") if isinstance(payload, dict) else None
+            choice = choices[0] if isinstance(choices, list) and choices else None
+            message = choice.get("message") if isinstance(choice, dict) else None
             return {
-                "answer": (choice.get("message") or {}).get("content", ""),
+                "answer": message.get("content", "") if isinstance(message, dict) else "",
+                "finish_reason": choice.get("finish_reason") if isinstance(choice, dict) else None,
                 "tier": response.headers.get("X-Power-Tier", ""),
                 "model": response.headers.get("X-Power-Model", ""),
                 "surplus_w": float(response.headers.get("X-Power-Surplus-W", "0") or 0),
@@ -117,6 +121,60 @@ class GateClient:
 def load_tasks(directory):
     """Pending task files, oldest by name, as (path, dict)."""
     return [(str(item["path"]), item["raw"]) for item in list_pending(Path(directory))]
+
+
+def _task_digest(task):
+    raw = json.dumps(task, sort_keys=True, ensure_ascii=True).encode("ascii")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _seconds(value):
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return value if math.isfinite(value) and value >= 0 else None
+
+
+def _publish_result(path, result):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".task-result-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(result, handle, ensure_ascii=False, indent=1)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp, path)
+    finally:
+        try:
+            os.unlink(temp)
+        except FileNotFoundError:
+            pass
+
+
+def _pending_tasks(root, log):
+    for path, task in load_tasks(root):
+        source = Path(path)
+        result = root / "results" / source.name
+        archived = root / "done" / source.name
+        if archived.exists():
+            log("task %s already exists in done/; leaving the pending file untouched" % source.name)
+            continue
+        try:
+            saved = json.loads(result.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            yield source, task
+            continue
+        except ValueError:
+            saved = None
+        if (isinstance(saved, dict) and saved.get("task_digest") == _task_digest(task)
+                and isinstance(saved.get("answer"), str) and saved["answer"].strip()):
+            archived.parent.mkdir(parents=True, exist_ok=True)
+            source.replace(archived)
+            log("task %s: recovered the previously saved result" % source.name)
+        else:
+            log("task %s conflicts with an existing result; leaving both files untouched"
+                % source.name)
 
 
 def pi_provider_for_job_class(job_class):
@@ -145,7 +203,9 @@ class PiRunner:
                     provider=self.provider, model=model, tools=self.tools,
                     binary=self.binary, timeout=self.timeout, cwd=cwd or None) as session:
                 result = session.prompt(prompt, **(plan.pi_options() if plan else {}))
-            return {"answer": result["text"], "model": result.get("served_model") or model}
+            return {"answer": result["text"], "model": result.get("served_model", ""),
+                    "request_id": result.get("request_id", ""),
+                    "finish_reason": result.get("stop_reason")}
         except (OSError, ValueError, PiError) as error:
             raise ChatRefused("Pi RPC task failed: %s" % error,
                               status=getattr(error, "status", 0),
@@ -219,24 +279,54 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
     """One decision plus at most one task. Returns seconds the caller owes
     before the next cycle (the loop and the tests read this single number)."""
     now = time.time if now is None else now
+    tasks_dir = Path(tasks_dir)
+    try:
+        queue_fd = os.open(tasks_dir, os.O_RDONLY | os.O_DIRECTORY)
+    except FileNotFoundError:
+        return _run_cycle(client, tasks_dir, (), log, now, sleep, runner, mem)
+    except OSError as error:
+        log("task queue is inaccessible (%s)" % error)
+        return RETRY_WHEN_UNREACHABLE
+    delays = []
+    try:
+        try:
+            fcntl.flock(queue_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log("another scheduler is working on this queue")
+            return RETRY_WHEN_UNREACHABLE
+        tasks = list(_pending_tasks(tasks_dir, log))
+        wait = _run_cycle(client, tasks_dir, tasks, log, now, delays.append, runner, mem)
+    except OSError as error:
+        log("task queue update failed (%s)" % error)
+        return RETRY_WHEN_UNREACHABLE
+    finally:
+        os.close(queue_fd)
+    for delay in delays:
+        sleep(delay)
+    return wait
+
+
+def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
     try:
         power = client.power()
+        if not isinstance(power, dict) or not isinstance(power.get("decision"), dict):
+            raise ValueError("invalid power preview")
     except (urllib.error.URLError, OSError, ValueError) as error:
         log("gate unreachable (%s); asking nothing" % error)
         return RETRY_WHEN_UNREACHABLE
     decision = power.get("decision") or {}
     if power.get("error") and power.get("age_s", 0) and decision.get("reason") == "stale power signal":
         log("stale signal; the gate fails closed and so do we")
-    if not decision.get("allowed"):
-        wait = min(MAX_SLEEP, float(decision.get("retry_after_s") or 60))
+    if decision.get("allowed") is not True:
+        wait = min(MAX_SLEEP, _seconds(decision.get("retry_after_s")) or MIN_POLL)
         # Retry-After times model requests. The control channel is cheaper:
         # the sampler dedupes plant fetches by ENERGY_TTL, so a poll cannot
         # hammer the inverter. If the trend names a window sooner than the
         # default wait, wake at the window — never before MIN_POLL, or the
         # estimate turns into busy-polling.
-        window = power.get("next_window_s")
-        if window is not None and float(window) < wait:
-            wait = max(MIN_POLL, float(window))
+        window = _seconds(power.get("next_window_s"))
+        if window is not None and window < wait:
+            wait = max(MIN_POLL, window)
             log("refused (%s); trend names a window in %.0f s" %
                 (decision.get("reason", "?"), wait))
         else:
@@ -244,27 +334,38 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
         sleep(wait)
         return 0.0
 
-    rank = TIER_RANK.get(decision.get("tier", "idle"), 0)
-    for path, task in load_tasks(tasks_dir):
+    rank = TIER_RANK.get(str(decision.get("tier", "idle")), 0)
+    for path, task in tasks:
         requested_tier = task.get("min_tier", "small")
-        if requested_tier not in TIER_RANK:
+        if not isinstance(requested_tier, str) or requested_tier not in TIER_RANK:
             log("task %s has unknown min_tier %r; leaving it for the operator"
                 % (os.path.basename(path), requested_tier))
             continue
-        need = TIER_RANK[requested_tier]
-        if need > rank:
-            continue  # this tier cannot pay for it; later tiers may
-        plan = plan_turn(task["prompt"], explicit_tier="large" if need == 2 else "small",
+        if not isinstance(task["prompt"], str) or not task["prompt"].strip():
+            log("task %s needs a nonempty prompt; leaving it for the operator" % path.name)
+            continue
+        standalone = runner is None or isinstance(runner, PiRunner)
+        if standalone and not task.get("cwd") and needs_artifact_research(task["prompt"]):
+            log("task %s needs current sources and a Fluxibri note. "
+                "Use Ask or managed voice for this task. The task stays pending." % path.name)
+            continue
+        needs_large = TIER_RANK[requested_tier] == 2 or task.get("kind") == "reflect"
+        plan = plan_turn(task["prompt"], explicit_tier="large" if needs_large else "",
                          job_class=getattr(client, "job_class", "background"))
-        est = task.get("est_s")
-        wlen = power.get("window_len_s")
-        if est and wlen is not None and float(est) > float(wlen):
+        if TIER_RANK[plan.floor] > rank:
+            continue  # this tier cannot pay for it; later tiers may
+        est = _seconds(task.get("est_s"))
+        if task.get("est_s") is not None and est is None:
+            log("task %s has an invalid duration estimate; leaving it for the operator" % path.name)
+            continue
+        wlen = _seconds(power.get("window_len_s"))
+        if est and wlen is not None and est > wlen:
             # arXiv 2610.13047: dispatch what can FINISH. A task that runs
             # past the named window gets its sun stolen mid-flight; the
             # window estimate is a straight line, so we only refuse when
             # BOTH numbers exist — no estimate, no feasibility check.
             log("task %s wants %.0f s, the window holds %.0f s; waiting for a longer one"
-                % (os.path.basename(path), float(est), float(wlen)))
+                % (os.path.basename(path), est, wlen))
             continue
         started = now()
         try:
@@ -278,45 +379,58 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
                           "Jede Zeile mit '- ' beginnen; nur was auch morgen noch gilt:\n\n" + digest)
             else:
                 prompt = compose_prompt(mem, task, log)
+            route = plan.model or AUTO_TEXT_MODEL
             if runner is not None:
-                args = (prompt, plan.model or decision.get("model", ""), task.get("cwd", ""))
-                result = runner(*args, plan=plan) if isinstance(runner, PiRunner) else runner(*args)
+                cwd = task.get("cwd", "")
+                if isinstance(runner, PiRunner):
+                    result = runner(prompt, route, cwd, plan=plan)
+                else:
+                    result = runner(prompt, decision.get("model", ""), cwd)
+                if not isinstance(result, dict):
+                    raise ChatRefused("runner returned an invalid result")
                 result.setdefault("tier", decision.get("tier", ""))
                 result.setdefault("model", decision.get("model", ""))
                 result.setdefault("surplus_w", decision.get("surplus_w", 0))
             else:
                 result = client.chat(prompt, headers={"X-Required-Tier": plan.floor},
-                                     model=plan.model or "agent")
-        except ChatRefused as error:
-            # A gated refusal is a scheduling answer, not a transient failure.
-            # Keep the task and never let Pi retry before Powergate's deadline.
-            if error.status == 503:
+                                     model=route)
+            if result.pop("finish_reason", None) == "length":
+                raise ChatRefused("model reached its output limit")
+            if not isinstance(result.get("answer"), str) or not result["answer"].strip():
+                raise ChatRefused("runner returned no final answer")
+        except (ChatRefused, urllib.error.HTTPError) as error:
+            if isinstance(error, ChatRefused):
+                status, retry = error.status, error.retry_after
+            else:
+                status = error.code
+                retry = error.headers.get("Retry-After") if error.headers else None
+            # Keep the task and wait for Powergate's deadline before a new cycle.
+            if status in (429, 503):
                 try:
-                    wait = max(1.0, float(error.retry_after or 60))
+                    wait = max(1, int(retry or 60))
                 except ValueError:
                     wait = 60.0
-                log("task %s met a gated 503; retrying after %.0f s"
-                    % (os.path.basename(path), wait))
+                log("task %s met HTTP %d; retrying after %.0f s"
+                    % (os.path.basename(path), status, wait))
                 sleep(wait)
                 return 0.0
             log("task %s: %s; it stays in the queue" % (os.path.basename(path), error))
-            return RETRY_WHEN_UNREACHABLE
-        except urllib.error.HTTPError as error:
-            if error.code == 503:  # the sun moved while we queued: stay pending
-                log("task %s met a 503; it stays in the queue" % os.path.basename(path))
-                retry = error.headers.get("Retry-After", "60")
-                sleep(max(1.0, float(retry or 60)))
-                return 0.0
-            log("task %s failed with HTTP %d; leaving it for the operator"
-                % (os.path.basename(path), error.code))
             return RETRY_WHEN_UNREACHABLE
         except (urllib.error.URLError, OSError) as error:
             log("task %s could not reach the gate (%s); staying pending"
                 % (os.path.basename(path), error))
             return RETRY_WHEN_UNREACHABLE
+        except ValueError:
+            log("task %s received an invalid response; staying pending" % path.name)
+            return RETRY_WHEN_UNREACHABLE
         result["seconds"] = round(now() - started, 2)
-        result["task"] = os.path.basename(path)
+        result["task"] = path.name
         result["finished_at"] = now()
+        result["task_digest"] = _task_digest(task)
+        target = tasks_dir / "done" / path.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _publish_result(tasks_dir / "results" / path.name, result)
+        path.replace(target)
         if mem is not None:
             mem.append({"task": os.path.basename(path),
                         "kind": task.get("kind", "chat"),
@@ -336,15 +450,6 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
                 log("reflect: consolidated %(facts_merged)d fact(s), archived "
                     "%(episodes_archived)d episode(s) into %(digests)d digest(s)"
                     % report)
-        done_dir = os.path.join(tasks_dir, "done")
-        results_dir = os.path.join(tasks_dir, "results")
-        os.makedirs(done_dir, exist_ok=True)
-        os.makedirs(results_dir, exist_ok=True)
-        target = os.path.join(done_dir, os.path.basename(path))
-        shutil.move(path, target)
-        with open(os.path.join(results_dir, os.path.basename(path)), "w",
-                  encoding="utf-8") as handle:
-            json.dump(result, handle, ensure_ascii=False, indent=1)
         log("ran %s on tier %s (%s, %.0f W surplus) in %.1f s"
             % (os.path.basename(path), result["tier"], result["model"],
                result["surplus_w"], result["seconds"]))

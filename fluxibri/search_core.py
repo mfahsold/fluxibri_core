@@ -13,6 +13,7 @@ selection below are language-neutral bag-of-words operations.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 import math
 import re
 from typing import Iterable, List, Sequence, Tuple
@@ -36,6 +37,69 @@ SEARCH_NOISE_WORDS = frozenset(
     "wichtigste wichtigsten neueste neuesten neusten".split())
 
 _TOKEN = re.compile(r"[a-z0-9äöüß]{3,}")
+PAGE_URL = re.compile(r'https?://[^\s<>"“”„«»`]+', re.IGNORECASE)
+
+
+def single_page_url(text: str) -> str:
+    """Return one literal HTTP(S) URL, leaving permission checks to the caller."""
+    urls = PAGE_URL.findall(text)
+    if len(urls) != 1:
+        return ""
+    url = urls[0].rstrip(".,!;")
+    while url.endswith(")") and url.count(")") > url.count("("):
+        url = url[:-1]
+    return url
+
+
+_MONTHS = dict(zip(
+    "januar februar märz april mai juni juli august september oktober november dezember".split(),
+    range(1, 13)))
+_CALENDAR_DATE = re.compile(
+    r"(?<!\d)(?:(\d{4})-(\d{1,2})-(\d{1,2})|"
+    r"(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})|"
+    r"(\d{1,2})\.\s*(" + "|".join(_MONTHS) + r")\s+(\d{4}))(?!\d)", re.IGNORECASE)
+_OPENING_RULE = re.compile(
+    r"\b(?:oeffnungszeit\w*|geoeffnet|offen|oeffnet|geschlossen|schliesst|"
+    r"schliesstag\w*|feiertagsregelung\w*)\b")
+_DATE_METADATA_BEFORE = re.compile(
+    r"\b(?:stand(?: der [^.!?:\n]{1,30})?|aktualisiert|veroeffentlicht|letzte aenderung|erstellt)"
+    r"(?:\s+am|:)?\s*$")
+_DATE_METADATA_AFTER = re.compile(
+    r"^\s+(?:aktualisiert|veroeffentlicht|bearbeitet|erstellt)\b")
+
+
+def calendar_mentions(text: str):
+    """Full dates and their source spans in ISO, German numeric or German prose."""
+    for match in _CALENDAR_DATE.finditer(text):
+        y, m, d, d2, m2, y2, d3, name, y3 = match.groups()
+        try:
+            found = date(int(y or y2 or y3), int(m or m2 or _MONTHS[name.casefold()]),
+                         int(d or d2 or d3))
+        except ValueError:
+            continue
+        yield found, match.span()
+
+
+def dated_opening_request(text: str) -> frozenset:
+    if not _OPENING_RULE.search(fold_text(text)):
+        return frozenset()
+    return frozenset(day for day, _ in calendar_mentions(text))
+
+
+def calendar_passages(text: str, dates: frozenset) -> str:
+    """Find dated opening passages while excluding publication and update dates."""
+    passages = {}
+    for day, (start, end) in calendar_mentions(text):
+        if day not in dates or day in passages:
+            continue
+        before, after = text[max(0, start - 170):start], text[end:end + 170]
+        if (_DATE_METADATA_BEFORE.search(fold_text(before))
+                or _DATE_METADATA_AFTER.search(fold_text(after))):
+            continue
+        passage = before + text[start:end] + after
+        if _OPENING_RULE.search(fold_text(passage)):
+            passages[day] = passage.strip()
+    return "\n\n".join(passages.values()) if dates.issubset(passages) else ""
 
 
 def normalize_query(query: str) -> str:

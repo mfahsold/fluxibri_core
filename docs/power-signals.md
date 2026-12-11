@@ -1,5 +1,6 @@
 ---
 description: Powergate's JSON contract for solar production, household electricity use, battery charging, and the surplus calculation used for local AI.
+updated: 2026-12-11
 ---
 
 # Power signals
@@ -29,9 +30,12 @@ charge, 120 W house load, 0 % battery, no price). These aliases are accepted:
 | battery charging | `battery_charge_w`, `battery_charging_w` |
 | price | `price_eur_kwh`, `eur_per_kwh`, `electricity_price_eur_kwh`, or `price_cents` |
 
-The aliases exist because exporters disagree on names: an inverter app says
-`pv_power_w`, a Shelly plug says `consumption_w`. Send whichever your hardware
-reports; the gate takes the first key it finds and defaults the rest.
+Send the key your exporter reports. If several aliases are present, the gate
+uses the first listed alias. Each provided measurement must be finite.
+Production, household load and battery charging must be nonnegative, and
+battery state of charge must be within 0–100 percent. A missing optional
+measurement uses its documented default. An invalid measurement invalidates
+the snapshot.
 
 `make check-exporter URL=http://host:9100/energy` applies this table to a real
 endpoint and prints the decision the gate would take.
@@ -46,6 +50,12 @@ surplus = pv_w - load_w - battery_charge_w - policy.reserve_w
 free power, so it is subtracted before anything else happens.
 
 ## Tiers
+
+The table gives the default interactive text thresholds. The cheap-tariff
+path requires a price signal and `allow_cheap_grid`, which defaults to
+false. Background jobs wait for the batch threshold. Vision and voice have
+their own surplus thresholds, independent of the text battery and tariff
+paths.
 
 | Surplus | Tier | Model | `max_tokens` |
 |---|---|---|---|
@@ -87,14 +97,15 @@ python3 scripts/exporter_check.py --url ... --samples 2 --interval 5   # are val
 python3 scripts/exporter_check.py --url ... --gate http://127.0.0.1:8091  # same verdict?
 ```
 
-Exit 0 means the gate can read the snapshot. Exit 1 names the field that would
-be skipped, or the connection that failed. A warning (string instead of
-number, unused keys, a value that did not move between samples) does not fail
-the check.
+Exit 0 means the gate can use the latest snapshot. Exit 1 identifies an
+invalid measurement, timestamp or failed connection. Numeric strings, unused
+keys and unchanged measurements can produce warnings.
 
-An optional `ts`, `timestamp`, `updated_at` or `time` field is used by the
-checker to warn about an old snapshot; the gate ignores it and relies on its
-own cache age instead.
+An optional `ts`, `timestamp`, `updated_at` or `time` field records the
+exporter's acquisition time as epoch seconds, epoch milliseconds or ISO 8601.
+The gate and checker use this time for freshness. Clock skew into the future
+may be at most `ENERGY_TTL` seconds. Without a source timestamp, the gate measures
+age from its own fetch.
 
 ## Trying it without a plant
 
@@ -104,11 +115,15 @@ own cache age instead.
 python3 scripts/fake_plant.py --pv 700 --load 120 --soc 55      # steady
 python3 scripts/fake_plant.py --curve 120 --pv 800             # half-day curve
 ENERGY_ENDPOINT=http://127.0.0.1:9100/energy python3 powergate/server.py
-curl -s localhost:8090/power | python3 -m json.tool
+curl -s localhost:8091/power | python3 -m json.tool
 ```
 
 ## When the signal is missing
 
-The gate refuses with `503 stale power signal` once the last good snapshot is
-older than `ENERGY_STALE_MAX` (default 300 s). For development,
-`POWERGATE_MODE=off` bypasses the budget entirely.
+When the exporter cannot be reached, Powergate uses a last valid snapshot
+only within `ENERGY_STALE_MAX` (default 30 s). The same cache interval limits
+retries after an error. A malformed, expired or out-of-order export closes
+admission immediately until a valid reading arrives. The chat and voice
+preview, voice renewal and actual request all use the same freshness decision.
+Development mode supplies a simulated reading. Operator views identify it,
+and the model's power-status tool only reports that the values are simulated.

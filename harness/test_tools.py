@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -10,6 +11,7 @@ from fluxibri.tools import (  # noqa: E402
     FLUXIBRI_TOOL_NAMES, TOOL_SCHEMAS, FluxibriToolbox, load_tool_specs,
     safe_note_name,
 )
+from fluxibri import tools  # noqa: E402
 
 
 class CatalogTest(unittest.TestCase):
@@ -23,13 +25,14 @@ class CatalogTest(unittest.TestCase):
         for spec in load_tool_specs():
             self.assertEqual(spec["parameters"].get("type"), "object", spec["name"])
 
-    def test_every_tool_is_declared_read_only_or_repeat_safe(self):
+    def test_every_tool_declares_its_replay_behavior(self):
         # A resumed session can replay the last tool call; a new tool must
         # say which side it is on instead of inheriting "probably fine".
-        from fluxibri.tools import READ_ONLY_TOOLS, REPEAT_SAFE_TOOLS
+        from fluxibri.tools import BROWSER_TOOL, READ_ONLY_TOOLS, REPEAT_SAFE_TOOLS
         self.assertEqual(set(FLUXIBRI_TOOL_NAMES),
-                         READ_ONLY_TOOLS | REPEAT_SAFE_TOOLS)
+                         READ_ONLY_TOOLS | REPEAT_SAFE_TOOLS | {BROWSER_TOOL})
         self.assertEqual(READ_ONLY_TOOLS & REPEAT_SAFE_TOOLS, set())
+        self.assertNotIn(BROWSER_TOOL, READ_ONLY_TOOLS | REPEAT_SAFE_TOOLS)
 
 
 class SearchTest(unittest.TestCase):
@@ -288,16 +291,20 @@ class ExtractionTest(unittest.TestCase):
 
 class WebFetchSafetyTest(unittest.TestCase):
     class Headers:
-        def __init__(self, charset):
+        def __init__(self, charset, media_type):
             self.charset = charset
+            self.media_type = media_type
+
+        def get(self, name, default=None):
+            return self.media_type if name == "Content-Type" and self.media_type else default
 
         def get_content_charset(self):
             return self.charset
 
     class Response:
-        def __init__(self, body, charset=None):
+        def __init__(self, body, charset=None, media_type=None):
             self.body = body
-            self.headers = WebFetchSafetyTest.Headers(charset)
+            self.headers = WebFetchSafetyTest.Headers(charset, media_type)
 
         def read(self, _limit):
             return self.body
@@ -344,6 +351,67 @@ class WebFetchSafetyTest(unittest.TestCase):
                 mock.patch.object(tools, "trafilatura", None):
             out = tools.web_fetch("http://8.8.8.8/")
         self.assertIn("Grüße", out)
+
+    def test_declared_nontext_is_rejected_before_body_read_or_extraction(self):
+        from unittest import mock
+
+        for media_type in ("application/pdf; charset=UTF-8", "application/octet-stream", "image/png"):
+            with self.subTest(media_type=media_type):
+                response = self.Response(b"", media_type=media_type)
+                response.read = mock.Mock()
+                with mock.patch.object(tools, "_open_url", return_value=response), \
+                        mock.patch.object(tools, "extract_main_text") as extract:
+                    result = tools.web_fetch("http://8.8.8.8/")
+                self.assertTrue(result.startswith("Fehler:"))
+                response.read.assert_not_called()
+                extract.assert_not_called()
+
+    def test_missing_or_misleading_media_type_does_not_make_pdf_into_text(self):
+        from unittest import mock
+
+        body = b"\xef\xbb\xbf\n%PDF-1.7\nFake opening hours from a PDF stream"
+        for media_type in (None, "text/html", "text/plain"):
+            with self.subTest(media_type=media_type), \
+                    mock.patch.object(tools, "_open_url",
+                                      return_value=self.Response(body, media_type=media_type)), \
+                    mock.patch.object(tools, "extract_main_text") as extract:
+                result = tools.web_fetch("http://8.8.8.8/download")
+            self.assertTrue(result.startswith("Fehler:"))
+            extract.assert_not_called()
+
+    def test_binary_control_bytes_are_refused_but_declared_utf16_is_read(self):
+        from unittest import mock
+
+        with mock.patch.object(tools, "_open_url",
+                               return_value=self.Response(b"text\x00\x01bytes")), \
+                mock.patch.object(tools, "extract_main_text") as extract:
+            result = tools.web_fetch("http://8.8.8.8/")
+        self.assertTrue(result.startswith("Fehler:"))
+        extract.assert_not_called()
+        with mock.patch.object(
+                tools, "_open_url",
+                return_value=self.Response("Grüße aus Hamburg".encode("utf-16"),
+                                           "utf-16", "text/plain; charset=utf-16")), \
+                mock.patch.object(tools, "trafilatura", None):
+            self.assertEqual(tools.web_fetch("http://8.8.8.8/"), "Grüße aus Hamburg")
+
+    def test_search_skips_a_pdf_and_uses_the_later_readable_source(self):
+        from unittest import mock
+
+        pdf = "http://8.8.8.8/hours.pdf"
+        page = "http://8.8.8.8/hours"
+        responses = {
+            pdf: self.Response(b"%PDF-1.7\nNot HTML", media_type="application/pdf"),
+            page: self.Response(b"<main>Bibliothek Hamburg. Heute bis 19 Uhr.</main>",
+                                media_type="text/html; charset=UTF-8"),
+        }
+        previews = f"1. Bibliothek Hamburg — {pdf}\n2. Bibliothek Hamburg — {page}"
+        with mock.patch.object(tools, "_open_url",
+                               side_effect=lambda request, _: responses[request.full_url]), \
+                mock.patch.object(tools, "trafilatura", None):
+            result = tools.search_with_source("Bibliothek Hamburg", search_fn=lambda *_: previews)
+        evidence = result.split(tools.SEARCH_PREVIEWS_SEPARATOR)[0]
+        self.assertEqual(evidence, f"Quelle: {page}\nBibliothek Hamburg. Heute bis 19 Uhr.")
 
     def test_redirect_to_a_private_address_is_refused(self):
         import urllib.error
@@ -420,6 +488,67 @@ class PassageSelectionTest(unittest.TestCase):
         fetch.assert_called_once_with("https://example.test/fusion", 20000)
         self.assertIn("ITER", out)
 
+    def test_explicit_search_date_replaces_the_models_wrong_date(self):
+        fixed = tools.search_query_for_request(
+            "Museum Öffnungszeiten 11.12.2025",
+            "Hat das Museum am 24.12.2026 geöffnet?")
+        self.assertIn("24.12.2026", fixed)
+        self.assertNotIn("2025", fixed)
+
+    def test_dated_search_uses_read_passage_instead_of_wrong_year_or_fetch_error(self):
+        from datetime import date
+        urls = ["https://example.test/old", "https://example.test/error",
+                "https://example.test/official"]
+        pages = dict(zip(urls, (
+            "Museum Öffnungszeiten am 24. Dezember 2025",
+            "Fehler: Ziel ist nicht öffentlich erreichbar",
+            "Museum täglich geöffnet. Schließtage: Heiligabend: 24. Dezember 2026",
+        )))
+        result = tools.search_with_source(
+            "Museum Öffnungszeiten 24.12.2026",
+            search_fn=lambda *_: "\n".join(f"Museum Öffnungszeiten — {url}" for url in urls),
+            fetch_fn=lambda url, _: pages[url], required_dates=frozenset({date(2026, 12, 24)}))
+        self.assertIn("Quelle: " + urls[2], result)
+        self.assertIn("Schließtage: Heiligabend: 24. Dezember 2026", result)
+        self.assertNotIn(urls[0], result)
+        self.assertNotIn("nicht öffentlich", result)
+
+    def test_dated_source_has_to_describe_the_requested_place_and_opening(self):
+        from datetime import date
+        urls = ["https://example.test/other", "https://example.test/archive",
+                "https://example.test/opening-hours"]
+        pages = dict(zip(urls, (
+            "Zoo Köln Öffnungszeiten Heiligabend 24. Dezember 2026: 9 bis 13 Uhr.",
+            "Zoo Berlin Öffnungszeiten. Feiertagsregelung am 24. Dezember 2025: "
+            "9 bis 13 Uhr. Die Seite wurde am 24. Dezember 2026 aktualisiert.",
+            "Zoo Berlin Öffnungszeiten\n24. Dezember 2026: 10 bis 12 Uhr.",
+        )))
+        result = tools.search_with_source(
+            "Zoo Berlin Öffnungszeiten Heiligabend 24.12.2026",
+            search_fn=lambda *_: "\n".join(f"Zoo Berlin Öffnungszeiten — {url}" for url in urls),
+            fetch_fn=lambda url, _: pages[url], required_dates=frozenset({date(2026, 12, 24)}))
+        self.assertTrue(result.startswith("Quelle: " + urls[2] + "\n"))
+        self.assertIn("10 bis 12 Uhr", result)
+        self.assertNotIn("9 bis 13 Uhr", result)
+
+    def test_generic_search_leads_with_the_read_source_and_labels_previews(self):
+        url = "https://example.test/zoo"
+        previews = f"1. Zoo Berlin — Öffnungszeiten aus der Suchvorschau — {url}"
+        result = tools.search_with_source(
+            "Zoo Berlin", search_fn=lambda *_: previews,
+            fetch_fn=lambda *_: "Eine gelesene Seite über den Zoo in Berlin.")
+        source, search_previews = result.split(tools.SEARCH_PREVIEWS_SEPARATOR)
+        self.assertEqual(source, f"Quelle: {url}\nEine gelesene Seite über den Zoo in Berlin.")
+        self.assertEqual(search_previews, previews)
+
+    def test_source_instructions_are_attached_once_and_preserves_the_original_tool_data(self):
+        source = "Quelle: https://example.test/\nEin Quellenabsatz."
+        output = tools.with_source_instructions(source)
+        self.assertEqual(tools.with_source_instructions(output), output)
+        self.assertEqual(tools.tool_evidence_text(output), source)
+        self.assertEqual(tools.with_source_instructions("werkzeug-fehler: Quelle fehlt"),
+                         "werkzeug-fehler: Quelle fehlt")
+
 
 class ToolboxTest(unittest.TestCase):
     def setUp(self):
@@ -434,6 +563,16 @@ class ToolboxTest(unittest.TestCase):
         self.assertEqual(self.toolbox.run_tool("note_read", {"name": "einkauf"}), "Milch")
         self.assertTrue((self.root / "notes" / "einkauf.md").is_file())
 
+    def test_listed_name_can_be_used_to_read_and_append(self):
+        self.toolbox.run_tool("note_write", {"name": "einkauf", "text": "Milch"})
+        name = self.toolbox.run_tool("note_list", {})
+        self.assertEqual(name, "einkauf.md")
+        self.assertEqual(self.toolbox.run_tool("note_read", {"name": name}), "Milch")
+        self.toolbox.run_tool(
+            "note_write", {"name": name, "text": "Brot", "operation": "append"})
+        self.assertEqual(self.toolbox.run_tool("note_read", {"name": name}), "Milch\nBrot\n")
+        self.assertEqual(self.toolbox.run_tool("note_list", {}), name)
+
     def test_unknown_tool_is_text_not_an_exception(self):
         self.assertEqual(self.toolbox.run_tool("shell", {}), "unbekanntes werkzeug: shell")
 
@@ -441,6 +580,88 @@ class ToolboxTest(unittest.TestCase):
         self.toolbox.run_tool("note_write", {"name": "plan", "text": "A"})
         self.toolbox.run_tool("note_write", {"name": "plan", "text": "A"})
         self.assertEqual(self.toolbox.run_tool("note_read", {"name": "plan"}), "A")
+
+    def test_append_preserves_old_lines_and_can_be_replayed(self):
+        self.toolbox.run_tool("note_write", {"name": "einkauf", "text": "Milch\nWildreis"})
+        for item in ("Reis", "Brot", "Reis"):
+            result = self.toolbox.run_tool(
+                "note_write", {"name": "einkauf", "text": item, "operation": "append"})
+            self.assertEqual(result, "geschrieben: einkauf.md")
+        self.assertEqual(self.toolbox.run_tool("note_read", {"name": "einkauf"}),
+                         "Milch\nWildreis\nReis\nBrot\n")
+
+    def test_concurrent_appends_keep_all_entries(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        items = ["Milch", "Brot", "Hafermilch", "Nudeln"]
+        start = Barrier(len(items), timeout=5)
+
+        def append(item):
+            toolbox = FluxibriToolbox(notes_dir=self.toolbox.notes_dir)
+            start.wait()
+            return toolbox.run_tool(
+                "note_write", {"name": "einkauf", "text": item, "operation": "append"})
+
+        with ThreadPoolExecutor(max_workers=len(items)) as pool:
+            self.assertEqual(list(pool.map(append, items)),
+                             ["geschrieben: einkauf.md"] * len(items))
+        result = self.toolbox.run_tool("note_read", {"name": "einkauf"})
+        self.assertCountEqual(result.splitlines(), items)
+
+    def test_invalid_append_leaves_the_existing_note_intact(self):
+        self.toolbox.run_tool("note_write", {"name": "plan", "text": "alt"})
+        for text in (" \n ", "x" * 20001):
+            result = self.toolbox.run_tool(
+                "note_write", {"name": "plan", "text": text, "operation": "append"})
+            self.assertTrue(result.startswith("werkzeug-fehler:"))
+            self.assertEqual(self.toolbox.run_tool("note_read", {"name": "plan"}), "alt")
+
+    def test_missing_note_reports_absence_and_empty_memory_write_reports_error(self):
+        from unittest.mock import Mock
+
+        factory = Mock()
+        toolbox = FluxibriToolbox(notes_dir=self.toolbox.notes_dir, memory_factory=factory)
+        missing = toolbox.run_tool("note_read", {"name": "fehlt"})
+        empty = toolbox.run_tool("memory_save", {"text": " \n "})
+        self.assertEqual(json.loads(missing), {"status": "not_found", "name": "fehlt.md"})
+        self.assertTrue(empty.startswith("werkzeug-fehler:"))
+        factory.assert_not_called()
+
+    def test_create_once_preserves_a_file_created_by_a_racing_writer(self):
+        from unittest.mock import patch
+
+        def claim(_temp, path):
+            Path(path).write_text("Bereits gespeichert.", encoding="utf-8")
+            raise FileExistsError
+
+        with patch("fluxibri.tools.os.link", side_effect=claim):
+            result = self.toolbox.run_tool("note_write", {
+                "name": "bericht", "text": "Neue Fassung.", "operation": "create",
+            })
+        self.assertEqual(result, "geschrieben: bericht.md")
+        notes = Path(self.toolbox.notes_dir)
+        self.assertEqual(list(notes.iterdir()), [notes / "bericht.md"])
+        self.assertEqual((notes / "bericht.md").read_text(encoding="utf-8"), "Bereits gespeichert.")
+
+    def test_create_once_does_not_accept_empty_or_nonregular_files(self):
+        notes = Path(self.toolbox.notes_dir)
+        notes.mkdir()
+        (notes / "leer.md").touch()
+        (notes / "ordner.md").mkdir()
+        other = self.root / "extern.md"
+        other.write_text("Externe Notiz.", encoding="utf-8")
+        (notes / "link.md").symlink_to(other)
+        for name in ("leer", "ordner", "link"):
+            with self.subTest(name=name):
+                result = self.toolbox.run_tool("note_write", {
+                    "name": name, "text": "Probe.", "operation": "create",
+                })
+                self.assertTrue(result.startswith("werkzeug-fehler:"))
+        self.assertEqual((notes / "leer.md").read_bytes(), b"")
+        self.assertTrue((notes / "ordner.md").is_dir())
+        self.assertTrue((notes / "link.md").is_symlink())
+        self.assertEqual(other.read_text(encoding="utf-8"), "Externe Notiz.")
 
     def test_a_failed_note_write_leaves_the_old_note_intact(self):
         # Hot-reload discipline: a new version is validated first, then
@@ -494,8 +715,16 @@ class ToolboxTest(unittest.TestCase):
                                   get_json_fn=fake_json)
         answer = toolbox.run_tool("power_status", {})
         self.assertEqual(calls, [("http://127.0.0.1:8091/power", 8.0)])
-        self.assertIn("Akku: 55 %", answer)
+        self.assertNotIn("3300", answer)
+        self.assertNotIn("Akku: 55 %", answer)
         self.assertIn("Testmodus: AKTIV", answer)
+
+    def test_power_status_keeps_measurements_in_normal_mode(self):
+        from fluxibri.tools import format_power_status
+        answer = format_power_status({"signals": {"pv_w": 1100, "battery_soc": 57},
+                                      "decision": {"surplus_w": 750}})
+        self.assertIn("UEBERSCHUSS: 750 W", answer)
+        self.assertIn("Akku: 57 %", answer)
 
     def test_power_status_without_a_gate_says_so(self):
         self.assertEqual(FluxibriToolbox().run_tool("power_status", {}),
@@ -521,8 +750,32 @@ class ToolboxTest(unittest.TestCase):
                          "Tomaten sind rot")
 
     def test_grounding_rule_is_opt_in(self):
-        toolbox = FluxibriToolbox(grounded_web=False)
+        toolbox = FluxibriToolbox(source_instructions=False)
         self.assertNotIn("[Antwortregel]", toolbox.run_tool("current_time", {}))
+
+    def test_direct_fetch_cannot_confirm_opening_without_matching_date(self):
+        requests = []
+
+        def fetch(url, **kwargs):
+            requests.append((url, kwargs))
+            return "Täglich geöffnet. Schließtage: 24. Dezember 2025"
+
+        toolbox = FluxibriToolbox(
+            web_fetch_fn=fetch,
+            source_instructions=True)
+        output = toolbox.run_tool("web_fetch", {"url": "https://example.test/hours"},
+                                  heard="Hat das Museum am 24.12.2026 geöffnet?")
+        self.assertEqual(requests, [("https://example.test/hours", {"max_chars": 20000})])
+        self.assertTrue(output.startswith("werkzeug-fehler:"))
+        self.assertNotIn("[Antwortregel]", output)
+
+    def test_direct_fetch_does_not_wrap_a_whitespace_prefixed_error_as_evidence(self):
+        toolbox = FluxibriToolbox(
+            web_fetch_fn=lambda _: "\n  Fehler: Ziel ist nicht öffentlich erreichbar",
+            source_instructions=True)
+        output = toolbox.run_tool("web_fetch", {"url": "https://example.test/hours"})
+        self.assertTrue(output.startswith("werkzeug-fehler:"))
+        self.assertNotIn("[Antwortregel]", output)
 
 
 class NoteNameTest(unittest.TestCase):

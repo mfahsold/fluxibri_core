@@ -6,8 +6,279 @@ updated: 2026-12-10
 
 # Decisions
 
-Short records, newest first. Each one exists because the alternative was
-proposed and rejected; the cost column is the part that gets forgotten.
+These records explain the choices behind the inference layer and its
+reference deployment. The [architecture](architecture.md) describes the
+current shape; individual records keep the context in which a decision was
+made.
+
+## 2026-12-11 — Offer the action for the saved outcome
+
+**Decision.** The terminal keeps a location clarification with its weather
+question. Ask can send the terminal a private receipt with the exact
+session and the names of successfully written notes. Voice hands the
+terminal its session ID. The menu uses those references to offer reading,
+opening, retrying an unanswered request, or continuing the exact saved work.
+Both frontends can end the model run when the final planned note has been
+written and show the write receipt directly.
+
+**Why.** The terminal can offer the next action without matching filenames
+in rendered text, guessing which session ran, or turning a retry suggestion
+into a new voice session.
+
+**Cost.** The immediate menu actions reflect confirmed note writes and
+the saved work exposed by the session owner. Detailed power information
+and diagnostics live under Energy and System Check.
+
+## 2026-12-11 — Review saved conversations in Pi
+
+**Decision.** `session.history` returns confirmed note references by the
+turn and conversation that wrote them. The terminal menu opens a private,
+temporary snapshot of the conversation in Pi. Pi renders the note below
+its turn and offers reading or opening from `/ergebnisse`.
+
+**Why.** The session owner already records the note receipt. The existing
+Pi terminal UI can render the conversation and offer keyboard selection
+without an inference request or a voice lease.
+
+**Cost.** Review is a snapshot of the saved conversation. Users resume
+managed voice separately. The first viewer lists confirmed checkpoint
+notes and uses the configured local notes directory to resolve them.
+
+## 2026-12-11 — Keep the half-duplex floor until the turn ends
+
+**Decision.** The voice server emits `STATUS(done)` for every submitted
+utterance after which the session will accept another. The macOS client
+pauses microphone capture from submission through that event, then lets
+queued audio and its tail drain. Brief progress speech uses the same floor.
+After the final planned note has been saved, the voice runtime replies from
+the write receipt and Pi skips a further generation round.
+The client logs why it stopped and tracks received and played audio frames
+independently of latency samples.
+
+**Why.** Research can stay silent between a progress announcement and the
+final reply. Reopening capture during that gap can block a second audio
+upload behind the still-running turn. Closing the local socket wakes that
+writer without reporting a connection error for an intentional exit.
+
+**Cost.** Half-duplex input waits through tool calls. Full-duplex audio
+retains its existing behavior. An unexpected connection loss ends the live
+conversation, and the session owner retains completed work steps.
+
+## 2026-12-11 — Keep fetched evidence separate from search previews
+
+**Decision.** A research-and-write checkpoint moves from search to writing
+only after the tool returns a source URL and text read from that page.
+Search previews can inform a conversation and stay out of the durable
+receipt. An explicit read-and-save request can pin one supplied URL and
+use a fetch step before writing. Dated opening-hour checks pick passages
+where the date and opening or closure information occur together. Ask and voice use the
+same source evidence and dated-note instructions. A durable note
+attempt publishes one stable task file. If the file already exists after
+a failed acknowledgement, the retry confirms the same file and preserves
+its content. Web reads skip PDF and other binary responses so search can
+continue with a readable source.
+
+**Why.** A URL in the search index does not prove that the linked page
+loaded or that it supports the requested date. A retry after a failed
+checkpoint acknowledgement should use one predictable artifact.
+
+**Cost.** Older unfinished tasks without a verifiable fetched block
+return to search on restore. Completed legacy notes remain readable.
+Opening-hour applicability and the wording of a note still require an
+interpretation of the fetched evidence.
+
+## 2026-12-11 — Hand off a visible browser tab from Ask
+
+**Decision.** Ask can open one explicitly supplied public HTTP(S) page in
+a visible Chromium window with a dedicated local profile. The browser
+bridge reads the rendered page of that new tab and hands it off open.
+Ask reports the observed title and address. The model receives page text
+as evidence through the tool contract. Browser startup and rendering are
+client operations. Model inference still goes through Powergate.
+
+**Why.** A user can inspect the same rendered evidence and take over the
+same tab from the model's answer. The first pilot establishes a baseline
+for comparing a visual action worker such as Dexter.
+
+**Cost.** The pilot requires a compatible local Chromium browser and Node
+runtime. It opens explicit links one at a time and uses a separate browser
+profile. The browser's page rendering runs real site code. Model access
+is limited to the bounded rendered text from the requested tab.
+
+## 2026-12-11 — Preserve household note entries and surface incomplete answers
+
+**Decision.** `note_write` accepts an optional `operation` of `replace` or
+`append`. Existing callers default to replacement. Ask and voice send
+explicit addition requests as appends, supplying the new lines only. The
+writer locks the note directory across the read and atomic replacement
+and treats an identical whole-line block as a replay. Explicit local
+archive lookups use local tools. Ask leaves explicitly nonpersistent
+requests out of the recall journal. Bare local forecasts require a place
+or an explicit recent place in managed voice. The scheduler leaves a job
+pending if the model reaches its output limit.
+
+**Why.** Rewriting an entire shopping list from a model response can lose
+earlier entries. An answer must be complete before an unattended job
+publishes it. A search result alone cannot choose the household's location.
+
+**Cost.** Appending the same block twice has no extra effect. Reading a
+forecast through Ask takes a new question containing the place. A failed
+background attempt can have performed a tool action before its final
+response, so retries still need repeatable operations.
+
+## 2026-12-11 — Use tool evidence for model answers
+
+**Decision.** Ask uses the normal model and tool path for memory and energy
+questions. Pi, Voice, and capability answers use the shared tool catalog.
+A note lookup can report absence as its result. Simulated energy figures
+stay out of tool results used for model reasoning. A small read-only Ask
+turn that reaches its output limit before executing a tool can try a large
+local model once within the same deadline and through Powergate.
+
+**Why.** Special response paths depended on specific phrasings. A
+truncated result gives the caller a reason to consider a larger model
+without adding topic rules or repeating an action.
+
+**Cost.** Memory requests now need admitted inference. If the larger
+attempt fails and the first model returned partial text, Ask keeps that
+text and marks the result incomplete. Operator energy views still show
+simulation data.
+
+## 2026-12-10 — Confirm measurements, tool authority and completion at their boundaries
+
+**Decision.** Powergate checks the exporter's measurements and acquisition
+timestamp when present. Invalid data closes admission immediately. During
+a transport outage, the last valid measurement expires at the configured
+age limit. Preview, voice grants and dispatch share this rule. The gate
+uses the exporter timeout independently of the workers' response timeouts
+and reuses transport failures for the cache interval. It reports an SSE
+interruption as a worker failure and accepts completion at
+the terminal event. Background attempts that reach a worker count towards
+estimated watt-hours even when the response fails.
+
+The shared turn plan narrows the available tool set and the executor checks
+the same exclusions. Mutation tools require an affirmative instruction or
+confirmed resumable work. An explicit ban on saving or browsing applies to
+that action alone. The Pi adapter invalidates a broken RPC session before
+the next turn. The solar scheduler durably writes the result before moving
+the input to its archive. A later cycle can finish archiving the same result.
+
+**Why.** Successful HTTP transport, a model's acknowledgement and a durable
+task result are different events. Each boundary validates the evidence
+available to it. Testing real changes in tool availability and user wording
+also covers failures that aggregate tool-use scores hide.
+[On the Robustness of Agentic Function Calling](https://aclanthology.org/2025.trustnlp-main.20/)
+· [CCTU](https://aclanthology.org/2026.findings-aacl.85/)
+
+**Cost.** The default freshness limit is 30 seconds. Exporters that send a
+timestamp need synchronized clocks. Stream backends need a complete
+OpenAI-compatible SSE response. An arbitrary shell or file action can take
+effect before an interrupted scheduler commits its result. The queue
+guarantees recovery of the saved result and single active execution per
+queue. Model behavior still requires empirical evaluation by task class.
+
+## 2026-12-10 — Publish background results before archiving their inputs
+
+**Decision.** The scheduler locks each local queue directory from result
+reconciliation to task completion and releases it before waiting to retry.
+It publishes a private result with the input digest before moving that
+input to `done/`. The Pi adapter applies its deadline to command writes
+and responses. Timeout and protocol failures close the old session.
+
+**Why.** Competing schedulers could start the same work. A failure during
+result storage could leave an archived task with no answer. With a matching
+result in place, the next cycle can archive the input without calling a
+model again. Closing an unsettled RPC session keeps its late events out of
+the next prompt.
+
+**Cost.** The lock serializes background jobs in one local queue. A shell
+or file tool can produce an effect before the final answer is saved, so
+repeatable tasks remain important. Recognized current-source household
+dossiers stay queued when the standalone runner lacks the household tools.
+
+## 2026-12-10 — Run Pi detection and classification within one reservation
+
+**Decision.** The Pi profile installs the repository's stdlib AXCL HTTP
+wrapper alongside the original host wrapper. The managed service uses the
+new file. Detection and classification start together for each image, using
+the same vendor programs, weights, response order, and one admitted request.
+A failed vendor process returns an HTTP error after both processes exit.
+
+**Why.** Process and model setup dominate the image round trip. Overlapping
+the calls reduced the measured median while preserving JSON responses on five
+fixtures. A resident PyAXEngine experiment was faster and needs matching
+preprocessing and thread-bound session cleanup before it can serve the same
+contract. See the [Pi measurements](models.md#pi-5-ax8850-vision-2026-12-10).
+
+**Cost.** Two vendor processes share the NPU during one image, which raised
+peak aggregate RSS by about 17 MiB on the test Pi. Changes to the AXCL model
+pack warrant another exact-output panel before using this overlap in service.
+The previous wrapper and unit provide the rollback path.
+
+## 2026-12-10 — Route each work step to an admitted native worker
+
+**Decision.** Ask, managed voice and the solar scheduler use Powergate's
+logical text routes by default. The harness chooses the quality floor for
+each step. Powergate checks the energy verdict first and selects among
+eligible configured peers using current occupied slots and channel health.
+Automatic tool specialists require a matching single-tool schema and forced
+tool choice. One decision sends one backend call. Text and vision aliases
+for one URL share their slot count. Separate requests can share a board
+reservation within that worker's measured capacity.
+
+The native CUDA service uses two independent 16,384-token slots on the
+Jetson. Hexagon LFM3 retains one slot and can take overflow for forced
+clock and power-status calls. MLX remains the large text route and shares
+one admission limit across its text and vision aliases. The Pi keeps its
+accelerated vision and speech roles. The T14s CPU model remains available
+when started and selected explicitly.
+
+**Why.** Queue pressure matters for interactive latency. Conditional
+escalation can spend compute only when a later stage needs it. A learned energy
+router needs paired evidence on task correctness, latency and joules.
+Fluxibri starts from explicit qualifications and the measured capacity of
+each native worker. [Llumnix](https://www.usenix.org/conference/osdi24/presentation/sun-biao)
+· [Cascade Routing](https://proceedings.mlr.press/v267/dekoninck25a.html)
+· [Measured Joules, Learned Routes](https://arxiv.org/abs/2609.23085)
+· [Jetson benchmark](models.md#jetson-native-concurrency-2026-12-10)
+
+**Cost.** Static slot limits model hardware capacity for the deployed model
+pack. Requalify them when weights, context or runtime change. Pending
+requests stay with callers and the solar scheduler. Occupancy counts only
+requests through this Powergate instance. The active board reservation is
+conservative if the plant's load measurement already includes running
+workers. The separate background Wh tally charges by declared draw and
+duration. Fluxibri hands off tool results and conversation context across
+CUDA, MLX and Hexagon runtimes. Separate prefill and decode depend on
+placement and bandwidth. Cross-accelerator overlap on one SoC depends on
+shared-memory and runtime characteristics. Apple's distributed MLX result
+uses Thunderbolt 5 RDMA between Mac Studios.
+[DistServe](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)
+· [HeteroMosaic](https://arxiv.org/abs/2607.12839)
+· [Apple MLX and RDMA](https://machinelearning.apple.com/research/mlx-distributed-inference)
+
+NVIDIA currently qualifies TensorRT Edge-LLM on Orin with JetPack 7.2
+and CUDA 13.2. The tested two-slot llama.cpp configuration uses JetPack 6
+and CUDA 12.6. An Edge-LLM trial needs a separate platform and model
+qualification. [NVIDIA support matrix](https://github.com/NVIDIA/TensorRT-Edge-LLM/blob/main/docs/source/user_guide/getting_started/support-matrix.md)
+
+## 2026-12-10 — Retire the dedicated Omarchy integration
+
+**Decision.** Remove the Omarchy QEMU launcher, launchd lease, sharing helper,
+and desktop widget from supported deployments. Independently managed
+OpenAI-compatible model servers can still join Powergate via the channel
+table. Channel authentication and request defaults apply to any such worker.
+
+**Why.** The guest shares the workstation's RAM and CPU with serving and
+session workloads. The reference guest requested 13 GiB on a 16 GiB Mac;
+the last fleet check found insufficient headroom to start it safely. The
+native Jetson, ThinkPad, and Pi workers bring separate hardware capacity.
+
+**Cost.** Operators who installed the experimental lease need to remove
+its LaunchAgent and review any configured channel on upgrade. The
+[migration instructions](operations.md#upgrade-from-the-retired-omarchy-vm-integration)
+cover existing installations. The earlier Omarchy records describe the
+experiment and its rationale.
 
 ## 2026-12-10 — Resume ordered work across text and voice
 
@@ -457,7 +728,7 @@ can leave a voice grant in Powergate that a resume cannot use until it expires.
 
 ## 2026-12-08 — Consolidate fleet to one role per node with Gemma 4 on Mac MLX and Jetson CUDA
 
-**Decision.** Consolidate the household fleet to one best-of-breed role per
+**Decision.** Consolidate the household fleet to one native model role per
 node: (1) On the Mac workstation, replace the separate MLX text (`bonsai-27b`
 on `:8090`) and MLX vision (`Qwen2.5-VL-3B` on `:8081`) servers with one
 unified multimodal MLX server (`workers/apple-vision/start.sh`, LaunchAgent
@@ -853,6 +1124,8 @@ the doctor plus idempotent installers are the mechanism that pays it down.
 
 ## 2026-12-01 — Omarchy distributes its own models: share over the tailnet, one keyed channel
 
+*Historical. The Omarchy-specific sharing helper was retired on 2026-12-10.*
+
 **Decision.** The omarchy channel speaks omarchy's distribution protocol,
 not plumbing of ours. The guest runs `omarchy models share <recipe>` (the
 lease's `--share`, on in the LaunchAgent), which publishes the running
@@ -878,6 +1151,8 @@ data directory, and pairing must complete for each workstation/guest pair.
 
 ## 2026-12-01 — Omarchy is occupyable on demand: a lease behind the gate, not a standing VM
 
+*Historical. The dedicated VM lease was retired on 2026-12-10.*
+
 **Decision.** The Omarchy machine is not a permanently installed channel;
 it is a resource the gate's `class=background` decision *leases*: when the
 sun pays (surplus + the 40 Wh ledger), `scripts/omarchy_lease.py` boots the
@@ -901,6 +1176,8 @@ restarting the guest on a transient signal dip; that behavior is policy, not
 physics.
 
 ## 2026-11-30 — Omarchy as a host: enter through Ollama, not through their engine
+
+*Historical. The dedicated host profile was retired on 2026-12-10.*
 
 **Decision.** The gate consumes Omarchy machines via their manual's
 recommended local-model route (Ollama, loopback OpenAI endpoint, channel

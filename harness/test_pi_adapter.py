@@ -1,13 +1,14 @@
 import json
 import os
 from pathlib import Path
-import re
 import stat
 import tempfile
 import textwrap
+import time
 import unittest
+from unittest import mock
 
-from pi_adapter import PiError, PiProfile, PiRpcSession
+from pi_adapter import PiError, PiProfile, PiProtocolError, PiRpcSession, PiTimeout
 from pi_tool_bridge import PiToolBridge
 
 
@@ -52,6 +53,10 @@ class PiProfileTests(unittest.TestCase):
                               runtime_dir=self.root)
         self.addCleanup(ephemeral.close)
         self.assertIn("--no-session", ephemeral.command())
+        review = ephemeral.command(rpc=False, session_file=self.root / "chat.jsonl")
+        self.assertIn("--session", review)
+        self.assertNotIn("--no-session", review)
+        self.assertNotIn("--mode", review)
 
     def test_profile_rejects_a_class_mismatched_provider(self):
         with self.assertRaisesRegex(ValueError, "X-Job-Class"):
@@ -83,9 +88,25 @@ class PiRpcSessionTests(unittest.TestCase):
                           "data": {"provider": request["provider"],
                                    "id": request["modelId"]}})
                 elif request["type"] == "prompt":
-                    if os.environ.get("FAKE_PI_STATUS") == "503":
+                    message = request["message"]
+                    if message == "accept without settling":
+                        emit({"type": "response", "id": request["id"], "success": True})
+                        continue
+                    if message == "bad event":
+                        emit(["not an RPC record"])
+                        continue
+                    if message == "preamble only":
+                        emit({"type": "message_end", "message": {
+                            "role": "assistant", "content": "I'll look that up.",
+                            "stopReason": "toolUse"}})
+                        emit({"type": "agent_settled", "aborted": False})
+                        emit({"type": "response", "id": request["id"], "success": True})
+                        continue
+                    status = int(os.environ.get("FAKE_PI_STATUS", "200"))
+                    if status >= 400:
                         with open(os.environ["FLUXIBRI_PI_RESPONSE_FILE"], "w") as f:
-                            json.dump({"status": 503, "retry_after": "3600"}, f)
+                            json.dump({"status": status, "retry_after": "3600",
+                                       "error_type": "capacity" if status == 429 else ""}, f)
                         emit({"type": "message_end", "message": {
                             "role": "assistant", "content": "refused",
                             "stopReason": "error", "errorMessage": "gate refused"}})
@@ -93,9 +114,11 @@ class PiRpcSessionTests(unittest.TestCase):
                         with open(os.environ["FLUXIBRI_PI_RESPONSE_FILE"], "w") as f:
                             json.dump({"status": 200, "model": "gate-served",
                                        "request_id": "r_live"}, f)
+                        content = ([{"type": "thinking", "thinking": "draft"}] if message == "only thinking"
+                                   else [{"type": "text", "text": "local answer"}])
                         emit({"type": "message_end", "message": {
-                            "role": "assistant", "content": [{"type": "text", "text": "local answer"}],
-                            "stopReason": "stop"}})
+                            "role": "assistant", "content": content,
+                            "stopReason": "length" if message in ("partial", "only thinking") else "stop"}})
                     emit({"type": "agent_settled", "aborted": False})
                     emit({"type": "response", "id": request["id"], "success": True})
             """))
@@ -134,6 +157,18 @@ class PiRpcSessionTests(unittest.TestCase):
         self.assertIsNotNone(process.poll())
         self.assertFalse(directory.exists())
 
+    def test_partial_text_keeps_its_stop_reason(self):
+        with self.session() as session:
+            result = session.prompt("partial")
+        self.assertEqual(result["text"], "local answer")
+        self.assertEqual(result["stop_reason"], "length")
+
+    def test_limit_with_only_thinking_reports_an_output_limit(self):
+        with self.session() as session:
+            with self.assertRaises(PiError) as caught:
+                session.prompt("only thinking")
+        self.assertEqual(caught.exception.error_type, "output_limit")
+
     def test_required_tier_marker_and_model_switch_are_rpc_contract(self):
         with self.session() as session:
             session.prompt("hello", required_tier="large", tool_budget=2)
@@ -152,6 +187,18 @@ class PiRpcSessionTests(unittest.TestCase):
         self.assertEqual((switch["provider"], switch["modelId"]),
                          ("fluxibri", "gemma4-e2b"))
 
+    def test_only_the_final_planned_tool_can_end_prompt_early(self):
+        with self.session() as session:
+            with self.assertRaises(ValueError):
+                session.prompt("hello", required_tool="web_search", followup_tool="note_write",
+                               finish_after_tool="web_search")
+            session.prompt("hello", required_tool="web_search", followup_tool="note_write",
+                           finish_after_tool="note_write")
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        prompts = [request["message"] for request in requests if request["type"] == "prompt"]
+        self.assertEqual(len(prompts), 1)
+        self.assertIn("[fluxibri-finish-after-tool:note_write]\n", prompts[0])
+
     def test_propagates_gate_retry_after_without_another_prompt(self):
         os.environ["FAKE_PI_STATUS"] = "503"
         with self.session() as session:
@@ -161,6 +208,53 @@ class PiRpcSessionTests(unittest.TestCase):
             self.assertEqual(caught.exception.retry_after, "3600")
         requests = [json.loads(line) for line in self.log.read_text().splitlines()]
         self.assertEqual([r["type"] for r in requests].count("prompt"), 1)
+
+    def test_propagates_structured_admission_error(self):
+        os.environ["FAKE_PI_STATUS"] = "429"
+        with self.session() as session:
+            with self.assertRaises(PiError) as caught:
+                session.prompt("do not retry")
+            self.assertEqual(caught.exception.status, 429)
+            self.assertEqual(caught.exception.error_type, "capacity")
+            self.assertFalse(session.closed)
+
+    def test_timeout_closes_session_before_a_second_prompt(self):
+        with self.session() as session:
+            process = session.process
+            session.timeout = 0.1
+            with self.assertRaises(PiTimeout):
+                session.prompt("accept without settling")
+            self.assertTrue(session.closed)
+            self.assertIsNotNone(process.poll())
+            with self.assertRaisesRegex(PiError, "closed"):
+                session.prompt("a second request")
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual([r["type"] for r in requests], ["set_auto_retry", "prompt"])
+
+    def test_rpc_deadline_also_limits_a_blocked_stdin(self):
+        reader, writer = os.pipe()
+        self.addCleanup(os.close, reader)
+        with os.fdopen(writer, "wb", buffering=0) as blocked, self.session() as session:
+            os.set_blocking(writer, False)
+            with self.assertRaises(BlockingIOError):
+                while True:
+                    os.write(writer, b"x" * 1024)
+            with mock.patch.object(session.process, "stdin", blocked):
+                with self.assertRaises(PiTimeout):
+                    session._send({"type": "prompt"}, time.monotonic() + 0.1)
+
+    def test_invalid_rpc_event_invalidates_session(self):
+        with self.session() as session:
+            with self.assertRaisesRegex(PiProtocolError, "invalid RPC JSON"):
+                session.prompt("bad event")
+            self.assertTrue(session.closed)
+
+    def test_tool_preamble_is_not_a_completed_answer(self):
+        with self.session() as session:
+            with self.assertRaisesRegex(PiError, "no final assistant text"):
+                session.prompt("preamble only")
+            self.assertFalse(session.closed)
+            self.assertEqual(session.prompt("ordinary question")["text"], "local answer")
 
 
 class PiToolBridgeTests(unittest.TestCase):
@@ -207,15 +301,6 @@ class PiToolBridgeTests(unittest.TestCase):
 
 
 class ToolCatalogSyncTest(unittest.TestCase):
-    def test_pi_extension_registers_every_catalog_tool(self):
-        root = Path(__file__).resolve().parents[1]
-        specs = json.loads(
-            (root / "fluxibri" / "tools.json").read_text(encoding="utf-8"))
-        extension = (root / "harness" / "pi" / "fluxibri-tools.ts").read_text(
-            encoding="utf-8")
-        registered = set(re.findall(r'tool\("([a-z_]+)"', extension))
-        self.assertEqual({spec["name"] for spec in specs}, registered)
-
     def test_tool_round_budget_is_a_parameter_not_a_constant(self):
         root = Path(__file__).resolve().parents[1]
         extension = (root / "harness" / "pi" / "fluxibri-tools.ts").read_text(

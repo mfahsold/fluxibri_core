@@ -1,124 +1,97 @@
 ---
 title: "Vision"
-description: "Fluxibri's vision for household-owned model inference, energy-aware scheduling, and composable local voice workers."
-updated: 2026-12-08
+description: "Fluxibri's direction for solar-powered inference across a swarm of heterogeneous local workers."
+updated: 2026-12-11
 ---
 
 # Vision
 
-Fluxibri is a persistent local agent on heterogeneous hardware that spends
-only the power a balcony solar plant produces. *Persistent* is the part that
-matters: conversations, their turns and the model-side context survive a
-restart. *Heterogeneous* is a household, not a cluster: a Mac, a Jetson, a Pi
-and a Snapdragon laptop are model channels behind one gate. And the gate reads
-the inverter, subtracts the house and the battery, and answers honestly: *now
-there is surplus, here is a model and a token budget* — or *now there is not,
-come back in five minutes*. Not "green AI" as a certificate.
+Fluxibri makes changing energy and hardware availability part of a local
+inference request. A client submits a task. Powergate uses the measured
+energy budget, the required capability and model tier, and live worker
+capacity to decide whether and where it runs. The client can keep the same
+interface as the model or device changes.
 
-## The problem it solves
+A household solar installation is the reference deployment. Production,
+load, and battery state vary over the day, and the devices have different
+memory, accelerators, and power draws. The same setup supports text and
+vision requests, stages of a voice conversation, and work queued for a later
+solar window.
 
-A household with a balcony plant has, on a good day, a few hundred watts it
-does not know what to do with, and in the evening none at all. Running a local
-agent on that surplus is attractive (private, no API bill, no data leaving the
-flat) and awkward (the model is slow, the machines draw power, and nobody
-wants the coffee machine to dim because a chat completion started).
+## A swarm of native workers
 
-The usual answer is a scheduler, a queue, a cluster, or a cloud fallback. All
-of them add a component that must itself be powered and understood. Fluxibri's
-answer is smaller: one gate in front of the household's local model
-channels — text requests, vision turns, voice sessions — deciding per request
-or per session, and refusing instead of borrowing from the grid.
+A workstation, a Jetson, a Raspberry Pi, and a Snapdragon laptop can each
+contribute capabilities through their native CPU, GPU, or NPU runtime.
+Powergate assigns one model request to one eligible worker. A conversation
+or a multi-step task can use several workers in sequence. Independent
+requests can run concurrently when both the power and slot budgets allow.
+
+Voice is a concrete example. Speech recognition, language inference, and
+speech synthesis can run on separate devices. The session owner manages the
+voice grant and conversation; Powergate owns the energy decision. Workers
+keep their own models and use the host's service manager. This model of a
+swarm operates through configured channels. Automatic discovery, shared
+weights, and cross-device execution of a single model are outside its scope.
+[Architecture](architecture.md)
 
 ## Who it is for
 
-One owner-operator with one plant, one household, and a handful of model
-channels. The operator is also the developer, and brings their own harness:
-Fluxibri is the persistent local layer — sessions, memory, the watts answer —
-while the harness above it (Pi is the reference; anything OpenAI-speaking
-works) owns the model loop, the tools, and the queue. There is no tenant
-model, no sign-up, no billing, no support rotation — and therefore no reason
-to build any of them. The seam between undercarriage and harness is
-[harness-contract.md](harness-contract.md).
+- **Operators** run an installation they control, attach workers and
+  telemetry, and see why a request ran or had to wait.
+- **Integrators** use OpenAI-compatible requests, the energy endpoint, or ACP.
+  Pi is the reference agent harness. Harnesses own tool loops and queues.
+  [Harness contract](harness-contract.md)
+- **People using the reference clients** can ask or speak, check why work
+  is paused, and reopen the saved conversation or note. The household
+  workflow is a practical test of the underlying layer.
+  [User journeys](user-journey.md)
 
 ## What "works" means
 
-1. A prompt at noon is answered locally, without a cloud round trip.
-2. A prompt at midnight with an empty battery is refused in well under a
-   second, with a `Retry-After` the client can honour.
-3. The decision follows the physical surplus, not a schedule: when a cloud
-   passes and production drops 80 %, the next request is refused.
-4. The client speaks OpenAI and does not need to know that power is involved.
-5. Nothing is imported from the grid to answer a prompt the gate refused.
-6. Queued background work needs no schedule: the scheduler asks `/power`
-   as a background job, and a Pi-backed harness runs only inside windows the
-   batch threshold calls affordable. Legacy direct-chat runners remain
-   available for compatibility.
-7. A conversation survives a restart: its turns and model context are still
-   there, and continuing it acquires a new lease from the gate first.
-
-## Energy, honestly
-
-The gate is not a daily energy budget; it is an instantaneous one. A Jetson
-under load draws ~10–16 W, an answer takes seconds, so a single completion
-costs a few hundredths of a watt-hour — irrelevant next to a fridge. What
-matters is whether the request *adds* load at a moment when production already
-covers the house. That is why the policy works on watts of surplus and why the
-reserve exists: the point is never to import, not to save joules.
-
-## Stages
-
-This is the roadmap, not a second live-acceptance ledger. Current detailed
-observations and exact open checks live in [operations.md](operations.md); the
-product acceptance checklist lives in [prd.md](prd.md).
-
-| Stage | State | Proof / next gate |
-|---|---|---|
-| Gate and policy on a laptop | Implemented; automated coverage | Standard-library policy/config/HTTP/day-scenario tests; live gate and refusal observations are recorded separately in operations |
-| Workstation model and ACP | Refreshed to unified Gemma 4 12B MLX (`:8090`) | `mlx-community/gemma-4-12B-it-4bit` serves both text and vision behind Powergate with `logit_bias` leak suppression; verify MTP speculative decoding once upstream `mlx-vlm` applies `logits_processors` during verification |
-| Jetson CUDA voice brain | Refreshed to Gemma 4 E2B QAT (`:8080`) | Measured 4-way A/B on Orin Nano Super (33.6–37.1 tok/s, 2.23–2.72 tok/J, 1.7 GiB free RAM); validate against the real exporter and calibrated policy |
-| Harness at the seam | Implemented; live success acceptance open | Pi adapters cover ask, voice, and scheduler with mocked refusals; real allowed model inference, retry headers, and no-bypass behavior still need acceptance |
-| Managed voice session ownership | Implemented; hardware acceptance open | Session/config/API tests cover lease lifecycle, cleanup, durable turn records and resume-after-restart; live Powergate/ASR/brain/TTS plus microphone/speaker acceptance remains open |
-| T14s Snapdragon X Elite | Active NPU text worker; 35B CPU/Vulkan evaluated | Patched `libcdsprpc` Queue Monitor unblocked Hexagon NPU (`lfm3-1.7b` at 45.2 tok/s decode behind Powergate on `:8087`); native Vulkan + ARM64 CPU builds verified (including `Qwen4-35B-A3B` via lazy mmap); hardware rail power telemetry remains open |
-| Pi 5 Sensorik & I/O | Consolidated | Retired CPU text (`pi-llama`, `pi-inkling`); serves AX650 NPU vision (`:8082`), TTS (`:8085`), and ASR (`:8086`) |
-| Real exporter (Shelly, HA, Modbus) | Household integration | Contract documented; verify the installed exporter and its signal quality |
-| Calibration against a week of real signals | Open | Thresholds remain reasoned until measured household history supports calibration |
+1. An admitted request runs on an eligible local model. The client can
+   observe the served model and channel.
+2. Missing valid energy data or insufficient capacity produces a specific
+   refusal. A client can use the reason and any retry guidance to decide
+   what to do next.
+3. The next request follows the current valid energy data and the active
+   policy. Background work waits for solar surplus; the policy can allow
+   limited interactive text on a battery buffer or an explicitly enabled
+   cheap tariff.
+4. Saved conversations and confirmed work survive a restart. Work resumes
+   from the last confirmed step, and resuming voice acquires a fresh grant.
+5. The same local inference and energy contracts work with or without the
+   reference clients. Inference stays on local workers.
 
 ## Near-term plan
 
-1. **Configuration and safety:** keep session settings failing clearly, keep
-   every brain request on the Powergate origin, and run the full local and
-   voice verification suites on every change.
-2. **Hardware power calibration:** calibrate real rail power draw on the T14s
-   (`draw_w` is currently a conservative 15 W estimate) and the workstation
-   (35 W estimate), and validate sustained thermal/charger behavior under
-   continuous workloads.
-3. **Upstream MLX speculative fix:** track `mlx-vlm` applying
-   `logits_processors`/`logit_bias` during MTP speculative verification so
-   `gemma-4-12B-it-qat-assistant-4bit` (measured 15.3–23.9 tok/s) can be
-   enabled cleanly without `<audio|>` token leaks.
-4. **Product acceptance:** test allowed Ask/task/voice behavior when the real
-   gate permits it; separately finish microphone/speaker checks and migrate
-   the menu-bar client to the shared session API.
+1. **Validate admission on a real plant.** Record allowed and refused text,
+   vision, and background requests under changing measured surplus. Complete
+   the managed voice check from physical microphone to speaker, including
+   refusal and recovery.
+2. **Measure native workers under load.** Compare throughput, latency,
+   quality, and energy on fixed tasks. Calibrate estimates against measured
+   draw and account for concurrent requests on a shared device.
+3. **Improve task-to-model routing from evidence.** Test varied requests,
+   tool use, and interrupted work. Use measured outcomes to calibrate a
+   model requirement or placement change.
+4. **Keep the reference clients usable.** Make saved artifacts, interruptions,
+   and next actions legible in the terminal. Move the menu-bar client to the
+   shared session API.
 
-This ordered list is a short execution plan. Acceptance evidence remains in
-[operations.md](operations.md), not duplicated here.
+The [product requirements](prd.md) define acceptance. Reproducible
+[model measurements](models.md) and the [operations runbook](operations.md#acceptance-evidence)
+distinguish automated coverage, simulated-power generation, and checks
+against real energy and audio hardware.
 
-## What it will never be
+## Deliberate limits
 
-- **A cluster or a control plane.** Several machines, yes — each a channel
-  behind one household gate, with no shared scheduler, no orchestration layer,
-  and no second decision authority.
-- **A multi-tenant service.** No accounts, no quotas, no isolation.
-- **A web UI.** Any OpenAI client is the UI.
-- **A training or fine-tuning stack.** It serves a model; it does not make one.
-- **A cloud fallback.** When the sun is gone, the honest answer is "no", not a
-  bill in a data centre. The Colab/GCP paths that once did this were removed
-  on purpose.
-- **A scheduler with a queue.** A queue would only hide the refusal from the
-  client that has to wait anyway.
+Fluxibri serves inference on a trusted local installation. Its scope leaves
+out cluster management, hosted inference fallback, multi-tenancy, model
+training, and an application web UI. The harness owns its queue. Public
+documentation can be hosted independently of the runtime.
 
-## The one number that matters
+## What to measure
 
-*Share of daytime prompts answered from surplus.* If it is high in summer and
-the refusals in winter are honest, the layer does its job. A high number with
-a few silent imports would be worse than a lower one with none.
+Track the share of requests served within the measured solar budget together
+with refusal reasons, time to result, output quality, and energy per completed
+task. Report the workload, hardware, model, and power source with any result.

@@ -28,11 +28,13 @@ ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>
 # UD-Q4_K_XL (19.0 tok/s, 14.2 W, 4.89 GiB RSS -> 97 MiB free, OOM risk) with
 # 33.6-37.1 tok/s, 12.4-16.3 W, 2.23-2.72 tok/J, 0.39 s tool_call wall time,
 # and 3.41 GiB RSS (~1.71 GiB available RAM) at 16384 ctx with q8_0 KV cache.
+# 2026-12-10: two separate 16384-token KV slots lifted aggregate throughput
+# from 36.83 to 61.64 tok/s at concurrency 2. Each slot kept its full context.
 ExecStart=/opt/fluxibri/llama-server \
     --model /opt/fluxibri/models/gemma4-e2b.gguf \
     --alias gemma4-e2b \
     --host 0.0.0.0 --port 8080 \
-    --jinja --ctx-size 16384 --parallel 1 \
+    --jinja --ctx-size 32768 --parallel 2 --no-kv-unified \
     --reasoning off \
     -ctk q8_0 -ctv q8_0 \
     -ngl 99

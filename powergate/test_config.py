@@ -6,6 +6,7 @@ the wrong order, an empty endpoint) and only fail later. These tests pin the
 messages an operator actually reads.
 """
 
+import json
 import os
 import tempfile
 import unittest
@@ -113,6 +114,13 @@ class ValidationTest(unittest.TestCase):
         problems = self.problems(POLICY_JSON='{"large_max_tokens": 999999}')
         self.assertTrue(any("between 1 and 4096" in p for p in problems))
 
+    def test_nonfinite_or_mistyped_policy_values_are_not_permissions(self):
+        problems = self.problems(POLICY_JSON='{"allow_cheap_grid":"false","reserve_w":NaN}',
+                                 ENERGY_STALE_MAX="inf")
+        self.assertTrue(any("allow_cheap_grid must be a boolean" in p for p in problems))
+        self.assertTrue(any("reserve_w must be a finite number" in p for p in problems))
+        self.assertTrue(any("ENERGY_STALE_MAX must be finite" in p for p in problems))
+
     def test_a_short_bypass_token_is_an_error_and_a_medium_one_a_warning(self):
         self.assertTrue(any("at least 12" in p for p in self.problems(BYPASS_TOKEN="short")))
         settings = self.load(BYPASS_TOKEN="fifteen-chars-x")
@@ -130,6 +138,31 @@ if __name__ == "__main__":
 
 
 class ChannelTest(unittest.TestCase):
+    def test_worker_timeout_does_not_override_the_energy_exporter_timeout(self):
+        settings = config.load(dict(
+            BASE, ENERGY_TIMEOUT="2.5", CHANNELS_JSON=json.dumps({
+                "text": {"base": "http://primary/v1", "capability": "text", "timeout_s": 120},
+            })))
+        self.assertEqual(settings.timeout, 2.5)
+        self.assertEqual(settings.channels["text"].timeout, 120)
+
+    def test_pool_members_need_known_capacity_and_fit_the_tier_watts(self):
+        primary = {"base": "http://primary/v1", "capability": "text",
+                   "draw_w": 20, "max_inflight": 2}
+        peer = {"base": "http://peer/v1", "capability": "text",
+                "draw_w": 15, "max_inflight": 1, "models": ["peer"]}
+        env = dict(BASE, MODEL_SMALL="text:tiny",
+                   MODEL_POOLS_JSON='{"small":[{"model":"edge:peer","tools":["current_time"]}]}')
+        settings = config.load(dict(
+            env, CHANNELS_JSON=json.dumps({"text": primary, "edge": peer})))
+        self.assertEqual(settings.model_pools["small"][0].tools, ("current_time",))
+        for invalid in (dict(peer, max_inflight=False), dict(peer, draw_w=25),
+                        dict(peer, draw_w=float("nan")), dict(peer, models=[]),
+                        dict(peer, max_inflight=0)):
+            with self.subTest(peer=invalid), self.assertRaises(config.ConfigError):
+                config.load(dict(env, CHANNELS_JSON=json.dumps({
+                    "text": primary, "edge": invalid})))
+
     def load(self, env):
         merged = dict(BASE)
         merged.update(env)

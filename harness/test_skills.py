@@ -52,6 +52,12 @@ class SkillsTest(unittest.TestCase):
         self.assertEqual(len(chosen), 2)
         self.assertEqual(len(set(chosen)), 2)
 
+    def test_large_code_request_does_not_load_dossier_instructions(self):
+        text = "Schreib mir ein OpenSCAD-Modell für eine Wand-Montageplatte."
+        requirement = required_tier(text)
+        self.assertEqual(requirement.tier, "large")
+        self.assertEqual(skills.choose(text, requirement), ())
+
     def test_for_turn_loads_only_existing_bodies(self):
         write(self.root, "dossier-note", "Dossier.", "Dossier-Body.")
         loaded = skills.for_turn("Dossier über Fusion",

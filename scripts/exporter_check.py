@@ -22,7 +22,6 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -33,9 +32,7 @@ from policy import Policy, decide, policy_from_json, surplus_w  # noqa: E402 - p
 
 KNOWN_KEYS = set(gateserver.PV_KEYS + gateserver.LOAD_KEYS + gateserver.SOC_KEYS
                  + gateserver.CHARGE_KEYS + gateserver.PRICE_KEYS
-                 + ("price_cents", "ts", "timestamp", "updated_at", "time"))
-
-TIME_KEYS = ("ts", "timestamp", "updated_at", "time")
+                 + ("price_cents",) + gateserver.TIME_KEYS)
 
 
 def fetch(url, timeout):
@@ -48,73 +45,28 @@ def fetch(url, timeout):
     return json.loads(body.decode("utf-8"))
 
 
-def numeric(value):
-    if isinstance(value, bool):
-        return False
-    if isinstance(value, (int, float)):
-        return True
-    if isinstance(value, str):
-        try:
-            float(value)
-            return True
-        except ValueError:
-            return False
-    return False
-
-
-def timestamp_age(payload):
-    """Seconds since the snapshot's own timestamp, or None when it has none."""
-    for key in TIME_KEYS:
-        if key not in payload:
-            continue
-        raw = payload[key]
-        if isinstance(raw, (int, float)) or (isinstance(raw, str) and raw.isdigit()):
-            seconds = float(raw)
-            if seconds > 1e11:      # milliseconds
-                seconds /= 1000.0
-            return max(0.0, time.time() - seconds)
-        if isinstance(raw, str):
-            try:
-                parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-            except ValueError:
-                return None
-            if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=timezone.utc)
-            return max(0.0, (datetime.now(timezone.utc) - parsed).total_seconds())
-    return None
-
-
-def validate(payload):
+def validate(payload, max_age, clock_skew):
     problems = []
     warnings = []
-    if not isinstance(payload, dict):
-        return ["expected a JSON object, got %s" % type(payload).__name__], warnings
-
-    if not any(key in payload for key in gateserver.PV_KEYS):
-        problems.append("no PV field; accepted: %s" % ", ".join(gateserver.PV_KEYS))
-    for key in sorted(set(payload) & KNOWN_KEYS):
-        if key in TIME_KEYS:
-            continue
-        if not numeric(payload[key]):
-            problems.append("%s is %r, the gate will skip it (needs a number)"
-                            % (key, payload[key]))
-        elif isinstance(payload[key], str):
-            warnings.append("%s is a string; send a JSON number to avoid rounding surprises"
-                            % key)
+    try:
+        gateserver.signals_from(payload)
+        stamp = gateserver.sample_timestamp(payload)
+    except ValueError as exc:
+        return [str(exc)], warnings
+    for key in sorted(set(payload) & (KNOWN_KEYS - set(gateserver.TIME_KEYS))):
+        if isinstance(payload[key], str):
+            warnings.append("%s is a string; send a JSON number" % key)
     unused = sorted(set(payload) - KNOWN_KEYS)
     if unused:
         warnings.append("unused keys: %s" % ", ".join(unused))
 
-    pv = gateserver.first(payload, gateserver.PV_KEYS)
-    if pv < 0:
-        warnings.append("pv_w is negative (%g); the gate will see no surplus" % pv)
-    soc = gateserver.first(payload, gateserver.SOC_KEYS)
-    if not 0 <= soc <= 100:
-        warnings.append("battery_soc is %g, expected 0-100" % soc)
-
-    age = timestamp_age(payload)
-    if age is not None and age > 60:
-        warnings.append("snapshot is %.0fs old; the gate refuses after ENERGY_STALE_MAX" % age)
+    if stamp is not None:
+        age = time.time() - stamp
+        if age > max_age:
+            problems.append("snapshot is %.0fs old; ENERGY_STALE_MAX is %gs" % (age, max_age))
+        if age < -clock_skew:
+            problems.append("snapshot is dated %.0fs in the future; ENERGY_TTL is %gs"
+                            % (-age, clock_skew))
     return problems, warnings
 
 
@@ -138,12 +90,21 @@ def main(argv=None):
 
     try:
         policy = policy_from_json(args.policy) if args.policy.strip() else Policy()
+        errors = policy.validate()
+        if errors:
+            raise ValueError(", ".join(errors))
+        limit = gateserver.finite_number(os.environ.get(
+            "ENERGY_STALE_MAX", gateserver.config.DEFAULTS["ENERGY_STALE_MAX"]))
+        ttl = gateserver.finite_number(os.environ.get(
+            "ENERGY_TTL", gateserver.config.DEFAULTS["ENERGY_TTL"]))
+        if ttl < 0 or limit < ttl:
+            raise ValueError("ENERGY_TTL must be between zero and ENERGY_STALE_MAX")
     except (ValueError, json.JSONDecodeError) as exc:
         print("policy is not valid: %s" % exc, file=sys.stderr)
         return 2
 
-    models = {"small": os.environ.get("MODEL_SMALL", "bonsai-9b"),
-              "large": os.environ.get("MODEL_LARGE", "bonsai-27b")}
+    models = {tier: os.environ.get(key, gateserver.config.DEFAULTS[key])
+              for tier, key in (("small", "MODEL_SMALL"), ("large", "MODEL_LARGE"))}
 
     samples = []
     started = time.time()
@@ -157,7 +118,7 @@ def main(argv=None):
             print("start the exporter and check the URL; see docs/power-signals.md", file=sys.stderr)
             return 1
 
-    problems, warnings = validate(samples[-1])
+    problems, warnings = validate(samples[-1], limit, ttl)
     for warning in warnings:
         print("warning: " + warning, file=sys.stderr)
     if problems:
@@ -182,9 +143,13 @@ def main(argv=None):
         print("  model           %s, max %d tokens" % (decision.model, decision.max_tokens))
 
     if len(samples) > 1:
-        first, last = samples[0], samples[-1]
-        pv_first = gateserver.first(first, gateserver.PV_KEYS)
-        pv_last = gateserver.first(last, gateserver.PV_KEYS)
+        first = samples[0]
+        try:
+            pv_first = gateserver.signals_from(first).pv_w
+        except ValueError as exc:
+            print("initial sample was invalid: %s" % exc, file=sys.stderr)
+            return 1
+        pv_last = signals.pv_w
         if pv_first == pv_last:
             print("warning: pv_w stayed at %g for %gs; is the exporter updating?"
                   % (pv_last, args.interval), file=sys.stderr)

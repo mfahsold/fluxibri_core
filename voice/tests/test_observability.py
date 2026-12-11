@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from fluxibri.tools import search_query_for_request
 from voice import fluxibri_voice as chain
 from voice import observability as obs
 
@@ -70,17 +71,17 @@ class StructuredLoggingTests(unittest.TestCase):
                                              "turn_id": "t_2"})
 
 
-class GroundedQueryTests(unittest.TestCase):
+class SearchQueryTests(unittest.TestCase):
     TODAY = datetime.date(2026, 12, 2)
 
     def test_stale_model_year_is_replaced(self):
-        query = chain.grounded_search_query(
+        query = search_query_for_request(
             "Weihnachtsmärkte Hamburg 2024",
             "Wie viele Weihnachtsmärkte gibt es in Hamburg?", self.TODAY)
         self.assertEqual(query, "Weihnachtsmärkte Hamburg 2026")
 
     def test_current_year_is_added_to_relative_request(self):
-        query = chain.grounded_search_query(
+        query = search_query_for_request(
             "Weihnachtsmärkte Hamburg",
             "Wie viele Weihnachtsmärkte gibt es in Hamburg?", self.TODAY)
         self.assertEqual(query, "Weihnachtsmärkte Hamburg 2026")
@@ -88,7 +89,7 @@ class GroundedQueryTests(unittest.TestCase):
     def test_user_year_is_never_overwritten(self):
         heard = "Wie viele Weihnachtsmärkte gab es 2024 in Hamburg?"
         self.assertEqual(
-            chain.grounded_search_query(
+            search_query_for_request(
                 "Weihnachtsmärkte Hamburg 2024", heard, self.TODAY),
             "Weihnachtsmärkte Hamburg 2024")
 
@@ -101,7 +102,7 @@ class GroundedQueryTests(unittest.TestCase):
 
     def test_evergreen_query_does_not_get_a_year(self):
         self.assertEqual(
-            chain.grounded_search_query(
+            search_query_for_request(
                 "Python tutorial", "Was ist Python?", self.TODAY),
             "Python tutorial")
 
@@ -109,7 +110,7 @@ class GroundedQueryTests(unittest.TestCase):
         # Field log 2026-12-09: "aktuell" in the request turned
         # "modernstes fusionskraftwerk europa" into "... europa 2026".
         self.assertEqual(
-            chain.grounded_search_query(
+            search_query_for_request(
                 "modernstes fusionskraftwerk europa",
                 "Was ist denn das aktuell wichtigste Fusionskraftwerk?",
                 self.TODAY),
@@ -133,10 +134,10 @@ class GroundedQueryTests(unittest.TestCase):
         for (query, heard), expected in cases.items():
             with self.subTest(query=query, heard=heard):
                 self.assertEqual(
-                    chain.grounded_search_query(query, heard, self.TODAY), expected)
+                    search_query_for_request(query, heard, self.TODAY), expected)
 
     def test_model_invented_exact_date_is_stripped_when_user_said_morgen(self):
-        query = chain.grounded_search_query(
+        query = search_query_for_request(
             "Weihnachtsmärkte Hamburg morgen 09.12.2026",
             "Okay, welche Weihnachtsmärkte haben denn morgen offen in Hamburg?",
             self.TODAY)
@@ -145,7 +146,7 @@ class GroundedQueryTests(unittest.TestCase):
 
     def test_weather_query_does_not_get_a_year_appended(self):
         self.assertEqual(
-            chain.grounded_search_query(
+            search_query_for_request(
                 "Wetter Hamburg morgen",
                 "Wie wird das Wetter morgen in Hamburg?",
                 self.TODAY),

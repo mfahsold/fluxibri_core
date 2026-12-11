@@ -1,12 +1,12 @@
 # Fluxibri Agent Guidelines
 
-Fluxibri is a local inference undercarriage: power-gated channels to model
-servers on several machines (Mac, Jetson, Pi 5 incl. NPU, Omarchy VM) and —
-since 2026-12-01 — a voice chain of decoupled workers (ASR, brain, TTS)
-where the workstation orchestrates and holds no weights. Read this before
-changing anything. The direction is in [docs/vision.md](docs/vision.md);
-the reasoning behind the current shape is in
-[docs/decisions.md](docs/decisions.md).
+Fluxibri is a solar-powered inference layer for dynamic local model systems.
+Powergate routes requests to configured workers on heterogeneous hardware.
+Fluxibri Voice composes separate speech recognition, language, and speech
+synthesis stages. The workstation can coordinate these stages and run its own
+model worker. The household clients are the reference deployment.
+Read [docs/vision.md](docs/vision.md) and [docs/decisions.md](docs/decisions.md)
+before changing the system.
 
 ## Shape
 
@@ -22,7 +22,7 @@ the reasoning behind the current shape is in
   point; `fluxibri talk` is a compatibility alias.
 - `fluxibri` opens the voice-first terminal menu. The TUI is a client, not an
   integration requirement: keep OpenAI, energy, worker, harness and ACP
-  contracts usable without it, and keep Omarchy adaptation below those
+  contracts usable without it, and keep host adaptation below those
   contracts. Managed voice sessions are owned by `fluxibri-sessiond`; Powergate
   alone decides grants. The menu-bar frontend has not migrated to the API yet.
 - All project documentation is English. German is allowed for user-facing

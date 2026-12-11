@@ -64,6 +64,13 @@ class PiTtsReleaseTests(unittest.TestCase):
         self.assertIn('"model_sha256"', source)
         self.assertIn('"vocos"', source)
 
+    def test_voice_cpu_session_disables_onnx_spin_waits(self):
+        source = WORKER.read_text(encoding="utf-8")
+        self.assertIn(
+            'SESSION_OPTIONS.add_session_config_entry("session.intra_op.allow_spinning", "0")',
+            source)
+        self.assertIn("sess_options=SESSION_OPTIONS", source)
+
     def test_vocos_is_default_and_can_be_switched_off(self):
         source = WORKER.read_text(encoding="utf-8")
         self.assertIn('os.environ.get("TINY_VOCA_VOCOS", "big")', source)

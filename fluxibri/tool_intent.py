@@ -2,44 +2,62 @@
 
 import re
 
-from .task_profile import needs_artifact_research, required_tier
+from .search_core import dated_opening_request
+from .task_profile import (
+    browser_target, explicit_fetch_requested, intent_text, is_unit_calculation, local_lookup_scope,
+    needs_artifact_research, prohibits_web, prohibits_writes, required_tier,
+    tool_prohibitions, write_intents,
+)
 
-WEATHER_RE = re.compile(r"\b(?:wetter\w*|vorhersage)\b", re.IGNORECASE)
+_WEATHER = re.compile(r"\b(?:wetter|wettervorhersage)\b")
+_WEATHER_STATUS = re.compile(
+    r"\b(?:heute|morgen|uebermorgen|aktuell|gerade|wochenende)\b|"
+    r"\bwie (?:ist|wird) (?:das )?wetter\b|^wetter(?:\s+[\w-]+){0,3}[?.!]*$")
+_PRECIPITATION_FORECAST = re.compile(
+    r"\b(?:regnet|schneit) es\b[^.!?]*\b(?:heute|morgen|uebermorgen|am wochenende)\b")
+_OPENING_HOURS = re.compile(
+    r"\b(?:hat|ist)\b[^.!?]*\b(?:heute|morgen|jetzt)\b[^.!?]*\b(?:offen|geoeffnet)\b|"
+    r"^oeffnungszeiten\s+\w")
+_CLOCK = re.compile(
+    r"\b(?:wie\s*viel uhr ist es|wie spaet ist es|aktuelle uhrzeit|"
+    r"welche[rsn]? (?:datum|tag|wochentag|uhrzeit) (?:ist (?:es )?|haben wir )(?:heute)?|"
+    r"heute fuer ein tag)\b|"
+    r"^(?:(?:nenn(?:e)?|sag(?:e)?) (?:mir )?(?:bitte )?)?"
+    r"(?:uhrzeit|datum|wochentag)(?:(?:, ?| und )(?:uhrzeit|datum|wochentag)){1,2}"
+    r"(?=[?.!]|$)")
+_CLOCK_OTHER_CONTEXT = re.compile(r"\b(?:in|wenn|falls|um|morgen|gestern|wochen)\b")
+_SOLAR_SUPPLY = r"(?:(?:solar)?ueberschuss|sonnenstrom|sonnenenergie|pv(?:-anlage)?|solarstrom|balkonkraftwerk)"
+_POWER_WORD = re.compile(
+    rf"\b(?:{_SOLAR_SUPPLY}|watt|kwh|akku|hausakku|akkustand|batterie|heimbatterie|"
+    r"batteriestand|strom|netzstrom|energie|wechselrichter|freigabe\w*)\b")
+_LOCAL_METER = re.compile(
+    r"\b(?:bei uns|unser(?:e[mnrs]?)?|hier im haus|haben wir|ziehen wir|produzieren wir|"
+    r"gerade|aktuell|jetzt|die pv|dem akku|der akku|freigabe)\b")
+_METER_QUESTION = re.compile(
+    r"\b(?:wie\s*viel|wie voll|wie hoch|wie steht|wie ist|status|zeig(?:e)?|"
+    r"was zeigt|was liefert|wie lange)\b")
+_SOLAR_DEVICE_QUESTION = re.compile(
+    rf"\b(?:(?:reicht|ist genug|haben wir(?: gerade| jetzt| aktuell)? genug)\b"
+    rf"[^.!?]*\b{_SOLAR_SUPPLY}\b|"
+    rf"(?:kann ich|koennen wir)\b(?=[^.!?]*\b{_SOLAR_SUPPLY}\b)"
+    r"[^.!?]*\b(?:betreiben|anschalten|einschalten|starten|laufen lassen|nutzen|waschen)\b)")
+_BARE_METER = re.compile(
+    r"^(?:energiestatus|stromstatus|akkustand|batteriestand|ueberschuss|"
+    r"solar(?:ueberschuss|leistung)|sonne|pv(?:-leistung)?|akku)[?.! ]*$")
+
+_WEB_COMMAND = re.compile(
+    r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
+    r"(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)*"
+    r"(?:suche\b|such (?:mal|bitte|nach|im)\b|recherchiere\b|"
+    r"google\b|schau(?:e)? (?:bitte )?nach\b)")
+_NOTE_LABEL = r"(?:[\w-]*notiz|einkaufsliste)"
 
 
 class ToolIntent:
     """Identify unambiguous tool requests before starting a model."""
 
-    # A 9b that "decides" to use memory often just claims it did (measured
-    # 2026-12-01: "Ich habe mir gemerkt…" — nothing on disk). The chain does
-    # the deciding: intent verbs name the exact tool, and llama.cpp honours
-    # a named tool_choice as a hard demand. Models lie; routing does not.
-    # (verb fragments, matched lowercased and umlaut-insensitive)
-    # Compiled with word boundaries so English/German substrings (like "such a
-    # good idea", "versuchen", or "im Netz suchen") never force the wrong tool.
-    INTENT_TOOLS = (
-        ((r"\bschreib\s+in\b", r"\bschreib\s+mir\b", r"\bnotier\w*\b"), "note_write"),
-        ((r"\bmerk(?:e)?\s+dir\b", r"\bvergiss\s+nicht\b"), "memory_save"),
-        ((r"\bwie\s*viel\s+uhr\b", r"\buhrzeit\b", r"\bwie\s+sp(?:ä|ae)t\b",
-          r"\bwelche[rnsm]?\s+(?:datum|tag|wochentag)\b",
-          r"\bheute\s+f(?:ü|ue)r\s+ein\s+tag\b"), "current_time"),
-        # power before web: "wie viel Überschuss" is a meter question,
-        # even though "wie viel" also occurs in web questions.
-        ((r"\b(?:ü|u)berschuss\b", r"\bsonne(?:nstrom|nenergie)?\b", r"\bwatt\b",
-          r"\bkwh\b", r"\bakku\b", r"\benergie\b", r"\bfreigabe\w*\b",
-          r"\bwie\s+lange\b", r"\bpv\b", r"\bnetzstrom\b", r"\bstromnetz\b"), "power_status"),
-        # Imperative and first person only. "Suchst du immer noch?" is a
-        # status question; the 2026-12-09 log shows it spent a forced search
-        # and 22.6 s instead of answering. The model may still call the tool
-        # in auto mode when a second-person question really needs it.
-        ((r"\bsuch(?:e|en)\b", r"\bsuch\s+(?:mal|bitte|nach|im)\b",
-          r"\bsucht\s+(?:mal|bitte|nach|im)\b",
-          r"\brecherchier(?:e|t|en)\b", r"\bgoogle(?:n|t)?\b",
-          r"\bnachschau\w*\b"), "web_search"),
-    )
-
     CAPABILITY_QUESTION = re.compile(
-        r"\b(kannst du|koennen sie|können sie|was kannst|welche aufgaben|"
+        r"\b(kannst du|koenntest du|wuerdest du|koennen sie|was kannst|welche aufgaben|"
         r"welche werkzeuge|bist du in der lage)\b")
     WEB_REQUEST_MODAL = re.compile(
         r"\b(kannst du|kannste|koenntest du|könntest du|wuerdest du|würdest du|"
@@ -64,24 +82,30 @@ class ToolIntent:
     # as questions — "Kannst du dir merken, dass…" is an ORDER, while
     # "Kannst du im Internet recherchieren?" is small talk about abilities.
     # Tier 1 wins over the modal guard; a concrete web request is tier 1 too.
-    STRONG_INTENTS = (
-        (("welche notizen", "liste die notizen", "liste meine notizen"), "note_list"),
+    _READ_INTENTS = (
+        (("welche notizen", "liste die notizen", "liste meine notizen",
+          r"(?:kannst|koenntest) du (?:mir |bitte )*(?:die|meine|unsere) notizen (?:auflisten|anzeigen)",
+          r"zeig(?:e)? (?:mir )?(?:die|meine|unsere|vorhandene) notizen"), "note_list"),
         (("lies die notiz", "lies mir die notiz", "lies meine notiz",
-          "was steht in der notiz", "die notiz vorlesen"), "note_read"),
-        (("was hast du dir gemerkt", "woran erinnerst du dich",
-          "was weißt du noch über"), "memory_search"),
-        (("merk dir", "dir merken", "merke dir", "vergiss nicht", "behalt",
-          "ins gedächtnis", "ins gedaechtnis"), "memory_save"),
-        (("notier", "schreib mir", "schreib in", "als notiz speichern",
-          "erstelle eine notiz", "eine notiz machen"), "note_write"),
+          "was steht in der notiz", "die notiz vorlesen",
+          r"lies (?:mir )?(?:die|meine|unsere) einkaufsliste",
+          rf"(?:kannst|koenntest) du (?:mir |bitte )*(?:die|meine|unsere) {_NOTE_LABEL}[^.!?]*?\b(?:lesen|vorlesen)",
+          r"was steht (?:auf|in) (?:der|meiner|unserer) einkaufsliste"), "note_read"),
+        ((r"was hast du dir(?: ueber [^.!?]+?)? gemerkt", "woran erinnerst du dich",
+          "was weisst du noch ueber", r"erinnerst du dich an\s+\S+",
+          r"(?:kannst|koenntest) du dich an .+? erinnern",
+          r"was habe ich dir ueber .+? erzaehlt"), "memory_search"),
     )
 
     @classmethod
     def _is_capability_question(cls, lowered: str) -> bool:
-        return bool(cls.CAPABILITY_QUESTION.search(lowered))
+        return bool(cls.CAPABILITY_QUESTION.search(intent_text(lowered)))
 
     def capability_only(self, lowered: str) -> bool:
         if not self._is_capability_question(lowered):
+            return False
+        lowered = intent_text(lowered)
+        if self._tool_for_turn(lowered):
             return False
         prior = required_tier(lowered)
         return (prior.tier == "small" or
@@ -102,6 +126,9 @@ class ToolIntent:
         # Evaluate only the clause containing the modal so a second sentence
         # ("Kannst du nicht im Internet recherchieren? Ich dachte, du hast
         # solche Tools.") does not masquerade as a search topic.
+        lowered = intent_text(lowered)
+        if prohibits_web(lowered):
+            return False
         clause = lowered
         for segment in re.split(r"[.!?]+", lowered):
             if cls.WEB_REQUEST_MODAL.search(segment):
@@ -109,6 +136,9 @@ class ToolIntent:
                 break
         modal = cls.WEB_REQUEST_MODAL.search(clause)
         if not modal or re.match(r"^\s*was\s+kannst\b", clause):
+            return False
+        if re.match(r"\s+(?:(?:mir|uns|mal|bitte)\s+)*(?:erklaeren|definieren|"
+                    r"beschreiben|uebersetzen)\b", clause[modal.end():]):
             return False
         place = cls.WEB_PLACE.search(clause)
         obj = cls.WEB_REQUEST_OBJECT.search(clause)
@@ -126,24 +156,45 @@ class ToolIntent:
                    for word in words)
 
     def _tool_for_turn(self, lowered: str) -> str:
-        forced = next((tool for verbs, tool in self.STRONG_INTENTS
-                       if any(v in lowered for v in verbs)), "")
+        folded = intent_text(lowered)
+        forced = next((tool for verbs, tool in self._READ_INTENTS
+                       if any(re.search(r"\b" + v + r"\b", folded) for v in verbs)), "")
         if forced:
             return forced
-        if (self._is_web_request(lowered) or WEATHER_RE.search(lowered)
-                or needs_artifact_research(lowered)):
-            # A weather question is a live-data question even when it is
-            # phrased without "suche": measured 2026-12-08, the model
-            # promised a search and never called the tool.
+        scope = local_lookup_scope(folded)
+        if scope:
+            return "memory_search" if scope == "memory" else "note_list"
+        if browser_target(lowered):
+            return "browser_open"
+        web_denied = "web_fetch" in tool_prohibitions(lowered)
+        if not web_denied and explicit_fetch_requested(folded):
+            return "web_fetch"
+        writes = () if prohibits_writes(folded) else write_intents(folded)
+        web_command = _WEB_COMMAND.search(folded)
+        if not web_denied and (
+                needs_artifact_research(folded)
+                or (web_command and (not writes or web_command.start() <= writes[0][0]))):
             return "web_search"
-        if self._is_capability_question(lowered):
-            # "Kannst du im Internet recherchieren?" asks about abilities.
-            # No forced search, and the answer must not claim one is running.
-            return ""
-        return self._forced_tool(lowered)
+        if writes and writes[0][0] == 0:
+            return writes[0][1]
+        if not web_denied and (
+                self._is_web_request(folded)
+                or _PRECIPITATION_FORECAST.search(folded)
+                or _OPENING_HOURS.search(folded)
+                or dated_opening_request(lowered)
+                or (_WEATHER.search(folded) and _WEATHER_STATUS.search(folded))):
+            return "web_search"
+        if writes:
+            return writes[0][1]
+        if ((folded in ("uhrzeit", "uhrzeit?") or _CLOCK.search(folded))
+                and not _CLOCK_OTHER_CONTEXT.search(folded)):
+            return "current_time"
+        if (_BARE_METER.fullmatch(folded)
+                or (_POWER_WORD.search(folded) and _LOCAL_METER.search(folded)
+                    and (_METER_QUESTION.search(folded) or _SOLAR_DEVICE_QUESTION.search(folded))
+                    and not is_unit_calculation(folded))):
+            return "power_status"
+        return ""
 
     def _forced_tool(self, lowered: str) -> str:
-        for patterns, tool in self.INTENT_TOOLS:
-            if any(re.search(pattern, lowered) for pattern in patterns):
-                return tool
-        return ""
+        return self._tool_for_turn(lowered)

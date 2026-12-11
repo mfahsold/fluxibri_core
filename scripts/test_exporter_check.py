@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -74,13 +75,19 @@ class ExporterCheckTest(unittest.TestCase):
         STATE["snapshot"] = {"pv_w": "much"}
         result = self.check()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("the gate will skip it", result.stderr)
+        self.assertIn("pv_w: expected a finite number", result.stderr)
 
     def test_unknown_keys_warn_but_do_not_fail(self):
         STATE["snapshot"] = {"pv_w": 1000, "temperature_c": 21}
         result = self.check()
         self.assertEqual(result.returncode, 0)
         self.assertIn("unused keys: temperature_c", result.stderr)
+
+    def test_an_expired_source_timestamp_fails_even_with_a_healthy_http_status(self):
+        STATE["snapshot"]["ts"] = int(1000 * (time.time() - 600))
+        result = self.check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ENERGY_STALE_MAX", result.stderr)
 
     def test_an_unreachable_exporter_explains_what_to_do(self):
         result = subprocess.run([sys.executable, CHECK, "--url", "http://127.0.0.1:1/energy",

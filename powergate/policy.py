@@ -5,7 +5,8 @@ Decision back. That keeps the policy testable and the server dumb.
 """
 
 import json
-from dataclasses import dataclass
+import sys
+from dataclasses import dataclass, fields
 from typing import Dict, List, Optional
 
 
@@ -58,6 +59,19 @@ class Policy:
     def validate(self) -> List[str]:
         """Every reason this policy would misbehave, in operator terms."""
         problems: List[str] = []
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if type(field.default) is bool:
+                if type(value) is not bool:
+                    problems.append("%s must be a boolean" % field.name)
+            elif type(field.default) is int and field.name != "voice_max_minutes":
+                if type(value) is not int:
+                    problems.append("%s must be an integer" % field.name)
+            elif (type(value) not in (int, float)
+                  or not -sys.float_info.max <= value <= sys.float_info.max):
+                problems.append("%s must be a finite number" % field.name)
+        if problems:
+            return problems
         if self.reserve_w < 0:
             problems.append("reserve_w must be >= 0, got %g" % self.reserve_w)
         thresholds = (
@@ -81,9 +95,7 @@ class Policy:
                             % (self.battery_floor, self.battery_buffer))
         for name in ("small_max_tokens", "large_max_tokens", "batch_max_tokens"):
             value = getattr(self, name)
-            if not isinstance(value, int) or isinstance(value, bool):
-                problems.append("%s must be an integer, got %r" % (name, value))
-            elif not 1 <= value <= 4096:
+            if not 1 <= value <= 4096:
                 problems.append("%s must be between 1 and 4096, got %d" % (name, value))
         if self.cheap_price_eur_kwh < 0:
             problems.append("cheap_price_eur_kwh must be >= 0")

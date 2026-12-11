@@ -7,6 +7,7 @@
       "apiKey": "fluxibri",
       "headers": { "X-Job-Class": "interactive" },
       "models": [
+        { "id": "agent", "name": "Fluxibri automatic (interactive)" },
         { "id": "mlx-community/gemma-4-12B-it-4bit", "name": "Gemma 4 12B Unified MLX (power-gated)" },
         { "id": "gemma4-e2b", "name": "Gemma 4 E2B QAT CUDA (power-gated)" },
         { "id": "lfm3-1.7b", "name": "LFM3-1.7B Hexagon NPU (power-gated)" }
@@ -18,6 +19,7 @@
       "apiKey": "fluxibri",
       "headers": { "X-Job-Class": "background" },
       "models": [
+        { "id": "agent", "name": "Fluxibri automatic (background)" },
         { "id": "mlx-community/gemma-4-12B-it-4bit", "name": "Gemma 4 12B Unified MLX (background)" },
         { "id": "gemma4-e2b", "name": "Gemma 4 E2B QAT CUDA (background)" },
         { "id": "lfm3-1.7b", "name": "LFM3-1.7B Hexagon NPU (background)" }

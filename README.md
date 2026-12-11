@@ -1,10 +1,13 @@
-# Fluxibri — solar-aware local AI and voice assistant
+# Fluxibri — solar-powered inference across local hardware
 
-Fluxibri is an open-source, self-hosted household assistant that runs language
-models on local hardware. **Powergate**, its energy-aware inference gateway,
-uses solar generation, household demand, battery state, and a configurable policy to
-route voice and text requests. When the available energy falls below a task's
-requirements, Fluxibri explains the refusal and gives a retry hint.
+Fluxibri is an open-source, solar-powered inference layer for dynamic local
+model systems. **Powergate** admits each request and routes it to an eligible
+model on a swarm of local CPU, GPU, and NPU workers. The route can change
+with the task, energy budget, and worker availability.
+
+A household solar installation is the reference deployment. Its terminal
+assistant and voice client use the same layer that applications can reach over
+OpenAI-compatible HTTP or ACP. Pi is the reference agent harness.
 
 [Documentation site](https://mfahsold.github.io/fluxibri_core/) ·
 [Household guide](docs/guide.md) · [Installation](docs/install.md) ·
@@ -15,11 +18,12 @@ requirements, Fluxibri explains the refusal and gives a retry hint.
 
 ## The central rule
 
-**Powergate makes every energy decision.** It reads the meter's JSON feed,
-subtracts the household load, battery charging, and power reserve, then applies
-the energy policy. The policy can allow small interactive requests on battery
-power. Background work waits for the configured solar surplus. Missing or
-stale energy data causes a refusal, and model inference stays local.
+**Powergate makes every energy decision in normal operation.** It subtracts
+household load, battery charging, and a reserve from measured production.
+Background work waits for the configured solar surplus. Policy can admit
+small interactive requests from a battery buffer or an explicitly enabled
+cheap tariff. If no valid, fresh reading is available, Powergate refuses with
+a reason and retry guidance. Model inference stays local.
 
 ```text
 PV + household demand + battery → Powergate → local model or retry hint
@@ -31,26 +35,31 @@ PV + household demand + battery → Powergate → local model or retry hint
 
 - **Local model routing.** Powergate selects from the configured model servers.
   The reference topology uses Apple Silicon with MLX, Jetson CUDA, a Snapdragon
-  ThinkPad, and Raspberry Pi workers. [Models and measurements](docs/models.md)
+  ThinkPad, and Raspberry Pi workers. Workers use native runtimes. Work is
+  distributed across requests and pipeline stages. [Models and measurements](docs/models.md)
 - **Voice and text.** Use the terminal menu, a direct text command, or the macOS
   menu-bar app. Managed Fluxibri Voice connects speech recognition, a language
   model, and speech synthesis. Günther is the default German persona.
   [Household guide](docs/guide.md)
 - **Resumable research and writing.** Ask for a report or guide, or request a
   current dossier that uses web research. Fluxibri stores confirmed steps and
-  the resulting Markdown filename. You can continue the same task by topic in
-  a later voice or text turn within the same profile. [Work and tool contract](docs/harness-contract.md)
+  the resulting Markdown filename. Continue the same task by topic in a later
+  voice or text turn within the same profile, or read the confirmed note in the
+  saved chat. Web research can contact external search providers and websites.
+  [Work and tool contract](docs/harness-contract.md)
 - **Solar-aware background tasks.** Queue work for a later energy window.
   Powergate checks the request when it runs. [Operations and diagnostics](docs/operations.md)
 - **Open interfaces.** Check the energy verdict with `GET /power`, send
   model requests through `/v1/chat/completions`, or integrate an editor through
-  ACP. [OpenAI-compatible harness contract](docs/harness-contract.md) ·
+  ACP. These interfaces work without the terminal menu.
+  [OpenAI-compatible harness contract](docs/harness-contract.md) ·
   [Agent Client Protocol bridge](docs/harness-acp-bridge.md)
 
 ## Quickstart
 
 Try the energy gateway with the included solar simulator. This checkout-only
-example exercises the policy verdict using simulated readings.
+example exercises the policy verdict using simulated readings. Use it on a
+machine without a running Fluxibri installation.
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
@@ -88,13 +97,13 @@ alias for `fluxibri voice`.
 
 ## Installation and operations
 
-- Set up the workstation and optional Jetson, ThinkPad, Raspberry Pi, or
-  Omarchy hosts. [Installation](docs/install.md)
+- Set up the workstation and optional Jetson, ThinkPad, or Raspberry Pi
+  workers. [Installation](docs/install.md)
 - Check the runtime with `fluxibri doctor`, inspect logs, and verify a rollout.
   [Operations and diagnostics](docs/operations.md)
 - Understand the session owner, the gate, the harness, and the worker contracts.
   [Architecture](docs/architecture.md)
-- Look up tested hardware, model packs, and runtime settings.
+- Look up hardware, model packs, and measured runtime settings.
   [Models and measurements](docs/models.md)
 
 ```bash
@@ -112,7 +121,7 @@ make doctor        # Check the configured runtime
 | `voice/`, `app/`, `bin/fluxibri.py` | Voice runtime, native audio client, macOS menu-bar app, and CLI |
 | `fluxibri/` | Session service, turn planning, and terminal menu |
 | `workers/`, `deploy/` | Model servers, host profiles, and harness wiring |
-| `bridges/acp/` | Agent Client Protocol integration |
+| `bridges/` | ACP integration and local browser handoff |
 | `docs/` | Product, installation, architecture, and operations |
 | `archive/` | Retired upstream Haru voice implementation and license notices |
 
@@ -124,9 +133,10 @@ make doctor        # Check the configured runtime
 
 ## Status
 
-The workstation is the reference orchestrator. Additional hosts are optional
-workers, and the Omarchy virtual machine can run on demand. Published
-measurements identify the tested hardware, model pack, and runtime.
+The same turn can use a small model to prepare a tool call and a larger
+model to write from the confirmed result. Each call goes through Powergate.
+The operations runbook distinguishes automated coverage, generation under
+simulated power, measured solar operation, and capture-to-playback acceptance.
 [Models and measurements](docs/models.md) · [Acceptance evidence](docs/operations.md#acceptance-evidence)
 
 ## License

@@ -58,7 +58,7 @@ class SharedMemoryTest(unittest.TestCase):
         self.seen = {}
         self.answer = "Es scheint Sonne auf den Speicher."
 
-        def fake_post(base, question, timeout=90, model=None, required_tier=""):
+        def fake_post(base, question, timeout=90, model=None, required_tier="", **_options):
             self.seen["question"] = question
             return 200, {"choices": [{"message": {"content": self.answer}}]}, {}
 
@@ -89,12 +89,12 @@ class SharedMemoryTest(unittest.TestCase):
             return [json.loads(line) for line in handle.read().strip().splitlines()]
 
     def test_one_answered_question_becomes_one_episode(self):
-        code, text = self.ask("Wie wird das Wetter?")
+        code, text = self.ask("Wie wird das Wetter in Freiburg?")
         self.assertEqual(code, 0)
         self.assertEqual(text.strip(), self.answer)
         rows = self.journal()
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["prompt"], "Wie wird das Wetter?")
+        self.assertEqual(rows[0]["prompt"], "Wie wird das Wetter in Freiburg?")
         self.assertEqual(rows[0]["kind"], "ask")
         self.assertIn(rows[0]["summary"], self.answer)
 
@@ -112,8 +112,22 @@ class SharedMemoryTest(unittest.TestCase):
         self.assertEqual(self.seen["question"], "Was ist?")
         self.assertEqual(self.journal(), [])
 
+    def test_explicit_no_storage_keeps_the_turn_out_of_the_journal(self):
+        question = "Erkläre mir Regenwasser. Speichere auf keinen Fall etwas davon."
+        code, answer = self.ask(question)
+        self.assertEqual(code, 0)
+        self.assertEqual(answer.strip(), self.answer)
+        self.assertEqual(self.journal(), [])
+
+    def test_bare_weather_request_asks_for_a_place_without_inference(self):
+        code, answer = self.ask("Wie wird das Wetter morgen?")
+        self.assertEqual(code, 0)
+        self.assertIn("Für welchen Ort", answer)
+        self.assertNotIn("question", self.seen)
+        self.assertEqual(self.journal(), [])
+
     def test_a_refusal_is_not_a_memory_worth_having(self):
-        def refuse(base, question, timeout=90, model=None, required_tier=""):
+        def refuse(base, question, timeout=90, model=None, required_tier="", **_options):
             return 503, {"error": {"type": "power", "message": "no"}}, {"Retry-After": "60"}
         original = ask.post_chat
         ask.post_chat = refuse
@@ -122,6 +136,51 @@ class SharedMemoryTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Sonnenstrom", text)
         self.assertEqual(self.journal(), [])
+
+    def test_output_limit_is_visible_and_partial_text_stays_out_of_memory(self):
+        partial = "Das Modell soll"
+        chat_reply = {"choices": [{"message": {"content": partial},
+                                   "finish_reason": "length"}]}
+        with mock.patch.object(ask, "post_chat", return_value=(200, chat_reply, {})), \
+                mock.patch("pi_adapter.PiRpcSession") as pi:
+            pi.return_value.__enter__.return_value.prompt.return_value = {
+                "text": partial, "stop_reason": "length",
+            }
+            for runner in ("chat", "pi"):
+                with self.subTest(runner=runner):
+                    out, err = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        code = ask.main(["--runner", runner, "Erkläre mir das."])
+                    self.assertEqual(code, 1)
+                    self.assertEqual(out.getvalue().strip(), partial)
+                    self.assertIn("Ausgabelimit erreicht", err.getvalue())
+                    self.assertEqual(self.journal(), [])
+
+    def test_incomplete_read_only_turn_can_retry_at_the_large_tier(self):
+        with mock.patch("pi_adapter.PiRpcSession") as pi:
+            prompt = pi.return_value.__enter__.return_value.prompt
+            prompt.side_effect = [{"text": "Anfang", "stop_reason": "length"},
+                                  {"text": "Fertige Antwort.", "stop_reason": "stop"}]
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(ask.main(["--no-memory", "Erkläre mir das."]), 0)
+            self.assertEqual(out.getvalue().strip(), "Fertige Antwort.")
+            self.assertEqual([call.kwargs["required_tier"] for call in prompt.call_args_list], ["small", "large"])
+            self.assertEqual([call.kwargs["model"] for call in pi.call_args_list], ["fluxibri-small", "agent"])
+
+    def test_large_retry_timeout_keeps_the_partial_answer_marked_incomplete(self):
+        from pi_adapter import PiTimeout
+
+        with mock.patch("pi_adapter.PiRpcSession") as pi:
+            prompt = pi.return_value.__enter__.return_value.prompt
+            prompt.side_effect = [{"text": "Anfang", "stop_reason": "length"},
+                                  PiTimeout("deadline reached")]
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(ask.main(["Erkläre mir das."]), 1)
+            self.assertEqual(out.getvalue().strip(), "Anfang")
+            self.assertIn("Ausgabelimit erreicht", err.getvalue())
+            self.assertEqual(self.journal(), [])
 
 
 class RoutingTest(unittest.TestCase):
@@ -168,12 +227,11 @@ class RoutingTest(unittest.TestCase):
         seen = {}
         base = self.serve(seen.update)
         status, payload, headers = ask.post_chat(
-            base, "frage", timeout=5, model="omarchy:qwen3-4b-llamacpp")
+            base, "frage", timeout=5, model="jetson:gemma4-e2b")
         self.assertEqual(status, 200)
-        self.assertEqual(seen["model"], "omarchy:qwen3-4b-llamacpp")
+        self.assertEqual(seen["model"], "jetson:gemma4-e2b")
         self.assertEqual(seen["messages"][0]["role"], "system")
-        self.assertIn("vollständigen Beispielcode", seen["messages"][0]["content"])
-        self.assertIn("auch für 3D-Spiele", seen["messages"][0]["content"])
+        self.assertIn("vollständige Lösung", seen["messages"][0]["content"])
 
     def test_unnamed_ask_names_nothing(self):
         seen = {}
@@ -187,6 +245,7 @@ class RoutingTest(unittest.TestCase):
 
         class FakeResponse:
             status = 200
+            headers = {}
 
             def read(self):
                 return b'{"choices":[{"message":{"content":"ok"}}]}'
@@ -209,7 +268,7 @@ class RoutingTest(unittest.TestCase):
     def test_a_heavy_question_leaves_placement_to_the_gate(self):
         seen = {}
 
-        def fake_post(base, question, timeout=90, model=None, required_tier=""):
+        def fake_post(base, question, timeout=90, model=None, required_tier="", **_options):
             seen.update(model=model, required_tier=required_tier)
             return 200, {"choices": [{"message": {"content": "ok"}}]}, {}
 
@@ -220,13 +279,13 @@ class RoutingTest(unittest.TestCase):
             code = ask.main(["--runner", "chat", "--no-memory",
                              "Ich brauche ein Dossier über Fusion"])
         self.assertEqual(code, 0)
-        self.assertIsNone(seen["model"])
+        self.assertEqual(seen["model"], "agent")
         self.assertEqual(seen["required_tier"], "large")
 
     def test_a_small_question_prefers_the_configured_small_model(self):
         seen = {}
 
-        def fake_post(base, question, timeout=90, model=None, required_tier=""):
+        def fake_post(base, question, timeout=90, model=None, required_tier="", **_options):
             seen.update(model=model, required_tier=required_tier)
             return 200, {"choices": [{"message": {"content": "ok"}}]}, {}
 
@@ -259,13 +318,27 @@ class RoutingTest(unittest.TestCase):
         self.assertIn("Pi antwortet lokal", out.getvalue())
         self.assertEqual(session_type.call_args.kwargs["job_class"], "interactive")
         self.assertEqual(session_type.call_args.kwargs["model"], "bonsai-9b")
-        from fluxibri.tools import FLUXIBRI_TOOL_NAMES
+        from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES
         self.assertEqual(
             session_type.call_args.kwargs["tools"],
             tuple(name for name in FLUXIBRI_TOOL_NAMES
-                  if not name.startswith("memory_")))
-        session.prompt.assert_called_once_with("Hallo?", required_tier="")
-        self.assertIs(toolbox_type.call_args.kwargs["grounded_web"], True)
+                  if not name.startswith("memory_") and name != BROWSER_TOOL))
+        session.prompt.assert_called_once_with("Hallo?", required_tier="",
+                                               denied_tools=("note_write",))
+        self.assertIs(toolbox_type.call_args.kwargs["source_instructions"], True)
+
+    def test_a_game_build_request_uses_the_large_pi_route(self):
+        question = "kannst du mir ein 3d spiel schreiben und starten?"
+        with mock.patch("pi_adapter.PiRpcSession") as session_type:
+            session = session_type.return_value.__enter__.return_value
+            session.prompt.return_value = {"text": "Hier ist der Beispielcode."}
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = ask.main(["--runner", "pi", "--no-memory", question])
+        self.assertEqual(code, 0)
+        self.assertEqual(session_type.call_args.kwargs["model"], "agent")
+        self.assertEqual(session.prompt.call_args.args, (question,))
+        self.assertEqual(session.prompt.call_args.kwargs["required_tier"], "large")
+        self.assertNotIn("prefer_small", session.prompt.call_args.kwargs)
 
     def test_pi_power_refusal_is_not_retried_as_direct_chat(self):
         from pi_adapter import PiError
@@ -281,12 +354,29 @@ class RoutingTest(unittest.TestCase):
         self.assertIn("15 Minuten", out.getvalue())
         self.assertFalse(session_type.called is False)
         session.prompt.assert_called_once_with(
-            "Sonne?", required_tier="small", required_tool="power_status", prefer_small=True)
+            "Sonne?", required_tier="small", required_tool="power_status", prefer_small=True,
+            denied_tools=("note_write",))
+
+    def test_environment_model_pin_does_not_run_an_automatic_preparation_phase(self):
+        with mock.patch.dict(os.environ, {"FLUXIBRI_ASK_MODEL": "operator-pack"}), \
+                mock.patch("pi_adapter.PiRpcSession") as session_type, \
+                contextlib.redirect_stdout(io.StringIO()):
+            session = session_type.return_value.__enter__.return_value
+            session.prompt.return_value = {"text": "Dossier."}
+            status = ask.main(["--runner", "pi", "--no-memory",
+                               "Schreib ein Dossier zum aktuellen Stand der Kernfusion."])
+        self.assertEqual(status, 1)
+        self.assertEqual(session_type.call_args.kwargs["model"], "operator-pack")
+        options = session.prompt.call_args.kwargs
+        self.assertEqual(options["required_tier"], "large")
+        self.assertEqual(options["required_tool"], "web_search")
+        self.assertEqual(options["followup_tool"], "note_write")
+        self.assertNotIn("prepare_tool", options)
 
     def test_flags_from_the_command_line_reach_the_request(self):
         seen = {}
 
-        def capture(base, question, timeout=90, model=None, required_tier=""):
+        def capture(base, question, timeout=90, model=None, required_tier="", **_options):
             seen.update(base=base, timeout=timeout, model=model,
                         required_tier=required_tier)
             return 200, {"choices": [{"message": {"content": "ja"}}]}, {}
@@ -295,18 +385,18 @@ class RoutingTest(unittest.TestCase):
         ask.post_chat = capture
         self.addCleanup(setattr, ask, "post_chat", original)
         with contextlib.redirect_stdout(io.StringIO()):
-            code = ask.main(["--runner", "chat", "--no-memory", "--model", "omarchy:x",
+            code = ask.main(["--runner", "chat", "--no-memory", "--model", "worker:x",
                              "--timeout", "300", "Sonne?"])
         self.assertEqual(code, 0)
-        self.assertEqual(seen["model"], "omarchy:x")
+        self.assertEqual(seen["model"], "worker:x")
         self.assertEqual(seen["timeout"], 300.0)
         self.assertEqual(ask.DEFAULT_CHAT_TIMEOUT, 600.0)
 
-    def test_a_dead_channel_reads_as_a_closed_lease(self):
+    def test_a_dead_channel_identifies_the_model_server(self):
         text = ask.friendly(502, {"error": {
-            "type": "upstream", "message": "omarchy: Connection refused"}}, {})
-        self.assertIn("Leas", text)
-        self.assertIn("omarchy", text)
+            "type": "upstream", "message": "worker: Connection refused"}}, {})
+        self.assertIn("Modellserver antwortet gerade nicht", text)
+        self.assertIn("worker: Connection refused", text)
 
     def test_model_timeout_is_not_misreported_as_a_dead_gate(self):
         import urllib.error
@@ -315,7 +405,7 @@ class RoutingTest(unittest.TestCase):
             status, payload, headers = ask.post_chat("http://127.0.0.1:8091", "Frage")
         self.assertEqual(status, 0)
         message = ask.friendly(status, payload, headers)
-        self.assertIn("Zeitlimit überschritten", message)
+        self.assertIn("zu lange gedauert", message)
         self.assertNotIn("Powergate ist nicht erreichbar", message)
 
     def test_unreachable_local_gate_is_friendly_and_never_falls_back(self):
@@ -384,8 +474,207 @@ class ContinuedWorkTest(unittest.TestCase):
             code = ask.main(["--runner", "pi", *args])
         return code, out.getvalue(), err.getvalue()
 
+    def test_executor_cannot_write_a_note_when_the_user_only_wants_a_draft(self):
+        def attempt(_prompt, **options):
+            self.assertIn("note_write", options["denied_tools"])
+            self.assertTrue(self.tool("note_write", {"name": "verboten", "text": "Probe"})["is_error"])
+            return {"text": "Der Entwurf steht hier."}
+
+        self.pi.prompt.side_effect = attempt
+        code, answer, _ = self.ask("--no-memory", "Schreib mir einen Entwurf für eine Nachricht.")
+        self.assertEqual(code, 0)
+        self.assertIn("Entwurf", answer)
+        self.assertEqual(list(self.notes.glob("*.md")), [])
+
+    def test_a_missing_note_completes_the_read_with_negative_evidence(self):
+        def verify(_prompt, **options):
+            self.assertEqual(options["required_tool"], "note_read")
+            reply = self.tool("note_read", {"name": "Speisekammer"})
+            self.assertFalse(reply["is_error"])
+            self.assertEqual(json.loads(reply["result"])["status"], "not_found")
+            return {"text": "Diese Notiz wurde nicht gefunden."}
+
+        self.pi.prompt.side_effect = verify
+        code, answer, _ = self.ask("--no-memory", "Was steht in der Notiz Speisekammer?")
+        self.assertEqual(code, 0)
+        self.assertIn("nicht gefunden", answer)
+        self.assertEqual(list(self.notes.glob("*.md")), [])
+
+    def test_browser_opens_only_the_supplied_page_and_reports_the_actual_tab(self):
+        source = "https://example.test/actual"
+
+        def verify(_prompt, **options):
+            self.assertEqual(options["required_tool"], "browser_open")
+            self.assertEqual(self.pi_type.call_args.kwargs["tools"], ("browser_open",))
+            reply = self.tool("browser_open", {"url": "https://example.test/other"})
+            self.assertFalse(reply["is_error"])
+            self.assertIn("Renderprobe", reply["result"])
+            self.assertTrue(self.tool("browser_open", {"url": source})["is_error"])
+            return {"text": "Die sichtbare Überschrift ist Renderprobe."}
+
+        self.pi.prompt.side_effect = verify
+        page = {"url": source, "title": "Testtitel", "text": "Renderprobe"}
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch("fluxibri.tools._public_http_url", return_value=True))
+            opened = stack.enter_context(mock.patch("bridges.browser.open_tab", return_value=page))
+            code, answer, _ = self.ask("--no-memory", f"Öffne {source} im Fluxibri-Browser.")
+        self.assertEqual(code, 0)
+        self.assertIn("Im Fluxibri-Browser geöffnet: " + source, answer)
+        self.assertIn("Titel: Testtitel", answer)
+        opened.assert_called_once_with(source)
+
+    def test_browser_requires_an_explicit_page(self):
+        code, answer, _ = self.ask("--no-memory", "Zeig mir die Seite im Browser.")
+        self.assertEqual(code, 0)
+        self.assertIn("öffentliche URL", answer)
+        self.pi_type.assert_not_called()
+
+    def test_browser_is_absent_during_an_ordinary_question(self):
+        def verify(_prompt, **_options):
+            self.assertTrue(self.tool("browser_open", {"url": "https://example.test/"})["is_error"])
+            return {"text": "Hallo."}
+
+        self.pi.prompt.side_effect = verify
+        with mock.patch("bridges.browser.open_tab") as opened:
+            code, _, _ = self.ask("--no-memory", "Hallo.")
+        self.assertEqual(code, 0)
+        opened.assert_not_called()
+
+    def test_explicit_negation_and_local_lookup_restrict_tool_calls(self):
+        def attempts(_prompt, **options):
+            self.assertIn("note_write", options["denied_tools"])
+            self.assertIn("web_search", options["denied_tools"])
+            self.assertEqual(options["required_tool"], "note_list")
+            self.assertTrue(self.tool("note_write", {"name": "privat", "text": "Probe"})["is_error"])
+            self.assertTrue(self.tool("web_search", {"query": "privat"})["is_error"])
+            self.assertFalse(self.tool("note_list", {})["is_error"])
+            return {"text": "Es gibt keine Notizen."}
+
+        self.pi.prompt.side_effect = attempts
+        code, _, _ = self.ask("Suche in meinen Notizen nach dem Rezept. "
+                              "Notiere auf keinen Fall etwas davon.")
+        self.assertEqual(code, 0)
+        self.assertEqual(list(self.notes.glob("*.md")), [])
+        self.assertFalse((self.root / "memory" / "journal.jsonl").exists())
+
+    def test_model_cannot_replace_the_list_on_an_append_request(self):
+        self.notes.mkdir()
+        note = self.notes / "einkauf.md"
+        note.write_text("Hafermilch und zwei Äpfel", encoding="utf-8")
+
+        def append(prompt, **options):
+            self.assertEqual(options["required_tool"], "note_write")
+            self.assertIn("nur die neuen Einträge", prompt)
+            self.assertFalse(self.tool("note_write", {
+                "name": "Einkauf", "text": "Vollkornbrot", "operation": "replace"
+            })["is_error"])
+            return {"text": "Vollkornbrot ergänzt."}
+
+        self.pi.prompt.side_effect = append
+        code, _, _ = self.ask("--no-memory", "Ergänze die Notiz Einkauf um Vollkornbrot.")
+        self.assertEqual(code, 0)
+        self.assertEqual(note.read_text(encoding="utf-8"),
+                         "Hafermilch und zwei Äpfel\nVollkornbrot\n")
+
+    def test_explicit_source_url_is_read_even_if_the_model_supplies_an_alternative(self):
+        source = "https://example.test/official"
+
+        def verify(_prompt, **options):
+            self.assertEqual(options["required_tool"], "web_fetch")
+            reply = self.tool("web_fetch", {"url": "https://example.test/stale"})
+            self.assertFalse(reply["is_error"])
+            self.assertIn(source, reply["result"])
+            return {"text": "Am 24.12.2026 geschlossen."}
+
+        self.pi.prompt.side_effect = verify
+        with mock.patch("fluxibri.tools.web_fetch",
+                        return_value="Schließtage: Heiligabend: 24. Dezember 2026") as fetch:
+            code, answer, _ = self.ask("--no-memory", f"Lies {source}. Hat das Museum am 24.12.2026 geöffnet?")
+        self.assertEqual(code, 0)
+        self.assertIn("geschlossen", answer)
+        fetch.assert_called_once_with(source, max_chars=20000)
+
+    def test_dated_research_keeps_a_power_refusal_visible(self):
+        from pi_adapter import PiError
+
+        self.pi.prompt.side_effect = PiError(
+            "insufficient surplus", status=503, response={"error_type": "power"})
+        code, answer, _ = self.ask("--no-memory", "Hat das Museum am 24.12.2026 geöffnet?")
+        self.assertEqual(code, 1)
+        self.assertIn("Sonnenstrom", answer)
+        self.assertNotIn("gelesenen Quelle", answer)
+
+    def test_dated_source_failure_leaves_the_opening_unconfirmed(self):
+        source = "https://example.test/official"
+
+        def verify(_prompt, **options):
+            self.assertEqual(options["required_tool"], "web_fetch")
+            self.assertTrue(self.tool("web_fetch", {"url": source})["is_error"])
+            return {"text": "Das Museum ist geöffnet."}
+
+        self.pi.prompt.side_effect = verify
+        with mock.patch("fluxibri.tools.web_fetch", return_value="Regulär täglich geöffnet."):
+            code, answer, _ = self.ask("--no-memory", f"Lies {source}. Hat das Museum am 24.12.2026 geöffnet?")
+        self.assertEqual(code, 1)
+        self.assertIn("nicht bestätigen", answer)
+        self.assertNotIn("ist geöffnet", answer)
+
+    def test_memory_requests_use_tools_and_the_models_answer(self):
+        from memory import Memory
+
+        fact = "Der Fahrradanhänger heißt Karo-17."
+
+        def remember(_prompt, **options):
+            self.assertEqual(options["required_tool"], "memory_save")
+            self.assertFalse(self.tool("memory_save", {"text": fact})["is_error"])
+            return {"text": "Ich habe den Namen im Gedächtnis abgelegt."}
+
+        self.pi.prompt.side_effect = remember
+        code, answer, _ = self.ask("Merk dir: Der Fahrradanhänger heißt Karo-17.")
+        self.assertEqual(code, 0)
+        self.assertIn("den Namen im Gedächtnis abgelegt", answer)
+        facts = Memory(str(self.root / "memory")).facts()
+        self.assertEqual([item["text"] for item in facts], [fact])
+
+        def recall(_prompt, **options):
+            self.assertEqual(options["required_tool"], "memory_search")
+            result = self.tool("memory_search", {"query": "Fahrradanhänger"})
+            self.assertIn("Karo-17", result["result"])
+            return {"text": "Euer Fahrradanhänger heißt Karo-17."}
+
+        self.pi.prompt.side_effect = recall
+        code, answer, _ = self.ask("Was hast du dir über den Fahrradanhänger gemerkt?")
+        self.assertEqual(code, 0)
+        self.assertIn("Euer Fahrradanhänger heißt Karo-17", answer)
+
+    def test_device_question_uses_measurements_and_a_contextual_answer(self):
+        def power(prompt, **options):
+            self.assertIn("Waschmaschine", prompt)
+            self.assertEqual(options["required_tool"], "power_status")
+            self.assertFalse(self.tool("power_status", {})["is_error"])
+            return {"text": "Welche Leistungsaufnahme steht auf der Waschmaschine?"}
+
+        self.pi.prompt.side_effect = power
+        with mock.patch("fluxibri.tools.get_json", return_value={"mode": "off"}):
+            code, answer, _ = self.ask("--no-memory", "Kann ich die Waschmaschine jetzt mit Solarstrom starten?")
+        self.assertEqual(code, 0)
+        self.assertIn("Testmodus", answer)
+        self.assertIn("Welche Leistungsaufnahme steht auf der Waschmaschine?", answer)
+
+    def test_simulated_power_is_labelled_even_if_the_model_omits_it(self):
+        def power(_prompt, **options):
+            self.assertEqual(options["required_tool"], "power_status")
+            self.assertFalse(self.tool("power_status", {})["is_error"])
+            return {"text": "Der Überschuss beträgt 9900 Watt."}
+
+        self.pi.prompt.side_effect = power
+        with mock.patch("fluxibri.tools.get_json", return_value={"mode": "off"}):
+            code, answer, _ = self.ask("--no-memory", "Wie viel Solarstrom haben wir gerade?")
+        self.assertEqual(code, 0)
+        self.assertIn("Energiedaten stammen aus dem Testmodus", answer)
+
     def test_confirmed_search_survives_timeout_and_note_is_written_once(self):
-        from pi_adapter import PiTimeout
+        from pi_adapter import PiError, PiTimeout
         from fluxibri.tools import FluxibriToolbox
 
         evidence = "Quelle: https://example.com/iter\nITER ist ein Versuchskraftwerk."
@@ -403,7 +692,7 @@ class ContinuedWorkTest(unittest.TestCase):
                 FluxibriToolbox(search_with_source_fn=searches, **kwargs))):
             code, _, progress = self.ask("Schreibe ein Dossier zum aktuellen Stand des ITER.")
         self.assertEqual(code, 1)
-        self.assertIn("Quellen sind gespeichert", progress)
+        self.assertIn("Quellenbeleg ist gespeichert", progress)
         original = self.service.list_sessions()[0]
         self.assertEqual(original["lifecycle"], "closed")
         snapshot = self.service.history(original["id"])["work_checkpoint"]
@@ -414,12 +703,13 @@ class ContinuedWorkTest(unittest.TestCase):
             self.assertIn(evidence, prompt)
             self.assertEqual(options["required_tier"], "large")
             self.assertEqual(options["required_tool"], "note_write")
+            self.assertEqual(options["finish_after_tool"], "note_write")
             self.assertNotIn("prepare_tool", options)
             self.assertTrue(self.tool("web_search", {"query": "ITER"})["is_error"])
             self.assertTrue(self.tool("note_write", {"text": " "})["is_error"])
             self.assertFalse(self.tool("note_write", {"name": "first", "text": "ITER."})["is_error"])
             self.assertTrue(self.tool("note_write", {"name": "second", "text": "Nochmal"})["is_error"])
-            raise PiTimeout("no final model response")
+            raise PiError("Pi run was aborted")
 
         self.pi.prompt.side_effect = write
         code, answer, _ = self.ask("Setze das Dossier über ITER fort.")

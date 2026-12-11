@@ -8,8 +8,10 @@ it asked, what it ran, what stayed pending) without real waiting.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+from pathlib import Path
 import shutil
 import tempfile
 import threading
@@ -26,7 +28,7 @@ STATE = {
                  "reason": "test"},
     "age_s": 0.0, "error": "",
     "chat_status": 200, "chat_retry_after": "90",
-    "chat_requests": [], "chat_headers": [], "power_query": [],
+    "chat_requests": [], "chat_headers": [], "required_tier": [], "power_query": [],
 }
 
 
@@ -78,10 +80,12 @@ class StubGate(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0") or 0)
         STATE["chat_requests"].append(json.loads(self.rfile.read(length).decode("utf-8")))
         STATE["chat_headers"].append(self.headers.get("X-Job-Class", ""))
-        if STATE["chat_status"] == 503:
-            return self._blob({"error": {"message": "sun went away"}}, 503,
+        STATE["required_tier"].append(self.headers.get("X-Required-Tier", ""))
+        if STATE["chat_status"] != 200:
+            return self._blob({"error": {"message": "not admitted"}}, STATE["chat_status"],
                               {"Retry-After": STATE["chat_retry_after"]})
-        self._blob({"choices": [{"message": {"role": "assistant", "content": "done"}}]},
+        self._blob({"choices": [{"message": {"role": "assistant", "content": "done"},
+                                 "finish_reason": STATE["chat_finish_reason"]}]},
                    headers={"X-Power-Tier": STATE["decision"]["tier"],
                             "X-Power-Model": "bonsai-27b",
                             "X-Power-Surplus-W": "612"})
@@ -92,8 +96,11 @@ class AgentLoopHarness:
         STATE["decision"] = {"allowed": True, "tier": "large",
                              "retry_after_s": 0, "reason": "test"}
         STATE["chat_status"] = 200
+        STATE["chat_retry_after"] = "90"
+        STATE["chat_finish_reason"] = "stop"
         STATE["chat_requests"] = []
         STATE["chat_headers"] = []
+        STATE["required_tier"] = []
         STATE["power_query"] = []
         STATE["age_s"] = 0.0
         STATE["error"] = ""
@@ -191,6 +198,115 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         self.assertEqual(result["model"], "bonsai-27b")
         self.assertEqual(result["surplus_w"], 612.0)
 
+    def test_a_second_scheduler_does_not_run_the_claimed_task(self):
+        self.task("001.json")
+        running = threading.Event()
+        finish = threading.Event()
+
+        def runner(prompt, model, cwd):
+            running.set()
+            if not finish.wait(3):
+                raise AssertionError("the competing cycle failed to return")
+            return {"answer": "done"}
+
+        with ThreadPoolExecutor(max_workers=1) as first:
+            future = first.submit(run_cycle, self.client, self.dir, self.log,
+                                  runner=runner, sleep=self.sleep)
+            try:
+                self.assertTrue(running.wait(3))
+                self.assertEqual(run_cycle(self.client, self.dir, self.log, sleep=self.sleep),
+                                 RETRY_WHEN_UNREACHABLE)
+                self.assertEqual(STATE["chat_requests"], [])
+                self.assertEqual(self.pending(), ["001.json"])
+            finally:
+                finish.set()
+            self.assertEqual(future.result(timeout=3), 0.0)
+        self.assertEqual(self.pending(), [])
+
+    def test_write_failure_keeps_input_and_leaves_no_partial_result(self):
+        self.task("001.json")
+        with mock.patch("scheduler.os.fsync", side_effect=OSError("write failed")):
+            owed = run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(owed, RETRY_WHEN_UNREACHABLE)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(list((Path(self.dir) / "results").iterdir()), [])
+        self.assertFalse((Path(self.dir) / "done" / "001.json").exists())
+
+    def test_reconciles_unarchived_result_without_a_second_model_call(self):
+        self.task("001.json", prompt="keep the first result")
+        with mock.patch.object(Path, "replace", side_effect=OSError("archive failed")):
+            owed = run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(owed, RETRY_WHEN_UNREACHABLE)
+        result = Path(self.dir) / "results" / "001.json"
+        original_bytes = result.read_bytes()
+        self.assertEqual(result.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.pending(), ["001.json"])
+        STATE["decision"] = {"allowed": False, "tier": "idle", "retry_after_s": 60}
+        run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(self.pending(), [])
+        self.assertEqual(len(STATE["chat_requests"]), 1)
+        self.assertEqual(result.read_bytes(), original_bytes)
+        self.assertTrue((Path(self.dir) / "done" / "001.json").is_file())
+
+    def test_never_overwrites_a_conflicting_old_result(self):
+        self.task("001.json", prompt="a different instruction")
+        result = Path(self.dir) / "results" / "001.json"
+        result.parent.mkdir()
+        result.write_text('{"answer":"old answer"}', encoding="utf-8")
+        run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(STATE["chat_requests"], [])
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(json.loads(result.read_text(encoding="utf-8"))["answer"], "old answer")
+
+    def test_empty_model_text_keeps_task_pending(self):
+        self.task("001.json")
+        owed = run_cycle(self.client, self.dir, self.log, sleep=self.sleep,
+                         runner=lambda *args: {"answer": "  "})
+        self.assertEqual(owed, RETRY_WHEN_UNREACHABLE)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertFalse((Path(self.dir) / "results").exists())
+
+    def test_chat_output_limit_keeps_task_pending_until_a_complete_retry(self):
+        self.task("001.json")
+        STATE["chat_finish_reason"] = "length"
+        owed = run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(owed, RETRY_WHEN_UNREACHABLE)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertFalse((Path(self.dir) / "done").exists())
+        self.assertFalse((Path(self.dir) / "results").exists())
+        self.assertTrue(any("output limit" in line for line in self.logs))
+
+        STATE["chat_finish_reason"] = "stop"
+        run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(self.pending(), [])
+        result = json.loads((Path(self.dir) / "results" / "001.json").read_text())
+        self.assertEqual(result["answer"], "done")
+        self.assertNotIn("finish_reason", result)
+
+    def test_invalid_queue_estimate_leaves_that_task_pending(self):
+        self.task("001.json", est_s="later")
+        self.task("002.json", prompt="answer this task")
+        run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(STATE["chat_requests"][0]["messages"][0]["content"], "answer this task")
+
+    def test_an_invalid_allowed_value_does_not_dispatch(self):
+        STATE["decision"] = {"allowed": "false", "tier": "large", "retry_after_s": "NaN"}
+        self.task("001.json")
+        run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(STATE["chat_requests"], [])
+        self.assertEqual(self.slept, [60.0])
+
+    def test_current_dossier_stays_pending_without_household_tools(self):
+        self.task("001.json", prompt="Erstelle ein aktuelles Dossier zu Stromspeichern.")
+        self.task("002.json", prompt="Schreibe einen Unit Test für die Funktion.")
+        run_cycle(self.client, self.dir, self.log, sleep=self.sleep)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(len(STATE["chat_requests"]), 1)
+        self.assertIn("Unit Test", STATE["chat_requests"][0]["messages"][0]["content"])
+        self.assertIn("needs current sources and a Fluxibri note", " ".join(self.logs))
+
     def test_a_small_tier_does_not_pay_for_a_large_task(self):
         STATE["decision"] = {"allowed": True, "tier": "small",
                              "retry_after_s": 0, "reason": "test"}
@@ -232,6 +348,15 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         self.assertEqual(self.pending(), ["001.json"])
         self.assertEqual(self.slept, [90.0])  # the gate's Retry-After, honoured
 
+    def test_capacity_refusal_waits_without_retrying_or_completing_the_chat_task(self):
+        STATE["chat_status"] = 429
+        STATE["chat_retry_after"] = "5"
+        self.task("001.json")
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(len(STATE["chat_requests"]), 1)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(self.slept, [5])
+
     def test_a_lower_tier_task_runs_when_higher_is_queued_first(self):
         self.task("001.json", prompt="needs large", min_tier="large")
         self.task("002.json", prompt="cheap one", min_tier="small")
@@ -247,6 +372,21 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
         self.assertEqual(STATE["power_query"], ["class=background"])
         self.assertEqual(STATE["chat_headers"], ["background"])
+        self.assertEqual(STATE["chat_requests"][0]["model"], "fluxibri-small")
+        self.assertEqual(STATE["required_tier"], ["small"])
+
+    def test_a_small_stored_minimum_does_not_downgrade_complex_work(self):
+        self.task("001.json", prompt="Analysiere diesen Bericht über Speicher.", min_tier="small")
+        STATE["decision"]["tier"] = "small"
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertEqual(STATE["chat_requests"], [])
+        STATE["decision"]["tier"] = "large"
+        run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        self.assertEqual(self.pending(), [])
+        self.assertEqual(len(STATE["chat_requests"]), 1)
+        self.assertEqual(STATE["chat_requests"][0]["model"], "agent")
+        self.assertEqual(STATE["required_tier"], ["large"])
 
     def test_a_classless_client_still_works(self):
         client = GateClient(self.client.base, 2, job_class="interactive")
@@ -268,12 +408,13 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         os.chmod(script, 0o755)
         return script
 
-    def run_pi(self, error=None):
+    def run_pi(self, error=None, *, stop_reason="stop"):
         runner = PiRunner("pi-stub", "fluxibri-background", timeout=10,
                           gate_url=self.client.base)
         with mock.patch("pi_adapter.PiRpcSession") as session_type:
             session = session_type.return_value.__enter__.return_value
-            session.prompt.return_value = {"text": "pi answered", "served_model": "served-pack"}
+            session.prompt.return_value = {"text": "pi answered", "served_model": "served-pack",
+                                           "stop_reason": stop_reason}
             if error is not None:
                 session.prompt.side_effect = error
             run_cycle(self.client, self.dir, self.log, now=time_clock,
@@ -307,9 +448,9 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         self.assertEqual(session_type.call_args.kwargs["gate_url"], self.client.base)
         self.assertEqual(session_type.call_args.kwargs["job_class"], "background")
         self.assertEqual(session_type.call_args.kwargs["provider"], "fluxibri-background")
-        self.assertEqual(session_type.call_args.kwargs["model"], "bonsai-27b")
+        self.assertEqual(session_type.call_args.kwargs["model"], "fluxibri-small")
         self.assertIn("bash", session_type.call_args.kwargs["tools"])
-        session.prompt.assert_called_once_with("rechne", required_tier="small")
+        session.prompt.assert_called_once_with("rechne", required_tier="small", prefer_small=True)
         self.assertEqual(self.pending(), [])
         with open(os.path.join(self.dir, "results", "001.json"), encoding="utf-8") as handle:
             result = json.load(handle)
@@ -323,6 +464,14 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         self.assertEqual(self.slept, [3600.0])
         self.assertEqual(self.pending(), ["001.json"])
 
+    def test_a_capacity_refusal_waits_without_retrying_the_pi_prompt(self):
+        from pi_adapter import PiError
+        self.task("001.json")
+        _, session = self.run_pi(PiError("gate at capacity", status=429, retry_after="5"))
+        session.prompt.assert_called_once()
+        self.assertEqual(self.slept, [5])
+        self.assertEqual(self.pending(), ["001.json"])
+
     def test_a_failing_pi_leaves_the_task_pending(self):
         self.task("001.json")
         owed = 0.0
@@ -334,6 +483,14 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
                          sleep=self.sleep, runner=boom)
         self.assertEqual(self.pending(), ["001.json"])
         self.assertEqual(owed, RETRY_WHEN_UNREACHABLE)
+
+    def test_pi_output_limit_does_not_publish_or_archive(self):
+        self.task("001.json")
+        self.run_pi(stop_reason="length")
+        self.assertEqual(self.pending(), ["001.json"])
+        self.assertFalse((Path(self.dir) / "done").exists())
+        self.assertFalse((Path(self.dir) / "results").exists())
+        self.assertTrue(any("output limit" in line for line in self.logs))
 
     def test_the_chat_runner_stays_available_without_pi(self):
         # runner=None keeps the single-call path for machines without pi
@@ -396,13 +553,13 @@ class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
         directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, directory, True)
         mem = Memory(directory)
-        mem.append({"ts": time.time(), "summary": "Heute lief der Omarchy-Kanal mit 26 t/s"})
+        mem.append({"ts": time.time(), "summary": "Heute lief der Testkanal mit 26 t/s"})
         self.task("r.json", prompt="ignored", kind="reflect")
         run_cycle(self.client, self.dir, self.log, now=lambda: time.time(),
                   sleep=self.sleep, mem=mem)
         prompt = STATE["chat_requests"][0]["messages"][0]["content"]
         self.assertIn("Episoden", prompt)
-        self.assertIn("Omarchy-Kanal", prompt)
+        self.assertIn("Testkanal", prompt)
         # The stub answer has no bullet prefix, so it proposes no facts.
         self.assertEqual(mem.facts(), [])
 
@@ -411,12 +568,12 @@ class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
         directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, directory, True)
         mem = Memory(directory)
-        mem.append({"ts": time.time(), "summary": "Heute lief der Omarchy-Kanal mit 26 t/s"})
+        mem.append({"ts": time.time(), "summary": "Heute lief der Testkanal mit 26 t/s"})
         self.task("r.json", prompt="ignored", kind="reflect")
         run_cycle(self.client, self.dir, self.log, now=lambda: time.time(),
                   sleep=self.sleep, mem=mem,
                   runner=lambda prompt, model, cwd: {
-                      "answer": "- Der Omarchy-Kanal liefert 26 Token pro Sekunde"
+                      "answer": "- Der Testkanal liefert 26 Token pro Sekunde"
                                 "\nnur Fließtext ohne Strich"})
         facts = mem.facts()
         self.assertTrue(any("26 Token" in f["text"] for f in facts))

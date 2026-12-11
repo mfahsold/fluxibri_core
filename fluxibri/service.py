@@ -405,8 +405,20 @@ class SessionService:
         session = self._require(session_id)
         with self._work_lock, self._lock_for(session_id):
             work = self._focused_work(session)
+            with self._global_lock:
+                owners = tuple(self._sessions.values())
+            notes = [{"turn_id": item["note_turn"] or item["origin_turn"], "file": item["note"]}
+                     for owner in owners for item in owner.work_items.values()
+                     if item["note"] and (item["note_session_id"] or owner.id) == session.id]
+            turn_id = session.metadata.get("turn_id")
+            last_turn = session.turns[-1].get("turn_id") if session.turns else None
+            unanswered = {"turn_id": turn_id, "user": session.transcript,
+                          "at": (session.pending_turn or {}).get("at", session.updated_at)}
             return {"session_id": session.id,
                     "turns": [dict(turn) for turn in session.turns],
+                    **({"unanswered": unanswered}
+                       if turn_id and turn_id != last_turn and session.transcript else {}),
+                    **({"notes": notes} if notes else {}),
                     **({"work_checkpoint": dict(work)} if work else {})}
 
     def _focused_work(self, session: Session) -> Optional[dict]:

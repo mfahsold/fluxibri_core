@@ -141,8 +141,9 @@ failure. It is the gate doing its job, forwarded to the editor as text.
   keep the model responsive; long sessions forget early turns.
 - **Four tools.** No glob, no grep, no patch — `run_command` covers those, at
   the price of a shell round trip.
-- **One model.** `customModels` and model switching are ignored; the alias comes
-  from `BONSAI_MODEL`.
+- **One configured alias.** The bridge sends the alias from `BONSAI_MODEL`.
+  Powergate still chooses the eligible route when the alias permits automatic
+  routing.
 
 ## Status
 

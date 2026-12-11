@@ -1,20 +1,18 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 
 # Models
 
-Best-of-breed model placement follows **one clear role per node**: the gate
-picks a channel per request and never loads or swaps weights itself. On the
-workstation one unified MLX server (`mlx_vlm` on `:8090`) serves both large
-text and vision; on the Jetson CUDA `llama-server` (`:8080`) serves the voice
-brain and small text; on the T14s Hexagon HTP v73 (`:8087`) serves fast
-compact text and tool calling; and the Pi 5 runs dedicated Sensorik & I/O
-(AX650 NPU vision, ASR, TTS) with CPU text retired. Voice runs as a session,
-not a proxied request — see [decisions.md](decisions.md) and the voice row
-below.
+Each worker holds its weights and uses its native runtime. Powergate selects
+a channel per request. In the reference deployment, the workstation's unified
+MLX server serves text and vision. Jetson CUDA serves small text and voice
+language inference. The ThinkPad T14s offers Hexagon NPU text and an on-demand
+CPU lane for Qwen4 35B. Raspberry Pi 5 contributes NPU vision, ASR, and TTS.
+These workers can carry different requests or workflow stages. The reference
+deployment serves each model call on a single worker. [Architecture](architecture.md)
 
 ## Catalog
 
@@ -25,11 +23,11 @@ below record the exact host, runtime, pack, and measurements.
 | Tier / Channel | Host & Runtime | Model | Weights | Why |
 |---|---|---|---|---|
 | `large` & `vision` (unified) | Mac (M2 Pro 16 GB, `mlx_vlm` `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
-| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | 33.6–37.1 tok/s warm, 0.39 s tool calls, 2.23–2.72 tok/J measured on INA3221 `VDD_IN` rail, 1.7 GiB free RAM headroom |
+| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | Two 16K slots, 61.64 tok/s aggregate and 3.41 tok/J on the `VDD_IN` rail at two concurrent short requests |
 | `t14s-lfm3` (fast text) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 `:8087`) | `LiquidAI/LFM3-1.7B-QAD-Q4_0` (`lfm3-1.7b`) | 1.0 GiB | 45.2 tok/s decode and ~3700 tok/s prefill on NPU with native tool calling |
 | `t14s-qwen4` (on-demand) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy mmap `:8089`) | `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XS` (`qwen4-35b-a3b`) | 24.5 GB (11.5 GB lazy on NVMe) | Stopped at boot; verified on-demand 35B MoE lane (11.8 tok/s decode, 15.0 tok/s tool calls with MTP) |
-| `voice` (split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB (**none on workstation**) | Dedicated Sensorik & I/O on Pi 5; workstation orchestrates only; gated as a session |
-| `npu` (`ax-vision`) | Pi 5 (Axera AX650 NPU `:8082`) | YOLOv5s / AX650 vision | on NPU card | ~8 ms NPU inference (~1.0 s end-to-end) for dedicated object detection |
+| `voice` (split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB | The workstation coordinates this placement; Powergate grants the voice session |
+| `npu` (`ax-vision`) | Pi 5 (Axera AX8850 NPU `:8082`) | YOLOv5s detection and MobileNetV2 classification | AXCL model files | 0.73 s median end-to-end on the five-image loopback panel |
 
 > **Legacy ternary Bonsai packs (archived / rollback):** `prism-ml/Ternary-Bonsai-2.5-27B`
 > (workstation) and `Ternary-Bonsai-2-9B` (Jetson, kept as a local rollback file)
@@ -51,9 +49,9 @@ KV per token is exact arithmetic from the checkpoint metadata
 
 | Model (host) | Layers / KV heads / head dim | KV type | KV per token | Context now | KV at context | Next step |
 |---|---|---|---|---|---|---|
-| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 640 MiB | **raise to 32K first**: +1.9 GiB, T14s has 12 GiB available; best value for the heavy agent lane |
+| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 640 MiB | **raise to 32K first**: +1.9 GiB, T14s has 12 GiB available; more context for the large agent route |
 | `lfm3-1.7b` (T14s NPU) | 24 / 16 / 128 | f16 | **192 KiB** | 16,384 | 3 GiB | test 32K (+3 GiB); watch the Hexagon IOVA envelope and decode speed |
-| `gemma4-e2b` (Jetson) | 35 / 1 / 512 (256 SWA) | q8_0 | **37 KiB** (upper bound; SWA is window-bounded) | 16,384 | ≤595 MiB | **do not raise**: 940 MiB RAM available, no margin |
+| `gemma4-e2b` (Jetson) | 35 / 1 / 512 (256 SWA) | q8_0 | **37 KiB** (upper bound; SWA is window-bounded) | 2 × 16,384 | ≤595 MiB per slot | Keep 16,384 per slot. See the [two-slot load test](#jetson-native-concurrency-2026-12-10) |
 | `gemma-4-12B-it-4bit` (Mac MLX) | 48 / 8 sliding + 1 global / 256 (512 global) | f16 (supports `--kv-bits`) | 14 KiB global + sliding window | 8,192 (`--max-kv-size`) | footprint 6.7 GiB total | raise `MAX_KV_SIZE`, measure footprint; if tight, `--kv-bits` only with the 2K quality gate |
 
 The step order is the plan: cheapest KV headroom and biggest agent value
@@ -107,12 +105,41 @@ with power sampled on the onboard **INA3221 `VDD_IN`** rail.
 
 `gemma-4-E2B-it-qat-UD-Q4_K_XL` doubles warm decode throughput over `bonsai-9b`,
 cuts OpenAI tool-call wall time **10×** (4.06 s → 0.39 s), reaches **2.72 tok/J**
-on voice turns (2.4× higher energy efficiency), preserves exact German math,
+on these voice-turn samples (2.4× higher energy efficiency), solves the explicit
+German calculation fixture,
 and leaves 1.7 GiB of free RAM with zero swap growth.
+
+## Jetson native concurrency (2026-12-10)
+
+Tested `gemma-4-E2B-it-qat-UD-Q4_K_XL` on Jetson Orin Nano Super (7,607 MiB,
+`MAXN_SUPER`, CUDA 12.6 / L4T R36.5.2, llama.cpp `8d0323c`). Both profiles
+offloaded all layers to CUDA and used `q8_0` KV with continuous batching.
+Each profile received two bursts of two simultaneous streaming requests with
+128 completion tokens per request. Latency and throughput were observed at
+the client through Powergate in development mode. Module power was sampled
+every 500 ms on the INA3221 `VDD_IN` rail and integrated over the burst.
+
+| Profile | Aggregate completion tok/s | Median first token | Median completion | Module W median / peak | Completion tok/J |
+|---|---:|---:|---:|---:|---:|
+| `--ctx-size 16384 --parallel 1` | 36.83 tok/s | 3.56 s | 6.94 s | 17.28 / 17.40 | 2.14 |
+| `--ctx-size 32768 --parallel 2 --no-kv-unified` | 61.64 tok/s | 0.18 s | 4.15 s | 18.21 / 18.66 | 3.41 |
+
+The two-slot run peaked at 6,000 MiB used and 56 °C on the GPU, with no
+swap growth. Two simultaneous 11.6K-token prompts returned distinct expected
+codes without errors. A 16K shared KV pool ran out of context on those same
+prompts. The installed profile reserves 16K independently per slot and the
+Powergate example estimates 20 W for the Jetson channel. The throughput and
+power comparison covers the four short requests at each setting.
+[llama.cpp server batching](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README-dev.md#batching)
+
+The installed unit was also checked after restart. A separate two-stream
+canary through Powergate delivered 256 tokens at 53.49 tok/s across both
+streams. Two simultaneous 11.6K-token prompts again returned their distinct
+reference codes. The worker had about 1.4 GiB available after the test.
 
 ## Voice on the workstation and Pi 5
 
-A dated split-chain benchmark used a Raspberry Pi 5 (8-core ARM, CPU-only)
+A dated split-chain benchmark ran on the Raspberry Pi 5's four Arm CPU cores
 for Vosk ASR and `marselnenaj/tiny-voca-de` TTS. On synthetic German test
 speech, Vosk `de-0.21` int8 measured 1.4 s for 6 s of speech with 0 % word
 difference on that test set (whisper-base int8: 4.5 s/~10 %; whisper-small:
@@ -126,6 +153,30 @@ with `jetson:gemma4-e2b` the brain stage drops further (1.76 s voice turns and
 0.39 s tool calls measured directly). Powergate grants a voice session as
 minutes of continuous draw (`voice_*` policy keys, alias `VOICE_ALIAS=voice:chain`)
 and does not proxy the frame stream.
+
+### Pi 5 shared voice CPU (2026-12-10)
+
+An isolated A/B/A HTTP canary on a four-core Raspberry Pi 5 used
+`tiny-voca-de` v0.1.2 with the v0.1.1 ONNX model, Vocos big, ONNX Runtime
+1.32.0 and the live Vosk `de-0.21` endpoint. Each profile handled
+eight TTS calls alone and eight paired with simultaneous ASR. The
+candidate kept the default worker counts and disabled ONNX intra-op
+thread spinning.
+
+| Profile | Solo TTS p50 | Paired TTS p50 / max | Paired ASR p50 | TTS process CPU time per 16 requests |
+|---|---:|---:|---:|---:|
+| Default pools, first baseline | 281 ms | 607 / 718 ms | 595 ms | 18.80 s |
+| ONNX spinning disabled | 239 ms | 441 / 671 ms | 581 ms | 12.93 s |
+| Default pools, repeated baseline | 264 ms | 611 / 731 ms | 557 ms | 18.60 s |
+
+The candidate cut paired synthesis latency by about 27% and consumed
+about 31% less TTS process CPU time. A two-thread limit improved some
+paired timings and slowed solo synthesis, while one thread slowed both
+synthesis cases. A separate six-fixture TTS-to-Vosk check across both
+German voices recognized all 52 reference words in every arm. WAV
+format and sample counts matched, with no clipping. Repeated synthesis
+produced variable PCM in the baseline as well. The test did not meter
+rail energy or judge listening quality. [ONNX Runtime thread management](https://onnxruntime.ai/docs/performance/tune-performance/threading.html#thread-spinning-behavior)
 
 The retired end-to-end Haru-4B tier is archived under `archive/` and is
 **not** a fallback. It has no installed entry point and is not part of
@@ -196,8 +247,28 @@ above.
   on 2026-12-08 so the Pi 5 stays dedicated to AX650 NPU vision, ASR, and TTS.
 - `Inkling-2-Mini-GGUF` UD-IQ2_XXS (8.49 GB, `pi-inkling.service` on `:8084`):
   ~1.4 tok/s warm; retired.
-- AX650 NPU YOLOv5s (`npu-vision.service` on `:8082`): ~1.0 s round trip,
-  ~8 ms attributed to the NPU itself (**active**).
+
+### Pi 5 AX8850 vision (2026-12-10)
+
+The Pi 5 used AXCL host 3.6.6, the vendor `axcl_sample_yolov5s` and
+`axcl_sample_classification` programs, `yolov5s.axmodel`, and
+`mobilenetv2.axmodel`. Overlapping the two commands for one image reduced
+the median loopback HTTP time from 1,202 to 726 ms. The response JSON matched
+exactly in 20 paired requests across five fixtures. Eight requests in pairs
+also matched, with the second request waiting for the first image to finish.
+In the resource canary, aggregate worker and subprocess RSS peaked at 62 MiB,
+up from 46 MiB. The Pi retained at least 11.95 GiB available memory and the
+CPU reached 48 °C during that run.
+During rollout, five requests through Powergate in simulated-sun mode matched
+exactly, with median response time changing from 1,127 to 709 ms.
+
+An isolated resident PyAXEngine prototype on the same weights reached a 59 ms
+median on 25 warmed requests for one image. Its five-image comparison changed
+some box coordinates and classification rankings and missed a small person
+detection in one fixture. The prototype used OpenCV 5.1.0 while the vendor
+programs embed OpenCV 4.5.5 and their own preprocessing. Process shutdown also
+reported cleanup errors when it released AXCL sessions outside their owning
+thread. The supported worker uses the vendor programs.
 
 ### Earlier candidate comparison on Mac (2026-12-02)
 
@@ -217,12 +288,11 @@ the day's budget sooner, which is the safe direction:
 
 | channel | draw_w | tok/s warm | tok/J | how known |
 |---|---|---|---|---|
-| **jetson `gemma4-e2b`** | **15.0 W** (12.35–16.27 W measured) | **33.6–37.1** | **2.23–2.72** | **measured**, INA3221 `VDD_IN` during decode (2026-12-08) |
+| **jetson `gemma4-e2b`** | **20.0 W** (18.66 W observed peak) | **61.64** aggregate at concurrency 2 | **3.41** | **measured**, INA3221 `VDD_IN`, two short simultaneous requests at a time (2026-12-10) |
 | **mac `gemma-4-12b` (`text`)** | **35.0 W** | **10.7** (13.1–17.2 raw; 15.3–23.9 MTP) | ~0.31 | estimate, Apple M2 Pro package power band under MLX decode |
 | **t14s `lfm3-1.7b` (Hexagon HTP v73)** | **15.0 W** | **45.2** | ~3.0 | estimate, conservative laptop NPU ceiling; hardware rail meter not yet calibrated |
 | **npu `ax-vision`** | **5.0 W** | — | — | estimate, hat + chip + PCIe; NPU itself ~1–2 W |
 | **mac `vision` (`gemma-4-12b`)** | unset (`0`) | — | — | deliberately: forward passes are not budgeted yet |
-| omarchy VM `qwen3:4b` (optional lease) | 10.0 W | 25–29 | ~2.8 | estimate, 4 vCPU on shared host; VM has no rail meter |
 | *retired: jetson `bonsai-9b`* | 15.4 W | 17.4 | 1.13 | measured, INA3221 `VDD_IN` (superseded by `gemma4-e2b`) |
 | *retired: pi `bonsai-4b`* | 10.0 W | 4.4 | 0.44 | estimate, Pi 5 supply ceiling (retired 2026-12-08) |
 | *retired: mac `bonsai-27b`* | 40.0 W | 7.5–10.3 | 0.22 | estimate, M2 Pro package power band (superseded by `gemma-4-12b`) |
@@ -309,6 +379,16 @@ Serving notes (verified 2026-12-08):
 - **Gate & thermal checks:** `fluxibri doctor` reports `ok channel
   t14s-lfm3/text`, fail-closed `503` + `Retry-After: 120` verified when PV=0 W,
   and DSP thermals stay around 54–55 °C at idle/light load.
+
+On 2026-12-10, the single-slot Hexagon profile delivered 42.77 aggregate
+tok/s with two clients. An experimental two-slot profile delivered
+42.70 aggregate tok/s and nearly the same median completion time
+(8.23 s vs 8.21 s), while reducing each context from 16,384 to 8,192
+tokens. The deployed profile keeps one full slot. Current-time and
+solar-status requests through Powergate produced the expected forced
+tool call. The fleet example admits LFM3 for those calls under load on
+the CUDA worker. General answers and synthesis use their configured
+primary routes.
 
 ### Earlier Hexagon NPU & native Vulkan measurements (2026-12-08)
 

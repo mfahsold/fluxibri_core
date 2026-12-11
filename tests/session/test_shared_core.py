@@ -18,12 +18,21 @@ class PromptsTest(unittest.TestCase):
         day = datetime.date(2027, 4, 15)
         ask_prompt = prompts.ask_system_prompt(today=day)
         self.assertIn("Fluxibri", ask_prompt)
-        self.assertIn("vollständigen Beispielcode", ask_prompt)
+        self.assertIn("vollständige Lösung", ask_prompt)
+        self.assertIn("Donnerstag, der 15.04.2027", ask_prompt)
 
         persona = prompts.resolve_persona("guenther", today=day)
         self.assertIn("15.04.2027", persona)
         self.assertIn("2027", persona)
         self.assertIn("ohne Werkzeugaufruf", persona)
+
+    def test_capability_prompt_describes_only_selected_tools(self):
+        from fluxibri.tools import TOOL_SPECS
+
+        descriptions = {spec["name"]: spec["description"] for spec in TOOL_SPECS}
+        prompt = prompts.capability_prompt(("note_read",))
+        self.assertIn(descriptions["note_read"], prompt)
+        self.assertNotIn(descriptions["note_write"], prompt)
 
     def test_user_prompt_directory_overrides_repo_defaults_and_adds_personas(self):
         with tempfile.TemporaryDirectory() as tmp:

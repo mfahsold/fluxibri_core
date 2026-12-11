@@ -1,7 +1,7 @@
 ---
 title: "Invariants"
 description: "The energy, routing, session, and tool guarantees that Fluxibri enforces and how the project tests them."
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Invariants
@@ -20,7 +20,7 @@ over from; a paragraph cannot.
 
 | Part | State | Invariant | Evidence today | Gap |
 |---|---|---|---|---|
-| `policy.decide` | `(Signals, Policy)` input | Deterministic; `allowed` implies the chosen tier's threshold is met; surplus increases can only turn a refusal into an allow | `test_policy.py` | monotonicity not exercised exhaustively |
+| `policy.decide` | `(Signals, Policy)` input | Deterministic. Background admission implies batch surplus; interactive text can also be admitted at the small tier by the battery or tariff policy | `test_policy.py` | monotonicity not exercised exhaustively |
 | `policy.decide_voice` | same | Grant implies `surplus ≥ max(voice_min_surplus_w, voice_draw_w)`; battery buffer and cheap tariff never fund it | `test_policy.py` | - |
 | `policy.decide_vision` | same | Grant implies `surplus ≥ vision_min_surplus_w` | `test_policy.py` | - |
 
@@ -34,6 +34,7 @@ over from; a paragraph cannot.
 | The channel always comes from the table (`route_for`), never invented | `test_routing.py` | - |
 | Refusal carries a reason and `retry_after_s > 0` | `test_routing.py` | - |
 | A declared required tier is served or refused, never silently downgraded | `test_routing.py`, `test_server.py` | the classifier that declares it is a heuristic |
+| Model-facing power results identify development mode without exposing simulated watts or state of charge | `test_tools.py`, `test_voice.py` | output quality still depends on the model |
 | A model choice never exceeds the granted channel draw | `test_routing.py` | draw values are estimates off the rail |
 
 ## Retrieval core (`fluxibri/search_core.py`)
@@ -54,7 +55,8 @@ makes these rows quantifiable over all inputs.
 |---|---|---|
 | A bucket overrides the prior only if `n >= min_samples` and its Wilson upper bound `<= alpha` | `test_routing_report.py` | labels are voluntary and possibly biased |
 | An unusable calibration table is ignored, never half-applied | `test_routing_report.py` | - |
-| An explicit tier or an operator `--model` beats any prior or table | `test_task_profile.py`, `test_ask.py` | - |
+| An explicit tier or an operator `--model` beats the classifier. Ordered artifact work retains its required tier. | `test_task_profile.py`, `test_ask.py` | - |
+| Note and memory tools require affirmative intent or an ordered work step. Explicit tool prohibitions apply at both the provider payload and the executor. A bare continuation of an untracked turn carries read context only. | `test_task_profile.py`, `test_ask.py`, `test_voice.py` | language rules qualify known phrasing. Conversation retention is separate from requests to create notes or memory facts |
 
 ## Live state
 

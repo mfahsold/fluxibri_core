@@ -17,11 +17,8 @@ moves.
 | tiny-voca-de (code v0.1.2 + model v0.1.1 + Vocos big) | the chain's mouth, on the Pi | **Apache-2.0** | 4.5 M-parameter ONNX model and 54 MB post-filter, artifacts from GitHub releases, outside Git; output carries the upstream AI-generated watermark |
 | Vocos architecture / big filter source | post-filter inside `pi-tts` | **MIT** | re-implemented by tiny-voca-de; big filter fine-tuned from `charactr/vocos-mel-24khz` (MIT), see upstream README |
 | espeak-ng (via `espeakng_loader`) | phonemizer inside the TTS worker | **GPL-2.0+** | it is `dlopen`ed only inside the Pi's `pi-tts` process — the gate links nothing, so GPL stays where it runs and never crosses into `powergate/` |
-| omarchy-local-ai (upstream) | engine we contribute to | **MIT** | permissive; our PR stack keeps its own files MIT-compatible |
-| Omarchy | host OS flavor | **MIT** | permissive |
 | llama.cpp (Jetson, Pi) | model servers | **MIT** | permissive |
 | Bonsai 2.5-27B / 2-9B packs | weights + runtime | **Apache-2.0** (`models/*/NOTICE.txt`) | permissive; attribution notice shipped with the pack |
-| Qwen3-4B (GGUF) | Omarchy-channel weights | **Apache-2.0** | permissive |
 | MLX, mlx-lm, mlx-vlm, transformers, huggingface-hub, jinja2 | workstation model runtime | MIT/Apache-2.0 mix (PyPI metadata) | permissive; pinned in `requirements.txt` |
 | Trafilatura (+ lxml, courlan, justext, htmldate) | main-text extraction in the search path (optional) | **Apache-2.0** (lxml BSD) | permissive; imported when present, the stdlib extractor keeps the runtime working without it |
 | SearXNG | self-hosted search door on the T14s (`:8092`) | **AGPL-3.0** | runs as its own Docker service; its copyleft stays in that container, Fluxibri only speaks its HTTP JSON |
@@ -41,8 +38,6 @@ none of them bleeds into the others. Weights are artifacts outside Git (see
 
 - PyPI (pinned dependencies, `workers/apple-text/requirements.txt`,
   `trafilatura` and its dependencies)
-- GitHub: omacom/omarchy, omacom/omarchy-local-ai, ggml-org/llama.cpp,
-  searxng/searxng
-- HuggingFace: Qwen/Qwen3-4B-GGUF
+- GitHub: ggml-org/llama.cpp and searxng/searxng
 - Local files: `LICENSE`, `models/*/NOTICE.txt`, `archive/LICENSE` +
   `archive/THIRD_PARTY_NOTICES.md`

@@ -32,6 +32,19 @@
     }
   },
   {
+    "name": "browser_open",
+    "description": "Eine vom Nutzer angegebene öffentliche Seite im sichtbaren Fluxibri-Browser öffnen und den gerenderten Text lesen. Der Tab bleibt für die Übernahme offen.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": ["url"]
+    }
+  },
+  {
     "name": "current_time",
     "description": "Aktuelle lokale Uhrzeit, Datum, Wochentag und Tageszeit.",
     "parameters": {
@@ -41,7 +54,7 @@
   },
   {
     "name": "power_status",
-    "description": "Echte Energiedaten des Hauses vom Powergate: PV, Last, Akku, Überschuss, Tier, Freigaben und Testmodus.",
+    "description": "Powergate-Energiestatus: Freigaben und Modellstufe, bei echten Messungen auch PV, Last, Akku und Überschuss.",
     "parameters": {
       "type": "object",
       "properties": {}
@@ -87,7 +100,7 @@
   },
   {
     "name": "note_read",
-    "description": "Eine Notiz des Hauses lesen.",
+    "description": "Eine Notiz lesen. Enthält das Ergebnis den Status not_found, existiert die angefragte Notiz nicht und es wurde kein Inhalt gelesen.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -100,7 +113,7 @@
   },
   {
     "name": "note_write",
-    "description": "Eine Notiz anlegen oder überschreiben (vollständiger Text, kein Anhängen).",
+    "description": "Eine Notiz mit vollständigem Text anlegen oder ersetzen. Mit operation=append nur den neuen Textblock übergeben und den vorhandenen Inhalt erhalten.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -109,6 +122,10 @@
         },
         "text": {
           "type": "string"
+        },
+        "operation": {
+          "type": "string",
+          "enum": ["replace", "append"]
         }
       },
       "required": ["name", "text"]

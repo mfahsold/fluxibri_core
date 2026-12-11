@@ -1,12 +1,16 @@
 ---
-description: Fluxibri architecture covering the Powergate router, local model workers, voice pipeline, and shared work state for text and voice.
+description: Fluxibri's solar-powered inference architecture, including Powergate, heterogeneous local workers, and durable text and voice workflows.
+updated: 2026-12-11
 ---
 
 # Architecture
 
-Fluxibri is a small distributed inference plant with one decision authority.
-The workstation controls and serves; it does not have to hold every weight.
-Models are replaceable; the energy promise is not.
+Powergate is the admission and routing authority for Fluxibri's local worker
+swarm. It selects a configured worker per model call using energy policy,
+capability, and capacity. Requests can run concurrently on different workers
+within those limits. The voice runtime composes speech recognition, language
+inference, and speech synthesis as separate stages; each stage can run on a
+different device. The workstation runs Powergate and can also serve models.
 
 ```text
                  ┌─────────────────────────────┐
@@ -26,7 +30,6 @@ Models are replaceable; the energy promise is not.
   Mac (MLX unified :8090)►│ Text   ││Vision││ Fluxibri Voice│
   Jetson (CUDA :8080) ───►│ Worker ││Worker││ ASR→Brain→TTS │
   T14s (Hexagon :8087) ──►└────────┘└──▲───┘└──────▲────────┘
-  Omarchy (lease) ──────► optional    │           │
   Pi 5 (NPU :8082, audio :8085/:8086) ─┴───────────┘
                           audio frames stay off the gate;
                           the voice session is granted by it
@@ -41,14 +44,15 @@ Models are replaceable; the energy promise is not.
 | **Configuration** | Validate env file and channel table before opening a port | `powergate/config.py` |
 | **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
 | **Session service** | Own durable conversation and work records, voice leases, runtime and cleanup; exposes local control API | `fluxibri/` |
-| **Terminal menu** | Voice-first client with voice, text, status and tasks | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
+| **Terminal menu** | Reference client for voice, text, status, queued tasks, and saved chats with notes | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
 | **Menu-bar app** | Native status and question field on the Mac; migration to shared session API remains open | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
 | **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
 | **Skills** | On-demand instructions in the Agent Skills format, discovered by the developer harness and selected per turn by the household chain | `.agents/skills/`, `fluxibri/skills.py` |
 | **Placement core** | Exact function-to-node assignment under RAM, accelerator and storage constraints; measured speed and draw when available | `fluxibri/placement.py` |
-| **Workers** | Load and serve exactly one model service | `workers/` |
+| **Workers** | Serve native model runtimes behind the channel contract | `workers/` |
 | **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
+| **Browser bridge** | Open a user-supplied public page in local Chromium for inspection and handoff | `bridges/browser/` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
 | **Harness profile** | Bind Pi as reference harness to the gate | `deploy/harness/pi/` |
 | **Fluxibri Voice** | Native audio client and split speech chain | `voice/` |
@@ -62,12 +66,13 @@ the upstream implementations stay recognizable.
 ## The text and vision path
 
 1. A caller sends an OpenAI-compatible request to `/v1/chat/completions`.
-   `X-Job-Class` distinguishes interactive, background, and batch work.
+   `X-Job-Class` distinguishes interactive and background work. Batch refers
+   to a surplus threshold and token budget.
 2. An image part turns the request into a vision run. A voice model name is
    invalid here; voice begins with `POST /v1/session`.
-3. The gate uses a fresh measurement. If it is too old, it reads again. If that
-   fails and the snapshot is older than `ENERGY_STALE_MAX`, the answer is
-   **no**.
+3. The gate validates the source measurement and its timestamp when supplied.
+   The last valid reading may bridge a transport outage up to
+   `ENERGY_STALE_MAX`. An invalid measurement closes admission immediately.
 4. Policy supplies class, model name, and token ceiling. Background work gets a
    yes only with sufficient surplus; battery buffer and cheap grid power are
    interactive concessions.
@@ -75,9 +80,10 @@ the upstream implementations stay recognizable.
    silent model choice by the LLM. A unified multimodal server (such as Gemma 4
    on MLX `:8090`) can back both the `text` and `vision` channels on one base
    URL while keeping distinct capability policies (`decide` vs `decide_vision`).
-6. A refusal produces `503` with reason and `Retry-After`. An approval sets
-   model and token limit, forwards the request, and returns the decision in
-   `X-Power-*` headers.
+6. A refusal identifies the reason and wait. An approval sets a worker and
+   one token limit, forwards the request, and returns the decision in
+   `X-Power-*` headers. A stream without its completion marker fails the
+   request and updates channel health.
 
 `/power` supplies the same state to humans, menu bar, scheduler, and doctor. A
 client does not have to guess why it must wait.
@@ -115,7 +121,8 @@ Microphone → ASR → brain through the gate → TTS → speaker
    required steps and confirmed results under its originating conversation.
    Another conversation of the same profile can select that work by topic
    and continue from the last confirmed step in voice or Ask.
-5. Pure capability questions stay tool-free. Tool rounds are silent; the
+5. Pure capability questions use the shared tool catalog and stay tool-free.
+   Tool rounds are silent; the
    brief announcement after an actual web call is spoken but stays out of
    history and the answer record. The client shows the server's stage codes
    (`thinking`, `tool`, `speaking`) instead of guessing progress from the
@@ -169,13 +176,24 @@ order is fixed, and every step is visible in the decision log
    If the verdict pays for it, the request is served normally; if not, it is a
    `503` naming the tier, the verdict and `Retry-After`. The floor never
    changes the energy verdict and never buys watts.
-   The configured large model supplies a large text floor, including when a
-   caller supplies a different model name. Interactive text can request
-   `fluxibri-small` to prefer the configured small route and its token cap
-   within the same verdict.
-5. **The channel table routes the name.** `routes` maps the served model to
-   one channel; an unknown name rides the default text channel. The
-   `X-Power-Model` header tells the client what the upstream actually saw.
+   The configured large primary or a qualified large peer supplies a large
+   text floor. `fluxibri-small` selects the small
+   pool and its token cap when the current verdict permits it. Background
+   calls still have to clear the batch threshold.
+5. **Automatic text chooses an eligible worker before dispatch.** The
+   `agent` alias uses the granted tier. `MODEL_POOLS_JSON` can add peers to
+   either tier. A tool specialist participates only when the payload offers
+   that one tool and explicitly forces it. Workers have a configured
+   `max_inflight`. Among eligible workers, Powergate prefers lower slot
+   occupancy, with the primary winning a tie. Powergate skips cooling
+   channels and accounts for occupied boards against current surplus.
+   A caller naming a physical channel forgoes this pool choice.
+6. **Dispatch occupies a slot until the request or stream ends.** Aliases that
+   share one backend URL also share capacity. If all eligible slots are
+   busy, the gate returns `429` with `Retry-After` before calling a model.
+   Insufficient power for overlapping requests returns `503`. A failure
+   after dispatch goes back to the caller. The gate sends the request to
+   only one worker. `X-Power-Model` and `X-Fluxibri-Channel` identify the route.
 
 The task floor (step 4) comes from `fluxibri/task_profile.py`: a deterministic
 prior over the request's shape with named features. A measured table built by
@@ -185,7 +203,8 @@ override.
 
 Model names are deployment data: `MODEL_SMALL`, `MODEL_LARGE`,
 `MODEL_VISION` and `VOICE_ALIAS` in the gate's environment file, plus the
-channel table in `CHANNELS_JSON`. Code-level defaults exist only so a bare
+channel table in `CHANNELS_JSON` and the optional `MODEL_POOLS_JSON`.
+Code-level defaults exist only so a bare
 checkout starts, and the gate warns at startup when the tier models are not
 set explicitly.
 
@@ -201,7 +220,7 @@ set explicitly.
 | `session.create`, `session.start` | open a conversation and start its voice runtime when applicable |
 | `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
 | `session.transcript`, `session.answer` | record one turn (persisted, see below) |
-| `session.history` | durable turns and optional focused work checkpoint |
+| `session.history` | durable turns, confirmed note references, and optional focused work checkpoint |
 | `session.work_checkpoint`, `session.work_release` | record progress or release the active turn's claim |
 | `session.work_recall` | focus work by topic, or return choices for clarification |
 | `session.get`, `session.list` | inspect one session or all of them |
@@ -222,8 +241,7 @@ the same session id.
 
 ## Integration and host adaptation
 
-The TUI is one consumer of the system, not its integration layer. The stable
-seams are:
+The TUI is a reference client. Other clients can use these interfaces directly:
 
 - OpenAI-compatible chat and model endpoints for text and vision;
 - a harness adapter boundary: Pi RPC is the default behind adapters for
@@ -232,13 +250,11 @@ seams are:
 - the JSON energy contract for callers and schedulers;
 - voice grants and audio workers as separate processes;
 - the harness contract and ACP bridge for external agents and editors;
-- host profiles for launchd, systemd, and Omarchy.
+- host profiles for launchd and systemd.
 
-Omarchy is the operating system, agent launcher, and model-server environment.
-Fluxibri adapts to its standard model verbs and endpoint descriptions rather
-than replacing them. A lease or channel adapter is host integration below the
-power and API contracts; it must not become a dependency of the TUI or of
-other harnesses.
+A model server on another host can join through an OpenAI-compatible channel.
+The channel can carry request defaults and authentication headers in the local
+gate configuration. Host supervision sits below the power and API contracts.
 
 ## Port convention
 
@@ -260,7 +276,6 @@ its single `http://127.0.0.1:8091/v1` gate.
 | `8087` | T14s (Snapdragon) | llama.cpp Hexagon NPU (`lfm3-1.7b`) |
 | `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`qwen4-35b-a3b`, stopped at boot) |
 | `8092` | T14s (Snapdragon) | SearXNG metasearch (self-hosted search door, JSON API) |
-| `11435` | Omarchy VM | `qwen3:4b` (lease) |
 
 The workstation's `:8091` Powergate is the sole decision authority, and `:8090`
 is owned by the workstation's unified MLX server (retiring the separate `:8081`
@@ -268,7 +283,7 @@ vision server and legacy `bonsai-serve` worker). The Jetson serves purely as a
 CUDA `llama-server` worker on `:8080` — the historical Jetson `:8090` Powergate
 is retired and disabled. On the Pi 5, both CPU text slots (`:8083` `pi-llama`
 and `:8084` `pi-inkling`) are retired so the Pi serves exclusively as a
-dedicated Sensorik & I/O node (`:8082` NPU vision, `:8085` TTS, `:8086` ASR).
+dedicated vision and audio node (`:8082` NPU vision, `:8085` TTS, `:8086` ASR).
 `fluxibri hosts` prints this table from the gate's own channel configuration so
 the active routing stays inspectable in one command. `scripts/check_ports.py`
 (part of `make verify-local`) fails when a tracked unit binds a port that is
@@ -301,14 +316,14 @@ One clear role per node:
   `mlx-community/gemma-4-12B-it-4bit`) serving both large text/reasoning/tool
   calling and vision.
 - **Jetson Orin Nano Super (8 GB, CUDA):** the measured voice brain and
-  always-ready small text/tool-calling worker (`:8080`, `gemma4-e2b` QAT).
+  always-ready small text/tool-calling worker (`:8080`, `gemma4-e2b` QAT),
+  with two independent 16K context slots.
 - **T14s (Snapdragon X Elite):** ultra-fast Hexagon HTP v73 NPU text/tool
-  worker (`:8087`, `lfm3-1.7b`), plus an on-demand native ARM64 CPU lane
+  worker (`:8087`, `lfm3-1.7b`) serving overflow for qualified forced
+  status calls, plus an on-demand native ARM64 CPU lane
   (`:8089`, `qwen4-35b-a3b` via SSD-backed mmap/lazy-engram offload).
-- **Pi 5 (Sensorik & I/O):** AX650 NPU vision (`:8082`), TTS (`:8085`),
+- **Pi 5 (vision and audio):** AX650 NPU vision (`:8082`), TTS (`:8085`),
   ASR (`:8086`), and the reference harness — no CPU LLM workers.
-- **Omarchy:** an optional channel or a time-limited lease; when permission is
-  missing, the machine is stopped.
 
 The T14s also hosts the optional SearXNG search door on `:8092`; it is a web
 service for the search tool, not a model channel, and the gate never routes to
@@ -320,12 +335,14 @@ higher intelligence.
 
 - **One gate instead of a cluster.** A household needs a comprehensible
   decision, not an orchestration product.
-- **One role per node.** Every host runs its strongest hardware accelerator
-  instead of duplicating slow CPU or overlapping small-model tiers.
+- **Hardware-specific placement.** Use native runtimes and measured draw,
+  memory, and performance to assign capabilities. A host can contribute
+  several channels within one physical power and capacity budget.
 - **Fail closed.** A silent false yes costs power and trust.
 - **Open seams.** OpenAI HTTP, a JSON energy contract, and simple process
   boundaries keep models and harnesses replaceable.
-- **No cloud.** If no local worker may run, the answer is no.
+- **Local inference.** An unavailable local route returns a refusal.
+  Search and page reads use separate tool interfaces.
 - **Standard library in the gate.** The policy authority gets no new runtime
   dependency; heavy dependencies stay with workers.
 

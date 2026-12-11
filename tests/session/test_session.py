@@ -466,13 +466,15 @@ class ServiceTests(unittest.TestCase):
             "origin_turn": "t1", "request": "Dossier zum aktuellen Stand",
         })
         self.service.update_work_checkpoint(sid, "t1", {
-            **work, "evidence": "Quelle: https://example.com/report",
+            **work, "evidence": "Quelle: https://example.com/report\nEin gelesener Beispielbericht.",
         })
         self.service.update_transcript(sid, "Fahre fort.", "t2")
         with self.assertRaises(ValueError):
             self.service.update_work_checkpoint(sid, "t1", None)
         recovered, powers, _ = self._service_on_same_state()
         history = recovered.history(sid)
+        self.assertEqual(history["unanswered"]["turn_id"], "t2")
+        self.assertEqual(history["unanswered"]["user"], "Fahre fort.")
         self.assertEqual(history["turns"], [])
         self.assertEqual(history["work_checkpoint"]["origin_turn"], "t1")
         self.assertIn("example.com/report", history["work_checkpoint"]["evidence"])
@@ -495,8 +497,12 @@ class ServiceTests(unittest.TestCase):
             self.service.update_work_checkpoint(original, "t1", {
                 **requested, "evidence": "https://example.com/report", "note": "report.md",
             })
+        with self.assertRaises(ValueError):
+            self.service.update_work_checkpoint(original, "t1", {
+                **requested, "evidence": "Suchtreffer (Seiten nicht gelesen): https://example.com/report",
+            })
         researched = self.service.update_work_checkpoint(original, "t1", {
-            **requested, "evidence": "Quelle: https://example.com/report",
+            **requested, "evidence": "Quelle: https://example.com/report\nGeladener Beispielbericht.",
         })
         self.assertEqual(researched["stage"], "researched")
         self.assertEqual(researched["search_turn"], "t1")
@@ -526,6 +532,8 @@ class ServiceTests(unittest.TestCase):
 
         recovered, powers, _ = self._service_on_same_state()
         self.assertEqual(recovered.history(later)["work_checkpoint"], saved)
+        self.assertEqual(recovered.history(later)["notes"], [{"turn_id": "t2", "file": "report.md"}])
+        self.assertNotIn("notes", recovered.history(original))
         self.assertFalse(powers)
         recovered.start(original)
         recovered.update_transcript(original, "Fahre fort.", "t4")
@@ -565,6 +573,61 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(work["id"], sid + "/t-old")
         self.assertEqual(work["stage"], "saved")
         self.assertEqual(work["note"], "iter.md")
+
+    def test_unfinished_legacy_snippet_is_researched_again_after_restart(self):
+        sid = self.service.create_session()["id"]
+        file = self.service.store.record_path(sid)
+        data = json.loads(file.read_text(encoding="utf-8"))
+        data["conversation"]["work_checkpoint"] = {
+            "origin_turn": "t-old", "request": "Dossier zum ITER",
+            "evidence": "1. Ein Treffer – https://example.com/iter", "search_turn": "t-old",
+        }
+        file.write_text(json.dumps(data), encoding="utf-8")
+        recovered, _, _ = self._service_on_same_state()
+        work = recovered.history(sid)["work_checkpoint"]
+        self.assertEqual(work["id"], sid + "/t-old")
+        self.assertEqual(work["stage"], "requested")
+        self.assertFalse(work["evidence"])
+        self.assertFalse(work["search_turn"])
+
+    def test_retry_after_a_failed_note_receipt_keeps_one_durable_note(self):
+        from unittest.mock import patch
+        from fluxibri.tools import FluxibriToolbox
+        from fluxibri.work_checkpoint import confirm_step, prepare_step
+
+        sid = self.service.create_session(kind="text")["id"]
+        self.service.start(sid)
+        self.service.update_transcript(sid, "Erstelle einen Bericht zur Dachbegrünung.", "t1")
+        work = self.service.update_work_checkpoint(sid, "t1", {
+            "origin_turn": "t1", "request": "Erstelle einen Bericht zur Dachbegrünung.",
+            "steps": ["note_write"],
+        })
+        notes = self.service.state_dir / "test-notes"
+        toolbox = FluxibriToolbox(notes_dir=str(notes))
+        first = prepare_step(work, "note_write", {"name": "eins", "text": "Erster Text."}, durable=True)
+        output = toolbox.run_tool("note_write", first)
+        first_path = notes / (first["name"] + ".md")
+        first_content = first_path.read_bytes()
+        with patch.object(self.service.store, "save", return_value=False), self.assertRaises(ValueError):
+            self.service.update_work_checkpoint(sid, "t1", confirm_step(work, "note_write", first, output))
+        self.assertEqual(self.service.history(sid)["work_checkpoint"]["stage"], "requested")
+
+        recovered, _, _ = self._service_on_same_state()
+        later = recovered.create_session(kind="text")["id"]
+        recovered.start(later)
+        recovered.update_transcript(later, "Fahre fort.", "t2")
+        work = recovered.recall_work(later, "t2", "Dachbegrünung")["work"]
+        retried = prepare_step(work, "note_write", {
+            "name": "zwei", "text": "Fertiger Text.", "operation": "append",
+        }, durable=True)
+        self.assertEqual(retried["name"], first["name"])
+        output = toolbox.run_tool("note_write", retried)
+        complete = recovered.update_work_checkpoint(later, "t2", confirm_step(
+            work, "note_write", retried, output))
+        self.assertEqual(list(notes.iterdir()), [notes / complete["note"]])
+        self.assertEqual((notes / complete["note"]).read_bytes(), first_content)
+        self.assertEqual(first_content, b"Erster Text.")
+        self.assertEqual(complete["note_session_id"], later)
 
     def test_a_closed_conversation_can_be_resumed_with_a_new_lease(self):
         session = self.service.create_session()
@@ -612,7 +675,7 @@ class ServiceTests(unittest.TestCase):
         self.service.update_transcript(session["id"], "Frage", "t1")
         state = self.service.update_answer(session["id"], "Antwort", "t1")
         self.assertEqual(state["last_turn"],
-                         {"user": "Frage", "assistant": "Antwort"})
+                         {"turn_id": "t1", "user": "Frage", "assistant": "Antwort"})
         # A turn boundary clears transcript/answer but not the record.
         self.service.renew(session["id"])
         state = self.service.get(session["id"])

@@ -1,8 +1,7 @@
 """Where a function should run: a small, exact assignment problem.
 
-The plant is heterogeneous (Mac MLX, Jetson CUDA, T14s HTP/CPU, Pis, an
-optional Omarchy lease). Placing a function by hand is a guess that goes
-stale; this module states the problem instead:
+The fleet is heterogeneous (Mac MLX, Jetson CUDA, T14s HTP/CPU, Pis).
+The planner expresses placement as a constrained optimization problem.
 
     maximize  sum over functions f of weight(f) * fit(f, node(f))
               - penalty for every node that has to run

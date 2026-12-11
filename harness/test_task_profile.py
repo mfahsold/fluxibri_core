@@ -6,11 +6,73 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fluxibri.task_profile import Requirement, exceeds, plan_turn, required_tier  # noqa: E402
+from fluxibri.task_profile import (  # noqa: E402
+    Requirement, browser_requested, browser_target, exceeds, plan_turn, required_tier,
+)
 from fluxibri.tool_intent import ToolIntent  # noqa: E402
 
 
 class TaskProfileTest(unittest.TestCase):
+    def test_explicit_browser_target_preserves_url_and_uses_only_visible_tool(self):
+        question = "Öffne diese Quelle im Fluxibri-Browser https://example.com/Buch?Ref=AB#Titel"
+        intent = ToolIntent()
+        self.assertTrue(browser_requested(question))
+        self.assertEqual(browser_target(question), "https://example.com/Buch?Ref=AB#Titel")
+        requested = intent._tool_for_turn(question)
+        self.assertEqual(requested, "browser_open")
+        plan = plan_turn(question, required_tool=requested,
+                         tools=("browser_open", "web_search", "web_fetch"))
+        self.assertEqual(plan.tools, ("browser_open",))
+        self.assertFalse(plan.prepare)
+        self.assertEqual(plan.denied_tools, ("web_fetch", "web_search"))
+        unavailable = plan_turn(question, required_tool=requested, tools=("web_fetch",))
+        self.assertEqual(unavailable.tools, ())
+        self.assertEqual(unavailable.denied_tools, ("web_fetch",))
+
+    def test_browser_action_needs_one_url_in_the_current_request(self):
+        intent = ToolIntent()
+        tools = ("browser_open", "web_search", "web_fetch")
+        for question in (
+            "Zeig mir die Seite im Browser.",
+            "Öffne diese Seiten im Browser: https://example.org und https://example.com",
+            "Öffne diese Quelle im Browser: https://example.org, aber nicht im Browser.",
+            "Öffne die Seite ohne Internet im Browser: https://example.org",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(browser_target(question), "")
+                self.assertEqual(intent._tool_for_turn(question), "")
+                plan = plan_turn(question, required_tool="browser_open", tools=tools)
+                self.assertEqual(plan.tools, ())
+                self.assertIn("browser_open", plan.denied_tools)
+                self.assertIn("web_fetch", plan.denied_tools)
+        self.assertTrue(browser_requested("Zeig mir die Seite im Browser."))
+        question = "Kannst du die Seite im Browser öffnen: `https://example.org/`?"
+        self.assertEqual(browser_target(question), "https://example.org/")
+        resumed = plan_turn(question, required_tool="browser_open", tools=tools,
+                            permission_text="Fahre fort.")
+        self.assertEqual(resumed.tools, ())
+        self.assertIn("browser_open", resumed.denied_tools)
+
+    def test_generic_search_or_instructions_cannot_open_browser(self):
+        intent = ToolIntent()
+        for question in (
+            "Suche im Internet nach Rosen.",
+            "Lies diese Webseite: https://example.org/",
+            "Zitiere „Öffne die Seite im Browser https://example.org/“.",
+            "Kannst du mir zeigen, wie ich die Seite https://example.org im Browser öffnen kann?",
+            "Zeig mir zu https://example.org, was im Browser steht.",
+        ):
+            with self.subTest(question=question):
+                self.assertFalse(browser_requested(question))
+                self.assertEqual(browser_target(question), "")
+                required = intent._tool_for_turn(question)
+                self.assertNotEqual(required, "browser_open")
+                plan = plan_turn(question, required_tool=required,
+                                 tools=("browser_open", "web_search", "web_fetch"))
+                self.assertIn("browser_open", plan.denied_tools)
+        self.assertEqual(intent._tool_for_turn("Lies diese Webseite: https://example.org/"),
+                         "web_fetch")
+
     def test_explicit_dossier_has_ordered_search_and_write(self):
         plan = plan_turn("Dossier zum aktuellen Stand der Kernfusion",
                          required_tool="note_write", tools=("web_search", "note_write"))
@@ -19,6 +81,42 @@ class TaskProfileTest(unittest.TestCase):
             "prepare_tool": "web_search", "followup_tool": "note_write", "tool_budget": 2,
         })
         self.assertEqual(plan.work_steps, ("web_search", "note_write"))
+
+    def test_spoken_dossier_reference_uses_previous_clause_for_ordered_research(self):
+        question = ("Hallo Günther, sag mal, mit Fusionsenergie in Europa, wie sieht es denn da aus? "
+                    "Kannst du mir ein kleines Dossier dazu schreiben? Amazon stopp. Alexa, stopp.")
+        intent = ToolIntent()
+        required = intent._tool_for_turn(question)
+        self.assertEqual(required, "web_search")
+        plan = plan_turn(question, required_tool=required, capability_only=intent.capability_only(question),
+                         tools=("web_search", "note_write", "current_time"))
+        self.assertEqual(plan.work_steps, ("web_search", "note_write"))
+        self.assertEqual(plan.pi_options()["prepare_tool"], "web_search")
+        self.assertEqual(plan.pi_options()["followup_tool"], "note_write")
+
+    def test_referenced_dossier_can_request_plain_writing_or_exclude_web(self):
+        for question in (
+            "Was weißt du über Fusionsforschung? Schreibe dazu ein kurzes Dossier.",
+            "Wie sieht es bei der Fusionsforschung aus? Schreib bitte ein Dossier dazu ohne Websuche.",
+        ):
+            with self.subTest(question=question):
+                plan = plan_turn(question, tools=("web_search", "note_write"))
+                self.assertEqual(plan.work_steps, ("note_write",))
+
+    def test_referenced_dossier_requires_an_affirmative_action_and_same_turn_context(self):
+        for question in (
+            "Kannst du mir ein Dossier dazu schreiben?",
+            "Wie sieht es denn da aus? Kannst du mir ein Dossier dazu schreiben?",
+            "Wie sieht es bei Kernfusion aus? Wie kann ich ein Dossier dazu schreiben?",
+            "Erkläre dieses Beispiel: „Wie sieht es bei Kernfusion aus? Schreib dazu ein Dossier.“",
+            "Erkläre dieses Beispiel: ‚Wie sieht es bei Kernfusion aus? Schreib dazu ein Dossier.‘",
+            "Wie sieht es bei Kernfusion aus? Schreib dazu ein Dossier. Bitte speichere nichts.",
+            "Wie sieht es bei Kernfusion aus? Schreib dazu ein Dossier. Dazu bitte kein Dossier.",
+        ):
+            with self.subTest(question=question):
+                plan = plan_turn(question, tools=("web_search", "note_write"))
+                self.assertFalse(plan.work_steps)
+                self.assertIn("note_write", plan.denied_tools)
 
     def test_explicit_named_artifact_is_resumable_with_or_without_research(self):
         for request, steps in (
@@ -44,6 +142,9 @@ class TaskProfileTest(unittest.TestCase):
             "Recherchiere einen aktuellen Bericht zum ITER.",
             "Ich brauche ein Dossier über Fusion.",
             "Schreibe den Bericht über das aktuelle Wetter um.",
+            "Schreib einen Teaser für ein Dossier zu Gebäudedämmung.",
+            "Erstelle eine Grafik für einen Bericht zur Dachbegrünung.",
+            "Schreibe mir drei Überschriften für einen Bericht zum Stromverbrauch.",
             "Notiere Milch.",
         ):
             with self.subTest(request=request):
@@ -59,7 +160,133 @@ class TaskProfileTest(unittest.TestCase):
                 required = ToolIntent()._tool_for_turn(request.lower())
                 plan = plan_turn(request, tools=tools, required_tool=required)
                 self.assertEqual(plan.tools, ())
-                self.assertTrue(plan.tools_disabled)
+                self.assertEqual(plan.denied_tools, ("note_write",))
+
+    def test_scoped_prohibitions_preserve_the_other_requested_operation(self):
+        intent = ToolIntent()
+        tools = ("web_search", "web_fetch", "note_write", "memory_save")
+        for request, required, denied in (
+                ("Speichere das bitte nicht, aber suche im Internet nach Rosen.",
+                 "web_search", ("memory_save", "note_write")),
+                ("Notiere die Anleitung, aber recherchiere nicht.",
+                 "note_write", ("memory_save", "web_fetch", "web_search")),
+                ("Kannst du mir erklären, wie man einen Entwurf als Notiz speichern kann?",
+                 "", ("memory_save", "note_write")),
+        ):
+            with self.subTest(request=request):
+                tool = intent._tool_for_turn(request)
+                plan = plan_turn(request, tools=tools, required_tool=tool)
+                self.assertEqual(tool, required)
+                self.assertEqual(plan.denied_tools, denied)
+
+    def test_household_web_queries_respect_explicit_exclusions(self):
+        intent = ToolIntent()
+        for request in ("Regnet es morgen in Freiburg?",
+                        "Hat die Stadtbibliothek Freiburg heute geöffnet?"):
+            self.assertEqual(intent._tool_for_turn(request), "web_search")
+            self.assertEqual(intent._tool_for_turn(request + " Benutze keine Suchmaschine."), "")
+        self.assertEqual(intent._tool_for_turn("Geh nicht auf Websites. Erkläre mir Dachbegrünung."), "")
+        self.assertEqual(intent._tool_for_turn(
+            "Lies die Webseite https://example.com/ und nenne die Überschrift."), "web_fetch")
+
+    def test_dated_source_uses_large_synthesis_and_explicit_research_notes_are_ordered(self):
+        intent = ToolIntent()
+        request = "Hat das Museum am 24.12.2026 geöffnet?"
+        plan = plan_turn(request, tools=("web_search",), required_tool=intent._tool_for_turn(request))
+        self.assertEqual(plan.floor, "large")
+        self.assertEqual(plan.tools, ("web_search",))
+        self.assertTrue(plan.prepare)
+        request = ("Suche im Web nach den Öffnungszeiten des Museums am 24.12.2026 "
+                   "und speichere Ergebnis und Quelle in einer Notiz namens Ausflugstest.")
+        plan = plan_turn(request, tools=("web_search", "note_write"),
+                         required_tool=intent._tool_for_turn(request))
+        self.assertEqual(plan.work_steps, ("web_search", "note_write"))
+        self.assertEqual(plan.pi_options()["followup_tool"], "note_write")
+
+    def test_explicit_page_and_note_are_an_ordered_read_and_write(self):
+        intent = ToolIntent()
+        request = ("Lies https://example.test/Visit?Site=Main und "
+                   "speichere das Ergebnis in einer Notiz.")
+        plan = plan_turn(request, tools=("web_fetch", "note_write"),
+                         required_tool=intent._tool_for_turn(request))
+        self.assertEqual(plan.work_steps, ("web_fetch", "note_write"))
+        self.assertEqual(plan.pi_options()["prepare_tool"], "web_fetch")
+        self.assertEqual(plan.pi_options()["followup_tool"], "note_write")
+
+    def test_only_the_current_confirmation_can_authorize_an_untracked_write(self):
+        old = "Suche nach Rezepten und speichere die Treffer als Notiz."
+        plan = plan_turn(old, tools=("web_search", "note_write"),
+                         required_tool="web_search", infer_work=False,
+                         permission_text="Fahre fort.")
+        self.assertEqual(plan.tools, ("web_search",))
+        self.assertEqual(plan.denied_tools, ("note_write",))
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            plan_turn(old, tools=("note_write",), work_steps=("note_write",),
+                      permission_text="Fahre fort, aber speichere das nicht.")
+
+    def test_meter_queries_are_distinguished_from_math_and_advice(self):
+        intent = ToolIntent()
+        for request in ("Wie lange kocht ein Ei?", "Wie funktionieren Solarzellen?",
+                        "Was kostet ein Akku mit 5 kWh?",
+                        "Was bedeutet es, dass 1800 Watt für 3 Stunden anliegen?",
+                        "Wie viel Strom ziehen wir bei 1800 Watt für 3 Stunden?",
+                        "Wie viel Uhr ist es in Tokio?", "Wie funktioniert eine Wettervorhersage?"):
+            with self.subTest(request=request):
+                self.assertEqual(intent._tool_for_turn(request), "")
+        self.assertEqual(intent._tool_for_turn("Wie viel Solarstrom produzieren wir?"), "power_status")
+        self.assertEqual(intent._tool_for_turn("Wie voll ist unser Akku gerade?"), "power_status")
+        self.assertEqual(required_tier("Wie viel kWh sind 1800 Watt für 3 Stunden?").features,
+                         ("calculation",))
+        self.assertEqual(required_tier("Schreib mir einen Text mit 2.000 Wörtern").features,
+                         ("long_output",))
+
+    def test_household_read_operations_use_the_matching_tool(self):
+        intent = ToolIntent()
+        for request, tool in (
+            ("Sag mir Uhrzeit, Wochentag und Datum.", "current_time"),
+            ("Wochentag und Datum?", "current_time"),
+            ("Welches Datum und welche Uhrzeit haben wir gerade?", "current_time"),
+            ("Wie voll ist unsere Heimbatterie gerade?", "power_status"),
+            ("Was zeigt unser Wechselrichter gerade?", "power_status"),
+            ("Kann ich den Geschirrspüler jetzt mit Solarstrom betreiben?", "power_status"),
+            ("Reicht unser Solarstrom gerade zum Waschen?", "power_status"),
+            ("Kannst du meine Notizen auflisten?", "note_list"),
+            ("Zeig mir unsere Notizen.", "note_list"),
+            ("Lies meine Einkaufsliste vor.", "note_read"),
+            ("Was steht auf unserer Einkaufsliste?", "note_read"),
+            ("Kannst du bitte die Notiz Speiseplan vorlesen?", "note_read"),
+            ("Erinnerst du dich an Noahs Lieblingsgetränk?", "memory_search"),
+            ("Kannst du dich an unseren Liefertermin erinnern?", "memory_search"),
+        ):
+            with self.subTest(request=request):
+                self.assertEqual(intent._tool_for_turn(request), tool)
+                self.assertFalse(intent.capability_only(request))
+
+        for request in (
+            "Wie spät ist es in Tokio?",
+            "Wie viel Strom brauchen 2 kW für 3 Stunden?",
+            "Wie funktioniert ein Wechselrichter?",
+            "Unser Solarstrom reicht jetzt.",
+            "Kannst du mir erklären, wozu man eine Notiz vorlesen lässt?",
+            "Schalte den Geschirrspüler jetzt ein.",
+        ):
+            with self.subTest(request=request):
+                self.assertEqual(intent._tool_for_turn(request), "")
+
+    def test_explicit_archive_search_stays_local(self):
+        intent = ToolIntent()
+        tools = ("note_list", "note_read", "memory_search", "web_search", "web_fetch")
+        for request, tool in (
+            ("Suche in meinen Notizen nach dem Rezept für Linsensuppe.", "note_list"),
+            ("Kannst du in meinen Notizen nach dem Rezept suchen?", "note_list"),
+            ("Suche in meinem Gedächtnis nach unserem WLAN-Namen.", "memory_search"),
+        ):
+            with self.subTest(request=request):
+                required = intent._tool_for_turn(request)
+                plan = plan_turn(request, tools=tools, required_tool=required,
+                                 capability_only=intent.capability_only(request))
+                self.assertEqual(plan.tools, (tool,))
+                self.assertEqual(plan.denied_tools, ("web_fetch", "web_search"))
 
     def test_resume_uses_persisted_remaining_steps_and_required_floor(self):
         args = dict(tools=("web_search", "note_write"), required_tool="web_search")
@@ -126,12 +353,36 @@ class TaskProfileTest(unittest.TestCase):
         self.assertEqual(required_tier("Fasse das zusammen", max_tokens=256).tier,
                          "small")
 
+    def test_polite_programming_request_uses_large_tier(self):
+        intent = ToolIntent()
+        request = "Kannst du mir ein 3D-Modell programmieren?"
+        plan = plan_turn(request, capability_only=intent.capability_only(request))
+        self.assertEqual(plan.floor, "large")
+        self.assertEqual(plan.requirement.features, ("code",))
+        self.assertTrue(intent.capability_only("Kannst du programmieren?"))
+
+    def test_cad_creation_uses_large_tier_without_the_word_programming(self):
+        intent = ToolIntent()
+        for request in (
+            "Schreib mir ein OpenSCAD-Modell für einen Wandhaken mit zwei Schraublöchern.",
+            "Schreib mir OpenSCAD-Code für einen Wandhaken mit zwei Schraublöchern.",
+            "Kannst du mir ein 3D-Modell für einen Wandhaken erstellen?",
+        ):
+            with self.subTest(request=request):
+                plan = plan_turn(request, capability_only=intent.capability_only(request))
+                self.assertEqual(plan.floor, "large")
+                self.assertEqual(plan.model, "")
+                self.assertEqual(plan.requirement.features, ("code",))
+        self.assertEqual(required_tier("Was ist ein 3D-Modell?").tier, "small")
+
     def test_explicit_wins_and_unknown_is_an_error(self):
         self.assertEqual(required_tier("Dossier über Fusion", explicit="small"),
                          Requirement("small", "explicit", ("explicit",)))
         self.assertEqual(required_tier("Hallo", explicit="large").tier, "large")
         with self.assertRaises(ValueError):
             required_tier("Hallo", explicit="irgendwas")
+        with self.assertRaises(ValueError):
+            required_tier("Hallo", explicit="idle")
 
     def test_exceeds_orders_the_tiers_and_treats_idle_as_nothing(self):
         self.assertTrue(exceeds("large", "small"))

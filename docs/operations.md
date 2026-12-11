@@ -1,26 +1,26 @@
 ---
 description: Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
+updated: 2026-12-11
 ---
 
 # Operations
 
-Fluxibri supports local workstation and optional remote-worker deployments.
-The workstation uses LaunchAgents rendered by `scripts/setup.py`; Linux host
-profiles use systemd units. Installation is in [install.md](install.md); this
-page is the day-to-day runbook. The Powergate should remain on loopback unless
-an explicitly reviewed authenticated proxy is in front of it. The demo plant
+An installation has one Powergate and any configured local worker channels.
+The workstation uses LaunchAgents rendered by `scripts/setup.py`. Workers
+on other machines in the LAN use their host's native runtime and service
+manager. The workstation profiles and Linux units are in [Install](install.md).
+Keep Powergate on loopback unless an explicitly reviewed authenticated proxy
+is in front of it. The demo plant
 defaults to binding a reachable interface (`FLUXIBRI_PLANT_BIND=0.0.0.0`); set
 `FLUXIBRI_PLANT_BIND=127.0.0.1` when it must remain local.
 
 
 ## Development mode: the phantom sun (2026-12-01)
 
-`POWERGATE_MODE=off` in `~/.fluxibri/powergate.env` makes the gate invent
-10 kW of PV and 0 kW of load. The plant is never read and everything is
-allowed. This is maximum power for development, **not** a switch that disables
-the logic: all contracts (session grants, tiers, retries) stay sharp and only
-the signal is constant. Doctor and `/power` show the mode as a warning. A test
-for "the sun is missing" in development mode tests against a phantom.
+`POWERGATE_MODE=off` in `~/.fluxibri/powergate.env` supplies 10 kW of
+simulated PV and 0 W of load and bypasses normal metered admission. It tests
+the application against the configured workers. Worker outages, bad requests,
+and session errors can still surface. Doctor and `/power` identify the mode.
 For day-to-day development, switch that mode without editing the household
 file by hand:
 
@@ -32,7 +32,8 @@ fluxibri dev off      # (or make dev-off) restore the prior POWERGATE_MODE and P
 
 When `POWERGATE_MODE=off` is active, `/power` reports `"mode": "off"` and the
 TUI, `fluxibri status`, and `fluxibri fleet` display a `🧪` test-mode reminder
-so development overrides are never left active unintentionally.
+to make the override visible. The model's power-status tool reports the
+simulation without giving it simulated wattage or battery figures.
 
 `dev-on` stores the previous values in `~/.fluxibri/development-mode.json`
 and a full private backup in `~/.fluxibri/powergate.env.before-development`.
@@ -48,7 +49,7 @@ operation with `make dev-off`; the real or demo sun decides again.
 | Status | `make status` | `systemctl status llama` |
 | Start | `make start` | `sudo systemctl start llama` |
 | Stop | `make stop` | `sudo systemctl stop llama` |
-| Logs | `tail -f ~/Library/Logs/<name>.log` — `vision` (`:8090` unified MLX), `powergate`, `plant-sim`, `fluxibri-sessiond`, `omarchy-lease` | `journalctl -u llama -f` |
+| Logs | `tail -f ~/Library/Logs/<name>.log` — `vision` (`:8090` unified MLX), `powergate`, `plant-sim`, `fluxibri-sessiond` | `journalctl -u llama -f` |
 | Gate config | `make config ENV_FILE=~/.fluxibri/powergate.env` | — (workstation gate owns policy) |
 | Whole chain | `fluxibri doctor` / `make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'` | `python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080` |
 | Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from workstation across all hosts (`:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8090`) |
@@ -101,9 +102,15 @@ after a JetPack update while Ollama's CUDA JetPack 6 runtime is present, add
 and run `sudo ldconfig`.
 
 On the Pi 5, `npu-vision.service` (`:8082`), `pi-tts.service` (`:8085`), and
-`pi-asr.service` (`:8086`) are the active Sensorik & I/O units; CPU text units
+`pi-asr.service` (`:8086`) are the reference vision and audio units. CPU text units
 (`pi-llama.service` on `:8083`, `pi-inkling.service` on `:8084`) are retired
 and disabled.
+
+After updating the Pi vision worker, run `make install-pi RESTART=1` to
+activate the installed wrapper. Check `/health` and `/v1/models` on `:8082`,
+then send a known image to Powergate using `ax-vision` and check its detection
+and scene classification. Keep `npu` at one Powergate slot. The worker
+overlaps the vendor commands within that reservation.
 
 ## Configuration
 
@@ -116,7 +123,7 @@ file, so a one-off override stays a one-off.
 | `ENERGY_ENDPOINT` | — | exporter URL; required while gating is on |
 | `ENERGY_TIMEOUT` | 3 s | one signal fetch |
 | `ENERGY_TTL` | 10 s | how long a snapshot is reused |
-| `ENERGY_STALE_MAX` | 300 s | older than this and every request is refused |
+| `ENERGY_STALE_MAX` | 30 s | maximum age of the last valid measurement |
 | `UPSTREAM_BASE` | `http://127.0.0.1:8080/v1` | model server |
 | `POWERGATE_BIND` | `127.0.0.1` | never expose the gate without a proxy |
 | `POWERGATE_PORT` | 8091 | the one gate port; the unified MLX server owns 8090 |
@@ -135,7 +142,7 @@ token caps outside 1–4096, or a `battery_floor` above `battery_buffer` all
 stop the gate with the exact field named. Threshold semantics are in
 [power-signals.md](power-signals.md#tiers).
 
-## Versions (checked 2026-12-09)
+## Versions (checked 2026-12-10)
 
 A dated snapshot, not a promise: it exists so a future "why does this not
 build or run" starts from what was actually there.
@@ -144,7 +151,7 @@ build or run" starts from what was actually there.
 |---|---|---|
 | Mac | macOS (arm64) | 27.2.1 (26B131) |
 | Mac | Python / venv | 3.9.6 system · 3.12.16 in voice and worker venvs |
-| Mac | Node / Pi harness | 26.13.0 / 1.7.0 |
+| Mac | Node / Pi harness | 26.15.0 / 1.9.0 |
 | Mac | Swift | 6.4.2 |
 | Mac | MLX / mlx-vlm | 0.32.5 / 0.8.1 |
 | Jetson | Ubuntu / kernel | 22.04.5 LTS / 5.15.199-tegra |
@@ -153,10 +160,7 @@ build or run" starts from what was actually there.
 | T14s | Ubuntu / kernel | 26.04.1 LTS / 7.2.0-18-qcom-x1e |
 | Pi 5 | tiny-voca-de | code v0.1.2 · model v0.1.1 · Vocos big |
 | Pi 5 | ASR | vosk-de-0.21 |
-| Pi 5 | NPU vision | ax-vision (AX650) |
-
-The Pi's OS version is absent because this workstation has no SSH target for
-it; its services are probed over HTTP instead.
+| Pi 5 | NPU vision | ax-vision (AX8850, AXCL host 3.6.6) |
 
 ## Is it up?
 
@@ -180,6 +184,17 @@ make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091 --acp'  # gate + bridge + p
 ```
 
 ### Reading a gate decision
+
+Use `/channels` to see current `inflight` and configured `max_inflight` by
+backend URL. Read the selected channel from `X-Fluxibri-Channel` and the model
+from `X-Power-Model`. When the primary is busy, a suitable peer may take the
+request. HTTP `429` reports full slots. HTTP `503` with `power_busy` reports
+too little surplus for more simultaneous work. Both carry `Retry-After`.
+`make stats SINCE=24h` counts admitted pool peers, automatic and named
+requests, and exporter and test-mode decisions. The transport report lists
+incomplete streams separately from HTTP status and includes p50/p95 time to
+first stream data when available. That time may include a role or reasoning
+message. Use matched prompts and workloads for a worker comparison.
 
 Powergate writes one `gate.request` line per gated request, one
 `gate.forward` line when the upstream answered, and `gate.session` lines for
@@ -266,23 +281,16 @@ ENERGY_ENDPOINT=http://127.0.0.1:9123/energy POWERGATE_PORT=8091 python3 powerga
 watch -n1 curl -s localhost:8091/power
 ```
 
-## Optional: the Omarchy lease
+## Upgrade from the retired Omarchy VM integration
 
-`make omarchy-lease` installs `com.fluxibri.omarchy-lease` (a poll of the
-gate's `class=background` answer every 30 s); `make omarchy-lease-off`
-removes it. It is deliberately outside the default install and holds no
-configuration: the gate is its whole input, `powergate.env` is never
-touched. Commands and semantics are in
-[Omarchy host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/omarchy). The log is
-`~/Library/Logs/omarchy-lease.log`. Useful rows:
-
-```bash
-python3 scripts/omarchy_lease.py --once              # one poll, printed state
-python3 scripts/omarchy_lease.py --force-close --once  # release now
-python3 scripts/omarchy_lease.py --dry-run           # print what it would do
-python3 scripts/omarchy_lease.py --once --share      # acquire + list on the tailnet
-scripts/omarchy_pair.py                              # paste-ready gate channel (key in headers)
-```
+If you installed the optional lease, run `make omarchy-lease-off` in the
+previous checkout before upgrading. If you already upgraded, unload the service
+with `launchctl bootout "gui/$(id -u)/com.fluxibri.omarchy-lease"` if it is loaded,
+then move its plist out of `~/Library/LaunchAgents/`. Shut down any unused guest
+through its operating system. Guest data and credentials remain operator data.
+In `~/.fluxibri/powergate.env`, remove a stale channel from `CHANNELS_JSON` and
+update model aliases that name it, or point the channel at an independently
+managed OpenAI-compatible server.
 
 ## Failure modes
 
@@ -301,9 +309,6 @@ scripts/omarchy_pair.py                              # paste-ready gate channel 
 | `503` although the sun shines | `battery_charge_w` eats the surplus | `/power` shows the subtraction |
 | search answers with Wikipedia only | SearXNG is down, misconfigured, or every upstream engine rate-limited | `curl 'http://<t14s-host>:8092/search?q=test&format=json'`, `docker compose logs -f searxng`, and the JSON's `unresponsive_engines` |
 | search still uses the old fallback | `runtime.searxng_url` is empty in `~/.fluxibri/config.json` | `fluxibri service config` shows the effective runtime; `FLUXIBRI_SEARXNG_URL` overrides it for one run |
-| lease log: `only N MiB reclaimable — not booting the guest` | the host (coding/editor sessions) is the memory consumer | expected behaviour: the session keeps the RAM; close something or wait |
-| lease log: `use failed … needs 8 GiB for the desktop` | the engine's RAM floor: a 13 GiB guest is the minimum (`OMARCHY_VM_MEM`) | `OMARCHY_VM_MEM=13G deploy/hosts/omarchy/omarchy-vm.sh`, or read the engine PR question |
-| doctor: `channels down` → `omarchy/text` | the guest is leased off (its tailscaled is down too) or the share was never published | open the lease (`--once --share`) or run `scripts/omarchy_pair.py` and paste the channel it prints |
 
 ## Resume research and writing in text or voice
 
@@ -345,7 +350,10 @@ The terminal text view uses `harness/ask.py --progress` to show search and
 save stages, the model that answered, and the path and word count of notes
 written during that turn. A current dossier can use the small model for
 the required search call and the large model after the sources arrive.
-Check the separate gate request lines to see both routes.
+Check the separate gate request lines to see both routes. A short spoken
+dossier request gives the model a compact note target so the tool
+arguments fit the completion budget. The voice runtime confirms the saved
+file when the note tool returns its checked receipt.
 
 `fluxibri voice` keeps three correlated local files in `voice/`:
 
@@ -358,6 +366,12 @@ Check the separate gate request lines to see both routes.
 `fluxibri voice --debug` sets `FLUXIBRI_LOG_LEVEL=DEBUG` and includes the
 microphone trigger decision, captured utterance length and protocol details.
 Use it when a turn does not open. Without it, normal operation stays quiet.
+The client end event records the exit reason, whether a half-duplex reply
+was pending, and how many audio frames were received and started playback.
+Its separate latency sample count can be zero in a half-duplex session
+even when playback was audible. During research the client waits for the
+turn to finish and for the speaker output to drain before opening the
+microphone again.
 At startup the server probes the configured brain, ASR, TTS and gate sockets
 without delaying the listener; `dependency.reachable` / `dependency.unreachable`
 make a dead worker visible before the first sentence is lost.
@@ -407,8 +421,16 @@ single green/red status:
 | Automated tests and static checks | The exercised code paths pass in the test environment | Live worker availability, successful generation, or hardware safety |
 | Health checks | A process or endpoint answered at check time | Powergate permission, useful output, quality, latency, or energy cost |
 | Powergate refusal | Fail-closed policy and refusal handling on that path | Successful inference or full voice acceptance |
-| Gated generation | A model request passed through the configured gate and returned | Complete microphone/ASR/TTS acceptance unless those stages were exercised |
-| End-to-end voice session | The specific tested capture-to-playback path completed | General hardware reliability or acceptance on other hosts |
+| Generation under simulated power | The configured gate, harness and local model produced a result with known test signals | Real plant admission or energy cost |
+| Generation with real signals | The model request was admitted under a measured plant state and returned | The worker's individual energy cost without a worker-side measurement |
+| Voice session with injected audio | The specific session, ASR, model, and TTS returned audio frames | Physical capture or speaker playback |
+| End-to-end voice session | The specific physical microphone-to-speaker path completed | General hardware reliability or acceptance on other hosts |
+
+For interacting clients, exercise successful answers, refusal and retry,
+ambiguous or missing inputs, and work interrupted before and after a confirmed
+tool step. Check saved artifacts on disk and verify that cited sources support
+the requested place and date. Capture the route, tool outcome, and power mode
+with the result.
 
 Live host inventories, household measurements, service identities, private
 network topology, and per-session observations belong in local operator records,
