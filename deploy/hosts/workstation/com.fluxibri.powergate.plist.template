@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Rendered by scripts/setup.py --install-gate into ~/Library/LaunchAgents.
+  Rendered by the gate installer into ~/Library/LaunchAgents.
   Do not edit the installed copy: change the env file and re-run setup.py.
-  The gate's real configuration lives in @ENV@ (household truth, created
+  The gate reads its environment file (household configuration, created
   once from deploy/hosts/workstation/powergate.env.example and never overwritten).
 -->
 <plist version="1.0">

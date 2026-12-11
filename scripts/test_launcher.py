@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import plistlib
 import re
 from pathlib import Path
 import subprocess
@@ -595,6 +596,17 @@ class WorkerPathTest(unittest.TestCase):
 
 
 class LocalInstallProfileTest(unittest.TestCase):
+    def test_workstation_launch_agents_parse_with_strict_plist_readers(self):
+        templates = ROOT / "deploy" / "hosts" / "workstation"
+        workdir = "/tmp/local & <scratch> -- bench"
+        for template in sorted(templates.glob("*.plist.template")):
+            with self.subTest(template=template.name):
+                rendered = setup.plist_text(template, {"@WORKDIR@": workdir})
+                record = plistlib.loads(rendered.encode("utf-8"))
+                self.assertIn("ProgramArguments", record)
+                if "@WORKDIR@" in template.read_text(encoding="utf-8"):
+                    self.assertEqual(record["WorkingDirectory"], workdir)
+
     def test_legacy_model_server_steps_aside_for_the_unified_one(self):
         # One port, one agent: installing both only produces bind errors.
         args = mock.Mock(dry_run=False, force=False, no_start=False,

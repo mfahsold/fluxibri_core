@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Rendered by scripts/setup.py --install-gate into ~/Library/LaunchAgents.
+  Rendered by the gate installer into ~/Library/LaunchAgents.
   DEMO energy source: one synthetic sunny day per real day (speed 1). Replace
   by pointing ENERGY_ENDPOINT in the gate's env file at a real exporter when
-  one exists, then uninstall this agent with setup.py --uninstall-gate.
-  Binds @BIND@ so other household gates can share the one plant; the
-  installer may override it via FLUXIBRI_PLANT_BIND.
+  one exists. Uninstall the demo agent with the gate uninstall command.
+  The installer sets the bind address via FLUXIBRI_PLANT_BIND.
 -->
 <plist version="1.0">
 <dict>

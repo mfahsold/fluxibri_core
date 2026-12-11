@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Rendered by scripts/setup.py --install-gate into ~/Library/LaunchAgents.
+  Rendered by the gate installer into ~/Library/LaunchAgents.
   Serves unified Gemma 4 12B (text + vision) via mlx_vlm on :8090.
   Weights stay in the Hugging Face cache; the venv is workers/apple-vision/.venv.
 -->

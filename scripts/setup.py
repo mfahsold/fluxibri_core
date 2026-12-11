@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import plistlib
 import shutil
 import socket
 import subprocess
@@ -27,6 +28,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -233,9 +235,6 @@ def check(port):
 
 
 def render_plist(port, host, dry=False):
-    if not TEMPLATE.exists():
-        raise SystemExit("template missing: %s" % TEMPLATE)
-    text = TEMPLATE.read_text(encoding="utf-8")
     replacements = {
         "@LABEL@": LABEL,
         "@PYTHON@": str(VENV_PYTHON),
@@ -246,8 +245,7 @@ def render_plist(port, host, dry=False):
         "@LOG@": str(LOG),
         "@MODELS@": str(REPO / "models"),
     }
-    for token, value in replacements.items():
-        text = text.replace(token, value)
+    text = plist_text(TEMPLATE, replacements)
     print("$ write %s" % PLIST)
     if dry:
         return
@@ -436,12 +434,18 @@ def gate_env_ready():
     return True
 
 
-def render_plist_generic(template, path, replacements, log_path, dry=False):
+def plist_text(template, replacements):
     if not template.exists():
         raise SystemExit("template missing: %s" % template)
     text = template.read_text(encoding="utf-8")
     for token, value in replacements.items():
-        text = text.replace(token, value)
+        text = text.replace(token, escape(value))
+    plistlib.loads(text.encode("utf-8"))
+    return text
+
+
+def render_plist_generic(template, path, replacements, log_path, dry=False):
+    text = plist_text(template, replacements)
     print("$ write %s" % path)
     if dry:  # a dry run changes nothing — not even a plist
         return
