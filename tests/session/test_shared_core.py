@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from fluxibri import config, fleet, presentation, prompts, tasks
+from fluxibri.ui_strings import t
 
 
 class PromptsTest(unittest.TestCase):
@@ -128,7 +129,7 @@ class PresentationTest(unittest.TestCase):
         })
         self.assertEqual(dev["icon"], "🧪")
         self.assertTrue(dev["dev_mode"])
-        self.assertIn("Testmodus", dev["headline"])
+        self.assertEqual(dev["headline"], t("power.headline.dev"))
 
     def test_voice_capacity_is_separate_from_available_power(self):
         result = presentation.summarize_power_state({
@@ -140,7 +141,7 @@ class PresentationTest(unittest.TestCase):
         self.assertTrue(result["voice_busy"])
         self.assertFalse(result["voice_ok"])
         self.assertEqual(result["voice_minutes"], 0)
-        self.assertIn("bereits ein Sprachgespräch", result["voice_reason"])
+        self.assertEqual(result["voice_reason"], t("power.reason.busy"))
 
 
 class FleetTest(unittest.TestCase):

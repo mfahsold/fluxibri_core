@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 from .config import repo_root
+from .ui_strings import t
 
 
 def _helper(action):
@@ -53,6 +54,6 @@ def copy_text(text):
 
 def show_copy_status(text):
     if copy_text(text):
-        print("In die Zwischenablage kopiert.")
+        print(t("terminal.copied"))
     else:
-        print("Zwischenablage nicht erreichbar. Du kannst den Text im Terminal markieren.")
+        print(t("terminal.no_clipboard"))

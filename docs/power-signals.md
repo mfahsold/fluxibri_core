@@ -78,6 +78,15 @@ are thresholds that do not ascend (`small <= large <= batch`) and token caps
 outside 1–4096. `make config ENV_FILE=powergate.env` prints the resolved
 policy without starting anything.
 
+### Retry guidance
+
+`interactive_retry_after_s` (120 s) covers an unpaid interactive request or
+tier floor. `scarcity_retry_after_s` (300 s) applies when text is refused
+with the battery below its floor and PV production below `low_production_w`
+(50 W), or when voice is refused with zero or negative surplus. These fields
+change the suggested wait. The admission thresholds above still decide
+whether work can run. Background jobs use `background_retry_after_s` (900 s).
+
 ## Writing an exporter
 
 Any language, any host, as long as it answers `/energy` with the JSON above.

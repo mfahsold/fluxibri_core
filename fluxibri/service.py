@@ -15,6 +15,7 @@ from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
 from .events import EventBus
 from .power import PowerAdmission, PowerClient
 from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
+from .ui_strings import refusal
 from .voice_runtime import VoiceRuntime
 from .work_checkpoint import MAX_WORK_PER_CONVERSATION, advance_work, checkpoint
 from .work_recall import recall_work
@@ -25,22 +26,9 @@ RuntimeFactory = Callable[[Path, Path, dict, str], VoiceRuntime]
 PowerFactory = Callable[[dict], PowerClient]
 
 _POWER_REFUSALS = {
-    "power_unavailable": (
-        "Powergate ist nicht erreichbar.",
-        "Prüfe den lokalen Powergate-Dienst und seinen Energie-Endpunkt.",
-    ),
-    "power_busy": (
-        "Es läuft bereits ein Sprachgespräch.",
-        "Beende das laufende Gespräch und versuche es noch einmal.",
-    ),
-    "power_contention": (
-        "Die laufenden Anfragen brauchen gerade den verfügbaren Sonnenstrom.",
-        "Versuche es gleich noch einmal, wenn die laufenden Anfragen fertig sind.",
-    ),
-    "power_insufficient": (
-        "Die Sonne reicht gerade nicht.",
-        "Versuche es bei mehr Überschuss noch einmal.",
-    ),
+    code: (refusal(code), refusal(code, "tip"))
+    for code in ("power_unavailable", "power_busy", "power_contention",
+                 "power_insufficient")
 }
 
 
@@ -130,9 +118,9 @@ class SessionService:
                     grant_id="", seconds_left=0,
                     failure=Failure(
                         "session_owner_restarted",
-                        "Die Sitzung wurde durch einen Neustart des Dienstes unterbrochen.",
+                        refusal("session_owner_restarted"),
                         "session", retryable=True,
-                        hint="Starte die Sitzung erneut, um das Gespräch fortzusetzen."))
+                        hint=refusal("session_owner_restarted", "tip")))
             elif session.grant_id or session.power in (
                     PowerState.REQUESTING, PowerState.GRANTED):
                 # Defensive: a terminal record must never look like a lease.
@@ -264,16 +252,17 @@ class SessionService:
             except Exception as error:
                 self._update(session, power=PowerState.REFUSED)
                 self._failure(session, Failure(
-                    "power_unavailable", "Die Energie-Freigabe ist nicht erreichbar.",
+                    "power_unavailable", refusal("power_unavailable_direct"),
                     "power", retryable=True,
-                    hint="Prüfe Powergate und den aktuellen Energie-Status.",
+                    hint=refusal("power_unavailable_direct", "tip"),
                     detail=repr(error)))
                 self._cleanup(session_id, release=False)
                 return self._require(session_id).public()
             grant_id, seconds = admission.grant_id, admission.seconds
             if not grant_id and self.power_required:
                 code = admission.code or "power_insufficient"
-                message, hint = _POWER_REFUSALS[code]
+                message, hint = _POWER_REFUSALS.get(
+                    code, (refusal(code), refusal(code, "tip")))
                 self._update(session, power=PowerState.REFUSED)
                 self._failure(session, Failure(
                     code, message, "power", retryable=True, hint=hint, detail=admission.reason))
@@ -304,9 +293,9 @@ class SessionService:
                     # path can stop the process and close its log handle.
                     self._failure(session, Failure(
                         "voice_runtime_start_failed",
-                        "Die Sprachkette konnte nicht starten.",
+                        refusal("voice_runtime_start_failed"),
                         "voice", retryable=True,
-                        hint="Prüfe die Diagnose und die Sprach-Worker.",
+                        hint=refusal("voice_runtime_start_failed", "tip"),
                         detail=repr(error)))
                     self._cleanup(session_id)
                     return self._require(session_id).public()
@@ -347,7 +336,7 @@ class SessionService:
                                 and time.monotonic() >= current_deadline):
                             self._revoke(session, Failure(
                                 "power_lease_expired",
-                                "Die Energiefreigabe ist abgelaufen.",
+                                refusal("power_lease_expired"),
                                 "power", retryable=True))
                             expired = True
                     if expired:
@@ -360,9 +349,9 @@ class SessionService:
                     if code not in (0, -2, 130, 143):
                         self._failure(session, Failure(
                             "audio_endpoint_failed",
-                            "Die Audioverbindung wurde beendet.",
+                            refusal("audio_endpoint_failed"),
                             "audio", retryable=True,
-                            hint="Prüfe Mikrofonberechtigung und Client-Protokoll.",
+                            hint=refusal("audio_endpoint_failed", "tip"),
                             detail="exit=%r" % code))
                     else:
                         self._update(session, lifecycle=Lifecycle.CLOSED,
@@ -420,9 +409,14 @@ class SessionService:
             work = self._focused_work(session)
             with self._global_lock:
                 owners = tuple(self._sessions.values())
-            notes = [{"turn_id": item["note_turn"] or item["origin_turn"], "file": item["note"]}
-                     for owner in owners for item in owner.work_items.values()
-                     if item["note"] and (item["note_session_id"] or owner.id) == session.id]
+            notes = []
+            for owner in owners:
+                for item in owner.work_items.values():
+                    written_in = item["note_session_id"] or owner.id
+                    if not item["note"] or session.id not in (owner.id, written_in):
+                        continue
+                    write_turn = item["note_turn"] if written_in == session.id else ""
+                    notes.append({"turn_id": write_turn or item["origin_turn"], "file": item["note"]})
             turn_id = session.metadata.get("turn_id")
             last_turn = session.turns[-1].get("turn_id") if session.turns else None
             unanswered = {"turn_id": turn_id, "user": session.transcript,
@@ -575,7 +569,7 @@ class SessionService:
             if session.power == PowerState.GRANTED and (
                     deadline is None or time.monotonic() >= deadline):
                 self._revoke(session, Failure(
-                    "power_lease_expired", "Die Energiefreigabe ist abgelaufen.",
+                    "power_lease_expired", refusal("power_lease_expired"),
                     "power", retryable=True))
                 return session.public()
             power = self._power_clients.get(session_id)
@@ -586,7 +580,7 @@ class SessionService:
             except Exception as error:
                 self._revoke(session, Failure(
                     "power_renewal_failed",
-                    "Die Energiefreigabe konnte nicht bestätigt werden.",
+                    refusal("power_renewal_failed"),
                     "power", retryable=True, detail=repr(error)))
                 return session.public()
             if ok and seconds <= 0:
@@ -604,7 +598,7 @@ class SessionService:
             else:
                 self._revoke(session, Failure(
                     "power_revoked",
-                    "Die Sonne reicht nicht mehr. Wir sprechen bald weiter.",
+                    refusal("power_revoked"),
                     "power", retryable=True, detail=reason), stop_runtime=False)
             return session.public()
 

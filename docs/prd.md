@@ -12,12 +12,17 @@ evidence for a deployment.
 
 ## 1. Product promise
 
-Fluxibri makes self-hosted text, vision, and voice inference available through
-stable interfaces as the suitable model, worker, and energy budget change.
-Powergate is the admission and routing authority for a swarm of heterogeneous
-local workers. It prefers solar surplus and reports a reason when it cannot
-admit work. The terminal, voice, and menu-bar clients exercise the system in
-the reference household installation.
+A person at home can ask a question, speak to the house, or leave a job
+for a sunnier hour. They can see why a request has to wait and find the
+answer after coming back. They should be able to do all three without
+knowing which computer runs the model. The [everyday guide](guide.md)
+walks through these tasks in the reference clients.
+
+Powergate admits and routes each model call against the installation's
+current energy policy and configured local workers. Text, vision and
+voice use stable interfaces as the suitable device, model and available
+energy change. A different client can use the same underlying contracts.
+[Architecture](architecture.md) · [Integration contract](harness-contract.md)
 
 ## 2. Terms
 
@@ -36,15 +41,16 @@ the reference household installation.
 
 ## 3. Audience and value
 
-- **Operator.** Install services reproducibly, add workers through stable
-  contracts, measure energy and inference outcomes, and diagnose refusals
-  and broken dependencies.
-- **Integrator.** Submit requests from an independent application, observe
-  the served model and channel, and respond to refusals or defer work.
-- **Household user.** Ask or speak without an account, see why work is paused,
-  queue a task, and find the result in its conversation. Inference and
-  stored conversations stay local. Web research can contact external
-  search providers and websites.
+| Who | What they need to accomplish | What they should be able to check |
+|---|---|---|
+| A person using a configured home | Ask about a letter, have a conversation, or leave a task for later | How much of the file was read, whether speaking is available, where the conversation or completed result was saved |
+| The person maintaining the installation | Connect real plant readings, add a worker and diagnose a refusal | Which signal and policy decided admission, what the worker can do, and whether it served the request |
+| Someone integrating another application | Send a request, handle a pause and resume useful work | The served model and channel on success, the reason and any retry guidance on refusal |
+
+Model inference and stored conversations stay on the household installation.
+Web research can send search terms to providers and contact external
+websites. The household guide must make that distinction visible before
+someone asks about private material. [Everyday guide](guide.md#what-is-it)
 
 ## 4. Requirements
 
@@ -66,6 +72,10 @@ the reference household installation.
 8. The runtime exposes development mode explicitly. Simulated readings
    support testing; user-facing energy answers identify the simulation and
    make no claims about real appliance readiness from it.
+9. The energy view and inference proxy must agree on stale data. An old
+   reading cannot grant a worker, even if its recorded surplus was high.
+   Retry guidance comes from the applicable policy and job class. It is
+   an interval for another check, never a promise of service at that time.
 
 ### 4.2 Operation and integration
 
@@ -108,6 +118,13 @@ the reference household installation.
    Ask turn that reaches the small model's output limit can retry once at the
    large tier before any tool executes. Browser handoffs and saved work have
    their own execution paths.
+6. A person can ask about a named local file through the text client.
+   Extraction uses an allowed path and local tools. Plain text and tables
+   work directly. PDF text extraction and text recognition in images need
+   their respective installed converters. Output identifies the extraction
+   method and marks an excerpt when the page or text budget is exceeded.
+   Reading printed words from an image and interpreting a picture are
+   separate capabilities. [Document journey](user-journey.md#j-hand-over-a-document-from-disk)
 
 ### 4.4 Fluxibri Voice
 
@@ -159,6 +176,13 @@ the reference household installation.
 9. A compiled memory proposal shows the exact source excerpt and any fact it
    would replace. Each proposal requires separate approval. An approved
    replacement retains the previous version and the approved source reference.
+10. The household task list distinguishes a queued request from a finished
+    answer. A person can close the menu and return with the task number.
+    The scheduler publishes the result before moving the task to completed.
+    Processing requires a running scheduler and a background grant.
+11. When a long research request yields a short draft, both the saved note
+    and the completion message must identify that limit. The current bounded
+    writing step does not complete a requested multi-thousand-word dossier.
 
 ### 4.6 Operations and measurement
 
@@ -167,15 +191,25 @@ the reference household installation.
 3. Performance figures name host, model, quantization, and measurement setup.
 4. A small speed improvement is not presented as a general intelligence gain.
 5. Models, tokens, and private voices do not live in Git.
-6. Function placement is computed as an exact assignment under RAM,
-   accelerator, storage, and exclusivity constraints from an operator
-   manifest with measured speed and draw where available. The plan prints its
-   reasons; applying it (units, gate table) remains a human step.
+6. A placement plan respects node availability, the shared RAM budget,
+   accelerator requirements, storage and exclusivity. An operator can
+   declare the RAM actually available to workers. An omitted budget uses
+   the existing estimate from installed RAM.
+7. For a task with a qualified latency measurement, compare the time to
+   complete that task on eligible nodes. A non-inference service such as
+   search consumes its declared resources without earning a model speed
+   score. Each proposed assignment must explain the feasible alternatives
+   and the first constraint that ruled out each other node while holding
+   the rest of the assignment fixed. The operator applies the plan.
+8. Claims of a better inference configuration must name the workload,
+   correctness check, model pack, concurrency and hardware. Report the
+   energy sensor and its scope for energy claims. Whole-house savings
+   require evidence at that boundary. [Measured task panel](models.md#bounded-task-latency-and-jetson-energy-2026-12-11)
 
 ## 5. Non-goals
 
-- Cluster administration, automatic discovery, and sharding one inference
-  across multiple devices are outside the worker contract.
+- Cluster administration and automatic discovery are outside the worker
+  contract. A distributed worker manages its own shards behind one endpoint.
 - The runtime serves a trusted local installation. The public website hosts
   documentation.
 - No custom authentication in the gate; loopback or a trusted private network.
@@ -205,15 +239,34 @@ when verifying a local installation. [Pages deploy history](https://github.com/m
 | Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the release commit |
 | Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Covered by automated voice tests; physical capture-to-playback acceptance remains open |
 | Speech recognition | Retry submitted audio on the Pi recognizer if the local one produces no words. Keep any nonempty local transcript | Automated fallback tests passed. A synthetic German replay went from an empty local transcript to a Pi transcript with recognition errors. Physical microphone and speaker acceptance remain open |
-| Terminal client / CLI | Open the menu and managed voice, resolve commands from outside the checkout, and read a confirmed note from its receipt | Local menu and note read exercised with real inference under simulated power; fresh-install and all-subcommand checks remain open |
+| Terminal client / CLI | Open the menu and managed voice, resolve commands from outside the checkout, and read a confirmed note in the requesting conversation | In a local terminal run with simulated power, the original conversation displayed the note after resumption in a separate text turn. Fresh-install and all-subcommand checks remain open |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Automated HTTP, harness, and ACP coverage. Verify no-TUI access on the target installation |
 | Session service | Managed voice sessions acquire/renew/release Powergate leases, clean up on refusal/expiry/disconnect, and expose a private local API | Automated coverage and a session using injected audio under simulated power; physical microphone and speaker acceptance open |
 | Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; local inference and refusals preserve the gate contract | Local Ask and voice inference exercised under simulated power. Live refusal handling and background execution on a real plant remain open |
-| Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | Automated regressions cover preview-only results, direct fetch errors, and a source with the wrong year. Correct interpretation of dated sources in live answers remains open |
+| Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | A local run with simulated power recovered from a connection interruption after fetching an official museum page. It saved the dated closure in one note and returned that same file on repetition. Wider coverage of dates and sources remains open |
 | Reviewed memory | Show the exact source excerpt and any prior fact. Approve a replacement from the terminal and check recall, history, and export | Synthetic replacement and upstream OKF tool checks passed in the development checkout |
 | Installation | Repetition leaves the household env unchanged; uninstall preserves user data | Partially covered by scripts/tests; fresh-Mac acceptance open |
 | Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
 | Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
+
+### Household acceptance on a configured installation
+
+The following checks have observable outcomes. Run them with a disposable
+conversation, task and document. Record the software revision, the power
+source used and any optional services present. The scenarios describe what
+to verify on an installation. Automated and simulated results are listed
+separately above.
+
+| Try this | Record as evidence |
+|---|---|
+| Ask for a value in a small local text file, then try a long document | Compare the returned value against the file. For a limited read, record the excerpt or page limit and which converter was used. |
+| Ask for a note based on one public page and interrupt after the page is read | Inspect the stored progress, resume the same request, open the confirmed note in the original conversation and check its contents. Repeating the request to continue that work should return the same note. |
+| Queue a self-contained question while background work is refused | Record the task number. Check it stays pending. With the scheduler running and a subsequent grant, read the matching answer from the finished list. |
+| Start voice, speak, end it and reopen the saved conversation | Check the actual transcript and speaker output. Confirm a fresh grant before speaking again. Record whether audio came from a physical microphone or a replay file. |
+| Compare the proposed worker for a bounded tool call on two eligible devices | Run the same task and correctness check on both packs. Use qualified timings in the plan, inspect the alternatives and verify the applied route separately on the target installation. |
+
+[Walk through the household scenarios](user-journey.md#the-scenarios-played-through)
+· [Deployment evidence and its limits](operations.md#acceptance-evidence)
 
 ### Reviewed memory evidence
 
@@ -249,9 +302,10 @@ in strict mode, and its query tool found the approved fact.
   impression.
 - Add home-automation actions only with an explicit tool, feedback, and their
   own policy.
-- Feed the placement plan with live node and function data and design the
-  application step (units, gate channel table) so Fluxibri can configure
-  itself without a human editing every host by hand.
+- Evaluate how to refresh the operator manifest with current worker
+  measurements and compare a proposed plan with the installed services.
+  Keep applying a new service or channel configuration an explicit operator
+  action.
 - Assess signing/notarization and a global shortcut for the menu-bar app.
 - Reassess stable SenseNova Loop operation once the required llama.cpp support
   is available.

@@ -549,6 +549,34 @@ class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
             row = json.loads(handle.read().strip().splitlines()[-1])
         self.assertEqual(row["task"], "t.json")
 
+    def test_a_lean_grant_injects_less_memory_than_a_deep_one(self):
+        """The grant already bought a shape: a 256-token turn must not
+        carry the context block of a 1024-token one."""
+        from memory import Memory
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory, True)
+        mem = Memory(directory)
+        fact = "Dauervorgabe: Antworten auf Deutsch"
+        mem.add_fact(fact)
+        # Many small episodes, so both depths fit some and the deeper one fits more.
+        for i in range(60):
+            age = 60 * i
+            mem.append({"ts": time.time() - age, "prompt": "Tagesplan %d" % i,
+                        "summary": "Plan %d" % i})
+        sent = {}
+        for grant in (256, 1024):
+            STATE["decision"] = {"allowed": True, "tier": "large", "retry_after_s": 0,
+                                 "reason": "test", "max_tokens": grant}
+            STATE["chat_requests"] = []
+            self.task("%d.json" % grant, prompt="Was ist der Plan?")
+            run_cycle(self.client, self.dir, self.log, now=time_clock,
+                      sleep=self.sleep, mem=mem)
+            sent[grant] = STATE["chat_requests"][0]["messages"][0]["content"]
+            self.assertIn(fact, sent[grant])       # a fact is never truncated
+            self.assertIn("Was ist der Plan?", sent[grant])
+        self.assertLess(len(sent[256]), len(sent[1024]))
+        self.assertGreaterEqual(sent[1024].count("Plan "), 6)  # the deeper turn recalls more
+
     def test_reflect_task_saves_a_proposal_without_writing_a_fact_or_recalling_it(self):
         from memory import Memory
         directory = tempfile.mkdtemp()

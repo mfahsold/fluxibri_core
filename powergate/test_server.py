@@ -308,6 +308,9 @@ class GateTest(unittest.TestCase):
         self.assertEqual(body["choices"][0]["message"]["content"], "pong")
         self.assertEqual(headers.get("X-Power-Tier"), "large")
         self.assertEqual(headers.get("X-Power-Surplus-W"), "900")
+        # The grant travels back with the answer: a client sizes its own
+        # request (e.g. tool rounds) by it once per turn.
+        self.assertEqual(headers.get("X-Power-Tokens"), "1024")
         sent = json.loads(STATE["requests"][-1]["body"])
         self.assertEqual(sent["model"], "mlx-community/gemma-4-12B-it-4bit")
         self.assertEqual(sent["max_tokens"], 1024)
@@ -369,6 +372,22 @@ class GateTest(unittest.TestCase):
         sent = json.loads(STATE["requests"][-1]["body"])
         self.assertEqual(sent["temperature"], 0.2)
         self.assertEqual(sent["top_k"], 30)
+
+    def test_tool_specific_defaults_apply_only_to_the_matching_forced_call(self):
+        field = "chat_template_kwargs"
+        gate = self.start(CHANNELS_JSON=json.dumps({"text": {
+            "base": self.upstream.url, "capability": "text",
+            "forced_tool_params": {"power_status": {field: {"enable_thinking": False}}}}}))
+        chosen = {"type": "function", "function": {"name": "power_status"}}
+        def forwarded(**kwargs):
+            status, _, _ = gate.post({"model": "m", "tools": [chosen], **kwargs})
+            self.assertEqual(status, 200)
+            return json.loads(STATE["requests"][-1]["body"])
+        self.assertEqual(forwarded(tool_choice=chosen)[field], {"enable_thinking": False})
+        self.assertEqual(forwarded(tool_choice=chosen, chat_template_kwargs={"enable_thinking": True})[field],
+                         {"enable_thinking": True})
+        self.assertNotIn(field, forwarded(tool_choice="auto"))
+        self.assertNotIn(field, forwarded(tool_choice=chosen, tools=[]))
 
     def test_small_request_keeps_its_own_token_budget(self):
         gate = self.start()

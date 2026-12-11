@@ -5,24 +5,37 @@ updated: 2026-12-11
 
 # Fluxibri — the simple guide
 
-This guide is for anyone who wants to use Fluxibri without learning the
-technology behind it. It uses plain language; the technical documentation is
-in [install.md](install.md) and [operations.md](operations.md).
+If Fluxibri is already set up in your home, open Terminal on the Mac and
+type `fluxibri`. The household menu is in German. Its first screen tells
+you whether you can speak or type a question right now.
+
+| I want to… | Start here |
+|---|---|
+| Ask a quick question | Press `2` or click the sun icon in the Mac menu bar. [Ask questions](#ask-questions) |
+| Speak instead of typing | Press Enter in the terminal menu. [Talk to the house](#talk-to-the-house) |
+| Understand why the house is waiting | Press `3`. [When something does not work](#when-something-does-not-work) |
+| Leave a task for a sunny period | Press `4`, then `n`. [Tasks for later](#tasks-for-later) |
+| Find something I saved | Press `v` for conversations and notes, or `4` for queued task results. [Find a saved result](#find-a-saved-result) |
 
 ## What is it?
 
-This guide covers the voice and text assistant included with Fluxibri. The
-models run on your own devices. Fluxibri uses the energy policy for your
-installation to decide what can run now. Background tasks wait for solar
-surplus. Your setup can allow small text questions on battery power or at an
-enabled low electricity tariff. When work has to wait, the menu shows why.
+Fluxibri lets you use the computers in your home to answer questions. In
+a home with solar panels, it checks whether there is enough spare power
+for each request. Speaking, answering a short question and writing a longer
+text can need different amounts. Your installation can also allow small
+text questions on a battery buffer or at a low electricity tariff.
+
+The model runs on your own devices. Saved conversations and household notes
+stay on your installation. Asking for current public information can send
+search terms to search providers and fetch pages from outside the home.
 [How Fluxibri works](vision.md)
 
 ## Installation
 
-You need a Mac with Apple Silicon and, once, the
-[Apple command line tools](https://developer.apple.com/xcode/resources/)
-(`xcode-select --install` prompts if they are missing). Then:
+The reference installer is for a Mac with Apple Silicon. If someone already
+maintains Fluxibri for you, use the menu on the configured Mac. To set it up
+yourself, install Apple's command line tools with `xcode-select --install`
+if they are missing, then run these commands in Terminal.
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
@@ -30,92 +43,156 @@ cd fluxibri_core
 bash install.sh
 ```
 
-`install.sh` sets everything up and starts it again at every login:
-
-| Service | What it does |
-|---|---|
-| Model server | The house's language models; downloads **nothing** without telling you |
-| Demo plant | A simulated sun until your inverter is connected |
-| Power gate | The guard between your questions and the models |
-| Vision channel | Understands images; only installed when its model is already present |
-| Fluxibri Voice | The voice runtime and its native microphone client |
-
-On first start the model packs are missing (about 4–11 GB, once). The script
-asks in plain language whether to download them now. `J` accepts; `n` leaves
-them alone and prints the command for later.
-
-**If something seems wrong, run the script again (`bash install.sh`).**
-Everything is repeatable from the ground up. It does not install anything
-twice, never overwrites your household settings, and ends with the doctor's
-verdict.
+The installer sets up per-user services, asks before downloading the model
+packs and finishes with a system check. A new installation starts with a
+simulated solar day. To see the readings from your home, the person who
+maintains the installation needs to connect the inverter's data source.
+Keep the checkout in place after installation. If the command is missing,
+open a new terminal window. Use `fluxibri doctor` to check which services
+are ready, including the ones needed for voice.
+[Mac requirements and optional workers](install.md#workstation-macos-apple-silicon)
+· [Connect the inverter](#connect-the-inverter)
 
 ## Ask questions
 
-The simplest route is the **sun icon in the menu bar**: click it, type a
-question, press Enter. The same window shows whether the sun currently permits
-an answer, and the **Check** button calls the doctor.
+Open the sun icon in the menu bar, type your question and press Enter. In
+the terminal menu, choose `2`. For a first try, ask in German for three
+meal ideas using ingredients you name. This gives the model the information
+it needs without a web search. For current household solar readings, ask how
+much spare power the house has now.
 
-In a terminal, from any directory:
+You can paste several lines into the terminal editor and press Enter once
+to submit them together. Shift+Enter or Ctrl+J adds a line. After an
+answer, `k` in the main menu copies the latest text. If an answer reached
+its length limit, Fluxibri labels it as partial.
 
-```bash
-fluxibri "What is the plan for today?"
-fluxibri status      # solar power, surplus, decision
-fluxibri doctor      # when something does not work
-fluxibri hosts       # list the gate's channels: host:port, capability, models
-```
+### Ask about a file
 
-If `fluxibri` is not found immediately after installation, close the terminal
-and open it again. From the project directory, the long form remains
-available: `python3 harness/ask.py "…"`.
+For a letter, a table or a receipt, choose `2`, type what you want to find
+and drag the file from Finder into the terminal input. Check that the input
+contains its path before sending. Plain text and CSV work directly. A PDF
+with selectable text requires the local PDF tool `pdftotext`, and reading printed
+words in a photo requires Tesseract. The answer's
+receipt describes what was read. A long document can be limited to an
+excerpt, so check that it includes the passage you need.
+[Supported documents and limits](user-journey.md#j-hand-over-a-document-from-disk)
 
-When the installation can run the question, you get an answer. When it cannot,
-you get a reason and, when available, a retry time. If the work can wait,
-queue it as a task.
+### Find a saved result
 
-Ask for the current readings of your own installation to use the live energy
-tool. General questions about energy can use the model or public sources.
-If running requests have reserved the available surplus, try again when
-they finish.
+| What you saved | How to get back to it |
+|---|---|
+| A note you asked Fluxibri to write | After the save confirmation, press Enter to read it, `o` to open it or `k` to copy it. Later press `v` in the main menu, choose the conversation and enter `/ergebnisse`. |
+| An answer in a conversation | Press `v`, select the conversation, and use `/kopieren` if you want to copy a particular message. |
+| A job you left for later | Press `4` and enter the number from the finished results list. |
 
-Paste with your terminal's usual shortcut. A multiline paste stays in the
-editor until you press Enter. Shift+Enter or Ctrl+J adds a line manually.
-Choose `[k] Antwort kopieren` in the main menu for the most recent answer.
-If the model reaches its output limit, Fluxibri labels the partial reply
-and keeps its text available for copying from the menu.
-After Fluxibri saves a note, press Enter to read it, `o` to open it, or
-`k` to copy it. In a saved chat, use `/kopieren` to choose a message or
-`/ergebnisse` to find its notes.
+To save research, ask Fluxibri to read a specific public URL and write a
+note about it. If the connection drops, choose `r` to continue the
+unfinished work. Once a page has been successfully read and saved with the
+task, Fluxibri can continue at the writing step. A note that is labelled
+as a short draft leaves the requested longer text outstanding. You can
+reopen a confirmed note even during an energy pause.
+[Research and writing across turns](operations.md#resume-research-and-writing-in-text-or-voice)
 
 ## Talk to the house
 
-Start **Fluxibri Voice**. Its default assistant persona is **Günther**:
+Press Enter in the main menu to start the microphone, or run `fluxibri voice`.
+Günther is the default German-speaking assistant. Wait until the terminal
+invites you to speak, then ask your question and pause. The status line
+shows when Fluxibri is listening, looking something up or speaking. In the
+default mode, wait until the microphone opens again before your next turn.
+
+Press Ctrl+C to finish. From the menu this takes you back to the menu.
+The conversation stays saved. Press `r` to continue it later. If several
+conversations are available, pressing Enter in the picker selects the
+newest. Starting voice again checks the current energy allowance.
 
 ```bash
-fluxibri voice
-fluxibri voice --list-sessions     # saved conversations, newest first
-fluxibri voice --resume           # continue the last one
-fluxibri voice --resume s_…       # continue a specific one
+fluxibri voice --list-sessions    # show saved conversations
+fluxibri voice --resume           # resume the most recent one
 ```
 
-Run `fluxibri` for the voice-first terminal menu, or `fluxibri voice` to start
-a managed conversation directly. A finished conversation is kept: the menu
-shows `[r] Fortsetzen` for the newest one, and resuming it restores the turns
-and the assistant's context, but asks the gate for a fresh lease first.
-`fluxibri voice --list-sessions` shows all of them and
-`fluxibri voice --resume <id>` picks one. `fluxibri talk` remains a
-compatibility alias. The menu opens with a plain-language solar banner (current PV, battery,
-and what is currently allowed): press **Enter** (or `1`) to talk, press `2` or
-type a question straight into the menu to ask by text, press `3` for a
-readable energy overview, press `4` to add tasks for later and read finished
-results, or press `5` for built-in help and everyday examples. The local
-session service owns voice sessions. The menu-bar app uses the same text
-harness as the terminal. `r` continues a saved conversation. When there are
-several, Enter selects the newest. `f` shows devices, `d` runs the system
-check, and `j` dumps the raw status for support.
+After a voice conversation the menu offers an optional rating for the
+last reply. You can also give it later with `fluxibri feedback gut` or
+`fluxibri feedback schlecht`.
 
-[Resume research and writing in text or voice](operations.md#resume-research-and-writing-in-text-or-voice).
+An operator can test a listening voice server with a recorded question.
+Supply its audio socket and a raw 48 kHz mono float32 recording to
+`python3 scripts/voice_probe.py --socket /path/to/voice.sock --turn input.f32`.
+The probe waits for turn completion and saves a 48 kHz mono PCM WAV reply.
+Checking the physical microphone and speaker is a separate step.
+[Voice and energy acceptance](operations.md#acceptance-evidence)
 
-### Personal voice settings
+## Daily operation
+
+- **Do not start `make up` alongside the installed services.** They start
+  automatically at login. `make up` is for trying things without an
+  installation; two processes cannot own the same port.
+- **The demo plant lives a real day**: solar surplus during daylight, darkness
+  and honest refusals at night. Once the real plant is connected, the gate
+  shows real values.
+- **Logs** are in `~/Library/Logs/` (`vision.log`, `powergate.log`,
+  `plant-sim.log`, `fluxibri-sessiond.log`) when the doctor leaves questions
+  open.
+
+## Tasks for later
+
+To leave something for later, press `4` in the terminal menu and then
+`n`. Give the task enough context to stand on its own. For example, include
+the ingredients when you ask for a meal plan. Fluxibri assigns a number.
+Return to `4` to see which jobs are waiting and which have results. Enter
+the number under finished results to read the answer. You can close the
+menu while the job waits.
+
+The household scheduler must be running to process the queue. From the
+checkout the operator can start it with `make agent`. It waits for a new
+energy decision when work has to pause. The command-line equivalent of
+adding a task is `fluxibri task "Suggest three meals using potatoes and beans"`.
+Completed answers are stored in `tasks/results/`, and completed task
+requests in `tasks/done/`.
+
+## Review memories
+
+This workflow is available in the development checkout. Check the
+[published version and development status](prd.md#published-and-development-versions)
+if an installed `fluxibri` command lacks the memory menu.
+
+Press **m** in the terminal to review a saved conversation,
+a household note, or the result of a scheduled reflection. The command
+line accepts the same sources.
+
+```bash
+fluxibri memory review --session s_0123456789ab
+fluxibri memory review --session s_0123456789ab --turn turn-14
+fluxibri memory review --note "Waste collection.md"
+fluxibri memory review --task 1
+```
+
+Conversation reviews use saved user statements. Each proposal displays the
+exact excerpt and any existing fact it would replace. Type the confirmation
+shown for that item to save it. Enter skips the item and `q` ends the review.
+Piped output can show a preview. Approval requires an interactive terminal.
+If another change has superseded the displayed fact, prepare a new review.
+
+Preparing proposals uses a local background request through Powergate.
+Reviewing a completed task uses its stored proposals. A scheduled
+`"kind": "reflect"` task uses the day's recorded prompts and saves its
+proposals under `tasks/results/`.
+
+Export the active facts to a new directory. The OKF 0.3 Markdown bundle is
+private and portable. It includes local source-reference labels. Exact
+quotes, earlier fact versions, and the conversation journal stay in the
+local memory store. Keep that store to retain review history.
+
+```bash
+fluxibri memory export ~/fluxibri-knowledge
+python3 /path/to/knowledge-compiler/scripts/vault_lint.py ~/fluxibri-knowledge --strict
+python3 /path/to/knowledge-compiler/scripts/vault_query.py "Papiertonne" --vault ~/fluxibri-knowledge
+```
+
+The last two commands use the upstream tools reviewed with synthetic exports.
+[Knowledge Compiler v1.4.2](https://github.com/GoogleCloudPlatform/knowledge-compiler/tree/v1.4.2)
+
+## Personal voice settings
 
 The user-owned file `~/.fluxibri/config.json` controls voice presentation and
 worker addresses. It is created only when absent; updates and reinstallations
@@ -185,155 +262,30 @@ started directly:
 cd /path/to/fluxibri_core/voice && GATE_URL=http://127.0.0.1:8091 ./talk.sh
 ```
 
-Speak into the microphone; you speak first, and a pause of about one second
-ends your turn. While you wait, the status line names the stage - Günther
-denkt nach, sucht im Netz, liest eine Quelle, antwortet - instead of only
-showing a microphone meter. **Ctrl+C** ends the voice mode: from the menu you
-land back in the menu, from a direct `fluxibri voice` you land back in the
-shell; `q`, `Esc` or Ctrl+D work too. The conversation stays saved for
-`[r] Fortsetzen`, and the question and answer stay in the terminal
-scrollback. The live preview and scrollback wrap at word boundaries within
-the available terminal width whenever a word fits on one line. After a voice
-session the menu asks once whether the last answer
-was good (`g`/`s`/Enter); the same label can be given later with
-`fluxibri feedback gut` or `fluxibri feedback schlecht` - that explicit label
-is what a future model router learns from. What the assistant can do:
-
-- **Listen and answer** — speech recognition, the language model, and the
-  speaking voice can run on separate devices. Powergate determines which
-  language model can run. Fluxibri validates the model's reply before
-  speaking it. Tool progress can be heard while the turn is still running.
-  If the local recognizer returns no words, a development build can retry the
-  submitted audio on the configured Pi recognizer. Günther can ask about an
-  unclear constraint before answering.
-- **Remember things** — "Remember that the tomatoes are red" goes into the
-  house's shared memory, the same store used by text requests.
-- **Write and read notes** — "Write milk and bread in the shopping note."
-- **Search the web** — "Search the web for who the chancellor is." The
-  household's self-hosted search door when one is configured, otherwise the
-  built-in public fallback. Fluxibri uses search previews to find pages. The
-  answer uses the text and address of a page it could read. If you ask for a
-  note with the research, the write step follows a successful page read.
-- **Read the energy status** — "How much surplus do we have?" asks Powergate.
-  In development mode Fluxibri labels the simulation. The energy menu shows
-  the simulated readings separately. If a voice session loses its grant,
-  the runtime sends a spoken goodbye when the connection is still open.
-
-To test without a microphone, run `python3 scripts/voice_probe.py --seconds 20`
-from the repository. It sends a question as an audio file and saves the answer
-as a WAV file for `afplay`.
-
-> **Development mode:** `POWERGATE_MODE=off` gives the gate a simulated sun so
-> everything can be tested without waiting for the weather. Enable it with
-> `fluxibri dev on` (or `make dev-on`), and return to real solar gating with `fluxibri dev off` (or `make dev-off`).
-> Development mode grants 120-minute voice sessions and bypasses the energy
-> gate; it is not a measurement of real solar operation.
-
-## Daily operation
-
-- **Do not start `make up` alongside the installed services.** They start
-  automatically at login. `make up` is for trying things without an
-  installation; two processes cannot own the same port.
-- **The demo plant lives a real day**: solar surplus during daylight, darkness
-  and honest refusals at night. Once the real plant is connected, the gate
-  shows real values.
-- **Logs** are in `~/Library/Logs/` (`vision.log`, `powergate.log`,
-  `plant-sim.log`, `fluxibri-sessiond.log`) when the doctor leaves questions
-  open.
-
-## Tasks for later
-
-Things that do not need to finish immediately (summaries, backup checks) can
-be queued as files in `tasks/`:
-
-```bash
-cp tasks/examples/digest.json.example tasks/001.json
-```
-
-The task runner starts as soon as the sun permits. Leaving a task overnight
-does no harm; it simply waits. Finished tasks are moved to `tasks/done/`,
-with answers saved under `tasks/results/`.
-
-The command does this without manual file editing:
-
-```bash
-fluxibri task "Summarize my notes"
-```
-
-## Review memories
-
-This workflow is available in the development checkout. Check the
-[published version and development status](prd.md#published-and-development-versions)
-if an installed `fluxibri` command lacks the memory menu.
-
-Choose **[m] Erinnerungen** in the terminal to review a saved conversation,
-a household note, or the result of a scheduled reflection. The command
-line accepts the same sources.
-
-```bash
-fluxibri memory review --session s_0123456789ab
-fluxibri memory review --session s_0123456789ab --turn turn-14
-fluxibri memory review --note "Waste collection.md"
-fluxibri memory review --task 1
-```
-
-Conversation reviews use saved user statements. Each proposal displays the
-exact excerpt and any existing fact it would replace. Type the confirmation
-shown for that item to save it. Enter skips the item and `q` ends the review.
-Piped output can show a preview. Approval requires an interactive terminal.
-If another change has superseded the displayed fact, prepare a new review.
-
-Preparing proposals uses a local background request through Powergate.
-Reviewing a completed task uses its stored proposals. A scheduled
-`"kind": "reflect"` task uses the day's recorded prompts and saves its
-proposals under `tasks/results/`.
-
-Export the active facts to a new directory. The OKF 0.3 Markdown bundle is
-private and portable. It includes local source-reference labels. Exact
-quotes, earlier fact versions, and the conversation journal stay in the
-local memory store. Keep that store to retain review history.
-
-```bash
-fluxibri memory export ~/fluxibri-knowledge
-python3 /path/to/knowledge-compiler/scripts/vault_lint.py ~/fluxibri-knowledge --strict
-python3 /path/to/knowledge-compiler/scripts/vault_query.py "Papiertonne" --vault ~/fluxibri-knowledge
-```
-
-The last two commands use the upstream tools reviewed with synthetic exports.
-[Knowledge Compiler v1.4.2](https://github.com/GoogleCloudPlatform/knowledge-compiler/tree/v1.4.2)
-
 ## Connect the inverter
 
-One line in one file:
+The installer supplies a simulated plant for trying the system. To use
+real readings, the operator needs a local service that can report the
+inverter's production, household demand and battery level in the expected
+format. Check that source first. [Power signal format and exporter check](power-signals.md#writing-an-exporter)
 
-```bash
-nano ~/.fluxibri/powergate.env        # or any editor
-```
-
-Point `ENERGY_ENDPOINT=...` at your plant's address. Its required format and
-how to check it are in [power-signals.md](power-signals.md). Then retire the
-demo plant:
-
-```bash
-python3 scripts/setup.py --uninstall-gate   # remove demo plant
-python3 scripts/setup.py --install-gate     # restart the gate with the real plant
-```
+Set `ENERGY_ENDPOINT` in `~/.fluxibri/powergate.env` to the verified
+exporter's address. From the checkout, run
+`python3 scripts/setup.py --install-gate` to reload the services, then
+`fluxibri status`. Compare the displayed readings with the real plant.
+The operator can verify the gate and exporter together using the
+[operations runbook](operations.md#acceptance-evidence).
 
 ## When something does not work
 
-```bash
-fluxibri doctor
-```
-
-The doctor asks every participant in turn and says at the end what to do. The
-three most common cases:
-
-| What you see | What it means |
+| What you see | What to do |
 |---|---|
-| "too little solar power" | Night or cloud — ask later; that is the concept |
-| "daily budget exhausted" | Background tasks reached their daily limit; continue tomorrow |
-| first answer takes a long time | Models are loading, up to a minute; later answers are faster |
+| Voice has to wait but text is available | Ask by typing, or try voice again after the suggested interval. |
+| Too little solar power for this task | Leave it under `4` if it can wait. A retry time tells you when to check again. |
+| Missing or outdated plant readings | Ask the operator to check the inverter connection. The gate needs a fresh reading before it can grant work. |
+| A task stays in the queue even on a bright day | Check the background allowance in the energy view and ask whether the scheduler is running. |
+| A saved note is missing | Open the original conversation under `v` and look for the save confirmation. If you see a source read and a pending write, use `r` to continue. |
+| The local service is unavailable | Run `fluxibri service start`. If the problem persists, run `fluxibri doctor` and share the failing check with your operator. |
 
-The technical documentation covers editor integration, Raspberry Pi, Jetson,
-ThinkPad workers, and privacy. Start with
-[install.md](install.md).
+The doctor checks the installation. Press `d` in the terminal menu or
+run `fluxibri doctor` from Terminal. [Installation and operator setup](install.md)

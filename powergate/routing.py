@@ -54,6 +54,20 @@ class Route:
     pool_tier: str = ""
     pool_peer: bool = False
 
+    def upstream_payload(self, request: dict) -> dict:
+        """Apply the selected worker defaults and the actual completion grant."""
+        payload = dict(request, model=self.served_model)
+        tool = forced_single_tool(request)
+        for key, value in self.channel.forced_tool_params.get(tool, {}).items():
+            payload.setdefault(key, value)
+        for key, value in (self.channel.params or {}).items():
+            payload.setdefault(key, value)
+        if self.decision and self.decision.max_tokens:
+            limits = (payload.get("max_tokens"), payload.pop("max_completion_tokens", None))
+            payload["max_tokens"] = min([self.decision.max_tokens] +
+                                        [n for n in limits if type(n) is int and n > 0])
+        return payload
+
     def log_fields(self) -> Dict[str, Any]:
         """The decision-log fields, from the one place that knows them."""
         decision = self.decision
@@ -67,7 +81,6 @@ class Route:
             "allowed": self.status < 400,
             "surplus_w": decision.surplus_w if decision else None,
             "reason": (self.error_message if self.status >= 400 and not self.refused
-                       else "stale power signal" if self.stale
                        else decision.reason if decision else "gating bypassed"),
             "retry_after_s": (self.retry_after_s
                               if self.status >= 400 else None),
@@ -113,11 +126,10 @@ def keep_named(decision: Decision, model: str, want: str,
     return _replace(decision, model=model), "named model kept"
 
 
-def eligible_peers(settings: Settings, tier: str, payload: Any):
-    """Only configured peers, with a matching forced tool for specialists."""
-    members = settings.model_pools.get(tier, ())
-    if not members or not isinstance(payload, dict):
-        return ()
+def forced_single_tool(payload: Any) -> Optional[str]:
+    """The named function when it is also the only one offered."""
+    if not isinstance(payload, dict):
+        return None
     choice = payload.get("tool_choice")
     tool = None
     if isinstance(choice, dict) and choice.get("type") == "function":
@@ -130,6 +142,15 @@ def eligible_peers(settings: Settings, tier: str, payload: Any):
             if (isinstance(function, dict) and function.get("name") == name
                     and item.get("type") == "function"):
                 tool = name
+    return tool
+
+
+def eligible_peers(settings: Settings, tier: str, payload: Any):
+    """Only configured peers, with a matching forced tool for specialists."""
+    members = settings.model_pools.get(tier, ())
+    if not members or not isinstance(payload, dict):
+        return ()
+    tool = forced_single_tool(payload)
     return tuple(member for member in members if not member.tools or tool in member.tools)
 
 
@@ -224,19 +245,17 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                 note = "configured small model preferred"
         else:
             decision, note = keep_named(decision, requested, "text", settings)
-    if stale or not decision.allowed:
+    decision = decision.with_signal_freshness(stale=stale)
+    if not decision.allowed:
         # The energy verdict is the first answer: its reason and retry time
         # are more useful than "your floor was not reached".
         return Route(capability=capability, requested=requested,
                      decision=decision, required_tier=required or "",
                      refused=True, stale=bool(stale), status=503,
-                     retry_after_s=decision.retry_after_s or 60)
+                     retry_after_s=decision.retry_after_s)
     if (metered and required and capability == "text"
             and TIER_RANK[required] > TIER_RANK.get(decision.tier, 0)):
-        wait = decision.retry_after_s
-        if not wait:
-            wait = (settings.policy.background_retry_after_s
-                    if job_class == "background" else 120)
+        wait = decision.retry_after_s or settings.policy.retry_after(job_class)
         return Route(capability=capability, requested=requested,
                      decision=decision, required_tier=required, status=503,
                      error_type="power_budget",

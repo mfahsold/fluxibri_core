@@ -6,7 +6,7 @@ Decision back. That keeps the policy testable and the server dumb.
 
 import json
 import sys
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from typing import Dict, List, Optional
 
 
@@ -56,6 +56,18 @@ class Policy:
     # a harness owns the queue, the gate only states when to look again.
     background_retry_after_s: int = 900
 
+    # These settings shape retry guidance after a refusal.
+    low_production_w: float = 50.0
+    interactive_retry_after_s: int = 120
+    scarcity_retry_after_s: int = 300
+
+    def solar_floor_w(self, job_class: str) -> float:
+        """First PV surplus that pays for this job class."""
+        return self.batch_threshold_w if job_class == "background" else self.small_threshold_w
+
+    def retry_after(self, job_class: str) -> int:
+        return self.background_retry_after_s if job_class == "background" else self.interactive_retry_after_s
+
     def validate(self) -> List[str]:
         """Every reason this policy would misbehave, in operator terms."""
         problems: List[str] = []
@@ -99,7 +111,7 @@ class Policy:
                 problems.append("%s must be between 1 and 4096, got %d" % (name, value))
         if self.cheap_price_eur_kwh < 0:
             problems.append("cheap_price_eur_kwh must be >= 0")
-        for name in ("voice_min_surplus_w", "voice_draw_w", "vision_min_surplus_w"):
+        for name in ("voice_min_surplus_w", "voice_draw_w", "vision_min_surplus_w", "low_production_w"):
             if getattr(self, name) < 0:
                 problems.append("%s must be >= 0, got %g" % (name, getattr(self, name)))
         if not 1 <= self.voice_max_minutes <= 120:
@@ -108,6 +120,9 @@ class Policy:
         if not 60 <= self.background_retry_after_s <= 7200:
             problems.append("background_retry_after_s must be between 60 and 7200, got %d"
                             % self.background_retry_after_s)
+        for name in ("interactive_retry_after_s", "scarcity_retry_after_s"):
+            if getattr(self, name) <= 0:
+                problems.append("%s must be positive" % name)
         if self.background_energy_budget_wh < 0:
             problems.append("background_energy_budget_wh must be >= 0, got %g"
                             % self.background_energy_budget_wh)
@@ -136,6 +151,12 @@ class Decision:
     surplus_w: float
     seconds: int = 0  # voice grants only: how long the session may run
     job_class: str = "interactive"
+
+    def with_signal_freshness(self, *, stale: bool) -> "Decision":
+        if not stale:
+            return self
+        return replace(self, allowed=False, tier="idle", max_tokens=0, seconds=0,
+                       reason="stale power signal", retry_after_s=self.retry_after_s or 60)
 
 
 DEFAULT_MODELS = {"small": "gemma4-e2b", "large": "mlx-community/gemma-4-12B-it-4bit"}
@@ -172,22 +193,23 @@ def decide(
         return Decision(True, tier, models[tier], max_tokens, reason, 0, round(surplus, 1),
                         job_class=job_class)
 
-    def deny(reason: str, retry_after_s: int = 120) -> Decision:
-        return Decision(False, "idle", models["small"], 0, reason, retry_after_s,
+    def deny(reason: str, retry_after_s: Optional[int] = None) -> Decision:
+        wait = policy.retry_after(job_class) if retry_after_s is None else retry_after_s
+        return Decision(False, "idle", models["small"], 0, reason, wait,
                         round(surplus, 1), job_class=job_class)
 
+    solar_floor = policy.solar_floor_w(job_class)
     if job_class == "background":
-        if surplus >= policy.batch_threshold_w:
+        if surplus >= solar_floor:
             return allow("large", policy.batch_max_tokens,
                          "background: surplus pays for a batch run")
-        return deny("background job waits for batch surplus",
-                    policy.background_retry_after_s)
+        return deny("background job waits for batch surplus")
 
     if surplus >= policy.batch_threshold_w:
         return allow("large", policy.batch_max_tokens, "surplus covers a batch run")
     if surplus >= policy.large_threshold_w:
         return allow("large", policy.large_max_tokens, "surplus covers the large model")
-    if surplus >= policy.small_threshold_w:
+    if surplus >= solar_floor:
         return allow("small", policy.small_max_tokens, "surplus covers the small model")
     if signals.battery_soc >= policy.battery_buffer:
         return allow("small", policy.small_max_tokens, "battery buffer above threshold")
@@ -197,9 +219,9 @@ def decide(
         and signals.price_eur_kwh <= policy.cheap_price_eur_kwh
     ):
         return allow("small", policy.small_max_tokens, "cheap grid tariff")
-    if signals.battery_soc < policy.battery_floor and signals.pv_w < 50:
-        return deny("no production, battery below floor", 300)
-    return deny("not enough surplus", 120)
+    if signals.battery_soc < policy.battery_floor and signals.pv_w < policy.low_production_w:
+        return deny("no production, battery below floor", policy.scarcity_retry_after_s)
+    return deny("not enough surplus")
 
 
 def decide_vision(
@@ -214,7 +236,7 @@ def decide_vision(
         return Decision(True, "vision", model, 0, "surplus covers a vision turn",
                         0, round(surplus, 1))
     return Decision(False, "idle", model, 0, "not enough surplus for vision",
-                    120, round(surplus, 1))
+                    policy.interactive_retry_after_s, round(surplus, 1))
 
 
 def decide_voice(
@@ -235,7 +257,7 @@ def decide_voice(
     if surplus >= need:
         return Decision(True, "voice", model, 0, "surplus covers a voice session",
                         0, round(surplus, 1), int(policy.voice_max_minutes * 60))
-    retry = 120 if surplus > 0 else 300
+    retry = policy.interactive_retry_after_s if surplus > 0 else policy.scarcity_retry_after_s
     return Decision(False, "idle", model, 0,
                     "surplus %.0f W does not cover a %.0f W voice session" % (surplus, need),
                     retry, round(surplus, 1), 0)

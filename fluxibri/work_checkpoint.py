@@ -6,6 +6,7 @@ import re
 from typing import Optional
 
 from .search_core import read_source_block
+from .tool_catalog import WEB_READ_TOOLS as SOURCE_TOOLS
 
 
 MAX_WORK_PER_CONVERSATION = 8
@@ -14,8 +15,8 @@ RESEARCH_AND_WRITE = ("web_search", "note_write")
 FETCH_AND_WRITE = ("web_fetch", "note_write")
 WRITE_NOTE = ("note_write",)
 WORK_SEQUENCES = frozenset((RESEARCH_AND_WRITE, FETCH_AND_WRITE, WRITE_NOTE))
-SOURCE_TOOLS = frozenset(("web_search", "web_fetch"))
 MAX_EVIDENCE_CHARS = 5500
+SHORT_DRAFT_LABEL = "> Kurzfassung. Der gewünschte Umfang ist noch offen."
 
 
 def _read_source(output: str) -> str:
@@ -87,9 +88,18 @@ def prepare_step(work: dict, tool: str, args: dict, *, durable: bool) -> dict:
         text = args.get("text")
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Die Notiz enthält noch keinen Text.")
+        if short_draft(work):
+            args = {**args, "text": SHORT_DRAFT_LABEL + "\n\n" + text}
         if durable:
             return {**args, "name": work_note_name(work), "operation": "create"}
     return args
+
+
+def short_draft(work: dict) -> bool:
+    from .search_core import dated_opening_request
+    from .task_profile import long_output_requested
+
+    return long_output_requested(work["request"]) and not dated_opening_request(work["request"])
 
 
 def confirm_step(work: dict, tool: str, args: dict, output: str) -> dict:

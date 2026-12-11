@@ -19,6 +19,8 @@ _WORK_REFERENCE = (
     r"(?:(?:dem|den|der|das|die|meinem|mein|unserem|unser) )?" + _WORK_TYPE
     + r" (?:(?:über|ueber|zu(?:m|r)?|für|fuer) )?(?P<topic>.{1,160}?)")
 _POLITE = r"(?:(?:bitte|gern(?:e)?) )?"
+_FINISH = r"(?:(?:noch|bitte) )*(?:zu ende|fertig)"
+_WRITE = r"(?:schreib(?:e)?|verfass(?:e)?) "
 _CONTINUATIONS = (
     re.compile(r"(?:mach(?:e)?|arbeit(?:e)?|fahr(?:e)?|setz(?:e)?) "
                + _POLITE + r"(?:(?:mit|bei|an) )?" + _WORK_REFERENCE + r" "
@@ -30,10 +32,18 @@ _CONTINUATIONS = (
                + r"(?:mit )?(?:(?:dem|den|der|das|die|meinem|mein|unserem|unser) )?"
                r"(?P<topic>.{1,160}?)[ -]" + _WORK_TYPE + r" " + _POLITE + r"(?:weiter|fort)"),
     re.compile(_WORK_REFERENCE + r" fortsetzen"),
+    re.compile(_WRITE + _POLITE + _WORK_REFERENCE + " " + _FINISH),
 )
 _CONTINUE_FOCUSED_WORK = re.compile(
-    r"(?:mach(?:e)?|fahr(?:e)?|setz(?:e)?) " + _POLITE + r"(?:mit )?"
-    r"(?:(?:dem|den|der|das|die) )?" + _WORK_TYPE + r" " + _POLITE + r"(?:weiter|fort)")
+    rf"(?:(?:mach(?:e)?|fahr(?:e)?|setz(?:e)?) {_POLITE}(?:mit )?"
+    rf"(?:(?:dem|den|der|das|die) )?{_WORK_TYPE} {_POLITE}(?:weiter|fort)|"
+    rf"{_WRITE}{_POLITE}(?:den|das|die) {_WORK_TYPE} {_FINISH})")
+# A short vocative ending in a comma may vary with transcription.
+_PROGRESS_QUESTION = re.compile(
+    r"(?:(?:aehm?|also|hey|guenther)[, ]+)*(?:[^\W\d_]+,\s*)?"
+    r"(?:wie weit bist du(?: (?:denn|schon|jetzt|damit))*|"
+    r"bist du(?: (?:denn|schon|jetzt|damit))* fertig|"
+    r"(?:recherchierst|suchst|schreibst) du(?: (?:denn|das|noch|schon|immer|daran|gerade))+)")
 _FILLER = SEARCH_NOISE_WORDS | frozenset(
     "ab aber als am an auf aus bei bis das dein dem den denn der des die dir doch "
     "dort du durch ein eine einem einen einer eines es fuer gern gerne ich ihr im "
@@ -47,10 +57,23 @@ _SUFFIXES = ("innen", "ern", "en", "er", "es", "e", "n", "s")
 _MAX_CHOICES = 3
 
 
+def _spoken_request(text: str) -> str:
+    phrase = " ".join(text.lower().split()).rstrip(".!? ")
+    phrase = phrase.removeprefix("und ").removeprefix("bitte ")
+    return phrase.removesuffix(" bitte").rstrip(", ")
+
+
+def generic_continuation(text: str) -> bool:
+    return bool(CONTINUE_REQUEST.fullmatch(_spoken_request(text)))
+
+
+def work_progress_requested(text: str) -> bool:
+    return bool(_PROGRESS_QUESTION.fullmatch(fold_text(_spoken_request(text))))
+
+
 def continuation_topic(text: str) -> Optional[str]:
     """Distinguish a bare continuation, a named one and ordinary dialogue."""
-    phrase = (" ".join(text.lower().split()).rstrip(".!? ")
-              .removeprefix("bitte ").removesuffix(" bitte").rstrip(", "))
+    phrase = _spoken_request(text)
     if CONTINUE_REQUEST.fullmatch(phrase) or _CONTINUE_FOCUSED_WORK.fullmatch(phrase):
         return ""
     for pattern in _CONTINUATIONS:

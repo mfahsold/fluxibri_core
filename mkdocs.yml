@@ -1,7 +1,7 @@
 site_name: Fluxibri
 site_description: >-
-  Documentation for Fluxibri, an open-source gateway for solar-aware AI
-  inference across local CPU, GPU, and NPU workers.
+  Run AI on your own computers using household solar power. Learn how to ask
+  by voice or text, save notes, queue tasks, install Fluxibri and connect local models.
 site_url: https://mfahsold.github.io/fluxibri_core/
 repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
@@ -20,6 +20,7 @@ theme:
     - content.code.copy
     - search.suggest
     - search.highlight
+    - search.share
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -33,19 +34,19 @@ theme:
         name: Switch to light mode
 
 nav:
-  - Home: index.md
-  - Use Fluxibri:
-      - Household guide: guide.md
-      - User journeys: user-journey.md
-  - Deploy and operate:
-      - Installation: install.md
-      - Power signals: power-signals.md
-      - Operations: operations.md
-      - Models & measurements: models.md
-  - Architecture and integration:
-      - Architecture: architecture.md
-      - Harness contract: harness-contract.md
-      - ACP bridge: harness-acp-bridge.md
+  - Start here: index.md
+  - At home:
+      - Ask, talk and save notes: guide.md
+      - Everyday examples: user-journey.md
+  - Set up and troubleshoot:
+      - Install on your devices: install.md
+      - Connect a solar meter: power-signals.md
+      - Check and update services: operations.md
+      - Hardware, models and measurements: models.md
+  - Build with Fluxibri:
+      - How routing works: architecture.md
+      - Connect an application: harness-contract.md
+      - Connect an editor: harness-acp-bridge.md
       - Invariants: invariants.md
   - Project:
       - Vision: vision.md
@@ -57,6 +58,7 @@ markdown_extensions:
   - admonition
   - tables
   - attr_list
+  - md_in_html
   - toc:
       permalink: true
   - pymdownx.details

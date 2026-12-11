@@ -3,6 +3,7 @@
 import re
 
 from .search_core import dated_opening_request
+from .tools import document_path
 from .task_profile import (
     browser_target, explicit_fetch_requested, intent_text, local_lookup_scope, local_power_requested,
     needs_artifact_research, prohibits_web, prohibits_writes, required_tier,
@@ -148,6 +149,9 @@ class ToolIntent:
         scope = local_lookup_scope(folded)
         if scope:
             return "memory_search" if scope == "memory" else "note_list"
+        if document_path(lowered):
+            # A path the user typed is a handed-over document, not a search.
+            return "document_read"
         if browser_target(lowered):
             return "browser_open"
         web_denied = "web_fetch" in tool_prohibitions(lowered)

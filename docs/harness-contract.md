@@ -40,7 +40,7 @@ is the scheduling answer, already timed by `Retry-After`.
 | `agent`, `fluxibri-small` | logical text model names | choose the granted text pool or prefer its small pool under the current energy decision. Calls naming a physical model retain the named-model routing rules. |
 | `503` + `Retry-After` | refusal | do not send another **model request** before that time. Re-asking early is stealing from the next window. `120 s` interactive, `900 s` background by default. Polling `/power` sooner is allowed — the control channel reads a cached snapshot, never the inverter twice inside `ENERGY_TTL` — and when `next_window_s` names a moment, waking at it is the point of asking. |
 | `429` capacity or `503` power_busy | refusal | all suitable slots are occupied, or simultaneous workers exceed the surplus estimate. Honour `Retry-After`. The body and `X-Fluxibri-Error-Type` identify the reason before any generation or tool call. |
-| `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class` | response headers | treat as observation, not control. The gate already picked and rewrote. |
+| `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class`, `X-Power-Tokens` | response headers | treat as observation, not control. The gate already picked and rewrote. `X-Power-Tokens` is the grant it applied. |
 | `X-Fluxibri-Channel` | response header | records the selected backend channel, including when multiple channels publish the same model name. |
 | model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
 | `max_tokens` cap | request body | the gate lowers it under the tier's budget; raising a body's cap is not something a harness can do through this door. |
@@ -160,12 +160,35 @@ tool ran. Browser handoffs and saved work keep their own execution paths.
 Powergate evaluates the retry separately. Any retained partial text is
 marked incomplete and stays out of recall.
 
-Pi and the voice adapters use the tool definitions in `fluxibri/tools.json`.
+Ask, Voice and Pi read the tool definitions in `fluxibri/tools.json`. Each
+entry declares its effect. A `local_read` reads household state or a local
+file, a `web_read` returns web evidence, a `repeat_safe_write` records a note
+or memory, and a `handoff` leaves a visible action with the user. A read tool
+can opt in to a small-model preparation step with `"preparation": true`.
+The adapters send the function name, description and parameters to the
+provider. The effect and preparation fields guide local planning. A standalone
+Pi extension can still shape ordinary requests without a bridge or catalog.
+A preparation route requires a catalog declaration, and a bridge-backed
+session requires the catalog to register its tools.
 Capability questions describe the configured tools without running them.
 Tool results report confirmed actions or absent data, such as a note lookup
 with `status: not_found`. Power-status results identify simulation and
 withhold synthetic readings from model reasoning. Operator energy views
 can inspect the simulated readings.
+
+`document_read` reads a local file named in the current request. The executor
+checks the tool argument against the original request before opening the file.
+Use quotes around paths with spaces. Supported files include text, CSV/TSV,
+PDF through `pdftotext` and pictures through `tesseract`. The receipt names
+the extraction method. Local extraction uses no model call. Its CPU and
+storage power draw is unmeasured. A path outside the house roots
+(home, platform temp, `/Volumes`, `FLUXIBRI_DOCUMENT_ROOTS`) or a binary
+file is refused. Image-only PDFs need a separate OCR step. Understanding
+an image requires a vision-capable worker. Ask uses the completion grant
+to select the same depth as memory recall. A lean read covers up to two
+pages and 4,000 characters, a normal read eight pages and 8,000 characters,
+and a deep read all pages and up to 16,000 characters. Voice uses the
+two-page, 4,000-character limit. The model receives the extracted text.
 
 Managed Pi voice and Ask send confirmed progress to `session.work_checkpoint`
 with `session_id`, `turn`, and `checkpoint`. The initial record has the original
@@ -187,9 +210,11 @@ acquires a fresh lease when it opens. Any remaining model step goes through
 Powergate with the plan's floor. A resumed write uses the original request
 and any confirmed evidence. Managed writes use a stable filename
 derived from the work ID so a retry targets the same artifact if the daemon
-missed a receipt. Clients report confirmed files locally. The conversation
-review uses the returned note references to read or open the artifact
-without another inference request.
+missed a receipt. Clients report confirmed files locally. History links a
+confirmed note to the turn that requested it and the turn that wrote it when
+those turns are in different conversations. The conversation review uses
+these references to read or open the artifact without another inference
+request.
 
 Skills are instructions, not authority. The household chain starts Pi with
 `--no-skills` and selects at most two bodies from `.agents/skills/` itself
@@ -250,6 +275,14 @@ context within a token budget that preserves the task's own words. Ask and
 the scheduler share the store resolved by `memory.default_dir()`
 (`$FLUXIBRI_MEMORY` or `tasks/memory`). Completed, persistent interactions
 can add episodes to the local journal.
+
+The size of that block follows the grant, not a fixed constant: `harness/memory_depth.py`
+maps the completion budget the gate allows a turn (256, 512 or 1024 tokens in
+the reference policy) to 360, 900 or 1200 injected tokens and 3, 6 or 10
+episodes, and the gate reports the grant back as `X-Power-Tokens`. Ask reads
+the verdict once per turn; the scheduler sizes a whole cycle by one decision.
+A deep grant may also buy more tool rounds in a multi-round turn. Facts are
+never truncated to fit.
 
 A `kind: "reflect"` task sends the day's recorded user prompts through the
 background gate to propose fact changes. The scheduler saves proposals with

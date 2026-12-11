@@ -37,6 +37,7 @@ from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir
 from fluxibri.presentation import summarize_power_state
 from fluxibri.tasks import VALID_TIERS, create_task
+from fluxibri.ui_strings import t
 from fluxibri.voice_client import list_sessions, run_session
 
 SCRIPTS = REPO / "scripts"
@@ -68,7 +69,7 @@ def ask(argv):
 
 def browser(argv):
     parser = argparse.ArgumentParser(prog="fluxibri browser",
-                                     description="Öffne eine öffentliche Seite im Fluxibri-Browser.")
+                                     description=t("cli.browser.command"))
     parser.add_argument("url")
     args = parser.parse_args(argv)
     from fluxibri.tools import BROWSER_TOOL, FluxibriToolbox
@@ -93,23 +94,23 @@ def status(argv):
         with urllib.request.urlopen(args.url + "/power", timeout=5) as response:
             power = json.loads(response.read())
     except (urllib.error.URLError, OSError, ValueError) as error:
-        print("Fluxibri ist nicht erreichbar: %s" % error)
-        print("Starte die Anmeldung neu oder führe im Projektordner aus: bash install.sh")
+        print(t("cli.status.unreachable", error=error))
+        print(t("cli.status.unreachable.tip"))
         return 1
     if power.get("error"):
-        print("Energiemessung: %s" % power["error"])
+        print(t("cli.status.energy_error", error=power["error"]))
     summary = summarize_power_state(power)
-    soc_part = " | Akku %.0f %%" % summary["soc"] if summary["soc"] is not None else ""
+    soc_part = t("cli.status.soc", percent=summary["soc"]) if summary["soc"] is not None else ""
     if not power.get("error"):
-        print("%s  Sonne %.0f W | Haus %.0f W | Überschuss %.0f W%s" % (
-            summary["icon"], summary["pv_w"], summary["load_w"],
-            summary["surplus_w"], soc_part))
-    wait_part = " — nächster Versuch in %s" % summary["wait"] if (not summary["allowed"] and summary["wait"]) else ""
-    print("Entscheidung: %s (%s%s)" % (
-        "erlaubt" if summary["allowed"] else "gerade nicht",
-        summary["reason"], wait_part))
+        print(t("cli.status.line", icon=summary["icon"], pv=summary["pv_w"],
+                load=summary["load_w"], surplus=summary["surplus_w"], soc=soc_part))
+    wait_part = (t("cli.status.next_attempt", wait=summary["wait"])
+                 if not summary["allowed"] and summary["wait"] else "")
+    print(t("cli.status.decision",
+            decision=t("cli.status.allowed") if summary["allowed"] else t("cli.status.not_now"),
+            reason=summary["reason"], wait=wait_part))
     if summary.get("dev_mode"):
-        print("Hinweis: Testmodus aktiv (POWERGATE_MODE=off) — beenden mit 'fluxibri dev off'.")
+        print(t("cli.status.dev_mode"))
     return 0
 
 
@@ -140,11 +141,11 @@ def hosts(argv):
         with urllib.request.urlopen(args.url + "/channels", timeout=5) as response:
             body = json.loads(response.read())
     except (urllib.error.URLError, OSError, ValueError) as error:
-        print("Fluxibri-Gate nicht erreichbar: %s" % error)
+        print(t("cli.channels.unreachable", error=error))
         return 1
     table = body.get("channels") or []
     if not table:
-        print("Gate listet keine Channels.")
+        print(t("cli.channels.empty"))
         return 1
     # Group by (host, scheme) so one host shows up once.
     by_host: dict = {}
@@ -173,7 +174,7 @@ def task(argv):
     args = parser.parse_args(argv)
     tasks_dir = REPO / "tasks" if REPO != default_tasks_dir().parent else default_tasks_dir()
     path = create_task(" ".join(args.prompt), tasks_dir=tasks_dir, tier=args.tier)
-    print("Aufgabe %s wartet auf Sonne. Ergebnis später in tasks/results/." % path.name)
+    print(t("cli.task.queued", name=path.name))
     return 0
 
 
@@ -201,7 +202,7 @@ def voice(argv, prog="fluxibri voice"):
     voice_dir = Path(args.voice_dir).expanduser()
     script = voice_dir / "talk.sh"
     if not script.exists():
-        print("Die Sprachkette ist noch nicht eingerichtet: %s" % script)
+        print(t("cli.voice.not_set_up", script=script))
         print("Erwartet wird %s im selben Checkout." % VOICE)
         return 1
     env = dict(os.environ)
@@ -232,7 +233,7 @@ def managed_voice(argv, prog="fluxibri voice"):
         return run_session(client, profile=args.profile, debug=args.debug,
                            resume=args.resume or "")
     except (OSError, ConnectionError, ApiError, RuntimeError, ValueError) as error:
-        print("Fluxibri Session-Dienst ist nicht verfügbar: %s" % error)
+        print(t("cli.session.unavailable", error=error))
         return 1
 
 
@@ -249,7 +250,7 @@ def service(argv):
         try:
             result = ControlClient(socket_path).call(method)
         except (OSError, ConnectionError, ApiError) as error:
-            print("Fluxibri Session-Dienst ist nicht erreichbar: %s" % error)
+            print(t("cli.session.unreachable", error=error))
             return 1
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
@@ -258,9 +259,9 @@ def service(argv):
         try:
             effective = load()
         except ValueError as error:
-            print("Konfiguration ungültig: %s" % error)
+            print(t("cli.config.invalid", error=error))
             return 1
-        print("Konfiguration gültig (%s Profile)." % len(effective["profiles"]))
+        print(t("cli.config.valid", profiles=len(effective["profiles"])))
         return 0
     # Start/restart installs or bootstraps the one per-user LaunchAgent;
     # never launch a second daemon process directly from the CLI.
@@ -277,13 +278,12 @@ def service(argv):
                 [sys.executable, str(SCRIPTS / "setup.py"), setup_action],
                 cwd=str(REPO), env=environment)
         except OSError as error:
-            print("Benutzerdienst konnte nicht über launchd gestartet werden: %s" % error)
+            print(t("cli.service.start_failed", error=error))
             return 1
         if result:
-            print("Benutzerdienst-Aktion fehlgeschlagen; prüfe launchd und "
-                  "~/Library/Logs/fluxibri-sessiond.log.")
+            print(t("cli.service.action_failed"))
         return result
-    print("Unbekannte Aktion: %s" % args.action)
+    print(t("cli.service.unknown", action=args.action))
     return 2
 
 

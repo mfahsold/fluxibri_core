@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from .config import repo_root
 from .terminal import show_copy_status
+from .ui_strings import t
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 _NOTE_TYPE = "fluxibri-saved-note"
@@ -50,7 +51,7 @@ def read_or_open_note(path: Path, open_in_app: bool = False, *, copy: bool = Fal
         if open_in_app:
             opener = "open" if sys.platform == "darwin" else "xdg-open"
             if subprocess.call([opener, str(path)]) != 0:
-                print(f"Die Standard-App konnte die Notiz nicht öffnen. Datei: {path}")
+                print(t("chat_view.open_failed", path=path))
             return
         text = _CONTROL.sub("", path.read_text(encoding="utf-8", errors="replace"))
         if copy:
@@ -62,7 +63,7 @@ def read_or_open_note(path: Path, open_in_app: bool = False, *, copy: bool = Fal
         else:
             print(text)
     except OSError:
-        print(f"Die Notiz ist gerade nicht zugänglich. Datei: {path}")
+        print(t("chat_view.unreadable", path=path))
 
 
 def _snapshot(path: Path, turns: list, notes: list, notes_dir: Path) -> None:
@@ -118,7 +119,7 @@ def show_chat(client, session_id: str) -> int:
     if history.get("unanswered"):
         turns = [*turns, history["unanswered"]]
     if not turns and not notes:
-        print("Diese Unterhaltung enthält noch keine gespeicherten Beiträge.")
+        print(t("chat_view.empty"))
         return 0
     root = notes_dir()
     extension = repo_root() / "harness" / "pi" / "fluxibri-chat.ts"
@@ -133,7 +134,7 @@ def show_chat(client, session_id: str) -> int:
             env = dict(profile.environment(), FLUXIBRI_CHAT_NOTES=str(root))
             return subprocess.call(command, cwd=directory, env=env)
         except FileNotFoundError:
-            print("Pi ist für dieses Terminal nicht verfügbar. Prüfe FLUXIBRI_PI_BIN.")
+            print(t("chat_view.no_pi"))
             return 1
         except KeyboardInterrupt:
             return 0

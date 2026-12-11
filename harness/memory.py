@@ -131,7 +131,8 @@ class Memory:
             hits.extend(self.recall(query, k=k - len(hits), max_tokens=max_tokens))
         return hits
 
-    def context_block(self, query, budget_tokens=900, fact_share=0.4, now=None):
+    def context_block(self, query, budget_tokens=900, fact_share=0.4, k=6,
+                      now=None):
         """The injectable global-context block: live facts first (they are
         cheap and durable), then recall. Budget split so facts never get
         squeezed out by a chatty journal."""
@@ -150,7 +151,7 @@ class Memory:
             used += cost
         if len(lines) > 1:
             parts.append("\n".join(lines))
-        remaining = self.recall(query, k=6, max_tokens=budget_tokens - used,
+        remaining = self.recall(query, k=k, max_tokens=budget_tokens - used,
                                 now=now)
         if remaining:
             parts.append("[recalled episodes]\n" + "\n".join(remaining))

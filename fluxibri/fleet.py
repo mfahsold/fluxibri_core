@@ -22,6 +22,7 @@ import urllib.request
 from .api import ControlClient
 from .config import default_gate_url, default_socket, load as load_config
 from .presentation import summarize_power_state
+from .ui_strings import t
 
 
 def _http_json(url: str, timeout: float) -> Tuple[Optional[int], Dict[str, Any], float]:
@@ -238,8 +239,9 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
             soc = power.get("soc")
             soc_str = f" · Akku {soc:.0f} %" if soc is not None else ""
             lines.append(
-                f"  Energie:     {power['icon']} Sonne {power['pv_w']:.0f} W · "
-                f"Haus {power['load_w']:.0f} W · Überschuss {power['surplus_w']:+.0f} W{soc_str}"
+                f"  Energie:     {power['icon']} " +
+                t("fleet.energy", pv=power["pv_w"], load=power["load_w"],
+                  surplus=power["surplus_w"], soc=soc_str)
             )
     else:
         lines.append(f"  Powergate:   FEHLER ({gate['error']})")
@@ -284,11 +286,11 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
     lines.append("")
     if snapshot["ok"]:
         if gate["dev_mode"]:
-            lines.append("Befund: Alle Hardware-Komponenten erreichbar (Hinweis: Testmodus aktiv — beenden mit 'fluxibri dev off').")
+            lines.append(t("fleet.verdict.dev"))
         else:
-            lines.append("Befund: Alle Hardware-Komponenten gesund und erreichbar.")
+            lines.append(t("fleet.verdict.ok"))
     else:
-        lines.append("Befund: Mindestens eine Komponente ist gestört — siehe ✗ oben.")
+        lines.append(t("fleet.verdict.broken"))
     return "\n".join(lines)
 
 

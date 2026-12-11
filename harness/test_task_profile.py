@@ -226,6 +226,10 @@ class TaskProfileTest(unittest.TestCase):
             "Lies https://example.test/Visit?Site=Main und speichere das Ergebnis in einer Notiz.",
             "Lies die Infoseite und speichere eine kurze Notiz dazu, ob das Bad am "
             "16.01.2027 öffnet: https://example.test/Visit?Site=Main",
+            "Lies diese Webseite: https://example.test/Visit. Schreibe ein kurzes Dossier "
+            "zum Museumsbesuch am 24. Dezember 2026 als Notiz.",
+            "Erstelle ein kurzes Dossier zum Museumsbesuch am 24. Dezember 2026. "
+            "Lies dazu diese Webseite: `https://example.test/Visit`.",
         ):
             with self.subTest(request=request):
                 plan = plan_turn(request, tools=("web_fetch", "note_write"),
@@ -233,6 +237,27 @@ class TaskProfileTest(unittest.TestCase):
                 self.assertEqual(plan.work_steps, ("web_fetch", "note_write"))
                 self.assertEqual(plan.pi_options()["prepare_tool"], "web_fetch")
                 self.assertEqual(plan.pi_options()["followup_tool"], "note_write")
+
+    def test_explicit_read_does_not_override_a_cancelled_artifact(self):
+        request = ("Lies https://example.test/Visit. Schreibe ein Dossier über die Öffnungszeiten. "
+                   "Dazu bitte kein Dossier.")
+        plan = plan_turn(request, tools=("web_fetch", "note_write"),
+                         required_tool=ToolIntent()._tool_for_turn(request))
+        self.assertEqual(plan.tools, ("web_fetch",))
+        self.assertFalse(plan.work_steps)
+        self.assertIn("note_write", plan.denied_tools)
+
+    def test_self_description_and_explicit_delegation_form_one_work_order(self):
+        context = ("Hallo Günther, sag mal, ich muss ein Dossier über Fusionskraftwerke schreiben. "
+                   "Was sind denn da die neuesten Entwicklungen?")
+        request = context + " Kannst du so ungefähr 2.000 bis 4000 Wörter schreiben, bitte?"
+        tools = ("web_search", "note_write")
+        planned = plan_turn(request, tools=tools)
+        self.assertEqual(planned.work_steps, tools)
+        self.assertTrue(planned.prepare)
+        for request in (context, context + " Kannst du mir erklären, wie das geht?",
+                        request + " Speichere nichts."):
+            self.assertFalse(plan_turn(request, tools=tools).work_steps)
 
     def test_only_the_current_confirmation_can_authorize_an_untracked_write(self):
         old = "Suche nach Rezepten und speichere die Treffer als Notiz."
@@ -297,7 +322,8 @@ class TaskProfileTest(unittest.TestCase):
     def test_live_meter_is_only_available_for_a_local_reading(self):
         intent = ToolIntent()
         tools = ("power_status", "web_search", "web_fetch", "memory_search",
-                 "note_read", "note_list", "note_write", "current_time")
+                 "note_read", "note_list", "note_write", "current_time",
+                 "document_read")
         for request, uses_meter in (
             ("Wie viel Solarstrom produzieren wir gerade?", True),
             ("Wie voll ist der Akku gerade?", True),
@@ -325,6 +351,19 @@ class TaskProfileTest(unittest.TestCase):
                          permission_text="Fahre fort.")
         self.assertIn("power_status", plan.denied_tools)
         self.assertNotIn("power_status", plan.tools)
+
+    def test_a_named_file_is_a_local_document_before_it_is_a_search(self):
+        intent = ToolIntent()
+        for request in (
+            "Was steht in /tmp/rechnung.pdf?",
+            "Lies bitte ~/Dokumente/konto.csv und fasse die Ausgaben zusammen.",
+            "Was steht auf dem Foto /tmp/quittung.jpg?",
+        ):
+            with self.subTest(request=request):
+                self.assertEqual(intent._tool_for_turn(request), "document_read")
+        # Without a path the ordinary rules still win.
+        self.assertNotEqual(intent._tool_for_turn("Wie ist das Wetter morgen?"),
+                            "document_read")
 
     def test_explicit_archive_search_stays_local(self):
         intent = ToolIntent()

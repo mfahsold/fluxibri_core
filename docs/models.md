@@ -25,9 +25,10 @@ below record the exact host, runtime, pack, and measurements.
 | `large` & `vision` (unified) | Mac (M2 Pro 16 GB, `mlx_vlm` `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
 | `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | Two 16K slots, 61.64 tok/s aggregate and 3.41 tok/J on the `VDD_IN` rail at two concurrent short requests |
 | `t14s-lfm3` (fast text) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 `:8087`) | `LiquidAI/LFM3-1.7B-QAD-Q4_0` (`lfm3-1.7b`) | 1.0 GiB | 45.2 tok/s decode and ~3700 tok/s prefill on NPU with native tool calling |
-| `t14s-qwen4` (on-demand) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy mmap `:8089`) | `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XS` (`qwen4-35b-a3b`) | 24.5 GB (11.5 GB lazy on NVMe) | Stopped at boot; verified on-demand 35B MoE lane (11.8 tok/s decode, 15.0 tok/s tool calls with MTP) |
+| `t14s-qwen4` (on-demand) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy mmap `:8089`) | `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XS` (`qwen4-35b-a3b`) | 24.5 GB (11.5 GB lazy on NVMe) | Stopped at boot; verified on-demand 35B MoE lane (6.2–14.6 tok/s decode depending on prompt, 15.0 tok/s tool calls with MTP). Pack audit 2026-12-11: AtomicChat `AD-IQ2-Quality-v3` is closer to BF16 (85.75 % top-1 vs 79.83 %) and faster on this host, see [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
 | `voice` (split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB | The workstation coordinates this placement; Powergate grants the voice session |
 | `npu` (`ax-vision`) | Pi 5 (Axera AX8850 NPU `:8082`) | YOLOv5s detection and MobileNetV2 classification | AXCL model files | 0.73 s median end-to-end on the five-image loopback panel |
+| `pi-cluster` (candidate) | 4 × Raspberry Pi 5 (4 GB) over 1 GbE, `pi-infer` `:9900` | `Qwen4-35B-A3B` q4, experts split per node (3.8 GB each) | 29 GB total | Not in the reference deployment yet. External measurement: 9.7 tok/s decode, ~85 tok/s prefill one Pi (`pi-infer`, MIT). Needs draw per node before it can carry a household budget, see [the decision](decisions.md) |
 
 > **Legacy ternary Bonsai packs (archived / rollback):** `prism-ml/Ternary-Bonsai-2.5-27B`
 > (workstation) and `Ternary-Bonsai-2-9B` (Jetson, kept as a local rollback file)
@@ -143,6 +144,85 @@ The installed unit was also checked after restart. A separate two-stream
 canary through Powergate delivered 256 tokens at 53.49 tok/s across both
 streams. Two simultaneous 11.6K-token prompts again returned their distinct
 reference codes. The worker had about 1.4 GiB available after the test.
+
+## Bounded task latency and Jetson energy (2026-12-11)
+
+The placement example's status role uses time to a correct structured call.
+A German prompt requested either the time or the power status. The request
+offered and forced just that tool. Success required the expected channel
+and model, a tool-call finish, the correct function and empty JSON arguments.
+The separate lookup task required an exact order code from a one-line label.
+The panel stops at the model reply. It does not execute the tool or time TTS.
+
+Four measured pairs per task and host followed a warm-up pair. Requests
+had temperature zero and a 64-token cap, with alternating order of channel
+defaults and `chat_template_kwargs.enable_thinking=false`. Entries show
+**correct / 4 and median wall seconds among correct replies**. The baseline
+gate had no tool-specific defaults. The real workers ran through Powergate
+in development mode. Plant admission and whole-house power were not measured.
+
+| Host and pack | Lookup, default | Lookup, thinking off | Forced call, default | Forced call, thinking off |
+|---|---:|---:|---:|---:|
+| Jetson Orin Nano Super, Gemma 4 E2B QAT UD-Q4_K_XL (CUDA) | 4/4 · 0.226 | 4/4 · 0.225 | 4/4 · 0.305 | 4/4 · 0.306 |
+| ThinkPad T14s Snapdragon X Elite, LFM3-1.7B QAD Q4_0 (Hexagon) | 0/4 | 4/4 · 0.229 | 2/4 · 1.186 | 4/4 · 0.315 |
+| Same T14s, Qwen4-35B-A3B UD-IQ2_XS (CPU) | 0/4 | 4/4 · 1.193 | 4/4 · 6.108 | 4/4 · 4.571 |
+| Apple M2 Pro 16 GB, Gemma 4 12B IT 4-bit (MLX) | 4/4 · 0.955 | 4/4 · 0.959 | 4/4 · 1.450 | 4/4 · 1.585 |
+
+All eight failed default lookups on the T14s reached the token cap. The
+Qwen CPU service reported llama.cpp build `b13146-ade310008`, and the Jetson
+reported `b1-8d0323c`. Both T14s example channels now disable thinking for
+the two named forced calls. Other requests use their existing defaults.
+The lookup result is evidence for similarly bounded extraction experiments.
+This panel did not test reasoning quality, cold-start performance or the
+time to answer a general question. Models and packs differ between hosts.
+
+**Concurrency and power.** On the two-slot Jetson, 32 alternating pairs
+per setting used the default lookup task. Each pair carried the same two
+codes in the serial and concurrent conditions. All 128 timed requests passed.
+
+| Jetson lookup | Median pair wall | Median individual wall | Mean module W during requests | Gross module J / correct lookup |
+|---|---:|---:|---:|---:|
+| Two requests in sequence | 0.450 s | 0.224 s | 15.24 | 3.44 |
+| Two concurrent requests | 0.297 s | 0.291 s | 15.22 | 2.38 |
+
+For energy, sample the INA3221 channel labelled `VDD_IN` on the Jetson.
+Multiply millivolts by milliamps and divide by one million for watts. Here
+the sampler ran over one persistent SSH connection with a 25 ms sleep
+(median inter-sample arrival 26 ms, maximum 46 ms). Integrate by trapezoids
+over each client-timed pair, interpolating at its endpoints. Divide summed
+joules by successful lookups. The module figure includes its idle draw
+during requests and excludes other machines, network power and time between
+pairs. Sensor update rate and transport timing limit precision on these
+short windows. A separate eight-pair run without rail polling also favored
+concurrency for pair wall time (0.353 s versus 0.452 s).
+
+**Load and portability.** Twelve more Jetson pairs per setting used the two
+forced status calls. All 48 requests passed. The individual median rose
+from 0.303 s alone to 0.402 s at two clients, while the pair finished sooner
+(0.418 s versus 0.604 s). The idle NPU's 0.315 s therefore falls between the
+two Jetson measurements. This supports retaining the NPU as a qualified
+alternative when the GPU is busy. The idle GPU and NPU medians are only about 10 ms apart
+in four trials. Changing the GPU entry to 0.320 s in the example already
+moves that role to the NPU. Enumerating all 16 online/offline combinations
+of its four nodes assigns the role to GPU in eight, NPU in four, MLX in
+two and leaves it unplaced in two. These are scenario counts, not failure
+probabilities. An independent rail-sampled run of 16 pairs per setting also
+passed every forced call. Module energy per correct call was 4.75 J serial
+and 3.05 J concurrent, with median individual latency of 0.301 and 0.355 s. The static placement report has no live queue information. On a different machine, re-run the panel with its actual
+pack, prompt, context, concurrency and power rail before using its median.
+
+To repeat on an explicitly named local channel:
+
+```bash
+python3 scripts/benchmark_placement.py --model jetson:gemma4-e2b --pairs 4
+python3 scripts/benchmark_placement.py --model jetson:gemma4-e2b --pairs 32 --burst-comparison
+python3 scripts/benchmark_placement.py --model jetson:gemma4-e2b --pairs 12 --burst-comparison --burst-workload forced-status
+```
+
+The script emits one JSON line per trial or pair and marks warm-up as index
+zero. Burst rows include both endpoints on the client's monotonic clock for
+alignment with an external rail sampler. If a channel already applies a tool
+default, the default arm measures that configuration.
 
 ## Voice on the workstation and Pi 5
 
@@ -328,6 +408,37 @@ thread. The supported worker uses the vendor programs.
 `CHAIN_TEMPERATURE=0.0` and the persona rule that no search is announced
 without an actual tool call.
 
+## External measurement: Qwen4-35B-A3B on four Pi 5 (2026-12-11)
+
+The pi-infer team split a 35B mixture-of-experts model across four Raspberry
+Pi 5 boards with 4 GB each, connected by gigabit Ethernet. Each board loads a
+3.8 GB shard. The first board serves the request.
+[Upstream benchmark and configuration](https://github.com/mfranzon/pi-infer/blob/f453043de406d8f968887a3ceadcde3fde495168/docs/PLAN.md)
+
+| quantity | value | scope |
+|---|---|---|
+| decode | 9.7 tok/s, ~9 tok/s in chat | stated by the author for the four-node arrangement |
+| prefill, LFM3-1.7B q4 | ~85 tok/s | one Pi 5 |
+| decode, one Pi 5, LFM3-1.7B q4 | ~11.7 tok/s | one Pi 5 |
+| draw per node | **unmeasured** | — |
+
+The result demonstrates that the model fits across these boards. Comparing
+energy per answer requires a measurement covering all four boards and their
+network connection. [Worker admission decision](decisions.md)
+
+## BigMoeOnEdge as an external worker reference
+
+[BigMoeOnEdge](https://github.com/Helldez/BigMoeOnEdge) offers a local
+OpenAI-compatible server for mixture-of-experts models. Its streaming mode
+keeps frequently used experts in memory and loads missing experts on demand.
+Cache hits and misses therefore incur different storage costs.
+
+Fluxibri has no serving-power measurement for this runtime on a reference
+host. A comparison would need the host, pack, cache conditions, task quality,
+elapsed time and whole-system joules per completed task. Throughput alone
+cannot determine whether streaming saves energy. BigMoe is documented here
+as an engine reference and has no configured channel or power-budget entry.
+
 ## Draw table (for the Wh budget)
 
 `draw_w` is what the upstream burns while serving, charged per second of
@@ -342,6 +453,7 @@ the day's budget sooner, which is the safe direction:
 | **t14s `lfm3-1.7b` (Hexagon HTP v73)** | **15.0 W** | **45.2** | ~3.0 | estimate, conservative laptop NPU ceiling; hardware rail meter not yet calibrated |
 | **npu `ax-vision`** | **5.0 W** | — | — | estimate, hat + chip + PCIe; NPU itself ~1–2 W |
 | **mac `vision` (`gemma-4-12b`)** | unset (`0`) | — | — | deliberately: forward passes are not budgeted yet |
+| **pi-cluster `qwen4-35b-a3b` (external candidate)** | unconfigured | 9.7 (external) | — | Whole-system power has yet to be measured on the reference installation. |
 | *retired: jetson `bonsai-9b`* | 15.4 W | 17.4 | 1.13 | measured, INA3221 `VDD_IN` (superseded by `gemma4-e2b`) |
 | *retired: pi `bonsai-4b`* | 10.0 W | 4.4 | 0.44 | estimate, Pi 5 supply ceiling (retired 2026-12-08) |
 | *retired: mac `bonsai-27b`* | 40.0 W | 7.5–10.3 | 0.22 | estimate, M2 Pro package power band (superseded by `gemma-4-12b`) |
@@ -490,9 +602,8 @@ Key findings:
   passed cleanly.
 - **Thermals & status:** Peak CPU sensors reached 82–86 °C during back-to-back
   benchmarks. Installed on T14s as an **on-demand** user systemd unit
-  (`fluxibri-qwen4.service` on `:8089`, disabled at boot). Not promoted to a
-  standing boot channel until hardware rail power draw is measured and gated
-  acceptance is completed.
+  (`fluxibri-qwen4.service` on `:8089`). The reference installer manages
+  the NPU lane. CPU service enablement is an operator choice.
 - **Gate lane:** the on-demand server is a named text channel (`t14s-cpu`,
   model `qwen4-35b-a3b`, `draw_w` 35 W estimated until rail telemetry exists).
   A client asks for `qwen4-35b-a3b` explicitly; Powergate still decides
@@ -501,9 +612,60 @@ Key findings:
   2026-12-09); follow-ups reuse the prefix cache (4-token prefill, 12.2 tok/s
   decode). It is a heavy/background lane, not a voice brain.
 
+- **Newer llama.cpp build.** The installed T14s server is build 13146
+  (`218c576`, 2026-12-08). The AtomicChat card reports +6 % for current
+  master and lists a per-layout table; that is a rebuild, not a pack choice,
+  and stays open.
+
 Sources: [Qwen4 model card](https://huggingface.co/Qwen/Qwen4-35B-A3B),
 [Qwen4 announcement](https://huggingface.co/blog/qwen4),
 [llama.cpp Qwen4 support](https://github.com/ggml-org/llama.cpp/pull/33626).
+
+#### Qwen4 pack benchmark across the fleet (2026-12-11)
+
+Measured the day after the AtomicChat `December 7` baseline was superseded by
+the `MTP-v2` packs (repository `lastModified` 2026-12-10). Client, prompts and
+greedy settings were identical on every host: three German/arithmetic/tool
+questions, `temperature 0`, `seed 1`. Decode rate is `completion_tokens /
+wall clock`, so it includes prefill; one warm-up request preceded the timed
+request unless a row says *cold*.
+
+| Channel / pack (host) | German prose | Arithmetic with distractors | JSON answer | Tool call | Cold first request |
+|---|---|---|---|---|---|
+| `qwen4-35b-a3b` · `UD-IQ2_XS` (T14s CPU) | 10.8–14.6 tok/s | 12.1–12.2 tok/s | 10.7 tok/s + code fence | 15.0 tok/s | — |
+| `qwen4-35b-a3b` · `AD-IQ2-Quality-v3` (T14s CPU) | 13.5 tok/s | 13.6 tok/s + a different reading | 11.3 tok/s bare | 13.4 tok/s | 8.4 tok/s |
+| `qwen4-35b-a3b` · `AD-IQ2_XS` (T14s CPU) | 14.6 tok/s | 13.4 tok/s | 11.8 tok/s bare | **14.3 tok/s** | — |
+| `gemma4-e2b` (Jetson CUDA) | 29.4–30.9 tok/s | 29.6 tok/s, wrong sum | — | fast forced call | — |
+| `lfm3-1.7b` (T14s Hexagon NPU) | 36.7–39.4 tok/s | — | answer truncated at the cap | — | — |
+| `mlx-community/gemma-4-12B-it-4bit` (Mac MLX) | 1.7 → 8.7 → 17.6 tok/s | — | — | — | 1.7 tok/s |
+
+What the benchmark changed:
+
+- **Qwen4 pack.** The 23.33 GB `AD-IQ2-Quality-v3` produced 13.5 tok/s on
+  German prose, inside the 10.8–14.6 tok/s range of `UD-IQ2_XS`. It was
+  faster on the arithmetic prompt and slower on the tool call. The arithmetic
+  answers interpreted the question differently. These trials establish
+  task-specific timings and leave the choice of a new default open.
+- **`AD-IQ2_XS` is not adopted.** It is the pack of the published 8/12/16 GB
+  cross-prefetch preset: those numbers need a patched `llama.cpp`
+  (`aq-cross.h`, expert read-ahead, GGUF sidecar layout) and a forced 8–16 GB
+  cgroup. This host has 30 GiB RAM and 12 threads, so the patch would
+  benchmark a constraint the plant does not have.
+- **Reasoning budget.** Every pack emits a hidden reasoning block by
+  default (`reasoning_content`). `chat_template_kwargs: {"enable_thinking":
+  false}` removed it and cut the JSON request from 184 generated tokens to
+  11 (15 s -> 2.6 s wall) on both Unsloth and AtomicChat packs. The Jetson
+  accepts the same setting. The separate bounded task panel above qualified
+  the two T14s channels for named status calls.
+- **Prefill.** A 400-token prompt costs 16.8 s cold and 7.8 s on the repeat
+  (396/400 tokens cached). The table includes that time, so prompt length
+  and reuse both affect the reported rate.
+
+Short requests on the same pack spread over 6.2–14.6 tok/s (7.96 s, 6.56 s
+and 6.73 s wall for the identical 43-token prompt). A single run is not a
+serving number; the range is what a caller will see. The first request
+after the unit starts also pays the model load: a 14-token answer returned
+in 1.0 s while the server was still paging, then 8.4-13.8 tok/s warmed.
 
 #### Research latency under simulated power (2026-12-11)
 

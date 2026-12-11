@@ -1,15 +1,16 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 
 const MAX_TOOL_BYTES = 1024 * 1024;
-const WEB_READ_TOOLS = new Set(["web_search", "web_fetch"]);
-const PREPARATION_TOOLS = new Set([
-  "web_search", "web_fetch", "memory_search", "note_list", "note_read",
-  "current_time", "power_status",
-]);
-
+type ToolSpec = {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  effect: string;
+  preparation?: boolean;
+};
 function addMessageText(message: any, text: string) {
   const content = Array.isArray(message.content)
     ? [...message.content, { type: "text", text }]
@@ -79,6 +80,17 @@ function pythonTool(socketPath: string, name: string, args: unknown, ctx: any) {
 }
 
 export default function fluxibriTools(pi: ExtensionAPI) {
+  const socketPath = process.env.FLUXIBRI_PI_TOOLS_SOCKET;
+  const catalogPath = new URL("../../fluxibri/tools.json", import.meta.url);
+  // A standalone copy can still shape requests without a bridge or catalog.
+  // A bridge-backed session needs the definitions to register its tools.
+  const catalog: ToolSpec[] = socketPath || existsSync(catalogPath)
+    ? JSON.parse(readFileSync(catalogPath, "utf8")) : [];
+  const WEB_READ_TOOLS = new Set(catalog.length
+    ? catalog.filter((s) => s.effect === "web_read").map((s) => s.name)
+    : (process.env.FLUXIBRI_PI_WEB_READ_TOOLS ?? "").split(",").filter(Boolean));
+  const PREPARATION_TOOLS = new Set(catalog.filter((s) => s.preparation === true &&
+    (s.effect === "local_read" || s.effect === "web_read")).map((s) => s.name));
   const toolProtocolPattern = process.env.FLUXIBRI_PI_TOOL_PROTOCOL_PATTERN;
   const toolProtocol = toolProtocolPattern && new RegExp(toolProtocolPattern, "i");
   const previewSeparator = process.env.FLUXIBRI_PI_SEARCH_PREVIEWS_SEPARATOR;
@@ -89,10 +101,12 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       !toolProtocol || !toolProtocol.test(message.content
         .map((part) => part.type === "text" ? part.text : "").join(""))).map((message) => {
       if (!previewSeparator || !noReadSource || message.role !== "toolResult" ||
-          message.isError || !WEB_READ_TOOLS.has(message.toolName)) return message;
-      // Older Pi sessions may still contain search snippets. Project the
-      // context without changing the saved transcript or tool call IDs.
+          message.isError) return message;
+      // Also recognize marked previews in a standalone copy started by an
+      // older adapter. Keep the saved transcript intact.
       const text = message.content.map((part) => part.type === "text" ? part.text : "").join("");
+      if (!WEB_READ_TOOLS.has(message.toolName) &&
+          (WEB_READ_TOOLS.size || !text.includes(previewSeparator))) return message;
       const [source] = text.split(previewSeparator, 1);
       const read = /^Quelle: https?:\/\/\S+\n\s*\S/.test(source);
       if (read && source === text) return message;
@@ -110,6 +124,8 @@ export default function fluxibriTools(pi: ExtensionAPI) {
         (item) => item.toLowerCase() === wanted);
       return key ? String(headers[key] ?? "") : "";
     };
+    // What the gate granted, read in the same place; empty on a refusal.
+    grantedTokens = Number(header("x-power-tokens")) || 0;
     try {
       writeFileSync(responseFile, JSON.stringify({
         status: Number(event.status ?? 0),
@@ -119,18 +135,24 @@ export default function fluxibriTools(pi: ExtensionAPI) {
         // request it was, so a turn can be joined with the gate log exactly.
         model: header("x-power-model"),
         request_id: header("x-fluxibri-request"),
+        // The grant this request was served under, for turn-sized decisions.
+        tokens: grantedTokens,
       }) + "\n", { mode: 0o600 });
     } catch { /* telemetry must not break a model request */ }
   });
-
-  // Request shaping (markers, round budget, headers) works without the
-  // Python bridge; only the household tools below need its socket.
-  const socketPath = process.env.FLUXIBRI_PI_TOOLS_SOCKET;
 
   // One tool round is a voice-latency budget, not a law of the harness.
   // `ask` sets a larger budget for multi-step work; managed voice keeps 1.
   const configuredToolRounds = Math.max(
     1, Math.floor(Number(process.env.FLUXIBRI_PI_TOOL_ROUNDS) || 1));
+  // The gate already sizes the turn by available energy. A multi-round turn
+  // may keep working while its grant is deep, and stays at the round the
+  // caller asked for otherwise. Same boundaries as harness/memory_depth.py.
+  const deepTurns = process.env.FLUXIBRI_PI_DEEP_TURNS === "1";
+  const deepBudget = Math.max(configuredToolRounds,
+    Math.floor(Number(process.env.FLUXIBRI_PI_DEEP_BUDGET) || 4));
+  const deepTokens = Number(process.env.FLUXIBRI_PI_DEEP_TOKENS) || 1024;
+  let grantedTokens = 0;
   let maxToolRounds = configuredToolRounds;
   let toolRounds = 0;
   let forcedTool = "";
@@ -226,7 +248,10 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     // The configured budget is the default; a per-turn marker may raise it
     // (a dossier needs search AND note). A released forced turn grants a
     // round for that turn only; the next prompt starts again from here.
-    maxToolRounds = Math.min(8, Math.max(configuredToolRounds, budget));
+    // A caller-named budget always wins; otherwise a deep grant widens it.
+    const deep = deepTurns && grantedTokens >= deepTokens;
+    maxToolRounds = Math.min(8, Math.max(configuredToolRounds, budget,
+      deep ? deepBudget : 0));
     toolRoundComplete = false;
     repairedArguments = false;
     forcedTool = forced;
@@ -304,9 +329,12 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       if (forcedTool) {
         payload.tool_choice = { type: "function", function: { name: forcedTool } };
         payload.parallel_tool_calls = false;
-        // A planned lookup has one job: emit the structured call. Pi's
-        // thinking preference does not set a llama.cpp reasoning budget.
-        if (PREPARATION_TOOLS.has(forcedTool)) payload.reasoning_budget_tokens = 0;
+        // A planned lookup or final note write should emit a structured
+        // call. Keep the provider's output budget available for that call.
+        if (PREPARATION_TOOLS.has(forcedTool) ||
+            (forcedTool === "note_write" && forcedTool === finishAfterTool)) {
+          payload.reasoning_budget_tokens = 0;
+        }
       }
     }
     const text = turnInstructions
@@ -349,7 +377,6 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     },
   });
 
-  const catalog = JSON.parse(readFileSync(new URL("../../fluxibri/tools.json", import.meta.url), "utf8"));
   for (const { name, description, parameters } of catalog) {
     pi.registerTool(tool(name, description, Type.Unsafe(parameters)));
   }

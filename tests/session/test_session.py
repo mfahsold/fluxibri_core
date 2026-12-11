@@ -13,6 +13,7 @@ from fluxibri.api import ControlClient, ControlServer
 from fluxibri.domain import Lifecycle, PowerState, VoiceActivity
 from fluxibri.power import PowerAdmission, PowerClient
 from fluxibri.service import SessionService
+from fluxibri.ui_strings import t
 from fluxibri.voice_client import _wait_for_client, audio_arguments
 
 
@@ -344,7 +345,7 @@ class ServiceTests(unittest.TestCase):
         state = self.service.start(session["id"])
         self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
         self.assertEqual(state["failure"]["code"], "power_unavailable")
-        self.assertEqual(state["failure"]["message"], "Powergate ist nicht erreichbar.")
+        self.assertEqual(state["failure"]["message"], t("refusal.power_unavailable.headline"))
         self.assertFalse(self.runtimes)
 
     def test_refusal_fails_closed_and_never_starts_runtime(self):
@@ -361,8 +362,8 @@ class ServiceTests(unittest.TestCase):
         power = PowerClient("http://127.0.0.1:8091")
         self.service.power_factory = lambda profile: power
         for status, error_type, code, wording in (
-            (503, "power_busy", "power_contention", "laufenden Anfragen"),
-            (429, "session", "power_busy", "bereits ein Sprachgespräch"),
+            (503, "power_busy", "power_contention", t("refusal.power_contention.headline")),
+            (429, "session", "power_busy", t("refusal.power_busy.headline")),
         ):
             with self.subTest(status=status), mock.patch.object(
                     power, "_post", return_value=(status, {"error": {"type": error_type}})):
@@ -370,7 +371,7 @@ class ServiceTests(unittest.TestCase):
                 state = self.service.start(session["id"])
                 self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
                 self.assertEqual(state["failure"]["code"], code)
-                self.assertIn(wording, state["failure"]["message"])
+                self.assertEqual(state["failure"]["message"], wording)
         self.assertFalse(self.runtimes)
 
     def test_renewal_is_delegated_and_revocation_is_terminal_for_turns(self):
@@ -551,7 +552,7 @@ class ServiceTests(unittest.TestCase):
         recovered, powers, _ = self._service_on_same_state()
         self.assertEqual(recovered.history(later)["work_checkpoint"], saved)
         self.assertEqual(recovered.history(later)["notes"], [{"turn_id": "t2", "file": "report.md"}])
-        self.assertNotIn("notes", recovered.history(original))
+        self.assertEqual(recovered.history(original)["notes"], [{"turn_id": "t1", "file": "report.md"}])
         self.assertFalse(powers)
         recovered.start(original)
         recovered.update_transcript(original, "Fahre fort.", "t4")

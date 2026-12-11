@@ -71,18 +71,21 @@ from fluxibri.calibration import load as load_calibration
 from fluxibri.config import DEFAULT_VOICE_MODEL
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.search_core import dated_opening_request, single_page_url
+from fluxibri.presentation import is_short_draft
+from fluxibri.ui_strings import fail, t
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (SMALL_ROUTE, intent_text, note_append_requested,
                                    plan_turn, tool_prohibitions, weather_needs_location)
+from fluxibri.tool_catalog import WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import (
     VOICE_TOOL_NAMES, FluxibriToolbox, TOOL_SCHEMAS, get_json, with_source_instructions,
     search_with_source, web_fetch,
 )
 from fluxibri.work_checkpoint import (
-    checkpoint, confirm_step, prepare_step, remaining_steps, work_prompt,
+    checkpoint, confirm_step, prepare_step, remaining_steps, short_draft, work_prompt,
 )
-from fluxibri.work_recall import continuation_topic, recall_work
+from fluxibri.work_recall import continuation_topic, generic_continuation, recall_work, work_progress_requested
 
 logger = logging.getLogger("fluxibri_voice")
 
@@ -130,19 +133,19 @@ class ClientGone(Exception):
 
 
 _BRAIN_BUSY = {
-    "capacity": "Die passenden lokalen Modelle sind gerade belegt.",
-    "power_busy": "Der Solarüberschuss reicht gerade für die laufenden Modellanfragen.",
+    "capacity": t("voice.brain_capacity.headline"),
+    "power_busy": t("voice.brain_power_busy.headline"),
 }
 _BRAIN_REPLY_FAILURES = {
     "tool_protocol_output": (
         "brain_tool_protocol_output",
-        "Das Modell konnte den Werkzeugschritt nicht in eine Antwort umsetzen."),
+        t("voice.brain_tool_protocol_output.headline")),
     "output_limit": (
         "brain_output_limit",
-        "Das Modell hat sein Ausgabelimit erreicht. Die Antwort ist unvollständig."),
+        t("voice.brain_output_limit.headline")),
     "empty_assistant": (
         "brain_empty_answer",
-        "Das Modell hat keine sichtbare Antwort geliefert."),
+        t("voice.brain_empty_answer.headline")),
 }
 
 
@@ -184,7 +187,7 @@ def _validate_voice_answer(text: str) -> None:
         raise VoiceFailure(
             code, message,
             stage="brain", detail="model returned tool protocol in answer text",
-            retryable=True, hint="Du kannst die Anfrage erneut versuchen.")
+            retryable=True, hint=fail("voice", "brain_tool_protocol_output", "tip"))
 
 
 def post_bytes(url: str, body: bytes, ctype: str, timeout: float) -> bytes:
@@ -668,9 +671,9 @@ class ChainServer(ToolIntent):
                         kind=kind, expected=START)
             self.send_failure(conn, VoiceFailure(
                 "protocol_expected_start",
-                "Der Sprachclient hat die Sitzung falsch begonnen.",
+                fail("voice", "protocol_expected_start"),
                 stage="protocol", detail="kind=0x%02x" % kind,
-                hint="Starte fluxibri voice neu."))
+                hint=fail("voice", "protocol_expected_start", "tip")))
             return
         self._client_started = True
         obs.info(logger, "session.start", "client sent START",
@@ -711,15 +714,15 @@ class ChainServer(ToolIntent):
                 if "one voice" in reason_lower or "busy" in reason_lower:
                     failure = VoiceFailure(
                         "power_busy",
-                        "Es spricht schon jemand mit dem Haus.",
+                        fail("voice", "power_busy"),
                         stage="power", detail=reason, retryable=True,
-                        hint="Warte, bis die andere Sitzung endet.")
+                        hint=fail("voice", "power_busy", "tip"))
                 else:
                     failure = VoiceFailure(
                         "power_insufficient",
-                        "Die Sonne reicht gerade nicht.",
+                        fail("voice", "power_insufficient"),
                         stage="power", detail=reason, retryable=True,
-                        hint="Versuche es bei mehr Überschuss noch einmal.")
+                        hint=fail("voice", "power_insufficient", "tip"))
                 self.send_failure(conn, failure)
                 return
             self.send_json(conn, GRANT_MSG, {
@@ -738,9 +741,9 @@ class ChainServer(ToolIntent):
             except Exception as error:
                 self.send_failure(conn, VoiceFailure(
                     "pi_unavailable",
-                    "Der gemeinsame lokale Assistent ist gerade nicht verfügbar.",
+                    fail("voice", "pi_unavailable"),
                     stage="brain", detail=repr(error), retryable=True,
-                    hint="Prüfe Pi, das interactive-Profil und Powergate."),
+                    hint=fail("voice", "pi_unavailable", "tip")),
                     event_name="pi.start_failed")
                 return
         self.send_json(conn, HELLO, {"frame_samples": FRAME_SAMPLES,
@@ -792,7 +795,7 @@ class ChainServer(ToolIntent):
                     self.send_failure(conn, VoiceFailure(
                         "power_revoked" if owner.get("power") == "revoked"
                         else "session_owner_unreachable",
-                        "Die Energiefreigabe ist nicht verfügbar. Wir beenden das Gespräch.",
+                        fail("voice", "power_lease_missing"),
                         stage="power", detail=reason, retryable=True))
                     return False
                 self.send_json(conn, GRANT_MSG, {
@@ -829,9 +832,9 @@ class ChainServer(ToolIntent):
             except (OSError, ValueError, WorkerError) as error:
                 failure = VoiceFailure(
                     "asr_failed",
-                    "Die Spracherkennung ist gerade nicht erreichbar.",
+                    fail("voice", "asr_unreachable"),
                     stage="asr", detail=repr(error), retryable=True,
-                    hint="Prüfe den lokalen ASR-Prozess und den Pi unter :8086.")
+                    hint=fail("voice", "asr_unreachable", "tip"))
                 self.send_failure(
                     conn, failure, event_name="asr.failed",
                     duration_ms=round((time.monotonic() - asr_started) * 1000))
@@ -844,7 +847,7 @@ class ChainServer(ToolIntent):
                             duration_ms=asr_ms, audio_bytes=len(raw))
                 self.send_json(conn, ERROR, {
                     "reason": "asr", "code": "asr_no_speech",
-                    "message": "Ich habe keine Sprache erkannt.",
+                    "message": t("voice.no_speech"),
                     "detail": "ASR returned an empty transcript",
                     "retryable": True,
                     "session_id": getattr(self, "session_id", ""),
@@ -885,7 +888,7 @@ class ChainServer(ToolIntent):
                     self.send_failure(conn, VoiceFailure(
                         "power_revoked" if owner.get("power") == "revoked"
                         else "session_owner_unreachable",
-                        "Die Energiefreigabe ist nicht verfügbar. Wir beenden das Gespräch.",
+                        fail("voice", "power_lease_missing"),
                         stage="power", detail=reason, retryable=True))
                     return False
             try:
@@ -903,9 +906,9 @@ class ChainServer(ToolIntent):
             except (OSError, ValueError, WorkerError) as error:
                 failure = VoiceFailure(
                     "brain_failed",
-                    "Der Kopf ist gerade nicht zu erreichen.",
+                    fail("voice", "brain_unreachable"),
                     stage="brain", detail=repr(error), retryable=True,
-                    hint="Prüfe das Tor auf :8091 und den Jetson-Kanal.")
+                    hint=fail("voice", "brain_unreachable", "tip"))
                 self.send_failure(
                     conn, failure, event_name="brain.failed",
                     duration_ms=round((time.monotonic() - brain_started) * 1000))
@@ -913,7 +916,7 @@ class ChainServer(ToolIntent):
             brain_ms = round((time.monotonic() - brain_started) * 1000)
             if not answer:
                 self.send_failure(conn, VoiceFailure(
-                    "brain_empty_answer", "Ich habe keine abschließende Antwort erhalten.",
+                    "brain_empty_answer", fail("voice", "brain_empty_answer"),
                     stage="brain", detail="assistant returned no speakable text",
                     retryable=True), event_name="brain.failed")
                 return True
@@ -990,21 +993,21 @@ class ChainServer(ToolIntent):
             except Exception:
                 pass
             raise VoiceFailure(
-                "asr_http_error", "Die Spracherkennung hat die Aufnahme abgelehnt.",
+                "asr_http_error", fail("voice", "asr_rejected"),
                 stage="asr", detail="HTTP %s: %s" % (error.code, detail),
-                retryable=True, hint="Prüfe den Pi-ASR-Dienst auf :8086.")
+                retryable=True, hint=fail("voice", "asr_rejected", "tip"))
         except (urllib.error.URLError, OSError) as error:
             raise VoiceFailure(
-                "asr_unreachable", "Die Spracherkennung ist nicht erreichbar.",
+                "asr_unreachable", fail("voice", "asr_offline"),
                 stage="asr", detail=repr(error), retryable=True,
-                hint="Prüfe den Pi unter :8086 oder den lokalen Parakeet-Prozess.")
+                hint=fail("voice", "asr_offline", "tip"))
         try:
             text = json.loads(body or b"{}").get("text", "").strip()
         except ValueError as error:
             raise VoiceFailure(
-                "asr_bad_response", "Die Spracherkennung hat ungültig geantwortet.",
+                "asr_bad_response", fail("voice", "asr_invalid"),
                 stage="asr", detail=repr(error), retryable=True,
-                hint="Prüfe das ASR-Modell auf dem Pi.")
+                hint=fail("voice", "asr_invalid", "tip"))
         obs.info(logger, "asr.pi_done", "Pi ASR finished",
                  duration_ms=round((time.monotonic() - started) * 1000),
                  chars=len(text), url=self.asr_url)
@@ -1033,7 +1036,7 @@ class ChainServer(ToolIntent):
 
     def _research_context(self, heard: str) -> str:
         """Resolve a short confirmation against the latest substantive request."""
-        if continuation_topic(heard) == "":
+        if generic_continuation(heard):
             for role, words in reversed(self.history[-8:]):
                 if role != "user" or continuation_topic(words) is not None:
                     continue
@@ -1044,10 +1047,8 @@ class ChainServer(ToolIntent):
                 break
         return heard
 
-    _WEATHER_LOCATION_QUESTION = "Für welchen Ort soll ich das Wetter nachschauen?"
-    _NOTE_APPEND_INSTRUCTION = (
-        "Ergänze die bestehende Notiz mit note_write. Übergib in text "
-        "nur die neuen Einträge. Die vorhandenen Einträge bleiben automatisch erhalten.")
+    _WEATHER_LOCATION_QUESTION = t("voice.weather_where")
+    _NOTE_APPEND_INSTRUCTION = t("voice.note_append")
     _WEATHER_PLACE_NAME = r"[A-ZÄÖÜ][\w-]*(?:\s+[A-ZÄÖÜ][\w-]*){0,3}"
     _WEATHER_PLACE_AT_END = re.compile(
         rf"\b(?:[Ii]n|[Bb]ei|[Ff]ür)\s+({_WEATHER_PLACE_NAME})[.!?]?\s*$")
@@ -1088,21 +1089,21 @@ class ChainServer(ToolIntent):
                 turn=turn or self.current_turn_id, **params)
         except Exception as error:
             raise VoiceFailure("work_state_unavailable",
-                               "Der Arbeitsstand ist gerade nicht verfügbar.",
+                               t("voice.work_unavailable"),
                                stage="brain", detail=str(error), retryable=True) from error
 
     def _save_work(self, value) -> None:
         saved = checkpoint(value)
         if value is not None and saved is None:
             raise VoiceFailure("work_state_unavailable",
-                               "Ich konnte den Arbeitsstand nicht speichern.",
+                               t("voice.work_save_failed"),
                                stage="brain", retryable=True)
         if self._managed_work():
             result = self._call_session_work("session.work_checkpoint", checkpoint=saved)
             saved = checkpoint(result.get("work"))
             if value is not None and saved is None:
                 raise VoiceFailure("work_state_unavailable",
-                                   "Ich konnte den Arbeitsstand nicht speichern.",
+                                   t("voice.work_save_failed"),
                                    stage="brain", retryable=True)
             if saved is None:
                 self._active_work_turn = ""
@@ -1147,7 +1148,7 @@ class ChainServer(ToolIntent):
         phrase = (" ".join(heard.casefold().split()).rstrip(".!? ")
                   .removeprefix("bitte ").removesuffix(" bitte").rstrip(", "))
         topic = continuation_topic(heard)
-        bare = topic == ""
+        generic = generic_continuation(heard)
 
         candidate_ids = []
         if self._work_choices and topic == "":
@@ -1175,11 +1176,11 @@ class ChainServer(ToolIntent):
             selection = recall_work(candidates, topic, current=self.work_checkpoint)
             if selection["status"] == "match":
                 return selection["work"], ""
-            if bare:
+            if generic:
                 return None, ""
-            return None, "Ich finde dazu keinen Arbeitsstand in diesem Gespräch."
+            return None, t("voice.work_no_state")
 
-        if bare and not self.work_checkpoint:
+        if generic and not self.work_checkpoint:
             if any(role == "user" and continuation_topic(words) is None
                    for role, words in self.history[-8:]):
                 return None, ""
@@ -1209,16 +1210,15 @@ class ChainServer(ToolIntent):
             self._work_choices = result["choices"][:3]
             return None, self._work_choice_question(self._work_choices)
         if status == "busy":
-            return None, "Dieser Auftrag läuft gerade in einer anderen Unterhaltung."
+            return None, t("voice.work_running_elsewhere")
         if status != "missing":
             raise VoiceFailure("work_state_unavailable",
-                               "Der Arbeitsstand ist gerade nicht verfügbar.",
+                               t("voice.work_unavailable"),
                                stage="brain", retryable=True)
         if candidate_ids:
             return None, self._work_choice_question(self._work_choices)
         self._work_choices = []
-        return None, ("Ich finde dazu keinen gespeicherten Arbeitsstand. "
-                      "Nenne das Thema beim Fortsetzen oder wiederhole den ursprünglichen Auftrag.")
+        return None, t("voice.work_name_topic")
 
     def _record_note_receipt(self, work: dict, note: str) -> None:
         updated = {**work, "note": note}
@@ -1241,9 +1241,12 @@ class ChainServer(ToolIntent):
         return rounds["text"], rounds["first_audio"]
 
     def _saved_note_message(self, note: str) -> str:
-        exists = Path(note).name == note and (Path(self.notes_dir) / note).is_file()
-        return ("Die Notiz %s ist gespeichert." % note if exists else
-                "Für den Auftrag wurde eine Notiz gespeichert. Ich finde die Datei gerade nicht.")
+        path = Path(self.notes_dir) / note
+        if Path(note).name != note or not path.is_file():
+            return t("work.note_missing")
+        if is_short_draft(path):
+            return t("work.draft_saved")
+        return t("work.note_saved_named", note=note)
 
     def _speak_saved_note(self, conn, note: str, t_start: float):
         return self._speak_work_reply(conn, self._saved_note_message(note), t_start)
@@ -1323,7 +1326,7 @@ class ChainServer(ToolIntent):
             return self._run_pi_tool(name, args, heard, turn_id)
         with self._work_tool_lock:
             if turn_id != self.current_turn_id or (turn_id and turn_id == self._finished_work_turn):
-                return "werkzeug-fehler: Der zugehörige Sprachturn ist beendet."
+                return t("voice.turn_ended")
             return self._run_pi_tool(name, args, heard, turn_id)
 
     def _run_pi_tool(self, name: str, args: dict, heard: str, turn_id: str) -> str:
@@ -1332,7 +1335,7 @@ class ChainServer(ToolIntent):
         # that can guarantee a forced turn runs only that tool.
         required = getattr(self, "_required_tool", "")
         if self._tools_disabled or name in self._denied_tools:
-            return "werkzeug-fehler: Dieses Werkzeug ist für die Anfrage nicht verfügbar."
+            return t("voice.tool_unavailable")
         if name == required == "web_fetch" and self._direct_fetch_url:
             args = {**args, "url": self._direct_fetch_url}
         work = self.work_checkpoint
@@ -1353,7 +1356,7 @@ class ChainServer(ToolIntent):
                       turn_id=turn_id or None):
             result = self.run_tool(name, args)
             if turn_id != self.current_turn_id:
-                return "werkzeug-fehler: Der zugehörige Sprachturn ist beendet."
+                return t("voice.turn_ended")
             if work and not result.startswith("werkzeug-fehler:"):
                 try:
                     confirmed = confirm_step(work, name, args, result)
@@ -1367,7 +1370,7 @@ class ChainServer(ToolIntent):
                     except VoiceFailure as error:
                         obs.warning(logger, "work.checkpoint_failed",
                                     "work step could not be persisted", error=error.detail)
-                        return "werkzeug-fehler: Ich konnte das Zwischenergebnis nicht sichern."
+                        return t("voice.work_step_unsaved")
         succeeded = not result.startswith("werkzeug-fehler:")
         if succeeded:
             self._successful_tools.add(name)
@@ -1383,7 +1386,7 @@ class ChainServer(ToolIntent):
             obs.info(logger, "tool.required_released",
                      "required tool succeeded",
                      tool=name, next_tool=self._required_tool or None)
-        if name in ("web_search", "web_fetch") and succeeded:
+        if name in WEB_READ_TOOLS and succeeded:
             return with_source_instructions(result)
         return result
 
@@ -1409,6 +1412,17 @@ class ChainServer(ToolIntent):
         from harness.pi_adapter import PiError, PiTimeout
 
         self._current_heard = heard
+        if work_progress_requested(heard):
+            work = self.work_checkpoint
+            if not work:
+                status = t("work.no_confirmed")
+            elif work["note"]:
+                status = self._saved_note_message(work["note"])
+            elif work["evidence"]:
+                status = t("work.source_saved")
+            else:
+                status = t("work.task_saved")
+            return self._speak_work_reply(conn, status, t_start)
         work, reply = self._resume_pi_work(heard)
         if reply:
             return self._speak_work_reply(conn, reply, t_start)
@@ -1502,7 +1516,7 @@ class ChainServer(ToolIntent):
             if event.get("type") == "tool_execution_start":
                 tool = event.get("toolName", "")
                 self.send_status(conn, "tool", tool=tool)
-                if tool in ("web_search", "web_fetch") and tool not in announced:
+                if tool in WEB_READ_TOOLS and tool not in announced:
                     announced.add(tool)
                     speak_progress("Ich schaue kurz im Netz.")
             elif event.get("type") == "tool_execution_end":
@@ -1511,7 +1525,7 @@ class ChainServer(ToolIntent):
                         and self.work_checkpoint["note"]):
                     confirm_saved_note()
                     return
-                writing = (tracking and tool in ("web_search", "web_fetch")
+                writing = (tracking and tool in WEB_READ_TOOLS
                            and not event.get("isError") and self.work_checkpoint["evidence"])
                 self.send_status(conn, "writing" if writing else "processing")
                 if event.get("isError"):
@@ -1520,16 +1534,18 @@ class ChainServer(ToolIntent):
                                 tool=event.get("toolName", ""))
 
         try:
-            if tracking and not work and self._managed_work() and forced in ("web_search", "web_fetch"):
+            if tracking and not work and self._managed_work() and forced in WEB_READ_TOOLS:
                 announced.add(forced)
-                preamble = ("Ich lese die angegebene Seite." if forced == "web_fetch"
-                            else "Ich schaue kurz im Netz.")
+                preamble = (t("work.reading_page") if forced == "web_fetch"
+                            else t("work.searching"))
+                if short_draft(self.work_checkpoint):
+                    preamble += t("work.short_draft")
                 speak_progress(preamble)
             if work and work["evidence"]:
                 self.send_status(conn, "writing")
-                subject = ("Die gelesene Seite liegt vor." if work["steps"][0] == "web_fetch"
-                           else "Die Suchergebnisse liegen vor.")
-                speak_progress(subject + " Ich arbeite die Notiz aus.")
+                subject = (t("work.page_ready") if work["steps"][0] == "web_fetch"
+                           else t("work.results_ready"))
+                speak_progress(subject + t("work.working_note"))
             pi_options = plan.pi_options()
             if loaded_skills.text:
                 pi_options["turn_instructions"] = loaded_skills.text
@@ -1540,13 +1556,13 @@ class ChainServer(ToolIntent):
             self._stop_pi()
             if tracking and self.work_checkpoint["note"]:
                 return confirm_saved_note()
-            message = "Das Modell hat die Sprachrunde nicht rechtzeitig abgeschlossen."
+            message = t("work.timeout")
             if tracking:
                 if self.work_checkpoint["evidence"]:
-                    message += (" Die Seite wurde gelesen."
+                    message += (t("work.page_read_suffix")
                                 if self.work_checkpoint["steps"][0] == "web_fetch"
-                                else " Die Suche war erfolgreich.")
-                message += " Die Notiz wurde nicht gespeichert. Du kannst später fortfahren."
+                                else t("work.evidence_saved"))
+                message += t("work.note_not_saved")
             raise VoiceFailure("brain_timeout", message, stage="brain",
                                detail=str(error), retryable=True) from error
         except PiError as error:
@@ -1565,17 +1581,16 @@ class ChainServer(ToolIntent):
                             request_id=error.response.get("request_id"))
             elif error.status == 503:
                 code = "brain_power_refused"
-                message = "Die Sonne reicht für eine neue Modellanfrage gerade nicht."
+                message = t("voice.brain_power_refused.headline")
             else:
                 code = "brain_failed"
-                message = "Der gemeinsame Assistent hat nicht geantwortet."
+                message = t("voice.brain_failed.headline")
             if tracking:
                 if self.work_checkpoint["evidence"]:
-                    message += " Der Quellentext ist gespeichert."
-                message += " Du kannst später fortfahren."
-            hint = ("Du kannst die Anfrage erneut versuchen."
-                    if busy or reply_failure
-                    else "Prüfe Powergate und beachte Retry-After, bevor du erneut fragst.")
+                    message += t("work.evidence_saved")
+                message += t("work.later")
+            hint = (t("work.retry") if busy or reply_failure
+                    else t("work.check_gate"))
             raise VoiceFailure(
                 code, message,
                 stage="brain", detail="%s%s" % (
@@ -1587,26 +1602,25 @@ class ChainServer(ToolIntent):
                 tracking and self.work_checkpoint["note"]):
             code, message = _BRAIN_REPLY_FAILURES["output_limit"]
             if tracking:
-                message += " Du kannst den Auftrag später fortsetzen."
+                message += t("work.later")
             raise VoiceFailure(code, message, stage="brain",
-                               retryable=True, hint="Bitte um eine kürzere Antwort.")
+                               retryable=True, hint=fail("voice", "brain_output_limit", "tip"))
         answer = result["text"].strip()
         if tracking and self.work_checkpoint["note"]:
             confirm_saved_note()
         missing = expected - self._successful_tools
         if missing:
-            if missing.intersection(("web_search", "web_fetch")):
-                answer = ("Die Öffnung am genannten Datum konnte ich anhand einer gelesenen "
-                          "Quelle nicht bestätigen." if dated_opening_request(context) else
-                          "Ich konnte die Recherche nicht erfolgreich ausführen.")
+            if missing.intersection(WEB_READ_TOOLS):
+                answer = (t("work.resume_unconfirmed") if dated_opening_request(context)
+                          else t("work.research_failed"))
                 if "note_write" in missing:
-                    answer += " Die Notiz wurde nicht gespeichert."
+                    answer += t("work.note_not_written")
             elif "note_write" in missing:
-                answer = "Ich konnte die gewünschte Notiz nicht speichern."
+                answer = t("work.note_write_failed")
             else:
-                answer = "Ich konnte die gewünschte Aktion nicht erfolgreich ausführen."
+                answer = t("work.action_failed")
             if tracking:
-                answer += " Du kannst später fortfahren."
+                answer += t("work.later")
             obs.warning(logger, "answer.tools_incomplete",
                         "turn ended without all required tools", tools=sorted(missing))
         if answer and not rounds["text"]:
@@ -1720,7 +1734,7 @@ class ChainServer(ToolIntent):
                 if name not in offered:
                     return
                 self.send_status(conn, "tool", tool=name)
-                if name in ("web_search", "web_fetch") and not announced:
+                if name in WEB_READ_TOOLS and not announced:
                     # Spoken once, after the model has committed to the real
                     # call. It is stage direction and stays out of the answer.
                     self.say(conn, "Ich schaue kurz im Netz.", rounds, counter, t_start,
@@ -1742,7 +1756,7 @@ class ChainServer(ToolIntent):
                      tool_calls=len(calls), answer_chars=len(rounds["text"]))
             if not calls:
                 if staged and pending:
-                    self.say(conn, "Ich konnte die Dossier-Notiz nicht fertigstellen.",
+                    self.say(conn, t("voice.dossier_unfinished"),
                              rounds, counter, t_start)
                 return rounds["text"].strip(), rounds["first_audio"]
             messages.append({"role": "assistant", "content": content or None,
@@ -1772,13 +1786,13 @@ class ChainServer(ToolIntent):
                     result = ("werkzeug-fehler: In diesem Turn ist nur %s erlaubt. "
                               "Rufe %s auf." % (forced, forced))
                 elif name not in offered:
-                    result = "werkzeug-fehler: Dieses Werkzeug ist für die Anfrage nicht verfügbar."
+                    result = t("voice.tool_unavailable")
                 else:
                     if name == forced == "web_fetch" and direct_fetch_url:
                         args = {**args, "url": direct_fetch_url}
                     result = self.run_tool(name, args)
                     web_was_used = web_was_used or (
-                        name in ("web_search", "web_fetch")
+                        name in WEB_READ_TOOLS
                         and not result.startswith("werkzeug-fehler:"))
                 if forced and name == forced and not result.startswith("werkzeug-fehler:"):
                     forced_ok = True
@@ -1851,7 +1865,7 @@ class ChainServer(ToolIntent):
                 if retry:
                     detail += "; Retry-After=" + retry
                 raise VoiceFailure("brain_busy", busy, stage="brain", detail=detail,
-                                   retryable=True, hint="Versuche es gleich noch einmal.")
+                                   retryable=True, hint=t("voice.retry_later"))
             detail = ""
             try:
                 detail = error.read(500).decode("utf-8", "replace")
@@ -1859,16 +1873,16 @@ class ChainServer(ToolIntent):
                 pass
             raise VoiceFailure(
                 "brain_http_error",
-                "Das Sprachmodell hat die Anfrage abgelehnt.",
+                fail("voice", "brain_rejected"),
                 stage="brain", detail="HTTP %s: %s" % (error.code, detail),
                 retryable=error.code >= 500,
-                hint="Prüfe den Kanal und das Modell im Tor.")
+                hint=fail("voice", "brain_rejected", "tip"))
         except (urllib.error.URLError, OSError) as error:
             raise VoiceFailure(
                 "brain_unreachable",
-                "Das Tor oder das Sprachmodell ist nicht erreichbar.",
+                fail("voice", "gate_unreachable"),
                 stage="brain", detail=repr(error), retryable=True,
-                hint="Prüfe fluxibri status und die Jetson-Verbindung.")
+                hint=fail("voice", "gate_unreachable", "tip"))
         with response_context as response:
             obs.info(logger, "brain.http_connected", "answer model connected",
                      duration_ms=round((time.monotonic() - model_started) * 1000),
@@ -1881,15 +1895,15 @@ class ChainServer(ToolIntent):
                 except ValueError as error:
                     raise VoiceFailure(
                         "brain_bad_response",
-                        "Das Sprachmodell hat ungültig geantwortet.",
+                        fail("voice", "brain_invalid"),
                         stage="brain", detail=repr(error), retryable=True,
-                        hint="Prüfe das Modell und den Kanal im Tor.")
+                        hint=fail("voice", "brain_invalid", "tip"))
                 if not isinstance(obj, dict) or not isinstance(obj.get("choices"), list):
                     raise VoiceFailure(
                         "brain_bad_response",
-                        "Das Sprachmodell hat ungültig geantwortet.",
+                        fail("voice", "brain_invalid"),
                         stage="brain", detail=repr(obj)[:1000], retryable=True,
-                        hint="Prüfe das Modell und den Kanal im Tor.")
+                        hint=fail("voice", "brain_invalid", "tip"))
                 message = (obj.get("choices") or [{}])[0].get("message") or {}
                 text = (message.get("content") or "")
                 calls = message.get("tool_calls") or []
@@ -1930,11 +1944,10 @@ class ChainServer(ToolIntent):
                     message = (error.get("message") if isinstance(error, dict)
                                else str(error))
                     raise VoiceFailure(
-                        "brain_stream_error",
-                        "Das Sprachmodell hat die Antwort abgebrochen.",
+                        "brain_stream_error", fail("voice", "brain_aborted"),
                         stage="brain", detail=str(message)[:1000],
                         retryable=True,
-                        hint="Prüfe den Kanal und das Modell im Tor.")
+                        hint=fail("voice", "brain_invalid", "tip"))
                 delta = ((obj.get("choices") or [{}])[0].get("delta")) or {}
                 frag = delta.get("content")
                 if frag:
@@ -2021,14 +2034,14 @@ class ChainServer(ToolIntent):
             except Exception:
                 pass
             raise VoiceFailure(
-                "tts_http_error", "Die Stimme hat die Anfrage abgelehnt.",
+                "tts_http_error", fail("voice", "tts_rejected"),
                 stage="tts", detail="HTTP %s: %s" % (error.code, detail),
-                retryable=True, hint="Prüfe den Pi-TTS-Dienst auf :8085.")
+                retryable=True, hint=fail("voice", "tts_rejected", "tip"))
         except (urllib.error.URLError, OSError) as error:
             raise VoiceFailure(
-                "tts_unreachable", "Die Stimme ist gerade nicht erreichbar.",
+                "tts_unreachable", fail("voice", "tts_offline"),
                 stage="tts", detail=repr(error), retryable=True,
-                hint="Prüfe den Pi unter :8085 und die Netzwerkverbindung.")
+                hint=fail("voice", "tts_offline", "tip"))
         obs.debug(logger, "tts.response", "TTS audio received",
                   duration_ms=round((time.monotonic() - tts_started) * 1000),
                   chars=len(text), wav_bytes=len(raw))
@@ -2036,21 +2049,21 @@ class ChainServer(ToolIntent):
             pcm, rate = wav_pcm16(raw)
         except (WorkerError, EOFError, wave.Error) as error:
             raise VoiceFailure(
-                "tts_bad_audio", "Die Stimme hat kein lesbares Audio geliefert.",
+                "tts_bad_audio", fail("voice", "tts_unreadable"),
                 stage="tts", detail=repr(error), retryable=True,
-                hint="Prüfe das TTS-Modell und seine Ausgabe auf dem Pi.")
+                hint=fail("voice", "tts_unreadable", "tip"))
         if rate <= 0:
             raise VoiceFailure(
-                "tts_bad_audio", "Die Stimme hat kein lesbares Audio geliefert.",
+                "tts_bad_audio", fail("voice", "tts_unreadable"),
                 stage="tts", detail="invalid sample rate %r" % rate,
                 retryable=True,
-                hint="Prüfe das TTS-Modell und seine Ausgabe auf dem Pi.")
+                hint=fail("voice", "tts_unreadable", "tip"))
         float_bytes = resample_to_48k(pcm, rate)
         if not float_bytes:
             raise VoiceFailure(
-                "tts_empty_audio", "Die Stimme hat leeres Audio geliefert.",
+                "tts_empty_audio", fail("voice", "tts_empty"),
                 stage="tts", detail="0 samples", retryable=True,
-                hint="Prüfe das TTS-Modell und den gesprochenen Text.")
+                hint=fail("voice", "tts_empty", "tip"))
         stride = FRAME_SAMPLES * 4
         for offset in range(0, len(float_bytes), stride):
             chunk = float_bytes[offset:offset + stride]

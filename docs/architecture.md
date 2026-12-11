@@ -49,8 +49,8 @@ different device. The workstation runs Powergate and can also serve models.
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
 | **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
 | **Skills** | On-demand instructions in the Agent Skills format, discovered by the developer harness and selected per turn by the household chain | `.agents/skills/`, `fluxibri/skills.py` |
-| **Placement core** | Exact function-to-node assignment under RAM, accelerator and storage constraints; measured speed and draw when available | `fluxibri/placement.py` |
-| **Workers** | Serve native model runtimes behind the channel contract | `workers/` |
+| **Placement core** | Exact function-to-node assignment under RAM, accelerator and storage constraints; every plan carries one verdict per function naming the constraint that spoke against a node, and measured speed and draw when available | `fluxibri/placement.py`, `scripts/placement_report.py` |
+| **Workers** | Serve native model runtimes behind the channel contract; one worker may span several machines as long as it speaks the same contract and documents draw per node | `workers/` |
 | **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
 | **Browser bridge** | Open a user-supplied public page in local Chromium for inspection and handoff | `bridges/browser/` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
@@ -58,6 +58,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **Fluxibri Voice** | Native audio client and split speech chain | `voice/` |
 | **Archived Haru** | Retired end-to-end research model and upstream implementations | `archive/` |
 | **Doctor** | Read the running chain and produce an understandable diagnosis | `scripts/doctor.py` |
+| **Product strings** | The German a person reads on any surface: one table, no copies in the front ends | `fluxibri/ui_strings.py`, guarded by `scripts/check_strings.py` |
 
 The active package is `voice`, named for the capability rather than for a
 model or persona. Haru package identities remain only inside `archive/` so
@@ -294,7 +295,40 @@ missing from this table.
 
 ## Model placement
 
-Placement chooses where a function can live. The shared turn plan
+Run `make placement` for the example inventory or
+`python3 scripts/placement_report.py MANIFEST --explain` to compare nodes.
+For each function the report holds the rest of the selected plan fixed.
+It shows the first blocking constraint or the fit calculation and resulting
+number of active nodes. The solver ranks complete plans by placed weight,
+weighted fit and then fewer active nodes. Exact ties keep the first plan in
+deterministic search order. Use `--json` for the structured verdicts.
+
+Each node may declare `worker_ram_gb`, the total RAM available for its
+planned functions after reserving memory for the OS and other processes.
+For example, a 16 GB workstation with 6 GB reserved has a 10 GB worker
+budget. The planner charges all colocated functions against that one limit.
+The field accepts a finite number from zero through `ram_gb`. When omitted,
+the node estimates its worker budget as `max(0, 0.85 × ram_gb − 1 GB)`.
+
+The default function metric, `tokens`, uses the manifest's token rate or
+fallback score. For background inference, unknown draw earns zero efficiency
+credit. A helper such as SearXNG can set `"metric": "service"` to apply
+resource constraints and the node-count tie-break without inferring search
+performance from LLM token rates. A tied service assignment is one feasible
+location, not evidence that moving a deployed service will speed it up.
+
+For a benchmarked role, use `"metric": "task_latency"` with a `latency_s`
+object mapping node names to median seconds for correct completions. Include
+only nodes that passed all required checks with the intended request settings.
+A missing entry makes that node ineligible for the role. The score is the
+reciprocal of the median in seconds. Use this for roles on available worker
+packs and budget their resident RAM in the manifest. The model and runtime
+behind each entry must match the benchmark. The objective mixes workload
+units according to operator weights, so scores from different manifests
+are not comparable performance measurements.
+[Placement experiment](models.md#bounded-task-latency-and-jetson-energy-2026-12-11)
+
+The shared turn plan
 (`fluxibri/task_profile.py`) describes the model floor, a small-model
 preference and ordered tool steps for one request. The household intent
 rules (`fluxibri/tool_intent.py`) are shared by text and voice. The tool

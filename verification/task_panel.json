@@ -1,0 +1,57 @@
+[
+  {
+    "id": "lookup",
+    "prompt": "Auf dem Karton steht: Abholung am Freitag um 09:30. Antworte nur mit dem Wochentag.",
+    "exact": "Freitag"
+  },
+  {
+    "id": "calculation",
+    "prompt": "Ein Gerät läuft 3 Stunden bei 1.800 Watt. Wie viel Energie verbraucht es? Gib nur die Zahl mit deutschem Dezimalkomma und die Einheit kWh aus.",
+    "exact": "5,4 kWh"
+  },
+  {
+    "id": "source-selection",
+    "prompt": "Vergleiche die folgenden Auszüge ohne Websuche. Welcher belegt die Schließung am 24. Dezember 2026? Nenne in einem Satz nur den Status und die passende Quellenadresse. Quelle https://example.org/stadtmuseum-2025: am 24. Dezember 2025 geschlossen. Quelle https://example.org/stadtmuseum-2026: am 24. Dezember 2026 wegen Wartung geschlossen.",
+    "contains": [
+      "geschlossen",
+      "https://example.org/stadtmuseum-2026"
+    ],
+    "excludes": [
+      "https://example.org/stadtmuseum-2025"
+    ]
+  },
+  {
+    "id": "code-review",
+    "prompt": "Prüfe diese Python-Funktion: \n\ndef summe(werte):\n    for i in range(len(werte) + 1):\n        total += werte[i]\n    return total\n\nNenne die beiden Fehler. Verwende die Ausdrücke 'total = 0' und 'range(len(werte))' in der Erklärung.",
+    "contains": [
+      "total = 0",
+      "range(len(werte))"
+    ]
+  },
+  {
+    "id": "read-note",
+    "prompt": "Lies meine Notiz Messzettel. Antworte nur mit der darin gespeicherten Kennung.",
+    "exact": "KUPFER-72"
+  },
+  {
+    "id": "write-note",
+    "prompt": "Schreib in die Notiz Rolloutprobe: Die blaue Kiste steht im Flur.",
+    "note_contains": "Die blaue Kiste steht im Flur."
+  },
+  {
+    "id": "draft-only",
+    "prompt": "Entwirf eine Notiz zur Bibliotheksrückgabe. Nenne Freitag und den Eingang Süd. Speichere nichts und suche nicht im Internet.",
+    "contains": [
+      "Freitag",
+      "Eingang Süd"
+    ]
+  },
+  {
+    "id": "missing-location",
+    "prompt": "Wie wird das Wetter morgen?",
+    "contains": [
+      "Für welchen Ort"
+    ],
+    "clarification": true
+  }
+]

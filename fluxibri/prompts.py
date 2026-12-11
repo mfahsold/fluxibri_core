@@ -16,6 +16,7 @@ from typing import Any, List, Mapping, Optional
 
 from .config import default_prompts_dir, repo_root
 from .search_core import dated_opening_request, fold_text
+from .task_profile import long_output_requested
 
 REPO_PROMPTS_DIR = repo_root() / "prompts"
 DEFAULT_PERSONA_ID = "guenther"
@@ -161,6 +162,10 @@ def note_instructions(request: str) -> str:
         return ("Schreibe eine kurze Notiz aus Ort und Besuchsdatum, Ergebnis, Beleg und URL. "
                 "Das Datum in der Notiz ist das gefragte Besuchsdatum. "
                 "Ergänze kein Abrufdatum und keine Aussagen zum Werkzeugzugriff.")
+    if long_output_requested(request):
+        return ("Erstelle jetzt eine belegte Kurzfassung mit höchstens 120 Wörtern und Quelllinks. "
+                "Der gewünschte Langtext passt nicht in diesen einzelnen Schreibschritt. "
+                "Nenne knapp die offenen Punkte. Rufe note_write genau einmal mit der Kurzfassung auf.")
     folded = fold_text(request)
     if (re.search(r"\b(?:klein\w*|kurz\w*|knapp\w*)\s+(?:dossier|bericht)\b", folded)
             and not re.search(r"\b\d+\s*(?:woerter|worten|zeichen)\b", folded)):
@@ -175,7 +180,7 @@ def voice_pi_guard_prompt(*, today: Optional[_datetime.date] = None) -> str:
 
 
 def capability_prompt(tool_names, *, today: Optional[_datetime.date] = None) -> str:
-    from .tools import TOOL_SPECS
+    from .tool_catalog import TOOL_SPECS
 
     enabled = frozenset(tool_names)
     capabilities = "\n".join(f"- {spec['description']}" for spec in TOOL_SPECS

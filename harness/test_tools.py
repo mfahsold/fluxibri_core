@@ -21,6 +21,23 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual([item["function"]["name"] for item in TOOL_SCHEMAS],
                          [spec["name"] for spec in specs])
 
+    def test_local_policy_is_kept_out_of_provider_schemas(self):
+        from fluxibri.tool_catalog import PREPARATION_TOOLS, READ_ONLY_TOOLS
+        self.assertEqual(PREPARATION_TOOLS, {
+            spec["name"] for spec in load_tool_specs() if spec.get("preparation")})
+        self.assertLessEqual(PREPARATION_TOOLS, READ_ONLY_TOOLS)
+        for tool in TOOL_SCHEMAS:
+            self.assertEqual(set(tool["function"]), {"name", "description", "parameters"})
+
+    def test_write_and_handoff_cannot_opt_in_to_preparation(self):
+        from unittest.mock import patch
+        from fluxibri import tool_catalog
+        for effect in ("repeat_safe_write", "handoff"):
+            spec = {"name": "example", "effect": effect, "preparation": True}
+            with patch.object(tool_catalog, "load_tool_specs", return_value=[spec]):
+                with self.assertRaisesRegex(ValueError, "read-only"):
+                    tool_catalog._household_catalog()
+
     def test_every_spec_has_parameters(self):
         for spec in load_tool_specs():
             self.assertEqual(spec["parameters"].get("type"), "object", spec["name"])

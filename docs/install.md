@@ -109,7 +109,7 @@ Keep the SSH target once per device in `~/.fluxibri/hosts.json` (operator
 data, never committed) and `HOST=` can be omitted:
 
 ```json
-{"jetson": "user@jetson-host", "pi": "user@pi-host", "t14s": "user@t14s-host"}
+{"jetson": "user@jetson-host", "pi": "user@pi-host", "pi-worker": "user@second-pi-host", "t14s": "user@t14s-host"}
 ```
 
 ```bash
@@ -120,8 +120,10 @@ make install-pi-worker                 # second Pi: join profile, checkout only
 make install-t14s                      # t14s: ~/fluxibri_core (fluxibri-lfm3.service)
 ```
 
-An explicit `HOST=user@host` still wins over the file. To restart units during
-an update, pass `--restart` directly to `scripts/install_remote.sh`.
+An explicit `HOST=user@host` still wins over the file. On an existing
+installation, use `RESTART=1` to reload a managed service from the new
+checkout, for example `make install-t14s RESTART=1`. Run one host at a time
+and check that its worker answers before moving to the next.
 
 The per-device truth - install root, units, scope, sudo, probe - lives in
 `deploy/hosts/*/install.json` next to the units. Adding a machine means adding

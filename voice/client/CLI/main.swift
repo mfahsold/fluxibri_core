@@ -148,9 +148,13 @@ final class LiveView {
     /// A bare print() while the cursor sits inside that block makes the next
     /// redraw repeat the transcript (field log 2026-12-02: one sentence
     /// appeared three times and looked like three ASR turns).
-    func log(_ text: String) {
+    func log(_ text: String, afterTurn: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         guard !closed else { return }
+        if afterTurn {
+            commit()
+            stage = ""
+        }
         let up = drawnLines > 0 ? "\u{1B}[\(drawnLines)A" : ""
         write(up + "\r\u{1B}[J" + text + "\n")
         drawnLines = 0
@@ -448,11 +452,9 @@ Thread.detachNewThread {
                               stage: body["stage"] as? String ?? "",
                               retryable: body["retryable"] as? Bool ?? false,
                               hint: body["hint"] as? String ?? "")
-            view.setStage("")
-            view.log(errorLine(body, fallback: message))
-            if let detail = errorDetail(body) {
-                view.log("  " + detail)
-            }
+            let headline = errorLine(body, fallback: message)
+            let detail = errorDetail(body).map { "\n  " + $0 } ?? ""
+            view.log(headline + detail, afterTurn: true)
             if body["reason"] as? String == "power" {
                 view.setUser("Leistung: " + message)
                 speakFarewell(message)

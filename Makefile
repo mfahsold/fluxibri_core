@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help demo-window demo-hold ask test test-tools test-session test-acp verify verify-local verify-lean verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
+.PHONY: help demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-lean verify-voice voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
         powergate plant plant-day agent links ports serve serve-gate doctor \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         setup app status start stop uninstall config check-exporter up down \
@@ -12,7 +12,7 @@ PY ?= python3
 LEAN ?= lean
 
 help: ## Show this list
-	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
+	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 demo-hold: ## Stabile Testsonne: PV 1430 W, eingefroren (BIND=0.0.0.0 macht sie auch den Nachbarn sichtbar)
@@ -76,23 +76,14 @@ kv-gate: ## Exactness gate for KV/quant (MODEL=... PANEL=... BASELINE=... [RECOR
 	  $(if $(URL),--url "$(URL)",) \
 	  $(if $(RECORD),--record "$(BASELINE)",--check "$(BASELINE)")
 
-install-jetson: ## Run remote installer (optional HOST=..., KEY=..., DRY=1, RESTART=1)
-	bash scripts/install_remote.sh --device jetson $(if $(HOST),--host "$(HOST)",) \
-	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,) \
-	  $(if $(filter 1,$(RESTART)),--restart,)
-
-install-pi: ## Run remote installer (optional HOST=..., KEY=..., DRY=1, RESTART=1)
-	bash scripts/install_remote.sh --device pi $(if $(HOST),--host "$(HOST)",) \
-	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,) \
-	  $(if $(filter 1,$(RESTART)),--restart,)
-
-install-pi-worker: ## Update the second Pi's checkout (HOST=user@host or ~/.fluxibri/hosts.json)
-	bash scripts/install_remote.sh --device pi-worker $(if $(HOST),--host "$(HOST)",) \
-	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
-
-install-t14s: ## Run remote installer for T14s Hexagon NPU (HOST=user@host or ~/.fluxibri/hosts.json; optional KEY=..., DRY=1)
-	bash scripts/install_remote.sh --device t14s $(if $(HOST),--host "$(HOST)",) \
-	  $(if $(KEY),--key "$(KEY)",) $(if $(DRY),--dry-run,) $(if $(DIRTY),--allow-dirty,)
+install-jetson: ## Update the Jetson CUDA worker (optional HOST, KEY, DRY=1, RESTART=1)
+install-pi: ## Update the Pi vision worker (optional HOST, KEY, DRY=1, RESTART=1)
+install-pi-worker: ## Update the second Pi's checkout (optional HOST, KEY, DRY=1)
+install-t14s: ## Update the T14s Hexagon worker (optional HOST, KEY, DRY=1, RESTART=1)
+install-jetson install-pi install-pi-worker install-t14s:
+	bash scripts/install_remote.sh --device "$(@:install-%=%)" $(if $(HOST),--host "$(HOST)") \
+	  $(if $(KEY),--key "$(KEY)") $(if $(filter 1,$(DRY)),--dry-run) $(if $(filter 1,$(DIRTY)),--allow-dirty) \
+	  $(if $(filter 1,$(RESTART)),--restart)
 
 fleet: ## Live hardware & service inventory across all configured nodes
 	$(PY) -m fluxibri.fleet
@@ -140,6 +131,9 @@ verify-guenther: verify-voice ## Deprecated alias; use verify-voice
 guenther-client: voice-client ## Deprecated alias; use voice-client
 
 setup-guenther: setup-voice ## Deprecated alias; use setup-voice
+
+strings: ## Fail when German product prose appears outside fluxibri/ui_strings.py
+	$(PY) scripts/check_strings.py
 
 links: ## Fail on links to missing files or headings
 	$(PY) scripts/check_links.py
@@ -203,6 +197,6 @@ serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
 serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 	cd workers/apple-text && .venv/bin/python server.py
 
-verify-local: test test-tools test-session test-acp links ports ## Everything that must pass before a commit
+verify-local: test test-tools test-session test-acp strings links ports ## Everything that must pass before a commit
 
 verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac

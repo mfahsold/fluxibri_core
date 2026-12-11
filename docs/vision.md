@@ -30,8 +30,9 @@ Voice is a concrete example. Speech recognition, language inference, and
 speech synthesis can run on separate devices. The session owner manages the
 voice grant and conversation; Powergate owns the energy decision. Workers
 keep their own models and use the host's service manager. This model of a
-swarm operates through configured channels. Automatic discovery, shared
-weights, and cross-device execution of a single model are outside its scope.
+swarm operates through configured channels. An operator can put a distributed
+worker behind one channel. Its runtime owns the split across devices, and
+its power budget must cover all participating hardware.
 [Architecture](architecture.md)
 
 ## Who it is for

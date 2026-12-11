@@ -26,12 +26,17 @@ import uuid
 
 from fluxibri.model_output import TOOL_PROTOCOL_PATTERN, has_tool_protocol
 from fluxibri.search_core import NO_READ_SOURCE, SEARCH_PREVIEWS_SEPARATOR
-from fluxibri.task_profile import PREPARATION_TOOLS
+from fluxibri.tool_catalog import PREPARATION_TOOLS, WEB_READ_TOOLS
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PI = "pi"
 JOB_CLASSES = {"interactive", "background"}
+# A deep grant (see harness/memory_depth.py) buys this many tool rounds;
+# an interactive turn may work through three even on an ordinary grant.
+INTERACTIVE_TOOL_ROUNDS = 3
+DEEP_TOOL_ROUNDS = 4
+DEEP_TOKENS = 1024
 
 
 class PiError(RuntimeError):
@@ -177,7 +182,13 @@ class PiProfile:
         env["FLUXIBRI_PI_RESPONSE_FILE"] = str(self.response_path)
         env["FLUXIBRI_PI_TOOL_PROTOCOL_PATTERN"] = TOOL_PROTOCOL_PATTERN
         env["FLUXIBRI_PI_SEARCH_PREVIEWS_SEPARATOR"] = SEARCH_PREVIEWS_SEPARATOR
+        env["FLUXIBRI_PI_WEB_READ_TOOLS"] = ",".join(sorted(WEB_READ_TOOLS))
         env["FLUXIBRI_PI_NO_READ_SOURCE"] = NO_READ_SOURCE
+        # A deep grant may buy extra tool rounds; the extension reads the
+        # grant per turn from X-Power-Tokens. Voice keeps its own budget.
+        env["FLUXIBRI_PI_DEEP_TURNS"] = "1" if self.job_class == "interactive" else "0"
+        env["FLUXIBRI_PI_DEEP_BUDGET"] = str(DEEP_TOOL_ROUNDS)
+        env["FLUXIBRI_PI_DEEP_TOKENS"] = str(DEEP_TOKENS)
         if self.tool_socket:
             env["FLUXIBRI_PI_TOOLS_SOCKET"] = str(self.tool_socket)
         else:
@@ -443,7 +454,10 @@ class PiRpcSession:
             # The extension turns this into X-Required-Tier for the gate and
             # hides the marker from the model.
             text = "[fluxibri-required-tier:%s]\n%s" % (tier, text)
-        budget = int(tool_budget or 0)
+        # `ask` runs multi-step work and defaults to three rounds; the
+        # extension's own deep grant can widen a turn beyond that.
+        budget = int(tool_budget or 0) or (
+            INTERACTIVE_TOOL_ROUNDS if self.profile.job_class == "interactive" else 0)
         if budget:
             if not 1 <= budget <= 8:
                 raise ValueError("tool_budget must be between 1 and 8")

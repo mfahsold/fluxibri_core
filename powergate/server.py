@@ -52,7 +52,6 @@ import json
 import math
 import os
 from dataclasses import dataclass, replace as _replace
-from datetime import datetime, timezone
 import re
 import secrets
 import signal
@@ -79,82 +78,9 @@ from forecast import TREND_RETENTION_S, estimate  # noqa: E402 - path set above
 from reservations import Reservations  # noqa: E402 - path set above
 from routing import image_parts, pool_routes, select_route  # noqa: E402 - path set above
 
-PV_KEYS = ("pv_w", "solar_generation_w", "generation_w", "pv_power_w")
-LOAD_KEYS = ("load_w", "house_load_w", "consumption_w")
-SOC_KEYS = ("battery_soc", "battery_percent", "soc", "battery_state_percent")
-CHARGE_KEYS = ("battery_charge_w", "battery_charging_w")
-PRICE_KEYS = ("price_eur_kwh", "eur_per_kwh", "electricity_price_eur_kwh")
-TIME_KEYS = ("ts", "timestamp", "updated_at", "time")
+from telemetry import sample_timestamp, signals_from  # noqa: E402 - path set above
+
 VOICE_POWER_BUSY = "not enough surplus for voice alongside active model requests"
-
-
-def finite_number(raw):
-    if isinstance(raw, bool):
-        raise ValueError("boolean is not a measurement")
-    try:
-        value = float(raw)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError("expected a finite number") from exc
-    if not math.isfinite(value):
-        raise ValueError("expected a finite number")
-    return value
-
-
-def signal_value(payload, keys, default=None, minimum=None, maximum=None):
-    for key in keys:
-        if key in payload:
-            try:
-                value = finite_number(payload[key])
-                if ((minimum is not None and value < minimum)
-                        or (maximum is not None and value > maximum)):
-                    raise ValueError("outside the supported range")
-                return value
-            except ValueError as exc:
-                raise ValueError("%s: %s" % (key, exc)) from exc
-    return default
-
-
-def signals_from(payload):
-    if not isinstance(payload, dict):
-        raise ValueError("expected a JSON object")
-    pv = signal_value(payload, PV_KEYS, minimum=0)
-    if pv is None:
-        raise ValueError("no PV field; accepted: %s" % ", ".join(PV_KEYS))
-    price = signal_value(payload, PRICE_KEYS)
-    if price is None and "price_cents" in payload:
-        price = signal_value(payload, ("price_cents",)) / 100
-    signals = Signals(
-        pv_w=pv,
-        load_w=signal_value(payload, LOAD_KEYS, 120.0, minimum=0),
-        battery_soc=signal_value(payload, SOC_KEYS, 0.0, minimum=0, maximum=100),
-        battery_charge_w=signal_value(payload, CHARGE_KEYS, 0.0, minimum=0),
-        price_eur_kwh=price,
-    )
-    if not math.isfinite(signals.pv_w - signals.load_w - signals.battery_charge_w):
-        raise ValueError("measurements do not yield a finite surplus")
-    return signals
-
-
-def sample_timestamp(payload):
-    for key in TIME_KEYS:
-        if key not in payload:
-            continue
-        raw = payload[key]
-        try:
-            try:
-                seconds = finite_number(raw)
-                return seconds / 1000 if seconds > 1e11 else seconds
-            except ValueError:
-                if not isinstance(raw, str):
-                    raise
-                parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-                if parsed.tzinfo is None:
-                    parsed = parsed.replace(tzinfo=timezone.utc)
-                return parsed.timestamp()
-        except (ValueError, OverflowError, OSError) as exc:
-            raise ValueError("%s: expected a timestamp in epoch seconds, milliseconds or ISO 8601"
-                             % key) from exc
-    return None
 
 
 def upstream_url(base, path):
@@ -175,11 +101,6 @@ class PowerReading:
     age: Optional[float] = 0.0
     error: str = ""
     stale: bool = False
-
-
-def stale_verdict(decision):
-    return _replace(decision, allowed=False, tier="idle", max_tokens=0, seconds=0,
-                    reason="stale power signal", retry_after_s=decision.retry_after_s or 60)
 
 
 class Sampler:
@@ -493,18 +414,6 @@ class Handler(BaseHTTPRequestHandler):
         head, sep, query = path.partition("?")
         return head, urllib.parse.parse_qs(query) if sep else {}
 
-    def affordable_bar(self, wanted):
-        """The first surplus number that would say yes for this class.
-
-        Background waits for the batch bar; interactive reaches its first
-        bar at the small threshold (the battery buffer is a different,
-        less predictable door and is not projected).
-        """
-        policy = self.settings.policy
-        if wanted == "background":
-            return policy.batch_threshold_w
-        return policy.small_threshold_w
-
     def job_class(self, default="interactive"):
         """X-Job-Class: interactive (default) or background; anything else 400s."""
         raw = self.headers.get("X-Job-Class", default).strip().lower() or default
@@ -537,11 +446,8 @@ class Handler(BaseHTTPRequestHandler):
                 if blocked:
                     decision = _replace(decision, allowed=False, reason=blocked[0],
                                         retry_after_s=blocked[1])
-            if stale:
-                # A stale snapshot means "we do not know", and unknown is a
-                # no — the proxy refuses on it, so /power must not promise.
-                decision = stale_verdict(decision)
-            threshold = self.affordable_bar(wanted)
+            decision = decision.with_signal_freshness(stale=stale)
+            threshold = self.settings.policy.solar_floor_w(wanted)
             trend, start_s, len_s = self.sampler.forecast(None if stale else threshold)
             payload = {
                 "mode": self.settings.mode,
@@ -566,9 +472,8 @@ class Handler(BaseHTTPRequestHandler):
                 voice = decide_voice(signals, policy, self.settings.voice_model)
                 busy, fits = self.reservations.voice_status(policy.voice_draw_w,
                                                             surplus_w(signals, policy))
-                if stale:
-                    voice = stale_verdict(voice)
-                elif voice.allowed and not fits:
+                voice = voice.with_signal_freshness(stale=stale)
+                if voice.allowed and not fits:
                     voice = _replace(voice, allowed=False, seconds=0, reason=VOICE_POWER_BUSY)
                 payload["voice"] = {
                     "allowed": voice.allowed, "reason": voice.reason,
@@ -623,16 +528,14 @@ class Handler(BaseHTTPRequestHandler):
         token = self.settings.bypass
         return bool(token) and self.headers.get("X-Power-Bypass", "") == token
 
-    def refuse(self, decision, error, stale=False):
-        if stale:
-            decision = stale_verdict(decision)
+    def refuse(self, decision, error):
         # "power" is the gate saying not now; "power_budget" stays reserved
         # for the ledger's spent-for-today verdict, so clients can tell a
         # dark hour from a full day.
         return self.send_json(503, {
             "error": {"type": "power", "message": decision.reason},
             "power": {**decision.__dict__, "error": error},
-        }, {"Retry-After": str(decision.retry_after_s or 60)})
+        }, {"Retry-After": str(decision.retry_after_s)})
 
     def read_body(self):
         length = int(self.headers.get("Content-Length", "0") or 0)
@@ -668,14 +571,15 @@ class Handler(BaseHTTPRequestHandler):
             reading = self.collect_signals()
             signals, stale = reading.signals, reading.stale
             decision = decide_voice(signals, policy, self.settings.voice_model)
-            if stale or not decision.allowed:
+            decision = decision.with_signal_freshness(stale=stale)
+            if not decision.allowed:
                 gate_log("gate.session", id=self.request_id, action="start",
                          capability="voice", channel=channel.name,
                          model=self.settings.voice_model, allowed=False,
                          surplus_w=decision.surplus_w,
-                         reason="stale power signal" if stale else decision.reason,
-                         retry_after_s=decision.retry_after_s or 60)
-                return self.refuse(decision, reading.error, stale)
+                         reason=decision.reason,
+                         retry_after_s=decision.retry_after_s)
+                return self.refuse(decision, reading.error)
             seconds = decision.seconds
             available = surplus_w(signals, policy)
         else:
@@ -730,8 +634,7 @@ class Handler(BaseHTTPRequestHandler):
             signals, stale = reading.signals, reading.stale
             policy = self.settings.policy
             decision = decide_voice(signals, policy, model)
-            if stale:
-                decision = stale_verdict(decision)
+            decision = decision.with_signal_freshness(stale=stale)
             if decision.allowed:
                 left, blocked = self.reservations.renew_voice(
                     grant_id, decision.seconds, surplus_w(signals, policy))
@@ -747,7 +650,7 @@ class Handler(BaseHTTPRequestHandler):
                 gate_log("gate.session", id=self.request_id, action="renew",
                          grant=grant_id, allowed=False, surplus_w=decision.surplus_w,
                          reason="revoked: " + reason,
-                         retry_after_s=decision.retry_after_s or 60)
+                         retry_after_s=decision.retry_after_s)
                 return self.send_json(410, {
                     "error": {"type": "session", "message": "revoked: " + reason},
                     "power": {**decision.__dict__, "error": reading.error},
@@ -815,7 +718,7 @@ class Handler(BaseHTTPRequestHandler):
             if gated:
                 self._log_route(route, job_class, metered)
             if route.refused:
-                return self.refuse(route.decision, error, route.stale)
+                return self.refuse(route.decision, error)
             extra = ({"Retry-After": str(route.retry_after_s)}
                      if route.retry_after_s and route.status == 503 else None)
             return self.send_json(route.status, {"error": {
@@ -883,6 +786,9 @@ class Handler(BaseHTTPRequestHandler):
             headers["X-Power-Surplus-W"] = str(int(decision.surplus_w))
             headers["X-Power-Model"] = decision.model
             headers["X-Power-Job-Class"] = job_class
+            # The grant itself, not only the tier name: a client sizes its
+            # request (tool rounds) by it once per turn.
+            headers["X-Power-Tokens"] = str(decision.max_tokens)
         elif route.pool_tier:
             headers["X-Power-Model"] = routed
         if (metered and job_class == "background"
@@ -890,15 +796,7 @@ class Handler(BaseHTTPRequestHandler):
             headers["X-Power-Wh-Remaining"] = str(self.energy.snapshot(
                 self.settings.policy.background_energy_budget_wh)["remaining_wh"])
         if isinstance(payload, dict):
-            payload["model"] = routed
-            # Channel defaults ride along last: caller fields win, so a client
-            # that knows what it wants is never overridden by the channel.
-            for key, value in (channel.params or {}).items():
-                payload.setdefault(key, value)
-            if decision is not None and decision.max_tokens:
-                requested = (payload.get("max_tokens"), payload.pop("max_completion_tokens", None))
-                payload["max_tokens"] = min(
-                    [decision.max_tokens] + [n for n in requested if type(n) is int and n > 0])
+            payload = route.upstream_payload(payload)
             body = json.dumps(payload).encode("utf-8")
         headers["X-Fluxibri-Request"] = self.request_id
         headers["X-Fluxibri-Channel"] = channel.name

@@ -14,8 +14,9 @@
      "latency": "interactive", "weight": 3, "exclusive": true},
     {"name": "voice-brain", "ram_gb": 3, "needs": ["cuda"],
      "latency": "interactive", "weight": 3, "exclusive": true},
-    {"name": "forced-status-tools", "ram_gb": 1, "needs": ["htp"],
+    {"name": "forced-status-tools", "ram_gb": 1, "metric": "task_latency",
+     "latency_s": {"workstation": 1.450, "edge-gpu": 0.305, "edge-npu": 0.315},
      "latency": "interactive", "weight": 2},
-    {"name": "search-door", "ram_gb": 1, "storage": "sd", "weight": 1}
+    {"name": "search-door", "metric": "service", "ram_gb": 1, "storage": "sd", "weight": 1}
   ]
 }

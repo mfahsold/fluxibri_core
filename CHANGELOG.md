@@ -12,6 +12,21 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Try Fluxibri at home.** The README and household guide walk through a
+  first conversation, finding a saved note and understanding an energy refusal.
+  The documentation site links directly to the demonstration, setup and help.
+
+- **Choose workers using completed tasks.** The placement report can compare
+  validated task latency and show why each alternative fits or fails.
+  Worker memory budgets can be set per node. The reference manifest uses
+  measured status calls and places the search service without a model speed
+  score. See [measurements and reproduction commands](docs/models.md).
+
+- **Apply qualified settings to individual tool calls.** The gate accepts
+  channel-specific defaults for a named, forced tool. The example T14s
+  channels use this for time and power lookups. The shared tool catalog
+  supplies tool names and characteristics to text and voice clients.
+
 - **Base web answers on pages Fluxibri read.** Search uses previews to find
   a candidate page. The answer model receives the retrieved page and its
   address. A search that finds only previews reports a source read failure.

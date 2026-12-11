@@ -12,7 +12,7 @@ can show *why* a turn was sent to the large model. Once real outcomes exist
 (``task.requirement`` plus the served model in the voice log), a calibrated or
 conformal router can replace the prior without changing the call sites.
 
-Pure: no I/O, no clock, no environment.
+Planning a turn reads only its inputs and the packaged tool declarations.
 """
 
 from __future__ import annotations
@@ -23,8 +23,10 @@ from typing import Tuple
 
 from .search_core import PAGE_URL, dated_opening_request, fold_text, single_page_url
 from .calibration import choose_tier
+from .tool_catalog import PREPARATION_TOOLS, REPEAT_SAFE_TOOLS as MUTATING_TOOLS, WEB_READ_TOOLS
 from .work_checkpoint import (ARTIFACT_TYPES, FETCH_AND_WRITE, RESEARCH_AND_WRITE,
                               WRITE_NOTE, WORK_SEQUENCES)
+
 
 # The gate's text tiers, ordered. "idle" is a refusal, not a tier.
 TIER_RANK = {"idle": 0, "small": 1, "large": 2}
@@ -38,12 +40,16 @@ _REQUEST_PREFIX = r"^(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)
 _MODAL = r"(?:kannst du|koenntest du|wuerdest du|koennen sie|koennten sie|wuerden sie)"
 _COURTESY = r"(?:(?:mir|uns|bitte|mal)\s+)*"
 _ARTICLE = r"(?:ein(?:e[ns]?)?\s+(?:(?!(?:fuer|zu(?:m|r)?|ueber|in|als)\b)[\w-]+\s+){0,3})?"
-_CREATE_REQUEST = re.compile(
-    _REQUEST_PREFIX + rf"(?:{_CREATE}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b|"
+_CREATE_COMMAND = (
+    rf"(?:{_CREATE}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b|"
     rf"{_RESEARCH}\b(?=.*\b{_CREATE}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b)|"
     rf"{_MODAL}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b(?=.*\b{_CREATE}\b)|"
     rf"{ARTIFACT_TYPES}\b(?=.*\b(?:erstellen|verfassen|schreiben|machen)\b))")
+_CREATE_REQUEST = re.compile(_REQUEST_PREFIX + _CREATE_COMMAND)
 _ARTIFACT_HEADLINE = re.compile(_REQUEST_PREFIX + r"(?:dossier|bericht)\b")
+_ARTIFACT_NEEDED = re.compile(
+    _REQUEST_PREFIX + rf"(?:(?:sag mal|hoer mal)[, ]+)?ich (?:muss|soll|moechte|will)\s+{_ARTICLE}{ARTIFACT_TYPES}\b"
+    rf"[^.!?;]*\b{_CREATE}$")
 _EXISTING_ARTIFACT = re.compile(
     r"\b(?:den|das|die|dem|der|mein\w*|unser\w*|bestehend\w*|vorhanden\w*)\s*$")
 _NO_ARTIFACT = re.compile(r"\bkein(?:e[nmrs]?)?(?:\s+\w+){0,3}\s*$")
@@ -107,6 +113,7 @@ _QUOTED = re.compile(
 _ACTION_PREFIX = (
     r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
     + _REQUEST_PREFIX[1:])
+_COMPOUND_CREATE = re.compile(_ACTION_PREFIX + _CREATE_COMMAND)
 _FETCH_COMMAND = re.compile(_ACTION_PREFIX + r"(?:lies|oeffne|web_fetch)\b")
 _BROWSER_VIEW = re.compile(
     _REQUEST_PREFIX
@@ -210,28 +217,31 @@ def prohibits_writes(folded: str) -> bool:
 
 
 def _artifact_steps(text: str) -> Tuple[str, ...]:
-    folded = intent_text(text)
-    if prohibits_writes(folded):
+    folded = intent_text(PAGE_URL.sub(
+        lambda match: " link " + match[0].removeprefix(match[0].rstrip(".,!;")), text))
+    clauses = [clause.strip() for clause in re.split(r"[!?;]+|\.(?=\s|$)", folded)]
+    if prohibits_writes(folded) or any(_CANCEL_ARTIFACT.match(clause) for clause in clauses):
         return ()
     allows_web = not prohibits_web(folded)
-    if (explicit_fetch_requested(folded) and single_page_url(text) and allows_web
-            and any(tool == "note_write" for _, tool in write_intents(folded))):
+    writes_note = any(tool == "note_write" for _, tool in write_intents(folded))
+    compound_creation = _COMPOUND_CREATE.search(folded)
+    if (allows_web and (writes_note or compound_creation) and single_page_url(text)
+            and _FETCH_COMMAND.search(folded)):
         return FETCH_AND_WRITE
     if (allows_web and re.match(_REQUEST_PREFIX + r"(?:such(?:e)?|recherchier(?:e)?)\b", folded)
             and re.search(r"\b(?:im web|im netz|im internet|online|offizielle quellen?)\b", folded)
-            and any(tool == "note_write" for _, tool in write_intents(folded))):
+            and (writes_note or compound_creation)):
         return RESEARCH_AND_WRITE
     topic = _ARTIFACT_TOPIC.search(folded)
     if topic and not _EXISTING_ARTIFACT.search(folded[:topic.start()]):
-        creates_artifact = _CREATE_REQUEST.match(folded)
+        creates_artifact = _CREATE_REQUEST.match(folded) or (
+            _ARTIFACT_NEEDED.fullmatch(clauses[0])
+            and any(_DELEGATED_DRAFT.fullmatch(clause) for clause in clauses[1:]))
         if ((creates_artifact or _ARTIFACT_HEADLINE.match(folded))
                 and _CURRENT_OR_RESEARCH.search(folded) and allows_web):
             return RESEARCH_AND_WRITE
         if creates_artifact:
             return WRITE_NOTE
-    clauses = [clause.strip() for clause in re.split(r"[.!?;]+", folded)]
-    if any(_CANCEL_ARTIFACT.match(clause) for clause in clauses):
-        return ()
     for preceding, request in zip(clauses, clauses[1:]):
         action = _REFERENCED_CREATE.match(request)
         if not action or not _CONTEXT_TOPIC.search(preceding):
@@ -277,7 +287,17 @@ _SOFTWARE_REQUEST = re.compile(
 _UNIT_AMOUNT = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:kw|kwh|w|wh|watt|stunden?|minuten?)\b")
 _CALCULATION = re.compile(r"\b(?:berechn\w*|rechne\w*|wie\s*viel|verbrauch\w*|kost\w*|mal|durch|fuer)\b")
 _OUTPUT_SIZE = re.compile(
-    r"\b([1-9]\d{0,2}(?:\.\d{3}){1,2}|[1-9]\d{2,5})\s+(woerter(?:n)?|zeichen)\b")
+    r"\b([1-9]\d{0,2}(?:\.\d{3}){1,2}|[1-9]\d{2,5})"
+    r"(?:\s*(?:bis|[-–])\s*(?:\d{1,3}(?:\.\d{3})+|\d+))?\s+(woerter(?:n)?|zeichen)\b")
+_DELEGATED_DRAFT = re.compile(
+    _REQUEST_PREFIX + rf"{_MODAL}\s+{_COURTESY}"
+    rf"(?:(?:es|das|dazu)|(?:(?:so|ungefaehr|etwa|rund|circa)\s+)*{_OUTPUT_SIZE.pattern})"
+    rf"\s+{_CREATE}(?:,? bitte)?")
+
+
+def long_output_requested(text: str) -> bool:
+    return any(int(match[1].replace(".", "")) >= (500 if match[2].startswith("woerter") else 2500)
+               for match in _OUTPUT_SIZE.finditer(intent_text(text)))
 
 
 def is_unit_calculation(folded: str) -> bool:
@@ -330,9 +350,7 @@ def required_tier(text: str, *, explicit: str = "",
         wanted_tokens = int(max_tokens or 0)
     except (TypeError, ValueError, OverflowError):
         wanted_tokens = 0
-    if wanted_tokens > _LONG_OUTPUT_TOKENS or any(
-            int(match[1].replace(".", "")) >= (500 if match[2].startswith("woerter") else 2500)
-            for match in _OUTPUT_SIZE.finditer(folded)):
+    if wanted_tokens > _LONG_OUTPUT_TOKENS or long_output_requested(raw):
         features.append("long_output")
     return Requirement("large" if features else "small",
                        "features" if features else "short_conversation",
@@ -391,20 +409,10 @@ def local_power_requested(folded: str) -> bool:
     return False
 
 
-# A preparation step may read evidence before a large synthesis is admitted.
-# Mutating tools always run under the turn's own floor.
-PREPARATION_TOOLS = frozenset({
-    "web_search", "web_fetch", "memory_search", "note_list", "note_read",
-    "current_time", "power_status",
-})
-MUTATING_TOOLS = frozenset({"note_write", "memory_save"})
-_WEB_TOOLS = frozenset({"web_search", "web_fetch"})
-
-
 def tool_prohibitions(text: str) -> frozenset[str]:
     """Explicit limits on the current request, including a continuation."""
     folded = intent_text(text)
-    denied = _WEB_TOOLS if prohibits_web(folded) or _browser_action(text) else frozenset()
+    denied = WEB_READ_TOOLS if prohibits_web(folded) or _browser_action(text) else frozenset()
     if not browser_target(text):
         denied = denied | {"browser_open"}
     return denied | MUTATING_TOOLS if prohibits_writes(folded) else denied

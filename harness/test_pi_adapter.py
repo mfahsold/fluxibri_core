@@ -37,6 +37,16 @@ class PiProfileTests(unittest.TestCase):
         self.assertIn("--tools", command)
         self.assertNotIn("--print", command)
 
+    def test_bridge_less_profile_supplies_web_evidence_classification(self):
+        from fluxibri.tool_catalog import WEB_READ_TOOLS
+
+        profile = PiProfile(gate_url="http://127.0.0.1:8091", job_class="interactive",
+                            model="agent", runtime_dir=self.root)
+        self.addCleanup(profile.close)
+        env = profile.environment()
+        self.assertNotIn("FLUXIBRI_PI_TOOLS_SOCKET", env)
+        self.assertEqual(set(env["FLUXIBRI_PI_WEB_READ_TOOLS"].split(",")), WEB_READ_TOOLS)
+
     def test_durable_session_replaces_the_ephemeral_flag(self):
         profile = PiProfile(gate_url="http://127.0.0.1:8091", job_class="interactive",
                             model="agent", runtime_dir=self.root,
@@ -89,6 +99,8 @@ class PiRpcSessionTests(unittest.TestCase):
                                    "id": request["modelId"]}})
                 elif request["type"] == "prompt":
                     message = request["message"]
+                    if message.startswith("[fluxibri-tool-budget:"):
+                        message = message.partition("\\n")[2]  # a marker, not the question
                     if message == "accept without settling":
                         emit({"type": "response", "id": request["id"], "success": True})
                         continue
@@ -189,6 +201,19 @@ class PiRpcSessionTests(unittest.TestCase):
         switch = next(r for r in requests if r["type"] == "set_model")
         self.assertEqual((switch["provider"], switch["modelId"]),
                          ("fluxibri", "gemma4-e2b"))
+
+    def test_an_interactive_turn_carries_its_own_round_budget(self):
+        """ask defaults to three rounds without naming a budget anymore;
+        the background class keeps the voice default of one."""
+        with self.session() as session:
+            session.prompt("hello")
+            session.prompt("hello", tool_budget=2)
+            session.profile.job_class = "background"
+            session.prompt("hello")
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        budgets = [r["message"].split("\n", 1)[0] for r in requests if r["type"] == "prompt"]
+        self.assertEqual(budgets, ["[fluxibri-tool-budget:3]",
+                                    "[fluxibri-tool-budget:2]", "hello"])
 
     def test_only_the_final_planned_tool_can_end_prompt_early(self):
         with self.session() as session:
@@ -321,6 +346,15 @@ class ToolCatalogSyncTest(unittest.TestCase):
         self.assertIn("toolRounds >= maxToolRounds", extension)
         ask = (root / "harness" / "ask.py").read_text(encoding="utf-8")
         self.assertIn('FLUXIBRI_PI_TOOL_ROUNDS", "3"', ask)
+
+    def test_the_requested_budget_and_the_grant_both_widen_the_rounds(self):
+        """A caller budget and a deep grant are one rule each; a lean grant
+        never widens it and no turn exceeds the hard cap of eight."""
+        script = (Path(__file__).resolve().parents[1] / "harness" / "pi"
+                  / "fluxibri-tools.ts").read_text(encoding="utf-8")
+        self.assertIn("FLUXIBRI_PI_DEEP_TURNS", script)
+        self.assertIn("grantedTokens >= deepTokens", script)
+        self.assertIn("Math.min(8, Math.max(configuredToolRounds, budget,", script)
 
     def test_required_tier_becomes_a_per_turn_gate_header(self):
         root = Path(__file__).resolve().parents[1]

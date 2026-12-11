@@ -14,6 +14,7 @@ from fluxibri.api import ApiError, ControlClient
 from fluxibri.chat_view import notes_dir
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir, repo_root
 from fluxibri.presentation import explain_power_reason, format_wait
+from fluxibri.ui_strings import t
 from harness.memory import Memory, default_dir
 from harness.memory_compiler import (
     MAX_SOURCE_CHARS,
@@ -48,10 +49,10 @@ def _read_named_file(root, name, suffix, limit):
         os.close(directory)
     with os.fdopen(fd, "rb") as handle:
         if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-            raise ValueError("Die Quelle muss eine reguläre Datei sein.")
+            raise ValueError(t("memory_cli.source_must_be_file"))
         data = handle.read(limit + 1)
     if len(data) > limit:
-        raise ValueError("Die Quelldatei ist für eine einzelne Prüfung zu groß.")
+        raise ValueError(t("memory_cli.source_too_large"))
     return data.decode("utf-8")
 
 
@@ -60,7 +61,7 @@ def _note_evidence(name):
         name += ".md"
     text = _read_named_file(notes_dir(), name, ".md", _MAX_NOTE_BYTES)
     if len(text) > MAX_SOURCE_CHARS:
-        raise ValueError(f"Die Notiz ist länger als {MAX_SOURCE_CHARS} Zeichen.")
+        raise ValueError(t("memory_cli.note_too_long", chars=MAX_SOURCE_CHARS))
     return [Evidence("note", name, text)]
 
 
@@ -68,7 +69,7 @@ def _session_evidence(client, session_id, turn_id):
     history = client.call("session.history", session_id=session_id)
     if (not isinstance(history, dict) or history.get("session_id") != session_id
             or not isinstance(history.get("turns"), list)):
-        raise ValueError("Der Sitzungsdienst hat keinen passenden Gesprächsverlauf geliefert.")
+        raise ValueError(t("memory_cli.history_missing"))
     turns = [history.get("unanswered"), *reversed(history["turns"])]
     sources = {}
     for turn in turns:
@@ -79,7 +80,7 @@ def _session_evidence(client, session_id, turn_id):
                 and isinstance(user, str) and user.strip()):
             sources.setdefault(ident, Evidence("turn", f"{session_id}/{ident}", user))
     if not sources:
-        raise ValueError("Für diese Auswahl gibt es keine gespeicherte Äußerung von dir.")
+        raise ValueError(t("memory_cli.no_such_turn"))
     return list(sources.values())
 
 
@@ -96,15 +97,15 @@ def _task_proposals(root, result):
     try:
         row = json.loads(data)
     except RecursionError:
-        raise ValueError("Das Aufgabenergebnis enthält zu tief verschachtelte Daten.") from None
+        raise ValueError(t("memory_cli.result_nested")) from None
     finished_at = row.get("finished_at") if isinstance(row, dict) else None
     if (type(finished_at) not in (int, float) or not 0 < finished_at < float("inf")
             or row.get("task") != name or row.get("kind") != "reflect"
             or "memory_proposals" not in row):
-        raise ValueError("Wähle das Ergebnis einer abgeschlossenen Erinnerungsaufgabe.")
+        raise ValueError(t("memory_cli.result_not_finished"))
     proposals = validate_review(row["memory_proposals"])
     if any(proposal["evidence"]["kind"] != "episode" for proposal in proposals):
-        raise ValueError("Das Aufgabenergebnis enthält einen Beleg aus einer unerwarteten Quelle.")
+        raise ValueError(t("memory_cli.result_foreign_evidence"))
     return proposals
 
 
@@ -112,52 +113,53 @@ def _generate(gate, prompt):
     power = gate.power()
     decision = power.get("decision") if isinstance(power, dict) else None
     if not isinstance(decision, dict):
-        raise ValueError("Powergate hat keine gültige Energieentscheidung geliefert.")
+        raise ValueError(t("memory_cli.decision_invalid"))
     if decision.get("allowed") is not True:
         reason = explain_power_reason(str(decision.get("reason") or power.get("error") or ""))
         seconds = decision.get("retry_after_s")
         wait = format_wait(seconds) if type(seconds) in (int, float) and 0 < seconds <= 86_400 else ""
-        retry = f" Versuche es in {wait} erneut." if wait else ""
-        raise ValueError(f"Powergate gibt die Prüfung gerade nicht frei. {reason}.{retry}")
+        retry = t("memory_cli.retry", wait=wait) if wait else ""
+        raise ValueError(t("memory_cli.not_released", reason=reason, retry=retry))
     result = gate.chat(prompt, headers={"X-Required-Tier": "large"})
     finish = result.get("finish_reason")
     if finish == "length":
-        raise ValueError("Das Modell hat sein Ausgabelimit erreicht. Wähle eine kürzere Quelle.")
+        raise ValueError(t("memory_cli.length"))
     if (finish not in (None, "stop") or not isinstance(result.get("answer"), str)
             or not result["answer"].strip()):
-        raise ValueError("Das Modell hat keine vollständige Prüfliste geliefert.")
+        raise ValueError(t("memory_cli.incomplete"))
     return result["answer"]
 
 
 def _approve(memory, proposals):
     if not proposals:
-        print("Keine Erinnerungsvorschläge gefunden.")
+        print(t("memory_cli.none"))
         return 0
     interactive = sys.stdin.isatty() and sys.stdout.isatty()
     if not interactive:
-        print("Zum Speichern öffne die Prüfung in einem interaktiven Terminal.")
+        print(t("memory_cli.not_interactive"))
     accepted = 0
     for index, proposal in enumerate(proposals, 1):
         change = proposal["change"]
         evidence = proposal["evidence"]
         replaces = proposal["replaces"]
-        label = {"new": "Neue Erinnerung", "replace": "Änderung", "conflict": "Widerspruch"}[change]
-        print(f"\n{index}/{len(proposals)} · {label}")
+        label = t("memory_cli.change.%s" % change)
+        print(t("memory_cli.proposal", index=index, count=len(proposals), label=label))
         if replaces:
             print(f"  Bisher    {_literal(replaces['text'])}")
         print(f"  Vorschlag {_literal(proposal['text'])}")
         role = {"turn": "Gespräch", "note": "Notiz", "episode": "Episode"}[evidence["kind"]]
-        print(f"  Beleg     {role} {_literal(evidence['ref'])}")
-        print(f"  Wortlaut  {_literal(evidence['quote'])}")
+        print(t("memory_cli.evidence", role=role, ref=_literal(evidence["ref"])))
+        print(t("memory_cli.quote", quote=_literal(evidence["quote"])))
         if not interactive:
             continue
-        confirmation = f"{'ersetzen' if replaces else 'speichern'} {index}"
+        confirmation = "%s %d" % (t("memory_cli.replace") if replaces else
+                                  t("memory_cli.save"), index)
         try:
-            answer = input(f"Tippe '{confirmation}' zur Bestätigung, Enter zum Überspringen oder 'q' zum Beenden: ")
+            answer = input(t("memory_cli.confirm", what=confirmation))
         except EOFError:
             break
         except KeyboardInterrupt:
-            print(f"\nAbgebrochen. {accepted} Erinnerung(en) gespeichert.")
+            print(t("memory_cli.stopped", count=accepted))
             return 130
         if answer.strip().lower() == "q":
             break
@@ -166,33 +168,34 @@ def _approve(memory, proposals):
         try:
             saved = commit_review(memory, proposal)
         except ValueError as error:
-            print(f"Vorschlag zurückgestellt. {terminal_text(error)}", file=sys.stderr)
+            print(t("memory_cli.deferred", error=terminal_text(error)), file=sys.stderr)
             continue
         if saved:
             accepted += 1
-            print("Gespeichert.")
-    print(f"\n{accepted} Erinnerung(en) gespeichert.")
+            print(t("memory_cli.saved"))
+    print(t("memory_cli.saved_total", count=accepted))
     return 0
 
 
 def main(argv=None, *, client=None):
-    parser = argparse.ArgumentParser(prog="fluxibri memory", description="Lokale Erinnerungen prüfen und exportieren.")
+    parser = argparse.ArgumentParser(prog="fluxibri memory",
+                                     description=t("memory_cli.help.command"))
     modes = parser.add_subparsers(dest="action", required=True)
-    review = modes.add_parser("review", help="Vorschläge prüfen und einzeln bestätigen")
+    review = modes.add_parser("review", help=t("memory_cli.help.review"))
     source = review.add_mutually_exclusive_group(required=True)
-    source.add_argument("--session", metavar="SID", help="Gespeichertes Gespräch auswählen")
-    source.add_argument("--note", metavar="NAME", help="Dateiname einer Haushaltsnotiz")
-    source.add_argument("--task", metavar="ID", help="Nummer oder Dateiname eines fertigen Aufgabenergebnisses")
-    review.add_argument("--turn", metavar="ID", help="Nur diese Äußerung im gewählten Gespräch prüfen")
+    source.add_argument("--session", metavar="SID", help=t("memory_cli.help.session"))
+    source.add_argument("--note", metavar="NAME", help=t("memory_cli.help.note"))
+    source.add_argument("--task", metavar="ID", help=t("memory_cli.help.task"))
+    review.add_argument("--turn", metavar="ID", help=t("memory_cli.help.turn"))
     review.add_argument("--socket", type=Path, default=default_socket(), help=argparse.SUPPRESS)
     review.add_argument("--tasks-dir", type=Path, default=default_tasks_dir())
-    export = modes.add_parser("export", help="Bestätigte Erinnerungen als OKF exportieren")
+    export = modes.add_parser("export", help=t("memory_cli.help.export"))
     export.add_argument("directory", type=Path)
     for mode in (review, export):
         mode.add_argument("--memory-dir", type=Path)
     args = parser.parse_args(argv)
     if args.action == "review" and args.turn is not None and args.session is None:
-        review.error("--turn erfordert --session")
+        review.error(t("memory_cli.help.turn_needs_session"))
     # Resolve the shared default from the checkout, even through a symlinked launcher.
     memory_dir = args.memory_dir.expanduser() if args.memory_dir else repo_root() / Path(default_dir()).expanduser()
     mem = Memory(str(memory_dir))
@@ -200,7 +203,7 @@ def main(argv=None, *, client=None):
         if args.action == "export":
             from harness.memory_okf import export_okf
             count = export_okf(mem, args.directory.expanduser())
-            print(f"{count} Erinnerung(en) exportiert.")
+            print(t("memory_cli.exported", count=count))
             return 0
         if args.task is not None:
             proposals = _task_proposals(args.tasks_dir.expanduser(), args.task)
@@ -211,16 +214,16 @@ def main(argv=None, *, client=None):
             else:
                 evidence = _note_evidence(args.note)
             gate = local_review_gate(default_gate_url(), timeout=30)
-            print("Erinnerungsvorschläge werden lokal vorbereitet …", flush=True)
+            print(t("memory_cli.preparing"), flush=True)
             proposals = compile_review(mem, evidence, lambda prompt: _generate(gate, prompt))
         return _approve(mem, proposals)
     except urllib.error.HTTPError as error:
         with error:
-            print(f"Powergate konnte die Prüfung nicht ausführen (HTTP {error.code}).", file=sys.stderr)
+            print(t("memory_cli.http_error", code=error.code), file=sys.stderr)
         return 1
     except (ApiError, OSError, ValueError) as error:
-        print(f"Erinnerungen: {terminal_text(error)}", file=sys.stderr)
+        print(t("memory_cli.failed", error=terminal_text(error)), file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("\nAbgebrochen.")
+        print(t("memory_cli.interrupted"))
         return 130

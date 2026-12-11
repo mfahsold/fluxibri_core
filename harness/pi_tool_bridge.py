@@ -10,13 +10,11 @@ import threading
 from typing import Callable, Optional
 
 
+from fluxibri.tool_catalog import ALLOWED_TOOLS, FLUXIBRI_TOOL_NAMES as TOOL_NAMES
+
+
 MAX_REQUEST = 128 * 1024
 MAX_RESPONSE = 1024 * 1024
-# The catalog is fluxibri/tools.json; this module must not keep a second list.
-_SPEC = Path(__file__).resolve().parents[1] / "fluxibri" / "tools.json"
-TOOL_NAMES = tuple(
-    str(entry["name"]) for entry in json.loads(_SPEC.read_text(encoding="utf-8")))
-ALLOWED_TOOLS = frozenset(TOOL_NAMES)
 
 
 class PiToolBridge:

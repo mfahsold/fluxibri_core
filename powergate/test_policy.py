@@ -30,6 +30,18 @@ class DecideTest(unittest.TestCase):
         self.assertFalse(d.allowed)
         self.assertGreaterEqual(d.retry_after_s, 60)
 
+    def test_operator_retry_policy_applies_at_the_low_production_boundary(self):
+        policy = Policy(low_production_w=20, interactive_retry_after_s=75,
+                        scarcity_retry_after_s=275)
+        for pv, wait in ((19, 275), (20, 75)):
+            self.assertEqual(decide(Signals(pv_w=pv), policy).retry_after_s, wait)
+        self.assertEqual(decide_vision(Signals(), policy).retry_after_s, 75)
+        self.assertEqual(decide_voice(Signals(), policy).retry_after_s, 275)
+        self.assertEqual(decide_voice(Signals(pv_w=250), policy).retry_after_s, 75)
+        for invalid in (Policy(low_production_w=-1), Policy(interactive_retry_after_s=0),
+                        Policy(scarcity_retry_after_s=False)):
+            self.assertTrue(invalid.validate())
+
     def test_battery_buffer_allows_small_at_night(self):
         d = decide(Signals(pv_w=0, battery_soc=85))
         self.assertTrue(d.allowed)

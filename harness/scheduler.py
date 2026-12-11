@@ -67,7 +67,9 @@ from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url
 from fluxibri.task_profile import (TIER_RANK as GATE_TIER_RANK,
                                    needs_artifact_research, plan_turn)
 from fluxibri.tasks import list_pending
+from fluxibri.ui_strings import t
 from harness.memory_compiler import compile_review, episode_sources
+from harness.memory_depth import depth_for_grant
 
 # Gate tiers, ordered once in fluxibri/task_profile.py. "background" is a
 # task-side alias for the batch/large decision, not a tier the gate returns.
@@ -144,7 +146,7 @@ def local_review_gate(url, timeout):
     if (not loopback or parsed.scheme not in ("http", "https")
             or parsed.username is not None or parsed.query or parsed.fragment
             or parsed.path.rstrip("/") not in ("", "/v1")):
-        raise ValueError("Für die Prüfung muss Powergate lokal auf diesem Gerät laufen.")
+        raise ValueError(t("scheduler.needs_local_powergate"))
     base = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     return GateClient(base, timeout, job_class="background", opener=opener)
@@ -247,17 +249,18 @@ class ChatRefused(Exception):
 
 
 
-CONTEXT_BUDGET_TOKENS = 900  # injection budget, gate caps output separately; see docs
+CONTEXT_DEPTH = depth_for_grant(None)  # no grant yet: the default shape; see memory_depth
 
 
-def compose_prompt(mem, task, log, budget=CONTEXT_BUDGET_TOKENS):
+def compose_prompt(mem, task, log, depth=CONTEXT_DEPTH):
     """Two-tier context: durable facts + recalled episodes above the task.
     The block is prepended, never replaces: the task's own words always
-    survive the budget."""
+    survive. Its size follows the grant the gate gave this cycle."""
     prompt = task["prompt"]
     if mem is None or task.get("kind") == "reflect":
         return prompt
-    block = mem.context_block(prompt, budget_tokens=budget)
+    block = mem.context_block(prompt, budget_tokens=depth.budget_tokens,
+                              fact_share=depth.fact_share, k=depth.recall_k)
     if not block:
         return prompt
     log("injecting %d chars of global context" % len(block))
@@ -278,7 +281,7 @@ def _review_reflection(client, memory, sources, task, route, floor):
 
     proposals = compile_review(memory, sources, generate, focus=task["prompt"])
     result.update(kind="reflect", memory_proposals=proposals,
-                  answer=("Erinnerungsvorschläge zur Prüfung: %d." % len(proposals)))
+                  answer=t("scheduler.proposals", count=len(proposals)))
     return result
 
 
@@ -342,6 +345,9 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
         return 0.0
 
     rank = TIER_RANK.get(str(decision.get("tier", "idle")), 0)
+    # One grant, one shape: every task in this cycle reads memory at the
+    # depth the same decision already bought.
+    depth = depth_for_grant(decision.get("max_tokens"))
     for path, task in tasks:
         requested_tier = task.get("min_tier", "small")
         if not isinstance(requested_tier, str) or requested_tier not in TIER_RANK:
@@ -387,7 +393,7 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                     continue
                 result = _review_reflection(client, mem, sources, task, route, plan.floor)
             elif runner is not None:
-                prompt = compose_prompt(mem, task, log)
+                prompt = compose_prompt(mem, task, log, depth=depth)
                 cwd = task.get("cwd", "")
                 if isinstance(runner, PiRunner):
                     result = runner(prompt, route, cwd, plan=plan)
@@ -395,11 +401,13 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                     result = runner(prompt, decision.get("model", ""), cwd)
                 if not isinstance(result, dict):
                     raise ChatRefused("runner returned an invalid result")
+                # One decision bought this cycle; the reply reports what it
+                # spent, not what the per-request headers said.
                 result.setdefault("tier", decision.get("tier", ""))
                 result.setdefault("model", decision.get("model", ""))
                 result.setdefault("surplus_w", decision.get("surplus_w", 0))
             else:
-                result = client.chat(compose_prompt(mem, task, log),
+                result = client.chat(compose_prompt(mem, task, log, depth=depth),
                                      headers={"X-Required-Tier": plan.floor},
                                      model=route)
             if result.pop("finish_reason", None) == "length":

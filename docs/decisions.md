@@ -11,6 +11,186 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-11 — A model may span workers; the gate still decides
+
+**Decision.** A channel may be served by more than one machine. A
+distributed MoE worker - experts split across nodes, peers over the LAN,
+one entry point - is a valid worker like any other: it must speak the same
+channel contract (OpenAI chat completions, `X-Power-*` headers), start from
+`deploy/`, and it is documented with its own measured tok/s **and draw in
+watts per node**. Nothing about the decision path changes: Powergate still
+issues one request, and the fleet plan (`fluxibri/placement.py`) still
+assigns a function to one node.
+
+**Why.** Rule 1 exempts `powergate/` from dependencies, not the fleet. The
+external evidence for the need is `mfranzon/pi-infer` (MIT, C++20, no
+dependencies): Qwen4-35B-A3B, 3B active per token, experts split across
+four Raspberry Pi 5 (4 GB each) over gigabit Ethernet, 9.7 tok/s decode - a 35B-class model on hardware none of which the
+afternoon sun can run on its own. That is a real product shape for a
+household, and our contracts already carried it: the split voice chain
+already crosses Pi -> Jetson -> Mac.
+
+**Boundary.** A distributed worker must account for power across participating
+nodes and the interconnect. A worker that streams experts from flash must
+include storage in its system measurement. The energy ranking of these
+approaches at equal throughput is unknown on our hardware.
+
+**Owed.** Watt per node for the four-Pi arrangement. Until it is measured,
+the row in [models.md](models.md) carries the external numbers and says so;
+no household budget is calibrated from it.
+
+## 2026-12-11 — One table for the words a person reads
+
+**Decision.** Public documentation, code identifiers and protocol keys use
+English. The household clients get their German display text from one table,
+`fluxibri/ui_strings.py`. For example, `t("tui.help.note")` and
+friends return the finished sentence, `refusal(code, "tip")` and
+`fail("voice", code)` return the headline or the tip for a machine code. No
+`.po`/`gettext`, no language switch, no second catalogue. `scripts/check_strings.py`
+(target `make strings`, part of `make verify-local`) fails the build when a
+German sentence appears outside that table.
+
+**Why.** The same sentence had grown in four places - the TUI, the CLI, the
+session owner and the voice runner - and each copy could drift. One key per
+message intent also keeps the screens honest: the same words on two surfaces
+stay two keys, because a menu line and a spoken hint will not diverge
+together. A catalogue replaces a table when a second product language is real,
+not before; that would be its own record.
+
+**Boundary.** What the model reads is data, not copy: the tool protocol
+answers in `fluxibri/tools.py`, `prompts.py`, `tool_intent.py`, `ask.py`,
+`search_core.py`, `memory_compiler.py`, `work_checkpoint.py` and the
+`werkzeug-fehler:` lines a tool hands back to the model stay where they are,
+in German, because a German household speaks German to the model and the
+model answers in German. The guard skips those modules and test fixtures,
+and only flags a sentence that names a German article or carries an umlaut,
+so `die`, `hat` or `ist` inside English prose never trigger it.
+
+**Cost.** Each new message needs a key and a table entry. The Günther
+persona continues to provide the model's spoken voice.
+
+## 2026-12-11 — Keep resource limits with the component that owns them
+
+Powergate's policy supplies the first solar threshold for each text job class
+to both admission and forecasting. It also owns the low-production threshold,
+refusal timing and the effect of stale readings on a decision. A stale
+reading clears the grant before routing, logging or rendering the HTTP
+response. The gate and exporter checker use the same telemetry decoder.
+
+The placement manifest can specify `worker_ram_gb` per node. This is the
+total RAM available for its functions after other workloads and the OS.
+When omitted, the node computes the existing estimate from installed RAM.
+The solver and its explanations use that same budget.
+
+The household tool catalog declares effects and opt-in eligibility for a
+preparation step. The task planner, tool bridge and Pi extension consume
+these declarations. Provider-facing schemas expose the function name,
+description and parameters. [Harness contract](harness-contract.md)
+
+## 2026-12-11 — Score placement by the task and scope worker defaults to the call
+
+Measured completion time can now qualify a node for a specific function.
+The optional `task_latency` metric ranks qualified nodes by reciprocal
+latency. The `service` metric lets a non-inference role consume resources
+without inheriting decode speed. Existing manifests default to token scoring.
+An unknown serving draw earns zero background efficiency credit.
+
+A channel may set `forced_tool_params` to a mapping from tool names to
+OpenAI request field defaults. These defaults apply only after admission to
+the selected worker, when the request offers and forces a single matching
+function. Explicit client fields win, then the tool defaults, then the
+general channel defaults. The existing grant still bounds the token cap.
+
+The [bounded task panel](models.md#bounded-task-latency-and-jetson-energy-2026-12-11)
+found that allocating the whole answer budget to two forced status calls
+improved completion on Hexagon and reduced CPU latency on Qwen. Keeping the
+setting on the worker channel lets other packs retain their own behavior.
+
+## 2026-12-11 — Expose placement alternatives in the plan
+
+Each function in a solved plan carries a verdict. For each node the verdict
+records the first failed constraint or the fit score, its basis and the
+resulting count of active nodes. The comparison holds the other assignments
+fixed. This makes contention and equal-score placements inspectable without
+running a separate optimization for every hypothetical move.
+
+The placement report adds `verdicts` to its JSON output and renders the
+same comparisons with `--explain`. Manifest inputs and Powergate's
+admission contract are unchanged. Manifest speed and draw can be estimates.
+
+## 2026-12-11 — A named file is a tool, not an upload
+
+**Decision.** One new catalog entry, `document_read`, reads a local file the
+user named: plain text, CSV/TSV, JSON and logs directly, PDFs through
+`pdftotext`, pictures through `tesseract` (`deu` when installed). It is
+declared read-only and repeat-safe in `README`-visible rule terms
+(`READ_ONLY_TOOLS`), it accepts an absolute path or `~`, and it resolves
+symlinks before checking that the target lies under the house roots (home,
+platform temp, `/Volumes`, plus `FLUXIBRI_DOCUMENT_ROOTS`). The extraction
+gets its size from the same mapping as memory recall: `harness/memory_depth.py`
+now also carries `document_pages` and `document_chars` per depth (lean 2/4000,
+normal 8/8000, deep every page/16000), and the harness passes the turn's
+depth into the toolbox. `fluxibri/tool_intent.py` routes a request that
+contains a path with a document suffix to `document_read` before any search
+rule looks at it.
+
+**Why.** Household documents arrive as files (a PDF from the tax office, a
+CSV statement, a photo of an invoice) and the harness had no honest way to
+take one: web tools skip binary content by design and the model cannot see
+the disk. The dev.to trend behind the request ("zero-upload browser tools")
+argues from confidentiality; this house does not need that argument, because
+there is no endpoint that could accept an upload - the browser is also the
+wrong place: the TUI is already a local app and `pdftotext`/`tesseract`
+already sit on the machine. What was worth taking from the trend is the
+posture: local, checkable work, nothing hidden, no cost without a meter.
+
+**Cost.** Extraction is mechanical and does not consume a grant beyond the
+reading budget, but a big document still lands in the prompt: 16000
+characters are roughly 4000 tokens of prefill. That is why the depth bounds
+it instead of a constant. The executor opens only the document path named
+in the original request. The receipt identifies the local extraction method.
+The host uses CPU and storage for extraction and OCR. Their power draw is
+unmeasured. The tool returns text, not
+interpretation: a picture that must be understood is still a vision-tier
+request. No blob store, no attachments in the session API, no base64 copy
+of a picture in the transcript.
+
+## 2026-12-11 — The grant sizes the context, the night keeps the learning
+
+**Decision.** One new mapping, `harness/memory_depth.py`, turns the grant the
+gate already gave (`decision.max_tokens`) into the shape of a turn: a memory
+block budget, its fact share, and how many episodes recall may return (360/3,
+900/6 and 1200/10 tokens/episodes for the reference grants 256, 512 and
+1024). Ask reads the verdict once per turn before it builds its prompt; the
+scheduler sizes every task in a cycle by the same decision. The gate now
+returns its grant as `X-Power-Tokens`, and the Pi extension may raise a
+multi-round turn from its own round budget to four rounds while that grant is
+deep (1024 tokens and more). Learn-while-idle stays what it already was: a
+`kind: "reflect"` task proposes facts on surplus, `Memory.consolidate()`
+maintains them without a model, and nothing edits model weights.
+
+**Why.** Two turn shapes existed side by side: the gate scaled completion by
+available energy, memory injected a fixed block (600 tokens in Ask, 900 in the
+scheduler) and tools ran a fixed number of rounds regardless of the sun. The
+policies that work now (daytime inference, nighttime learning on the same
+hardware, e.g. SmallTide/Tsuki) describe exactly this proportionality, and the
+harness already had the pieces on both sides of the clock: reflection and
+consolidation are the night, answers are the day. What was missing was the
+link between the energy the gate measured and the shape of the turn.
+
+**Cost.** Depth is chosen from the completion grant, not from watts: raising
+`small_max_tokens` or `large_max_tokens` moves the depths with it, so the
+policy stays the only place plant thresholds live. Ask now spends one cheap
+`GET /power` per turn whose verdict the answer path would fetch anyway (the
+sampler caches the sample). A deeper grant also buys more tool rounds, so a
+sunny afternoon can answer from more sources than a dim one; that is a
+latency cost the caller already accepted by receiving a larger grant.
+
+Learning still does not touch weights. A trainer that edits weights from the
+proposal stream would be a new runtime with its own energy class and its own
+decision record; until then model weights stay artifacts outside Git and the
+house learns in facts and episodes.
+
 ## 2026-12-11 — Reserve model and voice power together
 
 **Decision.** Powergate checks worker slots and the continuous voice grant
@@ -110,7 +290,25 @@ answer can expose it in speech, scrollback and restored conversation.
 
 **Cost.** Voice validates the complete model reply before starting answer
 audio. The provider reasoning budget applies to planned reads. Synthesis
-and artifact writing keep their model configuration and Powergate caps.
+keeps its model configuration and Powergate caps. The final planned note
+call also disables reasoning so its completion budget can carry the note.
+
+## 2026-12-11 — Speak the confirmed state of a dossier
+
+**Decision.** A user's description of a deliverable followed by an explicit
+request to write it can create the same work item as a direct instruction.
+Voice replies to a standalone progress question from the focused checkpoint.
+A request to finish the artifact resolves the existing work item against
+the same profile. A bounded write for an explicitly long deliverable
+produces a labelled short draft and a receipt that names the length gap.
+
+**Why.** The model's conversation history is insufficient to confirm a
+fetched source or a saved note. One write call has one completion budget.
+The source survives an interrupted write and the saved draft remains
+available in the originating conversation.
+
+**Cost.** The tracked workflow publishes one note from one write call.
+Writing a document across multiple model calls is a separate workflow.
 
 ## 2026-12-11 — Offer the action for the saved outcome
 
@@ -132,8 +330,9 @@ and diagnostics live under Energy and System Check.
 
 ## 2026-12-11 — Review saved conversations in Pi
 
-**Decision.** `session.history` returns confirmed note references by the
-turn and conversation that wrote them. The terminal menu opens a private,
+**Decision.** `session.history` returns confirmed note references in the
+conversation that requested the work and, if work resumed elsewhere, also
+in the conversation that wrote the note. The terminal menu opens a private,
 temporary snapshot of the conversation in Pi. Pi renders the note below
 its turn and offers reading or opening from `/ergebnisse`.
 

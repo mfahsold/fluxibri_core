@@ -65,6 +65,7 @@ class Channel:
     draw_w        watts the upstream burns while serving (0 = unknown);
                   required for energy accounting while a budget is set
     params        request fields merged into the JSON body (caller fields win)
+    forced_tool_params  per-tool defaults for single, explicitly forced calls
     headers       request headers for this channel only: an upstream key the
                   caller never sees (for example a local server token).
                   A header the caller sent itself wins.
@@ -80,6 +81,7 @@ class Channel:
     params: dict = ()  # dict at runtime; () keeps the dataclass hashable default
     headers: dict = ()  # same idiom: caller-visible intent merged here
     max_inflight: int = 0  # 0 retains the backend's own admission behavior
+    forced_tool_params: dict = field(default_factory=dict, hash=False)
 
     @property
     def energy_class(self) -> str:
@@ -279,7 +281,7 @@ def load(environ: Dict[str, str]) -> Settings:
                     continue
                 unknown = set(entry) - {"base", "capability", "timeout_s", "session_base",
                                         "models", "draw_w", "params", "headers",
-                                        "max_inflight"}
+                                        "max_inflight", "forced_tool_params"}
                 if unknown:
                     problems.append("channel %r has unknown keys: %s"
                                     % (name, ", ".join(sorted(unknown))))
@@ -326,6 +328,13 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r: params must be an object of "
                                     "request fields" % name)
                     continue
+                forced_params = entry.get("forced_tool_params", {})
+                if not isinstance(forced_params, dict) or any(
+                        not tool.strip() or not isinstance(fields, dict)
+                        for tool, fields in forced_params.items()):
+                    problems.append("channel %r: forced_tool_params must map tool names "
+                                    "to objects of request fields" % name)
+                    continue
                 headers = entry.get("headers", {}) or {}
                 if (not isinstance(headers, dict)
                         or any(not isinstance(k, str) or not isinstance(v, str)
@@ -343,7 +352,7 @@ def load(environ: Dict[str, str]) -> Settings:
                                          session_base=str(entry.get("session_base", "")).rstrip("/"),
                                          models=tuple(m.strip() for m in extra),
                                          draw_w=draw, params=params, headers=headers,
-                                         max_inflight=capacity)
+                                         max_inflight=capacity, forced_tool_params=forced_params)
                 # Extra names ride straight to this channel, unrenamed; a clash
                 # with an alias is caught where the alias binds.
                 for m in channels[name].models:
@@ -584,6 +593,9 @@ def describe(settings: Settings) -> str:
         "  policy          reserve %g W, small >= %g W, large >= %g W, batch >= %g W"
         % (policy.reserve_w, policy.small_threshold_w,
            policy.large_threshold_w, policy.batch_threshold_w),
+        "  retry           interactive %d s, scarcity %d s, background %d s; low PV below %g W"
+        % (policy.interactive_retry_after_s, policy.scarcity_retry_after_s,
+           policy.background_retry_after_s, policy.low_production_w),
         "  battery         floor %g %%, buffer %g %%"
         % (policy.battery_floor, policy.battery_buffer),
         "  budget          %g Wh/day background"

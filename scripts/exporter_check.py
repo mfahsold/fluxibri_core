@@ -27,12 +27,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "powergate"))
 
-import server as gateserver  # noqa: E402 - path set above
+from config import DEFAULTS  # noqa: E402 - path set above
+from telemetry import MEASUREMENT_KEYS, TIME_KEYS, finite_number, sample_timestamp, signals_from
 from policy import Policy, decide, policy_from_json, surplus_w  # noqa: E402 - path set above
 
-KNOWN_KEYS = set(gateserver.PV_KEYS + gateserver.LOAD_KEYS + gateserver.SOC_KEYS
-                 + gateserver.CHARGE_KEYS + gateserver.PRICE_KEYS
-                 + ("price_cents",) + gateserver.TIME_KEYS)
+KNOWN_KEYS = MEASUREMENT_KEYS.union(TIME_KEYS)
 
 
 def fetch(url, timeout):
@@ -49,11 +48,11 @@ def validate(payload, max_age, clock_skew):
     problems = []
     warnings = []
     try:
-        gateserver.signals_from(payload)
-        stamp = gateserver.sample_timestamp(payload)
+        signals_from(payload)
+        stamp = sample_timestamp(payload)
     except ValueError as exc:
         return [str(exc)], warnings
-    for key in sorted(set(payload) & (KNOWN_KEYS - set(gateserver.TIME_KEYS))):
+    for key in sorted(set(payload) & MEASUREMENT_KEYS):
         if isinstance(payload[key], str):
             warnings.append("%s is a string; send a JSON number" % key)
     unused = sorted(set(payload) - KNOWN_KEYS)
@@ -93,17 +92,17 @@ def main(argv=None):
         errors = policy.validate()
         if errors:
             raise ValueError(", ".join(errors))
-        limit = gateserver.finite_number(os.environ.get(
-            "ENERGY_STALE_MAX", gateserver.config.DEFAULTS["ENERGY_STALE_MAX"]))
-        ttl = gateserver.finite_number(os.environ.get(
-            "ENERGY_TTL", gateserver.config.DEFAULTS["ENERGY_TTL"]))
+        limit = finite_number(os.environ.get(
+            "ENERGY_STALE_MAX", DEFAULTS["ENERGY_STALE_MAX"]))
+        ttl = finite_number(os.environ.get(
+            "ENERGY_TTL", DEFAULTS["ENERGY_TTL"]))
         if ttl < 0 or limit < ttl:
             raise ValueError("ENERGY_TTL must be between zero and ENERGY_STALE_MAX")
     except (ValueError, json.JSONDecodeError) as exc:
         print("policy is not valid: %s" % exc, file=sys.stderr)
         return 2
 
-    models = {tier: os.environ.get(key, gateserver.config.DEFAULTS[key])
+    models = {tier: os.environ.get(key, DEFAULTS[key])
               for tier, key in (("small", "MODEL_SMALL"), ("large", "MODEL_LARGE"))}
 
     samples = []
@@ -127,7 +126,7 @@ def main(argv=None):
             print("  - " + problem, file=sys.stderr)
         return 1
 
-    signals = gateserver.signals_from(samples[-1])
+    signals = signals_from(samples[-1])
     decision = decide(signals, policy, models)
     print("exporter ok (%d sample(s) in %.0f ms)" % (len(samples), (time.time() - started) * 1000))
     print("  pv_w            %8g W" % signals.pv_w)
@@ -145,7 +144,7 @@ def main(argv=None):
     if len(samples) > 1:
         first = samples[0]
         try:
-            pv_first = gateserver.signals_from(first).pv_w
+            pv_first = signals_from(first).pv_w
         except ValueError as exc:
             print("initial sample was invalid: %s" % exc, file=sys.stderr)
             return 1

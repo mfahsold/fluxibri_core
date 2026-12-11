@@ -18,6 +18,7 @@ import unittest
 os.environ["CHAIN_HARNESS"] = "chat"
 
 from voice import fluxibri_voice as chain
+from fluxibri.ui_strings import t
 from fluxibri.work_checkpoint import work_note_name
 
 # Operator calibration is home-directory data; tests stay hermetic.
@@ -1178,7 +1179,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                       self.server.pi_session.prompt_text)
         self.assertIn("keine lesbare Quelle", self.server.pi_session.result)
         self.assertFalse(self.server.work_checkpoint["evidence"])
-        self.assertIn("konnte ich anhand einer gelesenen Quelle nicht bestätigen", answer)
+        self.assertIn(t("work.resume_unconfirmed"), answer)
         self.assertNotIn("Museum ist geöffnet", answer)
 
     def test_dossier_without_successful_search_reports_failure(self):
@@ -1229,12 +1230,66 @@ class PiVoiceHarnessTests(unittest.TestCase):
             self.server.think_speak(
                 None, "Erstelle ein Dossier zu dem, was aktuell in Paris passiert.", 0.0)
         self.assertEqual(result.exception.code, "brain_timeout")
-        self.assertIn("Die Suche war erfolgreich.", result.exception.message)
+        self.assertIn("Der Quellentext ist gespeichert.", result.exception.message)
         self.assertIn("Die Notiz wurde nicht gespeichert.", result.exception.message)
         self.assertIn("example.com/report", self.server.work_checkpoint["evidence"])
         self.assertFalse(self.server.work_checkpoint["note"])
         self.assertTrue(session.closed)
         self.assertIsNone(self.server.pi_session)
+
+    def test_long_dossier_timeout_status_and_scoped_continuation(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest import mock
+        from harness.pi_adapter import PiTimeout
+
+        with TemporaryDirectory() as directory:
+            self.server.notes_dir = directory
+            self.server.toolbox._search_with_source_fn = (
+                lambda *args, **kwargs: "Quelle: https://example.com/report\nGelesener Bericht.")
+            self.server.current_turn_id = "request"
+            self.server.pi_session = mock.Mock()
+            request = ("Hallo Günther, sag mal, ich muss ein Dossier über Fusionskraftwerke schreiben. "
+                       "Was sind denn da die neuesten Entwicklungen? "
+                       "Kannst du so ungefähr 2.000 bis 4000 Wörter schreiben, bitte?")
+
+            def search(prompt, **options):
+                self.assertIn("belegte Kurzfassung", prompt)
+                self.assertEqual(options["prepare_tool"], "web_search")
+                self.assertEqual(options["followup_tool"], "note_write")
+                self.assertIn("Gelesener Bericht.", self.server._pi_tool_call(
+                    "web_search", {"query": "Fusionskraftwerke"}, prompt))
+                raise PiTimeout("deadline reached")
+
+            self.server.pi_session.prompt.side_effect = search
+            with self.assertRaises(chain.VoiceFailure) as failure:
+                self.server.think_speak(None, request, 0.0)
+            self.assertEqual(failure.exception.code, "brain_timeout")
+            self.server.current_turn_id = "status"
+            with mock.patch.object(self.server, "_start_pi") as start:
+                for question in ("Ähm, wie weit bist du denn schon?", "Kim, wie weit bist du schon?"):
+                    reply, _ = self.server.think_speak(None, question, 0.0)
+                    self.assertEqual(reply, "Der Quellentext ist gespeichert. Die Notiz steht noch aus.")
+                start.assert_not_called()
+            self.assertFalse(list(Path(directory).glob("*.md")))
+            self.server.current_turn_id = "resume"
+
+            def write(prompt, **options):
+                self.assertIn("Gelesener Bericht.", prompt)
+                self.assertEqual(options["required_tool"], "note_write")
+                self.assertNotIn("prepare_tool", options)
+                self.assertEqual(options["finish_after_tool"], "note_write")
+                self.assertTrue(self.server._pi_tool_call("note_write", {
+                    "text": "Zusammenfassung mit Quelle: https://example.com/report"
+                }, prompt).startswith("geschrieben: "))
+                return {"text": ""}
+
+            self.server.pi_session = mock.Mock()
+            self.server.pi_session.prompt.side_effect = write
+            reply, _ = self.server.think_speak(None, "Und schreibe das Dossier noch zu Ende, bitte.", 0.0)
+            self.assertIn("Der gewünschte Umfang ist noch offen.", reply)
+            note, = Path(directory).glob("*.md")
+            self.assertTrue(note.read_text().startswith("> Kurzfassung."))
 
     def test_resume_uses_saved_evidence_and_requires_only_the_write(self):
         from pathlib import Path
@@ -1343,7 +1398,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         ]) as control:
             with self.assertRaises(chain.VoiceFailure) as result:
                 self.server.think_speak(None, "Fahre gerne fort.", 0.0)
-        self.assertIn("Die Suche war erfolgreich.", result.exception.message)
+        self.assertIn("Der Quellentext ist gespeichert.", result.exception.message)
         self.assertIn("nicht gespeichert", result.exception.message)
         self.assertEqual(self.spoken, [("Die Suchergebnisse liegen vor. Ich arbeite die Notiz aus.", False)])
         self.assertEqual(control.call_args, mock.call(

@@ -322,8 +322,15 @@ A current dossier starts with web search. A named report that needs no fresh
 research can go straight to writing. Fluxibri checks tool results before
 advancing. When the checkpoint holds a retrieved page and its address,
 it continues with the write step. A search with previews alone leaves the
-read step pending. When a file has already been saved, Fluxibri reports
-the confirmed filename.
+read step pending. Ask “Wie weit bist du schon?” in voice for the
+confirmed state of the focused work. The status reply makes no model call.
+An explicit instruction such as “Schreib das Dossier fertig” resumes
+the recorded steps.
+
+An explicitly long, tracked dossier uses a labelled short draft in the
+single write step. Its receipt says that the requested length is still open.
+Review the draft in the saved conversation. The workflow currently stores
+one note from one write call.
 `--no-memory` runs Ask without stored work state or household memory.
 
 ## Logs
@@ -343,10 +350,14 @@ nothing is usually an upstream engine, not the door.
 
 The terminal client records received progress stages as `turn.status`.
 Correlate those with `brain.route` and tool execution in the server log.
-The terminal keeps completed answers in scrollback. A single turn can show
-transcription, thinking, tool activity and spoken output.
+The terminal keeps completed answers in scrollback and places a turn error
+after its transcript. A single turn can show transcription, thinking,
+tool activity and spoken output.
 Memory lookup searches matching live facts and journal entries, including
-episodes saved from earlier voice or text sessions.
+episodes saved from earlier voice or text sessions. How much a turn injects
+follows the grant the gate gave it: a small grant recalls fewer episodes than
+a deep one, and a deep grant may keep a tool turn going for another round.
+`X-Power-Tokens` in a gate response shows the grant a turn got.
 
 The terminal text view uses `harness/ask.py --progress` to show search and
 save stages, the model that answered, and the path and word count of notes
@@ -410,15 +421,24 @@ client. This result covers the repository's tracked dependency alerts.
 
 ## Upgrades
 
-Update the workstation checkout and use
-`python3 scripts/setup.py --install-gate` to refresh its LaunchAgents.
-Deploy the same commit to the Linux hosts with the profile-based installer in
-[install.md](install.md#remote-hosts-in-one-command-jetson-pi-t14s). Pass
-`--restart` to reload already-running managed units when their code or unit
-definition changes. The installer uses a per-host lock. When the deployed
-commit is available locally, it removes files retired since that commit
-if their installed contents still match the old tree. After deployment,
-run `make release-audit` for stamps and `fluxibri fleet` for service readiness.
+1. On the workstation, run `make verify` and `make doctor`. Check
+   `make dev-status` to see whether energy decisions use the development
+   override. Schedule restarts between voice sessions.
+2. Deploy the tested commit one host at a time. For a profile with a managed
+   service, pass `RESTART=1` to its Make target. Give a model time to load
+   and confirm the worker answers before proceeding. The second Pi's join
+   profile updates its checkout and has no managed service to restart.
+   [Remote installation](install.md#remote-hosts-in-one-command-jetson-pi-t14s)
+3. Use `python3 scripts/setup.py --install-gate` to refresh the workstation
+   gate and session service. The installer preserves the household configuration.
+   Compare new example settings with the installed channels. For the reference
+   T14s workers, `forced_tool_params` in the workstation example contains the
+   qualified defaults for single, explicitly requested time and power calls.
+   Match the model and channel before applying either entry.
+4. Run `make release-audit` to compare each installed commit with the checkout.
+   Use `fluxibri fleet` and `make doctor` to check the processes. A completed
+   request through the gate checks generation. Record which energy source and
+   mode were in effect when interpreting the result.
 
 ## Acceptance evidence
 
@@ -440,6 +460,46 @@ ambiguous or missing inputs, and work interrupted before and after a confirmed
 tool step. Check saved artifacts on disk and verify that cited sources support
 the requested place and date. Capture the route, tool outcome, and power mode
 with the result.
+
+### Compare an energy-aware run with a fixed schedule
+
+Use the same workers, models, request set and deadlines in both runs. First
+verify that `make check-exporter URL=…` reads the real plant, and that
+`fluxibri status` reports normal operation. Take cumulative readings at
+the grid meter and at the workers' supply before and after each observation
+window. Include idle time, model startup and failed attempts. Record the
+solar exposure and battery change so that differences in household conditions
+are visible when comparing the runs.
+
+For the reference run, submit the queued jobs at a fixed midday time. In the
+other run, check for admission from the time each job arrives and recheck
+after the suggested wait until its deadline. Keep Powergate's metered
+admission active in both runs. Record accepted and completed jobs, missed
+deadlines, time to result, grid import and worker Wh per completed job. A
+policy replay with simulated readings can exercise the refusal and recovery
+paths. Use meter readings for conclusions about electricity use. Run the
+interruption scenario separately on an isolated worker, then check the
+confirmed source and that resuming the job yields exactly one note.
+
+For model comparisons, the cases in `verification/task_panel.json` exercise
+the Ask/Pi path with isolated notes and no household memory:
+
+```bash
+python3 scripts/task_panel.py --model worker-a:model-a --model worker-b:model-b
+```
+
+The runner reports the served model, elapsed time and the outcome of each
+check as JSON lines. Omit `--model` to exercise automatic routing.
+
+For two Pi workers, put the same model and serving settings behind Powergate.
+Compare one worker with both workers receiving independent requests. Keep the
+job arrivals, concurrency, and deadlines fixed. Count successful jobs per
+hour and meter both worker supplies for Wh per successful job.
+
+For an overlay comparison, run the base model and overlay on the same backend
+with the same settings. Train only on approved examples and keep these
+evaluation prompts out of the training data. Meter the energy for producing
+examples and training separately from the inference runs.
 
 Live host inventories, household measurements, service identities, private
 network topology, and per-session observations belong in local operator records,
@@ -521,9 +581,9 @@ or a higher generation rate alone is insufficient to qualify that build.
 
 ### The on-demand CPU lane
 
-`fluxibri-qwen4.service` (`:8089`, alias `qwen4-35b-a3b`) is a disabled user
-unit for `Qwen4-35B-A3B UD-IQ2_XS` on the Oryon CPU; start it only when
-needed:
+`fluxibri-qwen4.service` (`:8089`, alias `qwen4-35b-a3b`) is an optional
+user unit for `Qwen4-35B-A3B UD-IQ2_XS` on the Oryon CPU. Its boot policy
+belongs to the operator. To start a provisioned CPU lane on demand, use:
 
 ```bash
 systemctl --user start fluxibri-qwen4      # stop / status likewise

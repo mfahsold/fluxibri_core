@@ -25,13 +25,22 @@ before changing the system.
   contracts usable without it, and keep host adaptation below those
   contracts. Managed voice sessions are owned by `fluxibri-sessiond`; Powergate
   alone decides grants. The menu-bar frontend has not migrated to the API yet.
-- All project documentation is English. German is allowed for user-facing
-  product strings, the Günther persona and test fixtures. Update the docs
-  with the code; add a record to `docs/decisions.md` for a shape change.
+- All project documentation is English. German lives in exactly one place,
+  `fluxibri/ui_strings.py`, together with the Günther persona and test
+  fixtures; `scripts/check_strings.py` fails the build otherwise. What a
+  model reads (tool answers, prompts) is protocol data, not copy, and stays
+  in the household language. Update the docs with the code; add a record to
+  `docs/decisions.md` for a shape change.
 
 ## Rules
 
-1. No new runtime dependency in `powergate/`. If a feature needs one, it belongs elsewhere.
+1. `powergate/` stays dependency-free and stdlib-only: it is the piece a
+   household must be able to read and audit, and it must run before
+   anything is installed. A feature that needs a library belongs elsewhere,
+   behind the gate contract. This rule is about the decision authority, not
+   about the fleet: a worker or bridge may bring its own toolchain as long
+   as it speaks the channel contract and starts from `deploy/` (see the
+   decision on distributed MoE workers, 2026-12-11).
 2. The gate fails closed. Every uncertain signal leads to "no", never to a silent allow.
 3. Keep plant thresholds in `policy`, not scattered as literals.
 4. Models are artifacts outside Git. Never commit weights or tokens.

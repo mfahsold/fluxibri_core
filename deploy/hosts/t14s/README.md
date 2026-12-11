@@ -40,6 +40,24 @@ across SSH logouts:
 loginctl enable-linger "$USER"
 ```
 
+## Known Platform Behaviour
+
+The CDSP firmware (`qcom/x1e80100/LENOVO/21N1`, build `00078`) raises a
+`sleep_statsi.c:537` assertion when it first enters sleep after a boot. On
+every boot that outlasts the first minutes, the kernel logs one
+`crash detected in cdsp` within the first nine minutes, recovers the DSP in
+under a second, and the DSP then runs for days. The crash precedes the NPU
+service, which is why it does not reach Fluxibri. Confirm the DSP before
+NPU work, and expect a service restart if a crash ever lands mid-session:
+
+```bash
+cat /sys/class/remoteproc/remoteproc*/state   # adsp and cdsp: running
+journalctl -k -b | grep -E "cdsp|sleep_stats"
+```
+
+`gcc-x1e80100`/`gpucc` `sync_state() pending due to 3d6a000.gmu` about 20 s
+after boot is a missing GMU driver binding, not a Fluxibri problem.
+
 ## Health & Logs
 
 ```bash
@@ -51,9 +69,9 @@ curl -s http://127.0.0.1:8087/v1/models
 
 ## On-demand CPU lane: `Qwen4-35B-A3B` (`:8089`)
 
-`fluxibri-qwen4.service` is a disabled user unit that runs the 35B MoE on the
-Oryon CPU with the engram shard lazy-mapped from NVMe. Start it only when the
-extra capacity is wanted; it coexists with the NPU service:
+`fluxibri-qwen4.service` runs the 35B MoE on the Oryon CPU with the engram
+shard lazy-mapped from NVMe. The T14s installer manages the NPU service.
+Operators who have provisioned the optional CPU unit can start it on demand.
 
 ```bash
 systemctl --user start fluxibri-qwen4     # stop / status likewise
@@ -63,6 +81,17 @@ curl -s http://127.0.0.1:8089/health
 Build flags, memory notes and measured rates are in
 [../../../docs/operations.md](../../../docs/operations.md) and
 [../../../docs/models.md](../../../docs/models.md).
+
+## GPU Telemetry
+
+Adreno clock and temperature come from NVTOP 3.4.0 (`MSM` backend), installed
+as a user AppImage under `~/.local/bin/nvtop`; the distro package (3.2.0)
+stays in `/usr/bin`. Power draw and the Hexagon NPU load are not reported:
+
+```bash
+nvtop --version          # 3.4.0
+nvtop -s - | python3 -c 'import json,sys; d=json.load(sys.stdin)[0]; print(d["gpu_clock"], d["temp"], d["gpu_util"])'
+```
 
 ## Self-hosted search door: SearXNG (`:8092`)
 

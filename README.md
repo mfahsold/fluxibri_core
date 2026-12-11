@@ -1,66 +1,78 @@
 # Fluxibri — solar-powered local AI inference
 
-Fluxibri is open-source software for running AI on your own hardware. Its
-gateway, **Powergate**, uses measured solar surplus and the availability of
-your local model servers to decide whether a request can run and where to
-send it. The model and device can change from one request to the next.
+Fluxibri lets you ask a question, talk to a local assistant, or leave a job
+for the next sunny spell. The models run on computers you control. A component
+called **Powergate** reads how much electricity the house has to spare and
+decides which local computer can take each request.
 
-Use the included text and voice assistant, or connect an application through
-the OpenAI-compatible API for text and vision. A household solar installation
-is the reference deployment. Pi is the reference agent harness.
+Suppose you want a checklist for a museum visit. Give Fluxibri the museum's
+visitor page and ask it to save a short note. If work pauses after it has read
+the page, you can continue by topic later. Once saved, the note opens from the
+original conversation, even when there is too little power for a new answer.
 
-[Documentation site](https://mfahsold.github.io/fluxibri_core/) ·
-[Try the solar simulator](#quickstart) ·
-[Household guide](docs/guide.md) · [Installation](docs/install.md) ·
-[API and integration](docs/harness-contract.md)
+[Use Fluxibri at home](https://mfahsold.github.io/fluxibri_core/) ·
+[Install on a Mac](docs/install.md#workstation-macos-apple-silicon) ·
+[Try it without solar panels or models](#try-the-energy-policy-without-models) ·
+[Connect an application](docs/harness-contract.md)
 
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)](powergate/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-## The central rule
+## For the household
 
-**Powergate makes every energy decision in normal operation.** It subtracts
-household load, battery charging, and a reserve from measured production.
-Background work waits for the configured solar surplus. Policy can admit
-small interactive requests from a battery buffer or an explicitly enabled
-cheap tariff. If no valid, fresh reading is available, Powergate refuses with
-a reason and retry guidance. Model inference stays local.
+On a configured Mac, open Terminal and type `fluxibri`. The first line tells
+you whether you can speak or ask a question. The household menu is in German.
 
-```text
-PV + household demand + battery → Powergate → local model or retry hint
-```
+| If you want to… | In the menu |
+|---|---|
+| Ask a question quietly | Press **2** or type your question. The sun icon in the Mac menu bar also takes text questions. |
+| Speak with Günther, the default voice | Press **Enter** to start. Speak and pause for the answer. **Ctrl+C** ends the conversation. |
+| Find out why a request is waiting | Press **3** to see household demand, battery level and which requests the current power budget allows. |
+| Leave a task for later | Press **4**, then **n** and describe it. Return to **4** to read the finished result by number. |
+| Pick up interrupted work | Press **r** and choose the saved conversation. You can also ask to continue a named report in the same profile. |
+| Read a note you already saved | Press **v**, choose the conversation and enter `/ergebnisse` to read, copy or open the file. |
 
-[Energy signals and policy](docs/power-signals.md)
-
-## What you get
-
-- **Local model routing.** Powergate selects from the configured model servers.
-  The reference topology uses Apple Silicon with MLX, Jetson CUDA, a Snapdragon
-  ThinkPad, and Raspberry Pi workers. Workers use native runtimes. Work is
-  distributed across requests and pipeline stages. [Models and measurements](docs/models.md)
-- **Voice and text.** Use the terminal menu, a direct text command, or the macOS
-  menu-bar app. Managed Fluxibri Voice connects speech recognition, a language
-  model, and speech synthesis. Günther is the default German persona.
-  [Household guide](docs/guide.md)
-- **Resumable research and writing.** Ask for a report or guide, or request a
-  current dossier that uses web research. Fluxibri stores confirmed steps and
-  the resulting Markdown filename. Continue the same task by topic in a later
-  voice or text turn within the same profile, or read the confirmed note in the
-  saved chat. Web research can contact external search providers and websites.
-  [Work and tool contract](docs/harness-contract.md)
-- **Solar-aware background tasks.** Queue work for a later energy window.
-  Powergate checks the request when it runs. [Operations and diagnostics](docs/operations.md)
-- **Open interfaces.** Check the energy verdict with `GET /power`, send
-  model requests through `/v1/chat/completions`, or integrate an editor through
-  ACP. These interfaces work without the terminal menu.
-  [OpenAI-compatible harness contract](docs/harness-contract.md) ·
-  [Agent Client Protocol bridge](docs/harness-acp-bridge.md)
+The household guide also covers copying an answer and reviewing what the
+assistant remembers. [Household guide](docs/guide.md) · [Walk through a day with Fluxibri](docs/user-journey.md)
 
 ## Quickstart
 
-Try the energy gateway with the included solar simulator. This checkout-only
-example exercises the policy verdict using simulated readings. Use it on a
-machine without a running Fluxibri installation.
+For the reference installation you need an Apple Silicon Mac, Python 3.9 or
+later and the Xcode command line tools. The installer asks before downloading
+model weights. The first setup uses a simulated solar installation. To ask by
+text, install the Pi agent harness and have a local model ready. Voice also
+needs the speech recognition and synthesis services. [Workstation setup and prerequisites](docs/install.md#workstation-macos-apple-silicon) · [Pi installation](https://docs.pi.dev/latest/quickstart)
+
+```bash
+git clone https://github.com/mfahsold/fluxibri_core.git
+cd fluxibri_core
+bash install.sh
+```
+
+Open a new Terminal window and run `fluxibri status` to see what the current
+power reading permits. To try the museum example, run this request when model
+work is available. It fetches the public page and asks for a short note.
+
+```bash
+fluxibri "Lies https://www.deutsches-museum.de/museumsinsel/besuch/oeffnungszeiten und schreibe ein kurzes Dossier zum Museumsbesuch."
+```
+
+If the answer pauses after reading the page, use the same topic to continue.
+When the assistant confirms that the note was saved, type `fluxibri` and use
+**v** to find it. The default folder is `~/.fluxibri/notes/`.
+
+```bash
+fluxibri "Setze das Dossier zum Museumsbesuch fort."
+```
+
+A request for a long dossier currently produces a labelled short draft. Its
+receipt tells you the requested length is still open. [Resume research and writing](docs/operations.md#resume-research-and-writing-in-text-or-voice)
+
+### Try the energy policy without models
+
+You can try the power decision on a computer with Git, Make, curl and Python
+3.9 or later. In a checkout on a machine without running Fluxibri services,
+start the simulated day, look at the result and stop the demo.
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
@@ -70,45 +82,63 @@ curl -fsS http://localhost:8091/power
 make down
 ```
 
-The workstation setup for local inference on an Apple Silicon Mac covers
-Python 3.9 or newer, the Xcode command line tools, the configurable model server,
-and the interactive installer. Model weights are installed separately from Git.
-[Workstation installation](docs/install.md#workstation-macos-apple-silicon)
+Look for `allowed` and `reason` inside `decision`. A refusal is a valid result
+as the simulated day passes. This demo starts the simulator and Powergate.
+Generating an answer requires a configured model. [Connect a real solar inverter](docs/guide.md#connect-the-inverter)
 
-## For the household
+## The central rule
 
-After installation, run `fluxibri` to open the voice-first terminal menu or
-select the sun icon in the macOS menu bar to type a question. The terminal also
-accepts direct commands.
+**Powergate makes every energy decision in normal operation.** It subtracts
+household use, battery charging and a reserve from solar production. A voice
+session and a queued job each need their own minimum surplus. A short typed
+question can use a configured battery buffer or an explicitly enabled cheap
+tariff. When a meter reading is missing, invalid or too old, Powergate pauses
+model work and reports the reason. [Energy signals and policy](docs/power-signals.md)
 
-```bash
-fluxibri voice
-fluxibri "Schreibe einen Bericht zur Dachbegrünung."
-fluxibri "Setze den Bericht zur Dachbegrünung fort."
-fluxibri task "Fasse meine Notizen zusammen."
-fluxibri status
-```
+## What you get
 
-You can also speak the continuation request. When sources have been gathered,
-Fluxibri can reuse them for writing. When the note is already saved, Fluxibri
-reports the existing file. Ambiguous topics prompt a clarification. Powergate
-checks remaining model calls as the work progresses. The default Markdown
-note directory is `~/.fluxibri/notes/`. `fluxibri talk` is the compatibility
-alias for `fluxibri voice`.
+- **Local voice, text and vision.** Speech recognition, the language model
+  and the speaking voice can run on separate devices. Compatible applications
+  can submit text and images. Each model call goes through Powergate.
+  [How the components fit together](docs/architecture.md)
+- **Notes and source-backed research.** Fluxibri saves Markdown files and
+  remembers which step of a tracked report succeeded. Reading a saved note
+  needs no new model call. Inference stays on local workers. Web research can
+  send search terms to providers and contact the websites you ask it to read.
+  [Ask a question or save an answer](docs/guide.md#ask-questions)
+- **Work for the next solar window.** You can queue a task while the models
+  are paused. The background scheduler checks the energy budget and saves the
+  answer when it runs. An operator can start the scheduler with `make agent`.
+  [Tasks for later](docs/guide.md#tasks-for-later)
+- **A gateway for other applications.** Use `GET /power` for an energy verdict,
+  `/v1/chat/completions` for OpenAI-compatible requests, or the ACP bridge for
+  an editor. The terminal menu is optional. [Harness contract](docs/harness-contract.md) · [Editor integration](docs/harness-acp-bridge.md)
 
 ## Installation and operations
 
-- Set up the workstation and optional Jetson, ThinkPad, or Raspberry Pi
-  workers. [Installation](docs/install.md)
-- Check the runtime with `fluxibri doctor`, inspect logs, and verify a rollout.
-  [Operations and diagnostics](docs/operations.md)
-- Understand the session owner, the gate, the harness, and the worker contracts.
-  [Architecture](docs/architecture.md)
-- Look up hardware, model packs, and measured runtime settings.
-  [Models and measurements](docs/models.md)
+Start with the workstation. Add devices for the roles you need. The reference
+profiles cover Apple Silicon, NVIDIA Jetson, a Snapdragon ThinkPad and
+Raspberry Pi 5. Each profile lists its services, model packs and supervision.
+[Installation by device](docs/install.md) · [Model catalog](docs/models.md#catalog)
+
+To explore how Fluxibri assigns work, run the example on any checkout. It
+prints why each candidate fits or is ruled out, without changing any devices.
 
 ```bash
-make verify-local  # Gate, harness, session, ACP, and documentation checks
+python3 scripts/placement_report.py deploy/placement.example.json --explain
+```
+
+Hardware comparisons use a particular task and model pack. For example, on a
+Jetson Orin Nano Super running Gemma 4 E2B QAT UD-Q4_K_XL, two short lookups
+finished in a median of 0.30 seconds together and 0.45 seconds when run one
+after the other. Individual requests took longer under concurrency. The
+experiment used real inference and a simulated solar decision. [Placement method](docs/architecture.md#model-placement) · [Task timings and measured module energy](docs/models.md#bounded-task-latency-and-jetson-energy-2026-12-11)
+
+For a running system, `fluxibri doctor` checks the configured services. For a
+development checkout, run the appropriate verification target. [Operations and troubleshooting](docs/operations.md)
+
+```bash
+make verify-local  # Gate, harness, session, ACP, and repository checks
 make verify        # Also test voice and build the native macOS client
 make doctor        # Check the configured runtime
 ```
@@ -117,13 +147,13 @@ make doctor        # Check the configured runtime
 
 | Path | Responsibility |
 |---|---|
-| `powergate/` | Energy measurements, policy, and model routing (Python standard library) |
-| `harness/` | Interactive questions, memory, and the solar-driven task scheduler |
-| `voice/`, `app/`, `bin/fluxibri.py` | Voice runtime, native audio client, macOS menu-bar app, and CLI |
-| `fluxibri/` | Session service, turn planning, and terminal menu |
-| `workers/`, `deploy/` | Model servers, host profiles, and harness wiring |
+| `powergate/` | Energy measurements, policy and model routing (Python standard library) |
+| `harness/` | Interactive questions, memory and the solar-driven task scheduler |
+| `voice/`, `app/`, `bin/fluxibri.py` | Voice runtime, native audio client, macOS menu-bar app and CLI |
+| `fluxibri/` | Session service, turn planning and terminal menu |
+| `workers/`, `deploy/` | Model servers, host profiles and harness wiring |
 | `bridges/` | ACP integration and local browser handoff |
-| `docs/` | Product, installation, architecture, and operations |
+| `docs/` | Household guide, product, installation, architecture and operations |
 | `archive/` | Retired upstream Haru voice implementation and license notices |
 
 ## Product and architecture
@@ -134,14 +164,14 @@ make doctor        # Check the configured runtime
 
 ## Status
 
-The same turn can use a small model to prepare a tool call and a larger
-model to write from the confirmed result. Each call goes through Powergate.
-The operations runbook distinguishes automated coverage, generation under
-simulated power, measured solar operation, and capture-to-playback acceptance.
-[Models and measurements](docs/models.md) · [Acceptance evidence](docs/operations.md#acceptance-evidence)
+The documentation site follows the `main` branch. Check the changelog when
+comparing your installed version with this guide. The acceptance record
+identifies which workflows have automated coverage, which ran on hardware
+with simulated power and which still need a real solar or microphone test.
+[Changelog](CHANGELOG.md) · [Acceptance evidence](docs/operations.md#acceptance-evidence)
 
 ## License
 
-Fluxibri's own gate, harness, and active voice runtime use the MIT license.
-Archived Haru code, other upstream components, and model packs have their own
+Fluxibri's own gate, harness and active voice runtime use the MIT license.
+Archived Haru code, other upstream components and model packs have their own
 terms. [MIT license](LICENSE) · [Licenses and attribution](docs/licenses.md)

@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, Optional
 
 from .api import ControlClient
 from .config import default_socket
+from .ui_strings import t
 
 REPO = Path(__file__).resolve().parents[1]
 AUDIO_CLIENT = REPO / "voice" / "client" / ".build" / "fluxibri-voice-client"
@@ -76,7 +77,7 @@ def list_sessions(client: Optional[ControlClient] = None,
                       key=lambda item: item.get("updated_at") or 0,
                       reverse=True)
     if not sessions:
-        print("Noch keine gespeicherte Unterhaltung.")
+        print(t("voice_client.no_conversation"))
         return 0
     for session in sessions[:limit]:
         print(_summary(session))
@@ -143,7 +144,7 @@ def run_session(client: Optional[ControlClient] = None,
                 failure = session.get("failure") or {}
                 print("⚠ [{}] {}".format(
                     failure.get("code", "session_failed"),
-                    failure.get("message", "Sitzung konnte nicht starten.")))
+                    failure.get("message", t("voice_client.start_failed"))))
                 if failure.get("hint"):
                     print("  Tipp: " + failure["hint"])
                 return 1
@@ -152,7 +153,7 @@ def run_session(client: Optional[ControlClient] = None,
         if on_session is not None:
             on_session(session["id"])
         if not AUDIO_CLIENT.is_file():
-            print("Der native Audio-Client fehlt. Baue ihn mit `make voice-client`.")
+            print(t("voice_client.no_audio_client"))
             return 1
         environment = dict(os.environ)
         environment["FLUXIBRI_CLIENT_LOG"] = str(REPO / "voice" / "voice-client.jsonl")

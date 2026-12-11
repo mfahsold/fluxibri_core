@@ -115,6 +115,9 @@ class SelectRouteTest(unittest.TestCase):
         route = self.route({"model": "x"}, stale=True)
         self.assertTrue(route.refused)
         self.assertTrue(route.stale)
+        self.assertFalse(route.decision.allowed)
+        self.assertEqual((route.decision.tier, route.decision.max_tokens), ("idle", 0))
+        self.assertEqual(route.decision.retry_after_s, route.retry_after_s)
         self.assertEqual(route.log_fields()["reason"], "stale power signal")
 
     def test_bypass_moves_the_named_model_verbatim(self):
@@ -153,6 +156,11 @@ class SelectRouteTest(unittest.TestCase):
         self.assertIn("required tier large", route.error_message)
         self.assertGreater(route.retry_after_s, 0)
         self.assertIsNone(route.channel)
+
+    def test_floor_uses_the_configured_interactive_retry(self):
+        route = self.route({}, signals=Signals(pv_w=300, load_w=100),
+                           required_tier="large", POLICY_JSON='{"interactive_retry_after_s":71}')
+        self.assertEqual((route.status, route.retry_after_s), (503, 71))
 
     def test_the_energy_verdict_is_answered_before_the_floor(self):
         route = self.route({"model": "x"}, signals=DARK,

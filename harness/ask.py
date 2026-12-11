@@ -34,23 +34,39 @@ if str(_REPO) not in sys.path:
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
 from fluxibri.model_output import has_tool_protocol
-from fluxibri.presentation import explain_http_reply
+from fluxibri.presentation import explain_http_reply, is_short_draft
 from fluxibri.prompts import ask_system_prompt, capability_prompt, note_instructions
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.calibration import load as load_calibration
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (MUTATING_TOOLS, browser_requested, browser_target, intent_text, note_append_requested, plan_turn,
                                    prohibits_writes, tool_prohibitions, weather_needs_location)
+from fluxibri.tool_catalog import WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
 from fluxibri.work_checkpoint import (checkpoint, confirm_step, prepare_step, remaining_steps,
                                       work_prompt)
 from fluxibri.work_recall import continuation_topic
 
+from harness.memory_depth import depth_for_grant
+
 DEFAULT_URL = default_gate_url()
-MEMORY_BUDGET_TOKENS = 600  # ask is a front door, not a document: facts+recall fit beside it
 DEFAULT_CHAT_TIMEOUT = 600.0  # match the Powergate text-channel deadline
 SYSTEM_PROMPT = ask_system_prompt()
+
+
+def _granted_tokens(arguments):
+    """The completion budget behind this turn, which sizes the memory block.
+
+    One cheap read of the verdict the gate is about to give anyway; the
+    sampler caches its sample, so this spends no second measurement. A gate
+    that is down or refuses returns None and the default depth applies: the
+    answer path reports the refusal itself.
+    """
+    from fluxibri.power import PowerClient
+    status = PowerClient(arguments.url, timeout=2.0).status()
+    decision = status.get("decision") or {}
+    return decision.get("max_tokens") if decision.get("allowed") else None
 
 
 def _load_memory(arguments):
@@ -185,6 +201,8 @@ def _report_note(path, progress):
             print(f"Gespeicherte Notiz mit {words} Wörtern\n{path}", file=sys.stderr, flush=True)
         except (OSError, UnicodeError):
             pass
+    if is_short_draft(path):
+        return f"Die Kurzfassung ist gespeichert. Der gewünschte Umfang ist noch offen.\n{path}"
     return f"Die Notiz ist gespeichert.\n{path}"
 
 
@@ -324,7 +342,9 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     if plan.tools_disabled:
         system_prompt += "\n\n" + capability_prompt(tool_names if arguments.runner == "pi" else ())
     if memory is not None and not resuming:
-        block = memory.context_block(question, budget_tokens=MEMORY_BUDGET_TOKENS)
+        depth = depth_for_grant(_granted_tokens(arguments))
+        block = memory.context_block(question, budget_tokens=depth.budget_tokens,
+                                     fact_share=depth.fact_share, k=depth.recall_k)
         if block:
             prompt = block + "\n\n---\n\n" + question
     loaded_skills = skills_for_turn(task, plan.requirement,
@@ -344,14 +364,18 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         from pi_tool_bridge import PiToolBridge
         # Text Q&A may search, read a source and write a note in one turn;
         # managed voice keeps the single-round latency budget.
-        os.environ.setdefault("FLUXIBRI_PI_TOOL_ROUNDS", "3")
+        os.environ.setdefault("FLUXIBRI_PI_TOOL_ROUNDS", "3")  # reported, see pi_adapter
         # The same household tools as voice, from the same catalog. The Pi
         # extension registers them; this bridge executes them in Python.
         # Same grounding rule as voice after a web tool: the model must not
         # turn snippets into invented facts just because the medium is text.
+        # The same depth mapping as the memory block and the scheduler: one
+        # grant, one shape. document_read reads more of a file on a deep turn.
+        turn_depth = depth_for_grant(_granted_tokens(arguments))
         toolbox = FluxibriToolbox(gate_url=arguments.url, memory=memory,
                                   source_label="ask", source_instructions=True,
-                                  browser_enabled=bool(allowed_browser_url))
+                                  browser_enabled=bool(allowed_browser_url),
+                                  document_depth_fn=lambda: turn_depth)
         written = []
         pending = list(plan.tools)
         source_failed = False
@@ -391,7 +415,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 tool_executed = True
                 output = toolbox.run_tool(name, args, heard=task)
                 if output.startswith("werkzeug-fehler:"):
-                    if name in ("web_search", "web_fetch"):
+                    if name in WEB_READ_TOOLS:
                         source_failed = True
                     return output
                 if name == BROWSER_TOOL:
@@ -422,7 +446,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     note = work["note"] if work else safe_note_name(args.get("name", ""))
                     written.append(Path(toolbox.notes_dir) / note)
                     report(notes=list(dict.fromkeys(path.name for path in written)))
-                if work and name in ("web_search", "web_fetch") and arguments.progress:
+                if work and name in WEB_READ_TOOLS and arguments.progress:
                     print("Quelle gelesen. Fluxibri schreibt die Notiz …", file=sys.stderr, flush=True)
                 return output
 
@@ -497,7 +521,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 for path in dict.fromkeys(written):
                     _report_note(path, arguments.progress)
         unconfirmed_date = (bool(requested_dates) and source_failed and bool(pending)
-                            and pending[0] in ("web_search", "web_fetch"))
+                            and pending[0] in WEB_READ_TOOLS)
         if work and work["note"]:
             path = Path(toolbox.notes_dir) / work["note"]
             status, payload, headers = 200, {"choices": [{"message": {

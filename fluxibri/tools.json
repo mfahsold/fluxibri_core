@@ -1,6 +1,8 @@
 [
   {
     "name": "web_search",
+    "effect": "web_read",
+    "preparation": true,
     "description": "Das Web durchsuchen und eine passende Seite lesen. Formuliere die Suchanfrage aus dem Gesprächskontext und bewahre Thema, Ort, Zeiträume und Jahre. Das Ergebnis enthält gelesenen Quellentext oder meldet einen fehlenden Beleg.",
     "parameters": {
       "type": "object",
@@ -20,6 +22,8 @@
   },
   {
     "name": "web_fetch",
+    "effect": "web_read",
+    "preparation": true,
     "description": "Eine öffentliche Webseite als Text holen.",
     "parameters": {
       "type": "object",
@@ -33,6 +37,7 @@
   },
   {
     "name": "browser_open",
+    "effect": "handoff",
     "description": "Eine vom Nutzer angegebene öffentliche Seite im sichtbaren Fluxibri-Browser öffnen und den gerenderten Text lesen. Der Tab bleibt für die Übernahme offen.",
     "parameters": {
       "type": "object",
@@ -46,6 +51,8 @@
   },
   {
     "name": "current_time",
+    "effect": "local_read",
+    "preparation": true,
     "description": "Aktuelle lokale Uhrzeit, Datum, Wochentag und Tageszeit.",
     "parameters": {
       "type": "object",
@@ -54,6 +61,8 @@
   },
   {
     "name": "power_status",
+    "effect": "local_read",
+    "preparation": true,
     "description": "Aktueller Energiestatus der eigenen Installation. Zeigt Freigaben und Modellstufe, bei echten Messungen auch PV, Last, Akku und Überschuss.",
     "parameters": {
       "type": "object",
@@ -62,6 +71,7 @@
   },
   {
     "name": "memory_save",
+    "effect": "repeat_safe_write",
     "description": "Dem Haus etwas merken. Lass kind für einen Dauer-Fakt weg. Nutze kind=episode ausschließlich für einen Tagebucheintrag.",
     "parameters": {
       "type": "object",
@@ -79,6 +89,8 @@
   },
   {
     "name": "memory_search",
+    "effect": "local_read",
+    "preparation": true,
     "description": "Im gemeinsamen Gedächtnis des Hauses nachschlagen.",
     "parameters": {
       "type": "object",
@@ -92,6 +104,8 @@
   },
   {
     "name": "note_list",
+    "effect": "local_read",
+    "preparation": true,
     "description": "Vorhandene Notizen des Hauses auflisten.",
     "parameters": {
       "type": "object",
@@ -100,6 +114,8 @@
   },
   {
     "name": "note_read",
+    "effect": "local_read",
+    "preparation": true,
     "description": "Eine Notiz lesen. Enthält das Ergebnis den Status not_found, existiert die angefragte Notiz nicht und es wurde kein Inhalt gelesen.",
     "parameters": {
       "type": "object",
@@ -112,7 +128,24 @@
     }
   },
   {
+    "name": "document_read",
+    "effect": "local_read",
+    "preparation": true,
+    "description": "Eine Datei lesen, die der Nutzer hier genannt hat: Text, CSV/TSV, JSON, PDF (pdftotext) oder Bild per Texterkennung (tesseract). Laeuft rein lokal, nichts wird hochgeladen, keine Modellarbeit. Liefert Text, keine Deutung: ein Bild, das verstanden werden soll, ist eine Vision-Anfrage. Wie viel gelesen wird, entscheidet das Sonnenfenster.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Dateipfad, z. B. ~/Downloads/rechnung.pdf oder ~/Dokumente/konto.csv"
+        }
+      },
+      "required": ["path"]
+    }
+  },
+  {
     "name": "note_write",
+    "effect": "repeat_safe_write",
     "description": "Eine Notiz mit vollständigem Text anlegen oder ersetzen. Mit operation=append nur den neuen Textblock übergeben und den vorhandenen Inhalt erhalten.",
     "parameters": {
       "type": "object",

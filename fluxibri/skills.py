@@ -20,6 +20,7 @@ from typing import Dict, Iterator, Optional, Tuple
 
 from .search_core import fold_text
 from .task_profile import intent_text, prohibits_writes
+from .tool_catalog import WEB_READ_TOOLS
 from .work_checkpoint import ARTIFACT_TYPES
 
 ROOT = Path(__file__).resolve().parents[1] / ".agents" / "skills"
@@ -114,7 +115,7 @@ def choose(text: str, requirement=None, forced_tool: str = "") -> Tuple[str, ...
         request = intent_text(text)
         if _DOSSIER.search(request) and not prohibits_writes(request):
             names.append("dossier-note")
-    if forced_tool in ("web_search", "web_fetch"):
+    if forced_tool in WEB_READ_TOOLS:
         names.append("household-research")
     return tuple(dict.fromkeys(names))[:MAX_SKILLS]
 

@@ -20,6 +20,7 @@ from .config import (
     default_tasks_dir,
     repo_root,
 )
+from .ui_strings import t
 from .presentation import (
     explain_api_error,
     summarize_power_state,
@@ -91,44 +92,45 @@ def _render_banner(status: Optional[Dict[str, Any]],
                    result_count: int = 0) -> str:
     """Build a compact, plain-German solar status header for the main menu."""
     rule = "─" * 58
-    lines = ["", _dim(rule), _bold("Fluxibri · Lokale KI mit Solarstrom")]
+    lines = ["", _dim(rule), _bold(t("tui.product"))]
     if not status or not isinstance(status.get("power"), dict):
-        lines.append("ℹ️  Der lokale Dienst liefert gerade keine Statusdaten.")
+        lines.append(t("tui.no_status"))
         lines.append(_dim(rule))
         return "\n".join(lines)
 
     power = status["power"]
     if power.get("reachable") is False or power.get("error"):
-        lines.append("⚠️  Energiemessung gerade nicht erreichbar.")
-        lines.append("   Tipp: Tippe '3' für Details oder 'd' für die Systemprüfung.")
+        lines.append(t("tui.power_down"))
+        lines.append(t("tui.power_down.tip"))
         lines.append(_dim(rule))
         return "\n".join(lines)
 
     summary = summarize_power_state(power)
     ready = []
     if summary["voice_ok"]:
-        ready.append("Sprechen möglich")
+        ready.append(t("tui.ready.voice"))
     elif summary["voice_busy"]:
-        ready.append("Gespräch läuft")
+        ready.append(t("tui.ready.voice_busy"))
     if summary["allowed"]:
-        ready.append("Fragen möglich" if summary["tier"] == "large" else "Kurze Fragen möglich")
-    lines.append(f"{summary['icon']}  " + (" · ".join(ready) or "Gerade Pause"))
+        ready.append(t("tui.ready.questions") if summary["tier"] == "large"
+                     else t("tui.ready.short_questions"))
+    lines.append(f"{summary['icon']}  " + (" · ".join(ready) or t("tui.ready.pause")))
     if summary["dev_mode"]:
-        lines.append("   Testmodus (simulierte Sonne) · Details unter [3] Energie")
+        lines.append(t("tui.dev_hint"))
     if not ready:
-        wait_part = f" · erneut prüfen in {summary['wait']}" if summary["wait"] else ""
+        wait_part = t("tui.wait_suffix", wait=summary["wait"]) if summary["wait"] else ""
         lines.append(f"   {summary['reason']}{wait_part}")
-        lines.append("   Tipp: Unter [4] Aufgaben kannst du trotzdem schon etwas für später vormerken.")
+        lines.append(t("tui.pause.tip"))
 
     if pending_count or result_count:
         parts = []
         if pending_count:
-            parts.append(f"{pending_count} wartet auf Sonne" if pending_count == 1
-                         else f"{pending_count} warten auf Sonne")
+            parts.append(t("tui.tasks.pending", count=pending_count) if pending_count == 1
+                         else t("tui.tasks.pending_many", count=pending_count))
         if result_count:
-            parts.append(f"{result_count} fertiges Ergebnis" if result_count == 1
-                         else f"{result_count} fertige Ergebnisse")
-        lines.append("   Aufgaben: " + " · ".join(parts))
+            parts.append(t("tui.tasks.result", count=result_count) if result_count == 1
+                         else t("tui.tasks.result_many", count=result_count))
+        lines.append(t("tui.tasks", parts=" · ".join(parts)))
 
     lines.append(_dim(rule))
     return "\n".join(lines)
@@ -138,96 +140,96 @@ def _render_status_view(status: Optional[Dict[str, Any]],
                         pending_count: int = 0,
                         result_count: int = 0) -> str:
     """Build a friendly, jargon-free energy and household status report."""
-    lines = ["", _bold("Energie & Status")]
+    lines = ["", _bold(t("status.title"))]
     if not status or not isinstance(status.get("power"), dict):
-        lines.append("  Keine aktuellen Energiedaten vom Dienst erhalten.")
-        lines.append("  Tipp: Tippe 'd' für eine vollständige Systemprüfung.")
+        lines.append(t("status.no_data"))
+        lines.append(t("status.no_data.tip"))
         return "\n".join(lines)
 
     power = status["power"]
     if power.get("reachable") is False or power.get("error"):
-        err = power.get("error") or "Energie-Tor nicht erreichbar"
-        lines.append(f"  ⚠️  Energiemessung: {err}")
-        lines.append("  Fluxibri antwortet sicherheitshalber mit Pause, bis wieder Daten ankommen.")
-        lines.append("  Tipp: Tippe 'd' für eine Systemprüfung.")
+        err = power.get("error") or t("status.power_down.fallback")
+        lines.append(t("status.power_down", error=err))
+        lines.append(t("status.power_down.pause"))
+        lines.append(t("status.power_down.tip"))
         return "\n".join(lines)
 
     summary = summarize_power_state(power)
     lines.append("")
-    lines.append("  Solaranlage & Haus:")
-    lines.append(f"    Sonnenstrom:     {summary['pv_w']:6.0f} W")
-    lines.append(f"    Hausverbrauch:   {summary['load_w']:6.0f} W")
+    lines.append(t("status.plant"))
+    lines.append(t("status.pv", watts=summary["pv_w"]))
+    lines.append(t("status.load", watts=summary["load_w"]))
     if summary["charge_w"] > 0:
-        lines.append(f"    Akku lädt mit:   {summary['charge_w']:6.0f} W")
-    lines.append(f"    Freier Überschuss:{summary['surplus_w']:5.0f} W")
+        lines.append(t("status.charge", watts=summary["charge_w"]))
+    lines.append(t("status.surplus", watts=summary["surplus_w"]))
     if summary["soc"] is not None:
-        lines.append(f"    Akku-Stand:      {summary['soc']:6.0f} %")
+        lines.append(t("status.soc", percent=summary["soc"]))
 
     lines.append("")
-    lines.append("  Was geht gerade?")
+    lines.append(t("status.possible"))
     if summary["allowed"]:
-        strength = "volle Stärke (großes Modell)" if summary["tier"] == "large" else "schnelles Modell"
-        lines.append(f"    [2] Fragen:      ✓ Ja — {strength}")
+        lines.append(t("status.questions.full") if summary["tier"] == "large"
+                     else t("status.questions.small"))
     else:
-        wait_note = f", erneut prüfen in {summary['wait']}" if summary["wait"] else ""
-        lines.append(f"    [2] Fragen:      ✗ Pause ({summary['reason']}{wait_note})")
+        wait_note = t("tui.wait_suffix", wait=summary["wait"]) if summary["wait"] else ""
+        lines.append(t("status.questions.pause", reason=summary["reason"], wait=wait_note))
 
     if summary["voice_ok"]:
         mins = summary["voice_minutes"] or 1
-        lines.append(f"    [1] Sprechen:    ✓ Ja — bis {mins} Minuten am Stück")
+        lines.append(t("status.voice.ok", minutes=mins))
     else:
-        lines.append(f"    [1] Sprechen:    ✗ Pause ({summary['voice_reason']})")
+        lines.append(t("status.voice.pause", reason=summary["voice_reason"]))
 
-    lines.append(f"    [4] Aufgaben:    {pending_count} offen · {result_count} fertig")
+    lines.append(t("status.tasks", pending=pending_count, done=result_count))
 
     if summary["budget_wh"]:
-        lines.append(f"    Heute verbraucht:{float(summary['used_wh'] or 0):.2f} von "
-                     f"{float(summary['budget_wh']):.0f} Wh für Hintergrundaufgaben genutzt")
+        lines.append(t("status.budget", used=float(summary["used_wh"] or 0),
+                        budget=float(summary["budget_wh"])))
 
     sessions = [s for s in (status.get("sessions") or [])
                 if s.get("lifecycle") not in ("closed", "failed")]
     if sessions:
         lines.append("")
-        lines.append(f"  Gerade im Gespräch: {len(sessions)}")
+        lines.append(t("status.sessions", count=len(sessions)))
 
     lines.append("")
     if summary.get("dev_mode"):
-        lines.append("  🧪 Hinweis: Testmodus (simulierte Sonne) — zurück zum echten "
-                     "Sonnenstrom mit 'fluxibri dev off'.")
-    lines.append(_dim("  Tipp: Tippe 'f' für Geräte-Übersicht, 'd' für Technik-Prüfung oder 'j' für Rohdaten."))
+        lines.append(t("status.dev_hint"))
+    lines.append(_dim(t("status.tip")))
     return "\n".join(lines)
 
 
 def _render_help(persona_name: str) -> str:
-    return "\n".join([
+    lines = [
         "",
-        _bold("Kurzanleitung — So funktioniert Fluxibri"),
+        _bold(t("tui.help.title")),
         "",
-        "  Fluxibri verteilt deine Anfragen auf lokale KI-Modelle und Geräte.",
-        "  Die Energieprüfung entscheidet, welche Anfrage gerade möglich ist.",
+        t("tui.help.intro"),
+        t("tui.help.decides"),
         "",
-        "  Was kannst du hier tun?",
-        f"    [1] Sprechen   Drücke einfach Enter und sprich mit {persona_name}.",
-        "                   Ctrl+C beendet das Gespräch und führt zurück ins Menü.",
-        "    [r] Fortsetzen Öffnet den passenden nächsten Schritt für eine gespeicherte Anfrage.",
-        "    [v] Chat ansehen  Gespräche und ihre gespeicherten Notizen in Pi lesen.",
-        "    [2] Fragen     Stelle eine Frage per Tastatur (oder tippe sie",
-        "                   direkt ins Hauptmenü ein!).",
-        "    [3] Energie    Sieh auf einen Blick, was Sonne und Akku erlauben.",
-        "    [4] Aufgaben   Notiere Aufgaben für später — Fluxibri erledigt sie",
-        "                   automatisch, sobald die Sonne scheint.",
-        "    [m] Erinnerungen  Prüfe Vorschläge aus einem Gespräch, einer Notiz",
-        "                      oder einer fertigen Erinnerungsaufgabe.",
-        "    [d] Prüfen     Prüft alle Geräte im Haus (System-Check).",
+        t("tui.help.what"),
+        t("tui.help.speak", persona=persona_name),
+        t("tui.help.speak_stop"),
+        t("tui.help.resume"),
+        t("tui.help.chat"),
+        t("tui.help.ask"),
+        t("tui.help.ask_2"),
+        t("tui.help.energy"),
+        t("tui.help.tasks"),
+        t("tui.help.tasks_2"),
+        t("tui.help.memory"),
+        t("tui.help.memory_2"),
+        t("tui.help.check"),
         "",
-        "  Beispiele für den Alltag:",
-        '    • "Was kann ich abends schnell mit Zucchini, Eiern und Feta kochen?"',
-        '    • "Soll ich zuerst die Spülmaschine oder die Waschmaschine starten?"',
-        '    • Aufgabe anlegen: "Erstelle eine vegetarische Einkaufsliste für 3 Tage"',
+        t("tui.help.examples"),
+        t("tui.help.example.1"),
+        t("tui.help.example.2"),
+        t("tui.help.example.3"),
         "",
-        "  Wenn die Sonne nicht reicht, sagt Fluxibri ehrlich Pause statt",
-        "  Netzstrom zu verbrauchen. Das ist kein Fehler, sondern Absicht.",
-    ])
+        t("tui.help.honest"),
+        t("tui.help.honest_2"),
+    ]
+    return "\n".join(lines)
 
 
 def _rate_last_turn(since: float = 0.0) -> None:
@@ -237,8 +239,7 @@ def _rate_last_turn(since: float = 0.0) -> None:
     if not sys.stdin.isatty() or turn is None or (since and (turn.get("at") or 0) < since):
         return
     try:
-        raw = input("\nWar die letzte Antwort gut? "
-                    "[Enter = überspringen, g = gut, s = schlecht]: ").strip().lower()
+        raw = input(t("tui.rating")).strip().lower()
     except (EOFError, KeyboardInterrupt):
         print()
         return
@@ -249,13 +250,13 @@ def _rate_last_turn(since: float = 0.0) -> None:
     try:
         record(label)
     except ValueError as error:
-        print("Feedback nicht gespeichert: %s" % error)
+        print(t("tui.rating_failed", error=error))
         return
-    print("Danke – als %s notiert." % label)
+    print(t("tui.rating_saved", label=label))
 
 
 def _voice(client: ControlClient, profile: Optional[str], resume: str = "", *, on_answer=None) -> int:
-    print(_dim("Sprachmodus: Ctrl+C beendet das Gespräch und bringt dich ins Menü zurück."))
+    print(_dim(t("tui.voice_mode")))
     previous = _read_history(client, resume) if resume else {}
     started = time.time()
     sessions = []
@@ -289,7 +290,7 @@ def _rounds(count: Any) -> str:
         number = int(count)
     except (TypeError, ValueError):
         number = 0
-    return "1 Runde" if number == 1 else "%d Runden" % number
+    return t("tui.rounds", count=number) if number == 1 else t("tui.rounds_many", count=number)
 
 
 def _excerpt(text: Any, limit: int = 48) -> str:
@@ -313,7 +314,7 @@ def _session_title(session: Dict[str, Any]) -> str:
 def _choose_session(saved: list, *, explicit: bool = False) -> Optional[Dict[str, Any]]:
     """Choose a saved conversation, with an explicit choice for memory review."""
     if not saved:
-        print("Es gibt noch keine gespeicherte Unterhaltung.")
+        print(t("tui.no_conversation"))
         return None
     if len(saved) == 1 and not explicit:
         return saved[0]
@@ -321,9 +322,9 @@ def _choose_session(saved: list, *, explicit: bool = False) -> Optional[Dict[str
     for index, session in enumerate(saved[:10], 1):
         print("  [%d] %s" % (index, _session_title(session)))
     try:
-        default = "zurück" if explicit else "1"
-        raw = input("Welche Unterhaltung? [1-%d, Enter = %s, q = zurück]: "
-                    % (min(len(saved), 10), default)).strip().lower()
+        default = t("tui.back") if explicit else "1"
+        raw = input(t("tui.choose_conversation",
+                       last=min(len(saved), 10), default=default)).strip().lower()
     except (EOFError, KeyboardInterrupt):
         print()
         return None
@@ -333,7 +334,7 @@ def _choose_session(saved: list, *, explicit: bool = False) -> Optional[Dict[str
         return None
     if raw.isdigit() and 2 <= int(raw) <= min(len(saved), 10):
         return saved[int(raw) - 1]
-    print("Bitte eine Nummer aus der Liste wählen.")
+    print(t("tui.pick_number"))
     return None
 
 
@@ -356,13 +357,13 @@ def _offer_notes(names, continue_voice=None) -> bool:
     for name in dict.fromkeys(names):
         path = note_path(root, name)
         if path is None:
-            print(f"Gespeicherte Notiz gerade nicht auffindbar: {_excerpt(name)}")
+            print(t("tui.note_missing", name=_excerpt(name)))
         else:
             paths.append(path)
     if not paths:
         return bool(names)
     if len(paths) == 1:
-        print(f"\nNotiz gespeichert · {note_title(paths[0])}")
+        print(t("tui.note_saved", title=note_title(paths[0])))
     else:
         for number, path in enumerate(paths, 1):
             print(f"  [{number}] {note_title(path)}")
@@ -370,12 +371,12 @@ def _offer_notes(names, continue_voice=None) -> bool:
         return True
     try:
         if len(paths) > 1:
-            choice = input("Welche Notiz? [Nummer, leer = zurück]: ").strip()
+            choice = input(t("tui.choose_note")).strip()
             if not choice.isdigit() or not 1 <= int(choice) <= len(paths):
                 return True
             paths = [paths[int(choice) - 1]]
         voice_action = " · [s] Weiterreden" if continue_voice else ""
-        action = input(f"[Enter] Lesen · [o] Öffnen · [k] Kopieren{voice_action} · [q] Zurück: ").strip().lower()
+        action = input(t("tui.note_actions", voice=voice_action)).strip().lower()
         if action in ("", "o"):
             read_or_open_note(paths[0], open_in_app=(action == "o"))
         elif action == "k":
@@ -389,8 +390,8 @@ def _offer_notes(names, continue_voice=None) -> bool:
 
 def _work_status(work: dict) -> str:
     if work.get("stage") == "researched":
-        return "Eine Quelle ist gespeichert. Die Notiz steht noch aus."
-    return "Der Auftrag ist gespeichert. Die Notiz steht noch aus."
+        return t("work.source_stored")
+    return t("work.task_stored")
 
 
 def _show_outcome(client, session_id: str, *, after: float, names=(), previous=None,
@@ -411,10 +412,10 @@ def _show_outcome(client, session_id: str, *, after: float, names=(), previous=N
         return True
     work = history.get("work_checkpoint") or {}
     if work.get("stage") in ("requested", "researched"):
-        print(_work_status(work) + " Wähle [r], um den Auftrag fortzusetzen.")
+        print(t("tui.work_continue", status=_work_status(work)))
         return True
     if unanswered.get("turn_id") in fresh:
-        print("Deine Frage ist erhalten. Wähle [r], um es erneut zu versuchen.")
+        print(t("tui.question_kept_retry"))
         return True
     return False
 
@@ -438,15 +439,15 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
         return 0
     if work.get("stage") in ("requested", "researched") and work.get("id"):
         print(_work_status(work))
-        if input("[a] Auftrag fortsetzen · [q] Zurück: ").strip().lower() == "a":
+        if input(t("tui.work_menu")).strip().lower() == "a":
             return _text(client, work_id=work["id"], on_answer=on_answer)
         return 0
     if unanswered.get("user"):
-        print("Deine Frage ist erhalten. Die Antwort steht noch aus.")
+        print(t("tui.question_kept"))
         print(f"  „{_excerpt(unanswered['user'], 150)}“")
-        action = input("[e] Erneut versuchen · [v] Chat ansehen · [q] Zurück: ").strip().lower()
+        action = input(t("tui.retry_menu")).strip().lower()
         if action == "e":
-            revised = read_text("Frage anpassen [Enter = unverändert, q = abbrechen]: ").strip()
+            revised = read_text(t("tui.revise")).strip()
             return 0 if revised.lower() == "q" else _text(
                 client, revised or unanswered["user"], on_answer=on_answer)
         if action == "v":
@@ -460,8 +461,7 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
 def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str = "",
           on_answer=None) -> int:
     if question is None and not work_id:
-        print(_dim("Stelle eine Frage (z. B. Rezept, Solar-Rechnung, Text formulieren). "
-                   "Leer + Enter = zurück."))
+        print(_dim(t("tui.ask")))
         question = read_text("Frage: ").strip()
     question = (question or "").strip()
     if not question and not work_id:
@@ -517,31 +517,31 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
     while True:
         pending, results = list_tasks(tasks_dir)
         print()
-        print(_bold("Aufgaben (laufen automatisch bei genug Sonne)"))
+        print(_bold(t("tasks.title")))
         if pending:
-            print("  Warten auf Sonne:")
+            print(t("tasks.waiting"))
             for item in pending:
                 print(f"    • [{item['id']}] {_truncate(item['prompt'])}")
         else:
-            print("  Warten auf Sonne: keine offenen Aufgaben.")
+            print(t("tasks.waiting.none"))
 
         if results:
-            print("  Fertige Ergebnisse (Nummer eingeben zum Lesen):")
+            print(t("tasks.done"))
             for item in results[:8]:
                 label = item["prompt"] or item["answer"]
                 print(f"    ✓ [{item['id']}] {_truncate(label)}")
             if len(results) > 8:
-                print(_dim(f"    … und {len(results) - 8} weitere unter {tasks_dir / 'results'}"))
+                print(_dim(t("tasks.done.more", count=len(results) - 8, path=tasks_dir / "results")))
         else:
-            print("  Fertige Ergebnisse: noch keine vorhanden.")
+            print(t("tasks.done.none"))
 
         print()
-        print("  [n] Neue Aufgabe für später anlegen")
+        print(t("tasks.create"))
         if results:
-            print("  [Nummer] Fertiges Ergebnis lesen (z. B. 001)")
-        print("  [Enter] Zurück zum Hauptmenü")
+            print(t("tasks.read"))
+        print(t("tasks.back"))
         try:
-            sub = input("Aufgaben > ").strip()
+            sub = input(t("tasks.prompt")).strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return 0
@@ -551,34 +551,32 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
             return 0
 
         if low in ("n", "neu", "new", "+"):
-            print(_dim("Beschreibe kurz, was Fluxibri erledigen soll. Leer + Enter = abbrechen."))
+            print(_dim(t("tasks.describe")))
             try:
                 prompt = read_text("Neue Aufgabe: ").strip()
             except (EOFError, KeyboardInterrupt):
                 print()
                 return 0
             if not prompt:
-                print("Abgebrochen.")
+                print(t("tasks.cancelled"))
                 continue
             path = create_task(prompt, tasks_dir=tasks_dir)
-            print(f"✓ Aufgabe {path.stem} gespeichert. Sie startet automatisch, "
-                  "sobald genug Sonnenstrom da ist.")
+            print(t("tasks.saved", id=path.stem))
             continue
 
         match = find_result(sub, results)
         if match:
             print()
-            print(_bold(f"Ergebnis [{match['id']}]"))
+            print(_bold(t("tasks.result.title", id=match["id"])))
             if match["prompt"]:
-                print("Aufgabe: " + match["prompt"])
+                print(t("tasks.result.task", prompt=match["prompt"]))
             if match["seconds"] is not None:
-                print(_dim(f"Bearbeitet in {float(match['seconds']):.1f} Sek."))
+                print(_dim(t("tasks.result.seconds", seconds=float(match["seconds"]))))
             print()
-            print(match["answer"] or "(Keine Antwort gespeichert.)")
+            print(match["answer"] or t("tasks.result.empty"))
             continue
 
-        print("Unbekannte Eingabe — tippe 'n' für eine neue Aufgabe, eine Ergebnis-Nummer "
-              "oder Enter für zurück.")
+        print(t("tasks.unknown"))
 
 
 def _looks_like_question(raw: str) -> bool:
@@ -595,12 +593,12 @@ def _memory_menu(client, saved, results) -> int:
 
     reflections = [item["id"] for item in results if item["raw"].get("kind") == "reflect"
                    and "memory_proposals" in item["raw"]]
-    print("\n  Erinnerungen prüfen")
-    print("  [1] Gespeichertes Gespräch")
-    print("  [2] Haushaltsnotiz")
+    print(t("memory.title"))
+    print(t("memory.source.conversation"))
+    print(t("memory.source.note"))
     if reflections:
-        print("  [3] Fertige Erinnerungsaufgabe")
-    choice = input("Quelle wählen [Enter = zurück]: ").strip()
+        print(t("memory.source.task"))
+    choice = input(t("memory.source.choose")).strip()
     if choice == "1":
         session = _choose_session(saved, explicit=True)
         if session:
@@ -610,12 +608,12 @@ def _memory_menu(client, saved, results) -> int:
                        if not path.is_symlink() and path.is_file())
         for name in notes[:8]:
             print("  " + terminal_text(name))
-        name = input("Dateiname der Notiz [Enter = zurück]: ").strip()
+        name = input(t("memory.note.filename")).strip()
         if name:
             return memory_main(["review", f"--note={name}"])
     elif choice == "3" and reflections:
-        print("  Fertige Erinnerungsaufgaben: " + ", ".join(map(terminal_text, reflections[:8])))
-        result = input("Nummer der Aufgabe [Enter = zurück]: ").strip()
+        print(t("memory.task.results", names=", ".join(map(terminal_text, reflections[:8]))))
+        result = input(t("memory.task.number")).strip()
         if result:
             return memory_main(["review", f"--task={result}", "--tasks-dir", str(TASKS_DIR)])
     return 0
@@ -626,12 +624,12 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
     try:
         hello = client.call("system.hello")
     except (OSError, ConnectionError) as error:
-        print("Der lokale Fluxibri-Dienst läuft gerade nicht.", file=sys.stderr)
-        print("So startest du ihn:  fluxibri service start", file=sys.stderr)
-        print(_dim(f"(Technischer Hinweis: {error})"), file=sys.stderr)
+        print(t("tui.service_down"), file=sys.stderr)
+        print(t("tui.service_down.start"), file=sys.stderr)
+        print(_dim(t("tui.service_down.detail", error=error)), file=sys.stderr)
         return 1
     if hello.get("protocol") != 1:
-        print("Nicht unterstützte Session-API-Version.", file=sys.stderr)
+        print(t("tui.api_version"), file=sys.stderr)
         return 1
 
     persona_name = _resolve_persona_name(profile)
@@ -646,7 +644,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         pending, results = list_tasks(TASKS_DIR)
         print(_render_banner(status, len(pending), len(results)))
         saved_chats = _saved_sessions(status, voice_only=False)
-        print(f"  [1] Sprechen   Enter startet das Mikrofon für {persona_name}")
+        print(t("menu.voice_start", persona=persona_name))
         if saved_chats:
             last = saved_chats[0]
             previous = last.get("last_turn") or {}
@@ -656,34 +654,34 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             unanswered = last.get("transcript") and (
                 turn_id != previous.get("turn_id") if turn_id else not last.get("answer"))
             label = "Antwort offen" if unanswered else _rounds(last.get("history_turns", 0))
-            print(f"  [r] Fortsetzen  „{_excerpt(hint)}“ ({label})")
-        print("  [2] Fragen     Frage eintippen")
-        print("  [3] Energie    Sonne, Akku und was gerade möglich ist")
-        print("  [4] Aufgaben   Für später vormerken & Ergebnisse lesen")
-        print("  [5] Hilfe      Kurzanleitung & Alltagsbeispiele")
-        print("  [m] Erinnerungen  Vorschläge prüfen")
+            print(t("menu.resume", excerpt=_excerpt(hint), label=label))
+        print(t("menu.ask"))
+        print(t("menu.energy"))
+        print(t("menu.tasks"))
+        print(t("menu.help"))
+        print(t("menu.memory"))
         if saved_chats:
-            print("  [v] Chat ansehen  Gespräche und Notizen lesen")
+            print(t("menu.chat"))
         if answer_to_copy:
-            print("  [k] Antwort kopieren")
-        print("  [q] Beenden")
+            print(t("menu.copy"))
+        print(t("menu.quit"))
         try:
             raw_choice = read_text(
                 "\nAuswahl oder Frage: ").strip()
         except (EOFError, KeyboardInterrupt):
-            print("\nBis bald!")
+            print(t("tui.bye_line"))
             return 0
         choice = raw_choice.lower()
         try:
             if choice in ("q", "quit", "exit", "beenden"):
-                print("Bis bald!")
+                print(t("tui.bye"))
                 return 0
             if choice in ("", "1", "s", "stimme", "sprechen", "voice"):
                 result = _voice(client, profile, on_answer=remember_answer)
                 # Ctrl+C is how a voice session normally ends; it is not an
                 # error the menu should report as one.
                 if result in (0, 130):
-                    print("\nGespräch beendet.")
+                    print(t("tui.conversation_ended"))
                     result = 0
             elif choice in ("r", "resume", "fortsetzen", "weiter"):
                 chosen = _choose_session(saved_chats)
@@ -722,30 +720,29 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             elif _looks_like_question(raw_choice):
                 result = _text(client, question=raw_choice, on_answer=remember_answer)
             else:
-                print("Bitte 1–5 wählen, Enter zum Sprechen drücken, direkt eine Frage "
-                      "eintippen oder 'q' zum Beenden.")
+                print(t("tui.choose"))
                 result = 0
             if result == 130:
-                print("\nAbgebrochen – zurück zum Menü.")
+                print(t("tui.cancelled"))
                 result = 0
             if result:
-                print("Zurück im Menü · [d] Systemprüfung")
+                print(t("tui.back_in_menu"))
         except (EOFError, KeyboardInterrupt):
-            print("\nAbgebrochen – zurück zum Menü.")
+            print(t("tui.cancelled"))
         except ApiError as error:
             headline, tip = explain_api_error(error.code, error.message)
-            print(f"\n⚠️  {headline}")
+            print(t("tui.error.headline", headline=headline))
             if tip:
-                print(f"   Tipp: {tip}")
-            print(_dim(f"   (Code: {error.code})"))
+                print(t("tui.error.tip", tip=tip))
+            print(_dim(t("tui.error.code", code=error.code)))
         except (OSError, ConnectionError) as error:
-            print("\n⚠️  Verbindung zum lokalen Fluxibri-Dienst verloren.")
-            print("   Tipp: Starte ihn neu mit 'fluxibri service start'.")
+            print(t("tui.service_lost"))
+            print(t("tui.service_lost.tip"))
             print(_dim(f"   ({error})"))
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Fluxibri Terminal-Menü")
+    parser = argparse.ArgumentParser(description=t("tui.help.command"))
     parser.add_argument("--socket", default=str(default_socket()))
     parser.add_argument("--profile", default=None)
     args = parser.parse_args(argv)
