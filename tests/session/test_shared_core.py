@@ -130,6 +130,18 @@ class PresentationTest(unittest.TestCase):
         self.assertTrue(dev["dev_mode"])
         self.assertIn("Testmodus", dev["headline"])
 
+    def test_voice_capacity_is_separate_from_available_power(self):
+        result = presentation.summarize_power_state({
+            "mode": "on",
+            "decision": {"allowed": True, "tier": "large"},
+            "voice": {"allowed": True, "seconds": 180, "busy": True},
+        })
+        self.assertTrue(result["allowed"])
+        self.assertTrue(result["voice_busy"])
+        self.assertFalse(result["voice_ok"])
+        self.assertEqual(result["voice_minutes"], 0)
+        self.assertIn("bereits ein Sprachgespräch", result["voice_reason"])
+
 
 class FleetTest(unittest.TestCase):
     def test_render_fleet_shows_hosts_workers_and_dev_mode_warning(self):

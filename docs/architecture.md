@@ -186,7 +186,10 @@ order is fixed, and every step is visible in the decision log
    that one tool and explicitly forces it. Workers have a configured
    `max_inflight`. Among eligible workers, Powergate prefers lower slot
    occupancy, with the primary winning a tie. Powergate skips cooling
-   channels and accounts for occupied boards against current surplus.
+   channels and accounts for occupied boards and the continuous voice lease
+   against current surplus. A metered voice start or renewal uses that same
+   reservation state. The snapshot reports forecast and policy separately
+   from the reservation a specific request acquires.
    A caller naming a physical channel forgoes this pool choice.
 6. **Dispatch occupies a slot until the request or stream ends.** Aliases that
    share one backend URL also share capacity. If all eligible slots are

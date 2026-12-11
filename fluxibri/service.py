@@ -13,7 +13,7 @@ from . import config as config_module
 from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
                      SessionKind, VoiceActivity)
 from .events import EventBus
-from .power import PowerClient
+from .power import PowerAdmission, PowerClient
 from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
 from .voice_runtime import VoiceRuntime
 from .work_checkpoint import MAX_WORK_PER_CONVERSATION, advance_work, checkpoint
@@ -23,6 +23,25 @@ log = logging.getLogger("fluxibri.session")
 
 RuntimeFactory = Callable[[Path, Path, dict, str], VoiceRuntime]
 PowerFactory = Callable[[dict], PowerClient]
+
+_POWER_REFUSALS = {
+    "power_unavailable": (
+        "Powergate ist nicht erreichbar.",
+        "Prüfe den lokalen Powergate-Dienst und seinen Energie-Endpunkt.",
+    ),
+    "power_busy": (
+        "Es läuft bereits ein Sprachgespräch.",
+        "Beende das laufende Gespräch und versuche es noch einmal.",
+    ),
+    "power_contention": (
+        "Die laufenden Anfragen brauchen gerade den verfügbaren Sonnenstrom.",
+        "Versuche es gleich noch einmal, wenn die laufenden Anfragen fertig sind.",
+    ),
+    "power_insufficient": (
+        "Die Sonne reicht gerade nicht.",
+        "Versuche es bei mehr Überschuss noch einmal.",
+    ),
+}
 
 
 def new_id(prefix: str) -> str:
@@ -234,16 +253,14 @@ class SessionService:
             try:
                 power = self.power_factory(session.profile)
                 self._power_clients[session_id] = power
-                ok, reason, grant_id, seconds = power.acquire()
-                if ok and (not grant_id or seconds <= 0):
-                    if grant_id:
-                        try:
-                            power.release(grant_id)
-                        except Exception:
-                            log.exception("invalid Powergate grant cleanup failed")
-                    ok = False
-                    grant_id = ""
-                    reason = "Powergate returned an invalid lease"
+                admission = power.acquire()
+                if admission.grant_id and admission.seconds <= 0:
+                    try:
+                        power.release(admission.grant_id)
+                    except Exception:
+                        log.exception("invalid Powergate grant cleanup failed")
+                    admission = PowerAdmission(
+                        code="power_insufficient", reason="Powergate returned an invalid lease")
             except Exception as error:
                 self._update(session, power=PowerState.REFUSED)
                 self._failure(session, Failure(
@@ -253,20 +270,16 @@ class SessionService:
                     detail=repr(error)))
                 self._cleanup(session_id, release=False)
                 return self._require(session_id).public()
-            if not ok and self.power_required:
-                unavailable = str(reason).startswith("powergate_unavailable:")
+            grant_id, seconds = admission.grant_id, admission.seconds
+            if not grant_id and self.power_required:
+                code = admission.code or "power_insufficient"
+                message, hint = _POWER_REFUSALS[code]
                 self._update(session, power=PowerState.REFUSED)
                 self._failure(session, Failure(
-                    "power_unavailable" if unavailable else "power_insufficient",
-                    "Powergate ist nicht erreichbar." if unavailable
-                    else "Die Sonne reicht gerade nicht.",
-                    "power", retryable=True,
-                    hint="Prüfe den lokalen Powergate-Dienst und seinen Energie-Endpunkt."
-                    if unavailable else "Versuche es bei mehr Überschuss noch einmal.",
-                    detail=reason))
+                    code, message, "power", retryable=True, hint=hint, detail=admission.reason))
                 self._cleanup(session_id, release=False)
                 return self._require(session_id).public()
-            if ok:
+            if grant_id:
                 self._lease_deadlines[session_id] = time.monotonic() + max(0, seconds)
                 self._update(session, power=PowerState.GRANTED,
                              grant_id=grant_id, seconds_left=seconds)

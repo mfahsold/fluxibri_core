@@ -9,8 +9,9 @@ prompt survive the round trip.
 
 Standard library only, so it runs wherever the gate runs.
 
-    python3 scripts/doctor.py                  # http://127.0.0.1:8090
-    python3 scripts/doctor.py --url http://127.0.0.1:8090 --acp
+    python3 scripts/doctor.py                  # Powergate on port 8091
+    python3 scripts/doctor.py --acp
+    python3 scripts/doctor.py --url http://127.0.0.1:8090
     python3 scripts/doctor.py --timeout 10
 
 Exit code 0 when nothing failed, 1 when a check failed.
@@ -312,7 +313,7 @@ def check_memory(directory, report):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8090"))
+    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091"))
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds per probe")
     parser.add_argument("--acp", action="store_true", help="also run a real prompt through the bridge")
     parser.add_argument("--memory-dir", default=os.environ.get("FLUXIBRI_MEMORY", ""),

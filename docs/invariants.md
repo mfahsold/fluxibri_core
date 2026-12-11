@@ -20,15 +20,32 @@ over from; a paragraph cannot.
 
 | Part | State | Invariant | Evidence today | Gap |
 |---|---|---|---|---|
-| `policy.decide` | `(Signals, Policy)` input | Deterministic. Background admission implies batch surplus; interactive text can also be admitted at the small tier by the battery or tariff policy | `test_policy.py` | monotonicity not exercised exhaustively |
-| `policy.decide_voice` | same | Grant implies `surplus ≥ max(voice_min_surplus_w, voice_draw_w)`; battery buffer and cheap tariff never fund it | `test_policy.py` | - |
-| `policy.decide_vision` | same | Grant implies `surplus ≥ vision_min_surplus_w` | `test_policy.py` | - |
+| `policy.decide` | `(Signals, Policy)` input | At fixed battery and tariff eligibility, increasing surplus never lowers the selected text tier. Background text requires batch surplus. | `test_policy.py`, [Lean model](#lean-admission-check) | float boundaries, parsing and sample freshness are outside the model |
+| `policy.decide_voice` | same | Grant implies `surplus ≥ max(voice_min_surplus_w, voice_draw_w)`; battery buffer and cheap tariff never fund it | `test_policy.py`, Lean model | separate runtime reservation check below |
+| `policy.decide_vision` | same | Grant implies `surplus ≥ vision_min_surplus_w` | `test_policy.py`, Lean model | channel eligibility and availability |
+| `forecast.estimate` | ordered measurements, threshold, evaluation time | The reported trend and projected window use one slope. Calculation uses at most 128 points, including the oldest and newest when downsampling. | `WindowFeasibilityTest` | forecast accuracy under changing weather |
+
+### Lean admission check
+
+Run `make verify-lean` with [Lean installed](https://lean-lang.org/install/manual/).
+The verification directory pins Lean 4.28.0. The optional target checks five
+theorems and compares the executable specification with Python on 590
+deterministic cases. Each case checks interactive and background text,
+vision, and voice. The cases include equal thresholds, points immediately
+above and below the thresholds, the battery buffer, and tariff opt-in.
+
+The theorems quantify over exact integer surplus and thresholds with fresh
+measurements, known battery and tariff eligibility, and metered requests.
+The comparison represents quarter watts exactly in Python. Its evidence is
+for those inputs. Timestamp handling, floating-point normalization, worker
+draw, concurrent reservations, and the HTTP adapters need their own checks.
+Lean runs separately from the deployed Python service.
 
 ## Request routing (`powergate/routing.py`)
 
 | Property | Evidence today | Gap |
 |---|---|---|
-| Total: every payload, job class and channel table yields a `Route` | 11 cases in `test_routing.py` | no fuzzing over arbitrary payloads |
+| For a validated job class and channel table, request selection returns a `Route`. Metered selection receives a normalized signal snapshot. | `test_routing.py` | no conformance check over arbitrary payloads |
 | Capability is decided by content only: an image part makes it vision | `test_routing.py` | - |
 | A named model is kept only if `draw(named) ≤ draw(granted)` and both are measured | `test_routing.py`, `test_server.py` | - |
 | The channel always comes from the table (`route_for`), never invented | `test_routing.py` | - |
@@ -62,10 +79,10 @@ makes these rows quantifiable over all inputs.
 
 | Part | Invariant | Evidence today | Gap |
 |---|---|---|---|
-| `Grants` | At most one voice grant; `seconds_left` never increases without a renew; expiry is evaluated on read; a restart yields the empty set | voice tests in `test_server.py` | - |
+| `Reservations` | At most one live voice grant. Admission and renewal compare combined estimated draw with available surplus under one lock. Expiry is evaluated on read. A restart clears all reservations. | loopback HTTP and board-slot tests in `test_server.py` | longer interleaving traces and plant-load calibration |
 | `Circuits` | State ∈ {closed, open, half-open}; `open ⇒ blocked > 0`; at most one probe; a failure can only open, never allow | `CircuitTest` | no model of the full transition system |
 | `ChannelLedger` | `wh = Σ draw_w × seconds / 3600`; a zero-length charge changes nothing | `ChannelLedgerTest`, HTTP test | - |
-| Proxy | One metered request yields exactly one upstream call or one refusal; the response status is the upstream status; no byte reaches a channel without a `Route` | `test_server.py` | no concurrency invariant (`calls == requests`) |
+| Proxy | An admitted request uses a selected `Route` and reserves a worker slot before forwarding. A battery or tariff exception can run one small request on its own. | `test_server.py` | reservation release across transport failures depends on the adapter |
 
 ## Sessions and records (`fluxibri/`)
 
@@ -106,14 +123,21 @@ makes these rows quantifiable over all inputs.
 - **Prompt quality and German answers**: no invariant exists; that is what
   the model measurements and the 2K exactness panel are for.
 
-## How a row becomes a proof
+## Verification priorities
 
-1. Write the predicate (state → bool) and the transition relation.
-2. Encode it in Alloy/TLA+ if it is finite and structural (grants, circuits,
-   retention); if a counterexample appears, it is a bug or a missing
-   assumption.
-3. Move arithmetic invariants (ledger, memory I1-I5) to property-based tests
-   first - a property test over random inputs is a cheap model check - and to
-   Lean only if the arithmetic is the trusted core.
-4. Keep the row's "Evidence today" honest: a green test suite is evidence,
-   not a proof.
+1. **Routing and reservations.** Model the transition from a normalized
+   request and live occupancy to refuse, reserve, or release. Check tier,
+   channel membership, capacity, and draw together. The HTTP regression
+   rejects concurrent 300 W text and 150 W voice reservations at 400 W
+   simulated surplus in either arrival order. Both fit at 450 W. The runtime
+   applies the check to the observed surplus. If measured house load already
+   includes part of the reserved work, this can leave headroom unused.
+2. **Grants, circuits and work receipts.** Use explicit events and supplied
+   times to check finite transition traces. Cover expiry and release,
+   concurrent health probes, and retries before and after a confirmed write.
+   The production adapters still own clocks, locking and persistence.
+3. **Pure data transformations.** Check forecast sample bounds and retrieval
+   budgets independently of numeric forecast quality or source relevance.
+   Check memory conservation and idempotence separately from the file-locking
+   and crash-recovery tests. Use Python comparisons to detect drift whenever
+   a Lean specification mirrors runtime decisions.

@@ -54,7 +54,7 @@
   },
   {
     "name": "power_status",
-    "description": "Powergate-Energiestatus: Freigaben und Modellstufe, bei echten Messungen auch PV, Last, Akku und Überschuss.",
+    "description": "Aktueller Energiestatus der eigenen Installation. Zeigt Freigaben und Modellstufe, bei echten Messungen auch PV, Last, Akku und Überschuss.",
     "parameters": {
       "type": "object",
       "properties": {}

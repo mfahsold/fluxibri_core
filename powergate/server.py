@@ -75,6 +75,8 @@ from policy import (  # noqa: E402 - path set above
     decide_voice,
     surplus_w,
 )
+from forecast import TREND_RETENTION_S, estimate  # noqa: E402 - path set above
+from reservations import Reservations  # noqa: E402 - path set above
 from routing import image_parts, pool_routes, select_route  # noqa: E402 - path set above
 
 PV_KEYS = ("pv_w", "solar_generation_w", "generation_w", "pv_power_w")
@@ -83,6 +85,7 @@ SOC_KEYS = ("battery_soc", "battery_percent", "soc", "battery_state_percent")
 CHARGE_KEYS = ("battery_charge_w", "battery_charging_w")
 PRICE_KEYS = ("price_eur_kwh", "eur_per_kwh", "electricity_price_eur_kwh")
 TIME_KEYS = ("ts", "timestamp", "updated_at", "time")
+VOICE_POWER_BUSY = "not enough surplus for voice alongside active model requests"
 
 
 def finite_number(raw):
@@ -164,21 +167,6 @@ def upstream_url(base, path):
     if base.endswith("/v1") and path.startswith("/v1/"):
         return base + path[3:]
     return base + path
-
-
-TREND_RETENTION_S = 900.0
-TREND_MIN_SAMPLES = 3
-TREND_DEADBAND_W_PER_MIN = 0.2
-TREND_MAX_POINTS = 128   # pairwise slopes are O(n^2); a stride keeps it ms
-
-
-def median(values):
-    ordered = sorted(values)
-    n = len(ordered)
-    if not n:
-        return None
-    mid = n // 2
-    return ordered[mid] if n % 2 else (ordered[mid - 1] + ordered[mid]) / 2.0
 
 
 @dataclass(frozen=True)
@@ -280,137 +268,12 @@ class Sampler:
         while self.samples and self.samples[0][0] < cutoff:
             self.samples.popleft()
 
-    @staticmethod
-    def _trend_from(points):
-        n = len(points)
-        if n < TREND_MIN_SAMPLES:
-            return {"w_per_min": None, "samples": n, "window_s": 0}
-        stride = max(1, n // TREND_MAX_POINTS)
-        pts = points[::stride]
-        t0 = pts[0][0]
-        slopes = []
-        for i in range(len(pts)):
-            xi = (pts[i][0] - t0) / 60.0
-            yi = pts[i][1]
-            for j in range(i + 1, len(pts)):
-                dx = (pts[j][0] - t0) / 60.0 - xi
-                if dx > 0.0:
-                    slopes.append((pts[j][1] - yi) / dx)
-        slope = median(slopes)
-        if slope is None:
-            slope = 0.0
-        return {"w_per_min": round(slope, 2), "samples": n,
-                "window_s": round(points[-1][0] - points[0][0])}
-
-    def trend(self):
-        """Theil-Sen slope of surplus: the median of pairwise slopes. Robust
-        where least squares is not — one passing cloud moved every promise
-        built on an OLS slope (breakdown point 29 %: the promise survives
-        outliers that would otherwise flip yes and no). See arXiv 2310.19343
-        on quantile forecasts; the median is the degenerate quantile we can
-        afford to compute here. Points are strided so the quadratic pair
-        count stays in milliseconds."""
+    def forecast(self, threshold=None):
+        """Copy the observed history and its projection time under one lock."""
         with self.lock:
-            points = list(self.samples)
-        return self._trend_from(points)
-
-    def window(self, threshold_w):
-        """(seconds_until_open, seconds_open) for an affordable bar, under
-        the robust slope of the retained samples — the feasibility question
-        from arXiv 2610.13047: not "can it start" but "can it finish".
-        None means unknowable, never optimistic: a straight-line
-        extrapolation cannot see a cloud, so a length beyond the retained
-        horizon is reported as unknown rather than as a promise."""
-        with self.lock:
-            points = list(self.samples)
-        trend = self._trend_from(points)
-        slope = trend["w_per_min"]
-        if slope is None or not points:
-            return None, None
-        last_t, last_s = points[-1]
-        s_now = last_s + slope * (time.monotonic() - last_t) / 60.0
-        if s_now >= threshold_w:
-            start = 0.0
-        elif slope <= TREND_DEADBAND_W_PER_MIN:
-            return None, None
-        else:
-            start = (threshold_w - s_now) / slope * 60.0
-            if start > TREND_RETENTION_S:
-                return None, None
-        if start > 0.0 or slope >= -TREND_DEADBAND_W_PER_MIN:
-            # still to open, or rising: a line this coarse cannot name a
-            # closing moment for a window that has not begun
-            return round(start, 1), None
-        close = (threshold_w - s_now) / slope * 60.0
-        if close > TREND_RETENTION_S:
-            return 0.0, None
-        return 0.0, round(max(0.0, close), 1)
-
-
-class Grants:
-    """Live voice session grants. The first state the gate has ever kept.
-
-    One voice slot, deadlines on the monotonic clock, expiry on read. A gate
-    restart empties it by design: the client's next renew gets 410 and the
-    teardown is spoken by the voice server, not silence.
-    """
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.by_id = {}
-
-    def start(self, channel, model, seconds):
-        with self.lock:
-            self._prune()
-            if any(g["capability"] == "voice" for g in self.by_id.values()):
-                return None
+            points = tuple(self.samples)
             now = time.monotonic()
-            grant_id = secrets.token_urlsafe(16)
-            self.by_id[grant_id] = {
-                "capability": "voice", "channel": channel, "model": model,
-                "deadline": now + seconds, "hard": now + seconds,
-            }
-            return grant_id
-
-    def info(self, grant_id):
-        """(grant, seconds_left) under the lock; expired grants are dropped."""
-        with self.lock:
-            grant = self.by_id.get(grant_id)
-            if grant is None:
-                return None, 0.0
-            left = grant["deadline"] - time.monotonic()
-            if left <= 0:
-                del self.by_id[grant_id]
-                return None, 0.0
-            return grant, left
-
-    def extend(self, grant_id, seconds):
-        """Renew, capped at the grant's hard end. Returns seconds_left."""
-        with self.lock:
-            grant = self.by_id.get(grant_id)
-            if grant is None:
-                return 0.0
-            now = time.monotonic()
-            left = grant["deadline"] - now
-            if left <= 0:
-                del self.by_id[grant_id]
-                return 0.0
-            grant["deadline"] = min(grant["hard"], now + seconds)
-            return grant["deadline"] - now
-
-    def drop(self, grant_id):
-        with self.lock:
-            return self.by_id.pop(grant_id, None) is not None
-
-    def busy(self):
-        with self.lock:
-            self._prune()
-            return any(g["capability"] == "voice" for g in self.by_id.values())
-
-    def _prune(self):
-        now = time.monotonic()
-        for key in [k for k, g in self.by_id.items() if g["deadline"] <= now]:
-            del self.by_id[key]
+        return estimate(points, now=now, threshold=threshold)
 
 
 class Circuits:
@@ -475,56 +338,6 @@ class Circuits:
             row = self._rows.get(channel)
             if row and row["probing"] and row["probe_attempt"] == attempt:
                 row.update(probing=False, probe_attempt=None)
-
-
-class InFlight:
-    """Reserve one backend slot before sending a request. There is no queue."""
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.active = {}
-
-    def snapshot(self):
-        with self.lock:
-            return {base: len(draws) for base, draws in self.active.items()}
-
-    def acquire(self, candidates, settings, circuits, available_w=None, single=False,
-                attempt=None):
-        with self.lock:
-            # A backend reserves its board draw once, even with multiple slots.
-            reserved = sum(max(draws) for draws in self.active.values())
-            ready = []
-            failure = None
-            for candidate in candidates:
-                channel = candidate.channel
-                active = self.active.get(channel.base, [])
-                limit = settings.max_inflight(channel)
-                if limit and len(active) >= limit:
-                    failure = ("busy", 5)
-                    continue
-                additional = max(0, channel.draw_w - max(active, default=0))
-                if (available_w is not None
-                        and ((single and self.active)
-                             or (not single and reserved + additional > available_w))):
-                    failure = ("power", 5)
-                    continue
-                ready.append((len(active) / (limit or 1), candidate))
-            for _, candidate in sorted(ready, key=lambda entry: entry[0]):
-                channel = candidate.channel
-                wait = circuits.blocked(channel.name, attempt=attempt)
-                if wait:
-                    failure = failure or ("circuit", wait)
-                    continue
-                self.active.setdefault(channel.base, []).append(channel.draw_w)
-                return candidate, None
-            return None, failure
-
-    def release(self, channel):
-        with self.lock:
-            active = self.active[channel.base]
-            active.remove(channel.draw_w)
-            if not active:
-                del self.active[channel.base]
 
 
 class ChannelLedger:
@@ -642,10 +455,9 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     sampler = None
     settings = None
-    grants = Grants()
+    reservations = Reservations()
     energy = EnergyMeter()
     circuits = Circuits()
-    inflight = InFlight()
     ledger = ChannelLedger()
     # How often a request wanted a channel that was cooling down.  A host-side
     # lease reads this to decide whether starting an on-demand unit is useful;
@@ -729,16 +541,16 @@ class Handler(BaseHTTPRequestHandler):
                 # A stale snapshot means "we do not know", and unknown is a
                 # no — the proxy refuses on it, so /power must not promise.
                 decision = stale_verdict(decision)
-            start_s, len_s = ((None, None) if stale
-                              else self.sampler.window(self.affordable_bar(wanted)))
+            threshold = self.affordable_bar(wanted)
+            trend, start_s, len_s = self.sampler.forecast(None if stale else threshold)
             payload = {
                 "mode": self.settings.mode,
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
-                "trend": self.sampler.trend(),
+                "trend": trend,
                 "next_window_s": None if decision.allowed else start_s,
                 "window_len_s": len_s,
-                "affordable_above_w": self.affordable_bar(wanted),
+                "affordable_above_w": threshold,
                 "energy": self.energy.snapshot(self.settings.policy
                                                .background_energy_budget_wh),
                 "age_s": round(reading.age, 1) if reading.age is not None else None,
@@ -750,19 +562,23 @@ class Handler(BaseHTTPRequestHandler):
             voice_channel = next((c for c in self.settings.channels.values()
                                   if c.capability == "voice"), None)
             if voice_channel is not None and self.settings.voice_model:
-                voice = decide_voice(signals, self.settings.policy,
-                                     self.settings.voice_model)
+                policy = self.settings.policy
+                voice = decide_voice(signals, policy, self.settings.voice_model)
+                busy, fits = self.reservations.voice_status(policy.voice_draw_w,
+                                                            surplus_w(signals, policy))
+                if stale:
+                    voice = stale_verdict(voice)
+                elif voice.allowed and not fits:
+                    voice = _replace(voice, allowed=False, seconds=0, reason=VOICE_POWER_BUSY)
                 payload["voice"] = {
-                    "allowed": voice.allowed and not stale,
-                    "reason": "stale power signal" if stale else voice.reason,
-                    "seconds": 0 if stale else voice.seconds, "surplus_w": voice.surplus_w,
-                    "busy": self.grants.busy(),
+                    "allowed": voice.allowed, "reason": voice.reason,
+                    "seconds": voice.seconds, "surplus_w": voice.surplus_w, "busy": busy,
                 }
             return self.send_json(200, payload)
         if route == "/channels":
             channels_out = []
             ledger = self.ledger.snapshot()
-            occupied = self.inflight.snapshot()
+            occupied, voice_busy = self.reservations.snapshot()
             for c in self.settings.channels.values():
                 # Mirror the models table so callers can see what routes
                 # to this channel without guessing the table.
@@ -781,16 +597,16 @@ class Handler(BaseHTTPRequestHandler):
                 })
             return self.send_json(200, {
                 "channels": channels_out,
-                "voice_busy": self.grants.busy(),
+                "voice_busy": voice_busy,
                 "energy": ledger,
             })
         if route.startswith("/v1/session/"):
-            grant, left = self.grants.info(self.path.rsplit("/", 1)[1])
-            if grant is None:
+            model, left = self.reservations.voice_info(self.path.rsplit("/", 1)[1])
+            if model is None:
                 return self.send_json(410, {"error": {"type": "grant",
                                                       "message": "no such grant or expired"}})
-            return self.send_json(200, {"alive": True, "capability": grant["capability"],
-                                        "model": grant["model"], "seconds_left": int(left)})
+            return self.send_json(200, {"alive": True, "capability": "voice",
+                                        "model": model, "seconds_left": int(left)})
         self.proxy(gated=False)
 
     def do_POST(self):
@@ -846,10 +662,12 @@ class Handler(BaseHTTPRequestHandler):
                 "error": {"type": "session", "message": "no voice channel configured"},
             }, {"Retry-After": "3600"})
         decision = None
+        available = None
+        policy = self.settings.policy
         if not self.bypassed():
             reading = self.collect_signals()
             signals, stale = reading.signals, reading.stale
-            decision = decide_voice(signals, self.settings.policy, self.settings.voice_model)
+            decision = decide_voice(signals, policy, self.settings.voice_model)
             if stale or not decision.allowed:
                 gate_log("gate.session", id=self.request_id, action="start",
                          capability="voice", channel=channel.name,
@@ -859,10 +677,20 @@ class Handler(BaseHTTPRequestHandler):
                          retry_after_s=decision.retry_after_s or 60)
                 return self.refuse(decision, reading.error, stale)
             seconds = decision.seconds
+            available = surplus_w(signals, policy)
         else:
-            seconds = int(self.settings.policy.voice_max_minutes * 60)
-        grant_id = self.grants.start(channel.name, self.settings.voice_model, seconds)
-        if grant_id is None:
+            seconds = int(policy.voice_max_minutes * 60)
+        grant_id, blocked = self.reservations.start_voice(
+            self.settings.voice_model, seconds, policy.voice_draw_w, available)
+        if blocked == "power":
+            gate_log("gate.session", id=self.request_id, action="start",
+                     capability="voice", channel=channel.name,
+                     model=self.settings.voice_model, allowed=False,
+                     surplus_w=decision.surplus_w, reason=VOICE_POWER_BUSY, retry_after_s=5)
+            return self.send_json(503, {"error": {
+                "type": "power_busy", "message": VOICE_POWER_BUSY,
+            }}, {"Retry-After": "5", "X-Fluxibri-Error-Type": "power_busy"})
+        if blocked == "busy":
             gate_log("gate.session", id=self.request_id, action="start",
                      capability="voice", channel=channel.name,
                      model=self.settings.voice_model, allowed=False,
@@ -880,28 +708,41 @@ class Handler(BaseHTTPRequestHandler):
             "ok": True, "grant_id": grant_id, "capability": "voice",
             "model": self.settings.voice_model, "base_url": channel.base,
             "session_base": channel.session_base or channel.base,
-            "seconds_left": int(self.grants.info(grant_id)[1]),
+            "seconds_left": int(self.reservations.voice_info(grant_id)[1]),
         })
+
+    def expired_session(self, grant_id):
+        gate_log("gate.session", id=self.request_id, action="renew",
+                 grant=grant_id or "-", allowed=False,
+                 reason="grant expired or unknown", retry_after_s=30)
+        return self.send_json(410, {"error": {
+            "type": "session", "message": "grant expired or unknown; the voice "
+                "session must end with a spoken goodbye, then ask again"}})
 
     def session_renew(self):
         _body, payload = self.read_body()
         grant_id = (payload or {}).get("grant_id", "") if isinstance(payload, dict) else ""
-        grant, left = self.grants.info(grant_id)
-        if grant is None:
-            gate_log("gate.session", id=self.request_id, action="renew",
-                     grant=grant_id or "-", allowed=False,
-                     reason="grant expired or unknown", retry_after_s=30)
-            return self.send_json(410, {"error": {
-                "type": "session", "message": "grant expired or unknown; the voice "
-                    "session must end with a spoken goodbye, then ask again"}})
+        model, left = self.reservations.voice_info(grant_id)
+        if model is None:
+            return self.expired_session(grant_id)
         if not self.bypassed():
             reading = self.collect_signals()
             signals, stale = reading.signals, reading.stale
-            decision = decide_voice(signals, self.settings.policy, self.settings.voice_model)
-            if stale or not decision.allowed:
-                self.grants.drop(grant_id)
-                if stale:
-                    decision = stale_verdict(decision)
+            policy = self.settings.policy
+            decision = decide_voice(signals, policy, model)
+            if stale:
+                decision = stale_verdict(decision)
+            if decision.allowed:
+                left, blocked = self.reservations.renew_voice(
+                    grant_id, decision.seconds, surplus_w(signals, policy))
+                if blocked == "expired":
+                    return self.expired_session(grant_id)
+                if blocked == "power":
+                    decision = _replace(decision, allowed=False, tier="idle", seconds=0,
+                                        reason=VOICE_POWER_BUSY, retry_after_s=5)
+            else:
+                self.reservations.end_voice(grant_id)
+            if not decision.allowed:
                 reason = decision.reason
                 gate_log("gate.session", id=self.request_id, action="renew",
                          grant=grant_id, allowed=False, surplus_w=decision.surplus_w,
@@ -911,7 +752,6 @@ class Handler(BaseHTTPRequestHandler):
                     "error": {"type": "session", "message": "revoked: " + reason},
                     "power": {**decision.__dict__, "error": reading.error},
                 })
-            left = self.grants.extend(grant_id, decision.seconds)
         gate_log("gate.session", id=self.request_id, action="renew",
                  grant=grant_id, allowed=True, seconds_left=int(left))
         return self.send_json(200, {"ok": True, "seconds_left": int(left)})
@@ -919,7 +759,7 @@ class Handler(BaseHTTPRequestHandler):
     def session_end(self):
         _body, payload = self.read_body()
         grant_id = (payload or {}).get("grant_id", "") if isinstance(payload, dict) else ""
-        released = self.grants.drop(grant_id)
+        released = self.reservations.end_voice(grant_id)
         gate_log("gate.session", id=self.request_id, action="end",
                  grant=grant_id or "-", released=bool(released))
         return self.send_json(200, {"ok": True, "released": released})
@@ -1006,9 +846,9 @@ class Handler(BaseHTTPRequestHandler):
         single = (metered and route.decision.tier == "small"
                   and available < self.settings.policy.small_threshold_w)
         started = time.monotonic()
-        chosen, blocked = self.inflight.acquire(candidates, self.settings, self.circuits,
-                                               available_w=available, single=single,
-                                               attempt=started)
+        chosen, blocked = self.reservations.acquire(
+            candidates, self.settings, self.circuits, available_w=available, single=single,
+            attempt=started)
         if blocked:
             kind, wait = blocked
             channel = route.channel.name
@@ -1021,7 +861,7 @@ class Handler(BaseHTTPRequestHandler):
                 reason = "all eligible model slots are busy"
             else:
                 status, error_type = 503, "power_busy"
-                reason = "not enough surplus for another active model request"
+                reason = "not enough surplus for this model alongside active work"
             denied = _replace(route, status=status, error_type=error_type,
                               error_message=reason, retry_after_s=wait)
             self._log_route(denied, job_class, metered,
@@ -1032,7 +872,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             return self.forward_admitted(body, payload, chosen, job_class, metered, started)
         finally:
-            self.inflight.release(chosen.channel)
+            self.reservations.release(chosen.channel)
 
     def forward_admitted(self, body, payload, route, job_class, metered, started):
         channel, routed = route.channel, route.served_model
@@ -1240,9 +1080,8 @@ def main(argv=None):
     Handler.settings = settings
     Handler.sampler = Sampler(settings.endpoint, settings.timeout, settings.ttl,
                               settings.policy, stale_max=settings.stale_max)
-    Handler.grants = Grants()  # a restart starts from no grants, by design
+    Handler.reservations = Reservations()  # a restart drops all reservations
     Handler.circuits = Circuits()
-    Handler.inflight = InFlight()
     Handler.ledger = ChannelLedger()
     Handler.wanted = {}
     try:

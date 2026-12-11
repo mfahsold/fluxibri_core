@@ -11,6 +11,45 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-11 — Reserve model and voice power together
+
+**Decision.** Powergate checks worker slots and the continuous voice grant
+against the same reservation state. The check and the reservation run under
+one lock. Each active backend contributes its highest request draw, and the
+live voice lease adds the configured continuous draw. The same check applies
+when voice renews. A battery or tariff exception buys one small request with
+no other reservation present.
+
+**Why.** Separate reservations admitted a 300 W model request and a 150 W
+voice grant on a simulated 400 W surplus. At that input the request arriving
+second now retries. `/power` reports the same voice power check without
+claiming a slot.
+
+**Cost.** Channel draw remains an estimate. Plant load can already include
+active compute, so reserving estimated draw against measured surplus can
+leave some headroom unused. Already forwarded model requests run to
+completion, and voice is rechecked on renewal.
+
+## 2026-12-11 — Keep admission proofs and forecast calculations independent
+
+**Decision.** An optional Lean specification models fresh metered admission
+using integer units and compares the four admission paths against Python
+on the same boundary cases. The running gate still uses `powergate/policy.py`.
+`powergate/forecast.py` accepts ordered observations, a threshold, and an
+explicit time. The sampler copies observations once and uses one bounded
+slope calculation for the trend and projected window returned by `/power`.
+
+**Why.** The policy's threshold comparisons can be proved independently of
+network and device behavior. A comparison with the implementation checks
+for drift on specific inputs. The previous window and trend calculations
+could use different histories, and the sampling stride could admit more than
+128 points.
+
+**Cost.** The proof model needs an intentional update when the admission
+contract changes. At more than 128 observations the downsampling may change
+the estimated trend. The forecast remains advisory, and the gate makes its
+live admission decision from the measured snapshot.
+
 ## 2026-12-11 — Retry a wordless voice turn on the Pi
 
 **Decision.** When the local recognizer returns no words for submitted

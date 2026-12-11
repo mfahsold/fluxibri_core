@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import urllib.error
 import urllib.request
 from typing import Any, Dict, Tuple
+
+
+@dataclass(frozen=True)
+class PowerAdmission:
+    grant_id: str = ""
+    seconds: int = 0
+    code: str = ""
+    reason: str = ""
 
 
 class PowerClient:
@@ -35,15 +44,22 @@ class PowerClient:
         except (urllib.error.URLError, OSError, ValueError) as error:
             return 0, {"error": {"message": str(error)}}
 
-    def acquire(self) -> Tuple[bool, str, str, int]:
+    def acquire(self) -> PowerAdmission:
         status, body = self._post("/v1/session", {"capability": "voice"})
         if status == 200 and body.get("grant_id"):
-            return True, "", str(body["grant_id"]), int(body.get("seconds_left", 0))
-        reason = (body.get("error") or {}).get("message") or (
+            return PowerAdmission(str(body["grant_id"]), int(body.get("seconds_left", 0)))
+        error = body.get("error") or {}
+        reason = error.get("message") or (
             "gate unavailable" if status == 0 else "gate HTTP %s" % status)
         if status == 0:
-            reason = "powergate_unavailable: " + reason
-        return False, reason, "", 0
+            code = "power_unavailable"
+        elif status == 429:
+            code = "power_busy"
+        elif error.get("type") == "power_busy":
+            code = "power_contention"
+        else:
+            code = "power_insufficient"
+        return PowerAdmission(code=code, reason=reason)
 
     def renew(self, grant_id: str) -> Tuple[bool, str, int]:
         if not grant_id:

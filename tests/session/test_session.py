@@ -6,10 +6,12 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 from fluxibri import config
 from fluxibri.api import ControlClient, ControlServer
 from fluxibri.domain import Lifecycle, PowerState, VoiceActivity
+from fluxibri.power import PowerAdmission, PowerClient
 from fluxibri.service import SessionService
 from fluxibri.voice_client import _wait_for_client, audio_arguments
 
@@ -199,7 +201,7 @@ class VoiceClientWaitTest(unittest.TestCase):
 
 
 class FakePower:
-    def __init__(self, grant=(True, "", "grant-1", 600), renew=(True, "", 590), release=True):
+    def __init__(self, grant=PowerAdmission("grant-1", 600), renew=(True, "", 590), release=True):
         self.grant = grant
         self.renew_result = renew
         self.release_result = release
@@ -291,7 +293,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.powers[0].release_calls, ["grant-1"])
 
     def test_expired_lease_stops_runtime_and_releases_grant(self):
-        power = FakePower(grant=(True, "", "grant-short", 1))
+        power = FakePower(grant=PowerAdmission("grant-short", 1))
         self.service.power_factory = lambda profile: power
         session = self.service.create_session()
         self.service.start(session["id"])
@@ -335,8 +337,8 @@ class ServiceTests(unittest.TestCase):
             self.service.create_session(kind="task")
 
     def test_unavailable_powergate_is_not_reported_as_low_sun(self):
-        power = FakePower(grant=(False,
-                                "powergate_unavailable: connection refused", "", 0))
+        power = FakePower(grant=PowerAdmission(
+            code="power_unavailable", reason="connection refused"))
         self.service.power_factory = lambda profile: power
         session = self.service.create_session()
         state = self.service.start(session["id"])
@@ -346,13 +348,29 @@ class ServiceTests(unittest.TestCase):
         self.assertFalse(self.runtimes)
 
     def test_refusal_fails_closed_and_never_starts_runtime(self):
-        power = FakePower(grant=(False, "no surplus", "", 0))
+        power = FakePower(grant=PowerAdmission(code="power_insufficient", reason="no surplus"))
         self.service.power_factory = lambda profile: power
         session = self.service.create_session()
         state = self.service.start(session["id"])
         self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
         self.assertEqual(state["power"], PowerState.REFUSED.value)
         self.assertEqual(state["failure"]["code"], "power_insufficient")
+        self.assertFalse(self.runtimes)
+
+    def test_running_requests_and_voice_sessions_have_distinct_refusals(self):
+        power = PowerClient("http://127.0.0.1:8091")
+        self.service.power_factory = lambda profile: power
+        for status, error_type, code, wording in (
+            (503, "power_busy", "power_contention", "laufenden Anfragen"),
+            (429, "session", "power_busy", "bereits ein Sprachgespräch"),
+        ):
+            with self.subTest(status=status), mock.patch.object(
+                    power, "_post", return_value=(status, {"error": {"type": error_type}})):
+                session = self.service.create_session()
+                state = self.service.start(session["id"])
+                self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
+                self.assertEqual(state["failure"]["code"], code)
+                self.assertIn(wording, state["failure"]["message"])
         self.assertFalse(self.runtimes)
 
     def test_renewal_is_delegated_and_revocation_is_terminal_for_turns(self):

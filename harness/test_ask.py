@@ -147,13 +147,16 @@ class SharedMemoryTest(unittest.TestCase):
                 "text": partial, "stop_reason": "length",
             }
             for runner in ("chat", "pi"):
-                with self.subTest(runner=runner):
+                with self.subTest(runner=runner), tempfile.TemporaryDirectory() as directory:
+                    receipt = Path(directory) / "result.json"
                     out, err = io.StringIO(), io.StringIO()
                     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                        code = ask.main(["--runner", runner, "Erkläre mir das."])
+                        code = ask.main(["--runner", runner, "--result-receipt", str(receipt),
+                                         "Erkläre mir das."])
                     self.assertEqual(code, 1)
                     self.assertEqual(out.getvalue().strip(), partial)
                     self.assertIn("Ausgabelimit erreicht", err.getvalue())
+                    self.assertEqual(json.loads(receipt.read_text()), {"partial_answer": partial})
                     self.assertEqual(self.journal(), [])
 
     def test_incomplete_read_only_turn_can_retry_at_the_large_tier(self):
@@ -324,7 +327,7 @@ class RoutingTest(unittest.TestCase):
             tuple(name for name in FLUXIBRI_TOOL_NAMES
                   if not name.startswith("memory_") and name != BROWSER_TOOL))
         session.prompt.assert_called_once_with("Hallo?", required_tier="",
-                                               denied_tools=("note_write",))
+                                               denied_tools=("note_write", "power_status"))
         self.assertIs(toolbox_type.call_args.kwargs["source_instructions"], True)
 
     def test_a_game_build_request_uses_the_large_pi_route(self):
@@ -672,6 +675,27 @@ class ContinuedWorkTest(unittest.TestCase):
             code, answer, _ = self.ask("--no-memory", "Wie viel Solarstrom haben wir gerade?")
         self.assertEqual(code, 0)
         self.assertIn("Energiedaten stammen aus dem Testmodus", answer)
+
+    def test_research_executor_cannot_read_the_local_meter(self):
+        from fluxibri.tools import FluxibriToolbox
+
+        def research(_prompt, **options):
+            self.assertEqual(options["required_tool"], "web_search")
+            self.assertIn("power_status", options["denied_tools"])
+            self.assertFalse(self.tool("web_search", {"query": "Hermann Hesse"})["is_error"])
+            self.assertTrue(self.tool("power_status", {})["is_error"])
+            return {"text": "Hier sind Quellen zu Hermann Hesse."}
+
+        self.pi.prompt.side_effect = research
+        evidence = "Quelle: https://example.com/hesse\nKurzbiografie."
+        with mock.patch.object(ask, "FluxibriToolbox", side_effect=lambda **kwargs: (
+                FluxibriToolbox(search_with_source_fn=lambda _query, _limit: evidence, **kwargs))), \
+                mock.patch("fluxibri.tools.get_json") as power:
+            code, answer, _ = self.ask("--no-memory", "Recherchiere zu Hermann Hesse und nenne Quellen.")
+        self.assertEqual(code, 0)
+        self.assertIn("Hermann Hesse", answer)
+        power.assert_not_called()
+        self.assertNotIn("Testmodus", answer)
 
     def test_confirmed_search_survives_timeout_and_note_is_written_once(self):
         from pi_adapter import PiError, PiTimeout

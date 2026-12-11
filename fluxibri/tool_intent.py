@@ -4,7 +4,7 @@ import re
 
 from .search_core import dated_opening_request
 from .task_profile import (
-    browser_target, explicit_fetch_requested, intent_text, is_unit_calculation, local_lookup_scope,
+    browser_target, explicit_fetch_requested, intent_text, local_lookup_scope, local_power_requested,
     needs_artifact_research, prohibits_web, prohibits_writes, required_tier,
     tool_prohibitions, write_intents,
 )
@@ -26,25 +26,6 @@ _CLOCK = re.compile(
     r"(?:uhrzeit|datum|wochentag)(?:(?:, ?| und )(?:uhrzeit|datum|wochentag)){1,2}"
     r"(?=[?.!]|$)")
 _CLOCK_OTHER_CONTEXT = re.compile(r"\b(?:in|wenn|falls|um|morgen|gestern|wochen)\b")
-_SOLAR_SUPPLY = r"(?:(?:solar)?ueberschuss|sonnenstrom|sonnenenergie|pv(?:-anlage)?|solarstrom|balkonkraftwerk)"
-_POWER_WORD = re.compile(
-    rf"\b(?:{_SOLAR_SUPPLY}|watt|kwh|akku|hausakku|akkustand|batterie|heimbatterie|"
-    r"batteriestand|strom|netzstrom|energie|wechselrichter|freigabe\w*)\b")
-_LOCAL_METER = re.compile(
-    r"\b(?:bei uns|unser(?:e[mnrs]?)?|hier im haus|haben wir|ziehen wir|produzieren wir|"
-    r"gerade|aktuell|jetzt|die pv|dem akku|der akku|freigabe)\b")
-_METER_QUESTION = re.compile(
-    r"\b(?:wie\s*viel|wie voll|wie hoch|wie steht|wie ist|status|zeig(?:e)?|"
-    r"was zeigt|was liefert|wie lange)\b")
-_SOLAR_DEVICE_QUESTION = re.compile(
-    rf"\b(?:(?:reicht|ist genug|haben wir(?: gerade| jetzt| aktuell)? genug)\b"
-    rf"[^.!?]*\b{_SOLAR_SUPPLY}\b|"
-    rf"(?:kann ich|koennen wir)\b(?=[^.!?]*\b{_SOLAR_SUPPLY}\b)"
-    r"[^.!?]*\b(?:betreiben|anschalten|einschalten|starten|laufen lassen|nutzen|waschen)\b)")
-_BARE_METER = re.compile(
-    r"^(?:energiestatus|stromstatus|akkustand|batteriestand|ueberschuss|"
-    r"solar(?:ueberschuss|leistung)|sonne|pv(?:-leistung)?|akku)[?.! ]*$")
-
 _WEB_COMMAND = re.compile(
     r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
     r"(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)*"
@@ -192,10 +173,7 @@ class ToolIntent:
         if ((folded in ("uhrzeit", "uhrzeit?") or _CLOCK.search(folded))
                 and not _CLOCK_OTHER_CONTEXT.search(folded)):
             return "current_time"
-        if (_BARE_METER.fullmatch(folded)
-                or (_POWER_WORD.search(folded) and _LOCAL_METER.search(folded)
-                    and (_METER_QUESTION.search(folded) or _SOLAR_DEVICE_QUESTION.search(folded))
-                    and not is_unit_calculation(folded))):
+        if local_power_requested(folded):
             return "power_status"
         return ""
 

@@ -51,7 +51,7 @@ operation with `make dev-off`; the real or demo sun decides again.
 | Stop | `make stop` | `sudo systemctl stop llama` |
 | Logs | `tail -f ~/Library/Logs/<name>.log` — `vision` (`:8090` unified MLX), `powergate`, `plant-sim`, `fluxibri-sessiond` | `journalctl -u llama -f` |
 | Gate config | `make config ENV_FILE=~/.fluxibri/powergate.env` | — (workstation gate owns policy) |
-| Whole chain | `fluxibri doctor` / `make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'` | `python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080` |
+| Whole chain | `fluxibri doctor` / `make doctor` | `python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080` |
 | Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from workstation across all hosts (`:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8090`) |
 | Remote rollout | `make install-jetson` · `make install-pi` · `make install-t14s` · `make install-pi-worker` (`HOST=user@host` or `~/.fluxibri/hosts.json`) | Stamps `.fluxibri-release` (`commit`, `deployed_at`, `device`) after installation |
 
@@ -170,7 +170,7 @@ for the unified local MLX model server, or a worker port such as `:8080` on
 Jetson), what the gate decides right now, how old the signal is, and which
 models the endpoint lists. Channel TCP probes run in parallel so a single
 offline host does not delay the entire report.
-`make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091 --acp'` also sends a real
+`make doctor DOCTOR_ARGS=--acp` also sends a real
 prompt through the bridge.
 
 A refusal is reported as `warn`, not `fail`. At night the gate is supposed to
@@ -178,9 +178,9 @@ say no; a doctor that calls that a fault teaches the operator to ignore it.
 
 ```bash
 fluxibri doctor                                              # workstation gate (:8091)
-make doctor                                                  # workstation MLX server (:8090)
-make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091'        # workstation gate
-make doctor DOCTOR_ARGS='--url http://127.0.0.1:8091 --acp'  # gate + bridge + prompt
+make doctor                                                  # workstation gate (:8091)
+make doctor DOCTOR_ARGS='--url http://127.0.0.1:8090'        # workstation MLX server
+make doctor DOCTOR_ARGS=--acp                                # gate + bridge + prompt
 ```
 
 ### Reading a gate decision
@@ -500,6 +500,24 @@ Stability settings (verified with `llama-bench` and restart loops):
   warmup.
 - `TimeoutStopSec=5` gives a clean DSP teardown on restarts without wedging
   remoteproc.
+
+For [#3368](https://github.com/mfahsold/fluxibri_core/issues/3368), track
+the CDSP assertion and recovery separately from the service health and the
+Adreno clock warnings. A running service can have recovered from a CDSP
+crash earlier in the boot. Keep the kernel and the [Lenovo firmware
+pair](https://kernel.googlesource.com/pub/scm/linux/kernel/git/firmware/linux-firmware/+/362566e7dce46cfc178ee12d0891ca0b78ad349a)
+fixed when comparing userspace builds.
+
+The [upstream Linux arm64 Snapdragon package
+`b13171`](https://github.com/ggml-org/llama.cpp/releases/tag/b13171) includes
+the v73 skeleton and dynamically loads `libcdsprpc.so`. Its server's host
+dependencies resolve on the reference T14s. Treat the runtime package and
+[FastRPC](https://github.com/qualcomm/fastrpc/releases/tag/v1.0.10)
+as separate variables. Start a hardware comparison with one HTP worker and
+the existing LFM3 pack. Check a short answer, a structured tool call and
+retrieval from a long prompt before evaluating larger mappings. Log queue
+errors and CDSP recovery as well as output correctness. An HTTP success
+or a higher generation rate alone is insufficient to qualify that build.
 
 ### The on-demand CPU lane
 

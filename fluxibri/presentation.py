@@ -42,6 +42,8 @@ def explain_power_reason(reason: str) -> str:
         return "Die Energiemessung liefert gerade keine aktuellen Werte"
     if "does not cover" in low and "voice" in low:
         return "Für ein Sprachgespräch reicht der Solar-Überschuss gerade nicht"
+    if "alongside active model requests" in low:
+        return "Der Überschuss reicht gerade für die laufenden Anfragen"
     if "busy" in low:
         return "Es läuft bereits ein anderes Sprachgespräch"
     if "background" in low and "budget" in low:
@@ -116,7 +118,7 @@ def explain_http_reply(status: int, payload: Any,
     if kind == "capacity":
         return "🔌 Die passenden lokalen Modelle sind gerade belegt. Versuche es gleich noch einmal."
     if kind == "power_busy":
-        return "☀️ Gerade reicht der Überschuss nur für die laufenden Modellanfragen. Versuche es gleich noch einmal."
+        return "☀️ Der Überschuss reicht gerade für die laufenden Anfragen und Gespräche. Versuche es gleich noch einmal."
     if status == 429:
         return "🎙️ Es spricht schon jemand mit dem Haus.%s" % minutes
     if kind == "power":
@@ -164,7 +166,8 @@ def summarize_power_state(power: Mapping[str, Any]) -> Dict[str, Any]:
     surplus_w = float(decision.get("surplus_w", 0) or 0)
     allowed = bool(decision.get("allowed"))
     tier = str(decision.get("tier", "idle"))
-    voice_ok = bool(voice.get("allowed"))
+    voice_busy = bool(voice.get("busy"))
+    voice_ok = bool(voice.get("allowed")) and not voice_busy
     voice_seconds = int(voice.get("seconds", 0) or 0)
 
     dev_mode = str(power.get("mode", "")).strip().lower() == "off"
@@ -192,10 +195,12 @@ def summarize_power_state(power: Mapping[str, Any]) -> Dict[str, Any]:
         "surplus_w": surplus_w,
         "allowed": allowed,
         "tier": tier,
+        "voice_busy": voice_busy,
         "voice_ok": voice_ok,
-        "voice_minutes": max(1, voice_seconds // 60) if voice_seconds else 0,
+        "voice_minutes": max(1, voice_seconds // 60) if voice_ok and voice_seconds else 0,
         "reason": explain_power_reason(str(decision.get("reason", ""))),
-        "voice_reason": explain_power_reason(str(voice.get("reason", ""))),
+        "voice_reason": ("Es läuft bereits ein Sprachgespräch" if voice_busy else
+                         explain_power_reason(str(voice.get("reason", "")))),
         "wait": format_wait(decision.get("retry_after_s")),
         "budget_wh": energy.get("budget_wh"),
         "used_wh": energy.get("used_wh"),

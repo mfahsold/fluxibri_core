@@ -348,6 +348,49 @@ def exceeds(required: str, granted: str) -> bool:
     return need > (have or 0)
 
 
+_SOLAR_SUPPLY = r"(?:(?:solar)?ueberschuss|sonnenstrom|sonnenenergie|pv(?:-anlage)?|solarstrom|balkonkraftwerk)"
+_METER_TOPIC = (
+    rf"(?:{_SOLAR_SUPPLY}|watt|kwh|akku|hausakku|akkustand|batterie|heimbatterie|"
+    r"batteriestand|energiestatus|stromstatus|strom|netzstrom|energie|wechselrichter|freigabe\w*)")
+_POWER_WORD = re.compile(rf"\b{_METER_TOPIC}\b")
+_LOCAL_METER = re.compile(
+    r"\b(?:bei uns|hier im haus|hier vor ort|haben wir|ziehen wir|produzieren wir)\b|"
+    rf"\b(?:unser|mein)(?:e[mnrs]?)?\s+{_METER_TOPIC}\b")
+_METER_STATE = (
+    r"(?:akku(?:stand)?|batteriestand|hausakku|heimbatterie|(?:solar)?ueberschuss|"
+    r"energiestatus|stromstatus|pv-leistung|freigabe\w*)")
+_NAMED_METER_STATE = re.compile(
+    rf"\b(?:der|die|das|den|dem) {_METER_STATE}"
+    r"(?:\s+(?:gerade|aktuell|jetzt|momentan|denn|bitte))*\s*$")
+_LIVE_NOW = re.compile(r"\b(?:gerade|aktuell|jetzt|momentan)\b")
+_METER_QUESTION = re.compile(
+    r"\b(?:wie\s*viel|wie voll|wie hoch|wie steht|wie ist|status|zeig(?:e)?|"
+    r"was zeigt|was liefert|wie lange)\b")
+_SOLAR_DEVICE_QUESTION = re.compile(
+    rf"\b(?:(?:reicht|ist genug|haben wir(?: gerade| jetzt| aktuell)? genug)\b"
+    rf"[^.!?]*\b{_SOLAR_SUPPLY}\b|"
+    rf"(?:kann ich|koennen wir)\b(?=[^.!?]*\b{_SOLAR_SUPPLY}\b)"
+    r"[^.!?]*\b(?:betreiben|anschalten|einschalten|starten|laufen lassen|nutzen|waschen)\b)")
+_BARE_METER = re.compile(
+    r"^(?:energiestatus|stromstatus|akkustand|batteriestand|ueberschuss|"
+    r"solar(?:ueberschuss|leistung)|sonne|pv(?:-leistung)?|akku)[?.! ]*$")
+
+
+def local_power_requested(folded: str) -> bool:
+    """Recognize a request for this installation's live readings."""
+    for clause in re.split(r"[?!;]|\.(?:\s|$)|\bund (?:dann |danach )?", folded):
+        if _BARE_METER.fullmatch(clause.strip()):
+            return True
+        if not _POWER_WORD.search(clause) or is_unit_calculation(clause):
+            continue
+        local = _LOCAL_METER.search(clause)
+        if _METER_QUESTION.search(clause) and (local or _NAMED_METER_STATE.search(clause)):
+            return True
+        if _SOLAR_DEVICE_QUESTION.search(clause) and (local or _LIVE_NOW.search(clause)):
+            return True
+    return False
+
+
 # A preparation step may read evidence before a large synthesis is admitted.
 # Mutating tools always run under the turn's own floor.
 PREPARATION_TOOLS = frozenset({
@@ -408,6 +451,8 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     permission_text = text if permission_text is None else permission_text
     folded = intent_text(permission_text)
     denied = set(tool_prohibitions(permission_text))
+    if "power_status" in available and not local_power_requested(folded):
+        denied.add("power_status")
     if required_tool in denied:
         required_tool = ""
     inferred = ()

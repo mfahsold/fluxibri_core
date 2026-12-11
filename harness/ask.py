@@ -547,6 +547,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     if status == 200 and not incomplete and not truncated and not shown_by_terminal:
         report(answer=answer)
     if truncated:
+        report(partial_answer=answer)
         print("Die Antwort ist unvollständig. Das Modell hat sein Ausgabelimit erreicht.",
               file=sys.stderr, flush=True)
     if owner is not None and status == 200 and not truncated:

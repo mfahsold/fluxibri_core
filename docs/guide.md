@@ -72,9 +72,16 @@ When the installation can run the question, you get an answer. When it cannot,
 you get a reason and, when available, a retry time. If the work can wait,
 queue it as a task.
 
+Ask for the current readings of your own installation to use the live energy
+tool. General questions about energy can use the model or public sources.
+If running requests have reserved the available surplus, try again when
+they finish.
+
 Paste with your terminal's usual shortcut. A multiline paste stays in the
 editor until you press Enter. Shift+Enter or Ctrl+J adds a line manually.
 Choose `[k] Antwort kopieren` in the main menu for the most recent answer.
+If the model reaches its output limit, Fluxibri labels the partial reply
+and keeps its text available for copying from the menu.
 After Fluxibri saves a note, press Enter to read it, `o` to open it, or
 `k` to copy it. In a saved chat, use `/kopieren` to choose a message or
 `/ergebnisse` to find its notes.

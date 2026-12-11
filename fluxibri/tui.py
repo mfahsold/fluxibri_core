@@ -108,6 +108,8 @@ def _render_banner(status: Optional[Dict[str, Any]],
     ready = []
     if summary["voice_ok"]:
         ready.append("Sprechen möglich")
+    elif summary["voice_busy"]:
+        ready.append("Gespräch läuft")
     if summary["allowed"]:
         ready.append("Fragen möglich" if summary["tier"] == "large" else "Kurze Fragen möglich")
     lines.append(f"{summary['icon']}  " + (" · ".join(ready) or "Gerade Pause"))
@@ -491,10 +493,12 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
         if reply.lower() in ("", "q", "zurück", "zurueck"):
             return 0
         return _text(client, f"{question}\n{clarification['field']}: {reply}", on_answer=on_answer)
-    if on_answer and receipt.get("answer"):
-        on_answer(receipt["answer"])
+    partial = receipt.get("partial_answer")
+    answer = receipt.get("answer") or partial
+    if on_answer and answer:
+        on_answer(answer)
     _show_outcome(client, receipt.get("session_id", ""), after=started, names=receipt.get("notes", ()))
-    return result
+    return 0 if result == 1 and partial else result
 
 
 def _doctor() -> int:

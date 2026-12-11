@@ -62,12 +62,19 @@ Three records, and they are all the gate exposes:
 - **`Decision`** — `allowed, tier, model, max_tokens, reason, retry_after_s,
   surplus_w, job_class` (+ `seconds` on grants). One per `/power` per class,
   one per request inside the proxy. It is an answer, not a reservation.
-- **`Grant`** — voice only: an id, a deadline, a hard end. The first state
-  the gate keeps; losing it on restart loses conversations, which is why
-  clients renew every ~60 s and say farewell on revoke. A client killed
-  mid-session leaves its grant until the deadline (at most
-  `voice_max_minutes`): the slot frees itself on read, one household can
-  afford to wait ten minutes, and no second conversation ever slips in.
+- **`Grant`** — voice only: an id, a deadline, a hard end. The gate clears
+  grants on restart. Clients renew and close the conversation on revocation.
+  The slot frees itself when it expires or the client releases it.
+
+The voice grant and in-flight model requests reserve watts against one
+budget. When running work already needs the available surplus, a new
+request or voice start can receive `503` with `error.type=power_busy` and
+`Retry-After`. The top-level `/power` decision describes the policy tier
+before a request chooses a worker. Its `voice` field includes the shared
+power check, and `voice.busy` reports whether a grant already holds the
+voice slot. An occupied voice slot returns `429` on session start. Clients
+can report the occupied slot separately from power contention and low
+surplus.
 
 `next_window_s` is derived, not promised: Theil–Sen — the median of
 pairwise slopes over the retained surplus samples, robust against the

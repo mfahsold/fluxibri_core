@@ -294,6 +294,38 @@ class TaskProfileTest(unittest.TestCase):
             with self.subTest(request=request):
                 self.assertEqual(intent._tool_for_turn(request), "")
 
+    def test_live_meter_is_only_available_for_a_local_reading(self):
+        intent = ToolIntent()
+        tools = ("power_status", "web_search", "web_fetch", "memory_search",
+                 "note_read", "note_list", "note_write", "current_time")
+        for request, uses_meter in (
+            ("Wie viel Solarstrom produzieren wir gerade?", True),
+            ("Wie voll ist der Akku gerade?", True),
+            ("Wie voll ist der Akku?", True),
+            ("Kann ich den Trockner jetzt mit Solarstrom starten?", True),
+            ("Lies meine Einkaufsliste und wie voll ist unser Akku?", True),
+            ("Recherchiere zu Hermann Hesse und nenne Quellen.", False),
+            ("Wie viel Strom produziert Frankreich aktuell?", False),
+            ("Wie voll ist der Akku im Elektroauto gerade?", False),
+            ("Kannst du mir ein 3D-Spiel schreiben?", False),
+            ("Wie viel Strom brauchen 2 kW für drei Stunden?", False),
+            ("Wie viel kostet ein Heimspeicher für unser Haus?", False),
+            ("Zeig mir unsere Notizen zur Solarstrom-Saison.", False),
+            ("Was steht in der Notiz PV-Anlage?", False),
+            ("Übersetze „Wie voll ist unser Akku gerade?“ ins Englische.", False),
+            ("Welches Datum haben wir heute?", False),
+            ("Kannst du mir erklären, wie das Energiesystem funktioniert?", False),
+        ):
+            with self.subTest(request=request):
+                plan = plan_turn(request, tools=tools,
+                                 required_tool=intent._tool_for_turn(request))
+                self.assertEqual("power_status" not in plan.denied_tools, uses_meter)
+        old = "Wie viel Solarstrom produzieren wir?"
+        plan = plan_turn(old, tools=tools, required_tool=intent._tool_for_turn(old),
+                         permission_text="Fahre fort.")
+        self.assertIn("power_status", plan.denied_tools)
+        self.assertNotIn("power_status", plan.tools)
+
     def test_explicit_archive_search_stays_local(self):
         intent = ToolIntent()
         tools = ("note_list", "note_read", "memory_search", "web_search", "web_fetch")

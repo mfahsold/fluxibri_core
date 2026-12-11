@@ -21,6 +21,7 @@ import unittest
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.join(HERE, "server.py")
@@ -815,6 +816,27 @@ CHANNEL_ENV = {
 
 
 class ModelPoolTest(unittest.TestCase):
+    def test_expired_voice_lease_releases_reserved_watts(self):
+        import config
+        import server
+        from routing import Route
+
+        settings = config.load({"POWERGATE_MODE": "off", "CHANNELS_JSON": json.dumps({
+            "text": {"base": "http://worker/v1", "capability": "text", "draw_w": 300},
+        })})
+        load = server.Reservations()
+        route = Route(capability="text", requested="", channel=settings.channels["text"])
+        circuits = server.Circuits()
+        with mock.patch("reservations.time.monotonic", return_value=100) as clock:
+            grant, blocked = load.start_voice("voice", 10, 150, 400)
+            self.assertIsNone(blocked)
+            clock.return_value = 109
+            self.assertEqual(load.acquire([route], settings, circuits, 400), (None, ("power", 5)))
+            clock.return_value = 110
+            self.assertEqual(load.renew_voice(grant, 10, 400), (0, "expired"))
+            self.assertEqual(load.acquire([route], settings, circuits, 400), (route, None))
+        load.release(route.channel)
+
     def test_shared_slots_reserve_board_power_once_and_count_other_workers(self):
         import config
         import server
@@ -828,7 +850,7 @@ class ModelPoolTest(unittest.TestCase):
             "edge": {"base": "http://edge/v1", "capability": "text",
                      "draw_w": 15, "max_inflight": 1},
         })})
-        load = server.InFlight()
+        load = server.Reservations()
         circuits = server.Circuits()
         main, vision, edge = [Route(capability=settings.channels[name].capability,
                                    requested="", channel=settings.channels[name])
@@ -841,7 +863,7 @@ class ModelPoolTest(unittest.TestCase):
         load.release(vision.channel)
         self.assertEqual(load.acquire([edge], settings, circuits, 30), (edge, None))
         load.release(edge.channel)
-        self.assertEqual(load.snapshot(), {})
+        self.assertEqual(load.snapshot(), ({}, False))
 
     def test_saturated_primary_sends_only_qualified_tool_calls_to_the_peer(self):
         STATE["snapshot"] = {"pv_w": 1500, "load_w": 100, "battery_soc": 50}
@@ -1221,6 +1243,64 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertIn("Retry-After", headers)
 
+    def test_voice_and_text_share_one_budget(self):
+        entered, released = threading.Event(), threading.Event()
+        worker = Stub(tagged_upstream("held", hold=(entered, released)))
+        self.addCleanup(worker.close)
+        channels = {
+            "text": {"base": worker.url + "/v1", "capability": "text", "draw_w": 300},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+        }
+        gate = Gate(self.plant.url, worker.url, {
+            "VOICE_ALIAS": "voice:chain",
+            "CHANNELS_JSON": json.dumps(channels),
+            "POLICY_JSON": json.dumps({**POLICY, "voice_draw_w": 150,
+                                       "voice_min_surplus_w": 150}),
+            "ENERGY_TTL": "0",
+        })
+        self.addCleanup(gate.close)
+        STATE["snapshot"] = {"pv_w": 500, "load_w": 100, "battery_soc": 50}
+        payload = {"messages": [{"role": "user", "content": "Hallo"}]}
+        voice = {"capability": "voice"}
+        outcome = []
+        request = threading.Thread(target=lambda: outcome.append(gate.post(payload)))
+        request.start()
+        try:
+            self.assertTrue(entered.wait(5))
+            summary = gate.get("/power")[1]["voice"]
+            self.assertFalse(summary["allowed"])
+            self.assertFalse(summary["busy"])
+            self.assertEqual(summary["seconds"], 0)
+            code, headers, error = gate.request("/v1/session", voice)
+            self.assertEqual(code, 503)
+            self.assertEqual(error["error"]["type"], "power_busy")
+            self.assertEqual(headers["Retry-After"], "5")
+
+            STATE["snapshot"]["pv_w"] = 550
+            self.assertTrue(gate.get("/power")[1]["voice"]["allowed"])
+            code, _, grant = gate.request("/v1/session", voice)
+            self.assertEqual(code, 200)
+
+            STATE["snapshot"]["pv_w"] = 500
+            lease = {"grant_id": grant["grant_id"]}
+            code, _, revoked = gate.request("/v1/session/renew", lease)
+            self.assertEqual(code, 410)
+            self.assertIn("active model requests", revoked["error"]["message"])
+            self.assertEqual(revoked["power"]["seconds"], 0)
+            self.assertFalse(gate.get("/channels")[1]["voice_busy"])
+        finally:
+            released.set()
+            request.join(10)
+        self.assertEqual(outcome[0][0], 200)
+        code, _, grant = gate.request("/v1/session", voice)
+        self.assertEqual(code, 200)
+        self.assertEqual(gate.post(payload)[2]["error"]["type"], "power_busy")
+        # A battery or tariff exception can cover one small request by itself.
+        STATE["snapshot"] = {"pv_w": 100, "load_w": 100, "battery_soc": 80}
+        self.assertEqual(gate.post(payload)[2]["error"]["type"], "power_busy")
+        gate.request("/v1/session/end", {"grant_id": grant["grant_id"]})
+        self.assertEqual(gate.post(payload)[0], 200)
+
     def test_vision_log_records_channel_and_image_count(self):
         status, _headers, _body = self.gate.post({
             "model": "anything",
@@ -1427,7 +1507,7 @@ class WindowFeasibilityTest(unittest.TestCase):
         ramp = [200.0 + 40.0 * i for i in range(11)]
         ramp[2] -= 900.0                      # off-centre: dead-centre points have zero leverage
         self.feed(sampler, ramp)
-        ts = sampler.trend()["w_per_min"]
+        ts = sampler.forecast()[0]["w_per_min"]
         xs = list(range(len(ramp)))
         mx = sum(xs) / len(xs)
         my = sum(ramp) / len(ramp)
@@ -1439,7 +1519,7 @@ class WindowFeasibilityTest(unittest.TestCase):
     def test_below_bar_rising_opens_without_a_length(self):
         sampler = self.make()
         self.feed(sampler, [400.0, 500.0, 600.0])
-        start, length = sampler.window(900.0)
+        start, length = sampler.forecast(900.0)[1:]
         self.assertIsNotNone(start)
         self.assertGreater(start, 0.0)
         self.assertIsNone(length)             # a rising line does not close
@@ -1447,7 +1527,7 @@ class WindowFeasibilityTest(unittest.TestCase):
     def test_open_and_falling_reports_how_long_it_holds(self):
         sampler = self.make()
         self.feed(sampler, [1400.0, 1300.0, 1200.0])
-        start, length = sampler.window(900.0)
+        start, length = sampler.forecast(900.0)[1:]
         self.assertEqual(start, 0.0)
         self.assertIsNotNone(length)          # 200 W above the bar, -100 W/min
         self.assertTrue(60.0 < length < 240.0)
@@ -1455,22 +1535,49 @@ class WindowFeasibilityTest(unittest.TestCase):
     def test_open_and_rising_names_no_close(self):
         sampler = self.make()
         self.feed(sampler, [1000.0, 1100.0, 1200.0])
-        self.assertEqual(sampler.window(900.0), (0.0, None))
+        self.assertEqual(sampler.forecast(900.0)[1:], (0.0, None))
 
     def test_no_rise_no_window(self):
         sampler = self.make()
         self.feed(sampler, [500.0, 450.0, 400.0])
-        self.assertEqual(sampler.window(900.0), (None, None))
+        self.assertEqual(sampler.forecast(900.0)[1:], (None, None))
 
     def test_beyond_the_horizon_stays_unknown(self):
         sampler = self.make()
         self.feed(sampler, [10.0, 20.0, 30.0])  # 10 W/min: bar at 87 min away
-        self.assertEqual(sampler.window(900.0), (None, None))
+        self.assertEqual(sampler.forecast(900.0)[1:], (None, None))
 
     def test_too_few_samples_answer_none_not_zero(self):
         sampler = self.make()
         sampler.samples.append((time.monotonic(), 500.0))
-        self.assertEqual(sampler.window(900.0), (None, None))
+        self.assertEqual(sampler.forecast(900.0)[1:], (None, None))
+
+    def test_downsampling_caps_pairs_and_keeps_both_endpoints(self):
+        from forecast import TREND_MAX_POINTS, _sample_points
+
+        for count in (TREND_MAX_POINTS, 2 * TREND_MAX_POINTS - 1, 512):
+            with self.subTest(count=count):
+                points = [(stamp, 400.0 + stamp) for stamp in range(count)]
+                sampled = _sample_points(points)
+                self.assertEqual(len(sampled), TREND_MAX_POINTS)
+                self.assertEqual((sampled[0], sampled[-1]), (points[0], points[-1]))
+                self.assertEqual(sampled, sorted(set(sampled)))
+
+    def test_window_uses_the_reported_slope_and_snapshot_time(self):
+        from forecast import estimate
+
+        points = ((0.0, 900.0), (60.0, 840.0), (120.0, 780.0))
+        trend, start, length = estimate(points, now=135.0, threshold=700.0)
+        self.assertEqual((trend["w_per_min"], start, length), (-60.0, 0.0, 65.0))
+        self.assertEqual(estimate(points, now=135.0), (trend, None, None))
+
+    def test_out_of_range_trend_leaves_the_window_unknown(self):
+        from forecast import estimate
+
+        points = ((0.0, -1.6e308), (1.0, 0.0), (2.0, 1.6e308))
+        trend, start, length = estimate(points, now=3.0, threshold=700.0)
+        self.assertIsNone(trend["w_per_min"])
+        self.assertEqual((start, length), (None, None))
 
     def test_trend_and_window_are_thread_safe_under_concurrent_writes(self):
         sampler = self.make()
@@ -1487,8 +1594,7 @@ class WindowFeasibilityTest(unittest.TestCase):
         def reader():
             try:
                 while not stop.is_set():
-                    sampler.trend()
-                    sampler.window(700.0)
+                    sampler.forecast(700.0)
             except Exception as exc:
                 errors.append(exc)
 

@@ -31,6 +31,17 @@ import config
 
 
 class LauncherTest(unittest.TestCase):
+    def test_doctor_checks_the_gate_unless_a_different_endpoint_is_explicit(self):
+        from scripts import doctor
+
+        with mock.patch.dict(os.environ, {}, clear=True), \
+                mock.patch.object(doctor, "check") as check, \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(doctor.main([]), 0)
+            self.assertEqual(check.call_args.args[0], "http://127.0.0.1:8091")
+            self.assertEqual(doctor.main(["--url", "http://127.0.0.1:8090"]), 0)
+            self.assertEqual(check.call_args.args[0], "http://127.0.0.1:8090")
+
     def test_question_never_needs_a_terminal_in_the_repo(self):
         with mock.patch.object(fluxibri.subprocess, "call", return_value=0) as call:
             fluxibri.ask(["Was", "ist", "los?"])
@@ -475,19 +486,23 @@ class TuiTest(unittest.TestCase):
 
         answer = "Erste Zeile\n\n    eingerückter Code\n"
 
-        def finish(command, **_kwargs):
-            receipt = Path(command[command.index("--result-receipt") + 1])
-            receipt.write_text(json.dumps({"answer": answer}), encoding="utf-8")
-            return mock.Mock(wait=mock.Mock(return_value=0))
+        for field, status in (("answer", 0), ("partial_answer", 1)):
+            with self.subTest(field=field):
+                def finish(command, **_kwargs):
+                    receipt = Path(command[command.index("--result-receipt") + 1])
+                    receipt.write_text(json.dumps({field: answer}), encoding="utf-8")
+                    return mock.Mock(wait=mock.Mock(return_value=status))
 
-        with mock.patch.object(tui, "_client") as client, \
-                mock.patch.object(tui.subprocess, "Popen", side_effect=finish), \
-                mock.patch.object(tui, "show_copy_status") as copy, \
-                mock.patch("builtins.input", side_effect=["Was ist das Ergebnis?", "k", "q"]), \
-                mock.patch("sys.stdout", io.StringIO()):
-            client.return_value.call.return_value = {"protocol": 1}
-            self.assertEqual(tui.run(Path("/unused.sock")), 0)
-        copy.assert_called_once_with(answer)
+                output = io.StringIO()
+                with mock.patch.object(tui, "_client") as client, \
+                        mock.patch.object(tui.subprocess, "Popen", side_effect=finish), \
+                        mock.patch.object(tui, "show_copy_status") as copy, \
+                        mock.patch("builtins.input", side_effect=["Was ist das Ergebnis?", "k", "q"]), \
+                        mock.patch("sys.stdout", output):
+                    client.return_value.call.return_value = {"protocol": 1}
+                    self.assertEqual(tui.run(Path("/unused.sock")), 0)
+                copy.assert_called_once_with(answer)
+                self.assertNotIn("Zurück im Menü · [d] Systemprüfung", output.getvalue())
 
     def test_pi_editor_pastes_one_multiline_question_until_enter(self):
         import fcntl
