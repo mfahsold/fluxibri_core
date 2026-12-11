@@ -107,7 +107,7 @@ _QUOTED = re.compile(
 _ACTION_PREFIX = (
     r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
     + _REQUEST_PREFIX[1:])
-_FETCH_COMMAND = re.compile(r"\b(?:lies|oeffne|web_fetch)\b[^.!?]*https?://\S")
+_FETCH_COMMAND = re.compile(_ACTION_PREFIX + r"(?:lies|oeffne|web_fetch)\b")
 _BROWSER_VIEW = re.compile(
     _REQUEST_PREFIX
     + r"(?=[^.!?;]*\b(?:im|in (?:dem|einem|deinem|unserem)) (?:fluxibri[- ]?)?browser\b)"
@@ -131,7 +131,8 @@ _WRITE_INTENTS = (
     ("note_write", re.compile(
         _ACTION_PREFIX + r"(?:"
         r"notier(?:e)?\s+\S|"
-        r"(?:erstell(?:e)?|leg(?:e)?)\s+(?:bitte\s+)?(?:eine|die|meine)\s+(?:[\w-]+\s+)?notiz\b|"
+        r"(?:erstell(?:e)?|leg(?:e)?|schreib(?:e)?|speicher(?:e)?)\s+"
+        r"(?:bitte\s+)?(?:eine|die|meine)\s+(?:[\w-]+\s+)?notiz\b|"
         r"(?:schreib(?:e)?|speicher(?:e)?|ergaenz(?:e)?|ersetz(?:e)?)\b[^.!?;]*?"
         r"\b(?:als\s+(?:eine\s+)?notiz|"
         r"in\s+(?:(?:die|eine|einer|meine|deine|der|unserer)\s+)?(?:[\w-]*notiz|einkaufsliste))\b|"
@@ -174,7 +175,7 @@ def browser_target(text: str) -> str:
 
 
 def explicit_fetch_requested(folded: str) -> bool:
-    return bool(_FETCH_COMMAND.search(folded))
+    return bool(_FETCH_COMMAND.search(folded) and PAGE_URL.search(folded))
 
 
 def write_intents(folded: str) -> Tuple[Tuple[int, str], ...]:

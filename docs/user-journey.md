@@ -215,8 +215,9 @@ is read and keeps that source text separate from search previews. If reading
 fails, continuing the task repeats the unfinished research step. A retried write uses the same
 note filename and preserves an existing task file.
 For a note based on a specific source, ask Fluxibri to read one explicit
-URL and save the result. That workflow binds the fetch to the supplied
-address and uses the same durable write step.
+URL and save the result. You can put the URL at the beginning or end of
+the request. The workflow binds the fetch to that address and records the
+confirmed note as a durable result.
 
 <a id="h-inspect-the-same-page-in-the-browser"></a>
 

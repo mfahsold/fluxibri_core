@@ -205,13 +205,17 @@ class TaskProfileTest(unittest.TestCase):
 
     def test_explicit_page_and_note_are_an_ordered_read_and_write(self):
         intent = ToolIntent()
-        request = ("Lies https://example.test/Visit?Site=Main und "
-                   "speichere das Ergebnis in einer Notiz.")
-        plan = plan_turn(request, tools=("web_fetch", "note_write"),
-                         required_tool=intent._tool_for_turn(request))
-        self.assertEqual(plan.work_steps, ("web_fetch", "note_write"))
-        self.assertEqual(plan.pi_options()["prepare_tool"], "web_fetch")
-        self.assertEqual(plan.pi_options()["followup_tool"], "note_write")
+        for request in (
+            "Lies https://example.test/Visit?Site=Main und speichere das Ergebnis in einer Notiz.",
+            "Lies die Infoseite und speichere eine kurze Notiz dazu, ob das Bad am "
+            "16.01.2027 öffnet: https://example.test/Visit?Site=Main",
+        ):
+            with self.subTest(request=request):
+                plan = plan_turn(request, tools=("web_fetch", "note_write"),
+                                 required_tool=intent._tool_for_turn(request))
+                self.assertEqual(plan.work_steps, ("web_fetch", "note_write"))
+                self.assertEqual(plan.pi_options()["prepare_tool"], "web_fetch")
+                self.assertEqual(plan.pi_options()["followup_tool"], "note_write")
 
     def test_only_the_current_confirmation_can_authorize_an_untracked_write(self):
         old = "Suche nach Rezepten und speichere die Treffer als Notiz."
