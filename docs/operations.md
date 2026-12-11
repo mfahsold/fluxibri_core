@@ -489,7 +489,14 @@ python3 scripts/task_panel.py --model worker-a:model-a --model worker-b:model-b
 ```
 
 The runner reports the served model, elapsed time and the outcome of each
-check as JSON lines. Omit `--model` to exercise automatic routing.
+check as JSON lines. Omit `--model` to exercise automatic routing. To
+repeat a single result, pass its identifier, for example
+`python3 scripts/task_panel.py --case source-selection`. That case asks
+which of two dated excerpts supports a museum closure. A passing response
+names the closure and cites the matching year. The check accepts common
+wording for the same status and rejects the other year's source.
+The draft-only case checks for Friday and the southern entrance in the
+answer and verifies that the notes directory still contains only its fixture.
 
 For two Pi workers, put the same model and serving settings behind Powergate.
 Compare one worker with both workers receiving independent requests. Keep the

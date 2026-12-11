@@ -25,6 +25,12 @@ def outcome(case, answer, notes):
         return "missing answer evidence"
     if any(value.casefold() in answer for value in case.get("excludes", ())):
         return "unexpected answer evidence"
+    # Score the words in the answer independently of citations and Markdown emphasis.
+    prose = re.sub(r"https?://\S+", " ", answer).translate(str.maketrans("", "", "*_`"))
+    if any(not re.search(pattern, prose) for pattern in case.get("prose_requires", ())):
+        return "missing answer evidence"
+    if any(re.search(pattern, prose) for pattern in case.get("prose_excludes", ())):
+        return "unexpected answer evidence"
     if "note_contains" in case:
         if len(notes) != 1 or case["note_contains"] not in notes[0]:
             return "incorrect note"

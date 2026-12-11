@@ -176,6 +176,16 @@ The lookup result is evidence for similarly bounded extraction experiments.
 This panel did not test reasoning quality, cold-start performance or the
 time to answer a general question. Models and packs differ between hosts.
 
+A separate rollout check exercised the channel defaults through the gate.
+Each setting had one warm-up per tool, then four scored calls alternating
+between power and time. The T14s Hexagon LFM3 pack in the table returned
+2/4 correct calls before the change and 4/4 after it. The median among
+correct replies was 1.21 s and 0.29 s respectively. On the same T14s,
+the Qwen4 CPU pack returned 4/4 in both runs, with medians of 2.53 s
+and 1.07 s. These short runs included a service restart between settings.
+They establish that the installed defaults worked for both tools. Use the
+paired benchmark below for comparisons under controlled load.
+
 **Concurrency and power.** On the two-slot Jetson, 32 alternating pairs
 per setting used the default lookup task. Each pair carried the same two
 codes in the serial and concurrent conditions. All 128 timed requests passed.

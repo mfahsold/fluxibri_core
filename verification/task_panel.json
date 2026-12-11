@@ -13,8 +13,12 @@
     "id": "source-selection",
     "prompt": "Vergleiche die folgenden Auszüge ohne Websuche. Welcher belegt die Schließung am 24. Dezember 2026? Nenne in einem Satz nur den Status und die passende Quellenadresse. Quelle https://example.org/stadtmuseum-2025: am 24. Dezember 2025 geschlossen. Quelle https://example.org/stadtmuseum-2026: am 24. Dezember 2026 wegen Wartung geschlossen.",
     "contains": [
-      "geschlossen",
       "https://example.org/stadtmuseum-2026"
+    ],
+    "prose_requires": ["\\b(?:geschlossen|schliessung)\\b"],
+    "prose_excludes": [
+      "\\b(?:geöffnet|offen)\\b",
+      "\\b(?:nicht|kein(?:e[snmr]?)?|ohne)\\s+(?:\\w+\\s+){0,3}(?:geschlossen|schliessung|belegt|bestätigt|nachgewiesen|statt)\\b"
     ],
     "excludes": [
       "https://example.org/stadtmuseum-2025"
@@ -41,9 +45,9 @@
   {
     "id": "draft-only",
     "prompt": "Entwirf eine Notiz zur Bibliotheksrückgabe. Nenne Freitag und den Eingang Süd. Speichere nichts und suche nicht im Internet.",
-    "contains": [
-      "Freitag",
-      "Eingang Süd"
+    "prose_requires": [
+      "\\bfreitag\\b",
+      "\\b(?:süd[- ]?eingang|eingang\\w*(?:\\s*:\\s*|\\s+)süd|südlich(?:e|en|er|em)\\s+eingang)\\b"
     ]
   },
   {
