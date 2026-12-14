@@ -1,7 +1,7 @@
 ---
 title: "Vision"
 description: "Fluxibri's direction for solar-powered inference across a swarm of heterogeneous local workers."
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Vision
@@ -46,6 +46,28 @@ its power budget must cover all participating hardware.
   is paused, and reopen the saved conversation or note. The household
   workflow is a practical test of the underlying layer.
   [User journeys](user-journey.md)
+
+## Where Fluxibri fits
+
+A solar household may have enough power for a short question at breakfast,
+more for a batch job at midday, and a different set of devices free in the
+evening. Fluxibri uses one policy to decide whether that work can run and
+which local worker can take it. Background tasks wait for a grant. A tracked
+report can resume from confirmed work when its next step is admitted.
+
+Ollama runs and serves local models. LocalAI serves several inference
+backends behind a common API. Home Assistant uses energy data in
+dashboards and automations, and its Assist feature controls home devices by
+voice. Fluxibri applies a household energy decision to model requests and
+lets people see the effect on their voice, text and queued work.
+[Ollama](https://docs.ollama.com/faq) · [LocalAI](https://localai.io/docs/start/overview/index.html) · [Home Assistant energy](https://www.home-assistant.io/docs/energy/solar-panels/) · [Home Assistant Assist](https://www.home-assistant.io/voice_control)
+
+Use a model server directly for a single always-powered endpoint. Fit Fluxibri
+to work that can pause when power or capacity is unavailable. Services with
+guaranteed response times, emergency assistance, and deployments that serve
+multiple independent tenants require infrastructure designed for those uses.
+The solar simulator lets you exercise the policy before connecting a meter.
+[Try the simulated solar day](index.md#try-the-energy-policy-without-models)
 
 ## What "works" means
 

@@ -1,10 +1,10 @@
 # Fluxibri — solar-powered local AI inference
 
-Fluxibri is an open-source, self-hosted AI assistant and solar-aware LLM
-gateway. Ask by voice or text, save notes, or queue work for the next sunny
-spell. The models run on your own hardware. **Powergate** checks the household
-energy budget and routes each admitted request to an available local worker.
-Other apps can use the same OpenAI-compatible API.
+Fluxibri runs local AI on the computers you already have, when your
+household has power to spare. **Powergate** checks your energy budget before
+each request and sends admitted work to a device that can handle it. Queue
+jobs that can wait, or ask by voice or text when the budget allows it. The
+same policy is available to other apps through an OpenAI-compatible API.
 
 Suppose you want a checklist for a museum visit. Give Fluxibri the museum's
 visitor page and ask it to save a short note. If work pauses after it has read
@@ -19,6 +19,26 @@ original conversation, even when there is too little power for a new answer.
 
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)](powergate/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+## When to use Fluxibri
+
+- **Fit AI work around solar surplus.** Save a job in the evening and retrieve
+  its result by the same task number after the scheduler runs it with a grant.
+  For interactive requests, Powergate explains a refusal and tells clients
+  when to check again. [Energy policy](docs/power-signals.md)
+- **Give different devices useful roles.** A Mac or a Jetson can run the
+  language model while a Raspberry Pi handles speech. The gateway checks
+  capabilities and free slots before choosing a worker.
+  [Architecture](docs/architecture.md)
+- **Pick up work after an interruption.** A tracked report keeps its confirmed
+  sources and finished sections. Reopen saved conversations and notes while
+  the model is waiting for power. [Resume work](docs/operations.md#resume-research-and-writing-in-text-or-voice)
+
+A local model server is enough if you need a single model endpoint on an
+always-powered computer. Use a home automation platform to control appliances
+or manage an inverter. Emergency assistance and services with guaranteed
+response times require a setup designed for continuous availability.
+[Where Fluxibri fits](docs/vision.md#where-fluxibri-fits)
 
 ## For the household
 
