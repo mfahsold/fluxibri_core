@@ -24,13 +24,13 @@ before changing the system.
   integration requirement: keep OpenAI, energy, worker, harness and ACP
   contracts usable without it, and keep host adaptation below those
   contracts. Managed voice sessions are owned by `fluxibri-sessiond`; Powergate
-  alone decides grants. The menu-bar frontend has not migrated to the API yet.
-- All project documentation is English. German lives in exactly one place,
-  `fluxibri/ui_strings.py`, together with the Günther persona and test
-  fixtures; `scripts/check_strings.py` fails the build otherwise. What a
-  model reads (tool answers, prompts) is protocol data, not copy, and stays
-  in the household language. Update the docs with the code; add a record to
-  `docs/decisions.md` for a shape change.
+  alone decides grants. The menu-bar frontend uses the same local API.
+- Project documentation and fixed display text use English. Python product
+  strings and the default persona's German spoken messages live in
+  `fluxibri/ui_strings.py`. The native clients use English labels.
+  `scripts/check_strings.py` checks display text. What a model reads
+  (tool answers, prompts) stays in the household language. Update the docs
+  with the code and add a record to `docs/decisions.md` for a shape change.
 
 ## Rules
 

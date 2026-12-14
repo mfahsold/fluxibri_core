@@ -18,7 +18,7 @@ import unittest
 os.environ["CHAIN_HARNESS"] = "chat"
 
 from voice import fluxibri_voice as chain
-from fluxibri.ui_strings import t
+from fluxibri.ui_strings import speak
 from fluxibri.work_checkpoint import work_note_name
 
 # Operator calibration is home-directory data; tests stay hermetic.
@@ -250,6 +250,10 @@ class SessionLifecycleTests(unittest.TestCase):
         frames = self._utterance_frames(server, 1)
         self.assertEqual([kind for kind, _ in frames],
                          [chain.ASSETS, chain.HELLO, chain.GRANT_MSG, chain.ERROR])
+        error = json.loads(frames[-1][1])
+        self.assertEqual(error["code"], "power_revoked")
+        self.assertIn("voice grant", error["message"])
+        self.assertEqual(error["spoken_message"], speak("voice.power_session_ended"))
 
     def test_a_reset_socket_is_a_disconnect_not_an_exception(self):
         import socket
@@ -1179,7 +1183,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                       self.server.pi_session.prompt_text)
         self.assertIn("keine lesbare Quelle", self.server.pi_session.result)
         self.assertFalse(self.server.work_checkpoint["evidence"])
-        self.assertIn(t("work.resume_unconfirmed"), answer)
+        self.assertIn(speak("work.resume_unconfirmed"), answer)
         self.assertNotIn("Museum ist geöffnet", answer)
 
     def test_dossier_without_successful_search_reports_failure(self):
@@ -1230,8 +1234,8 @@ class PiVoiceHarnessTests(unittest.TestCase):
             self.server.think_speak(
                 None, "Erstelle ein Dossier zu dem, was aktuell in Paris passiert.", 0.0)
         self.assertEqual(result.exception.code, "brain_timeout")
-        self.assertIn("Der Quellentext ist gespeichert.", result.exception.message)
-        self.assertIn("Die Notiz wurde nicht gespeichert.", result.exception.message)
+        self.assertIn("The source text is saved.", result.exception.message)
+        self.assertIn("The note is pending.", result.exception.message)
         self.assertIn("example.com/report", self.server.work_checkpoint["evidence"])
         self.assertFalse(self.server.work_checkpoint["note"])
         self.assertTrue(session.closed)
@@ -1398,14 +1402,80 @@ class PiVoiceHarnessTests(unittest.TestCase):
         ]) as control:
             with self.assertRaises(chain.VoiceFailure) as result:
                 self.server.think_speak(None, "Fahre gerne fort.", 0.0)
-        self.assertIn("Der Quellentext ist gespeichert.", result.exception.message)
-        self.assertIn("nicht gespeichert", result.exception.message)
+        self.assertIn("The source text is saved.", result.exception.message)
+        self.assertIn("The note is pending.", result.exception.message)
         self.assertEqual(self.spoken, [("Die Suchergebnisse liegen vor. Ich arbeite die Notiz aus.", False)])
         self.assertEqual(control.call_args, mock.call(
             "session.work_release", session_id="s_000000000002", turn="t2"))
         self.assertEqual(self.server.work_checkpoint, work)
         self.assertIn("Sprachturn ist beendet", self.server._pi_tool_call(
             "note_write", {"name": "unzulässig.md", "text": "Verspätet"}, ""))
+
+    def test_managed_dossier_reports_sections_without_a_model_and_resumes(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest import mock
+        from fluxibri.work_checkpoint import advance_work, checkpoint, dossier_progress
+        from harness.pi_adapter import PiTimeout
+
+        self._managed_runtime()
+        stored = checkpoint({
+            "origin_turn": "t1",
+            "request": "Schreibe einen Bericht über den Aufbau eines Komposts mit 500 bis 800 Wörtern.",
+            "steps": ["note_write"],
+        }, "s_000000000001")
+        self.server.work_checkpoint = stored
+        bodies = [" ".join(f"Text{index}w{word}" for word in range(140)) for index in range(4)]
+
+        def control(method, **params):
+            nonlocal stored
+            if method == "session.work_recall":
+                return {"status": "match", "work": stored}
+            if method == "session.work_checkpoint":
+                stored = advance_work(stored, params["checkpoint"],
+                                      params["session_id"], params["turn"])
+                return {"work": stored}
+            self.assertEqual(method, "session.work_release")
+            return {}
+
+        with TemporaryDirectory() as directory:
+            self.server.notes_dir = directory
+            with mock.patch("fluxibri.api.ControlClient.call", side_effect=control), \
+                    mock.patch("harness.dossier.PiRpcSession") as writer:
+                pi = writer.return_value.__enter__.return_value
+                pi.prompt.side_effect = [
+                    {"text": json.dumps(["Grundlagen", "Vorbereitung", "Pflege", "Ernte"])},
+                    {"text": bodies[0]}, PiTimeout("deadline"),
+                ]
+                with self.assertRaises(chain.VoiceFailure) as pause:
+                    self.server.think_speak(None, "Schreibe weiter.", 0.0)
+                self.assertEqual(pause.exception.code, "brain_timeout")
+                self.assertEqual(dossier_progress(stored), (1, 4))
+
+                pi.prompt.reset_mock()
+                self.server.current_turn_id = "status"
+                reply, _ = self.server.think_speak(None, "Wie weit bist du schon?", 0.0)
+                self.assertIn("1 von 4 Dossierabschnitten", reply)
+                pi.prompt.assert_not_called()
+                self.assertFalse(list(Path(directory).glob("*.md")))
+
+                self.server.current_turn_id = "t3"
+                # The second section must not replay text already committed.
+                pi.prompt.side_effect = [{"text": bodies[0]}]
+                reply, _ = self.server.think_speak(None, "Schreibe weiter.", 0.0)
+                self.assertIn("1 von 4 Dossierabschnitten", reply)
+                self.assertEqual(dossier_progress(stored), (1, 4))
+
+                self.server.current_turn_id = "t4"
+                pi.prompt.reset_mock()
+                pi.prompt.side_effect = [{"text": body} for body in bodies[1:]]
+                reply, _ = self.server.think_speak(None, "Schreibe weiter.", 0.0)
+                self.assertIn("[Dossierabschnitt 2/4]", pi.prompt.call_args_list[0].args[0])
+                self.assertEqual(pi.prompt.call_count, 3)
+                note, = Path(directory).glob("*.md")
+                self.assertIn(note.name, reply)
+                self.assertTrue(all(note.read_text().count(body) == 1 for body in bodies))
 
     def test_retries_a_failed_receipt_without_writing_the_note_again(self):
         from pathlib import Path
@@ -1516,7 +1586,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
             self.server.think_speak(None, "Schreibe einen Bericht über den Aufbau eines Komposts.", 0.0)
         checkpoint = self.server.work_checkpoint
         self.assertEqual(checkpoint["steps"], ("note_write",))
-        self.assertIn("nicht gespeichert", result.exception.message)
+        self.assertIn("The note is pending.", result.exception.message)
         self.assertFalse(checkpoint["evidence"])
 
         self.server.current_turn_id = "t2"
@@ -1615,8 +1685,8 @@ class PiVoiceHarnessTests(unittest.TestCase):
         from unittest import mock
 
         for status, error_type, wording in (
-                (429, "capacity", "gerade belegt"),
-                (503, "power_busy", "laufenden Modellanfragen")):
+                (429, "capacity", "eligible local models are busy"),
+                (503, "power_busy", "Running model requests")):
             with self.subTest(error_type=error_type):
                 self.server.pi_session = mock.Mock()
                 self.server.pi_session.prompt.side_effect = PiError(

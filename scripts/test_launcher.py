@@ -32,6 +32,21 @@ import config
 
 
 class LauncherTest(unittest.TestCase):
+    def test_string_guard_checks_ask_and_native_client_sources(self):
+        from scripts import check_strings
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, source in (
+                    ("ask.py", 'print("Der Sprachserver ist nicht erreichbar.")\n'),
+                    ("App.swift", 'let title = "Prüfen"\n'),
+                    ("chat.ts", 'ctx.ui.notify("Der Dienst ist nicht erreichbar.");\n')):
+                with self.subTest(name=name):
+                    path = root / name
+                    path.write_text(source, encoding="utf-8")
+                    self.assertEqual(len(check_strings.strings_in(path)), 1)
+            self.assertIn(ROOT / "harness" / "ask.py", check_strings.targets([]))
+
     def test_doctor_checks_the_gate_unless_a_different_endpoint_is_explicit(self):
         from scripts import doctor
 
@@ -124,7 +139,7 @@ class LauncherTest(unittest.TestCase):
             self.assertIn(line, prompt)
         for excluded in ("Other source text", "Assistant assertion", "Tool output"):
             self.assertNotIn(excluded, prompt)
-        self.assertIn("Wortlaut", output.getvalue())
+        self.assertIn("Quote", output.getvalue())
         self.assertEqual([fact["text"] for fact in facts], ["The dog's name is Sora."])
         self.assertEqual(facts[0]["evidence"]["quote"], "My dog's name is Sora.")
 
@@ -376,8 +391,8 @@ class TuiTest(unittest.TestCase):
                 mock.patch.object(tui, "_voice", return_value=1), \
                 mock.patch("sys.stdout", output):
             self.assertEqual(tui.run(Path("/unused.sock")), 0)
-        self.assertNotIn("Gespräch beendet.", output.getvalue())
-        self.assertIn("Zurück im Menü · [d] Systemprüfung", output.getvalue())
+        self.assertNotIn("Conversation ended.", output.getvalue())
+        self.assertIn("Main menu · [d] Diagnostics", output.getvalue())
 
     def test_resume_line_falls_back_to_the_last_turn_text(self):
         from fluxibri import tui
@@ -399,15 +414,15 @@ class TuiTest(unittest.TestCase):
                 mock.patch("sys.stdout", output):
             tui.run(Path("/unused.sock"))
         self.assertIn("Was ist mit der AfD?", output.getvalue())
-        self.assertIn("3 Runden", output.getvalue())
+        self.assertIn("3 turns", output.getvalue())
 
     def test_dynamic_session_fields_never_crash_the_household_text(self):
         from fluxibri import tui, voice_client
         # Records from older versions may miss fields or carry None.
-        self.assertEqual(tui._rounds(None), "0 Runden")
-        self.assertEqual(tui._rounds(1), "1 Runde")
-        self.assertEqual(tui._rounds("3"), "3 Runden")
-        self.assertEqual(tui._rounds("kaputt"), "0 Runden")
+        self.assertEqual(tui._rounds(None), "0 turns")
+        self.assertEqual(tui._rounds(1), "1 turn")
+        self.assertEqual(tui._rounds("3"), "3 turns")
+        self.assertEqual(tui._rounds("kaputt"), "0 turns")
         self.assertEqual(tui._excerpt(None), "")
         excerpt = tui._excerpt("wort " * 100)
         self.assertEqual(len(excerpt), 48)
@@ -416,11 +431,11 @@ class TuiTest(unittest.TestCase):
         line = voice_client._summary({"id": "s_abc", "lifecycle": "closed",
                                       "history_turns": 1, "updated_at": None,
                                       "transcript": "Frage"})
-        self.assertIn("beendet", line)
-        self.assertIn("1 Runde", line)
+        self.assertIn("Ended", line)
+        self.assertIn("1 turn", line)
         self.assertNotIn("turns", line)
         unknown = voice_client._summary({"id": "s_x"})
-        self.assertIn("0 Runden", unknown)
+        self.assertIn("0 turns", unknown)
 
     def test_resume_entry_lists_finished_conversations_newest_first(self):
         from fluxibri import tui
@@ -436,7 +451,7 @@ class TuiTest(unittest.TestCase):
                          ["text", "new", "old"])
         self.assertEqual(tui._saved_sessions(None), [])
 
-    def test_status_view_is_plain_german_not_raw_json(self):
+    def test_status_view_is_plain_english(self):
         from fluxibri import tui
         status = {
             "power": {
@@ -456,12 +471,12 @@ class TuiTest(unittest.TestCase):
             "sessions": [],
         }
         banner = tui._render_banner(status, pending_count=1, result_count=2)
-        self.assertIn("Gerade Pause", banner)
-        self.assertIn("Keine Solarproduktion", banner)
-        self.assertIn("1 wartet auf Sonne", banner)
+        self.assertIn("Waiting for power", banner)
+        self.assertIn("No solar production", banner)
+        self.assertIn("1 waiting for power", banner)
         view = tui._render_status_view(status, pending_count=1, result_count=2)
-        self.assertIn("Solaranlage & Haus", view)
-        self.assertIn("Was geht gerade?", view)
+        self.assertIn("Solar installation & home", view)
+        self.assertIn("Available now", view)
         self.assertNotIn('"battery_soc"', view)
 
     def test_enter_starts_voice_and_direct_question_routes_to_text(self):
@@ -480,7 +495,7 @@ class TuiTest(unittest.TestCase):
             self.assertEqual(tui.run(Path("/unused.sock")), 0)
         voice.assert_called_once()
         ask.assert_called_once_with(mock.ANY, question="Was koche ich heute?", on_answer=mock.ANY)
-        self.assertIn("Kurzanleitung", output.getvalue())
+        self.assertIn("Fluxibri quick guide", output.getvalue())
 
     def test_text_copy_uses_the_answer_and_preserves_line_breaks(self):
         from fluxibri import tui
@@ -503,7 +518,7 @@ class TuiTest(unittest.TestCase):
                     client.return_value.call.return_value = {"protocol": 1}
                     self.assertEqual(tui.run(Path("/unused.sock")), 0)
                 copy.assert_called_once_with(answer)
-                self.assertNotIn("Zurück im Menü · [d] Systemprüfung", output.getvalue())
+                self.assertNotIn("Main menu · [d] Diagnostics", output.getvalue())
 
     def test_pi_editor_pastes_one_multiline_question_until_enter(self):
         import fcntl
@@ -578,7 +593,7 @@ class TuiTest(unittest.TestCase):
             created = json.loads((tdir / "002.json").read_text(encoding="utf-8"))
             self.assertEqual(created["prompt"], "Einkaufsliste schreiben")
             rendered = output.getvalue()
-            self.assertIn("Aufgabe 002 gespeichert", rendered)
+            self.assertIn("Task 002 saved", rendered)
             self.assertIn("Montag Pasta, Dienstag Suppe.", rendered)
 
 
@@ -596,6 +611,23 @@ class WorkerPathTest(unittest.TestCase):
 
 
 class LocalInstallProfileTest(unittest.TestCase):
+    def test_vision_agent_downloads_only_with_approval(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            plist = root / "vision.plist"
+            args = mock.Mock(dry_run=False, no_start=True)
+            with mock.patch.multiple(setup, PLIST_DIR=root, VISION_PLIST=plist,
+                                     VISION_LOG=root / "vision.log"), \
+                    mock.patch.object(setup, "vision_ready", return_value=True):
+                for allow_download, offline in ((False, "1"), (True, "0")):
+                    with self.subTest(allow_download=allow_download):
+                        self.assertEqual(setup.install_vision(
+                            args, "example/local-model", allow_download), 0)
+                        generated = plistlib.loads(plist.read_bytes())
+                        self.assertEqual(generated["EnvironmentVariables"]["HF_HUB_OFFLINE"],
+                                         offline)
+                        self.assertIn("example/local-model", generated["ProgramArguments"])
+
     def test_workstation_launch_agents_parse_with_strict_plist_readers(self):
         templates = ROOT / "deploy" / "hosts" / "workstation"
         workdir = "/tmp/local & <scratch> -- bench"

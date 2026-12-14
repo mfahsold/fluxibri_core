@@ -1,6 +1,6 @@
 ---
 description: Install Fluxibri on Apple Silicon or set up optional NVIDIA Jetson, Raspberry Pi 5, and ThinkPad T14s workers.
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Install
@@ -17,7 +17,7 @@ manager. The installer asks before downloading weights.
 | Model server | Unified MLX (`mlx_vlm`, Gemma 4 12B), `:8090` | llama.cpp CUDA (`gemma4-e2b`), `:8080` | Hexagon NPU `:8087` (`lfm3-1.7b`); on-demand CPU `:8089` (`qwen4-35b-a3b`) | NPU vision `:8082`, voice workers: TTS `:8085`, ASR `:8086` |
 | Supervision | launchd: `vision` (`:8090`), `powergate`, `plant-sim`, `sessiond` | systemd (`llama`) | systemd user (`fluxibri-lfm3`; `fluxibri-qwen4` on demand) | systemd (`npu-vision`, `pi-tts`, `pi-asr`) |
 | Gate | `com.fluxibri.powergate` on `:8091` (installed by `install.sh` or `--install-gate`; `make up` is the without-installation test variant) | none — it is a channel | none — it is a channel | none — it is a channel |
-| Installed by | `make setup` / `bash install.sh` (everything, German) | `make install-jetson` | `make install-t14s` | `make install-pi` |
+| Installed by | `bash install.sh` | `make install-jetson` | `make install-t14s` | `make install-pi` |
 
 ## Workstation (macOS, Apple Silicon)
 
@@ -27,10 +27,7 @@ You need Python 3.9 or newer, about 8 GB of disk for the unified Gemma 4 12B
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
-make status        # one table: what is missing, and the command that fixes it
-make setup         # venv, pinned dependencies, LaunchAgent, start
-make setup-voice   # optional local ASR environment; downloads no model
-make voice-client  # native microphone client
+bash install.sh    # default gate, session service, app, and voice client
 make doctor
 ```
 
@@ -40,8 +37,25 @@ opens the terminal menu, `fluxibri voice` starts a managed voice session,
 shows the energy verdict. `--install-gate` installs the per-user
 `com.fluxibri.sessiond` LaunchAgent and creates `~/.fluxibri/config.json` only
 when missing; `--uninstall-gate` removes the agent but preserves user settings.
-The menu-bar app (`~/Applications/Fluxibri.app`) launches the same Ask
-harness as the terminal. It reads energy status directly from Powergate.
+The menu-bar app (`~/Applications/Fluxibri.app`) appears as **Fluxibri**.
+Choose **Start voice** and allow microphone access to talk to the configured
+persona. Choose **Stop voice** to end the session. Text questions, voice and
+diagnostics use the session service. The service keeps the conversation and
+asks Powergate for admission. Select **Diagnostics** in the app to check
+the connection or run `fluxibri doctor` for the worker and tool checks.
+Use **Conversations** to read saved turns and confirmed notes or to resume
+unfinished work. Use **Tasks** to queue work and open finished results.
+
+The full installer offers to prepare the unified model worker before
+activating it. Preparing it requires `uv`. Startup can download the selected
+model pack, so only approve this step once you have disk space and are ready
+for the download. If you skip approval, the installer configures the worker
+to use its local cache. You can install the gate and clients first and return to
+that step later. Repeat `bash install.sh` to refresh an existing installation.
+For a staged install, `python3 scripts/setup.py --install-gate --no-start`
+writes the app, launcher, configuration, and LaunchAgents without loading
+them. `python3 scripts/setup.py --uninstall-gate` removes the app, CLI link,
+and those agents while keeping the config, model files, and session records.
 
 The unified workstation MLX worker runs via `workers/apple-vision/start.sh`
 and `deploy/hosts/workstation/com.fluxibri.vision.plist.template` on
@@ -60,8 +74,8 @@ python3 scripts/setup.py --dry-run --install    # print every command first
 ```
 
 The plist contains absolute paths. If you move or rename the repository, run
-`make setup` again; the LaunchAgent is the one part that does not tolerate a
-move. Logs go to `~/Library/Logs/vision.log` (unified MLX server) and
+`bash install.sh` again to refresh the LaunchAgents and CLI link. Logs go
+to `~/Library/Logs/vision.log` (unified MLX server) and
 `~/Library/Logs/powergate.log`.
 
 `make setup-voice` creates `voice/.venv` and installs the optional local
@@ -260,7 +274,7 @@ vendor tools and weights described in the host profile before installation.
 ## Upgrades
 
 ```bash
-git pull && make setup                                          # workstation
+git pull && bash install.sh                                    # workstation
 git -C /opt/fluxibri/src pull && sudo systemctl restart llama   # Jetson worker
 ```
 

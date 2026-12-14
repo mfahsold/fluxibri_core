@@ -48,7 +48,7 @@ from .tool_catalog import (
     REPEAT_SAFE_TOOLS, TOOL_SCHEMAS, TOOL_SPECS, TOOLS_SPEC_PATH, VOICE_TOOL_NAMES,
     WEB_READ_TOOLS, load_tool_specs, openai_tool_schemas,
 )
-from .ui_strings import t
+from .ui_strings import model_text
 
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) fluxibri-voice/1.0"
 # A self-hosted SearXNG is the household search door. Empty keeps the legacy
@@ -700,7 +700,7 @@ def _existing_durable_note(path: str) -> bool:
     return True
 
 
-def _write_note(path: str, text: str, operation: str) -> None:
+def _write_note(path: str, text: str, operation: str, *, confirm_exact: bool = False) -> None:
     # The read/modify/write sequence must share its lock with plain replacements.
     directory = os.open(os.path.dirname(path), os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -712,6 +712,11 @@ def _write_note(path: str, text: str, operation: str) -> None:
                 except FileExistsError:
                     if not _existing_durable_note(path):
                         raise
+            if confirm_exact:
+                fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+                with os.fdopen(fd, encoding="utf-8", newline="") as handle:
+                    if handle.read(len(text) + 1) != text:
+                        raise ValueError("the existing note differs from the completed dossier")
             os.fsync(directory)
             return
         if operation == "append":
@@ -733,6 +738,14 @@ def _write_note(path: str, text: str, operation: str) -> None:
         _write_text_atomic(path, text)
     finally:
         os.close(directory)
+
+
+def publish_work_note(notes_dir: str, stem: str, text: str) -> str:
+    """Publish assembled work once and acknowledge a byte-identical retry."""
+    filename = safe_note_name(stem)
+    os.makedirs(notes_dir, exist_ok=True)
+    _write_note(os.path.join(notes_dir, filename), text, "create", confirm_exact=True)
+    return filename
 
 
 def default_memory_store(memory_dir: Optional[str] = None):
@@ -950,7 +963,7 @@ class FluxibriToolbox:
                 named = document_path(heard)
                 requested = str(args.get("path") or "").strip().strip("\"'")
                 if not named or Path(os.path.expanduser(requested)) != Path(named):
-                    return t("documents.tool_error.unnamed")
+                    return model_text("documents.tool_error.unnamed")
                 depth = self._document_depth_fn() if self._document_depth_fn else None
                 pages = int(getattr(depth, "document_pages", 2) or 0)
                 chars = int(getattr(depth, "document_chars", 4000) or 4000)

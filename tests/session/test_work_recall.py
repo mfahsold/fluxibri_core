@@ -1,6 +1,7 @@
 import unittest
 
-from fluxibri.work_checkpoint import (FETCH_AND_WRITE, advance_work, checkpoint, confirm_step,
+from fluxibri.work_checkpoint import (FETCH_AND_WRITE, advance_work, checkpoint,
+                                      confirm_dossier_text, confirm_step, dossier_limits,
                                       prepare_step, remaining_steps, work_prompt)
 from fluxibri.work_recall import continuation_topic, recall_work
 
@@ -20,6 +21,24 @@ WORK = [
 
 
 class WorkRecallTests(unittest.TestCase):
+    def test_dossier_bounds_and_citations_follow_the_confirmed_source(self):
+        self.assertEqual(dossier_limits("2.000–4,000 Wörter"), (15, 2000, 2700, "words"))
+        with self.assertRaises(ValueError):
+            dossier_limits("4.000 bis 2.000 Wörter")
+        with self.assertRaises(ValueError):
+            dossier_limits("16.000 Wörter")
+
+        work = checkpoint({"origin_turn": "turn", "request": "Bericht mit 500 bis 800 Wörtern",
+                           "evidence": "Quelle: https://example.com/compost\nGelesener Beleg."},
+                          "s_000000000001")
+        outlined = confirm_dossier_text(work, '["Basis", "Praxis", "Grenzen", "Ergebnis"]')
+        body = " ".join(f"Wort{index}" for index in range(130))
+        with self.assertRaises(ValueError):
+            confirm_dossier_text(outlined, body + " [Beleg](https://example.com/other).")
+        accepted = confirm_dossier_text(
+            outlined, body + " [Beleg](https://example.com/compost#soil).")
+        self.assertEqual(len(accepted["dossier"]["sections"]), 1)
+
     def test_followup_intent_is_shared_across_artifact_names(self):
         cases = (
             ("Fahre gerne fort.", ""),

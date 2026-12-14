@@ -49,10 +49,7 @@ def _voice_sessions(client: ControlClient) -> list:
             if item.get("kind", "voice") == "voice" and "id" in item]
 
 
-LIFECYCLE_WORDS = {
-    "created": "neu", "starting": "startet", "active": "läuft",
-    "stopping": "endet", "closed": "beendet", "failed": "unterbrochen",
-}
+LIFECYCLE_STATES = frozenset(("created", "starting", "active", "stopping", "closed", "failed"))
 
 
 def _summary(session: Dict[str, Any]) -> str:
@@ -63,10 +60,10 @@ def _summary(session: Dict[str, Any]) -> str:
     if len(last) > 60:
         last = last[:57] + "..."
     rounds = int(session.get("history_turns") or 0)
-    return "%s  %-12s %2d %s  %s  %s" % (
-        session["id"],
-        LIFECYCLE_WORDS.get(str(session.get("lifecycle", "")), "?"),
-        rounds, "Runde" if rounds == 1 else "Runden", stamp, last)
+    state = str(session.get("lifecycle", ""))
+    label = t("voice_client.state." + state) if state in LIFECYCLE_STATES else "?"
+    turns = t("tui.rounds" if rounds == 1 else "tui.rounds_many", count=rounds)
+    return "%s  %-12s %s  %s  %s" % (session["id"], label, turns, stamp, last)
 
 
 def list_sessions(client: Optional[ControlClient] = None,
@@ -146,7 +143,7 @@ def run_session(client: Optional[ControlClient] = None,
                     failure.get("code", "session_failed"),
                     failure.get("message", t("voice_client.start_failed"))))
                 if failure.get("hint"):
-                    print("  Tipp: " + failure["hint"])
+                    print(t("tui.error.tip", tip=failure["hint"]))
                 return 1
         else:
             session = service_started

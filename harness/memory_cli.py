@@ -41,7 +41,7 @@ def _literal(text):
 
 def _read_named_file(root, name, suffix, limit):
     if not name or Path(name).name != name or "\\" in name or not name.endswith(suffix):
-        raise ValueError(f"Gib einen Dateinamen mit {suffix} an.")
+        raise ValueError(t("memory_cli.filename_suffix", suffix=suffix))
     directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
@@ -145,9 +145,9 @@ def _approve(memory, proposals):
         label = t("memory_cli.change.%s" % change)
         print(t("memory_cli.proposal", index=index, count=len(proposals), label=label))
         if replaces:
-            print(f"  Bisher    {_literal(replaces['text'])}")
-        print(f"  Vorschlag {_literal(proposal['text'])}")
-        role = {"turn": "Gespräch", "note": "Notiz", "episode": "Episode"}[evidence["kind"]]
+            print(t("memory_cli.existing", text=_literal(replaces["text"])))
+        print(t("memory_cli.proposed", text=_literal(proposal["text"])))
+        role = t("memory_cli.role." + evidence["kind"])
         print(t("memory_cli.evidence", role=role, ref=_literal(evidence["ref"])))
         print(t("memory_cli.quote", quote=_literal(evidence["quote"])))
         if not interactive:
@@ -161,9 +161,11 @@ def _approve(memory, proposals):
         except KeyboardInterrupt:
             print(t("memory_cli.stopped", count=accepted))
             return 130
-        if answer.strip().lower() == "q":
+        answer = answer.strip().lower()
+        if answer == "q":
             break
-        if answer.strip().lower() != confirmation:
+        legacy_confirmation = f"{'ersetzen' if replaces else 'speichern'} {index}"
+        if answer not in (confirmation, legacy_confirmation):
             continue
         try:
             saved = commit_review(memory, proposal)

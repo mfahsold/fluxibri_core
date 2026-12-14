@@ -90,7 +90,7 @@ def _truncate(text: str, limit: int = 64) -> str:
 def _render_banner(status: Optional[Dict[str, Any]],
                    pending_count: int = 0,
                    result_count: int = 0) -> str:
-    """Build a compact, plain-German solar status header for the main menu."""
+    """Build a compact solar status header for the main menu."""
     rule = "─" * 58
     lines = ["", _dim(rule), _bold(t("tui.product"))]
     if not status or not isinstance(status.get("power"), dict):
@@ -243,8 +243,8 @@ def _rate_last_turn(since: float = 0.0) -> None:
     except (EOFError, KeyboardInterrupt):
         print()
         return
-    label = {"g": "gut", "gut": "gut",
-             "s": "schlecht", "schlecht": "schlecht"}.get(raw)
+    label = {"g": "gut", "gut": "gut", "good": "gut",
+             "s": "schlecht", "schlecht": "schlecht", "poor": "schlecht"}.get(raw)
     if not label:
         return
     try:
@@ -252,7 +252,7 @@ def _rate_last_turn(since: float = 0.0) -> None:
     except ValueError as error:
         print(t("tui.rating_failed", error=error))
         return
-    print(t("tui.rating_saved", label=label))
+    print(t("tui.rating_saved", label=t("tui.rating.good" if label == "gut" else "tui.rating.poor")))
 
 
 def _voice(client: ControlClient, profile: Optional[str], resume: str = "", *, on_answer=None) -> int:
@@ -285,7 +285,7 @@ def _saved_sessions(status: Optional[Dict[str, Any]], *, voice_only: bool = True
 
 
 def _rounds(count: Any) -> str:
-    """A conversation's turns, in German: 1 Runde, 3 Runden."""
+    """A conversation's turns with the correct singular or plural label."""
     try:
         number = int(count)
     except (TypeError, ValueError):
@@ -375,7 +375,7 @@ def _offer_notes(names, continue_voice=None) -> bool:
             if not choice.isdigit() or not 1 <= int(choice) <= len(paths):
                 return True
             paths = [paths[int(choice) - 1]]
-        voice_action = " · [s] Weiterreden" if continue_voice else ""
+        voice_action = t("tui.note_actions.continue") if continue_voice else ""
         action = input(t("tui.note_actions", voice=voice_action)).strip().lower()
         if action in ("", "o"):
             read_or_open_note(paths[0], open_in_app=(action == "o"))
@@ -389,6 +389,10 @@ def _offer_notes(names, continue_voice=None) -> bool:
 
 
 def _work_status(work: dict) -> str:
+    if work.get("stage") == "writing":
+        from .work_checkpoint import dossier_progress
+        done, total = dossier_progress(work)
+        return t("work.dossier_progress", done=done, total=total)
     if work.get("stage") == "researched":
         return t("work.source_stored")
     return t("work.task_stored")
@@ -411,7 +415,7 @@ def _show_outcome(client, session_id: str, *, after: float, names=(), previous=N
     if _offer_notes([*names, *recent_notes]):
         return True
     work = history.get("work_checkpoint") or {}
-    if work.get("stage") in ("requested", "researched"):
+    if work.get("stage") in ("requested", "researched", "writing"):
         print(t("tui.work_continue", status=_work_status(work)))
         return True
     if unanswered.get("turn_id") in fresh:
@@ -437,7 +441,7 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
     continue_voice = (lambda: _voice(client, profile, resume=session_id, on_answer=on_answer)) if is_voice else None
     if _offer_notes(notes, continue_voice):
         return 0
-    if work.get("stage") in ("requested", "researched") and work.get("id"):
+    if work.get("stage") in ("requested", "researched", "writing") and work.get("id"):
         print(_work_status(work))
         if input(t("tui.work_menu")).strip().lower() == "a":
             return _text(client, work_id=work["id"], on_answer=on_answer)
@@ -462,7 +466,7 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
           on_answer=None) -> int:
     if question is None and not work_id:
         print(_dim(t("tui.ask")))
-        question = read_text("Frage: ").strip()
+        question = read_text(t("tui.ask.prompt")).strip()
     question = (question or "").strip()
     if not question and not work_id:
         return 0
@@ -489,8 +493,8 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
             receipt = {}
     clarification = receipt.get("clarification")
     if clarification:
-        reply = read_text(f"{clarification['prompt']} [Leer = abbrechen]: ").strip()
-        if reply.lower() in ("", "q", "zurück", "zurueck"):
+        reply = read_text(t("tui.clarification", prompt=clarification["prompt"])).strip()
+        if reply.lower() in ("", "q", "back", "zurück", "zurueck"):
             return 0
         return _text(client, f"{question}\n{clarification['field']}: {reply}", on_answer=on_answer)
     partial = receipt.get("partial_answer")
@@ -653,7 +657,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             turn_id = (last.get("metadata") or {}).get("turn_id")
             unanswered = last.get("transcript") and (
                 turn_id != previous.get("turn_id") if turn_id else not last.get("answer"))
-            label = "Antwort offen" if unanswered else _rounds(last.get("history_turns", 0))
+            label = t("tui.resume.unanswered") if unanswered else _rounds(last.get("history_turns", 0))
             print(t("menu.resume", excerpt=_excerpt(hint), label=label))
         print(t("menu.ask"))
         print(t("menu.energy"))
@@ -667,7 +671,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         print(t("menu.quit"))
         try:
             raw_choice = read_text(
-                "\nAuswahl oder Frage: ").strip()
+                t("tui.menu.prompt")).strip()
         except (EOFError, KeyboardInterrupt):
             print(t("tui.bye_line"))
             return 0

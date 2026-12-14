@@ -199,6 +199,19 @@ after a source result. Recovery keeps bounded evidence and the confirmed filenam
 along with the session and turn that produced each. Passing a null checkpoint
 clears the conversation's focus and leaves the work available.
 
+An explicit long output size adds a `dossier` record with `headings` and
+`sections`. Its `writing` stage starts when the owner confirms the outline.
+The owner permits one new ordered section per update. Each writing prompt
+uses the original request, outline and bounded evidence in a fresh Pi
+context, with tools disabled and a large-tier grant. Truncated replies,
+sections outside the remaining length budget and repeated paragraphs do
+not advance the checkpoint. When the checkpoint has retrieved web evidence,
+output links must refer to that page and the final note preserves its URL.
+Once all sections meet the requested size, the
+harness renders them into its assigned note and confirms the existing file
+on retry only if it matches exactly. Search and short-note contracts still
+use their existing tool receipts.
+
 `session.work_recall` takes `session_id`, `turn`, and an optional `topic`.
 The outcome is `match` with the selected `work`, `ambiguous` with up to
 three request previews, `missing`, or `busy`. A clarification can supply

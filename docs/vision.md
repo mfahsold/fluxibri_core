@@ -76,8 +76,8 @@ its power budget must cover all participating hardware.
    tool use, and interrupted work. Use measured outcomes to calibrate a
    model requirement or placement change.
 4. **Keep the reference clients usable.** Make saved artifacts, interruptions,
-   and next actions legible in the terminal. Move the menu-bar client to the
-   shared session API.
+   and next actions legible in the terminal and in the native menu-bar app.
+   Use the shared session API to give both clients the same view of the work.
 
 The [product requirements](prd.md) define acceptance. Reproducible
 [model measurements](models.md) and the [operations runbook](operations.md#acceptance-evidence)

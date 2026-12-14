@@ -63,7 +63,7 @@ _REPO = Path(__file__).resolve().parents[1]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url
+from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_tasks_dir
 from fluxibri.task_profile import (TIER_RANK as GATE_TIER_RANK,
                                    needs_artifact_research, plan_turn)
 from fluxibri.tasks import list_pending
@@ -470,7 +470,7 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", default=default_gate_url())
-    parser.add_argument("--tasks", default="tasks", help="directory of pending task files")
+    parser.add_argument("--tasks", default=str(default_tasks_dir()), help="directory of pending task files")
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds per gate probe")
     parser.add_argument("--once", action="store_true", help="run a single cycle and exit")
     parser.add_argument("--job-class", choices=("background", "interactive"),

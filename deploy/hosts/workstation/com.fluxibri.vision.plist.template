@@ -28,6 +28,11 @@
     </array>
     <key>RunAtLoad</key>
     <true/>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HF_HUB_OFFLINE</key>
+        <string>@HF_OFFLINE@</string>
+    </dict>
     <key>KeepAlive</key>
     <true/>
     <key>ThrottleInterval</key>

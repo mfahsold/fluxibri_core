@@ -1,7 +1,7 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Decisions
@@ -10,6 +10,71 @@ These records explain the choices behind the inference layer and its
 reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
+
+## 2026-12-14 — Conversations, notes and tasks across local clients
+
+The menu-bar app uses the session API to reopen saved conversations,
+display notes confirmed by those conversations and resume unfinished work
+by its exact ID. The CLI exposes the same records with `fluxibri chats`.
+Note previews accept a conversation ID and confirmed filename and stay
+within the configured notes directory.
+
+The API and CLI share the scheduler's queue files and task IDs. A queue
+submission publishes an entire JSON file atomically and waits for the
+existing scheduler and a Powergate grant. The API reports a finished result
+as soon as the scheduler has published it, including during the move of the
+task file to the completed directory.
+[Control API](architecture.md#the-session-control-api)
+
+## 2026-12-14 — Voice in the Mac menu bar uses the managed session
+
+The menu-bar app requests microphone permission when the user starts voice.
+It uses the same Core Audio engine and binary audio protocol as the terminal
+client. The app creates and attaches to a voice session through the local
+control socket. Powergate evaluates the session grant. The session service
+owns the voice process and releases the grant when the app ends the session
+or disconnects. The app shows the persona display name from `status.get`,
+transcribed speech, streamed reply text and the current voice state.
+[Mac installation and controls](install.md#workstation-macos-apple-silicon)
+
+## 2026-12-14 — Dossier sections survive a model or session restart
+
+Pi handles inference, turn settlement and gate refusals. The session owner
+stores the accepted outline and sections alongside the request and its
+confirmed evidence. Using Pi's transcript or a generated summary as the
+work record would tie recovery to that session and risk losing the receipt
+for an accepted section. The writer resets Pi's scratch conversation for
+each step and supplies the source material and bounded outline explicitly.
+[Pi RPC](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc.md)
+· [Pi session format](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/session-format.md)
+
+Each outline or section call uses the interactive large-model floor and
+goes through Powergate. The session owner accepts one confirmed advance at
+a time. The writer checks section length and repeated paragraphs before
+saving progress, then assembles one deterministic Markdown note from the
+confirmed sections. Retrying publication acknowledges an identical existing
+file. Dossier work can resume in the same profile when the gate permits it.
+[Resume a dossier](operations.md#resume-research-and-writing-in-text-or-voice)
+
+## 2026-12-14 — English controls and household-language replies
+
+The terminal UI, Ask's fixed messages and native controls use English.
+Python display strings use the product table. The same module contains
+German spoken messages in a separate table for the default persona. The
+native clients and the Pi chat view keep their labels with their views.
+`make strings` checks display prose. Model messages, tool results and
+sample user requests can use the household language. Voice errors can
+include a separate `spoken_message` for the persona to say aloud.
+This supersedes the December 11 product language choice below.
+
+## 2026-12-14 — The native menu bar uses the session API
+
+The menu-bar app uses the user-local control socket for diagnostics and
+`session.ask`. The session owner starts the same Ask harness as the
+terminal command, with the configured gate and session paths. The endpoint
+can send progress events and returns the exit code, output and receipt. It
+ends the subprocess on client disconnect. Powergate evaluates inference
+requests as before. [Session control API](architecture.md#the-session-control-api)
 
 ## 2026-12-11 — A model may span workers; the gate still decides
 

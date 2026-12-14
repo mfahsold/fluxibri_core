@@ -231,31 +231,32 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
     lines.append(f"Fluxibri Fleet · Gate {gate['url']}")
     if gate["ok"]:
         power = gate.get("power") or {}
-        mode_tag = "🧪 TESTMODUS (POWERGATE_MODE=off)" if gate["dev_mode"] else "Solar-Regelung aktiv"
+        mode_tag = ("🧪 Development mode (POWERGATE_MODE=off)" if gate["dev_mode"]
+                    else "Live solar readings")
         lines.append(
             f"  Powergate:   OK ({gate['latency_ms']:.0f} ms) · {mode_tag}"
         )
         if power:
             soc = power.get("soc")
-            soc_str = f" · Akku {soc:.0f} %" if soc is not None else ""
+            soc_str = f" · Battery {soc:.0f} %" if soc is not None else ""
             lines.append(
-                f"  Energie:     {power['icon']} " +
+                f"  Energy:      {power['icon']} " +
                 t("fleet.energy", pv=power["pv_w"], load=power["load_w"],
                   surplus=power["surplus_w"], soc=soc_str)
             )
     else:
-        lines.append(f"  Powergate:   FEHLER ({gate['error']})")
+        lines.append(f"  Powergate:   ERROR ({gate['error']})")
 
     if sessiond["ok"]:
         lines.append(
-            f"  Sessiond:    OK (PID {sessiond['pid']}, {sessiond['active_sessions']} aktive Sitzung(en))"
+            f"  Sessiond:    OK (PID {sessiond['pid']}, {sessiond['active_sessions']} active sessions)"
         )
     else:
-        lines.append(f"  Sessiond:    FEHLER ({sessiond['detail']})")
+        lines.append(f"  Sessiond:    ERROR ({sessiond['detail']})")
 
     if channels:
         lines.append("")
-        lines.append("  Hardware-Kanäle:")
+        lines.append("  Worker channels:")
         by_host: Dict[str, List[Dict[str, Any]]] = {}
         for ch in channels:
             by_host.setdefault(ch["host"], []).append(ch)
@@ -274,7 +275,7 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
 
     if workers:
         lines.append("")
-        lines.append("  Sprach-Worker (ASR / TTS):")
+        lines.append("  Speech workers (ASR / TTS):")
         for w in workers:
             badge = "✓" if w["ok"] else "✗"
             lat = f"{w['latency_ms']:.0f} ms" if w["ok"] else w["detail"]
@@ -295,10 +296,10 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Fluxibri Hardware- & Flotten-Status")
-    parser.add_argument("--url", default=None, help="Powergate-URL (Standard: aus Konfiguration)")
-    parser.add_argument("--timeout", type=float, default=4.0, help="Timeout je Probe in Sekunden")
-    parser.add_argument("--json", action="store_true", help="Maschinenlesbares JSON ausgeben")
+    parser = argparse.ArgumentParser(description="Fluxibri fleet status")
+    parser.add_argument("--url", default=None, help="Powergate URL (default: from configuration)")
+    parser.add_argument("--timeout", type=float, default=4.0, help="Timeout per probe in seconds")
+    parser.add_argument("--json", action="store_true", help="Print JSON")
     args = parser.parse_args(argv)
     snapshot = collect_fleet(gate_url=args.url, timeout=args.timeout)
     if args.json:

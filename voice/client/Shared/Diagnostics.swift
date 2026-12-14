@@ -86,7 +86,7 @@ func errorDetail(_ body: [String: Any]) -> String? {
         parts.append(detail)
     }
     if let hint = body["hint"] as? String, !hint.isEmpty {
-        parts.append("Tipp: " + hint)
+        parts.append("Tip: " + hint)
     }
     return parts.isEmpty ? nil : parts.joined(separator: "\n  ")
 }
@@ -97,11 +97,44 @@ func fail(_ message: String, code: String = "client_start_failed",
          detail: String = "", hint: String = "") -> Never {
     var text = "⚠ FEHLER [\(code)]: \(message)\n"
     if !detail.isEmpty { text += "  " + detail + "\n" }
-    if !hint.isEmpty { text += "  Tipp: " + hint + "\n" }
+    if !hint.isEmpty { text += "  Tip: " + hint + "\n" }
     diagnostics.error("client.fatal", code: code, message: message,
                       detail: detail, stage: "client", hint: hint)
     diagnostics.event("client.end", ["exit_code": 1])
     diagnostics.flush()
     FileHandle.standardError.write(text.data(using: .utf8)!)
     exit(1)
+}
+
+/// The server sends stage codes, not sentences: clients render them in English.
+func stageLine(_ body: [String: Any]) -> String {
+    switch body["stage"] as? String {
+    case "transcribing":
+        return "Transcribing speech"
+    case "thinking":
+        return "Thinking"
+    case "processing":
+        return "Preparing an answer"
+    case "writing":
+        return "Writing the note"
+    case "tool":
+        let tool = body["tool"] as? String ?? ""
+        switch tool {
+        case "web_search": return "Searching the web"
+        case "web_fetch": return "Reading a source"
+        case "note_write": return "Saving the note"
+        case "note_read": return "Reading the note"
+        case "note_list": return "Listing notes"
+        case "memory_save": return "Saving the memory"
+        case "memory_search": return "Searching memory"
+        case "current_time": return "Checking the time"
+        case "power_status": return "Checking available solar power"
+        case "": return "Using a tool"
+        default: return "Using \(tool)"
+        }
+    case "speaking":
+        return "Answering"
+    default:
+        return ""
+    }
 }

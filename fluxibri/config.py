@@ -90,11 +90,11 @@ def default_socket() -> Path:
     return Path.home() / ".fluxibri" / "session.sock"
 
 
-def default_tasks_dir() -> Path:
+def default_tasks_dir(root: Optional[Path] = None) -> Path:
     override = os.environ.get("FLUXIBRI_TASKS_DIR", "").strip()
     if override:
         return Path(override).expanduser()
-    return repo_root() / "tasks"
+    return (root if root is not None else repo_root()) / "tasks"
 
 
 def default_prompts_dir() -> Path:

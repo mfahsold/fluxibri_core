@@ -11,6 +11,7 @@
     <key>CFBundleExecutable</key><string>Fluxibri</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>Fluxibri uses the microphone when you start a voice conversation.</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

@@ -45,7 +45,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
 | **Session service** | Own durable conversation and work records, voice leases, runtime and cleanup; exposes local control API | `fluxibri/` |
 | **Terminal menu** | Reference client for voice, text, status, queued tasks, and saved chats with notes | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
-| **Menu-bar app** | Native status and question field on the Mac; migration to shared session API remains open | `app/` |
+| **Menu-bar app** | Text, voice and diagnostics on the Mac through the session API | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
 | **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
 | **Skills** | On-demand instructions in the Agent Skills format, discovered by the developer harness and selected per turn by the household chain | `.agents/skills/`, `fluxibri/skills.py` |
@@ -58,7 +58,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **Fluxibri Voice** | Native audio client and split speech chain | `voice/` |
 | **Archived Haru** | Retired end-to-end research model and upstream implementations | `archive/` |
 | **Doctor** | Read the running chain and produce an understandable diagnosis | `scripts/doctor.py` |
-| **Product strings** | The German a person reads on any surface: one table, no copies in the front ends | `fluxibri/ui_strings.py`, guarded by `scripts/check_strings.py` |
+| **Product strings** | English display text and the default persona's German spoken messages | `fluxibri/ui_strings.py` for Python, with display checks in `scripts/check_strings.py` |
 
 The active package is `voice`, named for the capability rather than for a
 model or persona. Haru package identities remain only inside `archive/` so
@@ -221,23 +221,32 @@ set explicitly.
 |---|---|
 | `system.hello`, `system.capabilities` | protocol version, service pid, what it supports |
 | `config.effective`, `config.reload` | resolved profile snapshot; re-read the user file |
+| `status.get` | current power status, persona display name and saved sessions for status displays |
 | `session.create`, `session.start` | open a conversation and start its voice runtime when applicable |
+| `session.ask` | submit a nonempty `question` up to 4,000 characters or `resume` an exact work ID, optionally stream `ask.output` with `progress: true`, and return exit code, output and receipt |
 | `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
 | `session.transcript`, `session.answer` | record one turn (persisted, see below) |
 | `session.history` | durable turns, confirmed note references, and optional focused work checkpoint |
+| `session.recent`, `session.note` | conversation summaries and bounded text of a confirmed note from the selected conversation |
 | `session.work_checkpoint`, `session.work_release` | record progress or release the active turn's claim |
 | `session.work_recall` | focus work by topic, or return choices for clarification |
 | `session.get`, `session.list` | inspect one session or all of them |
 | `session.end` | stop the runtime and release the lease |
 | `session.attach`, `session.subscribe` | frontend attachment; event stream |
 | `diagnostics.run` | sessions plus the current power state |
+| `task.list`, `task.get`, `task.create` | list waiting and finished tasks, open a result by ID, or queue a new background task |
 
 Records live under `~/.fluxibri/state/sessions/` (directory `0700`, files
 `0600`). The **conversation** retains identity, profile, turns, metadata, and
 planned work. The **lease** tracks the live voice grant and deadline. Starting
 a voice conversation again keeps its id and issues a new lease id. A text
 turn attaches to the same service for work records and sends model requests
-through the gate from its own harness.
+through the gate from its own harness. A menu-bar request starts that
+harness through the service. Closing the client's connection ends the
+running subprocess. Confirmed work remains in its conversation.
+A menu-bar voice conversation creates and starts a voice session and holds
+the attachment while its shared Core Audio client uses the binary audio
+socket. Stopping voice closes the audio connection and releases the session.
 A restart recovers the words and never the lease: interrupted sessions return
 as `failed` with `session_owner_restarted`, and starting one again asks
 Powergate first. Pi's own session file continues the model-side context for

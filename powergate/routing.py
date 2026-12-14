@@ -245,7 +245,7 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                 note = "configured small model preferred"
         else:
             decision, note = keep_named(decision, requested, "text", settings)
-    decision = decision.with_signal_freshness(stale=stale)
+    decision = settings.policy.with_signal_freshness(decision, stale=stale)
     if not decision.allowed:
         # The energy verdict is the first answer: its reason and retry time
         # are more useful than "your floor was not reached".

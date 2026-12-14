@@ -44,13 +44,13 @@ budget. Today the model setting is the binding limit; the Pi session grows
 without compaction, so raising model windows without a session budget would
 only move the cliff.
 
-KV per token is exact arithmetic from the checkpoint metadata
+For full-attention layers, KV capacity can be estimated from checkpoint metadata
 (`kv_bytes = layers × 2 × kv_heads × head_dim × bytes_per_element`; q8_0 is
 1.0625 B/element, f16 is 2). Measured architecture values:
 
 | Model (host) | Layers / KV heads / head dim | KV type | KV per token | Context now | KV at context | Next step |
 |---|---|---|---|---|---|---|
-| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 640 MiB | **raise to 32K first**: +1.9 GiB, T14s has 12 GiB available; more context for the large agent route |
+| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 656 MiB (estimate) | Test 16K and 32K first. The estimate rises by 1.9 GiB at 32K. Measure the runtime's actual footprint and paging. |
 | `lfm3-1.7b` (T14s NPU) | 24 / 16 / 128 | f16 | **192 KiB** | 16,384 | 3 GiB | test 32K (+3 GiB); watch the Hexagon IOVA envelope and decode speed |
 | `gemma4-e2b` (Jetson) | 35 / 1 / 512 (256 SWA) | q8_0 | **37 KiB** (upper bound; SWA is window-bounded) | 2 × 16,384 | ≤595 MiB per slot | Keep 16,384 per slot. See the [two-slot load test](#jetson-native-concurrency-2026-12-10) |
 | `gemma-4-12B-it-4bit` (Mac MLX) | 48 / 8 sliding + 1 global / 256 (512 global) | f16 (supports `--kv-bits`) | 14 KiB global + sliding window | 8,192 (`--max-kv-size`) | footprint 6.7 GiB total | raise `MAX_KV_SIZE`, measure footprint; if tight, `--kv-bits` only with the 2K quality gate |
@@ -61,6 +61,47 @@ because its RAM is the real ceiling. Every step is a config change plus a
 restart plus a measurement (`scripts/memory_report.py`, and the 2K panel for
 any KV-bits change) - never a number copied from here without measuring the
 new context.
+
+### Sharing working context across workers
+
+The harness can pass a saved request, confirmed source excerpts and the
+next work step to any eligible model. The receiving worker builds its own
+prompt within its input window and the completion allowance from Powergate.
+For routine recall, rank the relevant facts and excerpts, skip individual
+entries that exceed the remaining budget, and reserve room for the current
+task and answer. Try this before adding a topic graph or widening every
+worker's context.
+
+A local document follow-up can use the same approach as a dossier. Keep a
+conversation-scoped receipt for the file and excerpt, including the page
+range and a version or content fingerprint. Check the current file before
+reusing an excerpt as evidence about it. Ask for clarification if two
+documents fit a reference such as “the invoice”. Promotion into reviewed
+household memory requires an explicit approval.
+[Research on source freshness](https://arxiv.org/abs/2610.05281) ·
+[Intent-aware memory retrieval](https://aclanthology.org/2026.findings-acl.584/)
+
+Worker-local prefix caching is a separate optimization for compatible model
+and runtime identities. Benchmark repeat prompts against a cold baseline.
+[llama.cpp server cache options](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
+· [LMCache cache identity](https://docs.lmcache.ai/client/index.html)
+
+Research on transferring model internals is moving quickly. CacheBridge
+evaluates calibrated KV translation between model pairs. CrossReplay
+reconstructs recurrent state for two hybrid Qwen3.5 models. Universal
+Neuralese reports cross-family gains on a routing task and a smaller benefit
+for retrieval and synthesis. These results have yet to qualify a transfer
+between the reference fleet's Qwen, Gemma and Liquid models.
+[CacheBridge](https://arxiv.org/abs/2609.00891v2) ·
+[CrossReplay](https://arxiv.org/abs/2612.10955) ·
+[Universal Neuralese](https://arxiv.org/abs/2612.08683)
+
+For the T14s Qwen CPU route, compare 8K, 16K and 32K on the same pack and
+build. Use a dossier interrupted after a saved section and a local-document
+follow-up with a known answer. Record grounded answer accuracy, prompt
+tokens, time to first token, peak resident memory, paging and energy per
+correct task where measured. A new window or cache configuration earns a
+default after the quality and resource checks.
 
 ## Unified Gemma 4 12B on the workstation (2026-12-08)
 

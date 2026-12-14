@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Fail when German product prose appears outside fluxibri/ui_strings.py.
+"""Flag German display prose in shipped Python, Swift, and Pi chat clients.
 
-The repository is English. What a household reads on screen is German and
-lives in one table, so the front ends cannot drift apart again. This guard
-keeps that true: a new German sentence in a module is an error, not a review
-comment. Regexes, suffix sets and low-level signal tokens such as
-``keine treffer`` are recognised and left alone; a real sentence is not.
+The Python display catalogue is English. Model payloads, spoken replies,
+fixtures, and parsing tokens use the language of the household. This check
+looks for German prose markers and checks the catalogue's display section
+separately from its spoken and model-facing entries.
 
 Usage: python3 scripts/check_strings.py [paths ...]
 """
@@ -13,7 +12,6 @@ Usage: python3 scripts/check_strings.py [paths ...]
 from __future__ import annotations
 
 import ast
-import io
 import re
 import sys
 from pathlib import Path
@@ -21,26 +19,25 @@ from typing import List, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
 SKIP_DIRS = {".git", ".venv", "archive", "node_modules", "models", "__pycache__"}
-# The one place German product prose may live.
-ALLOWED = {Path("fluxibri/ui_strings.py")}
-# Model prompts are English by rule; what a tool hands back to the model is a
-# protocol payload the model reads, not copy this repository invents. The
-# product strings a person sees come through fluxibri/ui_strings.py.
-PROMPT_LAYERS = {"tools.py", "prompts.py", "tool_intent.py", "ask.py",
+CATALOGUE = Path("fluxibri/ui_strings.py")
+# These modules define household-language model inputs and tool outputs.
+PROMPT_LAYERS = {"tools.py", "prompts.py", "tool_intent.py",
                  "search_core.py", "memory_compiler.py", "work_checkpoint.py"}
 # Fixtures keep the German they test; the guard covers what a person reads.
 FIXTURE_DIRS = {"tests", "voice/tests", "scripts"}
 FIXTURES = {"test_voice.py", "test_launcher.py", "test_ask.py", "test_tools.py",
             "pi-tts.py"}  # the TTS glyph set is not prose
-# Model-facing protocol lines (progress, tool errors) a person never reads.
+SWIFT_SOURCES = ("app", "voice/client")
+PI_CHAT = Path("harness/pi/fluxibri-chat.ts")
+DIAGNOSTICS = Path("scripts/doctor.py")
+NATIVE_LEXEMES = re.compile(
+    r'//[^\n]*|/\*[\s\S]*?\*/|"""(?P<block>[\s\S]*?)"""'
+    r'|"(?P<quoted>(?:\\.|[^"\\\n])*)"|\x60(?P<template>(?:\\.|[^\x60\\])*)\x60'
+)
+SWIFT_LABELS = {"prüfen", "zurück", "abbrechen", "ausgabe", "mikrofon", "fragen", "tipp",
+                "sprechen", "aufgaben", "beenden", "öffnen", "kopieren"}
 
 GERMAN = set("äöüßÄÖÜ")
-ENGLISH_WORDS = {
-    "der", "die", "das", "hat", "hatte", "wurde", "wird", "werden", "haben",
-    "noch", "wenn", "dann", "auch", "nur", "gerade", "bitte", "kein", "keine",
-    "konnte", "kann", "dieses", "diese", "dieser", "fehlt", "gibt", "sind",
-    "nicht", "ist", "und", "man", "war", "kommt", "macht", "sagt", "findet",
-}
 # Whole words that only exist in German.
 GERMAN_ONLY = {
     "eine", "einen", "einem", "eines", "einer", "für", "über", "können", "müssen",
@@ -79,25 +76,30 @@ def is_prose(text: str) -> bool:
             or body.startswith("[") or "|" in body
             or len(body.split()) >= 6 and not any(ch in body for ch in ".!?,:")):
         return False
-    # A single sentence is handled here; longer docstrings keep their English
-    # as soon as they name a German article ("Das Modell ..." is not English).
-    words = [word for word in re.split(r"[^0-9A-Za-zÄÖÜäöüß]+", body.lower()) if word]
-    if not words:
-        return False
-    # One or two lowercase tokens without capitals are keys, not sentences.
-    if len(words) <= 2 and body == body.lower() and " " not in body:
-        return False
-    # Words that are also English do not prove German; umlauts do.
-    # Only an umlaut proves German; an ambiguous word such as "die" never does.
-    # A sentence with at least three words and an umlaut is German prose.
-    if not set(body) & GERMAN or len(body.split()) < 3:
-        return False
-    return True
+    german_words = set(words) - {"günther"}
+    return bool(len(words) >= 3 and (german_words & GERMAN_ONLY or any(
+        GERMAN.intersection(word) for word in german_words
+    )))
 
 
 def strings_in(path: Path) -> List[Tuple[int, str]]:
-    source = io.open(path, encoding="utf-8").read()
+    source = path.read_text(encoding="utf-8")
+    if path.suffix in (".swift", ".ts"):
+        found = []
+        for match in NATIVE_LEXEMES.finditer(source):
+            value = match["block"] or match["quoted"] or match["template"]
+            if value and (is_prose(value) or (path.suffix == ".swift"
+                                            and value.strip().casefold().rstrip(":") in SWIFT_LABELS)):
+                found.append((source.count("\n", 0, match.start()) + 1,
+                              value.strip().splitlines()[0]))
+        return found
     tree = ast.parse(source)
+    if path == ROOT / CATALOGUE:
+        table = next(node.value for node in tree.body
+                     if isinstance(node, ast.AnnAssign) and node.target.id == "STRINGS")
+        return [(value.lineno, value.value.strip().splitlines()[0])
+                for key, value in zip(table.keys, table.values)
+                if not key.value.startswith("tui.help.example.") and is_prose(value.value)]
     # A module docstring is developer English; only product strings are guarded
     # (and only when they name a German article).
     docstrings = set()
@@ -120,7 +122,7 @@ def targets(paths: Sequence[str]) -> List[Path]:
         return [Path(item).resolve() for item in paths]
     files: List[Path] = []
     for path in ROOT.rglob("*.py"):
-        if SKIP_DIRS & set(path.parts) or path.relative_to(ROOT) in ALLOWED:
+        if SKIP_DIRS & set(path.parts):
             continue
         # Test fixtures speak German on purpose; the guard covers what ships,
         # plus the harness modules a person reads (ask.py, memory_cli.py).
@@ -129,6 +131,10 @@ def targets(paths: Sequence[str]) -> List[Path]:
                 or path.name in PROMPT_LAYERS):
             continue
         files.append(path)
+    for directory in SWIFT_SOURCES:
+        files.extend(path for path in (ROOT / directory).rglob("*.swift")
+                     if ".build" not in path.parts and "Tests" not in path.parts)
+    files.extend(ROOT / path for path in (PI_CHAT, DIAGNOSTICS))
     return sorted(files)
 
 
@@ -141,14 +147,13 @@ def main(argv: Sequence[str]) -> int:
             continue
         for line, text in found:
             where = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-            print("%s:%d: German prose belongs in fluxibri/ui_strings.py: %s"
+            print("%s:%d: German display prose: %s"
                   % (where, line, text[:70]))
             offenders += 1
     if offenders:
-        print("\n%d string(s) found. Add a key to fluxibri/ui_strings.py and use t(key)."
-              % offenders)
+        print("\n%d string(s) found. Use English for fixed display text." % offenders)
         return 1
-    print("strings ok (German prose only in fluxibri/ui_strings.py)")
+    print("strings ok (English display copy in Python, Swift and Pi chat)")
     return 0
 
 

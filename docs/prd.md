@@ -80,8 +80,9 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
 ### 4.2 Operation and integration
 
 1. The Mac installation provides `fluxibri` in `PATH` and a native menu-bar
-   app. The current menu-bar app uses its earlier path for energy and Ask;
-   migration to the shared session API remains open.
+   app. The app shows the product and persona names and uses the shared
+   session API for diagnostics, Ask and voice. The user can start or stop
+   the microphone from the popover and read the current transcript and reply.
 2. `fluxibri` opens a lightweight voice-first terminal menu. It offers voice,
    text, status, and tasks without owning a second model runtime; voice goes
    through the local session service, while text and tasks use the existing
@@ -180,9 +181,13 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
     answer. A person can close the menu and return with the task number.
     The scheduler publishes the result before moving the task to completed.
     Processing requires a running scheduler and a background grant.
-11. When a long research request yields a short draft, both the saved note
-    and the completion message must identify that limit. The current bounded
-    writing step does not complete a requested multi-thousand-word dossier.
+11. A long dossier saves its plan and each completed section before starting
+    the next. When a deadline, refusal or restart interrupts writing, status
+    reports the confirmed progress. Resuming the same work in the same profile
+    continues from that progress. The finished note meets the requested word
+    range and is published once. Verify this by interrupting a 2,000–4,000 word
+    dossier during writing, restarting, and checking the saved note and its
+    receipts after resumption.
 
 ### 4.6 Operations and measurement
 
@@ -245,7 +250,7 @@ when verifying a local installation. [Pages deploy history](https://github.com/m
 | Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; local inference and refusals preserve the gate contract | Local Ask and voice inference exercised under simulated power. Live refusal handling and background execution on a real plant remain open |
 | Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | A local run with simulated power recovered from a connection interruption after fetching an official museum page. It saved the dated closure in one note and returned that same file on repetition. Wider coverage of dates and sources remains open |
 | Reviewed memory | Show the exact source excerpt and any prior fact. Approve a replacement from the terminal and check recall, history, and export | Synthetic replacement and upstream OKF tool checks passed in the development checkout |
-| Installation | Repetition leaves the household env unchanged; uninstall preserves user data | Partially covered by scripts/tests; fresh-Mac acceptance open |
+| Installation | Repetition leaves the household env unchanged. Uninstall preserves user data. | Staged install, repeat, launch, PATH, and uninstall passed on the reference Mac. A clean macOS installation remains open. |
 | Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
 | Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
 
@@ -288,8 +293,6 @@ in strict mode, and its query tool found the approved fact.
   join `task.requirement` and the gate's served model with explicit
   `fluxibri feedback` labels, estimate per-bucket failure rates with their
   confidence bounds, and only then move a bucket to the small model.
-- Migrate the menu-bar app to the shared session API; until then it remains on
-  its older HTTP path.
 - Complete installation and acceptance on a genuinely fresh Mac, including menu
   bar, PATH, session service, repetition, and `--uninstall-gate`.
 - Review the active language-model portfolio against current open-weight

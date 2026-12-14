@@ -84,9 +84,9 @@ fluxibri "Lies https://www.deutsches-museum.de/museumsinsel/besuch/oeffnungszeit
 
 If the work pauses, use `fluxibri "Setze das Dossier zum Museumsbesuch fort."`
 in the same profile. A confirmed page read can be reused. If the note was
-already saved, Fluxibri returns its filename. Long dossiers currently yield
-a labelled short draft. After the save confirmation, open the original
-conversation with **v**. [Resume research and writing](operations.md#resume-research-and-writing-in-text-or-voice)
+already saved, Fluxibri returns its filename. A long dossier keeps its
+completed sections if you pause. After the save confirmation, open the
+original conversation with **v**. [Resume research and writing](operations.md#resume-research-and-writing-in-text-or-voice)
 
 ### Try the energy policy without models
 

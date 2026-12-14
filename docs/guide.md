@@ -81,16 +81,23 @@ excerpt, so check that it includes the passage you need.
 
 | What you saved | How to get back to it |
 |---|---|
-| A note you asked Fluxibri to write | After the save confirmation, press Enter to read it, `o` to open it or `k` to copy it. Later press `v` in the main menu, choose the conversation and enter `/ergebnisse`. |
-| An answer in a conversation | Press `v`, select the conversation, and use `/kopieren` if you want to copy a particular message. |
+| A note you asked Fluxibri to write | After the save confirmation, press Enter to read it, `o` to open it or `k` to copy it. Later press `v` in the main menu, choose the conversation and enter `/results`. |
+| An answer in a conversation | Press `v`, select the conversation, and use `/copy` if you want to copy a particular message. |
 | A job you left for later | Press `4` and enter the number from the finished results list. |
+
+In the Mac menu bar, open **Conversations** and select a saved conversation.
+Its note menu shows the files Fluxibri confirmed, and **Resume work** continues
+an unfinished dossier. Open **Tasks** to submit a background request or read
+a finished result. In a shell, `fluxibri chats SESSION_ID` and
+`fluxibri tasks TASK_ID` show the selected records.
 
 To save research, ask Fluxibri to read a specific public URL and write a
 note about it. If the connection drops, choose `r` to continue the
 unfinished work. Once a page has been successfully read and saved with the
-task, Fluxibri can continue at the writing step. A note that is labelled
-as a short draft leaves the requested longer text outstanding. You can
-reopen a confirmed note even during an energy pause.
+task, Fluxibri can continue at the writing step. Long dossiers keep each
+confirmed section. If a conversation ends before the dossier is complete,
+ask to continue the same task. You can reopen a finished note even during
+an energy pause.
 [Research and writing across turns](operations.md#resume-research-and-writing-in-text-or-voice)
 
 ## Talk to the house

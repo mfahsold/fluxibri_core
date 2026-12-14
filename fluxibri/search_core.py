@@ -70,15 +70,21 @@ def read_source_block(output: str, *, max_chars: Optional[int] = None) -> str:
     return header + "\n" + body
 
 
+def page_urls(text: str) -> tuple:
+    """Extract literal HTTP(S) URLs without surrounding prose punctuation."""
+    urls = []
+    for candidate in PAGE_URL.findall(text):
+        url = candidate.rstrip(".,!;")
+        while url.endswith(")") and url.count(")") > url.count("("):
+            url = url[:-1]
+        urls.append(url)
+    return tuple(urls)
+
+
 def single_page_url(text: str) -> str:
     """Return one literal HTTP(S) URL, leaving permission checks to the caller."""
-    urls = PAGE_URL.findall(text)
-    if len(urls) != 1:
-        return ""
-    url = urls[0].rstrip(".,!;")
-    while url.endswith(")") and url.count(")") > url.count("("):
-        url = url[:-1]
-    return url
+    urls = page_urls(text)
+    return urls[0] if len(urls) == 1 else ""
 
 
 _MONTHS = dict(zip(

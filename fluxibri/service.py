@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
+import stat
 import threading
 import time
 import uuid
@@ -15,6 +17,7 @@ from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
 from .events import EventBus
 from .power import PowerAdmission, PowerClient
 from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
+from .text_runtime import TextRuntime
 from .ui_strings import refusal
 from .voice_runtime import VoiceRuntime
 from .work_checkpoint import MAX_WORK_PER_CONVERSATION, advance_work, checkpoint
@@ -62,6 +65,7 @@ class SessionService:
         power_required: bool = True,
     ) -> None:
         self.root = Path(root)
+        self.tasks_dir = config_module.default_tasks_dir(self.root)
         self.config_path = Path(config_path) if config_path else None
         self._config = dict(config) if config is not None else config_module.load(config_path)
         self.runtime_dir = Path(runtime_dir) if runtime_dir else (
@@ -74,6 +78,8 @@ class SessionService:
         runtime_config = self._config.get("runtime", {})
         self.control_socket = Path(runtime_config.get("control_socket")
                                    or self.runtime_dir.parent / "session.sock")
+        self.text_runtime = TextRuntime(self.root, self.control_socket, self.state_dir,
+                                        self.config_path)
         self.store = SessionStore(self.state_dir)
         self.runtime_factory = runtime_factory
         self.power_factory = power_factory
@@ -152,6 +158,16 @@ class SessionService:
     def list_sessions(self) -> list[dict]:
         with self._global_lock:
             return [self._public(session) for session in self._sessions.values()]
+
+    def recent_conversations(self) -> list[dict]:
+        sessions = sorted(self.list_sessions(), key=lambda row: row["updated_at"], reverse=True)
+        recent = []
+        for row in sessions:
+            question = (row.get("last_turn") or {}).get("user") or row.get("transcript")
+            if question:
+                recent.append({key: row[key] for key in ("id", "kind", "lifecycle", "updated_at")})
+                recent[-1]["title"] = " ".join(question.split())[:120]
+        return recent
 
     def get(self, session_id: str) -> Dict[str, Any]:
         return self._public(self._require(session_id))
@@ -428,6 +444,25 @@ class SessionService:
                     **({"notes": notes} if notes else {}),
                     **({"work_checkpoint": dict(work)} if work else {})}
 
+    def read_session_note(self, session_id: str, filename: str) -> dict:
+        from .chat_view import note_path, notes_dir
+
+        if not any(item["file"] == filename for item in self.history(session_id).get("notes", ())):
+            raise KeyError("no confirmed note with that name in this conversation")
+        path = note_path(notes_dir(), filename)
+        if path is None:
+            raise KeyError("the confirmed note file is no longer available")
+        try:
+            with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK),
+                           encoding="utf-8", errors="replace") as handle:
+                if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                    raise OSError("the note is not a regular file")
+                limit = 262144
+                text = handle.read(limit + 1)
+        except OSError as error:
+            raise ValueError("the confirmed note could not be opened") from error
+        return {"file": filename, "text": text[:limit], "truncated": len(text) > limit}
+
     def _focused_work(self, session: Session) -> Optional[dict]:
         with self._global_lock:
             origin = self._sessions.get(session.work_ref.partition("/")[0])
@@ -699,6 +734,7 @@ class SessionService:
         with self._global_lock:
             self._shutting_down = True
             ids = list(self._sessions)
+        self.text_runtime.close()
         for session_id in ids:
             try:
                 self.end(session_id)

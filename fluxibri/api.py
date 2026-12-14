@@ -10,6 +10,7 @@ import logging
 import os
 from pathlib import Path
 import queue
+import re
 import select
 import socket
 import socketserver
@@ -17,6 +18,7 @@ import struct
 from typing import Any, Dict, Optional
 
 from .service import SessionService
+from .tasks import create_task, task_snapshot
 
 PROTOCOL_VERSION = 1
 log = logging.getLogger("fluxibri.api")
@@ -79,6 +81,9 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     if error is None:
                         self._wait_for_detach(str(params.get("session_id", "")))
                     return
+                if method == "session.ask":
+                    self._reply(request_id, self._ask(request_id, params))
+                    return
                 result = self._dispatch(method, params)
                 self._reply(request_id, result)
             except ApiError as error:
@@ -120,24 +125,48 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return None
         return None
 
-    def _reply(self, request_id: Any, result: Any, ok: bool = True) -> None:
-        payload = {"id": request_id, "ok": ok}
-        payload["result" if ok else "error"] = result
+    def _write(self, payload: dict) -> None:
         try:
             self.wfile.write(json.dumps(payload, ensure_ascii=False).encode("utf-8") + b"\n")
             self.wfile.flush()
         except (ConnectionError, OSError):
             return
 
+    def _reply(self, request_id: Any, result: Any, ok: bool = True) -> None:
+        payload = {"id": request_id, "ok": ok}
+        payload["result" if ok else "error"] = result
+        self._write(payload)
+
+    def _ask(self, request_id: Any, params: Dict[str, Any]) -> dict:
+        question, resume = params.get("question", ""), params.get("resume", "")
+        if (not isinstance(resume, str) or not isinstance(question, str)
+                or bool(resume) == bool(question.strip()) or len(question) > 4000
+                or (resume and not re.fullmatch(r"s_[a-f0-9]{12}/[\w-]{1,64}", resume))):
+            raise ApiError("bad_request", "supply a question up to 4000 characters or a work ID")
+        service = self.server.service  # type: ignore[attr-defined]
+        gate_url = service.effective_config()["runtime"]["gate_url"]
+
+        def disconnected() -> bool:
+            ready, _, _ = select.select([self.connection], [], [], 0)
+            return bool(ready and not self.connection.recv(1, socket.MSG_PEEK))
+
+        def progress(text: str) -> None:
+            if params.get("progress") is True:
+                self._write({"id": request_id, "event": "ask.output", "text": text})
+
+        return service.text_runtime.ask(question.strip(), gate_url, progress=progress,
+                                        disconnected=disconnected, resume=resume)
+
     def _dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         service = self.server.service  # type: ignore[attr-defined]
         if method == "system.hello":
             return {"protocol": PROTOCOL_VERSION, "service": "fluxibri-sessiond",
                     "pid": os.getpid(),
-                    "capabilities": ["voice", "sessions", "profiles", "events", "diagnostics"]}
+                    "capabilities": ["voice", "sessions", "profiles", "events", "diagnostics", "workspace"]}
         if method == "system.capabilities":
-            return {"voice": True, "text": False, "tasks": False,
-                    "audio": True, "events": True, "text_work": True}
+            return {"voice": True, "text": False, "tasks": True,
+                    "audio": True, "events": True, "text_work": True, "text_ask": True,
+                    "workspace": True}
         if method == "config.effective":
             return service.effective_config(params.get("profile"))
         if method == "config.reload":
@@ -146,8 +175,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "status.get":
             profile = service.effective_config(params.get("profile"))
             from .power import PowerClient
+            from .prompts import persona_display_name
             power = PowerClient(str(profile["runtime"].get("gate_url", "")))
-            return {"sessions": service.list_sessions(), "power": power.status()}
+            return {"sessions": service.list_sessions(), "power": power.status(),
+                    "persona_name": persona_display_name(profile["persona"])}
         if method == "session.create":
             return service.create_session(kind=str(params.get("kind", "voice")),
                                           profile=params.get("profile"),
@@ -172,6 +203,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return service.get(str(params["session_id"]))
         if method == "session.history":
             return service.history(str(params["session_id"]))
+        if method == "session.recent":
+            return {"sessions": service.recent_conversations()}
+        if method == "session.note":
+            return service.read_session_note(str(params["session_id"]), str(params["file"]))
         if method == "session.work_checkpoint":
             work = service.update_work_checkpoint(str(params["session_id"]),
                                                   str(params.get("turn", "")),
@@ -185,6 +220,19 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return {}
         if method == "session.list":
             return {"sessions": service.list_sessions()}
+        if method == "task.list":
+            return task_snapshot(service.tasks_dir)
+        if method == "task.get":
+            task_id = params.get("id")
+            if not isinstance(task_id, str) or not re.fullmatch(r"[\w-]{1,80}(?:\.json)?", task_id):
+                raise ApiError("bad_request", "invalid task ID")
+            return task_snapshot(service.tasks_dir, task_id)
+        if method == "task.create":
+            prompt = params.get("prompt")
+            if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 4000:
+                raise ApiError("bad_request", "task prompt must contain 1 to 4000 characters")
+            path = create_task(prompt, tasks_dir=service.tasks_dir, tier=params.get("tier", "small"))
+            return {"id": path.stem, "state": "pending"}
         if method == "diagnostics.run":
             return {"sessions": service.list_sessions(),
                     "power": self._dispatch("status.get", {}).get("power")}

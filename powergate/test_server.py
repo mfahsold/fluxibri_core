@@ -1392,15 +1392,26 @@ class JobClassTest(unittest.TestCase):
         self.assertIn("batch", body["error"]["message"])
 
     def test_stale_power_refuses_on_power_and_proxy_alike(self):
-        gate = self.start()
-        _s, _h, _b = gate.post({"model": "x", "messages": []})  # fresh: yes
-        STATE["status"] = 500                                    # plant goes dark
-        time.sleep(1.4)                                          # older than STALE_MAX
-        _s, body = gate.get("/power")
-        self.assertFalse(body["decision"]["allowed"])
-        self.assertIn("stale", body["decision"]["reason"])
-        status, _headers, _b = gate.post({"model": "x", "messages": []})
-        self.assertEqual(status, 503)
+        STATE["snapshot"] = {"pv_w": 2000, "load_w": 100}
+        gate = self.start(POLICY_JSON=json.dumps({
+            **POLICY, "interactive_retry_after_s": 199, "background_retry_after_s": 1800,
+        }))
+        payload = {"model": "x", "messages": []}
+        self.assertEqual(gate.post(payload, headers={"X-Job-Class": "background"})[0], 200)
+        STATE["status"] = 500
+        time.sleep(1.4)  # older than STALE_MAX
+        for job_class, retry in (("interactive", 199), ("background", 1800)):
+            with self.subTest(job_class=job_class):
+                _, body = gate.get("/power?class=" + job_class)
+                self.assertFalse(body["decision"]["allowed"])
+                self.assertEqual(body["decision"]["reason"], "stale power signal")
+                self.assertEqual(body["decision"]["retry_after_s"], retry)
+                status, headers, body = gate.post(payload, headers={"X-Job-Class": job_class})
+                self.assertEqual(status, 503)
+                self.assertEqual(headers["Retry-After"], str(retry))
+                self.assertFalse(body["power"]["allowed"])
+                self.assertEqual(body["power"]["max_tokens"], 0)
+        self.assertEqual(len(STATE["requests"]), 1)
 
     def test_batch_surplus_answers_background_with_the_batch_cap(self):
         STATE["snapshot"] = {"pv_w": 2000.0, "load_w": 100.0, "battery_soc": 20.0}

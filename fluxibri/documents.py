@@ -29,7 +29,7 @@ import subprocess
 import tempfile
 from typing import Dict, List, Optional, Set, Tuple
 
-from .ui_strings import t
+from .ui_strings import model_text
 
 # A document must be named by the user and resolve inside an allowed root.
 # Operators can add shared folders through FLUXIBRI_DOCUMENT_ROOTS.
@@ -82,22 +82,22 @@ def resolve_path(raw: str) -> Path:
     """
     text = str(raw or "").strip().strip(chr(34)).strip(chr(39))
     if not text:
-        raise DocumentError(t("documents.tool_error.missing_path"))
+        raise DocumentError(model_text("documents.tool_error.missing_path"))
     if not text.startswith(("/", "~")):
-        raise DocumentError(t("documents.tool_error.relative_path"))
+        raise DocumentError(model_text("documents.tool_error.relative_path"))
     path = Path(os.path.realpath(os.path.expanduser(text)))
     if not path.exists():
-        raise DocumentError(t("documents.tool_error.not_found", name=path.name))
+        raise DocumentError(model_text("documents.tool_error.not_found", name=path.name))
     if path.is_dir():
-        raise DocumentError(t("documents.tool_error.is_dir"))
+        raise DocumentError(model_text("documents.tool_error.is_dir"))
     if not path.is_file():
-        raise DocumentError(t("documents.tool_error.unreadable"))
+        raise DocumentError(model_text("documents.tool_error.unreadable"))
     roots = allowed_roots()
     if not any(path == Path(root) or Path(root) in path.parents for root in roots):
-        raise DocumentError(t("documents.tool_error.outside"))
+        raise DocumentError(model_text("documents.tool_error.outside"))
     size = path.stat().st_size
     if size > MAX_FILE_BYTES:
-        raise DocumentError(t("documents.tool_error.too_large", size=size / 1024 / 1024,
+        raise DocumentError(model_text("documents.tool_error.too_large", size=size / 1024 / 1024,
                                limit=MAX_FILE_BYTES // (1024 * 1024)))
     return path
 
@@ -134,16 +134,16 @@ def _pdf_text(path: Path, wanted: int) -> Tuple[str, str]:
     """Extracted PDF text and the engine that produced it."""
     pdftotext = converter("pdftotext")
     if not pdftotext:
-        raise DocumentError(t("documents.tool_error.no_pdf"))
+        raise DocumentError(model_text("documents.tool_error.no_pdf"))
     argv = [pdftotext, "-enc", "UTF-8"]
     if wanted:
         argv += ["-l", str(wanted)]
     code, out, err = _run(argv + [str(path), "-"], PDF_TIMEOUT_S)
     if code != 0:
-        raise DocumentError("werkzeug-fehler: pdftotext meldet einen Fehler: "
-                             + (err.strip() or "ohne Meldung")[:200])
+        raise DocumentError(model_text("documents.tool_error.converter", engine="pdftotext",
+                                       detail=(err.strip() or "ohne Meldung")[:200]))
     if not out.strip():
-        raise DocumentError(t("documents.tool_error.no_pdf_text"))
+        raise DocumentError(model_text("documents.tool_error.no_pdf_text"))
     return out, "pdftotext"
 
 
@@ -158,15 +158,15 @@ def ocr_languages(tesseract: str) -> Set[str]:
 def _ocr(path: Path) -> Tuple[str, str]:
     tesseract = converter("tesseract")
     if not tesseract:
-        raise DocumentError(t("documents.tool_error.no_ocr"))
+        raise DocumentError(model_text("documents.tool_error.no_ocr"))
     languages = ocr_languages(tesseract)
     language = (OCR_LANGUAGE if OCR_LANGUAGE in languages
                 else "eng" if "eng" in languages
                 else sorted(languages)[0] if languages else OCR_LANGUAGE)
     code, out, err = _run([tesseract, str(path), "stdout", "-l", language], OCR_TIMEOUT_S)
     if code != 0:
-        raise DocumentError("werkzeug-fehler: tesseract meldet einen Fehler: "
-                             + (err.strip() or "ohne Meldung")[:200])
+        raise DocumentError(model_text("documents.tool_error.converter", engine="tesseract",
+                                       detail=(err.strip() or "ohne Meldung")[:200]))
     return out, "tesseract %s" % language
 
 
@@ -179,7 +179,7 @@ def _decode_text(path: Path) -> str:
             continue
         if not _CONTROL.search(text):
             return text
-    raise DocumentError(t("documents.tool_error.binary"))
+    raise DocumentError(model_text("documents.tool_error.binary"))
 
 
 def csv_delimiter(text: str) -> str:
@@ -266,12 +266,12 @@ def receipt(result: Dict, depth_name: str = "") -> str:
             pages += ", davon %d gelesen" % result["pages_read"]
         what = "PDF gelesen mit %s in diesem Haus, %s" % (result["engine"], pages)
     elif result["kind"] == "bild":
-        what = t("documents.receipt.image", engine=result["engine"])
+        what = model_text("documents.receipt.image", engine=result["engine"])
     else:
-        what = t("documents.receipt.other", kind=result["kind"].capitalize())
-    line = t("documents.receipt", what=what)
+        what = model_text("documents.receipt.other", kind=result["kind"].capitalize())
+    line = model_text("documents.receipt", what=what)
     if depth_name:
-        line += t("documents.receipt.depth", depth=depth_name)
+        line += model_text("documents.receipt.depth", depth=depth_name)
     return line
 
 

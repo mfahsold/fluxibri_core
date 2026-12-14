@@ -286,9 +286,10 @@ _SOFTWARE_REQUEST = re.compile(
     rf"{_MODAL}\s+[^.!?]*{_SOFTWARE_ARTIFACT}[^.!?]*\b{_DEVELOP}\b)")
 _UNIT_AMOUNT = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:kw|kwh|w|wh|watt|stunden?|minuten?)\b")
 _CALCULATION = re.compile(r"\b(?:berechn\w*|rechne\w*|wie\s*viel|verbrauch\w*|kost\w*|mal|durch|fuer)\b")
+_SIZE_NUMBER = r"(?:[1-9]\d{0,2}(?:[.,]\d{3}){1,2}|[1-9]\d{0,5})"
 _OUTPUT_SIZE = re.compile(
-    r"\b([1-9]\d{0,2}(?:\.\d{3}){1,2}|[1-9]\d{2,5})"
-    r"(?:\s*(?:bis|[-–])\s*(?:\d{1,3}(?:\.\d{3})+|\d+))?\s+(woerter(?:n)?|zeichen)\b")
+    rf"\b({_SIZE_NUMBER})(?:\s*(?:bis|und|[-–—])\s*({_SIZE_NUMBER}))?"
+    r"\s+(woerter(?:n)?|zeichen)\b")
 _DELEGATED_DRAFT = re.compile(
     _REQUEST_PREFIX + rf"{_MODAL}\s+{_COURTESY}"
     rf"(?:(?:es|das|dazu)|(?:(?:so|ungefaehr|etwa|rund|circa)\s+)*{_OUTPUT_SIZE.pattern})"
@@ -296,8 +297,18 @@ _DELEGATED_DRAFT = re.compile(
 
 
 def long_output_requested(text: str) -> bool:
-    return any(int(match[1].replace(".", "")) >= (500 if match[2].startswith("woerter") else 2500)
-               for match in _OUTPUT_SIZE.finditer(intent_text(text)))
+    return long_output_size(text) is not None
+
+
+def long_output_size(text: str):
+    """Return the requested lower bound, optional upper bound, and unit."""
+    for match in _OUTPUT_SIZE.finditer(intent_text(text)):
+        first, last = (int(value.replace(".", "").replace(",", "")) if value else None
+                       for value in (match[1], match[2]))
+        unit = "words" if match[3].startswith("woerter") else "characters"
+        if first >= (500 if unit == "words" else 2500):
+            return first, last, unit
+    return None
 
 
 def is_unit_calculation(folded: str) -> bool:

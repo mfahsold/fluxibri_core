@@ -106,9 +106,9 @@ class PresentationTest(unittest.TestCase):
         })
         self.assertEqual(pause["icon"], "🌙")
         self.assertFalse(pause["dev_mode"])
-        self.assertIn("Pause", pause["headline"])
-        self.assertIn("Schutzgrenze", pause["reason"])
-        self.assertEqual(pause["wait"], "ca. 5 Min.")
+        self.assertEqual(pause["headline"], "Waiting for power")
+        self.assertIn("battery below its reserve", pause["reason"])
+        self.assertEqual(pause["wait"], "about 5 min")
 
         sunny = presentation.summarize_power_state({
             "mode": "on",
@@ -193,7 +193,7 @@ class FleetTest(unittest.TestCase):
             ],
         }
         rendered = fleet.render_fleet(snapshot)
-        self.assertIn("TESTMODUS", rendered)
+        self.assertIn("Development mode", rendered)
         self.assertIn("gemma4-e2b", rendered)
         self.assertIn("tiny-voca-de", rendered)
         self.assertIn("fluxibri dev off", rendered)

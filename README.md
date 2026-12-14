@@ -30,7 +30,11 @@ you whether you can speak or ask a question. The household menu is in German.
 | Find out why a request is waiting | Press **3** to see household demand, battery level and which requests the current power budget allows. |
 | Leave a task for later | Press **4**, then **n** and describe it. Return to **4** to read the finished result by number. |
 | Pick up interrupted work | Press **r** and choose the saved conversation. You can also ask to continue a named report in the same profile. |
-| Read a note you already saved | Press **v**, choose the conversation and enter `/ergebnisse` to read, copy or open the file. |
+| Read a note you already saved | Press **v**, choose the conversation and enter `/results` to read, copy or open the file. |
+
+On the Mac, the **Conversations** and **Tasks** tabs are also available
+from **☀ Fluxibri** in the menu bar. Run `fluxibri chats` or
+`fluxibri tasks` to list the same records from the command line.
 
 The household guide also covers copying an answer and reviewing what the
 assistant remembers. [Household guide](docs/guide.md) · [Walk through a day with Fluxibri](docs/user-journey.md)
@@ -65,8 +69,10 @@ When the assistant confirms that the note was saved, type `fluxibri` and use
 fluxibri "Setze das Dossier zum Museumsbesuch fort."
 ```
 
-A request for a long dossier currently produces a labelled short draft. Its
-receipt tells you the requested length is still open. [Resume research and writing](docs/operations.md#resume-research-and-writing-in-text-or-voice)
+A long dossier is written in sections. If the run pauses, Fluxibri keeps the
+confirmed sections with the work and continues from there when you resume.
+Once the requested length is reached, it saves one finished note.
+[Resume research and writing](docs/operations.md#resume-research-and-writing-in-text-or-voice)
 
 ### Try the energy policy without models
 

@@ -21,7 +21,7 @@ the [everyday guide](guide.md) for setup and the
 | Check whether a task can run | Press `3` | The energy overview for this installation |
 | Leave a job for later | Press `4`, then `n` | A numbered task that you can find again in the same list |
 | Pick up an interrupted request | Press `r` and choose the conversation | The unfinished step or an option to resume the conversation |
-| Read an earlier note | Press `v`, select its conversation and enter `/ergebnisse` | The confirmed notes attached to that conversation |
+| Read an earlier note | Press `v`, select its conversation and enter `/results` | The confirmed notes attached to that conversation |
 
 ## The conversation record
 
@@ -103,8 +103,8 @@ step is to write the note. Starting voice again obtains a fresh grant.
 
 Pressing `v` opens a saved voice conversation or a saved text request
 in Pi. A confirmed note appears below the turn that saved it. Use
-`/kopieren` to copy a selected message as text. Use `/ergebnisse` to read,
-copy, or open a note in the system's default app. `/zurueck` returns to
+`/copy` to copy a selected message as text. Use `/results` to read,
+copy, or open a note in the system's default app. `/back` returns to
 the Fluxibri menu. Reviewing saved turns
 and notes requires neither an inference request nor a voice lease.
 
@@ -123,7 +123,7 @@ If the weather question needs a location, answer it with a place name in the
 same prompt. After a successful note write, Enter reads the note and `[o]`
 opens it in the default app. After resuming work in another conversation,
 you can still read the confirmed note in the original conversation via
-`/ergebnisse`.
+`/results`.
 
 The requested work can require the large tier even when phrased as a polite
 question. Ask can provide code and local launch steps. The household tool

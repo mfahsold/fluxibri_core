@@ -190,7 +190,7 @@ class VoiceFailureTests(unittest.TestCase):
         body = self.error()
         self.assertEqual(body["code"], "asr_no_speech")
         self.assertEqual(body["reason"], "asr")
-        self.assertIn("keine Sprache", body["message"])
+        self.assertEqual(body["message"], "No speech detected.")
 
     def test_brain_failure_does_not_call_tts_or_end_session(self):
         failure = chain.VoiceFailure(

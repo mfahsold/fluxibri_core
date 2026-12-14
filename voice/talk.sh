@@ -25,13 +25,13 @@ done
 say_error() { printf '⚠ fluxibri: %s\n' "$*" >&2; }
 
 if [[ ! -x "$CLIENT" ]]; then
-  say_error "Der Sprachclient fehlt: $CLIENT"
-  echo "  Baue ihn mit: make -C voice client-build" >&2
+  say_error "The voice client is missing: $CLIENT"
+  echo "  Build it with: make -C voice client-build" >&2
   exit 1
 fi
 if [[ ! -x "$PY" ]]; then
-  say_error "Die Python-Umgebung fehlt: $PY"
-  echo "  Richte sie mit: make -C voice setup-voice"
+  say_error "The Python environment is missing: $PY"
+  echo "  Create it with: make -C voice setup-voice"
   exit 1
 fi
 
@@ -68,8 +68,8 @@ trap 'exit 143' TERM
 READY=""
 for _ in $(seq 1 15); do
   if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-    say_error "Der Sprachserver ist beim Start abgestürzt."
-    echo "  Die letzten Meldungen aus $LOG:" >&2
+    say_error "The voice server crashed during startup."
+    echo "  Recent entries from $LOG:" >&2
     tail -n 8 "$LOG" >&2 || true
     exit 1
   fi
@@ -83,8 +83,8 @@ PYX
   sleep 1
 done
 if [[ -z "$READY" ]]; then
-  say_error "Der Sprachserver antwortet nicht auf $SOCK."
-  echo "  Die letzten Meldungen aus $LOG:" >&2
+  say_error "The voice server did not respond on $SOCK."
+  echo "  Recent entries from $LOG:" >&2
   tail -n 8 "$LOG" >&2 || true
   exit 1
 fi
@@ -93,7 +93,7 @@ fi
 CLIENT_STATUS=$?
 # Ctrl+C is the normal end of a voice session, not a client failure.
 if [[ $CLIENT_STATUS -ne 0 && $CLIENT_STATUS -ne 130 ]]; then
-  say_error "Der Sprachclient wurde mit Status $CLIENT_STATUS beendet."
+  say_error "The voice client exited with status $CLIENT_STATUS."
   echo "  Server:  $LOG / $FLUXIBRI_LOG_JSON" >&2
   echo "  Client:  $CLIENT_LOG" >&2
   echo "  Debug:   fluxibri voice --debug" >&2

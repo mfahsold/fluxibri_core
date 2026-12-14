@@ -2,12 +2,15 @@
 """Fluxibri's front door: ask, diagnose, queue and talk from any directory.
 
     fluxibri "Was ist der Plan für heute?"
+    fluxibri ask --resume [WORK_ID]
     fluxibri doctor
     fluxibri status
     fluxibri fleet      # live health, models and latency across all nodes
     fluxibri dev on|off|status
     fluxibri hosts      # list the channels: host:port, capability, models
     fluxibri task "Fasse meine Notizen zusammen"
+    fluxibri tasks [TASK_ID]   # list waiting work or read one result
+    fluxibri chats [SESSION_ID]  # list or read saved conversations
     fluxibri memory review|export
     fluxibri browser https://example.com/
     fluxibri feedback gut|schlecht   # label the last turn for the router
@@ -23,6 +26,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import urllib.error
@@ -36,7 +40,7 @@ if str(REPO) not in sys.path:
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir
 from fluxibri.presentation import summarize_power_state
-from fluxibri.tasks import VALID_TIERS, create_task
+from fluxibri.tasks import VALID_TIERS, create_task, task_snapshot
 from fluxibri.ui_strings import t
 from fluxibri.voice_client import list_sessions, run_session
 
@@ -172,9 +176,81 @@ def task(argv):
     parser.add_argument("prompt", nargs="+")
     parser.add_argument("--tier", choices=VALID_TIERS, default="small")
     args = parser.parse_args(argv)
-    tasks_dir = REPO / "tasks" if REPO != default_tasks_dir().parent else default_tasks_dir()
-    path = create_task(" ".join(args.prompt), tasks_dir=tasks_dir, tier=args.tier)
+    try:
+        path = create_task(" ".join(args.prompt), tasks_dir=default_tasks_dir(REPO), tier=args.tier)
+    except (OSError, ValueError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
     print(t("cli.task.queued", name=path.name))
+    return 0
+
+
+def _show_saved_text(value):
+    print(re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", str(value)))
+
+
+def tasks(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri tasks")
+    parser.add_argument("id", nargs="?", default="")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        data = task_snapshot(default_tasks_dir(REPO), args.id)
+    except KeyError:
+        print(t("cli.tasks.missing", id=args.id), file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False))
+    elif args.id:
+        _show_saved_text(t("cli.tasks.entry", **data))
+        if data.get("answer"):
+            _show_saved_text(data["answer"])
+    else:
+        rows = data["pending"] + data["finished"]
+        if not rows:
+            print(t("cli.tasks.empty"))
+        for row in rows:
+            _show_saved_text(t("cli.tasks.entry", **row))
+    return 0
+
+
+def chats(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri chats")
+    parser.add_argument("id", nargs="?")
+    parser.add_argument("--note", metavar="FILE")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    if args.note and not args.id:
+        parser.error("--note requires a conversation ID")
+    client = ControlClient(default_socket(), timeout=10)
+    try:
+        if args.note:
+            data = client.call("session.note", session_id=args.id, file=args.note)
+        elif args.id:
+            data = client.call("session.history", session_id=args.id)
+        else:
+            data = client.call("session.recent")
+    except (ApiError, OSError) as error:
+        print(t("cli.session.unavailable", error=error), file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False))
+    elif args.note:
+        _show_saved_text(data["text"])
+        if data["truncated"]:
+            print(t("cli.chats.note_truncated"))
+    elif args.id:
+        for turn in data["turns"]:
+            _show_saved_text(t("cli.chats.turn", **turn))
+        if data.get("unanswered"):
+            _show_saved_text(t("cli.chats.unanswered", **data["unanswered"]))
+        for note in data.get("notes", ()):
+            _show_saved_text(t("cli.chats.note", **note))
+    else:
+        if not data["sessions"]:
+            print(t("cli.chats.empty"))
+        for row in data["sessions"]:
+            _show_saved_text(t("cli.chats.entry", **row))
     return 0
 
 
@@ -190,7 +266,7 @@ def feedback(argv):
     except ValueError as error:
         print(error)
         return 1
-    print("Notiert: Turn %s als %s bewertet." % (row["turn_id"], args.label))
+    print(t("cli.feedback.saved", turn=row["turn_id"], label=row["label"]))
     return 0
 
 
@@ -304,6 +380,8 @@ def main(argv=None):
     if argv[0] == "service":
         return service(argv[1:])
     command, rest = argv[0], argv[1:]
+    if command == "ask":
+        return run_harness("ask.py", *rest)
     if command == "doctor":
         return doctor(rest)
     if command == "status":
@@ -314,6 +392,10 @@ def main(argv=None):
         return dev(rest)
     if command == "task":
         return task(rest)
+    if command == "tasks":
+        return tasks(rest)
+    if command == "chats":
+        return chats(rest)
     if command == "memory":
         from harness.memory_cli import main as memory_main
         return memory_main(rest)

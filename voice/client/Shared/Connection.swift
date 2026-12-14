@@ -34,6 +34,9 @@ final class Connection {
     }
 
     init?(path: String) {
+        guard path.utf8CString.count <= MemoryLayout.size(ofValue: sockaddr_un().sun_path) else {
+            return nil
+        }
         fd = socket(AF_UNIX, SOCK_STREAM, 0)
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
@@ -50,6 +53,12 @@ final class Connection {
         if status != 0 { return nil }  // deinit closes the fd
         var one: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+    }
+
+    func setReadTimeout(seconds: Int) {
+        var timeout = timeval(tv_sec: seconds, tv_usec: 0)
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+                   socklen_t(MemoryLayout<timeval>.size))
     }
 
     /// Wake any reader with EOF. The fd itself is closed in deinit, once no
@@ -78,7 +87,7 @@ final class Connection {
                 if recordError(detail) {
                     diagnostics.error("connection.read_failed",
                                       code: "socket_read_failed",
-                                      message: "Die Verbindung zum Sprachserver wurde unterbrochen.",
+                                      message: "The voice server connection was interrupted.",
                                       detail: detail, stage: "connection",
                                       retryable: true)
                 }
@@ -99,7 +108,7 @@ final class Connection {
             if recordError(detail) {
                 diagnostics.error("protocol.oversized_frame",
                                   code: "protocol_oversized_frame",
-                                  message: "Der Server hat einen ungültigen Frame gesendet.",
+                                  message: "The server sent an invalid frame.",
                                   detail: detail, stage: "protocol")
             }
             return nil
@@ -129,7 +138,7 @@ final class Connection {
                 if recordError(detail) {
                     diagnostics.error("connection.write_failed",
                                       code: "socket_write_failed",
-                                      message: "Audio kann nicht an den Sprachserver gesendet werden.",
+                                      message: "Could not send audio to the voice server.",
                                       detail: detail, stage: "connection",
                                       retryable: true)
                 }

@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import tempfile
@@ -23,29 +24,29 @@ class FriendlyTest(unittest.TestCase):
     def test_power_refusal_names_the_sun_and_the_wait(self):
         text = friendly(503, {"error": {"type": "power", "message": "not enough surplus"}},
                         {"Retry-After": "900"})
-        self.assertIn("Sonnenstrom", text)
-        self.assertIn("15 Minuten", text)
+        self.assertIn("solar surplus", text)
+        self.assertIn("15 min", text)
 
     def test_budget_refusal_is_not_a_sun_refusal(self):
         text = friendly(503, {"error": {"type": "power_budget",
                                         "message": "background energy budget spent for today"}},
                         {"Retry-After": "3600"})
-        self.assertIn("Budget", text)
-        self.assertNotIn("Sonnenstrom", text)
+        self.assertIn("budget", text)
+        self.assertNotIn("solar surplus", text)
 
     def test_answer_is_the_content(self):
         text = friendly(200, {"choices": [{"message": {"content": "Hallo!"}}]}, {})
         self.assertEqual(text, "Hallo!")
 
     def test_session_and_busy(self):
-        self.assertIn("Sprachanfrage", friendly(403, {"error": {"type": "session",
+        self.assertIn("Voice request", friendly(403, {"error": {"type": "session",
                                                                 "message": "no voice channel"}}, {}))
-        self.assertIn("schon jemand", friendly(429, {"error": {"type": "session",
+        self.assertIn("already running", friendly(429, {"error": {"type": "session",
                                                               "message": "x"}}, {"Retry-After": "30"}))
 
     def test_empty_content_says_so(self):
         text = friendly(200, {"choices": [{"message": {"content": ""}}]}, {})
-        self.assertIn("leere Antwort", text)
+        self.assertIn("no visible answer", text)
 
 
 class SharedMemoryTest(unittest.TestCase):
@@ -122,19 +123,19 @@ class SharedMemoryTest(unittest.TestCase):
     def test_bare_weather_request_asks_for_a_place_without_inference(self):
         code, answer = self.ask("Wie wird das Wetter morgen?")
         self.assertEqual(code, 0)
-        self.assertIn("Für welchen Ort", answer)
+        self.assertIn("Where should Fluxibri check the weather", answer)
         self.assertNotIn("question", self.seen)
         self.assertEqual(self.journal(), [])
 
     def test_a_refusal_is_not_a_memory_worth_having(self):
         def refuse(base, question, timeout=90, model=None, required_tier="", **_options):
-            return 503, {"error": {"type": "power", "message": "no"}}, {"Retry-After": "60"}
+            return 503, {"error": {"type": "power", "message": "not enough surplus"}}, {"Retry-After": "60"}
         original = ask.post_chat
         ask.post_chat = refuse
         self.addCleanup(setattr, ask, "post_chat", original)
         code, text = self.ask("Und jetzt?")
         self.assertEqual(code, 1)
-        self.assertIn("Sonnenstrom", text)
+        self.assertIn("solar surplus", text)
         self.assertEqual(self.journal(), [])
 
     def test_output_limit_is_visible_and_partial_text_stays_out_of_memory(self):
@@ -155,7 +156,7 @@ class SharedMemoryTest(unittest.TestCase):
                                          "Erkläre mir das."])
                     self.assertEqual(code, 1)
                     self.assertEqual(out.getvalue().strip(), partial)
-                    self.assertIn("Ausgabelimit erreicht", err.getvalue())
+                    self.assertIn("output limit", err.getvalue())
                     self.assertEqual(json.loads(receipt.read_text()), {"partial_answer": partial})
                     self.assertEqual(self.journal(), [])
 
@@ -182,7 +183,7 @@ class SharedMemoryTest(unittest.TestCase):
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 self.assertEqual(ask.main(["Erkläre mir das."]), 1)
             self.assertEqual(out.getvalue().strip(), "Anfang")
-            self.assertIn("Ausgabelimit erreicht", err.getvalue())
+            self.assertIn("output limit", err.getvalue())
             self.assertEqual(self.journal(), [])
 
 
@@ -353,8 +354,8 @@ class RoutingTest(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 code = ask.main(["--runner", "pi", "--no-memory", "Sonne?"])
         self.assertEqual(code, 1)
-        self.assertIn("Sonnenstrom", out.getvalue())
-        self.assertIn("15 Minuten", out.getvalue())
+        self.assertIn("solar surplus", out.getvalue())
+        self.assertIn("15 min", out.getvalue())
         self.assertFalse(session_type.called is False)
         session.prompt.assert_called_once_with(
             "Sonne?", required_tier="small", required_tool="power_status", prefer_small=True,
@@ -398,7 +399,7 @@ class RoutingTest(unittest.TestCase):
     def test_a_dead_channel_identifies_the_model_server(self):
         text = ask.friendly(502, {"error": {
             "type": "upstream", "message": "worker: Connection refused"}}, {})
-        self.assertIn("Modellserver antwortet gerade nicht", text)
+        self.assertIn("model server is unreachable", text)
         self.assertIn("worker: Connection refused", text)
 
     def test_model_timeout_is_not_misreported_as_a_dead_gate(self):
@@ -408,8 +409,8 @@ class RoutingTest(unittest.TestCase):
             status, payload, headers = ask.post_chat("http://127.0.0.1:8091", "Frage")
         self.assertEqual(status, 0)
         message = ask.friendly(status, payload, headers)
-        self.assertIn("zu lange gedauert", message)
-        self.assertNotIn("Powergate ist nicht erreichbar", message)
+        self.assertIn("timed out", message)
+        self.assertNotIn("Powergate is unreachable", message)
 
     def test_unreachable_local_gate_is_friendly_and_never_falls_back(self):
         import urllib.error
@@ -418,8 +419,8 @@ class RoutingTest(unittest.TestCase):
             status, payload, headers = ask.post_chat("http://127.0.0.1:8091", "Frage")
         self.assertEqual(status, 0)
         message = ask.friendly(status, payload, headers)
-        self.assertIn("lokale Powergate", message)
-        self.assertIn("nicht erreichbar", message)
+        self.assertIn("Powergate", message)
+        self.assertIn("unreachable", message)
         self.assertNotIn("https://", message)
 
 
@@ -529,7 +530,7 @@ class ContinuedWorkTest(unittest.TestCase):
     def test_browser_requires_an_explicit_page(self):
         code, answer, _ = self.ask("--no-memory", "Zeig mir die Seite im Browser.")
         self.assertEqual(code, 0)
-        self.assertIn("öffentliche URL", answer)
+        self.assertIn("public URL", answer)
         self.pi_type.assert_not_called()
 
     def test_browser_is_absent_during_an_ordinary_question(self):
@@ -604,8 +605,8 @@ class ContinuedWorkTest(unittest.TestCase):
             "insufficient surplus", status=503, response={"error_type": "power"})
         code, answer, _ = self.ask("--no-memory", "Hat das Museum am 24.12.2026 geöffnet?")
         self.assertEqual(code, 1)
-        self.assertIn("Sonnenstrom", answer)
-        self.assertNotIn("gelesenen Quelle", answer)
+        self.assertIn("solar surplus", answer)
+        self.assertNotIn("did not confirm the opening hours", answer)
 
     def test_dated_source_failure_leaves_the_opening_unconfirmed(self):
         source = "https://example.test/official"
@@ -619,7 +620,7 @@ class ContinuedWorkTest(unittest.TestCase):
         with mock.patch("fluxibri.tools.web_fetch", return_value="Regulär täglich geöffnet."):
             code, answer, _ = self.ask("--no-memory", f"Lies {source}. Hat das Museum am 24.12.2026 geöffnet?")
         self.assertEqual(code, 1)
-        self.assertIn("nicht bestätigen", answer)
+        self.assertIn("did not confirm", answer)
         self.assertNotIn("ist geöffnet", answer)
 
     def test_memory_requests_use_tools_and_the_models_answer(self):
@@ -661,7 +662,7 @@ class ContinuedWorkTest(unittest.TestCase):
         with mock.patch("fluxibri.tools.get_json", return_value={"mode": "off"}):
             code, answer, _ = self.ask("--no-memory", "Kann ich die Waschmaschine jetzt mit Solarstrom starten?")
         self.assertEqual(code, 0)
-        self.assertIn("Testmodus", answer)
+        self.assertIn("energy reading is simulated", answer)
         self.assertIn("Welche Leistungsaufnahme steht auf der Waschmaschine?", answer)
 
     def test_simulated_power_is_labelled_even_if_the_model_omits_it(self):
@@ -674,7 +675,7 @@ class ContinuedWorkTest(unittest.TestCase):
         with mock.patch("fluxibri.tools.get_json", return_value={"mode": "off"}):
             code, answer, _ = self.ask("--no-memory", "Wie viel Solarstrom haben wir gerade?")
         self.assertEqual(code, 0)
-        self.assertIn("Energiedaten stammen aus dem Testmodus", answer)
+        self.assertIn("energy reading is simulated", answer)
 
     def test_research_executor_cannot_read_the_local_meter(self):
         from fluxibri.tools import FluxibriToolbox
@@ -716,7 +717,7 @@ class ContinuedWorkTest(unittest.TestCase):
                 FluxibriToolbox(search_with_source_fn=searches, **kwargs))):
             code, _, progress = self.ask("Schreibe ein Dossier zum aktuellen Stand des ITER.")
         self.assertEqual(code, 1)
-        self.assertIn("Quellenbeleg ist gespeichert", progress)
+        self.assertIn("The source is saved", progress)
         original = self.service.list_sessions()[0]
         self.assertEqual(original["lifecycle"], "closed")
         snapshot = self.service.history(original["id"])["work_checkpoint"]
@@ -763,6 +764,82 @@ class ContinuedWorkTest(unittest.TestCase):
         self.assertIn("plan.md", answer)
         self.assertNotIn("unbelegte Angabe", answer)
         self.assertEqual(self.service.list_sessions(), [])
+
+    def test_long_dossier_resumes_at_the_next_confirmed_section(self):
+        from pi_adapter import PiAborted
+        from fluxibri.tools import FluxibriToolbox
+        from fluxibri.work_checkpoint import dossier_progress
+        from harness.pi_adapter import PiTimeout
+
+        evidence = "Quelle: https://example.com/garden\nEin gelesener Beleg."
+        search = mock.Mock(return_value=evidence)
+        heads = [f"Thema {index}" for index in range(1, 16)]
+        bodies = [" ".join(f"Text{index}w{word}" for word in range(150))
+                  for index in range(1, 16)]
+        receipt = self.root / "receipt.json"
+
+        def research(_prompt, **options):
+            self.assertEqual(options["prepare_tool"], "web_search")
+            self.assertEqual(options["finish_after_tool"], "web_search")
+            self.assertNotIn("followup_tool", options)
+            self.assertFalse(self.tool("web_search", {"query": "Gartenplanung"})["is_error"])
+            raise PiAborted("Pi run was aborted")
+
+        def write(prompt, **options):
+            self.assertEqual(options, {"disable_tools": True, "required_tier": "large"})
+            self.assertIn(evidence, prompt)
+            if "[Dossiergliederung]" in prompt and "[Dossierabschnitt" not in prompt:
+                return {"text": json.dumps(heads)}
+            number = int(re.search(r"\[Dossierabschnitt (\d+)/15\]", prompt)[1])
+            if number == 2 and not interrupted:
+                raise PiTimeout("deadline")
+            return {"text": bodies[number - 1]}
+
+        interrupted = False
+        self.pi.prompt.side_effect = research
+        with mock.patch("harness.dossier.PiRpcSession") as writer, \
+                mock.patch.object(ask, "FluxibriToolbox", side_effect=lambda **kwargs: (
+                    FluxibriToolbox(search_with_source_fn=search, **kwargs))):
+            pi = writer.return_value.__enter__.return_value
+            pi.prompt.side_effect = write
+            code, _, _ = self.ask("--result-receipt", str(receipt),
+                                  "Schreibe ein Dossier zum aktuellen Stand der Gartenplanung "
+                                  "mit 2.000 bis 4.000 Wörtern.")
+            self.assertEqual(code, 1)
+            original = json.loads(receipt.read_text())["session_id"]
+            snapshot = self.service.history(original)["work_checkpoint"]
+            self.assertEqual(snapshot["stage"], "writing")
+            self.assertEqual(dossier_progress(snapshot), (1, 15))
+            self.assertFalse(list(self.notes.glob("*.md")))
+            interrupted = True
+            pi.prompt.reset_mock()
+            update = self.service.update_work_checkpoint
+
+            def drop_final_receipt(session_id, turn, value):
+                if value and value["note"]:
+                    raise ValueError("simulated lost receipt")
+                return update(session_id, turn, value)
+
+            with mock.patch.object(self.service, "update_work_checkpoint",
+                                   side_effect=drop_final_receipt):
+                code, _, _ = self.ask("--resume", snapshot["id"])
+            self.assertEqual(code, 1)
+            self.assertIn("[Dossierabschnitt 2/15]", pi.prompt.call_args_list[0].args[0])
+            self.assertEqual(pi.prompt.call_count, 14)
+
+            note, = self.notes.glob("*.md")
+            text = note.read_text()
+            self.assertTrue(all(text.count(body) == 1 for body in bodies))
+            finished = self.service.history(original)["work_checkpoint"]
+            self.assertEqual(dossier_progress(finished), (15, 15))
+            self.assertEqual(finished["stage"], "writing")
+            pi.prompt.reset_mock()
+            self.assertEqual(self.ask("--resume", snapshot["id"])[0], 0)
+            self.assertEqual(self.service.history(original)["work_checkpoint"]["note"], note.name)
+            self.assertEqual(note.read_text(), text)
+            self.assertEqual(self.ask("--resume", snapshot["id"])[0], 0)
+            pi.prompt.assert_not_called()
+        search.assert_called_once()
 
 
 if __name__ == "__main__":

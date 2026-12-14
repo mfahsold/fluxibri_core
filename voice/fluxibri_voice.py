@@ -72,7 +72,7 @@ from fluxibri.config import DEFAULT_VOICE_MODEL
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.presentation import is_short_draft
-from fluxibri.ui_strings import fail, t
+from fluxibri.ui_strings import fail, model_text, speak, t
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (SMALL_ROUTE, intent_text, note_append_requested,
                                    plan_turn, tool_prohibitions, weather_needs_location)
@@ -83,7 +83,8 @@ from fluxibri.tools import (
     search_with_source, web_fetch,
 )
 from fluxibri.work_checkpoint import (
-    checkpoint, confirm_step, prepare_step, remaining_steps, short_draft, work_prompt,
+    checkpoint, confirm_step, dossier_limits, dossier_progress, prepare_step, remaining_steps,
+    short_draft, work_prompt,
 )
 from fluxibri.work_recall import continuation_topic, generic_continuation, recall_work, work_progress_requested
 
@@ -156,8 +157,8 @@ def _brain_busy_message(error_type: str, status: int) -> str:
 class VoiceFailure(Exception):
     """A stage failed in a way the household can act on.
 
-    ``code`` is stable for logs/automation, ``message`` is safe to show and
-    speak.  The technical detail stays in the log.
+    ``code`` is stable for logs and automation. ``message`` is display copy.
+    The technical detail stays in the log.
     """
 
     def __init__(self, code: str, message: str, *, stage: str,
@@ -177,6 +178,8 @@ class VoiceFailure(Exception):
                 "retryable": self.retryable}
         if self.hint:
             body["hint"] = self.hint
+        if self.code in ("power_revoked", "session_owner_unreachable"):
+            body["spoken_message"] = speak("voice.power_session_ended")
         body.update(obs.context())
         return body
 
@@ -812,7 +815,7 @@ class ChainServer(ToolIntent):
                                    {"state": "revoked", "reason": reason})
                     self.send_failure(conn, VoiceFailure(
                         "power_revoked",
-                        "Die Sonne reicht nicht mehr. Wir sprechen bald weiter.",
+                        fail("voice", "power_revoked"),
                         stage="power", detail=reason, retryable=True))
                     return False
                 self.send_json(conn, GRANT_MSG, {
@@ -1047,8 +1050,8 @@ class ChainServer(ToolIntent):
                 break
         return heard
 
-    _WEATHER_LOCATION_QUESTION = t("voice.weather_where")
-    _NOTE_APPEND_INSTRUCTION = t("voice.note_append")
+    _WEATHER_LOCATION_QUESTION = speak("voice.weather_where")
+    _NOTE_APPEND_INSTRUCTION = model_text("voice.note_append")
     _WEATHER_PLACE_NAME = r"[A-ZÄÖÜ][\w-]*(?:\s+[A-ZÄÖÜ][\w-]*){0,3}"
     _WEATHER_PLACE_AT_END = re.compile(
         rf"\b(?:[Ii]n|[Bb]ei|[Ff]ür)\s+({_WEATHER_PLACE_NAME})[.!?]?\s*$")
@@ -1178,7 +1181,7 @@ class ChainServer(ToolIntent):
                 return selection["work"], ""
             if generic:
                 return None, ""
-            return None, t("voice.work_no_state")
+            return None, speak("voice.work_no_state")
 
         if generic and not self.work_checkpoint:
             if any(role == "user" and continuation_topic(words) is None
@@ -1210,7 +1213,7 @@ class ChainServer(ToolIntent):
             self._work_choices = result["choices"][:3]
             return None, self._work_choice_question(self._work_choices)
         if status == "busy":
-            return None, t("voice.work_running_elsewhere")
+            return None, speak("voice.work_running_elsewhere")
         if status != "missing":
             raise VoiceFailure("work_state_unavailable",
                                t("voice.work_unavailable"),
@@ -1218,7 +1221,7 @@ class ChainServer(ToolIntent):
         if candidate_ids:
             return None, self._work_choice_question(self._work_choices)
         self._work_choices = []
-        return None, t("voice.work_name_topic")
+        return None, speak("voice.work_name_topic")
 
     def _record_note_receipt(self, work: dict, note: str) -> None:
         updated = {**work, "note": note}
@@ -1243,10 +1246,10 @@ class ChainServer(ToolIntent):
     def _saved_note_message(self, note: str) -> str:
         path = Path(self.notes_dir) / note
         if Path(note).name != note or not path.is_file():
-            return t("work.note_missing")
+            return speak("work.note_missing")
         if is_short_draft(path):
-            return t("work.draft_saved")
-        return t("work.note_saved_named", note=note)
+            return speak("work.draft_saved")
+        return speak("work.note_saved_named", note=note)
 
     def _speak_saved_note(self, conn, note: str, t_start: float):
         return self._speak_work_reply(conn, self._saved_note_message(note), t_start)
@@ -1326,7 +1329,7 @@ class ChainServer(ToolIntent):
             return self._run_pi_tool(name, args, heard, turn_id)
         with self._work_tool_lock:
             if turn_id != self.current_turn_id or (turn_id and turn_id == self._finished_work_turn):
-                return t("voice.turn_ended")
+                return model_text("voice.turn_ended")
             return self._run_pi_tool(name, args, heard, turn_id)
 
     def _run_pi_tool(self, name: str, args: dict, heard: str, turn_id: str) -> str:
@@ -1335,7 +1338,7 @@ class ChainServer(ToolIntent):
         # that can guarantee a forced turn runs only that tool.
         required = getattr(self, "_required_tool", "")
         if self._tools_disabled or name in self._denied_tools:
-            return t("voice.tool_unavailable")
+            return model_text("voice.tool_unavailable")
         if name == required == "web_fetch" and self._direct_fetch_url:
             args = {**args, "url": self._direct_fetch_url}
         work = self.work_checkpoint
@@ -1356,7 +1359,7 @@ class ChainServer(ToolIntent):
                       turn_id=turn_id or None):
             result = self.run_tool(name, args)
             if turn_id != self.current_turn_id:
-                return t("voice.turn_ended")
+                return model_text("voice.turn_ended")
             if work and not result.startswith("werkzeug-fehler:"):
                 try:
                     confirmed = confirm_step(work, name, args, result)
@@ -1370,7 +1373,7 @@ class ChainServer(ToolIntent):
                     except VoiceFailure as error:
                         obs.warning(logger, "work.checkpoint_failed",
                                     "work step could not be persisted", error=error.detail)
-                        return t("voice.work_step_unsaved")
+                        return model_text("voice.work_step_unsaved")
         succeeded = not result.startswith("werkzeug-fehler:")
         if succeeded:
             self._successful_tools.add(name)
@@ -1409,27 +1412,32 @@ class ChainServer(ToolIntent):
 
     def _think_speak_pi(self, conn, heard: str, t_start: float):
         """Use Pi for dialogue/tool orchestration, then speak its final answer."""
-        from harness.pi_adapter import PiError, PiTimeout
+        from harness.dossier import DossierError, write_dossier
+        from harness.pi_adapter import PiAborted, PiError, PiTimeout
+
+        def dossier_status(*, spoken=True):
+            done, total = dossier_progress(self.work_checkpoint)
+            return (speak if spoken else t)("work.dossier_progress", done=done, total=total)
 
         self._current_heard = heard
         if work_progress_requested(heard):
             work = self.work_checkpoint
             if not work:
-                status = t("work.no_confirmed")
+                status = speak("work.no_confirmed")
             elif work["note"]:
                 status = self._saved_note_message(work["note"])
+            elif work["stage"] == "writing":
+                status = dossier_status()
             elif work["evidence"]:
-                status = t("work.source_saved")
+                status = speak("work.source_saved")
             else:
-                status = t("work.task_saved")
+                status = speak("work.task_saved")
             return self._speak_work_reply(conn, status, t_start)
         work, reply = self._resume_pi_work(heard)
         if reply:
             return self._speak_work_reply(conn, reply, t_start)
         if work and tool_prohibitions(heard).intersection(remaining_steps(work)):
-            return self._speak_work_reply(
-                conn, "Der gespeicherte Auftrag braucht einen Arbeitsschritt, den du gerade ausgeschlossen hast.",
-                t_start)
+            return self._speak_work_reply(conn, speak("work.prohibited_step"), t_start)
         if work and not remaining_steps(work):
             return self._speak_saved_note(conn, work["note"], t_start)
         if not work and self.work_checkpoint:
@@ -1444,9 +1452,15 @@ class ChainServer(ToolIntent):
             work_steps=remaining_steps(work) if work else None,
             permission_text=heard)
         if not work and plan.work_steps and self.current_turn_id:
+            try:
+                dossier_limits(context)
+            except ValueError:
+                return self._speak_work_reply(conn, speak("work.dossier_length_unsupported"),
+                                              t_start)
             self._save_work({"origin_turn": self.current_turn_id, "request": context,
                              "steps": plan.work_steps})
         tracking = self.work_checkpoint is not None
+        tracked_dossier = tracking and "dossier" in self.work_checkpoint
         if tracking:
             self._active_work_turn = self.current_turn_id
         expected = set(plan.tools)
@@ -1459,7 +1473,8 @@ class ChainServer(ToolIntent):
         self._turn_tools = []
         self._successful_tools = set()
         self._simulated_power = False
-        if self.pi_session is None:
+        needs_research = tracked_dossier and forced in WEB_READ_TOOLS
+        if self.pi_session is None and (not tracked_dossier or needs_research):
             self._start_pi()
         capability_only = plan.tools_disabled
         obs.info(logger, "brain.route", "tool route selected",
@@ -1482,7 +1497,7 @@ class ChainServer(ToolIntent):
         if loaded_skills.text:
             obs.info(logger, "skill.loaded", "task skills loaded",
                      skills=",".join(loaded_skills.names))
-        if tracking and (instructions := note_instructions(context)):
+        if tracking and not tracked_dossier and (instructions := note_instructions(context)):
             prompt += "\n\n" + instructions
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
@@ -1536,28 +1551,60 @@ class ChainServer(ToolIntent):
         try:
             if tracking and not work and self._managed_work() and forced in WEB_READ_TOOLS:
                 announced.add(forced)
-                preamble = (t("work.reading_page") if forced == "web_fetch"
-                            else t("work.searching"))
-                if short_draft(self.work_checkpoint):
-                    preamble += t("work.short_draft")
+                preamble = (speak("work.reading_page") if forced == "web_fetch"
+                            else speak("work.searching"))
+                if not tracked_dossier and short_draft(self.work_checkpoint):
+                    preamble += speak("work.short_draft")
                 speak_progress(preamble)
             if work and work["evidence"]:
                 self.send_status(conn, "writing")
-                subject = (t("work.page_ready") if work["steps"][0] == "web_fetch"
-                           else t("work.results_ready"))
-                speak_progress(subject + t("work.working_note"))
+                subject = (speak("work.page_ready") if work["steps"][0] == "web_fetch"
+                           else speak("work.results_ready"))
+                speak_progress(subject + speak("work.working_note"))
             pi_options = plan.pi_options()
             if loaded_skills.text:
                 pi_options["turn_instructions"] = loaded_skills.text
             if tracking and plan.tools[-1:] == ("note_write",):
                 pi_options["finish_after_tool"] = "note_write"
-            result = self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
+            if tracked_dossier:
+                deadline = model_started + float(os.environ.get("CHAIN_PI_TIMEOUT", "180"))
+                if needs_research:
+                    pi_options.pop("followup_tool", None)
+                    pi_options["finish_after_tool"] = forced
+                    try:
+                        self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
+                    except PiAborted:
+                        if not self.work_checkpoint["evidence"]:
+                            raise
+                if remaining_steps(self.work_checkpoint) == ("note_write",):
+                    self.send_status(conn, "writing")
+
+                    def save_dossier(updated):
+                        self._save_work(updated)
+                        if not self.work_checkpoint["note"]:
+                            done, total = dossier_progress(self.work_checkpoint)
+                            self.send_status(conn, "writing", sections_done=done,
+                                             sections_total=total)
+                        return self.work_checkpoint
+
+                    write_dossier(self.work_checkpoint, save_dossier, gate_url=self.chat_url,
+                                  model=self.model, binary=os.environ.get("FLUXIBRI_PI_BIN", "pi"),
+                                  deadline=deadline, notes_dir=self.notes_dir)
+                    return confirm_saved_note()
+                result = {"text": ""}
+            else:
+                result = self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
+        except DossierError as error:
+            return self._speak_work_reply(conn, speak(str(error)) + " " + dossier_status(),
+                                          t_start)
         except PiTimeout as error:
             self._stop_pi()
             if tracking and self.work_checkpoint["note"]:
                 return confirm_saved_note()
             message = t("work.timeout")
-            if tracking:
+            if tracked_dossier and self.work_checkpoint["stage"] == "writing":
+                message += " " + dossier_status(spoken=False)
+            elif tracking:
                 if self.work_checkpoint["evidence"]:
                     message += (t("work.page_read_suffix")
                                 if self.work_checkpoint["steps"][0] == "web_fetch"
@@ -1585,7 +1632,9 @@ class ChainServer(ToolIntent):
             else:
                 code = "brain_failed"
                 message = t("voice.brain_failed.headline")
-            if tracking:
+            if tracked_dossier and self.work_checkpoint["stage"] == "writing":
+                message += " " + dossier_status(spoken=False)
+            elif tracking:
                 if self.work_checkpoint["evidence"]:
                     message += t("work.evidence_saved")
                 message += t("work.later")
@@ -1611,16 +1660,16 @@ class ChainServer(ToolIntent):
         missing = expected - self._successful_tools
         if missing:
             if missing.intersection(WEB_READ_TOOLS):
-                answer = (t("work.resume_unconfirmed") if dated_opening_request(context)
-                          else t("work.research_failed"))
+                answer = (speak("work.resume_unconfirmed") if dated_opening_request(context)
+                          else speak("work.research_failed"))
                 if "note_write" in missing:
-                    answer += t("work.note_not_written")
+                    answer += speak("work.note_not_written")
             elif "note_write" in missing:
-                answer = t("work.note_write_failed")
+                answer = speak("work.note_write_failed")
             else:
-                answer = t("work.action_failed")
+                answer = speak("work.action_failed")
             if tracking:
-                answer += t("work.later")
+                answer += speak("work.later")
             obs.warning(logger, "answer.tools_incomplete",
                         "turn ended without all required tools", tools=sorted(missing))
         if answer and not rounds["text"]:
@@ -1756,7 +1805,7 @@ class ChainServer(ToolIntent):
                      tool_calls=len(calls), answer_chars=len(rounds["text"]))
             if not calls:
                 if staged and pending:
-                    self.say(conn, t("voice.dossier_unfinished"),
+                    self.say(conn, speak("voice.dossier_unfinished"),
                              rounds, counter, t_start)
                 return rounds["text"].strip(), rounds["first_audio"]
             messages.append({"role": "assistant", "content": content or None,
@@ -1786,7 +1835,7 @@ class ChainServer(ToolIntent):
                     result = ("werkzeug-fehler: In diesem Turn ist nur %s erlaubt. "
                               "Rufe %s auf." % (forced, forced))
                 elif name not in offered:
-                    result = t("voice.tool_unavailable")
+                    result = model_text("voice.tool_unavailable")
                 else:
                     if name == forced == "web_fetch" and direct_fetch_url:
                         args = {**args, "url": direct_fetch_url}

@@ -612,6 +612,8 @@ final class DuplexAudio {
         var unit: AudioUnit?
         try ok(AudioComponentInstanceNew(AudioComponentFindNext(nil, &desc)!, &unit), "AudioComponentInstanceNew")
         let u = unit!
+        var configured = false
+        defer { if !configured { AudioComponentInstanceDispose(u) } }
         var on: UInt32 = input ? 1 : 0, off: UInt32 = input ? 0 : 1
         try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Input, 1, &on, 4),
                "EnableIO input")
@@ -620,6 +622,7 @@ final class DuplexAudio {
         var id = device
         try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
                                     &id, UInt32(MemoryLayout<AudioDeviceID>.size)), "CurrentDevice")
+        configured = true
         return u
     }
 
@@ -649,7 +652,10 @@ final class DuplexAudio {
         let size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
         let refCon = Unmanaged.passUnretained(self).toOpaque()
 
+        var started = false
+        defer { if !started { stop() } }
         let inU = try Self.makeUnit(device: input.id, input: true)
+        inUnit = inU
         var inFormat = Self.floatFormat(rate: input.rate, channels: max(1, input.inputs))
         try ok(AudioUnitSetProperty(inU, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1,
                                     &inFormat, size), "input format")
@@ -662,6 +668,7 @@ final class DuplexAudio {
                "input callback")
 
         let outU = try Self.makeUnit(device: output.id, input: false)
+        outUnit = outU
         var outFormat = Self.floatFormat(rate: rate, channels: 1)  // the unit converts to the device
         try ok(AudioUnitSetProperty(outU, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0,
                                     &outFormat, size), "output format")
@@ -675,10 +682,9 @@ final class DuplexAudio {
 
         try ok(AudioUnitInitialize(inU), "initialize input")
         try ok(AudioUnitInitialize(outU), "initialize output")
-        inUnit = inU
-        outUnit = outU
         try ok(AudioOutputUnitStart(outU), "start output")
         try ok(AudioOutputUnitStart(inU), "start input")
+        started = true
     }
 
     func stop() {

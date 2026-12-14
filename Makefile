@@ -132,7 +132,7 @@ guenther-client: voice-client ## Deprecated alias; use voice-client
 
 setup-guenther: setup-voice ## Deprecated alias; use setup-voice
 
-strings: ## Fail when German product prose appears outside fluxibri/ui_strings.py
+strings: ## Check English display copy in Python, Swift and Pi chat
 	$(PY) scripts/check_strings.py
 
 links: ## Fail on links to missing files or headings

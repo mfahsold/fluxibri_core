@@ -24,10 +24,10 @@ def is_short_draft(path: Path) -> bool:
 
 
 def format_wait(seconds: Any) -> str:
-    """Format a Retry-After duration into a short human-readable German string."""
+    """Format a Retry-After duration for people."""
     try:
         sec = int(round(float(seconds)))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return ""
     if sec <= 0:
         return ""
@@ -38,7 +38,7 @@ def format_wait(seconds: Any) -> str:
 
 
 def explain_power_reason(reason: str) -> str:
-    """Translate technical Powergate policy reasons into plain German."""
+    """Render a Powergate reason in plain English."""
     text = (reason or "").strip()
     low = text.lower()
     if not low:
@@ -63,7 +63,7 @@ def explain_power_reason(reason: str) -> str:
         return t("power.reason.background_budget")
     if "background" in low:
         return t("power.reason.background_waiting")
-    if "not enough surplus" in low or "below" in low:
+    if "not enough surplus" in low or "insufficient surplus" in low or "below" in low:
         return t("power.reason.little_surplus")
     if ("large" in low or "batch" in low) and ("cover" in low or "surplus" in low):
         return t("power.reason.full_sun")
@@ -97,30 +97,26 @@ def explain_api_error(code: str, message: str = "") -> Tuple[str, str]:
 
 def explain_http_reply(status: int, payload: Any,
                        headers: Optional[Mapping[str, Any]] = None) -> str:
-    """One honest German sentence per Powergate HTTP response or refusal."""
+    """Render a Powergate HTTP response or refusal."""
     hdrs = headers or {}
     if status == 200:
         message = (payload.get("choices") or [{}])[0].get("message", {})
-        return str(message.get("content") or "").strip() or "(leere Antwort)"
+        return str(message.get("content") or "").strip() or t("http.empty_assistant")
     error = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
     kind = error.get("type", "")
-    retry = hdrs.get("Retry-After")
-    minutes = ""
-    if retry:
-        try:
-            minutes = t("http.retry_minutes", minutes=max(1, int(retry) // 60))
-        except ValueError:
-            minutes = ""
+    wait = format_wait(hdrs.get("Retry-After"))
+    retry = t("http.retry_wait", wait=wait) if wait else ""
     if kind == "capacity":
         return t("http.capacity")
     if kind == "power_busy":
         return t("http.power_busy")
     if status == 429:
-        return t("http.voice_busy", minutes=minutes)
+        return t("http.voice_busy", retry=retry)
     if kind == "power":
-        return t("http.power", minutes=minutes)
+        reason = explain_power_reason(error.get("message", "")).rstrip(".")
+        return t("http.power", reason=reason, retry=retry)
     if kind == "power_budget":
-        return t("http.power_budget", message=error.get("message", ""), minutes=minutes)
+        return t("http.power_budget", message=error.get("message", ""), retry=retry)
     if kind == "session":
         return t("http.session", message=error.get("message", t("http.session.short")))
     if kind == "unavailable":
@@ -139,7 +135,7 @@ def explain_http_reply(status: int, payload: Any,
     if status == 503:
         raw_msg = str(error.get("message", "")).strip()
         friendly_reason = explain_power_reason(raw_msg) if raw_msg else t("http.gate_waits")
-        return t("http.gated", reason=friendly_reason, minutes=minutes)
+        return t("http.gated", reason=friendly_reason.rstrip("."), retry=retry)
     return t("http.unexpected", status=status, payload=error.get("message", payload))
 
 

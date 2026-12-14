@@ -68,6 +68,12 @@ class Policy:
     def retry_after(self, job_class: str) -> int:
         return self.background_retry_after_s if job_class == "background" else self.interactive_retry_after_s
 
+    def with_signal_freshness(self, decision: "Decision", *, stale: bool) -> "Decision":
+        if not stale:
+            return decision
+        return replace(decision, allowed=False, tier="idle", max_tokens=0, seconds=0,
+                       reason="stale power signal", retry_after_s=self.retry_after(decision.job_class))
+
     def validate(self) -> List[str]:
         """Every reason this policy would misbehave, in operator terms."""
         problems: List[str] = []
@@ -151,12 +157,6 @@ class Decision:
     surplus_w: float
     seconds: int = 0  # voice grants only: how long the session may run
     job_class: str = "interactive"
-
-    def with_signal_freshness(self, *, stale: bool) -> "Decision":
-        if not stale:
-            return self
-        return replace(self, allowed=False, tier="idle", max_tokens=0, seconds=0,
-                       reason="stale power signal", retry_after_s=self.retry_after_s or 60)
 
 
 DEFAULT_MODELS = {"small": "gemma4-e2b", "large": "mlx-community/gemma-4-12B-it-4bit"}

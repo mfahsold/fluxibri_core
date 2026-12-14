@@ -77,8 +77,8 @@ unloads sessiond while preserving `~/.fluxibri/config.json`.
 ```
 
 On the workstation the checkout is wherever you cloned it, and the generated
-plists live in `~/Library/LaunchAgents/`. The plists have absolute paths; after
-moving the repository run `make setup`.
+plists live in `~/Library/LaunchAgents/`. The plists have absolute paths.
+Run `bash install.sh` after moving the repository.
 
 ## Units
 
@@ -302,7 +302,7 @@ managed OpenAI-compatible server.
 | `404` from upstream | `UPSTREAM_BASE` points at a different API root than the client uses | `make doctor` prints the path the gate asked for |
 | `cannot bind 127.0.0.1:8090` | something else owns the port, often the model server | `lsof -nP -iTCP:8090 -sTCP:LISTEN`, then set `POWERGATE_PORT` |
 | `configuration is not valid` | env file typo | the message names every field; `make config` repeats it |
-| launchd: `Could not find service` | plist not bootstrapped, or removed after a move | `make status`, then `make setup` |
+| launchd: `Could not find service` | plist not bootstrapped, or removed after a move | `make status`, then `bash install.sh` |
 | inline `<audio\|>` token in Gemma 4 MLX output | `logit_bias` missing or MTP speculative draft enabled on `mlx-vlm 0.8.1` | verify `params.logit_bias` (`258882`/`258883: -100`) on Mac channels and leave `MLX_DRAFT_MODEL` unset |
 | `libcublas.so.12: cannot open shared object file` on Jetson | JetPack CUDA library dir missing from `ldconfig` cache | add `/usr/local/lib/ollama/cuda_jetpack6` to `/etc/ld.so.conf.d/fluxibri-llama.conf` and run `sudo ldconfig` |
 | coherent request, garbage answer | a ternary GGUF was loaded by a build without ternary support | restart with the PrismML build |
@@ -327,11 +327,21 @@ confirmed state of the focused work. The status reply makes no model call.
 An explicit instruction such as “Schreib das Dossier fertig” resumes
 the recorded steps.
 
-An explicitly long, tracked dossier uses a labelled short draft in the
-single write step. Its receipt says that the requested length is still open.
-Review the draft in the saved conversation. The workflow currently stores
-one note from one write call.
-`--no-memory` runs Ask without stored work state or household memory.
+An explicitly long, tracked dossier keeps its outline and completed sections
+with the session service. Each section uses a separately admitted Pi request.
+A timeout, refusal or rejected section leaves the last confirmed section in
+place. Ask “Wie weit bist du schon?” to hear the saved section count. Resume
+with “Schreibe weiter” or `fluxibri ask --resume`. Fluxibri publishes the note
+after it reaches the requested size and links it in the original conversation.
+The word count measures body text. The character count includes spaces in
+the body. A single size target allows up to ten percent more body text.
+The writer accepts a minimum size of up to 4,480 words or 24,000 characters
+and keeps at most 32 sections per dossier.
+
+Existing labelled short drafts remain readable. Submit a new tracked request
+to write a full dossier on the same topic. Standalone voice and
+`--no-memory` Ask continue to use a labelled short draft for long requests
+because they have no session-owned work state.
 
 ## Logs
 
@@ -460,6 +470,39 @@ ambiguous or missing inputs, and work interrupted before and after a confirmed
 tool step. Check saved artifacts on disk and verify that cited sources support
 the requested place and date. Capture the route, tool outcome, and power mode
 with the result.
+
+### Long dossier recovery check
+
+On macOS, Pi 1.9.0 read a public IANA page through the normal Ask tool path.
+An isolated Powergate used synthetic plant readings and a deterministic
+streaming worker. The plant refused inference after the first of 15 sections.
+After terminating and restarting the session service, Ask resumed with
+section 2 and neither fetched the page again nor repeated a section. It
+published a single Markdown note with 2,297 words including headings.
+A second resume returned the same note with no generation requests.
+
+On the T14s CPU route, Qwen4-35B-A3B UD-IQ2_XS on llama.cpp
+`b13146-ade310008` wrote a separate German dossier through Pi and the
+development gate. Four 110-second turns
+retained eight of 15 sections. The session state was then loaded by another
+isolated session service, and an extended turn completed the same work.
+The single note contained 2,338 body words and retained the first eight
+sections verbatim. This run exercised generation and recovery under
+development-mode admission.
+
+### Staged macOS installation check
+
+On the reference Mac, an isolated staging tree with separate LaunchAgent
+labels and ports exercised two installs and an uninstall. The AppKit bundle
+built and launched, and the staged shell profile exposed `fluxibri` from
+outside the checkout. The native socket client read status and streamed an
+Ask request through the session service, Powergate and a synthetic worker.
+The saved conversation survived uninstall, along with the configuration
+and unrelated launcher files. A separate native socket check used Pi 1.9.0
+for inference through Powergate and a synthetic worker, and recovered the
+answer from conversation history. The checks used the existing macOS
+account and its tools. Installation on a clean OS, interactive testing of
+the menu-bar popover, and a real model download remain open.
 
 ### Compare an energy-aware run with a fixed schedule
 

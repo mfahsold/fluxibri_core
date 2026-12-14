@@ -446,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
                 if blocked:
                     decision = _replace(decision, allowed=False, reason=blocked[0],
                                         retry_after_s=blocked[1])
-            decision = decision.with_signal_freshness(stale=stale)
+            decision = self.settings.policy.with_signal_freshness(decision, stale=stale)
             threshold = self.settings.policy.solar_floor_w(wanted)
             trend, start_s, len_s = self.sampler.forecast(None if stale else threshold)
             payload = {
@@ -472,7 +472,7 @@ class Handler(BaseHTTPRequestHandler):
                 voice = decide_voice(signals, policy, self.settings.voice_model)
                 busy, fits = self.reservations.voice_status(policy.voice_draw_w,
                                                             surplus_w(signals, policy))
-                voice = voice.with_signal_freshness(stale=stale)
+                voice = policy.with_signal_freshness(voice, stale=stale)
                 if voice.allowed and not fits:
                     voice = _replace(voice, allowed=False, seconds=0, reason=VOICE_POWER_BUSY)
                 payload["voice"] = {
@@ -571,7 +571,7 @@ class Handler(BaseHTTPRequestHandler):
             reading = self.collect_signals()
             signals, stale = reading.signals, reading.stale
             decision = decide_voice(signals, policy, self.settings.voice_model)
-            decision = decision.with_signal_freshness(stale=stale)
+            decision = policy.with_signal_freshness(decision, stale=stale)
             if not decision.allowed:
                 gate_log("gate.session", id=self.request_id, action="start",
                          capability="voice", channel=channel.name,
@@ -634,7 +634,7 @@ class Handler(BaseHTTPRequestHandler):
             signals, stale = reading.signals, reading.stale
             policy = self.settings.policy
             decision = decide_voice(signals, policy, model)
-            decision = decision.with_signal_freshness(stale=stale)
+            decision = policy.with_signal_freshness(decision, stale=stale)
             if decision.allowed:
                 left, blocked = self.reservations.renew_voice(
                     grant_id, decision.seconds, surplus_w(signals, policy))

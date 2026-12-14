@@ -11,7 +11,7 @@ _WORDS = re.compile(r"[^\W_]{2,}")
 CONTINUE_REQUEST = re.compile(
     r"(?:ja[,. ]+)?(?:mach(?:e)? das(?: gern(?:e)?)?|"
     r"fahr(?:e)? (?:(?:gern(?:e)?|bitte) )?fort|"
-    r"(?:mach(?:e)? (?:(?:gern(?:e)?|bitte) )?)?weiter|"
+    r"(?:(?:mach(?:e)?|schreib(?:e)?) (?:(?:gern(?:e)?|bitte) )?)?weiter|"
     r"setz(?:e)? (?:bitte )?fort|"
     r"kannst du (?:(?:da|damit|bitte) )?(?:weitermachen|fortfahren))[.! ]*")
 _WORK_TYPE = rf"(?:{ARTIFACT_TYPES}|recherche|aufgabe|auftrag)"

@@ -28,6 +28,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 from xml.sax.saxutils import escape
 
 
@@ -450,6 +451,7 @@ def render_plist_generic(template, path, replacements, log_path, dry=False):
     if dry:  # a dry run changes nothing — not even a plist
         return
     PLIST_DIR.mkdir(parents=True, exist_ok=True)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     path.chmod(0o644)
 
@@ -557,6 +559,15 @@ def set_development_mode(enabled, restart=True, dry=False):
     return 0
 
 
+def wait_for_unload(label):
+    deadline = time.monotonic() + 5.0
+    while loaded(label):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.25)
+    return True
+
+
 def bootstrap_label(label, port, wait_s=20, probe="/power"):
     uid = os.getuid()
     # A kickstart reuses the already-loaded job definition, so a changed
@@ -567,10 +578,8 @@ def bootstrap_label(label, port, wait_s=20, probe="/power"):
         run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)], check=False)
         # bootout completes asynchronously. Bootstrap during that window
         # fails with EIO, or worse: the old job still answers the probe.
-        for _ in range(20):
-            if not loaded(label):
-                break
-            time.sleep(0.25)
+        if not wait_for_unload(label):
+            return 1
     run(["launchctl", "enable", "gui/%d/%s" % (uid, label)], check=False)
     plist = PLIST_DIR / (label + ".plist")
     boot = ["launchctl", "bootstrap", "gui/%d" % uid, str(plist)]
@@ -590,33 +599,63 @@ def bootstrap_label(label, port, wait_s=20, probe="/power"):
         try:
             with urllib.request.urlopen(url, timeout=2) as response:
                 response.read()
-                print("%s antwortet auf :%d%s" % (label, port, probe))
+                print("%s is ready on :%d%s" % (label, port, probe))
                 return 0
         except (urllib.error.URLError, OSError):
             time.sleep(1.5)
     log = PLANT_LOG if label == PLANT_LABEL else GATE_LOG
-    print("%s antwortet nicht auf :%d — Log: %s" % (label, port, log))
+    print("%s did not answer on :%d. Log: %s" % (label, port, log))
     return 1
 
 
 def vision_ready():
-    return VISION_PYTHON.exists()
+    return VISION_PYTHON.is_file() and subprocess.run(
+        [str(VISION_PYTHON), "-c", "import mlx_vlm"],
+        capture_output=True, check=False).returncode == 0
 
 
-def install_vision(args):
+def vision_model():
+    override = os.environ.get("MLX_MODEL") or os.environ.get("VISION_MODEL")
+    if override:
+        return override
+    try:
+        arguments = plistlib.loads(VISION_PLIST.read_bytes())["ProgramArguments"]
+        return arguments[arguments.index("--model") + 1]
+    except (OSError, KeyError, TypeError, ValueError, IndexError,
+            plistlib.InvalidFileException, ExpatError):
+        return VISION_MODEL_DEFAULT
+
+
+def prepare_vision(model):
+    if not sys.stdin.isatty():
+        return False
+    print("The optional local worker serves %s." % model)
+    try:
+        reply = input("Prepare the worker and allow missing model files to download? [y/N] ")
+    except EOFError:
+        return False
+    if reply.strip().lower() not in ("y", "yes", "j", "ja"):
+        return False
+    if vision_ready():
+        return True
+    return run([str(VISION_ROOT / "start.sh"), "prepare"], check=False).returncode == 0
+
+
+def install_vision(args, model, allow_download=False):
     if not vision_ready():
-        print("vision venv missing; run workers/apple-vision/start.sh once, "
+        print("Vision environment unavailable; run workers/apple-vision/start.sh prepare, "
               "then re-run --install-gate")
         return 1
     render_plist_generic(VISION_TEMPLATE, VISION_PLIST, {
         "@LABEL@": VISION_LABEL,
         "@PYTHON@": str(VISION_PYTHON),
-        "@MODEL@": os.environ.get("MLX_MODEL", os.environ.get("VISION_MODEL", VISION_MODEL_DEFAULT)),
+        "@MODEL@": model,
+        "@HF_OFFLINE@": "0" if allow_download else "1",
         "@PORT@": str(VISION_PORT),
         "@WORKDIR@": str(VISION_ROOT),
         "@LOG@": str(VISION_LOG),
     }, VISION_LOG, dry=args.dry_run)
-    if args.dry_run:
+    if args.dry_run or args.no_start:
         return 0
     return bootstrap_label(VISION_LABEL, VISION_PORT, probe="/v1/models")
 
@@ -641,7 +680,7 @@ def ensure_command_path(dry=False):
     return True
 
 
-def install_launcher(dry=False):
+def install_launcher(dry=False, start=True):
     """The non-terminal entry points: a shell command and the menu-bar app.
 
     Both are derived from this checkout and may be refreshed on every
@@ -650,8 +689,11 @@ def install_launcher(dry=False):
     print("$ link %s -> %s" % (BIN_LINK, REPO / "bin/fluxibri.py"))
     if not dry:
         BIN_DIR.mkdir(parents=True, exist_ok=True)
-        if BIN_LINK.is_symlink() or BIN_LINK.exists():
+        if launcher_link_owned():
             BIN_LINK.unlink()
+        elif BIN_LINK.is_symlink() or BIN_LINK.exists():
+            print("Existing command belongs to another installation: %s" % BIN_LINK)
+            return 1
         BIN_LINK.symlink_to(REPO / "bin/fluxibri.py")
     ensure_command_path(dry=dry)
     script = REPO / "scripts/build_app.py"
@@ -660,22 +702,49 @@ def install_launcher(dry=False):
         command.append("--check")
     elif shutil.which("swiftc"):
         command.append("--install")
+        if not start:
+            command.append("--no-start")
     else:
-        print("swiftc fehlt; die Menüleisten-App ist optional.")
+        print("The optional menu-bar app requires swiftc (xcode-select --install).")
         return 0
     return subprocess.call(command)
 
 
+def launcher_link_owned():
+    if not BIN_LINK.is_symlink():
+        return False
+    try:
+        target = BIN_LINK.resolve()
+    except (OSError, RuntimeError):
+        return False
+    return (target == REPO / "bin/fluxibri.py" or
+            (target.parts[-2:] == ("bin", "fluxibri.py")
+             and (target.parents[1] / "fluxibri" / "api.py").is_file()))
+
+
 def uninstall_launcher(dry=False):
-    for path in (BIN_LINK, MENUBAR_APP):
-        if path.is_symlink() or path.is_file():
-            print("$ rm %s" % path)
-            if not dry:
-                path.unlink()
-        elif path.is_dir():
-            print("$ rm -rf %s" % path)
-            if not dry:
-                shutil.rmtree(path)
+    from build_app import owns_bundle, stop_app
+    status = 0
+    if launcher_link_owned():
+        print("$ rm %s" % BIN_LINK)
+        if not dry:
+            BIN_LINK.unlink()
+    if owns_bundle(MENUBAR_APP):
+        print("$ remove %s" % MENUBAR_APP)
+        if not dry:
+            if stop_app(MENUBAR_APP):
+                shutil.rmtree(MENUBAR_APP)
+            else:
+                status = 1
+                print("Close the installed Fluxibri app and repeat the uninstall.")
+    if not dry:
+        rc = Path.home() / ".zshrc"
+        if rc.is_file():
+            contents = rc.read_text(encoding="utf-8")
+            installer_block = "\n%s\n%s\n" % (PATH_MARKER, PATH_LINE)
+            if installer_block in contents:
+                rc.write_text(contents.replace(installer_block, "", 1), encoding="utf-8")
+    return status
 
 
 def install_session_service(args, start=True, restart=True):
@@ -726,15 +795,13 @@ def install_session_service(args, start=True, restart=True):
                 from fluxibri.api import ControlClient
                 hello = ControlClient(SESSIOND_SOCKET, timeout=1).call("system.hello")
                 if hello.get("protocol") == 1:
-                    print("Fluxibri Session-Dienst läuft bereits (%s)" % SESSIOND_SOCKET)
+                    print("Fluxibri session service is already running (%s)" % SESSIOND_SOCKET)
                     return 0
             except (OSError, ConnectionError, ValueError):
                 pass
         run(["launchctl", "bootout", "gui/%d/%s" % (uid, SESSIOND_LABEL)], check=False)
-        for _ in range(20):
-            if not loaded(SESSIOND_LABEL):
-                break
-            time.sleep(0.25)
+        if not wait_for_unload(SESSIOND_LABEL):
+            return 1
     run(["launchctl", "enable", "gui/%d/%s" % (uid, SESSIOND_LABEL)], check=False)
     result = run(["launchctl", "bootstrap", "gui/%d" % uid,
                   str(SESSIOND_PLIST)], check=False)
@@ -747,7 +814,7 @@ def install_session_service(args, start=True, restart=True):
             from fluxibri.api import ControlClient
             hello = ControlClient(SESSIOND_SOCKET, timeout=1).call("system.hello")
             if hello.get("protocol") == 1:
-                print("Fluxibri Session-Dienst bereit (%s)" % SESSIOND_SOCKET)
+                print("Fluxibri session service is ready (%s)" % SESSIOND_SOCKET)
                 return 0
         except (OSError, ConnectionError, ValueError):
             time.sleep(0.5)
@@ -771,16 +838,15 @@ def stop_session_service(dry=False, remove=False):
 def install_gate(args):
     """Gate + demo plant as services. Idempotent; the env file is household
     truth and is never overwritten once it exists."""
-    if not gate_env_ready():
+    if not args.dry_run and not gate_env_ready():
         print("env example missing; cannot continue")
         return 1
-    env_text = GATE_ENV.read_text(encoding="utf-8")
+    env_text = GATE_ENV.read_text(encoding="utf-8") if GATE_ENV.exists() else ""
     for line in env_text.splitlines():
         if (line.startswith("ENERGY_ENDPOINT=")
                 and str(PLANT_PORT_DEFAULT) not in line):
-            print("Hinweis: ENERGY_ENDPOINT zeigt nicht auf den Probelauf-"
-                  "Simulator (:%d). Das ist richtig, wenn ein echter "
-                  "Exportaer existiert." % PLANT_PORT_DEFAULT)
+            print("ENERGY_ENDPOINT points away from the demo plant (:%d). "
+                  "Keep it if it points to your exporter." % PLANT_PORT_DEFAULT)
             break
     render_plist_generic(GATE_TEMPLATE, GATE_PLIST, {
         "@LABEL@": GATE_LABEL,
@@ -806,34 +872,44 @@ def install_gate(args):
     }, PLANT_LOG, dry=args.dry_run)
     if args.dry_run:
         status = install_session_service(args, start=False)
-        print("(dry-run: nichts gestartet)")
+        print("(dry run: services were not started)")
         return status
-    status = install_launcher()
-    status += bootstrap_label(PLANT_LABEL, PLANT_PORT_DEFAULT, probe="/energy")
-    status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
+    status = 0
+    if not args.no_start:
+        status += bootstrap_label(PLANT_LABEL, PLANT_PORT_DEFAULT, probe="/energy")
+        status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
     # Vision is an optional channel, not part of asking questions: its
     # absence must not fail a gate install that already succeeded (its venv
     # is created once by workers/apple-vision/start.sh). The gate's own
     # exit status stays honest — only vision can downgrade to a hint.
-    if install_vision(args):
-        print("Hinweis: Seh-Kanal (Vision, :%d) nicht eingerichtet — "
-              "optional. Einmal anlegen: workers/apple-vision/start.sh" % VISION_PORT, )
+    model = vision_model()
+    allow_download = args.prepare_model and not args.no_start and prepare_vision(model)
+    if install_vision(args, model, allow_download):
+        print("Optional vision worker unavailable (:%d). Run bash install.sh "
+              "in a terminal to set it up." % VISION_PORT)
     status += install_session_service(args, start=not args.no_start)
+    status += install_launcher(start=False) if args.no_start else install_launcher()
     return 1 if status else 0
 
 
 def uninstall_gate(args):
     uid = os.getuid()
+    status = 0
     for label in (SESSIOND_LABEL, GATE_LABEL, PLANT_LABEL, VISION_LABEL):
         if loaded(label):
-            run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)], check=False)
+            run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)],
+                dry=args.dry_run, check=False)
+            if not args.dry_run and not wait_for_unload(label):
+                status = 1
+                print("Could not unload %s. Its LaunchAgent was kept." % label)
+                continue
         plist = PLIST_DIR / (label + ".plist")
         if plist.exists() and not args.dry_run:
             plist.unlink()
             print("$ rm %s" % plist)
-    uninstall_launcher(dry=args.dry_run)
-    print("behalten: %s (Haus-Einstellungen); loeschen nur, wenn du die "
-          "Konfiguration auch weg willst." % GATE_ENV)
+    status |= uninstall_launcher(dry=args.dry_run)
+    print("Kept household configuration in %s." % GATE_ENV_DIR)
+    return status
 
 
 def main(argv=None):
@@ -863,7 +939,9 @@ def main(argv=None):
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-start", action="store_true",
-                        help="with --install: render the plist but do not start")
+                        help="write the install files without starting agents or opening the app")
+    parser.add_argument("--prepare-model", action="store_true",
+                        help="with --install-gate: ask before preparing the optional model")
     parser.add_argument("--dry-run", action="store_true", help="print commands, change nothing")
     parser.add_argument("--force", action="store_true",
                         help="with --install: reinstall dependencies even if they import")

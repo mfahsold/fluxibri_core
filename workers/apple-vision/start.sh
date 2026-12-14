@@ -9,6 +9,7 @@
 # <image|>/<audio|>). Set MLX_DRAFT_MODEL=mlx-community/gemma-4-12B-it-qat-assistant-4bit
 # once upstream applies logits_processors during speculative verification.
 #
+#   ./start.sh prepare    # create the venv without starting or loading a model
 #   ./start.sh            # bring the server up (creates the venv once)
 #   ./start.sh stop       # take it down
 set -eu
@@ -28,10 +29,20 @@ if [ "${1:-}" = "stop" ]; then
     exit 0
 fi
 
-if [ ! -x "$ROOT/.venv/bin/python" ]; then
+if [ ! -x "$ROOT/.venv/bin/python" ] ||
+   ! "$ROOT/.venv/bin/python" -c 'import mlx_vlm' >/dev/null 2>&1; then
+    if ! command -v uv >/dev/null 2>&1; then
+        echo "Install uv to prepare the Apple Vision worker." >&2
+        exit 1
+    fi
     echo "creating the apple-vision venv (mlx-vlm, one time)…"
-    uv venv "$ROOT/.venv" --python 3.12
+    if [ ! -x "$ROOT/.venv/bin/python" ]; then
+        uv venv "$ROOT/.venv" --python 3.12
+    fi
     uv pip install --python "$ROOT/.venv/bin/python" mlx-vlm
+fi
+if [ "${1:-}" = "prepare" ]; then
+    exit 0
 fi
 
 if curl -fsS -m 2 "http://127.0.0.1:$PORT/v1/models" >/dev/null 2>&1; then

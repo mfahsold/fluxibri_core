@@ -1,0 +1,99 @@
+"""Run the shared Ask harness for a local session API client."""
+
+from __future__ import annotations
+
+import codecs
+import json
+import os
+from pathlib import Path
+import select
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+from typing import Optional
+
+
+class TextRuntime:
+    def __init__(self, root: Path, socket_path: Path, state_dir: Path,
+                 config_path: Optional[Path]):
+        self.root = root
+        self.environment = {
+            "FLUXIBRI_SESSION_SOCKET": str(socket_path),
+            "FLUXIBRI_STATE_DIR": str(state_dir),
+        }
+        if config_path is not None:
+            self.environment["FLUXIBRI_CONFIG"] = str(config_path)
+        self._lock = threading.Lock()
+        self._children: set[subprocess.Popen] = set()
+        self._closing = False
+
+    def ask(self, question, gate_url, *, progress, disconnected, resume=""):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-text-") as directory:
+            receipt = Path(directory) / "result.json"
+            command = [sys.executable, "-u", str(self.root / "harness" / "ask.py"),
+                       "--url", gate_url, "--progress", "--record-conversation",
+                       "--result-receipt", str(receipt)]
+            command += ["--resume", resume] if resume else ["--question-stdin"]
+            with self._lock:
+                if self._closing or disconnected():
+                    raise ConnectionError("client or session service closed")
+                process = subprocess.Popen(
+                    command, cwd=self.root, env={**os.environ, **self.environment},
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT, start_new_session=True,
+                )
+                self._children.add(process)
+            try:
+                with process.stdout as stream:
+                    with process.stdin as prompt:
+                        prompt.write(question.encode("utf-8"))
+                    output = self._read(stream.fileno(), progress, disconnected)
+                try:
+                    metadata = json.loads(receipt.read_text(encoding="utf-8"))
+                except FileNotFoundError:
+                    metadata = {}
+                return {"exit_code": process.wait(), "output": output, "receipt": metadata}
+            finally:
+                self._stop(process)
+                with self._lock:
+                    self._children.discard(process)
+
+    def _read(self, descriptor, progress, disconnected):
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        output = ""
+        while not self._closing and not disconnected():
+            if not select.select([descriptor], [], [], 0.2)[0]:
+                continue
+            data = os.read(descriptor, 8192)
+            chunk = decoder.decode(data, final=not data)
+            if chunk:
+                progress(chunk)
+                output = (output + chunk)[-65536:]
+            if not data:
+                return output.strip()
+        raise ConnectionError("client or session service closed")
+
+    @staticmethod
+    def _stop(process):
+        if process.poll() is not None:
+            return
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+            process.wait(timeout=2)
+        except ProcessLookupError:
+            process.wait()
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+
+    def close(self):
+        with self._lock:
+            self._closing = True
+            children = tuple(self._children)
+        for process in children:
+            self._stop(process)

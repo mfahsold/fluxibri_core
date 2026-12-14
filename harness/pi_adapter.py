@@ -52,6 +52,10 @@ class PiTimeout(PiError):
     """A Pi run or command did not settle before its deadline."""
 
 
+class PiAborted(PiError):
+    """An extension or caller stopped the Pi run."""
+
+
 class PiProtocolError(PiError):
     """Pi's RPC stream cannot be reused after a transport or protocol failure."""
 
@@ -393,6 +397,13 @@ class PiRpcSession:
                           % (provider, model_id, response.get("error")))
         return response.get("data") or {}
 
+    def new_session(self) -> None:
+        """Clear an isolated writer's conversation without restarting Pi."""
+        with self._prompt_lock:
+            response = self._send_command("new_session")
+        if not response.get("success") or (response.get("data") or {}).get("cancelled"):
+            raise PiError("Pi could not start a fresh session")
+
     def _prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
                 required_tool: str = "", disable_tools: bool = False,
                 required_tier: str = "", tool_budget: int = 0,
@@ -512,7 +523,7 @@ class PiRpcSession:
                     stop_reason = str(msg.get("stopReason") or "")
                     break
         if aborted:
-            raise PiError("Pi run was aborted")
+            raise PiAborted("Pi run was aborted")
         response = {}
         try:
             record = json.loads(self.profile.response_path.read_text(encoding="utf-8"))

@@ -7,9 +7,12 @@ slot numbering, file parsing, and result lookups never drift apart.
 
 from __future__ import annotations
 
+import fcntl
 import json
+import os
 from pathlib import Path
 import re
+import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .config import default_tasks_dir
@@ -34,7 +37,7 @@ def next_task_id(tasks_dir: Optional[Path] = None) -> str:
         candidate = "%03d" % number
         if candidate not in used:
             return candidate
-    return "9999"
+    raise ValueError("the task queue has no unused task ID")
 
 
 def create_task(prompt: str, *,
@@ -48,14 +51,23 @@ def create_task(prompt: str, *,
         raise ValueError(f"invalid task tier {tier!r}; expected one of {VALID_TIERS}")
     root = _resolve_dir(tasks_dir)
     root.mkdir(parents=True, exist_ok=True)
-    name = next_task_id(root)
-    path = root / f"{name}.json"
-    path.write_text(
-        json.dumps({"prompt": cleaned_prompt, "min_tier": tier},
-                   ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    return path
+    lock = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        path = root / (next_task_id(root) + ".json")
+        fd, tmp = tempfile.mkstemp(prefix=".task-", dir=root)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump({"prompt": cleaned_prompt, "min_tier": tier}, handle, ensure_ascii=False)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, path)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+        return path
+    finally:
+        os.close(lock)
 
 
 def list_pending(tasks_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
@@ -137,3 +149,25 @@ def find_result(query: str, results: Sequence[Dict[str, Any]]) -> Optional[Dict[
         if item_id == cleaned or (padded is not None and item_id == padded):
             return item
     return None
+
+
+def task_snapshot(tasks_dir: Optional[Path] = None, task_id: str = "") -> dict:
+    """Return client-facing queue records without paths or scheduler internals."""
+    pending, results = list_tasks(tasks_dir)
+    finished_ids = {row["id"] for row in results}
+    pending = [row for row in pending if row["id"] not in finished_ids]
+
+    def public(row, state):
+        return {"id": row["id"], "prompt": row["prompt"], "tier": row["tier"], "state": state}
+
+    if not task_id:
+        return {"pending": [public(row, "pending") for row in pending],
+                "finished": [public(row, "finished") for row in results]}
+    finished = find_result(task_id, results)
+    if finished:
+        return {**public(finished, "finished"), "answer": finished["answer"],
+                "model": finished["model"], "seconds": finished["seconds"]}
+    waiting = find_result(task_id, pending)
+    if waiting:
+        return public(waiting, "pending")
+    raise KeyError("unknown task %s" % task_id)
