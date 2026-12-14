@@ -11,8 +11,6 @@ on:
       - "docs/**"
       - "docs_overrides/**"
       - "mkdocs.yml"
-      - ".github/workflows/pages.yml"
-      - "README.md"
   workflow_dispatch:
 
 permissions:

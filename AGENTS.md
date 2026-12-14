@@ -67,3 +67,8 @@ make doctor           # is the chain actually up, and what is broken if not
 `make doctor` is for runtime problems; `make verify` is the gate before a
 commit. Both must pass before you push. On a non-Mac host run
 `make verify-local`; `voice/.venv` is created with `make setup-voice`.
+
+Run routine verification and model comparisons locally. GitHub Actions
+publishes Pages when site sources change. Use a clean local macOS VM for
+installation checks when available. The hosted macOS release check runs
+only by manual dispatch.

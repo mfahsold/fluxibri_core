@@ -1,9 +1,8 @@
 name: macOS release check
 
-on:
-  push:
-    branches: ['release/**']
-  workflow_dispatch:
+# The usual verification runs locally. Dispatch this workflow when a release
+# needs an additional installation check on clean Apple Silicon VMs.
+on: workflow_dispatch
 
 permissions:
   contents: read
