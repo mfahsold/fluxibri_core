@@ -18,7 +18,6 @@ jobs:
         previous: [fresh, v0.0.1]
     env:
       FLUXIBRI_PLANT_BIND: '127.0.0.1'
-      NO_PROXY: '127.0.0.1,localhost,::1'
       no_proxy: '127.0.0.1,localhost,::1'
     steps:
       - uses: actions/checkout@v7.0.1
@@ -72,11 +71,13 @@ jobs:
             fi
           done
           for service in plant-sim powergate sessiond; do
-            launchctl print "gui/$(id -u)/com.fluxibri.$service" 2>/dev/null +              | awk '/state =|pid =|last exit code|reason =/'
+            launchctl print "gui/$(id -u)/com.fluxibri.$service" 2>/dev/null |
+              awk '/state =|pid =|last exit code|reason =/'
           done
       - name: Uninstall agents and keep household data
         if: always()
         run: |
+          git checkout --detach "$GITHUB_SHA"
           python3 scripts/setup.py --uninstall-gate
           test ! -e "$HOME/Applications/Fluxibri.app"
           test ! -e "$HOME/.local/bin/fluxibri"
