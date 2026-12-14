@@ -367,6 +367,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     if append_note and arguments.runner == "pi":
         prompt += "\n\n" + model_text("voice.note_append")
     incomplete = False
+    served_model = ""
     simulated_power = False
     unconfirmed_date = False
     browser_receipt = ""
@@ -556,10 +557,9 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             with tool_lock:
                 pass
             shutil.rmtree(bridge_dir, ignore_errors=True)
+        if status == 200:
+            served_model = result.get("served_model", "")
         if arguments.progress:
-            if status == 200 and result.get("served_model"):
-                print(t("ask.served_model", model=result["served_model"]),
-                      file=sys.stderr, flush=True)
             if arguments.result_receipt is None:
                 for path in dict.fromkeys(written):
                     _report_note(path, arguments.progress)
@@ -592,12 +592,16 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                                              model=chosen_model,
                                              required_tier=plan.floor,
                                              system_prompt=system_prompt)
-        if arguments.progress and status == 200 and headers.get("X-Power-Model"):
-            print(t("ask.served_model", model=headers["X-Power-Model"]), file=sys.stderr, flush=True)
+        if status == 200:
+            served_model = headers.get("X-Power-Model", "")
         if status == 200:
             message = (payload.get("choices") or [{}])[0].get("message") or {}
             if has_tool_protocol(str(message.get("content") or "")):
                 status, payload = 502, {"error": {"type": "tool_protocol_output"}}
+    if served_model:
+        report(served_model=served_model)
+        if arguments.progress:
+            print(t("ask.served_model", model=served_model), file=sys.stderr, flush=True)
     answer = friendly(status, payload, headers)
     if browser_receipt:
         answer = browser_receipt + "\n\n" + answer

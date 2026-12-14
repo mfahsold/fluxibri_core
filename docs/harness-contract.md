@@ -284,10 +284,12 @@ contract.
 ## Memory and context (harness side)
 
 The reference loop adds durable facts and recalled episodes to a task's
-context within a token budget that preserves the task's own words. Ask and
-the scheduler share the store resolved by `memory.default_dir()`
-(`$FLUXIBRI_MEMORY` or `tasks/memory`). Completed, persistent interactions
-can add episodes to the local journal.
+context within a token budget that preserves the task's own words. Ask,
+voice and the scheduler share `tasks/memory` in the Fluxibri checkout,
+including when Ask starts from another directory. To use a different store,
+set `FLUXIBRI_MEMORY` to its absolute path. Set it when installing or
+refreshing both macOS agents so managed sessions and the scheduler inherit
+the same value. Completed interactions can add episodes to the journal.
 
 The size of that block follows the grant, not a fixed constant: `harness/memory_depth.py`
 maps the completion budget the gate allows a turn (256, 512 or 1024 tokens in
@@ -295,7 +297,8 @@ the reference policy) to 360, 900 or 1200 injected tokens and 3, 6 or 10
 episodes, and the gate reports the grant back as `X-Power-Tokens`. Ask reads
 the verdict once per turn; the scheduler sizes a whole cycle by one decision.
 A deep grant may also buy more tool rounds in a multi-round turn. Facts are
-never truncated to fit.
+ranked for the current question. Each fact must fit in full, and a later short
+fact can still fit after an oversized entry is skipped.
 
 A `kind: "reflect"` task sends the day's recorded user prompts through the
 background gate to propose fact changes. The scheduler saves proposals with

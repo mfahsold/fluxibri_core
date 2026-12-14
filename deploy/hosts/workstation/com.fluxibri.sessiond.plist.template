@@ -39,6 +39,8 @@
         <string>@PI_BIN@</string>
         <key>FLUXIBRI_TASKS_DIR</key>
         <string>@TASKS@</string>
+        <key>FLUXIBRI_MEMORY</key>
+        <string>@MEMORY@</string>
     </dict>
 </dict>
 </plist>

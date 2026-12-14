@@ -80,7 +80,7 @@ from fluxibri.tool_catalog import WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import (
     VOICE_TOOL_NAMES, FluxibriToolbox, TOOL_SCHEMAS, get_json, with_source_instructions,
-    search_with_source, web_fetch,
+    default_memory_store as _memory_store, search_with_source, web_fetch,
 )
 from fluxibri.work_checkpoint import (
     checkpoint, confirm_step, dossier_limits, dossier_progress, prepare_step, remaining_steps,
@@ -395,22 +395,6 @@ class LocalEar:
                         "local ASR worker returned an error",
                         error=obj.get("error"))
         return (obj.get("text") or "").strip()
-
-
-def _memory_store():
-    """The SAME store ask.py and agent_loop write to — one journal, no fork.
-
-    Since Günther lives in this checkout, resolve its root from __file__;
-    an installed package may still point FLUXIBRI_CORE at another checkout.
-    """
-    import importlib.util
-    core = os.environ.get("FLUXIBRI_CORE") or str(Path(__file__).resolve().parents[1])
-    spec = importlib.util.spec_from_file_location("fluxibri_memory",
-                                                  os.path.join(core, "harness", "memory.py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    root = os.environ.get("FLUXIBRI_MEMORY") or os.path.join(core, "tasks", "memory")
-    return module.Memory(root)
 
 
 class ChainServer(ToolIntent):

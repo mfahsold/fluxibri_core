@@ -97,6 +97,12 @@ def default_tasks_dir(root: Optional[Path] = None) -> Path:
     return (root if root is not None else repo_root()) / "tasks"
 
 
+def default_memory_dir() -> Path:
+    """Use the shared checkout journal regardless of the launch directory."""
+    override = os.environ.get("FLUXIBRI_MEMORY")
+    return Path(override).expanduser() if override else repo_root() / "tasks" / "memory"
+
+
 def default_prompts_dir() -> Path:
     override = os.environ.get("FLUXIBRI_PROMPTS_DIR", "").strip()
     if override:

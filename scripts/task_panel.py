@@ -18,6 +18,17 @@ PANEL = ROOT / "verification" / "task_panel.json"
 
 def outcome(case, answer, notes):
     """Score only properties that can be checked without a second model."""
+    if "json_equals" in case:
+        expected = case["json_equals"]
+        try:
+            value = json.loads(answer)
+        except ValueError:
+            return "answer is not JSON"
+        if not isinstance(value, dict) or value.keys() != expected.keys() or any(
+            type(value[key]) is not type(expected[key]) or value[key] != expected[key]
+            for key in expected
+        ):
+            return "incorrect JSON fields"
     answer = answer.strip().removesuffix(".").casefold()
     if "exact" in case and answer != case["exact"].casefold():
         return "unexpected answer"
@@ -39,31 +50,37 @@ def outcome(case, answer, notes):
     return ""
 
 
-def run_case(case, url, model, timeout):
+def run_case(case, url, model, timeout, *, show_answer=False):
     with tempfile.TemporaryDirectory(prefix="fluxibri-panel-") as directory:
         root = Path(directory)
         notes = root / "notes"
         notes.mkdir()
         seeded = notes / "messzettel.md"
+        receipt_path = root / "receipt.json"
         seed_text = "# Messzettel\n\nDie Kennung lautet KUPFER-72.\n"
         seeded.write_text(seed_text, encoding="utf-8")
         # Exercise the same Ask/Pi path while keeping local tool effects in
         # the fixture directory. An operator's model override cannot skew A/B.
-        env = dict(os.environ, NOTES_DIR=str(notes), FLUXIBRI_MEMORY=str(root / "memory"))
+        env = dict(os.environ, NOTES_DIR=str(notes), FLUXIBRI_MEMORY=str(root / "memory"),
+                   FLUXIBRI_STATE_DIR=str(root / "state"))
         env.pop("FLUXIBRI_ASK_MODEL", None)
         command = [
             sys.executable, str(ROOT / "harness" / "ask.py"), "--runner", "pi",
             "--no-memory", "--progress", "--url", url, "--timeout", str(timeout),
+            "--result-receipt", str(receipt_path),
         ]
         if model:
             command.extend(["--model", model])
         started = time.monotonic()
         served = ""
+        answer = ""
         try:
             run = subprocess.run([*command, "--", case["prompt"]], cwd=ROOT, env=env,
                                  timeout=timeout + 10, text=True, capture_output=True)
-            reported = re.findall(r"^Antwortmodell: ([^\r\n]+)", run.stderr, re.MULTILINE)
-            served = reported[-1] if reported else ""
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8")) if receipt_path.is_file() else {}
+            served = receipt.get("served_model", "")
+            clarification = receipt.get("clarification") or {}
+            answer = clarification.get("prompt", receipt.get("answer", ""))
             changed = [path.read_text(encoding="utf-8") for path in notes.glob("*.md")
                        if path != seeded]
             if run.returncode:
@@ -72,17 +89,24 @@ def run_case(case, url, model, timeout):
                 failure = "fixture note changed"
             elif not case.get("clarification") and not served:
                 failure = "served model unavailable"
-            elif case.get("clarification") and served:
-                failure = "clarification used a model"
+            elif case.get("clarification") and (
+                served or not clarification.get("prompt") or clarification.get("field") != case["clarification"]
+            ):
+                failure = "missing clarification field or model used"
             elif model and served and model not in (served, served.partition(":")[2]):
                 failure = "different model served"
             else:
-                failure = outcome(case, run.stdout, changed)
+                failure = outcome(case, answer, changed)
         except subprocess.TimeoutExpired:
             failure = "deadline exceeded"
-        return {"case": case["id"], "requested_model": model or "auto",
-                "served_model": served, "success": not failure, "failure": failure,
-                "seconds": round(time.monotonic() - started, 2)}
+        except (OSError, ValueError):
+            failure = "unreadable test receipt or note"
+        result = {"case": case["id"], "requested_model": model or "auto",
+                  "served_model": served, "success": not failure, "failure": failure,
+                  "seconds": round(time.monotonic() - started, 2)}
+        if show_answer:
+            result["answer"] = answer[:400]
+        return result
 
 
 def main(argv=None):
@@ -90,10 +114,14 @@ def main(argv=None):
     parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091"))
     parser.add_argument("--model", action="append", help="repeat to compare models")
     parser.add_argument("--case", action="append", help="run only the named panel cases")
+    parser.add_argument("--repeat", type=int, default=1, help="independent trials per case and model")
+    parser.add_argument("--show-answer", action="store_true", help="include an excerpt of each answer")
     parser.add_argument("--timeout", type=int, default=90, help="seconds per case")
     args = parser.parse_args(argv)
     if args.timeout <= 0:
         parser.error("--timeout must be positive")
+    if args.repeat <= 0:
+        parser.error("--repeat must be positive")
     cases = json.loads(PANEL.read_text(encoding="utf-8"))
     if args.case:
         unknown = set(args.case) - {case["id"] for case in cases}
@@ -103,9 +131,10 @@ def main(argv=None):
     passed = True
     for model in args.model or [""]:
         for case in cases:
-            result = run_case(case, args.url, model, args.timeout)
-            print(json.dumps(result, ensure_ascii=False), flush=True)
-            passed = passed and result["success"]
+            for trial in range(1, args.repeat + 1):
+                result = run_case(case, args.url, model, args.timeout, show_answer=args.show_answer)
+                print(json.dumps({**result, "trial": trial}, ensure_ascii=False), flush=True)
+                passed = passed and result["success"]
     return 0 if passed else 1
 
 

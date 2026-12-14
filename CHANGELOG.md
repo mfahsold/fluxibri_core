@@ -12,6 +12,17 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Find the same household memory from any working directory.** Ask, voice
+  and the scheduler use the checkout's shared store by default. The macOS
+  agents also share the configured override. For automatic context, prefer
+  relevant facts and skip entries that exceed the remaining budget.
+- **Use the configured gate in Doctor.** `fluxibri doctor`, `make doctor`
+  and the terminal menu share the same endpoint resolution. The CLI accepts
+  Doctor's ACP, timeout and memory options.
+- **Replay household journeys locally.** Session tests cover a weather
+  clarification, a lost voice grant, a queued task after sunrise and an
+  exporter outage. Model comparisons use structured Ask receipts.
+
 # 0.0.2 - 2026-12-14
 
 - **Run the solar task queue as a Mac service.** `fluxibri scheduler start`

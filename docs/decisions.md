@@ -11,6 +11,21 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-14 — Resolve shared memory from the checkout
+
+Ask, voice tools and the scheduler use one memory path. The default is
+`tasks/memory` in the checkout, including for commands started from another
+directory. Both macOS agents receive the same explicit memory path when
+rendered. An operator can select an existing store with `FLUXIBRI_MEMORY`.
+[Memory contract](harness-contract.md#memory-and-context-harness-side)
+
+## 2026-12-14 — Report the served model in Ask receipts
+
+When Ask receives a model identifier from its runtime, its structured
+receipt carries `served_model`. The model comparison panel uses the receipt
+for the model, answer and clarification. The terminal message can change
+independently. [Control API](architecture.md#the-session-control-api)
+
 ## 2026-12-14 — One local scheduler publishes its queue status
 
 The existing harness scheduler owns the file queue. One scheduler holds
@@ -1335,6 +1350,10 @@ speech are verified end-to-end. This is implemented adapter infrastructure, not
 a claim of complete production acceptance.
 
 ## 2026-12-03 — One local session service owns application voice sessions
+
+The scope below describes the initial voice-only service. See the December
+14 records above for the menu-bar migration and the current conversation and
+task APIs.
 
 **Decision.** A per-user `fluxibri-sessiond` is the single lifecycle owner for
 managed voice sessions. It snapshots application profile settings, owns the

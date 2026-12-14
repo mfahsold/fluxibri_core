@@ -86,10 +86,7 @@ def browser(argv):
 
 
 def doctor(argv):
-    parser = argparse.ArgumentParser(prog="fluxibri doctor")
-    parser.add_argument("--url", default=DEFAULT_URL)
-    args = parser.parse_args(argv)
-    return run_script("doctor.py", "--url", args.url)
+    return run_script("doctor.py", *argv)
 
 
 def status(argv):

@@ -1,6 +1,6 @@
 ---
 description: Fluxibri's solar-powered inference architecture, including Powergate, heterogeneous local workers, and durable text and voice workflows.
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Architecture
@@ -45,7 +45,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
 | **Session service** | Own durable conversation and work records, voice leases, runtime and cleanup; exposes local control API | `fluxibri/` |
 | **Terminal menu** | Reference client for voice, text, status, queued tasks, and saved chats with notes | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
-| **Menu-bar app** | Text, voice and diagnostics on the Mac through the session API | `app/` |
+| **Menu-bar app** | Text, voice, saved conversations, notes, tasks and diagnostics through the session API | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
 | **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
 | **Skills** | On-demand instructions in the Agent Skills format, discovered by the developer harness and selected per turn by the household chain | `.agents/skills/`, `fluxibri/skills.py` |
@@ -236,6 +236,10 @@ set explicitly.
 | `session.attach`, `session.subscribe` | frontend attachment; event stream |
 | `diagnostics.run` | sessions plus the current power state |
 | `task.list`, `task.get`, `task.create` | list waiting and finished tasks with scheduler status, open a result by ID, or queue a new background task |
+
+An Ask receipt includes `served_model` when the runtime reports the model
+that served the request. The model panel uses this field and the structured
+answer or clarification, so terminal wording can change independently.
 
 Records live under `~/.fluxibri/state/sessions/` (directory `0700`, files
 `0600`). The **conversation** retains identity, profile, turns, metadata, and

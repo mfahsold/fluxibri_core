@@ -50,13 +50,31 @@ class LauncherTest(unittest.TestCase):
     def test_doctor_checks_the_gate_unless_a_different_endpoint_is_explicit(self):
         from scripts import doctor
 
-        with mock.patch.dict(os.environ, {}, clear=True), \
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.dict(os.environ, {}, clear=True), \
                 mock.patch.object(doctor, "check") as check, \
                 mock.patch("sys.stdout", new_callable=io.StringIO):
+            config_path = Path(directory) / "config.json"
+            os.environ["FLUXIBRI_CONFIG"] = str(config_path)
+            os.environ["FLUXIBRI_TASKS_DIR"] = directory
             self.assertEqual(doctor.main([]), 0)
             self.assertEqual(check.call_args.args[0], "http://127.0.0.1:8091")
+            config_path.write_text(json.dumps({"runtime": {"gate_url": "http://localhost:9001",
+                                                             "chat_url": "http://localhost:9001/v1/chat/completions"}}),
+                                   encoding="utf-8")
+            self.assertEqual(doctor.main([]), 0)
+            self.assertEqual(check.call_args.args[0], "http://localhost:9001")
+            os.environ["FLUXIBRI_URL"] = "http://localhost:9002/"
+            self.assertEqual(doctor.main([]), 0)
+            self.assertEqual(check.call_args.args[0], "http://localhost:9002")
             self.assertEqual(doctor.main(["--url", "http://127.0.0.1:8090"]), 0)
             self.assertEqual(check.call_args.args[0], "http://127.0.0.1:8090")
+
+    def test_doctor_front_door_forwards_diagnostic_options(self):
+        options = ["--acp", "--timeout", "3", "--memory-dir", "journal"]
+        with mock.patch.object(fluxibri, "run_script", return_value=1) as run:
+            self.assertEqual(fluxibri.main(["doctor", *options]), 1)
+        run.assert_called_once_with("doctor.py", *options)
 
     def test_question_never_needs_a_terminal_in_the_repo(self):
         with mock.patch.object(fluxibri.subprocess, "call", return_value=0) as call:
@@ -660,20 +678,29 @@ class WorkerPathTest(unittest.TestCase):
 
 
 class LocalInstallProfileTest(unittest.TestCase):
-    def test_scheduler_launchagent_uses_same_queue_as_session(self):
+    def test_managed_services_share_the_queue_and_memory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             plist = root / "scheduler.plist"
+            session_plist = root / "sessiond.plist"
             queue = root / "queue"
+            memory = root / "memory"
             with mock.patch.multiple(setup, SCHEDULER_PLIST=plist,
-                                     SCHEDULER_LOG=root / "scheduler.log"), \
-                    mock.patch.dict(os.environ, {"FLUXIBRI_TASKS_DIR": str(queue)}), \
+                                     SCHEDULER_LOG=root / "scheduler.log",
+                                     SESSIOND_PLIST=session_plist, SESSIOND_CONFIG=root / "config.json",
+                                     SESSIOND_LOG=root / "sessiond.log"), \
+                    mock.patch.dict(os.environ, {"FLUXIBRI_TASKS_DIR": str(queue), "FLUXIBRI_MEMORY": str(memory)}), \
                     mock.patch.object(setup, "run") as run:
-                self.assertEqual(setup.install_scheduler(mock.Mock(dry_run=False), start=False), 0)
-                self.assertEqual(setup.harness_launch_fields()["@TASKS@"], str(queue.resolve()))
+                args = mock.Mock(dry_run=False)
+                self.assertEqual(setup.install_scheduler(args, start=False), 0)
+                self.assertEqual(setup.install_session_service(args, start=False), 0)
             record = plistlib.loads(plist.read_bytes())
             self.assertEqual(record["ProgramArguments"][1:3], ["-m", "harness.scheduler"])
-            self.assertIn(str(queue.resolve()), record["ProgramArguments"])
+            env = plistlib.loads(session_plist.read_bytes())["EnvironmentVariables"]
+            self.assertEqual(env["FLUXIBRI_TASKS_DIR"], str(queue.resolve()))
+            self.assertEqual(env["FLUXIBRI_MEMORY"], str(memory.resolve()))
+            self.assertIn(env["FLUXIBRI_TASKS_DIR"], record["ProgramArguments"])
+            self.assertIn(env["FLUXIBRI_MEMORY"], record["ProgramArguments"])
             run.assert_not_called()
 
     def test_vision_agent_downloads_only_with_approval(self):

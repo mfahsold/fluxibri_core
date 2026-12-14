@@ -231,8 +231,8 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
 
 ### Published and development versions
 
-Fluxibri v0.0.1 is the named release as of December 11, 2026.
-[Release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.1)
+The named release is Fluxibri 0.0.2, published on December 14, 2026.
+[Release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.2)
 
 The documentation site builds from the repository's main branch. The deploy
 history identifies the source of the live site. The changelog's **Unreleased**
@@ -253,45 +253,36 @@ when verifying a local installation. [Pages deploy history](https://github.com/m
 | Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; local inference and refusals preserve the gate contract | Local Ask and voice inference exercised under simulated power. Live refusal handling and background execution on a real plant remain open |
 | Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | A local run with simulated power recovered from a connection interruption after fetching an official museum page. It saved the dated closure in one note and returned that same file on repetition. Wider coverage of dates and sources remains open |
 | Reviewed memory | Show the exact source excerpt and any prior fact. Approve a replacement from the terminal and check recall, history, and export | Synthetic replacement and upstream OKF tool checks passed in the development checkout |
-| Installation | Repetition leaves the household env unchanged. Uninstall preserves user data. | Staged install, repeat, launch, PATH, and uninstall passed on the reference Mac. The [macOS release workflow](https://github.com/mfahsold/fluxibri_core/actions/workflows/release-check.yml) checks a fresh install and an upgrade from 0.0.1 in separate Apple Silicon VMs. |
+| Installation | Repetition leaves the household env unchanged. Uninstall preserves user data. | Fresh install, upgrade from 0.0.1, repeat install and data-preserving uninstall passed in separate Apple Silicon VMs for 0.0.2. [Release evidence](operations.md#staged-macos-installation-check) |
 | Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
 | Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
 
-### Fluxibri 0.0.2 candidate
+### Release verification
 
-1. Expose whether the background scheduler is available. Verify that a queued
-   task stays pending during refusal and produces one result after admission.
-2. Carry the original question through a clarification in the Mac app and
-   expose confirmed notes through the result view. Exercise the copy actions
-   and resume a dossier after interrupting the write.
-3. Use a single release version in the app, CLI, and release notes.
-   The macOS release workflow checks install, upgrade, repeat install, and
-   uninstall in clean Apple Silicon VMs.
-   Use the deployment audit to match installed workers to the release commit.
-
-Run the household scenarios with simulated plant data and normal admission.
-Record the exact candidate revision and the result of each required check
-before tagging.
+Run `make verify` and `make doctor` locally. Check install, upgrade from the
+previous release, repeat install, and uninstall in clean Apple Silicon VMs.
+The manual macOS release workflow is available for the VM checks. Record the
+candidate revision before tagging and match deployed workers to it using
+`make release-audit`. Check that the CLI, session service and Mac app report
+the same release version. [Release evidence](operations.md#staged-macos-installation-check)
 
 ### Household acceptance on a configured installation
 
-For 0.0.2 preparation, use simulated plant readings with
-`POWERGATE_MODE=on` to qualify energy admission, refusals, voice leases,
-and background job recovery. Record day-to-day Voice feedback separately
-from the policy replay. Real exporter and energy measurements can follow
-once the installation has a live data source.
+Use simulated plant readings with `POWERGATE_MODE=on` to qualify energy
+admission, refusals, voice leases and background job recovery. Record the
+revision, power source and optional services for each run. Keep day-to-day
+Voice feedback and real-plant measurements with their own test conditions.
 [Simulated policy replay](operations.md#simulated-policy-replay)
 
-The following checks have observable outcomes. Run them with a disposable
-conversation, task and document. Record the software revision, the power
-source used and any optional services present. The scenarios describe what
-to verify on an installation. Automated and simulated results are listed
-separately above.
+The [automated user journeys](user-journey.md#coverage-today) cover the
+household, hands-free, operator and integration roles with scripted inputs.
+Use a disposable conversation, task and document for the installed-system
+checks below.
 
 | Try this | Record as evidence |
 |---|---|
 | Ask for a value in a small local text file, then try a long document | Compare the returned value against the file. For a limited read, record the excerpt or page limit and which converter was used. |
-| Ask for a note based on one public page and interrupt after the page is read | Inspect the stored progress, resume the same request, open the confirmed note in the original conversation and check its contents. Repeating the request to continue that work should return the same note. |
+| Interrupt a source-backed report after its first saved section | Resume the same report. Verify that it reuses confirmed work, meets the requested length and produces one note. Open and copy the note from the original conversation. |
 | Queue a self-contained question while background work is refused | Record the task number. Check it stays pending. With the scheduler running and a subsequent grant, read the matching answer from the finished list. |
 | Start voice, speak, end it and reopen the saved conversation | Check the actual transcript and speaker output. Confirm a fresh grant before speaking again. Record whether audio came from a physical microphone or a replay file. |
 | Compare the proposed worker for a bounded tool call on two eligible devices | Run the same task and correctness check on both packs. Use qualified timings in the plan, inspect the alternatives and verify the applied route separately on the target installation. |
@@ -313,15 +304,13 @@ in strict mode, and its query tool found the approved fact.
 - Verify Pi with real plant readings when available, including
   `503`/`Retry-After` refusal handling, interactive and background job
   classes, and no fallback around refusals.
-- Exercise interruption, lease renewal and refusal, expiry, disconnect, and
-  cleanup against simulated readings. Check microphone permissions and audio
-  playback during clean installation acceptance.
+- Check microphone permission, physical playback, and voice recovery on a
+  newly installed Mac. Use the simulated tests for lease renewal, refusal,
+  expiry and disconnect before repeating the relevant cases with a real plant.
 - Calibrate the model router from evidence before replacing the task prior:
   join `task.requirement` and the gate's served model with explicit
   `fluxibri feedback` labels, estimate per-bucket failure rates with their
   confidence bounds, and only then move a bucket to the small model.
-- Complete installation and acceptance on a genuinely fresh Mac, including menu
-  bar, PATH, session service, repetition, and `--uninstall-gate`.
 - Review the active language-model portfolio against current open-weight
   candidates, including Qwen4, on fixed German tasks and per-host runtimes.
   Record host, checkpoint, quantization, engine/kernel, memory, latency,
@@ -330,8 +319,6 @@ in strict mode, and its query tool found the approved fact.
   [Open issue #3368](https://github.com/mfahsold/fluxibri_core/issues/3368)
 - Evaluate Günther persona changes on fixed German tasks, not a single
   impression.
-- Add home-automation actions only with an explicit tool, feedback, and their
-  own policy.
 - Evaluate how to refresh the operator manifest with current worker
   measurements and compare a proposed plan with the installed services.
   Keep applying a new service or channel configuration an explicit operator

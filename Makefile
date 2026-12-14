@@ -50,8 +50,7 @@ down: ## Stop what `make up` started
 	  if [ -f $(RUN)/$$name.pid ]; then kill $$(cat $(RUN)/$$name.pid) 2>/dev/null && echo "stopped $$name"; rm -f $(RUN)/$$name.pid; fi; done
 
 memory: ## Report the harness memory (MEMORY_DIR=...)
-	@$(PY) scripts/doctor.py --url $${FLUXIBRI_URL:-http://127.0.0.1:8091} \
-	  --memory-dir $(or $(MEMORY_DIR),tasks/memory) 2>/dev/null || true
+	@$(PY) scripts/doctor.py --memory-dir $(or $(MEMORY_DIR),tasks/memory) 2>/dev/null || true
 
 release-audit: ## Compare each host's deployed commit with this checkout
 	$(PY) scripts/release_audit.py

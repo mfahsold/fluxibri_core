@@ -53,9 +53,24 @@
   {
     "id": "missing-location",
     "prompt": "Wie wird das Wetter morgen?",
-    "contains": [
-      "Für welchen Ort"
-    ],
-    "clarification": true
+    "clarification": "Ort"
+  },
+  {
+    "id": "invoice-due-date",
+    "persona": "household-member",
+    "prompt": "Ich will die Überweisung einplanen. Auf der Rechnung steht: erstellt 04.12.2026, geliefert 08.12.2026, zahlbar bis 18.12.2026. Bis wann muss ich überweisen? Schreib nur das Datum im Format TT.MM.JJJJ.",
+    "exact": "18.12.2026"
+  },
+  {
+    "id": "battery-charging-surplus",
+    "persona": "solar-operator",
+    "prompt": "Ich prüfe mein Balkonkraftwerk. Es liefert gerade 740 W, das Haus braucht 190 W, der Akku lädt mit 380 W und 100 W bleiben als Reserve. Was ist danach für Fluxibri übrig? Verwende nur diese Werte. Antworte nur mit Zahl und Einheit W.",
+    "exact": "70 W"
+  },
+  {
+    "id": "retry-adapter-json",
+    "persona": "local-integration-developer",
+    "prompt": "Mein lokales Skript bekommt HTTP 503 und einen Retry-After-Header mit dem Wert 199. Erzeuge für das Skript genau ein JSON-Objekt mit den Schlüsseln status und retry_after_s. Beide Werte sind ganze Zahlen. Gib nur das JSON aus, so dass ich es direkt parsen kann.",
+    "json_equals": {"status": 503, "retry_after_s": 199}
   }
 ]

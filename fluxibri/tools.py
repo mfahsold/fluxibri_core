@@ -35,6 +35,7 @@ try:  # optional: the stdlib extractor still reads pages without it
 except ImportError:  # pragma: no cover - exercised by the fallback tests via patching
     trafilatura = None
 
+from .config import default_memory_dir, repo_root
 from .documents import document_path
 from .presentation import summarize_power_state
 from .prompts import source_answer_prompt
@@ -750,16 +751,13 @@ def publish_work_note(notes_dir: str, stem: str, text: str) -> str:
 
 def default_memory_store(memory_dir: Optional[str] = None):
     """Load the shared household Memory store (harness/memory.py)."""
-    core = os.environ.get("FLUXIBRI_CORE") or str(Path(__file__).resolve().parents[1])
     spec = importlib.util.spec_from_file_location(
-        "fluxibri_memory", os.path.join(core, "harness", "memory.py"))
+        "fluxibri_memory", repo_root() / "harness" / "memory.py")
     if spec is None or spec.loader is None:
         raise RuntimeError("harness/memory.py could not be loaded")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    root = (memory_dir or os.environ.get("FLUXIBRI_MEMORY")
-            or os.path.join(core, "tasks", "memory"))
-    return module.Memory(os.path.expanduser(root))
+    return module.Memory(os.path.expanduser(memory_dir) if memory_dir else str(default_memory_dir()))
 
 
 def format_current_time(now: Optional[_datetime.datetime] = None) -> str:

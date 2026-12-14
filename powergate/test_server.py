@@ -51,7 +51,8 @@ class Stub:
     def __init__(self, handler_class):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler_class)
         self.port = self.server.server_address[1]
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread = threading.Thread(target=self.server.serve_forever,
+                                       kwargs={"poll_interval": 0.02}, daemon=True)
         self.thread.start()
 
     @property
@@ -61,6 +62,7 @@ class Stub:
     def close(self):
         self.server.shutdown()
         self.server.server_close()
+        self.thread.join()
 
 
 STATE = {"snapshot": {"pv_w": 1000.0, "load_w": 100.0, "battery_soc": 50.0},
@@ -188,7 +190,11 @@ class Gate:
             stdout=subprocess.DEVNULL, stderr=self.log_file,
         )
         self.url = "http://127.0.0.1:%d" % self.port
-        self.wait_until_up()
+        try:
+            self.wait_until_up()
+        except BaseException:
+            self.close()
+            raise
 
     def log_text(self):
         self.log_file.flush()
@@ -196,14 +202,14 @@ class Gate:
             return handle.read()
 
     def wait_until_up(self):
-        deadline = time.time() + 10
-        while time.time() < deadline:
+        deadline = time.monotonic() + 10
+        while self.process.poll() is None and time.monotonic() < deadline:
             try:
                 with urllib.request.urlopen(self.url + "/healthz", timeout=0.5):
                     return
             except (urllib.error.URLError, OSError):
                 time.sleep(0.05)
-        raise AssertionError("gate did not start")
+        raise AssertionError("gate did not start:\n" + self.log_text())
 
     def post(self, payload, headers=None):
         return self.request("/v1/chat/completions", payload, headers)
@@ -233,6 +239,7 @@ class Gate:
             self.process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             self.process.kill()
+            self.process.wait()
         self.log_file.close()
         try:
             os.unlink(self.log_file.name)

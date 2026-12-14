@@ -757,10 +757,10 @@ def uninstall_launcher(dry=False):
 
 
 def harness_launch_fields():
-    """Resolve the same queue and Pi executable for the two local services."""
+    """Resolve the same storage and Pi executable for the two local services."""
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))
-    from fluxibri.config import default_tasks_dir
+    from fluxibri.config import default_memory_dir, default_tasks_dir
 
     pi_bin = os.environ.get("FLUXIBRI_PI_BIN") or shutil.which("pi") or "pi"
     path_parts = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
@@ -774,6 +774,7 @@ def harness_launch_fields():
         "@PYTHON@": sys.executable, "@ROOT@": str(REPO),
         "@CONFIG@": str(SESSIOND_CONFIG), "@PATH@": os.pathsep.join(path_parts),
         "@PI_BIN@": pi_bin, "@TASKS@": str(default_tasks_dir(REPO).expanduser().resolve()),
+        "@MEMORY@": str(default_memory_dir().resolve()),
     }
 
 
@@ -859,7 +860,6 @@ def install_scheduler(args, start=True):
         return 1
     render_plist_generic(SCHEDULER_TEMPLATE, SCHEDULER_PLIST, {
         **fields, "@LABEL@": SCHEDULER_LABEL, "@LOG@": str(SCHEDULER_LOG),
-        "@MEMORY@": str(Path(os.environ.get("FLUXIBRI_MEMORY") or REPO / "tasks/memory").expanduser().resolve()),
     }, SCHEDULER_LOG, dry=args.dry_run)
     if not start:
         return 0

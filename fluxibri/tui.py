@@ -16,7 +16,6 @@ from typing import Any, Dict, Optional
 from .api import ApiError, ControlClient
 from .config import (
     active_persona,
-    default_gate_url,
     default_socket,
     default_tasks_dir,
     repo_root,
@@ -542,8 +541,7 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
 def _doctor() -> int:
     try:
         return subprocess.call(
-            [sys.executable, str(REPO / "scripts" / "doctor.py"),
-             "--url", default_gate_url()],
+            [sys.executable, str(REPO / "scripts" / "doctor.py")],
             cwd=str(REPO),
         )
     except KeyboardInterrupt:

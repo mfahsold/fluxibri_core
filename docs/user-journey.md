@@ -199,6 +199,20 @@ converter or path outside the permitted locations produces a reason.
 
 ## Coverage today
 
+Run the four automated journeys with `make test-session`. They use the actual
+session socket, Ask, scheduler and Powergate as the journey requires. They
+substitute a scripted worker, simulated meter and voice runtime at the system
+boundaries. Each test has its own files and local endpoints. The roles below
+describe expected users of the product. Evidence from observing people use
+Fluxibri is collected through separate sessions on a configured installation.
+
+| Person and situation | What makes the automated journey pass |
+|---|---|
+| Household member planning tomorrow | A weather question without a location makes zero model requests. The reply adds the location to the original question, and the answer is available in the saved conversation. |
+| Hands-free user interrupted by a cloud | The gate revokes voice at renewal. The saved exchange remains readable and the next session obtains a fresh lease. Ending the session releases the lease. |
+| Solar operator leaving a task overnight | The task stays pending during refusal. After the scheduler restarts into surplus, the original task number leads to one result in the API and CLI, with one upstream request. |
+| Developer integrating a local script | After the last valid meter sample expires, interactive and background requests get their configured HTTP retry delays. The worker receives only the request sent after recovery. |
+
 | What the person experiences | What the repository checks | What to check on the installation |
 |---|---|---|
 | Open the menu, type a question, see the energy view or continue a conversation | `scripts/test_launcher.py` checks key routing, status wording, cancellation, copy and resume using sample responses | The installed command opens from outside the checkout, and the energy view agrees with the current source |

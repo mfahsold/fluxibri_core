@@ -38,6 +38,11 @@ SKIP = "skip"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BRIDGE = os.path.join(HERE, "..", "bridges", "acp", "bridge.py")
+ROOT = os.path.dirname(HERE)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from fluxibri.config import default_gate_url
 
 
 class Report:
@@ -100,7 +105,7 @@ def refusal_hint(body):
     text = "the gate is doing its job: " + str(reason)
     if retry:
         text += "; retry in %s s" % retry
-    return text + ". For development set POWERGATE_MODE=off."
+    return text + "."
 
 
 def check(url, timeout, with_acp, report):
@@ -306,13 +311,14 @@ def check_memory(directory, report):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091"))
+    parser.add_argument("--url", help="endpoint to check (default: configured Powergate)")
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds per probe")
     parser.add_argument("--acp", action="store_true", help="also run a real prompt through the bridge")
     parser.add_argument("--memory-dir", default=os.environ.get("FLUXIBRI_MEMORY", ""),
                         help="also report the harness memory (journal + facts)")
     arguments = parser.parse_args(argv)
-    url = arguments.url.rstrip("/")
+    configured_gate = default_gate_url()
+    url = (arguments.url or configured_gate).rstrip("/")
     print("Fluxibri doctor  " + url)
     report = Report()
     try:
@@ -322,17 +328,14 @@ def main(argv=None):
                    "the model may be loading or the gate is waiting on a slow signal.")
     if arguments.memory_dir:
         check_memory(os.path.expanduser(arguments.memory_dir), report)
-    if urllib.parse.urlparse(url).hostname in ("127.0.0.1", "::1", "localhost"):
-        sys.path.insert(0, os.path.dirname(HERE))
-        from fluxibri.config import default_gate_url
-        if url == default_gate_url():
-            from fluxibri.tasks import task_snapshot
-            queue = task_snapshot()
-            scheduler = queue["scheduler"]
-            state = scheduler.get("state")
-            unavailable = state in ("stopped", "unknown", "gate_unavailable", "queue_error")
-            report.add(WARN if unavailable and queue["pending"] else SKIP if unavailable else OK,
-                       "scheduler", scheduler["message"])
+    if url == configured_gate and urllib.parse.urlparse(url).hostname in ("127.0.0.1", "::1", "localhost"):
+        from fluxibri.tasks import task_snapshot
+        queue = task_snapshot()
+        scheduler = queue["scheduler"]
+        state = scheduler.get("state")
+        unavailable = state in ("stopped", "unknown", "gate_unavailable", "queue_error")
+        report.add(WARN if unavailable and queue["pending"] else SKIP if unavailable else OK,
+                   "scheduler", scheduler["message"])
     report.render()
     return 1 if report.failed else 0
 

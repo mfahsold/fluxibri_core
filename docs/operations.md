@@ -1,6 +1,6 @@
 ---
 description: Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Operations
@@ -46,13 +46,12 @@ operation with `make dev-off`; the real or demo sun decides again.
 
 | | Workstation | Jetson (CUDA worker) |
 |---|---|---|
-| Status | `make status` | `systemctl status llama` |
-| Start | `make start` | `sudo systemctl start llama` |
-| Stop | `make stop` | `sudo systemctl stop llama` |
+| Status | `fluxibri status` for power, `fluxibri service status` for sessions | `systemctl status llama` |
+| Start or stop the session service | `fluxibri service start` / `fluxibri service stop` | `sudo systemctl start llama` / `sudo systemctl stop llama` controls the worker |
 | Logs | `tail -f ~/Library/Logs/<name>.log` — `vision` (`:8090` unified MLX), `powergate`, `plant-sim`, `fluxibri-sessiond` | `journalctl -u llama -f` |
 | Gate config | `make config ENV_FILE=~/.fluxibri/powergate.env` | — (workstation gate owns policy) |
-| Whole chain | `fluxibri doctor` / `make doctor` | `python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080` |
-| Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from workstation across all hosts (`:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8090`) |
+| Health | `fluxibri doctor` for the configured Powergate | `curl -fsS http://localhost:8080/health` for the worker |
+| Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from the workstation using the configured channels |
 | Remote rollout | `make install-jetson` · `make install-pi` · `make install-t14s` · `make install-pi-worker` (`HOST=user@host` or `~/.fluxibri/hosts.json`) | Stamps `.fluxibri-release` (`commit`, `deployed_at`, `device`) after installation |
 
 `make status` and `make config` are read-only. Neither starts a service, and
@@ -142,45 +141,30 @@ token caps outside 1–4096, or a `battery_floor` above `battery_buffer` all
 stop the gate with the exact field named. Threshold semantics are in
 [power-signals.md](power-signals.md#tiers).
 
-## Versions (checked 2026-12-10)
+<a id="versions-checked-2026-12-10"></a>
 
-A dated snapshot, not a promise: it exists so a future "why does this not
-build or run" starts from what was actually there.
+## Identify the installed version
 
-| Where | What | Version |
-|---|---|---|
-| Mac | macOS (arm64) | 27.2.1 (26B131) |
-| Mac | Python / venv | 3.9.6 system · 3.12.16 in voice and worker venvs |
-| Mac | Node / Pi harness | 26.15.0 / 1.9.0 |
-| Mac | Swift | 6.4.2 |
-| Mac | MLX / mlx-vlm | 0.32.5 / 0.8.1 |
-| Jetson | Ubuntu / kernel | 22.04.5 LTS / 5.15.199-tegra |
-| Jetson | JetPack (L4T) | R36.5.2 |
-| Jetson | llama.cpp | 1.1.0-dev (`8d0323c`) |
-| T14s | Ubuntu / kernel | 26.04.1 LTS / 7.2.0-18-qcom-x1e |
-| Pi 5 | tiny-voca-de | code v0.1.2 · model v0.1.1 · Vocos big |
-| Pi 5 | ASR | vosk-de-0.21 |
-| Pi 5 | NPU vision | ax-vision (AX8850, AXCL host 3.6.6) |
+Use `fluxibri --version` for the CLI and `fluxibri service status` for the
+running session service. The Mac app shows its version under **Diagnostics**.
+`make release-audit` compares deployed worker commits with the checkout.
+The model catalog records hardware, runtimes and packs with their measurements.
+[Model catalog](models.md#catalog)
 
 ## Is it up?
 
-`make doctor` (and `fluxibri doctor`) walks the chain from the outside: which
-service answers on the probed port (`:8091` for the workstation gate, `:8090`
-for the unified local MLX model server, or a worker port such as `:8080` on
-Jetson), what the gate decides right now, how old the signal is, and which
-models the endpoint lists. Channel TCP probes run in parallel so a single
-offline host does not delay the entire report.
-`make doctor DOCTOR_ARGS=--acp` also sends a real
-prompt through the bridge.
-
-A refusal is reported as `warn`, not `fail`. At night the gate is supposed to
-say no; a doctor that calls that a fault teaches the operator to ignore it.
+Both Doctor entry points use the configured Powergate URL. An explicit
+`--url` takes precedence over `FLUXIBRI_URL` and `runtime.gate_url`. Doctor
+reports the endpoint's health, energy decision, signal age and model list.
+It probes configured channel sockets in parallel. Use `fluxibri fleet` to
+check worker endpoints and the session service. An expected power refusal
+is reported as a warning with the available reason and retry guidance.
 
 ```bash
-fluxibri doctor                                              # workstation gate (:8091)
-make doctor                                                  # workstation gate (:8091)
-make doctor DOCTOR_ARGS='--url http://127.0.0.1:8090'        # workstation MLX server
-make doctor DOCTOR_ARGS=--acp                                # gate + bridge + prompt
+fluxibri doctor                                             # configured Powergate
+fluxibri doctor --acp                                       # gate and a real ACP prompt
+make doctor                                                 # same diagnostic
+make doctor DOCTOR_ARGS='--url http://127.0.0.1:8090'         # workstation model server
 ```
 
 ### Reading a gate decision
@@ -300,7 +284,7 @@ managed OpenAI-compatible server.
 | `503 stale power signal` | exporter down, slow, or returning 500 | `make check-exporter URL=...`, then fetch it by hand |
 | `502 upstream` | model server not up, wrong port, model still loading | `make status`, `systemctl status llama`, `journalctl -u llama -n 50` |
 | `404` from upstream | `UPSTREAM_BASE` points at a different API root than the client uses | `make doctor` prints the path the gate asked for |
-| `cannot bind 127.0.0.1:8090` | something else owns the port, often the model server | `lsof -nP -iTCP:8090 -sTCP:LISTEN`, then set `POWERGATE_PORT` |
+| `cannot bind 127.0.0.1:8091` | another process owns the configured gate port | `lsof -nP -iTCP:8091 -sTCP:LISTEN`, then check the gate configuration |
 | `configuration is not valid` | env file typo | the message names every field; `make config` repeats it |
 | launchd: `Could not find service` | plist not bootstrapped, or removed after a move | `make status`, then `bash install.sh` |
 | inline `<audio\|>` token in Gemma 4 MLX output | `logit_bias` missing or MTP speculative draft enabled on `mlx-vlm 0.8.1` | verify `params.logit_bias` (`258882`/`258883: -100`) on Mac channels and leave `MLX_DRAFT_MODEL` unset |
@@ -518,9 +502,13 @@ Ask request through the session service, Powergate and a synthetic worker.
 The saved conversation survived uninstall, along with the configuration
 and unrelated launcher files. A separate native socket check used Pi 1.9.0
 for inference through Powergate and a synthetic worker, and recovered the
-answer from conversation history. The checks used the existing macOS
-account and its tools. Installation on a clean OS, interactive testing of
-the menu-bar popover, and a real model download remain open.
+answer from conversation history.
+
+The 0.0.2 release also passed in two clean Apple Silicon VMs. The checks
+covered fresh install, upgrade from 0.0.1, repeat install, version agreement,
+a fresh simulated plant reading and uninstall with data preservation. The
+physical microphone, speaker and model download remain installation checks.
+[Release run](https://github.com/mfahsold/fluxibri_core/actions/runs/49287042278)
 
 ### Compare an energy-aware run with a fixed schedule
 
@@ -542,22 +530,38 @@ paths. Use meter readings for conclusions about electricity use. Run the
 interruption scenario separately on an isolated worker, then check the
 confirmed source and that resuming the job yields exactly one note.
 
-For model comparisons, the cases in `verification/task_panel.json` exercise
-the Ask/Pi path with isolated notes and no household memory:
+The [automated user journeys](user-journey.md#coverage-today) run with
+`make test-session` and exercise named product outcomes using simulated power
+and scripted responses. For model comparisons, `verification/task_panel.json`
+drives the actual Ask/Pi path with isolated notes and no household memory.
+It includes a household invoice with competing dates, a battery charging
+calculation for a solar operator and a JSON response for a local script.
 
 ```bash
-python3 scripts/task_panel.py --model worker-a:model-a --model worker-b:model-b
+python3 scripts/task_panel.py --model worker-a:model-a --model worker-b:model-b --repeat 3
 ```
 
-The runner reports the served model, elapsed time and the outcome of each
-check as JSON lines. Omit `--model` to exercise automatic routing. To
-repeat a single result, pass its identifier, for example
+The runner takes the served model and answer from Ask's structured receipt.
+It reports the trial number, served model, elapsed time and outcome as JSON
+lines. Each trial starts with fresh notes. Use `--show-answer` to inspect
+answer excerpts when diagnosing a failure. Omit `--model` to exercise
+automatic routing. To repeat a single result, pass its identifier, for example
 `python3 scripts/task_panel.py --case source-selection`. That case asks
 which of two dated excerpts supports a museum closure. A passing response
 names the closure and cites the matching year. The check accepts common
 wording for the same status and rejects the other year's source.
 The draft-only case checks for Friday and the southern entrance in the
 answer and verifies that the notes directory still contains only its fixture.
+
+On December 14, 2026, Pi 1.9.0 ran two independent trials per case through
+an isolated Powergate with simulated surplus. Gemma 4 E2B QAT on Jetson
+Orin Nano Super (`gemma4-e2b`, catalog pack UD-Q4_K_XL) passed 2/2 on the
+invoice date, 0/2 on the surplus calculation and 0/2 on raw JSON. In a separate
+diagnostic trial it returned 170 W, the figure before the 100 W reserve, and
+wrapped otherwise correct JSON in a Markdown fence. On the ThinkPad T14s,
+Qwen4-35B-A3B UD-IQ2_XS passed 2/2, 2/2 and 1/2 respectively. The raw JSON
+case requires text a client can parse directly. These runs measure the three
+specified tasks with synthetic inputs. [Model catalog](models.md#catalog)
 
 For two Pi workers, put the same model and serving settings behind Powergate.
 Compare one worker with both workers receiving independent requests. Keep the
@@ -582,10 +586,8 @@ to development mode or another endpoint to claim acceptance.
 
 ## What is not automated
 
-Model download, exporter deployment, and TLS termination. Each is one step,
-they differ per household, and automating them would add credentials and
-failure modes this layer does not need. [install.md](install.md) lists what
-the installer deliberately leaves out.
+Choose the model pack and approve any download during setup. Configure a
+real plant exporter and any TLS termination separately. [Installation](install.md)
 
 ## Snapdragon/HTP (T14s)
 

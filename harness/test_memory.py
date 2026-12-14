@@ -1,29 +1,32 @@
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest.mock import patch
 
 from memory import Memory, est_tokens, _tfidf_rank, default_dir
 
 
 class DefaultDirTest(unittest.TestCase):
     def test_default_dir_is_the_one_house_directory(self):
-        # scheduler, ask.py and the make targets all resolve memory through
-        # this one function: an episode written through one front door is
-        # recalled through the next.
-        previous = os.environ.pop("FLUXIBRI_MEMORY", None)
-        try:
-            self.assertEqual(default_dir(), "tasks/memory")
+        checkout = Path(__file__).resolve().parents[1]
+        with patch.dict(os.environ, {}, clear=True):
+            expected = str(checkout / "tasks" / "memory")
+            self.assertEqual(default_dir(), expected)
+            with tempfile.TemporaryDirectory() as working_dir:
+                elsewhere = subprocess.check_output(
+                    [sys.executable, "-c", "from harness.memory import default_dir; print(default_dir())"],
+                    cwd=working_dir, env={"PYTHONPATH": str(checkout)}, text=True, timeout=5,
+                )
+            self.assertEqual(elsewhere.strip(), expected)
             os.environ["FLUXIBRI_MEMORY"] = "/tmp/elsewhere"
             self.assertEqual(default_dir(), "/tmp/elsewhere")
-        finally:
-            os.environ.pop("FLUXIBRI_MEMORY", None)
-            if previous is not None:
-                os.environ["FLUXIBRI_MEMORY"] = previous
 
 
 class MemoryTest(unittest.TestCase):
@@ -118,6 +121,21 @@ class MemoryTest(unittest.TestCase):
                            "prompt": "x"})
         block = self.m.context_block("Dauervorgabe", budget_tokens=120)
         self.assertIn("Antworten auf Deutsch", block)
+
+    def test_context_prioritizes_the_matching_fact_in_a_tight_budget(self):
+        first = "Kaffee steht im linken Schrank."
+        matching = "Batterie bleibt bei 70 Prozent."
+        self.m.add_fact(first, now=1)
+        self.m.add_fact(matching, now=2)
+        block = self.m.context_block("Batterie", budget_tokens=est_tokens("- " + matching), fact_share=1)
+        self.assertEqual(block, "[global context]\n- " + matching)
+
+    def test_context_can_include_a_short_fact_after_an_oversized_one(self):
+        self.m.add_fact("Ein langer Eintrag " + "mit vielen Angaben " * 20, now=1)
+        short = "Antworten auf Deutsch."
+        self.m.add_fact(short, now=2)
+        block = self.m.context_block("", budget_tokens=est_tokens("- " + short), fact_share=1)
+        self.assertEqual(block, "[global context]\n- " + short)
 
     def test_tfidf_no_free_riding_for_long_docs(self):
         docs = [["alpha"], ["alpha"] + ["fuell"] * 500]

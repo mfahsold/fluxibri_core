@@ -32,6 +32,8 @@ import os
 import sys
 import time
 
+from fluxibri.config import default_memory_dir
+
 # memory.py is imported three ways: as `memory` with harness/ on
 # sys.path, as `harness.memory` from the repo root, and by file path from
 # the voice runtime (which does not put this directory on sys.path).
@@ -64,12 +66,8 @@ _tfidf_rank = tfidf_rank
 
 
 def default_dir():
-    """The one directory the house remembers in. Every front door resolves
-    this the same way (scheduler, ask.py, the make targets), so an episode
-    written through one is recalled through the next: $FLUXIBRI_MEMORY when
-    the operator names it, otherwise tasks/memory - inside the repo, where it
-    is gitignored and travels with a backup of the tree."""
-    return os.environ.get("FLUXIBRI_MEMORY") or "tasks/memory"
+    """Resolve the household journal and facts directory."""
+    return str(default_memory_dir())
 
 
 class Memory:
@@ -115,12 +113,15 @@ class Memory:
         return recall_lines(self.journal_store.load(), query, k=k,
                             max_tokens=max_tokens, now=now)
 
-    def search(self, query, k=4, max_tokens=512):
-        """Find matching live facts, then fill the remaining budget with episodes."""
+    def _ranked_facts(self, query):
         facts = [fact["text"] for fact in self.facts()]
         scores = tfidf_rank(query, [words(text) for text in facts])
+        return sorted(zip(scores, facts), key=lambda hit: -hit[0])
+
+    def search(self, query, k=4, max_tokens=512):
+        """Find matching live facts, then fill the remaining budget with episodes."""
         hits = []
-        for score, text in sorted(zip(scores, facts), key=lambda hit: -hit[0]):
+        for score, text in self._ranked_facts(query):
             if score <= 0 or len(hits) >= k:
                 break
             cost = est_tokens(text)
@@ -137,16 +138,15 @@ class Memory:
         cheap and durable), then recall. Budget split so facts never get
         squeezed out by a chatty journal."""
         now = now or time.time()
-        facts = self.facts()
         parts = []
         fact_budget = int(budget_tokens * fact_share)
         used = 0
         lines = ["[global context]"]
-        for fact in facts:
-            line = "- %s" % fact["text"]
+        for _, text in self._ranked_facts(query):
+            line = "- %s" % text
             cost = est_tokens(line)
             if used + cost > fact_budget:
-                break
+                continue
             lines.append(line)
             used += cost
         if len(lines) > 1:

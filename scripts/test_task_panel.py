@@ -1,7 +1,10 @@
 """Fixture-backed scoring for the public task panel."""
 
 import json
+from pathlib import Path
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import task_panel
 
@@ -70,3 +73,49 @@ class CalculationTest(unittest.TestCase):
         case = CASES["calculation"]
         self.assertEqual(task_panel.outcome(case, "5,4 kWh", []), "")
         self.assertEqual(task_panel.outcome(case, "Energie: 5.4 kWh", []), "unexpected answer")
+
+
+class IntegrationDeveloperTest(unittest.TestCase):
+    case = CASES["retry-adapter-json"]
+
+    def test_json_is_parsable_and_key_order_does_not_matter(self):
+        self.assertEqual(task_panel.outcome(self.case, '{"retry_after_s": 199, "status": 503}', []), "")
+        for answer in (
+            '```json\n{"status":503,"retry_after_s":199}\n```',
+            '{"status":503,"retry_after_s":"199"}',
+            '{"status":503,"retry_after_s":199.0}',
+            '{"status":200,"retry_after_s":199}',
+            '{"status":503,"retry_after_s":199,"unit":"s"}',
+        ):
+            with self.subTest(answer=answer):
+                self.assertTrue(task_panel.outcome(self.case, answer, []))
+
+
+class PanelReceiptTest(unittest.TestCase):
+    def run_with_receipt(self, case, receipt, *, show_answer=False):
+        def ask(command, **kwargs):
+            path = Path(command[command.index("--result-receipt") + 1])
+            path.write_text(json.dumps(receipt), encoding="utf-8")
+            return SimpleNamespace(returncode=0, stdout="Human-facing text", stderr="Model: stale")
+
+        with patch.object(task_panel.subprocess, "run", side_effect=ask):
+            return task_panel.run_case(case, "http://127.0.0.1:8091", "fixture", 5,
+                                       show_answer=show_answer)
+
+    def test_model_and_answer_come_from_receipt(self):
+        case = CASES["invoice-due-date"]
+        receipt = {"served_model": "fixture", "answer": "18.12.2026"}
+        result = self.run_with_receipt(case, receipt)
+        self.assertTrue(result["success"], result)
+        self.assertEqual(result["served_model"], "fixture")
+        self.assertNotIn("answer", result)
+        self.assertEqual(self.run_with_receipt(case, receipt, show_answer=True)["answer"], "18.12.2026")
+        missing_model = self.run_with_receipt(CASES["invoice-due-date"], {"answer": "18.12.2026"})
+        self.assertEqual(missing_model["failure"], "served model unavailable")
+
+    def test_clarification_has_a_prompt_and_no_model_call(self):
+        case = CASES["missing-location"]
+        receipt = {"clarification": {"field": "Ort", "prompt": "Für welchen Ort?"}}
+        self.assertTrue(self.run_with_receipt(case, receipt)["success"])
+        self.assertFalse(self.run_with_receipt(case, {**receipt, "served_model": "fixture"})["success"])
+        self.assertFalse(self.run_with_receipt(case, {"answer": "Für welchen Ort?"})["success"])

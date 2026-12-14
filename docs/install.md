@@ -81,8 +81,8 @@ backs up older plists as `.plist.bak`, and asks interactively before any
 download; the packs and their sizes are in [models.md](models.md#catalog).
 
 ```bash
-make start | make stop | make status | make uninstall
-python3 scripts/setup.py --dry-run --install    # print every command first
+make status                                     # check the legacy worker
+python3 scripts/setup.py --dry-run --install     # preview its installation
 ```
 
 The plist contains absolute paths. If you move or rename the repository, run
@@ -167,19 +167,13 @@ behind the workstation gate (`:8091`); keep the retired Jetson
 
 ## Jetson (Linux)
 
-The Jetson serves purely as a CUDA `llama-server` worker on `:8080` behind the
-workstation gate (`:8091`); the legacy standalone Jetson Powergate (`:8090`) is
-retired and disabled. The full sequence, including the `fluxibri` user and the
-model file, is in the [Jetson host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/jetson).
-The short version:
+The Jetson runs a CUDA `llama-server` worker on `:8080` behind the workstation
+Powergate on `:8091`. Prepare the worker user and model pack using the host
+profile, then deploy the unit from the workstation. [Jetson host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/jetson)
 
 ```bash
-sudo install -d -o fluxibri -g fluxibri /opt/fluxibri/src
-sudo -u fluxibri git clone <this repo> /opt/fluxibri/src
-sudo cp /opt/fluxibri/src/deploy/hosts/jetson/llama.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now llama
-python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080
+make install-jetson RESTART=1
+fluxibri fleet
 ```
 
 `llama.service` checks that the weight file (`/opt/fluxibri/models/gemma4-e2b.gguf`)
@@ -200,15 +194,17 @@ must have an explicit concurrency limit and a positive `draw_w` within the
 primary's draw. List the exact forced tools a specialist is qualified for.
 Omitting `tools` makes the peer eligible for any text request in that tier.
 
-## The three third parties
+<a id="the-three-third-parties"></a>
 
-Fluxibri has exactly three integration points, and each one can be checked
-without starting the whole chain.
+## Check external integrations
+
+Verify the exporter, model endpoint or editor bridge independently before
+testing the whole chain.
 
 | Component | What we expect | Configured as | Verify with |
 |---|---|---|---|
 | Plant exporter (Shelly, Home Assistant, Modbus bridge, …) | `GET` returns one JSON object with at least a PV power field | `ENERGY_ENDPOINT` | `make check-exporter URL=http://host:9100/energy` |
-| Model server (llama.cpp or MLX) | OpenAI-compatible `/v1`, model alias | `UPSTREAM_BASE`, or `--base-url` for the bridge | `curl -s $UPSTREAM_BASE/models`, `make doctor` |
+| Model server (llama.cpp or MLX) | OpenAI-compatible `/v1`, model alias | `CHANNELS_JSON` or `UPSTREAM_BASE` | `curl -fsS "$UPSTREAM_BASE/models"` for a single-upstream setup, `fluxibri fleet` for configured channels |
 | Editor / ACP client | spawns the bridge over stdio, no HTTP port | provider `commandPath` + `customModels` | `bridge.py --check`, then `bridge.py --self-test` |
 
 ### Exporter
