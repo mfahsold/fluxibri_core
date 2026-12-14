@@ -18,6 +18,8 @@ jobs:
         previous: [fresh, v0.0.1]
     env:
       FLUXIBRI_PLANT_BIND: '127.0.0.1'
+      NO_PROXY: '127.0.0.1,localhost,::1'
+      no_proxy: '127.0.0.1,localhost,::1'
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -59,6 +61,19 @@ jobs:
           assert session["version"] == plistlib.loads(app.read_bytes())["CFBundleShortVersionString"] == expected
           PY
           codesign --verify --strict "$HOME/Applications/Fluxibri.app"
+      - name: Report service startup failures
+        if: failure()
+        run: |
+          for name in plant-sim powergate fluxibri-sessiond; do
+            file="$HOME/Library/Logs/$name.log"
+            if test -f "$file"; then
+              printf '\n%s\n' "$name"
+              tail -30 "$file"
+            fi
+          done
+          for service in plant-sim powergate sessiond; do
+            launchctl print "gui/$(id -u)/com.fluxibri.$service" 2>/dev/null +              | awk '/state =|pid =|last exit code|reason =/'
+          done
       - name: Uninstall agents and keep household data
         if: always()
         run: |
