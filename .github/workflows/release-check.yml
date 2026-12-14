@@ -1,0 +1,70 @@
+name: macOS release check
+
+on:
+  push:
+    branches: ['release/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: macos-15
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        previous: [fresh, v0.0.1]
+    env:
+      FLUXIBRI_PLANT_BIND: '127.0.0.1'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Prepare the earlier installation
+        if: matrix.previous != 'fresh'
+        env:
+          PREVIOUS: ${{ matrix.previous }}
+        run: |
+          git checkout --detach "$PREVIOUS"
+          python3 scripts/setup.py --install-gate --no-start
+          git checkout --detach "$GITHUB_SHA"
+      - name: Install, repeat, and compare the installed version
+        run: |
+          python3 scripts/setup.py --install-gate --no-start
+          cp "$HOME/.fluxibri/powergate.env" "$RUNNER_TEMP/powergate.before"
+          cp "$HOME/.fluxibri/config.json" "$RUNNER_TEMP/config.before"
+          mkdir -p "$HOME/.fluxibri/notes"
+          printf 'Release check\n' > "$HOME/.fluxibri/notes/release-check.md"
+          python3 scripts/setup.py --install-gate
+          python3 scripts/setup.py --install-gate
+          cmp "$HOME/.fluxibri/powergate.env" "$RUNNER_TEMP/powergate.before"
+          cmp "$HOME/.fluxibri/config.json" "$RUNNER_TEMP/config.before"
+          cd "$RUNNER_TEMP"
+          "$HOME/.local/bin/fluxibri" service status > session.json
+          "$HOME/.local/bin/fluxibri" --version > cli.version
+          python3 - <<'PY'
+          import json, plistlib
+          from pathlib import Path
+
+          expected = Path("cli.version").read_text().strip().removeprefix("Fluxibri ")
+          assert Path("cli.version").read_text().startswith("Fluxibri ")
+          session = json.loads(Path("session.json").read_text())
+          app = Path.home() / "Applications" / "Fluxibri.app" / "Contents" / "Info.plist"
+          assert session["version"] == plistlib.loads(app.read_bytes())["CFBundleShortVersionString"] == expected
+          PY
+          codesign --verify --strict "$HOME/Applications/Fluxibri.app"
+      - name: Uninstall agents and keep household data
+        if: always()
+        run: |
+          python3 scripts/setup.py --uninstall-gate
+          test ! -e "$HOME/Applications/Fluxibri.app"
+          test ! -e "$HOME/.local/bin/fluxibri"
+          test -f "$HOME/.fluxibri/powergate.env"
+          test -f "$HOME/.fluxibri/config.json"
+          test -f "$HOME/.fluxibri/notes/release-check.md"

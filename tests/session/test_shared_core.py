@@ -145,6 +145,37 @@ class PresentationTest(unittest.TestCase):
 
 
 class FleetTest(unittest.TestCase):
+    def test_inventory_must_respond_before_fleet_is_healthy(self):
+        channel = {"name": "text", "base": "http://127.0.0.1:8080/v1"}
+        cases = (
+            (None, {}, "No response"),
+            (503, {}, "HTTP 503"),
+            (200, {"unexpected": True}, "Invalid or empty"),
+            (200, {"channels": []}, "Invalid or empty"),
+            (200, {"channels": ["text"]}, "Invalid or empty"),
+            (200, {"channels": [channel]}, ""),
+        )
+        for status, body, expected_error in cases:
+            with self.subTest(status=status, body=body), \
+                    mock.patch.object(fleet, "_http_json", side_effect=[
+                        (200, {"mode": "on"}, 1), (200, {"mode": "on"}, 1), (status, body, 1),
+                    ]), \
+                    mock.patch.object(fleet, "_probe_sessiond", return_value={
+                        "ok": True, "pid": 42, "active_sessions": 0,
+                    }), \
+                    mock.patch.object(fleet, "load_config", return_value={}), \
+                    mock.patch.object(fleet, "_probe_channel",
+                                      return_value={"ok": True}) as probe:
+                snapshot = fleet.collect_fleet(gate_url="http://127.0.0.1:8091")
+                self.assertTrue(snapshot["gate"]["ok"])
+                self.assertEqual(snapshot["ok"], not expected_error)
+                self.assertEqual(snapshot["channel_inventory"]["ok"], not expected_error)
+                if expected_error:
+                    self.assertIn(expected_error, fleet.render_fleet(snapshot))
+                    probe.assert_not_called()
+                else:
+                    probe.assert_called_once_with(channel, 4.0)
+
     def test_render_fleet_shows_hosts_workers_and_dev_mode_warning(self):
         snapshot = {
             "ok": True,

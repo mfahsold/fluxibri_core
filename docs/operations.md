@@ -473,6 +473,22 @@ tool step. Check saved artifacts on disk and verify that cited sources support
 the requested place and date. Capture the route, tool outcome, and power mode
 with the result.
 
+### Simulated policy replay
+
+On December 14, 2026, an isolated Powergate ran with
+`POWERGATE_MODE=on`, a synthetic exporter, and a deterministic text worker.
+At night, it refused interactive text and voice, and a separate scheduler
+invocation left the test job pending. Partial surplus allowed interactive
+text and kept background work waiting. Full surplus granted a voice lease
+that released cleanly, and the task produced one result across two
+scheduler invocations. After the exporter failed and its sample aged out,
+both text job classes returned HTTP 503 with their configured
+`Retry-After` values of 199 and 1,800 seconds. No refused request reached
+the test worker.
+
+The reference operator reports successful day-to-day Voice use. The replay
+measured policy decisions and queue behavior using an isolated task directory.
+
 ### Long dossier recovery check
 
 On macOS, Pi 1.9.0 read a public IANA page through the normal Ask tool path.

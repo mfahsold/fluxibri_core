@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,7 @@ from .config import (
 from .ui_strings import t
 from .presentation import (
     explain_api_error,
+    scheduler_summary,
     summarize_power_state,
 )
 from .prompts import persona_display_name
@@ -30,6 +32,7 @@ from .tasks import (
     create_task,
     find_result,
     list_tasks,
+    scheduler_status,
 )
 from .terminal import read_text, show_copy_status
 from .fleet import collect_fleet, render_fleet
@@ -62,6 +65,20 @@ def _dim(text: str) -> str:
     return _style(text, "2")
 
 
+def _key(key: str) -> str:
+    return _style(f"[{key}]", "1;36")
+
+
+def _width() -> int:
+    return max(24, min(76, shutil.get_terminal_size().columns))
+
+
+def _action(key: str, label: str, detail: str = "") -> str:
+    prefix = f"  {_key(key)}  "
+    room = _width() - len(key) - 6 - len(label) - 3
+    return prefix + _bold(label) + (_dim(" · " + _truncate(detail, room)) if detail and room > 5 else "")
+
+
 def _client(socket_path: Path) -> ControlClient:
     return ControlClient(socket_path, timeout=10.0)
 
@@ -91,18 +108,16 @@ def _render_banner(status: Optional[Dict[str, Any]],
                    pending_count: int = 0,
                    result_count: int = 0) -> str:
     """Build a compact solar status header for the main menu."""
-    rule = "─" * 58
-    lines = ["", _dim(rule), _bold(t("tui.product"))]
+    rule = _dim("─" * _width())
+    lines = ["", _style("☀  Fluxibri", "1;36") + _dim("  /  " + t("tui.product")), rule]
     if not status or not isinstance(status.get("power"), dict):
         lines.append(t("tui.no_status"))
-        lines.append(_dim(rule))
         return "\n".join(lines)
 
     power = status["power"]
     if power.get("reachable") is False or power.get("error"):
         lines.append(t("tui.power_down"))
         lines.append(t("tui.power_down.tip"))
-        lines.append(_dim(rule))
         return "\n".join(lines)
 
     summary = summarize_power_state(power)
@@ -114,9 +129,13 @@ def _render_banner(status: Optional[Dict[str, Any]],
     if summary["allowed"]:
         ready.append(t("tui.ready.questions") if summary["tier"] == "large"
                      else t("tui.ready.short_questions"))
-    lines.append(f"{summary['icon']}  " + (" · ".join(ready) or t("tui.ready.pause")))
+    available = " · ".join(ready) or t("tui.ready.pause")
+    color = "1;35" if summary["dev_mode"] else "1;32" if ready else "1;33"
+    lines.append("  " + _style(available, color))
     if summary["dev_mode"]:
         lines.append(t("tui.dev_hint"))
+    else:
+        lines.append("  " + _dim(t("tui.energy_summary", solar=summary["pv_w"], surplus=summary["surplus_w"])))
     if not ready:
         wait_part = t("tui.wait_suffix", wait=summary["wait"]) if summary["wait"] else ""
         lines.append(f"   {summary['reason']}{wait_part}")
@@ -132,7 +151,6 @@ def _render_banner(status: Optional[Dict[str, Any]],
                          else t("tui.tasks.result_many", count=result_count))
         lines.append(t("tui.tasks", parts=" · ".join(parts)))
 
-    lines.append(_dim(rule))
     return "\n".join(lines)
 
 
@@ -347,6 +365,15 @@ def _read_history(client, session_id: str) -> dict:
         return {}
 
 
+def _latest_saved_answer(client, saved: list) -> str:
+    for chat in saved:
+        history = _read_history(client, chat.get("id", ""))
+        for turn in reversed(history.get("turns", ())):
+            if turn.get("assistant"):
+                return turn["assistant"]
+    return ""
+
+
 def _offer_notes(names, continue_voice=None) -> bool:
     if not names:
         return False
@@ -502,7 +529,8 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
         reply = read_text(t("tui.clarification", prompt=clarification["prompt"])).strip()
         if reply.lower() in ("", "q", "back", "zurück", "zurueck"):
             return 0
-        return _text(client, f"{question}\n{clarification['field']}: {reply}", on_answer=on_answer)
+        from .task_profile import with_weather_location
+        return _text(client, with_weather_location(question, reply), on_answer=on_answer)
     partial = receipt.get("partial_answer")
     answer = receipt.get("answer") or partial
     if on_answer and answer:
@@ -522,24 +550,27 @@ def _doctor() -> int:
         return 130
 
 
-def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
+def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
     """Interactive household task list: add tasks for later and read results."""
+    answer_to_copy = ""
     while True:
         pending, results = list_tasks(tasks_dir)
         print()
-        print(_bold(t("tasks.title")))
+        print(_style(t("tasks.title"), "1;36"))
+        print(_dim("─" * _width()))
+        print(_dim(scheduler_summary(scheduler_status(tasks_dir))))
         if pending:
-            print(t("tasks.waiting"))
+            print(_bold(t("tasks.waiting")))
             for item in pending:
-                print(f"    • [{item['id']}] {_truncate(item['prompt'])}")
+                print(_action(item["id"], _truncate(item["prompt"], _width() - len(item["id"]) - 7)))
         else:
             print(t("tasks.waiting.none"))
 
         if results:
-            print(t("tasks.done"))
+            print(_bold(t("tasks.done")))
             for item in results[:8]:
                 label = item["prompt"] or item["answer"]
-                print(f"    ✓ [{item['id']}] {_truncate(label)}")
+                print(_action(item["id"], _truncate(label, _width() - len(item["id"]) - 7)))
             if len(results) > 8:
                 print(_dim(t("tasks.done.more", count=len(results) - 8, path=tasks_dir / "results")))
         else:
@@ -549,6 +580,8 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
         print(t("tasks.create"))
         if results:
             print(t("tasks.read"))
+        if answer_to_copy:
+            print(_action("k", t("tasks.copy")))
         print(t("tasks.back"))
         try:
             sub = input(t("tasks.prompt")).strip()
@@ -559,11 +592,14 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
         low = sub.lower()
         if low in ("", "z", "zurück", "zurueck", "b", "back", "q"):
             return 0
+        if low == "k" and answer_to_copy:
+            show_copy_status(answer_to_copy)
+            continue
 
         if low in ("n", "neu", "new", "+"):
             print(_dim(t("tasks.describe")))
             try:
-                prompt = read_text("Neue Aufgabe: ").strip()
+                prompt = read_text(t("tasks.new_prompt")).strip()
             except (EOFError, KeyboardInterrupt):
                 print()
                 return 0
@@ -583,7 +619,10 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR) -> int:
             if match["seconds"] is not None:
                 print(_dim(t("tasks.result.seconds", seconds=float(match["seconds"]))))
             print()
-            print(match["answer"] or t("tasks.result.empty"))
+            answer_to_copy = match["answer"]
+            if answer_to_copy and on_answer:
+                on_answer(answer_to_copy)
+            print(answer_to_copy or t("tasks.result.empty"))
             continue
 
         print(t("tasks.unknown"))
@@ -654,7 +693,11 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         pending, results = list_tasks(TASKS_DIR)
         print(_render_banner(status, len(pending), len(results)))
         saved_chats = _saved_sessions(status, voice_only=False)
-        print(t("menu.voice_start", persona=persona_name))
+        print("\n" + _bold(t("menu.section.talk")))
+        print(_action("1", t("menu.voice"), t("menu.voice_start", persona=persona_name)))
+        print(_action("2", t("menu.ask"), t("menu.ask.tip")))
+        print("\n" + _bold(t("menu.section.workspace")))
+        print(_action("v", t("menu.chat"), t("menu.chat.tip")))
         if saved_chats:
             last = saved_chats[0]
             previous = last.get("last_turn") or {}
@@ -664,17 +707,19 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             unanswered = last.get("transcript") and (
                 turn_id != previous.get("turn_id") if turn_id else not last.get("answer"))
             label = t("tui.resume.unanswered") if unanswered else _rounds(last.get("history_turns", 0))
-            print(t("menu.resume", excerpt=_excerpt(hint), label=label))
-        print(t("menu.ask"))
-        print(t("menu.energy"))
-        print(t("menu.tasks"))
-        print(t("menu.help"))
-        print(t("menu.memory"))
-        if saved_chats:
-            print(t("menu.chat"))
-        if answer_to_copy:
-            print(t("menu.copy"))
-        print(t("menu.quit"))
+            print(_action("r", t("menu.resume"), t("menu.resume.tip", excerpt=_excerpt(hint), label=label)))
+        print(_action("4", t("menu.tasks"), t("menu.tasks.tip")))
+        if answer_to_copy or any(chat.get("history_turns") or chat.get("last_turn") for chat in saved_chats):
+            print(_action("k", t("menu.copy")))
+        print("\n" + _dim("─" * _width()))
+        if _width() >= 60:
+            print("  " + "   ".join(
+                f"{_key(key)} {t(label)}" for key, label in
+                (("3", "menu.energy"), ("m", "menu.memory"), ("d", "menu.doctor"),
+                 ("5", "menu.help"), ("q", "menu.quit"))))
+        else:
+            print(f"  {_key('3')} {t('menu.energy')}   {_key('m')} {t('menu.memory')}")
+            print(f"  {_key('d')} {t('menu.doctor')}   {_key('5')} {t('menu.help')}   {_key('q')} {t('menu.quit')}")
         try:
             raw_choice = read_text(
                 t("tui.menu.prompt")).strip()
@@ -703,7 +748,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 print(_render_status_view(fresh, len(pending), len(results)))
                 result = 0
             elif choice in ("4", "a", "aufgaben", "aufgabe", "task", "tasks"):
-                result = _tasks_menu(TASKS_DIR)
+                result = _tasks_menu(TASKS_DIR, on_answer=remember_answer)
             elif choice in ("m", "erinnerungen", "memory"):
                 result = _memory_menu(client, saved_chats, results)
             elif choice in ("5", "h", "?", "hilfe", "help"):
@@ -713,8 +758,12 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 from .chat_view import show_chat
                 chosen = _choose_session(saved_chats)
                 result = show_chat(client, chosen["id"]) if chosen else 0
-            elif choice == "k" and answer_to_copy:
-                show_copy_status(answer_to_copy)
+            elif choice == "k":
+                latest_copy = answer_to_copy or _latest_saved_answer(client, saved_chats)
+                if latest_copy:
+                    show_copy_status(latest_copy)
+                else:
+                    print(t("menu.copy.empty"))
                 result = 0
             elif choice in ("f", "fleet", "geräte", "geraete", "nodes"):
                 snap = collect_fleet()

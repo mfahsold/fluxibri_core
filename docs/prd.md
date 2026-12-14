@@ -1,6 +1,6 @@
 ---
 description: Requirements and acceptance criteria for Fluxibri's solar-powered inference layer, local worker swarm, and reference clients.
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Product Requirements — Fluxibri
@@ -86,7 +86,10 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
 2. `fluxibri` opens a lightweight voice-first terminal menu. It offers voice,
    text, status, and tasks without owning a second model runtime; voice goes
    through the local session service, while text and tasks use the existing
-   harness/CLI paths.
+   harness/CLI paths. Both clients distinguish live responses, saved
+   conversations and notes, and queued and finished tasks. Copying an answer,
+   note or task result preserves its plain text, including line breaks and
+   indentation.
 3. `fluxibri voice` is the direct, scriptable voice entry point. `talk` is a
    compatibility alias.
 4. `fluxibri` resolves its checkout from any directory.
@@ -242,11 +245,11 @@ when verifying a local installation. [Pages deploy history](https://github.com/m
 |---|---|---|
 | Gate | `make verify-local`: policy, configuration, HTTP, and daily scenarios green | Automated gate/tool/bridge coverage exists; rerun on the release commit |
 | Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the release commit |
-| Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Covered by automated voice tests; physical capture-to-playback acceptance remains open |
-| Speech recognition | Retry submitted audio on the Pi recognizer if the local one produces no words. Keep any nonempty local transcript | Automated fallback tests passed. A synthetic German replay went from an empty local transcript to a Pi transcript with recognition errors. Physical microphone and speaker acceptance remain open |
+| Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Automated voice tests cover routing. The reference operator reports successful day-to-day Voice use. |
+| Speech recognition | Retry submitted audio on the Pi recognizer if the local one produces no words. Keep any nonempty local transcript | Automated fallback tests passed. A synthetic German replay went from an empty local transcript to a Pi transcript with recognition errors. Check device permissions and playback on a clean install. |
 | Terminal client / CLI | Open the menu and managed voice, resolve commands from outside the checkout, and read a confirmed note in the requesting conversation | In a local terminal run with simulated power, the original conversation displayed the note after resumption in a separate text turn. Fresh-install and all-subcommand checks remain open |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Automated HTTP, harness, and ACP coverage. Verify no-TUI access on the target installation |
-| Session service | Managed voice sessions acquire/renew/release Powergate leases, clean up on refusal/expiry/disconnect, and expose a private local API | Automated coverage and a session using injected audio under simulated power; physical microphone and speaker acceptance open |
+| Session service | Managed voice sessions acquire/renew/release Powergate leases, clean up on refusal/expiry/disconnect, and expose a private local API | Automated coverage, injected audio, and simulated lease admission and release. |
 | Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; local inference and refusals preserve the gate contract | Local Ask and voice inference exercised under simulated power. Live refusal handling and background execution on a real plant remain open |
 | Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | A local run with simulated power recovered from a connection interruption after fetching an official museum page. It saved the dated closure in one note and returned that same file on repetition. Wider coverage of dates and sources remains open |
 | Reviewed memory | Show the exact source excerpt and any prior fact. Approve a replacement from the terminal and check recall, history, and export | Synthetic replacement and upstream OKF tool checks passed in the development checkout |
@@ -254,7 +257,30 @@ when verifying a local installation. [Pages deploy history](https://github.com/m
 | Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
 | Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
 
+### Fluxibri 0.0.2 candidate
+
+1. Expose whether the background scheduler is available. Verify that a queued
+   task stays pending during refusal and produces one result after admission.
+2. Carry the original question through a clarification in the Mac app and
+   expose confirmed notes through the result view. Exercise the copy actions
+   and resume a dossier after interrupting the write.
+3. Use a single release version in the app, CLI, and release notes.
+   The macOS release workflow checks install, upgrade, repeat install, and
+   uninstall in clean Apple Silicon VMs.
+   Use the deployment audit to match installed workers to the release commit.
+
+Run the household scenarios with simulated plant data and normal admission.
+Record the exact candidate revision and the result of each required check
+before tagging.
+
 ### Household acceptance on a configured installation
+
+For 0.0.2 preparation, use simulated plant readings with
+`POWERGATE_MODE=on` to qualify energy admission, refusals, voice leases,
+and background job recovery. Record day-to-day Voice feedback separately
+from the policy replay. Real exporter and energy measurements can follow
+once the installation has a live data source.
+[Simulated policy replay](operations.md#simulated-policy-replay)
 
 The following checks have observable outcomes. Run them with a disposable
 conversation, task and document. Record the software revision, the power
@@ -284,11 +310,12 @@ in strict mode, and its query tool found the approved fact.
 
 ## 7. Open follow-up work
 
-- Verify Pi with real plant readings, including `503`/`Retry-After` refusal
-  handling, interactive and background job classes, and no fallback around
-  refusals.
-- Run fresh managed-voice hardware acceptance: microphone, ASR, TTS, streaming,
-  interruption, lease renewal/refusal, expiry, disconnect, and cleanup.
+- Verify Pi with real plant readings when available, including
+  `503`/`Retry-After` refusal handling, interactive and background job
+  classes, and no fallback around refusals.
+- Exercise interruption, lease renewal and refusal, expiry, disconnect, and
+  cleanup against simulated readings. Check microphone permissions and audio
+  playback during clean installation acceptance.
 - Calibrate the model router from evidence before replacing the task prior:
   join `task.requirement` and the gate's served model with explicit
   `fluxibri feedback` labels, estimate per-bucket failure rates with their

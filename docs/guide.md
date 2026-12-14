@@ -1,13 +1,14 @@
 ---
 description: Learn how to talk to Fluxibri, ask a question, check available power, and queue work for solar surplus.
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Fluxibri — the simple guide
 
 If Fluxibri is already set up in your home, open Terminal on the Mac and
-type `fluxibri`. The household menu is in German. Its first screen tells
-you whether you can speak or type a question right now.
+type `fluxibri`. Its first screen tells you whether you can speak or type a
+question right now. Fixed controls are in English and the default voice speaks
+German.
 
 | I want to… | Start here |
 |---|---|
@@ -63,8 +64,9 @@ much spare power the house has now.
 
 You can paste several lines into the terminal editor and press Enter once
 to submit them together. Shift+Enter or Ctrl+J adds a line. After an
-answer, `k` in the main menu copies the latest text. If an answer reached
-its length limit, Fluxibri labels it as partial.
+answer, `k` in the main menu copies the latest text, with its original
+line breaks and indentation. If an answer reached its length limit,
+Fluxibri labels it as partial.
 
 ### Ask about a file
 
@@ -82,15 +84,18 @@ excerpt, so check that it includes the passage you need.
 | What you saved | How to get back to it |
 |---|---|
 | A note you asked Fluxibri to write | After the save confirmation, press Enter to read it, `o` to open it or `k` to copy it. Later press `v` in the main menu, choose the conversation and enter `/results`. |
-| An answer in a conversation | Press `v`, select the conversation, and use `/copy` if you want to copy a particular message. |
-| A job you left for later | Press `4` and enter the number from the finished results list. |
+| An answer in a conversation | Press `v`, select the conversation, and enter `/copy-message` to choose a message. |
+| A job you left for later | Press `4` and enter the number from the finished results list. Press `k` to copy the opened result. |
 
-In the Mac menu bar, open **Conversations** and select a saved conversation.
+After Ask confirms a note, choose **Open note** on the result. In the Mac
+menu bar, open **Conversations** and select a saved conversation.
 Its note menu shows the files Fluxibri confirmed, and **Resume work** continues
 an unfinished dossier. If a voice request times out, the conversation displays
 the failed turn. **Try again** sends its saved question when there is no
 tracked work. Open **Tasks** to submit a background request or read
-a finished result. In a shell, `fluxibri chats SESSION_ID` and
+a finished result. Use the **Copy** button or press **⌘⇧C** to copy the
+displayed answer, conversation, note or task result. To copy an excerpt,
+select it and press **⌘C**. In a shell, `fluxibri chats SESSION_ID` and
 `fluxibri tasks TASK_ID` show the selected records.
 
 To save research, ask Fluxibri to read a specific public URL and write a
@@ -152,9 +157,11 @@ Return to `4` to see which jobs are waiting and which have results. Enter
 the number under finished results to read the answer. You can close the
 menu while the job waits.
 
-The household scheduler must be running to process the queue. From the
-checkout the operator can start it with `make agent`. It waits for a new
-energy decision when work has to pause. The command-line equivalent of
+The task list shows whether the scheduler is stopped, waiting for solar
+power, or running a task. On the Mac, use `fluxibri scheduler start` to
+run it while logged in, and `fluxibri scheduler stop` to stop it. On other
+hosts or in a terminal foreground, the operator can run `make agent`.
+The command-line equivalent of
 adding a task is `fluxibri task "Suggest three meals using potatoes and beans"`.
 Completed answers are stored in `tasks/results/`, and completed task
 requests in `tasks/done/`.

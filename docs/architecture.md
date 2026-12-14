@@ -223,7 +223,7 @@ set explicitly.
 | `config.effective`, `config.reload` | resolved profile snapshot; re-read the user file |
 | `status.get` | current power status, persona display name and saved sessions for status displays |
 | `session.create`, `session.start` | open a conversation and start its voice runtime when applicable |
-| `session.ask` | submit a nonempty `question` up to 4,000 characters or `resume` an exact work ID, optionally stream `ask.output` with `progress: true`, and return exit code, output and receipt |
+| `session.ask` | submit a nonempty `question` up to 4,000 characters or `resume` an exact work ID. With the original weather question, `clarification_reply` supplies the missing location. `progress: true` streams `ask.output`. Returns exit code, output and receipt. |
 | `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
 | `session.transcript`, `session.answer` | record one turn (persisted, see below) |
 | `session.turn_failed` | mark the matching pending voice turn as failed with a display-safe reason and optional work ID |
@@ -235,7 +235,7 @@ set explicitly.
 | `session.end` | stop the runtime and release the lease |
 | `session.attach`, `session.subscribe` | frontend attachment; event stream |
 | `diagnostics.run` | sessions plus the current power state |
-| `task.list`, `task.get`, `task.create` | list waiting and finished tasks, open a result by ID, or queue a new background task |
+| `task.list`, `task.get`, `task.create` | list waiting and finished tasks with scheduler status, open a result by ID, or queue a new background task |
 
 Records live under `~/.fluxibri/state/sessions/` (directory `0700`, files
 `0600`). The **conversation** retains identity, profile, turns, metadata, and

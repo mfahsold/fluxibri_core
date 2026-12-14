@@ -22,7 +22,9 @@ manager. The installer asks before downloading weights.
 ## Workstation (macOS, Apple Silicon)
 
 You need Python 3.9 or newer, about 8 GB of disk for the unified Gemma 4 12B
-4-bit MLX pack, and the Xcode command line tools. Then:
+4-bit MLX pack, and the Xcode command line tools. Install the
+[Pi CLI](https://docs.pi.dev/latest/quickstart) for the shared Ask, Voice,
+and scheduler workflows. Then:
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
@@ -45,6 +47,13 @@ asks Powergate for admission. Select **Diagnostics** in the app to check
 the connection or run `fluxibri doctor` for the worker and tool checks.
 Use **Conversations** to read saved turns and confirmed notes or to resume
 unfinished work. Use **Tasks** to queue work and open finished results.
+The result pane has a **Copy** button. Press **⌘C** for selected text or
+**⌘⇧C** for the entire displayed result.
+
+`fluxibri --version` prints the release version, which also appears in the
+app's Diagnostics view. Use `fluxibri scheduler start` to install and start
+the per-user queue service. `fluxibri scheduler stop` suspends background
+processing across logins. Queued work stays on disk.
 
 The full installer offers to prepare the unified model worker before
 activating it. Preparing it requires `uv`. Startup can download the selected

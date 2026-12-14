@@ -215,6 +215,14 @@ def weather_needs_location(text: str) -> bool:
     return bool(_WEATHER_WITHOUT_LOCATION.fullmatch(folded))
 
 
+def with_weather_location(question: str, location: str) -> str:
+    """Resolve the location clarification using the existing weather intent."""
+    location = location.strip()
+    if not weather_needs_location(question) or not location:
+        raise ValueError("the question does not have a pending location clarification")
+    return f"{question.strip()}\nOrt: {location}"
+
+
 def prohibits_web(folded: str) -> bool:
     return bool(_WITHOUT_RESEARCH.search(folded) or local_lookup_scope(folded))
 

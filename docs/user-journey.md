@@ -1,13 +1,13 @@
 ---
 title: "User journey"
 description: "How household members start Fluxibri, speak or type, resume conversations, and check which tests cover each user flow."
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # User journey
 
 On a household Mac that already has Fluxibri, open Terminal and type
-`fluxibri`. The menu is in German. Its first screen shows whether you can
+`fluxibri`. Its first screen shows whether you can
 ask now and where to find work you left earlier. Use
 the [everyday guide](guide.md) for setup and the
 [harness contract](harness-contract.md) for integrating another client.
@@ -22,6 +22,7 @@ the [everyday guide](guide.md) for setup and the
 | Leave a job for later | Press `4`, then `n` | A numbered task that you can find again in the same list |
 | Pick up an interrupted request | Press `r` and choose the conversation | The unfinished step or an option to resume the conversation |
 | Read an earlier note | Press `v`, select its conversation and enter `/results` | The confirmed notes attached to that conversation |
+| Copy a result | Press `k` in the terminal or use **Copy** in the Mac menu bar | Plain text with its original line breaks and indentation |
 
 ## The conversation record
 
@@ -103,7 +104,7 @@ step is to write the note. Starting voice again obtains a fresh grant.
 
 Pressing `v` opens a saved voice conversation or a saved text request
 in Pi. A confirmed note appears below the turn that saved it. Use
-`/copy` to copy a selected message as text. Use `/results` to read,
+`/copy-message` to copy a selected message as text. Use `/results` to read,
 copy, or open a note in the system's default app. `/back` returns to
 the Fluxibri menu. Reviewing saved turns
 and notes requires neither an inference request nor a voice lease.

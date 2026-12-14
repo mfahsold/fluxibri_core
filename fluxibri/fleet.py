@@ -178,7 +178,16 @@ def collect_fleet(gate_url: Optional[str] = None,
     if p_status == 200 and "mode" not in p_body and mode != "unknown":
         p_body["mode"] = mode
 
-    channels_raw = c_body.get("channels") if (c_status == 200 and isinstance(c_body.get("channels"), list)) else []
+    reported_channels = c_body.get("channels")
+    inventory_error = ""
+    if c_status is None:
+        inventory_error = t("fleet.inventory.unreachable")
+    elif c_status != 200:
+        inventory_error = t("fleet.inventory.http", status=c_status)
+    elif (not isinstance(reported_channels, list) or not reported_channels
+          or any(not isinstance(channel, dict) for channel in reported_channels)):
+        inventory_error = t("fleet.inventory.invalid")
+    channels_raw = reported_channels if not inventory_error else []
     worker_targets: List[Tuple[str, str]] = []
     for key, label in (("asr_url", "voice-asr"), ("tts_url", "voice-tts")):
         w_url = str((runtime_cfg or {}).get(key, "")).strip()
@@ -199,6 +208,7 @@ def collect_fleet(gate_url: Optional[str] = None,
     summary = summarize_power_state(p_body) if p_status == 200 else None
     all_ok = (
         gate_ok
+        and not inventory_error
         and sessiond["ok"]
         and all(ch["ok"] for ch in channels)
         and all(w["ok"] for w in workers)
@@ -215,6 +225,7 @@ def collect_fleet(gate_url: Optional[str] = None,
             "power": summary,
             "error": "" if gate_ok else str(h_body.get("error") or p_body.get("error") or f"HTTP {h_status}"),
         },
+        "channel_inventory": {"ok": not inventory_error, "error": inventory_error},
         "sessiond": sessiond,
         "channels": channels,
         "workers": workers,
@@ -246,6 +257,10 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
             )
     else:
         lines.append(f"  Powergate:   ERROR ({gate['error']})")
+
+    inventory = snapshot.get("channel_inventory")
+    if inventory and not inventory["ok"]:
+        lines.append(t("fleet.inventory.line", error=inventory["error"]))
 
     if sessiond["ok"]:
         lines.append(

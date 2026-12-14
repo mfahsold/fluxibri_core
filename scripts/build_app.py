@@ -25,7 +25,7 @@ APP = REPO / "app"
 BUILD = REPO / "build"
 TARGET = BUILD / "Fluxibri.app"
 DESTINATION = Path.home() / "Applications" / "Fluxibri.app"
-SOURCES = ("SessionRequest.swift", "MenuVoiceSession.swift", "FluxibriApp.swift")
+SOURCES = ("SessionRequest.swift", "MenuVoiceSession.swift", "WorkspaceView.swift", "FluxibriApp.swift")
 AUDIO_SOURCES = REPO / "voice" / "client" / "Shared"
 
 
@@ -86,9 +86,16 @@ def build(install=False, launch=False, start=True):
     resources = TARGET / "Contents" / "Resources"
     macos.mkdir(parents=True)
     resources.mkdir(parents=True)
-    shutil.copy2(APP / "Info.plist", TARGET / "Contents" / "Info.plist")
     sys.path.insert(0, str(REPO))
     from fluxibri.config import default_socket
+    from fluxibri.version import VERSION
+
+    info = plistlib.loads((APP / "Info.plist").read_bytes())
+    major, minor, patch = (int(part) for part in VERSION.split("."))
+    info["CFBundleShortVersionString"] = VERSION
+    # macOS requires a positive first component in the build version.
+    info["CFBundleVersion"] = f"{major + 1}.{minor}.{patch}"
+    (TARGET / "Contents" / "Info.plist").write_bytes(plistlib.dumps(info))
 
     (resources / "config.json").write_text(json.dumps({
         "sessionSocket": str(default_socket())}, indent=1) + "\n",

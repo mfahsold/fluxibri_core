@@ -322,6 +322,17 @@ def main(argv=None):
                    "the model may be loading or the gate is waiting on a slow signal.")
     if arguments.memory_dir:
         check_memory(os.path.expanduser(arguments.memory_dir), report)
+    if urllib.parse.urlparse(url).hostname in ("127.0.0.1", "::1", "localhost"):
+        sys.path.insert(0, os.path.dirname(HERE))
+        from fluxibri.config import default_gate_url
+        if url == default_gate_url():
+            from fluxibri.tasks import task_snapshot
+            queue = task_snapshot()
+            scheduler = queue["scheduler"]
+            state = scheduler.get("state")
+            unavailable = state in ("stopped", "unknown", "gate_unavailable", "queue_error")
+            report.add(WARN if unavailable and queue["pending"] else SKIP if unavailable else OK,
+                       "scheduler", scheduler["message"])
     report.render()
     return 1 if report.failed else 0
 

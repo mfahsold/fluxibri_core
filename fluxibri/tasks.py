@@ -1,7 +1,7 @@
 """Central task queue storage for Fluxibri (``tasks/``, ``done/``, ``results/``).
 
-One shared implementation used by the CLI (``fluxibri task``), the TUI
-(``[4] Aufgaben``), and the ambient scheduler (``harness/scheduler.py``), so
+One shared implementation used by the CLI, the terminal menu and the
+ambient scheduler (``harness/scheduler.py``), so
 slot numbering, file parsing, and result lookups never drift apart.
 """
 
@@ -18,6 +18,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from .config import default_tasks_dir
 
 VALID_TIERS = ("small", "large", "background")
+SCHEDULER_LOCK = ".scheduler.lock"
+SCHEDULER_STATE = ".scheduler.local.json"
 
 
 def _resolve_dir(tasks_dir: Optional[Path] = None) -> Path:
@@ -55,19 +57,50 @@ def create_task(prompt: str, *,
     try:
         fcntl.flock(lock, fcntl.LOCK_EX)
         path = root / (next_task_id(root) + ".json")
-        fd, tmp = tempfile.mkstemp(prefix=".task-", dir=root)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump({"prompt": cleaned_prompt, "min_tier": tier}, handle, ensure_ascii=False)
-                handle.write("\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(tmp, path)
-        finally:
-            Path(tmp).unlink(missing_ok=True)
+        write_queue_json(path, {"prompt": cleaned_prompt, "min_tier": tier})
         return path
     finally:
         os.close(lock)
+
+
+def write_queue_json(path: Path, data: Dict[str, Any]) -> None:
+    """Publish a complete file before the scheduler or a client can see it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".task-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp, path)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def scheduler_status(tasks_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Read the status for the process currently holding this queue's lease."""
+    root = _resolve_dir(tasks_dir)
+    try:
+        with (root / SCHEDULER_LOCK).open(encoding="utf-8") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                owner = lock.read().strip()
+            else:
+                return {"state": "stopped"}
+    except FileNotFoundError:
+        return {"state": "stopped"}
+    except (OSError, ValueError):
+        return {"state": "unknown"}
+    try:
+        state = json.loads((root / SCHEDULER_STATE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"state": "checking"}
+    if (not isinstance(state, dict) or state.get("owner") != owner
+            or not isinstance(state.get("state"), str)):
+        return {"state": "checking"}
+    return {key: state[key] for key in ("state", "task_id", "retry_at") if key in state}
 
 
 def list_pending(tasks_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
@@ -157,17 +190,21 @@ def task_snapshot(tasks_dir: Optional[Path] = None, task_id: str = "") -> dict:
     finished_ids = {row["id"] for row in results}
     pending = [row for row in pending if row["id"] not in finished_ids]
 
+    scheduler = scheduler_status(tasks_dir)
+    from .presentation import scheduler_summary
+    scheduler["message"] = scheduler_summary(scheduler)
+
     def public(row, state):
         return {"id": row["id"], "prompt": row["prompt"], "tier": row["tier"], "state": state}
 
     if not task_id:
         return {"pending": [public(row, "pending") for row in pending],
-                "finished": [public(row, "finished") for row in results]}
+                "finished": [public(row, "finished") for row in results], "scheduler": scheduler}
     finished = find_result(task_id, results)
     if finished:
         return {**public(finished, "finished"), "answer": finished["answer"],
-                "model": finished["model"], "seconds": finished["seconds"]}
+                "model": finished["model"], "seconds": finished["seconds"], "scheduler": scheduler}
     waiting = find_result(task_id, pending)
     if waiting:
-        return public(waiting, "pending")
+        return {**public(waiting, "pending"), "scheduler": scheduler}
     raise KeyError("unknown task %s" % task_id)

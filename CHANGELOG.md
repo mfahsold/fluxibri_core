@@ -12,6 +12,28 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+# 0.0.2 - 2026-12-14
+
+- **Run the solar task queue as a Mac service.** `fluxibri scheduler start`
+  enables the existing scheduler. Task lists and diagnostics show its status.
+  `fluxibri scheduler stop` pauses background processing while keeping the
+  queue.
+
+- **Finish a clarification and open confirmed notes in the app.** Reply to
+  the weather location prompt in the same view. A confirmed note is
+  available from the Ask result and in its saved conversation.
+
+- **Use Fluxibri from the Mac menu bar or terminal.** Start and stop voice,
+  ask questions, reopen saved conversations and notes, or browse background
+  tasks. Copy results directly using the native clipboard on the Mac.
+
+- **Resume long dossiers.** Fluxibri keeps the confirmed sources, outline,
+  and completed sections. Clients show interrupted voice turns and can pick
+  up saved work after a restart.
+
+- **Detect an unavailable worker inventory.** `fluxibri fleet` reports a
+  failed or invalid channel lookup and returns a failing status.
+
 - **Try Fluxibri at home.** The README and household guide walk through a
   first conversation, finding a saved note and understanding an energy refusal.
   The documentation site links directly to the demonstration, setup and help.

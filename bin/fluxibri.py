@@ -10,6 +10,7 @@
     fluxibri hosts      # list the channels: host:port, capability, models
     fluxibri task "Fasse meine Notizen zusammen"
     fluxibri tasks [TASK_ID]   # list waiting work or read one result
+    fluxibri scheduler [status|start|stop]
     fluxibri chats [SESSION_ID]  # list or read saved conversations
     fluxibri memory review|export
     fluxibri browser https://example.com/
@@ -39,9 +40,10 @@ if str(REPO) not in sys.path:
 
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir
-from fluxibri.presentation import summarize_power_state
-from fluxibri.tasks import VALID_TIERS, create_task, task_snapshot
+from fluxibri.presentation import scheduler_summary, summarize_power_state
+from fluxibri.tasks import VALID_TIERS, create_task, scheduler_status, task_snapshot
 from fluxibri.ui_strings import t
+from fluxibri.version import VERSION
 from fluxibri.voice_client import list_sessions, run_session
 
 SCRIPTS = REPO / "scripts"
@@ -203,15 +205,31 @@ def tasks(argv):
         print(json.dumps(data, ensure_ascii=False))
     elif args.id:
         _show_saved_text(t("cli.tasks.entry", **data))
+        if data.get("state") == "pending":
+            _show_saved_text(data["scheduler"]["message"])
         if data.get("answer"):
             _show_saved_text(data["answer"])
     else:
+        _show_saved_text(data["scheduler"]["message"])
         rows = data["pending"] + data["finished"]
         if not rows:
             print(t("cli.tasks.empty"))
         for row in rows:
             _show_saved_text(t("cli.tasks.entry", **row))
     return 0
+
+
+def scheduler(argv):
+    parser = argparse.ArgumentParser(prog="fluxibri scheduler")
+    parser.add_argument("action", choices=("status", "start", "stop"), nargs="?", default="status")
+    args = parser.parse_args(argv)
+    if args.action == "status":
+        print(scheduler_summary(scheduler_status(default_tasks_dir(REPO))))
+        return 0
+    if sys.platform != "darwin":
+        print(t("tasks.scheduler.manual"), file=sys.stderr)
+        return 1
+    return run_script("setup.py", "--" + args.action + "-scheduler")
 
 
 def chats(argv):
@@ -377,6 +395,9 @@ def main(argv=None):
     if argv[0] in ("-h", "--help", "help"):
         print(__doc__.strip())
         return 0
+    if argv[0] in ("--version", "version"):
+        print("Fluxibri " + VERSION)
+        return 0
     if argv[0] in ("tui", "ui"):
         from fluxibri.tui import main as tui_main
         return tui_main(argv[1:])
@@ -397,6 +418,8 @@ def main(argv=None):
         return task(rest)
     if command == "tasks":
         return tasks(rest)
+    if command == "scheduler":
+        return scheduler(rest)
     if command == "chats":
         return chats(rest)
     if command == "memory":

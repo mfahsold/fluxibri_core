@@ -90,6 +90,7 @@ voice/audio/
 
 # Live task queue and private memory (examples and layout docs stay tracked).
 tasks/*.json
+tasks/.scheduler.lock
 tasks/done/
 tasks/results/
 tasks/memory/*

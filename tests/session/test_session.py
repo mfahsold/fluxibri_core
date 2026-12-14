@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 from fluxibri import config
-from fluxibri.api import ControlClient, ControlServer
+from fluxibri.api import ApiError, ControlClient, ControlServer
 from fluxibri.domain import Failure, Lifecycle, PowerState, VoiceActivity
 from fluxibri.power import PowerAdmission, PowerClient
 from fluxibri.service import SessionService
@@ -817,6 +817,14 @@ class ApiTests(unittest.TestCase):
                 hello = client.call("system.hello")
                 self.assertEqual(hello["protocol"], 1)
                 self.assertIn("sessions", hello["capabilities"])
+                with mock.patch.object(service.text_runtime, "ask", return_value={"exit_code": 0}) as ask:
+                    client.call("session.ask", question="Wie wird denn das Wetter morgen?",
+                                clarification_reply="Berlin")
+                    self.assertEqual(ask.call_args.args[0], "Wie wird denn das Wetter morgen?\nOrt: Berlin")
+                    with self.assertRaisesRegex(ApiError, "pending location"):
+                        client.call("session.ask", question="Was ist der Plan?",
+                                    clarification_reply="Berlin")
+                    self.assertEqual(ask.call_count, 1)
                 effective = client.call("config.effective")
                 self.assertEqual(effective["voice"]["name"], "DE-F")
                 with mock.patch.object(PowerClient, "status", return_value={"reachable": True}):

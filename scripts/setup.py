@@ -64,6 +64,10 @@ SESSIOND_LOG = Path.home() / "Library/Logs/fluxibri-sessiond.log"
 SESSIOND_SOCKET = Path(os.environ.get(
     "FLUXIBRI_SESSION_SOCKET", str(Path.home() / ".fluxibri/session.sock"))).expanduser()
 SESSIOND_CONFIG = Path.home() / ".fluxibri/config.json"
+SCHEDULER_LABEL = "com.fluxibri.scheduler"
+SCHEDULER_PLIST = PLIST_DIR / (SCHEDULER_LABEL + ".plist")
+SCHEDULER_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.scheduler.plist.template"
+SCHEDULER_LOG = Path.home() / "Library/Logs/fluxibri-scheduler.log"
 VISION_MODEL_DEFAULT = "mlx-community/gemma-4-12B-it-4bit"
 GATE_ENV_DIR = Path.home() / ".fluxibri"
 GATE_ENV = GATE_ENV_DIR / "powergate.env"
@@ -747,21 +751,12 @@ def uninstall_launcher(dry=False):
     return status
 
 
-def install_session_service(args, start=True, restart=True):
-    """Create the durable local session broker as one per-user service."""
+def harness_launch_fields():
+    """Resolve the same queue and Pi executable for the two local services."""
     if str(REPO) not in sys.path:
         sys.path.insert(0, str(REPO))
-    if not args.dry_run:
-        SESSIOND_CONFIG.parent.mkdir(parents=True, exist_ok=True)
-        SESSIOND_CONFIG.parent.chmod(0o700)
-    if not SESSIOND_CONFIG.exists():
-        sys.path.insert(0, str(REPO))
-        from fluxibri.config import default_config
-        print("$ create %s" % SESSIOND_CONFIG)
-        if not args.dry_run:
-            SESSIOND_CONFIG.write_text(json.dumps(default_config(), indent=2) + "\n",
-                                       encoding="utf-8")
-            SESSIOND_CONFIG.chmod(0o600)
+    from fluxibri.config import default_tasks_dir
+
     pi_bin = os.environ.get("FLUXIBRI_PI_BIN") or shutil.which("pi") or "pi"
     path_parts = [part for part in os.environ.get("PATH", "").split(os.pathsep) if part]
     pi_dir = str(Path(pi_bin).parent) if os.path.isabs(pi_bin) else ""
@@ -770,21 +765,36 @@ def install_session_service(args, start=True, restart=True):
     for candidate in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"):
         if candidate not in path_parts:
             path_parts.append(candidate)
-    launch_path = os.pathsep.join(path_parts)
+    return {
+        "@PYTHON@": sys.executable, "@ROOT@": str(REPO),
+        "@CONFIG@": str(SESSIOND_CONFIG), "@PATH@": os.pathsep.join(path_parts),
+        "@PI_BIN@": pi_bin, "@TASKS@": str(default_tasks_dir(REPO).expanduser().resolve()),
+    }
+
+
+def install_session_service(args, start=True, restart=True):
+    """Create the durable local session broker as one per-user service."""
+    fields = harness_launch_fields()
+    if not args.dry_run:
+        SESSIOND_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+        SESSIOND_CONFIG.parent.chmod(0o700)
+    if not SESSIOND_CONFIG.exists():
+        from fluxibri.config import default_config
+        print("$ create %s" % SESSIOND_CONFIG)
+        if not args.dry_run:
+            SESSIOND_CONFIG.write_text(json.dumps(default_config(), indent=2) + "\n",
+                                       encoding="utf-8")
+            SESSIOND_CONFIG.chmod(0o600)
     if args.dry_run:
         print("$ render %s -> %s" % (SESSIOND_TEMPLATE, SESSIOND_PLIST))
         if not start:
             print("(dry-run: session service not started)")
         return 0
     render_plist_generic(SESSIOND_TEMPLATE, SESSIOND_PLIST, {
+        **fields,
         "@LABEL@": SESSIOND_LABEL,
-        "@PYTHON@": sys.executable,
-        "@ROOT@": str(REPO),
         "@SOCKET@": str(SESSIOND_SOCKET),
-        "@CONFIG@": str(SESSIOND_CONFIG),
         "@LOG@": str(SESSIOND_LOG),
-        "@PATH@": launch_path,
-        "@PI_BIN@": pi_bin,
     }, SESSIOND_LOG, dry=args.dry_run)
     if args.dry_run or not start:
         return 0
@@ -835,6 +845,39 @@ def stop_session_service(dry=False, remove=False):
     return 0
 
 
+def install_scheduler(args, start=True):
+    target = "gui/%d" % os.getuid()
+    job = target + "/" + SCHEDULER_LABEL
+    fields = harness_launch_fields()
+    if start and not args.dry_run and not shutil.which(fields["@PI_BIN@"]):
+        print("Pi is unavailable. Install Pi before starting the background scheduler.")
+        return 1
+    render_plist_generic(SCHEDULER_TEMPLATE, SCHEDULER_PLIST, {
+        **fields, "@LABEL@": SCHEDULER_LABEL, "@LOG@": str(SCHEDULER_LOG),
+        "@MEMORY@": str(Path(os.environ.get("FLUXIBRI_MEMORY") or REPO / "tasks/memory").expanduser().resolve()),
+    }, SCHEDULER_LOG, dry=args.dry_run)
+    if not start:
+        return 0
+    if loaded(SCHEDULER_LABEL):
+        run(["launchctl", "bootout", job], dry=args.dry_run, check=False)
+        if not args.dry_run and not wait_for_unload(SCHEDULER_LABEL):
+            return 1
+    run(["launchctl", "enable", job], dry=args.dry_run, check=False)
+    return run(["launchctl", "bootstrap", target, str(SCHEDULER_PLIST)],
+               dry=args.dry_run, check=False).returncode
+
+
+def stop_scheduler(dry=False):
+    job = "gui/%d/%s" % (os.getuid(), SCHEDULER_LABEL)
+    if loaded(SCHEDULER_LABEL):
+        run(["launchctl", "bootout", job], dry=dry, check=False)
+        if not dry and not wait_for_unload(SCHEDULER_LABEL):
+            return 1
+    if SCHEDULER_PLIST.exists():
+        return run(["launchctl", "disable", job], dry=dry, check=False).returncode
+    return 0
+
+
 def install_gate(args):
     """Gate + demo plant as services. Idempotent; the env file is household
     truth and is never overwritten once it exists."""
@@ -872,6 +915,8 @@ def install_gate(args):
     }, PLANT_LOG, dry=args.dry_run)
     if args.dry_run:
         status = install_session_service(args, start=False)
+        if SCHEDULER_PLIST.exists():
+            status |= install_scheduler(args, start=False)
         print("(dry run: services were not started)")
         return status
     status = 0
@@ -888,6 +933,8 @@ def install_gate(args):
         print("Optional vision worker unavailable (:%d). Run bash install.sh "
               "in a terminal to set it up." % VISION_PORT)
     status += install_session_service(args, start=not args.no_start)
+    if SCHEDULER_PLIST.exists():
+        status += install_scheduler(args, start=not args.no_start and loaded(SCHEDULER_LABEL))
     status += install_launcher(start=False) if args.no_start else install_launcher()
     return 1 if status else 0
 
@@ -895,7 +942,7 @@ def install_gate(args):
 def uninstall_gate(args):
     uid = os.getuid()
     status = 0
-    for label in (SESSIOND_LABEL, GATE_LABEL, PLANT_LABEL, VISION_LABEL):
+    for label in (SCHEDULER_LABEL, SESSIOND_LABEL, GATE_LABEL, PLANT_LABEL, VISION_LABEL):
         if loaded(label):
             run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)],
                 dry=args.dry_run, check=False)
@@ -936,6 +983,10 @@ def main(argv=None):
                         help="stop the per-user session service")
     action.add_argument("--restart-session", action="store_true",
                         help="restart the per-user session service")
+    action.add_argument("--start-scheduler", action="store_true",
+                        help="install or start the per-user background scheduler")
+    action.add_argument("--stop-scheduler", action="store_true",
+                        help="stop the background scheduler and disable it at login")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-start", action="store_true",
@@ -951,7 +1002,7 @@ def main(argv=None):
     if args.check or not (args.install or args.start or args.stop or args.uninstall
                           or args.install_gate or args.uninstall_gate
                           or args.start_session or args.stop_session
-                          or args.restart_session or dev_flags):
+                          or args.restart_session or args.start_scheduler or args.stop_scheduler or dev_flags):
         return check(args.port)
     if args.dev_status:
         if DEV_MODE_MARKER.exists():
@@ -973,6 +1024,10 @@ def main(argv=None):
         return stop_session_service(dry=args.dry_run)
     if args.restart_session:
         return install_session_service(args, restart=True)
+    if args.start_scheduler:
+        return install_scheduler(args)
+    if args.stop_scheduler:
+        return stop_scheduler(dry=args.dry_run)
     if args.install:
         return install(args)
     if args.install_gate:

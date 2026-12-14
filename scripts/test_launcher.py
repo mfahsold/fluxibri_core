@@ -520,6 +520,52 @@ class TuiTest(unittest.TestCase):
                 copy.assert_called_once_with(answer)
                 self.assertNotIn("Main menu · [d] Diagnostics", output.getvalue())
 
+    def test_terminal_clipboard_uses_native_mac_command_without_pi(self):
+        from fluxibri import terminal
+
+        payload = "Größe 📋\n\n    code\n"
+        with mock.patch.object(terminal.sys, "platform", "darwin"), \
+                mock.patch.dict(os.environ, {}, clear=True), \
+                mock.patch.object(terminal, "_helper") as helper, \
+                mock.patch.object(terminal.subprocess, "run",
+                                  return_value=mock.Mock(returncode=0)) as run:
+            self.assertTrue(terminal.copy_text(payload))
+        helper.assert_not_called()
+        run.assert_called_once_with(["/usr/bin/pbcopy"], input=payload, encoding="utf-8",
+                                    stderr=subprocess.DEVNULL, timeout=3)
+
+    def test_terminal_clipboard_keeps_pi_fallback_for_remote_sessions(self):
+        from fluxibri import terminal
+
+        with mock.patch.object(terminal.sys, "platform", "darwin"), \
+                mock.patch.dict(os.environ, {"SSH_CONNECTION": "remote"}), \
+                mock.patch.object(terminal, "_helper", return_value=["pi-copy"]) as helper, \
+                mock.patch.object(terminal.subprocess, "run",
+                                  return_value=mock.Mock(returncode=0)) as run:
+            self.assertTrue(terminal.copy_text("Answer"))
+        helper.assert_called_once_with("copy")
+        self.assertEqual(run.call_args.args[0], ["pi-copy"])
+
+    def test_saved_answer_is_copyable_on_tui_start(self):
+        from fluxibri import tui
+
+        client = mock.Mock()
+        answer = "Saved\nanswer " * 60
+        client.call.side_effect = [
+            {"protocol": 1},
+            {"sessions": [{"id": "s_demo", "lifecycle": "closed", "last_turn": {"assistant": ""}}]},
+            {"turns": [{"assistant": answer}, {"failure": {"code": "brain_timeout"}}]},
+            {"sessions": []},
+        ]
+        with mock.patch.object(tui, "_client", return_value=client), \
+                mock.patch.object(tui, "list_tasks", return_value=([], [])), \
+                mock.patch.object(tui, "show_copy_status") as copy, \
+                mock.patch("builtins.input", side_effect=["k", "q"]), \
+                mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(tui.run(Path("/unused.sock")), 0)
+        copy.assert_called_once_with(answer)
+        client.call.assert_any_call("session.history", session_id="s_demo")
+
     def test_pi_editor_pastes_one_multiline_question_until_enter(self):
         import fcntl
         import pty
@@ -584,17 +630,20 @@ class TuiTest(unittest.TestCase):
             (tdir / "results" / "001.json").write_text(
                 json.dumps({"answer": "Montag Pasta, Dienstag Suppe.", "seconds": 4.2}),
                 encoding="utf-8")
-            inputs = iter(("n", "Einkaufsliste schreiben", "1", ""))
+            inputs = iter(("n", "Einkaufsliste schreiben", "1", "k", ""))
             output = io.StringIO()
             with mock.patch("builtins.input", side_effect=lambda _prompt="": next(inputs)), \
+                    mock.patch.object(tui, "show_copy_status") as copy, \
                     mock.patch("sys.stdout", output):
                 self.assertEqual(tui._tasks_menu(tdir), 0)
             self.assertTrue((tdir / "002.json").is_file())
             created = json.loads((tdir / "002.json").read_text(encoding="utf-8"))
             self.assertEqual(created["prompt"], "Einkaufsliste schreiben")
             rendered = output.getvalue()
-            self.assertIn("Task 002 saved", rendered)
+            self.assertIn("Task 002 added to the queue", rendered)
+            self.assertIn("Scheduler stopped", rendered)
             self.assertIn("Montag Pasta, Dienstag Suppe.", rendered)
+            copy.assert_called_once_with("Montag Pasta, Dienstag Suppe.")
 
 
 class WorkerPathTest(unittest.TestCase):
@@ -611,6 +660,22 @@ class WorkerPathTest(unittest.TestCase):
 
 
 class LocalInstallProfileTest(unittest.TestCase):
+    def test_scheduler_launchagent_uses_same_queue_as_session(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            plist = root / "scheduler.plist"
+            queue = root / "queue"
+            with mock.patch.multiple(setup, SCHEDULER_PLIST=plist,
+                                     SCHEDULER_LOG=root / "scheduler.log"), \
+                    mock.patch.dict(os.environ, {"FLUXIBRI_TASKS_DIR": str(queue)}), \
+                    mock.patch.object(setup, "run") as run:
+                self.assertEqual(setup.install_scheduler(mock.Mock(dry_run=False), start=False), 0)
+                self.assertEqual(setup.harness_launch_fields()["@TASKS@"], str(queue.resolve()))
+            record = plistlib.loads(plist.read_bytes())
+            self.assertEqual(record["ProgramArguments"][1:3], ["-m", "harness.scheduler"])
+            self.assertIn(str(queue.resolve()), record["ProgramArguments"])
+            run.assert_not_called()
+
     def test_vision_agent_downloads_only_with_approval(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

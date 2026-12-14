@@ -1,4 +1,4 @@
-"""Shared plain-German presentation helpers for Fluxibri household UIs.
+"""Shared presentation helpers for Fluxibri household UIs.
 
 Used by the TUI (``fluxibri/tui.py``), the CLI (``fluxibri status``), and the
 text front door (``harness/ask.py``) so Powergate decisions, wait times, and
@@ -35,6 +35,22 @@ def format_wait(seconds: Any) -> str:
         return t("power.wait.seconds", seconds=sec)
     minutes = max(1, round(sec / 60))
     return t("power.wait.minutes", minutes=minutes)
+
+
+def scheduler_summary(status: Mapping[str, Any]) -> str:
+    state = status.get("state")
+    keys = {
+        "stopped": "tasks.scheduler.stopped",
+        "checking": "tasks.scheduler.checking",
+        "idle": "tasks.scheduler.idle",
+        "queued": "tasks.scheduler.queued",
+        "queue_error": "tasks.scheduler.queue_error",
+        "gate_unavailable": "tasks.scheduler.gate",
+        "waiting_for_power": "tasks.scheduler.power",
+        "running": "tasks.scheduler.running",
+        "retrying": "tasks.scheduler.retry",
+    }
+    return t(keys.get(state, "tasks.scheduler.unknown"), id=status.get("task_id", ""))
 
 
 def explain_power_reason(reason: str) -> str:

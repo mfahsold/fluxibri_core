@@ -18,6 +18,21 @@ private func sessionSocket() -> String {
 
 final class FluxibriController: NSViewController {
     private enum Surface: Int { case ask, conversations, tasks }
+    private struct NoteLink {
+        let sessionID: String
+        let file: String
+    }
+
+    private struct Reading {
+        let title: String
+        let body: String
+        var clipboard: String? = nil
+        var copyTitle = "Copy"
+        var footer = ""
+        var transcript = false
+        var notes: [NoteLink] = []
+    }
+
     private enum RecoveryAction {
         case resume(String)
         case retry(String)
@@ -39,21 +54,23 @@ final class FluxibriController: NSViewController {
 
     var onMicrophoneActive: ((Bool) -> Void)?
 
-    private let socketPath = sessionSocket()
-    private let question = NSTextField()
-    private let answer = NSTextView()
-    private let energy = NSTextField(labelWithString: "Checking Fluxibri…")
-    private let voiceStatus = NSTextField(labelWithString: "")
-    private let voiceButton = NSButton(title: "Start voice", target: nil, action: nil)
-    private let askButton = NSButton(title: "Ask", target: nil, action: nil)
-    private let doctorButton = NSButton(title: "Diagnostics", target: nil, action: nil)
-    private let navigation = NSSegmentedControl()
-    private let records = NSPopUpButton()
-    private let notes = NSPopUpButton()
-    private let refreshButton = NSButton(title: "Refresh", target: nil, action: nil)
-    private let resumeButton = NSButton(title: "Resume work", target: nil, action: nil)
+    private let socketPath: String
+    private let pasteboard: NSPasteboard
+    private let workspace = WorkspaceView()
+
+    init(socketPath: String = sessionSocket(), pasteboard: NSPasteboard = .general) {
+        self.socketPath = socketPath
+        self.pasteboard = pasteboard
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
     private var surface = Surface.ask
+    private var reading = Reading(title: "Answer", body: "")
+    private var askReading: Reading?
     private var askDraft = ""
+    private var clarificationQuestion: String?
     private var taskDraft = ""
     private var recoveryAction: RecoveryAction?
     private var activeRequest: SessionRequest?
@@ -62,114 +79,111 @@ final class FluxibriController: NSViewController {
     private var voiceRunning = false
     private var voicePersona = ""
     private var voiceStage = ""
+    private var voiceAvailability = ""
     private var transcript = ""
     private var voiceReply = ""
     private var afterVoiceStops: (() -> Void)?
     private let speech = AVSpeechSynthesizer()
 
     override func loadView() {
-        let root = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 507))
-
-        let title = NSTextField(labelWithString: "Fluxibri")
-        title.font = NSFont.boldSystemFont(ofSize: 16)
-        title.frame = NSRect(x: 18, y: 469, width: 424, height: 24)
-        root.addSubview(title)
-
-        energy.frame = NSRect(x: 18, y: 443, width: 424, height: 20)
-        energy.textColor = .secondaryLabelColor
-        root.addSubview(energy)
-
-        navigation.segmentCount = 3
-        for (index, label) in ["Ask", "Conversations", "Tasks"].enumerated() {
-            navigation.setLabel(label, forSegment: index)
-        }
-        navigation.selectedSegment = Surface.ask.rawValue
-        navigation.target = self
-        navigation.action = #selector(changeSurface)
-        navigation.frame = NSRect(x: 18, y: 402, width: 424, height: 26)
-        root.addSubview(navigation)
-
-        voiceButton.frame = NSRect(x: 18, y: 359, width: 108, height: 28)
-        voiceButton.bezelStyle = .rounded
-        voiceButton.target = self
-        voiceButton.action = #selector(toggleVoice)
-        root.addSubview(voiceButton)
-
-        voiceStatus.frame = NSRect(x: 138, y: 363, width: 304, height: 20)
-        voiceStatus.textColor = .secondaryLabelColor
-        root.addSubview(voiceStatus)
-
-        question.frame = NSRect(x: 18, y: 318, width: 342, height: 26)
-        question.placeholderString = "Type your question"
-        question.target = self
-        question.action = #selector(ask)
-        root.addSubview(question)
-
-        askButton.frame = NSRect(x: 368, y: 316, width: 74, height: 30)
-        askButton.bezelStyle = .rounded
-        askButton.keyEquivalent = "\r"
-        askButton.target = self
-        askButton.action = #selector(ask)
-        root.addSubview(askButton)
-
-        records.frame = NSRect(x: 18, y: 358, width: 336, height: 28)
-        records.target = self
-        records.action = #selector(openRecord)
-        root.addSubview(records)
-
-        refreshButton.frame = NSRect(x: 366, y: 357, width: 76, height: 28)
-        refreshButton.bezelStyle = .rounded
-        refreshButton.target = self
-        refreshButton.action = #selector(reloadRecords)
-        root.addSubview(refreshButton)
-
-        notes.frame = NSRect(x: 18, y: 317, width: 286, height: 28)
-        notes.target = self
-        notes.action = #selector(openNote)
-        root.addSubview(notes)
-
-        resumeButton.frame = NSRect(x: 314, y: 316, width: 128, height: 30)
-        resumeButton.bezelStyle = .rounded
-        resumeButton.target = self
-        resumeButton.action = #selector(recoverTurn)
-        root.addSubview(resumeButton)
-
-        let scroll = NSScrollView(frame: NSRect(x: 18, y: 54, width: 424, height: 250))
-        scroll.hasVerticalScroller = true
-        scroll.borderType = .bezelBorder
-        answer.isEditable = false
-        answer.isRichText = false
-        answer.font = NSFont.systemFont(ofSize: 14)
-        answer.textContainerInset = NSSize(width: 8, height: 8)
-        answer.frame = scroll.contentView.bounds
-        answer.isVerticallyResizable = true
-        answer.autoresizingMask = .width
-        scroll.documentView = answer
-        root.addSubview(scroll)
-
-        doctorButton.frame = NSRect(x: 18, y: 16, width: 110, height: 28)
-        doctorButton.bezelStyle = .rounded
-        doctorButton.target = self
-        doctorButton.action = #selector(runDoctor)
-        root.addSubview(doctorButton)
-
-        let quit = NSButton(title: "Quit", target: NSApp, action: #selector(NSApplication.terminate(_:)))
-        quit.frame = NSRect(x: 368, y: 16, width: 74, height: 28)
-        quit.bezelStyle = .rounded
-        root.addSubview(quit)
-
-        self.view = root
+        preferredContentSize = WorkspaceView.size
+        view = workspace
+        workspace.navigation.target = self
+        workspace.navigation.action = #selector(changeSurface)
+        workspace.question.target = self
+        workspace.question.action = #selector(ask)
+        workspace.askButton.target = self
+        workspace.askButton.action = #selector(ask)
+        workspace.cancelReply.target = self
+        workspace.cancelReply.action = #selector(cancelClarification)
+        workspace.savedNotes.target = self
+        workspace.savedNotes.action = #selector(openSavedNotes)
+        workspace.voiceButton.target = self
+        workspace.voiceButton.action = #selector(toggleVoice)
+        workspace.records.target = self
+        workspace.records.action = #selector(openRecord)
+        workspace.refreshButton.target = self
+        workspace.refreshButton.action = #selector(reloadRecords)
+        workspace.notes.target = self
+        workspace.notes.action = #selector(openNote)
+        workspace.resumeButton.target = self
+        workspace.resumeButton.action = #selector(recoverTurn)
+        workspace.doctorButton.target = self
+        workspace.doctorButton.action = #selector(runDoctor)
+        workspace.quitButton.target = NSApp
+        workspace.quitButton.action = #selector(NSApplication.terminate(_:))
+        workspace.copyButton.target = self
+        workspace.copyButton.action = #selector(copyResult)
+        workspace.answer.copySelection = { [weak self] text in self?.writeToClipboard(text) }
+        showAskResult()
         updateControls()
+        updateVoiceStatus()
     }
 
     override func viewDidAppear() {
         super.viewDidAppear()
-        view.window?.makeFirstResponder(question)
+        if surface == .ask { view.window?.makeFirstResponder(workspace.question) }
         refreshStatus()
     }
 
     private func show(_ text: String) {
-        answer.string = text
+        show(Reading(title: reading.title, body: text))
+    }
+
+    private func show(_ content: Reading, streaming: Bool = false) {
+        reading = content
+        workspace.resultTitle.stringValue = content.title
+        workspace.copyButton.title = content.copyTitle
+        workspace.copyButton.isEnabled = content.clipboard?.isEmpty == false
+        workspace.savedNotes.isHidden = content.notes.isEmpty
+        workspace.savedNotes.title = content.notes.count > 1 ? "Open notes" : "Open note"
+        workspace.feedback.stringValue = content.footer
+        let selection = workspace.answer.selectedRange()
+        let wasSelecting = streaming && selection.length > 0
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 3
+        paragraph.paragraphSpacing = 4
+        let text = NSMutableAttributedString(string: content.body, attributes: [
+            .font: NSFont.systemFont(ofSize: 14),
+            .foregroundColor: NSColor.textColor,
+            .paragraphStyle: paragraph,
+        ])
+        let emphasis = content.transcript ? Self.speakerPattern : Self.headingPattern
+        let range = NSRange(location: 0, length: text.length)
+        for match in emphasis.matches(in: content.body, range: range) {
+            text.addAttribute(.font, value: NSFont.systemFont(ofSize: content.transcript ? 14 : 16,
+                                                              weight: .semibold), range: match.range)
+        }
+        workspace.answer.textStorage?.setAttributedString(text)
+        if wasSelecting && NSMaxRange(selection) <= text.length {
+            workspace.answer.setSelectedRange(selection)
+        } else {
+            let caret = streaming ? text.length : 0
+            workspace.answer.setSelectedRange(NSRange(location: caret, length: 0))
+            workspace.answer.scrollRangeToVisible(NSRange(location: caret, length: 0))
+        }
+    }
+
+    private static let speakerPattern = try! NSRegularExpression(
+        pattern: #"^(?:You:|Fluxibri:|Turn failed ·|Pending question ·)"#, options: .anchorsMatchLines)
+    private static let headingPattern = try! NSRegularExpression(
+        pattern: #"^#{1,3}[^\S\n]+.+"#, options: .anchorsMatchLines)
+
+    private func showAskResult() {
+        show(askReading ?? Reading(title: "Answer", body: ""))
+    }
+
+    @objc private func copyResult() {
+        guard let text = reading.clipboard, !text.isEmpty else { return }
+        writeToClipboard(text)
+    }
+
+    @discardableResult
+    private func writeToClipboard(_ text: String) -> Bool {
+        pasteboard.clearContents()
+        let copied = pasteboard.setString(text, forType: .string)
+        workspace.feedback.stringValue = copied ? "Copied to clipboard." : "Clipboard unavailable."
+        return copied
     }
 
     @objc private func refreshStatus() {
@@ -178,12 +192,17 @@ final class FluxibriController: NSViewController {
         statusRequest = request
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = try? request.call("status.get")
-            let text = result.map(Self.powerSummary) ?? "Session service unavailable"
             DispatchQueue.main.async {
                 guard let self, self.statusRequest === request else { return }
                 self.statusRequest = nil
-                self.energy.stringValue = text
+                self.updateEnergy(result)
                 self.voicePersona = result?["persona_name"] as? String ?? ""
+                let power = result?["power"] as? [String: Any]
+                let voice = power?["voice"] as? [String: Any]
+                if voice?["busy"] as? Bool == true { self.voiceAvailability = "In use" }
+                else if voice?["allowed"] as? Bool == true { self.voiceAvailability = "Ready" }
+                else if voice != nil { self.voiceAvailability = "Waiting for power" }
+                else { self.voiceAvailability = "" }
                 self.updateVoiceStatus()
             }
         }
@@ -199,46 +218,111 @@ final class FluxibriController: NSViewController {
         let status = decision?["allowed"] as? Bool == true ? "Ready" : "Waiting for power"
         guard let solar = signals?["pv_w"] as? Double,
               let surplus = decision?["surplus_w"] as? Double else { return status }
-        return String(format: "Solar %.0f W · Surplus %.0f W · %@", solar, surplus, status)
+        return String(format: "%.0f W solar · %+.0f W surplus · %@", solar, surplus, status)
+    }
+
+    private func updateEnergy(_ result: [String: Any]?) {
+        let power = result?["power"] as? [String: Any]
+        let decision = power?["decision"] as? [String: Any]
+        let (symbol, tint): (String, NSColor)
+        if result == nil || power?["reachable"] as? Bool != true ||
+            (power?["error"] as? String)?.isEmpty == false {
+            (symbol, tint) = ("exclamationmark.triangle.fill", .systemOrange)
+        } else if power?["mode"] as? String == "off" {
+            (symbol, tint) = ("flask.fill", .systemPurple)
+        } else if decision?["allowed"] as? Bool == true {
+            (symbol, tint) = ("sun.max.fill", .systemTeal)
+        } else {
+            (symbol, tint) = ("pause.circle.fill", .systemOrange)
+        }
+        workspace.energyIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        workspace.energyIcon.contentTintColor = tint
+        workspace.energy.stringValue = result.map(Self.powerSummary) ?? "Session service unavailable"
     }
 
     @objc private func ask() {
-        let text = question.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = workspace.question.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if surface == .tasks {
             request("task.create", parameters: ["prompt": text], opening: "Queuing…") { [weak self] result in
-                self?.question.stringValue = ""
+                self?.workspace.question.stringValue = ""
                 self?.loadRecords(selecting: result["id"] as? String)
             }
             return
         }
-        run("session.ask", parameters: ["question": text, "progress": true],
-            opening: "Working…") { result in
+        let original = clarificationQuestion ?? text
+        var parameters: [String: Any] = ["question": original, "progress": true]
+        if clarificationQuestion != nil { parameters["clarification_reply"] = text }
+        request("session.ask", parameters: parameters,
+                opening: "Working…") { [weak self] result in
+            guard let self else { return }
+            self.askReading = Self.answerReading(result)
             let receipt = result["receipt"] as? [String: Any]
             let clarification = receipt?["clarification"] as? [String: Any]
-            let output = result["output"] as? String
-            return clarification?["prompt"] as? String
-                ?? output.flatMap { $0.isEmpty ? nil : $0 }
-                ?? "Fluxibri returned no answer."
+            self.clarificationQuestion = clarification != nil ? original : nil
+            if self.clarificationQuestion != nil {
+                self.workspace.question.stringValue = ""
+                self.view.window?.makeFirstResponder(self.workspace.question)
+            }
+            self.showAskResult()
+            self.updateControls()
         }
     }
 
+    @objc private func cancelClarification() {
+        clarificationQuestion = nil
+        askReading = nil
+        workspace.question.stringValue = ""
+        showAskResult()
+        updateControls()
+        view.window?.makeFirstResponder(workspace.question)
+    }
+
+    private static func answerReading(_ result: [String: Any]) -> Reading {
+        let receipt = result["receipt"] as? [String: Any]
+        if let clarification = receipt?["clarification"] as? [String: Any],
+           let prompt = clarification["prompt"] as? String {
+            return Reading(title: "Clarification", body: prompt)
+        }
+        let files = receipt?["notes"] as? [String] ?? []
+        let notes = (receipt?["session_id"] as? String).map { id in
+            files.map { NoteLink(sessionID: id, file: $0) }
+        } ?? []
+        let partial = receipt?["partial_answer"] as? String
+        if let answer = receipt?["answer"] as? String ?? partial, !answer.isEmpty {
+            let footer = partial != nil ? "The model reached its length limit." : ""
+            return Reading(title: partial == nil ? "Answer" : "Partial answer", body: answer,
+                           clipboard: answer, copyTitle: "Copy answer", footer: footer, notes: notes)
+        }
+        if !notes.isEmpty {
+            return Reading(title: notes.count == 1 ? "Note saved" : "Notes saved",
+                           body: notes.map(\.file).joined(separator: "\n"), notes: notes)
+        }
+        let output = result["output"] as? String
+        return Reading(title: "Request", body: output.flatMap { $0.isEmpty ? nil : $0 }
+                       ?? "Fluxibri returned no answer.")
+    }
+
     @objc private func changeSurface() {
-        guard let next = Surface(rawValue: navigation.selectedSegment) else { return }
-        if surface == .ask { askDraft = question.stringValue }
-        if surface == .tasks { taskDraft = question.stringValue }
+        guard let next = Surface(rawValue: workspace.navigation.selectedSegment) else { return }
+        if surface == .ask { askDraft = workspace.question.stringValue }
+        if surface == .tasks { taskDraft = workspace.question.stringValue }
         surface = next
-        question.stringValue = next == .tasks ? taskDraft : askDraft
+        workspace.question.stringValue = next == .tasks ? taskDraft : askDraft
         recoveryAction = nil
-        records.removeAllItems()
-        notes.removeAllItems()
-        show("")
+        workspace.records.removeAllItems()
+        workspace.notes.removeAllItems()
+        if next == .ask {
+            showAskResult()
+        } else {
+            show(Reading(title: next == .tasks ? "Task result" : "Conversation", body: ""))
+        }
         updateControls()
         if next != .ask { reloadRecords() }
     }
 
     @objc private func reloadRecords() {
-        loadRecords(selecting: records.selectedItem?.representedObject as? String)
+        loadRecords(selecting: workspace.records.selectedItem?.representedObject as? String)
     }
 
     private func loadRecords(selecting id: String?) {
@@ -247,19 +331,21 @@ final class FluxibriController: NSViewController {
             guard let self else { return }
             let rows = chats ? Self.rows(result, "sessions")
                 : Self.rows(result, "pending") + Self.rows(result, "finished")
-            self.records.removeAllItems()
+            if !chats { self.showSchedulerStatus(result) }
+            self.workspace.records.removeAllItems()
             for row in rows {
                 guard let identifier = row["id"] as? String else { continue }
                 let title = Self.recordTitle(row, conversation: chats)
-                self.records.addItem(withTitle: "\(title) · \(identifier)")
-                self.records.lastItem?.representedObject = identifier
+                let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                item.representedObject = identifier
+                self.workspace.records.menu?.addItem(item)
             }
             if let id,
-               let index = self.records.itemArray.firstIndex(where: { $0.representedObject as? String == id }) {
-                self.records.selectItem(at: index)
+               let index = self.workspace.records.itemArray.firstIndex(where: { $0.representedObject as? String == id }) {
+                self.workspace.records.selectItem(at: index)
             }
             self.updateControls()
-            if self.records.numberOfItems == 0 {
+            if self.workspace.records.numberOfItems == 0 {
                 self.show(chats ? "No saved conversations." : "No queued or finished tasks.")
             } else {
                 self.openRecord()
@@ -268,26 +354,33 @@ final class FluxibriController: NSViewController {
     }
 
     @objc private func openRecord() {
-        guard let id = records.selectedItem?.representedObject as? String else { return }
+        guard let id = workspace.records.selectedItem?.representedObject as? String else { return }
         recoveryAction = nil
-        notes.removeAllItems()
+        workspace.notes.removeAllItems()
         if surface == .tasks {
-            run("task.get", parameters: ["id": id], opening: "Loading task…") { result in
+            request("task.get", parameters: ["id": id], opening: "Loading task…") { [weak self] result in
                 let prompt = result["prompt"] as? String ?? ""
                 let answer = result["answer"] as? String
-                let state = result["state"] as? String == "finished" ? "Finished" : "Waiting for a background grant"
-                return [state, prompt, answer ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+                self?.showSchedulerStatus(result)
+                if let answer, !answer.isEmpty {
+                    self?.show(Reading(title: "Task result", body: answer,
+                                       clipboard: answer, copyTitle: "Copy result"))
+                } else {
+                    let finished = result["state"] as? String == "finished"
+                    self?.show(Reading(title: finished ? "Task result" : "Queued",
+                                       body: prompt))
+                }
             }
             return
         }
         request("session.history", parameters: ["session_id": id], opening: "Loading conversation…") { [weak self] result in
             guard let self else { return }
-            self.notes.addItem(withTitle: "Conversation")
+            self.workspace.notes.addItem(withTitle: "Conversation")
             for note in Self.rows(result, "notes") {
                 guard let file = note["file"] as? String,
-                      !self.notes.itemArray.contains(where: { $0.representedObject as? String == file }) else { continue }
-                self.notes.addItem(withTitle: file)
-                self.notes.lastItem?.representedObject = file
+                      !self.workspace.notes.itemArray.contains(where: { $0.representedObject as? String == file }) else { continue }
+                self.workspace.notes.addItem(withTitle: file)
+                self.workspace.notes.lastItem?.representedObject = file
             }
             let turns = Self.rows(result, "turns")
             var parts = turns.flatMap { turn in
@@ -313,20 +406,51 @@ final class FluxibriController: NSViewController {
                let question = Self.latestRetryableQuestion(turns) {
                 self.recoveryAction = .retry(question)
             }
-            self.show(parts.isEmpty ? "This conversation has no recorded turns." : parts.joined(separator: "\n\n"))
+            let body = parts.joined(separator: "\n\n")
+            self.show(Reading(title: "Conversation",
+                              body: body.isEmpty ? "This conversation has no recorded turns." : body,
+                              clipboard: body, copyTitle: "Copy conversation", transcript: true))
             self.updateControls()
         }
     }
 
     @objc private func openNote() {
-        guard let id = records.selectedItem?.representedObject as? String else { return }
-        guard let file = notes.selectedItem?.representedObject as? String else {
+        guard let id = workspace.records.selectedItem?.representedObject as? String else { return }
+        guard let file = workspace.notes.selectedItem?.representedObject as? String else {
             openRecord()
             return
         }
-        run("session.note", parameters: ["session_id": id, "file": file], opening: "Loading note…") { result in
+        readNote(NoteLink(sessionID: id, file: file))
+    }
+
+    @objc private func openSavedNotes(_ button: NSButton) {
+        guard let first = reading.notes.first else { return }
+        if reading.notes.count == 1 {
+            readNote(first)
+            return
+        }
+        let menu = NSMenu()
+        for note in reading.notes {
+            let item = NSMenuItem(title: note.file, action: #selector(openSavedNote(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = note
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: button.bounds.minX, y: button.bounds.minY), in: button)
+    }
+
+    @objc private func openSavedNote(_ item: NSMenuItem) {
+        if let note = item.representedObject as? NoteLink { readNote(note) }
+    }
+
+    private func readNote(_ note: NoteLink) {
+        request("session.note", parameters: ["session_id": note.sessionID, "file": note.file],
+                opening: "Loading note…") { [weak self] result in
             let body = result["text"] as? String ?? ""
-            return body + (result["truncated"] as? Bool == true ? "\n\nPreview limit reached." : "")
+            let truncated = result["truncated"] as? Bool == true
+            self?.show(Reading(title: note.file, body: body, clipboard: body,
+                               copyTitle: truncated ? "Copy preview" : "Copy note",
+                               footer: truncated ? "Only the visible preview is loaded." : ""))
         }
     }
 
@@ -334,14 +458,10 @@ final class FluxibriController: NSViewController {
         guard let action = recoveryAction else { return }
         request("session.ask", parameters: action.parameters,
                 opening: "\(action.title)…") { [weak self] result in
-            self?.show(result["output"] as? String ?? "No response was returned.")
+            self?.show(Self.answerReading(result))
             if result["exit_code"] as? Int == 0 {
                 self?.recoveryAction = nil
                 self?.updateControls()
-                let receipt = result["receipt"] as? [String: Any]
-                if receipt?["notes"] is [String], let session = receipt?["session_id"] as? String {
-                    self?.loadRecords(selecting: session)
-                }
             }
         }
     }
@@ -369,7 +489,7 @@ final class FluxibriController: NSViewController {
     private static func recordTitle(_ row: [String: Any], conversation: Bool) -> String {
         let label = conversation ? "Conversation" : "Task"
         let text = row[conversation ? "title" : "prompt"] as? String ?? label
-        let title = String(text.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(40))
+        let title = String(text.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(68))
         if conversation { return title }
         let state = row["state"] as? String == "finished" ? "Finished" : "Waiting"
         return "\(state) · \(title)"
@@ -378,7 +498,9 @@ final class FluxibriController: NSViewController {
     @objc private func runDoctor() {
         run("diagnostics.run", opening: "Checking Fluxibri…") { result in
             let count = (result["sessions"] as? [[String: Any]])?.count ?? 0
-            return "Session service ready\n\(Self.powerSummary(result))\nSaved sessions: \(count)"
+            let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development"
+            let serviceVersion = result["version"] as? String ?? "unknown"
+            return "Fluxibri \(appVersion)\nSession service \(serviceVersion) · Ready\n\(Self.powerSummary(result))\nSaved sessions: \(count)"
         }
     }
 
@@ -387,7 +509,7 @@ final class FluxibriController: NSViewController {
             voiceSession.stop()
             if voiceRunning {
                 voiceStage = "Stopping…"
-                voiceButton.isEnabled = false
+                workspace.voiceButton.isEnabled = false
                 updateVoiceStatus()
             } else {
                 finishVoice(voiceSession, message: nil)
@@ -401,7 +523,7 @@ final class FluxibriController: NSViewController {
         transcript = ""
         voiceReply = ""
         speech.stopSpeaking(at: .immediate)
-        show("")
+        show(Reading(title: "Voice transcript", body: ""))
         updateControls()
         updateVoiceStatus()
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -467,7 +589,7 @@ final class FluxibriController: NSViewController {
             voiceReply = String((voiceReply + chunk).suffix(65536))
             showTranscript()
         case .notice(let message):
-            show(message)
+            workspace.feedback.stringValue = message
         case .farewell(let text):
             let utterance = AVSpeechUtterance(string: text)
             utterance.voice = AVSpeechSynthesisVoice(language: "de-DE")
@@ -477,9 +599,14 @@ final class FluxibriController: NSViewController {
 
     private func showTranscript() {
         let name = voicePersona.isEmpty ? "Fluxibri" : voicePersona
-        show([transcript.isEmpty ? "" : "You: \(transcript)",
-              voiceReply.isEmpty ? "" : "\(name): \(voiceReply)"]
-            .filter { !$0.isEmpty }.joined(separator: "\n\n"))
+        let body = [transcript.isEmpty ? "" : "You: \(transcript)",
+                    voiceReply.isEmpty ? "" : "\(name): \(voiceReply)"]
+            .filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let content = Reading(title: "Voice transcript", body: body,
+                              clipboard: voiceReply.isEmpty ? nil : voiceReply,
+                              copyTitle: "Copy answer", transcript: true)
+        askReading = content
+        show(content, streaming: true)
     }
 
     private func finishVoice(_ session: MenuVoiceSession, message: String?) {
@@ -488,7 +615,10 @@ final class FluxibriController: NSViewController {
         voiceSession = nil
         onMicrophoneActive?(false)
         voiceStage = message == nil ? "Voice ended" : "Voice unavailable"
-        if let message { show(message) }
+        if let message {
+            if reading.body.isEmpty { show(message) }
+            else { workspace.feedback.stringValue = message }
+        }
         updateControls()
         updateVoiceStatus()
         if let completion = afterVoiceStops {
@@ -500,7 +630,9 @@ final class FluxibriController: NSViewController {
     }
 
     private func updateVoiceStatus() {
-        voiceStatus.stringValue = [voicePersona, voiceStage].filter { !$0.isEmpty }
+        let name = voicePersona.isEmpty ? "Fluxibri" : voicePersona
+        workspace.voiceStatus.stringValue = [name, voiceStage.isEmpty ? voiceAvailability : voiceStage]
+            .filter { !$0.isEmpty }
             .joined(separator: " · ")
     }
 
@@ -508,32 +640,43 @@ final class FluxibriController: NSViewController {
         let free = activeRequest == nil && voiceSession == nil
         let onAsk = surface == .ask
         let onChats = surface == .conversations
-        navigation.isEnabled = free
-        records.isHidden = onAsk
-        records.isEnabled = free && records.numberOfItems > 0
-        refreshButton.isHidden = onAsk
-        refreshButton.isEnabled = free
-        notes.isHidden = !onChats
-        notes.isEnabled = free && notes.numberOfItems > 1
-        resumeButton.isHidden = !onChats
-        resumeButton.isEnabled = free && recoveryAction != nil
-        resumeButton.title = recoveryAction?.title ?? "Resume work"
+        let isClarifying = onAsk && clarificationQuestion != nil
+        workspace.navigation.isEnabled = free
+        workspace.recordPicker.isHidden = onAsk
+        workspace.records.isEnabled = free && workspace.records.numberOfItems > 0
+        workspace.refreshButton.isEnabled = free
+        workspace.notes.isEnabled = free && workspace.notes.numberOfItems > 1
+        workspace.notePicker.isHidden = !onChats || (workspace.notes.numberOfItems < 2 && recoveryAction == nil)
+        workspace.resumeButton.isHidden = recoveryAction == nil
+        workspace.resumeButton.isEnabled = free && recoveryAction != nil
+        workspace.resumeButton.title = recoveryAction?.title ?? "Resume work"
         if case .retry(let question) = recoveryAction {
-            resumeButton.toolTip = question
+            workspace.resumeButton.toolTip = question
         } else {
-            resumeButton.toolTip = nil
+            workspace.resumeButton.toolTip = nil
         }
-        question.isHidden = onChats
-        question.placeholderString = onAsk ? "Type your question" : "Describe a background task"
-        askButton.isHidden = onChats
-        askButton.title = onAsk ? "Ask" : "Queue"
-        voiceButton.isHidden = !onAsk
-        voiceStatus.isHidden = !onAsk
-        askButton.isEnabled = free
-        question.isEnabled = free
-        doctorButton.isEnabled = free
-        voiceButton.isEnabled = activeRequest == nil
-        voiceButton.title = voiceSession == nil ? "Start voice" : "Stop voice"
+        workspace.composer.isHidden = onChats
+        workspace.question.placeholderString = isClarifying ? "Type the place" :
+            onAsk ? "Type your question" : "Describe a background task"
+        workspace.askButton.title = isClarifying ? "Continue" : onAsk ? "Ask" : "Queue"
+        workspace.cancelReply.isHidden = !isClarifying
+        workspace.cancelReply.isEnabled = free
+        workspace.queueStatus.isHidden = surface != .tasks
+        workspace.savedNotes.isEnabled = free
+        workspace.voiceCard.isHidden = !onAsk
+        workspace.askButton.isEnabled = free
+        workspace.askButton.bezelColor = .systemTeal
+        workspace.question.isEnabled = free
+        workspace.doctorButton.isEnabled = free
+        workspace.voiceButton.isEnabled = activeRequest == nil
+        workspace.voiceButton.title = voiceSession == nil ? "Start voice" : "Stop voice"
+        let voiceSymbol = voiceSession == nil ? "mic.fill" : "stop.fill"
+        workspace.voiceButton.image = NSImage(systemSymbolName: voiceSymbol, accessibilityDescription: nil)
+    }
+
+    private func showSchedulerStatus(_ result: [String: Any]) {
+        let scheduler = result["scheduler"] as? [String: Any]
+        workspace.queueStatus.stringValue = scheduler?["message"] as? String ?? "Scheduler status unavailable"
     }
 
     private func run(_ method: String, parameters: [String: Any] = [:], opening: String,
@@ -556,7 +699,10 @@ final class FluxibriController: NSViewController {
                 try request.call(method, parameters: parameters) { chunk in
                     output = String((output + chunk).suffix(65536))
                     let snapshot = output
-                    DispatchQueue.main.async { self?.show(snapshot) }
+                    DispatchQueue.main.async {
+                        guard let self else { return }
+                        self.show(Reading(title: self.reading.title, body: snapshot), streaming: true)
+                    }
                 }
             }
             DispatchQueue.main.async {
@@ -593,6 +739,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        let mainMenu = NSMenu()
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSResponder.selectAll(_:)), keyEquivalent: "a")
+        mainMenu.addItem(NSMenuItem())
+        mainMenu.addItem(editItem)
+        editItem.submenu = edit
+        NSApp.mainMenu = mainMenu
         popover.behavior = .transient
         let controller = FluxibriController()
         controller.onMicrophoneActive = { [weak self] active in

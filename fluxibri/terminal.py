@@ -1,4 +1,4 @@
-"""Use the installed Pi terminal components for text entry and clipboard access."""
+"""Terminal text entry and clipboard access."""
 
 import os
 from pathlib import Path
@@ -41,15 +41,24 @@ def read_text(prompt):
 
 
 def copy_text(text):
+    if not text:
+        return False
+    if sys.platform == "darwin" and not os.environ.get("SSH_CONNECTION"):
+        try:
+            result = subprocess.run(["/usr/bin/pbcopy"], input=text, encoding="utf-8",
+                                    stderr=subprocess.DEVNULL, timeout=3)
+            if result.returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     command = _helper("copy")
-    if not command:
-        return False
-    try:
-        result = subprocess.run(command, input=text, text=True, timeout=15,
-                                stderr=subprocess.DEVNULL)
-        return result.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
+    if command:
+        try:
+            return subprocess.run(command, input=text, encoding="utf-8", timeout=15,
+                                  stderr=subprocess.DEVNULL).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return False
 
 
 def show_copy_status(text):
@@ -57,3 +66,8 @@ def show_copy_status(text):
         print(t("terminal.copied"))
     else:
         print(t("terminal.no_clipboard"))
+
+
+if __name__ == "__main__":
+    # The read-only Pi conversation viewer uses the same clipboard path.
+    raise SystemExit(0 if copy_text(sys.stdin.buffer.read().decode("utf-8")) else 1)

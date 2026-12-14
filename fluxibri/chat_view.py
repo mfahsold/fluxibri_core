@@ -134,7 +134,8 @@ def show_chat(client, session_id: str) -> int:
                             runtime_dir=snapshot.parent)
         try:
             command = profile.command(rpc=False, session_file=snapshot)
-            env = dict(profile.environment(), FLUXIBRI_CHAT_NOTES=str(root))
+            env = dict(profile.environment(), FLUXIBRI_CHAT_NOTES=str(root),
+                       FLUXIBRI_CHAT_PYTHON=sys.executable, FLUXIBRI_CHAT_ROOT=str(repo_root()))
             return subprocess.call(command, cwd=directory, env=env)
         except FileNotFoundError:
             print(t("chat_view.no_pi"))

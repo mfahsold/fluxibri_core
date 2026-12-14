@@ -147,11 +147,39 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         STATE["decision"] = {"allowed": False, "tier": "idle",
                              "retry_after_s": 300, "reason": "not enough surplus"}
         self.task("001.json")
-        owed = run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep)
+        publish = mock.Mock()
+        owed = run_cycle(self.client, self.dir, self.log, now=time_clock, sleep=self.sleep, publish=publish)
         self.assertEqual(owed, 0.0)
         self.assertEqual(self.slept, [300.0])
         self.assertEqual(STATE["chat_requests"], [])
         self.assertEqual(self.pending(), ["001.json"])
+        publish.assert_called_once_with("waiting_for_power", retry_in=300.0)
+
+    def test_stale_status_cannot_outlive_the_scheduler_lock(self):
+        from scheduler import run_scheduler
+        from fluxibri.tasks import scheduler_status
+
+        def verify_lease(_delay):
+            self.assertEqual(scheduler_status(Path(self.dir)), {"state": "idle"})
+            self.assertEqual(run_scheduler(self.client, self.dir, self.log), 1)
+            raise KeyboardInterrupt
+
+        with mock.patch("scheduler.time.sleep", side_effect=verify_lease), \
+                self.assertRaises(KeyboardInterrupt):
+            run_scheduler(self.client, self.dir, self.log)
+        self.assertEqual(scheduler_status(Path(self.dir)), {"state": "stopped"})
+
+    def test_invalid_scheduler_config_never_falls_back_to_the_default_gate(self):
+        import scheduler
+
+        config_path = Path(self.dir) / "config.json"
+        config_path.write_text('{"runtime":{"gate_url":"http://127.0.0.1:8001"}}')
+        with mock.patch.object(scheduler, "default_path", return_value=config_path), \
+                mock.patch.object(scheduler, "GateClient") as client, \
+                mock.patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+            scheduler.main(["--once", "--no-memory"])
+        self.assertEqual(error.exception.code, 2)
+        client.assert_not_called()
 
     def test_once_is_a_probe_not_a_daemon_and_never_sleeps_the_debt(self):
         import scheduler

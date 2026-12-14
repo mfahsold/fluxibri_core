@@ -1,6 +1,7 @@
-import { copyToClipboard, getMarkdownTheme, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getMarkdownTheme, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Markdown, Text } from "@earendil-works/pi-tui";
 import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { basename, join } from "node:path";
 
 const noteType = "fluxibri-saved-note";
@@ -8,11 +9,14 @@ const previewType = "fluxibri-note-preview";
 const previewBytes = 24 * 1024;
 type Note = { file: string; title: string };
 
-async function copy(text: string, ctx: ExtensionContext) {
-  try {
-    await copyToClipboard(text);
-    ctx.ui.notify("Copied to clipboard.");
-  } catch {
+function copy(text: string, ctx: ExtensionContext, confirmation: string) {
+  const { FLUXIBRI_CHAT_PYTHON: python, FLUXIBRI_CHAT_ROOT: cwd } = process.env;
+  const result = python && cwd && spawnSync(python, ["-m", "fluxibri.terminal"], {
+    cwd, input: text, stdio: ["pipe", "inherit", "ignore"], timeout: 20000,
+  });
+  if (result && result.status === 0) {
+    ctx.ui.notify(confirmation);
+  } else {
     ctx.ui.notify("Clipboard unavailable. You can select the text in the terminal.", "error");
   }
 }
@@ -24,7 +28,7 @@ export default function fluxibriChat(pi: ExtensionAPI) {
 
   pi.on("session_start", (_event, ctx) => {
     ctx.ui.setTitle("Fluxibri · View conversation");
-    ctx.ui.setStatus("fluxibri", "Read-only · /copy · /results · /back");
+    ctx.ui.setStatus("fluxibri", "Read-only · /copy-message · /results · /back");
   });
   pi.on("input", (_event, ctx) => {
     ctx.ui.notify("Continue this conversation from the Fluxibri menu.");
@@ -43,7 +47,7 @@ export default function fluxibriChat(pi: ExtensionAPI) {
     handler: async (_args, ctx) => ctx.shutdown(),
   });
 
-  registerCommands(["copy", "kopieren"], {
+  registerCommands(["copy-message", "kopieren"], {
     description: "Copy a message from this conversation",
     handler: async (_args, ctx) => {
       const messages = ctx.sessionManager.getBranch().flatMap((entry) => {
@@ -60,7 +64,7 @@ export default function fluxibriChat(pi: ExtensionAPI) {
         return [`${index + 1}. ${role === "user" ? "You" : "Answer"} · ${excerpt}`, text];
       }));
       const selected = await ctx.ui.select("Which message?", [...options.keys()]);
-      if (selected) await copy(options.get(selected)!, ctx);
+      if (selected) copy(options.get(selected)!, ctx, "Message copied to clipboard.");
     },
   });
 
@@ -99,7 +103,8 @@ export default function fluxibriChat(pi: ExtensionAPI) {
         try {
           if (!fstatSync(fd).isFile()) throw new Error("Not a file");
           if (action === "Copy") {
-            await copy(readFileSync(fd, "utf8").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, ""), ctx);
+            copy(readFileSync(fd, "utf8").replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, ""),
+              ctx, "Note copied to clipboard.");
             return;
           }
           if (action === "Read here") {

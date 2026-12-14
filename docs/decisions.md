@@ -11,6 +11,32 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-14 — One local scheduler publishes its queue status
+
+The existing harness scheduler owns the file queue. One scheduler holds
+the queue's lifetime lock, and the per-cycle lock still serializes queue
+changes and execution. A status file exposes the last decision and any
+running task. Readers trust it only while the matching scheduler holds the
+lock. Existing result receipts still settle publication after a restart.
+
+On macOS, `launchd` manages the same process after the operator starts it.
+Task creation is available even when the scheduler is stopped. The session
+API and terminal commands report queue state without starting the scheduler.
+Powergate is consulted before dispatch and still authorizes each model call.
+
+Pi's prompt RPC acknowledges submission separately from settlement. The
+existing adapter waits for `agent_settled` and uses an isolated one-shot
+session for each background job. Pi's session log stays a conversation
+record. OpenClaw shows the value of making skipped runs and their reasons
+visible to the operator. Fluxibri's file queue already provides its own
+job lifecycle. [Pi RPC](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc.md)
+· [OpenClaw automations](https://docs.openclaw.ai/automation/cron-jobs)
+· [Apple launch agents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
+
+The release version is defined in the Python package and used by the CLI,
+session handshake and generated Mac bundle. Worker deployment stamps
+continue to identify the exact Git commit.
+
 ## 2026-12-14 — Keep failed voice turns in conversation history
 
 The voice runtime reports a failed transcribed turn to the session owner

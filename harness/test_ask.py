@@ -773,9 +773,10 @@ class ContinuedWorkTest(unittest.TestCase):
 
         evidence = "Quelle: https://example.com/garden\nEin gelesener Beleg."
         search = mock.Mock(return_value=evidence)
-        heads = [f"Thema {index}" for index in range(1, 16)]
+        sections = 29
+        heads = [f"Thema {index}" for index in range(1, sections + 1)]
         bodies = [" ".join(f"Text{index}w{word}" for word in range(150))
-                  for index in range(1, 16)]
+                  for index in range(1, sections + 1)]
         receipt = self.root / "receipt.json"
 
         def research(_prompt, **options):
@@ -790,7 +791,7 @@ class ContinuedWorkTest(unittest.TestCase):
             self.assertIn(evidence, prompt)
             if "[Dossiergliederung]" in prompt and "[Dossierabschnitt" not in prompt:
                 return {"text": json.dumps(heads)}
-            number = int(re.search(r"\[Dossierabschnitt (\d+)/15\]", prompt)[1])
+            number = int(re.search(rf"\[Dossierabschnitt (\d+)/{sections}\]", prompt)[1])
             if number == 2 and not interrupted:
                 raise PiTimeout("deadline")
             return {"text": bodies[number - 1]}
@@ -804,12 +805,12 @@ class ContinuedWorkTest(unittest.TestCase):
             pi.prompt.side_effect = write
             code, _, _ = self.ask("--result-receipt", str(receipt),
                                   "Schreibe ein Dossier zum aktuellen Stand der Gartenplanung "
-                                  "mit 2.000 bis 4.000 Wörtern.")
+                                  "mit ungefähr 4.000 Wörtern.")
             self.assertEqual(code, 1)
             original = json.loads(receipt.read_text())["session_id"]
             snapshot = self.service.history(original)["work_checkpoint"]
             self.assertEqual(snapshot["stage"], "writing")
-            self.assertEqual(dossier_progress(snapshot), (1, 15))
+            self.assertEqual(dossier_progress(snapshot), (1, sections))
             self.assertFalse(list(self.notes.glob("*.md")))
             interrupted = True
             pi.prompt.reset_mock()
@@ -824,14 +825,15 @@ class ContinuedWorkTest(unittest.TestCase):
                                    side_effect=drop_final_receipt):
                 code, _, _ = self.ask("--resume", snapshot["id"])
             self.assertEqual(code, 1)
-            self.assertIn("[Dossierabschnitt 2/15]", pi.prompt.call_args_list[0].args[0])
-            self.assertEqual(pi.prompt.call_count, 14)
+            self.assertIn(f"[Dossierabschnitt 2/{sections}]", pi.prompt.call_args_list[0].args[0])
+            self.assertEqual(pi.prompt.call_count, sections - 1)
 
             note, = self.notes.glob("*.md")
             text = note.read_text()
             self.assertTrue(all(text.count(body) == 1 for body in bodies))
+            self.assertTrue(4000 <= sum(len(body.split()) for body in bodies if body in text) <= 4400)
             finished = self.service.history(original)["work_checkpoint"]
-            self.assertEqual(dossier_progress(finished), (15, 15))
+            self.assertEqual(dossier_progress(finished), (sections, sections))
             self.assertEqual(finished["stage"], "writing")
             pi.prompt.reset_mock()
             self.assertEqual(self.ask("--resume", snapshot["id"])[0], 0)

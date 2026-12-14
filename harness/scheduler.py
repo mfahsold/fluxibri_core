@@ -52,21 +52,22 @@ import json
 import math
 import os
 from pathlib import Path
+import signal
 import sys
-import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from uuid import uuid4
 
 _REPO = Path(__file__).resolve().parents[1]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_tasks_dir
+from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_path, default_tasks_dir, load
 from fluxibri.task_profile import (TIER_RANK as GATE_TIER_RANK,
                                    needs_artifact_research, plan_turn)
-from fluxibri.tasks import list_pending
+from fluxibri.tasks import SCHEDULER_LOCK, SCHEDULER_STATE, list_pending, write_queue_json
 from fluxibri.ui_strings import t
 from harness.memory_compiler import compile_review, episode_sources
 from harness.memory_depth import depth_for_grant
@@ -163,22 +164,6 @@ def _seconds(value):
     except (TypeError, ValueError, OverflowError):
         return None
     return value if math.isfinite(value) and value >= 0 else None
-
-
-def _publish_result(path, result):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(prefix=".task-result-", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(result, handle, ensure_ascii=False, indent=1)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temp, path)
-    finally:
-        try:
-            os.unlink(temp)
-        except FileNotFoundError:
-            pass
 
 
 def _pending_tasks(root, log):
@@ -285,17 +270,20 @@ def _review_reflection(client, memory, sources, task, route, floor):
     return result
 
 
-def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, mem=None):
+def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, mem=None,
+              publish=None):
     """One decision plus at most one task. Returns seconds the caller owes
     before the next cycle (the loop and the tests read this single number)."""
     now = time.time if now is None else now
+    publish = publish or (lambda state, **details: None)
     tasks_dir = Path(tasks_dir)
     try:
         queue_fd = os.open(tasks_dir, os.O_RDONLY | os.O_DIRECTORY)
     except FileNotFoundError:
-        return _run_cycle(client, tasks_dir, (), log, now, sleep, runner, mem)
+        return _run_cycle(client, tasks_dir, (), log, now, sleep, runner, mem, publish)
     except OSError as error:
         log("task queue is inaccessible (%s)" % error)
+        publish("queue_error", retry_in=RETRY_WHEN_UNREACHABLE)
         return RETRY_WHEN_UNREACHABLE
     delays = []
     try:
@@ -303,11 +291,13 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
             fcntl.flock(queue_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             log("another scheduler is working on this queue")
+            publish("checking", retry_in=RETRY_WHEN_UNREACHABLE)
             return RETRY_WHEN_UNREACHABLE
         tasks = list(_pending_tasks(tasks_dir, log))
-        wait = _run_cycle(client, tasks_dir, tasks, log, now, delays.append, runner, mem)
+        wait = _run_cycle(client, tasks_dir, tasks, log, now, delays.append, runner, mem, publish)
     except OSError as error:
         log("task queue update failed (%s)" % error)
+        publish("queue_error", retry_in=RETRY_WHEN_UNREACHABLE)
         return RETRY_WHEN_UNREACHABLE
     finally:
         os.close(queue_fd)
@@ -316,13 +306,14 @@ def run_cycle(client, tasks_dir, log, now=None, sleep=time.sleep, runner=None, m
     return wait
 
 
-def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
+def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem, publish):
     try:
         power = client.power()
         if not isinstance(power, dict) or not isinstance(power.get("decision"), dict):
             raise ValueError("invalid power preview")
     except (urllib.error.URLError, OSError, ValueError) as error:
         log("gate unreachable (%s); asking nothing" % error)
+        publish("gate_unavailable", retry_in=RETRY_WHEN_UNREACHABLE)
         return RETRY_WHEN_UNREACHABLE
     decision = power.get("decision") or {}
     if power.get("error") and power.get("age_s", 0) and decision.get("reason") == "stale power signal":
@@ -341,6 +332,7 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                 (decision.get("reason", "?"), wait))
         else:
             log("refused (%s); sleeping %.0f s" % (decision.get("reason", "?"), wait))
+        publish("waiting_for_power", retry_in=wait)
         sleep(wait)
         return 0.0
 
@@ -391,8 +383,10 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                 if not sources:
                     log("reflect: no recorded user prompts to review")
                     continue
+                publish("running", task_id=path.stem)
                 result = _review_reflection(client, mem, sources, task, route, plan.floor)
             elif runner is not None:
+                publish("running", task_id=path.stem)
                 prompt = compose_prompt(mem, task, log, depth=depth)
                 cwd = task.get("cwd", "")
                 if isinstance(runner, PiRunner):
@@ -407,6 +401,7 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                 result.setdefault("model", decision.get("model", ""))
                 result.setdefault("surplus_w", decision.get("surplus_w", 0))
             else:
+                publish("running", task_id=path.stem)
                 result = client.chat(compose_prompt(mem, task, log, depth=depth),
                                      headers={"X-Required-Tier": plan.floor},
                                      model=route)
@@ -428,16 +423,20 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                     wait = 60.0
                 log("task %s met HTTP %d; retrying after %.0f s"
                     % (os.path.basename(path), status, wait))
+                publish("retrying", task_id=path.stem, retry_in=wait)
                 sleep(wait)
                 return 0.0
             log("task %s: %s; it stays in the queue" % (os.path.basename(path), error))
+            publish("retrying", task_id=path.stem, retry_in=RETRY_WHEN_UNREACHABLE)
             return RETRY_WHEN_UNREACHABLE
         except (urllib.error.URLError, OSError) as error:
             log("task %s could not reach the gate (%s); staying pending"
                 % (os.path.basename(path), error))
+            publish("gate_unavailable", retry_in=RETRY_WHEN_UNREACHABLE)
             return RETRY_WHEN_UNREACHABLE
         except ValueError:
             log("task %s received an invalid response; staying pending" % path.name)
+            publish("retrying", task_id=path.stem, retry_in=RETRY_WHEN_UNREACHABLE)
             return RETRY_WHEN_UNREACHABLE
         result["seconds"] = round(now() - started, 2)
         result["task"] = path.name
@@ -445,7 +444,7 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
         result["task_digest"] = _task_digest(task)
         target = tasks_dir / "done" / path.name
         target.parent.mkdir(parents=True, exist_ok=True)
-        _publish_result(tasks_dir / "results" / path.name, result)
+        write_queue_json(tasks_dir / "results" / path.name, result)
         path.replace(target)
         if mem is not None and not reflect:
             mem.append({"task": os.path.basename(path),
@@ -464,12 +463,41 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem):
                result["surplus_w"], result["seconds"]))
         return 0.0
     log("allowed, nothing to do; idling")
+    publish("queued" if tasks else "idle")
     return 60.0
+
+
+def run_scheduler(client, directory, log, *, runner=None, mem=None):
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / SCHEDULER_LOCK).open("a+", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log("another scheduler already owns this queue")
+            return 1
+        owner = uuid4().hex
+        lock.truncate(0)
+        lock.write(owner)
+        lock.flush()
+
+        def publish(state, *, task_id="", retry_in=None):
+            status = {"owner": owner, "state": state}
+            if task_id:
+                status["task_id"] = task_id
+            if retry_in is not None:
+                status["retry_at"] = time.time() + retry_in
+            write_queue_json(root / SCHEDULER_STATE, status)
+
+        publish("checking")
+        while True:
+            wait = run_cycle(client, root, log, runner=runner, mem=mem, publish=publish)
+            time.sleep(max(wait, 0.0))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default=default_gate_url())
+    parser.add_argument("--url", help="Powergate URL (default: validated local configuration)")
     parser.add_argument("--tasks", default=str(default_tasks_dir()), help="directory of pending task files")
     parser.add_argument("--timeout", type=float, default=5.0, help="seconds per gate probe")
     parser.add_argument("--once", action="store_true", help="run a single cycle and exit")
@@ -494,6 +522,14 @@ def main(argv=None):
                         help="seconds one pi task may take")
     arguments = parser.parse_args(argv)
 
+    if arguments.url is None:
+        try:
+            path = default_path()
+            if os.environ.get("FLUXIBRI_CONFIG") and not path.is_file():
+                raise ValueError("the configured scheduler profile file is missing")
+            arguments.url = default_gate_url(load(path))
+        except ValueError as error:
+            parser.error(str(error))
     client = GateClient(arguments.url, arguments.timeout, arguments.job_class)
     runner = (PiRunner(arguments.pi_bin, arguments.pi_provider,
                         arguments.pi_timeout, arguments.job_class, arguments.url)
@@ -514,9 +550,11 @@ def main(argv=None):
         if owed and max(owed) > 0:
             log("--once does not wait; the gate owes %.0f s" % max(owed))
         return 0
-    while True:
-        wait = run_cycle(client, arguments.tasks, log, runner=runner, mem=mem)
-        time.sleep(max(wait, 0.0))
+    def stop(signum, frame):
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    return run_scheduler(client, arguments.tasks, log, runner=runner, mem=mem)
 
 
 if __name__ == "__main__":

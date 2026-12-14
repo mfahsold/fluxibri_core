@@ -20,6 +20,7 @@ from typing import Any, Dict, Optional
 from .service import SessionService
 from .domain import Failure
 from .tasks import create_task, task_snapshot
+from .version import VERSION
 
 PROTOCOL_VERSION = 1
 log = logging.getLogger("fluxibri.api")
@@ -144,6 +145,17 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 or bool(resume) == bool(question.strip()) or len(question) > 4000
                 or (resume and not re.fullmatch(r"s_[a-f0-9]{12}/[\w-]{1,64}", resume))):
             raise ApiError("bad_request", "supply a question up to 4000 characters or a work ID")
+        if "clarification_reply" in params:
+            from .task_profile import with_weather_location
+            location = params["clarification_reply"]
+            if resume or not isinstance(location, str) or len(location) > 4000:
+                raise ApiError("bad_request", "supply a location for an open weather question")
+            try:
+                question = with_weather_location(question, location)
+            except ValueError as error:
+                raise ApiError("bad_request", str(error)) from error
+            if len(question) > 4000:
+                raise ApiError("bad_request", "the clarified question exceeds 4000 characters")
         service = self.server.service  # type: ignore[attr-defined]
         gate_url = service.effective_config()["runtime"]["gate_url"]
 
@@ -162,7 +174,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
         service = self.server.service  # type: ignore[attr-defined]
         if method == "system.hello":
             return {"protocol": PROTOCOL_VERSION, "service": "fluxibri-sessiond",
-                    "pid": os.getpid(),
+                    "pid": os.getpid(), "version": VERSION,
                     "capabilities": ["voice", "sessions", "profiles", "events", "diagnostics", "workspace"]}
         if method == "system.capabilities":
             return {"voice": True, "text": False, "tasks": True,
@@ -243,6 +255,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return {"id": path.stem, "state": "pending"}
         if method == "diagnostics.run":
             return {"sessions": service.list_sessions(),
+                    "version": VERSION,
                     "power": self._dispatch("status.get", {}).get("power")}
         raise ApiError("method_not_found", "unknown method %s" % method)
 
