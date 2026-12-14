@@ -79,6 +79,9 @@ BIN_LINK = BIN_DIR / "fluxibri"
 MENUBAR_APP = Path.home() / "Applications" / "Fluxibri.app"
 GATE_PORT_DEFAULT = 8091
 PLANT_PORT_DEFAULT = 9123
+# Python's HTTPServer can spend about 35 seconds resolving the local hostname
+# before listening on a clean macOS VM (actions/runner-images#14409).
+HTTP_STARTUP_TIMEOUT_S = 60
 PACKS = {
     "bonsai-25-text": "prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit",
     "bonsai-9b-mlx": "prism-ml/Ternary-Bonsai-2-9B-mlx-2bit",
@@ -572,7 +575,7 @@ def wait_for_unload(label):
     return True
 
 
-def bootstrap_label(label, port, wait_s=20, probe="/power"):
+def bootstrap_label(label, port, wait_s=HTTP_STARTUP_TIMEOUT_S, probe="/power"):
     uid = os.getuid()
     # A kickstart reuses the already-loaded job definition, so a changed
     # ProgramArguments (a new bind, port or environment) silently stays old.
@@ -597,18 +600,20 @@ def bootstrap_label(label, port, wait_s=20, probe="/power"):
         print("%s could not be loaded from %s" % (label, plist))
         if not loaded(label):
             return 1
-    deadline = time.time() + wait_s
+    deadline = time.monotonic() + wait_s
     url = "http://127.0.0.1:%d%s" % (port, probe)
-    while time.time() < deadline:
+    last_error = None
+    while time.monotonic() < deadline:
         try:
             with urllib.request.urlopen(url, timeout=2) as response:
                 response.read()
                 print("%s is ready on :%d%s" % (label, port, probe))
                 return 0
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError) as exc:
+            last_error = exc
             time.sleep(1.5)
     log = PLANT_LOG if label == PLANT_LABEL else GATE_LOG
-    print("%s did not answer on :%d. Log: %s" % (label, port, log))
+    print("%s did not answer on :%d (%s). Log: %s" % (label, port, last_error, log))
     return 1
 
 

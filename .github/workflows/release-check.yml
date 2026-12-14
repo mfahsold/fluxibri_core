@@ -33,19 +33,37 @@ jobs:
           PREVIOUS: ${{ matrix.previous }}
         run: |
           git checkout --detach "$PREVIOUS"
-          python3 scripts/setup.py --install-gate --no-start
-          git checkout --detach "$GITHUB_SHA"
-      - name: Install, repeat, and compare the installed version
-        run: |
-          python3 scripts/setup.py --install-gate --no-start
-          cp "$HOME/.fluxibri/powergate.env" "$RUNNER_TEMP/powergate.before"
-          cp "$HOME/.fluxibri/config.json" "$RUNNER_TEMP/config.before"
+          if ! python3 scripts/setup.py --install-gate; then
+            # The legacy installer only waits 20 s for each Python server.
+            # Qualify the installed services after the slow macOS name lookup.
+            curl --fail --silent --show-error --retry 45 --retry-connrefused --retry-delay 1 \
+              --max-time 2 http://127.0.0.1:9123/energy >/dev/null
+            curl --fail --silent --show-error --retry 45 --retry-connrefused --retry-delay 1 \
+              --max-time 2 http://127.0.0.1:8091/power >/dev/null
+          fi
+          "$HOME/.local/bin/fluxibri" service status >/dev/null
+          codesign --verify --strict "$HOME/Applications/Fluxibri.app"
           mkdir -p "$HOME/.fluxibri/notes"
           printf 'Release check\n' > "$HOME/.fluxibri/notes/release-check.md"
+          cp "$HOME/.fluxibri/powergate.env" "$RUNNER_TEMP/powergate.before"
+          cp "$HOME/.fluxibri/config.json" "$RUNNER_TEMP/config.before"
+          git checkout --detach "$GITHUB_SHA"
+      - name: Install, repeat, and compare the installed version
+        env:
+          PREVIOUS: ${{ matrix.previous }}
+        run: |
           python3 scripts/setup.py --install-gate
+          if test "$PREVIOUS" = fresh; then
+            cp "$HOME/.fluxibri/powergate.env" "$RUNNER_TEMP/powergate.before"
+            cp "$HOME/.fluxibri/config.json" "$RUNNER_TEMP/config.before"
+            mkdir -p "$HOME/.fluxibri/notes"
+            printf 'Release check\n' > "$HOME/.fluxibri/notes/release-check.md"
+          fi
           python3 scripts/setup.py --install-gate
           cmp "$HOME/.fluxibri/powergate.env" "$RUNNER_TEMP/powergate.before"
           cmp "$HOME/.fluxibri/config.json" "$RUNNER_TEMP/config.before"
+          test "$(cat "$HOME/.fluxibri/notes/release-check.md")" = 'Release check'
+          curl --fail --silent --show-error http://127.0.0.1:8091/power > "$RUNNER_TEMP/power.json"
           cd "$RUNNER_TEMP"
           "$HOME/.local/bin/fluxibri" service status > session.json
           "$HOME/.local/bin/fluxibri" --version > cli.version
@@ -55,6 +73,8 @@ jobs:
 
           expected = Path("cli.version").read_text().strip().removeprefix("Fluxibri ")
           assert Path("cli.version").read_text().startswith("Fluxibri ")
+          power = json.loads(Path("power.json").read_text())
+          assert power["mode"] == "on" and power["signals"] is not None
           session = json.loads(Path("session.json").read_text())
           app = Path.home() / "Applications" / "Fluxibri.app" / "Contents" / "Info.plist"
           assert session["version"] == plistlib.loads(app.read_bytes())["CFBundleShortVersionString"] == expected
