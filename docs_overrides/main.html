@@ -13,5 +13,17 @@
     <meta property="og:image" content="{{ config.site_url | e }}assets/social-card.png">
     <meta property="og:image:alt" content="Fluxibri — solar-aware AI on your own hardware. A solar panel connects to three local devices.">
     <meta name="twitter:card" content="summary_large_image">
+    {% if page.is_homepage %}
+      {% set project = {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": config.site_name,
+        "description": description,
+        "url": page.canonical_url,
+        "codeRepository": config.repo_url,
+        "license": config.repo_url ~ "/blob/main/LICENSE"
+      } %}
+      <script type="application/ld+json">{{ project | tojson }}</script>
+    {% endif %}
   {% endif %}
 {% endblock %}

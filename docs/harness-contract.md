@@ -1,7 +1,7 @@
 ---
-title: "Harness contract"
-description: "Integrate with Fluxibri's OpenAI-compatible endpoints, power decisions, tools, and shared text and voice work state."
-updated: 2026-12-11
+title: OpenAI-compatible local AI API
+description: Connect to Fluxibri's local LLM gateway. Send chat completions, read energy decisions and handle power refusals with Retry-After.
+updated: 2026-12-14
 ---
 
 # Harness contract

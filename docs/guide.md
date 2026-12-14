@@ -1,5 +1,6 @@
 ---
-description: Learn how to talk to Fluxibri, ask a question, check available power, and queue work for solar surplus.
+title: Use the local voice and text assistant
+description: Talk to Fluxibri's local voice assistant, ask by text on your Mac, reopen saved notes and queue tasks for solar surplus.
 updated: 2026-12-14
 ---
 

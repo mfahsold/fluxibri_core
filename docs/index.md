@@ -1,16 +1,15 @@
 ---
-title: Local AI for a solar-powered home
-description: Ask a question, speak to a local assistant, save a note or queue work for the next sunny spell. Get started with Fluxibri on a Mac or try a simulated solar day.
-updated: 2026-12-11
+title: Solar-powered local AI and LLM gateway
+description: Run a local voice assistant and an OpenAI-compatible LLM gateway on Apple Silicon and other devices. Try Fluxibri with simulated solar power.
+updated: 2026-12-14
 ---
 
 # Fluxibri — solar-powered local AI inference
 
-Fluxibri runs an AI assistant on your own computers. You can ask a question
-now, or leave a job for the next time your solar panels make more electricity
-than the house needs. Open the menu and it tells you whether you can talk,
-type a question or come back later. Other apps can use the same gateway
-to run their models on your hardware.
+Fluxibri is an open-source AI assistant and solar-aware LLM gateway for your
+own computers. Ask by voice or text, save a note, or leave a job for the next
+time your solar panels have spare power. The menu shows which requests can
+run now. Other apps can send requests to the same [OpenAI-compatible API](harness-contract.md).
 
 <div class="grid cards" markdown>
 
@@ -43,9 +42,9 @@ to run their models on your hardware.
 
 On a configured Mac, type `fluxibri`, then press **Enter**. Speak to Günther,
 Fluxibri's default German voice, and pause for the reply. Press **Ctrl+C**
-to finish. For a quiet conversation, choose **2** to type instead. You can
-also click the sun icon in the Mac menu bar to type a question. The household
-interface is in German. [Voice and conversation controls](guide.md#talk-to-the-house)
+to finish. For a quiet conversation, choose **2** to type instead. The sun
+icon in the Mac menu bar also opens the text and voice controls. The controls
+are in English and the default voice speaks German. [Voice and conversation controls](guide.md#talk-to-the-house)
 
 ### Why is my request waiting?
 
@@ -59,13 +58,14 @@ enough left for your request. If the local service is unavailable, run
 Choose **4**, then **n** and describe the job. For example, paste a recipe
 and ask for a shopping list. The background scheduler can pick up the task
 when the available solar power meets its threshold. Later, choose **4** again
-and enter the result number to read the answer. The person maintaining the
-installation can start the scheduler with `make agent`. [Tasks for later](guide.md#tasks-for-later)
+and enter the result number to read the answer. On a Mac, the person
+maintaining the installation can start the service with `fluxibri scheduler start`.
+[Tasks for later](guide.md#tasks-for-later)
 
 ### Where are my saved notes and conversations?
 
 Choose **v** in the main menu when there is a saved conversation. Select the
-conversation and type `/ergebnisse` to read, copy or open a note saved during
+conversation and type `/results` to read, copy or open a note saved during
 it. These are ordinary Markdown files in `~/.fluxibri/notes/` by default.
 You can review a saved note while new model work is paused. Choose **r** in
 the main menu to pick up interrupted work. [Walk through a saved conversation](user-journey.md#f-review-a-saved-conversation-in-pi)
@@ -141,7 +141,9 @@ Snapdragon ThinkPad and Raspberry Pi devices. The hardware measurements show
 which tasks were tested, how long they took and which model pack was used.
 [Installation by device](install.md) · [Measured task times and power use](models.md#bounded-task-latency-and-jetson-energy-2026-12-11)
 
-## Integrate a client or worker
+<a id="integrate-a-client-or-worker"></a>
+
+## Connect to the OpenAI-compatible API
 
 Applications can submit text and vision through OpenAI-compatible HTTP or
 read the energy decision at `GET /power`. Editors can use ACP. Pi is the
@@ -160,4 +162,4 @@ and can compare placements on a sample inventory before changing anything.
 These pages describe the `main` branch. The acceptance record identifies tests
 with simulated power, real meter readings and physical audio equipment. Use
 it alongside the changelog to see which checks apply to your installation.
-[Acceptance evidence](operations.md#acceptance-evidence) · [Changelog](https://github.com/mfahsold/fluxibri_core/blob/main/CHANGELOG.md) · [Source code](https://github.com/mfahsold/fluxibri_core) · [Licenses](licenses.md) · [Documentation sitemap](https://mfahsold.github.io/fluxibri_core/sitemap.xml)
+[Latest release](https://github.com/mfahsold/fluxibri_core/releases/latest) · [Acceptance evidence](operations.md#acceptance-evidence) · [Changelog](https://github.com/mfahsold/fluxibri_core/blob/main/CHANGELOG.md) · [Source code](https://github.com/mfahsold/fluxibri_core) · [Licenses](licenses.md) · [Documentation sitemap](https://mfahsold.github.io/fluxibri_core/sitemap.xml)

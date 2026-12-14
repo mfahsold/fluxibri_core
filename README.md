@@ -1,19 +1,21 @@
 # Fluxibri — solar-powered local AI inference
 
-Fluxibri lets you ask a question, talk to a local assistant, or leave a job
-for the next sunny spell. The models run on computers you control. A component
-called **Powergate** reads how much electricity the house has to spare and
-decides which local computer can take each request.
+Fluxibri is an open-source, self-hosted AI assistant and solar-aware LLM
+gateway. Ask by voice or text, save notes, or queue work for the next sunny
+spell. The models run on your own hardware. **Powergate** checks the household
+energy budget and routes each admitted request to an available local worker.
+Other apps can use the same OpenAI-compatible API.
 
 Suppose you want a checklist for a museum visit. Give Fluxibri the museum's
 visitor page and ask it to save a short note. If work pauses after it has read
 the page, you can continue by topic later. Once saved, the note opens from the
 original conversation, even when there is too little power for a new answer.
 
-[Use Fluxibri at home](https://mfahsold.github.io/fluxibri_core/) ·
-[Install on a Mac](docs/install.md#workstation-macos-apple-silicon) ·
+[Fluxibri documentation](https://mfahsold.github.io/fluxibri_core/) ·
+[Install on Apple Silicon](https://mfahsold.github.io/fluxibri_core/install/#workstation-macos-apple-silicon) ·
 [Try it without solar panels or models](#try-the-energy-policy-without-models) ·
-[Connect an application](docs/harness-contract.md)
+[OpenAI-compatible API](https://mfahsold.github.io/fluxibri_core/harness-contract/) ·
+[Latest release](https://github.com/mfahsold/fluxibri_core/releases/latest)
 
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB)](powergate/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -116,7 +118,8 @@ model work and reports the reason. [Energy signals and policy](docs/power-signal
   [Ask a question or save an answer](docs/guide.md#ask-questions)
 - **Work for the next solar window.** You can queue a task while the models
   are paused. The background scheduler checks the energy budget and saves the
-  answer when it runs. An operator can start the scheduler with `make agent`.
+  answer when it runs. On a Mac, start the background service with
+  `fluxibri scheduler start`.
   [Tasks for later](docs/guide.md#tasks-for-later)
 - **A gateway for other applications.** Use `GET /power` for an energy verdict,
   `/v1/chat/completions` for OpenAI-compatible requests, or the ACP bridge for

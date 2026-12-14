@@ -1,9 +1,12 @@
 ---
-description: Install Fluxibri on Apple Silicon or set up optional NVIDIA Jetson, Raspberry Pi 5, and ThinkPad T14s workers.
+title: Install Fluxibri on Apple Silicon and add Linux workers
+description: Set up Fluxibri's local AI assistant on an Apple Silicon Mac. Add optional NVIDIA Jetson, Raspberry Pi 5 and ThinkPad T14s workers.
 updated: 2026-12-14
 ---
 
-# Install
+<a id="install"></a>
+
+# Install Fluxibri on Apple Silicon
 
 Start with the workstation and add workers for the capabilities you need.
 The reference workstation runs Powergate, the solar scheduler, and a native

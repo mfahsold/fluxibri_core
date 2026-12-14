@@ -1,6 +1,7 @@
 ---
-description: Powergate's JSON contract for solar production, household electricity use, battery charging, and the surplus calculation used for local AI.
-updated: 2026-12-11
+title: Connect a solar meter and battery to Powergate
+description: Send solar production, household load and battery readings to Fluxibri. See how Powergate calculates surplus for local AI inference.
+updated: 2026-12-14
 ---
 
 # Power signals
