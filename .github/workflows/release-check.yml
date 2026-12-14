@@ -74,7 +74,7 @@ jobs:
           expected = Path("cli.version").read_text().strip().removeprefix("Fluxibri ")
           assert Path("cli.version").read_text().startswith("Fluxibri ")
           power = json.loads(Path("power.json").read_text())
-          assert power["mode"] == "on" and power["signals"] is not None
+          assert power["mode"] == "on" and power["age_s"] is not None and not power["error"], power
           session = json.loads(Path("session.json").read_text())
           app = Path.home() / "Applications" / "Fluxibri.app" / "Contents" / "Info.plist"
           assert session["version"] == plistlib.loads(app.read_bytes())["CFBundleShortVersionString"] == expected
