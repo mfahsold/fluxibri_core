@@ -99,6 +99,9 @@ def _snapshot(path: Path, turns: list, notes: list, notes_dir: Path) -> None:
                 message.update(api="openai-completions", provider="fluxibri", model="agent",
                                usage=usage, stopReason="stop")
             add("message", message=message)
+        if failure := turn.get("failure"):
+            add("custom_message", customType="fluxibri-turn-failure", display=True,
+                content=_CONTROL.sub("", t("chat_view.failed_turn", message=failure["message"])))
         for note in by_turn.pop(turn.get("turn_id"), {}).values():
             add("custom", customType=_NOTE_TYPE, data=note)
     # A note can be committed before the final spoken reply is delivered.

@@ -986,14 +986,16 @@ class PiVoiceHarnessTests(unittest.TestCase):
                                  [session.confirmation])
 
     def test_weather_without_a_place_asks_before_using_either_harness(self):
-        question = "Wie wird das Wetter morgen?"
         self.server.pi_session = object()
         self.server._stream_round = lambda *args, **kwargs: self.fail("unexpected model call")
+        questions = ("Wie wird das Wetter morgen?", "Wie wird morgen das Wetter?",
+                     "Günther, sag mal, wie wird denn das Wetter morgen?")
         for harness in ("pi", "chat"):
-            with self.subTest(harness=harness):
-                self.server.harness = harness
-                answer, _ = self.server.think_speak(None, question, 0.0)
-                self.assertEqual(answer, "Für welchen Ort soll ich das Wetter nachschauen?")
+            for question in questions:
+                with self.subTest(harness=harness, question=question):
+                    self.server.harness = harness
+                    answer, _ = self.server.think_speak(None, question, 0.0)
+                    self.assertEqual(answer, "Für welchen Ort soll ich das Wetter nachschauen?")
 
     def test_weather_reuses_a_recent_explicit_place_or_the_clarification_reply(self):
         class Session:
@@ -1012,14 +1014,68 @@ class PiVoiceHarnessTests(unittest.TestCase):
             ([("user", "Wie wird das Wetter morgen?"),
               ("assistant", "Für welchen Ort soll ich das Wetter nachschauen?")],
              "Freiburg."),
+            ([("user", "Günther, sag mal, wie wird denn das Wetter morgen?"),
+              ("assistant", "Für welchen Ort soll ich das Wetter nachschauen?")],
+             "Freiburg."),
         )
         for history, heard in cases:
             with self.subTest(heard=heard):
                 self.server.history = history
                 self.server.think_speak(None, heard, 0.0)
                 prompt, options = self.server.pi_session.request
-                self.assertTrue(prompt.startswith("Wie wird das Wetter morgen in Freiburg?"))
+                self.assertTrue(prompt.splitlines()[0].endswith(" in Freiburg?"))
                 self.assertEqual(options["required_tool"], "web_search")
+
+    def test_managed_voice_saves_a_failed_transcribed_turn(self):
+        from unittest import mock
+        self._managed_runtime()
+        self.server.hear = mock.Mock(return_value="Bitte erklär die Kernfusion.")
+        self.server.send = mock.Mock()
+        self.server.renew_session_service = mock.Mock(return_value={"power": "granted"})
+        self.server.think_speak = mock.Mock(side_effect=chain.VoiceFailure(
+            "brain_timeout", "The answer timed out.", stage="brain",
+            detail="Technical detail", retryable=True))
+        with mock.patch("fluxibri.api.ControlClient.call", return_value={"recorded": True}) as call:
+            self.assertTrue(self.server.handle_utterance(None, b"\0" * 4, None))
+        by_method = {item.args[0]: item.kwargs for item in call.call_args_list}
+        self.assertEqual(by_method["session.transcript"]["transcript"], "Bitte erklär die Kernfusion.")
+        failed = by_method["session.turn_failed"]
+        self.assertEqual(failed["turn"], by_method["session.transcript"]["turn"])
+        self.assertEqual(failed["failure"]["code"], "brain_timeout")
+        self.assertTrue(failed["failure"]["retryable"])
+
+    def test_spoken_dossier_checkpoint_exists_before_the_first_model_request(self):
+        from unittest import mock
+        from fluxibri.work_checkpoint import checkpoint
+        from harness.pi_adapter import PiTimeout
+
+        self._managed_runtime()
+        request = ("Kannst du mir was zu Fusionskraftwerken in Europa zusammenstellen? "
+                   "Ein Dosier von 4000 Wörtern ungefähr.")
+        stored = []
+
+        def control(method, **params):
+            if method == "session.work_checkpoint":
+                work = checkpoint(params["checkpoint"], params["session_id"])
+                stored.append(work)
+                return {"work": work}
+            self.assertEqual(method, "session.work_release")
+            return {}
+
+        def prompt(_message, **options):
+            self.assertEqual(stored[0]["request"], request)
+            self.assertEqual(stored[0]["stage"], "requested")
+            self.assertEqual(stored[0]["steps"], ("web_search", "note_write"))
+            self.assertIn("dossier", stored[0])
+            self.assertEqual(options["prepare_tool"], "web_search")
+            raise PiTimeout("test deadline")
+
+        self.server.pi_session = mock.Mock()
+        self.server.pi_session.prompt.side_effect = prompt
+        with mock.patch("fluxibri.api.ControlClient.call", side_effect=control):
+            with self.assertRaises(chain.VoiceFailure) as failure:
+                self.server.think_speak(None, request, 0.0)
+        self.assertEqual(failure.exception.code, "brain_timeout")
 
     def test_append_preserves_the_note_even_if_model_omits_the_operation(self):
         from pathlib import Path

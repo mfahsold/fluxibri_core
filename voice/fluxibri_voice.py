@@ -530,6 +530,18 @@ class ChainServer(ToolIntent):
                   detail=failure.detail, retryable=failure.retryable, **fields)
         self.send_json(conn, ERROR, failure.payload())
 
+    def _record_turn_failure(self, turn: str, failure: VoiceFailure) -> None:
+        if not self._managed_work():
+            return
+        work = self.work_checkpoint if self._finished_work_turn == turn else None
+        try:
+            self._call_session_work("session.turn_failed", turn=turn,
+                                    failure=failure.payload(),
+                                    work_id=work["id"] if work else "")
+        except VoiceFailure as error:
+            obs.warning(logger, "session_owner.event_failed",
+                        "turn failure could not be saved", error=error.detail)
+
     @staticmethod
     def _recv_exact(conn: socket.socket, count: int) -> bytes:
         chunks = []
@@ -609,7 +621,8 @@ class ChainServer(ToolIntent):
             return []
         history = []
         self.work_checkpoint = checkpoint(record.get("work_checkpoint"))
-        for turn in (record.get("turns") or [])[-8:]:
+        completed = [turn for turn in record.get("turns", ()) if not turn.get("failure")]
+        for turn in completed[-8:]:
             if turn.get("user"):
                 history.append(("user", turn["user"]))
             if turn.get("assistant"):
@@ -902,6 +915,7 @@ class ChainServer(ToolIntent):
                          "client left while the answer was being produced")
                 return False
             except VoiceFailure as failure:
+                self._record_turn_failure(turn_id, failure)
                 self.send_failure(
                     conn, failure, event_name=failure.stage + ".failed",
                     duration_ms=round((time.monotonic() - brain_started) * 1000))
@@ -912,16 +926,19 @@ class ChainServer(ToolIntent):
                     fail("voice", "brain_unreachable"),
                     stage="brain", detail=repr(error), retryable=True,
                     hint=fail("voice", "brain_unreachable", "tip"))
+                self._record_turn_failure(turn_id, failure)
                 self.send_failure(
                     conn, failure, event_name="brain.failed",
                     duration_ms=round((time.monotonic() - brain_started) * 1000))
                 return True
             brain_ms = round((time.monotonic() - brain_started) * 1000)
             if not answer:
-                self.send_failure(conn, VoiceFailure(
+                failure = VoiceFailure(
                     "brain_empty_answer", fail("voice", "brain_empty_answer"),
                     stage="brain", detail="assistant returned no speakable text",
-                    retryable=True), event_name="brain.failed")
+                    retryable=True)
+                self._record_turn_failure(turn_id, failure)
+                self.send_failure(conn, failure, event_name="brain.failed")
                 return True
             if answer:
                 if self.external_grant and not self.legacy_grant:

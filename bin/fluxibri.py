@@ -241,7 +241,10 @@ def chats(argv):
             print(t("cli.chats.note_truncated"))
     elif args.id:
         for turn in data["turns"]:
-            _show_saved_text(t("cli.chats.turn", **turn))
+            if failure := turn.get("failure"):
+                _show_saved_text(t("cli.chats.failed_turn", user=turn["user"], message=failure["message"]))
+            else:
+                _show_saved_text(t("cli.chats.turn", **turn))
         if data.get("unanswered"):
             _show_saved_text(t("cli.chats.unanswered", **data["unanswered"]))
         for note in data.get("notes", ()):

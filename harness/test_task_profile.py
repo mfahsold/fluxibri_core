@@ -103,6 +103,28 @@ class TaskProfileTest(unittest.TestCase):
                 plan = plan_turn(question, tools=("web_search", "note_write"))
                 self.assertEqual(plan.work_steps, ("note_write",))
 
+    def test_spoken_topic_and_separate_size_clause_form_one_dossier_request(self):
+        lead = "Kannst du mir was zu Fusionskraftwerken in Europa zusammenstellen?"
+        tools = ("web_search", "note_write")
+        for noun in ("Dossier", "Dosier"):
+            with self.subTest(noun=noun):
+                plan = plan_turn(f"{lead} Ein {noun} von ungefähr 4.000 Wörtern.", tools=tools)
+                self.assertEqual(plan.work_steps, ("web_search", "note_write"))
+                self.assertEqual(plan.pi_options()["prepare_tool"], "web_search")
+        self.assertEqual(plan_turn(f"{lead} Ein Dossier mit 4000 Wörtern, ohne Websuche.",
+                                   tools=tools).work_steps, ("note_write",))
+        for request in (
+            f"{lead} Ein Dosier von 4000 Wörtern. Bitte speichere nichts.",
+            f"{lead} Ein Dossier von 4000 Wörtern. Bitte kein Dossier.",
+            f"{lead} Ein Dosier von 4000 Wörtern. Bitte kein Dosier.",
+            f"{lead} Ein Dosiergerät von 4000 Wörtern.",
+            "Was ist Kernfusion? Ich habe dazu ein Dossier von 4000 Wörtern gelesen.",
+            "Kannst du mir erklären, wie man Infos zu Fusionskraftwerken zusammenstellt? Ein Dossier mit 4000 Wörtern.",
+            "Kannst du mir was zu Fusion aus meinen Notizen zusammenstellen? Ein Dossier mit 4000 Wörtern.",
+        ):
+            with self.subTest(request=request):
+                self.assertFalse(plan_turn(request, tools=tools).work_steps)
+
     def test_referenced_dossier_requires_an_affirmative_action_and_same_turn_context(self):
         for question in (
             "Kannst du mir ein Dossier dazu schreiben?",

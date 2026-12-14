@@ -179,23 +179,23 @@ class SessionStore:
             conversation.work_ref = ref[:97]
         failure = lease.get("failure")
         if isinstance(failure, dict):
-            session.failure = Failure(
-                code=str(failure.get("code", "unknown")),
-                message=str(failure.get("message", "")),
-                stage=str(failure.get("stage", "session")),
-                retryable=bool(failure.get("retryable", False)),
-                hint=str(failure.get("hint", "")))
+            session.failure = Failure.from_public(failure)
         turns = conversation_data.get("turns")
         if isinstance(turns, list):
             for turn in turns[-MAX_HISTORY_TURNS:]:
                 if not isinstance(turn, dict):
                     continue
-                conversation.turns.append({
+                row = {
                     "turn_id": str(turn.get("turn_id", ""))[:64],
                     "user": str(turn.get("user", ""))[:4000],
                     "assistant": str(turn.get("assistant", ""))[:8000],
                     "at": float(turn.get("at", 0.0)),
-                })
+                }
+                if isinstance(turn.get("failure"), dict):
+                    row["failure"] = Failure.from_public(turn["failure"]).public()
+                    if isinstance(turn.get("work_id"), str):
+                        row["work_id"] = turn["work_id"][:97]
+                conversation.turns.append(row)
         return session
 
     def load(self) -> List[Session]:

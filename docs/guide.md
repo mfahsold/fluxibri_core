@@ -87,7 +87,9 @@ excerpt, so check that it includes the passage you need.
 
 In the Mac menu bar, open **Conversations** and select a saved conversation.
 Its note menu shows the files Fluxibri confirmed, and **Resume work** continues
-an unfinished dossier. Open **Tasks** to submit a background request or read
+an unfinished dossier. If a voice request times out, the conversation displays
+the failed turn. **Try again** sends its saved question when there is no
+tracked work. Open **Tasks** to submit a background request or read
 a finished result. In a shell, `fluxibri chats SESSION_ID` and
 `fluxibri tasks TASK_ID` show the selected records.
 

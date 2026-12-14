@@ -399,24 +399,44 @@ class SessionService:
     def update_answer(self, session_id: str, answer: str, turn: str = "") -> Dict[str, Any]:
         session = self._require(session_id)
         with self._lock_for(session_id):
-            session.metadata["turn_id"] = turn
-            pending = session.pending_turn or {}
-            pending_id = str(pending.get("turn_id", ""))
-            matches = not turn or not pending_id or pending_id == turn
-            session.turns.append({
-                "turn_id": turn or pending_id,
-                "user": str(pending.get("user", "")) if matches else "",
-                "assistant": str(answer)[:8000],
-                "at": time.time(),
-            })
-            del session.turns[:-MAX_HISTORY_TURNS]
-            session.conversation.pending_turn = None
-            self._update(session, answer=str(answer)[:8000])
+            self._record_turn(session, turn, str(answer)[:8000])
             self.events.publish("response.text", {
                 "session_id": session_id, "turn_id": turn,
                 "text": session.answer,
             })
             return session.public()
+
+    def _record_turn(self, session: Session, turn: str, answer: str, **fields) -> None:
+        pending = session.pending_turn or {}
+        pending_id = str(pending.get("turn_id", ""))
+        matches = not turn or not pending_id or pending_id == turn
+        session.metadata["turn_id"] = turn or pending_id
+        session.turns.append({
+            "turn_id": turn or pending_id,
+            "user": str(pending.get("user", "")) if matches else "",
+            "assistant": answer,
+            "at": time.time(),
+            **fields,
+        })
+        del session.turns[:-MAX_HISTORY_TURNS]
+        session.conversation.pending_turn = None
+        self._update(session, answer=answer)
+
+    def fail_turn(self, session_id: str, turn: str, failure: Failure, work_id: str = "") -> bool:
+        """Record a terminal result for the active transcript without ending voice."""
+        session = self._require(session_id)
+        with self._work_lock, self._lock_for(session_id):
+            pending = session.pending_turn or {}
+            if (session.kind != SessionKind.VOICE or session.lifecycle != Lifecycle.ACTIVE
+                    or not turn or pending.get("turn_id") != turn):
+                return False
+            work = self._focused_work(session)
+            fields = {"failure": failure.public()}
+            if work and work_id == work["id"]:
+                fields["work_id"] = work_id
+            session.activity = VoiceActivity.LISTENING
+            self._record_turn(session, turn, "", **fields)
+            return True
 
     def history(self, session_id: str) -> Dict[str, Any]:
         """The durable conversation record, separate from the live lease."""
@@ -435,12 +455,13 @@ class SessionService:
                     notes.append({"turn_id": write_turn or item["origin_turn"], "file": item["note"]})
             turn_id = session.metadata.get("turn_id")
             last_turn = session.turns[-1].get("turn_id") if session.turns else None
-            unanswered = {"turn_id": turn_id, "user": session.transcript,
-                          "at": (session.pending_turn or {}).get("at", session.updated_at)}
+            unanswered = session.pending_turn
+            if not unanswered and turn_id and turn_id != last_turn and session.transcript:
+                unanswered = {"turn_id": turn_id, "user": session.transcript,
+                              "at": session.updated_at}
             return {"session_id": session.id,
                     "turns": [dict(turn) for turn in session.turns],
-                    **({"unanswered": unanswered}
-                       if turn_id and turn_id != last_turn and session.transcript else {}),
+                    **({"unanswered": dict(unanswered)} if unanswered else {}),
                     **({"notes": notes} if notes else {}),
                     **({"work_checkpoint": dict(work)} if work else {})}
 

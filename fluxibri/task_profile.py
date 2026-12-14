@@ -80,11 +80,18 @@ _CONTEXT_TOPIC = re.compile(
     r"\b(?:mit|ueber|zu(?:m|r)?|bei|um|von|fuer|in|einer?)\s+"
     r"(?:(?:den|der|das|die|dem)\s+)?"
     r"(?!(?:den|der|das|die|dem|dir|mir|uns|was|wem|dies\w*)\b)\w{3,}")
+_COMPILE_REQUEST = re.compile(
+    _REQUEST_PREFIX + rf"(?:(?:sag mal|hoer mal)[, ]+)?"
+    rf"{_MODAL}\s+{_COURTESY}(?:was|etwas|material|informationen)\s+"
+    r"(?:zu(?:m|r)?|ueber)\s+\S.*\bzusammenstellen\s*(?:bitte)?$")
+_LOCAL_COMPILATION_SOURCE = re.compile(
+    r"\baus\s+(?:(?:den|meinen|unseren|deinen)\s+)?(?:notizen|dateien|unterlagen)\b")
 _STATUS_QUESTION = re.compile(
     r"\b(?:wie sieht es(?: denn)?(?: da| damit)? aus|"
     r"wie sieht es(?: denn)? (?:mit|bei|um) .*\baus|wie steht es(?: denn)? um)\b")
 _CANCEL_ARTIFACT = re.compile(
-    rf"^(?:(?:aber|nein|doch|bitte|{_REFERENT})[, ]+)*kein(?:e[nrms]?)?\s+{ARTIFACT_TYPES}\b")
+    rf"^(?:(?:aber|nein|doch|bitte|{_REFERENT})[, ]+)*kein(?:e[nrms]?)?"
+    rf"\s+(?:{ARTIFACT_TYPES}|dosier)\b")
 _WITHOUT_RESEARCH = re.compile(
     r"\b(?:ohne (?:eine |weitere )?(?:websuche|online[- ]recherche|recherche|internet|"
     r"im (?:web|internet|netz) zu suchen)|"
@@ -97,10 +104,12 @@ _LOCAL_LOOKUP = re.compile(
     r"(?:^|[.!?;]\s*)(?=[^.!?;]*\b(?:such\w*|find\w*|schau\w*|lies|nachschlag\w*)\b)[^.!?;]*?"
     r"\bin\s+(?:(?:mein\w*|unser\w*|dein\w*|den|dem|der)\s+)?"
     r"(?P<scope>notizen|gedaechtnis)\b")
+_FORECAST_TIME = r"(?:heute|morgen|uebermorgen|am wochenende)(?:\s+(?:frueh|abend))?"
 _WEATHER_WITHOUT_LOCATION = re.compile(
-    _REQUEST_PREFIX + r"(?:"
-    r"(?:wie (?:ist|wird) (?:denn )?(?:das )?wetter|wetter(?:vorhersage)?)"
-    r"(?:\s+(?:heute|morgen|uebermorgen|am wochenende)(?:\s+(?:frueh|abend))?)?"
+    _REQUEST_PREFIX + r"(?:(?:sag mal|hoer mal)[, ]+)?(?:"
+    rf"wie (?:ist|wird) (?:denn )?(?:(?:{_FORECAST_TIME}\s+)?(?:das )?wetter"
+    rf"|(?:das )?wetter(?: denn)?\s+{_FORECAST_TIME})"
+    rf"|wetter(?:vorhersage)?(?:\s+(?:fuer\s+)?{_FORECAST_TIME})?"
     r"|(?:regnet|schneit) es (?:heute|morgen|uebermorgen)"
     r"|gibt es (?:eine )?wettervorhersage fuer (?:heute|morgen|uebermorgen))"
     r"[?.!]*$")
@@ -228,8 +237,10 @@ def _artifact_steps(text: str) -> Tuple[str, ...]:
     if (allows_web and (writes_note or compound_creation) and single_page_url(text)
             and _FETCH_COMMAND.search(folded)):
         return FETCH_AND_WRITE
-    if (allows_web and re.match(_REQUEST_PREFIX + r"(?:such(?:e)?|recherchier(?:e)?)\b", folded)
-            and re.search(r"\b(?:im web|im netz|im internet|online|offizielle quellen?)\b", folded)
+    if (allows_web and (
+            re.match(_REQUEST_PREFIX + rf"{_RESEARCH}\b", folded)
+            or (re.match(_REQUEST_PREFIX + r"such(?:e)?\b", folded)
+                and re.search(r"\b(?:im web|im netz|im internet|online|offizielle quellen?)\b", folded)))
             and (writes_note or compound_creation)):
         return RESEARCH_AND_WRITE
     topic = _ARTIFACT_TOPIC.search(folded)
@@ -243,6 +254,10 @@ def _artifact_steps(text: str) -> Tuple[str, ...]:
         if creates_artifact:
             return WRITE_NOTE
     for preceding, request in zip(clauses, clauses[1:]):
+        if _COMPILE_REQUEST.fullmatch(preceding) and not _LOCAL_COMPILATION_SOURCE.search(preceding):
+            size_clause = _WITHOUT_RESEARCH.sub("", request).strip(" ,")
+            if _SIZED_DOSSIER.fullmatch(size_clause):
+                return RESEARCH_AND_WRITE if allows_web else WRITE_NOTE
         action = _REFERENCED_CREATE.match(request)
         if not action or not _CONTEXT_TOPIC.search(preceding):
             continue
@@ -290,6 +305,12 @@ _SIZE_NUMBER = r"(?:[1-9]\d{0,2}(?:[.,]\d{3}){1,2}|[1-9]\d{0,5})"
 _OUTPUT_SIZE = re.compile(
     rf"\b({_SIZE_NUMBER})(?:\s*(?:bis|und|[-–—])\s*({_SIZE_NUMBER}))?"
     r"\s+(woerter(?:n)?|zeichen)\b")
+# Speech recognition can drop the double s in a nominal size specification.
+_APPROXIMATE_SIZE = r"(?:ungefaehr|etwa|rund|circa|ca)"
+_SIZED_DOSSIER = re.compile(
+    rf"(?:ein|einen) (?:dossier|dosier) (?:(?:mit|von|aus|ueber)\s+)?"
+    rf"(?:{_APPROXIMATE_SIZE}\s+)?{_OUTPUT_SIZE.pattern}"
+    rf"(?:\s+{_APPROXIMATE_SIZE})?(?:\s+bitte)?$")
 _DELEGATED_DRAFT = re.compile(
     _REQUEST_PREFIX + rf"{_MODAL}\s+{_COURTESY}"
     rf"(?:(?:es|das|dazu)|(?:(?:so|ungefaehr|etwa|rund|circa)\s+)*{_OUTPUT_SIZE.pattern})"

@@ -11,6 +11,17 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-14 — Keep failed voice turns in conversation history
+
+The voice runtime reports a failed transcribed turn to the session owner
+with its stable failure code and user-facing message. The owner accepts
+only the matching pending turn. It keeps any associated work ID with the
+failure so clients can resume confirmed progress. The failed turn stays in
+the durable conversation and stays out of the model's replayed dialogue.
+Technical details stay in the voice logs. A turn failure can leave the
+voice session active for the next utterance.
+[Session control API](architecture.md#the-session-control-api)
+
 ## 2026-12-14 — Conversations, notes and tasks across local clients
 
 The menu-bar app uses the session API to reopen saved conversations,

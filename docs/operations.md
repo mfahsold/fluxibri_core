@@ -318,8 +318,10 @@ between speaking and asking by text within a profile. When more than one
 task matches, Fluxibri asks for a choice. Voice accepts a number. For text,
 add the topic or use the ID with `python3 harness/ask.py --resume ID`.
 
-A current dossier starts with web search. A named report that needs no fresh
-research can go straight to writing. Fluxibri checks tool results before
+A current dossier starts with web search. In spoken requests, a request to
+compile a named topic can be followed by a separate sentence giving the
+dossier's length. A named report that needs no fresh research can go
+straight to writing. Fluxibri checks tool results before
 advancing. When the checkpoint holds a retrieved page and its address,
 it continues with the write step. A search with previews alone leaves the
 read step pending. Ask “Wie weit bist du schon?” in voice for the

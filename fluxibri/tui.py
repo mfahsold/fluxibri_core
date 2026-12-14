@@ -432,6 +432,7 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
     work = history.get("work_checkpoint") or {}
     unanswered = history.get("unanswered") or {}
     last = history.get("turns", [])[-1:]
+    failed_turn = last[0] if last and last[0].get("failure") else {}
     turn_id = (unanswered or (last[0] if last else {})).get("turn_id")
     notes = [item["file"] for item in history.get("notes", ()) if item["turn_id"] == turn_id]
     if not notes and work.get("stage") == "saved" and work.get("note"):
@@ -446,6 +447,11 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
         if input(t("tui.work_menu")).strip().lower() == "a":
             return _text(client, work_id=work["id"], on_answer=on_answer)
         return 0
+    if not unanswered and failed_turn and not failed_turn.get("work_id"):
+        failure = failed_turn["failure"]
+        print(t("chat_view.failed_turn", message=failure["message"]))
+        if failure.get("retryable"):
+            unanswered = failed_turn
     if unanswered.get("user"):
         print(t("tui.question_kept"))
         print(f"  „{_excerpt(unanswered['user'], 150)}“")

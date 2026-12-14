@@ -18,6 +18,7 @@ import struct
 from typing import Any, Dict, Optional
 
 from .service import SessionService
+from .domain import Failure
 from .tasks import create_task, task_snapshot
 
 PROTOCOL_VERSION = 1
@@ -197,6 +198,13 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return service.update_answer(str(params["session_id"]),
                                          str(params.get("answer", "")),
                                          str(params.get("turn", "")))
+        if method == "session.turn_failed":
+            failure = params.get("failure")
+            if not isinstance(failure, dict):
+                raise ApiError("bad_request", "turn failure must be an object")
+            return {"recorded": service.fail_turn(
+                str(params["session_id"]), str(params["turn"]),
+                Failure.from_public(failure), str(params.get("work_id", "")))}
         if method == "session.end":
             return service.end(str(params["session_id"]))
         if method == "session.get":

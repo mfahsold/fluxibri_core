@@ -226,6 +226,7 @@ set explicitly.
 | `session.ask` | submit a nonempty `question` up to 4,000 characters or `resume` an exact work ID, optionally stream `ask.output` with `progress: true`, and return exit code, output and receipt |
 | `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
 | `session.transcript`, `session.answer` | record one turn (persisted, see below) |
+| `session.turn_failed` | mark the matching pending voice turn as failed with a display-safe reason and optional work ID |
 | `session.history` | durable turns, confirmed note references, and optional focused work checkpoint |
 | `session.recent`, `session.note` | conversation summaries and bounded text of a confirmed note from the selected conversation |
 | `session.work_checkpoint`, `session.work_release` | record progress or release the active turn's claim |

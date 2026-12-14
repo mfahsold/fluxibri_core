@@ -18,6 +18,24 @@ private func sessionSocket() -> String {
 
 final class FluxibriController: NSViewController {
     private enum Surface: Int { case ask, conversations, tasks }
+    private enum RecoveryAction {
+        case resume(String)
+        case retry(String)
+
+        var title: String {
+            switch self {
+            case .resume: return "Resume work"
+            case .retry: return "Try again"
+            }
+        }
+
+        var parameters: [String: Any] {
+            switch self {
+            case .resume(let id): return ["resume": id, "progress": true]
+            case .retry(let question): return ["question": question, "progress": true]
+            }
+        }
+    }
 
     var onMicrophoneActive: ((Bool) -> Void)?
 
@@ -37,7 +55,7 @@ final class FluxibriController: NSViewController {
     private var surface = Surface.ask
     private var askDraft = ""
     private var taskDraft = ""
-    private var selectedWork: String?
+    private var recoveryAction: RecoveryAction?
     private var activeRequest: SessionRequest?
     private var statusRequest: SessionRequest?
     private var voiceSession: MenuVoiceSession?
@@ -113,7 +131,7 @@ final class FluxibriController: NSViewController {
         resumeButton.frame = NSRect(x: 314, y: 316, width: 128, height: 30)
         resumeButton.bezelStyle = .rounded
         resumeButton.target = self
-        resumeButton.action = #selector(resumeWork)
+        resumeButton.action = #selector(recoverTurn)
         root.addSubview(resumeButton)
 
         let scroll = NSScrollView(frame: NSRect(x: 18, y: 54, width: 424, height: 250))
@@ -211,7 +229,7 @@ final class FluxibriController: NSViewController {
         if surface == .tasks { taskDraft = question.stringValue }
         surface = next
         question.stringValue = next == .tasks ? taskDraft : askDraft
-        selectedWork = nil
+        recoveryAction = nil
         records.removeAllItems()
         notes.removeAllItems()
         show("")
@@ -251,7 +269,7 @@ final class FluxibriController: NSViewController {
 
     @objc private func openRecord() {
         guard let id = records.selectedItem?.representedObject as? String else { return }
-        selectedWork = nil
+        recoveryAction = nil
         notes.removeAllItems()
         if surface == .tasks {
             run("task.get", parameters: ["id": id], opening: "Loading task…") { result in
@@ -271,19 +289,29 @@ final class FluxibriController: NSViewController {
                 self.notes.addItem(withTitle: file)
                 self.notes.lastItem?.representedObject = file
             }
-            var parts = Self.rows(result, "turns").flatMap { turn in
-                [(turn["user"] as? String).map { "You: \($0)" },
-                 (turn["assistant"] as? String).map { "Fluxibri: \($0)" }].compactMap { $0 }
+            let turns = Self.rows(result, "turns")
+            var parts = turns.flatMap { turn in
+                let question = turn["user"] as? String ?? ""
+                let reply = turn["assistant"] as? String ?? ""
+                let failure = turn["failure"] as? [String: Any]
+                let message = failure?["message"] as? String ?? ""
+                return [question.isEmpty ? "" : "You: \(question)",
+                        reply.isEmpty ? "" : "Fluxibri: \(reply)",
+                        message.isEmpty ? "" : "Turn failed · \(message)"].filter { !$0.isEmpty }
             }
             if let unanswered = result["unanswered"] as? [String: Any], let text = unanswered["user"] as? String {
                 parts.append("Pending question · \(text)")
             }
             if let work = result["work_checkpoint"] as? [String: Any], work["stage"] as? String != "saved" {
-                self.selectedWork = work["id"] as? String
+                if let id = work["id"] as? String { self.recoveryAction = .resume(id) }
                 if let dossier = work["dossier"] as? [String: Any] {
                     let done = (dossier["sections"] as? [String] ?? []).count
                     parts.append("\(done) dossier sections saved")
                 }
+            }
+            if self.recoveryAction == nil, result["unanswered"] == nil,
+               let question = Self.latestRetryableQuestion(turns) {
+                self.recoveryAction = .retry(question)
             }
             self.show(parts.isEmpty ? "This conversation has no recorded turns." : parts.joined(separator: "\n\n"))
             self.updateControls()
@@ -302,13 +330,13 @@ final class FluxibriController: NSViewController {
         }
     }
 
-    @objc private func resumeWork() {
-        guard let id = selectedWork else { return }
-        request("session.ask", parameters: ["resume": id, "progress": true],
-                opening: "Resuming work…") { [weak self] result in
+    @objc private func recoverTurn() {
+        guard let action = recoveryAction else { return }
+        request("session.ask", parameters: action.parameters,
+                opening: "\(action.title)…") { [weak self] result in
             self?.show(result["output"] as? String ?? "No response was returned.")
             if result["exit_code"] as? Int == 0 {
-                self?.selectedWork = nil
+                self?.recoveryAction = nil
                 self?.updateControls()
                 let receipt = result["receipt"] as? [String: Any]
                 if receipt?["notes"] is [String], let session = receipt?["session_id"] as? String {
@@ -320,6 +348,22 @@ final class FluxibriController: NSViewController {
 
     private static func rows(_ result: [String: Any], _ key: String) -> [[String: Any]] {
         result[key] as? [[String: Any]] ?? []
+    }
+
+    private static func latestRetryableQuestion(_ turns: [[String: Any]]) -> String? {
+        var answered: Set<String> = []
+        for turn in turns.reversed() {
+            guard let question = turn["user"] as? String, !question.isEmpty else { continue }
+            if let reply = turn["assistant"] as? String, !reply.isEmpty {
+                answered.insert(question)
+                continue
+            }
+            if let failure = turn["failure"] as? [String: Any], failure["retryable"] as? Bool == true,
+               turn["work_id"] == nil, !answered.contains(question) {
+                return question
+            }
+        }
+        return nil
     }
 
     private static func recordTitle(_ row: [String: Any], conversation: Bool) -> String {
@@ -472,7 +516,13 @@ final class FluxibriController: NSViewController {
         notes.isHidden = !onChats
         notes.isEnabled = free && notes.numberOfItems > 1
         resumeButton.isHidden = !onChats
-        resumeButton.isEnabled = free && selectedWork != nil
+        resumeButton.isEnabled = free && recoveryAction != nil
+        resumeButton.title = recoveryAction?.title ?? "Resume work"
+        if case .retry(let question) = recoveryAction {
+            resumeButton.toolTip = question
+        } else {
+            resumeButton.toolTip = nil
+        }
         question.isHidden = onChats
         question.placeholderString = onAsk ? "Type your question" : "Describe a background task"
         askButton.isHidden = onChats

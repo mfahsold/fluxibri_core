@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Mapping, Optional
 
 
 class SessionKind(str, Enum):
@@ -54,6 +54,14 @@ class Failure:
     retryable: bool = False
     hint: str = ""
     detail: str = ""
+
+    @classmethod
+    def from_public(cls, data: Mapping[str, Any]) -> "Failure":
+        return cls(code=str(data.get("code", "unknown"))[:64],
+                   message=str(data.get("message", ""))[:2000],
+                   stage=str(data.get("stage", "session"))[:64],
+                   retryable=data.get("retryable") is True,
+                   hint=str(data.get("hint", ""))[:1000])
 
     def public(self) -> Dict[str, Any]:
         return {

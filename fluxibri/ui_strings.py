@@ -322,6 +322,8 @@ STRINGS: Dict[str, str] = {
     "cli.chats.entry": "{id}  {kind:<5}  {title}",
     "cli.chats.empty": "There are no saved conversations.",
     "cli.chats.turn": "You: {user}\nFluxibri: {assistant}\n",
+    "cli.chats.failed_turn": "You: {user}\nTurn failed: {message}\n",
+    "chat_view.failed_turn": "Turn failed: {message}",
     "cli.chats.unanswered": "Pending question: {user}",
     "cli.chats.note": "Saved note: {file}",
     "cli.chats.note_truncated": "This preview reached the note size limit.",

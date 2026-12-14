@@ -10,7 +10,7 @@ from unittest import mock
 
 from fluxibri import config
 from fluxibri.api import ControlClient, ControlServer
-from fluxibri.domain import Lifecycle, PowerState, VoiceActivity
+from fluxibri.domain import Failure, Lifecycle, PowerState, VoiceActivity
 from fluxibri.power import PowerAdmission, PowerClient
 from fluxibri.service import SessionService
 from fluxibri.ui_strings import t
@@ -499,6 +499,34 @@ class ServiceTests(unittest.TestCase):
         self.assertIn("example.com/report", history["work_checkpoint"]["evidence"])
         self.assertEqual(recovered.get(sid)["power"], PowerState.UNKNOWN.value)
         self.assertFalse(powers)
+
+    def test_failed_voice_turn_is_durable_and_cannot_replace_the_next_transcript(self):
+        sid = self.service.create_session(kind="voice")["id"]
+        self.service.start(sid)
+        request = "Schreibe ein Dossier über Kernfusion."
+        self.service.update_transcript(sid, request, "t1")
+        work = self.service.update_work_checkpoint(sid, "t1", {
+            "origin_turn": "t1", "request": request, "steps": ["note_write"],
+        })
+        failure = Failure("brain_timeout", "The answer timed out.", "brain",
+                          retryable=True, detail="A private worker path")
+        self.assertTrue(self.service.fail_turn(sid, "t1", failure, work["id"]))
+        self.assertFalse(self.service.fail_turn(sid, "t1", failure, work["id"]))
+        self.assertEqual(self.service.get(sid)["lifecycle"], "active")
+        self.assertEqual(self.service.get(sid)["power"], "granted")
+        self.service.update_transcript(sid, "Wie spät ist es?", "t2")
+        self.assertFalse(self.service.fail_turn(sid, "t1", failure))
+        self.service.update_answer(sid, "Es ist elf Uhr.", "t2")
+        self.service.end(sid)
+        recovered, _, _ = self._service_on_same_state()
+        history = recovered.history(sid)
+        failed, answered = history["turns"]
+        self.assertEqual(failed["user"], request)
+        self.assertEqual(failed["failure"], failure.public())
+        self.assertEqual(failed["work_id"], work["id"])
+        self.assertEqual(history["work_checkpoint"]["id"], work["id"])
+        self.assertNotIn("unanswered", history)
+        self.assertEqual(answered["assistant"], "Es ist elf Uhr.")
 
     def test_dossier_progress_follows_origin_across_sessions(self):
         original = self.service.create_session(kind="text")["id"]
