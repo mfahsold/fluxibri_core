@@ -3,16 +3,27 @@
 {% block extrahead %}
   {{ super() }}
   {% if page.canonical_url %}
-    {% set title = page.meta.title or page.title | striptags %}
+    {% set title = (page.meta.title or page.title) | striptags %}
+    {% if not page.is_homepage %}
+      {% set title = title ~ " - " ~ config.site_name %}
+    {% endif %}
     {% set description = page.meta.description or config.site_description %}
+    {% set image_url = config.site_url ~ "assets/social-card.png" %}
+    {% set image_alt = "Fluxibri — solar-aware AI on your own hardware. A solar panel connects to three local devices." %}
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ config.site_name | e }}">
-    <meta property="og:title" content="{{ title | e }} - {{ config.site_name | e }}">
+    <meta property="og:title" content="{{ title | e }}">
     <meta property="og:description" content="{{ description | e }}">
     <meta property="og:url" content="{{ page.canonical_url | e }}">
-    <meta property="og:image" content="{{ config.site_url | e }}assets/social-card.png">
-    <meta property="og:image:alt" content="Fluxibri — solar-aware AI on your own hardware. A solar panel connects to three local devices.">
+    <meta property="og:image" content="{{ image_url | e }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="{{ image_alt | e }}">
     <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ title | e }}">
+    <meta name="twitter:description" content="{{ description | e }}">
+    <meta name="twitter:image" content="{{ image_url | e }}">
+    <meta name="twitter:image:alt" content="{{ image_alt | e }}">
     {% if page.is_homepage %}
       {% set project = {
         "@context": "https://schema.org",

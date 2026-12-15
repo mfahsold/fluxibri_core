@@ -1,7 +1,7 @@
 site_name: Fluxibri
 site_description: >-
-  Run AI on your own computers using household solar power. Learn how to ask
-  by voice or text, save notes, queue tasks, install Fluxibri and connect local models.
+  Run local AI on household solar power. Try a simulated solar day, install
+  Fluxibri on a Mac, or connect an app to the OpenAI-compatible Powergate.
 site_url: https://mfahsold.github.io/fluxibri_core/
 repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
@@ -50,7 +50,7 @@ nav:
       - Invariants: invariants.md
   - Project:
       - Vision: vision.md
-      - Product requirements: prd.md
+      - Status and roadmap: prd.md
       - Decisions: decisions.md
       - Licenses: licenses.md
 

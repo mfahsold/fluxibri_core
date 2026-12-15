@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-11
+updated: 2026-12-15
 ---
 
 # Changelog
@@ -12,6 +12,68 @@ All notable changes to this project will be documented in this file.
 
 # Unreleased
 
+- **Use the new native Mac workspace.** The Rust/AppKit app keeps Ask,
+  Voice, saved conversations, and background tasks in one menu-bar client.
+  Opening the chat or Photo Booth focuses its text field. Development
+  builds use a separate bundle identity from the installed app.
+- **Take a photo and queue a local render.** Photo Booth previews a camera
+  capture or file, isolates a subject, and exports PNG. The optional image
+  worker reports why a render is waiting and lets the user cancel before
+  dispatch. The queue lives in the session service.
+- **Queue and export a 3D design.** The optional Dust worker generates
+  Sand3D source from a description and an optional image reference. A
+  stable task ID connects the preview, GLB export, retry, and explicit
+  sharing. A failed export can reuse the confirmed source.
+- **Run independent media jobs on separate hosts.** Powergate uses
+  physical host groups to account for local and tunneled workers. Mac
+  image generation can overlap with remote Dust inference when their
+  respective slots and combined power budget allow it.
+- **Switch new Voice sessions to Phonon German.** The optional Pi worker
+  synthesizes German with the existing Voice interface. The reference
+  installation verified a complete session with injected German audio.
+  Sessions using the previous TTS worker can still resume. The checkpoint
+  requires Hugging Face access and carries a noncommercial license.
+- **Read status and explicitly shared 3D files over MCP.** The optional
+  standalone Rust client shares the native app's Unix socket transport.
+  It exposes compact status and approved artifacts through read-only
+  tools.
+- **Carry confirmed context across model steps.** The session service
+  retains completed conversation turns. The harness selects a bounded
+  view as context for the next local worker.
+- **Choose the microphone and send a Voice turn by hand.** The Mac app
+  offers a session input picker and a manual recording control. The shared
+  audio client retains quiet speech across short pauses and raises low
+  capture levels before recognition.
+- **Hear a microphone on either USB input.** Voice selects an active
+  input channel for each turn. The compact Mac panel shows the selected
+  device, a meter that remains visible at zero, and missing input status.
+- **Describe an attached photo.** Ask sends image descriptions through
+  the local vision channel and keeps printed-text requests on OCR. The
+  Mac app shares an approved attachment with the session service through
+  a private temporary copy.
+- **See what Voice is doing.** The native app shows microphone activity
+  and processing stages. Ask keeps questions, answers, voice turns and
+  image previews together.
+- **Ask a follow-up about a document.** The terminal menu and Mac app keep
+  the last confirmed document reference in Ask. The harness rereads it
+  within the current grant and keeps the follow-up tool-free.
+- **Keep household requests local.** A search in the user's memories stays
+  on the local memory tool. Routine queue entries use Pi without shell or
+  filesystem tools.
+- **Recover a malformed dossier draft.** The writer accepts a single
+  JSON code block around an outline, gives an invalid draft one fresh
+  attempt and keeps confirmed sections.
+- **Harden Powergate transport.** The bypass credential stays local to the
+  gate. Requests have a bounded body and voice grant logs use a fingerprint.
+- **Reuse the power trend calculation.** Each query still projects the
+  window for its own time and threshold. Budget admission uses unrounded
+  energy accounting.
+- **Return HTTP retry guidance during connection bursts.** Powergate gives
+  the operating system a configurable listener backlog of 32 by default.
+  Worker admission still uses the configured slot and energy budgets.
+- **Check what voice and vision return.** The voice probe can check the
+  transcript and reply independently. The placement benchmark can grade
+  the answer to an image request separately from its HTTP outcome.
 - **Find the same household memory from any working directory.** Ask, voice
   and the scheduler use the checkout's shared store by default. The macOS
   agents also share the configured override. For automatic context, prefer

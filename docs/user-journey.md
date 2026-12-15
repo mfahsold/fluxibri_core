@@ -1,16 +1,15 @@
 ---
 title: "User journey"
 description: "How household members start Fluxibri, speak or type, resume conversations, and check which tests cover each user flow."
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # User journey
 
-On a household Mac that already has Fluxibri, open Terminal and type
-`fluxibri`. Its first screen shows whether you can
-ask now and where to find work you left earlier. Use
-the [everyday guide](guide.md) for setup and the
-[harness contract](harness-contract.md) for integrating another client.
+On a Mac with Fluxibri set up, click **☀ Fluxibri** or open Terminal and
+type `fluxibri`. Both surfaces show whether you can ask now and give you
+access to saved work. Use the [household guide](guide.md) for the controls
+and the [harness contract](harness-contract.md) to connect another client.
 
 ## Ways in
 

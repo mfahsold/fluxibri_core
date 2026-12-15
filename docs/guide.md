@@ -1,7 +1,7 @@
 ---
 title: Use the local voice and text assistant
 description: Talk to Fluxibri's local voice assistant, ask by text on your Mac, reopen saved notes and queue tasks for solar surplus.
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # Fluxibri — the simple guide
@@ -34,13 +34,15 @@ search terms to search providers and fetch pages from outside the home.
 
 ## Installation
 
+For a first installation, start with the [0.0.2 release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.2). The [status and roadmap](prd.md) lists which features are still in development.
+
 The reference installer is for a Mac with Apple Silicon. If someone already
 maintains Fluxibri for you, use the menu on the configured Mac. To set it up
 yourself, install Apple's command line tools with `xcode-select --install`
 if they are missing, then run these commands in Terminal.
 
 ```bash
-git clone https://github.com/mfahsold/fluxibri_core.git
+git clone --branch v0.0.2 --single-branch https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 bash install.sh
 ```

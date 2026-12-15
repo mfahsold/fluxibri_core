@@ -1,7 +1,7 @@
 ---
 title: Install Fluxibri on Apple Silicon and add Linux workers
 description: Set up Fluxibri's local AI assistant on an Apple Silicon Mac. Add optional NVIDIA Jetson, Raspberry Pi 5 and ThinkPad T14s workers.
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 <a id="install"></a>
@@ -24,13 +24,15 @@ manager. The installer asks before downloading weights.
 
 ## Workstation (macOS, Apple Silicon)
 
+For a published build, use the [0.0.2 release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.2). The steps below cover the released workstation path. See the [status and roadmap](prd.md) for newer development work.
+
 You need Python 3.9 or newer, about 8 GB of disk for the unified Gemma 4 12B
 4-bit MLX pack, and the Xcode command line tools. Install the
 [Pi CLI](https://docs.pi.dev/latest/quickstart) for the shared Ask, Voice,
 and scheduler workflows. Then:
 
 ```bash
-git clone https://github.com/mfahsold/fluxibri_core.git
+git clone --branch v0.0.2 --single-branch https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
 bash install.sh    # default gate, session service, app, and voice client
 make doctor
