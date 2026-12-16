@@ -173,7 +173,8 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         import scheduler
 
         config_path = Path(self.dir) / "config.json"
-        config_path.write_text('{"runtime":{"gate_url":"http://127.0.0.1:8001"}}')
+        config_path.write_text('{"runtime":{"gate_url":"http://127.0.0.1:8001",'
+                               '"chat_url":"http://127.0.0.1:8091/v1/chat/completions"}}')
         with mock.patch.object(scheduler, "default_path", return_value=config_path), \
                 mock.patch.object(scheduler, "GateClient") as client, \
                 mock.patch("sys.stderr"), self.assertRaises(SystemExit) as error:

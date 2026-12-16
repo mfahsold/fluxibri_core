@@ -27,8 +27,8 @@ while [ $# -gt 0 ]; do
 done
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=10)
-[ -n "$key" ] && ssh_cmd+=(-i "$key")
+ssh_cmd=(ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes)
+[ -n "$key" ] && ssh_cmd+=(-o IdentitiesOnly=yes -i "$key")
 
 # Per-device truth lives in deploy/hosts/*/install.json next to the units,
 # not in a case statement: adding a machine means adding a profile.  The same
@@ -40,6 +40,8 @@ repo, device = Path(sys.argv[1]), sys.argv[2]
 for path in sorted((repo / "deploy" / "hosts").glob("*/install.json")):
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("device") == device:
+        if not isinstance(data.get("probe"), str) or not data["probe"].strip():
+            raise SystemExit("missing readiness probe in %s" % path)
         files = data.get("files", [])
         if not isinstance(files, list):
             raise SystemExit("files must be a list in %s" % path.name)
@@ -104,7 +106,7 @@ run() {  # echo, then run unless dry
 remote() {
   echo "+ ssh $host $*"
   [ "$dry" = 1 ] && return 0
-  "${ssh_cmd[@]}" "$host" "$*"
+  "${ssh_cmd[@]}" -- "$host" "$*"
 }
 
 if [ -n "$(git -C "$repo" status --porcelain)" ] && [ "$allow_dirty" = 0 ]; then
@@ -131,7 +133,7 @@ remote "$sudo mkdir $lock" || {
 bundle=""
 cleanup() {
   [ "$dry" = 0 ] || return 0
-  "${ssh_cmd[@]}" "$host" "[ -z '$bundle' ] || rm -f '$bundle'; $sudo rmdir $lock" >/dev/null 2>&1 || true
+  "${ssh_cmd[@]}" -- "$host" "[ -z '$bundle' ] || rm -f '$bundle'; $sudo rmdir $lock" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -139,23 +141,23 @@ trap 'exit 143' TERM
 
 # 2. Unpack the selected commit and reconcile files retired since the stamp.
 if [ "$dry" = 0 ]; then
-  stamp=$("${ssh_cmd[@]}" "$host" "if [ -f $src_dir/.fluxibri-release ]; then cat $src_dir/.fluxibri-release; fi")
+  stamp=$("${ssh_cmd[@]}" -- "$host" "if [ -f $src_dir/.fluxibri-release ]; then cat $src_dir/.fluxibri-release; fi")
   previous=${stamp#commit=}
   previous=${previous%% *}
   retirement=$(python3 "$repo/scripts/reconcile_release.py" plan "$repo" "$previous" "$commit_ref")
-  bundle=$("${ssh_cmd[@]}" "$host" 'mktemp /tmp/fluxibri-bundle.XXXXXXXX')
+  bundle=$("${ssh_cmd[@]}" -- "$host" 'mktemp /tmp/fluxibri-bundle.XXXXXXXX')
   if [[ ! "$bundle" =~ ^/tmp/fluxibri-bundle\.[a-zA-Z0-9]+$ ]]; then
     bundle=""
     echo "unexpected staging path on $device" >&2
     exit 1
   fi
   echo "+ git archive $commit_sha | ssh $host 'cat > $bundle'"
-  git -C "$repo" archive "$commit_ref" | "${ssh_cmd[@]}" "$host" "cat > '$bundle'"
+  git -C "$repo" archive "$commit_ref" | "${ssh_cmd[@]}" -- "$host" "cat > '$bundle'"
   if [ "$retirement" != "[]" ]; then
     reconcile_code=$(python3 -c 'from pathlib import Path; import shlex, sys
 print(shlex.quote(Path(sys.argv[1]).read_text(encoding="utf-8")))' "$repo/scripts/reconcile_release.py")
     echo "+ reconcile files retired since $previous"
-    printf '%s\n' "$retirement" | "${ssh_cmd[@]}" "$host" \
+    printf '%s\n' "$retirement" | "${ssh_cmd[@]}" -- "$host" \
       "$sudo python3 -c $reconcile_code prune $src_dir"
   fi
   remote "$sudo tar -C $src_dir -xf '$bundle'"
@@ -167,8 +169,8 @@ fi
 #    overwritten. A changed example says so loudly instead of silently.
 if [ -n "$env_src" ]; then
   remote "test -f $env_dst || { sudo -n install -d \$(dirname $env_dst); sudo -n cp $src_dir/$env_src $env_dst; echo 'env created from example'; }"
-  if [ "$dry" = 0 ] && ! "${ssh_cmd[@]}" "$host" "sudo -n cmp -s $src_dir/$env_src $env_dst" 2>/dev/null; then
-    if "${ssh_cmd[@]}" "$host" "test -f $env_dst"; then
+  if [ "$dry" = 0 ] && ! "${ssh_cmd[@]}" -- "$host" "sudo -n cmp -s $src_dir/$env_src $env_dst" 2>/dev/null; then
+    if "${ssh_cmd[@]}" -- "$host" "test -f $env_dst"; then
       echo "note: $env_dst differs from $env_src (yours wins; diff them if you expected a change)"
     fi
   fi
@@ -216,29 +218,22 @@ else
   done
 fi
 
-# 6. Record the completed install, after all configured unit commands succeed.
+# 6. Give a freshly started worker time to load its model. Keep the last
+# healthy stamp when the service fails or the SSH connection drops.
+wait_command=$(python3 -c 'import shlex, sys
+print("timeout 90s sh -c " + shlex.quote("until (" + sys.argv[1] + ") >/dev/null 2>&1; do sleep 2; done"))' "$probe")
+if ! remote "$wait_command"; then
+  echo "readiness probe failed on $device; the release stamp was not updated" >&2
+  exit 1
+fi
+
+# 7. Record the completed install after the configured readiness check.
 deployed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 release_line="commit=$commit_sha deployed_at=$deployed_at device=$device"
 if [ -n "$root_owner" ]; then
   remote "printf '%s\n' '$release_line' | $sudo tee $src_dir/.fluxibri-release >/dev/null"
 else
   remote "printf '%s\n' '$release_line' > $src_dir/.fluxibri-release"
-fi
-
-# 7. One advisory probe. Loading a model takes up to a minute; this checks the
-#    port answers something, doctor/fleet judges the rest.
-echo "+ ssh $host '$probe'"
-if [ "$dry" = 0 ]; then
-  if "${ssh_cmd[@]}" "$host" "$probe" | grep -q .; then
-    echo "probe answered"
-  else
-    echo "probe empty: model still loading, or unit failed. Check:"
-    if [ "$systemd_scope" = "user" ]; then
-      echo "  ssh $host 'systemctl --user status <unit>'"
-    else
-      echo "  ssh $host '$sudo systemctl status <unit>'"
-    fi
-  fi
 fi
 
 echo

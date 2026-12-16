@@ -10,9 +10,9 @@ The workstation uses LaunchAgents rendered by `scripts/setup.py`. Workers
 on other machines in the LAN use their host's native runtime and service
 manager. The workstation profiles and Linux units are in [Install](install.md).
 Keep Powergate on loopback unless an explicitly reviewed authenticated proxy
-is in front of it. The demo plant
-defaults to binding a reachable interface (`FLUXIBRI_PLANT_BIND=0.0.0.0`); set
-`FLUXIBRI_PLANT_BIND=127.0.0.1` when it must remain local.
+is in front of it. New demo-plant installations bind to loopback. A reinstall
+keeps the existing bind address. Set `FLUXIBRI_PLANT_BIND=0.0.0.0` explicitly
+only when another machine on the trusted LAN needs the simulated plant.
 
 
 ## Development mode: the phantom sun (2026-12-01)
@@ -52,7 +52,7 @@ operation with `make dev-off`; the real or demo sun decides again.
 | Gate config | `make config ENV_FILE=~/.fluxibri/powergate.env` | — (workstation gate owns policy) |
 | Health | `fluxibri doctor` for the configured Powergate | `curl -fsS http://localhost:8080/health` for the worker |
 | Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from the workstation using the configured channels |
-| Remote rollout | `make install-jetson` · `make install-pi` · `make install-t14s` · `make install-pi-worker` (`HOST=user@host` or `~/.fluxibri/hosts.json`) | Stamps `.fluxibri-release` (`commit`, `deployed_at`, `device`) after installation |
+| Remote rollout | `make install-jetson` · `make install-pi` · `make install-t14s` · `make install-pi-worker` (`HOST=user@host` or `~/.fluxibri/hosts.json`) | Writes `.fluxibri-release` (`commit`, `deployed_at`, `device`) after the profile's readiness probe succeeds |
 
 `make status` and `make config` are read-only. Neither starts a service, and
 both exit non-zero when something is wrong, so a cron or a CI step can use
@@ -246,8 +246,8 @@ starting a model or acquiring a lease. Daily samples in
 signals, sample age, interactive and background decisions, voice availability,
 and energy-budget counters when present. Gate-off, exporter-error, malformed
 and unreachable responses are counted separately from exporter-reported
-samples. An exporter can serve the plant simulator, so verify its source
-before interpreting the samples as household measurements. `make stats`
+samples. Simulated readings are recorded separately and stay out of exporter
+availability totals. Older Powergate versions omit the source field. `make stats`
 shows the share of observed samples that allowed interactive, background,
 or voice work. Times when the workstation is asleep have no samples.
 
@@ -624,6 +624,16 @@ client. This result covers the repository's tracked dependency alerts.
    request through the gate checks generation. Record which energy source and
    mode were in effect when interpreting the result.
 
+### Isolated session checks
+
+Give a foreground test daemon its own `FLUXIBRI_STATE_DIR`,
+`FLUXIBRI_TASKS_DIR`, `FLUXIBRI_MEMORY` and `NOTES_DIR`. Start
+`python3 -m fluxibri.daemon` with an explicit `--socket` and `--config`
+for the test. The daemon takes an exclusive state-directory lock before
+recovering saved conversations. A socket address by itself selects a
+client endpoint. The fixture state directory also holds that daemon's
+voice sockets.
+
 ## Acceptance evidence
 
 Acceptance evidence has several distinct levels; do not collapse them into a
@@ -729,6 +739,16 @@ and unrelated launcher files. A separate native socket check used Pi 1.9.0
 for inference through Powergate and a synthetic worker, and recovered the
 answer from conversation history.
 
+A second staging run exercised a fresh core installation and an upgrade
+from the tagged 0.0.2 bundle to a development checkout reporting 0.0.3.
+The older bundle and setup files were staged with its services stopped.
+Each used separate LaunchAgent labels, a meter fixture and its own
+state directory. The CLI, signed AppKit bundle and session API reported the
+same version. Reinstallation kept a saved conversation, the note fixture and
+both configuration files. Uninstall removed the staged app and launcher
+while retaining those records and unrelated shell text. This run used the
+reference Mac and a synthetic exporter.
+
 The 0.0.2 release also passed in two clean Apple Silicon VMs. The checks
 covered fresh install, upgrade from 0.0.1, repeat install, version agreement,
 a fresh simulated plant reading and uninstall with data preservation. The
@@ -778,6 +798,64 @@ wording for the same status and rejects the other year's source.
 The draft-only case checks for Friday and the southern entrance in the
 answer and verifies that the notes directory still contains only its fixture.
 
+The `findings` field reports content, delivery format and persisted effects
+separately. For example, correct fields inside a Markdown code fence pass the
+content check and fail the raw JSON format check. Gate refusals and Ask
+execution failures have their own fields. A strict pass requires an empty
+`findings` object. Use `--prompts-dir PATH` to evaluate a temporary prompt
+directory while keeping the usual fallback for files absent from that directory.
+
+`--case invoice-file-evidence` checks a real local CSV with competing dates.
+It scores the deadline and the reported row independently. An isolated
+sessiond and Powergate run with simulated PV, Pi and the pinned Rust
+converter repeated the same PDF reference after a daemon restart. Its
+scripted worker used page 2 for both the date and amount. Replacing the
+source caused `document_changed` before another inference request.
+In a single live trial with an explicit request for only the date and its
+location, Jetson Gemma 4 E2B and CPU Qwen4-35B-A3B on ThinkPad T14s both
+reported `18.12.2026` and row 4. End-to-end times were 4.51 s and 26.65 s.
+An earlier, looser phrasing produced a timeout on Qwen at 45 s. In a retry
+with a longer deadline it supplied the correct date with extra dates and
+citations. These inference trials used development mode and synthetic files.
+
+A local-clock pilot used three paraphrases asking for the time, one
+capability question and one definition. Gemma 4 E2B answered one of the
+three time questions with the older rule set and none with automatic tool
+choice alone. With the clock reading in turn context it used the right
+time in all three and kept it out of the other two answers. A subsequent
+normal Ask run confirmed three matching live clock readings.
+
+A forced-versus-automatic search trial used the same authorization in both
+arms, disabled the generic `web_search` demand in the candidate, and supplied
+a scripted source with a known closing time. The cases covered two phrasings
+of the same research question, a capability question, a missing location
+and private note recall. On Jetson Gemma 4 E2B, both arms passed four of four
+text research attempts across two rounds. Each Voice arm passed three of
+four research attempts, with the missed paraphrase occurring in different
+rounds. The forced arm searched on the capability question in both Ask
+runs. Automatic selection made no such request. The T14s Qwen4-35B-A3B
+research trials hit deadlines or worker capacity limits before yielding a
+usable answer. The current search demand stays in place. These trials used
+the development gate and Voice transcripts fed directly to the answer
+stage. The scores cover tool activity and answers against the fixture.
+
+A separate local test ran Pi with a scripted model. After a private note
+read, the next request omitted public tools. After a session restart, a
+private note result and an injected private document excerpt both kept
+public tools closed. Pi refused a proposed search before it reached Python's
+tool bridge. `make verify-lean` checks the authorization predicate against
+640 Python cases, including closed scopes, unavailable tools and invalid
+arguments. The state transition proof covers every subsequent accepted
+action once a private result enters the context.
+
+A local Jetson run sent four search queries to a scripted search provider.
+It used January 2027 for a request about the next year from December 31,
+2026, retained a requested historical year and a full calendar date, and
+left a Python query undated. The provider stub recorded the actual tool
+inputs. CPU Qwen4-35B-A3B on the ThinkPad T14s also sent January 2027 for
+the year-boundary question. Its complete turn under the same test protocol
+took 49.28 s. These trials measure query formulation and request binding.
+
 On December 14, 2026, Pi 1.9.0 ran two independent trials per case through
 an isolated Powergate with simulated surplus. Gemma 4 E2B QAT on Jetson
 Orin Nano Super (`gemma4-e2b`, catalog pack UD-Q4_K_XL) passed 2/2 on the
@@ -787,6 +865,18 @@ wrapped otherwise correct JSON in a Markdown fence. On the ThinkPad T14s,
 Qwen4-35B-A3B UD-IQ2_XS passed 2/2, 2/2 and 1/2 respectively. The raw JSON
 case requires text a client can parse directly. These runs measure the three
 specified tasks with synthetic inputs. [Model catalog](models.md#catalog)
+
+On December 16, 2026, a GEPA 0.1.4 pilot optimized only the shared answer
+prompt. Local Qwen on the ThinkPad proposed three variants. Jetson Gemma
+evaluated them through Ask and Pi on four tuning cases and three validation
+cases as the evaluation sets. No proposal improved its sampled comparison,
+so the existing prompt stayed in use. The baseline passed none of the three
+strict validation cases and none of four separate holdout cases. A second
+paired experiment across six tasks with the existing prompt yielded two
+strict passes on Jetson Gemma and five on ThinkPad Qwen. Both wrapped
+otherwise correct JSON in Markdown. These were one-trial synthetic tests
+with the energy bypass enabled. No electrical measurement was taken.
+[GEPA version](https://pypi.org/project/gepa/0.1.4/)
 
 For two Pi workers, put the same model and serving settings behind Powergate.
 Compare one worker with both workers receiving independent requests. Keep the
@@ -1056,8 +1146,8 @@ cargo run --locked --manifest-path app/Cargo.toml -- --check-layout
 
 The layout check covers compact and full-height popovers with light and
 dark AppKit appearances. It checks idle and active voice, short and long
-questions, the two-receipt composer, long notices, inline Photo Booth,
-sources before map excerpts, and 3D task actions. Pass a local output
+questions, saved memory scope and retry, the two-receipt composer, long
+notices, inline Photo Booth, sources before map excerpts, and 3D task actions. Pass a local output
 directory after `--check-layout` to capture the fixture views.
 
 In a logged-in Mac session, the typing check opens the popover and sends a
@@ -1229,6 +1319,19 @@ The preview lives at `asset/preview.png`, alongside `asset/model.glb`. Native
 and terminal exports write a copy to the location the user selects.
 [Model and license](https://huggingface.co/Sandflow/dust-research-v1-9b)
 
+### Cross-client 3D acceptance
+
+With a separate Powergate in normal mode, a native AppKit submission for a
+40 × 30 × 20 mm cuboid waited during simulated night. The CLI reopened the
+same ID after a session-service restart. With simulated surplus, the T14s
+Dust worker generated and saved Sand3D source in about 25 seconds,
+including scheduler overhead. After a deliberate renderer failure, retry
+used the identical source bytes and produced one GLB and one 512 × 512
+PNG. The GLB scene measured 40 × 30 × 20 mm after applying node transforms.
+The MCP resource matched the CLI export byte for byte while shared. Private
+and revoked artifacts were refused. This run used the configured isolated
+renderer and simulated power.
+
 ## What is not automated
 
 Choose the model pack and approve any download during setup. Configure a
@@ -1246,7 +1349,7 @@ the upstream `scripts/snapdragon/build.py`.
 ```bash
 make build-hexagon HOST=user@host    # build plus SSH push
 make build-hexagon PUSH=0            # build only
-make build-hexagon HOST=user@host -- --hex-only --hex-arch v79
+HOST=user@host bash scripts/build_hexagon.sh -- --hex-only --hex-arch v79
 ```
 
 - The toolchain image is ~7 GB, pulled once and then reused.

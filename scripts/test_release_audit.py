@@ -2,7 +2,9 @@
 
 import contextlib
 import io
+import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -13,6 +15,7 @@ import release_audit
 import reconcile_release
 
 
+ROOT = Path(__file__).resolve().parents[1]
 PROFILES = [
     {"device": "jetson", "root": "/opt/fluxibri/src"},
     {"device": "t14s", "root": "$HOME/fluxibri_core"},
@@ -90,6 +93,89 @@ class AuditTest(unittest.TestCase):
         self.assertIn("t14s", devices)
         self.assertIn("jetson", devices)
         self.assertIn("pi", devices)
+
+
+class InstallReadinessTest(unittest.TestCase):
+    def test_only_a_successful_probe_stamps_the_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ssh = root / "ssh"
+            ssh.write_text(
+                "#!/bin/sh\n"
+                'for command; do :; done\n'
+                'case "$command" in\n'
+                "  'mktemp '*) echo /tmp/fluxibri-bundle.fixture ;;\n"
+                "  'cat >'*) cat >/dev/null ;;\n"
+                '  "timeout 90s "*) exit "$PROBE_STATUS" ;;\n'
+                '  *deployed_at=*) touch "$DEPLOYED" ;;\n'
+                "esac\n", encoding="utf-8")
+            ssh.chmod(0o755)
+            deployed = root / "stamped"
+            for probe_status in ("1", "0"):
+                with self.subTest(probe_status=probe_status):
+                    result = subprocess.run(
+                        ["bash", str(ROOT / "scripts/install_remote.sh"), "--device", "pi-worker",
+                         "--host", "user@fixture.invalid", "--allow-dirty"],
+                        env=dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
+                                 PROBE_STATUS=probe_status, DEPLOYED=str(deployed)),
+                        capture_output=True, text=True, timeout=15)
+                    self.assertEqual(result.returncode, int(probe_status), result.stderr)
+                    self.assertEqual(deployed.exists(), probe_status == "0")
+
+
+class T14sDeploymentTest(unittest.TestCase):
+    def test_hexagon_unit_checks_and_executes_the_configured_path(self):
+        unit = (ROOT / "deploy/hosts/t14s/fluxibri-lfm3.service").read_text(encoding="utf-8")
+        self.assertIn("EnvironmentFile=-%h/.fluxibri/t14s.env", unit)
+        self.assertIn("FLUXIBRI_HEXAGON_LAUNCHER=%h/llama.cpp/abmod/lfm3-npu-server.sh", unit)
+        self.assertIn("RestartPreventExitStatus=78", unit)
+        start = next(line.removeprefix("ExecStart=:") for line in unit.replace("\\\n", " ").splitlines()
+                     if line.startswith("ExecStart=:"))
+        args = shlex.split(start)
+        args[-1] = args[-1].replace("%%", "%").replace(r"\\n", r"\n")
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "hexagon 10% $local.sh"
+            env = {"FLUXIBRI_HEXAGON_LAUNCHER": str(path), "PATH": os.defpath}
+            missing = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
+            self.assertEqual(missing.returncode, 78)
+            self.assertIn(str(path), missing.stderr)
+            self.assertIn("~/.fluxibri/t14s.env", missing.stderr)
+            path.write_text('#!/bin/sh\nprintf "worker started\n"\n', encoding="utf-8")
+            path.chmod(0o755)
+            started = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
+            self.assertEqual((started.returncode, started.stdout), (0, "worker started\n"))
+
+    @unittest.skipUnless(shutil.which("make") and shutil.which("bash"), "worker build needs Make and Bash")
+    def test_make_and_shell_pass_linux_build_arguments_to_upstream(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            entry = scripts / "build_hexagon.sh"
+            shutil.copyfile(ROOT / "scripts/build_hexagon.sh", entry)
+            shutil.copyfile(ROOT / "Makefile", root / "Makefile")
+            llama = root / "llama.cpp"
+            (llama / ".git").mkdir(parents=True)
+            upstream = llama / "scripts/snapdragon/build.py"
+            upstream.parent.mkdir(parents=True)
+            toolbin = root / "tools"
+            toolbin.mkdir()
+            for path, body in (
+                    (upstream, 'printf "arg:%s\\n" "$@"'),
+                    (toolbin / "docker", 'case "$1" in context) echo colima ;; info) echo 1.0 ;; *) exit 99 ;; esac'),
+                    (toolbin / "colima", '[ "$1" = list ] && echo "default Running"')):
+                path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
+                path.chmod(0o755)
+            env = {"HOME": str(root), "LLAMA_DIR": str(llama),
+                   "PATH": str(toolbin) + os.pathsep + os.defpath}
+            for args, forwarded in (
+                    (["make", "build-hexagon", "HOST=test@fixture.invalid", "PUSH=0"], ["--target", "linux"]),
+                    (["make", "build-hexagon", "HOST=test@fixture.invalid"], ["--target", "lnx:test@fixture.invalid", "--push"]),
+                    (["bash", str(entry), "--", "--hex-only"], ["--target", "linux", "--hex-only"])):
+                with self.subTest(args=args):
+                    output = subprocess.check_output(args, cwd=root, env=env, text=True, timeout=8)
+                    self.assertEqual([line.removeprefix("arg:") for line in output.splitlines()
+                                      if line.startswith("arg:")], forwarded)
 
 
 @unittest.skipUnless(shutil.which("git"), "release plans require Git")

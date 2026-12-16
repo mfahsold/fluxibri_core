@@ -37,8 +37,13 @@ from typing import Any, Dict, List, Optional
 import urllib.error
 import urllib.request
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from fluxibri.config import chat_url_for_gate, default_gate_url
+
 SCHEMA = 1
-DEFAULT_URL = "http://127.0.0.1:8091"
 
 
 class GateError(RuntimeError):
@@ -46,12 +51,10 @@ class GateError(RuntimeError):
 
 
 def chat_endpoint(url: str) -> str:
-    value = str(url or DEFAULT_URL).rstrip("/")
+    value = str(url or default_gate_url()).rstrip("/")
     if value.endswith("/chat/completions"):
         return value
-    if value.endswith("/v1"):
-        return value + "/chat/completions"
-    return value + "/v1/chat/completions"
+    return chat_url_for_gate(value)
 
 
 def load_panel(path: Path) -> List[Dict[str, Any]]:
@@ -340,7 +343,8 @@ def _metrics_line(nll: List[float], kl: List[float]) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", DEFAULT_URL))
+    parser.add_argument("--url", default=default_gate_url(),
+                        help="gate base or chat completions URL (default: configured Powergate)")
     parser.add_argument("--model", required=True)
     parser.add_argument("--panel", required=True, type=Path,
                         help="JSONL/JSON panel, or a .txt file as one prompt")

@@ -148,7 +148,6 @@ def compile_bundle(target, development):
     frameworks.mkdir(parents=True)
     sys.path.insert(0, str(REPO))
     from fluxibri.config import default_socket
-    from fluxibri.documents import allowed_roots
     from fluxibri.version import VERSION
 
     info = plistlib.loads((APP / "Info.plist").read_bytes())
@@ -162,7 +161,7 @@ def compile_bundle(target, development):
     (target / "Contents" / "Info.plist").write_bytes(plistlib.dumps(info))
 
     (resources / "config.json").write_text(json.dumps({
-        "sessionSocket": str(default_socket()), "documentRoots": allowed_roots(),
+        "sessionSocket": str(default_socket()),
         "photoTerminal": True, "photoCameraHandoff": True}, indent=1) + "\n",
         encoding="utf-8")
     minimum = info["LSMinimumSystemVersion"]

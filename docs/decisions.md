@@ -11,6 +11,78 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-16 — Give each session store one process owner
+
+Session recovery can update interrupted conversation records. A second
+session service must acquire the same state's lock before recovery, even
+when it uses a different socket. The operating system releases the lock
+when the daemon exits. Foreground services can select an independent store
+and voice runtime with `FLUXIBRI_STATE_DIR`. The installed default still
+uses the household state and runtime paths. [Operations](operations.md#isolated-session-checks)
+
+## 2026-12-16 — Authorize interactive tools at execution
+
+Ask and both Voice adapters use one turn authority to intersect registered
+tools, local grants, the current evidence scope and the next work step.
+It binds parameters controlled by the user or work owner and then checks
+the arguments against the tool catalog. A saved step advances only on a
+confirmed result. Offered schemas and Pi declarations project the same
+permissions. Python checks the proposed call again inside the turn lock.
+
+The catalog marks local reads that can carry private results. Dispatching
+one of those reads closes the web and browser handoff for that context.
+Pi also recovers the restriction from private tool results and explicitly
+marked private inputs in its session branch. Fresh conversations have their
+own scope. Powergate evaluates inference separately. `make verify-lean` compares the authorization
+predicate with the Python executor. [Tool contract](harness-contract.md#interactive-tool-authorization)
+
+## 2026-12-16 — Give private recall its own Ask entry point
+
+`session.ask_memory` and `fluxibri ask --memory-only` use the household
+memory store as the evidence source for one question. The loader applies
+the same date and validity rules as `memory_search`. If it finds no matching
+evidence, the client can show that result immediately. A model receives the
+bounded evidence without tools. Managed conversations keep the answer in
+their own history and leave the recall journal unchanged. A distinct
+method name lets older daemons reject this request explicitly.
+
+The search executor binds dates explicitly supplied by the user. Models
+receive the current local date and resolve relative time in the query.
+Fallback searches keep absolute dates and years in the query. Reading and
+verifying a source remains a separate step.
+
+## 2026-12-16 — Render the optional Pi speech service from its installation settings
+
+The tiny-voca installer uses the same home, account, port and voice
+settings for the generated systemd unit and its health check. Repeat
+installs read the installed settings. The Pi vision profile probes its
+own worker. The separate speech installers check their own services.
+
+## 2026-12-16 — Bind document citations to a file version
+
+The document reader labels passages at extraction time and reads a single
+byte snapshot. Ask and Voice can cite the numbered passages. The session
+records the path and the content digest on a completed turn. On follow-up
+the harness verifies that digest before sending any text to a model. A user
+can authorize a new version by opening the file again. The operator can add
+the offline Rust converter behind the document reader without adding a
+service or changing Powergate's admission contract. [Document contract](harness-contract.md#local-documents)
+
+## 2026-12-16 — Identify the power source in the shared status
+
+**Context.** The installed demo meter supplies live simulated readings to the
+regular power rules. Development mode bypasses those rules. The clients need
+to explain which state they are showing.
+
+**Decision.** `/power` adds a `source` field for the accepted reading or the
+development bypass. The demo exporter declares itself explicitly. The gate
+recognizes the clock field from older demo versions during upgrades. The
+same status feeds the terminal, menu bar and tool answers.
+
+**Consequences.** A demo reading can produce an ordinary refusal. Consumers
+still use the decision and apply the normal retry rules. Feed labels provide
+display context and leave admission unchanged.
+
 ## 2026-12-16 — Start the terminal camera under Fluxibri's app identity
 
 Photo Booth's terminal camera runs as a one-shot launch of the existing
@@ -1616,6 +1688,11 @@ hardware power telemetry is wired and calibrated, and the Hexagon runtime
 depends on the patched `libcdsprpc` (Queue Monitor) and `-ub 512` /
 `GGML_HEXAGON_MBUF="256M,256M"` IOVA envelope documented in
 [operations.md](operations.md).
+
+The systemd user unit reads the optional shell launcher path from the
+operator's `~/.fluxibri/t14s.env`. A missing launcher is a configuration
+error and is surfaced in the journal. Both deployment and build-only mode
+select the Linux target explicitly. [T14s host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/t14s)
 
 ## 2026-12-08 — Active-only topology: retire legacy Jetson `:8090` gate, Pi `ollama`, and parked `pi-inkling`
 

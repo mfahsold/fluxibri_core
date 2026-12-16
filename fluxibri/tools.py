@@ -39,11 +39,12 @@ except ImportError:  # pragma: no cover - exercised by the fallback tests via pa
 from .answer_sources import FetchedText, SourceCollector, image_preview, source_url
 from .config import default_memory_dir, repo_root
 from .documents import document_path
+from .power import power_source
 from .presentation import summarize_power_state
 from .prompts import source_answer_prompt
 from .search_core import (
     NO_READ_SOURCE, SEARCH_NOISE_WORDS, SEARCH_PREVIEWS_SEPARATOR,
-    SOURCE_INSTRUCTIONS_SEPARATOR, SearchHit, calendar_mentions, calendar_passages,
+    SOURCE_INSTRUCTIONS_SEPARATOR, SearchHit, bind_search_dates, calendar_mentions, calendar_passages,
     dated_opening_request, dedupe_hits, fold_text, normalize_query, read_source_block,
     select_passages, tool_evidence_text)
 from .tool_catalog import (
@@ -85,16 +86,8 @@ _CA_BUNDLE_CANDIDATES = (
     "/etc/ssl/certs/ca-certificates.crt",
 )
 
-TEMPORAL_RE = re.compile(
-    r"\b(?:aktuell\w*|news|neuigkeiten|nachrichten|heute|morgen|"
-    r"wochenende|weihnachtsm[äa]rkte?|m[äa]rkte?|veranstaltungen?|"
-    r"termine?|öffnungszeiten|oeffnungszeiten|preise?|"
-    r"dieses?\s+jahr|kommende?\w*)\b", re.IGNORECASE)
-WEATHER_RE = re.compile(
-    r"\b(?:wetter\w*|temperatur\w*|regen\w*|vorhersage)\b", re.IGNORECASE)
 YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
-EXACT_DATE_RE = re.compile(
-    r"\b(?:\d{1,2}\.\d{1,2}\.(?:(?:19|20)\d{2})?|(?:19|20)\d{2}-\d{1,2}-\d{1,2})\b")
+PARTIAL_DATE_RE = re.compile(r"(?<!\d)\d{1,2}\.\d{1,2}\.(?!\d)")
 # A fetched source is expensive and lands in the prompt. Measured
 # 2026-12-09: a relevant query covered 1.0 of its anchors, the AfD research
 # queries 0.0-0.25 (Bing RSS returned the AfD homepage or Google's own page).
@@ -178,8 +171,22 @@ def _result_limit(value: Any, default: int = 5, maximum: int = 8) -> int:
     return max(1, min(maximum, number))
 
 
+def _query_topic_and_dates(query: str) -> Tuple[str, List[str]]:
+    """Keep date expressions intact even when broadening the topic words."""
+    text = normalize_query(query)
+    spans = [span for _, span in calendar_mentions(text)]
+    topic = text
+    dates = [text[start:end] for start, end in spans]
+    for start, end in reversed(spans):
+        topic = topic[:start] + " " + topic[end:]
+    dates.extend(PARTIAL_DATE_RE.findall(topic))
+    topic = PARTIAL_DATE_RE.sub(" ", topic)
+    dates.extend(YEAR_RE.findall(topic))
+    return normalize_query(YEAR_RE.sub(" ", topic)), list(dict.fromkeys(dates))
+
+
 def _search_anchors(query: str) -> List[str]:
-    cleaned = YEAR_RE.sub(" ", EXACT_DATE_RE.sub(" ", str(query or "")))
+    cleaned, _ = _query_topic_and_dates(query)
     anchors: List[str] = []
     seen = set()
     for token in re.findall(r"[A-Za-zÄÖÜäöüß]{4,}", cleaned):
@@ -208,79 +215,25 @@ def _relaxed_search_queries(query: str) -> List[str]:
     if not base:
         return []
     candidates: List[str] = []
+    topic, dates = _query_topic_and_dates(base)
 
     def add(candidate: str) -> None:
-        norm = search_query(candidate)
-        if norm and norm != base and norm not in candidates:
+        norm = search_query(" ".join([candidate, *dates]))
+        if candidate and norm != base and norm not in candidates:
             candidates.append(norm)
 
-    year_match = YEAR_RE.search(base)
-    year = year_match.group(0) if year_match else ""
-    no_exact_date = search_query(EXACT_DATE_RE.sub(" ", base))
-    no_exact_with_year = (
-        f"{no_exact_date} {year}".strip()
-        if year and not YEAR_RE.search(no_exact_date) else no_exact_date
-    )
-    tokens = no_exact_with_year.split()
+    tokens = topic.split()
     without_noise = " ".join(
         t for t in tokens if t.casefold().strip(",.;:!?") not in SEARCH_NOISE_WORDS)
     add(without_noise)
     cap_tokens = [
         t for t in tokens
-        if (t[:1].isupper() and t.casefold().strip(",.;:!?") not in SEARCH_NOISE_WORDS)
-        or YEAR_RE.fullmatch(t)
+        if t[:1].isupper() and t.casefold().strip(",.;:!?") not in SEARCH_NOISE_WORDS
     ]
     if len(cap_tokens) >= 2:
         add(" ".join(cap_tokens))
-    add(no_exact_with_year)
-    without_year = search_query(YEAR_RE.sub(" ", no_exact_date))
-    add(without_year)
-    without_noise_or_year = search_query(YEAR_RE.sub(" ", without_noise))
-    add(without_noise_or_year)
+    add(topic)
     return candidates
-
-
-def search_query_for_request(query: str, heard: str, today=None, *,
-                             logger_obj: Optional[logging.Logger] = None) -> str:
-    """Resolve relative time before a query leaves the house."""
-    today = today or _datetime.date.today()
-    text = " ".join(str(query or "").split())
-    user_text = " ".join(str(heard or "").split())
-    explicit = {day: user_text[a:b] for day, (a, b) in calendar_mentions(user_text)}
-    if explicit and {day for day, _ in calendar_mentions(text)} != explicit.keys():
-        for _, (a, b) in reversed(list(calendar_mentions(text))):
-            text = text[:a] + " " + text[b:]
-        return normalize_query(YEAR_RE.sub(" ", text) + " " + " ".join(explicit.values()))
-    if not EXACT_DATE_RE.search(user_text) and EXACT_DATE_RE.search(text):
-        stripped = search_query(EXACT_DATE_RE.sub(" ", text))
-        if stripped:
-            _emit(logger_obj, logging.INFO, "tool.query_date_stripped",
-                  "model-invented exact calendar date stripped",
-                  original=text, stripped=stripped)
-            text = stripped
-    if YEAR_RE.search(user_text):
-        return text
-    if WEATHER_RE.search(user_text + " " + text):
-        return search_query(YEAR_RE.sub(" ", text)) if YEAR_RE.search(text) else text
-    # Only the query decides whether a year belongs in it. Small talk in the
-    # request ("heute", "aktuell") must not date an unrelated topic:
-    # measured 2026-12-09, "Also Personalgefühlung" became
-    # "Also Personalgefühlung 2026" and "modernstes fusionskraftwerk europa"
-    # became "modernstes fusionskraftwerk europa 2026".
-    if not TEMPORAL_RE.search(text):
-        return text
-    if YEAR_RE.search(text):
-        replaced = YEAR_RE.sub(str(today.year), text)
-        if replaced != text:
-            _emit(logger_obj, logging.INFO, "tool.query_year_corrected",
-                  "stale model year corrected",
-                  original=text, adjusted=replaced, current_year=today.year)
-        return replaced
-    adjusted = (text + " " + str(today.year)).strip()
-    _emit(logger_obj, logging.INFO, "tool.query_year_added",
-          "current year added to search",
-          original=text, adjusted=adjusted, current_year=today.year)
-    return adjusted
 
 
 def searxng_search(query: str, max_results: int = 5, base_url: str = "") -> str:
@@ -690,9 +643,8 @@ def search_with_source(
             continue
         if rich and _result_anchor_coverage(raw_source, anchors) < ANCHOR_MIN_COVERAGE:
             continue
-        passage_query = f"{query} Öffnungszeiten Adresse" if rich and TEMPORAL_RE.search(query) else query
         source = (calendar_passages(raw_source, required_dates) if required_dates
-                  else select_passages(raw_source, passage_query, 1750 if rich else 3500))
+                  else select_passages(raw_source, query, 1750 if rich else 3500))
         if not source:
             continue
         _emit(logger_obj, logging.INFO, "tool.source_fetched",
@@ -856,7 +808,8 @@ def format_power_status(power: Dict[str, Any], *, grant_seconds: int = 0) -> str
     parts = [
         "PV: %s W | Last: %s W | UEBERSCHUSS: %s W (Watt, nicht kWh)%s"
         % (sig.get("pv_w"), sig.get("load_w"), dec.get("surplus_w"), soc_part),
-        "Testmodus: AUS (normaler Solarbetrieb)",
+        ("Quelle: Solarsimulation. Diese Werte beschreiben keine reale Anlage."
+         if summary["simulated"] else "Testmodus: AUS"),
         "interaktiv erlaubt: %s | tier: %s | modell: %s | grund: %s"
         % (dec.get("allowed"), dec.get("tier"), dec.get("model"),
            dec.get("reason")),
@@ -911,6 +864,8 @@ class FluxibriToolbox:
         self._get_json_fn = get_json_fn
         self._logger = logger_obj
         self.source_instructions = source_instructions
+        self.power_source = "unknown"
+        self.document_result = None
         self.browser_enabled = browser_enabled
         # The turn's grant decides how deep a local document is read; a
         # caller without one (bin/fluxibri.py, tests) gets the default depth.
@@ -924,13 +879,31 @@ class FluxibriToolbox:
                 self._memory = default_memory_store(self._memory_dir)
         return self._memory
 
+    def memory_evidence(self, query: str, request: str, *, as_of=None, k=4, max_tokens=400):
+        """Resolve an authorized lookup against the user's time reference."""
+        from harness.memory import memory_date
+
+        dates = {day.isoformat() for day, _ in calendar_mentions(request)}
+        if as_of is not None and (not isinstance(as_of, str) or as_of not in dates):
+            raise ValueError("Der Stichtag muss ausdrücklich in der Frage stehen.")
+        if as_of is None and len(dates) == 1:
+            as_of = next(iter(dates))
+        try:
+            cutoff = memory_date(as_of) if as_of else None
+        except (OSError, OverflowError, ValueError) as error:
+            raise ValueError("Ungültiger Stichtag.") from error
+        try:
+            return self._ensure_memory().search_evidence(query, k=k, max_tokens=max_tokens, as_of=cutoff)
+        except ValueError as error:
+            raise ValueError("Der Stichtag liegt außerhalb des belegbaren Zeitraums.") from error
+
     def run_tool(self, name: str, args: dict, *, heard: str = "",
                  source_instructions: Optional[bool] = None,
                  sources: Optional[SourceCollector] = None) -> str:
         started = time.monotonic()
         if name == "web_search":
             original = str(args.get("query", ""))
-            adjusted = search_query_for_request(original, heard, logger_obj=self._logger)
+            adjusted = bind_search_dates(original, heard)
             if adjusted != original:
                 args = dict(args)
                 args["query"] = adjusted
@@ -1040,14 +1013,17 @@ class FluxibriToolbox:
             if name == "current_time":
                 return format_current_time()
             if name == "power_status":
+                self.power_source = "unknown"
                 if not self.gate_url:
                     return "kein Gate konfiguriert (GATE_URL leer)"
                 fetch_json = self._get_json_fn or get_json
                 power = fetch_json(self.gate_url + "/power", 8.0)
+                self.power_source = power_source(power)
                 grant_s = self._grant_seconds_fn() if self._grant_seconds_fn else 0
                 return format_power_status(power, grant_seconds=grant_s)
             if name == "document_read":
                 from . import documents
+                self.document_result = None
                 named = document_path(heard)
                 requested = str(args.get("path") or "").strip().strip("\"'")
                 if not named or Path(os.path.expanduser(requested)) != Path(named):
@@ -1059,6 +1035,7 @@ class FluxibriToolbox:
                     result = documents.extract(named, pages_limit=pages, char_limit=chars)
                 except documents.DocumentError as refusal:
                     return str(refusal)
+                self.document_result = result
                 name_of_depth = str(getattr(depth, "name", "") or "")
                 return documents.render(result, name_of_depth)
             if name == "memory_save":
@@ -1078,24 +1055,10 @@ class FluxibriToolbox:
                     memory.add_fact(text, source=self.source_label)
                 return "gemerkt"
             if name == "memory_search":
-                from harness.memory import memory_date
-
-                dates = {day.isoformat() for day, _ in calendar_mentions(heard)}
-                requested = args.get("as_of")
-                if requested is not None and (not isinstance(requested, str) or requested not in dates):
-                    return "werkzeug-fehler: Der Stichtag muss ausdrücklich in der Frage stehen."
-                if requested is None and len(dates) == 1:
-                    requested = next(iter(dates))
                 try:
-                    as_of = memory_date(requested) if requested else None
-                except (OSError, OverflowError, ValueError):
-                    return "werkzeug-fehler: Ungültiger Stichtag."
-                memory = self._ensure_memory()
-                try:
-                    hits = memory.search_evidence(str(args.get("query", "")), k=4,
-                                                  max_tokens=400, as_of=as_of)
-                except ValueError:
-                    return "werkzeug-fehler: Der Stichtag liegt außerhalb des belegbaren Zeitraums."
+                    hits = self.memory_evidence(str(args.get("query", "")), heard, as_of=args.get("as_of"))
+                except ValueError as error:
+                    return "werkzeug-fehler: " + str(error)
                 return "\n".join(hit.render() for hit in hits) or "nichts gefunden"
             if name in ("note_list", "note_read", "note_write"):
                 os.makedirs(self.notes_dir, exist_ok=True)

@@ -95,6 +95,19 @@ class LeaseTest(unittest.TestCase):
         self.assertEqual(lease.parse_args(["--unit", "fluxibri-qwen4.service"]).unit,
                          "fluxibri-qwen4.service")
 
+    def test_gate_comes_from_shared_config_then_environment_then_flag(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "config.json"
+            configured = "http://127.0.0.1:19091"
+            env_url = "http://127.0.0.1:19092"
+            explicit = "http://127.0.0.1:19093"
+            path.write_text(json.dumps({"runtime": {"gate_url": configured}}), encoding="utf-8")
+            with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(path)}, clear=True):
+                self.assertEqual(lease.parse_args([]).gate, configured)
+                os.environ["FLUXIBRI_URL"] = env_url + "/v1/"
+                self.assertEqual(lease.parse_args([]).gate, env_url)
+                self.assertEqual(lease.parse_args(["--gate", explicit]).gate, explicit)
+
     def test_dry_run_executes_nothing(self):
         import contextlib
         import io

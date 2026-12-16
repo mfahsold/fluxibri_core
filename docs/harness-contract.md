@@ -100,6 +100,12 @@ voice slot. An occupied voice slot returns `429` on session start. Clients
 can report the occupied slot separately from power contention and low
 surplus.
 
+The optional `/power.source` field identifies the feed for clients.
+`exporter` identifies an accepted exporter reading, `simulated` identifies
+an accepted demo reading, `development` accompanies `mode=off`, and
+`unknown` means there is no accepted reading to identify. Clients still
+use the decision and refusal reason for admission, including stale data.
+
 `next_window_s` is derived, not promised: Theil–Sen — the median of
 pairwise slopes over the retained surplus samples, robust against the
 single glitched inverter reading that would move every least-squares
@@ -184,6 +190,8 @@ tool ran. Browser handoffs and saved work keep their own execution paths.
 Powergate evaluates the retry separately. Any retained partial text is
 marked incomplete and stays out of recall.
 
+### Interactive tool authorization
+
 Ask, Voice and Pi read the tool definitions in `fluxibri/tools.json`. Each
 entry declares its effect. A `local_read` reads household state or a local
 file, a `web_read` returns web evidence, a `repeat_safe_write` records a note
@@ -192,9 +200,32 @@ can opt in to a small-model preparation step with `"preparation": true`.
 The adapters send the function name, description and parameters to the
 provider. The effect and preparation fields guide local planning. A standalone
 Pi extension can still shape ordinary requests without a bridge or catalog.
+
+The interactive executor intersects the registered tools, turn grants,
+evidence scope, offered tools and the pending work step. It validates
+arguments after binding the URL, document path or note name controlled by the
+request or saved work. A result can advance a saved step only after the
+work owner accepts its receipt. A refused call produces a tool error with
+no tool execution.
+
+Web reads and browser handoffs are closed for contexts that receive private
+results. The catalog marks those reads with `"private_result": true`.
+The executor protects the turn before dispatching such a read, so adjacent
+calls in the same model response share its restriction. Pi also projects
+that restriction from saved tool results and marks injected private context
+in its conversation branch, including after resumption. A fresh conversation
+can perform public research with its own grants. The rule applies to tool dispatch. Local
+inference and energy admission follow the existing Powergate contract.
 A preparation route requires a catalog declaration, and a bridge-backed
 session requires the catalog to register its tools.
 Capability questions describe the configured tools without running them.
+Every Ask and Voice turn receives the local clock reading as context. The
+model can use it without doing another round trip. `current_time` remains
+available for a fresh reading during longer turns.
+Search planning resolves relative time against that clock. The executor
+binds explicit full dates in the request and preserves dates and years when
+it broadens the source query. Dated opening-hours answers still require
+matching read evidence.
 Tool results report confirmed actions or absent data, such as a note lookup
 with `status: not_found`. Power-status results identify simulation and
 withhold synthetic readings from model reasoning. Operator energy views
@@ -204,10 +235,13 @@ can inspect the simulated readings.
 
 `document_read` reads a local file named in the current request. The executor
 checks the tool argument against the original request before opening the file.
-Use quotes around paths with spaces. Supported files include text, CSV/TSV,
-PDF through `pdftotext` and pictures through `tesseract`. The receipt names
-the extraction method. Local extraction uses no model call. Its CPU and
-storage power draw is unmeasured. A path outside the house roots
+Use quotes around paths with spaces. The built-in path covers text and
+CSV/TSV, PDF through `pdftotext`, and pictures through `tesseract`. An
+optional `runtime.document_converter` adds a local Rust reader for PDF,
+DOCX, XLSX and PPTX. It reads a byte snapshot offline and returns pages,
+paragraphs, spreadsheet ranges or slides. The built-in reader supplies
+pages, rows or lines where available. Local extraction uses no model call.
+Its CPU and storage power draw is unmeasured. A path outside the house roots
 (home, platform temp, `/Volumes`, `FLUXIBRI_DOCUMENT_ROOTS`) or a binary
 file is refused. Image-only PDFs need a separate OCR step. An explicit image
 description in Ask sends the selected JPEG, PNG or WebP (up to 16 MiB) to
@@ -217,24 +251,45 @@ the finished answer with the client. Ask uses the completion grant for text extr
 to select the same depth as memory recall. A lean read covers up to two
 pages and 4,000 characters, a normal read eight pages and 8,000 characters,
 and a deep read all pages and up to 16,000 characters. Voice uses the
-two-page, 4,000-character limit. The model receives the extracted text.
+two-page, 4,000-character limit. The model receives numbered passages.
+Ask returns referenced passages as `receipt.document_sources`, each with
+an `id`, `file` and `location`. Those values come from the extractor. The
+model chooses which passage to cite, so the passage still needs to support
+its claim.
 
 Ask records the path after a successful document read or image description.
 The Mac app checks the selected file against the document roots and
 hands the session service a private temporary copy. This lets a file
 chosen in AppKit reach the LaunchAgent without giving the service access
 to protected folders. The app keeps the copy while the draft or current
-document reference uses it.
+document reference uses it. Reattach the original to use later edits made
+outside the copy.
+
+Operators can set `documents.roots` to a list of additional absolute local
+folders. An explicit empty list clears extra roots. When the setting is
+omitted, the service still accepts the older `FLUXIBRI_DOCUMENT_ROOTS`
+override. The Mac app requests the current roots from `config.effective`
+before handling each attachment. Clients opt in with `include_document_roots`
+over the same-user socket. Status polling leaves the paths out.
 
 A follow-up referring to the same document can pass that turn's
 conversation ID as `session_id` on `session.ask`, or as
 `fluxibri ask --context-session SESSION_ID`. The Terminal menu and Mac app
 carry the reference within the current conversation. The session record
-persists the latest confirmed path across a service restart. The harness
-resolves it again and reads within the current depth limit. The follow-up
-receives the excerpt as data with tools disabled.
+persists the latest confirmed path and the SHA-256 of the bytes read.
+Ask and managed Voice can read that version from their linked conversation
+after a session restart. A changed file must be opened again. Older records
+with only a path acquire a version on their next successful read.
+Follow-ups receive the excerpt as data with tools disabled. The session can
+show document citations in the saved answer. Reviewed facts enter memory
+through the existing approval flow.
 
 ## Shared conversation context
+
+`workspace.status`, `status.get` and diagnostics report
+`setup.pi_runner_available` from the daemon's executable lookup. This is a
+local setup signal. Powergate's decision describes energy admission, and
+neither check starts a model worker.
 
 The terminal menu and Mac app carry a conversation across Ask and Voice.
 Use **New conversation** to clear this link. The local API accepts a previous
@@ -377,6 +432,15 @@ including when Ask starts from another directory. To use a different store,
 set `FLUXIBRI_MEMORY` to its absolute path. Set it when installing or
 refreshing both macOS agents so managed sessions and the scheduler inherit
 the same value. Completed interactions can add episodes to the journal.
+
+Use `session.ask_memory` or `fluxibri ask --memory-only QUESTION` to ask
+from local memory alone. The read uses the same ranked facts, episodes and
+cutoff as `memory_search`. The answer request has no tools and the normal
+Powergate decision applies. If nothing matches, Fluxibri returns that result
+directly. The mode never adds facts or journal entries. Saved conversation
+history still records the interaction when a session owns the turn. History
+also records the scope of a pending or completed turn so a retry can keep
+the same privacy boundary.
 
 The size of that block follows the grant, not a fixed constant: `harness/memory_depth.py`
 maps the completion budget the gate allows a turn (256, 512 or 1024 tokens in

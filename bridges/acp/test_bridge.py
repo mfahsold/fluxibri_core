@@ -10,14 +10,17 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import queue
 import socket
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 import bridge
 
@@ -200,15 +203,27 @@ class AcpClient:
 
 class BridgeTest(unittest.TestCase):
     def test_default_endpoint_is_workstation_powergate(self):
-        previous = {key: os.environ.pop(key, None) for key in (
-            "BONSAI_BASE_URL", "POWERGATE_BASE_URL")}
-        try:
+        with tempfile.TemporaryDirectory() as work, \
+                mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(Path(work) / "absent.json")},
+                                clear=True):
             args = bridge.parse_args([])
             self.assertEqual(args.base_url, "http://127.0.0.1:8091/v1")
-        finally:
-            for key, value in previous.items():
-                if value is not None:
-                    os.environ[key] = value
+
+    def test_endpoint_follows_shared_config_and_explicit_editor_overrides(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "config.json"
+            path.write_text('{"runtime":{"gate_url":"http://127.0.0.1:18091"}}',
+                            encoding="utf-8")
+            with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(path)}, clear=True):
+                self.assertEqual(bridge.parse_args([]).base_url, "http://127.0.0.1:18091/v1")
+                os.environ["FLUXIBRI_URL"] = "http://127.0.0.1:18092/v1/"
+                self.assertEqual(bridge.parse_args([]).base_url, "http://127.0.0.1:18092/v1")
+                os.environ["POWERGATE_BASE_URL"] = "http://127.0.0.1:18093/v1"
+                self.assertEqual(bridge.parse_args([]).base_url, "http://127.0.0.1:18093/v1")
+                os.environ["BONSAI_BASE_URL"] = "http://127.0.0.1:18094/v1"
+                self.assertEqual(bridge.parse_args([]).base_url, "http://127.0.0.1:18094/v1")
+                self.assertEqual(bridge.parse_args(["--base-url", "http://127.0.0.1:18095/v1"]).base_url,
+                                 "http://127.0.0.1:18095/v1")
 
     def start(self, script, extra_args=None):
         stub = ModelStub(script)

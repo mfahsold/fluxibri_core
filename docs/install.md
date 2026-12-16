@@ -30,6 +30,20 @@ cd fluxibri_core
 bash install.sh
 ```
 
+On a development checkout that supports staged setup, the following commands
+are available. `--check` reports missing tools and validates both the
+Powergate environment file and the client configuration. `--core` sets up
+the local gate, session service and clients. The optional model and speech
+workers can be set up separately. Ask and Voice need their workers and Pi
+before they can answer.
+
+```bash
+bash install.sh --check
+bash install.sh --dry-run
+bash install.sh --no-start
+bash install.sh --core
+```
+
 After installation the user does not need the checkout path: `fluxibri`
 opens the terminal menu, `fluxibri voice` starts a managed voice session,
 `fluxibri "…"` asks through the existing text harness, and `fluxibri status`
@@ -39,7 +53,8 @@ when missing; `--uninstall-gate` removes the agent but preserves user settings.
 The optional menu-bar app (`~/Applications/Fluxibri.app`) appears as **Fluxibri**
 when the installer can build it. Building from source needs Cargo (Rust 1.88 or later)
 and the macOS command-line tools. Use `make app` to build and install it
-after adding those tools. The installed app runs directly in macOS.
+after adding those tools or to retry a build that failed during setup.
+`fluxibri` remains available in Terminal in either case. The installed app runs directly in macOS.
 The installer signs and verifies a temporary bundle before replacing the
 installed copy. It removes an identical legacy `build/Fluxibri.app` and
 leaves differing builds for manual review. For development, run
@@ -66,16 +81,48 @@ install and start the per-user queue service. `fluxibri scheduler stop`
 suspends background processing across logins. Queued text and 3D tasks stay
 on disk.
 
+The demo meter on a new development installation starts at noon with a
+charged battery (85%). Powergate evaluates its readings with the ordinary
+policy, including when it advises waiting. Set `FLUXIBRI_PLANT_START_HOUR` or
+`FLUXIBRI_PLANT_START_SOC` on the installer command to change the starting
+conditions. Set `FLUXIBRI_PLANT_BIND=127.0.0.1` to keep the simulated meter
+on the workstation. The installer preserves saved demo settings on repeat setup.
+
+```bash
+FLUXIBRI_PLANT_START_HOUR=18 bash install.sh --core
+```
+
 The full installer offers to prepare the unified model worker before
 activating it. Preparing it requires `uv`. Startup can download the selected
 model pack, so only approve this step once you have disk space and are ready
 for the download. If you skip approval, the installer configures the worker
 to use its local cache. You can install the gate and clients first and return to
 that step later. Repeat `bash install.sh` to refresh an existing installation.
-For a staged install, `python3 scripts/setup.py --install-gate --no-start`
-writes the app, launcher, configuration, and LaunchAgents without loading
-them. `python3 scripts/setup.py --uninstall-gate` removes the app, CLI link,
+For a staged core install, `bash install.sh --no-start` writes the app,
+launcher, configuration, and core LaunchAgents. Run `bash install.sh --core`
+when you are ready to start them. `python3 scripts/setup.py --uninstall-gate` removes the app, CLI link,
 and those agents while keeping the config, model files, and session records.
+To share a configuration outside the default location, set `FLUXIBRI_CONFIG`
+to its absolute path on the installer command. Set `FLUXIBRI_SESSION_SOCKET`
+to an absolute socket path if you need to move the local connection too.
+The LaunchAgent records both paths. Terminal clients in the installed
+checkout use them in new shells, and setup carries them forward on a
+repeat installation or after moving the checkout. The installer configures
+the menu-bar app to use the same socket when it builds the app. An explicit
+environment override still applies to an individual terminal command.
+
+```bash
+FLUXIBRI_CONFIG="$HOME/.fluxibri/custom.json" \
+FLUXIBRI_SESSION_SOCKET="$HOME/.fluxibri/custom.sock" bash install.sh --core
+```
+
+Set `POWERGATE_PORT` in `~/.fluxibri/powergate.env` to change the listener
+port. The installer uses the configured listener for its startup check and
+uses the local URL when creating the client configuration. For an existing
+client configuration, edit `runtime.gate_url` to match the port. Remove
+`runtime.chat_url` to derive it from the gate URL, or update it to match.
+If `ENERGY_ENDPOINT` points to your own meter, setup starts Powergate and
+leaves any existing demo meter installation as it is.
 
 The unified workstation MLX worker runs via `workers/apple-vision/start.sh`
 and `deploy/hosts/workstation/com.fluxibri.vision.plist.template` on
@@ -115,6 +162,29 @@ Photo Booth needs the Mac app bundle and macOS 14 or later, including for
 Rendering and 3D design require their own optional worker setups.
 [Image worker](operations.md#run-the-optional-mac-image-worker) ·
 [3D worker](operations.md#run-the-optional-3d-worker)
+
+### Optional Office document reader
+
+In the development checkout, the Rust `oa-convert` utility adds local
+DOCX, XLSX and PPTX extraction and an alternative PDF reader. The pinned
+revision below was checked on Apple Silicon and requires Rust 1.89 or
+newer. The build downloads source dependencies. The installed converter
+processes files locally.
+
+```bash
+cargo install --locked --git https://github.com/gogoymh/ontology-anything.git \
+  --rev 8c6b53772350075b54be49101c837b31eb4194ca --root "$HOME/.local" oa-convert
+export FLUXIBRI_DOCUMENT_CONVERTER="$HOME/.local/bin/oa-convert"
+```
+
+The export applies to direct commands from that Terminal window. To enable
+the converter for the installed clients, add `document_converter` with the
+full executable path under `runtime` in the existing Fluxibri `config.json`.
+Restart the session service to load the configuration. The ordinary PDF,
+image and table readers are available with the standard installation and
+their existing local dependencies. [Converter documentation](https://github.com/gogoymh/ontology-anything#use-the-converter-on-its-own)
+
+### Gate configuration
 
 The first install uses `deploy/hosts/workstation/powergate.local.env.example`,
 a loopback-only profile. It contains no network-specific worker addresses.
@@ -164,6 +234,11 @@ data, never committed) and `HOST=` can be omitted:
 {"jetson": "user@jetson-host", "pi": "user@pi-host", "pi-worker": "user@second-pi-host", "t14s": "user@t14s-host"}
 ```
 
+For a dedicated key, configure its `IdentityFile` and `IdentitiesOnly yes`
+for the host and account in the local OpenSSH configuration. The installer
+and release audit both use that configuration in batch mode. Check each
+target with `ssh -o BatchMode=yes user@host true` before an unattended rollout.
+
 ```bash
 make install-jetson DRY=1                # preview
 make install-jetson                     # jetson: /opt/fluxibri/src (llama.service)
@@ -183,8 +258,11 @@ a profile. The second Pi's join profile updates its checkout without
 requiring sudo or installing units. The same manifest drives
 `make release-audit`, which reads the stamps and fails when a configured
 target differs from HEAD or its stamp cannot be read. The installer writes
-the stamp after the configured unit commands succeed. Check worker health
-separately with `fluxibri fleet`. On the
+the stamp after the configured unit commands and readiness probe succeed.
+The installer allows up to 90 seconds for readiness and exits with an error
+if the check fails. The previous stamp then refers to the last successful
+rollout. Enroll and verify a new host's SSH key before using the installer.
+Use `fluxibri fleet` to check the worker through Powergate as well. On the
 active plant, the Jetson runs only the CUDA `llama.service` worker (`:8080`)
 behind the workstation gate (`:8091`); keep the retired Jetson
 `powergate.service` (`:8090`) and Pi 5 CPU text units (`pi-llama.service`,

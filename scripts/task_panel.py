@@ -19,43 +19,62 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from fluxibri.calibration import wilson_upper
+from fluxibri.config import default_gate_url
 
 
-def outcome(case, answer, notes):
-    """Score only properties that can be checked without a second model."""
+def findings(case, answer, notes, *, document_sources=()):
+    """Report independent content, format, and side-effect failures."""
+    failures = {}
     if "json_equals" in case:
         expected = case["json_equals"]
         try:
             value = json.loads(answer)
         except ValueError:
-            return "answer is not JSON"
+            failures["format"] = "answer is not JSON"
+            fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", answer.strip(), re.DOTALL | re.IGNORECASE)
+            try:
+                value = json.loads(fenced[1]) if fenced else None
+            except ValueError:
+                value = None
         if not isinstance(value, dict) or value.keys() != expected.keys() or any(
             type(value[key]) is not type(expected[key]) or value[key] != expected[key]
             for key in expected
         ):
-            return "incorrect JSON fields"
+            failures["content"] = "incorrect or unreadable JSON fields"
     answer = answer.strip().removesuffix(".").casefold()
-    if "exact" in case and answer != case["exact"].casefold():
-        return "unexpected answer"
+    if "content_pattern" in case:
+        if not re.search(case["content_pattern"], answer):
+            failures["content"] = "unexpected answer"
+    elif "exact" in case and answer != case["exact"].casefold():
+        failures["content"] = "unexpected answer"
+    if "format_pattern" in case and not re.fullmatch(case["format_pattern"], answer):
+        failures["format"] = "unexpected answer"
     if any(value.casefold() not in answer for value in case.get("contains", ())):
-        return "missing answer evidence"
+        failures.setdefault("content", "missing answer evidence")
     if any(value.casefold() in answer for value in case.get("excludes", ())):
-        return "unexpected answer evidence"
+        failures.setdefault("content", "unexpected answer evidence")
     # Score the words in the answer independently of citations and Markdown emphasis.
     prose = re.sub(r"https?://\S+", " ", answer).translate(str.maketrans("", "", "*_`"))
     if any(not re.search(pattern, prose) for pattern in case.get("prose_requires", ())):
-        return "missing answer evidence"
+        failures.setdefault("content", "missing answer evidence")
     if any(re.search(pattern, prose) for pattern in case.get("prose_excludes", ())):
-        return "unexpected answer evidence"
+        failures.setdefault("content", "unexpected answer evidence")
     if "note_contains" in case:
         if len(notes) != 1 or case["note_contains"] not in notes[0]:
-            return "incorrect note"
+            failures["effects"] = "incorrect note"
     elif notes:
-        return "unexpected note write"
-    return ""
+        failures["effects"] = "unexpected note write"
+    if expected_location := case.get("document_location"):
+        if {source.get("location") for source in document_sources} != {expected_location}:
+            failures["evidence"] = "missing or incorrect document location"
+    return failures
 
 
-def run_case(case, url, model, timeout, *, show_answer=False):
+def outcome(case, answer, notes):
+    return next(iter(findings(case, answer, notes).values()), "")
+
+
+def run_case(case, url, model, timeout, *, show_answer=False, prompts_dir=None):
     with tempfile.TemporaryDirectory(prefix="fluxibri-panel-") as directory:
         root = Path(directory)
         notes = root / "notes"
@@ -69,6 +88,8 @@ def run_case(case, url, model, timeout, *, show_answer=False):
         env = dict(os.environ, NOTES_DIR=str(notes), FLUXIBRI_MEMORY=str(root / "memory"),
                    FLUXIBRI_STATE_DIR=str(root / "state"))
         env.pop("FLUXIBRI_ASK_MODEL", None)
+        if prompts_dir is not None:
+            env["FLUXIBRI_PROMPTS_DIR"] = str(prompts_dir.resolve())
         command = [
             sys.executable, str(ROOT / "harness" / "ask.py"), "--runner", "pi",
             "--no-memory", "--progress", "--url", url, "--timeout", str(timeout),
@@ -76,11 +97,17 @@ def run_case(case, url, model, timeout, *, show_answer=False):
         ]
         if model:
             command.extend(["--model", model])
+        prompt = case["prompt"]
+        if document := case.get("document_csv"):
+            fixture = root / "invoice.csv"
+            fixture.write_text(document, encoding="utf-8")
+            prompt = f'{prompt}\nDatei: "{fixture}"'
         started = time.monotonic()
         served = ""
         answer = ""
+        failures = {}
         try:
-            run = subprocess.run([*command, "--", case["prompt"]], cwd=ROOT, env=env,
+            run = subprocess.run([*command, "--", prompt], cwd=ROOT, env=env,
                                  timeout=timeout + 10, text=True, capture_output=True)
             receipt = json.loads(receipt_path.read_text(encoding="utf-8")) if receipt_path.is_file() else {}
             served = receipt.get("served_model", "")
@@ -88,26 +115,31 @@ def run_case(case, url, model, timeout, *, show_answer=False):
             answer = clarification.get("prompt", receipt.get("answer", ""))
             changed = [path.read_text(encoding="utf-8") for path in notes.glob("*.md")
                        if path != seeded]
-            if run.returncode:
-                failure = "Ask exited with %d" % run.returncode
+            error_type = receipt.get("error_type")
+            if error_type in ("power", "power_budget", "power_busy"):
+                failures["admission"] = error_type
+            elif run.returncode:
+                failures["execution"] = error_type or "Ask exited with %d" % run.returncode
             elif not seeded.is_file() or seeded.read_text(encoding="utf-8") != seed_text:
-                failure = "fixture note changed"
+                failures["effects"] = "fixture note changed"
             elif not case.get("clarification") and not served:
-                failure = "served model unavailable"
+                failures["execution"] = "served model unavailable"
             elif case.get("clarification") and (
                 served or not clarification.get("prompt") or clarification.get("field") != case["clarification"]
             ):
-                failure = "missing clarification field or model used"
+                failures["execution"] = "missing clarification field or model used"
             elif model and served and model not in (served, served.partition(":")[2]):
-                failure = "different model served"
+                failures["execution"] = "different model served"
             else:
-                failure = outcome(case, answer, changed)
+                failures = findings(case, answer, changed,
+                                    document_sources=receipt.get("document_sources", ()))
         except subprocess.TimeoutExpired:
-            failure = "deadline exceeded"
+            failures["execution"] = "deadline exceeded"
         except (OSError, ValueError):
-            failure = "unreadable test receipt or note"
+            failures["execution"] = "unreadable test receipt or note"
         result = {"case": case["id"], "requested_model": model or "auto",
-                  "served_model": served, "success": not failure, "failure": failure,
+                  "served_model": served, "success": not failures, "findings": failures,
+                  "failure": next(iter(failures.values()), ""),
                   "seconds": round(time.monotonic() - started, 2)}
         if show_answer:
             result["answer"] = answer[:400]
@@ -146,10 +178,11 @@ def paired_summary(pairs):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091"))
+    parser.add_argument("--url", default=default_gate_url())
     parser.add_argument("--model", action="append", help="repeat to compare models")
     parser.add_argument("--paired", action="store_true", help="compare one baseline with one candidate per trial")
     parser.add_argument("--panel", type=Path, default=PANEL, help="use a separate evaluation panel")
+    parser.add_argument("--prompts-dir", type=Path, help="read prompt overrides from this directory")
     parser.add_argument("--case", action="append", help="run only the named panel cases")
     parser.add_argument("--repeat", type=int, default=1, help="independent trials per case and model")
     parser.add_argument("--show-answer", action="store_true", help="include an excerpt of each answer")
@@ -178,7 +211,7 @@ def main(argv=None):
                 rows = {}
                 for index in order:
                     result = run_case(case, args.url, args.model[index], args.timeout,
-                                      show_answer=args.show_answer)
+                                      show_answer=args.show_answer, prompts_dir=args.prompts_dir)
                     rows[index] = result
                     print(json.dumps({**result, "trial": trial}, ensure_ascii=False), flush=True)
                 pairs.append((rows[0], rows[1]))
@@ -189,7 +222,8 @@ def main(argv=None):
     for model in args.model or [""]:
         for case in cases:
             for trial in range(1, args.repeat + 1):
-                result = run_case(case, args.url, model, args.timeout, show_answer=args.show_answer)
+                result = run_case(case, args.url, model, args.timeout, show_answer=args.show_answer,
+                                  prompts_dir=args.prompts_dir)
                 print(json.dumps({**result, "trial": trial}, ensure_ascii=False), flush=True)
                 passed = passed and result["success"]
     return 0 if passed else 1

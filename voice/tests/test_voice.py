@@ -11,7 +11,9 @@ import json
 import os
 import socket
 import struct
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 # These tests exercise the legacy OpenAI turn runner with mocked responses.
@@ -147,6 +149,8 @@ class ToolIntentTests(unittest.TestCase):
         self.assertEqual(self.server._forced_tool("guten morgen"), "")
 
     def test_a_tool_outside_the_forced_route_is_not_executed(self):
+        names = frozenset({"web_search", "current_time", "note_write"})
+        self.server._tool_access = chain.ToolAccess(names, names)
         self.server._required_tool = "web_search"
         calls = []
         self.server.run_tool = lambda name, args: calls.append(name) or "ok"
@@ -164,10 +168,24 @@ class ToolIntentTests(unittest.TestCase):
         self.assertEqual(calls, ["web_search", "note_write"])
 
     def test_a_failed_forced_tool_keeps_the_demand(self):
+        names = frozenset({"web_search"})
+        self.server._tool_access = chain.ToolAccess(names, names)
         self.server._required_tool = "web_search"
         self.server.run_tool = lambda name, args: "werkzeug-fehler: nicht erreichbar"
         self.server._pi_tool_call("web_search", {"query": "x"}, "")
         self.assertEqual(self.server._required_tool, "web_search")
+
+    def test_private_tool_result_or_pi_history_closes_the_public_tools(self):
+        names = frozenset({"note_read", "web_search"})
+        self.server.run_tool = mock.Mock(return_value="A private fixture.")
+        self.server._tool_access = chain.ToolAccess(names, names)
+        self.assertEqual(self.server._pi_tool_call("note_read", {"name": "a"}, ""), "A private fixture.")
+        result = self.server._pi_tool_call("web_search", {"query": "fixture"}, "")
+        self.assertTrue(result.startswith("werkzeug-fehler:"))
+        self.server._tool_access = chain.ToolAccess(names, names)
+        result = self.server._pi_tool_call("web_search", {"query": "fixture"}, "", True)
+        self.assertTrue(result.startswith("werkzeug-fehler:"))
+        self.server.run_tool.assert_called_once_with("note_read", {"name": "a"})
 
     def test_weather_question_forces_the_search(self):
         for text in ("wie wird das wetter morgen in hamburg",
@@ -665,7 +683,7 @@ class FieldBugRegressionTests(unittest.TestCase):
         # The refusal is a tool result the model sees, not a silent drop.
         tool_results = [m.get("content", "") for m in bodies[1]["messages"]
                         if m.get("role") == "tool"]
-        self.assertTrue(any("nur web_search erlaubt" in text
+        self.assertTrue(any("nächste Schritt ist web_search" in text
                             for text in tool_results), tool_results)
 
     def test_persona_id_resolves_to_the_configured_persona_prompt(self):
@@ -838,7 +856,7 @@ class UnusualInputTests(unittest.TestCase):
             "kannst du im internet recherchieren?": "",
             "kannst du etwas im internet suchen?": "web_search",
             "kannst du suchen?": "",
-            "wie viel uhr ist es?": "current_time",
+            "wie viel uhr ist es?": "",
             "wie viel überschuss haben wir?": "power_status",
             "merk dir, dass ich testfahrer heiße": "memory_save",
             "schreib in die notiz: milch": "note_write",
@@ -877,6 +895,41 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.server.external_session_id = "s_000000000002"
         self.server.control_socket = "/unused"
         self.server.current_turn_id = "t2"
+
+    def test_ordinary_questions_do_not_receive_per_question_instructions(self):
+        requests = []
+
+        class Session:
+            def prompt(inner, prompt, on_event=None, **options):
+                requests.append((prompt, options))
+                return {"text": "Eine erste Einschätzung geht schnell."}
+
+        self.server.pi_session = Session()
+        timing = "Moin Günther, wie schnell kannst du eigentlich Antworten finden auf schwierige Probleme?"
+        next_question = "Nenne mir drei Gerichte mit Zucchini."
+        self.server.think_speak(None, timing, 0.0)
+        self.server.think_speak(None, next_question, 0.0)
+        self.assertEqual([prompt for prompt, _ in requests], [timing, next_question])
+        for _, options in requests:
+            self.assertRegex(options["turn_instructions"], r"Lokale Uhr.+\d{2}:\d{2} Uhr")
+
+    def test_voice_reuses_the_versioned_document_from_the_linked_conversation(self):
+        self._managed_runtime()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "invoice.csv"
+            path.write_text("Feld;Wert\nZahlbar bis;18.12.2026\n", encoding="utf-8")
+            evidence = chain.documents.extract(str(path))
+            session = mock.Mock()
+            session.prompt.return_value = {"text": "Am 18.12.2026 [D2]."}
+            self.server.pi_session = session
+            with mock.patch("fluxibri.api.ControlClient") as client:
+                client.return_value.call.return_value = {"turns": [
+                    {"document": str(path), "document_version": evidence["version"]},
+                ]}
+                self.server.think_speak(None, "Wann ist dieselbe Rechnung fällig?", 0.0)
+            prompt = session.prompt.call_args.args[0]
+            self.assertIn("[D2] Row 2\nZahlbar bis | 18.12.2026", prompt)
+            self.assertTrue(session.prompt.call_args.kwargs["disable_tools"])
 
     def test_pi_uses_a_required_fluxibri_tool_and_speaks_the_validated_reply(self):
         class Session:
@@ -1015,8 +1068,8 @@ class PiVoiceHarnessTests(unittest.TestCase):
 
                 class Session:
                     def prompt(inner, prompt, on_event=None, **options):
-                        self.assertIn("höchstens 120 Wörter", prompt)
-                        self.assertIn("einem vollständigen note_write-Aufruf", prompt)
+                        self.assertIn("nach dem gewünschten Umfang", options["turn_instructions"])
+                        self.assertIn("einem vollständigen note_write-Aufruf", options["turn_instructions"])
                         self.assertEqual(options["prepare_tool"], "web_search")
                         self.assertEqual(options["followup_tool"], "note_write")
                         self.assertEqual(options["finish_after_tool"], "note_write")
@@ -1078,24 +1131,26 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.server.pi_session = Session()
         cases = (
             ([("user", "Wie wird das Wetter heute in Freiburg?"),
-              ("assistant", "Heute regnet es.")], "Wie wird das Wetter morgen?"),
-            ([("user", "Wie wird das Wetter morgen?"),
-              ("assistant", "Für welchen Ort soll ich das Wetter nachschauen?")],
-             "In Freiburg."),
-            ([("user", "Wie wird das Wetter morgen?"),
-              ("assistant", "Für welchen Ort soll ich das Wetter nachschauen?")],
-             "Freiburg."),
-            ([("user", "Günther, sag mal, wie wird denn das Wetter morgen?"),
-              ("assistant", "Für welchen Ort soll ich das Wetter nachschauen?")],
-             "Freiburg."),
+              ("assistant", "Heute regnet es.")], "", "Wie wird das Wetter morgen?", "Freiburg"),
+            ([], "Wie wird das Wetter morgen?", "In Freiburg.", "Freiburg"),
+            ([], "Wie wird das Wetter morgen?", "Freiburg.", "Freiburg"),
+            ([], "Günther, sag mal, wie wird denn das Wetter morgen?", "Frankfurt am Main.", "Frankfurt am Main"),
         )
-        for history, heard in cases:
+        for history, open_question, heard, city in cases:
             with self.subTest(heard=heard):
                 self.server.history = history
+                if open_question:
+                    self.server.think_speak(None, open_question, 0.0)
+                    self.server.history = [("user", open_question), ("assistant", "Wo soll ich nachschauen?")]
                 self.server.think_speak(None, heard, 0.0)
                 prompt, options = self.server.pi_session.request
-                self.assertTrue(prompt.splitlines()[0].endswith(" in Freiburg?"))
+                self.assertIn(f"\nOrt: {city}", prompt)
                 self.assertEqual(options["required_tool"], "web_search")
+
+    def test_unrelated_voice_answer_does_not_consume_a_weather_reply(self):
+        self.server.think_speak(None, "Wie wird das Wetter morgen?", 0.0)
+        self.assertEqual(self.server._weather_context("Wie spät ist es?"), "Wie spät ist es?")
+        self.assertEqual(self.server._weather_context("Freiburg"), "Freiburg")
 
     def test_managed_voice_saves_a_failed_transcribed_turn(self):
         from unittest import mock
@@ -1169,7 +1224,8 @@ class PiVoiceHarnessTests(unittest.TestCase):
             self.assertEqual(note.read_text(encoding="utf-8").splitlines(),
                              ["- Milch", "- Eier"])
         prompt, options = self.server.pi_session.request
-        self.assertIn("nur die neuen Einträge", prompt)
+        self.assertEqual(prompt, "Ergänze in der Einkaufsnotiz Eier.")
+        self.assertIn("nur die neuen Einträge", options["turn_instructions"])
         self.assertEqual(options["required_tool"], "note_write")
         self.assertEqual(self.server.pi_session.result, "geschrieben: einkauf.md")
         self.assertEqual(answer, "Eier stehen auf der Liste.")
@@ -1299,15 +1355,15 @@ class PiVoiceHarnessTests(unittest.TestCase):
 
         class Session:
             def prompt(inner, prompt, on_event=None, **options):
-                inner.prompt_text = prompt
+                inner.instructions = options["turn_instructions"]
                 inner.result = self.server._pi_tool_call(
                     "web_search", {"query": "Museum Öffnungszeiten"}, prompt)
                 return {"text": "Das Museum ist geöffnet."}
 
         self.server.pi_session = Session()
         answer, _ = self.server.think_speak(None, question, 0.0)
-        self.assertIn("Das Datum in der Notiz ist das gefragte Besuchsdatum",
-                      self.server.pi_session.prompt_text)
+        self.assertIn("das gefragte Besuchsdatum",
+                      self.server.pi_session.instructions)
         self.assertIn("keine lesbare Quelle", self.server.pi_session.result)
         self.assertFalse(self.server.work_checkpoint["evidence"])
         self.assertIn(speak("work.resume_unconfirmed"), answer)
@@ -1385,7 +1441,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                        "Kannst du so ungefähr 2.000 bis 4000 Wörter schreiben, bitte?")
 
             def search(prompt, **options):
-                self.assertIn("belegte Kurzfassung", prompt)
+                self.assertIn("belegte Kurzfassung", options["turn_instructions"])
                 self.assertEqual(options["prepare_tool"], "web_search")
                 self.assertEqual(options["followup_tool"], "note_write")
                 self.assertIn("Gelesener Bericht.", self.server._pi_tool_call(
@@ -1759,7 +1815,8 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 None, "Vergleiche die Vor- und Nachteile von Fusionskraftwerken.", 0.0)
         self.assertEqual(self.server.pi_session.options,
                          {"required_tier": "large", "tool_budget": 2,
-                          "denied_tools": ("memory_save", "memory_search", "note_write", "power_status")})
+                          "denied_tools": ("memory_save", "memory_search", "note_write", "power_status"),
+                          "turn_instructions": mock.ANY})
 
     def test_managed_voice_denies_unsolicited_tool_writes_at_execution(self):
         from unittest import mock
@@ -2106,11 +2163,11 @@ class ToolRoutingRegressionTests(unittest.TestCase):
             "power_status",
         )
 
-    def test_clock_questions_route_to_current_time_and_return_local_clock(self):
+    def test_clock_questions_use_turn_context_and_can_still_call_the_clock(self):
         server = chain.ChainServer("/unused")
-        self.assertEqual(server._tool_for_turn("wie viel uhr ist es denn?"), "current_time")
-        self.assertEqual(server._tool_for_turn("wieviel uhr ist es"), "current_time")
-        self.assertEqual(server._tool_for_turn("wie spät ist es?"), "current_time")
+        self.assertEqual(server._tool_for_turn("wie viel uhr ist es denn?"), "")
+        self.assertEqual(server._tool_for_turn("wieviel uhr ist es"), "")
+        self.assertEqual(server._tool_for_turn("wie spät ist es?"), "")
         result = server.run_tool("current_time", {})
         self.assertIn("Uhr", result)
         self.assertRegex(result, r"\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} Uhr")
@@ -2122,10 +2179,10 @@ class ToolRoutingRegressionTests(unittest.TestCase):
         self.assertTrue(server._is_capability_question(heard))
         self.assertEqual(server._tool_for_turn(heard), "")
 
-    def test_accusative_day_question_routes_to_current_time(self):
+    def test_calendar_questions_do_not_force_tools(self):
         server = chain.ChainServer("/unused")
-        self.assertEqual(server._tool_for_turn("welchen tag haben wir heute?"), "current_time")
-        self.assertEqual(server._tool_for_turn("was ist heute für ein tag?"), "current_time")
+        self.assertEqual(server._tool_for_turn("welchen tag haben wir heute?"), "")
+        self.assertEqual(server._tool_for_turn("was ist heute für ein tag?"), "")
 
     def test_search_with_source_relaxes_offtopic_query_and_falls_back_across_urls(self):
         from unittest import mock
@@ -2161,6 +2218,8 @@ class ToolRoutingRegressionTests(unittest.TestCase):
         server = chain.ChainServer("/unused")
         server.session_id = "s_test123"
         server.current_turn_id = "t_turn456"
+        names = frozenset({"web_search"})
+        server._tool_access = chain.ToolAccess(names, names)
         stream = io.StringIO()
         handler = logging.StreamHandler(stream)
         handler.setFormatter(obs.JsonFormatter())

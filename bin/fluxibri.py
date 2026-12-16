@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Fluxibri's front door: ask, diagnose, queue and talk from any directory.
 
+    fluxibri             # terminal menu and quick guide (press 5)
     fluxibri "Was ist der Plan für heute?"
     fluxibri ask --resume [WORK_ID]
+    fluxibri ask --memory-only "Wie heißt unser Fahrradanhänger?"
     fluxibri doctor
     fluxibri status [--json]
     fluxibri fleet      # live health, models and latency across all nodes
@@ -40,7 +42,9 @@ import urllib.parse
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[1]
-if str(REPO) not in sys.path:
+# The script's directory can otherwise shadow the package when PYTHONPATH
+# already contains the checkout farther down the import path.
+if sys.path[:1] != [str(REPO)]:
     sys.path.insert(0, str(REPO))
 
 from fluxibri.api import ApiError, ControlClient
@@ -141,6 +145,8 @@ def status(argv):
             reason=summary["reason"], wait=wait_part))
     if summary.get("dev_mode"):
         print(t("cli.status.dev_mode"))
+    elif summary["simulated"]:
+        print(t("power.source.simulated"))
     return 0
 
 
@@ -380,14 +386,15 @@ def service(argv):
     parser = argparse.ArgumentParser(prog="fluxibri service")
     parser.add_argument("action", choices=("status", "start", "stop", "restart",
                                             "config", "reload", "validate"))
-    parser.add_argument("--socket", default=str(default_socket()))
+    parser.add_argument("--socket", type=Path)
     args = parser.parse_args(argv)
-    socket_path = Path(args.socket).expanduser()
     if args.action in ("status", "config", "reload"):
+        socket_path = args.socket.expanduser() if args.socket is not None else default_socket()
         method = {"status": "system.hello", "config": "config.effective",
                   "reload": "config.reload"}[args.action]
         try:
-            result = ControlClient(socket_path).call(method)
+            fields = {"include_document_roots": True} if args.action == "config" else {}
+            result = ControlClient(socket_path).call(method, **fields)
         except (OSError, ConnectionError, ApiError) as error:
             print(t("cli.session.unreachable", error=error))
             return 1
@@ -411,7 +418,8 @@ def service(argv):
     }.get(args.action)
     if setup_action:
         environment = dict(os.environ)
-        environment["FLUXIBRI_SESSION_SOCKET"] = str(socket_path)
+        if args.socket is not None:
+            environment["FLUXIBRI_SESSION_SOCKET"] = str(args.socket.expanduser().absolute())
         try:
             result = subprocess.call(
                 [sys.executable, str(SCRIPTS / "setup.py"), setup_action],

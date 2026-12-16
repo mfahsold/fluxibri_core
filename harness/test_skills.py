@@ -1,9 +1,11 @@
 """The skill library: standard format, harness-side selection."""
 
+import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -79,8 +81,56 @@ class SkillsTest(unittest.TestCase):
                             root=self.root / "missing"),
             skills.Loaded())
 
+    def test_operator_overrides_merge_with_shipped_skills(self):
+        user = self.root / ".fluxibri" / "skills"
+        override = self.root / "experiment"
+        write(user, "dossier-note", body="Operator Dossier.")
+        write(user, "household-research", body="Operator research.")
+        write(user, "unrelated-skill", body="Other guidance.")
+        write(override, "household-research", body="Test research.")
+
+        with mock.patch.object(Path, "home", return_value=self.root), \
+                mock.patch.dict(os.environ, {"FLUXIBRI_SKILLS_DIR": str(override)}):
+            dossier = skills.for_turn("Dossier über Fusion", required_tier("Dossier über Fusion"))
+            research = skills.for_turn("Suche Quellen", required_tier("Suche Quellen"), "web_search")
+            wiki = skills.for_turn("Pflege meine Wissensbasis")
+            unrelated = skills.for_turn("unrelated-skill")
+
+        self.assertEqual(dossier, skills.Loaded(("dossier-note",), "Operator Dossier."))
+        self.assertEqual(research, skills.Loaded(("household-research",), "Test research."))
+        self.assertEqual(wiki.names, ("llm-wiki",))
+        self.assertEqual(unrelated, skills.Loaded())
+
+    def test_invalid_or_oversized_overrides_do_not_displace_the_shipped_skill(self):
+        user = self.root / ".fluxibri" / "skills"
+        override = user / "dossier-note" / "SKILL.md"
+        write(user, "dossier-note", body="x" * (skills.MAX_SKILL_FILE_BYTES + 1))
+        shipped = skills.discover(skills.ROOT)["dossier-note"].body
+        question = "Dossier über Fusion"
+
+        with mock.patch.object(Path, "home", return_value=self.root), \
+                mock.patch.dict(os.environ, {"FLUXIBRI_SKILLS_DIR": ""}):
+            self.assertEqual(skills.for_turn(question, required_tier(question)).text, shipped)
+            override.write_bytes(b"\xff invalid UTF-8")
+            self.assertEqual(skills.for_turn(question, required_tier(question)).text, shipped)
+
+    def test_discovery_skips_linked_subdirectories_and_skill_files(self):
+        local = self.root / "local"
+        outside = self.root / "shared"
+        write(outside, "external")
+        (local / "linked-file").mkdir(parents=True)
+        (local / "linked-file" / "SKILL.md").symlink_to(outside / "external" / "SKILL.md")
+        (local / "linked-directory").symlink_to(outside / "external", target_is_directory=True)
+        (local / "cycle").symlink_to(local, target_is_directory=True)
+        self.assertEqual(skills.discover(local), {})
+
+    def test_a_turn_without_a_selected_skill_never_scans_the_library(self):
+        with mock.patch.object(skills, "discover") as discover:
+            self.assertEqual(skills.for_turn("Hallo"), skills.Loaded())
+        discover.assert_not_called()
+
     def test_the_shipped_library_parses(self):
-        catalog = skills.discover()
+        catalog = skills.discover(skills.ROOT)
         self.assertEqual(sorted(catalog),
                          ["dossier-note", "household-research", "llm-wiki"])
         for skill in catalog.values():

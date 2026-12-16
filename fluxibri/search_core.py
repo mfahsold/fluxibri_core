@@ -116,6 +116,21 @@ def calendar_mentions(text: str):
         yield found, match.span()
 
 
+def bind_search_dates(query: str, request: str) -> str:
+    """Use explicit request dates and leave other time choices to the planner."""
+    text = normalize_query(query)
+    request = normalize_query(request)
+    required = {day: request[start:end] for day, (start, end) in calendar_mentions(request)}
+    if not required or not text:
+        return text
+    found = list(calendar_mentions(text))
+    if {day for day, _ in found} == required.keys():
+        return text
+    for _, (start, end) in reversed(found):
+        text = text[:start] + " " + text[end:]
+    return normalize_query(" ".join([text, *required.values()]))
+
+
 def dated_opening_request(text: str) -> frozenset:
     if not _OPENING_RULE.search(fold_text(text)):
         return frozenset()

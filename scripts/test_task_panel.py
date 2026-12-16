@@ -74,9 +74,20 @@ class CalculationTest(unittest.TestCase):
         self.assertEqual(task_panel.outcome(case, "5,4 kWh", []), "")
         self.assertEqual(task_panel.outcome(case, "Energie: 5.4 kWh", []), "unexpected answer")
 
+    def test_correctness_and_format_have_distinct_findings(self):
+        case = CASES["calculation"]
+        self.assertEqual(task_panel.findings(case, "Das Gerät verbraucht 5,4 kWh.", []),
+                         {"format": "unexpected answer"})
+        self.assertEqual(task_panel.findings(case, "3,24 kWh", []),
+                         {"content": "unexpected answer"})
+
 
 class IntegrationDeveloperTest(unittest.TestCase):
     case = CASES["retry-adapter-json"]
+
+    def test_fenced_json_is_a_format_failure_with_readable_content(self):
+        answer = '```json\n{"status":503,"retry_after_s":199}\n```'
+        self.assertEqual(task_panel.findings(self.case, answer, []), {"format": "answer is not JSON"})
 
     def test_json_is_parsable_and_key_order_does_not_matter(self):
         self.assertEqual(task_panel.outcome(self.case, '{"retry_after_s": 199, "status": 503}', []), "")
@@ -92,11 +103,20 @@ class IntegrationDeveloperTest(unittest.TestCase):
 
 
 class PanelReceiptTest(unittest.TestCase):
-    def run_with_receipt(self, case, receipt, *, show_answer=False):
+    def test_correct_invoice_date_and_document_location_are_independent(self):
+        case = CASES["invoice-file-evidence"]
+        self.assertEqual(task_panel.findings(case, "18.12.2026 [D3]", [],
+                                             document_sources=[{"location": "Row 3"}]),
+                         {"evidence": "missing or incorrect document location"})
+        self.assertEqual(task_panel.findings(case, "08.12.2026 [D4]", [],
+                                             document_sources=[{"location": "Row 4"}]),
+                         {"content": "unexpected answer"})
+
+    def run_with_receipt(self, case, receipt, *, show_answer=False, returncode=0):
         def ask(command, **kwargs):
             path = Path(command[command.index("--result-receipt") + 1])
             path.write_text(json.dumps(receipt), encoding="utf-8")
-            return SimpleNamespace(returncode=0, stdout="Human-facing text", stderr="Model: stale")
+            return SimpleNamespace(returncode=returncode, stdout="Human-facing text", stderr="Model: stale")
 
         with patch.object(task_panel.subprocess, "run", side_effect=ask):
             return task_panel.run_case(case, "http://127.0.0.1:8091", "fixture", 5,
@@ -112,6 +132,12 @@ class PanelReceiptTest(unittest.TestCase):
         self.assertEqual(self.run_with_receipt(case, receipt, show_answer=True)["answer"], "18.12.2026")
         missing_model = self.run_with_receipt(CASES["invoice-due-date"], {"answer": "18.12.2026"})
         self.assertEqual(missing_model["failure"], "served model unavailable")
+
+    def test_refusal_uses_the_error_code_in_the_receipt(self):
+        result = self.run_with_receipt(CASES["invoice-due-date"], {"error_type": "power_budget"},
+                                       returncode=1)
+        self.assertFalse(result["success"])
+        self.assertEqual(result["findings"], {"admission": "power_budget"})
 
     def test_paired_comparison_counts_prompt_groups_and_cost_of_failures(self):
         def trial(case, baseline, candidate, left, right):

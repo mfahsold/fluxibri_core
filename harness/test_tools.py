@@ -506,11 +506,39 @@ class PassageSelectionTest(unittest.TestCase):
         self.assertIn("ITER", out)
 
     def test_explicit_search_date_replaces_the_models_wrong_date(self):
-        fixed = tools.search_query_for_request(
+        from fluxibri.search_core import bind_search_dates
+
+        fixed = bind_search_dates(
             "Museum Öffnungszeiten 11.12.2025",
             "Hat das Museum am 24.12.2026 geöffnet?")
         self.assertIn("24.12.2026", fixed)
         self.assertNotIn("2025", fixed)
+
+    def test_calendar_binding_keeps_model_time_choices_without_request_dates(self):
+        from fluxibri.search_core import bind_search_dates
+
+        for request, query in (
+            ("Welche Veranstaltungen finden im neuen Jahr statt?", "Veranstaltungen 2027"),
+            ("Wie wird das Wetter Anfang Januar?", "Wetter Hamburg 02.01.2027"),
+            ("Was hat für heute offen?", "Museen in Köln"),
+            ("Wie begann der Prozess?", "Bilanz 2023"),
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(bind_search_dates(query, request), query)
+
+    def test_search_retry_keeps_date_and_year_constraints(self):
+        sent = []
+
+        def search(query, _limit):
+            sent.append(query)
+            return "keine treffer"
+
+        tools.search_with_source("Welche Museen Hamburg 24. Dezember 2027 2028",
+                                 search_fn=search)
+        self.assertGreater(len(sent), 1)
+        for query in sent:
+            self.assertIn("24. Dezember 2027", query)
+            self.assertIn("2028", query)
 
     def test_dated_search_uses_read_passage_instead_of_wrong_year_or_fetch_error(self):
         from datetime import date

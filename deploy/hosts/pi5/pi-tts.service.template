@@ -1,5 +1,6 @@
+# Rendered by scripts/install_pi_tts.sh.
 [Unit]
-Description=Fluxibri Pi 5 — tiny-voca-de German TTS worker (:8085)
+Description=Fluxibri Pi 5 — tiny-voca-de German TTS worker
 Documentation=https://github.com/marselnenaj/tiny-voca-de
 After=network.target
 
@@ -8,11 +9,14 @@ Type=simple
 # Vocos big resynthesises the model's output against the metallic 2–5 kHz
 # edge on small speakers. Set to small for lower latency or off for plain ONNX.
 Environment=TINY_VOCA_VOCOS=big
-ExecStart=/opt/voice/tiny-voca-de/.venv/bin/python /opt/voice/pi-tts.py
+Environment=@HOME_ENV@
+Environment=TINY_VOCA_PORT=@PORT@
+# Let the shell resolve the configured directory once, then replace itself.
+ExecStart=:/bin/sh -c 'exec "$TINY_VOCA_HOME/.venv/bin/python" "$TINY_VOCA_HOME/fluxibri-pi-tts.py"'
 Restart=on-failure
 RestartSec=10
-User=fluxibri
-Group=fluxibri
+User=@USER@
+Group=@GROUP@
 MemoryMax=800M
 StandardOutput=journal
 StandardError=journal

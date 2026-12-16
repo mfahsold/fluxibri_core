@@ -60,7 +60,7 @@ pub fn drop_file(path: PathBuf) -> bool {
             app.live.fit_inline(false);
             return imported;
         }
-        app.can_attach() && app.attachment(Attachment::open(path, &app.document_roots))
+        app.request_attachment(path)
     })
     .unwrap_or(false)
 }
@@ -210,6 +210,8 @@ const CANCEL: isize = 13;
 const MIC_INPUT: isize = 14;
 const CAPTURE: isize = 15;
 const NEW_CHAT: isize = 16;
+const GETTING_STARTED: isize = 17;
+const ASK_SAVED_MEMORIES: isize = 18;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const WORKSPACE_Y: f64 = 34.0;
 const VOICE_TOP: f64 = 66.0;
@@ -234,12 +236,14 @@ struct MapPreviewRequest {
 
 enum Request {
     Ask,
+    AskMemory,
+    Attach(PathBuf),
     List(Option<String>),
     History(String),
     Note,
     Task,
     Queue,
-    Recover,
+    Recover { memory_only: bool },
     Diagnostics,
     Model3dCreate,
     Model3dUpdate(String, bool),
@@ -249,6 +253,12 @@ struct PendingAsk {
     original: String,
     draft: String,
     attachment: Option<Attachment>,
+    memory_only: bool,
+}
+
+struct Recovery {
+    params: Value,
+    memory_only: bool,
 }
 
 #[derive(Clone)]
@@ -307,7 +317,6 @@ impl VoicePhase {
 struct App {
     mtm: MainThreadMarker,
     socket: PathBuf,
-    document_roots: Vec<PathBuf>,
     status_item: Retained<NSStatusItem>,
     popover: Retained<NSPopover>,
     root: Retained<Canvas>,
@@ -338,6 +347,7 @@ struct App {
     notice: Notice,
     copy: Retained<NSButton>,
     more: Retained<NSPopUpButton>,
+    memory_option: Retained<NSMenuItem>,
     records: Retained<NSPopUpButton>,
     refresh: Retained<NSButton>,
     notes: Retained<NSPopUpButton>,
@@ -351,6 +361,7 @@ struct App {
     draft: Option<Attachment>,
     document: Option<Attachment>,
     pending: Option<PendingAsk>,
+    memory_only: bool,
     clarification: Option<String>,
     conversation: Option<String>,
     ask_draft: String,
@@ -361,10 +372,12 @@ struct App {
     ask_notes: Vec<Note>,
     note_links: Vec<Note>,
     record_ids: Vec<String>,
-    recovery: Option<Value>,
+    recovery: Option<Recovery>,
     voice: Option<Arc<Voice>>,
     phase: VoicePhase,
-    voice_availability: String,
+    idle_voice_detail: Option<&'static str>,
+    pi_missing: bool,
+    voice_route_missing: bool,
     persona: String,
     spoken_reply: String,
     photo: Option<photo::Booth>,
@@ -533,7 +546,6 @@ impl App {
         input.setUsesSingleLineMode(true);
         input.setTag(SEND);
         description(&input, "Message");
-        input.setToolTip(Some(&string("A little surprise: try /cheese.")));
         unsafe {
             input.setTarget(Some(target.as_ref()));
             input.setAction(Some(sel!(action:)));
@@ -550,7 +562,8 @@ impl App {
         description(&remove, "Remove attachment");
         let send = button("Ask", Some("arrow.up"), SEND, target.as_ref(), mtm);
         send.setBezelColor(Some(&NSColor::controlAccentColor()));
-        let cancel = button("Cancel", None, CANCEL, target.as_ref(), mtm);
+        let cancel = button("Cancel", Some("xmark"), CANCEL, target.as_ref(), mtm);
+        cancel.setImagePosition(NSCellImagePosition::NoImage);
         let capture = button("Record", Some("mic"), CAPTURE, target.as_ref(), mtm);
         capture.setToolTip(Some(&string(
             "Start a manual turn when automatic listening misses speech.",
@@ -574,8 +587,29 @@ impl App {
         );
         more.addItemWithTitle(&string("More"));
         description(&more, "More actions");
+        let memory_option = NSMenuItem::new(mtm);
+        memory_option.setTitle(&string("Saved memories only"));
+        memory_option.setToolTip(Some(&string(
+            "Use saved memories for the next typed question. Read-only.",
+        )));
+        memory_option.setTag(ASK_SAVED_MEMORIES);
         if let Some(menu) = more.menu() {
-            for (title, tag) in [("Diagnostics", DIAGNOSTICS), ("Quit Fluxibri", QUIT)] {
+            let settings = NSMenu::new(mtm);
+            settings.setAutoenablesItems(false);
+            let settings_item = NSMenuItem::new(mtm);
+            settings_item.setTitle(&string("Settings"));
+            unsafe {
+                memory_option.setTarget(Some(target.as_ref()));
+                memory_option.setAction(Some(sel!(workspaceMenuAction:)));
+                settings.addItem(&memory_option);
+                settings_item.setSubmenu(Some(&settings));
+                menu.addItem(&settings_item);
+            }
+            for (title, tag) in [
+                ("Getting started", GETTING_STARTED),
+                ("Diagnostics", DIAGNOSTICS),
+                ("Quit Fluxibri", QUIT),
+            ] {
                 let item = NSMenuItem::new(mtm);
                 item.setTitle(&string(title));
                 item.setTag(tag);
@@ -625,12 +659,11 @@ impl App {
         records.addItemWithTitle(&string("Saved conversations"));
         let notes = picker(NOTE);
         description(&notes, "Open a saved note");
-        let (socket, document_roots) = configuration();
+        let socket = configured_socket();
         let model3d = model3d::Workspace::new(&root, target.as_ref(), mtm);
         let mut app = Self {
             mtm,
             socket,
-            document_roots,
             status_item,
             popover,
             root,
@@ -661,6 +694,7 @@ impl App {
             notice,
             copy,
             more,
+            memory_option,
             records,
             refresh,
             notes,
@@ -674,6 +708,7 @@ impl App {
             draft: None,
             document: None,
             pending: None,
+            memory_only: false,
             clarification: None,
             conversation: None,
             ask_draft: String::new(),
@@ -687,7 +722,9 @@ impl App {
             recovery: None,
             voice: None,
             phase: VoicePhase::default(),
-            voice_availability: String::new(),
+            idle_voice_detail: None,
+            pi_missing: false,
+            voice_route_missing: false,
             persona: "Fluxibri".into(),
             spoken_reply: String::new(),
             photo: None,
@@ -816,8 +853,10 @@ impl App {
             .filter(|_| ask && !active_voice && !photo);
         let receipts = tasks && self.receipt_files.len() == 2;
         let clarifying = ask && self.clarification.is_some();
+        let memory = ask && self.memory_only;
         let design = ask && self.model3d.mode && !clarifying;
-        let model3d_button = editor && ask && !clarifying && (self.model3d.available || design);
+        let model3d_button =
+            editor && ask && !clarifying && !memory && (self.model3d.available || design);
         let show_notes = !self.note_links.is_empty();
         let show_recovery = self.tab == Tab::Conversations && self.recovery.is_some();
         let right = WIDTH - INSET;
@@ -928,8 +967,21 @@ impl App {
             .setEnabled(free && ask && !self.live.is_empty());
         self.input.setHidden(!editor || receipts);
         self.input.setEnabled(free && !receipts);
+        description(
+            &self.input,
+            if memory {
+                "Question for saved memories"
+            } else {
+                "Message"
+            },
+        );
+        let composer_tip = (!memory && !clarifying && !design && ask)
+            .then(|| string("A little surprise: try /cheese."));
+        self.input.setToolTip(composer_tip.as_deref());
         self.input.setPlaceholderString(Some(&string(if clarifying {
             "Type your clarification"
+        } else if memory {
+            "From saved memories only"
         } else if design {
             "Describe a 3D part"
         } else if receipts {
@@ -959,13 +1011,23 @@ impl App {
         if editor {
             compose.trailing(&self.send);
         }
-        self.cancel.setHidden(!clarifying || active_voice);
+        self.cancel.setHidden(!editor || (!clarifying && !memory));
         self.cancel.setEnabled(free);
-        if clarifying {
+        if clarifying && editor {
+            self.cancel.setTitle(&string("Cancel"));
+            self.cancel.setImagePosition(NSCellImagePosition::NoImage);
+            description(&self.cancel, "Cancel clarification");
+            self.cancel.setToolTip(None);
             compose.trailing(&self.cancel);
+        } else if memory && editor {
+            self.cancel.setTitle(&string(""));
+            self.cancel.setImagePosition(NSCellImagePosition::ImageOnly);
+            description(&self.cancel, "Return to Ask");
+            self.cancel.setToolTip(Some(&string("Return to Ask and keep the draft")));
+            compose.leading(&self.cancel);
         }
-        self.attach.setHidden(!editor || clarifying);
-        self.attach.setEnabled(free && !clarifying);
+        self.attach.setHidden(!editor || clarifying || memory);
+        self.attach.setEnabled(free && !clarifying && !memory);
         let attachment_hint = if receipts {
             "Replace the two receipts"
         } else if tasks {
@@ -1077,10 +1139,32 @@ impl App {
             "Speak to Fluxibri."
         } else if design {
             "Describe a part and optionally attach a reference image."
+        } else if self.pi_missing {
+            "Ask needs Pi. See More → Diagnostics."
+        } else if memory {
+            "Ask about a saved fact or past conversation."
         } else {
-            "Ask a question or attach a file."
+            "Try asking for three dinner ideas."
         }));
 
+        self.memory_option.setState(if self.memory_only {
+            NSControlStateValueOn
+        } else {
+            NSControlStateValueOff
+        });
+        self.memory_option.setEnabled(free);
+        if let Some(item) = self.more.itemAtIndex(0) {
+            let title = if memory { "Memory only" } else { "More" };
+            item.setTitle(&string(title));
+            description(
+                &self.more,
+                if memory {
+                    "More actions · Saved memories only"
+                } else {
+                    "More actions"
+                },
+            );
+        }
         let more_width = self.more.fittingSize().width.ceil().max(64.0);
         let more_x = right - more_width;
         self.more
@@ -1117,6 +1201,7 @@ impl App {
     fn update_send_state(&self) {
         let accepts_attachment = self.tab == Tab::Ask
             && self.clarification.is_none()
+            && !self.memory_only
             && !self.model3d.mode
             && self.draft.is_some();
         let has_receipts = self.tab == Tab::Tasks && self.receipt_files.len() == 2;
@@ -1135,15 +1220,10 @@ impl App {
         );
     }
 
-    fn idle_voice_detail(&self) -> Option<&str> {
-        let detail = self.voice_availability.as_str();
-        (!matches!(detail, "" | "Ready to start" | "Voice ended")).then_some(detail)
-    }
-
     fn voice_card_height(&self) -> f64 {
         if self.voice.is_some() {
             VOICE_ACTIVE_HEIGHT
-        } else if self.idle_voice_detail().is_some() {
+        } else if self.idle_voice_detail.is_some() {
             VOICE_IDLE_DETAIL_HEIGHT
         } else {
             VOICE_IDLE_HEIGHT
@@ -1153,7 +1233,7 @@ impl App {
     fn show_voice(&self) {
         let active = self.voice.is_some();
         let visible = self.tab == Tab::Ask && self.photo.is_none();
-        let idle_detail = self.idle_voice_detail();
+        let idle_detail = self.idle_voice_detail;
         let stopping = self.voice.as_ref().is_some_and(|voice| voice.is_stopping());
         let stage = if stopping {
             "Stopping…"
@@ -1336,6 +1416,7 @@ impl App {
                 self.document = None;
                 self.draft = None;
                 self.clarification = None;
+                self.memory_only = false;
                 self.live.clear();
                 self.input.setStringValue(&string(""));
                 self.ask_copy.clear();
@@ -1361,7 +1442,8 @@ impl App {
                 self.layout();
                 self.focus();
             }
-            CANCEL => {
+            CANCEL if self.tab == Tab::Ask && self.memory_only => self.toggle_memory_ask(),
+            CANCEL if self.tab == Tab::Ask && self.clarification.is_some() => {
                 self.clarification = None;
                 self.input.setStringValue(&string(""));
                 self.layout();
@@ -1372,7 +1454,7 @@ impl App {
             RECORD => self.open_record(),
             REFRESH => self.load_records(self.selected_record()),
             NOTE => self.open_note(),
-            model3d::MODE => {
+            model3d::MODE if !self.memory_only => {
                 self.model3d.mode = !self.model3d.mode;
                 self.feedback("");
                 self.layout();
@@ -1384,14 +1466,20 @@ impl App {
             model3d::EXPORT_SOURCE => self.export_model3d(model3d::Artifact::Source),
             model3d::STOP | model3d::SHARE => self.change_model3d(tag),
             RECOVER => {
-                if let Some(params) = &self.recovery {
-                    self.rpc(Request::Recover, "session.ask", params.clone(), "Resuming…");
+                if let Some(recovery) = &self.recovery {
+                    let memory_only = recovery.memory_only;
+                    self.rpc(Request::Recover { memory_only }, ask_method(memory_only),
+                             recovery.params.clone(), "Resuming…");
                 }
             }
+            GETTING_STARTED => self.feedback(
+                "Type a question in Ask. Start voice is available once speech is set up. Conversations keeps your replies. Use Diagnostics for setup help.",
+            ),
+            ASK_SAVED_MEMORIES => self.toggle_memory_ask(),
             DIAGNOSTICS => self.rpc(
                 Request::Diagnostics,
                 "diagnostics.run",
-                json!({}),
+                json!({"include_document_roots": true}),
                 "Checking Fluxibri…",
             ),
             _ => {}
@@ -1427,9 +1515,23 @@ impl App {
     fn can_attach(&self) -> bool {
         self.tab == Tab::Ask
             && !self.busy
+            && !self.memory_only
             && self.voice.is_none()
             && self.clarification.is_none()
             && self.photo.is_none()
+    }
+
+    fn request_attachment(&mut self, path: PathBuf) -> bool {
+        if !self.can_attach() {
+            return false;
+        }
+        self.rpc(
+            Request::Attach(path),
+            "config.effective",
+            json!({"include_document_roots": true}),
+            "Checking document access…",
+        );
+        true
     }
 
     fn choose(&self) {
@@ -1471,7 +1573,10 @@ impl App {
             return false;
         }
         let board = NSPasteboard::generalPasteboard();
-        let Some(result) = Attachment::pasted(&board, &self.document_roots) else {
+        if let Some(path) = views::dropped_path(&board) {
+            return self.request_attachment(path);
+        }
+        let Some(result) = Attachment::pasted_image(&board) else {
             return false;
         };
         self.attachment(result);
@@ -1500,12 +1605,37 @@ impl App {
         }
     }
 
+    fn toggle_memory_ask(&mut self) {
+        if !self.memory_only
+            && (self.draft.is_some()
+                || self.clarification.is_some()
+                || self.model3d.mode
+                || self.photo.is_some())
+        {
+            self.feedback("Finish the open draft before using saved memories.");
+            return;
+        }
+        self.memory_only = !self.memory_only;
+        if self.tab == Tab::Ask {
+            self.notice.set("", CONTENT);
+            self.layout();
+            self.focus();
+        } else if self.memory_only {
+            self.navigation.setSelectedSegment(0);
+            self.change_tab();
+        } else {
+            self.layout();
+        }
+    }
+
     fn send(&mut self, target: &Delegate) {
         let draft = self.input.stringValue().to_string().trim().to_owned();
-        if self.tab == Tab::Ask && self.clarification.is_some() && draft.is_empty() {
+        let memory = self.tab == Tab::Ask && self.memory_only;
+        if self.tab == Tab::Ask && (memory || self.clarification.is_some()) && draft.is_empty() {
             return;
         }
         if self.tab == Tab::Ask
+            && !memory
             && self.clarification.is_none()
             && let Some(request) = map::command(&draft)
         {
@@ -1513,11 +1643,15 @@ impl App {
                 Ok(places) => self.open_map(places, Some(draft)),
                 Err(error) => self.feedback(&error),
             }
-        } else if self.tab == Tab::Ask && wants_photo_booth(&draft) {
+        } else if self.tab == Tab::Ask && !memory && wants_photo_booth(&draft) {
             if self.open_booth(target) {
                 self.input.setStringValue(&string(""));
             }
-        } else if self.tab == Tab::Ask && self.model3d.mode && self.clarification.is_none() {
+        } else if self.tab == Tab::Ask
+            && !memory
+            && self.model3d.mode
+            && self.clarification.is_none()
+        {
             self.submit_model3d(draft);
         } else if self.tab == Tab::Tasks && !self.receipt_files.is_empty() {
             self.rpc(
@@ -1558,15 +1692,22 @@ impl App {
             if let Some(id) = &self.conversation {
                 params["session_id"] = json!(id);
             }
+            let title = if memory { "You · Memory only" } else { "You" };
             self.live
-                .append("You", prompt, true, attachment.as_ref(), self.mtm);
+                .append(title, prompt, true, attachment.as_ref(), self.mtm);
             self.pending = Some(PendingAsk {
                 original,
                 draft,
                 attachment,
+                memory_only: memory,
             });
             self.input.setStringValue(&string(""));
-            self.rpc(Request::Ask, "session.ask", params, "Working…");
+            let (request, progress) = if memory {
+                (Request::AskMemory, "Checking saved memories…")
+            } else {
+                (Request::Ask, "Working…")
+            };
+            self.rpc(request, ask_method(memory), params, progress);
         }
     }
 
@@ -1689,8 +1830,10 @@ impl App {
         self.layout();
         let socket = self.socket.clone();
         std::thread::spawn(move || {
-            let read_timeout = if method == "session.ask" {
+            let read_timeout = if matches!(method, "session.ask" | "session.ask_memory") {
                 None
+            } else if method == "config.effective" {
+                Some(Duration::from_secs(5))
             } else if method == "task.create" && params["kind"] == "receipts" {
                 // Two local conversions can take up to the document tool's OCR deadline each.
                 Some(Duration::from_secs(390))
@@ -1822,6 +1965,7 @@ impl App {
                     original: draft.clone(),
                     draft,
                     attachment: self.draft.take(),
+                    memory_only: false,
                 });
                 self.input.setStringValue(&string(""));
                 self.rpc(
@@ -1971,6 +2115,7 @@ impl App {
             Incoming::Status(result) => {
                 self.polling_status = false;
                 let previous_height = self.voice_card_height();
+                let previous_pi_missing = self.pi_missing;
                 match result {
                     Ok(value) => {
                         let available = value["model3d"] == true;
@@ -1990,28 +2135,22 @@ impl App {
                         {
                             self.persona = name.to_owned();
                         }
-                        let voice = &value["power"]["voice"];
-                        self.voice_availability = if value["power"]["reachable"] != true {
-                            "Powergate unavailable"
-                        } else if voice["image_busy"] == true {
-                            "Waiting for image render"
-                        } else if voice["busy"] == true {
-                            "Microphone in use"
-                        } else if voice["allowed"] == true {
-                            "Ready to start"
-                        } else {
-                            "Waiting for power"
-                        }
-                        .into();
+                        self.pi_missing = value["setup"]["pi_runner_available"] == false;
+                        self.voice_route_missing = voice_route_missing(&value);
+                        self.idle_voice_detail = voice_status(&value);
                     }
                     Err(_) => {
                         self.maps_available = None;
+                        self.pi_missing = false;
+                        self.voice_route_missing = false;
                         self.set_energy("Session service unavailable", "", None);
-                        self.voice_availability = "Session service unavailable".into();
+                        self.idle_voice_detail = Some("Session service unavailable");
                     }
                 }
                 self.load_map_preview();
-                if self.voice_card_height() != previous_height {
+                if self.voice_card_height() != previous_height
+                    || self.pi_missing != previous_pi_missing
+                {
                     self.layout();
                 } else {
                     self.show_voice();
@@ -2023,14 +2162,32 @@ impl App {
                 match result {
                     Ok(value) => self.handle_reply(request, value),
                     Err(error) => {
-                        if matches!(request, Request::Ask | Request::Model3dCreate) {
+                        if matches!(
+                            request,
+                            Request::Ask | Request::AskMemory | Request::Model3dCreate
+                        ) {
                             self.restore_draft();
                         }
-                        self.present(
-                            "Fluxibri",
-                            &format!("Fluxibri could not complete the request.\n{error}"),
-                            false,
-                        );
+                        if matches!(request, Request::Attach(_)) {
+                            self.feedback("Could not check the document folders. Open More → Diagnostics and try again.");
+                        } else if matches!(request, Request::Diagnostics) {
+                            self.feedback("Open Terminal and run 'fluxibri doctor' to check the services. Run 'fluxibri service start' to start the session service.");
+                        } else if matches!(
+                            request,
+                            Request::AskMemory | Request::Recover { memory_only: true }
+                        ) {
+                            self.present(
+                                "Saved memories",
+                                &format!("The memory question could not be completed.\n{error}"),
+                                false,
+                            );
+                        } else {
+                            self.present(
+                                "Fluxibri",
+                                &format!("Fluxibri could not complete the request.\n{error}"),
+                                false,
+                            );
+                        }
                     }
                 }
                 self.layout();
@@ -2041,13 +2198,11 @@ impl App {
                 self.poll_model3d();
             }
             Incoming::Voice(event) => return self.voice_event(event),
-            Incoming::Attachment(path) if self.can_attach() => {
-                self.attachment(Attachment::open(path, &self.document_roots));
-                if !self.popover.isShown() {
+            Incoming::Attachment(path) => {
+                if self.request_attachment(path) && !self.popover.isShown() {
                     self.reveal();
                 }
             }
-            Incoming::Attachment(_) => {}
             Incoming::Receipts(paths) if self.tab == Tab::Tasks && !self.busy => {
                 if paths.len() == 2 {
                     self.receipt_files = paths;
@@ -2139,7 +2294,10 @@ impl App {
 
     fn handle_reply(&mut self, request: Request, value: Value) {
         match request {
-            Request::Ask => self.finish_ask(&value),
+            Request::Ask | Request::AskMemory => self.finish_ask(&value),
+            Request::Attach(path) => {
+                self.attachment(Attachment::open(path, &document_roots(&value)));
+            }
             Request::List(selected) => self.fill_records(&value, selected),
             Request::History(id) => self.history(&value, id),
             Request::Task if value["kind"] == "model3d" => match model3d::Job::from_value(&value) {
@@ -2196,13 +2354,24 @@ impl App {
                     self.feedback("Only the visible preview is loaded.");
                 }
             }
-            Request::Recover => {
+            Request::Recover { memory_only } => {
                 let answer = answer_text(&value);
                 let links = receipt_notes(&value);
                 if !links.is_empty() {
                     self.set_notes(links);
                 }
-                self.present("Fluxibri", answer, true);
+                let copy = !memory_only
+                    || value["receipt"]["answer"].is_string()
+                    || value["receipt"]["partial_answer"].is_string();
+                self.present(
+                    if memory_only {
+                        "Saved memories"
+                    } else {
+                        "Fluxibri"
+                    },
+                    answer,
+                    copy,
+                );
                 if value["exit_code"] == 0 {
                     self.recovery = None;
                 }
@@ -2216,8 +2385,23 @@ impl App {
                 } else {
                     format!("{power} · {readings}")
                 };
-                let output =
-                    format!("Session service {version} · Ready\n{power}\nSaved sessions: {count}");
+                let setup = if value["setup"]["pi_runner_available"] == false {
+                    "\nInstall Pi to use Ask and Voice. In Terminal, run 'fluxibri doctor' after setup."
+                } else if voice_route_missing(&value) {
+                    "\nVoice needs setup. Text is available when the energy policy can admit it."
+                } else {
+                    ""
+                };
+                let mut output = format!(
+                    "Session service {version} · Connected\n{power}{setup}\nSaved sessions: {count}"
+                );
+                let roots = document_roots(&value);
+                if !roots.is_empty() {
+                    output.push_str("\n\nDocument folders");
+                    for root in roots {
+                        output.push_str(&format!("\n• {}", root.display()));
+                    }
+                }
                 self.present("Diagnostics", &output, true);
             }
             Request::Model3dCreate => match model3d::Job::from_value(&value) {
@@ -2258,11 +2442,13 @@ impl App {
     fn finish_ask(&mut self, value: &Value) {
         let receipt = &value["receipt"];
         let pending = self.pending.take();
+        let memory = pending.as_ref().is_some_and(|draft| draft.memory_only);
         self.clarification = pending
             .as_ref()
-            .filter(|_| receipt["clarification"].is_object())
+            .filter(|_| !memory && receipt["clarification"].is_object())
             .map(|draft| draft.original.clone());
         if value["exit_code"] == 0 {
+            self.memory_only = false;
             if let Some(id) = receipt["session_id"].as_str() {
                 self.conversation = Some(id.to_owned());
             }
@@ -2291,7 +2477,11 @@ impl App {
             answer_text(value)
         };
         let copy = receipt["answer"].is_string() || receipt["partial_answer"].is_string();
-        self.present("Fluxibri", answer, copy);
+        self.present(
+            if memory { "Saved memories" } else { "Fluxibri" },
+            answer,
+            copy,
+        );
         if self.tab == Tab::Ask {
             self.live.add_sources(&receipt["sources"], self.mtm);
             self.preview_map(Tab::Ask, &receipt["map_places"]);
@@ -2311,6 +2501,7 @@ impl App {
         if let Some(pending) = self.pending.take() {
             self.input.setStringValue(&string(&pending.draft));
             self.draft = pending.attachment;
+            self.memory_only = pending.memory_only;
         }
     }
 
@@ -2427,27 +2618,55 @@ impl App {
         self.set_notes(notes);
         let turns = rows(&value["turns"]);
         let work = &value["work_checkpoint"];
+        let unanswered = &value["unanswered"];
         self.recovery = work["id"]
             .as_str()
             .filter(|_| work["stage"] != "saved")
-            .map(|work_id| json!({"resume": work_id, "progress": true}));
-        if self.recovery.is_some() {
-            self.recover.setTitle(&string("Resume work"));
-        } else if value["unanswered"].is_null()
-            && let Some(retry) = retryable(turns)
+            .map(|work_id| Recovery {
+                params: json!({"resume": work_id, "progress": true}),
+                memory_only: false,
+            });
+        let scoped_pending = (unanswered["memory_only"] == true).then_some(unanswered);
+        let failed = unanswered.is_null().then(|| retryable(turns)).flatten();
+        let retry = scoped_pending
+            .or(failed.filter(|turn| turn["memory_only"] == true || self.recovery.is_none()));
+        if let Some(turn) = retry
+            && let Some(question) = turn["user"]
+                .as_str()
+                .filter(|question| !question.is_empty())
         {
-            self.recovery = Some(json!({"question": retry, "progress": true}));
-            self.recover.setTitle(&string("Try again"));
+            let memory_only = turn["memory_only"] == true;
+            let mut params = json!({"question": question, "progress": true});
+            if memory_only {
+                params["session_id"] = json!(id);
+            }
+            self.recovery = Some(Recovery {
+                params,
+                memory_only,
+            });
+            self.recover.setTitle(&string(if memory_only {
+                "Retry memory"
+            } else {
+                "Try again"
+            }));
+        } else if self.recovery.is_some() {
+            self.recover.setTitle(&string("Resume work"));
         }
 
         self.archive.clear();
         let mut copy = Vec::new();
         let mut map_candidate = None;
         for turn in turns {
+            let memory = turn["memory_only"] == true;
             for (speaker, item, user, sources) in [
-                ("You", &turn["user"], true, None),
                 (
-                    "Fluxibri",
+                    if memory { "You · Memory only" } else { "You" },
+                    &turn["user"],
+                    true,
+                    None,
+                ),
+                (
+                    if memory { "Saved memories" } else { "Fluxibri" },
                     &turn["assistant"],
                     false,
                     Some(&turn["sources"]),
@@ -2468,13 +2687,22 @@ impl App {
                 }
             }
         }
-        if let Some(question) = value["unanswered"]["user"].as_str() {
+        if let Some(question) = unanswered["user"].as_str() {
             map_candidate = None;
-            self.archive
-                .append("Pending question", question, false, None, self.mtm);
-            copy.push(format!("Pending question: {question}"));
+            let label = if unanswered["memory_only"] == true {
+                "Pending memory question"
+            } else {
+                "Pending question"
+            };
+            self.archive.append(label, question, false, None, self.mtm);
+            copy.push(format!("{label}: {question}"));
         }
-        if self.recovery.is_some() && work["dossier"].is_object() {
+        if self
+            .recovery
+            .as_ref()
+            .is_some_and(|recovery| recovery.params["resume"].is_string())
+            && work["dossier"].is_object()
+        {
             map_candidate = None;
             let steps = rows(&work["dossier"]["sections"]).len();
             self.archive.append(
@@ -2553,6 +2781,10 @@ impl App {
         if self.busy || self.tab != Tab::Ask {
             return;
         }
+        if self.pi_missing || self.voice_route_missing {
+            self.feedback("Voice needs setup. Choose More → Diagnostics for details.");
+            return;
+        }
         let voice = Arc::new(Voice::new());
         self.voice = Some(Arc::clone(&voice));
         self.phase = VoicePhase {
@@ -2576,10 +2808,7 @@ impl App {
         if let VoiceEvent::Finished(error) = event {
             self.voice = None;
             self.phase = VoicePhase::default();
-            self.voice_availability = error
-                .as_ref()
-                .map_or("Voice ended", |_| "Voice unavailable")
-                .into();
+            self.idle_voice_detail = error.as_ref().map(|_| "Voice unavailable");
             if let Some(error) = error {
                 self.present("Voice", &error, false);
             }
@@ -2669,8 +2898,7 @@ fn popover_height(screen: Option<&NSScreen>) -> f64 {
     })
 }
 
-fn configuration() -> (PathBuf, Vec<PathBuf>) {
-    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+fn configured_socket() -> PathBuf {
     let config = std::env::current_exe()
         .ok()
         .and_then(|path| {
@@ -2678,31 +2906,35 @@ fn configuration() -> (PathBuf, Vec<PathBuf>) {
             serde_json::from_slice::<Value>(&std::fs::read(config).ok()?).ok()
         })
         .unwrap_or_default();
-    let socket = config["sessionSocket"]
+    config["sessionSocket"]
         .as_str()
         .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".fluxibri/session.sock"));
-    let roots = config["documentRoots"]
-        .as_array()
-        .map(|roots| {
-            roots
-                .iter()
-                .filter_map(Value::as_str)
-                .map(PathBuf::from)
-                .collect()
-        })
         .unwrap_or_else(|| {
-            [
-                home,
-                PathBuf::from("/tmp"),
-                PathBuf::from("/Volumes"),
-                std::env::temp_dir(),
-            ]
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+                .join(".fluxibri/session.sock")
+        })
+}
+
+fn document_roots(value: &Value) -> Vec<PathBuf> {
+    if let Some(roots) = value["document_roots"].as_array() {
+        return roots
             .iter()
-            .filter_map(|path| std::fs::canonicalize(path).ok())
-            .collect()
-        });
-    (socket, roots)
+            .filter_map(Value::as_str)
+            .map(PathBuf::from)
+            .filter(|root| root.is_absolute() && root.parent().is_some())
+            .collect();
+    }
+    // Older session services return an effective profile without document folders.
+    [
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()),
+        PathBuf::from("/tmp"),
+        PathBuf::from("/Volumes"),
+        std::env::temp_dir(),
+    ]
+    .iter()
+    .filter_map(|root| std::fs::canonicalize(root).ok())
+    .filter(|root| root.parent().is_some())
+    .collect()
 }
 
 fn power_summary(value: &Value) -> (&'static str, String) {
@@ -2711,15 +2943,19 @@ fn power_summary(value: &Value) -> (&'static str, String) {
         return ("Powergate unavailable", String::new());
     }
     if power["mode"] == "off" {
-        return ("Simulated power", String::new());
+        return ("Development mode", "Energy limits bypassed".into());
     }
-    if power["error"].is_string() {
+    if !text(&power["error"]).is_empty() {
         return ("Power reading unavailable", String::new());
     }
-    let status = if power["decision"]["allowed"] == true {
-        "Ready"
-    } else {
-        "Waiting for power"
+    let status = match (
+        power["decision"]["allowed"] == true,
+        power["source"] == "simulated",
+    ) {
+        (true, true) => "Power available · Simulation",
+        (false, true) => "Waiting · Simulation",
+        (true, false) => "Power available",
+        (false, false) => "Waiting for power",
     };
     let readings = match (
         power["signals"]["pv_w"].as_f64(),
@@ -2731,6 +2967,33 @@ fn power_summary(value: &Value) -> (&'static str, String) {
         _ => String::new(),
     };
     (status, readings)
+}
+
+fn voice_route_missing(value: &Value) -> bool {
+    value["power"]["reachable"] == true && !value["power"]["voice"]["allowed"].is_boolean()
+}
+
+fn voice_status(value: &Value) -> Option<&'static str> {
+    let power = &value["power"];
+    let voice = &power["voice"];
+    let detail = if value["setup"]["pi_runner_available"] == false {
+        "Ask and Voice need Pi"
+    } else if power["reachable"] != true {
+        "Powergate unavailable"
+    } else if voice_route_missing(value) {
+        "Voice needs setup"
+    } else if !text(&power["error"]).is_empty() {
+        "Energy reading unavailable"
+    } else if voice["image_busy"] == true {
+        "Waiting for image render"
+    } else if voice["busy"] == true {
+        "Microphone in use"
+    } else if voice["allowed"] == true {
+        return None;
+    } else {
+        "Waiting for power"
+    };
+    Some(detail)
 }
 
 fn rows(value: &Value) -> &[Value] {
@@ -2770,7 +3033,15 @@ fn receipt_notes(value: &Value) -> Vec<Note> {
         .collect()
 }
 
-fn retryable(turns: &[Value]) -> Option<&str> {
+fn ask_method(memory_only: bool) -> &'static str {
+    if memory_only {
+        "session.ask_memory"
+    } else {
+        "session.ask"
+    }
+}
+
+fn retryable(turns: &[Value]) -> Option<&Value> {
     let mut answered = std::collections::HashSet::new();
     for turn in turns.iter().rev() {
         let Some(question) = turn["user"]
@@ -2779,16 +3050,17 @@ fn retryable(turns: &[Value]) -> Option<&str> {
         else {
             continue;
         };
+        let identity = (question, turn["memory_only"] == true);
         if turn["assistant"]
             .as_str()
             .is_some_and(|answer| !answer.is_empty())
         {
-            answered.insert(question);
+            answered.insert(identity);
         } else if turn["failure"]["retryable"] == true
             && turn["work_id"].is_null()
-            && !answered.contains(question)
+            && !answered.contains(&identity)
         {
-            return Some(question);
+            return Some(turn);
         }
     }
     None
@@ -2872,7 +3144,7 @@ fn main() {
         let names = args
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
-        let (socket, _) = configuration();
+        let socket = configured_socket();
         let result = autoreleasepool(|_| {
             let mtm = MainThreadMarker::new().expect("AppKit starts on the main thread");
             map::standalone(&socket, &names, mtm)
@@ -2895,6 +3167,31 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_low_simulated_reading_still_shows_that_power_is_waiting() {
+        let value = json!({
+            "power": {"reachable": true, "mode": "on", "source": "simulated",
+                      "decision": {"allowed": false}}
+        });
+        assert_eq!(power_summary(&value).0, "Waiting · Simulation");
+    }
+
+    #[test]
+    fn setup_and_power_have_separate_messages() {
+        let mut value = json!({
+            "setup": {"pi_runner_available": false},
+            "power": {"reachable": true, "error": "", "decision": {"allowed": true}}
+        });
+        assert_eq!(power_summary(&value).0, "Power available");
+        assert_eq!(voice_status(&value), Some("Ask and Voice need Pi"));
+        value["setup"]["pi_runner_available"] = json!(true);
+        assert!(voice_route_missing(&value));
+        assert_eq!(voice_status(&value), Some("Voice needs setup"));
+        value["power"]["voice"] = json!({"allowed": false});
+        assert!(!voice_route_missing(&value));
+        assert_eq!(voice_status(&value), Some("Waiting for power"));
+    }
 
     #[test]
     fn photo_booth_opens_only_for_a_deliberate_chat_command() {
@@ -2932,6 +3229,9 @@ mod tests {
             {"user": "answered", "assistant": "answer"},
             {"user": "work", "failure": {"retryable": true}, "work_id": "w"}
         ]);
-        assert_eq!(retryable(rows(&turns)), Some("unfinished"));
+        assert_eq!(
+            retryable(rows(&turns)).map(|turn| text(&turn["user"])),
+            Some("unfinished")
+        );
     }
 }

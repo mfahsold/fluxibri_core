@@ -66,12 +66,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import deque
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402 - path set above
+from http_server import BoundHTTPServer  # noqa: E402 - path set above
 from policy import (  # noqa: E402 - path set above
     Signals,
     decide,
@@ -109,6 +110,7 @@ class PowerReading:
     age: Optional[float] = 0.0
     error: str = ""
     stale: bool = False
+    source: str = "unknown"
 
 
 class Sampler:
@@ -132,6 +134,7 @@ class Sampler:
         self.checked_at = None
         self.sample_at = None
         self.source_timestamp = None
+        self.source = "unknown"
         self.last_error = ""
         self.invalid_sample = False
         self.samples = deque(maxlen=512)
@@ -148,7 +151,7 @@ class Sampler:
             error = self.last_error
             if stale and not error:
                 error = "exporter sample is older than ENERGY_STALE_MAX"
-            return PowerReading(self.signals, age, error, stale)
+            return PowerReading(self.signals, age, error, stale, self.source)
 
     def _fetch(self):
         if not self.endpoint:
@@ -184,6 +187,8 @@ class Sampler:
             self.last_error = str(exc)
             return
         self.signals = signals
+        self.source = ("simulated" if payload.get("source") == "simulated" or "sim_clock_s" in payload
+                       else "exporter")
         self.source_timestamp = source_time
         self.sample_at = now - max(0.0, source_age)
         self.invalid_sample = False
@@ -430,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def collect_signals(self):
         if self.settings.mode == "off":
-            return PowerReading(Signals(pv_w=10_000, load_w=0))
+            return PowerReading(Signals(pv_w=10_000, load_w=0), source="development")
         return self.sampler.snapshot()
 
     @staticmethod
@@ -480,6 +485,7 @@ class Handler(BaseHTTPRequestHandler):
             trend, start_s, len_s = self.sampler.forecast(None if stale else threshold)
             payload = {
                 "mode": self.settings.mode,
+                "source": reading.source,
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
                 "trend": trend,
@@ -1043,7 +1049,7 @@ class NoRedirects(urllib.request.HTTPRedirectHandler):
         return None
 
 
-class PowergateHTTPServer(ThreadingHTTPServer):
+class PowergateHTTPServer(BoundHTTPServer):
     def __init__(self, settings):
         # TCPServer calls listen() during construction.
         self.request_queue_size = settings.listen_backlog

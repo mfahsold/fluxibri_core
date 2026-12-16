@@ -12,13 +12,19 @@ import ipaddress
 import json
 import math
 import os
+import plistlib
 import re
+import stat
+import sys
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 from urllib.parse import urlsplit
+from xml.parsers.expat import ExpatError
 
 SCHEMA_VERSION = 1
 DEFAULT_PROFILE = "household"
+SESSIOND_LABEL = "com.fluxibri.sessiond"
+_LAUNCH_AGENT_LIMIT = 64 * 1024
 
 # The local defaults, named once.  Deployments override them in
 # ~/.fluxibri/config.json; code that needs a fallback imports these instead of
@@ -78,18 +84,58 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def default_path() -> Path:
+def _installed_session_path(option: str, previous_install: bool) -> Optional[Path]:
+    """Read the paths kept by this user's macOS installation."""
+    if sys.platform != "darwin":
+        return None
+    path = Path.home() / "Library" / "LaunchAgents" / (SESSIOND_LABEL + ".plist")
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                    or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)):
+                return None
+            data = handle.read(_LAUNCH_AGENT_LIMIT + 1)
+        if len(data) > _LAUNCH_AGENT_LIMIT:
+            return None
+        agent = plistlib.loads(data)
+        if not isinstance(agent, dict) or agent.get("Label") != SESSIOND_LABEL:
+            return None
+        args = agent.get("ProgramArguments")
+        if (not isinstance(args, list) or len(args) != 9
+                or not all(isinstance(arg, str) and "\0" not in arg for arg in args)
+                or not Path(args[0]).is_absolute()
+                or args[1:3] != ["-m", "fluxibri.daemon"]):
+            return None
+        parameters = dict(zip(args[3::2], map(Path, args[4::2])))
+        if (parameters.keys() != {"--root", "--config", "--socket"}
+                or not all(value.is_absolute() for value in parameters.values())
+                or agent.get("WorkingDirectory") != str(parameters["--root"])):
+            return None
+        if not previous_install and parameters["--root"].resolve() != repo_root().resolve():
+            return None
+        return parameters[option]
+    except (OSError, ValueError, TypeError, RuntimeError, plistlib.InvalidFileException, ExpatError):
+        return None
+
+
+def default_path(*, previous_install: bool = False) -> Path:
+    """Resolve the config path, including a moved checkout during setup."""
     override = os.environ.get("FLUXIBRI_CONFIG", "").strip()
     if override:
         return Path(override).expanduser()
-    return Path.home() / ".fluxibri" / "config.json"
+    return (_installed_session_path("--config", previous_install)
+            or Path.home() / ".fluxibri" / "config.json")
 
 
-def default_socket() -> Path:
+def default_socket(*, previous_install: bool = False) -> Path:
+    """Resolve the session socket shared by the installed local clients."""
     override = os.environ.get("FLUXIBRI_SESSION_SOCKET", "").strip()
     if override:
         return Path(override).expanduser()
-    return Path.home() / ".fluxibri" / "session.sock"
+    return (_installed_session_path("--socket", previous_install)
+            or Path.home() / ".fluxibri" / "session.sock")
 
 
 def default_tasks_dir(root: Optional[Path] = None) -> Path:
@@ -99,6 +145,11 @@ def default_tasks_dir(root: Optional[Path] = None) -> Path:
     return (root if root is not None else repo_root()) / "tasks"
 
 
+def default_state_dir() -> Path:
+    override = os.environ.get("FLUXIBRI_STATE_DIR")
+    return Path(override).expanduser() if override else Path.home() / ".fluxibri" / "state"
+
+
 def default_memory_dir() -> Path:
     """Use the shared checkout journal regardless of the launch directory."""
     override = os.environ.get("FLUXIBRI_MEMORY")
@@ -106,9 +157,6 @@ def default_memory_dir() -> Path:
 
 
 def default_prompts_dir() -> Path:
-    override = os.environ.get("FLUXIBRI_PROMPTS_DIR", "").strip()
-    if override:
-        return Path(override).expanduser()
     return Path.home() / ".fluxibri" / "prompts"
 
 
@@ -116,11 +164,19 @@ def default_config() -> Dict[str, Any]:
     return copy.deepcopy(DEFAULTS)
 
 
+def gate_base_url(gate_url: str) -> str:
+    return gate_url.strip().rstrip("/").removesuffix("/v1")
+
+
+def chat_url_for_gate(gate_url: str) -> str:
+    return gate_base_url(gate_url) + "/v1/chat/completions"
+
+
 def default_gate_url(config: Optional[Mapping[str, Any]] = None) -> str:
     """Resolve the Powergate base URL from env, user config, or schema defaults."""
     override = os.environ.get("FLUXIBRI_URL", "").strip()
     if override:
-        return override.rstrip("/")
+        return gate_base_url(override)
     cfg: Optional[Mapping[str, Any]] = config
     if cfg is None:
         try:
@@ -129,7 +185,7 @@ def default_gate_url(config: Optional[Mapping[str, Any]] = None) -> str:
             cfg = DEFAULTS
     url = str((cfg.get("runtime") or {}).get("gate_url")
               or DEFAULTS["runtime"]["gate_url"]).strip()
-    return url.rstrip("/")
+    return gate_base_url(url)
 
 
 def active_persona(profile_name: Optional[str] = None,
@@ -174,7 +230,11 @@ def load(path: Optional[Path] = None) -> Dict[str, Any]:
     if raw.get("schema", SCHEMA_VERSION) != SCHEMA_VERSION:
         raise ConfigError("unsupported configuration schema")
     config = _merge(default_config(), raw)
+    runtime = raw.get("runtime")
+    if isinstance(runtime, dict) and isinstance(runtime.get("gate_url"), str) and "chat_url" not in runtime:
+        config["runtime"]["chat_url"] = chat_url_for_gate(runtime["gate_url"])
     validate(config)
+    config["runtime"]["gate_url"] = gate_base_url(config["runtime"]["gate_url"])
     return config
 
 
@@ -239,7 +299,7 @@ def _private_worker_url(value: Any, label: str):
 
 def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -> None:
     config = _mapping(config, "configuration")
-    _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "logging", "model3d", "maps"},
+    _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "logging", "model3d", "maps", "documents"},
                   "configuration")
     if config.get("schema") != SCHEMA_VERSION or isinstance(config.get("schema"), bool):
         raise ConfigError("unsupported configuration schema")
@@ -289,7 +349,11 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
 
     runtime = _mapping(config.get("runtime", {}), "runtime")
     _unknown_keys(runtime, {"gate_url", "asr_url", "tts_url", "tts_profiles", "chat_url", "model",
-                            "searxng_url", "control_socket"}, "runtime")
+                            "searxng_url", "control_socket", "document_converter"}, "runtime")
+    converter = runtime.get("document_converter")
+    if "document_converter" in runtime and (not isinstance(converter, str) or "\0" in converter
+                                            or not Path(converter).is_absolute()):
+        raise ConfigError("runtime.document_converter must be an absolute executable path")
     gate = _http_url(runtime.get("gate_url"), "runtime.gate_url")
     try:
         gate_is_loopback = (gate[1] == "localhost"
@@ -338,6 +402,15 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
     _unknown_keys(logging, {"level"}, "logging")
     if logging.get("level") not in ("DEBUG", "INFO", "WARNING", "ERROR"):
         raise ConfigError("logging.level is invalid")
+    if "documents" in config:
+        documents = _mapping(config["documents"], "documents")
+        _unknown_keys(documents, {"roots"}, "documents")
+        roots = documents.get("roots", [])
+        if not isinstance(roots, list) or any(
+                not isinstance(root, str) or not root.isprintable()
+                or not Path(root).is_absolute() or Path(root).parent == Path(root)
+                for root in roots):
+            raise ConfigError("documents.roots must be a list of absolute folder paths below the filesystem root")
     if "model3d" in config:
         design = _mapping(config["model3d"], "model3d")
         _unknown_keys(design, {"model", "renderer", "max_tokens", "inference_timeout_s"}, "model3d")
@@ -402,6 +475,8 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
                     config.get("runtime", {}).items() if key != "control_socket"},
         "logging": copy.deepcopy(config.get("logging", {})),
     }
+    if "documents" in config:
+        snapshot["documents"] = copy.deepcopy(config["documents"])
     allowed = {
         "voice.name", "voice.mode", "voice.asr",
         "audio.input", "audio.output", "audio.buffer_ms", "audio.margin_ms",

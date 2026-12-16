@@ -14,9 +14,10 @@ from __future__ import annotations
 from dataclasses import replace
 import json
 import math
-import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, Mapping, Optional
+
+from .config import default_state_dir
 
 SCHEMA = 1
 DEFAULT_ALPHA = 0.1
@@ -73,9 +74,7 @@ def decide_bucket(counts: Mapping[str, Mapping[str, int]], *,
 def calibration_path(root: Optional[Path] = None) -> Path:
     if root is not None:
         return Path(root) / "routing-calibration.json"
-    state = Path(os.environ.get("FLUXIBRI_STATE_DIR")
-                 or Path.home() / ".fluxibri" / "state")
-    return state.expanduser() / "routing-calibration.json"
+    return default_state_dir() / "routing-calibration.json"
 
 
 def load(path: Optional[Path] = None) -> Dict[str, Any]:

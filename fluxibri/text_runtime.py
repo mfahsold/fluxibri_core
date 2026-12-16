@@ -29,7 +29,8 @@ class TextRuntime:
         self._children: set[subprocess.Popen] = set()
         self._closing = False
 
-    def ask(self, question, gate_url, *, progress, disconnected, resume="", context_session=""):
+    def ask(self, question, gate_url, *, progress, disconnected, resume="", context_session="",
+            memory_only=False):
         with tempfile.TemporaryDirectory(prefix="fluxibri-text-") as directory:
             receipt = Path(directory) / "result.json"
             command = [sys.executable, "-u", str(self.root / "harness" / "ask.py"),
@@ -38,6 +39,8 @@ class TextRuntime:
             command += ["--resume", resume] if resume else ["--question-stdin"]
             if context_session:
                 command += ["--context-session", context_session]
+            if memory_only:
+                command.append("--memory-only")
             with self._lock:
                 if self._closing or disconnected():
                     raise ConnectionError("client or session service closed")

@@ -70,7 +70,7 @@ def main(argv=None):
             command = [PYTHON, "-m", "pip", "install", *worker_deps]
         if run(command, args.dry_run):
             return 1
-    print("Fluxibri Voice is ready: fluxibri voice")
+    print("The Voice environment is prepared. Voice also needs a configured speech synthesis worker.")
     return 0
 
 

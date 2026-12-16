@@ -48,6 +48,19 @@ A new installation uses simulated solar readings. The person maintaining it
 can connect the inverter later.
 [Connect the inverter](#connect-the-inverter)
 
+In the development version, **Simulation** indicates that Powergate is using
+demo readings with the energy rules active. **Development mode** indicates
+that the operator has bypassed the ordinary energy thresholds. Choose
+**More → Getting started** in the Mac app or `5` in the terminal menu for the
+first steps.
+
+The energy indicator shows what the current power budget can admit. **Voice
+needs setup** means the gate has no voice route. **Ask and Voice need Pi**
+means the session service cannot find its configured Pi executable. Choose
+**More → Diagnostics** in the Mac app, press `d` in the terminal menu or
+run `fluxibri doctor` from Terminal. When power is low, you can leave a text
+request in **Tasks** for the scheduler.
+
 ## Ask questions
 
 Open the sun icon in the menu bar, type your question and press Enter. In
@@ -75,6 +88,13 @@ sending and stay visible alongside the question. Use the × to remove the
 attachment before sending. With an empty message, **Ask** reads the text
 in an attached image or summarizes an attached document.
 
+If a file is outside the approved folders, open **More → Diagnostics** in
+the Mac app or run `fluxibri service config` in Terminal to see the list.
+To give Fluxibri access to an additional local folder, add its absolute
+path to `documents.roots` in `~/.fluxibri/config.json` and run
+`fluxibri service reload`. Choose the file again after reloading. The
+home, temporary and mounted-volume folders are included by default.
+
 Ask “Beschreibe dieses Bild” to get a description of a JPEG, PNG or WebP
 from the local vision worker. Ask “Lies den Text im Bild” to extract
 printed text with OCR. Describing an image uses the vision power budget.
@@ -87,6 +107,13 @@ words in a photo requires Tesseract. The answer's
 receipt describes what was read. A long document can be limited to an
 excerpt, so check that it includes the passage you need.
 [Supported documents and limits](user-journey.md#j-hand-over-a-document-from-disk)
+
+In the development version, a citation such as `[D2]` can identify a PDF
+page or a row in a table. Stay in the same conversation and ask
+“Wann ist dieselbe Rechnung fällig?” to refer to the document again in Ask
+or Voice. Reattach a file if you want to use an edited copy. With the optional
+converter set up, you can also attach Word, Excel and PowerPoint files.
+[Optional Office document reader](install.md#optional-office-document-reader)
 
 ### Check a recommendation
 
@@ -271,7 +298,7 @@ The task list shows whether the scheduler is stopped, waiting for solar
 power, or running a task. On the Mac, use `fluxibri scheduler start` to
 run it while logged in, and `fluxibri scheduler stop` to stop it. On other
 hosts or in a terminal foreground, the operator can run `make agent`.
-The Mac's **More** menu groups Diagnostics and Quit.
+The Mac's **More** menu groups Settings, Diagnostics and Quit.
 The command-line equivalent of
 adding a task is `fluxibri task "Suggest three meals using potatoes and beans"`.
 Completed answers are stored in `tasks/results/`, and completed task
@@ -335,6 +362,19 @@ Say or type “Was steht in meinem Gedächtnis zur Papiertonne?” to look up
 saved household facts and relevant conversations. Include a full date to
 look up what was recorded by that day. Say “ohne Gedächtnis” to leave the
 saved memories out of the request.
+
+For a question about saved memories only, choose **More → Settings → Saved
+memories only** in the Mac app or **m → Ask saved memories** in the terminal.
+On the Mac, the **More** button reads **Memory only** for your next typed question.
+The **×** beside the input returns to regular Ask and keeps the text you typed.
+Fluxibri answers from local memory. Web searches and memory changes are
+disabled for that question. After the answer, the Mac app returns to regular
+Ask. The question and reply can appear in Conversations, where a retry keeps
+the original memory scope. You can also use the command line.
+
+```bash
+fluxibri ask --memory-only "Wann wird die Papiertonne geleert?"
+```
 
 Search directly in the terminal without running a model. Each match shows
 its local evidence reference and the recorded date when available.

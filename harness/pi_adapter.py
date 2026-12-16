@@ -368,7 +368,8 @@ class PiRpcSession:
                prepare_tool: str = "", followup_tool: str = "",
                prefer_small: bool = False, denied_tools: Iterable[str] = (),
                stop_after_evidence: bool = False,
-               finish_after_tool: str = "", turn_instructions: str = "") -> dict:
+               finish_after_tool: str = "", turn_instructions: str = "",
+               private_context: bool = False) -> dict:
         with self._prompt_lock:
             try:
                 return self._prompt(message, on_event=on_event,
@@ -380,7 +381,8 @@ class PiRpcSession:
                                     denied_tools=denied_tools,
                                     stop_after_evidence=stop_after_evidence,
                                     finish_after_tool=finish_after_tool,
-                                    turn_instructions=turn_instructions)
+                                    turn_instructions=turn_instructions,
+                                    private_context=private_context)
             except (PiProtocolError, PiTimeout):
                 self.close()
                 raise
@@ -412,7 +414,8 @@ class PiRpcSession:
                 prepare_tool: str = "", followup_tool: str = "",
                 prefer_small: bool = False, denied_tools: Iterable[str] = (),
                 stop_after_evidence: bool = False,
-                finish_after_tool: str = "", turn_instructions: str = "") -> dict:
+                finish_after_tool: str = "", turn_instructions: str = "",
+                private_context: bool = False) -> dict:
         if self._closed:
             raise PiError("Pi session is closed")
         try:
@@ -427,6 +430,8 @@ class PiRpcSession:
             if turn_instructions:
                 encoded = b64encode(turn_instructions.encode("utf-8")).decode("ascii")
                 text = "[fluxibri-turn-instructions:%s]\n%s" % (encoded, text)
+            if private_context:
+                text = "[fluxibri-private-context]\n" + text
         tier = str(required_tier or "").strip().lower()
         if tier and tier not in ("small", "large"):
             raise ValueError("required_tier must be small or large")

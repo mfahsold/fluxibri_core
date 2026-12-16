@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from fluxibri.config import chat_url_for_gate, default_gate_url
 from fluxibri.tool_catalog import TOOL_SCHEMAS
 
 TOOLS = {tool["function"]["name"]: tool for tool in TOOL_SCHEMAS}
@@ -136,10 +137,11 @@ def bursts(model, args):
                     return
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", action="append", required=True, help="channel:model, repeatable")
-    parser.add_argument("--url", default="http://127.0.0.1:8091/v1/chat/completions")
+    parser.add_argument("--url", default=chat_url_for_gate(default_gate_url()),
+                        help="chat completions endpoint (default: configured Powergate)")
     parser.add_argument("--pairs", type=int, default=4)
     panel = parser.add_mutually_exclusive_group()
     panel.add_argument("--burst-comparison", action="store_true",
@@ -148,7 +150,7 @@ def main():
                        help="check the color of four synthetic tiles on an instruction-following vision model")
     parser.add_argument("--burst-workload", choices=("lookup", "forced-status"), default="lookup")
     parser.add_argument("--timeout", type=float, default=45)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.pairs < 1 or args.timeout <= 0 or any(not all(m.partition(":")[::2]) for m in args.model):
         parser.error("supply channel:model and positive pairs and timeout")
     failed_vision = False

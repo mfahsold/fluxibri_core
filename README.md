@@ -51,8 +51,10 @@ On a configured Mac, open **☀ Fluxibri** in the menu bar or type
 `fluxibri` in Terminal. Use **Ask** to type, **Conversations** to find
 earlier answers and **Tasks** to check background work. In the terminal
 menu, Enter starts Voice, `2` opens text, `3` shows the energy status and
-`4` opens tasks. The controls are in English and the default assistant
-speaks German.
+`4` opens tasks. In the development version, **Ask saved memories** answers
+from local memories. On a new Mac, the development checkout can check
+requirements with `bash install.sh --check`. The controls are in English
+and the default assistant speaks German.
 [Everyday examples](docs/user-journey.md)
 
 ### Try the energy policy without models

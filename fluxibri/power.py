@@ -17,9 +17,16 @@ _STATUS_FIELDS = {
 }
 
 
+def power_source(power) -> str:
+    if power.get("mode") == "off":
+        return "development"
+    source = power.get("source")
+    return source if source in ("simulated", "exporter") else "unknown"
+
+
 def workspace_power(power: Dict[str, Any]) -> Dict[str, Any]:
     """Project the gate response to the fields shared by workspace clients."""
-    result = {key: power[key] for key in ("reachable", "mode") if key in power}
+    result = {key: power[key] for key in ("reachable", "mode", "source") if key in power}
     if power.get("error"):
         result["error"] = "Power reading unavailable." if power.get("reachable") else "Powergate unavailable."
     for section, fields in _STATUS_FIELDS.items():

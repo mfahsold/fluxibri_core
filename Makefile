@@ -88,7 +88,7 @@ fleet: ## Live hardware & service inventory across all configured nodes
 	$(PY) -m fluxibri.fleet
 
 build-hexagon: ## Cross-build llama.cpp Hexagon backend; push (HOST=user@host) or build only (PUSH=0)
-	bash scripts/build_hexagon.sh $(if $(HOST),HOST="$(HOST)",) $(if $(PUSH),PUSH="$(PUSH)",)
+	$(if $(HOST),HOST="$(HOST)",) $(if $(PUSH),PUSH="$(PUSH)",) bash scripts/build_hexagon.sh
 
 ask: ## Frage stellen: make ask Q="Was ist der Plan?" (MOD=… erzwingt ein Modell, URL=… das Tor)
 	@$(PY) harness/ask.py $(if $(URL),--url $(URL)) $(if $(MOD),--model "$(MOD)") $(if $(T),--timeout $(T)) "$(Q)"
@@ -118,6 +118,7 @@ verify-lean: ## Check Lean admission, memory, swarm and receipt proofs against P
 	$(PY) -m verification.check_memory --lean "$(LEAN)"
 	$(PY) -m verification.check_swarm --lean "$(LEAN)"
 	$(PY) -m verification.check_receipt_work --lean "$(LEAN)"
+	$(PY) -m verification.check_tool_access --lean "$(LEAN)"
 
 voice: ## Start Fluxibri Voice through the shared session service
 	$(PY) bin/fluxibri.py voice
@@ -189,7 +190,7 @@ plant-day: ## One simulated household-day on :9123 (24 h in 48 s, by seed)
 	$(PY) scripts/plant_sim.py --speed 1800 --seed 7 --front-at 13
 
 agent: ## Run the ambient agent (FLUXIBRI_URL=..., TASKS=tasks)
-	$(PY) harness/scheduler.py --url $(or $(FLUXIBRI_URL),http://127.0.0.1:8091) --tasks $(or $(TASKS),tasks) $(if $(MEMORY_DIR),--memory-dir $(MEMORY_DIR),)
+	$(PY) harness/scheduler.py $(if $(FLUXIBRI_URL),--url "$(FLUXIBRI_URL)",) $(if $(TASKS),--tasks "$(TASKS)",) $(if $(MEMORY_DIR),--memory-dir "$(MEMORY_DIR)",)
 
 check-exporter: ## Validate a real exporter (URL=http://host:9100/energy)
 	$(PY) scripts/exporter_check.py --url "$(URL)"

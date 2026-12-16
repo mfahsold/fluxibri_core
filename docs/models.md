@@ -52,7 +52,7 @@ For full-attention layers, KV capacity can be estimated from checkpoint metadata
 
 | Model (host) | Layers / KV heads / head dim | KV type | KV per token | Context now | KV at context | Next step |
 |---|---|---|---|---|---|---|
-| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 656 MiB (estimate) | Test 16K and 32K first. The estimate rises by 1.9 GiB at 32K. Measure the runtime's actual footprint and paging. |
+| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 656 MiB (estimate) | Short-prompt checks at 16K and 32K passed. Exercise inputs that need the extra space before changing the default. |
 | `lfm3-1.7b` (T14s NPU) | 24 / 16 / 128 | f16 | **192 KiB** | 16,384 | 3 GiB | test 32K (+3 GiB); watch the Hexagon IOVA envelope and decode speed |
 | `gemma4-e2b` (Jetson) | 35 / 1 / 512 (256 SWA) | q8_0 | **37 KiB** (upper bound; SWA is window-bounded) | 2 × 16,384 | ≤595 MiB per slot | Keep 16,384 per slot. See the [two-slot load test](#jetson-native-concurrency-2026-12-10) |
 | `gemma-4-12B-it-4bit` (Mac MLX) | 48 / 8 sliding + 1 global / 256 (512 global) | f16 (supports `--kv-bits`) | 14 KiB global + sliding window | 8,192 (`--max-kv-size`) | footprint 6.7 GiB total | raise `MAX_KV_SIZE`, measure footprint; if tight, `--kv-bits` only with the 2K quality gate |
@@ -98,12 +98,30 @@ between the reference fleet's Qwen, Gemma and Liquid models.
 [CrossReplay](https://arxiv.org/abs/2612.10955) ·
 [Universal Neuralese](https://arxiv.org/abs/2612.08683)
 
-For the T14s Qwen CPU route, compare 8K, 16K and 32K on the same pack and
-build. Use a dossier interrupted after a saved section and a local-document
-follow-up with a known answer. Record grounded answer accuracy, prompt
-tokens, time to first token, peak resident memory, paging and energy per
-correct task where measured. A new window or cache configuration earns a
-default after the quality and resource checks.
+### T14s Qwen context smoke check
+
+Separate CPU workers on the T14s used Qwen4-35B-A3B UD-IQ2_XS and llama.cpp
+build `13146` (`ade310008`), with eight threads and one slot. A local
+Powergate admitted the same 1,090-token synthetic record lookup at 8K,
+16K and 32K using simulated solar. Each window returned the correct record
+code on its single measured attempt. The test read the server's actual
+context setting and the Linux process high-water RSS during each run.
+
+| Configured context | First token | Full answer | Peak RSS |
+|---|---:|---:|---:|
+| 8,192 | 22.06 s | 22.67 s | 14.41 GiB |
+| 16,384 | 25.91 s | 26.45 s | 14.59 GiB |
+| 32,768 | 27.38 s | 28.04 s | 14.77 GiB |
+
+High-water RSS includes resident model pages and excludes pages that the
+short fixture left untouched. The largest context had about 5.7 MiB of
+process swap at the final sample. An initial 3,066-token run at 8K returned
+the correct code with a first token after 62.92 s. Its 16K counterpart left
+no usable measurement under that run's deadline. These runs used separate
+low-priority test processes with the existing workers present. They leave
+full-window paging, repeat latency and electrical draw unmeasured. Keep the
+8K default until larger inputs improve a grounded task such as an
+interrupted dossier or a long-document follow-up.
 
 ## Photo Booth image rendering on the workstation (2026-12-14)
 

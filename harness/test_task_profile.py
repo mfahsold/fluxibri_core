@@ -418,9 +418,9 @@ class TaskProfileTest(unittest.TestCase):
     def test_household_read_operations_use_the_matching_tool(self):
         intent = ToolIntent()
         for request, tool in (
-            ("Sag mir Uhrzeit, Wochentag und Datum.", "current_time"),
-            ("Wochentag und Datum?", "current_time"),
-            ("Welches Datum und welche Uhrzeit haben wir gerade?", "current_time"),
+            ("Sag mir Uhrzeit, Wochentag und Datum.", ""),
+            ("Wochentag und Datum?", ""),
+            ("Welches Datum und welche Uhrzeit haben wir gerade?", ""),
             ("Wie voll ist unsere Heimbatterie gerade?", "power_status"),
             ("Was zeigt unser Wechselrichter gerade?", "power_status"),
             ("Kann ich den Geschirrspüler jetzt mit Solarstrom betreiben?", "power_status"),

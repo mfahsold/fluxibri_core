@@ -20,6 +20,7 @@ import shutil
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from .answer_sources import clean_sources
+from .documents import clean_version
 from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
                      SessionKind, VoiceActivity)
 from .work_checkpoint import MAX_WORK_PER_CONVERSATION, checkpoint
@@ -200,9 +201,13 @@ class SessionStore:
                     row["failure"] = Failure.from_public(turn["failure"]).public()
                     if isinstance(turn.get("work_id"), str):
                         row["work_id"] = turn["work_id"][:97]
+                if turn.get("memory_only") is True:
+                    row["memory_only"] = True
                 document = turn.get("document")
                 if isinstance(document, str) and len(document) <= 4096 and "failure" not in row:
                     row["document"] = document
+                    if version := clean_version(turn.get("document_version")):
+                        row["document_version"] = version
                 if "failure" not in row and (sources := clean_sources(turn.get("sources"))):
                     row["sources"] = sources
                 conversation.turns.append(row)

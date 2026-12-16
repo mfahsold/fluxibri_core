@@ -1,6 +1,9 @@
 """Statistics tests on synthetic logs; no host state is read."""
 
+import contextlib
+import io
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
@@ -8,6 +11,7 @@ import unittest
 from unittest import mock
 
 import stats
+from fluxibri.config import DEFAULT_GATE_URL
 
 GATE_LOG = """\
 2026-12-09T10:00:00Z gate.request capability=text requested=lfm3-1.7b model=lfm3-1.7b channel=t14s-lfm3 tier=large allowed=true surplus_w=9900.0 reason="surplus covers a batch run" named="named model kept" id=r_1 job_class=interactive bypass=false max_tokens=1024 messages=2 tools=0 stream=false
@@ -167,6 +171,20 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(report["upstream"]["estimated_wh"], {})
         self.assertNotIn("Energie (geschätzt)", stats.render(report))
 
+    def test_sampling_uses_configured_gate_and_plain_reports_stay_offline(self):
+        state = Path(self.tmp.name)
+        config = state / "config.json"
+        configured = "http://127.0.0.1:19091"
+        config.write_text(json.dumps({"runtime": {"gate_url": configured}}), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(config)}, clear=True), \
+                mock.patch.object(stats, "sample_power") as sample, \
+                mock.patch.object(stats, "live_gate") as live, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(stats.main(["--sample-power", "--state-dir", str(state)]), 0)
+            sample.assert_called_once_with(configured, state)
+            self.assertEqual(stats.main(["--json", "--state-dir", str(state)]), 0)
+            live.assert_not_called()
+
     def test_missing_sources_are_empty_not_errors(self):
         report = stats.summarize([Path(self.tmp.name) / "missing.log"], [], [])
         self.assertEqual(report["requests"]["total"], 0)
@@ -190,7 +208,7 @@ class StatsTest(unittest.TestCase):
             response.read.side_effect = [json.dumps(payload) for payload in
                                          (off, stale, live, background)]
             for _ in range(3):
-                stats.sample_power(stats.POWER_DEFAULT_URL, state, now)
+                stats.sample_power(DEFAULT_GATE_URL, state, now)
 
         calls = connection.return_value.request.call_args_list
         self.assertEqual(calls, [mock.call("GET", "/power?class=interactive")] * 3 +
@@ -211,6 +229,30 @@ class StatsTest(unittest.TestCase):
             "allowed": {"interactive": 1, "voice": 0, "background": 0},
         })
 
+    def test_simulation_is_logged_separately_from_metered_availability(self):
+        state = Path(self.tmp.name)
+        simulated = {"mode": "on", "source": "simulated", "age_s": 0,
+                     "signals": {"pv_w": 500, "load_w": 120, "battery_soc": 50,
+                                 "battery_charge_w": 0},
+                     "decision": {"allowed": True}, "voice": {"allowed": True}}
+        exporter = dict(simulated, source="exporter", decision={"allowed": False})
+        with mock.patch.object(stats.http.client, "HTTPConnection") as connection:
+            response = connection.return_value.getresponse.return_value.__enter__.return_value
+            response.status = 200
+            response.read.side_effect = [json.dumps(payload) for payload in
+                                         (simulated, simulated, exporter, simulated)]
+            demo = stats.sample_power(DEFAULT_GATE_URL, state)
+            stats.sample_power(DEFAULT_GATE_URL, state)
+
+        self.assertEqual(demo["interactive"]["status"], "simulated")
+        self.assertEqual(demo["background"]["status"], "simulated")
+        self.assertTrue(demo["interactive"]["allowed"])
+        self.assertEqual(stats.power_summary(state, None), {
+            "samples": {"simulated": 1, "exporter_reported": 1},
+            "available": {"interactive": 1, "voice": 1},
+            "allowed": {"interactive": 0, "voice": 1},
+        })
+
     def test_power_sample_prunes_only_old_day_files_and_records_unreachable_gate(self):
         state = Path(self.tmp.name)
         directory = state / "power-samples"
@@ -223,7 +265,7 @@ class StatsTest(unittest.TestCase):
         now = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
         with mock.patch.object(stats.http.client, "HTTPConnection") as connection:
             connection.return_value.request.side_effect = ConnectionRefusedError
-            row = stats.sample_power(stats.POWER_DEFAULT_URL, state, now)
+            row = stats.sample_power(DEFAULT_GATE_URL, state, now)
         self.assertEqual(row["interactive"], {"status": "gate_unreachable"})
         self.assertFalse(old.exists())
         self.assertTrue(kept.exists())

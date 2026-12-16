@@ -211,4 +211,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0", 8085), Handler).serve_forever()
+    port = int(os.environ.get("TINY_VOCA_PORT", "8085"))
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

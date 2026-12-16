@@ -48,6 +48,8 @@ class VoiceRuntime:
         # even empty: an empty value means "no door" and must not fall back to
         # a config file that changed after the session started.
         env["FLUXIBRI_SEARXNG_URL"] = str(runtime_config.get("searxng_url", ""))
+        if "document_converter" in runtime_config:
+            env["FLUXIBRI_DOCUMENT_CONVERTER"] = runtime_config["document_converter"]
         env["CHAIN_VOICE"] = str(self.profile["voice"].get("name", "DE-F"))
         env["CHAIN_ASR"] = str(self.profile["voice"].get("asr", "auto"))
         env["CHAIN_PERSONA"] = str(self.profile.get("persona", "guenther"))

@@ -3,8 +3,8 @@
 
 DeepAI Code speaks ACP over stdio to every provider that uses the acpRegistry
 driver. This script is such an agent: it receives prompts, runs a small tool
-loop against an OpenAI-compatible endpoint (by default the workstation
-Powergate on 127.0.0.1:8091), and reports progress back as ACP session updates.
+loop against the configured Powergate's OpenAI-compatible endpoint, and
+reports progress back as ACP session updates.
 
 Standard library only, so it can be pointed at directly as the provider's
 local command. All diagnostics go to stderr; stdout carries JSON-RPC only.
@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from fluxibri.config import default_gate_url
 from fluxibri.task_profile import plan_turn
 
 PROTOCOL_VERSION = 1
@@ -803,7 +804,7 @@ def parse_args(argv):
         "--base-url",
         default=os.environ.get("BONSAI_BASE_URL")
         or os.environ.get("POWERGATE_BASE_URL")
-        or "http://127.0.0.1:8091/v1",
+        or default_gate_url() + "/v1",
         help="OpenAI-compatible Powergate endpoint; do not point at a worker.",
     )
     parser.add_argument(

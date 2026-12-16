@@ -31,7 +31,23 @@ Then `make install-t14s` alone resolves the host from that file.
 This syncs the committed tree to `~/fluxibri_core`, writes a
 `.fluxibri-release` stamp, installs the user-level systemd unit
 `~/.config/systemd/user/fluxibri-lfm3.service`, reloads `systemctl --user`,
-and verifies `http://127.0.0.1:8087/health`.
+and probes `http://127.0.0.1:8087/health`.
+
+Prepare the Linux ARM64 Hexagon build, model and launcher on the T14s before
+starting the unit. By default the unit uses
+`~/llama.cpp/abmod/lfm3-npu-server.sh` in the service user's home. To select a
+launcher in another directory, put its absolute path in that user's
+`~/.fluxibri/t14s.env`.
+
+```ini
+FLUXIBRI_HEXAGON_LAUNCHER="/path/to/hexagon/lfm3-npu-server.sh"
+```
+
+The named launcher must be executable and serve the configured channel on
+port 8087. This file is separate from the deployed checkout. Restart the
+unit with `systemctl --user restart fluxibri-lfm3` after editing it. If the
+launcher is missing, the unit records the setting to fix in the journal and
+waits for a manual restart.
 
 Ensure user lingering is enabled once on the host so the service stays up
 across SSH logouts:

@@ -32,7 +32,12 @@ import sys
 import time
 import urllib.request
 
-DEFAULT_GATE = os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091")
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from fluxibri.config import default_gate_url, gate_base_url
+
 DEFAULT_STATE = Path.home() / ".fluxibri" / "channel-lease.json"
 # The whitelist: unit -> the one channel it serves.  Adding a machine means
 # adding a row, never passing a unit on the command line.
@@ -94,9 +99,10 @@ def poll_once(gate_url, host, unit, channel, idle_minutes, state,
     only thing this sidecar trusts from the host.
     """
     now = time.time() if now is None else now
-    power = get(gate_url.rstrip("/") + "/power")
+    base = gate_base_url(gate_url)
+    power = get(base + "/power")
     allowed = bool((power.get("decision") or {}).get("allowed"))
-    channels = get(gate_url.rstrip("/") + "/channels")
+    channels = get(base + "/channels")
     row = next((item for item in channels.get("channels") or []
                 if item.get("name") == channel), {})
     wanted = int(row.get("wanted") or 0)
@@ -135,7 +141,8 @@ def poll_once(gate_url, host, unit, channel, idle_minutes, state,
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Start/stop a whitelisted on-demand channel unit with the gate's permission.")
-    parser.add_argument("--gate", default=DEFAULT_GATE)
+    parser.add_argument("--gate", default=default_gate_url(),
+                        help="base URL (default: configured Powergate)")
     parser.add_argument("--device", default="t14s", help="hosts.json entry")
     parser.add_argument("--host", default="")
     parser.add_argument("--unit", default="fluxibri-qwen4.service",

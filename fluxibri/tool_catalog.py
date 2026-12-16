@@ -36,6 +36,9 @@ def _household_catalog():
             raise ValueError("preparation must be a boolean for %s" % name)
         if spec.get("preparation") and effect not in {"local_read", "web_read"}:
             raise ValueError("only a read-only tool can prepare a turn: %s" % name)
+        if "private_result" in spec and (type(spec["private_result"]) is not bool
+                                         or effect in {"web_read", "handoff"}):
+            raise ValueError("invalid private result declaration for %s" % name)
     return tuple(specs)
 
 
@@ -45,6 +48,8 @@ ALLOWED_TOOLS = frozenset(FLUXIBRI_TOOL_NAMES)
 BROWSER_TOOL = "browser_open"
 
 WEB_READ_TOOLS = frozenset(spec["name"] for spec in TOOL_SPECS if spec["effect"] == "web_read")
+PUBLIC_TOOLS = WEB_READ_TOOLS | frozenset(spec["name"] for spec in TOOL_SPECS if spec["effect"] == "handoff")
+PRIVATE_RESULT_TOOLS = frozenset(spec["name"] for spec in TOOL_SPECS if spec.get("private_result"))
 READ_ONLY_TOOLS = WEB_READ_TOOLS | frozenset(
     spec["name"] for spec in TOOL_SPECS if spec["effect"] == "local_read")
 REPEAT_SAFE_TOOLS = frozenset(spec["name"] for spec in TOOL_SPECS if spec["effect"] == "repeat_safe_write")

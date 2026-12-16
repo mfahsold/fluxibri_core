@@ -5,7 +5,18 @@ Standard library only. Sends a handful of short requests, never a flood.
 """
 from __future__ import annotations
 
-import argparse, json, time, urllib.request
+import argparse
+import json
+from pathlib import Path
+import sys
+import time
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from fluxibri.config import chat_url_for_gate, default_gate_url
 
 QUESTIONS = {
     "de": "Erklaere in zwei Saetzen, warum Photovoltaik im Winter weniger Strom liefert.",
@@ -34,7 +45,8 @@ def probe(url, model, question, max_tokens, timeout):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", default="http://127.0.0.1:8091/v1/chat/completions")
+    parser.add_argument("--url", default=chat_url_for_gate(default_gate_url()),
+                        help="chat completions endpoint (default: configured Powergate)")
     parser.add_argument("--model", default="qwen4-35b-a3b")
     parser.add_argument("--questions", default="de,tool,json")
     parser.add_argument("--max-tokens", type=int, default=128)

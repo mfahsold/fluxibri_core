@@ -12,8 +12,10 @@ from pathlib import Path
 import queue
 import re
 import select
+import shutil
 import socket
 import socketserver
+import stat
 import struct
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
@@ -88,13 +90,14 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     if error is None:
                         self._wait_for_detach(str(params.get("session_id", "")))
                     return
-                if method == "session.ask":
-                    self._reply(request_id, self._ask(request_id, params))
+                if method in ("session.ask", "session.ask_memory"):
+                    result = self._ask(request_id, params, memory_only=method == "session.ask_memory")
+                    self._reply(request_id, result)
                     return
                 result = self._dispatch(method, params)
                 self._reply(request_id, result)
             except (ApiError, ImageQueueError) as error:
-                self._reply(request_id, {"code": error.code, "message": error.message}, ok=False)
+                self._reply(request_id, {"code": error.code, "message": str(error)}, ok=False)
             except (KeyError, ValueError, TypeError) as error:
                 self._reply(request_id, {"code": "bad_request", "message": str(error)}, ok=False)
             except (ConnectionError, OSError):
@@ -144,7 +147,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
         payload["result" if ok else "error"] = result
         self._write(payload)
 
-    def _ask(self, request_id: Any, params: Dict[str, Any]) -> dict:
+    def _ask(self, request_id: Any, params: Dict[str, Any], *, memory_only: bool = False) -> dict:
         question, resume = params.get("question", ""), params.get("resume", "")
         context_session = params.get("session_id", "")
         if (not isinstance(resume, str) or not isinstance(question, str)
@@ -154,6 +157,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if (not isinstance(context_session, str)
                 or (context_session and (resume or not re.fullmatch(r"s_[a-f0-9]{12}", context_session)))):
             raise ApiError("bad_request", "session_id must identify a conversation for this question")
+        if "memory_only" in params:
+            raise ApiError("bad_request", "use session.ask_memory for a local memory question")
+        if memory_only and (resume or "clarification_reply" in params):
+            raise ApiError("bad_request", "session.ask_memory requires a new question")
         if "clarification_reply" in params:
             from .task_profile import with_weather_location
             location = params["clarification_reply"]
@@ -177,6 +184,8 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 self._write({"id": request_id, "event": "ask.output", "text": text})
 
         options = {"context_session": context_session} if context_session else {}
+        if memory_only:
+            options["memory_only"] = True
         return service.text_runtime.ask(question.strip(), gate_url, progress=progress,
                                         disconnected=disconnected, resume=resume, **options)
 
@@ -189,6 +198,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "system.capabilities":
             return {"voice": True, "text": False, "tasks": True,
                     "audio": True, "events": True, "text_work": True, "text_ask": True,
+                    "ask_memory_only": True,
                     "workspace": True, "workspace_summary": True, "image_requests": True, "image_queue": True,
                     "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled}
         if method == "image.design":
@@ -228,7 +238,11 @@ class ControlHandler(socketserver.StreamRequestHandler):
             except MapError as error:
                 raise ApiError(error.code, str(error)) from error
         if method == "config.effective":
-            return service.effective_config(params.get("profile"))
+            profile = service.effective_config(params.get("profile"))
+            if params.get("include_document_roots") is True:
+                from .documents import allowed_roots
+                profile["document_roots"] = allowed_roots(profile)
+            return profile
         if method == "config.reload":
             service.reload_config()
             return {"reloaded": True}
@@ -239,7 +253,9 @@ class ControlHandler(socketserver.StreamRequestHandler):
             power = PowerClient(str(profile["runtime"].get("gate_url", "")))
             status = power.status()
             result = {"power": status if method == "status.get" else workspace_power(status),
-                      "persona_name": persona_display_name(profile["persona"])}
+                      "persona_name": persona_display_name(profile["persona"]),
+                      "setup": {"pi_runner_available": shutil.which(
+                          os.environ.get("FLUXIBRI_PI_BIN", "pi")) is not None}}
             if method == "status.get":
                 result["sessions"] = service.list_sessions()
             else:
@@ -281,14 +297,20 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "session.tts_voice":
             return service.set_voice_output(str(params["session_id"]), str(params["tier"]))
         if method == "session.transcript":
+            memory_only = params.get("memory_only", False)
+            if not isinstance(memory_only, bool):
+                raise ApiError("bad_request", "memory_only must be a boolean")
+            fields = {"memory_only": True} if memory_only else {}
             return service.update_transcript(str(params["session_id"]),
                                              str(params.get("transcript", "")),
-                                             str(params.get("turn", "")))
+                                             str(params.get("turn", "")), **fields)
         if method == "session.answer":
             document = params.get("document", "")
             if not isinstance(document, str):
                 raise ApiError("bad_request", "document must be a path string")
             fields = {"sources": params["sources"]} if "sources" in params else {}
+            if "document_version" in params:
+                fields["document_version"] = params["document_version"]
             return service.update_answer(str(params["session_id"]),
                                          str(params.get("answer", "")),
                                          str(params.get("turn", "")), document=document, **fields)
@@ -371,9 +393,11 @@ class ControlHandler(socketserver.StreamRequestHandler):
             path = create_task(prompt, tasks_dir=service.tasks_dir, tier=params.get("tier", "small"))
             return {"id": path.stem, "state": "pending"}
         if method == "diagnostics.run":
-            return {"sessions": service.list_sessions(),
-                    "version": VERSION,
-                    "power": self._dispatch("status.get", {}).get("power")}
+            result = {**self._dispatch("status.get", {}), "version": VERSION}
+            if params.get("include_document_roots") is True:
+                from .documents import allowed_roots
+                result["document_roots"] = allowed_roots(service.effective_config())
+            return result
         raise ApiError("method_not_found", "unknown method %s" % method)
 
     def _attach(self, params: Dict[str, Any]):
@@ -449,15 +473,16 @@ class ControlClient:
                            error.get("message", "request failed"))
         return response.get("result")
 
-    def workspace_status(self, *, recent_sessions=None, include_queue=False):
+    def workspace_status(self, *, recent_sessions=None, include_queue=False, profile=None):
+        options = {"profile": profile} if profile is not None else {}
         try:
-            options = {"recent_sessions": recent_sessions} if recent_sessions is not None else {}
-            return self.call("workspace.status", include_queue=include_queue, **options)
+            recent = {"recent_sessions": recent_sessions} if recent_sessions is not None else {}
+            return self.call("workspace.status", include_queue=include_queue, **recent, **options)
         except ApiError as error:
             if error.code != "method_not_found":
                 raise
         from .power import workspace_power
-        status = self.call("status.get")
+        status = self.call("status.get", **options)
         status["power"] = workspace_power(status["power"])
         if recent_sessions is None:
             status.pop("sessions", None)
@@ -522,30 +547,41 @@ class _AttachedSession:
             self.socket = None
 
 
+def _unlink_socket(path: Path, expected: os.stat_result) -> None:
+    try:
+        current = path.lstat()
+        if stat.S_ISSOCK(current.st_mode) and os.path.samestat(current, expected):
+            path.unlink()
+    except FileNotFoundError:
+        pass
+
+
 def serve(path: Path, service: SessionService) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if path.exists():
-        probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        existing = path.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        if not stat.S_ISSOCK(existing.st_mode) or existing.st_uid != os.getuid():
+            raise RuntimeError("session socket path is occupied: %s" % path)
         try:
-            probe.connect(str(path))
-        except OSError:
-            try:
-                path.unlink()
-            except FileNotFoundError:
-                pass
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+                probe.connect(str(path))
+        except ConnectionRefusedError:
+            _unlink_socket(path, existing)
+        except FileNotFoundError:
+            pass
         else:
             raise RuntimeError("session service already listens on %s" % path)
-        finally:
-            probe.close()
     server = ControlServer(path, service)
-    os.chmod(path, 0o600)
+    owned = None
     try:
+        owned = path.lstat()
         server.serve_forever(poll_interval=0.2)
     finally:
         server.server_close()
-        try:
-            path.unlink()
-        except FileNotFoundError:
-            pass
+        if owned is not None:
+            _unlink_socket(path, owned)
         service.shutdown()

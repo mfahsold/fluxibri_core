@@ -215,6 +215,14 @@ class PiRpcSessionTests(unittest.TestCase):
         self.assertEqual(budgets, ["[fluxibri-tool-budget:3]",
                                     "[fluxibri-tool-budget:2]", "hello"])
 
+    def test_injected_private_context_is_marked_before_the_model_text(self):
+        with self.session() as session:
+            session.profile.extension = Path(__file__).resolve().parent / "pi" / "fluxibri-tools.ts"
+            session.prompt("fixture", private_context=True, disable_tools=True)
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        message = next(r["message"] for r in requests if r["type"] == "prompt")
+        self.assertIn("[fluxibri-private-context]\n[fluxibri-end-plan]\nfixture", message)
+
     def test_only_the_final_planned_tool_can_end_prompt_early(self):
         with self.session() as session:
             with self.assertRaises(ValueError):
@@ -314,7 +322,7 @@ class PiToolBridgeTests(unittest.TestCase):
         self.path = self.root / "tools.sock"
         self.calls = []
         self.bridge = PiToolBridge(
-            self.path, lambda name, args, heard: self.calls.append((name, args, heard)) or "ok")
+            self.path, lambda name, args, heard, private: self.calls.append((name, args, heard, private)) or "ok")
         self.bridge.start()
         self.addCleanup(self.bridge.close)
 
@@ -336,12 +344,20 @@ class PiToolBridgeTests(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
         result = self.request(b'{"name":"memory_search","args":{"query":"x"},"heard":"hello"}\n')
         self.assertEqual(result["result"], "ok")
-        self.assertEqual(self.calls, [("memory_search", {"query": "x"}, "hello")])
+        self.assertEqual(self.calls, [("memory_search", {"query": "x"}, "hello", False)])
 
     def test_unknown_tool_is_rejected_at_the_bridge(self):
         result = self.request(b'{"name":"shell","args":{}}\n')
         self.assertTrue(result["is_error"])
         self.assertEqual(self.calls, [])
+
+    def test_bridge_passes_the_private_history_flag_without_coercion(self):
+        result = self.request(b'{"name":"web_search","args":{"query":"a"},"private_context":true}\n')
+        self.assertFalse(result["is_error"])
+        self.assertEqual(self.calls, [("web_search", {"query": "a"}, "", True)])
+        invalid = self.request(b'{"name":"web_search","args":[],"private_context":"false"}\n')
+        self.assertTrue(invalid["is_error"])
+        self.assertEqual(len(self.calls), 1)
 
     def test_oversized_request_is_rejected(self):
         payload = b'{"name":"note_write","args":{"text":"' + b"x" * (128 * 1024) + b'"}}\n'

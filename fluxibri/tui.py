@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Mapping, Optional
 from unicodedata import category, east_asian_width
 
 from .api import ApiError, ControlClient
@@ -182,9 +182,10 @@ def _client(socket_path: Path) -> ControlClient:
     return ControlClient(socket_path, timeout=10.0)
 
 
-def _fetch_status(client: ControlClient) -> Optional[Dict[str, Any]]:
+def _fetch_status(client: ControlClient, profile: Optional[str] = None) -> Optional[Dict[str, Any]]:
     try:
-        data = client.workspace_status(recent_sessions=RECENT_CONVERSATIONS, include_queue=True)
+        options = {"profile": profile} if profile is not None else {}
+        data = client.workspace_status(recent_sessions=RECENT_CONVERSATIONS, include_queue=True, **options)
     except Exception:
         return None
     if isinstance(data, dict) and ("power" in data or "sessions" in data):
@@ -194,6 +195,11 @@ def _fetch_status(client: ControlClient) -> Optional[Dict[str, Any]]:
 
 def _resolve_persona_name(profile: Optional[str] = None) -> str:
     return persona_display_name(active_persona(profile))
+
+
+def _pi_missing(status: Mapping[str, Any]) -> bool:
+    setup = status.get("setup")
+    return isinstance(setup, dict) and setup.get("pi_runner_available") is False
 
 
 def _render_banner(status: Optional[Dict[str, Any]]) -> str:
@@ -208,27 +214,39 @@ def _render_banner(status: Optional[Dict[str, Any]]) -> str:
         return "\n".join(lines)
 
     power = status["power"]
-    if power.get("reachable") is False or power.get("error"):
+    if power.get("reachable") is False:
+        lines.append(_wrap(t("tui.gate_down")))
+        return "\n".join(lines)
+    if power.get("error"):
         lines.append(_wrap(t("tui.power_down")))
         return "\n".join(lines)
 
     summary = summarize_power_state(power)
     ready = []
-    if summary["voice_ok"]:
-        ready.append(t("tui.ready.voice"))
-    elif summary["voice_busy"]:
-        ready.append(t("tui.ready.voice_busy"))
     if summary["allowed"]:
         ready.append(t("tui.ready.questions") if summary["tier"] == "large"
                      else t("tui.ready.short_questions"))
-    available = " · ".join(ready) or t("tui.ready.pause")
-    color = "1;35" if summary["dev_mode"] else "1;32" if ready else "1;33"
-    lines.append(_style(_wrap("  " + available), color))
+    if summary["voice_ok"]:
+        ready.append(t("tui.ready.voice"))
+    available = ready or [t("tui.ready.pause")]
+    if summary["voice_busy"]:
+        available.append(t("tui.ready.voice_busy"))
+    elif summary["voice_image_busy"]:
+        available.append(t("tui.ready.voice_image_busy"))
+    elif not summary["voice_configured"]:
+        available.append(t("tui.setup.voice"))
+    missing = _pi_missing(status)
+    color = "1;35" if summary["dev_mode"] else "1;32" if ready and not missing else "1;33"
+    lines.append(_style(_wrap("  " + " · ".join(available)), color))
+    if missing:
+        lines.append(_wrap(t("tui.setup.pi")))
     if summary["dev_mode"]:
         lines.append(_dim(_wrap(t("tui.dev_hint"))))
     else:
-        lines.append(_dim(_wrap("  " + t("tui.energy_summary", solar=summary["pv_w"],
-                                          surplus=summary["surplus_w"]))))
+        readings = t("tui.energy_summary", solar=summary["pv_w"], surplus=summary["surplus_w"])
+        lines.append(_dim(_wrap("  " + readings)))
+        if summary["simulated"]:
+            lines.append(_dim(_wrap("  " + t("power.source.simulated"))))
     if not ready:
         reason = "  " + summary["reason"]
         wait = t("tui.wait.short", wait=summary["wait"]) if summary["wait"] else ""
@@ -280,6 +298,8 @@ def _render_status_view(status: Optional[Dict[str, Any]],
 
     lines.append("")
     lines.append(t("status.possible"))
+    if _pi_missing(status):
+        lines.append(t("tui.setup.pi"))
     if summary["allowed"]:
         lines.append(t("status.questions.full") if summary["tier"] == "large"
                      else t("status.questions.small"))
@@ -287,7 +307,9 @@ def _render_status_view(status: Optional[Dict[str, Any]],
         wait_note = t("tui.wait_suffix", wait=summary["wait"]) if summary["wait"] else ""
         lines.append(t("status.questions.pause", reason=summary["reason"], wait=wait_note))
 
-    if summary["voice_ok"]:
+    if not summary["voice_configured"]:
+        lines.append(t("status.voice.setup"))
+    elif summary["voice_ok"]:
         mins = summary["voice_minutes"] or 1
         lines.append(t("status.voice.ok", minutes=mins))
     else:
@@ -308,6 +330,8 @@ def _render_status_view(status: Optional[Dict[str, Any]],
     lines.append("")
     if summary.get("dev_mode"):
         lines.append(t("status.dev_hint"))
+    elif summary["simulated"]:
+        lines.append("  " + t("power.source.simulated"))
     lines.append(t("status.tip"))
     return heading + _wrap("\n".join(lines))
 
@@ -558,6 +582,9 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
     unanswered = history.get("unanswered") or {}
     last = history.get("turns", [])[-1:]
     failed_turn = last[0] if last and last[0].get("failure") else {}
+    scoped_retry = unanswered.get("memory_only") is True or (
+        not unanswered and failed_turn.get("memory_only") is True and not failed_turn.get("work_id")
+        and failed_turn["failure"].get("retryable") is True)
     turn_id = (unanswered or (last[0] if last else {})).get("turn_id")
     notes = [item["file"] for item in history.get("notes", ()) if item["turn_id"] == turn_id]
     if not notes and work.get("stage") == "saved" and work.get("note"):
@@ -567,7 +594,7 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
     continue_voice = (lambda: _voice(client, profile, resume=session_id, on_answer=on_answer)) if is_voice else None
     if _offer_notes(notes, continue_voice):
         return 0
-    if work.get("stage") in ("requested", "researched", "writing") and work.get("id"):
+    if not scoped_retry and work.get("stage") in ("requested", "researched", "writing") and work.get("id"):
         print(_work_status(work))
         if input(t("tui.work_menu")).strip().lower() == "a":
             return _text(client, work_id=work["id"], on_answer=on_answer)
@@ -578,13 +605,15 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
         if failure.get("retryable"):
             unanswered = failed_turn
     if unanswered.get("user"):
-        print(t("tui.question_kept"))
+        memory_only = unanswered.get("memory_only") is True
+        print(t("memory.question_kept" if memory_only else "tui.question_kept"))
         print(_wrap(f"  „{_excerpt(unanswered['user'], 150)}“"))
         action = input(t("tui.retry_menu")).strip().lower()
         if action == "e":
             revised = read_text(t("tui.revise")).strip()
+            scope = {"context_session": session_id, "memory_only": True} if memory_only else {}
             return 0 if revised.lower() == "q" else _text(
-                client, revised or unanswered["user"], on_answer=on_answer)
+                client, revised or unanswered["user"], on_answer=on_answer, **scope)
         if action == "v":
             return show_chat(client, session_id)
         return 0
@@ -594,14 +623,14 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
 
 
 def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str = "",
-          on_answer=None, context_session: str = "", on_context=None) -> int:
+          on_answer=None, context_session: str = "", on_context=None, memory_only: bool = False) -> int:
     if question is None and not work_id:
-        print(_dim(t("tui.ask")))
-        question = read_text(t("tui.ask.prompt")).strip()
+        print(_dim(t("memory.ask.help" if memory_only else "tui.ask")))
+        question = read_text(t("memory.ask.prompt" if memory_only else "tui.ask.prompt")).strip()
     question = (question or "").strip()
-    if not work_id and photo_shortcut(question):
+    if not work_id and not memory_only and photo_shortcut(question):
         return photo_booth([], socket_path=getattr(client, "path", None))
-    if not work_id and (places := map_shortcut(question)) is not None:
+    if not work_id and not memory_only and (places := map_shortcut(question)) is not None:
         return show_map(places, client=client)
     if not question and not work_id:
         return 0
@@ -610,6 +639,8 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
         receipt_path = Path(temporary) / "result.json"
         command = [sys.executable, str(REPO / "harness" / "ask.py"),
                    "--progress", "--result-receipt", str(receipt_path)]
+        if memory_only:
+            command.append("--memory-only")
         if context_session and not work_id:
             command += ["--context-session", context_session]
         if on_context and not work_id:
@@ -634,7 +665,7 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
         except (OSError, ValueError):
             receipt = {}
     clarification = receipt.get("clarification")
-    if clarification:
+    if clarification and not memory_only:
         reply = read_text(t("tui.clarification", prompt=clarification["prompt"])).strip()
         if reply.lower() in ("", "q", "back", "zurück", "zurueck"):
             return 0
@@ -793,18 +824,22 @@ def _looks_like_question(raw: str) -> bool:
     return len(text.split()) > 1 or text.endswith("?")
 
 
-def _memory_menu(client, saved, results) -> int:
+def _memory_menu(client, saved, results, *, on_answer=None, context_session="", on_context=None) -> int:
     from .chat_view import notes_dir
     from harness.memory_cli import main as memory_main, terminal_text
 
     reflections = [item["id"] for item in results if item["raw"].get("kind") == "reflect"
                    and "memory_proposals" in item["raw"]]
     print(t("memory.title"))
+    print(t("memory.ask"))
     print(t("memory.source.conversation"))
     print(t("memory.source.note"))
     if reflections:
         print(t("memory.source.task"))
     choice = input(t("memory.source.choose")).strip()
+    if choice.lower() == "a":
+        return _text(client, on_answer=on_answer, context_session=context_session,
+                     on_context=on_context, memory_only=True)
     if choice == "1":
         session = _choose_session(saved, explicit=True)
         if session:
@@ -829,6 +864,12 @@ def _render_menu(status, queue, chats, persona, conversation, has_copy):
     lines = [_render_banner(status), "", _bold(t("menu.section.talk")),
              _action("1", t("menu.voice_start"), persona),
              _action("2", t("menu.ask"), t("menu.ask.tip"))]
+    if not conversation and not chats and status and not _pi_missing(status):
+        power = status.get("power") or {}
+        if power.get("reachable") and not power.get("error"):
+            allowed = (power.get("decision") or {}).get("allowed")
+            if isinstance(allowed, bool):
+                lines.append(_dim(_wrap(t("tui.first_question" if allowed else "tui.first_task"))))
     if conversation:
         lines.append(_action("n", t("menu.new_conversation"), t("menu.new_conversation.tip")))
     lines.extend(("", _bold(t("menu.section.workspace")), _action("v", t("menu.chat"))))
@@ -880,7 +921,10 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
         conversation = session_id
 
     while True:
-        status = _fetch_status(client)
+        status = _fetch_status(client, profile)
+        configured_name = (status or {}).get("persona_name")
+        if isinstance(configured_name, str) and configured_name.strip():
+            persona_name = configured_name.strip()
         queue = (status or {}).get("queue") or task_queue_summary(TASKS_DIR)
         saved_chats = _saved_sessions(status, voice_only=False)
         has_copy = answer_to_copy or any(chat.get("history_turns") or chat.get("last_turn") for chat in saved_chats)
@@ -918,7 +962,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 answer_to_copy = ""
                 result = 0
             elif choice in ("3", "e", "energie", "status"):
-                fresh = _fetch_status(client) or status
+                fresh = _fetch_status(client, profile) or status
                 counts = (fresh or {}).get("queue") or queue
                 print(_render_status_view(fresh, counts["pending"], counts["finished"]))
                 result = 0
@@ -928,7 +972,9 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 from .model3d_cli import menu as model3d_menu
                 result = model3d_menu(ControlClient(socket_path, timeout=20), conversation)
             elif choice in ("m", "erinnerungen", "memory"):
-                result = _memory_menu(client, saved_chats, list_tasks(TASKS_DIR)[1])
+                result = _memory_menu(client, saved_chats, list_tasks(TASKS_DIR)[1],
+                                      on_answer=remember_answer, context_session=conversation,
+                                      on_context=remember_context)
             elif choice in ("5", "h", "?", "hilfe", "help"):
                 print(_render_help(persona_name))
                 result = 0
@@ -951,7 +997,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             elif choice in ("d", "doctor", "prüfen", "pruefen", "check"):
                 result = _doctor()
             elif choice in ("j", "json"):
-                raw_status = client.workspace_status()
+                raw_status = client.workspace_status(**({"profile": profile} if profile is not None else {}))
                 print(json.dumps(raw_status, ensure_ascii=False, indent=2))
                 result = 0
             elif _looks_like_question(raw_choice):

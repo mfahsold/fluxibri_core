@@ -47,6 +47,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **Terminal menu** | Reference client for voice, text, status, queued tasks, and saved chats with notes | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
 | **Menu-bar app** | Rust/AppKit interface for text, voice, saved conversations, notes, tasks and diagnostics through the session API. The Core Audio library loads on demand. | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
+| **System prompts** | Share response guidance between Ask and Voice, add delivery guidance for speech, and pass workflow and skill instructions at turn scope | `fluxibri/prompts.py`, `prompts/`, `harness/pi/fluxibri-tools.ts` |
 | **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
 | **Skills** | On-demand instructions in the Agent Skills format, discovered by the developer harness and selected per turn by the household chain | `.agents/skills/`, `fluxibri/skills.py` |
 | **Placement core** | Exact function-to-node assignment under RAM, accelerator and storage constraints; every plan carries one verdict per function naming the constraint that spoke against a node, and measured speed and draw when available | `fluxibri/placement.py`, `scripts/placement_report.py` |
@@ -64,6 +65,14 @@ different device. The workstation runs Powergate and can also serve models.
 The active package is `voice`, named for the capability rather than for a
 model or persona. Haru package identities remain only inside `archive/` so
 the upstream implementations stay recognizable.
+
+The model interprets the user's question and writes the answer. Ask and
+Voice share the same response guidance across topics. Turn-scoped
+instructions carry the local clock, current workflow and selected skills.
+The operator can override a selected skill under `~/.fluxibri/skills`.
+`FLUXIBRI_SKILLS_DIR` takes precedence for an individual run. The
+harness checks tool permission, completed work and evidence, and Powergate
+decides energy admission and placement.
 
 ## The text and vision path
 
@@ -259,6 +268,7 @@ The proof uses a garment colour and the export retains transparency.
 | `image.result`, `image.cancel` | fetch the finished render by ID or remove a waiting image job |
 | `session.create`, `session.start` | open a conversation and start its voice runtime when applicable |
 | `session.ask` | submit a nonempty `question` up to 4,000 characters or `resume` an exact work ID. With the original weather question, `clarification_reply` supplies the missing location. `progress: true` streams `ask.output`. Returns exit code, output and receipt. |
+| `session.ask_memory` | answer a `question` from saved local memories. Accepts `session_id` and `progress` and returns the regular Ask receipt. Uses a tool-free model request only when evidence exists. |
 | `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
 | `session.tts_voice` | runtime reports the speech tier that returned audio. Voice session status exposes `tts_tier` for the grant and `tts_voice` for the latest rendered speech |
 | `session.transcript`, `session.answer` | record one turn (persisted, see below) |

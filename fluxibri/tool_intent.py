@@ -19,14 +19,6 @@ _PRECIPITATION_FORECAST = re.compile(
 _OPENING_HOURS = re.compile(
     r"\b(?:hat|ist)\b[^.!?]*\b(?:heute|morgen|jetzt)\b[^.!?]*\b(?:offen|geoeffnet)\b|"
     r"^oeffnungszeiten\s+\w")
-_CLOCK = re.compile(
-    r"\b(?:wie\s*viel uhr ist es|wie spaet ist es|aktuelle uhrzeit|"
-    r"welche[rsn]? (?:datum|tag|wochentag|uhrzeit) (?:ist (?:es )?|haben wir )(?:heute)?|"
-    r"heute fuer ein tag)\b|"
-    r"^(?:(?:nenn(?:e)?|sag(?:e)?) (?:mir )?(?:bitte )?)?"
-    r"(?:uhrzeit|datum|wochentag)(?:(?:, ?| und )(?:uhrzeit|datum|wochentag)){1,2}"
-    r"(?=[?.!]|$)")
-_CLOCK_OTHER_CONTEXT = re.compile(r"\b(?:in|wenn|falls|um|morgen|gestern|wochen)\b")
 _WEB_COMMAND = re.compile(
     r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
     r"(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)*"
@@ -176,9 +168,6 @@ class ToolIntent:
             return "web_search"
         if writes:
             return writes[0][1]
-        if ((folded in ("uhrzeit", "uhrzeit?") or _CLOCK.search(folded))
-                and not _CLOCK_OTHER_CONTEXT.search(folded)):
-            return "current_time"
         if local_power_requested(folded):
             return "power_status"
         return ""

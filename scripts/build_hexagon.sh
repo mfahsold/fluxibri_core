@@ -5,13 +5,17 @@
 # the colima x86_64 profile (Virtualization.framework + Rosetta), and the
 # upstream toolchain container carries the Hexagon SDK.
 #
-# Usage: build_hexagon.sh HOST=user@host [-- hexagon-build-args...]
+# Usage: HOST=user@host bash scripts/build_hexagon.sh [-- hexagon-build-args...]
 #   HOST=user@host    required for --push; omitted for a build-only run
 #   LLAMA_DIR=path    llama.cpp checkout (default ~/Projects/llama.cpp)
 #   VM_CPUS / VM_MEM  colima profile size when starting it (default 12 / 8)
 #   PUSH=0            build without deploying
-# Anything after -- is passed through to scripts/snapdragon/build.py.
+# Args after -- are passed to scripts/snapdragon/build.py.
 set -euo pipefail
+
+if [ "${1:-}" = "--" ]; then
+  shift
+fi
 
 HOST="${HOST:-}"
 LLAMA_DIR="${LLAMA_DIR:-$HOME/Projects/llama.cpp}"
@@ -48,7 +52,7 @@ if [ "$DOCKER_OK" != "1" ]; then
   exit 1
 fi
 
-TARGET_ARGS=()
+TARGET_ARGS=(--target linux)
 if [ -n "$HOST" ] && [ "$PUSH" = "1" ]; then
   TARGET_ARGS=(--target "lnx:$HOST" --push)
   log "Hinweis: --push räumt das Zielverzeichnis (~/llama.cpp) vor dem Kopieren"

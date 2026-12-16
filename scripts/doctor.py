@@ -9,7 +9,7 @@ prompt survive the round trip.
 
 Standard library only, so it runs wherever the gate runs.
 
-    python3 scripts/doctor.py                  # Powergate on port 8091
+    python3 scripts/doctor.py                  # configured Powergate
     python3 scripts/doctor.py --acp
     python3 scripts/doctor.py --url http://127.0.0.1:8090
     python3 scripts/doctor.py --timeout 10
@@ -42,7 +42,8 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from fluxibri.config import default_gate_url
+from fluxibri.api import ApiError, ControlClient
+from fluxibri.config import ConfigError, default_gate_url, default_path, default_socket, load
 from fluxibri.fleet import on_demand_addresses, worker_address
 from fluxibri.ui_strings import t
 
@@ -123,8 +124,8 @@ def check(url, timeout, with_acp, report):
             status = status2 or status
     if status is None:
         report.add(FAIL, "reachable", "%s does not answer: %s" % (url, body.get("error")),
-                   "start the model server with 'make serve' (workstation) or the gate "
-                   "with 'make powergate', then run this again.")
+                   "Check the configured Powergate URL and listener. "
+                   "On an Apple Silicon workstation, run 'bash install.sh --core' to start the local services.")
         return
     if status != 200:
         report.add(FAIL, "reachable", "HTTP %d from /healthz" % status,
@@ -162,6 +163,8 @@ def check(url, timeout, with_acp, report):
                 "allowed" if decision.get("allowed") else "refused: " + str(decision.get("reason")),
             )
             report.add(OK, "/power", detail)
+            if power.get("source") == "simulated":
+                report.add(OK, "energy source", "simulated solar readings")
             age = power.get("age_s")
             if age is None:
                 report.add(WARN, "signal", "no accepted exporter sample")
@@ -324,6 +327,25 @@ def check_memory(directory, report):
     report.add(state, "memory", detail + (" (last write %.0f h ago)" % (age / 3600) if age is not None else ""), hint)
 
 
+def check_local_setup(timeout, report):
+    try:
+        status = ControlClient(default_socket(), timeout=timeout).workspace_status()
+    except (ApiError, OSError, ValueError):
+        if sys.platform == "darwin":
+            report.add(WARN, "session service", "no response from the local socket",
+                       "Run 'fluxibri service start' to install or start the user service.")
+        return
+    report.add(OK, "session service", "responding")
+    setup = status.get("setup") if isinstance(status, dict) else None
+    available = setup.get("pi_runner_available") if isinstance(setup, dict) else None
+    if available is False:
+        report.add(WARN, "Pi coding agent", "not available to the session service",
+                   "Install Pi from https://docs.pi.dev/latest/quickstart "
+                   "and run 'fluxibri service restart'.")
+    elif available is True:
+        report.add(OK, "Pi coding agent", "available to the session service")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", help="endpoint to check (default: configured Powergate)")
@@ -332,10 +354,21 @@ def main(argv=None):
     parser.add_argument("--memory-dir", default=os.environ.get("FLUXIBRI_MEMORY", ""),
                         help="also report the harness memory (journal + facts)")
     arguments = parser.parse_args(argv)
-    configured_gate = default_gate_url()
+    report = Report()
+    try:
+        config = load()
+    except ConfigError as error:
+        explicit_url = bool(arguments.url or os.environ.get("FLUXIBRI_URL", "").strip())
+        report.add(WARN if explicit_url else FAIL, "configuration",
+                   "%s is invalid: %s" % (default_path(), error),
+                   "Correct the configuration, then run diagnostics again.")
+        if not explicit_url:
+            report.render()
+            return 1
+        config = {}
+    configured_gate = default_gate_url(config)
     url = (arguments.url or configured_gate).rstrip("/")
     print("Fluxibri doctor  " + url)
-    report = Report()
     try:
         check(url, arguments.timeout, arguments.acp, report)
     except subprocess.TimeoutExpired:
@@ -344,6 +377,7 @@ def main(argv=None):
     if arguments.memory_dir:
         check_memory(os.path.expanduser(arguments.memory_dir), report)
     if url == configured_gate and urllib.parse.urlparse(url).hostname in ("127.0.0.1", "::1", "localhost"):
+        check_local_setup(arguments.timeout, report)
         from fluxibri.tasks import task_snapshot
         queue = task_snapshot()
         scheduler = queue["scheduler"]

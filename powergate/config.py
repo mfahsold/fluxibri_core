@@ -15,7 +15,10 @@ import urllib.parse
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
-from policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
+if __package__:
+    from .policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
+else:
+    from policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
 
 # Seconds one request to a channel may take. Derived from the energy class:
 # a burst decodes for a while, a forward pass is one shot, voice is not

@@ -35,16 +35,18 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from fluxibri.config import default_gate_url, gate_base_url  # noqa: E402
 from fluxibri.feedback import feedback_path, state_dir as default_state_dir  # noqa: E402
+from fluxibri.power import power_source  # noqa: E402
 from fluxibri.routing_evidence import (  # noqa: E402
     read_labels, read_rows, summary as routing_summary, turn_rows)
 
 GATE_LINE = re.compile(r"^(\S+) (gate\.\w+) (.*)$")
 FIELD = re.compile(r'(\w+)=("[^"]*"|\S+)')
-POWER_DEFAULT_URL = "http://127.0.0.1:8091"
 POWER_RETENTION_DAYS = 30
 POWER_LOG_NAME = re.compile(r"\d{4}-\d{2}-\d{2}\.jsonl")
 SIGNAL_KEYS = ("pv_w", "load_w", "battery_soc", "battery_charge_w")
+POWER_READINGS = ("exporter_reported", "simulated")
 
 
 def default_gate_log() -> Path:
@@ -131,7 +133,8 @@ def _power_reply(origin, job_class):
             or "age_s" not in age or not isinstance(decision, dict)
             or not isinstance(decision.get("allowed"), bool)):
         return {"status": "invalid_response"}
-    sample = {"status": "exporter_reported", **age, "allowed": decision["allowed"]}
+    status = "simulated" if power_source(payload) == "simulated" else "exporter_reported"
+    sample = {"status": status, **age, "allowed": decision["allowed"]}
     if decision.get("tier") in ("small", "large", "idle"):
         sample["tier"] = decision["tier"]
     sample.update(_numbers(decision, ("max_tokens", "surplus_w", "retry_after_s")))
@@ -171,7 +174,7 @@ def sample_power(url, state_dir, now=None):
     now = now or datetime.now(timezone.utc)
     interactive = _power_reply(origin, "interactive")
     row = {"ts": now.isoformat(), "interactive": interactive}
-    if interactive["status"] == "exporter_reported":
+    if interactive["status"] in POWER_READINGS:
         row["background"] = _power_reply(origin, "background")
 
     directory = state_dir / "power-samples"
@@ -199,7 +202,7 @@ def power_summary(state_dir, cutoff):
         if not isinstance(interactive, dict):
             continue
         status = interactive.get("status")
-        if status not in ("exporter_reported", "exporter_error", "gate_off",
+        if status not in (*POWER_READINGS, "exporter_error", "gate_off",
                           "gate_unreachable", "gate_http_error", "invalid_response"):
             continue
         counts = result["samples"]
@@ -548,7 +551,7 @@ def main(argv=None):
                         help="session records and feedback (default ~/.fluxibri/state)")
     parser.add_argument("--since", default="", help="24h, 7d, 90m or an ISO time")
     parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", ""),
-                        help="gate URL for the live ledger or --sample-power")
+                        help="gate URL for the live ledger or --sample-power (uses the configured gate)")
     parser.add_argument("--sample-power", action="store_true",
                         help="append one power sample from localhost and exit")
     parser.add_argument("--json", action="store_true")
@@ -559,13 +562,13 @@ def main(argv=None):
     state_dir = Path(args.state_dir).expanduser() if args.state_dir else default_state_dir()
     if args.sample_power:
         try:
-            sample_power(args.url or POWER_DEFAULT_URL, state_dir)
+            sample_power(gate_base_url(args.url) if args.url else default_gate_url(), state_dir)
         except ValueError as error:
             parser.error(str(error))
         return 0
     cutoff = since_cutoff(args.since)
     report = summarize(gate_paths, voice_paths, session_records(state_dir),
-                       cutoff=cutoff, url=args.url,
+                       cutoff=cutoff, url=gate_base_url(args.url),
                        labels_path=feedback_path(state_dir))
     report["power"] = power_summary(state_dir, cutoff)
     if args.json:

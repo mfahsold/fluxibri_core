@@ -8,9 +8,24 @@ cd "$repo"
 say()  { printf '\n\033[1m%s\033[0m\n' "$1"; }
 step() { printf '  %s\n' "$1"; }
 
-say "Install Fluxibri"
-step "Set up Powergate, the demo plant, the session service, and the local clients."
-step "The services run in your macOS user account."
+usage() {
+  printf '%s\n' 'Usage: bash install.sh [--check | --core | --dry-run | --no-start]' \
+    '  --check     Check workstation requirements without making changes.' \
+    '  --core      Set up the clients and services without preparing models or speech.' \
+    '  --dry-run   Show the core setup commands without writing files or starting services.' \
+    '  --no-start  Write the core installation without starting services or opening the app.'
+}
+
+if [[ $# -gt 1 ]]; then
+  usage >&2
+  exit 2
+fi
+
+case "${1:-}" in
+  ""|--check|--core|--dry-run|--no-start) ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
 
 if [[ "$(uname)" != "Darwin" ]]; then
   say "This installer is for macOS on Apple Silicon."
@@ -23,25 +38,48 @@ if ! command -v python3 >/dev/null; then
   exit 1
 fi
 
-say "1. Gate, session service, menu-bar app, and optional model"
-step "The default local model pack needs about 8 GB of disk space."
-python3 scripts/setup.py --install-gate --prepare-model
-
-say "2. Voice client"
-if python3 scripts/setup_voice.py; then
-  if command -v swiftc >/dev/null 2>&1; then
-    make voice-client || step "Retry the native client build with make voice-client."
-  else
-    step "Install the Xcode command line tools, then run make voice-client."
-  fi
-else
-  step "Retry voice setup with make setup-voice."
+python3 scripts/setup.py --check-install
+if [[ "${1:-}" == "--check" ]]; then
+  exit 0
 fi
 
-say "3. Check the installation"
+say "Install Fluxibri"
+case "${1:-}" in
+  --dry-run|--no-start)
+    python3 scripts/setup.py --install-gate --core "$1"
+    exit 0
+    ;;
+  --core)
+    python3 scripts/setup.py --install-gate --core
+    ;;
+  "")
+    step "The default local model pack needs about 8 GB of disk space."
+    python3 scripts/setup.py --install-gate --prepare-model
+    ;;
+esac
+
+if [[ $# -eq 0 ]]; then
+  say "Voice client"
+  if python3 scripts/setup_voice.py; then
+    if command -v swiftc >/dev/null 2>&1; then
+      make voice-client || step "Retry the native client build with make voice-client."
+    else
+      step "Install the Xcode command line tools, then run make voice-client."
+    fi
+  else
+    step "Retry voice setup with make setup-voice."
+  fi
+fi
+
+say "Check the installation"
 python3 scripts/doctor.py || step "See the checks above for any components that need setup."
 
-step "Open a new terminal and run fluxibri, or click the sun icon in the menu bar."
-step "To speak, run fluxibri voice. To check the services again, run fluxibri doctor."
-step "The demo plant simulates solar conditions. Set ENERGY_ENDPOINT in"
-step "~/.fluxibri/powergate.env to connect a real exporter."
+say "Start using Fluxibri"
+if [[ -d "$HOME/Applications/Fluxibri.app" ]]; then
+  step "Click Fluxibri in the menu bar. If the icon is missing, run:"
+  step 'open "$HOME/Applications/Fluxibri.app"'
+fi
+step "Open a new Terminal window and run fluxibri. Press 5 for the quick guide."
+step "If the command is missing, run:"
+step '"$HOME/.local/bin/fluxibri"'
+step "Use fluxibri status to check the energy decision or fluxibri doctor for service checks."

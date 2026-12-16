@@ -18,7 +18,7 @@ MAX_RESPONSE = 1024 * 1024
 
 
 class PiToolBridge:
-    def __init__(self, path: Path, call: Callable[[str, dict, str], str]):
+    def __init__(self, path: Path, call: Callable[[str, dict, str, bool], str]):
         self.path = Path(path)
         self.call = call
         self.listener: Optional[socket.socket] = None
@@ -77,13 +77,16 @@ class PiToolBridge:
                 if not isinstance(payload, dict):
                     raise ValueError("tool request must be an object")
                 name = str(payload.get("name", ""))
-                args = payload.get("args") or {}
+                args = payload.get("args", {})
                 heard = str(payload.get("heard", ""))[:4000]
+                private_context = payload.get("private_context", False)
                 if name not in ALLOWED_TOOLS:
                     raise ValueError("tool is not allowed")
                 if not isinstance(args, dict):
                     raise ValueError("tool arguments must be an object")
-                result = self.call(name, args, heard)
+                if type(private_context) is not bool:
+                    raise ValueError("private context flag must be a boolean")
+                result = self.call(name, args, heard, private_context)
                 text = str(result)[:MAX_RESPONSE]
                 response = {"result": text,
                             "is_error": text.startswith("werkzeug-fehler:")}

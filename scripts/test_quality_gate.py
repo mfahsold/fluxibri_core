@@ -3,11 +3,13 @@
 import contextlib
 import io
 import json
+import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 import quality_gate as gate
 
@@ -104,6 +106,15 @@ class QualityGateTests(unittest.TestCase):
         saved = json.loads(self.baseline.read_text())
         self.assertEqual(saved["schema"], 1)
         self.assertEqual([item["id"] for item in saved["items"]], ["a", "b"])
+
+    def test_record_uses_gate_config_without_an_endpoint_flag(self):
+        config = self.root / "config.json"
+        config.write_text(json.dumps({"runtime": {"gate_url": self.server.url}}), encoding="utf-8")
+        args = self._args("--record")[2:]
+        with patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(config)}, clear=True):
+            self.assertEqual(_quiet(gate.main, args), 0)
+        saved = json.loads(self.baseline.read_text())
+        self.assertEqual(saved["endpoint"], self.server.url + "/v1/chat/completions")
 
     def test_changed_output_fails_the_check(self):
         self.assertEqual(_quiet(gate.main, self._args("--record")), 0)

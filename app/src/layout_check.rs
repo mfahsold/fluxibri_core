@@ -172,7 +172,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         return Err("The composer and its buttons must share one row without overlap.".into());
     }
     snapshot(&app.root, output, "ask.png", false, mtm)?;
-    app.voice_availability = "Microphone in use".into();
+    app.idle_voice_detail = Some("Microphone in use");
     app.layout();
     if app.voice_status.isHidden()
         || app.voice_status.stringValue().to_string() != "Microphone in use"
@@ -180,14 +180,40 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     {
         return Err("The idle voice row must leave space for its availability message.".into());
     }
-    app.voice_availability.clear();
+    app.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": false},
+        "power": {"reachable": true, "source": "simulated", "decision": {"allowed": true}}
+    }))));
+    fit_label(&app.energy)?;
+    fit_label(&app.voice_status)?;
+    if app.voice_status.isHidden()
+        || app.voice_status.stringValue().to_string() != "Ask and Voice need Pi"
+    {
+        return Err("The first-run power status must leave room for the setup detail.".into());
+    }
+    app.toggle_voice();
+    if app.voice.is_some() {
+        return Err("Voice setup must be reported before requesting the microphone.".into());
+    }
+    app.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {"reachable": true, "decision": {"allowed": true}, "voice": {"allowed": true}}
+    }))));
+    app.feedback("");
 
     let preview = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/assets/social-card.png");
     let preview_root = preview.canonicalize().map_err(|error| error.to_string())?;
-    app.draft = Some(crate::views::Attachment::open(
-        preview.clone(),
-        &[preview_root],
-    )?);
+    app.handle_reply(
+        Request::Attach(preview.clone()),
+        json!({"document_roots": []}),
+    );
+    if app.draft.is_some() {
+        return Err("The app attached a file without an approved document folder.".into());
+    }
+    app.handle_reply(
+        Request::Attach(preview.clone()),
+        json!({"document_roots": [preview_root.parent()]}),
+    );
     app.layout();
     let image = app.preview.frame();
     let timeline = app.live.scroll.frame();
@@ -284,6 +310,115 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         return Err("The conversation must remain readable at the minimum popover height.".into());
     }
     snapshot(&app.root, output, "minimum.png", false, mtm)?;
+
+    let mut scoped = App::new(&delegate, mtm, 320.0);
+    let has_scoped_setting = scoped.more.menu().is_some_and(|menu| {
+        menu.itemWithTag(crate::ASK_SAVED_MEMORIES).is_none()
+            && menu
+                .itemWithTitle(&string("Settings"))
+                .and_then(|item| item.submenu())
+                .and_then(|settings| settings.itemWithTag(crate::ASK_SAVED_MEMORIES))
+                .is_some()
+    });
+    if !has_scoped_setting || !scoped.cancel.isHidden() {
+        return Err("The memory option must live in Settings and leave ordinary Ask clear.".into());
+    }
+    let draft = "Wann wird die Papiertonne geleert?";
+    let standard_editor_width = scoped.input.frame().size.width;
+    let conversation_height = scoped.live.scroll.frame().size.height;
+    let menu_title = |app: &App| app.more.itemAtIndex(0).map(|item| item.title().to_string());
+    scoped.set_energy("Solar available", "", None);
+    scoped
+        .input
+        .setStringValue(&string(draft));
+    scoped.action(crate::ASK_SAVED_MEMORIES, &delegate);
+    fit_button(&scoped.send)?;
+    fit_button(&scoped.cancel)?;
+    if !scoped.memory_only
+        || scoped.memory_option.state() != crate::NSControlStateValueOn
+        || menu_title(&scoped).as_deref() != Some("Memory only")
+        || scoped.send.title().to_string() != "Ask"
+        || !scoped.attach.isHidden()
+        || !scoped.model3d.button.isHidden()
+        || scoped.cancel.isHidden()
+        || scoped.cancel.frame().max().x >= scoped.input.frame().min().x
+        || scoped.input.frame().max().x >= scoped.send.frame().min().x
+        || scoped.input.frame().size.width < standard_editor_width - 4.0
+        || scoped.live.scroll.frame().size.height != conversation_height
+    {
+        return Err("The memory composer must show its scope without adding a row.".into());
+    }
+    snapshot(&scoped.root, output, "saved-memories.png", false, mtm)?;
+    scoped.action(crate::CANCEL, &delegate);
+    if scoped.memory_only
+        || scoped.memory_option.state() != crate::NSControlStateValueOff
+        || menu_title(&scoped).as_deref() != Some("More")
+        || !scoped.cancel.isHidden()
+        || scoped.attach.isHidden()
+        || scoped.input.stringValue().to_string() != draft
+    {
+        return Err("Closing the memory scope must keep the typed draft in Ask.".into());
+    }
+    scoped.action(crate::ASK_SAVED_MEMORIES, &delegate);
+    scoped.busy = true;
+    scoped.layout();
+    if scoped.memory_option.isEnabled() || scoped.cancel.isEnabled() {
+        return Err("The scope cannot change while the memory question is in progress.".into());
+    }
+    scoped.busy = false;
+    let pending = || crate::PendingAsk {
+        original: draft.into(),
+        draft: draft.into(),
+        attachment: None,
+        memory_only: true,
+    };
+    scoped.input.setStringValue(&string(""));
+    scoped.pending = Some(pending());
+    scoped.handle_reply(
+        Request::AskMemory,
+        json!({"exit_code":1, "receipt": {"error": "Try again later."}}),
+    );
+    if !scoped.memory_only || scoped.input.stringValue().to_string() != pending().draft {
+        return Err("A failed memory question must keep its draft and scope.".into());
+    }
+    scoped.pending = Some(pending());
+    scoped.handle_reply(
+        Request::AskMemory,
+        json!({"exit_code":0, "receipt": {"answer": "Dienstag [M1]."}}),
+    );
+    scoped.layout();
+    if scoped.memory_only
+        || scoped.memory_option.state() != crate::NSControlStateValueOff
+        || menu_title(&scoped).as_deref() != Some("More")
+        || !scoped.cancel.isHidden()
+        || scoped.send.title().to_string() != "Ask"
+        || scoped.ask_copy != "Dienstag [M1]."
+    {
+        return Err("A finished memory question must return to Ask with a copyable answer.".into());
+    }
+    let session_id = "s_0123456789ab";
+    scoped.tab = Tab::Conversations;
+    let pending = json!({"user": "Wann wird die Papiertonne geleert?", "memory_only": true});
+    let mut failed = pending.clone();
+    failed["failure"] = json!({"message": "Try later", "retryable": true});
+    for mut history in [json!({"unanswered": pending}), json!({"turns": [failed]})] {
+        history["work_checkpoint"] =
+            json!({"id": format!("{session_id}/older"), "stage": "researched"});
+        scoped.history(&history, session_id.into());
+        scoped.layout();
+        let recovery = scoped
+            .recovery
+            .as_ref()
+            .ok_or("The saved memory question has no retry action.")?;
+        if crate::ask_method(recovery.memory_only) != "session.ask_memory"
+            || recovery.params["session_id"] != session_id
+            || recovery.params["question"] != "Wann wird die Papiertonne geleert?"
+            || scoped.recover.title().to_string() != "Retry memory"
+        {
+            return Err("Reopening a saved draft lost its memory scope.".into());
+        }
+        fit_button(&scoped.recover)?;
+    }
 
     let preview_bytes = std::fs::read(&preview).map_err(|error| error.to_string())?;
     let image = NSData::with_bytes(&preview_bytes)
@@ -562,7 +697,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         }
     }
     println!(
-        "AppKit layout checks passed for Ask, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, and 3D design."
+        "AppKit layout checks passed for Ask, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, and 3D design."
     );
     Ok(())
 }
@@ -710,7 +845,14 @@ pub fn submit_model3d(
     app.model3d.available = true;
     app.action(crate::model3d::MODE, &delegate);
     if let Some(path) = image {
-        let attachment = crate::views::Attachment::open(path.to_owned(), &app.document_roots)?;
+        let access = session::call(
+            socket,
+            "config.effective",
+            json!({"include_document_roots": true}),
+            Some(Duration::from_secs(5)),
+        )?;
+        let attachment =
+            crate::views::Attachment::open(path.to_owned(), &crate::document_roots(&access))?;
         crate::model3d::validate_reference(&attachment.path)?;
         app.attachment(Ok(attachment));
     }

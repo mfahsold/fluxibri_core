@@ -34,6 +34,16 @@ import config
 
 
 class LauncherTest(unittest.TestCase):
+    def test_installed_command_finds_its_package_when_pythonpath_already_names_the_checkout(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri shell ") as directory:
+            cwd = Path(directory)
+            command = cwd / "fluxibri"
+            command.symlink_to(ROOT / "bin" / "fluxibri.py")
+            result = subprocess.run([sys.executable, str(command), "--version"], cwd=cwd,
+                                    env={**os.environ, "PYTHONPATH": str(ROOT)},
+                                    capture_output=True, text=True, timeout=5, check=True)
+        self.assertRegex(result.stdout, r"^Fluxibri \d+\.\d+\.\d+")
+
     def test_string_guard_checks_ask_and_native_client_sources(self):
         from scripts import check_strings
 
@@ -55,6 +65,7 @@ class LauncherTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, \
                 mock.patch.dict(os.environ, {}, clear=True), \
                 mock.patch.object(doctor, "check") as check, \
+                mock.patch.object(doctor, "check_local_setup"), \
                 mock.patch("sys.stdout", new_callable=io.StringIO):
             config_path = Path(directory) / "config.json"
             os.environ["FLUXIBRI_CONFIG"] = str(config_path)
@@ -71,6 +82,30 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(check.call_args.args[0], "http://localhost:9002")
             self.assertEqual(doctor.main(["--url", "http://127.0.0.1:8090"]), 0)
             self.assertEqual(check.call_args.args[0], "http://127.0.0.1:8090")
+
+    def test_doctor_reports_the_missing_runner_in_the_session_environment(self):
+        from scripts import doctor
+
+        report = doctor.Report()
+        with mock.patch.object(doctor, "ControlClient") as client:
+            client.return_value.workspace_status.return_value = {"setup": {"pi_runner_available": False}}
+            doctor.check_local_setup(1, report)
+        self.assertIn((doctor.OK, "session service", "responding"), report.rows)
+        self.assertIn((doctor.WARN, "Pi coding agent", "not available to the session service"), report.rows)
+        self.assertIn("https://docs.pi.dev/latest/quickstart", report.hints[-1])
+
+    def test_doctor_reports_invalid_client_configuration_before_probing(self):
+        from scripts import doctor
+
+        with tempfile.TemporaryDirectory() as directory:
+            config_path = Path(directory) / "config.json"
+            config_path.write_text('{"runtime":{"gate_url":"bad"}}')
+            with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(config_path)}, clear=True), \
+                    mock.patch.object(doctor, "check") as check, \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+                self.assertEqual(doctor.main([]), 1)
+                self.assertIn("runtime.gate_url", output.getvalue())
+            check.assert_not_called()
 
     def test_doctor_front_door_forwards_diagnostic_options(self):
         options = ["--acp", "--timeout", "3", "--memory-dir", "journal"]
@@ -283,9 +318,11 @@ class LauncherTest(unittest.TestCase):
     def test_service_restart_and_stop_map_to_setup_actions(self):
         for action, setup_action in (("restart", "--restart-session"),
                                      ("stop", "--stop-session")):
-            with mock.patch.object(fluxibri.subprocess, "call", return_value=0) as call:
+            with mock.patch.object(fluxibri.subprocess, "call", return_value=0) as call, \
+                    mock.patch.dict(os.environ, {}, clear=True):
                 self.assertEqual(fluxibri.service([action]), 0)
                 self.assertEqual(call.call_args.args[0][-1], setup_action)
+                self.assertNotIn("FLUXIBRI_SESSION_SOCKET", call.call_args.kwargs["env"])
 
 
 class TuiTest(unittest.TestCase):
@@ -377,6 +414,23 @@ class TuiTest(unittest.TestCase):
                 mock.patch.object(tui, "_text", return_value=0) as text:
             self.assertEqual(tui._continue_chat(client, {"id": "s_demo"}, None), 0)
         text.assert_called_once_with(client, "Korrigierte Frage", on_answer=None)
+
+    def test_reopening_a_saved_memory_question_never_retries_it_as_a_regular_question(self):
+        from fluxibri import tui
+
+        session_id = "s_0123456789ab"
+        pending = {"turn_id": "t1", "user": "Alte Frage", "memory_only": True}
+        failed = {**pending, "failure": {"message": "Try later", "retryable": True}}
+        for draft in ({"unanswered": pending}, {"turns": [failed]}):
+            with self.subTest(draft=draft):
+                client = mock.Mock()
+                client.call.return_value = {**draft, "work_checkpoint": {
+                    "id": f"{session_id}/older", "stage": "researched"}}
+                with mock.patch("builtins.input", side_effect=("e", "Korrigierte Frage")), \
+                        mock.patch.object(tui, "_text", return_value=0) as text:
+                    self.assertEqual(tui._continue_chat(client, {"id": session_id, "kind": "text"}, None), 0)
+                text.assert_called_once_with(client, "Korrigierte Frage", on_answer=None,
+                                             context_session=session_id, memory_only=True)
 
     def test_voice_offers_new_notes_before_feedback(self):
         from fluxibri import tui
@@ -606,6 +660,25 @@ class TuiTest(unittest.TestCase):
         self.assertIn("Available now", view)
         self.assertNotIn('"battery_soc"', view)
 
+    def test_first_run_shows_setup_separately_from_solar_admission(self):
+        from fluxibri import tui
+
+        power = {"reachable": True, "mode": "on", "source": "simulated",
+                 "decision": {"allowed": True, "tier": "large"}}
+        status = {"power": power, "setup": {"pi_runner_available": False}}
+        queue = {"pending": 0, "finished": 0}
+        menu = tui._render_menu(status, queue, [], "Günther", "", False)
+        self.assertIn("Power for Ask", menu)
+        self.assertIn("Ask and Voice need Pi", menu)
+        self.assertNotIn("dinner ideas", menu)
+        self.assertNotIn("Waiting for power", menu)
+        status["setup"]["pi_runner_available"] = True
+        menu = tui._render_menu(status, queue, [], "Günther", "", False)
+        self.assertIn("Voice needs setup", menu)
+        self.assertIn("dinner ideas", menu)
+        power["decision"]["allowed"] = False
+        self.assertIn("Queue a question", tui._render_menu(status, queue, [], "Günther", "", False))
+
     def test_terminal_chrome_keeps_task_status_and_conversation_rows_in_the_viewport(self):
         from fluxibri import tui
 
@@ -691,6 +764,36 @@ class TuiTest(unittest.TestCase):
                     self.assertEqual(tui.run(Path("/unused.sock")), 0)
                 copy.assert_called_once_with(answer)
                 self.assertNotIn("Main menu · [d] Diagnostics", output.getvalue())
+
+    def test_memory_menu_selects_one_read_only_question_and_keeps_its_answer_copyable(self):
+        from fluxibri import tui
+
+        answer = "Abholung am Dienstag [M1]."
+        commands = []
+
+        def finish(command, **_kwargs):
+            commands.append(command)
+            receipt = Path(command[command.index("--result-receipt") + 1])
+            receipt.write_text(json.dumps({"answer": answer}), encoding="utf-8")
+            return mock.Mock(wait=mock.Mock(return_value=0))
+
+        output = io.StringIO()
+        with mock.patch.object(tui, "_client") as client, \
+                mock.patch.object(tui, "list_tasks", return_value=([], [])), \
+                mock.patch.object(tui.subprocess, "Popen", side_effect=finish), \
+                mock.patch.object(tui, "photo_booth") as photo, \
+                mock.patch.object(tui, "show_copy_status") as copy, \
+                mock.patch("builtins.input", side_effect=["m", "a", "/cheese", "k", "Wie spät ist es?", "q"]), \
+                mock.patch("sys.stdout", output):
+            client.return_value.call.return_value = {"protocol": 1}
+            self.assertEqual(tui.run(Path("/unused.sock")), 0)
+        self.assertIn("Ask saved memories", output.getvalue())
+        self.assertEqual(len(commands), 2)
+        self.assertIn("--memory-only", commands[0])
+        self.assertEqual(commands[0][-1], "/cheese")
+        self.assertNotIn("--memory-only", commands[1])
+        photo.assert_not_called()
+        copy.assert_called_once_with(answer)
 
     def test_terminal_clipboard_uses_native_mac_command_without_pi(self):
         from fluxibri import terminal
@@ -1048,12 +1151,73 @@ class LocalInstallProfileTest(unittest.TestCase):
         self.assertIn('["launchctl", "bootstrap", "gui/%d" % uid,',
                       source)
 
-    def test_demo_plant_can_feed_the_other_household_gates(self):
-        root = Path(__file__).resolve().parents[1]
-        template = (root / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.template").read_text()
-        setup = (root / "scripts/setup.py").read_text()
-        self.assertIn("<string>@BIND@</string>", template)
-        self.assertIn('os.environ.get("FLUXIBRI_PLANT_BIND", "0.0.0.0")', setup)
+    def test_demo_installer_preserves_start_conditions_and_rejects_bad_overrides(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            plist = root / "plant.plist"
+            plist.write_bytes(plistlib.dumps({"ProgramArguments": [
+                "plant_sim.py", "--start-hour", "18", "--start-soc", "45", "--bind", "127.0.0.1",
+            ]}))
+            args = mock.Mock(dry_run=True)
+            with mock.patch.multiple(setup, PLANT_PLIST=plist,
+                                     SCHEDULER_PLIST=root / "scheduler.plist",
+                                     SESSIOND_CONFIG=root / "config.json",
+                                     GATE_ENV=root / "gate.env"), \
+                    mock.patch.object(setup, "install_session_service", return_value=0), \
+                    mock.patch.object(setup, "install_launcher", return_value=0), \
+                    mock.patch.object(setup, "render_plist_generic") as render, \
+                    mock.patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(setup.install_gate(args), 0)
+                plant_fields = render.call_args.args[2]
+                self.assertEqual((plant_fields["@START_HOUR@"], plant_fields["@START_SOC@"]), ("18", "45"))
+                self.assertEqual(plant_fields["@BIND@"], "127.0.0.1")
+                os.environ["FLUXIBRI_PLANT_BIND"] = "0.0.0.0"
+                self.assertEqual(setup.install_gate(args), 0)
+                self.assertEqual(render.call_args.args[2]["@BIND@"], "0.0.0.0")
+                render.reset_mock()
+                os.environ["FLUXIBRI_PLANT_START_SOC"] = "101"
+                self.assertEqual(setup.install_gate(args), 1)
+                render.assert_not_called()
+                os.environ.clear()
+                with mock.patch.object(setup, "PLANT_PLIST", root / "new-plant.plist"):
+                    self.assertEqual(setup.demo_start_values()["@BIND@"], "127.0.0.1")
+
+    def test_core_install_uses_configured_listener_without_starting_optional_workers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            gate_env = root / "powergate.env"
+            gate_env.write_text('export POWERGATE_PORT="19091"\n'
+                                'POWERGATE_BIND=0.0.0.0\n'
+                                'ENERGY_ENDPOINT=http://localhost:19123/energy\n')
+            args = mock.Mock(core=True, dry_run=False, no_start=False, prepare_model=False)
+            with mock.patch.multiple(setup, GATE_ENV=gate_env,
+                                     SCHEDULER_PLIST=root / "scheduler.plist",
+                                     SESSIOND_CONFIG=root / "config.json"), \
+                    mock.patch.object(setup, "install_session_service", return_value=0) as sessions, \
+                    mock.patch.object(setup, "install_launcher", return_value=0), \
+                    mock.patch.object(setup, "install_vision") as vision, \
+                    mock.patch.object(setup, "bootstrap_label", return_value=0) as bootstrap, \
+                    mock.patch.object(setup, "render_plist_generic") as render, \
+                    mock.patch.dict(os.environ, {"POWERGATE_PORT": "28091"}, clear=True):
+                self.assertEqual(setup.install_gate(args), 0)
+            render.assert_called_once()
+            bootstrap.assert_called_once_with(setup.GATE_LABEL, "http://127.0.0.1:19091/power", setup.GATE_LOG)
+            vision.assert_not_called()
+            sessions.assert_called_once_with(args, start=True, gate_url="http://127.0.0.1:19091")
+
+    def test_gate_install_rejects_bad_operator_values_before_editing_services(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            gate_env = root / "powergate.env"
+            gate_env.write_text("POWERGATE_PORT=free\nENERGY_ENDPOINT=http://localhost:9123/energy\n")
+            with mock.patch.multiple(setup, GATE_ENV=gate_env, SESSIOND_CONFIG=root / "config.json"), \
+                    mock.patch.object(setup, "render_plist_generic") as render, \
+                    mock.patch.object(setup, "bootstrap_label") as bootstrap, \
+                    mock.patch("sys.stderr", new_callable=io.StringIO) as output:
+                self.assertEqual(setup.install_gate(mock.Mock(dry_run=False)), 1)
+                self.assertIn("POWERGATE_PORT must be a number", output.getvalue())
+            render.assert_not_called()
+            bootstrap.assert_not_called()
 
     def test_development_energy_is_generous_and_restorable(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -1061,7 +1225,7 @@ class LocalInstallProfileTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             env = root / "powergate.env"
-            original = ("# household\nPOWERGATE_MODE=on\n"
+            original = ('# household\nexport POWERGATE_PORT="19091"\nexport POWERGATE_MODE="on"\n'
                         'POLICY_JSON={"voice_max_minutes": 10, "reserve_w": 100}\n'
                         "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy\n")
             env.write_text(original)
@@ -1072,7 +1236,8 @@ class LocalInstallProfileTest(unittest.TestCase):
                     GATE_ENV=env,
                     DEV_MODE_MARKER=marker,
                     DEV_ENV_BACKUP=backup), \
-                    mock.patch.object(setup, "bootstrap_label", return_value=0):
+                    mock.patch.object(setup, "loaded", return_value=True), \
+                    mock.patch.object(setup, "bootstrap_label", return_value=0) as bootstrap:
                 self.assertEqual(setup.set_development_mode(True), 0)
                 enabled = env.read_text()
                 self.assertIn("POWERGATE_MODE=off", enabled)
@@ -1088,12 +1253,22 @@ class LocalInstallProfileTest(unittest.TestCase):
                 self.assertIn('"voice_max_minutes":10', restored)
                 self.assertIn("NEW_SETTING=kept", restored)
                 self.assertFalse(marker.exists())
+                self.assertEqual(bootstrap.call_args_list, [
+                    mock.call(setup.GATE_LABEL, "http://127.0.0.1:19091/power", setup.GATE_LOG),
+                    mock.call(setup.GATE_LABEL, "http://127.0.0.1:19091/power", setup.GATE_LOG),
+                ])
 
-    def test_install_links_cli_and_builds_app_only_when_possible(self):
-        source = (Path(__file__).resolve().parents[1] / "scripts/setup.py").read_text()
-        self.assertIn("def install_launcher", source)
-        self.assertIn("swiftc", source)
-        self.assertIn("install_launcher()", source)
+    def test_optional_app_build_failure_leaves_the_cli_installed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bin_dir = Path(directory) / "bin"
+            link = bin_dir / "fluxibri"
+            with mock.patch.multiple(setup, BIN_DIR=bin_dir, BIN_LINK=link), \
+                    mock.patch.object(setup, "ensure_command_path"), \
+                    mock.patch.object(setup.shutil, "which", return_value="tool"), \
+                    mock.patch.object(setup.subprocess, "call", return_value=1) as build:
+                self.assertEqual(setup.install_launcher(start=False), 0)
+                self.assertEqual(link.resolve(), ROOT / "bin" / "fluxibri.py")
+                self.assertIn("--no-start", build.call_args.args[0])
 
 
 if __name__ == "__main__":

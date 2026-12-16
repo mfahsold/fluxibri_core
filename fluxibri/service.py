@@ -13,6 +13,7 @@ import uuid
 from typing import Any, Callable, Dict, Mapping, Optional
 
 from . import config as config_module
+from .documents import clean_version
 from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
                      SessionKind, VoiceActivity)
 from .events import EventBus
@@ -426,13 +427,19 @@ class SessionService:
         except Exception:
             log.exception("runtime monitor failed for %s", session_id)
 
-    def update_transcript(self, session_id: str, transcript: str, turn: str = "") -> Dict[str, Any]:
+    def update_transcript(self, session_id: str, transcript: str, turn: str = "", *,
+                          memory_only: bool = False) -> Dict[str, Any]:
         session = self._require(session_id)
         with self._lock_for(session_id):
+            if memory_only and session.kind != SessionKind.TEXT:
+                raise ValueError("a memory-only transcript requires a text session")
             session.metadata["turn_id"] = turn
+            scope = {"memory_only": True} if memory_only else {}
+            session.metadata.pop("memory_only", None)
+            session.metadata.update(scope)
             session.conversation.pending_turn = {"turn_id": turn,
                                                  "user": str(transcript)[:4000],
-                                                 "at": time.time()}
+                                                 "at": time.time(), **scope}
             self._update(session, transcript=str(transcript)[:4000])
             self.events.publish("transcript.final", {
                 "session_id": session_id, "turn_id": turn,
@@ -441,13 +448,14 @@ class SessionService:
             return session.public()
 
     def update_answer(self, session_id: str, answer: str, turn: str = "", *,
-                      document: str = "", sources=None) -> Dict[str, Any]:
+                      document: str = "", document_version: str = "", sources=None) -> Dict[str, Any]:
         session = self._require(session_id)
         with self._lock_for(session_id):
             fields = {}
-            if (session.kind == SessionKind.TEXT and document and len(document) <= 4096
-                    and turn and (session.pending_turn or {}).get("turn_id") == turn):
+            if document and len(document) <= 4096 and turn and (session.pending_turn or {}).get("turn_id") == turn:
                 fields["document"] = document
+                if version := clean_version(document_version):
+                    fields["document_version"] = version
             if sources and turn and (session.pending_turn or {}).get("turn_id") == turn:
                 from .answer_sources import clean_sources
 
@@ -470,6 +478,7 @@ class SessionService:
             "user": str(pending.get("user", "")) if matches else "",
             "assistant": answer,
             "at": time.time(),
+            **({"memory_only": True} if matches and pending.get("memory_only") is True else {}),
             **fields,
         })
         del session.turns[:-MAX_HISTORY_TURNS]
@@ -515,7 +524,8 @@ class SessionService:
             unanswered = session.pending_turn
             if not unanswered and turn_id and turn_id != last_turn and session.transcript:
                 unanswered = {"turn_id": turn_id, "user": session.transcript,
-                              "at": session.updated_at}
+                              "at": session.updated_at,
+                              **({"memory_only": True} if session.metadata.get("memory_only") is True else {})}
             turns = []
             for turn in session.turns:
                 record = dict(turn)

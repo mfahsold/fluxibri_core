@@ -44,13 +44,14 @@ import random
 import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 
 GATE = Path(__file__).resolve().parents[1] / "powergate"
 if str(GATE) not in sys.path:
     sys.path.insert(0, str(GATE))
 
 from config import DEFAULTS
+from http_server import BoundHTTPServer
 from policy import Policy, Signals, decide, policy_from_json, surplus_w
 from telemetry import finite_number, sample_timestamp, signals_from
 
@@ -219,7 +220,7 @@ class Plant:
 
     def snapshot(self):
         return {**self.reading(self.load_w, self.charge_w), "sim_clock_s": round(self.t),
-                "cloud_factor": round(self.cloud, 3)}
+                "cloud_factor": round(self.cloud, 3), "source": "simulated"}
 
 
 # Each tuple covers one tick: PV W, base household W, and exporter reachability.
@@ -524,7 +525,7 @@ def main(argv=None):
             time.sleep(0.25)
 
     threading.Thread(target=ticker, daemon=True).start()
-    server = ThreadingHTTPServer((args.bind, args.port), Handler)
+    server = BoundHTTPServer((args.bind, args.port), Handler)
     banner = "frozen" if args.speed == 0 else "a day in %.0f s" % (86400 / args.speed)
     print("[plant-sim] %s:%d speed %gx seed %d (%s)"
           % (args.bind, args.port, args.speed, args.seed, banner),

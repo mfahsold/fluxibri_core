@@ -4,10 +4,19 @@ After=network-online.target
 
 [Service]
 Type=simple
-ExecStart=%h/llama.cpp/abmod/lfm3-npu-server.sh
+Environment="FLUXIBRI_HEXAGON_LAUNCHER=%h/llama.cpp/abmod/lfm3-npu-server.sh"
+EnvironmentFile=-%h/.fluxibri/t14s.env
+ExecStart=:/bin/sh -c '\
+    case "$FLUXIBRI_HEXAGON_LAUNCHER" in \
+        /*) [ -f "$FLUXIBRI_HEXAGON_LAUNCHER" ] && [ -x "$FLUXIBRI_HEXAGON_LAUNCHER" ] && exec "$FLUXIBRI_HEXAGON_LAUNCHER" ;; \
+    esac; \
+    printf "Set FLUXIBRI_HEXAGON_LAUNCHER in ~/.fluxibri/t14s.env to an executable absolute path (current: %%s).\\n" "$FLUXIBRI_HEXAGON_LAUNCHER" >&2; \
+    exit 78'
 Restart=on-failure
+RestartPreventExitStatus=78 126 127
 RestartSec=3
 TimeoutStopSec=5
+NoNewPrivileges=true
 
 [Install]
 WantedBy=default.target

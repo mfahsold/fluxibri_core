@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from fluxibri.tools import search_query_for_request
+from fluxibri.prompts import turn_instructions
 from voice import fluxibri_voice as chain
 from voice import observability as obs
 
@@ -72,86 +72,12 @@ class StructuredLoggingTests(unittest.TestCase):
 
 
 class SearchQueryTests(unittest.TestCase):
-    TODAY = datetime.date(2026, 12, 2)
-
-    def test_stale_model_year_is_replaced(self):
-        query = search_query_for_request(
-            "Weihnachtsmärkte Hamburg 2024",
-            "Wie viele Weihnachtsmärkte gibt es in Hamburg?", self.TODAY)
-        self.assertEqual(query, "Weihnachtsmärkte Hamburg 2026")
-
-    def test_current_year_is_added_to_relative_request(self):
-        query = search_query_for_request(
-            "Weihnachtsmärkte Hamburg",
-            "Wie viele Weihnachtsmärkte gibt es in Hamburg?", self.TODAY)
-        self.assertEqual(query, "Weihnachtsmärkte Hamburg 2026")
-
-    def test_user_year_is_never_overwritten(self):
-        heard = "Wie viele Weihnachtsmärkte gab es 2024 in Hamburg?"
-        self.assertEqual(
-            search_query_for_request(
-                "Weihnachtsmärkte Hamburg 2024", heard, self.TODAY),
-            "Weihnachtsmärkte Hamburg 2024")
-
-    def test_persona_has_date_and_search_tool_preserves_user_time_context(self):
+    def test_turn_context_has_date_and_search_tool_preserves_user_time_context(self):
         expected = str(datetime.date.today().year)
-        self.assertIn(expected, chain.PERSONA)
+        self.assertIn(expected, turn_instructions())
         description = chain.TOOL_SCHEMAS[0]["function"]["description"]
         self.assertIn("Gesprächskontext", description)
         self.assertIn("Zeiträume und Jahre", description)
-
-    def test_evergreen_query_does_not_get_a_year(self):
-        self.assertEqual(
-            search_query_for_request(
-                "Python tutorial", "Was ist Python?", self.TODAY),
-            "Python tutorial")
-
-    def test_user_small_talk_does_not_date_an_unrelated_query(self):
-        # Field log 2026-12-09: "aktuell" in the request turned
-        # "modernstes fusionskraftwerk europa" into "... europa 2026".
-        self.assertEqual(
-            search_query_for_request(
-                "modernstes fusionskraftwerk europa",
-                "Was ist denn das aktuell wichtigste Fusionskraftwerk?",
-                self.TODAY),
-            "modernstes fusionskraftwerk europa")
-
-    def test_grounding_matrix_for_odd_requests(self):
-        cases = {
-            ("", "irgendwas"): "",
-            ("Wetter Hamburg", "Mir ist heute kalt"): "Wetter Hamburg",
-            ("Fusionskraftwerk Europa", "Was ist aktuell das modernste?"):
-                "Fusionskraftwerk Europa",
-            ("Weihnachtsmärkte Hamburg", "Wo sind die?"):
-                "Weihnachtsmärkte Hamburg 2026",
-            ("Weihnachtsmärkte Hamburg 2024", "Wo sind die?"):
-                "Weihnachtsmärkte Hamburg 2026",
-            ("Weihnachtsmärkte Hamburg 2024", "Was gab es 2024?"):
-                "Weihnachtsmärkte Hamburg 2024",
-            ("Python tutorial", "Das ist heute interessant"):
-                "Python tutorial",
-        }
-        for (query, heard), expected in cases.items():
-            with self.subTest(query=query, heard=heard):
-                self.assertEqual(
-                    search_query_for_request(query, heard, self.TODAY), expected)
-
-    def test_model_invented_exact_date_is_stripped_when_user_said_morgen(self):
-        query = search_query_for_request(
-            "Weihnachtsmärkte Hamburg morgen 09.12.2026",
-            "Okay, welche Weihnachtsmärkte haben denn morgen offen in Hamburg?",
-            self.TODAY)
-        self.assertNotIn("09.12.2026", query)
-        self.assertEqual(query, "Weihnachtsmärkte Hamburg morgen 2026")
-
-    def test_weather_query_does_not_get_a_year_appended(self):
-        self.assertEqual(
-            search_query_for_request(
-                "Wetter Hamburg morgen",
-                "Wie wird das Wetter morgen in Hamburg?",
-                self.TODAY),
-            "Wetter Hamburg morgen")
-
 
 class VoiceFailureTests(unittest.TestCase):
     def setUp(self):

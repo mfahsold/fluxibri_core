@@ -23,7 +23,8 @@ from typing import Tuple
 
 from .search_core import PAGE_URL, dated_opening_request, fold_text, single_page_url
 from .calibration import choose_tier
-from .tool_catalog import PREPARATION_TOOLS, REPEAT_SAFE_TOOLS as MUTATING_TOOLS, WEB_READ_TOOLS
+from .tool_access import ToolAccess
+from .tool_catalog import PREPARATION_TOOLS, PUBLIC_TOOLS, REPEAT_SAFE_TOOLS as MUTATING_TOOLS, WEB_READ_TOOLS
 from .work_checkpoint import (ARTIFACT_TYPES, FETCH_AND_WRITE, RESEARCH_AND_WRITE,
                               WRITE_NOTE, WORK_SEQUENCES)
 
@@ -607,31 +608,40 @@ class TurnPlan:
     requirement: Requirement
     floor: str
     model: str
+    access: ToolAccess
     tools: Tuple[str, ...] = ()
     prepare: bool = False
-    tools_disabled: bool = False
     tool_budget: int = 0
     work_steps: Tuple[str, ...] = ()
-    denied_tools: Tuple[str, ...] = ()
     stop_after_evidence: bool = False
+
+    @property
+    def tools_disabled(self) -> bool:
+        return not self.access.allowed(next_tool=self.tools[0] if self.tools else "")
+
+    @property
+    def denied_tools(self) -> Tuple[str, ...]:
+        return tuple(sorted(self.access.available - self.access.allowed()))
 
     def pi_options(self) -> dict:
         options = {"required_tier": self.floor}
-        if self.tools:
+        if self.access.private_context:
+            options["private_context"] = True
+        if self.access.closed or (self.access.available and self.tools_disabled):
+            options["disable_tools"] = True
+        elif self.tools:
             options["required_tool"] = self.tools[0]
-        if len(self.tools) > 1:
-            options["followup_tool"] = self.tools[1]
-        if self.prepare:
-            options["prepare_tool"] = self.tools[0]
+            if len(self.tools) > 1:
+                options["followup_tool"] = self.tools[1]
+            if self.prepare:
+                options["prepare_tool"] = self.tools[0]
         if self.model == SMALL_ROUTE:
             options["prefer_small"] = True
-        if self.tools_disabled:
-            options["disable_tools"] = True
-        elif self.denied_tools:
+        if not options.get("disable_tools") and self.denied_tools:
             options["denied_tools"] = self.denied_tools
         if self.tool_budget:
             options["tool_budget"] = self.tool_budget
-        if self.stop_after_evidence:
+        if self.stop_after_evidence and not options.get("disable_tools"):
             options["stop_after_evidence"] = True
         return options
 
@@ -652,7 +662,7 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
         required_tool = ""
     if "memory_search" in available:
         if required_tool == "memory_search":
-            denied.update(WEB_READ_TOOLS | {"browser_open"})
+            denied.update(PUBLIC_TOOLS)
         else:
             denied.add("memory_search")
     inferred = ()
@@ -697,15 +707,16 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
             requirement = choose_tier(requirement, calibration)
     floor = "" if operator_model and not (planned_work or completed_work) else requirement.tier
     model = operator_model or (SMALL_ROUTE if floor == "small" else "")
-    return TurnPlan(requirement, floor, model, sequence,
+    access = ToolAccess(available, available - denied,
+                        closed=completed_work or (capability_only and not sequence))
+    return TurnPlan(requirement, floor, model, access, sequence,
                     prepare=(not operator_model and job_class == "interactive"
                              and floor == "large" and bool(sequence)
                              and sequence[0] in PREPARATION_TOOLS),
-                    tools_disabled=completed_work or (capability_only and not sequence),
                     tool_budget=0 if completed_work else max(
                         tool_budget, 2 if floor == "large" and available else 0,
                         len(sequence) if len(sequence) > 1 else 0),
-                    work_steps=planned_work, denied_tools=tuple(sorted(available & denied)),
+                    work_steps=planned_work,
                     stop_after_evidence=(job_class == "interactive" and not planned_work
                                          and bool(evidence_tool) and sequence == (evidence_tool,)
                                          and not dated_opening_request(text)))

@@ -12,8 +12,9 @@ import unittest
 from http.server import BaseHTTPRequestHandler
 from unittest.mock import patch
 
-from fluxibri.api import ControlClient, ControlServer
+from fluxibri.api import ApiError, ControlClient, ControlServer
 from fluxibri.config import default_config
+from fluxibri.documents import extract
 from fluxibri.service import SessionService
 from powergate.test_server import Gate, Stub
 from test_session import FakeRuntime
@@ -96,6 +97,9 @@ class UserJourneysTest(unittest.TestCase):
         config["runtime"].update(gate_url=self.gate.url,
                                  chat_url=self.gate.url + "/v1/chat/completions")
         self.config_path.write_text(json.dumps(config), encoding="utf-8")
+        self._start_session_service()
+
+    def _start_session_service(self):
         self.service = SessionService(ROOT, config_path=self.config_path, runtime_dir=self.root / "run",
                                       runtime_factory=FakeRuntime)
         self.addCleanup(self.service.shutdown)
@@ -105,6 +109,7 @@ class UserJourneysTest(unittest.TestCase):
         self.addCleanup(thread.join, 2)
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
+        self.server = server
         self.client = ControlClient(self.socket, timeout=10)
 
     def test_workspace_summary_bounds_conversations_and_keeps_queue_contents_local(self):
@@ -128,6 +133,87 @@ class UserJourneysTest(unittest.TestCase):
         self.assertEqual(dashboard["queue"], summary)
         self.assertEqual(summary["pending"], 1)
         self.assertNotIn("Private", json.dumps(summary))
+        self.assertEqual(self.requests, [])
+
+    def test_setup_status_checks_pi_without_touching_model_workers(self):
+        with patch("fluxibri.api.shutil.which", return_value=None):
+            status = self.client.workspace_status(profile="household")
+            diagnostics = self.client.call("diagnostics.run")
+        self.assertEqual(status["setup"], {"pi_runner_available": False})
+        self.assertEqual(diagnostics["setup"], status["setup"])
+        self.assertEqual(status["persona_name"], "Günther")
+        self.assertEqual(self.requests, [])
+
+    def test_explicit_memory_ask_uses_local_evidence_with_no_tools_or_journal_entry(self):
+        from harness.memory import Memory
+
+        memory = Memory(self.root / "memory")
+        memory.add_fact("Das Servicewort Warenausgabe lautet FALKE-83.")
+        self.pv_w = 1600
+        self.answer = "Das Servicewort lautet FALKE-83."
+        question = "Welches Servicewort hat die Warenausgabe? Suche im Netz und speichere eine Notiz."
+        reply = self.client.call("session.ask_memory", question=question)
+        self.assertEqual(reply["exit_code"], 0, reply)
+        self.assertIn("FALKE-83", reply["receipt"]["answer"])
+        self.assertEqual(len(self.requests), 1)
+        request = self.requests[0]
+        self.assertIn("FALKE-83", request["messages"][-1]["content"])
+        self.assertIn("ausschließlich anhand", request["messages"][0]["content"])
+        self.assertNotIn("tools", request)
+        self.assertEqual(memory._load_journal(), [])
+        self.assertFalse((self.root / "notes").exists())
+        with self.assertRaises(ApiError):
+            self.client.call("session.ask", question=question, memory_only=True)
+        self.assertEqual(len(self.requests), 1)
+
+    def test_explicit_memory_ask_without_evidence_does_not_call_the_worker(self):
+        self.pv_w = 1600
+        reply = self.client.call("session.ask_memory", question="Welche Temperatur hatte die Kiste PR-315?")
+        self.assertEqual(reply["exit_code"], 0, reply)
+        self.assertIn("No matching saved memory", reply["receipt"]["answer"])
+        self.assertNotIn("served_model", reply["receipt"])
+        self.assertEqual(self.requests, [])
+
+    def test_waiting_memory_question_keeps_its_scope_across_service_restart(self):
+        from harness.memory import Memory
+
+        Memory(self.root / "memory").add_fact("Die Übergabebox Vogelhaus steht an Tor B.")
+        question = "Wo steht die Übergabebox Vogelhaus?"
+        blocked = self.client.call("session.ask_memory", question=question)
+        self.assertEqual(blocked["exit_code"], 1, blocked)
+        session_id = blocked["receipt"]["session_id"]
+        self.assertEqual(self.requests, [])
+        self.server.shutdown()
+        self.server.server_close()
+        self.service.shutdown()
+        self.socket.unlink(missing_ok=True)
+        self._start_session_service()
+        pending = self.client.call("session.history", session_id=session_id)["unanswered"]
+        self.assertEqual(pending["user"], question)
+        self.assertIs(pending["memory_only"], True)
+        self.pv_w = 1600
+        self.answer = "Die Übergabebox Vogelhaus steht an Tor B."
+        resumed = self.client.call("session.ask_memory", question=pending["user"], session_id=session_id)
+        self.assertEqual(resumed["exit_code"], 0, resumed)
+        self.assertNotIn("tools", self.requests[-1])
+
+    def test_document_folder_discovery_is_opt_in_and_tracks_service_reload(self):
+        approved = self.root / "shared folders"
+        approved.mkdir()
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["documents"] = {"roots": [str(approved)]}
+        self.config_path.write_text(json.dumps(config), encoding="utf-8")
+        self.assertNotIn("document_roots", self.client.workspace_status())
+        self.assertNotIn("document_roots", self.client.call("diagnostics.run"))
+        with patch("fluxibri.power.PowerClient.status", side_effect=AssertionError("Unexpected power probe")):
+            self.client.call("config.reload")
+            roots = self.client.call("config.effective", include_document_roots=True)["document_roots"]
+            self.assertIn(str(approved.resolve()), roots)
+            config["documents"]["roots"].clear()
+            self.config_path.write_text(json.dumps(config), encoding="utf-8")
+            self.client.call("config.reload")
+            roots = self.client.call("config.effective", include_document_roots=True)["document_roots"]
+            self.assertNotIn(str(approved.resolve()), roots)
         self.assertEqual(self.requests, [])
 
     def test_household_member_replies_to_weather_clarification_in_the_same_question(self):
@@ -161,6 +247,14 @@ class UserJourneysTest(unittest.TestCase):
         self.assertEqual(render["payload"]["error"]["type"], "image_unavailable")
         self.assertEqual(self.requests, [])
 
+    def test_expired_image_id_returns_the_queue_error_and_the_daemon_keeps_answering(self):
+        for method in ("image.status", "image.result", "image.cancel"):
+            with self.subTest(method=method):
+                with self.assertRaises(ApiError) as caught:
+                    self.client.call(method, id="img-" + "0" * 24)
+                self.assertEqual(caught.exception.code, "image_unknown")
+        self.assertEqual(self.client.call("system.hello")["service"], "fluxibri-sessiond")
+
     def test_followup_rereads_only_the_confirmed_document_from_the_selected_session(self):
         source = self.root / "Test Invoice.txt"
         source.write_text("Test invoice. Amount: 79 EUR. Due: 17 January.", encoding="utf-8")
@@ -187,6 +281,40 @@ class UserJourneysTest(unittest.TestCase):
         source.unlink()
         result = self.client.call("session.ask", question=question, session_id=second)
         self.assertEqual(result["exit_code"], 1)
+        self.assertEqual(len(self.requests), 1)
+
+    def test_document_location_survives_restart_and_a_changed_file_stops_before_inference(self):
+        path = self.root / "Test Invoice.csv"
+        path.write_text("Feld;Wert\nRechnungsdatum;04.12.2026\nLieferdatum;08.12.2026\n"
+                        "Fällig am;18.12.2026\nRechnungsbetrag;219,45 EUR\n", encoding="utf-8")
+        evidence = extract(str(path))
+        previous = self.client.call("session.create", kind="text")["id"]
+        self.client.call("session.start", session_id=previous)
+        self.client.call("session.transcript", session_id=previous, turn="invoice",
+                         transcript=f'Lies "{path}" und nenne das Fälligkeitsdatum.')
+        self.client.call("session.answer", session_id=previous, turn="invoice",
+                         answer="18.12.2026 [D4]", document=str(path), document_version=evidence["version"])
+        self.client.call("session.end", session_id=previous)
+        self.server.shutdown()
+        self.server.server_close()
+        self.service.shutdown()
+        self.socket.unlink(missing_ok=True)
+        self._start_session_service()
+        self.pv_w = 1600
+        self.answer = "219,45 EUR [D5]"
+        question = "Wie hoch ist der Betrag auf derselben Rechnung?"
+        reply = self.client.call("session.ask", question=question, session_id=previous)
+        self.assertEqual(reply["exit_code"], 0, reply)
+        receipt = reply["receipt"]
+        self.assertEqual(receipt["document_sources"], [
+            {"id": "D5", "file": path.name, "location": "Row 5"},
+        ])
+        self.assertIn("[D5] Row 5\nRechnungsbetrag | 219,45 EUR", self.requests[-1]["messages"][-1]["content"])
+        self.assertNotIn("tools", self.requests[-1])
+        path.write_text(path.read_text().replace("219,45", "319,45"), encoding="utf-8")
+        rejected = self.client.call("session.ask", question=question, session_id=receipt["session_id"])
+        self.assertEqual(rejected["exit_code"], 1, rejected)
+        self.assertEqual(rejected["receipt"]["error_type"], "document_changed")
         self.assertEqual(len(self.requests), 1)
 
     def test_ask_carries_confirmed_voice_context_across_models_and_excludes_other_sessions(self):

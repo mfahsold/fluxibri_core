@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -13,7 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fluxibri import documents  # noqa: E402
+from fluxibri import config, documents  # noqa: E402
 from fluxibri.tool_intent import ToolIntent  # noqa: E402
 from fluxibri.tools import FluxibriToolbox, document_path  # noqa: E402
 from memory_depth import DEEP, LEAN, NORMAL, depth_for_grant  # noqa: E402
@@ -34,6 +35,36 @@ class PathBoundaryTest(unittest.TestCase):
             path = Path(tmp) / "liste.txt"
             path.write_text("Milch", encoding="utf-8")
             self.assertEqual(documents.resolve_path('"' + str(path) + '"'), path.resolve())
+
+    def test_configured_folder_is_used_by_the_reader_and_ignores_stale_legacy_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            builtin, approved, legacy = (base / name for name in ("builtin", "shared folders", "old"))
+            for folder in (builtin, approved, legacy):
+                folder.mkdir()
+                (folder / "receipt.txt").write_text("Fixture", encoding="utf-8")
+            config_path = base / "config.json"
+            config_path.write_text(json.dumps({"documents": {"roots": [str(approved)]}}), encoding="utf-8")
+            (approved / "symlink.txt").symlink_to(legacy / "receipt.txt")
+            with mock.patch.object(documents, "ALLOWED_ROOTS", (str(builtin),)), \
+                    mock.patch.object(documents.tempfile, "gettempdir", return_value=str(builtin)), \
+                    mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(config_path),
+                                                 "FLUXIBRI_DOCUMENT_ROOTS": str(legacy)}):
+                self.assertEqual(set(documents.allowed_roots()), {str(builtin), str(approved)})
+                self.assertEqual(documents.resolve_path(str(approved / "receipt.txt")), approved / "receipt.txt")
+                for denied in (legacy / "receipt.txt", approved / "symlink.txt"):
+                    with self.subTest(path=denied.name), self.assertRaises(documents.DocumentError):
+                        documents.resolve_path(str(denied))
+
+    def test_a_configured_folder_cannot_extend_access_to_the_filesystem_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "config.json"
+            target.write_text(json.dumps({"documents": {"roots": ["/"]}}), encoding="utf-8")
+            with self.assertRaises(config.ConfigError):
+                config.load(target)
+            alias = Path(tmp) / "all"
+            alias.symlink_to("/", target_is_directory=True)
+            self.assertNotIn("/", documents.allowed_roots({"documents": {"roots": [str(alias)]}}))
 
 
 class ExtractionTest(unittest.TestCase):
@@ -71,6 +102,38 @@ class ExtractionTest(unittest.TestCase):
         result = documents.extract(str(path))
         self.assertEqual(result["kind"], "tabelle")
         self.assertEqual(result["text"], "datum | betrag\n01.12. | -42,00")
+        self.assertEqual(documents.citations("[D2] [D9]", result), [
+            {"id": "D2", "file": "konto.csv", "location": "Row 2"},
+        ])
+
+    def test_a_same_size_edit_is_detected_before_conversion(self):
+        path = self.write("receipt.txt", "Due 18.12.2026")
+        first = documents.extract(str(path))
+        stat = path.stat()
+        path.write_text("Due 19.12.2026", encoding="utf-8")
+        os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        with self.assertRaises(documents.DocumentChanged):
+            documents.extract(str(path), version=first["version"])
+
+    def test_configured_converter_keeps_exact_sheet_range(self):
+        path = self.write("Konto.xlsx", b"test fixture used by the mock")
+
+        def run(argv, *, input, stdout, **_):
+            self.assertEqual(argv, ["/optional/oa-convert", "-", "--json", "--type", "xlsx"])
+            self.assertEqual(input, path.read_bytes())
+            stdout.write(json.dumps({"segments": [
+                {"type": "image", "data": "skip me"},
+                {"type": "text", "text": "18.12.2026", "locator": {"sheet": "Bank", "cell_range": "B3:D5"}},
+            ]}).encode())
+            return mock.Mock(returncode=0)
+
+        with mock.patch.object(documents, "configured_converter", return_value="/optional/oa-convert"), \
+                mock.patch.object(documents.subprocess, "run", side_effect=run):
+            result = documents.extract(str(path))
+        self.assertEqual(result["engine"], "oa-convert")
+        self.assertEqual(result["segments"], [
+            {"id": "D1", "location": "Bank!B3:D5", "text": "18.12.2026"},
+        ])
 
     def test_the_excerpt_is_bounded_and_says_so(self):
         path = self.write("lang.txt", "x" * 9000)
@@ -107,6 +170,7 @@ class ExtractionTest(unittest.TestCase):
         self.assertEqual(result["pages_read"], 2)
         self.assertIn("-l", run.call_args.args[0])
         self.assertNotIn("Seite drei", result["text"])
+        self.assertEqual([segment["location"] for segment in result["segments"]], ["PDF p. 1", "PDF p. 2"])
         self.assertIn("3 Seiten, davon 2 gelesen", documents.receipt(result))
 
 

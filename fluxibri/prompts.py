@@ -15,8 +15,7 @@ import re
 from typing import Any, List, Mapping, Optional
 
 from .config import default_prompts_dir, repo_root
-from .search_core import dated_opening_request, fold_text
-from .task_profile import long_output_requested
+from .ui_strings import model_text
 
 REPO_PROMPTS_DIR = repo_root() / "prompts"
 DEFAULT_PERSONA_ID = "guenther"
@@ -146,7 +145,8 @@ def persona_display_name(value: Optional[str] = None) -> str:
 
 
 def ask_system_prompt(*, today: Optional[_datetime.date] = None) -> str:
-    return load_prompt("ask", today=today)
+    return load_prompt("ask", variables={"answer_guidance": load_prompt("answer", today=today)},
+                       today=today)
 
 
 def voice_tools_prompt(*, today: Optional[_datetime.date] = None) -> str:
@@ -157,37 +157,20 @@ def source_answer_prompt(*, today: Optional[_datetime.date] = None) -> str:
     return load_prompt("answer_from_sources", today=today)
 
 
-def note_instructions(request: str) -> str:
-    if dated_opening_request(request):
-        return ("Schreibe eine kurze Notiz aus Ort und Besuchsdatum, Ergebnis, Beleg und URL. "
-                "Das Datum in der Notiz ist das gefragte Besuchsdatum. "
-                "Ergänze kein Abrufdatum und keine Aussagen zum Werkzeugzugriff.")
-    if long_output_requested(request):
-        return ("Erstelle jetzt eine belegte Kurzfassung mit höchstens 120 Wörtern und Quelllinks. "
-                "Der gewünschte Langtext passt nicht in diesen einzelnen Schreibschritt. "
-                "Nenne knapp die offenen Punkte. Rufe note_write genau einmal mit der Kurzfassung auf.")
-    folded = fold_text(request)
-    if (re.search(r"\b(?:klein\w*|kurz\w*|knapp\w*)\s+(?:dossier|bericht)\b", folded)
-            and not re.search(r"\b\d+\s*(?:woerter|worten|zeichen)\b", folded)):
-        return ("Für das ausdrücklich kurze Dossier genügen drei knappe, belegte Punkte. "
-                "Schreibe höchstens 120 Wörter in die Notiz, dazu die Quelllinks. "
-                "Erstelle die ganze kurze Notiz in einem vollständigen note_write-Aufruf.")
-    return ""
-
-
 def voice_pi_guard_prompt(*, today: Optional[_datetime.date] = None) -> str:
     return load_prompt("voice_pi_guard", today=today)
 
 
-def capability_prompt(tool_names, *, today: Optional[_datetime.date] = None) -> str:
-    from .tool_catalog import TOOL_SPECS
-
-    enabled = frozenset(tool_names)
-    capabilities = "\n".join(f"- {spec['description']}" for spec in TOOL_SPECS
-                             if spec["name"] in enabled)
-    return (load_prompt("voice_capability_only", today=today)
-            + "\n\nKonfigurierte Werkzeuge dieses Modus:\n"
-            + (capabilities or "Für diesen Modus sind keine Werkzeuge konfiguriert."))
+def turn_instructions(*, writing_note: bool = False, append_note: bool = False,
+                      skills: str = "") -> str:
+    """Compose fresh context, guidance for the workflow, and selected skills."""
+    parts = [load_prompt("turn_context")]
+    if writing_note:
+        parts.append(load_prompt("note_write"))
+    if append_note:
+        parts.append(model_text("voice.note_append"))
+    parts.append(skills)
+    return "\n\n".join(filter(None, parts))
 
 
 def voice_depth_limited_prompt(*, today: Optional[_datetime.date] = None) -> str:
@@ -204,4 +187,6 @@ def compose_voice_system_prompt(persona_value: Optional[str] = None, *,
     ]
     if include_pi_guard:
         parts.append(voice_pi_guard_prompt(today=today))
+    parts.append(load_prompt("answer", today=today))
+    parts.append(load_prompt("voice_answer", today=today))
     return "\n\n".join(part for part in parts if part)

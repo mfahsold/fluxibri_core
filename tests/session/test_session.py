@@ -1001,6 +1001,35 @@ class ApiTests(unittest.TestCase):
             finally:
                 server.server_close()
 
+    def test_socket_setup_preserves_a_file_or_symlink_at_the_configured_path(self):
+        from fluxibri.api import serve
+
+        with _unix_tempdir() as tmp:
+            path = Path(tmp) / "existing.json"
+            path.write_text('{"keep": true}')
+            linked = path.with_name("session.sock")
+            linked.symlink_to(path)
+            for entry in (path, linked):
+                with self.subTest(entry=entry), self.assertRaisesRegex(RuntimeError, "path is occupied"):
+                    serve(entry, mock.Mock())
+                self.assertEqual(entry.read_text(), '{"keep": true}')
+            self.assertTrue(linked.is_symlink())
+
+    def test_socket_setup_cleans_up_its_own_stale_socket(self):
+        import socket
+        from fluxibri.api import serve
+
+        with _unix_tempdir() as tmp:
+            path = Path(tmp) / "session.sock"
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as stale:
+                stale.bind(str(path))
+            service = mock.Mock()
+            with mock.patch.object(ControlServer, "serve_forever") as running:
+                serve(path, service)
+            running.assert_called_once()
+            service.shutdown.assert_called_once()
+            self.assertFalse(path.exists())
+
     def test_socket_setup_does_not_change_existing_parent_permissions(self):
         import os
         if os.name != "posix":

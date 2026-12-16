@@ -3,17 +3,15 @@
 OpenCode (the developer harness) advertises ``.agents/skills`` and lets the
 model call the skill tool. The household chain exposes no file reader to the
 model - only Fluxibri tools - so it cannot load a skill itself. This module is
-the harness side: discover the repository's skills, parse the standard
-frontmatter, and choose the relevant bodies per turn. The model never decides
-to load one; the same routing that decides tools decides skills.
-
-``.agents/skills`` is the shared contract: both harnesses discover it, so a
-skill is written once.
+the harness side: discover the shared skills, apply operator overrides, and
+choose the relevant bodies per turn. The same turn plan still controls tool
+permissions.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import re
 from typing import Dict, Iterator, Optional, Tuple
@@ -26,6 +24,7 @@ from .work_checkpoint import ARTIFACT_TYPES
 ROOT = Path(__file__).resolve().parents[1] / ".agents" / "skills"
 # Two is a context budget, not a law: the smallest voice turn still fits.
 MAX_SKILLS = 2
+MAX_SKILL_FILE_BYTES = 8 * 1024
 
 
 @dataclass(frozen=True)
@@ -64,40 +63,57 @@ def frontmatter(text: str) -> Tuple[Dict[str, str], str]:
 
 
 def parse(path: Path) -> Optional[Skill]:
-    """One SKILL.md, or None when it is unreadable or has no description."""
+    """Read a bounded UTF-8 skill with a description and a body."""
     path = Path(path)
     try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
+        with path.open("rb") as handle:
+            data = handle.read(MAX_SKILL_FILE_BYTES + 1)
+        if len(data) > MAX_SKILL_FILE_BYTES:
+            return None
+        text = data.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
         return None
     fields, body = frontmatter(text)
     name = (fields.get("name") or path.parent.name).strip()
     description = fields.get("description", "").strip()
-    if not name or not description:
+    if not name or not description or not body:
         return None
     return Skill(name=name, description=description, path=path, body=body)
 
 
 def _skill_files(directory: Path) -> Iterator[Path]:
-    """Spec discovery: a directory with SKILL.md is one skill, no recursion."""
-    for entry in sorted(directory.iterdir()):
-        if not entry.is_dir() or entry.name.startswith("."):
+    """Visit named folders until a skill is found. Skip links inside the root."""
+    try:
+        entries = sorted(directory.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if entry.name.startswith(".") or entry.is_symlink() or not entry.is_dir():
             continue
-        if (entry / "SKILL.md").is_file():
-            yield entry / "SKILL.md"
+        skill_file = entry / "SKILL.md"
+        if skill_file.is_symlink():
+            continue
+        if skill_file.is_file():
+            yield skill_file
         else:
             yield from _skill_files(entry)
 
 
 def discover(root: Optional[Path] = None) -> Dict[str, Skill]:
-    base = Path(root or ROOT)
+    """Load named skills from highest to lowest priority."""
+    if root is not None:
+        directories = (Path(root),)
+    else:
+        override = os.environ.get("FLUXIBRI_SKILLS_DIR", "").strip()
+        user_dir = Path.home() / ".fluxibri" / "skills"
+        directories = ((Path(override).expanduser(), user_dir, ROOT)
+                       if override else (user_dir, ROOT))
     found: Dict[str, Skill] = {}
-    if not base.is_dir():
-        return found
-    for path in _skill_files(base):
-        skill = parse(path)
-        if skill is not None and skill.name not in found:
-            found[skill.name] = skill
+    for base in dict.fromkeys(directories):
+        for path in _skill_files(base):
+            skill = parse(path)
+            if skill is not None:
+                found.setdefault(skill.name, skill)
     return found
 
 
@@ -123,7 +139,9 @@ def choose(text: str, requirement=None, forced_tool: str = "") -> Tuple[str, ...
 def for_turn(text: str, requirement=None, forced_tool: str = "",
              root: Optional[Path] = None) -> Loaded:
     """Load the selected skill bodies; missing skills are skipped, not fatal."""
+    selected = choose(text, requirement, forced_tool)
+    if not selected:
+        return Loaded()
     catalog = discover(root)
-    names = tuple(name for name in choose(text, requirement, forced_tool)
-                  if name in catalog)
+    names = tuple(name for name in selected if name in catalog)
     return Loaded(names, "\n\n".join(catalog[name].body for name in names))

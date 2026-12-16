@@ -37,7 +37,7 @@ from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
 from fluxibri import documents
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import explain_http_reply, format_answer_sources, is_short_draft
-from fluxibri.prompts import ask_system_prompt, capability_prompt, note_instructions
+from fluxibri.prompts import ask_system_prompt, turn_instructions
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.calibration import load as load_calibration
 from fluxibri.skills import for_turn as skills_for_turn
@@ -50,7 +50,7 @@ from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
 from fluxibri.ui_strings import model_text, t
 from fluxibri.work_checkpoint import (checkpoint, confirm_step, dossier_limits, dossier_progress,
-                                      prepare_step, remaining_steps, work_prompt)
+                                      remaining_steps, work_prompt)
 from fluxibri.work_recall import continuation_topic
 
 from harness.conversation import conversation_block
@@ -169,12 +169,15 @@ class WorkUnavailable(Exception):
 
 
 @contextmanager
-def _text_work_session(question, turn, enabled, report, *, required=False, context_session=""):
+def _text_work_session(question, turn, enabled, report, *, required=False, context_session="",
+                       memory_only=False):
     if not enabled:
         yield None
         return
     client = ControlClient(default_socket())
     try:
+        if memory_only and not client.call("system.capabilities").get("ask_memory_only"):
+            raise WorkUnavailable
         options = {"context_session": context_session} if context_session else {}
         sid = client.call("session.create", kind="text", **options)["id"]
     except (FileNotFoundError, ConnectionRefusedError) as error:
@@ -205,7 +208,8 @@ def _text_work_session(question, turn, enabled, report, *, required=False, conte
                 stack.enter_context(client.attach(sid))
             except (ApiError, OSError) as error:
                 raise WorkUnavailable from error
-            call("session.transcript", transcript=question)
+            fields = {"memory_only": True} if memory_only else {}
+            call("session.transcript", transcript=question, **fields)
             report(session_id=sid)
             yield call
     finally:
@@ -257,8 +261,11 @@ def main(argv=None):
                         help="Seconds to wait for an answer (default: %(default)s)")
     parser.add_argument("--memory-dir", default=None,
                         help="Journal and facts (default: $FLUXIBRI_MEMORY or tasks/memory)")
-    parser.add_argument("--no-memory", action="store_true",
-                        help="Ask without saved memory or work state")
+    memory_mode = parser.add_mutually_exclusive_group()
+    memory_mode.add_argument("--no-memory", action="store_true",
+                             help="Ask without saved memory or work state")
+    memory_mode.add_argument("--memory-only", action="store_true",
+                             help="Use saved local memories as the only evidence")
     parser.add_argument("--runner", choices=("pi", "chat"),
                         default=os.environ.get("FLUXIBRI_ASK_RUNNER", "pi"),
                         help="Use the shared Pi harness (default) or call the OpenAI API directly")
@@ -298,34 +305,52 @@ def main(argv=None):
         parser.error('Add a question: python3 harness/ask.py "..."')
     if arguments.resume is not None and question:
         parser.error("Give a question or use --resume with a topic.")
+    if arguments.memory_only and arguments.resume is not None:
+        parser.error("--memory-only requires a question")
     if arguments.context_session and (arguments.resume is not None or arguments.no_memory
             or not re.fullmatch(r"s_[a-f0-9]{12}", arguments.context_session)):
         parser.error("--context-session requires a question and a conversation ID")
-    if weather_needs_location(question):
+    if arguments.memory_only and prohibits_memory(intent_text(question)):
+        error = t("ask.memory_scope_conflict")
+        report(error=error, error_type="memory_disabled")
+        print(error)
+        return 1
+    if not arguments.memory_only and weather_needs_location(question):
         prompt = t("ask.weather_where")
         if not report(clarification={"prompt": prompt, "field": "Ort"}):
             print(prompt + t("ask.weather_where_hint"))
         return 0
-    requested_browser_url = browser_target(question)
-    if browser_requested(question) and not requested_browser_url:
+    requested_browser_url = "" if arguments.memory_only else browser_target(question)
+    if not arguments.memory_only and browser_requested(question) and not requested_browser_url:
         print(t("ask.browser_which"))
         return 0
     if requested_browser_url and arguments.runner != "pi":
         print(t("ask.browser_use_cli"))
         return 1
-    topic = arguments.resume if arguments.resume is not None else continuation_topic(question)
+    topic = arguments.resume
+    if topic is None and not arguments.memory_only:
+        topic = continuation_topic(question)
     if topic is not None and (arguments.no_memory or arguments.runner != "pi"):
         print(t("ask.work_requires_pi"))
         return 1
-    tool_names = ((BROWSER_TOOL,) if requested_browser_url else
-                  tuple(name for name in FLUXIBRI_TOOL_NAMES
-                        if name != BROWSER_TOOL
-                        and (not arguments.no_memory or not name.startswith("memory_"))))
+    tool_names = ()
+    if requested_browser_url:
+        tool_names = (BROWSER_TOOL,)
+    elif not arguments.memory_only:
+        tool_names = tuple(name for name in FLUXIBRI_TOOL_NAMES
+                           if name != BROWSER_TOOL
+                           and (not arguments.no_memory or not name.startswith("memory_")))
     intent = ToolIntent()
-    named_document = documents.document_path(question)
+    named_document = "" if arguments.memory_only else documents.document_path(question)
+    if Path(named_document).suffix.lower() in documents.OFFICE_SUFFIXES and not documents.configured_converter():
+        error = t("ask.document_converter_required")
+        report(error=error, error_type="document_converter_missing")
+        print(error)
+        return 1
     previous_document = ""
+    previous_version = ""
     context_turns = ()
-    if arguments.context_session:
+    if arguments.context_session and not arguments.memory_only:
         try:
             history = ControlClient(default_socket()).call("session.context",
                                                           session_id=arguments.context_session)
@@ -333,9 +358,9 @@ def main(argv=None):
             print(t("ask.context_missing"))
             return 1
         context_turns = history.get("turns", ())
-    if not named_document and arguments.context_session and documents.refers_to_document(question):
-        previous_document = next((row["document"] for row in reversed(context_turns)
-                                  if row.get("document")), "")
+    if (not arguments.memory_only and not named_document and arguments.context_session
+            and documents.refers_to_document(question)):
+        previous_document, previous_version = documents.previous_reference(context_turns)
         if not previous_document:
             print(t("ask.document_context_missing"))
             return 1
@@ -344,11 +369,17 @@ def main(argv=None):
     operator_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
     if operator_model == AUTO_TEXT_MODEL:
         operator_model = ""
+    required_tool = ""
+    capability_only = False
+    if not arguments.memory_only:
+        required_tool = BROWSER_TOOL if requested_browser_url else intent._tool_for_turn(lowered)
+        capability_only = intent.capability_only(lowered)
     plan = plan_turn(question, calibration=load_calibration(),
                      operator_model=operator_model,
                      tools=tool_names if arguments.runner == "pi" else (),
-                     required_tool=BROWSER_TOOL if requested_browser_url else intent._tool_for_turn(lowered),
-                     capability_only=intent.capability_only(lowered))
+                     required_tool=required_tool,
+                     capability_only=capability_only,
+                     infer_work=not arguments.memory_only)
     local_file = named_document or previous_document
     visual_document = (local_file if local_file and topic is None and not requested_browser_url
                        and not plan.work_steps and documents.visual_request(question, local_file) else "")
@@ -359,7 +390,8 @@ def main(argv=None):
     try:
         with _text_work_session(question or topic or "Fahre fort.", turn, persist, report,
                                 required=arguments.record_conversation or bool(arguments.context_session),
-                                context_session=arguments.context_session) as owner:
+                                context_session=arguments.context_session,
+                                memory_only=arguments.memory_only) as owner:
             if topic is not None:
                 work = _select_work(owner, topic)
                 if work is None:
@@ -397,7 +429,8 @@ def main(argv=None):
             else:
                 work = None
             return _answer(arguments, question, tool_names, plan, work, owner, topic is not None, report,
-                           previous_document=previous_document, visual_document=visual_document,
+                           previous_document=previous_document, previous_version=previous_version,
+                           visual_document=visual_document,
                            context_turns=context_turns)
     except WorkUnavailable:
         print(t("ask.work_state_down"))
@@ -405,9 +438,9 @@ def main(argv=None):
 
 
 def _answer(arguments, question, tool_names, plan, work, owner, resuming, report, *,
-            previous_document="", visual_document="", context_turns=()):
+            previous_document="", previous_version="", visual_document="", context_turns=()):
     chosen_model = plan.model or AUTO_TEXT_MODEL
-    allowed_browser_url = browser_target(question)
+    allowed_browser_url = "" if arguments.memory_only else browser_target(question)
     memory = (None if allowed_browser_url or visual_document
               or prohibits_memory(intent_text(question)) else _load_memory(arguments))
     task = work["request"] if work else question
@@ -415,6 +448,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                               previews=arguments.answer_previews)
     tracked_dossier = work is not None and "dossier" in work
     confirmed_document = ""
+    vision_version = ""
+    document_evidence = None
     depth = depth_for_grant(_granted_tokens(arguments)) if not visual_document and (
         memory is not None or previous_document or arguments.runner == "pi") else None
     requested_dates = dated_opening_request(task)
@@ -432,8 +467,6 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     append_note = not work and note_append_requested(intent_text(task))
     prompt = work_prompt(work) if resuming else question
     system_prompt = ask_system_prompt()
-    if plan.tools_disabled:
-        system_prompt += "\n\n" + capability_prompt(tool_names if arguments.runner == "pi" else ())
     context = ""
     recalled = ""
     if (depth and context_turns and not (work or resuming or allowed_browser_url or documents.document_path(question)
@@ -442,32 +475,58 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     if context:
         system_prompt += "\n\n" + model_text("conversation.grounding")
         prompt = context + "\n" + question
-    if memory is not None and not resuming and not plan.tools:
+    if arguments.memory_only:
+        try:
+            hits = FluxibriToolbox(memory=memory).memory_evidence(
+                question, question, k=depth.recall_k, max_tokens=depth.budget_tokens)
+        except (OSError, ValueError):
+            answer = t("ask.memory_scope_unavailable")
+            report(error=answer, error_type="memory_unavailable")
+            print(answer)
+            return 1
+        if not hits:
+            answer = t("ask.memory_scope_no_evidence")
+            report(answer=answer)
+            if owner is not None:
+                owner("session.answer", answer=answer)
+            print(answer)
+            return 0
+        recalled = "\n".join(hit.render() for hit in hits)
+        system_prompt += "\n\n" + model_text("memory.grounding") + "\n" + model_text("memory.scope")
+        prompt = recalled + "\n\n---\n\n" + question
+    elif memory is not None and not resuming and not plan.tools:
         budget = depth.budget_tokens // 2 if context else depth.budget_tokens
         recalled = memory.context_block(question, budget_tokens=budget,
                                         fact_share=depth.fact_share, k=depth.recall_k)
         if recalled:
             system_prompt += "\n\n" + model_text("memory.grounding")
             prompt = recalled + "\n\n---\n\n" + prompt
-    denied_tools = set(plan.denied_tools)
-    if recalled:
-        denied_tools.update(WEB_READ_TOOLS | {BROWSER_TOOL})
+    plan.access.private_context = bool(recalled or previous_document or context)
+    if arguments.memory_only or previous_document or context:
+        plan.access.closed = True
     if previous_document and not visual_document:
         try:
             extracted = documents.extract(previous_document, pages_limit=depth.document_pages,
-                                          char_limit=depth.document_chars)
+                                          char_limit=depth.document_chars, version=previous_version)
+        except documents.DocumentChanged:
+            error = t("ask.document_changed")
+            report(error=error, error_type="document_changed")
+            print(error)
+            return 1
         except documents.DocumentError:
             print(t("ask.document_context_missing"))
             return 1
         prompt = "[Lokaler Dokumentauszug]\n" + documents.render(extracted, depth.name) + "\n\n" + question
         system_prompt += "\n\n" + model_text("ask.document_grounding")
         confirmed_document = previous_document
-    loaded_skills = skills_for_turn(task, plan.requirement,
-                                  forced_tool=plan.tools[0] if plan.tools else "")
-    if work and not tracked_dossier and (instructions := note_instructions(task)):
-        prompt += "\n\n" + instructions
-    if append_note and arguments.runner == "pi":
-        prompt += "\n\n" + model_text("voice.note_append")
+        document_evidence = extracted
+    loaded_skills = (None if arguments.memory_only else
+                     skills_for_turn(task, plan.requirement,
+                                     forced_tool=plan.tools[0] if plan.tools else ""))
+    instructions = turn_instructions(
+        writing_note=work is not None and not tracked_dossier,
+        append_note=not arguments.memory_only and append_note and arguments.runner == "pi",
+        skills=loaded_skills.text if loaded_skills else "")
     incomplete = False
     served_model = ""
     simulated_power = False
@@ -476,10 +535,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     shown_by_terminal = False
     if visual_document:
         try:
-            content = documents.vision_content(question, visual_document)
+            content, vision_version = documents.vision_content(question, visual_document,
+                                                               version=previous_version)
         except documents.VisionInputError as error:
             answer = t(str(error))
-            report(error=answer)
+            report(error=answer, **({"error_type": "document_changed"}
+                                    if str(error) == "ask.document_changed" else {}))
             print(answer)
             return 1
         # Images choose the channel by content. The text-tier model and
@@ -524,33 +585,32 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         tool_lock = threading.Lock()
         finished = threading.Event()
 
-        def execute_tool(name, args, _heard):
+        def execute_tool(name, args, _heard, private_context):
             nonlocal work, simulated_power, browser_receipt, source_failed, tool_executed
-            nonlocal confirmed_document, document_result
+            nonlocal confirmed_document, document_result, document_evidence
             with tool_lock:
-                if plan.tools_disabled or name in denied_tools or name not in tool_names:
-                    return model_text("voice.tool_unavailable")
                 if finished.is_set():
                     return "werkzeug-fehler: Die Aufgabe ist abgeschlossen."
+                plan.access.private_context |= private_context
+                bindings = None
                 if append_note and name == "note_write":
-                    args = {**args, "operation": "append"}
+                    bindings = {"operation": "append"}
                 if name == "web_fetch" and requested_url:
-                    args = {**args, "url": requested_url}
+                    bindings = {"url": requested_url}
                 if name == BROWSER_TOOL:
                     if not allowed_browser_url or browser_receipt:
                         return model_text("ask.browser_tool_already_opened")
-                    args = {"url": allowed_browser_url}
-                if work:
-                    try:
-                        args = prepare_step(work, name, args, durable=owner is not None)
-                    except ValueError as error:
-                        return "werkzeug-fehler: " + str(error)
-                elif pending and name != pending[0]:
-                    return model_text("ask.tool_step_required", tool=pending[0])
+                    bindings = {"url": allowed_browser_url}
+                if name == "document_read" and named_document:
+                    bindings = {"path": named_document}
+                try:
+                    args = plan.access.prepare(name, args, next_tool=pending[0] if pending else "",
+                                               work=work, durable=owner is not None, bindings=bindings)
+                except ValueError as error:
+                    return str(error)
                 if name == "document_read" and named_document:
                     if document_result is not None:
                         return document_result
-                    args = {"path": named_document}
                 if arguments.progress:
                     key = {"web_search": "ask.tool_web_search", "web_fetch": "ask.tool_web_fetch",
                            "note_write": "ask.tool_note_write", BROWSER_TOOL: "ask.tool_browser"}.get(name)
@@ -569,10 +629,11 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     return output
                 if name == BROWSER_TOOL:
                     browser_receipt = output.split("\nSichtbarer Seitentext:\n", 1)[0]
-                if name == "document_read":
+                if name == "document_read" and toolbox.document_result:
+                    document_evidence = toolbox.document_result
                     confirmed_document = named_document
                 if name == "power_status":
-                    simulated_power = "Testmodus: AKTIV" in output
+                    simulated_power = toolbox.power_source in ("simulated", "development")
                 if work:
                     try:
                         confirmed = confirm_step(work, name, args, output)
@@ -606,12 +667,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         try:
             bridge.start()
             pi_options = plan.pi_options()
-            if previous_document or context:
-                pi_options["disable_tools"] = True
-            elif recalled:
-                pi_options["denied_tools"] = tuple(sorted(denied_tools))
-            if loaded_skills.text:
-                pi_options["turn_instructions"] = loaded_skills.text
+            if instructions:
+                pi_options["turn_instructions"] = instructions
             if work and plan.tools[-1:] == ("note_write",):
                 pi_options["finish_after_tool"] = "note_write"
             deadline = time.monotonic() + arguments.timeout
@@ -660,8 +717,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 result = {"stop_reason": "length"}
             if (result.get("stop_reason") == "length" and plan.floor == "small"
                     and not allowed_browser_url and not work and not tool_executed
-                    and (MUTATING_TOOLS.intersection(tool_names) <= set(plan.denied_tools)
-                         or plan.tools_disabled)
+                    and not MUTATING_TOOLS.intersection(plan.access.allowed())
                     and time.monotonic() < deadline):
                 if arguments.progress:
                     print(t("ask.retry_larger"),
@@ -729,8 +785,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         elif work and work["evidence"] and pending and arguments.progress:
             print(t("ask.source_in_memory"), file=sys.stderr, flush=True)
     else:
-        if loaded_skills.text:
-            system_prompt += "\n\n" + loaded_skills.text
+        if instructions:
+            system_prompt += "\n\n" + instructions
         status, payload, headers = post_chat(arguments.url, prompt,
                                              timeout=arguments.timeout,
                                              model=chosen_model,
@@ -757,6 +813,11 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     truncated = (status == 200 and
                  (payload.get("choices") or [{}])[0].get("finish_reason") == "length")
     cards = sources.for_answer(answer) if status == 200 and not incomplete else []
+    if status == 200 and not incomplete and not truncated:
+        document_sources = documents.citations(answer, document_evidence)
+        if document_sources:
+            report(document_sources=document_sources)
+            answer = documents.citation_text(answer, document_sources)
     if not shown_by_terminal or unconfirmed_date or simulated_power:
         print(answer, flush=truncated)
     if cards:
@@ -767,24 +828,29 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     if status == 200 and not incomplete and not truncated and not shown_by_terminal:
         report(answer=answer)
     if incomplete or status != 200:
-        report(error=answer)
+        report(error=answer, error_type=(payload.get("error") or {}).get("type", ""),
+               http_status=status)
     if truncated:
         report(partial_answer=answer)
         print(t("ask.output_limit"), file=sys.stderr, flush=True)
     if owner is not None and status == 200 and not incomplete and not truncated:
         with suppress(WorkUnavailable):
             fields = {"document": confirmed_document} if confirmed_document and not incomplete else {}
+            if document_evidence:
+                fields["document_version"] = document_evidence["version"]
+            elif vision_version:
+                fields["document_version"] = vision_version
             if cards:
                 fields["sources"] = clean_sources(cards)
             owner("session.answer", answer=answer, **fields)
             if confirmed_document:
                 report(document_context=True)
-    if (memory is not None and status == 200 and not incomplete and not truncated
+    if (not arguments.memory_only and memory is not None and status == 200 and not incomplete and not truncated
             and "memory_search" not in plan.tools and not prohibits_writes(intent_text(question))):
         # Keep new user input. An answer derived from recalled evidence would
         # duplicate that evidence under a new timestamp.
         memory.append({"kind": "ask", "prompt": question or task,
-                       "summary": "" if recalled else answer[:300]})
+                       "summary": "" if recalled or document_evidence else answer[:300]})
     return 0 if status == 200 and not incomplete and not truncated else 1
 
 

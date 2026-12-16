@@ -8,17 +8,13 @@ already logs. Nothing of the question or answer is copied into the label.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 import time
 from typing import Any, Dict, Optional
 
+from .config import default_state_dir as state_dir
+
 LABELS = {"gut": "good", "schlecht": "bad"}
-
-
-def state_dir() -> Path:
-    return Path(os.environ.get("FLUXIBRI_STATE_DIR")
-                or Path.home() / ".fluxibri" / "state").expanduser()
 
 
 def feedback_path(root: Optional[Path] = None) -> Path:

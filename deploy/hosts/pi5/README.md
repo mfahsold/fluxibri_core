@@ -31,8 +31,8 @@ ssh <admin-user>@<pi> 'sudo bash -s -- --apply' \
 The bootstrap does not alter existing model files, groups, ACLs, units or
 services. Grant additional device groups only if the target driver requires
 them; the provisioner must not infer or add them automatically. When using a
-different service account, set `User=`/`Group=` in the units and
-`TINY_VOCA_USER` for the TTS installer consistently.
+different service account, set `User=`/`Group=` in manually installed units.
+The tiny-voca-de installer uses `TINY_VOCA_USER` and that account's primary group.
 
 Ubuntu 24.04 / Raspberry Pi OS (trixie) with the `axclhost` package
 (`axcl_host` kernel module loaded, libs in `/usr/lib/axcl` — check
@@ -141,11 +141,17 @@ Update on the Pi from a current checkout:
 
 ```bash
 cd ~/fluxibri_core
-sudo bash scripts/install_pi_tts.sh          # download, verify SHA-256, restart
-bash scripts/install_pi_tts.sh --check     # running code/model pair
+bash scripts/install_pi_tts.sh --dry-run   # show the unit and health endpoint
+sudo bash scripts/install_pi_tts.sh       # download, verify SHA-256, restart
+bash scripts/install_pi_tts.sh --check     # verify the running code/model pair
 ```
 
-The installer verifies the upstream asset digests before replacing anything,
+Set `TINY_VOCA_HOME`, `TINY_VOCA_USER` or `TINY_VOCA_PORT` on the install
+command to override the directory, account or port. Repeat installation and
+`--check` read the existing unit settings when no override is given. If you
+move the port, update the workstation's TTS URL for that worker.
+
+The installer verifies the upstream asset digests before replacing the model files,
 keeps the previous ONNX once, and installs both Vocos sizes so switching does
 not need another download. It uses system site packages when available and
 otherwise installs CPU PyTorch for the post-filter; the plain ONNX path can

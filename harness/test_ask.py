@@ -386,7 +386,8 @@ class RoutingTest(unittest.TestCase):
             tuple(name for name in FLUXIBRI_TOOL_NAMES
                   if not name.startswith("memory_") and name != BROWSER_TOOL))
         session.prompt.assert_called_once_with("Hallo?", required_tier="",
-                                               denied_tools=("note_write", "power_status"))
+                                               denied_tools=("note_write", "power_status"),
+                                               turn_instructions=mock.ANY)
         self.assertIs(toolbox_type.call_args.kwargs["source_instructions"], True)
 
     def test_a_game_build_request_uses_the_large_pi_route(self):
@@ -401,6 +402,30 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(session.prompt.call_args.args, (question,))
         self.assertEqual(session.prompt.call_args.kwargs["required_tier"], "large")
         self.assertNotIn("prefer_small", session.prompt.call_args.kwargs)
+
+    def test_different_questions_use_the_same_answer_guidance(self):
+        from fluxibri.prompts import load_prompt
+
+        questions = ("Wie schnell kannst du bei schwierigen Fragen antworten?",
+                     "Nenne mir drei Gerichte mit Zucchini.")
+        with mock.patch("pi_adapter.PiRpcSession") as session_type, \
+                mock.patch.object(ask, "post_chat") as chat, \
+                contextlib.redirect_stdout(io.StringIO()):
+            pi = session_type.return_value.__enter__.return_value
+            pi.prompt.return_value = {"text": "Eine Antwort."}
+            chat.return_value = (200, {"choices": [{"message": {"content": "Eine Antwort."}}]}, {})
+            for runner in ("pi", "chat"):
+                for question in questions:
+                    self.assertEqual(ask.main(["--runner", runner, "--no-memory", question]), 0)
+        self.assertEqual([call.args[0] for call in pi.prompt.call_args_list], list(questions))
+        self.assertEqual([call.args[1] for call in chat.call_args_list], list(questions))
+        system_prompts = [call.kwargs["system_prompt"]
+                          for call in session_type.call_args_list + chat.call_args_list]
+        self.assertTrue(all(load_prompt("answer") in system for system in system_prompts))
+        for call in pi.prompt.call_args_list:
+            self.assertRegex(call.kwargs["turn_instructions"], r"Lokale Uhr.+\d{2}:\d{2} Uhr")
+        for call in chat.call_args_list:
+            self.assertRegex(call.kwargs["system_prompt"], r"Lokale Uhr.+\d{2}:\d{2} Uhr")
 
     def test_pi_power_refusal_is_not_retried_as_direct_chat(self):
         from pi_adapter import PiError
@@ -417,7 +442,7 @@ class RoutingTest(unittest.TestCase):
         self.assertFalse(session_type.called is False)
         session.prompt.assert_called_once_with(
             "Sonne?", required_tier="small", required_tool="power_status", prefer_small=True,
-            denied_tools=("note_write",))
+            denied_tools=("note_write",), turn_instructions=mock.ANY)
 
     def test_environment_model_pin_does_not_run_an_automatic_preparation_phase(self):
         with mock.patch.dict(os.environ, {"FLUXIBRI_ASK_MODEL": "operator-pack"}), \
@@ -619,6 +644,24 @@ class ContinuedWorkTest(unittest.TestCase):
         self.assertEqual(list(self.notes.glob("*.md")), [])
         self.assertFalse((self.root / "memory" / "journal.jsonl").exists())
 
+    def test_private_result_closes_public_tools_inside_the_same_pi_turn(self):
+        self.notes.mkdir()
+        (self.notes / "messzettel.md").write_text("Fixture with a private result.", encoding="utf-8")
+
+        def attempts(_prompt, **options):
+            self.assertNotIn("web_search", options.get("denied_tools", ()))
+            self.assertTrue(self.tool("web_search", {"query": ["not a string"]})["is_error"])
+            local = self.tool("note_read", {"name": "messzettel"})
+            self.assertIn("private result", local["result"])
+            self.assertTrue(self.tool("web_search", {"query": "private result"})["is_error"])
+            self.assertFalse(self.tool("current_time", {})["is_error"])
+            return {"text": "Fertig."}
+
+        self.pi.prompt.side_effect = attempts
+        with mock.patch("fluxibri.tools.search_with_source") as searched:
+            self.assertEqual(self.ask("--no-memory", "Ordne kurz ein, welche Angaben relevant sein könnten.")[0], 0)
+        searched.assert_not_called()
+
     def test_model_cannot_replace_the_list_on_an_append_request(self):
         self.notes.mkdir()
         note = self.notes / "einkauf.md"
@@ -626,7 +669,8 @@ class ContinuedWorkTest(unittest.TestCase):
 
         def append(prompt, **options):
             self.assertEqual(options["required_tool"], "note_write")
-            self.assertIn("nur die neuen Einträge", prompt)
+            self.assertIn("nur die neuen Einträge", options["turn_instructions"])
+            self.assertEqual(prompt, "Ergänze die Notiz Einkauf um Vollkornbrot.")
             self.assertFalse(self.tool("note_write", {
                 "name": "Einkauf", "text": "Vollkornbrot", "operation": "replace"
             })["is_error"])
@@ -730,7 +774,7 @@ class ContinuedWorkTest(unittest.TestCase):
             return {"text": "Der Überschuss beträgt 9900 Watt."}
 
         self.pi.prompt.side_effect = power
-        with mock.patch("fluxibri.tools.get_json", return_value={"mode": "off"}):
+        with mock.patch("fluxibri.tools.get_json", return_value={"mode": "on", "source": "simulated"}):
             code, answer, _ = self.ask("--no-memory", "Wie viel Solarstrom haben wir gerade?")
         self.assertEqual(code, 0)
         self.assertIn("energy reading is simulated", answer)

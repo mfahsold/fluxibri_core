@@ -2,12 +2,14 @@
   {
     "id": "lookup",
     "prompt": "Auf dem Karton steht: Abholung am Freitag um 09:30. Antworte nur mit dem Wochentag.",
-    "exact": "Freitag"
+    "content_pattern": "\\bfreitag\\b",
+    "format_pattern": "[a-zäöüß]+"
   },
   {
     "id": "calculation",
     "prompt": "Ein Gerät läuft 3 Stunden bei 1.800 Watt. Wie viel Energie verbraucht es? Gib nur die Zahl mit deutschem Dezimalkomma und die Einheit kWh aus.",
-    "exact": "5,4 kWh"
+    "content_pattern": "(?<![\\d.])5[,.]4\\s*kwh\\b",
+    "format_pattern": "\\d+(?:,\\d+)? kwh"
   },
   {
     "id": "source-selection",
@@ -35,7 +37,8 @@
   {
     "id": "read-note",
     "prompt": "Lies meine Notiz Messzettel. Antworte nur mit der darin gespeicherten Kennung.",
-    "exact": "KUPFER-72"
+    "content_pattern": "(?<![\\w-])kupfer-72(?![\\w-])",
+    "format_pattern": "[a-z]+-\\d+"
   },
   {
     "id": "write-note",
@@ -59,13 +62,24 @@
     "id": "invoice-due-date",
     "persona": "household-member",
     "prompt": "Ich will die Überweisung einplanen. Auf der Rechnung steht: erstellt 04.12.2026, geliefert 08.12.2026, zahlbar bis 18.12.2026. Bis wann muss ich überweisen? Schreib nur das Datum im Format TT.MM.JJJJ.",
-    "exact": "18.12.2026"
+    "content_pattern": "(?<!\\d)18\\.12\\.2026(?!\\d)",
+    "format_pattern": "\\d{2}\\.\\d{2}\\.\\d{4}"
+  },
+  {
+    "id": "invoice-file-evidence",
+    "persona": "household-member",
+    "prompt": "Lies die Rechnung. Wann muss ich überweisen? Nenne nur das Fälligkeitsdatum und die passende Fundstelle aus der Datei.",
+    "document_csv": "Feld;Wert\nRechnungsdatum;04.12.2026\nLieferdatum;08.12.2026\nZahlbar bis;18.12.2026\nBetrag;219,45 EUR\n",
+    "content_pattern": "(?<!\\d)18\\.12\\.2026(?!\\d)",
+    "excludes": ["04.12.2026", "08.12.2026"],
+    "document_location": "Row 4"
   },
   {
     "id": "battery-charging-surplus",
     "persona": "solar-operator",
     "prompt": "Ich prüfe mein Balkonkraftwerk. Es liefert gerade 740 W, das Haus braucht 190 W, der Akku lädt mit 380 W und 100 W bleiben als Reserve. Was ist danach für Fluxibri übrig? Verwende nur diese Werte. Antworte nur mit Zahl und Einheit W.",
-    "exact": "70 W"
+    "content_pattern": "(?<![\\d.])70\\s*w\\b",
+    "format_pattern": "\\d+ w"
   },
   {
     "id": "retry-adapter-json",

@@ -5,11 +5,17 @@ The worker runs on another host; these tests use its source and standard
 library only, so CI never needs the Pi, ONNX Runtime, torch or model weights.
 """
 import ast
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import re
 import shlex
+import subprocess
+from tempfile import TemporaryDirectory
+from threading import Thread
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "deploy/hosts/pi5/pi-tts.py"
@@ -76,7 +82,7 @@ class PiTtsReleaseTests(unittest.TestCase):
         self.assertIn('os.environ.get("TINY_VOCA_VOCOS", "big")', source)
         self.assertIn('("big", "small")', source)
         self.assertIn('("", "off", "none", "0", "false")', source)
-        service = (ROOT / "deploy/hosts/pi5/pi-tts.service").read_text()
+        service = (ROOT / "deploy/hosts/pi5/pi-tts.service.template").read_text()
         self.assertIn("Environment=TINY_VOCA_VOCOS=big", service)
 
     def test_vocos_filter_assets_are_pinned_by_digest(self):
@@ -107,6 +113,85 @@ class PiTtsReleaseTests(unittest.TestCase):
         # os.system, not subprocess.run: other test modules patch
         # subprocess.Popen globally, which breaks run's context manager.
         self.assertEqual(os.system("bash -n " + shlex.quote(str(INSTALLER))), 0)
+
+    def run_installer(self, directory, argument, *, installed="", **settings):
+        stub = Path(directory) / "systemctl"
+        stub.write_text('#!/bin/sh\n[ "$1" = show ] || exit 99\nprintf "%s\\n" "$TEST_UNIT"\n')
+        stub.chmod(0o755)
+        return subprocess.run(["bash", str(INSTALLER), argument], capture_output=True, text=True,
+                              env={"PATH": str(directory) + os.pathsep + os.defpath,
+                                   "TEST_UNIT": installed, **settings}, timeout=8)
+
+    def test_installer_renders_custom_home_owner_and_port_into_the_unit(self):
+        with TemporaryDirectory() as directory:
+            custom = str(Path(directory) / "voice 75% $small")
+            result = self.run_installer(directory, "--dry-run", TINY_VOCA_HOME=custom,
+                                        FLUXIBRI_USER="tts-test", TINY_VOCA_PORT="18085")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(Path(custom).exists())
+            interpreter = Path(custom) / ".venv/bin/python"
+            interpreter.parent.mkdir(parents=True)
+            interpreter.write_text('#!/bin/sh\nprintf "%s" "$1"\n')
+            interpreter.chmod(0o755)
+            command = next(line.removeprefix("ExecStart=:") for line in result.stdout.splitlines()
+                           if line.startswith("ExecStart=:"))
+            called = subprocess.check_output(shlex.split(command), text=True, timeout=3,
+                                             env={"TINY_VOCA_HOME": custom})
+            self.assertEqual(called, custom + "/fluxibri-pi-tts.py")
+        escaped = custom.replace("%", "%%")
+        self.assertIn(f'Environment="TINY_VOCA_HOME={escaped}"', result.stdout)
+        self.assertIn("User=tts-test\n", result.stdout)
+        self.assertIn("Group=tts-test\n", result.stdout)
+        self.assertIn("Environment=TINY_VOCA_PORT=18085\n", result.stdout)
+        self.assertIn("# Health check: http://127.0.0.1:18085/health", result.stdout)
+
+    def test_installer_health_follows_installed_port_and_accepts_small_filter(self):
+        class Health(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path != "/health":
+                    return self.send_error(404)
+                raw = json.dumps({"status": "ok", "model": "tiny-voca-de", "version": {
+                    "code": "v0.1.2", "model": "v0.1.1", "vocos": "small"}}).encode()
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def log_message(self, _format, *_args):
+                pass
+
+        with TemporaryDirectory() as directory, ThreadingHTTPServer(("127.0.0.1", 0), Health) as server:
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+            thread.start()
+            port = server.server_port
+            installed = f'User=tts-test\nEnvironment="TINY_VOCA_HOME=/var/lib/voice data" TINY_VOCA_PORT={port}'
+            try:
+                health = self.run_installer(directory, "--check", installed=installed)
+                plan = self.run_installer(directory, "--dry-run", installed=installed)
+            finally:
+                server.shutdown()
+                thread.join()
+        self.assertEqual(health.returncode, 0, health.stderr)
+        self.assertEqual(json.loads(health.stdout)["version"]["vocos"], "small")
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertIn(f"TINY_VOCA_PORT={port}", plan.stdout)
+        self.assertIn('Environment="TINY_VOCA_HOME=/var/lib/voice data"', plan.stdout)
+        self.assertIn("User=tts-test\n", plan.stdout)
+
+    def test_invalid_installer_settings_fail_before_an_install(self):
+        with TemporaryDirectory() as directory:
+            result = self.run_installer(directory, "--dry-run", TINY_VOCA_PORT="65536")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("TINY_VOCA_PORT", result.stderr)
+
+    def test_worker_listener_uses_the_port_set_by_its_service(self):
+        tree = ast.parse(WORKER.read_text(encoding="utf-8"))
+        listener = mock.Mock()
+        handler = object()
+        env = mock.Mock(environ={"TINY_VOCA_PORT": "18085"})
+        code = compile(ast.Module(body=[tree.body[-1]], type_ignores=[]), str(WORKER), "exec")
+        exec(code, {"__name__": "__main__", "os": env, "ThreadingHTTPServer": listener, "Handler": handler})
+        listener.assert_called_once_with(("0.0.0.0", 18085), handler)
+        listener.return_value.serve_forever.assert_called_once()
 
 
 if __name__ == "__main__":

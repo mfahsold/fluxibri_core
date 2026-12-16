@@ -303,6 +303,16 @@ class ListenerTest(unittest.TestCase):
             with server.PowergateHTTPServer(settings):
                 listen.assert_called_once_with(settings.listen_backlog)
 
+    def test_listener_binds_without_resolving_its_own_name(self):
+        import config
+        import server
+
+        settings = replace(config.load({"POWERGATE_MODE": "off"}), port=0)
+        with mock.patch.object(socket, "getfqdn", side_effect=AssertionError("unexpected lookup")):
+            with server.PowergateHTTPServer(settings) as listener:
+                self.assertEqual((listener.server_name, listener.server_port), listener.server_address)
+                self.assertGreater(listener.server_port, 0)
+
     def test_listener_rejects_a_body_over_its_limit_before_reading(self):
         from email.message import Message
         import server
@@ -451,6 +461,15 @@ class GateTest(unittest.TestCase):
         # the two apart.
         self.assertEqual(body["error"]["type"], "power")
         self.assertEqual(STATE["requests"], [])
+
+    def test_simulation_is_labelled_without_bypassing_admission(self):
+        STATE["snapshot"] = {"pv_w": 0, "load_w": 300, "battery_soc": 10, "sim_clock_s": 0}
+        gate = self.start()
+        status, reading = gate.get("/power")
+        self.assertEqual(status, 200)
+        self.assertEqual(reading["source"], "simulated")
+        self.assertEqual(reading["mode"], "on")
+        self.assertFalse(reading["decision"]["allowed"])
 
     def test_stale_signal_fails_closed(self):
         STATE["status"] = 500

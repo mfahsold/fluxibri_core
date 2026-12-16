@@ -23,6 +23,10 @@
         <string>1</string>
         <string>--seed</string>
         <string>7</string>
+        <string>--start-hour</string>
+        <string>@START_HOUR@</string>
+        <string>--start-soc</string>
+        <string>@START_SOC@</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

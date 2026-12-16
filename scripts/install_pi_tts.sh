@@ -6,7 +6,7 @@
 #
 # Weights and the upstream checkout are artifacts outside Git.  The script
 # downloads into a staging directory, verifies the upstream SHA-256 digests,
-# then atomically replaces the ONNX model and restarts pi-tts.  The previous
+# then replaces the ONNX model and restarts pi-tts. The previous
 # model is kept once for a manual rollback; no voice data leaves the house.
 set -euo pipefail
 
@@ -16,42 +16,133 @@ MODEL_SHA256="2820b4238ee9ac6a62684e3a4a4496c9c9d78b24c3f24993dc0e793029d3be74"
 JSON_SHA256="aadf3fa588925e21744ff7684fb1e22f8df0509a3eb8d1fdd1c5078e9382adf6"
 VOCOS_BIG_SHA256="0ffd6cd0078dc1bff4e6bc3ac1f5e31d4a981df7458beec5902787ee03035e03"
 VOCOS_SMALL_SHA256="e8a72c5d43f00c534049eb73a1c3602e4368e7309684005c45d3dd9193c1fedd"
-ROOT="${TINY_VOCA_HOME:-/opt/voice/tiny-voca-de}"
 SERVICE="pi-tts.service"
+repo="$(cd "$(dirname "$0")/.." && pwd)"
 
 usage() {
   cat <<EOF
-usage: sudo bash scripts/install_pi_tts.sh [--check]
+usage: sudo bash scripts/install_pi_tts.sh [--check | --dry-run]
 
-  install the pinned tiny-voca-de code/model on this Pi and restart pi-tts
-  --check   report the running worker's version and AI-mark support, no changes
+  Install the pinned tiny-voca-de code and model on this Pi and restart pi-tts.
+  --check     Check the running worker's release without making changes.
+  --dry-run   Print the systemd unit and local health endpoint without making changes.
 
 Environment:
   TINY_VOCA_HOME   installation directory (default /opt/voice/tiny-voca-de)
-  FLUXIBRI_TTS_URL health URL for --check (default http://127.0.0.1:8085/health)
+  TINY_VOCA_USER   service account (falls back to FLUXIBRI_USER or fluxibri)
+  TINY_VOCA_PORT   worker port (default 8085)
+  FLUXIBRI_TTS_URL optional alternate health URL for --check
+
+Existing pi-tts settings are reused if no override is given.
 EOF
 }
 
-if [[ "${1:-}" == "--check" ]]; then
-  python3 - "${FLUXIBRI_TTS_URL:-http://127.0.0.1:8085/health}" <<'PY'
-import json, sys, urllib.request
-try:
-    with urllib.request.urlopen(sys.argv[1], timeout=5) as response:
-        health = json.load(response)
-except Exception as error:
-    raise SystemExit("pi-tts health check failed: %r" % (error,))
-print(json.dumps(health, indent=2, ensure_ascii=False))
-version = health.get("version") or {}
-if version.get("code") != "v0.1.2":
-    raise SystemExit("expected tiny-voca-de code v0.1.2, got %r" % version.get("code"))
-if version.get("model") != "v0.1.1":
-    raise SystemExit("expected tiny-voca-de model v0.1.1, got %r" % version.get("model"))
-if version.get("vocos") != "big":
-    raise SystemExit("expected Vocos big post-filter, got %r" % version.get("vocos"))
+[[ $# -le 1 ]] || { usage >&2; exit 2; }
+mode="${1:-}"
+case "$mode" in
+  -h|--help) usage; exit 0 ;;
+  ""|--check|--dry-run) ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+installed=""
+if command -v systemctl >/dev/null; then
+  installed="$(systemctl show -p User -p Environment "$SERVICE" 2>/dev/null || true)"
+fi
+settings="$(python3 - "$installed" <<'PY'
+import os, re, shlex, sys
+
+current = dict(line.split("=", 1) for line in sys.argv[1].splitlines() if "=" in line)
+env = dict(item.split("=", 1) for item in shlex.split(current.get("Environment", ""))
+           if "=" in item)
+home = os.environ.get("TINY_VOCA_HOME") or env.get("TINY_VOCA_HOME") or "/opt/voice/tiny-voca-de"
+owner = os.environ.get("TINY_VOCA_USER") or os.environ.get("FLUXIBRI_USER") or current.get("User") or "fluxibri"
+port = os.environ.get("TINY_VOCA_PORT") or env.get("TINY_VOCA_PORT") or "8085"
+if not os.path.isabs(home) or not home.isprintable() or os.path.normpath(home) in ("/", "//"):
+    raise SystemExit("TINY_VOCA_HOME must be an absolute installation directory.")
+if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", owner):
+    raise SystemExit("TINY_VOCA_USER must name a local service account.")
+if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
+    raise SystemExit("TINY_VOCA_PORT must be a port number from 1 to 65535.")
+print(os.path.normpath(home), owner, int(port), sep="\n")
 PY
+)"
+{
+  IFS= read -r ROOT
+  IFS= read -r owner
+  IFS= read -r port
+} <<< "$settings"
+health_url="http://127.0.0.1:$port/health"
+
+check_health() {
+  python3 - "$1" "$CODE_TAG" "$MODEL_TAG" "$2" <<'PY'
+import json, sys, time, urllib.parse, urllib.request
+
+url, code, model, count = sys.argv[1:]
+if urllib.parse.urlsplit(url).scheme not in ("http", "https"):
+    raise SystemExit("pi-tts health check needs an HTTP or HTTPS URL.")
+attempts = int(count)
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+for attempt in range(attempts):
+    try:
+        with opener.open(url, timeout=2 if attempts > 1 else 5) as response:
+            health = json.load(response)
+        version = health.get("version") or {}
+        if health.get("status") != "ok" or health.get("model") != "tiny-voca-de":
+            raise ValueError("endpoint is not a healthy tiny-voca-de worker")
+        if version.get("code") != code or version.get("model") != model:
+            raise ValueError("expected code %s and model %s, got %r" % (code, model, version))
+        vocos = version.get("vocos")
+        if vocos not in ("off", "big", "small") and not str(vocos).endswith(".pt"):
+            raise ValueError("invalid Vocos filter %r" % (vocos,))
+    except (OSError, ValueError, AttributeError) as error:
+        if attempt + 1 == attempts:
+            raise SystemExit("pi-tts health check failed: %s" % error)
+        time.sleep(1)
+    else:
+        print(json.dumps(health, indent=2, ensure_ascii=False))
+        break
+PY
+}
+
+if [[ "$mode" == "--check" ]]; then
+  check_health "${FLUXIBRI_TTS_URL:-$health_url}" 1
   exit 0
 fi
-[[ "${1:-}" == "" ]] || { usage >&2; exit 2; }
+
+if ! group="$(id -gn "$owner" 2>/dev/null)"; then
+  if [[ "$mode" != "--dry-run" ]]; then
+    echo "User $owner does not exist. Set TINY_VOCA_USER to the Pi worker account." >&2
+    exit 1
+  fi
+  group="$owner"
+  echo "Account $owner does not exist on this host. Assuming a same-named group for the preview." >&2
+fi
+
+render_unit() {
+  python3 - "$repo/deploy/hosts/pi5/$SERVICE.template" "$ROOT" "$owner" "$group" "$port" <<'PY'
+from pathlib import Path
+import re, sys
+
+template, home, owner, group, port = sys.argv[1:]
+if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", group):
+    raise SystemExit("The service account must have a valid systemd group name.")
+
+def quote(value):
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%") + '"'
+
+values = {"HOME_ENV": quote("TINY_VOCA_HOME=" + home), "PORT": port,
+          "USER": owner, "GROUP": group}
+print(re.sub(r"@([A-Z_]+)@", lambda match: values[match[1]],
+             Path(template).read_text(encoding="utf-8")), end="")
+PY
+}
+
+if [[ "$mode" == "--dry-run" ]]; then
+  render_unit
+  echo "# Health check: $health_url"
+  exit 0
+fi
 
 if [[ "$(id -u)" -ne 0 ]]; then
   echo "This installer writes $ROOT and restarts $SERVICE; run it with sudo." >&2
@@ -61,25 +152,29 @@ for tool in git python3 sha256sum curl systemctl runuser; do
   command -v "$tool" >/dev/null || { echo "missing tool: $tool" >&2; exit 1; }
 done
 
-owner="${TINY_VOCA_USER:-fluxibri}"
-id "$owner" >/dev/null 2>&1 || {
-  echo "user $owner does not exist; set TINY_VOCA_USER to the Pi worker account." >&2
-  exit 1
-}
-group="$(id -gn "$owner")"
-install -d -o "$owner" -g "$group" "$(dirname "$ROOT")"
+stage="$(mktemp -d)"
+clone=""
+trap 'rm -rf -- "$stage"; if [[ -n "$clone" ]]; then rm -rf -- "$clone"; fi' EXIT
+render_unit > "$stage/$SERVICE"
+
 if [[ ! -d "$ROOT/.git" ]]; then
   if [[ -e "$ROOT" ]]; then
     echo "$ROOT exists but is not a git checkout; refusing to replace it." >&2
     exit 1
   fi
-  runuser -u "$owner" -- git clone https://github.com/marselnenaj/tiny-voca-de.git "$ROOT"
+  parent="$(dirname "$ROOT")"
+  if [[ ! -d "$parent" ]]; then
+    install -d "$parent"
+  fi
+  clone="$(mktemp -d "$parent/.tiny-voca-clone.XXXXXX")"
+  chown "$owner:$group" "$clone"
+  runuser -u "$owner" -- git clone https://github.com/marselnenaj/tiny-voca-de.git "$clone"
+  mv -T -- "$clone" "$ROOT"
+  clone=""
 fi
 runuser -u "$owner" -- git -C "$ROOT" fetch --depth 1 origin "refs/tags/$CODE_TAG:refs/tags/$CODE_TAG"
 runuser -u "$owner" -- git -C "$ROOT" checkout --detach "$CODE_TAG"
 
-stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
 base="https://github.com/marselnenaj/tiny-voca-de/releases/download"
 curl -fL --retry 3 -o "$stage/tiny-voca-de.onnx" "$base/$MODEL_TAG/tiny-voca-de.onnx"
 curl -fL --retry 3 -o "$stage/tiny-voca-de.json" "$base/$MODEL_TAG/tiny-voca-de.json"
@@ -122,36 +217,14 @@ install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de-vocos-big.pt" \
   "$ROOT/tiny-voca-de-vocos-big.pt"
 install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de-vocos-small.pt" \
   "$ROOT/tiny-voca-de-vocos-small.pt"
-repo="$(cd "$(dirname "$0")/.." && pwd)"
-install -o "$owner" -g "$group" -m 0644 "$repo/deploy/hosts/pi5/pi-tts.py" /opt/voice/pi-tts.py
-install -o root -g root -m 0644 "$repo/deploy/hosts/pi5/pi-tts.service" \
-  /etc/systemd/system/pi-tts.service
+install -o "$owner" -g "$group" -m 0644 "$repo/deploy/hosts/pi5/pi-tts.py" "$ROOT/fluxibri-pi-tts.py"
 cat > "$stage/release.json" <<EOF
 {"code":"$CODE_TAG","model":"$MODEL_TAG","model_sha256":"$MODEL_SHA256","vocos":"big"}
 EOF
 install -o "$owner" -g "$group" -m 0644 "$stage/release.json" "$ROOT/fluxibri-tts-release.json"
+install -o root -g root -m 0644 "$stage/$SERVICE" "/etc/systemd/system/$SERVICE"
 
 systemctl daemon-reload
 systemctl enable "$SERVICE"
 systemctl restart "$SERVICE"
-for _ in $(seq 1 30); do
-  if curl -fsS -m 2 http://127.0.0.1:8085/health > "$stage/health.json" 2>/dev/null; then
-    break
-  fi
-  sleep 1
-done
-cat "$stage/health.json" 2>/dev/null || true
-echo
-python3 - "$stage/health.json" <<'PY'
-import json, sys
-try:
-    health = json.load(open(sys.argv[1], encoding="utf-8"))
-except Exception as error:
-    raise SystemExit("pi-tts did not become healthy: %r" % (error,))
-version = health.get("version") or {}
-assert version.get("code") == "v0.1.2", version
-assert version.get("model") == "v0.1.1", version
-assert version.get("vocos") in ("off", "big", "small") or str(version.get("vocos", "")).endswith(".pt"), version
-print("tiny-voca-de updated: code %s, model %s, vocos %s"
-      % (version["code"], version["model"], version.get("vocos")))
-PY
+check_health "$health_url" 30

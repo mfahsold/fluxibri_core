@@ -394,7 +394,8 @@ const MAX_FILE: u64 = 64 * 1024 * 1024;
 const IMAGES: &[&str] = &["png", "jpg", "jpeg", "tif", "tiff", "webp", "bmp"];
 const DOCUMENTS: &[&str] = &[
     "pdf", "txt", "text", "md", "markdown", "rst", "org", "csv", "tsv", "json", "jsonl", "yaml",
-    "yml", "toml", "ini", "cfg", "log", "html", "htm", "xml", "eml", "srt", "vtt",
+    "yml", "toml", "ini", "cfg", "log", "html", "htm", "xml", "eml", "srt", "vtt", "docx", "xlsx",
+    "pptx",
 ];
 
 pub struct Attachment {
@@ -412,7 +413,7 @@ impl Attachment {
             .ok_or("Choose a supported image or document.")?;
         let source = fs::canonicalize(&path).map_err(|error| error.to_string())?;
         if !roots.iter().any(|root| source.starts_with(root)) {
-            return Err("Choose a file inside one of Fluxibri's local document folders.".into());
+            return Err("Choose a file from an approved folder. Open More → Diagnostics to see the folders.".into());
         }
         let metadata = source.metadata().map_err(|error| error.to_string())?;
         if !metadata.is_file() || metadata.len() == 0 {
@@ -425,10 +426,7 @@ impl Attachment {
         Self::stage(name, file)
     }
 
-    pub fn pasted(board: &NSPasteboard, roots: &[PathBuf]) -> Option<crate::session::Result<Self>> {
-        if let Some(path) = dropped_path(board) {
-            return Some(Self::open(path, roots));
-        }
+    pub fn pasted_image(board: &NSPasteboard) -> Option<crate::session::Result<Self>> {
         for (kind, name) in [
             (unsafe { NSPasteboardTypePNG }, "Pasted image.png"),
             (unsafe { NSPasteboardTypeTIFF }, "Pasted image.tiff"),

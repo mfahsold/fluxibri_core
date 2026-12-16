@@ -17,8 +17,10 @@ The Jetson is installed by systemd units instead; see deploy/hosts/jetson/README
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
+import platform
 import plistlib
 import shutil
 import socket
@@ -26,6 +28,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from xml.parsers.expat import ExpatError
@@ -33,6 +36,13 @@ from xml.sax.saxutils import escape
 
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from fluxibri.config import (ConfigError, SESSIOND_LABEL, chat_url_for_gate, default_config,
+                             default_path, default_socket, load)
+from powergate import config as gate_config
+
 BONSAI = REPO / "workers/apple-text"
 VENV = BONSAI / ".venv"
 VENV_PYTHON = VENV / "bin/python"
@@ -57,13 +67,11 @@ VISION_PORT = 8090   # unified MLX worker (Gemma 4 12B text+vision); template an
 VISION_ROOT = REPO / "workers/apple-vision"
 VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
 VISION_LOG = Path.home() / "Library/Logs/vision.log"
-SESSIOND_LABEL = "com.fluxibri.sessiond"
 SESSIOND_PLIST = PLIST_DIR / (SESSIOND_LABEL + ".plist")
 SESSIOND_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.sessiond.plist.template"
 SESSIOND_LOG = Path.home() / "Library/Logs/fluxibri-sessiond.log"
-SESSIOND_SOCKET = Path(os.environ.get(
-    "FLUXIBRI_SESSION_SOCKET", str(Path.home() / ".fluxibri/session.sock"))).expanduser()
-SESSIOND_CONFIG = Path.home() / ".fluxibri/config.json"
+SESSIOND_SOCKET = default_socket(previous_install=True).absolute()
+SESSIOND_CONFIG = default_path(previous_install=True).absolute()
 SCHEDULER_LABEL = "com.fluxibri.scheduler"
 SCHEDULER_PLIST = PLIST_DIR / (SCHEDULER_LABEL + ".plist")
 SCHEDULER_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.scheduler.plist.template"
@@ -71,14 +79,16 @@ SCHEDULER_LOG = Path.home() / "Library/Logs/fluxibri-scheduler.log"
 VISION_MODEL_DEFAULT = "mlx-community/gemma-4-12B-it-4bit"
 GATE_ENV_DIR = Path.home() / ".fluxibri"
 GATE_ENV = GATE_ENV_DIR / "powergate.env"
+GATE_ENV_EXAMPLE = REPO / "deploy/hosts/workstation/powergate.local.env.example"
 DEV_MODE_MARKER = GATE_ENV_DIR / "development-mode.json"
 DEV_ENV_BACKUP = GATE_ENV_DIR / "powergate.env.before-development"
 DEV_MINUTES = 120
 BIN_DIR = Path.home() / ".local/bin"
 BIN_LINK = BIN_DIR / "fluxibri"
 MENUBAR_APP = Path.home() / "Applications" / "Fluxibri.app"
-GATE_PORT_DEFAULT = 8091
 PLANT_PORT_DEFAULT = 9123
+DEMO_START_HOUR = "12"
+DEMO_START_SOC = "85"
 # Python's HTTPServer can spend about 35 seconds resolving the local hostname
 # before listening on a clean macOS VM (actions/runner-images#14409).
 HTTP_STARTUP_TIMEOUT_S = 60
@@ -427,19 +437,35 @@ def gate_env_ready():
     # A fresh install is a local appliance, not a reference deployment:
     # use the loopback-only public example. Network-specific channels stay
     # operator configuration and are never copied into a fresh install.
-    example = REPO / "deploy/hosts/workstation/powergate.local.env.example"
-    if not example.exists():
+    try:
+        contents = GATE_ENV_EXAMPLE.read_text(encoding="utf-8")
+        GATE_ENV_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with GATE_ENV.open("x", encoding="utf-8") as file:
+            file.write(contents)
+        GATE_ENV.chmod(0o600)
+    except (OSError, UnicodeError) as error:
+        print("Could not create %s: %s" % (GATE_ENV, error), file=sys.stderr)
         return False
-    GATE_ENV_DIR.mkdir(parents=True, exist_ok=True)
-    text = example.read_text(encoding="utf-8")
-    # The fresh install talks to the demo plant this installer sets up
-    # (:9123). A real exporter replaces that one line — the comment says so.
-    text = text.replace(
-        "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy",
-        "ENERGY_ENDPOINT=http://127.0.0.1:%d/energy" % PLANT_PORT_DEFAULT)
-    GATE_ENV.write_text(text, encoding="utf-8")
-    GATE_ENV.chmod(0o600)
     return True
+
+
+def workstation_gate_settings():
+    path = GATE_ENV if GATE_ENV.exists() else GATE_ENV_EXAMPLE
+    try:
+        # The LaunchAgent reads this file. Installer shell overrides are not
+        # inherited by a job started by launchd.
+        settings = gate_config.load(gate_config.read_env_file(str(path)))
+        if urllib.parse.urlsplit(settings.endpoint).port == 0:
+            raise ValueError("ENERGY_ENDPOINT must use a nonzero port")
+        return settings
+    except (OSError, ValueError, gate_config.ConfigError) as error:
+        print("Check the Powergate configuration at %s: %s" % (path, error), file=sys.stderr)
+        return None
+
+
+def local_service_url(bind, port):
+    host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(bind, bind)
+    return "http://%s:%d" % ("[%s]" % host if ":" in host else host, port)
 
 
 def plist_text(template, replacements):
@@ -469,8 +495,8 @@ def _env_with_values(text, updates):
     seen = set()
     for raw in text.splitlines():
         key, sep, _value = raw.partition("=")
-        if sep and not raw.lstrip().startswith("#") and key.strip() in updates:
-            name = key.strip()
+        name = key.strip().removeprefix("export ").strip()
+        if sep and not raw.lstrip().startswith("#") and name in updates:
             lines.append("%s=%s" % (name, updates[name]))
             seen.add(name)
         else:
@@ -492,14 +518,12 @@ def set_development_mode(enabled, restart=True, dry=False):
     if not GATE_ENV.exists():
         print("no household env at %s; run: bash install.sh" % GATE_ENV)
         return 1
-    current = GATE_ENV.read_text(encoding="utf-8")
-    values = {}
-    for raw in current.splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _sep, value = line.partition("=")
-        values[key.strip()] = value.strip()
+    try:
+        current = GATE_ENV.read_text(encoding="utf-8")
+        values = gate_config.read_env_file(str(GATE_ENV))
+    except (OSError, UnicodeError, gate_config.ConfigError) as error:
+        print("Check the Powergate configuration at %s: %s" % (GATE_ENV, error), file=sys.stderr)
+        return 1
     if enabled:
         if DEV_MODE_MARKER.exists():
             print("development energy is already active; use make dev-off first")
@@ -525,8 +549,8 @@ def set_development_mode(enabled, restart=True, dry=False):
             "POWERGATE_MODE": "off",
             "POLICY_JSON": json.dumps(dev_policy, separators=(",", ":")),
         }
-        print("development energy: POWERGATE_MODE=off, voice=%d min, "
-              "no background Wh cap" % DEV_MINUTES)
+        change = ("development energy: POWERGATE_MODE=off, voice=%d min, "
+                  "no background Wh cap" % DEV_MINUTES)
     else:
         if not DEV_MODE_MARKER.exists():
             print("development energy is not active; %s is untouched" % GATE_ENV)
@@ -542,7 +566,13 @@ def set_development_mode(enabled, restart=True, dry=False):
             "POLICY_JSON": json.dumps(marker.get("POLICY_JSON", {}),
                                       separators=(",", ":")),
         }
-        print("development energy off: restored the previous mode and policy")
+        change = "development energy off: restored the previous mode and policy"
+    try:
+        settings = gate_config.load({**values, **updates})
+    except (ValueError, gate_config.ConfigError) as error:
+        print("Check the Powergate configuration at %s: %s" % (GATE_ENV, error), file=sys.stderr)
+        return 1
+    print(change)
     if dry:
         return 0
     if enabled:
@@ -561,7 +591,7 @@ def set_development_mode(enabled, restart=True, dry=False):
     GATE_ENV.chmod(mode)
     if restart:
         if loaded(GATE_LABEL):
-            return bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
+            return bootstrap_label(GATE_LABEL, local_service_url(settings.bind, settings.port) + "/power", GATE_LOG)
         print("gate is not loaded; start it with: bash install.sh")
     return 0
 
@@ -575,7 +605,7 @@ def wait_for_unload(label):
     return True
 
 
-def bootstrap_label(label, port, wait_s=HTTP_STARTUP_TIMEOUT_S, probe="/power"):
+def bootstrap_label(label, url, log, wait_s=HTTP_STARTUP_TIMEOUT_S):
     uid = os.getuid()
     # A kickstart reuses the already-loaded job definition, so a changed
     # ProgramArguments (a new bind, port or environment) silently stays old.
@@ -601,19 +631,17 @@ def bootstrap_label(label, port, wait_s=HTTP_STARTUP_TIMEOUT_S, probe="/power"):
         if not loaded(label):
             return 1
     deadline = time.monotonic() + wait_s
-    url = "http://127.0.0.1:%d%s" % (port, probe)
     last_error = None
     while time.monotonic() < deadline:
         try:
             with urllib.request.urlopen(url, timeout=2) as response:
                 response.read()
-                print("%s is ready on :%d%s" % (label, port, probe))
+                print("%s is ready at %s" % (label, url))
                 return 0
         except (urllib.error.URLError, OSError) as exc:
             last_error = exc
             time.sleep(1.5)
-    log = PLANT_LOG if label == PLANT_LABEL else GATE_LOG
-    print("%s did not answer on :%d (%s). Log: %s" % (label, port, last_error, log))
+    print("%s did not answer at %s (%s). Log: %s" % (label, url, last_error, log))
     return 1
 
 
@@ -623,16 +651,45 @@ def vision_ready():
         capture_output=True, check=False).returncode == 0
 
 
-def vision_model():
-    override = os.environ.get("MLX_MODEL") or os.environ.get("VISION_MODEL")
-    if override:
-        return override
+def installed_argument(plist, name, default):
     try:
-        arguments = plistlib.loads(VISION_PLIST.read_bytes())["ProgramArguments"]
-        return arguments[arguments.index("--model") + 1]
+        arguments = plistlib.loads(plist.read_bytes())["ProgramArguments"]
+        return arguments[arguments.index(name) + 1]
     except (OSError, KeyError, TypeError, ValueError, IndexError,
             plistlib.InvalidFileException, ExpatError):
-        return VISION_MODEL_DEFAULT
+        return default
+
+
+def vision_model():
+    return (os.environ.get("MLX_MODEL") or os.environ.get("VISION_MODEL") or
+            installed_argument(VISION_PLIST, "--model", VISION_MODEL_DEFAULT))
+
+
+def workstation_config():
+    try:
+        return load(SESSIOND_CONFIG)
+    except ConfigError as error:
+        print("Check the Fluxibri configuration at %s: %s" % (SESSIOND_CONFIG, error))
+        return None
+
+
+def check_workstation():
+    if platform.system() != "Darwin" or platform.machine() != "arm64":
+        print("The workstation installer needs an Apple Silicon Mac running a native arm64 shell.")
+        return 1
+    if sys.version_info[:2] < MIN_PYTHON:
+        print("Install Python %s or newer and run this check again." % ".".join(map(str, MIN_PYTHON)))
+        return 1
+    if workstation_config() is None or workstation_gate_settings() is None:
+        return 1
+    print("Workstation setup: Apple Silicon and Python are ready.")
+    if not shutil.which(os.environ.get("FLUXIBRI_PI_BIN") or "pi"):
+        print("Ask and Voice need the Pi coding agent: https://docs.pi.dev/latest/quickstart")
+    if not (shutil.which("cargo") and shutil.which("swiftc")):
+        print("The menu-bar app needs Rust and the Xcode command-line tools. The terminal client is available independently.")
+    if not shutil.which("uv") and not VISION_PYTHON.is_file():
+        print("Preparing the optional Mac model needs uv: https://docs.astral.sh/uv/")
+    return 0
 
 
 def prepare_vision(model):
@@ -666,7 +723,7 @@ def install_vision(args, model, allow_download=False):
     }, VISION_LOG, dry=args.dry_run)
     if args.dry_run or args.no_start:
         return 0
-    return bootstrap_label(VISION_LABEL, VISION_PORT, probe="/v1/models")
+    return bootstrap_label(VISION_LABEL, local_service_url("127.0.0.1", VISION_PORT) + "/v1/models", VISION_LOG)
 
 
 PATH_MARKER = "# Fluxibri command (scripts/setup.py)"
@@ -696,27 +753,27 @@ def install_launcher(dry=False, start=True):
     install. The household env file is the one thing that is never touched.
     """
     print("$ link %s -> %s" % (BIN_LINK, REPO / "bin/fluxibri.py"))
-    if not dry:
+    owned = launcher_link_owned()
+    if not owned and (BIN_LINK.is_symlink() or BIN_LINK.exists()):
+        print("Existing command belongs to another installation: %s" % BIN_LINK)
+        return 1
+    if not dry and (not owned or BIN_LINK.resolve() != REPO / "bin/fluxibri.py"):
         BIN_DIR.mkdir(parents=True, exist_ok=True)
-        if launcher_link_owned():
+        if owned:
             BIN_LINK.unlink()
-        elif BIN_LINK.is_symlink() or BIN_LINK.exists():
-            print("Existing command belongs to another installation: %s" % BIN_LINK)
-            return 1
         BIN_LINK.symlink_to(REPO / "bin/fluxibri.py")
     ensure_command_path(dry=dry)
-    script = REPO / "scripts/build_app.py"
-    command = [sys.executable, str(script)]
-    if dry:
-        command.append("--check")
-    elif shutil.which("swiftc") and shutil.which("cargo"):
-        command.append("--install")
-        if not start:
-            command.append("--no-start")
-    else:
+    if not (shutil.which("swiftc") and shutil.which("cargo")):
         print("The optional menu-bar app requires Rust (cargo) and the macOS command-line tools (swiftc).")
         return 0
-    return subprocess.call(command)
+    command = [sys.executable, str(REPO / "scripts/build_app.py"), "--install"]
+    if not start:
+        command.append("--no-start")
+    if dry:
+        print("$ " + " ".join(command))
+    elif subprocess.call(command):
+        print("The menu-bar app could not be installed. The terminal client is available. To retry the app, run make app.")
+    return 0
 
 
 def launcher_link_owned():
@@ -778,17 +835,20 @@ def harness_launch_fields():
     }
 
 
-def install_session_service(args, start=True, restart=True):
+def install_session_service(args, start=True, restart=True, gate_url=None):
     """Create the durable local session broker as one per-user service."""
+    if workstation_config() is None:
+        return 1
     fields = harness_launch_fields()
     if not args.dry_run:
-        SESSIOND_CONFIG.parent.mkdir(parents=True, exist_ok=True)
-        SESSIOND_CONFIG.parent.chmod(0o700)
+        SESSIOND_CONFIG.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not SESSIOND_CONFIG.exists():
-        from fluxibri.config import default_config
         print("$ create %s" % SESSIOND_CONFIG)
         if not args.dry_run:
-            SESSIOND_CONFIG.write_text(json.dumps(default_config(), indent=2) + "\n",
+            config = default_config()
+            if gate_url is not None:
+                config["runtime"].update(gate_url=gate_url, chat_url=chat_url_for_gate(gate_url))
+            SESSIOND_CONFIG.write_text(json.dumps(config, indent=2) + "\n",
                                        encoding="utf-8")
             SESSIOND_CONFIG.chmod(0o600)
     if args.dry_run:
@@ -888,19 +948,60 @@ def stop_scheduler(dry=False):
     return 0
 
 
+def demo_start_values():
+    values = {"@BIND@": os.environ.get("FLUXIBRI_PLANT_BIND") or
+              installed_argument(PLANT_PLIST, "--bind", "127.0.0.1")}
+    for argument, variable, placeholder, default, limit in (
+            ("--start-hour", "FLUXIBRI_PLANT_START_HOUR", "@START_HOUR@", DEMO_START_HOUR, 24),
+            ("--start-soc", "FLUXIBRI_PLANT_START_SOC", "@START_SOC@", DEMO_START_SOC, 100)):
+        value = os.environ.get(variable)
+        if value is None:
+            value = installed_argument(PLANT_PLIST, argument, default)
+        try:
+            if not 0 <= float(value) <= limit:
+                raise ValueError
+        except (TypeError, ValueError):
+            print("%s must be between 0 and %d." % (variable, limit))
+            return None
+        values[placeholder] = value
+    return values
+
+
 def install_gate(args):
     """Gate + demo plant as services. Idempotent; the env file is household
     truth and is never overwritten once it exists."""
-    if not args.dry_run and not gate_env_ready():
-        print("env example missing; cannot continue")
+    workstation = workstation_config()
+    if workstation is None:
         return 1
-    env_text = GATE_ENV.read_text(encoding="utf-8") if GATE_ENV.exists() else ""
-    for line in env_text.splitlines():
-        if (line.startswith("ENERGY_ENDPOINT=")
-                and str(PLANT_PORT_DEFAULT) not in line):
-            print("ENERGY_ENDPOINT points away from the demo plant (:%d). "
-                  "Keep it if it points to your exporter." % PLANT_PORT_DEFAULT)
-            break
+    settings = workstation_gate_settings()
+    if settings is None:
+        return 1
+    meter = urllib.parse.urlsplit(settings.endpoint)
+    demo = (meter.scheme == "http" and meter.port == PLANT_PORT_DEFAULT
+            and meter.hostname in ("127.0.0.1", "localhost") and meter.path == "/energy")
+    plant_start = demo_start_values() if demo else {}
+    if plant_start is None:
+        return 1
+    gate_url = local_service_url(settings.bind, settings.port)
+    gate_host = urllib.parse.urlsplit(gate_url).hostname
+    loopback = gate_host == "localhost"
+    try:
+        loopback = loopback or ipaddress.ip_address(gate_host).is_loopback
+    except ValueError:
+        pass
+    client_url = gate_url if loopback else local_service_url("127.0.0.1", settings.port)
+    if SESSIOND_CONFIG.exists():
+        existing = workstation["runtime"]["gate_url"]
+        connection = urllib.parse.urlsplit(existing)
+        if (connection.port or (443 if connection.scheme == "https" else 80)) != settings.port:
+            print("The clients use %s from %s. This Powergate listens at %s. "
+                  "Update runtime.gate_url if the clients should use this gate."
+                  % (existing, SESSIOND_CONFIG, gate_url))
+    if not (loopback or settings.bind in ("0.0.0.0", "::")):
+        print("Local clients require a loopback connection to Powergate. "
+              "Use a loopback address in POWERGATE_BIND or configure a local proxy.")
+    if not args.dry_run and not gate_env_ready():
+        return 1
     render_plist_generic(GATE_TEMPLATE, GATE_PLIST, {
         "@LABEL@": GATE_LABEL,
         "@PYTHON@": sys.executable,
@@ -909,43 +1010,36 @@ def install_gate(args):
         "@WORKDIR@": str(REPO),
         "@LOG@": str(GATE_LOG),
     }, GATE_LOG, dry=args.dry_run)
-    # A plant is household infrastructure, not a secret: other power gates
-    # may read it. The bind is deliberately visible in the rendered agent.
-    # A production exporter replaces this demo source; this default keeps
-    # several gates on one synthetic day until it does.
-    plant_bind = os.environ.get("FLUXIBRI_PLANT_BIND", "0.0.0.0")
-    render_plist_generic(PLANT_TEMPLATE, PLANT_PLIST, {
-        "@LABEL@": PLANT_LABEL,
-        "@PYTHON@": sys.executable,
-        "@PLANT@": str(REPO / "scripts/plant_sim.py"),
-        "@BIND@": plant_bind,
-        "@PORT@": str(PLANT_PORT_DEFAULT),
-        "@WORKDIR@": str(REPO),
-        "@LOG@": str(PLANT_LOG),
-    }, PLANT_LOG, dry=args.dry_run)
-    if args.dry_run:
-        status = install_session_service(args, start=False)
-        if SCHEDULER_PLIST.exists():
-            status |= install_scheduler(args, start=False)
-        print("(dry run: services were not started)")
-        return status
+    if demo:
+        # Other household gates can read the demo meter on the same day.
+        render_plist_generic(PLANT_TEMPLATE, PLANT_PLIST, {
+            "@LABEL@": PLANT_LABEL,
+            "@PYTHON@": sys.executable,
+            "@PLANT@": str(REPO / "scripts/plant_sim.py"),
+            "@PORT@": str(PLANT_PORT_DEFAULT),
+            **plant_start,
+            "@WORKDIR@": str(REPO),
+            "@LOG@": str(PLANT_LOG),
+        }, PLANT_LOG, dry=args.dry_run)
     status = 0
-    if not args.no_start:
-        status += bootstrap_label(PLANT_LABEL, PLANT_PORT_DEFAULT, probe="/energy")
-        status += bootstrap_label(GATE_LABEL, GATE_PORT_DEFAULT, probe="/power")
-    # Vision is an optional channel, not part of asking questions: its
-    # absence must not fail a gate install that already succeeded (its venv
-    # is created once by workers/apple-vision/start.sh). The gate's own
-    # exit status stays honest — only vision can downgrade to a hint.
-    model = vision_model()
-    allow_download = args.prepare_model and not args.no_start and prepare_vision(model)
-    if install_vision(args, model, allow_download):
-        print("Optional vision worker unavailable (:%d). Run bash install.sh "
-              "in a terminal to set it up." % VISION_PORT)
-    status += install_session_service(args, start=not args.no_start)
+    start = not (args.dry_run or args.no_start)
+    if start:
+        if demo:
+            plant_url = local_service_url(plant_start["@BIND@"], PLANT_PORT_DEFAULT)
+            status += bootstrap_label(PLANT_LABEL, plant_url + "/energy", PLANT_LOG)
+        status += bootstrap_label(GATE_LABEL, gate_url + "/power", GATE_LOG)
+    if not (args.dry_run or args.core):
+        model = vision_model()
+        allow_download = args.prepare_model and start and prepare_vision(model)
+        if install_vision(args, model, allow_download):
+            print("Optional vision worker unavailable (:%d). Run bash install.sh "
+                  "in a terminal to set it up." % VISION_PORT)
+    status += install_session_service(args, start=start, gate_url=client_url)
     if SCHEDULER_PLIST.exists():
-        status += install_scheduler(args, start=not args.no_start and loaded(SCHEDULER_LABEL))
-    status += install_launcher(start=False) if args.no_start else install_launcher()
+        status += install_scheduler(args, start=start and loaded(SCHEDULER_LABEL))
+    status += install_launcher(dry=args.dry_run, start=start)
+    if args.dry_run:
+        print("(dry run: services were not started)")
     return 1 if status else 0
 
 
@@ -973,6 +1067,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--check", action="store_true", help="report what is missing (default)")
+    action.add_argument("--check-install", action="store_true", help="check the Mac installer requirements")
     action.add_argument("--install", action="store_true", help="venv, dependencies, plist, start")
     action.add_argument("--start", action="store_true", help="start the installed agent")
     action.add_argument("--stop", action="store_true", help="stop the agent")
@@ -1001,6 +1096,8 @@ def main(argv=None):
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-start", action="store_true",
                         help="write the install files without starting agents or opening the app")
+    parser.add_argument("--core", action="store_true",
+                        help="with --install-gate: skip the optional model worker")
     parser.add_argument("--model3d-only", action="store_true", help="start only 3D background work")
     parser.add_argument("--prepare-model", action="store_true",
                         help="with --install-gate: ask before preparing the optional model")
@@ -1009,6 +1106,8 @@ def main(argv=None):
                         help="with --install: reinstall dependencies even if they import")
     args = parser.parse_args(argv)
 
+    if args.check_install:
+        return check_workstation()
     dev_flags = (args.dev_on or args.dev_off or args.dev_status)
     if args.check or not (args.install or args.start or args.stop or args.uninstall
                           or args.install_gate or args.uninstall_gate

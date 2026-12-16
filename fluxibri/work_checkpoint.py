@@ -276,6 +276,11 @@ def prepare_step(work: dict, tool: str, args: dict, *, durable: bool) -> dict:
             args = {**args, "text": SHORT_DRAFT_LABEL + "\n\n" + text}
         if durable:
             return {**args, "name": work_note_name(work), "operation": "create"}
+        if "name" not in args:
+            # The standalone writer has historically used the standard note name.
+            from .tools import safe_note_name
+
+            return {**args, "name": safe_note_name("")}
     return args
 
 
@@ -288,7 +293,8 @@ def short_draft(work: dict) -> bool:
 
 def confirm_step(work: dict, tool: str, args: dict, output: str) -> dict:
     """Turn an actual tool result into a proposed checkpoint update."""
-    from .tools import search_query_for_request, safe_note_name
+    from .search_core import bind_search_dates
+    from .tools import safe_note_name
 
     steps = remaining_steps(work)
     if not steps or steps[0] != tool or output.startswith("werkzeug-fehler:"):
@@ -302,7 +308,7 @@ def confirm_step(work: dict, tool: str, args: dict, output: str) -> dict:
             if args.get("url") != query:
                 raise ValueError("Der Abruf hat die angeforderte Quellen-URL nicht bestätigt.")
         else:
-            query = search_query_for_request(str(args.get("query", "")), work["request"])
+            query = bind_search_dates(str(args.get("query", "")), work["request"])
         updated = checkpoint({**work, "evidence": evidence, "search_query": query})
     else:
         expected = safe_note_name(args.get("name", ""))

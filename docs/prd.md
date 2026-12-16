@@ -295,9 +295,10 @@ installed services and worker commits separately.
 | Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; local inference and refusals preserve the gate contract | Local Ask and voice inference exercised under simulated power. Live refusal handling and background execution on a real plant remain open |
 | Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | A local run with simulated power recovered from a connection interruption after fetching an official museum page. It saved the dated closure in one note and returned that same file on repetition. Wider coverage of dates and sources remains open |
 | Reviewed memory | Show the exact source excerpt and any prior fact. Approve a replacement from the terminal and check recall, history, and export | Synthetic replacement and upstream OKF tool checks passed in the development checkout |
+| Memory-only Ask | Answer from saved evidence and preserve that scope during retry and after restart | Isolated Gate and session tests cover evidence, an empty lookup, and a power refusal followed by a scoped retry. A live local-model run answered from the synthetic fact store. |
 | Photo Booth queue | Explain why a render is waiting and allow cancellation before dispatch | A Mac image render and T14s Dust inference overlapped with simulated surplus in development mode. A queued image could be cancelled while the active image completed. Verify the configured limits with real readings. |
-| 3D design | Verify saved source, one GLB and PNG preview, and explicit artifact sharing | Dust on the T14s produced a GLB measuring 100 × 100 × 10.6 mm from a detailed request for a square chocolate bar. The terse product name produced an unrelated object. Worker tests cover export recovery and sharing. Complete the cross-client restart and real-energy refusal journey on the target installation. |
-| Installation | Preserve household configuration and data during fresh install, upgrade, repeat install and uninstall | The 0.0.2 checks passed in separate Apple Silicon VMs. The clean-machine qualification of the current Rust/AppKit bundle and its optional workers remains open. [Release evidence](operations.md#staged-macos-installation-check) |
+| 3D design | Verify saved source, one GLB and PNG preview, and explicit artifact sharing | Under simulated power, the AppKit and CLI restart journey recovered a failed export from the saved source. MCP returned the same GLB as the CLI, and its scene measured 40 × 30 × 20 mm. Real-plant refusal remains open. [3D acceptance](operations.md#cross-client-3d-acceptance) |
+| Installation | Preserve household configuration and data during fresh install, upgrade, repeat install and uninstall | Staged fresh and 0.0.2 upgrade runs passed with a signed app and data-preserving uninstall on the reference Mac. Clean Apple Silicon VM qualification for the development candidate and optional workers remains open. [Release evidence](operations.md#staged-macos-installation-check) |
 | Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
 | Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
 
@@ -361,10 +362,9 @@ in strict mode, and its query tool found the approved fact.
    microphone and verify recovery from a lost grant. Repeat interactive and
    background admission, stale-meter refusal, and the next retry on the
    real plant. Keep the synthetic results as a baseline.
-3. **Finish the optional workflow checks.** Reopen a 3D task across clients
-   and a restart, recover a failed export, and retrieve the explicitly
-   shared GLB over MCP. Verify image waiting and host contention with the
-   configured workers and thresholds.
+3. **Run optional workflows on the metered installation.** Repeat the
+   cross-client 3D refusal and recovery check. Measure image waiting and
+   host contention with the configured workers and live power readings.
 4. **Record the candidate and deployment.** Run the local release checks,
    verify worker revisions on the target installation and publish only
    the evidence that applies to that candidate.
@@ -381,8 +381,13 @@ in strict mode, and its query tool found the approved fact.
   quality, and energy; do not promote a candidate from release notes alone.
 - Check the T14s platform's firmware provenance and Qualcomm telemetry.
   [Open issue #3368](https://github.com/mfahsold/fluxibri_core/issues/3368)
-- Evaluate Günther persona changes on fixed German tasks, not a single
-  impression.
+- Evaluate shared response guidance and Günther persona changes on a separate
+  German task panel. Score factual content, delivery format and tool effects
+  independently. Ask and Voice share tool authorization. Use it in paired
+  tests of model-selected and forced search before removing the remaining
+  phrase rules. Include paraphrased Voice requests, clarification and
+  capability questions, and measure each supported worker separately.
+  [Evaluation procedure](operations.md#qualifying-models-and-routing-changes)
 - Evaluate how to refresh the operator manifest with current worker
   measurements and compare a proposed plan with the installed services.
   Keep applying a new service or channel configuration an explicit operator

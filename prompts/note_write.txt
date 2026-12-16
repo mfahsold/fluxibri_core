@@ -1,0 +1,3 @@
+Schreibe die vereinbarte Notiz mit den bestätigten Ergebnissen und den passenden Belegen. Bei einer Frage zu einem Besuch gehören Ort und das gefragte Besuchsdatum in die Notiz. Führe die gelesene Quelle mit URL an, sofern sie das Ergebnis belegt. Aussagen zum Werkzeugzugriff gehören nicht in die Notiz.
+
+Richte die Länge der Notiz nach dem gewünschten Umfang. Beschränke eine Kurzfassung auf Ergebnisse, Belege und offene Punkte. Wenn ein gewünschter Langtext nur teilweise bearbeitet werden kann, kennzeichne die belegte Kurzfassung. Speichere die Notiz für den aktuellen Schritt in einem vollständigen note_write-Aufruf.

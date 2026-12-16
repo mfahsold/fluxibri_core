@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import datetime
+import fcntl
 import json
 import os
 from pathlib import Path
+import plistlib
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -23,22 +27,21 @@ class PromptsTest(unittest.TestCase):
         self.assertIn("Donnerstag, der 15.04.2027", ask_prompt)
 
         persona = prompts.resolve_persona("guenther", today=day)
-        self.assertIn("15.04.2027", persona)
-        self.assertIn("2027", persona)
         self.assertIn("ohne Werkzeugaufruf", persona)
+        self.assertIn("Donnerstag, 15.04.2027", prompts.load_prompt("turn_context", today=day))
 
-    def test_capability_prompt_describes_only_selected_tools(self):
-        from fluxibri.tools import TOOL_SPECS
-
-        descriptions = {spec["name"]: spec["description"] for spec in TOOL_SPECS}
-        prompt = prompts.capability_prompt(("note_read",))
-        self.assertIn(descriptions["note_read"], prompt)
-        self.assertNotIn(descriptions["note_write"], prompt)
+    def test_ask_and_voice_share_answer_guidance(self):
+        guidance = prompts.load_prompt("answer")
+        self.assertIn(guidance, prompts.ask_system_prompt())
+        self.assertIn(guidance, prompts.compose_voice_system_prompt())
 
     def test_user_prompt_directory_overrides_repo_defaults_and_adds_personas(self):
         with tempfile.TemporaryDirectory() as tmp:
             override_dir = Path(tmp)
             (override_dir / "personas").mkdir()
+            (override_dir / "answer.txt").write_text(
+                "Eigene Hinweise für Antworten.", encoding="utf-8"
+            )
             (override_dir / "ask.txt").write_text("Eigener Ask-Prompt für {year}.", encoding="utf-8")
             (override_dir / "personas" / "anna.txt").write_text(
                 "Du bist Anna am {date}.", encoding="utf-8"
@@ -47,6 +50,8 @@ class PromptsTest(unittest.TestCase):
                 day = datetime.date(2028, 1, 2)
                 self.assertEqual(prompts.ask_system_prompt(today=day), "Eigener Ask-Prompt für 2028.")
                 self.assertEqual(prompts.resolve_persona("anna", today=day), "Du bist Anna am 02.01.2028.")
+                self.assertIn("Eigene Hinweise für Antworten.",
+                              prompts.compose_voice_system_prompt("anna", today=day))
                 self.assertEqual(
                     prompts.resolve_persona("Du bist ein Test-Bot am {date}.", today=day),
                     "Du bist ein Test-Bot am 02.01.2028.",
@@ -266,6 +271,114 @@ class FleetTest(unittest.TestCase):
 
 
 class ConfigResolversTest(unittest.TestCase):
+    def test_second_session_daemon_cannot_recover_the_live_owners_state(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-owner-", dir="/tmp") as directory:
+            root = Path(directory)
+            state = root / "state"
+            state.mkdir()
+            with (state / "sessiond.lock").open("a+b") as owner:
+                fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                attempt = subprocess.run(
+                    [sys.executable, "-m", "fluxibri.daemon", "--socket", str(root / "other.sock"),
+                     "--config", str(root / "profile.json")], cwd=config.repo_root(),
+                    env={**os.environ, "FLUXIBRI_STATE_DIR": str(state)}, capture_output=True,
+                    text=True, timeout=5,
+                )
+            self.assertEqual(attempt.returncode, 1, attempt.stderr)
+            self.assertIn("already owns this state directory", attempt.stderr)
+            self.assertFalse((state / "sessions").exists())
+            self.assertFalse((root / "other.sock").exists())
+
+    def test_installed_mac_paths_apply_only_to_their_checkout_and_yield_to_overrides(self):
+        with tempfile.TemporaryDirectory() as temporary, \
+                mock.patch.object(config.sys, "platform", "darwin"), \
+                mock.patch.dict(os.environ, {}, clear=True):
+            home = Path(temporary)
+            checkout = home / "checkout"
+            setup = home / "settings folder" / "user.json"
+            socket = home / "run folder" / "user.sock"
+            agents = home / "Library" / "LaunchAgents"
+            agents.mkdir(parents=True)
+            agent = agents / (config.SESSIOND_LABEL + ".plist")
+            agent.write_bytes(plistlib.dumps({
+                "Label": config.SESSIOND_LABEL,
+                "WorkingDirectory": str(checkout),
+                "ProgramArguments": ["/usr/bin/python3", "-m", "fluxibri.daemon",
+                                     "--root", str(checkout), "--socket", str(socket),
+                                     "--config", str(setup)],
+            }))
+            agent.chmod(0o644)
+            with mock.patch.object(Path, "home", return_value=home):
+                os.environ["HOME"] = str(home)
+                os.environ["FLUXIBRI_CORE"] = str(checkout)
+                self.assertEqual(config.default_path(), setup)
+                self.assertEqual(config.default_socket(), socket)
+                with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": "~/temporary.json"}):
+                    self.assertEqual(config.default_path(), home / "temporary.json")
+                    self.assertEqual(config.default_socket(), socket)
+
+                os.environ["FLUXIBRI_CORE"] = str(home / "other-checkout")
+                self.assertEqual(config.default_path(), home / ".fluxibri" / "config.json")
+                self.assertEqual(config.default_socket(), home / ".fluxibri" / "session.sock")
+                self.assertEqual(config.default_path(previous_install=True), setup)
+                self.assertEqual(config.default_socket(previous_install=True), socket)
+                with mock.patch.object(config.sys, "platform", "linux"):
+                    self.assertEqual(config.default_socket(previous_install=True),
+                                     home / ".fluxibri" / "session.sock")
+
+    def test_mac_paths_ignore_untrusted_or_invalid_launch_agents(self):
+        with tempfile.TemporaryDirectory() as temporary, \
+                mock.patch.object(config.sys, "platform", "darwin"), \
+                mock.patch.dict(os.environ, {}, clear=True):
+            home = Path(temporary)
+            agents = home / "Library" / "LaunchAgents"
+            agents.mkdir(parents=True)
+            agent = agents / (config.SESSIOND_LABEL + ".plist")
+            args = ["/usr/bin/python3", "-m", "fluxibri.daemon",
+                    "--root", str(home), "--socket", str(home / "private.sock"),
+                    "--config", str(home / "private.json")]
+            record = {"Label": config.SESSIOND_LABEL, "WorkingDirectory": str(home),
+                      "ProgramArguments": args}
+            fallback = home / ".fluxibri" / "session.sock"
+            with mock.patch.object(Path, "home", return_value=home):
+                for value in (dict(record, Label="another.service"),
+                              dict(record, ProgramArguments=args[:-1] + ["relative.json"]),
+                              dict(record, ProgramArguments=args[:2] + ["another.daemon"] + args[3:]),
+                              dict(record, ProgramArguments=args[:7] + ["--socket", args[-1]])):
+                    agent.write_bytes(plistlib.dumps(value))
+                    self.assertEqual(config.default_socket(previous_install=True), fallback)
+                agent.write_bytes(b"p" * (65 * 1024))
+                self.assertEqual(config.default_socket(previous_install=True), fallback)
+                agent.write_bytes(plistlib.dumps(record))
+                agent.chmod(0o666)
+                self.assertEqual(config.default_socket(previous_install=True), fallback)
+                linked = agent.with_name("elsewhere.plist")
+                agent.rename(linked)
+                linked.chmod(0o644)
+                agent.symlink_to(linked)
+                self.assertEqual(config.default_socket(previous_install=True), fallback)
+
+    def test_custom_gate_derives_chat_url_when_only_gate_is_set(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "config.json"
+            path.write_text('{"runtime":{"gate_url":"http://127.0.0.1:19091/v1"}}')
+            runtime = config.load(path)["runtime"]
+            self.assertEqual(runtime["gate_url"], "http://127.0.0.1:19091")
+            self.assertEqual(runtime["chat_url"],
+                             "http://127.0.0.1:19091/v1/chat/completions")
+
+    def test_a_partial_prompt_override_can_use_the_user_prompt_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            overrides, user_prompts = root / "experiment", root / ".fluxibri" / "prompts"
+            overrides.mkdir()
+            user_prompts.mkdir(parents=True)
+            (overrides / "answer.txt").write_text("Experiment")
+            (user_prompts / "ask.txt").write_text("User prompt: {answer_guidance}")
+            with mock.patch.dict(os.environ, {"FLUXIBRI_PROMPTS_DIR": str(overrides)}), \
+                    mock.patch.object(Path, "home", return_value=root):
+                self.assertEqual(prompts.ask_system_prompt(), "User prompt: Experiment")
+
     def test_default_gate_url_and_active_persona(self):
         cfg = config.default_config()
         cfg["profiles"]["household"]["persona"] = "anna"
