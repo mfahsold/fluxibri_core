@@ -228,8 +228,14 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     app.draft = None;
 
     app.voice = Some(Arc::new(session::Voice::new()));
+    app.phase.local = "permission".into();
+    app.layout();
+    fit_label(&app.voice_title)?;
+    if !app.mute_mic.isHidden() {
+        return Err("The microphone button must wait until the input is open.".into());
+    }
     app.phase = VoicePhase {
-        local: "permission".into(),
+        local: "ready".into(),
         input: "External USB studio microphone and multi-channel audio interface".into(),
         mic: 0.6,
         manual_enabled: true,
@@ -237,12 +243,19 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     };
     app.layout();
     fit_button(&app.microphone)?;
+    fit_button(&app.mute_mic)?;
     fit_button(&app.capture)?;
     fit_label(&app.voice_title)?;
     let stop = app.microphone.frame();
+    let mute = app.mute_mic.frame();
     let capture = app.capture.frame();
     let meter = app.mic_level.frame();
-    if app.capture.isHidden()
+    if app.mute_mic.isHidden()
+        || !app.mute_mic.isEnabled()
+        || mute.origin.y != stop.origin.y
+        || mute.max().x >= stop.origin.x
+        || app.voice_title.frame().max().x >= mute.origin.x
+        || app.capture.isHidden()
         || !app.voice_synthesis.isHidden()
         || !app.input.isHidden()
         || !app.attach.isHidden()
@@ -254,6 +267,31 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     {
         return Err("Voice controls must stay aligned and above the conversation.".into());
     }
+    app.phase.muted = true;
+    app.layout();
+    fit_label(&app.voice_title)?;
+    fit_button(&app.mute_mic)?;
+    if !app.mic_level.isHidden()
+        || !app.capture.isHidden()
+        || app.capture.isEnabled()
+        || app.voice_title.stringValue().to_string() != "Microphone muted"
+        || app.mute_mic.title().to_string() != "Unmute mic"
+    {
+        return Err("Muting must show its state and disable microphone capture.".into());
+    }
+    app.phase.stage = "processing".into();
+    app.layout();
+    fit_label(&app.voice_title)?;
+    app.phase.stage = "speaking".into();
+    app.layout();
+    if app.voice_title.stringValue().to_string() != "Speaking"
+        || app.voice_status.stringValue().to_string() != "Microphone muted"
+    {
+        return Err("Muting must leave reply progress visible.".into());
+    }
+    app.phase.muted = false;
+    app.phase.stage.clear();
+    app.layout();
     for (tier, model, label) in [
         ("economy", "sanoTTS", "Economy voice"),
         ("quality", "Phonon", "Quality voice"),

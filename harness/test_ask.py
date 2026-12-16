@@ -508,6 +508,20 @@ class RoutingTest(unittest.TestCase):
 
 
 class ContinuedWorkTest(unittest.TestCase):
+    def test_followup_packs_relevant_older_dialogue_before_unrelated_turns(self):
+        from harness.conversation import conversation_block
+
+        turns = [
+            {"user": "Dichtung", "assistant": "Die Dichtung liegt in Fach S12."},
+            {"user": "Wetter", "assistant": "Für die Stadt ist Regen angekündigt."},
+            {"user": "Danke.", "assistant": "Gern."},
+        ]
+        block = conversation_block(turns, 36, query="Wo liegt die Dichtung?")
+        self.assertIn("Fach S12", block)
+        self.assertIn("Danke.", block)
+        self.assertNotIn("Regen", block)
+        self.assertLess(block.index("Fach S12"), block.index("Danke."))
+
     def setUp(self):
         from fluxibri.api import ControlServer
         from fluxibri.config import default_config

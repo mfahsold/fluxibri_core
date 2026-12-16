@@ -635,6 +635,8 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
     if not question and not work_id:
         return 0
     started = time.time()
+    from .text_runtime import read_ask_receipt
+
     with tempfile.TemporaryDirectory(prefix="fluxibri-result-") as temporary:
         receipt_path = Path(temporary) / "result.json"
         command = [sys.executable, str(REPO / "harness" / "ask.py"),
@@ -660,10 +662,7 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
                 process.kill()
                 process.wait()
             result = 130
-        try:
-            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            receipt = {}
+        result, receipt = read_ask_receipt(receipt_path, result)
     clarification = receipt.get("clarification")
     if clarification and not memory_only:
         reply = read_text(t("tui.clarification", prompt=clarification["prompt"])).strip()

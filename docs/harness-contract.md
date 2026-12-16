@@ -154,9 +154,13 @@ does not listen elsewhere. The dummy `apiKey` is the gate's own contract
 (loopback only, no auth of its own).
 
 The adapter disables Pi automatic retries, waits for `agent_settled` before
-treating a prompt as complete, and preserves provider status/`Retry-After`
-when a gate refusal or upstream error reaches Pi. That keeps Powergate's retry
-timing authoritative.
+treating a prompt as complete, and keeps the provider receipt on the same RPC
+stream. The receipt carries the prompt ID, status, error category,
+`Retry-After`, model, grant and Powergate request ID. The adapter rejects
+malformed receipts and ignores receipts for other prompts. A bundled Pi
+turn reports `provider_receipt_unavailable` when a provider outcome was
+expected and the latest call had no HTTP receipt. A tool loop's next call
+clears the previous call's receipt. Powergate's retry timing remains authoritative.
 
 Interactive text uses the same boundary through `harness/ask.py`. Its default
 runner is Pi (`--runner pi`), with an isolated interactive profile and the
@@ -167,6 +171,13 @@ exposes only Fluxibri tools over a private Unix socket bridge, streams safe
 text deltas to sentence-level TTS, and maps Powergate refusals to structured
 voice failures without fallback. `CHAIN_HARNESS=chat` keeps the legacy voice
 turn runner.
+
+Ask's clients receive one final structured receipt after the turn. For a
+managed conversation, the owner persists the answer and its document and
+source references together before publishing the completed turn. If that
+commit fails, the receipt retains the generated reply for display, reports
+`conversation_save_failed`, and returns a nonzero exit code. The session's
+completed history stays at its last successful commit.
 
 The Pi extension also carries two per-turn declarations that never reach the
 model: `[fluxibri-required-tool:<name>]` narrows the tool list, and
@@ -226,6 +237,17 @@ Search planning resolves relative time against that clock. The executor
 binds explicit full dates in the request and preserves dates and years when
 it broadens the source query. Dated opening-hours answers still require
 matching read evidence.
+
+For interactive search, the tool reads up to three relevant pages in the
+ordinary case. The model can ask for one more web read if the retrieved
+pages lack the requested detail. Pi offers a more precise query or a
+different relevant page and keeps local reads, writes and handoffs outside
+that lookup. The model can answer as soon as the evidence suffices. A planned
+read of a specific public page can finish as soon as the page is read.
+An interrupted HTML parse provides no evidence. When an article reparse
+fails after a separate extractor completed, the tool can use that completed
+excerpt. Only successfully extracted text can become a source card.
+
 Tool results report confirmed actions or absent data, such as a note lookup
 with `status: not_found`. Power-status results identify simulation and
 withhold synthetic readings from model reasoning. Operator energy views
@@ -302,14 +324,16 @@ turns completed by the time the branch was created. Failed or pending turns
 are omitted, as are unrelated sessions. The chain is subject to normal
 session retention.
 
-For ordinary Ask follow-ups, the harness packs recent pairs as quoted JSON
-using half the recall depth when conversation context fits. It skips pairs
-that exceed the remaining byte budget. The other half stays available for
+For ordinary Ask follow-ups, the harness offers the latest completed exchange
+first, then ranks older pairs against the current question. It packs fitting
+whole pairs as quoted JSON in their original order, using half the recall
+depth when conversation context fits. The other half stays available for
 household memory. A voice runtime packs the inherited pairs at lean depth in
 its stable model prompt. Each worker tokenizes the bounded text itself.
 Intent and tool permissions come from the current request. Ask follow-ups
 that use dialogue context run with tools disabled. Confirmed document
-follow-ups use a fresh excerpt, and long work uses its checkpoint.
+follow-ups rank passages from the verified file version while preserving
+their original citation identifiers. Long work uses its checkpoint.
 
 Managed Pi voice and Ask send confirmed progress to `session.work_checkpoint`
 with `session_id`, `turn`, and `checkpoint`. The initial record has the original

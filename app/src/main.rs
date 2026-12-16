@@ -212,6 +212,7 @@ const CAPTURE: isize = 15;
 const NEW_CHAT: isize = 16;
 const GETTING_STARTED: isize = 17;
 const ASK_SAVED_MEMORIES: isize = 18;
+const MUTE_MIC: isize = 19;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const WORKSPACE_Y: f64 = 34.0;
 const VOICE_TOP: f64 = 66.0;
@@ -274,12 +275,14 @@ struct VoicePhase {
     mic: f64,
     input: String,
     manual_enabled: bool,
+    muted: bool,
     speech_voice: Option<SpeechVoice>,
 }
 
 impl VoicePhase {
     fn can_capture(&self) -> bool {
         self.manual_enabled
+            && !self.muted
             && self.stage.is_empty()
             && matches!(
                 self.local.as_str(),
@@ -302,11 +305,12 @@ impl VoicePhase {
             ("tool:web_fetch", _) => "Reading a source",
             ("tool:note_write", _) => "Saving the note",
             (stage, _) if stage.starts_with("tool:") => "Using a tool",
+            _ if self.muted => "Microphone muted",
             (_, "capture") => "Hearing you",
             (_, "recording") => "Recording",
             (_, "pause") => "Waiting for a pause",
             (_, "connecting") => "Connecting…",
-            (_, "input_unavailable") => "Microphone unavailable",
+            (_, "input_unavailable") => "Mic unavailable",
             (_, "input_silent") => "No input signal",
             (_, "permission") => "Checking microphone access",
             _ => "Listening",
@@ -331,6 +335,7 @@ struct App {
     voice_synthesis: Retained<NSTextField>,
     mic_level: Retained<NSLevelIndicator>,
     microphone: Retained<NSButton>,
+    mute_mic: Retained<NSButton>,
     mic_picker: Retained<NSPopUpButton>,
     capture: Retained<NSButton>,
     chosen_mic: Option<String>,
@@ -521,6 +526,15 @@ impl App {
         root.addSubview(&mic_picker);
         let microphone = button("Start voice", Some("mic.fill"), VOICE, target.as_ref(), mtm);
         root.addSubview(&microphone);
+        let mute_mic = button(
+            "Mute mic",
+            Some("mic.slash"),
+            MUTE_MIC,
+            target.as_ref(),
+            mtm,
+        );
+        mute_mic.setToolTip(Some(&string("Mute the microphone")));
+        root.addSubview(&mute_mic);
         let mic_level = NSLevelIndicator::new(mtm);
         mic_level.setLevelIndicatorStyle(NSLevelIndicatorStyle::ContinuousCapacity);
         mic_level.setMinValue(0.0);
@@ -678,6 +692,7 @@ impl App {
             voice_synthesis,
             mic_level,
             microphone,
+            mute_mic,
             mic_picker,
             capture,
             chosen_mic,
@@ -1235,12 +1250,15 @@ impl App {
         let visible = self.tab == Tab::Ask && self.photo.is_none();
         let idle_detail = self.idle_voice_detail;
         let stopping = self.voice.as_ref().is_some_and(|voice| voice.is_stopping());
+        let show_mute = active && !self.phase.input.is_empty();
         let stage = if stopping {
             "Stopping…"
         } else {
             self.phase.title()
         };
-        let detail = if active {
+        let detail = if active && self.phase.muted && stage != "Microphone muted" {
+            "Microphone muted"
+        } else if active {
             self.phase.input.as_str()
         } else {
             idle_detail.unwrap_or_default()
@@ -1249,10 +1267,11 @@ impl App {
         if active {
             self.voice_title.setStringValue(&string(stage));
         }
-        let hint = if matches!(
-            self.phase.local.as_str(),
-            "input_silent" | "input_unavailable"
-        ) {
+        let hint = if !self.phase.muted
+            && matches!(
+                self.phase.local.as_str(),
+                "input_silent" | "input_unavailable"
+            ) {
             "Check the selected microphone in System Settings → Sound → Input."
         } else {
             stage
@@ -1265,9 +1284,14 @@ impl App {
         self.mic_picker.setEnabled(!self.busy && !active);
         self.voice_status.setStringValue(&string(detail));
         self.voice_status.setToolTip(Some(&string(detail)));
-        self.mic_level.setHidden(!visible || !active);
         self.mic_level
-            .setDoubleValue(if stopping { 0.0 } else { self.phase.mic });
+            .setHidden(!visible || !active || self.phase.muted);
+        self.mic_level
+            .setDoubleValue(if stopping || self.phase.muted {
+                0.0
+            } else {
+                self.phase.mic
+            });
         let button_title = if active { "Stop voice" } else { "Start voice" };
         if self.microphone.title().to_string() != button_title {
             self.microphone.setTitle(&string(button_title));
@@ -1292,8 +1316,29 @@ impl App {
             };
         self.microphone
             .setFrame(rect(button_left, button_y, action_width, CONTROL_HEIGHT));
+        self.mute_mic.setHidden(!visible || !show_mute);
+        self.mute_mic.setEnabled(show_mute && !stopping);
+        let (mute_title, mute_icon, mute_hint) = if self.phase.muted {
+            ("Unmute mic", "mic", "Unmute the microphone")
+        } else {
+            ("Mute mic", "mic.slash", "Mute the microphone")
+        };
+        if self.mute_mic.title().to_string() != mute_title {
+            self.mute_mic.setTitle(&string(mute_title));
+            views::symbol(&self.mute_mic, mute_icon);
+            self.mute_mic.setToolTip(Some(&string(mute_hint)));
+        }
+        let mute_width = button_width(&self.mute_mic).max(100.0);
+        let mute_left = button_left - GAP - mute_width;
+        self.mute_mic
+            .setFrame(rect(mute_left, button_y, mute_width, CONTROL_HEIGHT));
+        let title_width = if show_mute {
+            mute_left - GAP - voice_left
+        } else {
+            stage_width
+        };
         self.voice_title
-            .setFrame(rect(voice_left, VOICE_TOP + 4.0, stage_width, 20.0));
+            .setFrame(rect(voice_left, VOICE_TOP + 4.0, title_width, 20.0));
         self.mic_picker.setFrame(rect(
             voice_left - 3.0,
             VOICE_TOP
@@ -1306,7 +1351,7 @@ impl App {
             24.0,
         ));
         self.voice_status
-            .setFrame(rect(voice_left, VOICE_TOP + 25.0, stage_width, 17.0));
+            .setFrame(rect(voice_left, VOICE_TOP + 25.0, title_width, 17.0));
         let synthesis_width = if self.phase.speech_voice.is_some() {
             self.voice_synthesis.fittingSize().width.ceil() + GAP
         } else {
@@ -1324,7 +1369,7 @@ impl App {
         ));
         self.microphone.setEnabled(!self.busy && !stopping);
         self.capture
-            .setHidden(!visible || !active || !self.phase.manual_enabled);
+            .setHidden(!visible || !active || self.phase.muted || !self.phase.manual_enabled);
         self.capture
             .setEnabled(active && !stopping && self.phase.can_capture());
         let sending = self.phase.should_send();
@@ -1371,6 +1416,19 @@ impl App {
         }
         if tag == VOICE {
             self.toggle_voice();
+            return;
+        }
+        if tag == MUTE_MIC {
+            let muted = !self.phase.muted;
+            if self
+                .voice
+                .as_ref()
+                .is_some_and(|voice| voice.set_muted(muted))
+            {
+                self.phase.muted = muted;
+                self.phase.mic = 0.0;
+                self.show_voice();
+            }
             return;
         }
         if tag == CAPTURE {
@@ -2492,7 +2550,9 @@ impl App {
         }
         self.ask_notes = notes.clone();
         self.set_notes(notes);
-        if receipt["partial_answer"].is_string() {
+        if copy && let Some(error) = receipt["error"].as_str() {
+            self.feedback(error);
+        } else if receipt["partial_answer"].is_string() {
             self.feedback("The model reached its length limit.");
         }
     }
@@ -2832,8 +2892,8 @@ impl App {
                 }
             }
             VoiceEvent::Level(level) => {
-                self.phase.mic = level;
-                self.mic_level.setDoubleValue(level);
+                self.phase.mic = if self.phase.muted { 0.0 } else { level };
+                self.mic_level.setDoubleValue(self.phase.mic);
                 return false;
             }
             VoiceEvent::Conversation(id) => self.conversation = Some(id),

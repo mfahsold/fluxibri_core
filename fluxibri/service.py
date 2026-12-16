@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import heapq
 import logging
 import os
@@ -14,7 +15,7 @@ from typing import Any, Callable, Dict, Mapping, Optional
 
 from . import config as config_module
 from .documents import clean_version
-from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
+from .domain import (Conversation, ConversationSaveError, Failure, Lifecycle, PowerState, Session,
                      SessionKind, VoiceActivity)
 from .events import EventBus
 from .image_queue import ImageQueue
@@ -23,12 +24,13 @@ from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
 
 CONTEXT_TURNS = 8
 from .text_runtime import TextRuntime
-from .ui_strings import refusal
+from .ui_strings import refusal, t
 from .voice_runtime import VoiceRuntime
 from .work_checkpoint import MAX_WORK_PER_CONVERSATION, advance_work, checkpoint
 from .work_recall import recall_work
 
 log = logging.getLogger("fluxibri.session")
+
 
 RuntimeFactory = Callable[[Path, Path, dict, str], VoiceRuntime]
 PowerFactory = Callable[[dict], PowerClient]
@@ -468,22 +470,33 @@ class SessionService:
             })
             return session.public()
 
-    def _record_turn(self, session: Session, turn: str, answer: str, **fields) -> None:
+    def _record_turn(self, session: Session, turn: str, answer: str, *,
+                     activity: Optional[VoiceActivity] = None, **fields) -> None:
         pending = session.pending_turn or {}
         pending_id = str(pending.get("turn_id", ""))
         matches = not turn or not pending_id or pending_id == turn
-        session.metadata["turn_id"] = turn or pending_id
-        session.turns.append({
+        record = {
             "turn_id": turn or pending_id,
             "user": str(pending.get("user", "")) if matches else "",
             "assistant": answer,
             "at": time.time(),
             **({"memory_only": True} if matches and pending.get("memory_only") is True else {}),
             **fields,
-        })
-        del session.turns[:-MAX_HISTORY_TURNS]
-        session.conversation.pending_turn = None
-        self._update(session, answer=answer)
+        }
+        conversation = replace(
+            session.conversation,
+            turns=([*session.turns, record])[-MAX_HISTORY_TURNS:],
+            metadata={**session.metadata, "turn_id": turn or pending_id},
+            pending_turn=None,
+            answer=answer,
+            updated_at=time.time(),
+        )
+        if not self.store.save(replace(session, conversation=conversation)):
+            raise ConversationSaveError(t("ask.conversation_save_failed"))
+        session.conversation = conversation
+        if activity is not None:
+            session.activity = activity
+        self.events.publish("session.changed", self._public(session))
 
     def fail_turn(self, session_id: str, turn: str, failure: Failure, work_id: str = "") -> bool:
         """Record a terminal result for the active transcript without ending voice."""
@@ -497,8 +510,7 @@ class SessionService:
             fields = {"failure": failure.public()}
             if work and work_id == work["id"]:
                 fields["work_id"] = work_id
-            session.activity = VoiceActivity.LISTENING
-            self._record_turn(session, turn, "", **fields)
+            self._record_turn(session, turn, "", activity=VoiceActivity.LISTENING, **fields)
             return True
 
     def history(self, session_id: str) -> Dict[str, Any]:

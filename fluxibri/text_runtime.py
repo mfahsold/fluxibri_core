@@ -14,6 +14,20 @@ import tempfile
 import threading
 from typing import Optional
 
+from .ui_strings import t
+
+
+def read_ask_receipt(path: Path, exit_code: int) -> tuple[int, dict]:
+    try:
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(receipt, dict):
+            raise ValueError("Ask receipt must be an object")
+    except (OSError, ValueError):
+        return exit_code or 1, {
+            "error": t("ask.result_receipt_failed"), "error_type": "result_receipt_unavailable",
+        }
+    return exit_code, receipt
+
 
 class TextRuntime:
     def __init__(self, root: Path, socket_path: Path, state_dir: Path,
@@ -55,11 +69,8 @@ class TextRuntime:
                     with process.stdin as prompt:
                         prompt.write(question.encode("utf-8"))
                     output = self._read(stream.fileno(), progress, disconnected)
-                try:
-                    metadata = json.loads(receipt.read_text(encoding="utf-8"))
-                except FileNotFoundError:
-                    metadata = {}
-                return {"exit_code": process.wait(), "output": output, "receipt": metadata}
+                exit_code, metadata = read_ask_receipt(receipt, process.wait())
+                return {"exit_code": exit_code, "output": output, "receipt": metadata}
             finally:
                 self._stop(process)
                 with self._lock:

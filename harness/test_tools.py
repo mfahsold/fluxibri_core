@@ -305,6 +305,21 @@ class ExtractionTest(unittest.TestCase):
             out = tools.extract_main_text("<main>Der Artikel.</main>")
         self.assertIn("Der Artikel.", out)
 
+    def test_failed_article_reparse_uses_only_the_completed_excerpt(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        page = tools.FetchedText("Verified excerpt", "https://example.test/",
+                                 "<article>Unverified article text</article>")
+
+        def partial_then_fail(parser, *_args):
+            parser.parts.append("Unverified article text")
+            raise AssertionError("invalid parser state")
+
+        with mock.patch.object(tools._MainTextExtractor, "feed", partial_then_fail), \
+                self.assertLogs("fluxibri.tools", level="WARNING"):
+            self.assertEqual(tools._readable_source(page, prefer_article=True), "Verified excerpt")
+
 
 class WebFetchSafetyTest(unittest.TestCase):
     class Headers:
@@ -356,6 +371,28 @@ class WebFetchSafetyTest(unittest.TestCase):
                 mock.patch.object(tools, "trafilatura", None):
             out = tools.web_fetch("http://8.8.8.8/")
         self.assertIn("Grüße", out)
+
+    def test_failed_html_parse_cannot_publish_the_partially_collected_source(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        for stage in ("feed", "close"):
+            with self.subTest(stage=stage):
+                def partial_then_fail(parser, *_args):
+                    parser.parts.append("unverified partial evidence")
+                    raise ValueError("truncated parser state")
+
+                with mock.patch.object(tools, "_open_url", return_value=self.Response(
+                        b"<p>Sample</p>", "utf-8", "text/html")), \
+                        mock.patch.object(tools, "trafilatura", None), \
+                        mock.patch.object(tools._MainTextExtractor, stage, partial_then_fail), \
+                        self.assertLogs("fluxibri.tools", level="WARNING"):
+                    sources = tools.SourceCollector(rich=True)
+                    result = tools.FluxibriToolbox().run_tool(
+                        "web_fetch", {"url": "http://8.8.8.8/"}, sources=sources)
+                self.assertIn("werkzeug-fehler:", result)
+                self.assertNotIn("unverified partial evidence", result)
+                self.assertEqual(sources.cards, [])
 
     def test_unknown_charset_falls_back_to_utf8(self):
         from unittest import mock
@@ -585,6 +622,25 @@ class PassageSelectionTest(unittest.TestCase):
         source, search_previews = result.split(tools.SEARCH_PREVIEWS_SEPARATOR)
         self.assertEqual(source, f"Quelle: {url}\nEine gelesene Seite über den Zoo in Berlin.")
         self.assertEqual(search_previews, previews)
+
+    def test_interactive_search_includes_a_second_read_page_with_the_requested_detail(self):
+        overview = "https://example.test/overview"
+        forecast = "https://example.net/forecast"
+        preview = f"Wetter Kuala Lumpur — {overview}\nVorhersage Kuala Lumpur — {forecast}"
+        pages = {
+            overview: "Wetter in Kuala Lumpur. Regen ist im Dezember typisch.",
+            forecast: "Wetter Kuala Lumpur. Morgen: Gewitter bei 31 Grad.",
+        }
+        sources = tools.SourceCollector(previews=False)
+        result = tools.search_with_source(
+            "Wetter Kuala Lumpur morgen", sources=sources,
+            search_fn=lambda *_: preview, fetch_fn=lambda url, _: pages[url])
+        evidence = tools.read_source_block(result)
+        self.assertIn("Beleg [1]", evidence)
+        self.assertIn("Beleg [2]", evidence)
+        self.assertIn("Morgen: Gewitter bei 31 Grad.", evidence)
+        self.assertNotIn(tools.SEARCH_PREVIEWS_SEPARATOR, evidence)
+        self.assertEqual([card["url"] for card in sources.cards], [overview, forecast])
 
     def test_source_instructions_are_attached_once_and_preserves_the_original_tool_data(self):
         source = "Quelle: https://example.test/\nEin Quellenabsatz."

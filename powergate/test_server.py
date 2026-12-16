@@ -850,7 +850,7 @@ class EnergyMeterTest(unittest.TestCase):
 
 
 
-def tagged_upstream(tag, hold=None):
+def tagged_upstream(tag, hold=None, count_tokens=None):
     """An upstream stub that records which channel answered."""
 
     class Up(BaseHTTPRequestHandler):
@@ -873,6 +873,14 @@ def tagged_upstream(tag, hold=None):
             length = int(self.headers.get("Content-Length", "0") or 0)
             body = self.rfile.read(length).decode("utf-8")
             STATE["requests"].append({"from": tag, "path": self.path, "body": body})
+            if self.path.endswith("/input_tokens"):
+                blob = json.dumps({"input_tokens": count_tokens}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(blob)))
+                self.end_headers()
+                self.wfile.write(blob)
+                return
             if hold:
                 entered, released = hold
                 entered.set()
@@ -900,6 +908,84 @@ CHANNEL_ENV = {
 
 
 class ModelPoolTest(unittest.TestCase):
+    def test_context_overflow_recounts_on_an_eligible_peer_before_generating(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        narrow = Stub(tagged_upstream("narrow", count_tokens=600))
+        wide = Stub(tagged_upstream("wide", count_tokens=610))
+        for stub in (plant, narrow, wide):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": narrow.url + "/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1,
+                     "context_window": 768, "context_counter": "responses"},
+            "edge": {"base": wide.url + "/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1, "models": ["peer"],
+                     "context_window": 1024, "context_counter": "chat"},
+        }
+        gate = Gate(plant.url, narrow.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:tiny",
+            "MODEL_POOLS_JSON": '{"small":[{"model":"edge:peer","tools":[]}]}',
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "fluxibri-small", "messages": [{"role": "user", "content": "ping"}]}
+        code, headers, _ = gate.post(prompt)
+        self.assertEqual((code, headers["X-Fluxibri-Channel"]), (200, "edge"))
+        self.assertEqual([(entry["from"], entry["path"]) for entry in STATE["requests"]], [
+            ("narrow", "/v1/responses/input_tokens"),
+            ("wide", "/v1/chat/completions/input_tokens"),
+            ("wide", "/v1/chat/completions"),
+        ])
+
+    def test_context_is_checked_on_the_reserved_worker_after_pool_selection(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        entered, released = threading.Event(), threading.Event()
+        plant = Stub(Plant)
+        primary = Stub(tagged_upstream("primary", hold=(entered, released), count_tokens=550))
+        peer = Stub(tagged_upstream("peer", count_tokens=600))
+        for stub in (plant, primary, peer):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": primary.url + "/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1,
+                     "context_window": 1024, "context_counter": "responses"},
+            "edge": {"base": peer.url + "/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1, "models": ["peer"],
+                     "context_window": 768, "context_counter": "chat"},
+        }
+        gate = Gate(plant.url, primary.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:tiny",
+            "MODEL_POOLS_JSON": '{"small":[{"model":"edge:peer","tools":[]}]}',
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "fluxibri-small", "messages": [{"role": "user", "content": "ping"}]}
+        outcome = []
+        request = threading.Thread(target=lambda: outcome.append(gate.post(prompt)))
+        request.start()
+        try:
+            self.assertTrue(entered.wait(4))
+            code, headers, reply = gate.post(prompt)
+            self.assertEqual((code, headers["X-Fluxibri-Channel"]), (413, "edge"))
+            self.assertEqual(reply["error"], {
+                "type": "context_window",
+                "message": "The prompt and answer allowance exceed the worker's context window.",
+                "input_tokens": 600, "answer_tokens": 256, "context_window": 768,
+            })
+            self.assertEqual([(entry["from"], entry["path"]) for entry in STATE["requests"]], [
+                ("primary", "/v1/responses/input_tokens"),
+                ("primary", "/v1/chat/completions"),
+                ("peer", "/v1/chat/completions/input_tokens"),
+            ])
+            code, headers, _ = gate.post({**prompt, "max_tokens": 168})
+            self.assertEqual((code, headers["X-Fluxibri-Channel"]), (200, "edge"))
+            self.assertEqual(json.loads(STATE["requests"][-1]["body"])["max_tokens"], 168)
+        finally:
+            released.set()
+            request.join(10)
+        self.assertEqual(outcome[0][0], 200)
+
     def test_restricted_on_demand_worker_receives_only_admitted_plain_chat(self):
         now = time.time()
         STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 30, "ts": now - 60},

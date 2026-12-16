@@ -101,6 +101,16 @@ class PiRpcSessionTests(unittest.TestCase):
                     message = request["message"]
                     if message.startswith("[fluxibri-tool-budget:"):
                         message = message.partition("\\n")[2]  # a marker, not the question
+                    if "[fluxibri-end-plan]\\n" in message:
+                        message = message.split("[fluxibri-end-plan]\\n", 1)[1]
+                    def provider(receipt, prompt_id=None):
+                        if prompt_id is not None:
+                            receipt["prompt_id"] = prompt_id
+                        else:
+                            receipt["prompt_id"] = request["id"]
+                        emit({"type": "extension_ui_request", "method": "setStatus",
+                              "statusKey": "fluxibri-provider-response",
+                              "statusText": json.dumps(receipt)})
                     if message == "accept without settling":
                         emit({"type": "response", "id": request["id"], "success": True})
                         continue
@@ -116,16 +126,22 @@ class PiRpcSessionTests(unittest.TestCase):
                         continue
                     status = int(os.environ.get("FAKE_PI_STATUS", "200"))
                     if status >= 400:
-                        with open(os.environ["FLUXIBRI_PI_RESPONSE_FILE"], "w") as f:
-                            json.dump({"status": status, "retry_after": "3600",
-                                       "error_type": "capacity" if status == 429 else ""}, f)
+                        if message == "old provider receipt":
+                            provider({"status": 503, "error_type": "capacity"}, "old-turn")
+                        elif message == "lost subsequent provider receipt":
+                            provider({"status": 200, "request_id": "previous-model-call"})
+                            provider({"status": None})
+                        elif message == "invalid provider receipt":
+                            provider({"status": "invalid"})
+                        elif message != "missing provider receipt":
+                            provider({"status": status, "retry_after": "3600",
+                                      "error_type": {413: "context_window", 429: "capacity"}.get(status, "")})
                         emit({"type": "message_end", "message": {
                             "role": "assistant", "content": "refused",
                             "stopReason": "error", "errorMessage": "gate refused"}})
                     else:
-                        with open(os.environ["FLUXIBRI_PI_RESPONSE_FILE"], "w") as f:
-                            json.dump({"status": 200, "model": "gate-served",
-                                       "request_id": "r_live"}, f)
+                        provider({"status": 200, "model": "gate-served",
+                                  "request_id": "r_live"})
                         content = ([{"type": "thinking", "thinking": "draft"}] if message == "only thinking"
                                    else [{"type": "text", "text": "local answer"}])
                         if message == "raw tool syntax":
@@ -149,10 +165,10 @@ class PiRpcSessionTests(unittest.TestCase):
             os.environ["FAKE_PI_LOG"] = self.previous_log
         os.environ.pop("FAKE_PI_STATUS", None)
 
-    def session(self, **kwargs):
+    def session(self, *, load_fluxibri_tools=True, **kwargs):
         return PiRpcSession(gate_url="http://127.0.0.1:8091", job_class="interactive",
                             model="agent", binary=str(self.script), runtime_dir=self.root,
-                            load_fluxibri_tools=False, timeout=3, **kwargs)
+                            load_fluxibri_tools=load_fluxibri_tools, timeout=3, **kwargs)
 
     def test_disables_retries_waits_for_settlement_and_cleans_up(self):
         events = []
@@ -211,17 +227,18 @@ class PiRpcSessionTests(unittest.TestCase):
             session.profile.job_class = "background"
             session.prompt("hello")
         requests = [json.loads(line) for line in self.log.read_text().splitlines()]
-        budgets = [r["message"].split("\n", 1)[0] for r in requests if r["type"] == "prompt"]
+        budgets = [r["message"].split("\n", 1)[0] for r in requests
+                   if r["type"] == "prompt" and r["message"].startswith("[fluxibri-tool-budget:")]
         self.assertEqual(budgets, ["[fluxibri-tool-budget:3]",
-                                    "[fluxibri-tool-budget:2]", "hello"])
+                                    "[fluxibri-tool-budget:2]"])
 
     def test_injected_private_context_is_marked_before_the_model_text(self):
         with self.session() as session:
-            session.profile.extension = Path(__file__).resolve().parent / "pi" / "fluxibri-tools.ts"
             session.prompt("fixture", private_context=True, disable_tools=True)
         requests = [json.loads(line) for line in self.log.read_text().splitlines()]
         message = next(r["message"] for r in requests if r["type"] == "prompt")
-        self.assertIn("[fluxibri-private-context]\n[fluxibri-end-plan]\nfixture", message)
+        self.assertIn("[fluxibri-private-context]\n", message)
+        self.assertTrue(message.endswith("[fluxibri-end-plan]\nfixture"))
 
     def test_only_the_final_planned_tool_can_end_prompt_early(self):
         with self.session() as session:
@@ -235,18 +252,18 @@ class PiRpcSessionTests(unittest.TestCase):
         self.assertEqual(len(prompts), 1)
         self.assertIn("[fluxibri-finish-after-tool:note_write]\n", prompts[0])
 
-    def test_only_a_single_web_read_can_close_the_tool_phase_on_evidence(self):
+    def test_bounded_public_lookup_requires_an_initial_web_read(self):
         with self.session() as session:
             for other in ({"required_tool": "current_time"},
                           {"required_tool": "web_search", "followup_tool": "note_write"}):
-                with self.subTest(other=other), self.assertRaisesRegex(ValueError, "single planned web read"):
-                    session.prompt("hello", stop_after_evidence=True, **other)
-            result = session.prompt("hello", required_tool="web_search", stop_after_evidence=True)
+                with self.subTest(other=other), self.assertRaisesRegex(ValueError, "single initial web read"):
+                    session.prompt("hello", public_lookup=True, **other)
+            result = session.prompt("hello", required_tool="web_search", public_lookup=True)
         self.assertEqual(result["text"], "local answer")
         requests = [json.loads(line) for line in self.log.read_text().splitlines()]
         prompts = [request["message"] for request in requests if request["type"] == "prompt"]
         self.assertEqual(len(prompts), 1)
-        self.assertIn("[fluxibri-stop-after-evidence]\n", prompts[0])
+        self.assertIn("[fluxibri-public-lookup]\n", prompts[0])
 
     def test_propagates_gate_retry_after_without_another_prompt(self):
         os.environ["FAKE_PI_STATUS"] = "503"
@@ -275,6 +292,27 @@ class PiRpcSessionTests(unittest.TestCase):
             self.assertEqual(caught.exception.status, 429)
             self.assertEqual(caught.exception.error_type, "capacity")
             self.assertFalse(session.closed)
+
+    def test_context_refusal_is_correlated_to_the_prompt(self):
+        os.environ["FAKE_PI_STATUS"] = "413"
+        with self.session() as session:
+            with self.assertRaises(PiError) as caught:
+                session.prompt("context refusal")
+            self.assertEqual((caught.exception.status, caught.exception.error_type),
+                             (413, "context_window"))
+            for prompt in ("missing provider receipt", "old provider receipt",
+                           "lost subsequent provider receipt"):
+                with self.subTest(prompt=prompt), self.assertRaises(PiError) as caught:
+                    session.prompt(prompt)
+                self.assertEqual((caught.exception.status, caught.exception.error_type),
+                                 (0, "provider_receipt_unavailable"))
+
+    def test_invalid_provider_receipt_stops_the_rpc_session(self):
+        os.environ["FAKE_PI_STATUS"] = "413"
+        with self.session() as session:
+            with self.assertRaisesRegex(PiProtocolError, "invalid HTTP status"):
+                session.prompt("invalid provider receipt")
+            self.assertTrue(session.closed)
 
     def test_timeout_closes_session_before_a_second_prompt(self):
         with self.session() as session:

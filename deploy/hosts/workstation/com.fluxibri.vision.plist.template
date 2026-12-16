@@ -20,7 +20,7 @@
         <string>--max-num-seqs</string>
         <string>1</string>
         <string>--max-kv-size</string>
-        <string>8192</string>
+        <string>@MAX_KV_SIZE@</string>
         <string>--port</string>
         <string>@PORT@</string>
         <string>--host</string>
@@ -32,6 +32,8 @@
     <dict>
         <key>HF_HUB_OFFLINE</key>
         <string>@HF_OFFLINE@</string>
+        <key>PREFILL_STEP_SIZE</key>
+        <string>@PREFILL_STEP_SIZE@</string>
     </dict>
     <key>KeepAlive</key>
     <true/>

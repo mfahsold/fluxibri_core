@@ -15,6 +15,7 @@ import importlib.util
 import ipaddress
 import inspect
 import json
+from concurrent.futures import ThreadPoolExecutor
 import logging
 import os
 from pathlib import Path
@@ -421,6 +422,22 @@ def _normalize_text(text: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+class WebExtractionError(ValueError):
+    """The HTML parser did not finish and its partial text is unusable."""
+
+
+def _parse_html(raw: str, *, skip_head: bool = False) -> _MainTextExtractor:
+    parser = _MainTextExtractor(skip_head=skip_head)
+    try:
+        parser.feed(raw)
+        parser.close()
+    except Exception as error:
+        # HTMLParser callbacks may fail after collecting text. Discard all
+        # output from this parser and let the caller decide how to recover.
+        raise WebExtractionError(type(error).__name__) from error
+    return parser
+
+
 def extract_main_text(raw: str, url: str = "", max_chars: int = 1500) -> str:
     """Readable article text instead of navigation and boilerplate.
 
@@ -437,15 +454,13 @@ def extract_main_text(raw: str, url: str = "", max_chars: int = 1500) -> str:
             extracted = trafilatura.extract(
                 raw, url=url or None, include_comments=False,
                 include_tables=True, favor_recall=True, output_format="txt")
-        except Exception:
+        except Exception as error:
+            _DEFAULT_LOGGER.warning("Article extractor failed (%s); trying standard HTML parser",
+                                    type(error).__name__)
             extracted = ""
         if extracted:
             return _normalize_text(extracted)[:budget]
-    parser = _MainTextExtractor()
-    try:
-        parser.feed(raw)
-    except Exception:
-        pass
+    parser = _parse_html(raw)
     return " ".join(parser.parts)[:budget]
 
 
@@ -529,7 +544,11 @@ def web_fetch(url: str, max_chars: int = 1500) -> str:
         raw = payload.decode("utf-8", "replace")
     if _BINARY_TEXT_CONTROL.search(raw):
         return _UNSUPPORTED_WEB_FORMAT
-    text = extract_main_text(raw, url=final_url, max_chars=max_chars)
+    try:
+        text = extract_main_text(raw, url=final_url, max_chars=max_chars)
+    except WebExtractionError as error:
+        _DEFAULT_LOGGER.warning("Web text extraction failed (%s)", error)
+        return "Fehler: Der Seiteninhalt konnte nicht gelesen werden."
     markup = raw if media_type in ("text/html", "application/xhtml+xml", "") else ""
     return FetchedText(text, final_url, markup)
 
@@ -539,11 +558,11 @@ def _readable_source(output: str, *, prefer_article: bool = False) -> str:
     if text.startswith(("Fehler:", "werkzeug-fehler:")):
         return ""
     if prefer_article and getattr(output, "markup", ""):
-        parser = _MainTextExtractor(skip_head=True)
         try:
-            parser.feed(output.markup)
-        except (ValueError, AssertionError):
-            pass
+            parser = _parse_html(output.markup, skip_head=True)
+        except WebExtractionError as error:
+            _DEFAULT_LOGGER.warning("Article parse failed (%s); using the completed excerpt", error)
+            return text
         sections = (_normalize_text(" ".join(parts)) for parts in parser.article)
         article = "\n\n".join(section for section in sections if section)
         return (article or " ".join(parser.parts))[:20000]
@@ -581,7 +600,7 @@ def search_with_source(
     required_dates: frozenset = frozenset(),
     sources: Optional[SourceCollector] = None,
 ) -> str:
-    """Search, verify topic relevance, and read the best reachable hit."""
+    """Search, then read a bounded set of relevant results."""
     do_search = search_fn or web_search
     do_fetch = fetch_fn or web_fetch
     result = do_search(query, max_results)
@@ -629,22 +648,34 @@ def search_with_source(
         return _NO_DATED_EVIDENCE if required_dates else result
     dates_anchors = _dated_source_anchors(query) if required_dates else []
     rich = sources is not None and sources.rich and not required_dates
-    read_pages = {}
-    for url in urls:
+    interactive_search = sources is not None and not required_dates and not rich
+
+    def read_candidate(url):
         try:
             response = do_fetch(url, 20000)
-            raw_source = _readable_source(response, prefer_article=rich)
+            return url, response, _readable_source(response, prefer_article=rich)
         except Exception as error:
             _emit(logger_obj, logging.WARNING, "tool.source_fetch_failed",
                   "search result source could not be read",
                   url=url, error=repr(error))
-            continue
+            return url, None, ""
+
+    if interactive_search and len(urls) > 1:
+        # A readable page can still lack the detail the model needs. Read
+        # the bounded candidate set concurrently, then retain search order.
+        with ThreadPoolExecutor(max_workers=len(urls)) as pool:
+            candidates = list(pool.map(read_candidate, urls))
+    else:
+        candidates = map(read_candidate, urls)
+
+    read_pages = {}
+    for url, response, raw_source in candidates:
         if not raw_source or _result_anchor_coverage(raw_source, dates_anchors) < 1:
             continue
-        if rich and _result_anchor_coverage(raw_source, anchors) < ANCHOR_MIN_COVERAGE:
+        if (rich or interactive_search) and _result_anchor_coverage(raw_source, anchors) < ANCHOR_MIN_COVERAGE:
             continue
         source = (calendar_passages(raw_source, required_dates) if required_dates
-                  else select_passages(raw_source, query, 1750 if rich else 3500))
+                  else select_passages(raw_source, query, 1750 if rich or interactive_search else 3500))
         if not source:
             continue
         _emit(logger_obj, logging.INFO, "tool.source_fetched",
@@ -654,7 +685,8 @@ def search_with_source(
         key = block.partition("\n")[0]
         read_pages.setdefault(key, block)
         has_media = rich and any(card.get("image_url") or card.get("video_url") for card in sources.cards)
-        if not rich or len(read_pages) >= (2 if has_media else 3):
+        source_limit = (2 if has_media else 3) if (rich or interactive_search) else 1
+        if len(read_pages) >= source_limit:
             break
     if read_pages:
         return ("\n\n".join(read_pages.values())
@@ -1032,7 +1064,8 @@ class FluxibriToolbox:
                 pages = int(getattr(depth, "document_pages", 2) or 0)
                 chars = int(getattr(depth, "document_chars", 4000) or 4000)
                 try:
-                    result = documents.extract(named, pages_limit=pages, char_limit=chars)
+                    result = documents.extract(named, pages_limit=pages, char_limit=chars,
+                                               query=documents.without_document_path(heard, named))
                 except documents.DocumentError as refusal:
                     return str(refusal)
                 self.document_result = result

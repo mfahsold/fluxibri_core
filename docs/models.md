@@ -23,7 +23,7 @@ below record the exact host, runtime, pack, and measurements.
 | Tier / Channel | Host & Runtime | Model | Weights | Why |
 |---|---|---|---|---|
 | `large` & `vision` (unified) | Mac (M2 Pro 16 GB, `mlx_vlm` `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
-| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | Two 16K slots, 61.64 tok/s aggregate and 3.41 tok/J on the `VDD_IN` rail at two concurrent short requests |
+| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | Two 20K slots. The earlier 16K-slot test measured 61.64 tok/s aggregate at two concurrent short requests |
 | `t14s-lfm3` (fast text) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 `:8087`) | `LiquidAI/LFM3-1.7B-QAD-Q4_0` (`lfm3-1.7b`) | 1.0 GiB | 45.2 tok/s decode and ~3700 tok/s prefill on NPU with native tool calling |
 | `t14s-qwen4` (on-demand) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy mmap `:8089`) | `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XS` (`qwen4-35b-a3b`) | 24.5 GB (11.5 GB lazy on NVMe) | Stopped at boot; verified on-demand 35B MoE lane (6.2–14.6 tok/s decode depending on prompt, 15.0 tok/s tool calls with MTP). Pack audit 2026-12-11: AtomicChat `AD-IQ2-Quality-v3` is closer to BF16 (85.75 % top-1 vs 79.83 %) and faster on this host, see [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
 | `voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
@@ -38,7 +38,7 @@ below record the exact host, runtime, pack, and measurements.
 > ternary Bonsai GGUFs** — it loads the tensors and emits gibberish instead of
 > failing. Always use a ternary-capable `llama.cpp` build or MLX.
 
-## Context and KV budget (2026-12-09)
+## Context and KV budget (2026-12-16)
 
 The effective window of one conversation is the **smallest** of: the model's
 context, the KV memory the host can spare, and the harness's own session
@@ -52,17 +52,15 @@ For full-attention layers, KV capacity can be estimated from checkpoint metadata
 
 | Model (host) | Layers / KV heads / head dim | KV type | KV per token | Context now | KV at context | Next step |
 |---|---|---|---|---|---|---|
-| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 656 MiB (estimate) | Short-prompt checks at 16K and 32K passed. Exercise inputs that need the extra space before changing the default. |
-| `lfm3-1.7b` (T14s NPU) | 24 / 16 / 128 | f16 | **192 KiB** | 16,384 | 3 GiB | test 32K (+3 GiB); watch the Hexagon IOVA envelope and decode speed |
-| `gemma4-e2b` (Jetson) | 35 / 1 / 512 (256 SWA) | q8_0 | **37 KiB** (upper bound; SWA is window-bounded) | 2 × 16,384 | ≤595 MiB per slot | Keep 16,384 per slot. See the [two-slot load test](#jetson-native-concurrency-2026-12-10) |
-| `gemma-4-12B-it-4bit` (Mac MLX) | 48 / 8 sliding + 1 global / 256 (512 global) | f16 (supports `--kv-bits`) | 14 KiB global + sliding window | 8,192 (`--max-kv-size`) | footprint 6.7 GiB total | raise `MAX_KV_SIZE`, measure footprint; if tight, `--kv-bits` only with the 2K quality gate |
+| `qwen4-35b-a3b` (T14s CPU) | 41 / 2 / 256 | f16 | **82 KiB** | 8,192 | 656 MiB (estimate) | Profile long prefill before another window increase |
+| `lfm3-1.7b` (T14s NPU) | 24 / 16 / 128 | f16 | **192 KiB** | 24,576 | 4.5 GiB (estimate) | Repeat long prompts under mixed load and monitor the Hexagon IOVA envelope |
+| `gemma4-e2b` (Jetson) | 35 / 1 / 512 (256 SWA) | q8_0 | **37 KiB** (upper bound; SWA is window-bounded) | 2 × 20,480 | ≤740 MiB per slot | Measure concurrent long and voice requests with a supply meter |
+| `gemma-4-12B-it-4bit` (Mac MLX) | 48 / 8 sliding + 1 global / 256 (512 global) | f16 (supports `--kv-bits`) | 14 KiB global + sliding window | 8,192 (`--max-kv-size`) | footprint 6.7 GiB total | Repeat the 12K test under steadier memory pressure |
 
-The step order is the plan: cheapest KV headroom and biggest agent value
-first (Qwen4), then the Mac's small window, then the NPU, and the Jetson last
-because its RAM is the real ceiling. Every step is a config change plus a
-restart plus a measurement (`scripts/memory_report.py`, and the 2K panel for
-any KV-bits change) - never a number copied from here without measuring the
-new context.
+Qualify window changes with a prompt longer than the old window, an exact
+answer check and real memory measurements. A warm short request can confirm
+startup without exercising the additional space. For shared slots, include
+concurrent requests. [Long-context qualification](#long-context-qualification-2026-12-16)
 
 ### Sharing working context across workers
 
@@ -97,6 +95,124 @@ between the reference fleet's Qwen, Gemma and Liquid models.
 [CacheBridge](https://arxiv.org/abs/2609.00891v2) ·
 [CrossReplay](https://arxiv.org/abs/2612.10955) ·
 [Universal Neuralese](https://arxiv.org/abs/2612.08683)
+
+### Worker-counted context budgets
+
+On December 16, 2026, the text context panel compared the four-character
+estimate with the worker's count. The table shows the same synthetic dense
+invoice with its original appendix, before trimming. Each run reserved
+512 tokens for a reply.
+
+| Worker and pack | Slot window | Estimated input | Worker-counted input |
+|---|---:|---:|---:|
+| Mac M2 Pro, Gemma 4 12B IT 4-bit (MLX-VLM 0.8.1) | 8,192 | 4,251 | 14,032 |
+| Jetson Orin Nano Super, Gemma 4 E2B QAT UD-Q4_K_XL (llama.cpp CUDA) | 16,384 | 4,251 | 14,028 |
+| ThinkPad T14s Snapdragon X Elite, LFM3-1.7B QAD Q4_0 (llama.cpp Hexagon) | 16,384 | 4,251 | 9,717 |
+
+On the Mac, the estimated arm admitted two prompts that the worker counted
+above the input allowance. Exact packing fit all four and retained every
+required reference. For the invoice with two appendices it kept one
+appendix and the due date in 4,991 input tokens. With the Mac window capped
+at 2,048 in the panel, exact packing also kept the required dossier source
+and recovered the due date that the estimate had skipped. The median exact
+packing time ranged from 2.4 to 18.8 ms over 21 repeats per case at 8,192.
+All four unchanged inputs fit on the Jetson and T14s at 16,384. Their
+11-repeat results include SSH forwarding, so they do not isolate tokenizer
+CPU time. In a separate synthetic Mac follow-up pinned to the same worker
+through Powergate in development mode, the count endpoint and generation
+usage both reported 119 input tokens, and the reply gave the expected due
+date. The panel itself measures prompt fit and retained evidence.
+[Run the context panel](operations.md#compare-context-budgets-against-a-worker)
+
+### Long-context qualification (2026-12-16)
+
+The test placed a known code near the beginning of a synthetic ledger and
+asked for it at the end. Generation ran through Powergate in development
+mode. These are measurements of recall, latency and system memory, with
+electrical draw still unmeasured.
+
+| Worker and pack | Trial → installed window | Result |
+|---|---:|---|
+| T14s Hexagon, LFM3-1.7B QAD Q4_0 | 24,576 → 24,576 | An isolated worker and a subsequent live request both returned the expected code. The live request used 19,481 input tokens and took 11.35 s. Its Responses count was one token below generation usage in the isolated check. |
+| Jetson Orin Nano Super, Gemma 4 E2B QAT UD-Q4_K_XL with q8_0 KV | 2 × 20,480 → 2 × 20,480 | Both concurrent requests returned their respective codes, with 17,777 and 17,768 input tokens in 22.40 and 25.42 s. Minimum host `MemAvailable` sampled during the run was about 1.44 GiB. System swap usage fell by about 1.5 MiB. |
+| T14s CPU, Qwen4-35B-A3B UD-IQ2_XS | 16,384 → 8,192 | The expanded worker started. The long request exceeded the 180 s qualification deadline, so the operator profile was restored. |
+| Mac M2 Pro, Gemma 4 12B IT MLX 4-bit | 12,288 → 8,192 | The 9,784-token prompt returned the expected code in 78.57 s. System-wide swap-outs increased by about 27.3 GiB over the restart and trial, so the operator profile was restored. That counter includes other processes. |
+
+Both Raspberry Pis had model packs on disk. Neither was serving a registered
+text channel during the initial inventory. The dedicated Pi now has a named,
+on-demand text pilot with a 4,096-token worker slot. The shared speech and
+vision Pi stays available for those roles.
+[Pi pilot results](#raspberry-pi-5-tarkh-pilot-2026-12-15)
+
+In an isolated session store, Ask continued a synthetic invoice conversation
+first on the T14s NPU and then on the Jetson. Both answered with the due date
+and cited `D77` at row 77. A subsequent follow-up after changing the file
+returned `document_changed`. The deployed Mac channel rejected a separate
+14,032-token prompt before generation with `context_window` and HTTP 413.
+
+#### Short-context recovery checks
+
+On the reference Mac M2 Pro with 16 GiB RAM and the same Gemma 4 12B IT 4-bit
+pack, a 226-token exact-code check completed in 33.80 s on MLX-VLM 0.8.1
+and in 3.89 s on 0.8.5 with a 512-token prefill step. The 0.8.5 worker
+also returned the expected code for a 1,546-token input in 10.12 s.
+System-wide swap-outs during those three requests were 5.97 GiB, zero, and
+1.00 GiB respectively. Runtime version, prefill size and host memory
+conditions varied between the runs. Keep the 8,192-token slot while
+qualifying longer requests. After installing 0.8.5 into the main service,
+a separate 1,469-token text check returned the correct code in 43.99 s
+while local verification was running. A blue image returned the expected
+color in 2.16 s. [MLX-VLM release](https://github.com/Neywa-Labs/mlx-vlm/releases/tag/v0.8.5)
+
+The T14s CPU running Qwen4-35B-A3B UD-IQ2_XS spent 85.24 s on prefill for
+3,661 uncached tokens in a 4,644-token prompt. With a completion limit of
+24 tokens, the default template used its budget for reasoning without
+returning the expected final code. A 531-token control showed the same
+behavior. With template thinking disabled, the 532- and 1,501-token
+requests both returned the expected code. A separate three-case panel of
+arithmetic, a grounded date and exact text passed one of three with default
+thinking and three of three with thinking disabled at the same limit.
+This setting helps short responses surface their result. The sample
+does not qualify long-prompt responsiveness or reasoning quality.
+[llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0)
+
+#### Fleet rollout check (2026-12-16)
+
+Each pinned text worker answered four cases twice through Powergate before
+and after the rollout. The cases checked an exact identifier, arithmetic,
+a due date and evidence recall in a longer prompt. The larger cases used
+873 to 1,095 input tokens. Each request had a 32-token completion limit.
+The installed gate stayed in development mode.
+
+| Worker and pack | Exact before → after | Median elapsed before → after |
+|---|---:|---:|
+| Jetson Orin Nano Super, Gemma 4 E2B QAT UD-Q4_K_XL (CUDA) | 8/8 → 8/8 | 0.46 → 0.37 s |
+| Mac M2 Pro, Gemma 4 12B IT MLX 4-bit (MLX-VLM 0.8.5) | 8/8 → 8/8 | 2.13 → 1.30 s |
+| T14s Snapdragon X Elite, Qwen4-35B-A3B UD-IQ2_XS (CPU) | 8/8 → 8/8 | 1.09 → 0.73 s |
+| T14s Snapdragon X Elite, LFM3-1.7B QAD Q4_0 (Hexagon NPU) | 0/8 → 6/8 | 0.90 → 0.29 s |
+| Raspberry Pi 5 16 GiB, Qwen4-35B-A3B Tarkh v2 M (Tarkh 2.1.4) | 8/8 → 8/8 | 3.15 → 3.13 s |
+
+With the earlier Hexagon profile, all eight calls exhausted the completion
+budget in reasoning and produced empty visible answers. Disabling template
+thinking recovered all identifier, date and evidence checks. Both arithmetic
+attempts still omitted the final addition. This supports the concise default
+on the named channel. Callers can opt in to reasoning. The Pi took up to
+43.48 s for the longer prompt. CPU prefix-cache hits and workstation memory
+pressure varied, so the latency samples describe the installed fleet during
+the campaign. Electrical energy was unmetered.
+
+The Mac named the blue image correctly and the Pi Axera YOLOv8n worker
+reported an empty white image in both rounds. Each vision check used one
+fixture. Across the 42 requests per round, the total was 34/42 before and
+40/42 after. [Acceptance paths](operations.md#fleet-rollout-acceptance-2026-12-16)
+
+In a targeted Ask follow-up, four cases that failed the Jetson panel were
+run twice in alternating order against Gemma and the T14s CPU's Qwen4.
+Qwen passed 4 of 8 attempts and Gemma passed 0 of 8 in this comparison.
+Qwen recovered the calculation and invoice date cases. Both models still
+failed the surplus and strict JSON cases. Qwen took 30.92 elapsed seconds
+per success including failed attempts. The sample was selected for known
+failures and does not qualify a routing change.
 
 ### T14s Qwen context smoke check
 
@@ -218,7 +334,7 @@ every 500 ms on the INA3221 `VDD_IN` rail and integrated over the burst.
 The two-slot run peaked at 6,000 MiB used and 56 °C on the GPU, with no
 swap growth. Two simultaneous 11.6K-token prompts returned distinct expected
 codes without errors. A 16K shared KV pool ran out of context on those same
-prompts. The installed profile reserves 16K independently per slot and the
+prompts. The benchmark profile reserved 16K independently per slot and the
 Powergate example estimates 20 W for the Jetson channel. The throughput and
 power comparison covers the four short requests at each setting.
 [llama.cpp server batching](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README-dev.md#batching)
@@ -550,9 +666,18 @@ idle interval. The engine stayed available until the connection closed,
 then the next request got a new backend process. An isolated Powergate
 test dispatched three simultaneous requests to three mock workers and
 refused the third before forwarding when simulated surplus was lower.
-The Tarkh channels are pilot candidates. Active and idle electrical draw
-have yet to be measured for these workers.
+On December 16 the dedicated Pi's installed Tarkh 2.1.4 profile returned
+three of three fresh order codes through an isolated Powergate at simulated
+surplus. The first request took 4.06 s from an unloaded model and the next
+two took 1.86 and 2.04 s. A low-power refusal left the model unloaded. The
+worker became inactive again after the proxy's 60-second idle interval.
+The installed gate lists only a named, text-only pilot over a loopback SSH
+forward. A request on that named route returned the expected code in
+3.54 s. Its 27 W accounting value is an estimate. Active and standby draw
+have yet to be metered. Tarkh 2.2.0 is a separate qualification candidate
+for the same pack.
 [Tarkh release](https://github.com/RubenTorney/tarkh/releases/tag/v2.1.4) ·
+[Tarkh 2.2.0](https://github.com/RubenTorney/tarkh/releases/tag/v2.2.0) ·
 [Nanbeige weights](https://huggingface.co/RTorney/Nanbeige4.3-3B-Tarkh-v2/tree/ed456612f96b53ddac4354051764ad718ec215da) ·
 [Qwen4 weights](https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-v2/tree/d7699cd5daac4abd898c9ce9550af52d5d04d8ce)
 

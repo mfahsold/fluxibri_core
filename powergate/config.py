@@ -16,8 +16,10 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
 if __package__:
+    from .context_budget import COUNT_PATHS
     from .policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
 else:
+    from context_budget import COUNT_PATHS
     from policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
 
 # Seconds one request to a channel may take. Derived from the energy class:
@@ -81,6 +83,8 @@ class Channel:
     on_demand     opening the endpoint can load the worker; diagnostics
                   should use the gate inventory instead of probing directly
     text_only     accept plain text chat without tool protocol
+    context_window and context_counter  qualified per-slot window and counting API for text chat
+    context_margin_tokens  space for generation-side tokens omitted by the counter
     """
 
     name: str
@@ -97,6 +101,9 @@ class Channel:
     host_group: str = ""
     on_demand: bool = False
     text_only: bool = False
+    context_window: int = 0
+    context_counter: str = ""
+    context_margin_tokens: int = 0
 
     @property
     def energy_class(self) -> str:
@@ -312,7 +319,8 @@ def load(environ: Dict[str, str]) -> Settings:
                 unknown = set(entry) - {"base", "capability", "timeout_s", "session_base",
                                         "models", "draw_w", "params", "headers",
                                         "max_inflight", "forced_tool_params", "host_group",
-                                        "on_demand", "text_only"}
+                                        "on_demand", "text_only", "context_window", "context_counter",
+                                        "context_margin_tokens"}
                 if unknown:
                     problems.append("channel %r has unknown keys: %s"
                                     % (name, ", ".join(sorted(unknown))))
@@ -391,6 +399,19 @@ def load(environ: Dict[str, str]) -> Settings:
                 if type(text_only) is not bool or (text_only and (capability != "text" or forced_params)):
                     problems.append("channel %r: text_only must be a boolean and requires a text channel without forced tools" % name)
                     continue
+                window = entry.get("context_window", 0)
+                counter = entry.get("context_counter", "")
+                margin = entry.get("context_margin_tokens", 0)
+                if (type(window) is not int or window < 0 or not isinstance(counter, str)
+                        or (window and (capability != "text" or counter not in COUNT_PATHS))
+                        or (counter and not window)):
+                    problems.append("channel %r: set a positive per-slot context_window and "
+                                    "a context_counter (chat or responses) on a text channel" % name)
+                    continue
+                if type(margin) is not int or margin < 0 or (margin and margin >= window):
+                    problems.append("channel %r: context_margin_tokens must be nonnegative and "
+                                    "leave room in context_window" % name)
+                    continue
                 if capability == "image" and (parsed_base.hostname not in ("127.0.0.1", "::1")
                                               or parsed_base.username or not extra or draw <= 0 or capacity != 1):
                     problems.append("channel %r: image requires a loopback worker, model, positive draw_w and max_inflight 1" % name)
@@ -410,7 +431,9 @@ def load(environ: Dict[str, str]) -> Settings:
                                          models=tuple(m.strip() for m in extra),
                                          draw_w=draw, params=params, headers=headers,
                                          max_inflight=capacity, forced_tool_params=forced_params,
-                                         host_group=host_group, on_demand=on_demand, text_only=text_only)
+                                         host_group=host_group, on_demand=on_demand, text_only=text_only,
+                                         context_window=window, context_counter=counter,
+                                         context_margin_tokens=margin)
                 # Extra names ride straight to this channel, unrenamed; a clash
                 # with an alias is caught where the alias binds.
                 if capability != "model3d":

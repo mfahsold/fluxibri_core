@@ -12,6 +12,10 @@ from enum import Enum
 from typing import Any, Dict, Mapping, Optional
 
 
+class ConversationSaveError(RuntimeError):
+    """A completed turn could not be committed to conversation history."""
+
+
 class SessionKind(str, Enum):
     VOICE = "voice"
     TEXT = "text"

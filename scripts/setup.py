@@ -77,6 +77,8 @@ SCHEDULER_PLIST = PLIST_DIR / (SCHEDULER_LABEL + ".plist")
 SCHEDULER_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.scheduler.plist.template"
 SCHEDULER_LOG = Path.home() / "Library/Logs/fluxibri-scheduler.log"
 VISION_MODEL_DEFAULT = "mlx-community/gemma-4-12B-it-4bit"
+VISION_KV_DEFAULT = 8192
+VISION_PREFILL_DEFAULT = 512
 GATE_ENV_DIR = Path.home() / ".fluxibri"
 GATE_ENV = GATE_ENV_DIR / "powergate.env"
 GATE_ENV_EXAMPLE = REPO / "deploy/hosts/workstation/powergate.local.env.example"
@@ -596,8 +598,8 @@ def set_development_mode(enabled, restart=True, dry=False):
     return 0
 
 
-def wait_for_unload(label):
-    deadline = time.monotonic() + 5.0
+def wait_for_unload(label, wait_s=5.0):
+    deadline = time.monotonic() + wait_s
     while loaded(label):
         if time.monotonic() >= deadline:
             return False
@@ -615,7 +617,8 @@ def bootstrap_label(label, url, log, wait_s=HTTP_STARTUP_TIMEOUT_S, *, readiness
         run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)], check=False)
         # bootout completes asynchronously. Bootstrap during that window
         # fails with EIO, or worse: the old job still answers the probe.
-        if not wait_for_unload(label):
+        if not wait_for_unload(label, wait_s):
+            print("%s did not unload before the restart deadline." % label, file=sys.stderr)
             return 1
     run(["launchctl", "enable", "gui/%d/%s" % (uid, label)], check=False)
     plist = PLIST_DIR / (label + ".plist")
@@ -719,10 +722,32 @@ def install_vision(args, model, allow_download=False):
         print("Vision environment unavailable; run workers/apple-vision/start.sh prepare, "
               "then re-run --install-gate")
         return 1
+    try:
+        window = int(os.environ.get("MLX_MAX_KV_SIZE") or
+                     installed_argument(VISION_PLIST, "--max-kv-size", VISION_KV_DEFAULT))
+        if window <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        print("MLX_MAX_KV_SIZE must be a positive number of tokens.")
+        return 2
+    try:
+        installed_env = plistlib.loads(VISION_PLIST.read_bytes())["EnvironmentVariables"]
+    except (OSError, KeyError, TypeError, ValueError, plistlib.InvalidFileException, ExpatError):
+        installed_env = {}
+    try:
+        prefill = int(os.environ.get("PREFILL_STEP_SIZE") or
+                      installed_env.get("PREFILL_STEP_SIZE", VISION_PREFILL_DEFAULT))
+        if prefill <= 0:
+            raise ValueError
+    except (TypeError, ValueError, AttributeError):
+        print("PREFILL_STEP_SIZE must be a positive number of tokens.")
+        return 2
     render_plist_generic(VISION_TEMPLATE, VISION_PLIST, {
         "@LABEL@": VISION_LABEL,
         "@PYTHON@": str(VISION_PYTHON),
         "@MODEL@": model,
+        "@MAX_KV_SIZE@": str(window),
+        "@PREFILL_STEP_SIZE@": str(prefill),
         "@HF_OFFLINE@": "0" if allow_download else "1",
         "@PORT@": str(VISION_PORT),
         "@WORKDIR@": str(VISION_ROOT),

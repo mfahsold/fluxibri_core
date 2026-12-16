@@ -624,10 +624,11 @@ client. This result covers the repository's tracked dependency alerts.
    [Remote installation](install.md#remote-hosts-in-one-command-jetson-pi-t14s)
 3. Use `python3 scripts/setup.py --install-gate` to refresh the workstation
    gate and session service. The installer preserves the household configuration.
-   Compare new example settings with the installed channels. For the reference
-   T14s workers, `forced_tool_params` in the workstation example contains the
-   qualified defaults for single, explicitly requested time and power calls.
-   Match the model and channel before applying either entry.
+   Compare new example settings with the installed channels. The reference
+   T14s CPU and NPU channels use `params.chat_template_kwargs.enable_thinking`
+   for their concise default. Requests can opt in to reasoning by passing
+   their own template arguments. Match the model and channel before applying
+   a profile.
 4. Run `make release-audit` to compare each installed commit with the checkout.
    Use `fluxibri fleet` and `make doctor` to check the processes. A completed
    request through the gate checks generation. Record which energy source and
@@ -676,6 +677,49 @@ ambiguous or missing inputs, and work interrupted before and after a confirmed
 tool step. Check saved artifacts on disk and verify that cited sources support
 the requested place and date. Capture the route, tool outcome, and power mode
 with the result.
+
+For changes at persistence, provider and extraction boundaries, compare
+static findings before and after the edit, review the affected control flow,
+and run the failure cases in `make verify-local`. Review recurring findings
+again after merge. The regression cases inject an answer commit failure and
+check the session record, propagate a typed Powergate refusal through Pi
+without a file, and interrupt HTML parsing after it has collected text.
+They check the result visible to the client or evidence collector as well
+as the error diagnostic.
+[Research](https://arxiv.org/html/2603.28592v3#S6)
+
+### Fleet rollout acceptance (2026-12-16)
+
+The reference Mac and four Linux targets were updated. The Ask panel ran
+the same 12 cases twice before and after the rollout on the Jetson
+Gemma 4 E2B worker. Strict success was 16/24 in both runs. The median
+request time moved from 2.16 s to 1.97 s. The file-evidence case preserved
+the specific source location in both post-update runs. Arithmetic,
+decimal and date formatting, and unwrapped JSON remain regression cases.
+[Worker comparison](models.md#fleet-rollout-check-2026-12-16)
+
+The Linux verification ran on each target architecture. The dedicated Pi
+uses an archive-only deployment without Git. The install-readiness case
+requires a Git checkout to produce its archive and is skipped on that Pi.
+
+In an isolated session store and with the policy enabled against a synthetic
+exporter, nighttime voice was refused with `power_insufficient`. The real
+ASR, model and speech workers answered the injected week and addition
+questions under the Quality and Economy grants in 5.97 s and 3.21 s.
+Both returned 48 kHz audio and both amounts were correct. The Economy
+reply's wording fell outside the strict test pattern. The probe did not
+exercise a physical microphone or speaker.
+
+Image rendering and 3D design were submitted together from a private test
+store. The image queue returned a valid 384 × 384 PNG in 18.10 s. The
+3D queue returned one source file, a 512 × 512 preview, and a 40 × 30 ×
+20 mm GLB in 29.21 s. Repeating the submission reused its ID. The artifact
+matched byte for byte while shared, and reads were refused before sharing and
+after revocation. A real gate call above the Mac slot returned
+`context_window` with HTTP 413. The named Pi route refused a tool request
+with `unsupported_capability`. The installed MCP client negotiated the
+protocol and listed its three tools. ACP returned a live answer, and a
+local map lookup passed.
 
 ### Check a voice transcript against the spoken reply
 
@@ -1118,6 +1162,56 @@ cases. This run used Lean 4.28.0. Use `LEAN=/path/to/lean` with the make
 target when the executable is outside `PATH`. The estimate uses rendered
 characters before conversion to a context allocation.
 
+### Compare context budgets against a worker
+
+The opt-in context panel compares the harness's four-character estimate
+with the worker's token count for complete text prompts. The fixed cases
+cover a short document follow-up, two invoices with dense appendices, and
+a dossier section. Both arms try the same evidence in the same order. The
+exact arm skips any whole passage that would take the assembled prompt
+over the allowance. It preserves the question, system message and room
+reserved for the answer. The report lists retained passages, any missing
+required reference, measured headroom and median packing time including
+worker requests.
+
+```bash
+python3 scripts/context_panel.py \
+  --port 8090 --model mlx-community/gemma-4-12B-it-4bit \
+  --window 8192 --answer-tokens 512 --repeats 21
+```
+
+Set `--window` to the context allowance for one slot and `--answer-tokens`
+to the completion allowance you want to test. Use the model ID of the
+running worker. The script calls `/v1/responses/input_tokens` on loopback.
+For a remote worker, run the script on that device or use a loopback SSH
+forward. The panel sends synthetic text and exercises only token counting.
+It reports an error if the worker lacks that endpoint or returns an invalid
+count. It is an experiment outside live Ask, Voice and Powergate routing.
+[Measured results](models.md#worker-counted-context-budgets)
+
+To enforce the budget on a deployed text channel, set `context_window` to
+the qualified window of **one slot** and `context_counter` to `chat` for
+`/v1/chat/completions/input_tokens` or `responses` for
+`/v1/responses/input_tokens`. Confirm that the counter and generation use
+the same prompt template. A channel can declare `context_margin_tokens`
+for tokens added during generation that its counter omits.
+
+The check applies to tool-free text chat. Once Powergate grants and reserves
+a worker, it counts the assembled prompt before forwarding it. An overflow
+can trigger one fresh placement within the qualified model pool. Each worker
+counts the request with its own template. An unresolved overflow returns
+HTTP 413 with `context_window`. A failed count returns HTTP 503 with
+`context_unavailable`. These decisions include the worker's actual completion
+allowance and leave any confirmed dossier section saved. Resize the worker
+first and verify its slot settings and a prompt above the old window before
+raising the channel's declared window.
+
+On the Mac, the LaunchAgent installer reads `MLX_MAX_KV_SIZE` and preserves
+the installed value on later runs when that variable is unset. It also
+preserves `PREFILL_STEP_SIZE`, which defaults to 512 tokens for the
+reference MLX-VLM 0.8.5 worker. Update the
+gate's text channel window to match the qualified worker setting.
+
 Begin decision-model evaluation with the deterministic plan, fixed-model
 baselines and a compact classifier learning from paired outcomes. Use task
 features, the explicit tools, the known context length and measurements of
@@ -1395,9 +1489,10 @@ Stability settings (verified with `llama-bench` and restart loops):
   `GGML_HEXAGON_OPPOLL=1`, `GGML_HEXAGON_OPBATCH=512`,
   `GGML_HEXAGON_POWER_MODE=sustained_high_performance`,
   `GGML_HEXAGON_FA_SELECT=3`, `GGML_HEXAGON_MBUF="256M,256M"`.
-- Keep `-ub 512 -c 16384 -fa on -fit off --parallel 1 --reasoning-budget 96`.
-  `-ub 1024` at `-c 16384` triggers `ggml-hex: fastrpc_mmap failed` during
-  warmup.
+- Keep `-ub 512 -fa on -fit off --parallel 1 --reasoning-budget 96`.
+  The reference service passed a 24,576-token window using the same launch
+  settings. The previous `-ub 1024`, `-c 16384` combination triggered
+  `ggml-hex: fastrpc_mmap failed` during warmup.
 - `TimeoutStopSec=5` gives a clean DSP teardown on restarts without wedging
   remoteproc.
 

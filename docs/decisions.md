@@ -11,6 +11,43 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-16 — Confirm answers and evidence at their owning boundaries
+
+The session service commits the completed conversation turn before it adopts
+that turn in memory or publishes a saved answer. If the commit fails, Ask can
+display the generated text with an explicit unsaved-history result. The
+pending question and any previously confirmed documents or work steps are
+available for recovery. Ask publishes one final result receipt for its
+clients. Pi reports each Powergate response on its existing RPC stream with
+the current prompt ID. The adapter consumes the receipt without adding it
+to the conversation. Web extraction can use a complete independent fallback.
+Text from an interrupted parser is discarded.
+[Harness contract](harness-contract.md)
+
+## 2026-12-16 — Check context on the reserved text worker
+
+The harness owns the source material and its access rules. Document reads
+and follow-ups rank the available text for the current question. Reusing
+a document checks the stored content digest, and its passage identifiers stay
+tied to the source order. The selected text works with any eligible model.
+
+A text channel can declare the context window of one slot and its native
+token-counting API. Powergate checks supported, tool-free chat prompts after
+choosing and reserving the worker and applying the completion grant. The
+reserved answer and any measured counter margin must fit with the counted
+input. A rejected prompt leaves work at its last confirmed checkpoint.
+Counting stays within the worker reservation. If a prompt exceeds a worker's
+window, the gate can release that reservation and try one qualified peer
+under a new energy verdict. The peer performs its own count before any
+generation. [Qualification](models.md#long-context-qualification-2026-12-16)
+
+The reference Mac keeps its 8,192-token slot with MLX-VLM 0.8.5 and a
+512-token prefill step. The installer lets launchd finish unloading the
+previous worker before starting a replacement. The named T14s CPU and NPU
+channels use a concise template default for bounded responses. The qualified
+slots are 8,192 and 24,576 tokens respectively. Callers can opt in to
+thinking on either channel.
+
 ## 2026-12-16 — Give each session store one process owner
 
 Session recovery can update interrupted conversation records. A second

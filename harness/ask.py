@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 from contextlib import ExitStack, contextmanager, suppress
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -59,6 +60,7 @@ from harness.memory_depth import depth_for_grant
 DEFAULT_URL = default_gate_url()
 DEFAULT_CHAT_TIMEOUT = 600.0  # match the Powergate text-channel deadline
 SYSTEM_PROMPT = ask_system_prompt()
+logger = logging.getLogger("fluxibri.ask")
 
 
 def _granted_tokens(arguments):
@@ -285,18 +287,41 @@ def main(argv=None):
     receipt = {}
 
     def report(**fields):
-        path = arguments.result_receipt
-        if path is not None:
+        if arguments.result_receipt is not None:
             receipt.update(fields)
-            pending = path.with_suffix(".tmp")
-            try:
-                pending.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8")
-                pending.replace(path)
-                return True
-            except OSError:
-                pass  # The answer and the durable workflow can still be used.
+            return True
         return False
 
+    result = _run(arguments, parser, report)
+    if path := arguments.result_receipt:
+        pending = path.with_suffix(".tmp")
+        try:
+            pending.write_text(json.dumps(receipt, ensure_ascii=False), encoding="utf-8")
+            pending.replace(path)
+        except OSError as error:
+            for name in receipt.get("notes", ()):
+                print(name)
+            print(t("ask.result_receipt_failed"), file=sys.stderr, flush=True)
+            logger.warning("Ask result receipt write failed (%s)", type(error).__name__)
+            return 1
+    return result
+
+
+def _record_answer(owner, report, answer, **fields):
+    if owner is None:
+        return True
+    try:
+        owner("session.answer", answer=answer, **fields)
+    except WorkUnavailable as error:
+        message = t("ask.conversation_save_failed")
+        report(answer=answer, error=message, error_type="conversation_save_failed")
+        logger.warning("Ask could not record the answer (%s)", type(error.__cause__).__name__)
+        print(message, file=sys.stderr, flush=True)
+        return False
+    return True
+
+
+def _run(arguments, parser, report):
     if arguments.question_stdin and arguments.question:
         parser.error("--question-stdin cannot be combined with a positional question")
     question = (sys.stdin.read() if arguments.question_stdin
@@ -404,11 +429,10 @@ def main(argv=None):
                 if not remaining_steps(work):
                     path = Path(FluxibriToolbox().notes_dir) / work["note"]
                     answer = _report_note(path, arguments.progress)
-                    with suppress(WorkUnavailable):
-                        owner("session.answer", answer=answer)
                     if not (path.is_file() and report(notes=[path.name])):
                         print(answer)
-                    return 0 if path.is_file() else 1
+                    saved = _record_answer(owner, report, answer)
+                    return 0 if saved and path.is_file() else 1
                 plan = plan_turn(work["request"], tools=tool_names,
                                  operator_model=operator_model,
                                  work_steps=remaining_steps(work))
@@ -471,7 +495,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     recalled = ""
     if (depth and context_turns and not (work or resuming or allowed_browser_url or documents.document_path(question)
                                          or previous_document or plan.tools)):
-        context = conversation_block(context_turns, depth.budget_tokens // 2)
+        context = conversation_block(context_turns, depth.budget_tokens // 2, query=question)
     if context:
         system_prompt += "\n\n" + model_text("conversation.grounding")
         prompt = context + "\n" + question
@@ -487,10 +511,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         if not hits:
             answer = t("ask.memory_scope_no_evidence")
             report(answer=answer)
-            if owner is not None:
-                owner("session.answer", answer=answer)
             print(answer)
-            return 0
+            return 0 if _record_answer(owner, report, answer) else 1
         recalled = "\n".join(hit.render() for hit in hits)
         system_prompt += "\n\n" + model_text("memory.grounding") + "\n" + model_text("memory.scope")
         prompt = recalled + "\n\n---\n\n" + question
@@ -507,7 +529,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     if previous_document and not visual_document:
         try:
             extracted = documents.extract(previous_document, pages_limit=depth.document_pages,
-                                          char_limit=depth.document_chars, version=previous_version)
+                                          char_limit=depth.document_chars, version=previous_version,
+                                          query=question)
         except documents.DocumentChanged:
             error = t("ask.document_changed")
             report(error=error, error_type="document_changed")
@@ -834,17 +857,17 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         report(partial_answer=answer)
         print(t("ask.output_limit"), file=sys.stderr, flush=True)
     if owner is not None and status == 200 and not incomplete and not truncated:
-        with suppress(WorkUnavailable):
-            fields = {"document": confirmed_document} if confirmed_document and not incomplete else {}
-            if document_evidence:
-                fields["document_version"] = document_evidence["version"]
-            elif vision_version:
-                fields["document_version"] = vision_version
-            if cards:
-                fields["sources"] = clean_sources(cards)
-            owner("session.answer", answer=answer, **fields)
-            if confirmed_document:
-                report(document_context=True)
+        fields = {"document": confirmed_document} if confirmed_document else {}
+        if document_evidence:
+            fields["document_version"] = document_evidence["version"]
+        elif vision_version:
+            fields["document_version"] = vision_version
+        if cards:
+            fields["sources"] = clean_sources(cards)
+        if not _record_answer(owner, report, answer, **fields):
+            return 1
+        if confirmed_document:
+            report(document_context=True)
     if (not arguments.memory_only and memory is not None and status == 200 and not incomplete and not truncated
             and "memory_search" not in plan.tools and not prohibits_writes(intent_text(question))):
         # Keep new user input. An answer derived from recalled evidence would

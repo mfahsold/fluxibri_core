@@ -385,7 +385,6 @@ final class DuplexAudio {
     private let userSpeechThreshold: Float = 0.004
     enum TurnState { case listening, user, waiting, recording, model }
     private(set) var turn: TurnState = .listening
-    private var transmitAudio = false
     /// The player start time is latched exactly once. The old `if sent == 0`
     /// test never went false in half-duplex (sent stays 0 because nothing is
     /// transmitted), so startAt slid forward on every input callback and
@@ -455,6 +454,8 @@ final class DuplexAudio {
     /// ``.waiting → .listening`` into ``userUtteranceQueue``. A separate thread
     /// pulls each completed turn from the queue and sends it to the server.
     private let userCaptureLock = NSLock()
+    private var microphoneMuted = false
+    private var inputResetPending = false
     private var replyPending = false
     private var userCapturing = false
     private var userCaptureBuffer: [Float] = []
@@ -473,8 +474,35 @@ final class DuplexAudio {
     /// Half-duplex: the base model greets itself out of the initial silence.
     /// Until the user has had one turn, those opening frames are dropped so
     /// The chain really waits to be spoken to.
-    private(set) var userTurnHappened = false
-    var suppressesModel: Bool { halfDuplex && !userTurnHappened }
+    private var userTurnHappened = false
+    var suppressesModel: Bool {
+        userCaptureLock.lock()
+        defer { userCaptureLock.unlock() }
+        return halfDuplex && !userTurnHappened
+    }
+
+    var isMicrophoneMuted: Bool {
+        userCaptureLock.lock()
+        defer { userCaptureLock.unlock() }
+        return microphoneMuted
+    }
+
+    func setMicrophoneMuted(_ muted: Bool) {
+        userCaptureLock.lock()
+        defer { userCaptureLock.unlock() }
+        guard microphoneMuted != muted else { return }
+        microphoneMuted = muted
+        inputResetPending = true
+        if muted {
+            userCapturing = false
+            userCaptureBuffer.removeAll(keepingCapacity: true)
+            manualToggleRequested = false
+            if !userUtteranceQueue.isEmpty {
+                userUtteranceQueue.removeAll(keepingCapacity: true)
+                replyPending = false
+            }
+        }
+    }
 
     /// An utterance holds the floor through research, spoken progress and the
     /// final answer. The server ends the turn, and the player drains its audio.
@@ -500,6 +528,7 @@ final class DuplexAudio {
         userCaptureLock.lock()
         if !userUtteranceQueue.isEmpty {
             result = userUtteranceQueue.removeFirst()
+            userTurnHappened = true
         }
         userCaptureLock.unlock()
         guard let (time, pcm) = result else { return nil }
@@ -513,7 +542,7 @@ final class DuplexAudio {
     func toggleManualCapture() {
         guard halfDuplex else { return }
         userCaptureLock.lock()
-        manualToggleRequested = true
+        if !microphoneMuted { manualToggleRequested = true }
         userCaptureLock.unlock()
     }
 
@@ -528,6 +557,7 @@ final class DuplexAudio {
     private func userCaptureReset(at t: Double) {
         userCaptureLock.lock()
         defer { userCaptureLock.unlock() }
+        guard !microphoneMuted && !inputResetPending else { return }
         userCaptureBuffer = preRoll
         userCaptureStarted = t - Double(preRoll.count) / rate
         voicedInCapture = 0
@@ -547,9 +577,6 @@ final class DuplexAudio {
         userCapturing = false
         let heard = manual ? capturedSignalPeak > 0 : voiced >= userVoicedMinSeconds
         if seconds >= userUtteranceMinSeconds && heard {
-            // Only a queued turn unsuppresses the model; a dropped blip must
-            // not open the greeting frames (the model greets itself).
-            userTurnHappened = true
             replyPending = halfDuplex
             userUtteranceQueue.append((started, pcm))
         }
@@ -696,6 +723,8 @@ final class DuplexAudio {
 
     private func handleInput(_ flags: UnsafeMutablePointer<AudioUnitRenderActionFlags>,
                              _ ts: UnsafePointer<AudioTimeStamp>, _ bus: UInt32, _ frames: UInt32) -> OSStatus {
+        let adc = hostSeconds(ts.pointee.mHostTime) - inLatency
+        guard prepareInput(adc: adc) else { return noErr }
         guard frames <= UInt32(capacity) else {
             publishInput(error: kAudioUnitErr_TooManyFramesToProcess)
             return kAudioUnitErr_TooManyFramesToProcess
@@ -706,16 +735,51 @@ final class DuplexAudio {
             publishInput(error: status)
             return status
         }
-        let seenAt = now()
-        let adc = hostSeconds(ts.pointee.mHostTime) - inLatency
-        processInput(buffers, frames: frames, adc: adc, seenAt: seenAt)
+        analyzeInput(buffers, frames: frames, adc: adc, seenAt: now())
         return noErr
+    }
+
+    private func prepareInput(adc: Double) -> Bool {
+        userCaptureLock.lock()
+        let muted = microphoneMuted
+        let reset = inputResetPending
+        inputResetPending = false
+        userCaptureLock.unlock()
+        if reset {
+            // These buffers belong to the input callback. Clear them on its
+            // next pass even if the microphone was toggled twice in between.
+            preRoll.removeAll(keepingCapacity: true)
+            resampled.removeAll(keepingCapacity: true)
+            resampler = Resampler(from: input.rate, to: rate)
+            inputEnvelope = 0
+            speechChannel = nil
+            onsetVoice = 0
+            lastVoicedWindow = 0
+            if turn != .model { turn = .listening }
+        }
+        if muted {
+            schedulePlayerStart(adc: adc)
+            publishInput()
+        }
+        return !muted
+    }
+
+    private var allowsCurrentInput: Bool {
+        userCaptureLock.lock()
+        defer { userCaptureLock.unlock() }
+        return !microphoneMuted && !inputResetPending
     }
 
     /// Analyse one planar HAL input block. Kept apart from the hardware call
     /// so the same channel, capture and turn path can be fed a test recording.
     func processInput(_ buffers: UnsafeMutableAudioBufferListPointer,
                       frames: UInt32, adc: Double, seenAt: Double) {
+        guard prepareInput(adc: adc) else { return }
+        analyzeInput(buffers, frames: frames, adc: adc, seenAt: seenAt)
+    }
+
+    private func analyzeInput(_ buffers: UnsafeMutableAudioBufferListPointer,
+                              frames: UInt32, adc: Double, seenAt: Double) {
         // USB interfaces often have a single microphone on input 2. Compare
         // the channels while listening, then keep the selected channel for
         // the entire utterance to avoid switching or mixing unrelated inputs.
@@ -814,9 +878,7 @@ final class DuplexAudio {
             for i in resampled.indices { resampled[i] = 0 }
             inputEnvelope = 0
         }
-        transmitAudio = !gated && !halfDuplex
-        if transmitAudio {
-            schedulePlayerStart(adc: adc)
+        if !gated && !halfDuplex && allowsCurrentInput {
             let start = sent
             sent += resampled.count
             var k = start / frameSamples
@@ -833,10 +895,7 @@ final class DuplexAudio {
                 inputTap?($0, adc)
             }
         }
-        // While the user has the floor (turn .user or .waiting), keep the buffer
-        // of what they said. ``resampled`` is the model-side 48 kHz mono, and
-        // reading it here is safe because the next iteration clears it on line
-        // 577 before reusing the storage.
+        // Keep 48 kHz mono samples until the user turn is ready for ASR.
         userCaptureLock.lock()
         if userCapturing {
             userCaptureBuffer.append(contentsOf: resampled)
@@ -892,7 +951,6 @@ final class DuplexAudio {
                 turn = .listening
                 onsetVoice = 0
                 floorHoldUntil = t + floorHold  // room still carries the last words
-                transmitAudio = false
             }
         }
         outputLevel = max(rms(UnsafeBufferPointer(out)), outputLevel * levelDecay(frames))

@@ -81,11 +81,14 @@ def _render_template(template: str,
                      today: Optional[_datetime.date] = None) -> str:
     now = _datetime.datetime.now()
     day = today or now.date()
+    tomorrow = day + _datetime.timedelta(days=1)
     context = {
         "date": day.strftime("%d.%m.%Y"),
         "year": str(day.year),
         "time": now.strftime("%H:%M"),
         "weekday": _WEEKDAYS_DE[day.weekday()],
+        "tomorrow_date": tomorrow.strftime("%d.%m.%Y"),
+        "tomorrow_weekday": _WEEKDAYS_DE[tomorrow.weekday()],
     }
     if variables:
         for key, value in variables.items():

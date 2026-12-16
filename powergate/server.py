@@ -72,6 +72,7 @@ from typing import Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402 - path set above
+from context_budget import count_request, reserve_completion  # noqa: E402 - path set above
 from http_server import BoundHTTPServer  # noqa: E402 - path set above
 from policy import (  # noqa: E402 - path set above
     Signals,
@@ -90,6 +91,8 @@ VOICE_POWER_BUSY = "not enough surplus for voice alongside active model requests
 VOICE_IMAGE_BUSY = "a local image render is in progress"
 MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
 CLIENT_SOCKET_TIMEOUT_S = 30
+CONTEXT_COUNT_TIMEOUT_S = 5
+MAX_COUNT_REPLY_BYTES = 4096
 
 
 def upstream_url(base, path):
@@ -533,6 +536,7 @@ class Handler(BaseHTTPRequestHandler):
                     "energy_class": c.energy_class, "base": c.base, "host_group": c.physical_group,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
                     "on_demand": c.on_demand, "text_only": c.text_only,
+                    **({"context_window": c.context_window} if c.context_window else {}),
                     "models": model_names, "energy": ledger.get(c.name),
                     "inflight": occupied.get(c.base, 0),
                     "max_inflight": self.settings.max_inflight(c) or None,
@@ -788,15 +792,14 @@ class Handler(BaseHTTPRequestHandler):
                 stream=bool(payload.get("stream")))
         gate_log("gate.request", **fields, **extra)
 
-    def proxy(self, body, payload, *, gated):
+    def proxy(self, body, payload, *, gated, context_retry=None):
         job_class = self.job_class() if gated else "interactive"
         if job_class is None:
             return  # job_class() already answered 400
         path = self.path_and_query(self.path)[0]
         task = self.headers.get("X-Fluxibri-Task")
         metered = gated and (path in IMAGE_PATHS or task == MODEL3D_TASK or not self.bypassed())
-        # One pure selection: capability, tier, named-model override, channel.
-        # The log line below is derived from its result, never written twice.
+        # A retry starts with a fresh energy verdict, then reserves a peer.
         signals, stale, error = None, False, ""
         if metered:
             reading = self.collect_signals()
@@ -836,6 +839,12 @@ class Handler(BaseHTTPRequestHandler):
                     "budget_wh": budget_wh}}, {"Retry-After": str(retry)})
 
         candidates = pool_routes(route, payload, self.settings, path)
+        if context_retry:
+            previous, refusal = context_retry
+            candidates = [candidate for candidate in candidates if candidate.channel.context_window
+                          and candidate.channel.base != previous.channel.base]
+            if not candidates:
+                return self.context_refusal(refusal)
         available = surplus_w(signals, self.settings.policy) if metered else None
         # A battery or tariff grant can pay for one small request. It cannot
         # extend that grant to concurrent work on additional workers.
@@ -846,6 +855,8 @@ class Handler(BaseHTTPRequestHandler):
             candidates, self.settings, self.circuits, available_w=available, single=single,
             attempt=started)
         if blocked:
+            if context_retry:
+                return self.context_refusal(refusal)
             kind, wait = blocked
             channel = route.channel.name
             if kind == "circuit":
@@ -866,9 +877,20 @@ class Handler(BaseHTTPRequestHandler):
                 "type": error_type, "message": reason}},
                 {"Retry-After": str(wait), "X-Fluxibri-Error-Type": error_type})
         try:
-            return self.forward_admitted(body, payload, chosen, job_class, metered, started)
+            rejection = self.forward_admitted(body, payload, chosen, job_class, metered, started)
         finally:
             self.reservations.release(chosen.channel)
+        if rejection:
+            if (not context_retry and rejection[1] == "context_window" and
+                    any(candidate.channel.context_window and candidate.channel.base != chosen.channel.base
+                        for candidate in candidates)):
+                return self.proxy(body, payload, gated=gated, context_retry=(chosen, rejection))
+            return self.context_refusal(rejection)
+
+    def context_refusal(self, rejection):
+        status, kind, message, details, headers = rejection
+        return self.send_json(status, {"error": {"type": kind, "message": message, **details}},
+                              {**headers, "X-Fluxibri-Error-Type": kind})
 
     def forward_admitted(self, body, payload, route, job_class, metered, started):
         channel, routed = route.channel, route.served_model
@@ -884,15 +906,24 @@ class Handler(BaseHTTPRequestHandler):
             headers["X-Power-Tokens"] = str(decision.max_tokens)
         elif route.pool_tier:
             headers["X-Power-Model"] = routed
+        headers["X-Fluxibri-Request"] = self.request_id
+        headers["X-Fluxibri-Channel"] = channel.name
         if (metered and job_class == "background"
                 and self.settings.policy.background_energy_budget_wh > 0):
             headers["X-Power-Wh-Remaining"] = str(self.energy.snapshot(
                 self.settings.policy.background_energy_budget_wh)["remaining_wh"])
         if isinstance(payload, dict):
             payload = route.upstream_payload(payload)
+            if channel.context_window and self.path_and_query(self.path)[0] == CHAT_COMPLETIONS_PATH:
+                error = self.check_context(payload, channel)
+                if error:
+                    status, kind, message, details = error
+                    self._log_route(_replace(route, status=status, error_type=kind,
+                                             error_message=message), job_class, metered, payload=payload,
+                                    **details)
+                    self.finish_forward(channel, metered, job_class, started, status, False, kind)
+                    return (*error, headers)
             body = json.dumps(payload).encode("utf-8")
-        headers["X-Fluxibri-Request"] = self.request_id
-        headers["X-Fluxibri-Channel"] = channel.name
         self._log_route(route, job_class, metered, payload=payload)
         if (isinstance(payload, dict) and payload.get("stream") is True
                 and self.path.startswith("/v1/chat")):
@@ -904,13 +935,43 @@ class Handler(BaseHTTPRequestHandler):
         self.finish_forward(channel, metered, job_class, started, status, False, outcome)
         return self.emit(status, resp_headers, data, headers)
 
+    def check_context(self, payload, channel):
+        """Check the selected worker under the same reservation as generation."""
+        request = count_request(channel.context_counter, payload)
+        if request is None:
+            return None
+        reserved = reserve_completion(payload, self.settings.policy.large_max_tokens)
+        path, count_payload = request
+        body = json.dumps(count_payload).encode("utf-8")
+        try:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirects())
+            request = self.build_request(body, channel, path=path)
+            with opener.open(request, timeout=min(channel.timeout, CONTEXT_COUNT_TIMEOUT_S)) as response:
+                raw = response.read(MAX_COUNT_REPLY_BYTES + 1)
+            value = json.loads(raw) if len(raw) <= MAX_COUNT_REPLY_BYTES else None
+            prompt = value.get("input_tokens") if isinstance(value, dict) else None
+            if type(prompt) is not int or prompt < 1:
+                raise ValueError("invalid input token count")
+        except (OSError, http.client.HTTPException, ValueError) as error:
+            if isinstance(error, urllib.error.HTTPError):
+                error.close()
+            return (503, "context_unavailable",
+                    "The selected worker could not verify its input token count.", {})
+        margin = channel.context_margin_tokens
+        if prompt + reserved + margin > channel.context_window:
+            return (413, "context_window", "The prompt and answer allowance exceed the worker's context window.",
+                    {"input_tokens": prompt, "answer_tokens": reserved,
+                     "context_window": channel.context_window,
+                     **({"context_margin_tokens": margin} if margin else {})})
+        return None
+
     def finish_forward(self, channel, metered, job_class, started, status, streaming,
                        outcome, first_data_ms=None):
         seconds = time.monotonic() - started
-        if outcome == "client_closed":
+        if outcome in ("client_closed", "context_unavailable"):
             self.circuits.cancel_probe(channel.name, started)
         else:
-            self.circuits.record(channel.name, ok=outcome == "complete", attempt=started)
+            self.circuits.record(channel.name, ok=outcome in ("complete", "context_window"), attempt=started)
         if metered:
             self.ledger.charge(channel.name, channel.draw_w, seconds)
             if job_class == "background":
@@ -923,8 +984,8 @@ class Handler(BaseHTTPRequestHandler):
         channel_name, upstream_model = self.settings.route_for(model)
         return self.settings.channels[channel_name], upstream_model
 
-    def build_request(self, body, channel):
-        url = upstream_url(channel.base, self.path)
+    def build_request(self, body, channel, *, path=None):
+        url = upstream_url(channel.base, path or self.path)
         request = urllib.request.Request(url, data=body or None, method=self.command)
         sent = set()
         for key, value in self.headers.items():

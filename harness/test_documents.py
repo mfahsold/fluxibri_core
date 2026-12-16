@@ -106,6 +106,20 @@ class ExtractionTest(unittest.TestCase):
             {"id": "D2", "file": "konto.csv", "location": "Row 2"},
         ])
 
+    def test_followup_ranks_evidence_without_renumbering_the_receipt(self):
+        path = self.write("rechnung.csv", "Referenz;Inhalt\n"
+                          "A;" + "Anhang " * 20 + "\n"
+                          "B;Fälligkeit 31.12.2026\n")
+        original = documents.extract(str(path), char_limit=65)
+        followup = documents.extract(str(path), char_limit=65, version=original["version"],
+                                     query="Steht dort die Fälligkeit?")
+        self.assertNotIn("31.12.2026", original["text"])
+        self.assertIn("31.12.2026", followup["text"])
+        self.assertEqual(documents.citations("[D3]", followup), [
+            {"id": "D3", "file": "rechnung.csv", "location": "Row 3"},
+        ])
+        self.assertEqual(followup["version"], original["version"])
+
     def test_a_same_size_edit_is_detected_before_conversion(self):
         path = self.write("receipt.txt", "Due 18.12.2026")
         first = documents.extract(str(path))

@@ -236,6 +236,9 @@ Fluxibri is listening, hears you speaking, transcribes, thinks or speaks.
 Choose an input before starting Voice. During Voice, the card shows the
 microphone in use and its input level. If automatic listening misses your
 speech, choose **Record**, speak, and select **Send turn** in the same card.
+Choose **Mute mic** to pause the microphone and **Unmute mic** to resume.
+Muting discards any recording still waiting to be sent. A reply already in
+progress continues, and the conversation stays open.
 Choose **Stop voice** to end the session.
 
 Press Enter in the main menu to start the microphone, or run `fluxibri voice`.
@@ -243,6 +246,7 @@ Günther is the default German-speaking assistant. Wait until the terminal
 invites you to speak, then ask your question and pause. The status line
 shows when Fluxibri is listening, looking something up or speaking. In the
 default mode, wait until the microphone opens again before your next turn.
+During the conversation, press `m` to mute or unmute the microphone.
 
 Press Ctrl+C to finish. From the menu this takes you back to the menu.
 The conversation stays saved. Press `r` to continue it later. If several

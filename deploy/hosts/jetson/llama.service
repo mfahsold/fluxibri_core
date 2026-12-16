@@ -30,11 +30,13 @@ ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>
 # and 3.41 GiB RSS (~1.71 GiB available RAM) at 16384 ctx with q8_0 KV cache.
 # 2026-12-10: two separate 16384-token KV slots lifted aggregate throughput
 # from 36.83 to 61.64 tok/s at concurrency 2. Each slot kept its full context.
+# 2026-12-16: two 20480-token slots passed concurrent ground-truth lookups
+# with about 17.8K prompt tokens each and no observed system swap growth.
 ExecStart=/opt/fluxibri/llama-server \
     --model /opt/fluxibri/models/gemma4-e2b.gguf \
     --alias gemma4-e2b \
     --host 0.0.0.0 --port 8080 \
-    --jinja --ctx-size 32768 --parallel 2 --no-kv-unified \
+    --jinja --ctx-size 40960 --parallel 2 --no-kv-unified \
     --reasoning off \
     -ctk q8_0 -ctv q8_0 \
     -ngl 99

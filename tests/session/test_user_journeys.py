@@ -144,6 +144,35 @@ class UserJourneysTest(unittest.TestCase):
         self.assertEqual(status["persona_name"], "Günther")
         self.assertEqual(self.requests, [])
 
+    def test_completed_answer_survives_as_output_when_history_commit_fails(self):
+        self.pv_w = 1600
+        replace = os.replace
+
+        def fail_completed_turn(source, destination):
+            payload = json.loads(Path(source).read_text(encoding="utf-8"))
+            if payload["conversation"]["turns"]:
+                raise OSError("injected conversation rename failure")
+            return replace(source, destination)
+
+        question = "Wann öffnet die Werkstatt?"
+        with patch("fluxibri.store.os.replace", side_effect=fail_completed_turn), \
+                self.assertLogs("fluxibri.session", level="WARNING"):
+            result = self.client.call("session.ask", question=question)
+            self.assertEqual(result["exit_code"], 1, result)
+            receipt = result["receipt"]
+            self.assertEqual(receipt["error_type"], "conversation_save_failed")
+            self.assertIn(self.answer, receipt["answer"])
+            self.assertIn(receipt["error"], result["output"])
+            session = receipt["session_id"]
+            history = self.client.call("session.history", session_id=session)
+            self.assertEqual(history["turns"], [])
+            self.assertEqual(history["unanswered"]["user"], question)
+            stored = next(item for item in self.service.store.load() if item.id == session)
+            self.assertEqual(stored.turns, [])
+            self.assertEqual(stored.transcript, question)
+            self.assertEqual(stored.metadata["turn_id"], history["unanswered"]["turn_id"])
+        self.assertEqual(len(self.requests), 1)
+
     def test_explicit_memory_ask_uses_local_evidence_with_no_tools_or_journal_entry(self):
         from harness.memory import Memory
 

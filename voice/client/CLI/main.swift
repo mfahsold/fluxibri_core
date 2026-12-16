@@ -86,6 +86,7 @@ final class LiveView {
     private var reply = ""
     private var audioLabel = ""
     private var meter = ""
+    private var muted = false
     private var connectionError = false
     private var notice = ""
     private var stage = ""
@@ -108,10 +109,11 @@ final class LiveView {
     }
 
     /// The audio thread's turn state and microphone meter.
-    func setAudioStatus(label: String, meter: String, connectionError: Bool) {
+    func setAudioStatus(label: String, meter: String, muted: Bool, connectionError: Bool) {
         lock.lock(); defer { lock.unlock() }
         audioLabel = label
         self.meter = meter
+        self.muted = muted
         self.connectionError = connectionError
         draw()
     }
@@ -216,7 +218,11 @@ final class LiveView {
         if !notice.isEmpty { lines += wrap(notice, width: width) }
         let headline = stage.isEmpty ? audioLabel : stage
         var statusLine = "● \(headline)"
-        if !meter.isEmpty { statusLine += "   Microphone \(meter)" }
+        if muted {
+            if headline != "Microphone muted" { statusLine += "   Microphone muted" }
+        } else if !meter.isEmpty {
+            statusLine += "   Microphone \(meter)"
+        }
         if connectionError { statusLine += "   ⚠ Connection lost" }
         lines += statusLines(statusLine, width: width)
         let up = drawnLines > 0 ? "\u{1B}[\(drawnLines)A" : ""
@@ -594,7 +600,8 @@ if options.debug {
     greeting += "\n"
 }
 greeting += """
-    Mode: \(options.halfDuplex ? "take turns" : "speak at the same time"). Speak now (q, Esc, or Ctrl+C to exit).
+    Mode: \(options.halfDuplex ? "take turns" : "speak at the same time").
+    Speak now. Press m to mute or unmute the microphone, q or Esc to exit.
 
     """
 FileHandle.standardError.write(greeting.data(using: .utf8)!)
@@ -607,8 +614,10 @@ Thread.detachNewThread {
         let meterLength = min(10, Int(audio.inputLevel * 100))
         let meter = "[" + String(repeating: "#", count: meterLength)
             + String(repeating: "-", count: 10 - meterLength) + "]"
-        let turn = audio.turn
-        if turn == .user && previous != .user {
+        let turn = audio.inputStatus.turn
+        let muted = audio.isMicrophoneMuted
+        let awaitingReply = audio.awaitingReply
+        if !muted && turn == .user && previous != .user {
             view.expectNewTurn()
             // Evidence over guesswork when debugging: every turn open shows
             // its numbers, so "noise opened a turn" or "my voice did not" is
@@ -625,12 +634,14 @@ Thread.detachNewThread {
         }
         previous = turn
         var label: String
-        if !options.halfDuplex {
+        if muted && !awaitingReply && turn != .model {
+            label = "Microphone muted"
+        } else if !options.halfDuplex {
             label = "Full-duplex conversation"
         } else {
             switch turn {
             case .listening:
-                label = audio.awaitingReply ? "Processing your request"
+                label = awaitingReply ? "Processing your request"
                     : "Ready to listen"
             case .user, .recording: label = "You are speaking"
             case .waiting:
@@ -640,7 +651,7 @@ Thread.detachNewThread {
                 label = Date().timeIntervalSince(waitingSince) >= 3
                     ? "Waking up. The first reply can take a moment."
                     : "Waiting for the reply"
-            case .model: label = "Günther is speaking (microphone muted)"
+            case .model: label = "Günther is speaking"
             }
         }
         if !conn.lastError.isEmpty && conn.lastError != lastReportedConnectionError {
@@ -650,7 +661,7 @@ Thread.detachNewThread {
                               detail: conn.lastError, stage: "connection",
                               retryable: true)
         }
-        view.setAudioStatus(label: label, meter: meter,
+        view.setAudioStatus(label: label, meter: meter, muted: muted,
                             connectionError: !conn.lastError.isEmpty)
         Thread.sleep(forTimeInterval: 0.15)
     }
@@ -660,12 +671,10 @@ let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global()
 interrupt.setEventHandler { ending.request("interrupt") }
 interrupt.resume()
 
-// A second way out that does not depend on the terminal's signal: q, Esc
-// (a lone one; arrow keys share the prefix) or Ctrl+D. Raw mode only turns
-// off line buffering and echo - ISIG stays, so Ctrl+C keeps working.
-var quitTermios: termios?
-func startQuitWatcher() {
-    guard isatty(STDIN_FILENO) != 0, quitTermios == nil else { return }
+// Voice controls need individual keystrokes. Leave ISIG on for Ctrl+C.
+var voiceTermios: termios?
+func startKeyWatcher() {
+    guard isatty(STDIN_FILENO) != 0, voiceTermios == nil else { return }
     var old = termios()
     guard tcgetattr(STDIN_FILENO, &old) == 0 else { return }
     var raw = old
@@ -677,7 +686,7 @@ func startQuitWatcher() {
         }
     }
     guard tcsetattr(STDIN_FILENO, TCSANOW, &raw) == 0 else { return }
-    quitTermios = old
+    voiceTermios = old
     Thread.detachNewThread {
         while true {
             var byte: UInt8 = 0
@@ -691,6 +700,9 @@ func startQuitWatcher() {
                 ending.request("quit_key")
                 return
             }
+            if byte == UInt8(ascii: "m") || byte == UInt8(ascii: "M") {
+                audio.setMicrophoneMuted(!audio.isMicrophoneMuted)
+            }
             if byte == 0x1B {
                 var pending = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
                 if poll(&pending, 1, 30) == 0 {   // a lone Esc, not an arrow key
@@ -701,14 +713,14 @@ func startQuitWatcher() {
         }
     }
 }
-func restoreQuitWatcher() {
-    guard var old = quitTermios else { return }
-    quitTermios = nil
+func restoreTerminal() {
+    guard var old = voiceTermios else { return }
+    voiceTermios = nil
     tcsetattr(STDIN_FILENO, TCSANOW, &old)
 }
-startQuitWatcher()
+startKeyWatcher()
 let exitReason = ending.wait(seconds: options.seconds)
-restoreQuitWatcher()
+restoreTerminal()
 conn.close()  // unblock in-flight I/O before stopping audio callbacks
 let r = audio.report()  // before stopping: once the input stops, no more frames come
 audio.stop()

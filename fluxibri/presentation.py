@@ -171,6 +171,8 @@ def explain_http_reply(status: int, payload: Any,
         return t("http.empty_assistant")
     if kind == "output_limit":
         return t("http.output_limit")
+    if kind in ("context_window", "context_unavailable"):
+        return t("http." + kind)
     if kind == "tool_protocol_output":
         return t("http.tool_protocol")
     if kind == "upstream":

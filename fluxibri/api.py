@@ -19,7 +19,7 @@ import stat
 import struct
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from .domain import Failure
+from .domain import ConversationSaveError, Failure
 from .image_queue import ImageQueueError
 from .model3d import ID as MODEL3D_ID, Model3DTasks
 from .receipt_work import KIND as RECEIPTS_KIND
@@ -98,6 +98,8 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 self._reply(request_id, result)
             except (ApiError, ImageQueueError) as error:
                 self._reply(request_id, {"code": error.code, "message": str(error)}, ok=False)
+            except ConversationSaveError as error:
+                self._reply(request_id, {"code": "conversation_save_failed", "message": str(error)}, ok=False)
             except (KeyError, ValueError, TypeError) as error:
                 self._reply(request_id, {"code": "bad_request", "message": str(error)}, ok=False)
             except (ConnectionError, OSError):

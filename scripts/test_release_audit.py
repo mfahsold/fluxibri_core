@@ -95,6 +95,8 @@ class AuditTest(unittest.TestCase):
         self.assertIn("pi", devices)
 
 
+@unittest.skipUnless(shutil.which("git") and (ROOT / ".git").exists(),
+                     "install readiness archives a Git checkout")
 class InstallReadinessTest(unittest.TestCase):
     def test_only_a_successful_probe_stamps_the_checkout(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -76,6 +76,7 @@ type EventCallback = unsafe extern "C" fn(*const c_void, i32, *const u8, usize);
 type AudioRun =
     unsafe extern "C" fn(NonNull<c_void>, *const u8, usize, *const c_void, EventCallback);
 type AudioAction = unsafe extern "C" fn(NonNull<c_void>);
+type AudioSetMuted = unsafe extern "C" fn(NonNull<c_void>, bool) -> bool;
 type AudioInputs = unsafe extern "C" fn(*mut c_void, EventCallback);
 
 struct AudioApi {
@@ -83,6 +84,7 @@ struct AudioApi {
     create: unsafe extern "C" fn() -> NonNull<c_void>,
     stop: AudioAction,
     toggle_capture: AudioAction,
+    set_muted: AudioSetMuted,
     inputs: AudioInputs,
     release: AudioAction,
     run: AudioRun,
@@ -113,6 +115,9 @@ impl AudioApi {
                 )?),
                 toggle_capture: std::mem::transmute::<*mut c_void, AudioAction>(symbol(
                     c"fluxibri_audio_toggle_capture",
+                )?),
+                set_muted: std::mem::transmute::<*mut c_void, AudioSetMuted>(symbol(
+                    c"fluxibri_audio_set_muted",
                 )?),
                 inputs: std::mem::transmute::<*mut c_void, AudioInputs>(symbol(
                     c"fluxibri_audio_inputs",
@@ -273,6 +278,14 @@ impl Voice {
         {
             unsafe { (engine.api.toggle_capture)(engine.handle) };
         }
+    }
+
+    pub fn set_muted(&self, muted: bool) -> bool {
+        !self.is_stopping()
+            && self
+                .audio
+                .get()
+                .is_some_and(|engine| unsafe { (engine.api.set_muted)(engine.handle, muted) })
     }
 
     pub fn run(

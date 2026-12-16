@@ -35,6 +35,7 @@ import tempfile
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 from .config import ConfigError, load
+from .search_core import bm25_scores, select_passages
 from .ui_strings import model_text
 
 # A document must be named by the user and resolve inside an allowed root.
@@ -371,11 +372,36 @@ class DocumentChanged(DocumentError):
     """The previously read document no longer has the same bytes."""
 
 
-def extract(raw_path: str, pages_limit: int = 0, char_limit: int = 4000, *, version: str = "") -> Dict:
+def _select_segments(located, char_limit, query):
+    indexed = list(enumerate(located[:MAX_LOCATED_SEGMENTS], 1))
+    if query and sum(len(value) + 1 for _, (_, value) in indexed) > char_limit:
+        scores = bm25_scores(query, [value for _, (_, value) in indexed])
+        if any(scores):
+            indexed = sorted((entry for entry in indexed if scores[entry[0] - 1] > 0),
+                             key=lambda entry: (-scores[entry[0] - 1], entry[0]))
+    segments = []
+    remaining = char_limit
+    for index, (location, text) in indexed:
+        if remaining <= 0:
+            break
+        if query and len(text) > remaining:
+            if segments:
+                continue
+            text = select_passages(text, query, remaining)
+        value = text[:remaining]
+        if value:
+            segments.append((index, {"id": f"D{index}", "location": location, "text": value}))
+            remaining -= len(value) + 1
+    return [segment for _, segment in sorted(segments)]
+
+
+def extract(raw_path: str, pages_limit: int = 0, char_limit: int = 4000, *,
+            version: str = "", query: str = "") -> Dict:
     """Read one local file and return its text plus a local receipt.
 
     ``pages_limit`` 0 means every page; ``char_limit`` bounds the text that
-    is handed on.
+    is handed on. Follow-ups can rank the available passages without changing
+    their identifiers or the source version.
     """
     path = resolve_path(raw_path)
     try:
@@ -424,19 +450,11 @@ def extract(raw_path: str, pages_limit: int = 0, char_limit: int = 4000, *, vers
                         "\n".join(lines[index:index + 12])) for index in range(0, len(lines), 12)]
     located = [(label, value) for label, content in located
                if (value := re.sub(r"\n{3,}", "\n\n", content.strip()))]
-    full_text = "\n".join(value for _, value in located)
-    if not full_text:
+    if not located:
         raise DocumentError("werkzeug-fehler: Die Datei enthaelt keinen lesbaren Text.")
-    segments = []
-    remaining = char_limit
-    for index, (label, text) in enumerate(located[:MAX_LOCATED_SEGMENTS], 1):
-        if remaining <= 0:
-            break
-        value = text[:remaining]
-        segments.append({"id": f"D{index}", "location": label, "text": value})
-        remaining -= len(value) + 1
+    segments = _select_segments(located, char_limit, query)
     excerpt = "\n".join(segment["text"] for segment in segments)
-    chars = len(full_text)
+    chars = sum(len(value) + 1 for _, value in located) - 1
     pages_read = pages if not pages_limit else min(pages, pages_limit)
     return {
         "path": str(path),

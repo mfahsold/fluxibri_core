@@ -104,7 +104,6 @@ class PiProfile:
             parent.chmod(0o700)
         self.directory = Path(tempfile.mkdtemp(prefix="fluxibri-pi-", dir=str(parent) if parent else None))
         self.directory.chmod(0o700)
-        self.response_path = self.directory / "last-provider-response.json"
         self.tool_socket = Path(tool_socket) if tool_socket else None
         self.extension = (Path(extension).resolve() if extension else
                           ROOT / "harness" / "pi" / "fluxibri-tools.ts"
@@ -148,7 +147,6 @@ class PiProfile:
         }
         _write_private(self.directory / "settings.json",
                        json.dumps(settings, ensure_ascii=False) + "\n")
-        _write_private(self.response_path, "{}\n")
 
     def command(self, *, rpc: bool = True, tools: Optional[Iterable[str]] = None,
                 session_file: Optional[Path] = None, extra_args: Iterable[str] = ()) -> list[str]:
@@ -183,7 +181,6 @@ class PiProfile:
     def environment(self) -> dict:
         env = dict(os.environ)
         env["PI_OFFLINE"] = "1"
-        env["FLUXIBRI_PI_RESPONSE_FILE"] = str(self.response_path)
         env["FLUXIBRI_PI_TOOL_PROTOCOL_PATTERN"] = TOOL_PROTOCOL_PATTERN
         env["FLUXIBRI_PI_SEARCH_PREVIEWS_SEPARATOR"] = SEARCH_PREVIEWS_SEPARATOR
         env["FLUXIBRI_PI_WEB_READ_TOOLS"] = ",".join(sorted(WEB_READ_TOOLS))
@@ -367,7 +364,7 @@ class PiRpcSession:
                required_tier: str = "", tool_budget: int = 0,
                prepare_tool: str = "", followup_tool: str = "",
                prefer_small: bool = False, denied_tools: Iterable[str] = (),
-               stop_after_evidence: bool = False,
+               public_lookup: bool = False,
                finish_after_tool: str = "", turn_instructions: str = "",
                private_context: bool = False) -> dict:
         with self._prompt_lock:
@@ -379,7 +376,7 @@ class PiRpcSession:
                                     tool_budget=tool_budget, prepare_tool=prepare_tool,
                                     followup_tool=followup_tool, prefer_small=prefer_small,
                                     denied_tools=denied_tools,
-                                    stop_after_evidence=stop_after_evidence,
+                                    public_lookup=public_lookup,
                                     finish_after_tool=finish_after_tool,
                                     turn_instructions=turn_instructions,
                                     private_context=private_context)
@@ -413,20 +410,17 @@ class PiRpcSession:
                 required_tier: str = "", tool_budget: int = 0,
                 prepare_tool: str = "", followup_tool: str = "",
                 prefer_small: bool = False, denied_tools: Iterable[str] = (),
-                stop_after_evidence: bool = False,
+                public_lookup: bool = False,
                 finish_after_tool: str = "", turn_instructions: str = "",
                 private_context: bool = False) -> dict:
         if self._closed:
             raise PiError("Pi session is closed")
-        try:
-            self.profile.response_path.unlink()
-        except FileNotFoundError:
-            pass
         self._counter += 1
         request_id = "fluxibri-prompt-%d-%s" % (self._counter, uuid.uuid4().hex[:6])
         text = str(message)
-        if self.profile.extension == ROOT / "harness" / "pi" / "fluxibri-tools.ts":
-            text = "[fluxibri-end-plan]\n" + text
+        bundled_extension = self.profile.extension == ROOT / "harness" / "pi" / "fluxibri-tools.ts"
+        if bundled_extension:
+            text = "[fluxibri-prompt-id:%s]\n[fluxibri-end-plan]\n%s" % (request_id, text)
             if turn_instructions:
                 encoded = b64encode(turn_instructions.encode("utf-8")).decode("ascii")
                 text = "[fluxibri-turn-instructions:%s]\n%s" % (encoded, text)
@@ -453,10 +447,10 @@ class PiRpcSession:
             raise ValueError("preparation requires an initial read-only tool and a large floor")
         if followup_tool and not required_tool:
             raise ValueError("a follow-up tool requires an initial tool")
-        if stop_after_evidence:
+        if public_lookup:
             if required_tool not in WEB_READ_TOOLS or followup_tool or finish_after_tool:
-                raise ValueError("closing on evidence requires a single planned web read")
-            text = "[fluxibri-stop-after-evidence]\n" + text
+                raise ValueError("public lookup requires a single initial web read")
+            text = "[fluxibri-public-lookup]\n" + text
         if finish_after_tool and finish_after_tool != (followup_tool or required_tool):
             raise ValueError("early completion requires the final planned tool")
         if finish_after_tool:
@@ -494,8 +488,29 @@ class PiRpcSession:
         aborted = False
         final_messages = []
         error_message = ""
+        response = {}
         while True:
             record = self._next(deadline)
+            if (record.get("type") == "extension_ui_request"
+                    and record.get("method") == "setStatus"
+                    and record.get("statusKey") == "fluxibri-provider-response"):
+                try:
+                    provider = json.loads(record.get("statusText"))
+                    if not isinstance(provider, dict):
+                        raise ValueError("Provider response must be an object")
+                except (TypeError, ValueError) as error:
+                    raise PiProtocolError("Pi emitted a malformed provider response") from error
+                if provider.get("prompt_id") == request_id:
+                    status = provider.get("status")
+                    if "status" in provider and status is None:
+                        # A tool loop can make another request in this prompt.
+                        # Its transport failure must not inherit the earlier response.
+                        response = {}
+                    elif type(status) is int and 100 <= status <= 599:
+                        response = provider
+                    else:
+                        raise PiProtocolError("Pi provider response has an invalid HTTP status")
+                continue
             if record.get("type") == "response" and record.get("id") == request_id:
                 if not record.get("success"):
                     raise PiError("Pi rejected prompt: %s" % record.get("error", "unknown error"))
@@ -536,17 +551,10 @@ class PiRpcSession:
                     break
         if aborted:
             raise PiAborted("Pi run was aborted")
-        response = {}
-        try:
-            record = json.loads(self.profile.response_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            pass
-        else:
-            if isinstance(record, dict):
-                response = record
-        status = response.get("status")
-        if type(status) is not int or not 100 <= status <= 599:
-            status = 503 if "503" in error_message else 0
+        status = response.get("status", 0)
+        if bundled_extension and not response and (error_message or text):
+            raise PiError(error_message or "Pi did not report the Powergate response",
+                          response={"error_type": "provider_receipt_unavailable"})
         retry_after = str(response.get("retry_after") or "")
         if error_message or status >= 400 or not text:
             if not error_message and status < 400 and final_messages:

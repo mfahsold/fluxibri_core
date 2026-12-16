@@ -43,6 +43,12 @@ launcher in another directory, put its absolute path in that user's
 FLUXIBRI_HEXAGON_LAUNCHER="/path/to/hexagon/lfm3-npu-server.sh"
 ```
 
+The reference launcher passes `FLUXIBRI_HEXAGON_CONTEXT` to llama.cpp's
+`-c` flag. For an existing launcher, replace the fixed context argument
+with `-c "${FLUXIBRI_HEXAGON_CONTEXT:-16384}"`. The reference T14s qualified
+24,576 tokens. To use that profile, set `FLUXIBRI_HEXAGON_CONTEXT=24576` in
+the same environment file and confirm the worker's `n_ctx` at `/slots`.
+
 The named launcher must be executable and serve the configured channel on
 port 8087. This file is separate from the deployed checkout. Restart the
 unit with `systemctl --user restart fluxibri-lfm3` after editing it. If the
@@ -97,6 +103,13 @@ curl -s http://127.0.0.1:8089/health
 Build flags, memory notes and measured rates are in
 [../../../docs/operations.md](../../../docs/operations.md) and
 [../../../docs/models.md](../../../docs/models.md).
+
+For short, output-limited requests, the coordinator's `t14s-cpu` and
+`t14s-lfm3` channels can set `params.chat_template_kwargs.enable_thinking`
+to `false`. A caller can pass its own `chat_template_kwargs` to opt in to
+reasoning. Keep the CPU slot at its qualified 8,192 tokens. The NPU is the
+qualified 24,576-token route for workloads that fit the smaller LFM3 model.
+[Measured limits](../../../docs/models.md#fleet-rollout-check-2026-12-16)
 
 ## GPU Telemetry
 

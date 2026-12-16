@@ -4,10 +4,7 @@
 # tool-calling) and Mac-side vision. Weights land in the Hugging Face cache on
 # first run and never in the repo.
 #
-# Note: MLX_DRAFT_MODEL defaults to off because mlx-vlm 0.8.1's speculative
-# path bypasses logit_bias (needed to enforce Gemma 4's suppress_tokens for
-# <image|>/<audio|>). Set MLX_DRAFT_MODEL=mlx-community/gemma-4-12B-it-qat-assistant-4bit
-# once upstream applies logits_processors during speculative verification.
+# The reference profile qualifies Gemma without speculative decoding.
 #
 #   ./start.sh prepare    # create the venv without starting or loading a model
 #   ./start.sh            # bring the server up (creates the venv once)
@@ -19,6 +16,7 @@ PORT="${MLX_PORT:-${VISION_PORT:-8090}}"
 MODEL="${MLX_MODEL:-${VISION_MODEL:-mlx-community/gemma-4-12B-it-4bit}}"
 DRAFT_MODEL="${MLX_DRAFT_MODEL:-}"
 MAX_KV_SIZE="${MLX_MAX_KV_SIZE:-8192}"
+MLX_VLM_VERSION="${MLX_VLM_VERSION:-0.8.5}"
 
 if [ "${1:-}" = "stop" ]; then
     if pkill -f "mlx_vlm server.*--port $PORT"; then
@@ -30,7 +28,8 @@ if [ "${1:-}" = "stop" ]; then
 fi
 
 if [ ! -x "$ROOT/.venv/bin/python" ] ||
-   ! "$ROOT/.venv/bin/python" -c 'import mlx_vlm' >/dev/null 2>&1; then
+   ! "$ROOT/.venv/bin/python" -c 'from importlib.metadata import version; import sys; sys.exit(version("mlx-vlm") != sys.argv[1])' \
+       "$MLX_VLM_VERSION" >/dev/null 2>&1; then
     if ! command -v uv >/dev/null 2>&1; then
         echo "Install uv to prepare the Apple Vision worker." >&2
         exit 1
@@ -39,7 +38,7 @@ if [ ! -x "$ROOT/.venv/bin/python" ] ||
     if [ ! -x "$ROOT/.venv/bin/python" ]; then
         uv venv "$ROOT/.venv" --python 3.12
     fi
-    uv pip install --python "$ROOT/.venv/bin/python" mlx-vlm
+    uv pip install --python "$ROOT/.venv/bin/python" "mlx-vlm==$MLX_VLM_VERSION"
 fi
 if [ "${1:-}" = "prepare" ]; then
     exit 0

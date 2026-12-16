@@ -271,7 +271,8 @@ class TaskProfileTest(unittest.TestCase):
                 self.assertEqual(intent._tool_for_turn(request), "web_search")
                 plan = plan_turn(request, tools=tools)
                 self.assertEqual(plan.tools, ("web_search",))
-                self.assertTrue(plan.pi_options()["stop_after_evidence"])
+                self.assertTrue(plan.pi_options()["public_lookup"])
+                self.assertEqual(plan.access.allowed(), {"web_search", "web_fetch"})
         direct = "Zeig mir Bilder von https://www.hamburg.de/weihnachten"
         self.assertTrue(rich_answer_requested(direct))
         self.assertEqual(intent._tool_for_turn(direct), "web_fetch")
@@ -280,9 +281,17 @@ class TaskProfileTest(unittest.TestCase):
         self.assertEqual(plan_turn(direct, tools=tools, required_tool="note_read").tools,
                          ("note_read",))
         self.assertFalse(plan_turn(direct, tools=tools, permission_text="Bitte ohne Websuche.").tools)
-        self.assertFalse(plan_turn(direct, tools=tools, job_class="background").stop_after_evidence)
+        self.assertFalse(plan_turn(direct, tools=tools, job_class="background").public_lookup)
         dated = "Welche Weihnachtsmärkte in Hamburg haben am 24.12.2026 geöffnet?"
-        self.assertFalse(plan_turn(dated, tools=tools).stop_after_evidence)
+        self.assertFalse(plan_turn(dated, tools=tools).public_lookup)
+
+    def test_forecast_uses_bounded_public_lookup(self):
+        question = "Wie wird denn das Wetter morgen in Kuala Lumpur?"
+        plan = plan_turn(question, tools=("web_search", "web_fetch", "note_read"),
+                         required_tool=ToolIntent()._tool_for_turn(question))
+        self.assertEqual(plan.tools, ("web_search",))
+        self.assertTrue(plan.pi_options()["public_lookup"])
+        self.assertEqual(plan.access.allowed(), {"web_search", "web_fetch"})
 
     def test_rich_answers_respect_privacy_and_need_a_concrete_target(self):
         intent = ToolIntent()

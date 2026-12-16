@@ -46,6 +46,14 @@ private final class VoiceAudio {
         current?.toggleManualCapture()
     }
 
+    func setMuted(_ muted: Bool) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !cancelled, let capture else { return false }
+        capture.setMicrophoneMuted(muted)
+        return true
+    }
+
     func run(_ session: [String: Any], emit: @escaping (Event) -> Void) throws {
         let profile = session["profile"] as? [String: Any] ?? [:]
         let voice = profile["voice"] as? [String: Any] ?? [:]
@@ -123,7 +131,8 @@ private final class VoiceAudio {
                 }
                 let input = audio.inputStatus
                 peakReading = max(peakReading, input.level)
-                let reading = monitor.read(input, at: now(), awaitingReply: audio.awaitingReply)
+                let reading = monitor.read(input, at: now(), awaitingReply: audio.awaitingReply,
+                                           muted: audio.isMicrophoneMuted)
                 if reading.phase != previousPhase {
                     previousPhase = reading.phase
                     if reading.phase == "input_silent" || reading.phase == "input_unavailable" {
@@ -232,7 +241,12 @@ struct MicrophoneMonitor {
     }
 
     mutating func read(_ status: DuplexAudio.InputStatus, at time: Double,
-                       awaitingReply: Bool) -> (phase: String, level: Int) {
+                       awaitingReply: Bool, muted: Bool = false) -> (phase: String, level: Int) {
+        if muted {
+            lastFramesAt = time
+            lastSignalAt = time
+            return (status.turn == .model ? "playback" : "mic_muted", 0)
+        }
         if status.frames != frames {
             frames = status.frames
             lastFramesAt = time
@@ -303,6 +317,11 @@ public func audioStop(_ handle: UnsafeMutableRawPointer) {
 @_cdecl("fluxibri_audio_toggle_capture")
 public func audioToggleCapture(_ handle: UnsafeMutableRawPointer) {
     Unmanaged<VoiceAudio>.fromOpaque(handle).takeUnretainedValue().toggleCapture()
+}
+
+@_cdecl("fluxibri_audio_set_muted")
+public func audioSetMuted(_ handle: UnsafeMutableRawPointer, _ muted: Bool) -> Bool {
+    Unmanaged<VoiceAudio>.fromOpaque(handle).takeUnretainedValue().setMuted(muted)
 }
 
 @_cdecl("fluxibri_audio_inputs")

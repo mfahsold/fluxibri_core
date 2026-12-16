@@ -340,15 +340,14 @@ class TuiTest(unittest.TestCase):
     def test_text_uses_harness_script_entrypoint_from_repository(self):
         from fluxibri import tui
 
-        class Process:
-            returncode = 0
-
-            def wait(self):
-                return 0
+        def finish(command, **_kwargs):
+            path = Path(command[command.index("--result-receipt") + 1])
+            path.write_text('{"answer":"Fixture answer"}', encoding="utf-8")
+            return mock.Mock(wait=mock.Mock(return_value=0))
 
         with mock.patch("builtins.input", return_value="Frage aus dem TUI"), \
                 mock.patch.object(tui.subprocess, "Popen",
-                                  return_value=Process()) as popen:
+                                  side_effect=finish) as popen:
             self.assertEqual(tui._text(object()), 0)
         command = popen.call_args.args[0]
         self.assertEqual(command[0], sys.executable)
@@ -360,9 +359,12 @@ class TuiTest(unittest.TestCase):
     def test_weather_follows_up_in_questions_and_keeps_the_time(self):
         from fluxibri import tui
         def finish(command, **_kwargs):
+            path = Path(command[command.index("--result-receipt") + 1])
             if command[-1] == "Wie wird das Wetter morgen?":
-                path = Path(command[command.index("--result-receipt") + 1])
-                path.write_text('{"clarification":{"prompt":"Für welchen Ort?","field":"Ort"}}')
+                receipt = {"clarification": {"prompt": "Für welchen Ort?", "field": "Ort"}}
+            else:
+                receipt = {"answer": "Fixture weather"}
+            path.write_text(json.dumps(receipt), encoding="utf-8")
             child = mock.Mock()
             child.wait.return_value = 0
             return child
@@ -372,6 +374,15 @@ class TuiTest(unittest.TestCase):
             self.assertEqual(tui._text(object(), "Wie wird das Wetter morgen?"), 0)
         self.assertEqual(popen.call_count, 2)
         self.assertEqual(popen.call_args.args[0][-1], "Wie wird das Wetter morgen?\nOrt: Hamburg")
+
+    def test_text_missing_receipt_leaves_the_current_conversation_selected(self):
+        from fluxibri import tui
+
+        select = mock.Mock()
+        with mock.patch.object(tui.subprocess, "Popen") as popen:
+            popen.return_value.wait.return_value = 0
+            self.assertEqual(tui._text(object(), "Fixture", on_context=select), 1)
+        select.assert_not_called()
 
     def test_note_receipt_offers_the_exact_written_file(self):
         from fluxibri import chat_view, tui
@@ -982,6 +993,11 @@ class LocalInstallProfileTest(unittest.TestCase):
                         self.assertEqual(generated["EnvironmentVariables"]["HF_HUB_OFFLINE"],
                                          offline)
                         self.assertIn("example/local-model", generated["ProgramArguments"])
+                with mock.patch.dict(os.environ, {"PREFILL_STEP_SIZE": "768"}):
+                    self.assertEqual(setup.install_vision(args, "example/local-model"), 0)
+                self.assertEqual(setup.install_vision(args, "example/local-model"), 0)
+                self.assertEqual(plistlib.loads(plist.read_bytes())["EnvironmentVariables"]
+                                 ["PREFILL_STEP_SIZE"], "768")
 
     def test_workstation_launch_agents_parse_with_strict_plist_readers(self):
         templates = ROOT / "deploy" / "hosts" / "workstation"
@@ -1164,6 +1180,12 @@ class LocalInstallProfileTest(unittest.TestCase):
                                            readiness_key="model_ready")
         self.assertEqual(result, 0)
         self.assertEqual(probe.call_count, 2)
+
+    def test_slow_launch_agent_unload_has_time_to_finish(self):
+        with mock.patch.object(setup, "loaded", side_effect=[True, False]), \
+                mock.patch.object(setup.time, "monotonic", side_effect=[0, 6]), \
+                mock.patch.object(setup.time, "sleep"):
+            self.assertTrue(setup.wait_for_unload("test", wait_s=10))
 
     def test_demo_installer_preserves_start_conditions_and_rejects_bad_overrides(self):
         with tempfile.TemporaryDirectory() as directory:

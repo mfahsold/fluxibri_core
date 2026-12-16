@@ -74,6 +74,22 @@ class TextRuntimeTests(unittest.TestCase):
             time.sleep(0.05)
         self.fail("Ask process was still alive after the client disconnected")
 
+    def test_successful_process_with_missing_or_invalid_receipt_is_reported_as_failed(self):
+        for contents in (None, "broken JSON", "[]"):
+            with self.subTest(contents=contents):
+                self.script.write_text(
+                    "import sys\nfrom pathlib import Path\n"
+                    "sys.stdin.read()\n"
+                    "print('Usable answer')\n"
+                    "contents = " + repr(contents) + "\n"
+                    "if contents is not None:\n"
+                    "    Path(sys.argv[sys.argv.index('--result-receipt') + 1]).write_text(contents)\n",
+                    encoding="utf-8")
+                result = ControlClient(self.socket).call("session.ask", question="Synthetic")
+                self.assertEqual(result["exit_code"], 1)
+                self.assertEqual(result["output"], "Usable answer")
+                self.assertEqual(result["receipt"]["error_type"], "result_receipt_unavailable")
+
     def test_api_passes_work_id_to_the_existing_resume_command(self):
         self.script.write_text(
             "import sys\n"

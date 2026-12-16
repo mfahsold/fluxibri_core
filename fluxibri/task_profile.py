@@ -613,7 +613,7 @@ class TurnPlan:
     prepare: bool = False
     tool_budget: int = 0
     work_steps: Tuple[str, ...] = ()
-    stop_after_evidence: bool = False
+    public_lookup: bool = False
 
     @property
     def tools_disabled(self) -> bool:
@@ -641,8 +641,8 @@ class TurnPlan:
             options["denied_tools"] = self.denied_tools
         if self.tool_budget:
             options["tool_budget"] = self.tool_budget
-        if self.stop_after_evidence and not options.get("disable_tools"):
-            options["stop_after_evidence"] = True
+        if self.public_lookup and not options.get("disable_tools"):
+            options["public_lookup"] = True
         return options
 
 
@@ -707,6 +707,12 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
             requirement = choose_tier(requirement, calibration)
     floor = "" if operator_model and not (planned_work or completed_work) else requirement.tier
     model = operator_model or (SMALL_ROUTE if floor == "small" else "")
+    public_lookup = (job_class == "interactive" and not planned_work and not permitted_writes
+                     and (sequence == ("web_search",)
+                          or (sequence == ("web_fetch",) and evidence_tool == "web_fetch"))
+                     and not dated_opening_request(text))
+    if public_lookup and sequence == ("web_search",):
+        denied.update(available - WEB_READ_TOOLS)
     access = ToolAccess(available, available - denied,
                         closed=completed_work or (capability_only and not sequence))
     return TurnPlan(requirement, floor, model, access, sequence,
@@ -717,6 +723,4 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
                         tool_budget, 2 if floor == "large" and available else 0,
                         len(sequence) if len(sequence) > 1 else 0),
                     work_steps=planned_work,
-                    stop_after_evidence=(job_class == "interactive" and not planned_work
-                                         and bool(evidence_tool) and sequence == (evidence_tool,)
-                                         and not dated_opening_request(text)))
+                    public_lookup=public_lookup)

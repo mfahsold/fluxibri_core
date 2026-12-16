@@ -28,7 +28,9 @@ class PromptsTest(unittest.TestCase):
 
         persona = prompts.resolve_persona("guenther", today=day)
         self.assertIn("ohne Werkzeugaufruf", persona)
-        self.assertIn("Donnerstag, 15.04.2027", prompts.load_prompt("turn_context", today=day))
+        clock = prompts.load_prompt("turn_context", today=day)
+        self.assertIn("Donnerstag, 15.04.2027", clock)
+        self.assertIn("Freitag, 16.04.2027", clock)
 
     def test_ask_and_voice_share_answer_guidance(self):
         guidance = prompts.load_prompt("answer")

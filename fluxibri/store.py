@@ -105,8 +105,9 @@ class SessionStore:
 
         Identical bytes are not written twice: the invariant is "the file
         holds this payload", not "the file was touched".  A full disk or a
-        permission problem must never end a live voice session, so
-        persistence failures are logged and dropped.
+        permission problem must never end a live voice session. A failed
+        write is logged and returns False so callers requiring a durable
+        acknowledgement can leave the pending turn or work step intact.
         """
         try:
             path = self.record_path(session.id)

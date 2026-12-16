@@ -145,6 +145,8 @@ _BRAIN_BUSY = {
     "power_busy": t("voice.brain_power_busy.headline"),
 }
 _BRAIN_REPLY_FAILURES = {
+    "context_window": ("brain_context_window", t("http.context_window")),
+    "context_unavailable": ("brain_context_unavailable", t("http.context_unavailable")),
     "tool_protocol_output": (
         "brain_tool_protocol_output",
         t("voice.brain_tool_protocol_output.headline")),
@@ -1176,7 +1178,7 @@ class ChainServer(ToolIntent):
     def _managed_work(self) -> bool:
         return self.external_grant and not self.legacy_grant
 
-    def _read_document_followup(self) -> dict:
+    def _read_document_followup(self, question: str = "") -> dict:
         from fluxibri.api import ApiError, ControlClient
         from harness.memory_depth import LEAN
 
@@ -1189,7 +1191,7 @@ class ChainServer(ToolIntent):
             raise documents.DocumentError("conversation unavailable") from error
         path, version = documents.previous_reference(context.get("turns", ()))
         return documents.extract(path, pages_limit=LEAN.document_pages,
-                                 char_limit=LEAN.document_chars, version=version)
+                                 char_limit=LEAN.document_chars, version=version, query=question)
 
     def _call_session_work(self, method: str, *, turn: str = "", **params) -> dict:
         try:
@@ -1632,7 +1634,7 @@ class ChainServer(ToolIntent):
 
         def finish_with_sources():
             sources = getattr(self, "_turn_sources", None)
-            if not (plan.stop_after_evidence and sources is not None and sources.cards):
+            if not (plan.public_lookup and sources is not None and sources.cards):
                 return None
             obs.info(logger, "answer.sources_only", "read sources delivered after the model reached its limit")
             return self._speak_work_reply(conn, speak("voice.sources_only"), t_start)
@@ -1815,7 +1817,7 @@ class ChainServer(ToolIntent):
         if documents.refers_to_document(heard) and not documents.document_path(heard):
             self._pending_weather_request = ""
             try:
-                self._document_followup = self._read_document_followup()
+                self._document_followup = self._read_document_followup(heard)
                 self._turn_document_result = self._document_followup
             except documents.DocumentChanged:
                 return self._speak_work_reply(conn, speak("voice.document_changed"), t_start)
@@ -2033,6 +2035,10 @@ class ChainServer(ToolIntent):
             response_context = urllib.request.urlopen(request, timeout=90.0)
         except urllib.error.HTTPError as error:
             error_type = error.headers.get("X-Fluxibri-Error-Type", "") if error.headers else ""
+            if error_type in ("context_window", "context_unavailable"):
+                code, message = _BRAIN_REPLY_FAILURES[error_type]
+                raise VoiceFailure(code, message, stage="brain",
+                                   retryable=error_type == "context_unavailable") from error
             busy = _brain_busy_message(error_type, error.code)
             if busy:
                 retry = error.headers.get("Retry-After", "") if error.headers else ""

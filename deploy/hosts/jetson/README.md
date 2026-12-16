@@ -37,10 +37,11 @@ Install **Gemma 4 E2B QAT** (`unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL`,
 2.5 GiB, Apache-2.0) at `/opt/fluxibri/models/gemma4-e2b.gguf` (the pack wired
 into `llama.service`). Model weights stay outside Git and must never be
 committed. The native CUDA service uses continuous batching with two separate
-16,384-token slots and `q8_0` KV. The dual-request benchmark on Jetson Orin
-Nano Super peaked at 6,000 MiB used out of 7,607 MiB and 18.66 W on the module
-rail. Use `draw_w: 20.0` for the Jetson channel in workstation Powergate.
-See the [dated load test](../../../docs/models.md#jetson-native-concurrency-2026-12-10).
+20,480-token slots and `q8_0` KV. The earlier dual-request benchmark with
+16,384-token slots peaked at 6,000 MiB used out of 7,607 MiB and 18.66 W
+on the module rail. Use `draw_w: 20.0` for the Jetson channel in workstation
+Powergate. See the [dated load test](../../../docs/models.md#jetson-native-concurrency-2026-12-10)
+and [long-context qualification](../../../docs/models.md#long-context-qualification-2026-12-16).
 
 ## 4. Unit
 

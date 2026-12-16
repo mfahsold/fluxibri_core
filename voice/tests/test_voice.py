@@ -683,7 +683,7 @@ class FieldBugRegressionTests(unittest.TestCase):
         # The refusal is a tool result the model sees, not a silent drop.
         tool_results = [m.get("content", "") for m in bodies[1]["messages"]
                         if m.get("role") == "tool"]
-        self.assertTrue(any("nächste Schritt ist web_search" in text
+        self.assertTrue(any("Dieses Werkzeug ist für die Anfrage nicht verfügbar" in text
                             for text in tool_results), tool_results)
 
     def test_persona_id_resolves_to_the_configured_persona_prompt(self):

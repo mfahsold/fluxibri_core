@@ -32,7 +32,7 @@ LSREGISTER = Path("/System/Library/Frameworks/CoreServices.framework/Frameworks/
 DESTINATION = Path.home() / "Applications" / "Fluxibri.app"
 AUDIO_SOURCES = REPO / "voice" / "client" / "Shared"
 AUDIO_EXPORTS = ("microphone_allowed", "audio_create", "audio_stop", "audio_release", "audio_run",
-                 "audio_toggle_capture", "audio_inputs", "photo_open", "photo_capture",
+                 "audio_toggle_capture", "audio_set_muted", "audio_inputs", "photo_open", "photo_capture",
                  "photo_close", "photo_process", "photo_open_terminal")
 
 

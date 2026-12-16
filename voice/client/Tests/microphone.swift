@@ -31,7 +31,8 @@ struct MicrophoneTest {
         let right = buffers[1].mData!.assumingMemoryBound(to: Float.self)
         let start = now()
         var sample = 0
-        func feed(seconds: Double, level: Float, leftLevel: Float = 0, impulses: Bool = false) {
+        func feed(seconds: Double, level: Float, leftLevel: Float = 0, impulses: Bool = false,
+                  to target: DuplexAudio? = nil) {
             for _ in 0..<Int(seconds * rate / Double(frames)) {
                 for index in 0..<Int(frames) {
                     let wave = Float(sin(2 * Double.pi * 250 * Double(sample + index) / rate))
@@ -39,7 +40,7 @@ struct MicrophoneTest {
                     right[index] = impulses ? (index == 0 ? level : 0) : level * wave
                 }
                 let timestamp = start + Double(sample) / rate
-                audio.processInput(buffers, frames: frames, adc: timestamp, seenAt: timestamp)
+                (target ?? audio).processInput(buffers, frames: frames, adc: timestamp, seenAt: timestamp)
                 sample += Int(frames)
             }
         }
@@ -84,7 +85,55 @@ struct MicrophoneTest {
         precondition(audio.takePendingUserUtterance() != nil, "Sustained sound must not hold an automatic turn indefinitely.")
         precondition(audio.awaitingReply && audio.inputStatus.turn == .listening)
         precondition(audio.takePendingUserUtterance() == nil, "The same capture must only be sent once.")
-        print("microphone ok: quiet second-channel speech, noisy endpoint, recording limit, manual submission, gain")
+        audio.finishReply()
+
+        feed(seconds: 0.4, level: 0.2)
+        precondition(audio.inputStatus.turn == .user)
+        audio.setMicrophoneMuted(true)
+        audio.toggleManualCapture()
+        feed(seconds: 2.5, level: 0.2)
+        precondition(audio.isMicrophoneMuted && audio.inputStatus.level == 0)
+        precondition(audio.inputStatus.turn == .listening && !audio.awaitingReply)
+        precondition(audio.takePendingUserUtterance() == nil, "Muting must drop a partial recording")
+        audio.setMicrophoneMuted(false)
+        feed(seconds: 0.4, level: 0.2)
+        feed(seconds: 2.1, level: 0)
+        precondition(audio.awaitingReply, "The completed turn must wait for the sender")
+        audio.setMicrophoneMuted(true)
+        audio.setMicrophoneMuted(false)
+        precondition(!audio.awaitingReply && audio.takePendingUserUtterance() == nil,
+                     "A quick mute and unmute must drop a completed but unsent turn")
+        feed(seconds: 0.1, level: 0.003)
+        precondition(audio.inputStatus.turn == .listening, "A manual toggle while muted must be ignored")
+        audio.toggleManualCapture()
+        feed(seconds: 0.4, level: 0.003)
+        audio.toggleManualCapture()
+        feed(seconds: 0.002, level: 0)
+        guard let (_, resumed) = audio.takePendingUserUtterance() else {
+            preconditionFailure("An unmuted microphone must accept a new turn")
+        }
+        let resumedPeak = resumed.reduce(Float.zero) { max($0, abs($1)) }
+        precondition(resumedPeak > 0.02 && resumedPeak < 0.04, "No audio from before or during mute may leak into the new turn")
+        audio.setMicrophoneMuted(true)
+        feed(seconds: 0.1, level: 0.2)
+        precondition(audio.awaitingReply, "Muting must keep an in-flight reply")
+        audio.receive(index: 0, pcm: [0.25, 0.25], step: 0)
+        precondition(audio.player.hasQueuedAudio(), "Muting must keep reply audio")
+
+        var sentSamples = 0
+        let streaming = DuplexAudio(input: device, output: device, bufferMs: 2,
+                                    marginMs: 15, frameSamples: 4_800, stepMs: 100,
+                                    onAudio: { sentSamples += $0.count })
+        streaming.gated = false
+        feed(seconds: 0.002, level: 0.2, to: streaming)
+        precondition(sentSamples == Int(frames))
+        streaming.setMicrophoneMuted(true)
+        feed(seconds: 0.2, level: 0.2, to: streaming)
+        precondition(sentSamples == Int(frames), "Full duplex must send no samples while muted")
+        streaming.setMicrophoneMuted(false)
+        feed(seconds: 0.002, level: 0.2, to: streaming)
+        precondition(sentSamples == 2 * Int(frames), "Full duplex must resume after unmuting")
+        print("microphone ok: quiet second-channel speech, noisy endpoint, recording limit, manual submission, gain, mute and resume")
     }
 
     private static func exerciseInputResampling() {
