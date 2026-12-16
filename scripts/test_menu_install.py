@@ -43,6 +43,11 @@ class MenuInstall(unittest.TestCase):
                                      [installed])
                     self.assertTrue(menu.owns_bundle(dev, development=True))
                     self.assertEqual(list(installed.parent.iterdir()), [installed])
+                with patch.object(menu, "stop_app", return_value=True) as stop, \
+                        patch.object(subprocess, "call", return_value=0) as open_app:
+                    self.assertEqual(menu.build(install=True), 0)
+                stop.assert_called_once_with(installed)
+                open_app.assert_called_once_with(["/usr/bin/open", "-n", "-a", str(installed)])
 
 
 @unittest.skipUnless(os.getenv("FLUXIBRI_CHECK_INSTALLED") == "1", "requires installed macOS app")

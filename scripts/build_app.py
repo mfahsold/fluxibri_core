@@ -134,7 +134,11 @@ def build(install=False, launch=False, start=True):
         retire_duplicate()
     if install and LSREGISTER.is_file():
         subprocess.run([str(LSREGISTER), "-f", str(destination)], check=True)
-    if launch or (install and start):
+    if install and start:
+        # A just-terminated instance can still be registered with
+        # Launch Services. Launch the replacement bundle explicitly.
+        return subprocess.call(["/usr/bin/open", "-n", "-a", str(destination)])
+    if launch:
         return subprocess.call(["open", str(destination)])
     return 0
 

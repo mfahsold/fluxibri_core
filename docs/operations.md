@@ -13,6 +13,9 @@ Keep Powergate on loopback unless an explicitly reviewed authenticated proxy
 is in front of it. New demo-plant installations bind to loopback. A reinstall
 keeps the existing bind address. Set `FLUXIBRI_PLANT_BIND=0.0.0.0` explicitly
 only when another machine on the trusted LAN needs the simulated plant.
+On the LAN, the Axera worker checks the same 32 MiB request limit as
+Powergate and times out idle client sockets. Keep direct worker ports within
+the trusted network.
 
 
 ## Development mode: the phantom sun (2026-12-01)

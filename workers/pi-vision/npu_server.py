@@ -24,6 +24,9 @@ DETECT_MODEL = os.path.join(BASE, "cv_demo", "yolov5s.axmodel")
 CLASSIFY = os.path.join(BASE, "cv_demo", "axcl_sample_classification")
 CLASSIFY_MODEL = os.path.join(BASE, "cv_demo", "mobilenetv2.axmodel")
 MODEL_ID = os.environ.get("NPU_MODEL_ID", "ax-vision")
+# Accept the same envelope as Powergate, including base64 image data.
+MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
+REQUEST_IDLE_TIMEOUT_S = 5
 LOCK = threading.Lock()
 BOX = re.compile(r"^(\d+):\s+(\d+)%,\s*\[\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\],\s*(.+)$")
 TOP = re.compile(r"^(\d+):\s+([\d.]+)%,\s+(.+)$")
@@ -84,6 +87,10 @@ def image_from(body):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(REQUEST_IDLE_TIMEOUT_S)
+
     def log_message(self, *args):
         pass
 
@@ -109,9 +116,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             n = int(self.headers.get("Content-Length", "0"))
-            if n < 0:
+            if n <= 0:
                 raise ValueError("invalid content length")
-            body = json.loads(self.rfile.read(n))
+            if n > MAX_REQUEST_BODY_BYTES:
+                self.close_connection = True
+                return self._json(413, {"error": {"message": "vision request is too large"}})
+            raw = self.rfile.read(n)
+            if len(raw) != n:
+                raise ValueError("incomplete body")
+            body = json.loads(raw)
             if not isinstance(body, dict):
                 raise ValueError("body must be an object")
         except ValueError:
