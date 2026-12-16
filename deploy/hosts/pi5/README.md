@@ -1,19 +1,19 @@
-# Pi 5 deployment (Sensorik & I/O: Axera NPU vision + ASR + TTS)
+# Pi 5 deployment for vision and audio
 
-In the consolidated Fluxibri fleet, the Raspberry Pi 5 is a dedicated
-**Sensorik / I/O node** — no CPU text LLM runs here anymore:
+The Raspberry Pi 5 uses its Axera NPU for vision and its CPU for speech
+recognition and synthesis.
 
-| Service | Port | Role | Notes |
-|---|---|---|---|
-| `npu-vision.service` | `:8082` | Axera AXCL NPU vision (`ax-vision`) | ~5 W estimated, 0.73 s median per image in the AX8850 panel |
-| `pi-tts.service` | `:8085` | German TTS (`tiny-voca-de` v0.1.2 + Vocos big) | ~0.4 GB RSS, ~24× realtime |
-| `pi-asr.service` | `:8086` | German ASR (`vosk-model-de-0.21`) | ~0.5 GB RSS warm, 1.4 s / 6 s speech |
+| Service | Port | Role |
+|---|---|---|
+| `npu-vision.service` | `:8082` | Axera AXCL NPU vision (`ax-vision`) |
+| `pi-tts.service` | `:8085` | German synthesis with tiny-voca-de and Vocos big |
+| `pi-asr.service` | `:8086` | German recognition with Vosk `de-0.21` |
+| `fluxibri-phonon.service` | `:8185` | Optional German Phonon 40M Q8 synthesis |
+| `fluxibri-sanotts.service` | `:8186` | German sanoTTS `de-nano` synthesis |
+| `fluxibri-tarkh.service` | `127.0.0.1:8191` | Optional native CPU text worker for qualification |
 
-CPU LLM serving (`pi-llama` / `bonsai-4b` on `:8083` and `pi-inkling` on
-`:8084`) is **retired** from the productive fleet: small-tier text runs on the
-Jetson Orin Nano Super (CUDA) and fast low-power text runs on the ThinkPad
-T14s (Hexagon NPU). Keeping the Pi free of CPU LLMs leaves ~12 GiB RAM
-headroom and keeps ASR/TTS/NPU latency predictable.
+Configure speech separately from the vision installation.
+[Pi worker measurements](../../../docs/models.md)
 
 ## 1. Base
 
@@ -62,10 +62,35 @@ curl -s localhost:8082/health
 curl -s localhost:8082/v1/models                              # ax-vision
 ```
 
-## 3. German voice: `pi-tts` on :8085 (tiny-voca-de)
+## 3. German speech synthesis
 
-`pi-tts.service` (installed, **enabled** — about 20 MB of speech model plus
-the post-filter, roughly 0.4 GB RSS with Vocos big) serves
+### sanoTTS on :8186
+
+The [sanoTTS unit](fluxibri-sanotts.service) serves the local `de-nano`
+voice from `/opt/voice/sanotts`. It returns 24 kHz mono PCM WAV and reports
+the loaded voice at `/health`. Point the workstation's `runtime.tts_url`
+there to use it for new sessions in the menu-bar app, CLI and terminal menu.
+Keep the earlier endpoints available for sessions saved with their URLs.
+[sanoTTS setup and cutover](../../../docs/operations.md#run-the-sanotts-speech-worker)
+
+### Phonon on :8185
+
+The optional [Phonon unit](fluxibri-phonon.service) serves local German
+Phonon 40M Q8 weights. The operator provisions the approved checkpoint,
+pinned `ptts` environment and local voice files under `/opt/voice/phonon`.
+Start the unit and verify that `/health` reports `phonon-40m-de` and
+`language: de`. After a German speech check, select `:8185/tts` in the
+workstation's `runtime.tts_url`, reload the configuration and start a fresh
+Voice session.
+[Phonon setup and cutover](../../../docs/operations.md#run-the-optional-phonon-speech-worker)
+
+Keep `pi-tts.service` reachable for saved sessions with the original worker
+address. To switch new sessions back to tiny-voca-de, restore the previous
+`:8085/tts` URL and reload the workstation configuration.
+
+### tiny-voca-de on :8085
+
+`pi-tts.service` serves
 [marselnenaj/tiny-voca-de](https://github.com/marselnenaj/tiny-voca-de)
 (Apache-2.0): 4.5 M parameters, two voices, no GPU, no cloud. The pinned
 release pair is **code v0.1.2 + speech model v0.1.1 ONNX** — v0.1.2 adds
@@ -128,10 +153,6 @@ still run with `TINY_VOCA_VOCOS=off` and does not import torch. The v0.1.2
 filters are upstream-experimental and have no ONNX export; their performance
 must be measured on each target device.
 
-The active voice path is **ASR worker → brain over the gate → TTS worker**;
-Haru-4B end-to-end speech is retired from the productive path (see
-[docs/decisions.md](../../../docs/decisions.md), "the voice chain splits").
-
 ## 4. German ASR: `pi-asr` on :8086 (Vosk big model)
 
 `pi-asr.service` (installed, **enabled**) serves
@@ -166,3 +187,154 @@ Both `llama.service` (`pi-llama`, `:8083`, `bonsai-4b`) and
 `pi-inkling.service` (`:8084`, `inkling-iq2`) are disabled and removed from
 the active channel table. Their unit templates remain in this directory only
 as historical reference.
+
+## 6. Qualify the optional Tarkh text worker
+
+Use a spare 64-bit Pi 5. Start with Nanbeige on a 4 GiB board with at least
+3 GiB available before the run. Use MiniCPM5-S on an 8 GiB or larger board
+with at least 6 GiB available. Use Qwen4-M on a dedicated 16 GiB board with
+at least 13 GiB available. The Qwen source, weights and companion files
+need about 14 GiB of staging storage. Allow space for both the staging and
+installed copies if they share a disk.
+
+Build the native C++20 worker on the Pi from the pinned source. The upstream
+Pi installer provisions a bridge to a phone. The native worker below runs
+all inference on the Pi and serves HTTP on loopback. The engine is
+dual-licensed under AGPL-3.0-or-later or a commercial license. The pinned
+model cards license their weights under Apache-2.0.
+[Tarkh v2.1.4](https://github.com/RubenTorney/tarkh/releases/tag/v2.1.4) ·
+[Engine license](https://github.com/RubenTorney/tarkh/blob/v2.1.4/README.md#license)
+
+From the Fluxibri checkout on that Pi, run the staging commands in Bash.
+This needs a C++20-capable `g++`, `curl`, `tar` and `sha256sum`.
+
+```bash
+set -euo pipefail
+TARKH_PACK=nanbeige              # nanbeige, minicpm-s, or qwen-m
+TARKH_STAGE=$(mktemp -d)
+mkdir "$TARKH_STAGE/source" "$TARKH_STAGE/models"
+
+fetch_tarkh() {
+  local url=$1 checksum=$2 target=$3
+  curl --proto '=https' -fL --retry 3 -o "$target.part" "$url"
+  printf '%s  %s\n' "$checksum" "$target.part" | sha256sum --check
+  mv "$target.part" "$target"
+}
+
+fetch_tarkh \
+  https://codeload.github.com/RubenTorney/tarkh/tar.gz/33b46e84b54df5ecfd022b0c023d3fa97dbac5cd \
+  f4b62282d7022c8b4f36b0783fa6978e6e6058d4e7d55cfda0f5819f21184d6f \
+  "$TARKH_STAGE/source.tar.gz"
+tar -xzf "$TARKH_STAGE/source.tar.gz" -C "$TARKH_STAGE/source" --strip-components=1
+nice -n 10 bash "$TARKH_STAGE/source/bin/build-linux-arm64.sh" "$TARKH_STAGE/quanta_core"
+
+case "$TARKH_PACK" in
+  nanbeige)
+    BASE=https://huggingface.co/RTorney/Nanbeige4.3-3B-Tarkh-v2/resolve/ed456612f96b53ddac4354051764ad718ec215da
+    FILE=Nanbeige4.3-3B-Tarkh-v2.tarkh
+    SHA=48b77df364a4b51d96610a90f710fe0046c1fc4342dcbfd6c7db5ab44e60ee51
+    ALIAS=nanbeige-3b-tarkh
+    ;;
+  minicpm-s)
+    BASE=https://huggingface.co/RTorney/MiniCPM5-15B-A2.5B-Tarkh-v2/resolve/b7420201594d317dd7ef3ea122a85e88409fe85c
+    FILE=MiniCPM5-15B-A2.5B-Tarkh-v2-S.tarkh
+    SHA=a2a3f3e4fa1778dab5bec727c3d95667969ca9d13dcde4504417b5998ed9d5bc
+    ALIAS=minicpm5-15b-s-tarkh
+    ;;
+  qwen-m)
+    BASE=https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-v2/resolve/d7699cd5daac4abd898c9ce9550af52d5d04d8ce
+    FILE=Qwen4-35B-A3B-Tarkh-v2-M.tarkh
+    SHA=40df844620a50790f3983e105ff438803292861cb5e63d3a58d6c293631d3993
+    ALIAS=qwen4-35b-a3b-tarkh
+    fetch_tarkh "$BASE/qwen4_ple.tarkh" \
+      5dccc2778d45451fe3a7ec5ee056842afcf6d999b380b71a5b4f96f6f7234b23 \
+      "$TARKH_STAGE/models/qwen4_ple.tarkh"
+    ;;
+  *) printf 'Unknown Tarkh pack: %s\n' "$TARKH_PACK" >&2; exit 2 ;;
+esac
+fetch_tarkh "$BASE/$FILE" "$SHA" "$TARKH_STAGE/models/$FILE"
+
+sudo install -d /opt/fluxibri/tarkh/models /etc/fluxibri
+sudo install -m 0755 "$TARKH_STAGE/quanta_core" /opt/fluxibri/tarkh/quanta_core
+sudo install -m 0644 "$TARKH_STAGE/models/"* /opt/fluxibri/tarkh/models/
+sudo install -m 0644 deploy/hosts/pi5/fluxibri-tarkh.service /etc/systemd/system/
+printf 'TARKH_MODEL=/opt/fluxibri/tarkh/models/%s\nTARKH_ALIAS=%s\n' "$FILE" "$ALIAS" \
+  | sudo tee /etc/fluxibri/tarkh.env >/dev/null
+sudo systemctl daemon-reload
+```
+
+The [manual unit](fluxibri-tarkh.service) defaults to two threads, a two-core
+CPU quota, and 3 GiB of memory with zero swap. Use `sudo systemctl edit
+fluxibri-tarkh.service` to set the corresponding initial resource limits
+for larger packs. These are pilot containment limits. The unit uses
+`--no-spec` for the first qualification. On the reference Pi, automatic
+speculation cut one response short and failed exact-output checks.
+[Measured comparison](../../../docs/models.md#raspberry-pi-5-tarkh-pilot-2026-12-15)
+
+| Pack | `MemoryHigh` | `MemoryMax` | CPU |
+|---|---:|---:|---|
+| MiniCPM5-S | 5G | 6G | default |
+| Dedicated Qwen4-M | 11G | 12G | default for the first check. For a separate four-core comparison, set `CPUQuota=400%` in the drop-in and `TARKH_THREADS=4` in the environment file. |
+
+Start and test on the Pi. Confirm the configured alias, a correct German
+answer and a complete SSE response ending with `[DONE]`.
+
+```bash
+sudo systemctl start fluxibri-tarkh.service
+curl -fsS http://127.0.0.1:8191/v1/models
+curl -fsS -N --max-time 120 http://127.0.0.1:8191/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d "{\"model\":\"$ALIAS\",\"stream\":true,\"temperature\":0,\"max_tokens\":64,\"messages\":[{\"role\":\"user\",\"content\":\"Rechne 17 mal 3. Antworte nur mit der Zahl.\"}]}"
+```
+
+Compare first-token latency, decode throughput, peak memory, swap, thermal
+throttling and board draw. If the board runs audio or NPU vision, compare
+their latency and correctness before and during the test. The pilot worker
+is a manual unit and can be stopped with `sudo systemctl stop
+fluxibri-tarkh.service`.
+
+After qualification, forward the worker's loopback port to the workstation
+and add it as an explicit Powergate text channel. Assign one workstation
+port per forwarded Pi. Declare one slot, the physical host group and a
+draw budget supported by board measurements. Use enforce mode to verify
+that an admitted request names the expected channel and that lack of power
+refuses the route. Set `text_only: true` on the channel for a plain text
+worker. The restriction applies to pool selection and explicitly named
+models, including during development bypass. Chat with tools or other
+media is refused before a connection to the worker. Forced tool selection
+and streaming tool calls need to pass the actual harness contract before
+the worker is eligible for those requests.
+
+### Unload Tarkh when idle
+
+The optional socket on `127.0.0.1:8191` starts the worker on an incoming
+connection. The proxy waits for the engine on `127.0.0.1:8192` to pass
+its readiness check. After 60 seconds with no open proxied connections,
+the proxy exits and systemd stops the unused engine, releasing its process
+memory. A connected client keeps the engine available through its response.
+A later connection starts it again. The first request needs a timeout that
+covers model startup and generation.
+[systemd-socket-proxyd](https://www.freedesktop.org/software/systemd/man/latest/systemd-socket-proxyd.html)
+
+Select on-demand mode after measuring a manual run. These commands require
+systemd 246 or newer and a system-wide service installation.
+
+```bash
+sudo systemctl stop fluxibri-tarkh.service
+sudo install -d /etc/systemd/system/fluxibri-tarkh.service.d
+sudo install -m 0644 deploy/hosts/pi5/fluxibri-tarkh-on-demand.conf \
+  /etc/systemd/system/fluxibri-tarkh.service.d/90-on-demand.conf
+sudo install -m 0644 deploy/hosts/pi5/fluxibri-tarkh-activate.socket \
+  deploy/hosts/pi5/fluxibri-tarkh-activate.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start fluxibri-tarkh-activate.socket
+systemctl is-active fluxibri-tarkh-activate.socket  # active
+systemctl is-active fluxibri-tarkh.service         # inactive before traffic
+```
+
+Send a completion through port 8191, check that the engine is active, then
+leave the socket alone for the idle period. Verify that only the listener
+remains active and repeat the completion to exercise a second cold start.
+Set `on_demand: true` on the Powergate channel and use systemd status for
+passive monitoring. HTTP health checks reach the socket like any other
+client and would reload the model.

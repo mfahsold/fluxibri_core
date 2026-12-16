@@ -6,12 +6,14 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from typing import Any, Dict, Optional
+from unicodedata import category, east_asian_width
 
 from .api import ApiError, ControlClient
 from .config import (
@@ -21,28 +23,35 @@ from .config import (
     repo_root,
 )
 from .ui_strings import t
+from .map_cli import shortcut as map_shortcut, show as show_map
+from .model3d import FINISHED as DESIGN_TERMINAL
+from .photo_booth import is_shortcut as photo_shortcut, main as photo_booth
 from .presentation import (
+    answer_with_sources,
     explain_api_error,
     scheduler_summary,
     summarize_power_state,
 )
 from .prompts import persona_display_name
 from .tasks import (
+    create_receipt_task,
     create_task,
-    find_result,
     list_tasks,
-    scheduler_status,
+    task_queue_summary,
+    task_snapshot,
 )
-from .terminal import read_text, show_copy_status
+from .terminal import read_text, saved_text, show_copy_status
 from .fleet import collect_fleet, render_fleet
 from .voice_client import run_session
 
 REPO = repo_root()
 TASKS_DIR = default_tasks_dir()
+RECENT_CONVERSATIONS = 10
+RECENT_RESULTS = 8
 
 
 def _use_color() -> bool:
-    if os.environ.get("NO_COLOR"):
+    if os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
         return False
     try:
         return sys.stdout.isatty()
@@ -72,10 +81,101 @@ def _width() -> int:
     return max(24, min(76, shutil.get_terminal_size().columns))
 
 
+def _cells(text: str) -> int:
+    return sum(0 if category(char) in {"Cf", "Mn", "Me"} else
+               2 if east_asian_width(char) in {"F", "W"} else 1 for char in text)
+
+
+def _take_cells(text: str, width: int) -> str:
+    end = 0
+    for char in text:
+        width -= _cells(char)
+        if width < 0:
+            break
+        end += 1
+    return text[:end]
+
+
+def _one_line(value: Any) -> str:
+    return " ".join(saved_text(value or "").split())
+
+
+def _clip(text: str, width: int) -> str:
+    if _cells(text) <= width:
+        return text
+    if width <= 0:
+        return ""
+    prefix = _take_cells(text, width - 1)
+    if len(prefix) < len(text) and not text[len(prefix)].isspace() and " " in prefix:
+        whole_words = prefix.rsplit(" ", 1)[0]
+        if _cells(whole_words) >= width * 0.6:
+            prefix = whole_words
+    return prefix.rstrip(" ·\u200d") + "…"
+
+
+def _wrap(text: str) -> str:
+    """Keep terminal chrome inside the same column at narrow window sizes."""
+    limit = _width()
+    lines = []
+    for paragraph in saved_text(text).expandtabs(4).split("\n"):
+        if _cells(paragraph) <= limit:
+            lines.append(paragraph.rstrip())
+            continue
+        indent = " " * min(limit - 2, len(paragraph) - len(paragraph.lstrip(" ")))
+        line = indent
+        for word in paragraph.strip().split():
+            space = " " if line != indent else ""
+            if _cells(line + space + word) <= limit:
+                line += space + word
+                continue
+            if line != indent:
+                lines.append(line)
+            while _cells(indent + word) > limit:
+                part = _take_cells(word, limit - len(indent))
+                lines.append(indent + part)
+                word = word[len(part):]
+            line = indent + word
+        lines.append(line.rstrip())
+    return "\n".join(lines)
+
+
 def _action(key: str, label: str, detail: str = "") -> str:
-    prefix = f"  {_key(key)}  "
-    room = _width() - len(key) - 6 - len(label) - 3
-    return prefix + _bold(label) + (_dim(" · " + _truncate(detail, room)) if detail and room > 5 else "")
+    room = _width() - _cells(key) - 5
+    title = _clip(_one_line(label), room)
+    remaining = room - _cells(title) - 3
+    hint = _one_line(detail)
+    if _cells(hint) > remaining:
+        hint = _clip(hint, remaining) if remaining >= 8 else ""
+    return f"  {_key(key)} " + _bold(title) + (_dim(" · " + hint) if hint else "")
+
+
+def _command_bar(*commands: tuple[str, str]) -> str:
+    """Wrap between controls so a shortcut never breaks away from its label."""
+    lines = []
+    line = "  "
+    used = 2
+    for key, label in commands:
+        cells = len(key) + 3 + _cells(label)
+        gap = "  " if used > 2 else ""
+        if used + len(gap) + cells > _width() and used > 2:
+            lines.append(line)
+            line, used, gap = "  ", 2, ""
+        line += f"{gap}{_key(key)} {label}"
+        used += len(gap) + cells
+    return "\n".join([*lines, line])
+
+
+def _list_row(key: str, title: str, detail: str = "") -> str:
+    """Show an addressable record with its status, even on a narrow terminal."""
+    key, title, detail = map(_one_line, (key, title, detail))
+    available = _width() - _cells(key) - 5
+    if available < 12:
+        return _style(key, "1;36") + "\n" + _bold(_wrap("  " + title)) + (
+            "\n" + _dim(_wrap("  " + detail)) if detail else "")
+    prefix = f"  {_key(key)} "
+    if detail and available - 3 - _cells(detail) >= 14:
+        return prefix + _bold(_clip(title, available - 3 - _cells(detail))) + _dim(" · " + detail)
+    return prefix + _bold(_clip(title, available)) + ("\n" + _dim(_wrap("    " + detail)) if detail else "")
 
 
 def _client(socket_path: Path) -> ControlClient:
@@ -84,7 +184,7 @@ def _client(socket_path: Path) -> ControlClient:
 
 def _fetch_status(client: ControlClient) -> Optional[Dict[str, Any]]:
     try:
-        data = client.call("status.get")
+        data = client.workspace_status(recent_sessions=RECENT_CONVERSATIONS, include_queue=True)
     except Exception:
         return None
     if isinstance(data, dict) and ("power" in data or "sessions" in data):
@@ -96,27 +196,20 @@ def _resolve_persona_name(profile: Optional[str] = None) -> str:
     return persona_display_name(active_persona(profile))
 
 
-def _truncate(text: str, limit: int = 64) -> str:
-    clean = " ".join((text or "").split())
-    if len(clean) <= limit:
-        return clean
-    return clean[: limit - 1].rstrip() + "…"
-
-
-def _render_banner(status: Optional[Dict[str, Any]],
-                   pending_count: int = 0,
-                   result_count: int = 0) -> str:
+def _render_banner(status: Optional[Dict[str, Any]]) -> str:
     """Build a compact solar status header for the main menu."""
     rule = _dim("─" * _width())
-    lines = ["", _style("☀  Fluxibri", "1;36") + _dim("  /  " + t("tui.product")), rule]
+    title = "☀  Fluxibri"
+    product = " · " + t("tui.product")
+    lines = ["", _style(title, "1;36") + (_dim(product) if _cells(title + product) <= _width() else ""),
+             rule]
     if not status or not isinstance(status.get("power"), dict):
-        lines.append(t("tui.no_status"))
+        lines.append(_wrap(t("tui.no_status")))
         return "\n".join(lines)
 
     power = status["power"]
     if power.get("reachable") is False or power.get("error"):
-        lines.append(t("tui.power_down"))
-        lines.append(t("tui.power_down.tip"))
+        lines.append(_wrap(t("tui.power_down")))
         return "\n".join(lines)
 
     summary = summarize_power_state(power)
@@ -130,25 +223,21 @@ def _render_banner(status: Optional[Dict[str, Any]],
                      else t("tui.ready.short_questions"))
     available = " · ".join(ready) or t("tui.ready.pause")
     color = "1;35" if summary["dev_mode"] else "1;32" if ready else "1;33"
-    lines.append("  " + _style(available, color))
+    lines.append(_style(_wrap("  " + available), color))
     if summary["dev_mode"]:
-        lines.append(t("tui.dev_hint"))
+        lines.append(_dim(_wrap(t("tui.dev_hint"))))
     else:
-        lines.append("  " + _dim(t("tui.energy_summary", solar=summary["pv_w"], surplus=summary["surplus_w"])))
+        lines.append(_dim(_wrap("  " + t("tui.energy_summary", solar=summary["pv_w"],
+                                          surplus=summary["surplus_w"]))))
     if not ready:
-        wait_part = t("tui.wait_suffix", wait=summary["wait"]) if summary["wait"] else ""
-        lines.append(f"   {summary['reason']}{wait_part}")
-        lines.append(t("tui.pause.tip"))
-
-    if pending_count or result_count:
-        parts = []
-        if pending_count:
-            parts.append(t("tui.tasks.pending", count=pending_count) if pending_count == 1
-                         else t("tui.tasks.pending_many", count=pending_count))
-        if result_count:
-            parts.append(t("tui.tasks.result", count=result_count) if result_count == 1
-                         else t("tui.tasks.result_many", count=result_count))
-        lines.append(t("tui.tasks", parts=" · ".join(parts)))
+        reason = "  " + summary["reason"]
+        wait = t("tui.wait.short", wait=summary["wait"]) if summary["wait"] else ""
+        if wait and _cells(reason + " · " + wait) <= _width():
+            lines.append(reason + " · " + wait)
+        else:
+            lines.append(_wrap(reason))
+            if wait:
+                lines.append(_dim(_wrap("  " + wait)))
 
     return "\n".join(lines)
 
@@ -157,11 +246,17 @@ def _render_status_view(status: Optional[Dict[str, Any]],
                         pending_count: int = 0,
                         result_count: int = 0) -> str:
     """Build a friendly, jargon-free energy and household status report."""
-    lines = ["", _bold(t("status.title"))]
+    heading = "\n" + _bold(t("status.title")) + "\n"
+    lines = []
+    queue_lines = [t("status.tasks", pending=pending_count, done=result_count)]
+    scheduler = ((status or {}).get("queue") or {}).get("scheduler")
+    if scheduler:
+        queue_lines.append(scheduler_summary(scheduler))
     if not status or not isinstance(status.get("power"), dict):
         lines.append(t("status.no_data"))
         lines.append(t("status.no_data.tip"))
-        return "\n".join(lines)
+        lines.extend(queue_lines)
+        return heading + _wrap("\n".join(lines))
 
     power = status["power"]
     if power.get("reachable") is False or power.get("error"):
@@ -169,7 +264,8 @@ def _render_status_view(status: Optional[Dict[str, Any]],
         lines.append(t("status.power_down", error=err))
         lines.append(t("status.power_down.pause"))
         lines.append(t("status.power_down.tip"))
-        return "\n".join(lines)
+        lines.extend(queue_lines)
+        return heading + _wrap("\n".join(lines))
 
     summary = summarize_power_state(power)
     lines.append("")
@@ -197,7 +293,7 @@ def _render_status_view(status: Optional[Dict[str, Any]],
     else:
         lines.append(t("status.voice.pause", reason=summary["voice_reason"]))
 
-    lines.append(t("status.tasks", pending=pending_count, done=result_count))
+    lines.extend(queue_lines)
 
     if summary["budget_wh"]:
         lines.append(t("status.budget", used=float(summary["used_wh"] or 0),
@@ -212,14 +308,12 @@ def _render_status_view(status: Optional[Dict[str, Any]],
     lines.append("")
     if summary.get("dev_mode"):
         lines.append(t("status.dev_hint"))
-    lines.append(_dim(t("status.tip")))
-    return "\n".join(lines)
+    lines.append(t("status.tip"))
+    return heading + _wrap("\n".join(lines))
 
 
 def _render_help(persona_name: str) -> str:
     lines = [
-        "",
-        _bold(t("tui.help.title")),
         "",
         t("tui.help.intro"),
         t("tui.help.decides"),
@@ -230,6 +324,7 @@ def _render_help(persona_name: str) -> str:
         t("tui.help.resume"),
         t("tui.help.chat"),
         t("tui.help.ask"),
+        t("tui.help.photo"),
         t("tui.help.ask_2"),
         t("tui.help.energy"),
         t("tui.help.tasks"),
@@ -246,7 +341,7 @@ def _render_help(persona_name: str) -> str:
         t("tui.help.honest"),
         t("tui.help.honest_2"),
     ]
-    return "\n".join(lines)
+    return "\n" + _bold(t("tui.help.title")) + "\n" + _wrap("\n".join(lines))
 
 
 def _rate_last_turn(since: float = 0.0) -> None:
@@ -272,19 +367,23 @@ def _rate_last_turn(since: float = 0.0) -> None:
     print(t("tui.rating_saved", label=t("tui.rating.good" if label == "gut" else "tui.rating.poor")))
 
 
-def _voice(client: ControlClient, profile: Optional[str], resume: str = "", *, on_answer=None) -> int:
+def _voice(client: ControlClient, profile: Optional[str], resume: str = "", *, on_answer=None,
+           context_session="", on_context=None) -> int:
     print(_dim(t("tui.voice_mode")))
     previous = _read_history(client, resume) if resume else {}
     started = time.time()
     sessions = []
     try:
-        result = run_session(client, profile=profile, resume=resume, on_session=sessions.append)
+        options = {"context_session": context_session} if context_session else {}
+        result = run_session(client, profile=profile, resume=resume, on_session=sessions.append, **options)
     except (OSError, RuntimeError, ValueError) as error:
         print("Fluxibri Voice: %s" % error, file=sys.stderr)
         return 1
     has_outcome = bool(sessions) and _show_outcome(
         client, sessions[0], after=started, previous=previous, on_answer=on_answer)
     if result in (0, 130):
+        if sessions and on_context:
+            on_context(sessions[0])
         if not has_outcome:
             _rate_last_turn(since=started)
         return 0
@@ -311,21 +410,21 @@ def _rounds(count: Any) -> str:
 
 
 def _excerpt(text: Any, limit: int = 48) -> str:
-    clean = "".join(ch for ch in str(text or "") if ch.isprintable() or ch.isspace())
-    words = " ".join(clean.split())
-    return words if len(words) <= limit else words[:limit - 1] + "…"
+    return _clip(_one_line(text), limit)
 
 
 def _session_title(session: Dict[str, Any]) -> str:
-    """One line a household member can recognise a conversation by."""
     previous = session.get("last_turn") or {}
-    hint = (session.get("transcript") or session.get("answer")
-            or previous.get("user") or previous.get("assistant") or "")
-    stamp = ""
+    return (session.get("title") or session.get("transcript") or session.get("answer")
+            or previous.get("user") or previous.get("assistant") or t("tui.conversation"))
+
+
+def _session_detail(session: Dict[str, Any]) -> str:
+    parts = []
     if session.get("updated_at"):
-        stamp = time.strftime(" %d.%m.", time.localtime(session["updated_at"]))
-    return "%s%s · %s" % (_excerpt(hint, 56), stamp,
-                         _rounds(session.get("history_turns", 0)))
+        parts.append(time.strftime("%d.%m.", time.localtime(session["updated_at"])))
+    parts.append(_rounds(session.get("history_turns", 0)))
+    return " · ".join(parts)
 
 
 def _choose_session(saved: list, *, explicit: bool = False) -> Optional[Dict[str, Any]]:
@@ -335,13 +434,13 @@ def _choose_session(saved: list, *, explicit: bool = False) -> Optional[Dict[str
         return None
     if len(saved) == 1 and not explicit:
         return saved[0]
-    print()
-    for index, session in enumerate(saved[:10], 1):
-        print("  [%d] %s" % (index, _session_title(session)))
+    print("\n" + _bold(t("menu.chat")))
+    for index, session in enumerate(saved[:RECENT_CONVERSATIONS], 1):
+        print(_list_row(str(index), _session_title(session), _session_detail(session)))
     try:
         default = t("tui.back") if explicit else "1"
-        raw = input(t("tui.choose_conversation",
-                       last=min(len(saved), 10), default=default)).strip().lower()
+        prompt = t("tui.choose_conversation", last=min(len(saved), RECENT_CONVERSATIONS), default=default)
+        raw = input(_wrap(prompt) + " ").strip().lower()
     except (EOFError, KeyboardInterrupt):
         print()
         return None
@@ -349,7 +448,7 @@ def _choose_session(saved: list, *, explicit: bool = False) -> Optional[Dict[str
         return saved[0]
     if raw in ("", "q"):
         return None
-    if raw.isdigit() and 2 <= int(raw) <= min(len(saved), 10):
+    if raw.isdigit() and 2 <= int(raw) <= min(len(saved), RECENT_CONVERSATIONS):
         return saved[int(raw) - 1]
     print(t("tui.pick_number"))
     return None
@@ -369,7 +468,7 @@ def _latest_saved_answer(client, saved: list) -> str:
         history = _read_history(client, chat.get("id", ""))
         for turn in reversed(history.get("turns", ())):
             if turn.get("assistant"):
-                return turn["assistant"]
+                return answer_with_sources(turn["assistant"], turn.get("sources"))
     return ""
 
 
@@ -436,7 +535,7 @@ def _show_outcome(client, session_id: str, *, after: float, names=(), previous=N
     if on_answer:
         for turn in reversed(history.get("turns", ())):
             if turn.get("turn_id") in fresh and turn.get("assistant"):
-                on_answer(turn["assistant"])
+                on_answer(answer_with_sources(turn["assistant"], turn.get("sources")))
                 break
     if _offer_notes([*names, *recent_notes]):
         return True
@@ -480,7 +579,7 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
             unanswered = failed_turn
     if unanswered.get("user"):
         print(t("tui.question_kept"))
-        print(f"  „{_excerpt(unanswered['user'], 150)}“")
+        print(_wrap(f"  „{_excerpt(unanswered['user'], 150)}“"))
         action = input(t("tui.retry_menu")).strip().lower()
         if action == "e":
             revised = read_text(t("tui.revise")).strip()
@@ -495,11 +594,15 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
 
 
 def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str = "",
-          on_answer=None) -> int:
+          on_answer=None, context_session: str = "", on_context=None) -> int:
     if question is None and not work_id:
         print(_dim(t("tui.ask")))
         question = read_text(t("tui.ask.prompt")).strip()
     question = (question or "").strip()
+    if not work_id and photo_shortcut(question):
+        return photo_booth([], socket_path=getattr(client, "path", None))
+    if not work_id and (places := map_shortcut(question)) is not None:
+        return show_map(places, client=client)
     if not question and not work_id:
         return 0
     started = time.time()
@@ -507,8 +610,15 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
         receipt_path = Path(temporary) / "result.json"
         command = [sys.executable, str(REPO / "harness" / "ask.py"),
                    "--progress", "--result-receipt", str(receipt_path)]
+        if context_session and not work_id:
+            command += ["--context-session", context_session]
+        if on_context and not work_id:
+            command += ["--record-conversation"]
         command += ["--resume", work_id] if work_id else ["--", question]
-        process = subprocess.Popen(command, cwd=str(REPO))
+        env = os.environ.copy()
+        if isinstance(client, ControlClient):
+            env["FLUXIBRI_SESSION_SOCKET"] = str(client.path)
+        process = subprocess.Popen(command, cwd=str(REPO), env=env)
         try:
             result = process.wait()
         except KeyboardInterrupt:
@@ -529,11 +639,14 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
         if reply.lower() in ("", "q", "back", "zurück", "zurueck"):
             return 0
         from .task_profile import with_weather_location
-        return _text(client, with_weather_location(question, reply), on_answer=on_answer)
+        return _text(client, with_weather_location(question, reply), on_answer=on_answer,
+                     context_session=context_session, on_context=on_context)
     partial = receipt.get("partial_answer")
     answer = receipt.get("answer") or partial
     if on_answer and answer:
-        on_answer(answer)
+        on_answer(answer_with_sources(answer, receipt.get("sources")))
+    if on_context and result == 0 and not work_id and receipt.get("session_id"):
+        on_context(receipt["session_id"])
     _show_outcome(client, receipt.get("session_id", ""), after=started, names=receipt.get("notes", ()))
     return 0 if result == 1 and partial else result
 
@@ -548,39 +661,45 @@ def _doctor() -> int:
         return 130
 
 
+def _task_detail(item: dict) -> str:
+    if item.get("kind") == "model3d" and item["state"] != "queued":
+        return t("model3d.state." + item["state"])
+    return item.get("detail", "")
+
+
+def _render_task_list(snapshot: dict) -> str:
+    designs = snapshot.get("model3d", [])
+    pending = snapshot["pending"] + [row for row in designs if row["state"] not in DESIGN_TERMINAL]
+    results = snapshot["finished"] + [row for row in designs if row["state"] in DESIGN_TERMINAL]
+    lines = ["", _style(t("tasks.title"), "1;36"), _dim(_wrap(snapshot["scheduler"]["message"]))]
+    sections = ((t("tasks.waiting"), pending, None), (t("tasks.done"), results, RECENT_RESULTS))
+    for label, rows, limit in sections:
+        if not rows:
+            continue
+        lines.extend(("", _bold(f"{label} · {len(rows)}")))
+        visible = rows[:limit]
+        lines.extend(_list_row(row["id"], row["prompt"], _task_detail(row)) for row in visible)
+        if len(visible) < len(rows):
+            lines.append(_dim(_wrap(t("tasks.done.more", count=len(rows) - len(visible)))))
+    if not (pending or results):
+        lines.extend(("", _wrap(t("cli.tasks.empty"))))
+    return "\n".join(lines)
+
+
 def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
     """Interactive household task list: add tasks for later and read results."""
     answer_to_copy = ""
+    show_list = True
     while True:
-        pending, results = list_tasks(tasks_dir)
-        print()
-        print(_style(t("tasks.title"), "1;36"))
-        print(_dim("─" * _width()))
-        print(_dim(scheduler_summary(scheduler_status(tasks_dir))))
-        if pending:
-            print(_bold(t("tasks.waiting")))
-            for item in pending:
-                print(_action(item["id"], _truncate(item["prompt"], _width() - len(item["id"]) - 7)))
-        else:
-            print(t("tasks.waiting.none"))
-
-        if results:
-            print(_bold(t("tasks.done")))
-            for item in results[:8]:
-                label = item["prompt"] or item["answer"]
-                print(_action(item["id"], _truncate(label, _width() - len(item["id"]) - 7)))
-            if len(results) > 8:
-                print(_dim(t("tasks.done.more", count=len(results) - 8, path=tasks_dir / "results")))
-        else:
-            print(t("tasks.done.none"))
-
-        print()
-        print(t("tasks.create"))
-        if results:
-            print(t("tasks.read"))
+        if show_list:
+            print(_render_task_list(task_snapshot(tasks_dir)))
+        commands = [("n", t("tasks.create")), ("r", t("receipts.menu"))]
         if answer_to_copy:
-            print(_action("k", t("tasks.copy")))
-        print(t("tasks.back"))
+            commands.append(("k", t("tasks.copy")))
+        if not show_list:
+            commands.append(("l", t("tasks.list")))
+        commands.append(("Enter", t("tasks.back")))
+        print("\n" + _command_bar(*commands))
         try:
             sub = input(t("tasks.prompt")).strip()
         except (EOFError, KeyboardInterrupt):
@@ -590,12 +709,37 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
         low = sub.lower()
         if low in ("", "z", "zurück", "zurueck", "b", "back", "q"):
             return 0
+        if low == "l":
+            show_list = True
+            continue
         if low == "k" and answer_to_copy:
             show_copy_status(answer_to_copy)
             continue
 
+        if low == "r":
+            try:
+                paths = []
+                for index in (1, 2):
+                    value = input(t("receipts.pick_path", index=index)).strip()
+                    if value and not os.path.exists(os.path.expanduser(value)):
+                        parts = shlex.split(value)
+                        if len(parts) == 1:
+                            value = parts[0]
+                    paths.append(value)
+                if all(paths):
+                    path = create_receipt_task([os.path.abspath(os.path.expanduser(value)) for value in paths],
+                                               tasks_dir=tasks_dir)
+                    print(t("tasks.saved", id=path.stem))
+                    show_list = True
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return 0
+            except (OSError, ValueError) as error:
+                print(_wrap(saved_text(error)))
+            continue
+
         if low in ("n", "neu", "new", "+"):
-            print(_dim(t("tasks.describe")))
+            print(_dim(_wrap(t("tasks.describe"))))
             try:
                 prompt = read_text(t("tasks.new_prompt")).strip()
             except (EOFError, KeyboardInterrupt):
@@ -606,24 +750,39 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
                 continue
             path = create_task(prompt, tasks_dir=tasks_dir)
             print(t("tasks.saved", id=path.stem))
+            show_list = True
             continue
 
-        match = find_result(sub, results)
-        if match:
+        try:
+            match = task_snapshot(tasks_dir, sub)
+        except KeyError:
+            match = None
+        if match is not None:
             print()
+            show_list = False
+            answer_to_copy = ""
+            if match.get("kind") == "model3d":
+                from .model3d_cli import show
+                show(match)
+                continue
             print(_bold(t("tasks.result.title", id=match["id"])))
             if match["prompt"]:
-                print(t("tasks.result.task", prompt=match["prompt"]))
-            if match["seconds"] is not None:
+                print(_wrap("  " + _one_line(match["prompt"])))
+            if match.get("seconds") is not None:
                 print(_dim(t("tasks.result.seconds", seconds=float(match["seconds"]))))
+            if match.get("detail"):
+                print(_dim(_wrap(match["detail"])))
+            if match["state"] == "pending":
+                print(_dim(_wrap(match["scheduler"]["message"])))
+                continue
             print()
-            answer_to_copy = match["answer"]
+            answer_to_copy = saved_text(match.get("answer", ""))
             if answer_to_copy and on_answer:
                 on_answer(answer_to_copy)
             print(answer_to_copy or t("tasks.result.empty"))
             continue
 
-        print(t("tasks.unknown"))
+        print(_wrap(t("tasks.unknown")))
 
 
 def _looks_like_question(raw: str) -> bool:
@@ -666,6 +825,35 @@ def _memory_menu(client, saved, results) -> int:
     return 0
 
 
+def _render_menu(status, queue, chats, persona, conversation, has_copy):
+    lines = [_render_banner(status), "", _bold(t("menu.section.talk")),
+             _action("1", t("menu.voice_start"), persona),
+             _action("2", t("menu.ask"), t("menu.ask.tip"))]
+    if conversation:
+        lines.append(_action("n", t("menu.new_conversation"), t("menu.new_conversation.tip")))
+    lines.extend(("", _bold(t("menu.section.workspace")), _action("v", t("menu.chat"))))
+    if chats:
+        last = chats[0]
+        previous = last.get("last_turn") or {}
+        turn_id = (last.get("metadata") or {}).get("turn_id")
+        unanswered = last.get("unanswered", last.get("transcript") and (
+            turn_id != previous.get("turn_id") if turn_id else not last.get("answer")))
+        hint = t("tui.resume.unanswered") if unanswered else (
+            _excerpt(_session_title(last)) + " · " + _rounds(last.get("history_turns", 0)))
+        lines.append(_action("r", t("menu.resume"), hint))
+    counts = [t(name, count=queue[key]) for key, name in
+              (("pending", "tui.tasks.pending"), ("finished", "tui.tasks.finished")) if queue.get(key)]
+    lines.append(_list_row("4", t("menu.tasks"), " · ".join(counts)))
+    if (status or {}).get("model3d"):
+        lines.append(_action("b", t("model3d.title")))
+    if has_copy:
+        lines.append(_action("k", t("menu.copy")))
+    lines.extend(("", _command_bar(*[(key, t(label)) for key, label in
+                 (("3", "menu.energy"), ("m", "menu.memory"), ("d", "menu.doctor"),
+                  ("5", "menu.help"), ("q", "menu.quit"))])))
+    return "\n".join(lines)
+
+
 def run(socket_path: Path, profile: Optional[str] = None) -> int:
     client = _client(socket_path)
     try:
@@ -681,56 +869,39 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
 
     persona_name = _resolve_persona_name(profile)
     answer_to_copy = ""
+    conversation = ""
 
     def remember_answer(answer):
         nonlocal answer_to_copy
         answer_to_copy = answer
 
+    def remember_context(session_id):
+        nonlocal conversation
+        conversation = session_id
+
     while True:
         status = _fetch_status(client)
-        pending, results = list_tasks(TASKS_DIR)
-        print(_render_banner(status, len(pending), len(results)))
+        queue = (status or {}).get("queue") or task_queue_summary(TASKS_DIR)
         saved_chats = _saved_sessions(status, voice_only=False)
-        print("\n" + _bold(t("menu.section.talk")))
-        print(_action("1", t("menu.voice"), t("menu.voice_start", persona=persona_name)))
-        print(_action("2", t("menu.ask"), t("menu.ask.tip")))
-        print("\n" + _bold(t("menu.section.workspace")))
-        print(_action("v", t("menu.chat"), t("menu.chat.tip")))
-        if saved_chats:
-            last = saved_chats[0]
-            previous = last.get("last_turn") or {}
-            hint = (last.get("transcript") or last.get("answer")
-                    or previous.get("user") or previous.get("assistant") or "")
-            turn_id = (last.get("metadata") or {}).get("turn_id")
-            unanswered = last.get("transcript") and (
-                turn_id != previous.get("turn_id") if turn_id else not last.get("answer"))
-            label = t("tui.resume.unanswered") if unanswered else _rounds(last.get("history_turns", 0))
-            print(_action("r", t("menu.resume"), t("menu.resume.tip", excerpt=_excerpt(hint), label=label)))
-        print(_action("4", t("menu.tasks"), t("menu.tasks.tip")))
-        if answer_to_copy or any(chat.get("history_turns") or chat.get("last_turn") for chat in saved_chats):
-            print(_action("k", t("menu.copy")))
-        print("\n" + _dim("─" * _width()))
-        if _width() >= 60:
-            print("  " + "   ".join(
-                f"{_key(key)} {t(label)}" for key, label in
-                (("3", "menu.energy"), ("m", "menu.memory"), ("d", "menu.doctor"),
-                 ("5", "menu.help"), ("q", "menu.quit"))))
-        else:
-            print(f"  {_key('3')} {t('menu.energy')}   {_key('m')} {t('menu.memory')}")
-            print(f"  {_key('d')} {t('menu.doctor')}   {_key('5')} {t('menu.help')}   {_key('q')} {t('menu.quit')}")
+        has_copy = answer_to_copy or any(chat.get("history_turns") or chat.get("last_turn") for chat in saved_chats)
+        print(_render_menu(status, queue, saved_chats, persona_name, conversation, has_copy))
         try:
-            raw_choice = read_text(
-                t("tui.menu.prompt")).strip()
+            raw_choice = read_text(t("tui.menu.prompt")).strip()
         except (EOFError, KeyboardInterrupt):
             print(t("tui.bye_line"))
             return 0
         choice = raw_choice.lower()
         try:
-            if choice in ("q", "quit", "exit", "beenden"):
+            if photo_shortcut(choice):
+                result = photo_booth([], socket_path=socket_path)
+            elif (places := map_shortcut(raw_choice)) is not None:
+                result = show_map(places, client=client)
+            elif choice in ("q", "quit", "exit", "beenden"):
                 print(t("tui.bye"))
                 return 0
-            if choice in ("", "1", "s", "stimme", "sprechen", "voice"):
-                result = _voice(client, profile, on_answer=remember_answer)
+            elif choice in ("", "1", "s", "stimme", "sprechen", "voice"):
+                result = _voice(client, profile, on_answer=remember_answer, context_session=conversation,
+                                on_context=remember_context)
                 # Ctrl+C is how a voice session normally ends; it is not an
                 # error the menu should report as one.
                 if result in (0, 130):
@@ -740,15 +911,24 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 chosen = _choose_session(saved_chats)
                 result = _continue_chat(client, chosen, profile, on_answer=remember_answer) if chosen else 0
             elif choice in ("2", "t", "text", "fragen", "frage"):
-                result = _text(client, on_answer=remember_answer)
+                result = _text(client, on_answer=remember_answer, context_session=conversation,
+                               on_context=remember_context)
+            elif choice in ("n", "new"):
+                conversation = ""
+                answer_to_copy = ""
+                result = 0
             elif choice in ("3", "e", "energie", "status"):
                 fresh = _fetch_status(client) or status
-                print(_render_status_view(fresh, len(pending), len(results)))
+                counts = (fresh or {}).get("queue") or queue
+                print(_render_status_view(fresh, counts["pending"], counts["finished"]))
                 result = 0
             elif choice in ("4", "a", "aufgaben", "aufgabe", "task", "tasks"):
                 result = _tasks_menu(TASKS_DIR, on_answer=remember_answer)
+            elif choice in ("b", "3d") and (status or {}).get("model3d"):
+                from .model3d_cli import menu as model3d_menu
+                result = model3d_menu(ControlClient(socket_path, timeout=20), conversation)
             elif choice in ("m", "erinnerungen", "memory"):
-                result = _memory_menu(client, saved_chats, results)
+                result = _memory_menu(client, saved_chats, list_tasks(TASKS_DIR)[1])
             elif choice in ("5", "h", "?", "hilfe", "help"):
                 print(_render_help(persona_name))
                 result = 0
@@ -771,11 +951,12 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             elif choice in ("d", "doctor", "prüfen", "pruefen", "check"):
                 result = _doctor()
             elif choice in ("j", "json"):
-                raw_status = client.call("status.get")
+                raw_status = client.workspace_status()
                 print(json.dumps(raw_status, ensure_ascii=False, indent=2))
                 result = 0
             elif _looks_like_question(raw_choice):
-                result = _text(client, question=raw_choice, on_answer=remember_answer)
+                result = _text(client, question=raw_choice, on_answer=remember_answer,
+                               context_session=conversation, on_context=remember_context)
             else:
                 print(t("tui.choose"))
                 result = 0

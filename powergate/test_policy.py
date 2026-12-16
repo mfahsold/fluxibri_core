@@ -79,6 +79,23 @@ class VisionTest(unittest.TestCase):
 
 
 class VoiceSessionTest(unittest.TestCase):
+    def test_quality_voice_requires_headroom_and_opt_in(self):
+        policy = Policy(voice_draw_w=20, voice_quality_draw_w=80,
+                        voice_quality_min_surplus_w=120)
+        self.assertEqual(policy.voice_allocation(120, True), ("quality", 80))
+        self.assertEqual(policy.voice_allocation(119.99, True), ("economy", 20))
+        self.assertEqual(policy.voice_allocation(120, False), ("standard", 20))
+        self.assertIsNone(policy.voice_allocation(19.99, True))
+        self.assertEqual(Policy().voice_allocation(900, True), ("economy", 20))
+
+    def test_invalid_quality_voice_policy_cannot_be_enabled(self):
+        for policy in (Policy(voice_quality_draw_w=20),
+                       Policy(voice_quality_draw_w=-1),
+                       Policy(voice_quality_min_surplus_w=300),
+                       Policy(voice_quality_draw_w=float("inf"))):
+            with self.subTest(policy=policy):
+                self.assertTrue(policy.validate())
+
     def test_grant_is_sized_to_the_policy_minutes(self):
         s = Signals(pv_w=600, load_w=100)
         d = decide_voice(s, Policy(reserve_w=100, voice_min_surplus_w=300,

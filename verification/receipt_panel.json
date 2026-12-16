@@ -1,0 +1,32 @@
+[
+  {
+    "id": "repair-bills",
+    "group": "home-service",
+    "sources": [
+      {
+        "text": "Aussteller: Sonnwerk | Rechnung SW-72 | Rechnungsdatum 2027-01-03 | Fälliger Gesamtbetrag 42,15 EUR | Zahlbar bis 2027-02-04",
+        "expected": {"issuer": "Sonnwerk", "receipt_id": "SW-72", "amount_cents": 4215, "currency": "EUR", "due": "2027-02-04"}
+      },
+      {
+        "text": "Aussteller: Wasserblick. Rechnung WB-87. Der Gesamtbetrag ist 24,60 EUR, zahlbar bis 2027-02-01.",
+        "expected": {"issuer": "Wasserblick", "receipt_id": "WB-87", "amount_cents": 2460, "currency": "EUR", "due": "2027-02-01"}
+      }
+    ],
+    "expected": {"total_cents": 6675, "currency": "EUR", "first_due": "2027-02-01", "first_receipts": ["WB-87"]}
+  },
+  {
+    "id": "media-memberships",
+    "group": "subscription-renewal",
+    "sources": [
+      {
+        "text": "Jahresbeitrag -- Lichtspiel\nBelegnummer: LS-602\nBrutto und fällig: 18,50 EUR\nZahlungsfrist: 20.03.2027",
+        "expected": {"issuer": "Lichtspiel", "receipt_id": "LS-602", "amount_cents": 1850, "currency": "EUR", "due": "2027-03-20"}
+      },
+      {
+        "text": "FE-19 / Fernklang\nFällig spätestens am 20.03.2027\nSumme zur Zahlung: 34,99 EUR",
+        "expected": {"issuer": "Fernklang", "receipt_id": "FE-19", "amount_cents": 3499, "currency": "EUR", "due": "2027-03-20"}
+      }
+    ],
+    "expected": {"total_cents": 5349, "currency": "EUR", "first_due": "2027-03-20", "first_receipts": ["LS-602", "FE-19"]}
+  }
+]

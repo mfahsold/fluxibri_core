@@ -2,13 +2,16 @@
 """Compare bounded, checkable requests through Powergate. Print one JSON row per trial."""
 
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 from statistics import median
+import struct
 import sys
 import time
 from urllib import error, request
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -17,9 +20,32 @@ if str(ROOT) not in sys.path:
 from fluxibri.tool_catalog import TOOL_SCHEMAS
 
 TOOLS = {tool["function"]["name"]: tool for tool in TOOL_SCHEMAS}
+VISION_COLORS = {"red": (255, 0, 0), "blue": (0, 0, 255),
+                 "green": (0, 255, 0), "yellow": (255, 255, 0)}
+
+
+def color_tile(rgb):
+    """Encode a uniform RGB fixture as a data URL with no image dependency."""
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data)))
+
+    size = 448
+    header = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    pixels = (b"\x00" + bytes(rgb) * size) * size
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+           + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+    return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
 
 
 def task(workload, index):
+    if workload == "vision-color":
+        color, rgb = tuple(VISION_COLORS.items())[index]
+        content = [
+            {"type": "text", "text": "Which single color fills this image? Answer with just the color name."},
+            {"type": "image_url", "image_url": {"url": color_tile(rgb)}},
+        ]
+        return {"messages": [{"role": "user", "content": content}]}, color
     if workload == "lookup":
         code = "TEAL-%d" % (37 + index)
         prompt = "Return just the order code from this label: crate 12, order %s, shelf 8." % code
@@ -34,9 +60,12 @@ def task(workload, index):
 def correct(workload, expected, choice):
     message = choice["message"]
     calls = message.get("tool_calls") or []
-    if workload == "lookup":
+    if workload in ("lookup", "vision-color"):
+        answer = (message.get("content") or "").strip()
+        if workload == "vision-color":
+            answer = answer.casefold().rstrip(".!")
         return (choice.get("finish_reason") == "stop" and not calls and
-                (message.get("content") or "").strip() == expected)
+                answer == expected)
     if choice.get("finish_reason") != "tool_calls" or len(calls) != 1:
         return False
     call = calls[0]["function"]
@@ -62,6 +91,8 @@ def trial(url, model, workload, index, mode, timeout):
             row["channel"] = response.headers.get("X-Fluxibri-Channel")
         row["served"] = data.get("model")
         choice = data["choices"][0]
+        if workload == "vision-color":
+            row.update(expected=expected, answer=choice["message"].get("content"))
         row.update(tokens=data.get("usage", {}).get("completion_tokens"),
                    finish=choice.get("finish_reason"),
                    success=(row["channel"] == channel and row["served"] == pack
@@ -110,14 +141,24 @@ def main():
     parser.add_argument("--model", action="append", required=True, help="channel:model, repeatable")
     parser.add_argument("--url", default="http://127.0.0.1:8091/v1/chat/completions")
     parser.add_argument("--pairs", type=int, default=4)
-    parser.add_argument("--burst-comparison", action="store_true",
-                        help="compare a pair of tasks in sequence and in parallel using channel defaults")
+    panel = parser.add_mutually_exclusive_group()
+    panel.add_argument("--burst-comparison", action="store_true",
+                       help="compare a pair of tasks in sequence and in parallel using channel defaults")
+    panel.add_argument("--vision", action="store_true",
+                       help="check the color of four synthetic tiles on an instruction-following vision model")
     parser.add_argument("--burst-workload", choices=("lookup", "forced-status"), default="lookup")
     parser.add_argument("--timeout", type=float, default=45)
     args = parser.parse_args()
     if args.pairs < 1 or args.timeout <= 0 or any(not all(m.partition(":")[::2]) for m in args.model):
         parser.error("supply channel:model and positive pairs and timeout")
+    failed_vision = False
     for model in args.model:
+        if args.vision:
+            for index in range(len(VISION_COLORS)):
+                row = trial(args.url, model, "vision-color", index, "default", args.timeout)
+                print(json.dumps(row), flush=True)
+                failed_vision |= not row["success"]
+            continue
         if args.burst_comparison:
             for row in bursts(model, args):
                 print(json.dumps(row), flush=True)
@@ -134,7 +175,8 @@ def main():
                 elapsed = "%.3f s" % median(times) if times else "n/a"
                 print("%s %s %s: %d/%d planned checks passed, successful median %s"
                       % (model, workload, mode, len(times), args.pairs, elapsed), file=sys.stderr)
+    return int(failed_vision)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

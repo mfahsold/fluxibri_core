@@ -21,6 +21,7 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   ENERGY_STALE_MAX   maximum age of a usable signal, default 30 seconds
   UPSTREAM_BASE      default http://127.0.0.1:8080/v1
   POWERGATE_BIND     default 127.0.0.1
+  POWERGATE_LISTEN_BACKLOG  pending TCP connections before accept (default 32)
   POWERGATE_PORT     default 8091 (the one gate port, docs/architecture.md)
   POWERGATE_MODE     on (default) or off to bypass gating
   POLICY_JSON        JSON object overriding Policy fields
@@ -28,8 +29,8 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   MODEL_SMALL        tier model; "channel:name" pins it to a channel
   MODEL_LARGE        tier model (tier defaults live in policy.py)
   CHANNELS_JSON      JSON {name: {base, capability, timeout_s?, session_base?,
-                     models?[], max_inflight?}}; capability is text|vision|voice, the energy
-                     class follows from it.
+                     models?[], max_inflight?, host_group?, text_only?}}; the capability (text,
+                     vision, voice, image or model3d) determines the energy class.
                      Without it the single UPSTREAM_BASE is the whole table.
   MODEL_POOLS_JSON   optional same-tier model peers for automatic text routing
   MODEL_VISION       alias for the vision channel (required when one exists)
@@ -47,6 +48,8 @@ directly. One concurrent voice session.
 """
 
 import argparse
+import hashlib
+import hmac
 import http.client
 import json
 import math
@@ -54,6 +57,7 @@ import os
 from dataclasses import dataclass, replace as _replace
 import re
 import secrets
+import socket
 import signal
 import sys
 import threading
@@ -76,11 +80,15 @@ from policy import (  # noqa: E402 - path set above
 )
 from forecast import TREND_RETENTION_S, estimate  # noqa: E402 - path set above
 from reservations import Reservations  # noqa: E402 - path set above
-from routing import image_parts, pool_routes, select_route  # noqa: E402 - path set above
+from routing import (CHAT_COMPLETIONS_PATH, IMAGE_PATHS, MODEL3D_TASK,  # noqa: E402 - path set above
+                     image_parts, pool_routes, select_route)
 
 from telemetry import sample_timestamp, signals_from  # noqa: E402 - path set above
 
 VOICE_POWER_BUSY = "not enough surplus for voice alongside active model requests"
+VOICE_IMAGE_BUSY = "a local image render is in progress"
+MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
+CLIENT_SOCKET_TIMEOUT_S = 30
 
 
 def upstream_url(base, path):
@@ -319,6 +327,11 @@ class EnergyMeter:
                     "used_wh": round(self._used, 4),
                     "remaining_wh": round(budget_wh - self._used, 4)}
 
+    def exhausted(self, budget_wh):
+        with self._lock:
+            self._roll()
+            return self._used >= budget_wh
+
     def charge(self, wh):
         if wh <= 0:
             return
@@ -349,6 +362,8 @@ def gate_log(event, **fields):
     for key, value in fields.items():
         if value is None:
             continue
+        if key == "grant" and value != "-":
+            value = hashlib.sha256(str(value).encode()).hexdigest()[:16]
         if isinstance(value, bool):
             text = "true" if value else "false"
         elif isinstance(value, float):
@@ -373,6 +388,7 @@ def request_id(supplied: str = "") -> str:
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = CLIENT_SOCKET_TIMEOUT_S
     protocol_version = "HTTP/1.1"
     sampler = None
     settings = None
@@ -387,6 +403,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
+
+    def log_request(self, code="-", size="-"):
+        if (getattr(self, "command", "") == "GET"
+                and self.path.startswith("/v1/session/")):
+            self.log_message('"GET /v1/session/<grant> %s" %s %s',
+                             self.request_version, str(code), str(size))
+            return
+        super().log_request(code, size)
 
     def begin_request(self):
         """Every request gets one id, echoed in the answer and in the log."""
@@ -427,8 +451,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.begin_request()
         route, query = self.path_and_query(self.path)
+        if self.headers.get("X-Fluxibri-Task") is not None:
+            return self.reject_body(400, "X-Fluxibri-Task requires POST chat completions")
+        if route in IMAGE_PATHS:
+            return self.send_json(405, {"error": {"type": "bad_request", "message": "use POST"}})
         if route == "/healthz":
-            return self.send_json(200, {"status": "ok", "mode": self.settings.mode})
+            return self.send_json(200, {"status": "ok", "mode": self.settings.mode,
+                                        "image": self.settings.channel_for_capability("image") is not None})
         if route == "/power":
             wanted = (query.get("class") or ["interactive"])[0]
             if wanted not in ("interactive", "background"):
@@ -462,22 +491,22 @@ class Handler(BaseHTTPRequestHandler):
                 "age_s": round(reading.age, 1) if reading.age is not None else None,
                 "error": reading.error,
             }
-            # Per-channel availability: the same verdict POST /v1/session
-            # would reach, readable without occupying anything. A harness
-            # (or talk.sh) can block on it before loading a model.
+            # Baseline voice eligibility without reserving a slot or choosing a speech tier.
             voice_channel = next((c for c in self.settings.channels.values()
                                   if c.capability == "voice"), None)
             if voice_channel is not None and self.settings.voice_model:
                 policy = self.settings.policy
                 voice = decide_voice(signals, policy, self.settings.voice_model)
-                busy, fits = self.reservations.voice_status(policy.voice_draw_w,
-                                                            surplus_w(signals, policy))
+                busy, fits, image_busy = self.reservations.voice_status(
+                    policy.voice_draw_w, surplus_w(signals, policy), voice_channel.physical_group)
                 voice = policy.with_signal_freshness(voice, stale=stale)
-                if voice.allowed and not fits:
-                    voice = _replace(voice, allowed=False, seconds=0, reason=VOICE_POWER_BUSY)
+                if voice.allowed and (image_busy or not fits):
+                    voice = _replace(voice, allowed=False, seconds=0,
+                                     reason=VOICE_IMAGE_BUSY if image_busy else VOICE_POWER_BUSY)
                 payload["voice"] = {
                     "allowed": voice.allowed, "reason": voice.reason,
                     "seconds": voice.seconds, "surplus_w": voice.surplus_w, "busy": busy,
+                    "image_busy": image_busy,
                 }
             return self.send_json(200, payload)
         if route == "/channels":
@@ -491,10 +520,13 @@ class Handler(BaseHTTPRequestHandler):
                     m for m, (chan, _upstream) in self.settings.routes.items()
                     if chan == c.name
                 )
+                if c.capability == MODEL3D_TASK:
+                    model_names = sorted(c.models)
                 channels_out.append({
                     "name": c.name, "capability": c.capability,
-                    "energy_class": c.energy_class, "base": c.base,
+                    "energy_class": c.energy_class, "base": c.base, "host_group": c.physical_group,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
+                    "on_demand": c.on_demand, "text_only": c.text_only,
                     "models": model_names, "energy": ledger.get(c.name),
                     "inflight": occupied.get(c.base, 0),
                     "max_inflight": self.settings.max_inflight(c) or None,
@@ -506,27 +538,47 @@ class Handler(BaseHTTPRequestHandler):
                 "energy": ledger,
             })
         if route.startswith("/v1/session/"):
-            model, left = self.reservations.voice_info(self.path.rsplit("/", 1)[1])
-            if model is None:
+            grant = self.reservations.voice_grant(route.rsplit("/", 1)[1])
+            if grant is None:
                 return self.send_json(410, {"error": {"type": "grant",
                                                       "message": "no such grant or expired"}})
             return self.send_json(200, {"alive": True, "capability": "voice",
-                                        "model": model, "seconds_left": int(left)})
-        self.proxy(gated=False)
+                                        "model": grant.model, "seconds_left": grant.seconds_left,
+                                        "tts_tier": grant.tts_tier})
+        received = self.read_body()
+        if received is not None:
+            self.proxy(*received, gated=False)
 
     def do_POST(self):
         self.begin_request()
-        if self.path_and_query(self.path)[0] == "/v1/session":
-            return self.session_start()
-        if self.path_and_query(self.path)[0] == "/v1/session/renew":
-            return self.session_renew()
-        if self.path_and_query(self.path)[0] == "/v1/session/end":
-            return self.session_end()
-        self.proxy(gated=True)
+        path = self.path_and_query(self.path)[0]
+        task = self.headers.get("X-Fluxibri-Task")
+        if task is not None and path != CHAT_COMPLETIONS_PATH:
+            return self.reject_body(400, "X-Fluxibri-Task requires POST chat completions")
+        if task == MODEL3D_TASK and self.client_address[0] not in ("127.0.0.1", "::1"):
+            return self.reject_body(403, "model3d requests require a local client")
+        if path in IMAGE_PATHS and self.client_address[0] not in ("127.0.0.1", "::1"):
+            return self.reject_body(403, "image requests require a local client")
+        received = self.read_body()
+        if received is None:
+            return
+        body, payload = received
+        if path in IMAGE_PATHS and not isinstance(payload, dict):
+            return self.reject_body(400, "image requests require a JSON object")
+        if task == MODEL3D_TASK and not isinstance(payload, dict):
+            return self.reject_body(400, "model3d requests require a JSON object")
+        if path == "/v1/session":
+            return self.session_start(payload)
+        if path == "/v1/session/renew":
+            return self.session_renew(payload)
+        if path == "/v1/session/end":
+            return self.session_end(payload)
+        self.proxy(body, payload, gated=True)
 
     def bypassed(self):
         token = self.settings.bypass
-        return bool(token) and self.headers.get("X-Power-Bypass", "") == token
+        supplied = self.headers.get("X-Power-Bypass", "")
+        return bool(token) and hmac.compare_digest(supplied.encode(), token.encode())
 
     def refuse(self, decision, error):
         # "power" is the gate saying not now; "power_budget" stays reserved
@@ -538,17 +590,37 @@ class Handler(BaseHTTPRequestHandler):
         }, {"Retry-After": str(decision.retry_after_s)})
 
     def read_body(self):
-        length = int(self.headers.get("Content-Length", "0") or 0)
-        body = self.rfile.read(length) if length else b""
+        lengths = self.headers.get_all("Content-Length", ["0"])
+        if self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1:
+            return self.reject_body(400, "send a single Content-Length without Transfer-Encoding")
+        try:
+            length = int(lengths[0])
+        except ValueError:
+            length = -1
+        if length < 0:
+            return self.reject_body(400, "invalid Content-Length")
+        if length > MAX_REQUEST_BODY_BYTES:
+            return self.reject_body(413, "request body exceeds 32 MiB")
+        try:
+            body = self.rfile.read(length) if length else b""
+        except socket.timeout:
+            return self.reject_body(408, "request body read timed out")
+        if len(body) != length:
+            return self.reject_body(400, "incomplete request body")
         try:
             payload = json.loads(body.decode("utf-8")) if body else None
         except ValueError:
             payload = None
         return body, payload
 
-    def session_start(self):
-        body, payload = self.read_body()
-        capability = (payload or {}).get("capability", "voice") if isinstance(payload, dict) else "voice"
+    def reject_body(self, status, message):
+        self.close_connection = True
+        self.send_json(status, {"error": {"type": "request_body", "message": message}},
+                       {"Connection": "close"})
+
+    def session_start(self, payload):
+        request = payload if isinstance(payload, dict) else {}
+        capability = request.get("capability", "voice")
         if capability != "voice":
             gate_log("gate.session", id=self.request_id, action="start",
                      capability=capability, allowed=False,
@@ -556,6 +628,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": {
                 "type": "session", "message":
                     "only voice needs a session; %s is gated per request" % capability}})
+        adaptive_tts = request.get("adaptive_tts", False)
+        if type(adaptive_tts) is not bool:
+            return self.send_json(400, {"error": {
+                "type": "session", "message": "adaptive_tts must be a boolean"}})
         channel = self.settings.channel_for_capability("voice")
         if channel is None or not self.settings.voice_model:
             gate_log("gate.session", id=self.request_id, action="start",
@@ -584,15 +660,17 @@ class Handler(BaseHTTPRequestHandler):
             available = surplus_w(signals, policy)
         else:
             seconds = int(policy.voice_max_minutes * 60)
-        grant_id, blocked = self.reservations.start_voice(
-            self.settings.voice_model, seconds, policy.voice_draw_w, available)
-        if blocked == "power":
+        grant, blocked = self.reservations.start_voice(
+            self.settings.voice_model, seconds, policy, available, channel.physical_group,
+            adaptive_tts=adaptive_tts)
+        if blocked in ("power", "image"):
+            reason = VOICE_IMAGE_BUSY if blocked == "image" else VOICE_POWER_BUSY
             gate_log("gate.session", id=self.request_id, action="start",
                      capability="voice", channel=channel.name,
                      model=self.settings.voice_model, allowed=False,
-                     surplus_w=decision.surplus_w, reason=VOICE_POWER_BUSY, retry_after_s=5)
+                     surplus_w=decision.surplus_w if decision else None, reason=reason, retry_after_s=5)
             return self.send_json(503, {"error": {
-                "type": "power_busy", "message": VOICE_POWER_BUSY,
+                "type": "power_busy", "message": reason,
             }}, {"Retry-After": "5", "X-Fluxibri-Error-Type": "power_busy"})
         if blocked == "busy":
             gate_log("gate.session", id=self.request_id, action="start",
@@ -603,16 +681,17 @@ class Handler(BaseHTTPRequestHandler):
                 "type": "session", "message": "one voice session at a time; end the other first",
             }}, {"Retry-After": "30"})
         gate_log("gate.session", id=self.request_id, action="start",
-                 capability="voice", grant=grant_id, channel=channel.name,
+                 capability="voice", grant=grant.id, channel=channel.name,
                  model=self.settings.voice_model, allowed=True, seconds=seconds,
                  surplus_w=decision.surplus_w if decision else None,
                  reason=decision.reason if decision else "gating bypassed",
-                 bypass=decision is None)
+                 bypass=decision is None or self.settings.mode == "off",
+                 tts_tier=grant.tts_tier, draw_w=grant.draw_w)
         return self.send_json(200, {
-            "ok": True, "grant_id": grant_id, "capability": "voice",
+            "ok": True, "grant_id": grant.id, "capability": "voice",
             "model": self.settings.voice_model, "base_url": channel.base,
             "session_base": channel.session_base or channel.base,
-            "seconds_left": int(self.reservations.voice_info(grant_id)[1]),
+            "seconds_left": grant.seconds_left, "tts_tier": grant.tts_tier,
         })
 
     def expired_session(self, grant_id):
@@ -623,44 +702,50 @@ class Handler(BaseHTTPRequestHandler):
             "type": "session", "message": "grant expired or unknown; the voice "
                 "session must end with a spoken goodbye, then ask again"}})
 
-    def session_renew(self):
-        _body, payload = self.read_body()
+    def session_renew(self, payload):
         grant_id = (payload or {}).get("grant_id", "") if isinstance(payload, dict) else ""
-        model, left = self.reservations.voice_info(grant_id)
-        if model is None:
+        grant = self.reservations.voice_grant(grant_id)
+        if grant is None:
             return self.expired_session(grant_id)
-        if not self.bypassed():
+        policy = self.settings.policy
+        bypass = self.bypassed()
+        if bypass:
+            grant, _ = self.reservations.renew_voice(
+                grant_id, int(policy.voice_max_minutes * 60), policy, None)
+        else:
             reading = self.collect_signals()
             signals, stale = reading.signals, reading.stale
-            policy = self.settings.policy
-            decision = decide_voice(signals, policy, model)
+            decision = decide_voice(signals, policy, grant.model)
             decision = policy.with_signal_freshness(decision, stale=stale)
-            if decision.allowed:
-                left, blocked = self.reservations.renew_voice(
-                    grant_id, decision.seconds, surplus_w(signals, policy))
-                if blocked == "expired":
-                    return self.expired_session(grant_id)
-                if blocked == "power":
-                    decision = _replace(decision, allowed=False, tier="idle", seconds=0,
-                                        reason=VOICE_POWER_BUSY, retry_after_s=5)
-            else:
-                self.reservations.end_voice(grant_id)
             if not decision.allowed:
-                reason = decision.reason
-                gate_log("gate.session", id=self.request_id, action="renew",
-                         grant=grant_id, allowed=False, surplus_w=decision.surplus_w,
-                         reason="revoked: " + reason,
-                         retry_after_s=decision.retry_after_s)
-                return self.send_json(410, {
-                    "error": {"type": "session", "message": "revoked: " + reason},
-                    "power": {**decision.__dict__, "error": reading.error},
-                })
+                self.reservations.end_voice(grant_id)
+                return self.revoked_session(grant_id, decision, reading.error)
+            grant, blocked = self.reservations.renew_voice(
+                grant_id, decision.seconds, policy, surplus_w(signals, policy))
+            if blocked == "power":
+                decision = _replace(decision, allowed=False, tier="idle", seconds=0,
+                                    reason=VOICE_POWER_BUSY, retry_after_s=5)
+                return self.revoked_session(grant_id, decision, reading.error)
+        if grant is None:
+            return self.expired_session(grant_id)
+        left = grant.seconds_left
         gate_log("gate.session", id=self.request_id, action="renew",
-                 grant=grant_id, allowed=True, seconds_left=int(left))
-        return self.send_json(200, {"ok": True, "seconds_left": int(left)})
+                 grant=grant_id, allowed=True, seconds_left=left,
+                 bypass=bypass or self.settings.mode == "off",
+                 tts_tier=grant.tts_tier, draw_w=grant.draw_w)
+        return self.send_json(200, {"ok": True, "seconds_left": left, "tts_tier": grant.tts_tier})
 
-    def session_end(self):
-        _body, payload = self.read_body()
+    def revoked_session(self, grant_id, decision, error):
+        reason = "revoked: " + decision.reason
+        gate_log("gate.session", id=self.request_id, action="renew",
+                 grant=grant_id, allowed=False, surplus_w=decision.surplus_w,
+                 reason=reason, retry_after_s=decision.retry_after_s)
+        return self.send_json(410, {
+            "error": {"type": "session", "message": reason},
+            "power": {**decision.__dict__, "error": error},
+        })
+
+    def session_end(self, payload):
         grant_id = (payload or {}).get("grant_id", "") if isinstance(payload, dict) else ""
         released = self.reservations.end_voice(grant_id)
         gate_log("gate.session", id=self.request_id, action="end",
@@ -679,7 +764,7 @@ class Handler(BaseHTTPRequestHandler):
             name = channel.name if channel else "(none)"
             return ("channel %r has no measured draw_w: its energy cannot "
                     "be accounted for" % name, 3600)
-        if self.energy.snapshot(budget)["remaining_wh"] <= 0:
+        if self.energy.exhausted(budget):
             return ("background energy budget spent for today", seconds_to_midnight())
         return None
 
@@ -697,12 +782,13 @@ class Handler(BaseHTTPRequestHandler):
                 stream=bool(payload.get("stream")))
         gate_log("gate.request", **fields, **extra)
 
-    def proxy(self, gated):
-        body, payload = self.read_body()
+    def proxy(self, body, payload, *, gated):
         job_class = self.job_class() if gated else "interactive"
         if job_class is None:
             return  # job_class() already answered 400
-        metered = gated and not self.bypassed()
+        path = self.path_and_query(self.path)[0]
+        task = self.headers.get("X-Fluxibri-Task")
+        metered = gated and (path in IMAGE_PATHS or task == MODEL3D_TASK or not self.bypassed())
         # One pure selection: capability, tier, named-model override, channel.
         # The log line below is derived from its result, never written twice.
         signals, stale, error = None, False, ""
@@ -712,6 +798,7 @@ class Handler(BaseHTTPRequestHandler):
         route = select_route(payload=payload, job_class=job_class,
                              metered=metered, settings=self.settings,
                              signals=signals, stale=stale, error=error,
+                             path=path, task=task,
                              required_tier=self.headers.get(
                                  "X-Required-Tier", ""))
         if route.status >= 400:
@@ -742,7 +829,7 @@ class Handler(BaseHTTPRequestHandler):
                     "type": "power_budget", "message": reason,
                     "budget_wh": budget_wh}}, {"Retry-After": str(retry)})
 
-        candidates = pool_routes(route, payload, self.settings)
+        candidates = pool_routes(route, payload, self.settings, path)
         available = surplus_w(signals, self.settings.policy) if metered else None
         # A battery or tariff grant can pay for one small request. It cannot
         # extend that grant to concurrent work on additional workers.
@@ -836,7 +923,7 @@ class Handler(BaseHTTPRequestHandler):
         sent = set()
         for key, value in self.headers.items():
             if key.lower() in ("host", "content-length", "connection",
-                               "x-required-tier"):
+                               "x-required-tier", "x-power-bypass", "x-fluxibri-task"):
                 continue
             sent.add(key.lower())
             request.add_header(key, value)
@@ -926,8 +1013,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def open_upstream(self, body, channel):
         try:
+            if channel.capability in ("image", MODEL3D_TASK):
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirects())
+                return opener.open(self.build_request(body, channel), timeout=channel.timeout)
             return urllib.request.urlopen(self.build_request(body, channel), timeout=channel.timeout)
         except urllib.error.HTTPError as error:
+            if channel.capability == MODEL3D_TASK and 300 <= error.code < 400:
+                error.close()
+                raise OSError("the model3d worker returned a redirect") from error
             return error
 
     def read_upstream(self, response, channel):
@@ -943,6 +1036,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.read_upstream(self.open_upstream(body, channel), channel)
         except (OSError, http.client.HTTPException) as exc:
             return 502, [("Content-Type", "application/json")], self.upstream_error(channel, str(exc))
+
+
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, message, headers, new_url):
+        return None
+
+
+class PowergateHTTPServer(ThreadingHTTPServer):
+    def __init__(self, settings):
+        # TCPServer calls listen() during construction.
+        self.request_queue_size = settings.listen_backlog
+        super().__init__((settings.bind, settings.port), Handler)
 
 
 def parse_args(argv=None):
@@ -983,16 +1088,15 @@ def main(argv=None):
     Handler.ledger = ChannelLedger()
     Handler.wanted = {}
     try:
-        server = ThreadingHTTPServer((settings.bind, settings.port), Handler)
-        server.daemon_threads = True
+        server = PowergateHTTPServer(settings)
     except OSError as exc:
         print("cannot bind %s:%d: %s" % (settings.bind, settings.port, exc), file=sys.stderr)
         print("another service on that port? set POWERGATE_PORT, or stop the model "
               "server first.", file=sys.stderr)
         return 1
 
-    print("powergate on %s:%d -> %s (mode=%s, channels: %s)"
-          % (settings.bind, settings.port, settings.upstream, settings.mode,
+    print("powergate on %s:%d -> %s (mode=%s, listen backlog=%d, channels: %s)"
+          % (settings.bind, settings.port, settings.upstream, settings.mode, settings.listen_backlog,
              ", ".join("%s/%s" % (c.name, c.capability)
                        for c in settings.channels.values())), file=sys.stderr)
     # The routing table once per start: a decision line is only readable if

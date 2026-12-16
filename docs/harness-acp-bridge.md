@@ -1,8 +1,51 @@
 ---
-description: Connect DeepAI Code to a local language model through Fluxibri Powergate and the Agent Client Protocol bridge.
+title: Connect ACP editors and MCP clients
+description: Run an editor's local model through Powergate with ACP, or read Fluxibri's power and queue status with an MCP client.
+updated: 2026-12-14
+search:
+  boost: 1.4
 ---
 
-# Local model in DeepAI Code
+# Connect an ACP editor or MCP client
+
+## Read Fluxibri status from an MCP client
+
+MCP is available in the development checkout. Use the native executable
+bundled with the development Mac app, or run
+`make native-client` on macOS or Linux. Start the session service with
+`fluxibri service start` on the Mac. Configure your MCP client to launch
+`fluxibri mcp` over stdio. Clients that start commands outside your shell
+may need the absolute path to the `fluxibri` executable. Use
+`--socket PATH` to select a different local session service.
+
+```json
+{
+  "mcpServers": {
+    "fluxibri": {
+      "command": "/absolute/path/to/fluxibri",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+- `fluxibri_status` reads power readings and the current text and Voice decisions.
+- `fluxibri_queue` reads waiting and finished task counts, scheduler state and retry time.
+
+- `fluxibri_3d_status` accepts one 3D task ID and returns phase and artifact links
+  after the operator has explicitly shared the task. Use `resources/read` on an
+  advertised `fluxibri://3d/TASK_ID/model`, `/preview` or `/source` URI.
+  The service checks sharing for every read. To share or revoke access, use the
+  task's AppKit action or `fluxibri 3d share TASK_ID` / `unshare`.
+
+These tools are read-only. Status and queue summaries take empty arguments.
+Results exclude conversation contents, task prompts, host paths and persona details.
+The server
+supports the 2026-07-28 stdio discovery flow and the 2025-11-25,
+2025-06-18 and 2024-11-05 initialization flows.
+[MCP stdio specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio)
+
+## Local model in DeepAI Code
 
 The gate speaks OpenAI's API, but DeepAI Code picks models from its own
 catalog: it has no field for a custom endpoint. What it does have is the
@@ -20,6 +63,10 @@ DeepAI Code ──ACP over stdio──► bridges/acp/bridge.py ──HTTP──
 ## What the bridge does
 
 - Speaks ACP v1: `initialize`, `session/new`, `session/prompt`, `session/cancel`.
+- Allows one active prompt per session. A session cancellation or a cancellation
+  by JSON-RPC request ID affects only that prompt. A cancelled turn is discarded
+  from the running context. An in-flight HTTP completion may still finish
+  on the worker before cancellation settles. [ACP cancellation](https://agentclientprotocol.com/protocol/v1/cancellation)
 - Runs a tool loop against the model: `read_file`, `write_file`, `list_dir`,
   `run_command`. Reads, writes and commands are executed by the **client**, not
   by the bridge: it calls `fs/read_text_file`, `fs/write_text_file`,
@@ -68,7 +115,8 @@ choose the *local command* source and point it at the script:
 command: /absolute/path/to/fluxibri_core/bridges/acp/bridge.py
 ```
 
-The bridge is executable from the checkout; otherwise run it with `python3`. The driver's settings are
+The bridge is executable from the checkout. The installed command also
+supports `fluxibri acp` with the same options. The driver's settings are
 `source`, `agentId`, `commandPath`, `commandArgs`, `authMethodId` and
 `customModels`; a local agent needs nothing but the path. The app starts the
 command with stdio pipes and speaks ACP to it, so the script must stay silent on
@@ -76,9 +124,9 @@ stdout — all logging goes to stderr, as above.
 
 ### If the provider lists no model
 
-ACP has no way to advertise models, so the picker is fed from the instance's
-`customModels` list. The dialog hides that field; adding it by hand fills the
-picker:
+This bridge uses one configured alias. DeepAI Code populates the provider's
+picker from the instance's `customModels` list. You can set it in the provider
+configuration:
 
 ```json
 "fluxibri": {
@@ -129,16 +177,17 @@ them in one command.
 | No answer for minutes | the model is generating; 512 tokens at ~10 tok/s is already ~50 s | `/power`, server log; lower `BONSAI_MAX_TOKENS` |
 | Provider lists no model | ACP does not advertise models | add `customModels`, see above |
 
-A refusal with a reason (`No surplus power for the local model: ...`) is not a
-failure. It is the gate doing its job, forwarded to the editor as text.
+A Powergate refusal reaches the editor as a readable reason and, when
+available, a retry delay.
 
 ## Limits, stated plainly
 
 - **Text only.** No image input, no audio.
 - **No upstream streaming.** The bridge asks for a complete response and slices
   it into chunks; time-to-first-token is the model's full latency.
-- **Short memory.** The running context is trimmed to roughly 24k characters to
-  keep the model responsive; long sessions forget early turns.
+- **Bounded conversation history.** The bridge removes the oldest complete
+  turns when they exceed the default 24k-character budget. It keeps the active
+  turn intact and pairs retained tool results with their calls.
 - **Four tools.** No glob, no grep, no patch — `run_command` covers those, at
   the price of a shell round trip.
 - **One configured alias.** The bridge sends the alias from `BONSAI_MODEL`.

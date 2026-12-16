@@ -20,6 +20,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -134,7 +135,8 @@ class Upstream(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0") or 0)
         body = self.rfile.read(length).decode("utf-8")
         STATE["requests"].append({"path": self.path, "body": body,
-                                  "authorization": self.headers.get("Authorization", "")})
+                                  "authorization": self.headers.get("Authorization", ""),
+                                  "bypass": self.headers.get("X-Power-Bypass")})
         if '"stream": true' in body and STATE["stream_case"] != "json":
             truncated = STATE["stream_case"] == "truncated"
             return serve_sse(self, gap=0 if truncated else 0.6, truncated=truncated)
@@ -155,6 +157,7 @@ class Upstream(BaseHTTPRequestHandler):
 
 CONFIG_KEYS = ("ENERGY_ENDPOINT", "ENERGY_TIMEOUT", "ENERGY_TTL", "ENERGY_STALE_MAX",
                "UPSTREAM_BASE", "POWERGATE_BIND", "POWERGATE_PORT", "POWERGATE_MODE",
+               "POWERGATE_LISTEN_BACKLOG",
                "POLICY_JSON", "BYPASS_TOKEN", "MODEL_SMALL", "MODEL_LARGE",
                "CHANNELS_JSON", "MODEL_POOLS_JSON", "MODEL_VISION", "MODEL_VOICE", "VOICE_ALIAS")
 
@@ -285,6 +288,34 @@ def write_env(endpoint, upstream, port, extra=""):
         handle.write("POLICY_JSON=%s\n" % json.dumps(POLICY))
         handle.write(extra)
     return handle.name
+
+
+class ListenerTest(unittest.TestCase):
+    def test_listener_applies_configured_backlog_before_accepting_connections(self):
+        import config
+        import server
+
+        settings = replace(config.load({
+            "POWERGATE_MODE": "off",
+            "POWERGATE_LISTEN_BACKLOG": "48",
+        }), port=0)
+        with mock.patch.object(socket.socket, "listen") as listen:
+            with server.PowergateHTTPServer(settings):
+                listen.assert_called_once_with(settings.listen_backlog)
+
+    def test_listener_rejects_a_body_over_its_limit_before_reading(self):
+        from email.message import Message
+        import server
+
+        handler = object.__new__(server.Handler)
+        handler.headers = Message()
+        handler.headers["Content-Length"] = str(server.MAX_REQUEST_BODY_BYTES + 1)
+        handler.rfile = mock.Mock()
+        handler.send_json = mock.Mock()
+        self.assertIsNone(handler.read_body())
+        self.assertTrue(handler.close_connection)
+        self.assertEqual(handler.send_json.call_args.args[0], 413)
+        handler.rfile.read.assert_not_called()
 
 
 class GateTest(unittest.TestCase):
@@ -529,6 +560,7 @@ class GateTest(unittest.TestCase):
         gate = self.start(BYPASS_TOKEN="operator-secret")
         status, _, _ = gate.post({"model": "x"}, {"X-Power-Bypass": "operator-secret"})
         self.assertEqual(status, 200)
+        self.assertIsNone(STATE["requests"][-1]["bypass"])
         status, _, _ = gate.post({"model": "x"}, {"X-Power-Bypass": "wrong"})
         self.assertEqual(status, 503)
 
@@ -785,6 +817,13 @@ class EnergyMeterTest(unittest.TestCase):
         m.charge(-3)                 # a charge cannot refund
         self.assertEqual(m.snapshot(10)["used_wh"], 0.0)
 
+    def test_admission_uses_unrounded_energy(self):
+        meter = self.server.EnergyMeter()
+        meter.charge(0.99999)
+        self.assertEqual(meter.snapshot(1)["remaining_wh"], 0)
+        self.assertFalse(meter.exhausted(1))
+        self.assertTrue(meter.exhausted(0.99999))
+
     def test_seconds_to_midnight_stays_in_a_day(self):
         v = self.server.seconds_to_midnight()
         self.assertTrue(60 <= v <= 25 * 3600, "got %d" % v)
@@ -842,6 +881,40 @@ CHANNEL_ENV = {
 
 
 class ModelPoolTest(unittest.TestCase):
+    def test_restricted_on_demand_worker_receives_only_admitted_plain_chat(self):
+        now = time.time()
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 30, "ts": now - 60},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        primary = Stub(tagged_upstream("primary"))
+        cold = Stub(tagged_upstream("cold"))
+        for stub in (plant, primary, cold):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": primary.url + "/v1", "capability": "text", "draw_w": 20},
+            "cold": {"base": cold.url + "/v1", "capability": "text", "draw_w": 15,
+                     "models": ["tiny"], "on_demand": True, "text_only": True},
+        }
+        gate = Gate(plant.url, primary.url, {"CHANNELS_JSON": json.dumps(channels)})
+        self.addCleanup(gate.close)
+        plain = {"model": "cold:tiny", "messages": [{"role": "user", "content": "ping"}]}
+        self.assertEqual(gate.get("/channels")[0], 200)
+        self.assertEqual(gate.request("/v1/completions", plain)[0], 400)
+        status, _, error = gate.post(dict(plain, tools=[]))
+        self.assertEqual((status, error["error"]["type"]), (400, "unsupported_capability"))
+        self.assertEqual(STATE["requests"], [])
+        self.assertEqual(gate.post(plain)[0], 503)
+        self.assertEqual(STATE["requests"], [])
+        STATE["snapshot"].update(ts=now, pv_w=0)
+        time.sleep(0.35)  # let the gate's fixture cache refresh
+        self.assertEqual(gate.post(plain)[0], 503)
+        self.assertEqual(STATE["requests"], [])
+        STATE["snapshot"].update(ts=time.time(), pv_w=1500)
+        time.sleep(0.35)
+        status, headers, _ = gate.post(plain)
+        self.assertEqual((status, headers["X-Fluxibri-Channel"]), (200, "cold"))
+        self.assertEqual([row["from"] for row in STATE["requests"]], ["cold"])
+
     def test_expired_voice_lease_releases_reserved_watts(self):
         import config
         import server
@@ -853,13 +926,14 @@ class ModelPoolTest(unittest.TestCase):
         load = server.Reservations()
         route = Route(capability="text", requested="", channel=settings.channels["text"])
         circuits = server.Circuits()
+        policy = replace(settings.policy, voice_draw_w=150)
         with mock.patch("reservations.time.monotonic", return_value=100) as clock:
-            grant, blocked = load.start_voice("voice", 10, 150, 400)
+            grant, blocked = load.start_voice("voice", 10, policy, 400)
             self.assertIsNone(blocked)
             clock.return_value = 109
             self.assertEqual(load.acquire([route], settings, circuits, 400), (None, ("power", 5)))
             clock.return_value = 110
-            self.assertEqual(load.renew_voice(grant, 10, 400), (0, "expired"))
+            self.assertEqual(load.renew_voice(grant.id, 10, policy, 400), (None, "expired"))
             self.assertEqual(load.acquire([route], settings, circuits, 400), (route, None))
         load.release(route.channel)
 
@@ -972,6 +1046,7 @@ class ChannelTest(unittest.TestCase):
     def test_voice_preview_and_renew_both_refuse_invalid_battery_report(self):
         status, _headers, grant = self.gate.request("/v1/session", {"capability": "voice"})
         self.assertEqual(status, 200)
+        self.assertEqual(grant["tts_tier"], "standard")
         STATE["snapshot"] = {"pv_w": 1000, "load_w": 100, "battery_soc": float("nan")}
         time.sleep(0.35)
         snapshot = self.gate.get("/power")[1]
@@ -988,6 +1063,53 @@ class ChannelTest(unittest.TestCase):
         status, _headers, _body = self.gate.post({"model": "anything", "max_tokens": 10})
         self.assertEqual(status, 200)
         self.assertEqual([r["from"] for r in STATE["requests"]], ["text"])
+
+    def test_image_render_respects_the_voice_lease_and_fresh_surplus(self):
+        path = "/v1/images/generations"
+        self.assertEqual(self.gate.request(path, {"prompt": "a backdrop"})[0], 503)
+        started = threading.Event()
+        finish = threading.Event()
+
+        class ImageRender(tagged_upstream("image")):
+            def do_POST(self):
+                started.set()
+                finish.wait(timeout=5)
+                super().do_POST()
+
+        image = Stub(ImageRender)
+        self.addCleanup(image.close)
+        channels = {
+            "text": {"base": self.text.url + "/v1", "capability": "text"},
+            "vision": {"base": self.vision.url + "/v1", "capability": "vision"},
+            "voice": {"base": self.voice.url + "/v1", "capability": "voice"},
+            "image": {"base": image.url + "/v1", "capability": "image", "models": ["image-a"],
+                      "draw_w": 55, "max_inflight": 1},
+        }
+        gate = Gate(self.plant.url, self.text.url, dict(CHANNEL_ENV, CHANNELS_JSON=json.dumps(channels),
+                                                        ENERGY_TTL="0"))
+        self.addCleanup(gate.close)
+        status, _, grant = gate.request("/v1/session", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(gate.request(path, {"prompt": "a backdrop"})[0], 429)
+        gate.request("/v1/session/end", {"grant_id": grant["grant_id"]})
+        results = []
+        renderer = threading.Thread(target=lambda: results.append(gate.request(path, {"prompt": "a backdrop"})))
+        renderer.start()
+        try:
+            self.assertTrue(started.wait(timeout=3))
+            self.assertEqual(gate.get("/power")[1]["voice"]["image_busy"], True)
+            self.assertEqual(gate.request("/v1/session", {})[0], 503)
+            self.assertEqual(gate.post({"model": "anything"})[0], 429)
+        finally:
+            finish.set()
+            renderer.join(timeout=5)
+        status, headers, _ = results[0]
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["X-Fluxibri-Channel"], "image")
+        self.assertEqual(gate.post({"model": "image-a"})[0], 400)
+        STATE["snapshot"]["pv_w"] = 0
+        self.assertEqual(gate.request(path, {"prompt": "a backdrop"})[0], 503)
+        self.assertEqual([r["from"] for r in STATE["requests"]], ["image"])
 
     def test_power_and_proxy_agree_when_draw_is_unknown(self):
         policy = dict(POLICY)
@@ -1226,7 +1348,22 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(status, 200)
         capabilities = sorted(c["capability"] for c in body["channels"])
         self.assertEqual(capabilities, ["text", "vision", "voice"])
+        self.assertTrue(all(c["on_demand"] is False for c in body["channels"]))
         self.assertFalse(body["voice_busy"])
+
+    def test_channel_inventory_marks_on_demand_without_contacting_the_worker(self):
+        gate = Gate(self.plant.url, self.text.url, {"CHANNELS_JSON": json.dumps({
+            "text": {"base": self.text.url + "/v1", "capability": "text",
+                     "models": ["candidate"], "on_demand": True},
+        })})
+        self.addCleanup(gate.close)
+        status, body = gate.get("/channels")
+        self.assertEqual(status, 200)
+        channel = body["channels"][0]
+        self.assertTrue(channel["on_demand"])
+        self.assertEqual(channel["inflight"], 0)
+        self.assertIn("candidate", channel["models"])
+        self.assertEqual(STATE["requests"], [])
 
     def test_session_grant_lives_renews_and_dies_with_the_plant(self):
         status, _headers, grant = self.gate.request("/v1/session", {"capability": "voice"})
@@ -1344,6 +1481,7 @@ class ChannelTest(unittest.TestCase):
         status, _headers, grant = self.gate.request("/v1/session", {"capability": "voice"})
         self.assertEqual(status, 200)
         grant_id = grant["grant_id"]
+        self.assertEqual(self.gate.get("/v1/session/" + grant_id)[0], 200)
         self.gate.request("/v1/session/renew", {"grant_id": grant_id})
         self.gate.request("/v1/session/end", {"grant_id": grant_id})
         events = [fields for event, fields in log_events(self.gate)
@@ -1352,7 +1490,9 @@ class ChannelTest(unittest.TestCase):
                          ["start", "renew", "end"])
         self.assertEqual(events[0]["channel"], "voice")
         self.assertEqual(events[0]["model"], "chain")
-        self.assertEqual(events[0]["grant"], grant_id)
+        self.assertNotIn(grant_id, self.gate.log_text())
+        self.assertRegex(events[0]["grant"], r"^[a-f0-9]{16}$")
+        self.assertEqual({event["grant"] for event in events}, {events[0]["grant"]})
         self.assertEqual(events[0]["allowed"], "true")
         self.assertEqual(events[1]["allowed"], "true")
         self.assertEqual(events[2]["released"], "true")
@@ -1366,6 +1506,246 @@ class ChannelTest(unittest.TestCase):
                   if event == "gate.session" and fields.get("action") == "start"]
         self.assertEqual(starts[-1]["allowed"], "false")
         self.assertIn("one voice session", starts[-1]["reason"])
+
+
+class AdaptiveVoiceTest(unittest.TestCase):
+    def setup_gate(self, hold=None, **extra_env):
+        STATE["snapshot"] = {"pv_w": 650, "load_w": 100, "battery_soc": 50}
+        STATE["status"] = 200
+        STATE["requests"] = []
+        plant, text = Stub(Plant), Stub(tagged_upstream("text", hold=hold))
+        for stub in (plant, text):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": text.url + "/v1", "capability": "text", "draw_w": 300},
+            "voice": {"base": text.url + "/v1", "capability": "voice"},
+        }
+        gate = Gate(plant.url, text.url, {
+            "VOICE_ALIAS": "voice:chain",
+            "CHANNELS_JSON": json.dumps(channels),
+            "POLICY_JSON": json.dumps({**POLICY, "voice_draw_w": 40,
+                                       "voice_min_surplus_w": 150,
+                                       "voice_quality_draw_w": 200,
+                                       "voice_quality_min_surplus_w": 350}),
+            "ENERGY_TTL": "0",
+            **extra_env,
+        })
+        self.addCleanup(gate.close)
+        return gate
+
+    def test_adaptive_voice_resizes_the_same_lease_with_other_worker_reservations(self):
+        entered, released = threading.Event(), threading.Event()
+        gate = self.setup_gate(hold=(entered, released))
+        text = {"messages": [{"role": "user", "content": "Hallo"}]}
+        start = {"capability": "voice", "adaptive_tts": True}
+
+        outcome = []
+        request = threading.Thread(target=lambda: outcome.append(gate.post(text)))
+        request.start()
+        try:
+            self.assertTrue(entered.wait(5))
+            code, _, grant = gate.request("/v1/session", start)
+            self.assertEqual((code, grant["tts_tier"]), (200, "economy"))
+            lease = {"grant_id": grant["grant_id"]}
+            for watts, tier in ((750, "quality"), (749, "economy")):
+                STATE["snapshot"]["pv_w"] = watts
+                code, _, renewed = gate.request("/v1/session/renew", lease)
+                self.assertEqual((code, renewed["tts_tier"]), (200, tier))
+                self.assertLessEqual(renewed["seconds_left"], grant["seconds_left"])
+                self.assertEqual(gate.get("/v1/session/" + grant["grant_id"])[1]["tts_tier"], tier)
+            STATE["snapshot"]["pv_w"] = 425
+            code, _, revoked = gate.request("/v1/session/renew", lease)
+            self.assertEqual(code, 410)
+            self.assertIn("active model requests", revoked["error"]["message"])
+            self.assertFalse(gate.get("/channels")[1]["voice_busy"])
+        finally:
+            released.set()
+            request.join(10)
+        self.assertEqual(outcome[0][0], 200)
+
+        STATE["snapshot"]["pv_w"] = 550
+        code, _, grant = gate.request("/v1/session", start)
+        self.assertEqual((code, grant["tts_tier"]), (200, "quality"))
+        self.assertEqual(gate.post(text)[2]["error"]["type"], "power_busy")
+
+    def test_adaptive_voice_still_refuses_an_invalid_energy_reading(self):
+        gate = self.setup_gate()
+        start = {"capability": "voice", "adaptive_tts": True}
+        self.assertEqual(gate.request("/v1/session", {**start, "adaptive_tts": "false"})[0], 400)
+        code, _, grant = gate.request("/v1/session", start)
+        self.assertEqual((code, grant["tts_tier"]), (200, "quality"))
+        STATE["snapshot"]["battery_soc"] = float("nan")
+        code, _, revoked = gate.request("/v1/session/renew", {"grant_id": grant["grant_id"]})
+        self.assertEqual(code, 410)
+        self.assertEqual(revoked["power"]["reason"], "stale power signal")
+        self.assertFalse(gate.get("/channels")[1]["voice_busy"])
+        self.assertEqual(gate.request("/v1/session", start)[0], 503)
+
+    def test_explicit_development_mode_can_use_quality(self):
+        gate = self.setup_gate(POWERGATE_MODE="off")
+        STATE["snapshot"]["pv_w"] = 0
+        code, _, grant = gate.request("/v1/session", {"capability": "voice", "adaptive_tts": True})
+        self.assertEqual((code, grant["tts_tier"]), (200, "quality"))
+        code, _, renewed = gate.request("/v1/session/renew", {"grant_id": grant["grant_id"]})
+        self.assertEqual((code, renewed["tts_tier"]), (200, "quality"))
+        events = [fields for event, fields in log_events(gate) if event == "gate.session"]
+        self.assertEqual([event["bypass"] for event in events], ["true", "true"])
+
+
+class Model3dTest(unittest.TestCase):
+    HEADERS = {"X-Job-Class": "background", "X-Fluxibri-Task": "model3d"}
+    REQUEST = {"model": "dust:dust-9b", "max_tokens": 1600,
+               "messages": [{"role": "user", "content": "Make a desk tray."}]}
+
+    def gate_for_dust(self, hold=None, handler=None, *, image_hold=None, dust_group=None, **env):
+        STATE["snapshot"] = {"pv_w": 1200, "load_w": 100, "battery_soc": 50}
+        STATE["status"] = 200
+        STATE["requests"] = []
+        plant, text = Stub(Plant), Stub(tagged_upstream("text"))
+        dust = Stub(handler or tagged_upstream("dust", hold))
+        for stub in (plant, text, dust):
+            self.addCleanup(stub.close)
+        channels = {"text": {"base": text.url + "/v1", "capability": "text"},
+                    "dust": {"base": dust.url + "/v1", "capability": "model3d",
+                             "draw_w": 35, "models": ["dust-9b"], "max_inflight": 1}}
+        if image_hold:
+            image = Stub(tagged_upstream("image", image_hold))
+            self.addCleanup(image.close)
+            channels["image"] = {"base": image.url + "/v1", "capability": "image",
+                                 "draw_w": 85, "models": ["image-a"], "max_inflight": 1}
+        if dust_group:
+            channels["dust"]["host_group"] = dust_group
+        gate = Gate(plant.url, text.url, {"CHANNELS_JSON": json.dumps(channels), **env})
+        self.addCleanup(gate.close)
+        return gate
+
+    def test_development_gate_advertises_exact_route_and_still_clamps_tokens(self):
+        policy = dict(POLICY, model3d_max_tokens=2200)
+        gate = self.gate_for_dust(POWERGATE_MODE="off", POLICY_JSON=json.dumps(policy))
+        _, listing = gate.get("/channels")
+        row = next(item for item in listing["channels"] if item["name"] == "dust")
+        self.assertEqual((row["capability"], row["models"]), ("model3d", ["dust-9b"]))
+        self.assertEqual(gate.post(self.REQUEST)[0], 400)
+        self.assertEqual(gate.request("/v1/session", self.REQUEST, self.HEADERS)[0], 400)
+
+        status, headers, _ = gate.post(dict(self.REQUEST, max_tokens=3000), self.HEADERS)
+        self.assertEqual((status, headers["X-Fluxibri-Channel"], headers["X-Power-Tokens"]),
+                         (200, "dust", "2200"))
+        self.assertEqual([entry["from"] for entry in STATE["requests"]], ["dust"])
+        forwarded = json.loads(STATE["requests"][0]["body"])
+        self.assertEqual((forwarded["model"], forwarded["max_tokens"]), ("dust-9b", 2200))
+
+    def test_colocated_loopback_render_waits_until_3d_releases_the_host(self):
+        entered, released = threading.Event(), threading.Event()
+        image_entered, image_released = threading.Event(), threading.Event()
+        gate = self.gate_for_dust((entered, released), image_hold=(image_entered, image_released))
+        replies = []
+        request = threading.Thread(target=lambda: replies.append(gate.post(self.REQUEST, self.HEADERS)))
+        request.start()
+        image_path = "/v1/images/generations"
+        try:
+            self.assertTrue(entered.wait(4))
+            status, headers, body = gate.request(image_path, {"prompt": "a backdrop"})
+            self.assertEqual((status, headers["Retry-After"], body["error"]["type"]),
+                             (429, "5", "capacity"))
+            self.assertFalse(image_entered.is_set())
+        finally:
+            released.set()
+            request.join(timeout=10)
+        self.assertEqual(replies[0][0], 200)
+        image_released.set()
+        self.assertEqual(gate.request(image_path, {"prompt": "a backdrop"})[0], 200)
+
+    def test_remote_tunnel_and_local_image_overlap_within_power_and_slot_limits(self):
+        entered, released = threading.Event(), threading.Event()
+        image_entered, image_released = threading.Event(), threading.Event()
+        gate = self.gate_for_dust((entered, released), image_hold=(image_entered, image_released),
+                                  dust_group="edge-compute", ENERGY_TTL="0")
+        image_path = "/v1/images/generations"
+        prompt = {"prompt": "a backdrop"}
+        replies, rendered = [], []
+        request = threading.Thread(target=lambda: replies.append(gate.post(self.REQUEST, self.HEADERS)))
+        render = threading.Thread(target=lambda: rendered.append(gate.request(image_path, prompt)))
+        request.start()
+        try:
+            self.assertTrue(entered.wait(4))
+            # The image floor is paid, but not the combined 85 W + 35 W draw.
+            STATE["snapshot"]["pv_w"] = 210
+            status, headers, body = gate.request(image_path, prompt)
+            self.assertEqual((status, headers["Retry-After"], body["error"]["type"]),
+                             (503, "5", "power_busy"))
+            self.assertFalse(image_entered.is_set())
+            STATE["snapshot"]["pv_w"] = 1200
+            render.start()
+            self.assertTrue(image_entered.wait(4))
+            _, snapshot = gate.get("/channels")
+            channels = {row["name"]: (row["host_group"], row["inflight"]) for row in snapshot["channels"]}
+            self.assertEqual(channels["image"], ("local", 1))
+            self.assertEqual(channels["dust"], ("edge-compute", 1))
+            self.assertEqual(gate.request(image_path, prompt)[0], 429)
+            self.assertEqual(gate.post(self.REQUEST, self.HEADERS)[0], 429)
+            self.assertEqual(gate.post({"model": "agent"})[0], 429)
+        finally:
+            image_released.set()
+            released.set()
+            if render.ident is not None:
+                render.join(timeout=10)
+            request.join(timeout=10)
+        self.assertEqual(rendered[0][0], 200)
+        self.assertEqual(replies[0][0], 200)
+
+    def test_power_bypass_token_does_not_override_model3d_background_policy(self):
+        token = "test-only-power-bypass-token"
+        gate = self.gate_for_dust(BYPASS_TOKEN=token)
+        STATE["snapshot"] = {"pv_w": 350, "load_w": 100, "battery_soc": 80}
+        headers = dict(self.HEADERS, **{"X-Power-Bypass": token})
+        for request in (self.REQUEST, dict(self.REQUEST, messages=[
+                {"role": "user", "content": [
+                    {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}
+                ]}])):
+            status, details, body = gate.post(request, headers)
+            self.assertEqual((status, details["Retry-After"], body["error"]["type"]),
+                             (503, "900", "power"))
+        self.assertEqual(STATE["requests"], [])
+
+    def test_saturated_or_missing_model3d_worker_never_uses_standard_worker(self):
+        entered, released = threading.Event(), threading.Event()
+        gate = self.gate_for_dust((entered, released))
+        replies = []
+        request = threading.Thread(target=lambda: replies.append(gate.post(self.REQUEST, self.HEADERS)))
+        request.start()
+        try:
+            self.assertTrue(entered.wait(4))
+            status, headers, body = gate.post(self.REQUEST, self.HEADERS)
+            self.assertEqual((status, headers["Retry-After"], body["error"]["type"]),
+                             (429, "5", "capacity"))
+            status, headers, body = gate.post(dict(self.REQUEST, model="dust:missing"), self.HEADERS)
+            self.assertEqual((status, headers["Retry-After"], body["error"]["type"]),
+                             (503, "900", "model3d_unavailable"))
+            self.assertEqual([entry["from"] for entry in STATE["requests"]], ["dust"])
+        finally:
+            released.set()
+            request.join(timeout=10)
+        self.assertEqual(replies[0][0], 200)
+
+    def test_model3d_rejects_redirects_from_its_worker(self):
+        destination = Stub(tagged_upstream("redirect target"))
+        self.addCleanup(destination.close)
+
+        class Redirect(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(307)
+                self.send_header("Location", destination.url + "/v1/chat/completions")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        gate = self.gate_for_dust(handler=Redirect)
+        status, headers, body = gate.post(self.REQUEST, self.HEADERS)
+        self.assertEqual((status, body["error"]["type"]), (502, "upstream"))
+        self.assertNotIn("Location", headers)
+        self.assertEqual(STATE["requests"], [])
 
 
 class JobClassTest(unittest.TestCase):

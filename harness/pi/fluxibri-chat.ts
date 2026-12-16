@@ -47,6 +47,30 @@ export default function fluxibriChat(pi: ExtensionAPI) {
     handler: async (_args, ctx) => ctx.shutdown(),
   });
 
+  if (process.platform === "darwin") {
+    registerCommands(["cheese"], {
+      description: "Say cheese. Open the local Photo Booth",
+      handler: async (args, ctx) => {
+        if (args.trim()) return;
+        const { FLUXIBRI_CHAT_PYTHON: python, FLUXIBRI_CHAT_ROOT: root, FLUXIBRI_CHAT_CWD: cwd } = process.env;
+        if (!python || !root) return;
+        await ctx.ui.custom<void>((tui, _theme, _keys, done) => {
+          setImmediate(() => {
+            tui.stop();
+            try {
+              spawnSync(python, [join(root, "bin", "fluxibri.py"), "photo"], { cwd: cwd ?? root, stdio: "inherit" });
+            } finally {
+              tui.start();
+              done();
+              tui.requestRender(true);
+            }
+          });
+          return new Text("", 0, 0);
+        });
+      },
+    });
+  }
+
   registerCommands(["copy-message", "kopieren"], {
     description: "Copy a message from this conversation",
     handler: async (_args, ctx) => {

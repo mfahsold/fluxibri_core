@@ -1,0 +1,392 @@
+use serde_json::{Value, json};
+use std::ffi::{CStr, CString, c_void};
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
+use std::ptr::NonNull;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+pub type Result<T> = std::result::Result<T, String>;
+
+pub fn call(
+    socket: &Path,
+    method: &str,
+    params: Value,
+    timeout: Option<Duration>,
+) -> Result<Value> {
+    fluxibri_control::call(socket, method, params, timeout).map_err(|error| error.to_string())
+}
+
+pub fn workspace_status(socket: &Path) -> Result<Value> {
+    let timeout = Some(Duration::from_secs(5));
+    match fluxibri_control::call(socket, fluxibri_control::STATUS_METHOD, json!({}), timeout) {
+        Err(error) if error.is_method_missing() => call(socket, "status.get", json!({}), timeout),
+        result => result.map_err(|error| error.to_string()),
+    }
+}
+
+#[derive(Debug)]
+pub enum VoiceEvent {
+    Local(String),
+    Input(String),
+    ManualCapture(bool),
+    Stage(String),
+    Level(f64),
+    Conversation(String),
+    Transcript(String),
+    Reply(String),
+    SpeechVoice(SpeechVoice),
+    Sources(Value),
+    Notice(String),
+    Finished(Option<String>),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct SpeechVoice {
+    pub model: String,
+    label: &'static str,
+}
+
+impl SpeechVoice {
+    pub fn from_status(status: &Value) -> Option<Self> {
+        let voice = &status["tts_voice"];
+        let label = match voice["tier"].as_str()? {
+            "economy" => "Economy voice",
+            "quality" => "Quality voice",
+            "standard" => "Standard voice",
+            _ => return None,
+        };
+        let model = voice["model"].as_str()?.trim();
+        if model.is_empty() || model.len() > 80 || model.chars().any(char::is_control) {
+            return None;
+        }
+        Some(Self {
+            model: model.into(),
+            label,
+        })
+    }
+
+    pub fn label(&self) -> &'static str {
+        self.label
+    }
+}
+
+type EventCallback = unsafe extern "C" fn(*const c_void, i32, *const u8, usize);
+type AudioRun =
+    unsafe extern "C" fn(NonNull<c_void>, *const u8, usize, *const c_void, EventCallback);
+type AudioAction = unsafe extern "C" fn(NonNull<c_void>);
+type AudioInputs = unsafe extern "C" fn(*mut c_void, EventCallback);
+
+struct AudioApi {
+    allowed: unsafe extern "C" fn() -> bool,
+    create: unsafe extern "C" fn() -> NonNull<c_void>,
+    stop: AudioAction,
+    toggle_capture: AudioAction,
+    inputs: AudioInputs,
+    release: AudioAction,
+    run: AudioRun,
+}
+
+impl AudioApi {
+    fn bundled() -> Result<&'static Self> {
+        static AUDIO_API: OnceLock<Result<AudioApi>> = OnceLock::new();
+        AUDIO_API
+            .get_or_init(Self::load)
+            .as_ref()
+            .map_err(Clone::clone)
+    }
+
+    fn load() -> Result<Self> {
+        let symbol = native_symbol;
+        // These signatures are the C ABI exported by VoiceAudio.swift.
+        unsafe {
+            Ok(Self {
+                allowed: std::mem::transmute::<*mut c_void, unsafe extern "C" fn() -> bool>(
+                    symbol(c"fluxibri_microphone_allowed")?,
+                ),
+                create: std::mem::transmute::<*mut c_void, unsafe extern "C" fn() -> NonNull<c_void>>(
+                    symbol(c"fluxibri_audio_create")?,
+                ),
+                stop: std::mem::transmute::<*mut c_void, AudioAction>(symbol(
+                    c"fluxibri_audio_stop",
+                )?),
+                toggle_capture: std::mem::transmute::<*mut c_void, AudioAction>(symbol(
+                    c"fluxibri_audio_toggle_capture",
+                )?),
+                inputs: std::mem::transmute::<*mut c_void, AudioInputs>(symbol(
+                    c"fluxibri_audio_inputs",
+                )?),
+                release: std::mem::transmute::<*mut c_void, AudioAction>(symbol(
+                    c"fluxibri_audio_release",
+                )?),
+                run: std::mem::transmute::<*mut c_void, AudioRun>(symbol(c"fluxibri_audio_run")?),
+            })
+        }
+    }
+}
+
+pub fn native_symbol(name: &CStr) -> Result<*mut c_void> {
+    static LIBRARY: OnceLock<Result<usize>> = OnceLock::new();
+    let handle = *LIBRARY
+        .get_or_init(|| {
+            let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+            let path = executable
+                .parent()
+                .and_then(Path::parent)
+                .ok_or("Could not locate the Fluxibri media library.")?
+                .join("Frameworks/libFluxibriAudio.dylib");
+            let path =
+                CString::new(path.as_os_str().as_bytes()).map_err(|error| error.to_string())?;
+            // Swift metadata and media callbacks can live until app exit.
+            NonNull::new(unsafe { libc::dlopen(path.as_ptr(), libc::RTLD_LOCAL | libc::RTLD_NOW) })
+                .map(|handle| handle.as_ptr() as usize)
+                .ok_or_else(loader_error)
+        })
+        .as_ref()
+        .map_err(Clone::clone)?;
+    NonNull::new(unsafe { libc::dlsym(handle as *mut c_void, name.as_ptr()) })
+        .map(NonNull::as_ptr)
+        .ok_or_else(loader_error)
+}
+
+pub fn audio_inputs() -> Result<Vec<String>> {
+    unsafe extern "C" fn collect(context: *const c_void, _: i32, name: *const u8, len: usize) {
+        if len == 0 {
+            return;
+        }
+        // The bridge calls back synchronously and the name lives for this call.
+        let names = unsafe { &mut *context.cast_mut().cast::<Vec<String>>() };
+        let bytes = unsafe { std::slice::from_raw_parts(name, len) };
+        let name = String::from_utf8_lossy(bytes).into_owned();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let mut names: Vec<String> = Vec::new();
+    let api = AudioApi::bundled()?;
+    unsafe { (api.inputs)((&mut names as *mut Vec<String>).cast(), collect) };
+    Ok(names)
+}
+
+fn loader_error() -> String {
+    let error = unsafe { libc::dlerror() };
+    if error.is_null() {
+        "Could not load the Fluxibri audio library.".into()
+    } else {
+        unsafe { CStr::from_ptr(error) }
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+struct AudioEngine {
+    api: &'static AudioApi,
+    handle: NonNull<c_void>,
+}
+
+// Swift synchronizes stop with its single audio worker and drains all
+// callbacks before run returns. Only the last Voice owner releases it.
+unsafe impl Send for AudioEngine {}
+unsafe impl Sync for AudioEngine {}
+
+impl Drop for AudioEngine {
+    fn drop(&mut self) {
+        unsafe { (self.api.release)(self.handle) }
+    }
+}
+
+pub struct Voice {
+    audio: OnceLock<AudioEngine>,
+    stopped: AtomicBool,
+}
+
+type VoiceSink<'a> = dyn Fn(VoiceEvent) + Sync + 'a;
+
+struct VoiceCallback<'a> {
+    sink: &'a VoiceSink<'a>,
+    error: std::sync::Mutex<Option<String>>,
+}
+
+unsafe extern "C" fn audio_event(context: *const c_void, kind: i32, text: *const u8, len: usize) {
+    // Bridge contract: context is retained by run and the UTF-8 bytes are
+    // valid for this call. Copy the text before sending it to the UI thread.
+    let callback = unsafe { &*context.cast::<VoiceCallback<'_>>() };
+    let bytes = if len == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(text, len) }
+    };
+    let text = String::from_utf8_lossy(bytes).into_owned();
+    let event = match kind {
+        0 => VoiceEvent::Local(text),
+        1 => VoiceEvent::Stage(text),
+        2 => VoiceEvent::Level(text.parse::<f64>().unwrap_or_default().clamp(0.0, 1.0)),
+        3 => VoiceEvent::Transcript(text),
+        4 => VoiceEvent::Reply(text),
+        5 => VoiceEvent::Notice(text),
+        7 => VoiceEvent::Input(text),
+        8 => VoiceEvent::ManualCapture(text == "1"),
+        9 => match serde_json::from_str::<Value>(&text) {
+            Ok(value) if value["sources"].is_array() => VoiceEvent::Sources(value),
+            _ => return,
+        },
+        10 => match serde_json::from_str(&text)
+            .ok()
+            .as_ref()
+            .and_then(SpeechVoice::from_status)
+        {
+            Some(voice) => VoiceEvent::SpeechVoice(voice),
+            None => return,
+        },
+        6 => {
+            *callback.error.lock().unwrap() = Some(text);
+            return;
+        }
+        _ => return,
+    };
+    (callback.sink)(event);
+}
+
+impl Voice {
+    pub fn new() -> Self {
+        Self {
+            audio: OnceLock::new(),
+            stopped: AtomicBool::new(false),
+        }
+    }
+
+    pub fn stop(&self) {
+        self.stopped.store(true, Ordering::Release);
+        if let Some(engine) = self.audio.get() {
+            unsafe { (engine.api.stop)(engine.handle) }
+        }
+    }
+
+    pub fn is_stopping(&self) -> bool {
+        self.stopped.load(Ordering::Acquire)
+    }
+
+    pub fn toggle_capture(&self) {
+        if !self.is_stopping()
+            && let Some(engine) = self.audio.get()
+        {
+            unsafe { (engine.api.toggle_capture)(engine.handle) };
+        }
+    }
+
+    pub fn run(
+        &self,
+        socket: &Path,
+        input: Option<&str>,
+        context: Option<&str>,
+        sink: &VoiceSink<'_>,
+    ) {
+        let result = self.run_managed(socket, input, context, sink);
+        sink(VoiceEvent::Finished(if self.is_stopping() {
+            None
+        } else {
+            result.err()
+        }));
+    }
+
+    fn run_managed(
+        &self,
+        socket: &Path,
+        input: Option<&str>,
+        context: Option<&str>,
+        sink: &VoiceSink<'_>,
+    ) -> Result<()> {
+        if self.is_stopping() {
+            return Ok(());
+        }
+        let api = AudioApi::bundled()?;
+        let engine = self.audio.get_or_init(|| AudioEngine {
+            api,
+            handle: unsafe { (api.create)() },
+        });
+        if self.is_stopping() {
+            return Ok(());
+        }
+        if !unsafe { (api.allowed)() } {
+            return Err(
+                "Allow Fluxibri to use the microphone in System Settings → Privacy & Security."
+                    .into(),
+            );
+        }
+        if self.is_stopping() {
+            return Ok(());
+        }
+        sink(VoiceEvent::Local("connecting".into()));
+        let wait = Some(Duration::from_secs(45));
+        let mut create = match input {
+            Some(name) => json!({"kind": "voice", "overrides": {"audio.input": name}}),
+            None => json!({"kind": "voice"}),
+        };
+        if let Some(id) = context {
+            create["context_session"] = json!(id);
+        }
+        let created = call(socket, "session.create", create, wait)?;
+        let id = created["id"]
+            .as_str()
+            .ok_or("The session service did not return a voice session.")?;
+        let params = json!({"session_id": id});
+        let run = || -> Result<()> {
+            if self.is_stopping() {
+                return Ok(());
+            }
+            let session = call(socket, "session.start", params.clone(), wait)?;
+            if session["lifecycle"] != "active" {
+                return Err(failure(&session["failure"]));
+            }
+            if self.is_stopping() {
+                return Ok(());
+            }
+            let (_, lease) =
+                fluxibri_control::connect(socket, "session.attach", params.clone(), wait)
+                    .map_err(|error| error.to_string())?;
+            sink(VoiceEvent::Conversation(id.into()));
+            let bytes = serde_json::to_vec(&session).map_err(|error| error.to_string())?;
+            let callback = VoiceCallback {
+                sink,
+                error: std::sync::Mutex::new(None),
+            };
+            unsafe {
+                (engine.api.run)(
+                    engine.handle,
+                    bytes.as_ptr(),
+                    bytes.len(),
+                    (&callback as *const VoiceCallback<'_>).cast(),
+                    audio_event,
+                );
+            }
+            if let Some(error) = callback.error.into_inner().unwrap() {
+                return Err(error);
+            }
+            if !self.is_stopping() {
+                let final_state = call(socket, "session.get", params.clone(), wait)?;
+                if final_state["failure"].is_object() {
+                    return Err(failure(&final_state["failure"]));
+                }
+            }
+            drop(lease);
+            Ok(())
+        };
+        let outcome = run();
+        let _ = call(socket, "session.end", params, wait);
+        outcome
+    }
+}
+
+fn failure(value: &Value) -> String {
+    [
+        value["message"]
+            .as_str()
+            .unwrap_or("Could not start a voice conversation."),
+        value["hint"].as_str().unwrap_or(""),
+    ]
+    .into_iter()
+    .filter(|part| !part.is_empty())
+    .collect::<Vec<_>>()
+    .join("\n")
+}

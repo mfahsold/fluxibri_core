@@ -160,6 +160,17 @@ class VoiceFailureTests(unittest.TestCase):
         self.server.send_json = lambda conn, kind, body: self.sent.append((kind, body))
         self.server.send = lambda *args: None
 
+    def test_numeric_source_marker_is_visible_and_omitted_from_speech(self):
+        frames = []
+        self.server.send = lambda _, kind, payload: frames.append((kind, payload))
+        rounds = {"text": "", "said": False, "first_audio": None}
+        audio = chain.wav_bytes(b"\x00\x40" * 32, 24000)
+        with mock.patch.object(chain, "post_bytes", return_value=audio) as tts:
+            self.server.say(None, "Der Markt ist offen [1].", rounds, [0], 0)
+        self.assertEqual(rounds["text"], "Der Markt ist offen [1].")
+        self.assertIn((chain.TEXT, b"Der Markt ist offen [1]."), frames)
+        self.assertEqual(json.loads(tts.call_args.args[1])["text"], "Der Markt ist offen.")
+
     def error(self):
         errors = [body for kind, body in self.sent if kind == chain.ERROR]
         self.assertTrue(errors, "client received no ERROR frame")

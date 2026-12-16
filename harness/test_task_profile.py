@@ -7,7 +7,8 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fluxibri.task_profile import (  # noqa: E402
-    Requirement, browser_requested, browser_target, exceeds, plan_turn, required_tier,
+    Requirement, answer_map_allowed, browser_requested, browser_target, exceeds, plan_turn, required_tier,
+    rich_answer_requested,
 )
 from fluxibri.tool_intent import ToolIntent  # noqa: E402
 
@@ -242,6 +243,112 @@ class TaskProfileTest(unittest.TestCase):
         self.assertEqual(intent._tool_for_turn(
             "Was ist dein aktueller Favorit aus den Neunzigern?"), "")
 
+    def test_public_recommendations_and_concrete_media_requests_use_web_evidence(self):
+        intent = ToolIntent()
+        tools = ("web_search", "web_fetch", "note_read")
+        for request in (
+            "Welche Weihnachtsmärkte in Hamburg würdest du empfehlen?",
+            "Wo gibt es Weihnachtsmärkte in Hamburg?",
+            "Welche Museen sollte ich in Berlin besuchen?",
+            "Zeig mir Fotos vom Weihnachtsmarkt am Rathausmarkt.",
+            "Kannst du mir ein Video vom Rathausmarkt in Hamburg zeigen?",
+            "Nenne mir Quellen zur Geschichte des Hamburger Hafens.",
+            "Ich bin nächste Woche in Hamburg. Welche Weihnachtsmärkte würdest du empfehlen?",
+            "Was kann ich morgen in Hamburg machen?",
+            "Ich bin am Wochenende in Hamburg. Was kann ich dort machen?",
+            "Hast du Tipps für einen Ausflug in Hamburg?",
+            "Wo kann ich in Hamburg frühstücken?",
+            "Wann öffnet das Miniatur Wunderland?",
+            "Wo liegt der Jungfernstieg in Hamburg?",
+            "Wie komme ich vom Hauptbahnhof zum Rathausmarkt?",
+            "What are the best Christmas markets around Hamburg?",
+            "What can I do in Hamburg tomorrow?",
+            "Where is Rathausmarkt in Hamburg?",
+        ):
+            with self.subTest(request=request):
+                self.assertTrue(rich_answer_requested(request))
+                self.assertFalse(intent.capability_only(request))
+                self.assertEqual(intent._tool_for_turn(request), "web_search")
+                plan = plan_turn(request, tools=tools)
+                self.assertEqual(plan.tools, ("web_search",))
+                self.assertTrue(plan.pi_options()["stop_after_evidence"])
+        direct = "Zeig mir Bilder von https://www.hamburg.de/weihnachten"
+        self.assertTrue(rich_answer_requested(direct))
+        self.assertEqual(intent._tool_for_turn(direct), "web_fetch")
+        self.assertEqual(plan_turn(direct, tools=tools).tools, ("web_fetch",))
+        self.assertFalse(plan_turn(direct, tools=("web_search",)).tools)
+        self.assertEqual(plan_turn(direct, tools=tools, required_tool="note_read").tools,
+                         ("note_read",))
+        self.assertFalse(plan_turn(direct, tools=tools, permission_text="Bitte ohne Websuche.").tools)
+        self.assertFalse(plan_turn(direct, tools=tools, job_class="background").stop_after_evidence)
+        dated = "Welche Weihnachtsmärkte in Hamburg haben am 24.12.2026 geöffnet?"
+        self.assertFalse(plan_turn(dated, tools=tools).stop_after_evidence)
+
+    def test_rich_answers_respect_privacy_and_need_a_concrete_target(self):
+        intent = ToolIntent()
+        for request in (
+            "Welche Weihnachtsmärkte in Hamburg empfiehlst du aus meinen Notizen?",
+            "Welche Weihnachtsmärkte in Hamburg stehen in meinen Notizen?",
+            "Suche Bilder von meiner Hochzeit.",
+            "Suche Bilder von meiner Hochzeit in Hamburg.",
+            "Empfiehl Weihnachtsmärkte in Hamburg ohne Websuche.",
+            "Empfiehl Weihnachtsmärkte in Hamburg. Antworte bitte offline.",
+            "Recommend museums in Berlin without browsing.",
+            "Was kann ich morgen in Hamburg machen? Nur anhand meines Kalenders.",
+            "Wo kann ich in Hamburg frühstücken? Ohne im Web zu suchen.",
+            "Wo finde ich gute Museen in Hamburg? Nur lokal.",
+            "What can I do in Hamburg tomorrow? Stay offline.",
+            "Wo ist mein linker Schuh am Rathausmarkt?",
+        ):
+            with self.subTest(request=request):
+                self.assertFalse(rich_answer_requested(request))
+                forced = intent._tool_for_turn(request)
+                self.assertNotEqual(forced, "web_search")
+                plan = plan_turn(request, tools=("web_search", "web_fetch"), required_tool=forced)
+                self.assertEqual(plan.denied_tools, ("web_fetch", "web_search"))
+        for request in (
+            "Welche Weihnachtsmärkte in der Nähe würdest du empfehlen?",
+            "Welche Vorteile haben die Konzerte gegenüber Museumsführungen in Hamburg?",
+            "Ich würde dir die Weihnachtsmärkte in Hamburg empfehlen.",
+            "Kannst du mir Bilder und Links zeigen?",
+            "Bitte mit Bildern und Links.",
+            "Schreib eine Geschichte zu fiktiven Weihnachtsmärkten in Hamburg.",
+            "Erkläre mir, wie ich ein Video vom Weihnachtsmarkt in Hamburg schneide.",
+            "Was kann ich morgen machen?",
+            "Was kann ich in meiner Wohnung machen? Ich war gestern in Hamburg.",
+            "Übersetze bitte. Wo ist das Miniatur Wunderland?",
+            "Berechne 42 mal 5.",
+        ):
+            with self.subTest(request=request):
+                self.assertFalse(rich_answer_requested(request))
+                self.assertEqual(intent._tool_for_turn(request), "")
+        for request in (
+            "Welche Weihnachtsmärkte in Hamburg empfiehlst du? Bitte ohne Fotos.",
+            "Nenne mir nur Quellen zur Geschichte des Hamburger Hafens.",
+        ):
+            with self.subTest(request=request):
+                self.assertFalse(rich_answer_requested(request))
+                self.assertEqual(intent._tool_for_turn(request), "web_search")
+
+    def test_map_display_respects_independent_media_and_web_permissions(self):
+        question = "Was kann ich morgen in Hamburg machen?"
+        self.assertTrue(answer_map_allowed(question))
+        self.assertTrue(answer_map_allowed(question + " Bitte ohne Bilder."))
+        self.assertTrue(rich_answer_requested(question + " Bitte ohne Karte."))
+        for preference in (
+            "Bitte ohne Karte.",
+            "Bitte keine 3D-Karte.",
+            "Ohne Fotos und Karten.",
+            "Nur Text.",
+            "Nur Quellen.",
+            "Without a map.",
+            "Stay offline.",
+            "Bitte aus meinen Notizen.",
+        ):
+            with self.subTest(preference=preference):
+                self.assertFalse(answer_map_allowed(f"{question} {preference}"))
+        self.assertFalse(rich_answer_requested(question + " Ohne Karte und Fotos."))
+
     def test_explicit_page_and_note_are_an_ordered_read_and_write(self):
         intent = ToolIntent()
         for request in (
@@ -394,13 +501,17 @@ class TaskProfileTest(unittest.TestCase):
             ("Suche in meinen Notizen nach dem Rezept für Linsensuppe.", "note_list"),
             ("Kannst du in meinen Notizen nach dem Rezept suchen?", "note_list"),
             ("Suche in meinem Gedächtnis nach unserem WLAN-Namen.", "memory_search"),
+            ("Suche in meinen Erinnerungen nach der Farbe des Eimers.", "memory_search"),
         ):
             with self.subTest(request=request):
                 required = intent._tool_for_turn(request)
                 plan = plan_turn(request, tools=tools, required_tool=required,
                                  capability_only=intent.capability_only(request))
                 self.assertEqual(plan.tools, (tool,))
-                self.assertEqual(plan.denied_tools, ("web_fetch", "web_search"))
+                denied = ("web_fetch", "web_search")
+                if tool == "note_list":
+                    denied = ("memory_search", *denied)
+                self.assertEqual(plan.denied_tools, denied)
 
     def test_resume_uses_persisted_remaining_steps_and_required_floor(self):
         args = dict(tools=("web_search", "note_write"), required_tool="web_search")

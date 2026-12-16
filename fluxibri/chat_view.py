@@ -15,6 +15,7 @@ from typing import Optional
 from uuid import uuid4
 
 from .config import repo_root
+from .presentation import answer_with_sources
 from .terminal import show_copy_status
 from .ui_strings import t
 
@@ -93,6 +94,8 @@ def _snapshot(path: Path, turns: list, notes: list, notes_dir: Path) -> None:
             body = _CONTROL.sub("", str(turn.get(role) or ""))
             if not body:
                 continue
+            if role == "assistant":
+                body = answer_with_sources(body, turn.get("sources"), markdown=True)
             message = {"role": role, "content": [{"type": "text", "text": body}],
                        "timestamp": milliseconds}
             if role == "assistant":
@@ -135,7 +138,10 @@ def show_chat(client, session_id: str) -> int:
         try:
             command = profile.command(rpc=False, session_file=snapshot)
             env = dict(profile.environment(), FLUXIBRI_CHAT_NOTES=str(root),
-                       FLUXIBRI_CHAT_PYTHON=sys.executable, FLUXIBRI_CHAT_ROOT=str(repo_root()))
+                       FLUXIBRI_CHAT_PYTHON=sys.executable, FLUXIBRI_CHAT_ROOT=str(repo_root()),
+                       FLUXIBRI_CHAT_CWD=os.getcwd())
+            if getattr(client, "path", None) is not None:
+                env["FLUXIBRI_SESSION_SOCKET"] = str(client.path)
             return subprocess.call(command, cwd=directory, env=env)
         except FileNotFoundError:
             print(t("chat_view.no_pi"))

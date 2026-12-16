@@ -74,10 +74,20 @@ class ValidationTest(unittest.TestCase):
         settings = self.load()
         self.assertEqual(settings.mode, "on")
         self.assertEqual(settings.port, 8091)
+        self.assertEqual(settings.listen_backlog, 32)
         text = config.describe(settings)
         self.assertIn("powergate config ok", text)
         self.assertIn("http://127.0.0.1:9100/energy", text)
         self.assertIn("bypass          disabled", text)
+
+    def test_listener_backlog_is_a_positive_socket_integer(self):
+        settings = self.load(POWERGATE_LISTEN_BACKLOG=48)
+        self.assertEqual(settings.listen_backlog, 48)
+        self.assertIn("listen backlog  48", config.describe(settings))
+        for value in (0, 3.5, 2**31):
+            with self.subTest(value=value):
+                self.assertIn("POWERGATE_LISTEN_BACKLOG", self.problems(
+                    POWERGATE_LISTEN_BACKLOG=value)[0])
 
     def test_gating_on_without_an_endpoint_is_an_error(self):
         environ = {"POWERGATE_MODE": "on"}
@@ -110,9 +120,46 @@ class ValidationTest(unittest.TestCase):
         problems = self.problems(POLICY_JSON='{"reserve_w": 10, "resevre_w": 10}')
         self.assertTrue(any("unknown policy keys: resevre_w" in p for p in problems))
 
+    def test_model3d_requires_configured_power_slots_and_a_loopback_worker(self):
+        dust = {"base": "http://127.0.0.1:8096/v1", "capability": "model3d",
+                "models": ["dust-9b"], "draw_w": 35, "max_inflight": 1}
+        text = {"base": "http://127.0.0.1:8090/v1", "capability": "text"}
+        valid = self.load(CHANNELS_JSON=json.dumps({"dust": dust, "text": text}))
+        self.assertEqual(valid.default_channel().name, "text")
+        self.assertFalse(valid.routes_model("dust-9b"))
+        for override in ({"base": "http://worker.invalid/v1"}, {"draw_w": 0},
+                         {"max_inflight": 0}, {"models": []}):
+            with self.subTest(override=override):
+                problems = self.problems(CHANNELS_JSON=json.dumps(
+                    {"dust": dict(dust, **override), "text": text}))
+                self.assertTrue(any("model3d requires a loopback worker" in p for p in problems))
+        problems = self.problems(CHANNELS_JSON=json.dumps({"dust": dust, "text": text}),
+                                 MODEL_SMALL="dust-9b")
+        self.assertTrue(any("overlap ordinary chat names" in p for p in problems))
+
     def test_token_caps_are_sanity_checked(self):
-        problems = self.problems(POLICY_JSON='{"large_max_tokens": 999999}')
-        self.assertTrue(any("between 1 and 4096" in p for p in problems))
+        for field in ("large_max_tokens", "model3d_max_tokens"):
+            problems = self.problems(POLICY_JSON=json.dumps({field: 4097}))
+            self.assertTrue(any(field + " must be between 1 and 4096" in p for p in problems))
+
+    def test_tunnel_groups_default_to_local_and_shared_aliases_must_agree(self):
+        text = {"base": "http://127.0.0.1:8080/v1", "capability": "text"}
+        dust = {"base": "http://127.0.0.1:8096/v1", "capability": "model3d",
+                "models": ["dust-9b"], "draw_w": 35, "max_inflight": 1}
+        table = {"text": text, "dust": dust}
+        settings = self.load(CHANNELS_JSON=json.dumps(table))
+        self.assertEqual(settings.channels["dust"].physical_group, "local")
+        self.assertEqual(settings.channels["dust"].physical_group,
+                         settings.channels["text"].physical_group)
+        dust["host_group"] = "edge-compute"
+        settings = self.load(CHANNELS_JSON=json.dumps(table))
+        self.assertEqual(settings.channels["dust"].physical_group, "edge-compute")
+        dust["base"] = text["base"]
+        problems = self.problems(CHANNELS_JSON=json.dumps(table))
+        self.assertTrue(any("host_group conflicts with a shared endpoint" in p for p in problems))
+        dust["host_group"] = ["edge-compute"]
+        problems = self.problems(CHANNELS_JSON=json.dumps(table))
+        self.assertTrue(any("host_group must be a lowercase host label" in p for p in problems))
 
     def test_nonfinite_or_mistyped_policy_values_are_not_permissions(self):
         problems = self.problems(POLICY_JSON='{"allow_cheap_grid":"false","reserve_w":NaN}',
@@ -156,12 +203,34 @@ class ChannelTest(unittest.TestCase):
         settings = config.load(dict(
             env, CHANNELS_JSON=json.dumps({"text": primary, "edge": peer})))
         self.assertEqual(settings.model_pools["small"][0].tools, ("current_time",))
+        self.assertFalse(settings.model_pools["small"][0].text_only)
         for invalid in (dict(peer, max_inflight=False), dict(peer, draw_w=25),
                         dict(peer, draw_w=float("nan")), dict(peer, models=[]),
                         dict(peer, max_inflight=0)):
             with self.subTest(peer=invalid), self.assertRaises(config.ConfigError):
                 config.load(dict(env, CHANNELS_JSON=json.dumps({
                     "text": primary, "edge": invalid})))
+
+    def test_text_only_peer_flag_requires_boolean_and_no_forced_tools(self):
+        primary = {"base": "http://primary/v1", "capability": "text",
+                   "draw_w": 20, "max_inflight": 2}
+        peer = {"base": "http://peer/v1", "capability": "text",
+                "draw_w": 15, "max_inflight": 1, "models": ["peer"]}
+        env = dict(BASE, MODEL_SMALL="text:tiny",
+                   CHANNELS_JSON=json.dumps({"text": primary, "edge": peer}))
+
+        def load_member(**member):
+            return config.load(dict(env, MODEL_POOLS_JSON=json.dumps(
+                {"small": [{"model": "edge:peer", **member}]})))
+
+        self.assertTrue(load_member(text_only=True).model_pools["small"][0].text_only)
+        self.assertFalse(load_member(text_only=False, tools=["current_time"])
+                         .model_pools["small"][0].text_only)
+        for invalid in ("true", 1, 0, None, []):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(config.ConfigError, "text_only"):
+                load_member(text_only=invalid)
+        with self.assertRaisesRegex(config.ConfigError, "cannot be enabled with forced tools"):
+            load_member(text_only=True, tools=["current_time"])
 
     def load(self, env):
         merged = dict(BASE)
@@ -223,6 +292,19 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(settings.route_for("ax-vision"), ("npu", "ax-vision"))
         self.assertEqual(settings.models.get("ax-vision"), "ax-vision")
         self.assertEqual(settings.vision_model, "ax-vision")
+
+    def test_on_demand_marking_requires_a_boolean_and_defaults_to_resident(self):
+        channel = {"base": "http://local/v1", "capability": "text"}
+
+        def load_channel(entry):
+            return self.load({"CHANNELS_JSON": json.dumps({"text": entry})}).channels["text"]
+
+        self.assertFalse(load_channel(channel).on_demand)
+        self.assertFalse(load_channel(dict(channel, on_demand=False)).on_demand)
+        self.assertTrue(load_channel(dict(channel, on_demand=True)).on_demand)
+        for invalid in ("true", 1, None):
+            with self.subTest(on_demand=invalid), self.assertRaisesRegex(config.ConfigError, "on_demand"):
+                load_channel(dict(channel, on_demand=invalid))
 
     def test_channel_models_must_be_a_list_of_names(self):
         with self.assertRaises(config.ConfigError) as caught:

@@ -26,6 +26,7 @@ Environment (defaults are the household as installed 2026-12-01):
                          Mac's GPU, the Pi Vosk stays the per-turn fallback)
     ASR_URL              remote ASR worker         (http://pi.local:8086/asr)
     TTS_URL              TTS worker                (http://pi.local:8085/tts)
+    CHAIN_TTS_PROFILES   managed economy and quality speech endpoints
     CHAT_URL             chat endpoint             (http://127.0.0.1:8091/v1/chat/completions)
     CHAIN_MODEL          baseline text route       (agent)
     CHAIN_VOICE          DE-F | DE-M               (DE-F)
@@ -48,6 +49,7 @@ import re
 import socket
 import struct
 import subprocess
+import math
 import sys
 import threading
 import time
@@ -59,6 +61,7 @@ from pathlib import Path
 
 from .gate import Grant
 from . import observability as obs
+from fluxibri.answer_sources import SourceCollector, clean_sources, map_places
 from fluxibri.prompts import (
     compose_voice_system_prompt,
     note_instructions,
@@ -71,11 +74,12 @@ from fluxibri.calibration import load as load_calibration
 from fluxibri.config import DEFAULT_VOICE_MODEL
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.search_core import dated_opening_request, single_page_url
-from fluxibri.presentation import is_short_draft
+from fluxibri.presentation import format_answer_sources, is_short_draft
 from fluxibri.ui_strings import fail, model_text, speak, t
 from fluxibri.skills import for_turn as skills_for_turn
-from fluxibri.task_profile import (SMALL_ROUTE, intent_text, note_append_requested,
-                                   plan_turn, tool_prohibitions, weather_needs_location)
+from fluxibri.task_profile import (SMALL_ROUTE, answer_map_allowed, intent_text, note_append_requested,
+                                   plan_turn, rich_answer_requested, tool_prohibitions,
+                                   weather_needs_location)
 from fluxibri.tool_catalog import WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import (
@@ -252,27 +256,45 @@ def downsample_int16(pcm: bytes, src_rate: int, dst_rate: int) -> bytes:
     return out.tobytes()
 
 
-def resample_to_48k(pcm: bytes, rate: int) -> bytes:
-    """Linear interpolation, good enough for speech and free of dependencies.
+def _half_sample_kernel(radius: int) -> tuple[float, ...]:
+    # One side of a symmetric Blackman-windowed sinc. Normalize both halves
+    # together so inserting samples preserves a constant input level.
+    weights = []
+    for tap in range(radius):
+        x = tap + 0.5
+        window = 0.42 + 0.5 * math.cos(math.pi * x / radius) + 0.08 * math.cos(2 * math.pi * x / radius)
+        weights.append((-1) ** tap * window / (math.pi * x))
+    scale = 2 * sum(weights)
+    return tuple(weight / scale for weight in weights)
 
-    TTS runs at 24 kHz. The common 2:1 case is special-cased to one pass
-    without a float position or two min() calls per sample; all other rates
-    keep the original path. Both are measured against the generic form by
-    ``ResampleTests``.
+
+_TTS_HALF_SAMPLE_KERNEL = _half_sample_kernel(8)
+
+
+def resample_to_48k(pcm: bytes, rate: int) -> bytes:
+    """Convert PCM16 to the client's 48 kHz mono float32 format.
+
+    Matching sample rates still require a sample-format conversion. For
+    the common 24 kHz worker rate, interpolate half samples with a short
+    low-pass filter to suppress spectral images above 12 kHz.
     """
-    if rate == IN_RATE:
-        return pcm
     src = array.array("h")
     src.frombytes(pcm)
     if not src:
         return b""
+    scale = 32768.0
+    if rate == IN_RATE:
+        return array.array("f", (sample / scale for sample in src)).tobytes()
     if rate * 2 == IN_RATE:
+        radius = len(_TTS_HALF_SAMPLE_KERNEL)
+        padded = [src[0]] * (radius - 1) + list(src) + [src[-1]] * radius
+        weights = tuple(enumerate(weight / scale for weight in _TTS_HALF_SAMPLE_KERNEL))
         dst = array.array("f")
-        last = len(src) - 1
-        for index, left in enumerate(src):
-            right = src[index + 1] if index < last else left
-            dst.append(left / 32767.0)
-            dst.append(((left + right) * 0.5) / 32767.0)
+        for center, sample in enumerate(src, radius - 1):
+            dst.append(sample / scale)
+            between = sum((padded[center - offset] + padded[center + offset + 1]) * weight
+                          for offset, weight in weights)
+            dst.append(max(-1.0, min(1.0, between)))
         return dst.tobytes()
     # position walks the SOURCE (seconds x src rate), never the destination:
     # an inverted factor once made every second half of an answer pure DC
@@ -283,7 +305,7 @@ def resample_to_48k(pcm: bytes, rate: int) -> bytes:
         left = min(int(position), len(src) - 1)
         right = min(left + 1, len(src) - 1)
         weight = position - left
-        dst.append((src[left] * (1.0 - weight) + src[right] * weight) / 32767.0)
+        dst.append((src[left] * (1.0 - weight) + src[right] * weight) / scale)
     return dst.tobytes()
 
 
@@ -428,6 +450,9 @@ class ChainServer(ToolIntent):
         self.ear = LocalEar()
         self.asr_url = os.environ.get("ASR_URL", "http://pi.local:8086/asr")
         self.tts_url = os.environ.get("TTS_URL", "http://pi.local:8085/tts")
+        self.tts_profiles = json.loads(os.environ.get("CHAIN_TTS_PROFILES", "{}"))
+        self.tts_tier = "economy" if self.tts_profiles else "standard"
+        self.turn_tts_voice = None
         self.chat_url = os.environ.get("CHAT_URL", "http://127.0.0.1:8091/v1/chat/completions")
         self.model = os.environ.get("CHAIN_MODEL", DEFAULT_VOICE_MODEL)
         self.voice = os.environ.get("CHAIN_VOICE", "DE-F")
@@ -460,6 +485,7 @@ class ChainServer(ToolIntent):
         # call would change the prompt prefix every minute and throw away the
         # model server's prefix cache. One prompt per session and variant.
         self._prompt_cache = {}
+        self._inherited_context = ""
         self._required_tool = ""   # the route's hard demand for this turn
         self._current_heard = ""
         self._direct_fetch_url = ""
@@ -580,8 +606,11 @@ class ChainServer(ToolIntent):
         """
         key = bool(pi_guard)
         if key not in self._prompt_cache:
-            self._prompt_cache[key] = compose_voice_system_prompt(
+            prompt = compose_voice_system_prompt(
                 os.environ.get("CHAIN_PERSONA"), include_pi_guard=key)
+            if self._inherited_context:
+                prompt += "\n\n" + model_text("conversation.grounding") + "\n" + self._inherited_context
+            self._prompt_cache[key] = prompt
         return self._prompt_cache[key]
 
     def _load_session_history(self) -> list:
@@ -591,18 +620,31 @@ class ChainServer(ToolIntent):
         starts empty.  A failed read is a warning, not a dead conversation:
         the live session can still serve, it just cannot remember earlier ones.
         """
+        self._inherited_context = ""
         if not (self.external_grant and not self.legacy_grant
                 and self.control_socket):
             return []
         try:
             from fluxibri.api import ControlClient
-            record = ControlClient(Path(self.control_socket), timeout=5.0).call(
-                "session.history", session_id=self.external_session_id)
+            client = ControlClient(Path(self.control_socket), timeout=5.0)
+            record = client.call("session.history", session_id=self.external_session_id)
         except Exception as error:
             obs.warning(logger, "session_owner.history_failed",
                         "conversation history could not be loaded",
                         error=repr(error))
             return []
+        if record.get("context_session"):
+            from fluxibri.api import ApiError
+            from harness.conversation import conversation_block
+            from harness.memory_depth import LEAN
+
+            try:
+                inherited = client.call("session.context", session_id=self.external_session_id,
+                                        inherited_only=True)
+                self._inherited_context = conversation_block(inherited.get("turns", ()), LEAN.budget_tokens)
+            except (ApiError, OSError) as error:
+                obs.warning(logger, "session_owner.context_failed",
+                            "inherited context could not be loaded", error=repr(error))
         history = []
         self.work_checkpoint = checkpoint(record.get("work_checkpoint"))
         completed = [turn for turn in record.get("turns", ()) if not turn.get("failure")]
@@ -675,6 +717,14 @@ class ChainServer(ToolIntent):
                 stage="protocol", detail="kind=0x%02x" % kind,
                 hint=fail("voice", "protocol_expected_start", "tip")))
             return
+        try:
+            preferences = json.loads(payload)
+        except (ValueError, UnicodeError):
+            preferences = {}
+        preferences = preferences if isinstance(preferences, dict) else {}
+        return_sources = preferences.get("answer_sources") is True
+        return_previews = return_sources and preferences.get("answer_previews") is True
+        self._source_previews = return_previews
         self._client_started = True
         obs.info(logger, "session.start", "client sent START",
                  payload_bytes=len(payload))
@@ -762,7 +812,14 @@ class ChainServer(ToolIntent):
             if kind == UTTERANCE:
                 if not self.handle_utterance(conn, payload, grant):
                     break
-                self.send_status(conn, "done")
+                cards = getattr(self, "_completed_sources", []) if return_sources else []
+                fields = {}
+                if cards:
+                    fields = ({"sources": cards} if return_previews
+                              else {"source_text": format_answer_sources(cards)})
+                    if return_previews and (places := getattr(self, "_completed_map_places", [])):
+                        fields["map_places"] = places
+                self.send_status(conn, "done", **fields)
             elif kind == AUDIO:
                 pass                # the client's turn machine owns VAD
             elif kind == ERROR:
@@ -779,6 +836,10 @@ class ChainServer(ToolIntent):
         longer look like the same silent second in the log.
         """
         self.turn_count = getattr(self, "turn_count", 0) + 1
+        self.turn_tts_voice = None
+        self._turn_sources = None
+        self._completed_sources = []
+        self._completed_map_places = []
         turn_id = obs.new_id("t")
         self.current_turn_id = turn_id
         with obs.bind(turn_id=turn_id):
@@ -788,7 +849,7 @@ class ChainServer(ToolIntent):
                      audio_seconds=round(len(raw) / 4 / IN_RATE, 3))
             if self.external_grant and not self.legacy_grant:
                 owner = self.renew_session_service("turn_started")
-                if owner.get("power") == "revoked" or owner.get("lifecycle") == "failed":
+                if owner.get("power") != "granted" or owner.get("lifecycle") == "failed":
                     reason = (owner.get("failure") or {}).get("detail", "session owner unavailable")
                     self.send_json(conn, GRANT_MSG,
                                    {"state": "revoked", "reason": reason})
@@ -801,6 +862,8 @@ class ChainServer(ToolIntent):
                 self.send_json(conn, GRANT_MSG, {
                     "state": "granted", "seconds_left": owner.get("seconds_left", 0)})
                 self.grant_seconds = int(owner.get("seconds_left", 0))
+                if self.tts_profiles:
+                    self.tts_tier = "quality" if owner.get("tts_tier") == "quality" else "economy"
             elif grant is not None and self.legacy_grant:
                 ok, reason = grant.renew()
                 obs.info(logger, "grant.renew", "power grant renewed"
@@ -880,7 +943,7 @@ class ChainServer(ToolIntent):
             brain_started = time.monotonic()
             if self.external_grant and not self.legacy_grant:
                 owner = self.renew_session_service("thinking")
-                if owner.get("power") == "revoked" or owner.get("lifecycle") == "failed":
+                if owner.get("power") != "granted" or owner.get("lifecycle") == "failed":
                     reason = (owner.get("failure") or {}).get(
                         "detail", "session owner unavailable")
                     self.send_json(conn, GRANT_MSG,
@@ -892,6 +955,8 @@ class ChainServer(ToolIntent):
                         stage="power", detail=reason, retryable=True))
                     return False
             try:
+                self._turn_sources = SourceCollector(
+                    rich=rich_answer_requested(heard), previews=getattr(self, "_source_previews", False))
                 answer, first_audio = self.think_speak(conn, heard,
                                                        brain_started)
             except ClientGone:
@@ -925,6 +990,9 @@ class ChainServer(ToolIntent):
                 self.send_failure(conn, failure, event_name="brain.failed")
                 return True
             if answer:
+                self._completed_sources = self._turn_sources.for_answer(answer)
+                if answer_map_allowed(heard):
+                    self._completed_map_places = map_places(self._completed_sources, answer)
                 if self.external_grant and not self.legacy_grant:
                     try:
                         from fluxibri.api import ControlClient
@@ -933,7 +1001,9 @@ class ChainServer(ToolIntent):
                             activity="speaking")
                         ControlClient(Path(self.control_socket), timeout=5.0).call(
                             "session.answer", session_id=self.external_session_id,
-                            answer=answer, turn=turn_id)
+                            answer=answer, turn=turn_id,
+                            **({"sources": clean_sources(self._completed_sources)}
+                               if self._completed_sources else {}))
                     except Exception as error:
                         obs.warning(logger, "session_owner.event_failed",
                                     "answer could not be published to session owner",
@@ -965,6 +1035,9 @@ class ChainServer(ToolIntent):
         if (name == "note_write" and not self.work_checkpoint
                 and note_append_requested(intent_text(heard))):
             args = {**args, "operation": "append"}
+        sources = getattr(self, "_turn_sources", None)
+        if sources is not None and not self.work_checkpoint and name in WEB_READ_TOOLS:
+            return self.toolbox.run_tool(name, args, heard=heard, sources=sources)
         return self.toolbox.run_tool(name, args, heard=heard)
 
     # -- workers ----------------------------------------------------------
@@ -1528,6 +1601,13 @@ class ChainServer(ToolIntent):
                          rounds, counter, t_start)
             return rounds["text"], rounds["first_audio"]
 
+        def finish_with_sources():
+            sources = getattr(self, "_turn_sources", None)
+            if not (plan.stop_after_evidence and sources is not None and sources.cards):
+                return None
+            obs.info(logger, "answer.sources_only", "read sources delivered after the model reached its limit")
+            return self._speak_work_reply(conn, speak("voice.sources_only"), t_start)
+
         def on_event(event):
             if event.get("type") == "tool_execution_start":
                 tool = event.get("toolName", "")
@@ -1618,6 +1698,8 @@ class ChainServer(ToolIntent):
                 self._stop_pi()
             if tracking and self.work_checkpoint["note"]:
                 return confirm_saved_note()
+            if error.error_type == "output_limit" and (receipt := finish_with_sources()):
+                return receipt
             busy = _brain_busy_message(error.error_type, error.status)
             reply_failure = _BRAIN_REPLY_FAILURES.get(error.error_type)
             if busy:
@@ -1650,6 +1732,8 @@ class ChainServer(ToolIntent):
                 hint=hint)
         if result.get("stop_reason") == "length" and not (
                 tracking and self.work_checkpoint["note"]):
+            if receipt := finish_with_sources():
+                return receipt
             code, message = _BRAIN_REPLY_FAILURES["output_limit"]
             if tracking:
                 message += t("work.later")
@@ -2058,7 +2142,9 @@ class ChainServer(ToolIntent):
     def say(self, conn, sentence: str, rounds: dict, counter: list, t_start,
             record: bool = True, *, timeout_s: float = 30.0) -> None:
         text = self.spoken_text(sentence)
-        if not text or not re.search(r"[0-9A-Za-zÄÖÜäöüß]", text):
+        speech = re.sub(r"\[\d+(?:\s*,\s*\d+)*\]", "", text)
+        speech = re.sub(r"\s+([,.;!?])", r"\1", speech).strip()
+        if not speech or not re.search(r"[0-9A-Za-zÄÖÜäöüß]", speech):
             return                                  # nothing a mouth can say
         prefix = b" " if rounds["text"] else b""
         # The mouth delivered it; the ANSWER must learn it too. rounds["text"]
@@ -2071,11 +2157,53 @@ class ChainServer(ToolIntent):
             rounds["text"] = (rounds["text"] + " " + text) if rounds["text"] else text
             self.send(conn, TEXT, prefix + text.encode("utf-8"))
         rounds["said"] = True
+        voice = self.tts_profiles.get(self.tts_tier)
+        try:
+            float_bytes, rate = self._synthesize_speech(
+                voice["url"] if voice else self.tts_url, speech, timeout_s)
+        except VoiceFailure as failure:
+            if self.tts_tier != "quality" or self.turn_tts_voice is not None:
+                raise
+            obs.warning(logger, "tts.quality_unavailable",
+                        "Quality voice did not produce audio; using economy for this turn",
+                        code=failure.code)
+            self.tts_tier = "economy"
+            voice = self.tts_profiles[self.tts_tier]
+            float_bytes, rate = self._synthesize_speech(voice["url"], speech, timeout_s)
+        if voice and self.turn_tts_voice is None:
+            self.turn_tts_voice = {"tier": self.tts_tier, "model": voice["model"]}
+            self.send_status(conn, "speaking", tts_voice=self.turn_tts_voice)
+            if self.external_grant and not self.legacy_grant:
+                try:
+                    from fluxibri.api import ControlClient
+                    ControlClient(Path(self.control_socket), timeout=1.0).call(
+                        "session.tts_voice", session_id=self.external_session_id, tier=self.tts_tier)
+                except Exception as error:
+                    obs.warning(logger, "session_owner.event_failed",
+                                "speech worker could not be published", error=repr(error))
+        stride = FRAME_SAMPLES * 4
+        for offset in range(0, len(float_bytes), stride):
+            chunk = float_bytes[offset:offset + stride]
+            try:
+                self.send(conn, FRAME, struct.pack("<If", counter[0], STEP_MS) + chunk)
+            except OSError:
+                raise ClientGone()                   # the room emptied; stop talking
+            counter[0] += 1
+            if rounds["first_audio"] is None:
+                rounds["first_audio"] = time.monotonic() - t_start
+                obs.info(logger, "tts.first_audio", "first audio frame sent",
+                         frame=counter[0] - 1, chars=len(text),
+                         first_audio_ms=round(rounds["first_audio"] * 1000))
+            time.sleep(SEND_PACE)
+        obs.debug(logger, "tts.sentence_done", "sentence sent to client",
+                  chars=len(text), frames=counter[0], sample_rate=rate)
+
+    def _synthesize_speech(self, url: str, speech: str, timeout_s: float) -> tuple[bytes, int]:
         tts_started = time.monotonic()
         try:
             raw = post_bytes(
-                self.tts_url,
-                json.dumps({"text": text, "voice": self.voice}).encode("utf-8"),
+                url,
+                json.dumps({"text": speech, "voice": self.voice}).encode("utf-8"),
                 "application/json", timeout_s)
         except urllib.error.HTTPError as error:
             detail = ""
@@ -2094,7 +2222,7 @@ class ChainServer(ToolIntent):
                 hint=fail("voice", "tts_offline", "tip"))
         obs.debug(logger, "tts.response", "TTS audio received",
                   duration_ms=round((time.monotonic() - tts_started) * 1000),
-                  chars=len(text), wav_bytes=len(raw))
+                  chars=len(speech), wav_bytes=len(raw))
         try:
             pcm, rate = wav_pcm16(raw)
         except (WorkerError, EOFError, wave.Error) as error:
@@ -2114,22 +2242,7 @@ class ChainServer(ToolIntent):
                 "tts_empty_audio", fail("voice", "tts_empty"),
                 stage="tts", detail="0 samples", retryable=True,
                 hint=fail("voice", "tts_empty", "tip"))
-        stride = FRAME_SAMPLES * 4
-        for offset in range(0, len(float_bytes), stride):
-            chunk = float_bytes[offset:offset + stride]
-            try:
-                self.send(conn, FRAME, struct.pack("<If", counter[0], STEP_MS) + chunk)
-            except OSError:
-                raise ClientGone()                   # the room emptied; stop talking
-            counter[0] += 1
-            if rounds["first_audio"] is None:
-                rounds["first_audio"] = time.monotonic() - t_start
-                obs.info(logger, "tts.first_audio", "first audio frame sent",
-                         frame=counter[0] - 1, chars=len(text),
-                         first_audio_ms=round(rounds["first_audio"] * 1000))
-            time.sleep(SEND_PACE)
-        obs.debug(logger, "tts.sentence_done", "sentence sent to client",
-                  chars=len(text), frames=counter[0], sample_rate=rate)
+        return float_bytes, rate
 
 
 def _release_grant_on_signal(server, signum, frame):

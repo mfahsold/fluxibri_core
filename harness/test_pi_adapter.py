@@ -227,6 +227,19 @@ class PiRpcSessionTests(unittest.TestCase):
         self.assertEqual(len(prompts), 1)
         self.assertIn("[fluxibri-finish-after-tool:note_write]\n", prompts[0])
 
+    def test_only_a_single_web_read_can_close_the_tool_phase_on_evidence(self):
+        with self.session() as session:
+            for other in ({"required_tool": "current_time"},
+                          {"required_tool": "web_search", "followup_tool": "note_write"}):
+                with self.subTest(other=other), self.assertRaisesRegex(ValueError, "single planned web read"):
+                    session.prompt("hello", stop_after_evidence=True, **other)
+            result = session.prompt("hello", required_tool="web_search", stop_after_evidence=True)
+        self.assertEqual(result["text"], "local answer")
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        prompts = [request["message"] for request in requests if request["type"] == "prompt"]
+        self.assertEqual(len(prompts), 1)
+        self.assertIn("[fluxibri-stop-after-evidence]\n", prompts[0])
+
     def test_propagates_gate_retry_after_without_another_prompt(self):
         os.environ["FAKE_PI_STATUS"] = "503"
         with self.session() as session:

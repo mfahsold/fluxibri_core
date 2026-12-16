@@ -16,7 +16,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-BASE = os.environ.get("NPU_BASE", os.path.expanduser("~/axcl_tests"))
+BASE = os.path.abspath(os.environ.get("NPU_BASE", os.path.expanduser("~/axcl_tests")))
 LIB = "/usr/lib/axcl"
 CFG = "/usr/local/axcl/axcl.json"
 DETECT = os.path.join(BASE, "cv_demo", "axcl_sample_yolov5s")
@@ -29,14 +29,15 @@ BOX = re.compile(r"^(\d+):\s+(\d+)%,\s*\[\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\],\
 TOP = re.compile(r"^(\d+):\s+([\d.]+)%,\s+(.+)$")
 
 
-def run(argv):
+def run(argv, image_path):
     env = dict(os.environ, LD_LIBRARY_PATH=LIB)
-    out = subprocess.run(argv, capture_output=True, text=True, timeout=90, env=env, check=True)
+    out = subprocess.run(argv, capture_output=True, text=True, timeout=90, env=env,
+                         cwd=os.path.dirname(image_path), check=True)
     return out.stdout
 
 
 def detect(path):
-    stdout = run([DETECT, "--model=" + DETECT_MODEL, "--image=" + path, "-c", CFG])
+    stdout = run([DETECT, "--model=" + DETECT_MODEL, "--image=" + path, "-c", CFG], path)
     found = []
     for line in stdout.splitlines():
         m = BOX.match(line.strip())
@@ -47,7 +48,7 @@ def detect(path):
 
 
 def classify(path):
-    stdout = run([CLASSIFY, "--model=" + CLASSIFY_MODEL, "--image=" + path, "-c", CFG, "-t", "3"])
+    stdout = run([CLASSIFY, "--model=" + CLASSIFY_MODEL, "--image=" + path, "-c", CFG, "-t", "3"], path)
     tags = []
     for line in stdout.splitlines():
         m = TOP.match(line.strip())
@@ -123,13 +124,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, self._answer(
                 "This channel analyses images. Send content parts with an image_url (data URL)."))
         try:
-            with tempfile.NamedTemporaryFile(suffix=".jpg") as image:
-                image.write(blob)
-                image.flush()
+            with tempfile.TemporaryDirectory(prefix="fluxibri-vision-") as directory:
+                # The sample detector can write a fixed-name annotated image.
+                # Keep its outputs with this upload and remove them together.
+                image_path = os.path.join(directory, "input.jpg")
+                with open(image_path, "wb") as image:
+                    image.write(blob)
                 # Keep both processes within the same request's device reservation.
                 with LOCK, ThreadPoolExecutor(max_workers=1) as pool:
-                    classification = pool.submit(classify, image.name)
-                    objects = detect(image.name)
+                    classification = pool.submit(classify, image_path)
+                    objects = detect(image_path)
                     tags = classification.result()
         except (subprocess.SubprocessError, OSError) as exc:
             return self._json(500, {"error": {"message": "npu run failed: %s" % exc}})

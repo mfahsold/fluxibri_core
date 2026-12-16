@@ -1,7 +1,7 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-11
+updated: 2026-12-16
 ---
 
 # Models
@@ -26,7 +26,9 @@ below record the exact host, runtime, pack, and measurements.
 | `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | Two 16K slots, 61.64 tok/s aggregate and 3.41 tok/J on the `VDD_IN` rail at two concurrent short requests |
 | `t14s-lfm3` (fast text) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 `:8087`) | `LiquidAI/LFM3-1.7B-QAD-Q4_0` (`lfm3-1.7b`) | 1.0 GiB | 45.2 tok/s decode and ~3700 tok/s prefill on NPU with native tool calling |
 | `t14s-qwen4` (on-demand) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy mmap `:8089`) | `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XS` (`qwen4-35b-a3b`) | 24.5 GB (11.5 GB lazy on NVMe) | Stopped at boot; verified on-demand 35B MoE lane (6.2–14.6 tok/s decode depending on prompt, 15.0 tok/s tool calls with MTP). Pack audit 2026-12-11: AtomicChat `AD-IQ2-Quality-v3` is closer to BF16 (85.75 % top-1 vs 79.83 %) and faster on this host, see [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
-| `voice` (split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB | The workstation coordinates this placement; Powergate grants the voice session |
+| `voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
+| German TTS (reference development) | Pi 5 (CPU `:8186`, `sanotts` 0.7.0) | Ampixa sanoTTS `de-nano` (Thorsten) | About 215 KB for the voice package | Local 24 kHz mono synthesis. Both German voice aliases select the same speaker. |
+| German TTS (development option) | Pi 5 (CPU `:8185`, `ptts` 0.9.0) | Gradium Phonon 40M German Q8 (CC BY-NC 4.0) | 74.6 MB | Qualified for new reference Voice sessions with injected audio. The released TTS endpoint remains available for saved sessions. |
 | `npu` (`ax-vision`) | Pi 5 (Axera AX8850 NPU `:8082`) | YOLOv5s detection and MobileNetV2 classification | AXCL model files | 0.73 s median end-to-end on the five-image loopback panel |
 | `pi-cluster` (candidate) | 4 × Raspberry Pi 5 (4 GB) over 1 GbE, `pi-infer` `:9900` | `Qwen4-35B-A3B` q4, experts split per node (3.8 GB each) | 29 GB total | Not in the reference deployment yet. External measurement: 9.7 tok/s decode, ~85 tok/s prefill one Pi (`pi-infer`, MIT). Needs draw per node before it can carry a household budget, see [the decision](decisions.md) |
 
@@ -102,6 +104,28 @@ follow-up with a known answer. Record grounded answer accuracy, prompt
 tokens, time to first token, peak resident memory, paging and energy per
 correct task where measured. A new window or cache configuration earns a
 default after the quality and resource checks.
+
+## Photo Booth image rendering on the workstation (2026-12-14)
+
+One cold request per condition ran on the **M2 Pro, 16 GB unified memory**
+with MFLUX 0.24.0 and the community **FLUX.2 [klein] 4B Q4** pack
+at revision `794cd159538149ad9830848508c31f0ea7088e58`. Powergate used a
+synthetic meter. A 1536×1536 backdrop took 116.4 seconds. A separate
+1024×1024 reference edit took 103.4 seconds. In both paths, the native
+compositor produced a 4096×4096 PNG from a square test photo.
+
+The backdrop uses seed `104` and the prompt “A hand-painted vintage alpine
+travel poster, mountains and twilight sky, empty foreground, no text, no
+people.” The reference edit uses a Vision cutout of the scikit-image
+astronaut sample flattened onto gray, seed `107`, and asks to preserve the
+face and helmet in a hand-painted 1970s travel poster. [Test portrait](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.astronaut)
+
+The 2048×2048 backdrop completed in 299.4 seconds. During that run, the
+system wrote about 14.8 GiB to swap, measured from the change in `vm_stat`
+swap-out pages. This counter covers the whole Mac. The booth uses the
+1536-pixel render size for routine work and the larger size remains an
+operator-configured test. Energy draw and webcam capture are separate
+acceptance checks. [Worker setup](operations.md#run-the-optional-mac-image-worker)
 
 ## Unified Gemma 4 12B on the workstation (2026-12-08)
 
@@ -275,6 +299,37 @@ zero. Burst rows include both endpoints on the client's monotonic clock for
 alignment with an external rail sampler. If a channel already applies a tool
 default, the default arm measures that configuration.
 
+## Vision response checks on Apple Silicon (2026-12-14)
+
+The Mac M2 Pro 16 GB with Gemma 4 12B IT 4-bit and `mlx-vlm` 0.8.1
+returned four HTTP successes through a gate with simulated surplus.
+It gave exact answers for blue and yellow, called green “Dark green,”
+and called red “Black.” The red error also occurred on direct requests
+in PNG and JPEG, with and without the server's token suppression
+parameters. The same worker read the printed code 274 on synthetic red and
+white cards, directly and through the gate. These checks cover separate
+visual tasks. The Pi NPU serves object detection and scene classification.
+
+Run the four colour checks on an instruction-following vision channel
+with enough power for a grant:
+
+```bash
+python3 scripts/benchmark_placement.py --vision \
+  --model vision:mlx-community/gemma-4-12B-it-4bit
+```
+
+The panel prints the routed model, expected colour, reply, and elapsed time.
+It exits with a failure if any route or answer misses the match.
+
+On the Pi AX650, the Darknet reference dog photo returned dog, car and
+bicycle through Powergate as PNG and JPEG. The astronaut portrait reached
+the person threshold as JPEG but missed it as PNG. Chelsea the cat remained
+below the detection threshold in all three encodings. This small panel
+shows input sensitivity. A format conversion alone cannot qualify the
+detector for a new task.
+[Reference dog photo](https://github.com/pjreddie/darknet/blob/master/data/dog.jpg)
+· [scikit-image example photos](https://scikit-image.org/docs/stable/api/skimage.data.html)
+
 ## Voice on the workstation and Pi 5
 
 A dated split-chain benchmark ran on the Raspberry Pi 5's four Arm CPU cores
@@ -358,6 +413,33 @@ format and sample counts matched, with no clipping. Repeated synthesis
 produced variable PCM in the baseline as well. The test did not meter
 rail energy or judge listening quality. [ONNX Runtime thread management](https://onnxruntime.ai/docs/performance/tune-performance/threading.html#thread-spinning-behavior)
 
+In a December 15 loopback test, the optional Phonon worker used
+`ptts` 0.9.0 with public Phonon 31M English Q8 on CPU. Four synthetic
+utterances ran four times after the first request. Complete WAV response
+time was 195 ms p50 and 290 ms p95 on Apple M2 Pro, and 745 ms p50
+and 1049 ms p95 on Raspberry Pi 5. Both returned 24 kHz mono PCM16.
+The Mac test also passed through Fluxibri's 48 kHz resampler.
+
+On the Pi 5, a subsequent LAN A/B test used Phonon 40M German Q8 with
+`ptts` 0.9.0. Four German sentences across two voices gave eight requests
+per worker. Phonon took 752 ms median and 1259 ms maximum to return a
+complete WAV. Tiny-voca-de with Vocos big took 244 ms median and 545 ms
+maximum. Pi Vosk found the expected words in all eight utterances from
+each worker. A short Phonon cue took 713 ms while Vosk transcribed a
+separate clock question. This test did not meter energy or score listening
+preference. [Phonon worker setup](operations.md#run-the-optional-phonon-speech-worker)
+
+On the Pi 5, `sanotts` 0.7.0 with `de-nano` produced 24 kHz German audio
+for twelve warm requests over four synthetic phrases. The in-process
+median was 3 ms to the first audio chunk and 41 ms to complete synthesis.
+The probe loaded the voice from disk and blocked network connections.
+These times cover synthesis, excluding the HTTP service, player and dialogue
+stages. The installed service returned 12 complete WAV responses over
+the LAN in 68 ms median and 361 ms maximum for four synthetic phrases.
+A managed clock turn with injected audio exercised Pi Vosk, the voice brain
+and the new worker, producing 6.56 seconds of 48 kHz client audio.
+[sanoTTS worker setup](operations.md#run-the-sanotts-speech-worker)
+
 The retired end-to-end Haru-4B tier is archived under `archive/` and is
 **not** a fallback. It has no installed entry point and is not part of
 `fluxibri voice`.
@@ -419,6 +501,53 @@ Q2_0 (2.56 GB) at `--ctx-size 8192 --parallel 2 -ngl 99` (34.3 KB KV per token):
 15 W mode = 10.4 tok/s at 10.7 W; 25 W mode = 16.1 tok/s at 14.9 W;
 MAXN_SUPER = 17.4 tok/s at 15.4 W (1.13 tok/J). Superseded by `gemma4-e2b`
 above.
+
+### Raspberry Pi 5 Tarkh pilot (2026-12-15)
+
+The shared 16 GiB Pi 5 served Nanbeige 4.3 3B in the Tarkh v2 format
+(`Tarkh v2.1.4`, 4,096 context, two Cortex-A76 threads and a 3 GiB
+cgroup limit). Its model registry answered after 1.0 seconds. A streamed
+96-token reply reached its first visible text after 4.40 seconds and
+finished in 28.84 seconds under concurrent ASR and TTS calls. The worker
+used no swap. It missed all three checks that required returning an
+exact order code. On three synthetic audio samples each, median local
+Vosk latency rose from 0.69 to 0.80 seconds and Phonon synthesis from
+0.70 to 1.37 seconds during text generation. This worker stays out of
+the automatic text pool on the shared board.
+
+On the dedicated 16 GiB Pi 5, Qwen4-35B-A3B-M ran at 4,096 context on four
+Cortex-A76 threads. In a paired JSON check with identical prompts,
+temperature and token limits, automatic speculation returned one of
+three order codes exactly and produced a four-token fragment for a
+German question. With `--no-spec` it returned three of three codes and
+produced a 72-token reply to the same question. Median code latency was
+1.75 versus 1.78 seconds. This is a small workload check. The initial
+model registry opened in 14.0 seconds. A later socket-activated request
+with cached files completed in 3.9 seconds. The active process used
+about 7.9 GiB RSS and zero swap. It exited after 60 seconds with no
+open connections.
+
+A separate socket test used a seven-second SSE stream and a three-second
+idle interval. The engine stayed available until the connection closed,
+then the next request got a new backend process. An isolated Powergate
+test dispatched three simultaneous requests to three mock workers and
+refused the third before forwarding when simulated surplus was lower.
+The Tarkh channels are pilot candidates. Active and idle electrical draw
+have yet to be measured for these workers.
+[Tarkh release](https://github.com/RubenTorney/tarkh/releases/tag/v2.1.4) ·
+[Nanbeige weights](https://huggingface.co/RTorney/Nanbeige4.3-3B-Tarkh-v2/tree/ed456612f96b53ddac4354051764ad718ec215da) ·
+[Qwen4 weights](https://huggingface.co/RTorney/Qwen4-35B-A3B-Tarkh-v2/tree/d7699cd5daac4abd898c9ce9550af52d5d04d8ce)
+
+#### Ternary candidates for the dedicated Pi
+
+Loyal 6GB ships a 6.16 GB GGUF with documented CPU execution on a pinned,
+patched llama.cpp. PrismML Bonsai 2.5 27B ships a 7.67 GB Q2_0 pack for
+upstream llama.cpp b11556 or newer. Its 5.99 GB PTQ1_0 pack uses PrismML's
+fork. Both are candidates for the dedicated 16 GiB Pi. The file size is
+one input to qualification along with context memory, swap, cold-start
+latency and correctness on the same plain-text tasks as the Tarkh pilot.
+[Loyal release](https://huggingface.co/LoyalAI/loyal-6gb) ·
+[Bonsai release](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF)
 
 ### Earlier Raspberry Pi 5 CPU text (retired 2026-12-08)
 

@@ -3,6 +3,7 @@
 import contextlib
 import io
 from pathlib import Path
+import re
 import socket
 import struct
 import tempfile
@@ -51,6 +52,26 @@ class VoiceProbeTest(unittest.TestCase):
         self.assertIn("turn did not finish", self.errors.getvalue())
         with wave.open(str(self.wav), "rb") as wav:
             self.assertEqual(wav.getnframes(), 1)
+
+    def test_reply_audio_cannot_pass_a_mismatched_expectation(self):
+        for transcript, answer, error in (
+            ("sechs", "siebenundvierzig", "Transcript did not contain 'siebenundvierzig'."),
+            ("Siebenundvierzig", "Kannst du mir den Zettel mit siebenundvierzig zeigen?",
+             "Answer did not match '(?:47|siebenundvierzig)[.!]?'."),
+            ("Siebenundvierzig", "SIEBENUNDVIERZIG.", ""),
+        ):
+            with self.subTest(answer=answer):
+                self.errors.truncate(0)
+                self.errors.seek(0)
+                probe.send(self.sender, probe.TRANSCRIPT, transcript.encode())
+                probe.send(self.sender, probe.TEXT, answer.encode())
+                self.send_audio(0.5)
+                probe.send(self.sender, probe.STATUS, b'{"stage":"done"}')
+                pattern = re.compile(r"(?:47|siebenundvierzig)[.!]?", re.IGNORECASE)
+                self.assertEqual(probe.record_reply(
+                    self.receiver, self.wav, 1, transcript_contains="siebenundvierzig",
+                    answer_pattern=pattern), 6 if error else 0)
+                self.assertEqual(self.errors.getvalue().strip(), error)
 
     def test_timing_out_after_partial_audio_cannot_pass(self):
         self.send_audio(0.5)

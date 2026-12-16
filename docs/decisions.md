@@ -1,7 +1,7 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # Decisions
@@ -10,6 +10,354 @@ These records explain the choices behind the inference layer and its
 reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
+
+## 2026-12-16 — Start the terminal camera under Fluxibri's app identity
+
+Photo Booth's terminal camera runs as a one-shot launch of the existing
+macOS app through Launch Services. A native confirmation identifies the
+requesting terminal before Fluxibri asks macOS for camera permission.
+The terminal still owns its preview and shutter action. A bounded stream
+on a private Unix socket carries the preview, shutter command and photo.
+Closing the terminal connection ends the camera helper. File preview and
+local image processing use the existing terminal path.
+[Photo Booth controls](guide.md#photo-booth-on-the-mac)
+
+## 2026-12-16 — Checkpoint two receipts in the household queue
+
+The existing scheduler owns a two-input receipt comparison. Submitting the
+job takes a bounded snapshot of each selected file. The queue retains their
+ordered version and a separate attempt checkpoint. Each extraction makes
+one background request through Powergate. The source and response stay
+tool-free. The harness verifies each typed field against quoted evidence,
+then checks for duplicate receipt identity, conflicting values and mixed
+currencies. The code calculates the total and earliest due date.
+
+The queue persists an attempt generation before dispatch, and a checked
+receipt before continuing. Restarting supersedes an interrupted generation.
+The scheduler publishes to the same result path it uses for text jobs.
+Reading that path recovers an interrupted archive move. Two accepted
+receipts can also recover a missing result without a power request. GUI, TUI and CLI
+read the same projection. An optional parallel comparison lives in the
+benchmark panel. The deployment uses separate requests with fresh grants.
+The Lean model covers version, attempt, immutable acceptance and join
+invariants. Filesystem interruption and evidence checks use runtime tests.
+[Receipt use](guide.md#compare-two-receipts) ·
+[Qualification](operations.md#compare-split-and-single-model-work)
+
+## 2026-12-16 — Apply worker capabilities before dispatch and test task splitting in the harness
+
+Powergate applies a channel's `text_only` capability to both automatic
+placement and explicit model choices. It also honors existing model pool
+restrictions for the same model when selected by name. Development bypass
+changes energy admission. It still checks worker capabilities. The channel
+inventory reports channel-wide restrictions for local clients.
+
+The opt-in swarm panel runs a known workload as one request and as separate,
+verifiable branches followed by a join. It compares serial and parallel
+execution with the same branch assignment. The harness owns the dependency
+order. Powergate evaluates each live request. An isolated accounting model
+uses integer estimates to check planned costs and slots. Supply measurements
+will determine the budgets and worker profiles for an installed system.
+[Swarm comparison](operations.md#compare-split-and-single-model-work)
+
+## 2026-12-15 — Recall local evidence with explicit fact validity
+
+Fluxibri adopts Agent Zero's distinction between recorded episodes and
+curated facts. The existing JSONL files remain the sources of evidence.
+Ask, Voice and the scheduler use one retrieval path. Each returned record
+has a stable local reference. Confirmed facts use their recorded validity
+intervals. Episodes keep the date and the separate wording of the request
+and answer when available. Moving an episode to the archive retains its
+reference and its place in search. A daily digest can stand in for a day
+whose archived records are unavailable. Answers derived from recall stay
+in the conversation so earlier facts cannot enter evidence under a new date.
+
+A local keyword ranking and whole-record packing fit the reference
+hardware and preserve the grant-selected context budget. Explicit memory
+queries close the web tools for the turn. Scheduled reflections continue to
+produce reviewable proposals for durable factual changes.
+
+Use the paired memory panel for behavior changes and `make verify-lean`
+for selection and validity invariants. [Agent Zero architecture](https://arxiv.org/html/2608.29606v1#S3.SS2) ·
+[Memory contract](harness-contract.md#memory-and-context-harness-side) ·
+[Verification](operations.md#qualifying-memory-retrieval)
+
+## 2026-12-15 — Qualify Pi text workers independently of voice
+
+Tarkh's native ARM64 engine can be provisioned as an optional loopback
+text worker on a Raspberry Pi. Pin and build the engine on the target.
+Keep the model files outside the checkout. The Pi installation also
+supports a small pack alongside the audio stack and a larger pack for a
+dedicated board. The test checks each board's RAM and swap headroom.
+
+An eligible text worker takes a separate request through the existing
+Powergate model pools. Requests with tool declarations or tool history do
+not use peers marked `text_only`. An explicit forced-tool request needs a
+worker that honors the force instruction. The measured placement report
+helps pick peers before deployment. Session clients continue to ask for
+capabilities and model tiers. Powergate uses available slots, active draw
+and fresh plant signals at dispatch.
+
+An optional worker can start on socket activation behind the gate and
+leave memory after its connections are idle. Its ready-time, warm
+throughput, resident memory and active watts belong in its qualification.
+Health probes to the activation port also start the worker. Measure
+overnight idle use with those probes disabled. Model-parallel inference
+requires an independently qualified worker runtime that owns the whole
+distributed request and exposes the aggregate power cost.
+
+Voice's language stage already uses the text request contract. Its ASR and
+synthesis endpoints are configured separately. Routing either stage to
+another board requires an eligible endpoint and reservation for that
+board within the Voice lease. Keep the existing endpoints during
+qualification of another voice placement.
+[Pi deployment](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/pi5/README.md) ·
+[Tarkh release](https://github.com/RubenTorney/tarkh/releases/tag/v2.1.4)
+
+## 2026-12-15 — Select the speech tier within the voice lease
+
+The managed voice service can opt in to two configured synthesis workers.
+Powergate selects and reserves a tier on acquire and at each turn boundary,
+after accounting for active inference. The existing voice admission floor
+still applies. A smaller surplus can lower the speech tier within the same
+lease. A stale signal or a shortfall for the lower tier ends the lease.
+The development bypass selects the highest configured tier.
+
+The audio runtime keeps one voice per turn. If the quality worker fails
+before returning audio, the lower worker can speak within the same reserved
+budget. The app and terminal show the worker that returned playable audio.
+The status comes from the audio protocol and the session service exposes it
+to other local clients. A single-worker configuration keeps its existing
+behavior.
+[Configure two speech tiers](operations.md#configure-two-speech-tiers)
+
+## 2026-12-15 — Build local map excerpts from geocoding and open geometry
+
+An optional loopback Tachyon process geocodes selected place names. An
+operator-provisioned GeoJSON pack supplies building footprints, roads,
+water and parks. The session service clips and projects a bounded scene
+with `map.scene`. AppKit draws the scene and the terminal can read the same
+coordinates. The map uses no inference call. Heights absent from the source
+data are estimated and marked in the scene.
+
+Research cards can offer a map from a public postal location or a place
+that a read article and its answer both name. The Mac app requests one
+bounded local excerpt for the current answer. Opening the detail view
+shows the interactive scene. An out-of-area automatic excerpt is omitted.
+An explicit map request can explain an unavailable place.
+[Tachyon](https://github.com/marselnenaj/tachyon) ·
+[Map setup](operations.md#run-local-3d-maps)
+
+## 2026-12-15 — Carry read sources and publisher media with a reply
+
+When a web tool reads a page, the harness can attach its address, title
+and a short excerpt to the turn. The tool assigns the source number, and
+the answer can cite it near a claim. Public visit recommendations can read
+more than one page within the existing search limit. Publisher photos and
+video links are optional details of those sources. The Mac app groups them
+with the answer, and terminal clients display the corresponding links.
+Images may come from the publisher's page host or its own HTTPS image
+subdomains. The preview fetch checks DNS, pins the selected public IP, and
+rejects redirects. It downloads at most two bounded raster images after
+the answer identifies their sources.
+
+The contract separates reply text from evidence. `session.ask` can return
+`receipt.sources`, and `session.history` retains the links and excerpts
+with the answer. Transient photo bytes stay out of conversation storage.
+Voice clients request source details in `START` and receive them with the
+terminal `done` status. The spoken reply omits numeric source markers.
+
+In a 394-person CHIIR study, visible sources attracted more attention,
+while source clicks remained uncommon. A separate 23-participant
+eye-tracking study found that compact references next to text reduced the
+effort of mapping a citation to a claim. These findings inform the compact
+cards. Usability in Fluxibri still needs its own observation.
+[CHIIR 2026 study](https://arxiv.org/abs/2512.12207) ·
+[2026 eye-tracking study](https://pmc.ncbi.nlm.nih.gov/articles/PMC13513764/)
+
+## 2026-12-15 — Run sanoTTS through the shared speech endpoint
+
+The Pi 5 serves sanoTTS `de-nano` on `:8186`. The worker loads a local
+voice package and serves 24 kHz mono PCM WAV over the existing `/tts`
+endpoint. Both existing German voice names resolve to Thorsten for this
+checkpoint. The worker reports this mapping in `/health`.
+
+The original single-worker setup selects the worker for new Voice sessions,
+including the menu-bar app, CLI, terminal menu and `make voice`. Saved
+single-worker sessions retain their endpoint. Keep Phonon and tiny-voca-de
+available for those sessions and for rollback. The audio
+client receives the existing 48 kHz stream. Powergate owns Voice admission.
+[Ops and rollback](operations.md#run-the-sanotts-speech-worker)
+
+## 2026-12-15 — Build Photo Booth shirts from separate artwork and type
+
+`/cheese` defaults to a print and keeps the existing portrait workflow as
+an option. A stateless, gated vision call reads the photo and proposes a
+bounded slogan, illustration prompt, headline position and ink choice.
+The image queue edits the selected subject into an isolated illustration.
+Native composition adds the exact type and Lixity mark. The bundled
+monochrome mark is a raster of Lixity's `docs/assets/brand/mark-mono.svg`.
+
+The proof uses a garment colour. The print export is transparent sRGB at
+3600 × 4800 pixels with 300 dpi metadata. Rendered artwork has the
+image worker's source resolution, while the compositor draws type at
+the export resolution. Photo references and intermediate layers live in
+the booth's private temporary workspace.
+[Use Photo Booth](guide.md#photo-booth-on-the-mac)
+
+## 2026-12-15 — Preserve buffered voice audio at its original duration
+
+The voice server sends synthesized sentences in chunks faster than the
+speaker plays them. The native player uses the buffer for continuous
+playback and preserves every received sample. The server converts 24 kHz
+PCM16 with low-pass interpolation and converts native 48 kHz PCM16 to the
+same float32 socket format. The wire rate stays at 48 kHz. Core Audio
+handles the rate of the selected output device.
+
+An in-process test of the former player shortened a 3.2-second reply to
+2.66 seconds during normal delivery. The native regression checks the
+entire sample sequence, including the final short chunk and the start
+of the next reply.
+[Voice verification](operations.md#check-a-voice-transcript-against-the-spoken-reply)
+
+## 2026-12-15 — Qualify Phonon behind the existing speech endpoint
+
+The optional Phonon worker keeps the existing Voice speech synthesis
+contract. It loads a local checkpoint into the Rust-backed `ptts` runtime
+and returns mono PCM WAV from `POST /tts`. The Pi runs Phonon on `:8185`
+alongside tiny-voca-de on `:8085`. The top-level `runtime.tts_url` selects
+the worker for new sessions. Saved sessions retain their endpoint, so the
+previous service stays available for resume and rollback. Speech
+recognition, dialogue and Voice admission keep their existing owners.
+
+The December 15 models speak English. The candidate for the German
+household is Phonon 40M German, whose weights require account approval
+and permit noncommercial use under CC BY-NC 4.0. Use the public English
+Phonon 31M only to qualify the adapter in isolation. Keep tiny-voca-de
+selected until the German checkpoint passes the managed Voice test on
+the target host.
+[Worker setup and cutover](operations.md#run-the-optional-phonon-speech-worker)
+
+## 2026-12-15 — Queue images separately and reserve physical hosts
+
+The Mac app and terminal Photo Booth submit to one image queue in the session
+service. That queue matches the deployment's single image worker. It keeps
+waiting requests in submission order and records the worker or power refusal and
+next check. The queue retries only an explicit refusal before the gate forwards
+the request. A client can cancel a waiting request. An active render holds its
+reservation until the gate completes it.
+
+The 3D scheduler keeps its durable queue and independent inference stage. A
+remote worker behind a loopback tunnel can declare its physical `host_group`
+so Powergate can admit it alongside a Mac render. Local image rendering still
+reserves its host exclusively, and Powergate counts all worker draws against
+the same solar budget. Dust has a separate completion budget so a 3D program
+can finish within the worker and stage deadlines.
+
+Image job inputs and recent results live in memory in the session service.
+Clients save the image composition explicitly. This keeps temporary booth
+images out of project files and conversation history.
+[Image worker operations](operations.md#run-the-optional-mac-image-worker)
+
+## 2026-12-15 — Keep one 3D task from input through export
+
+The optional 3D workflow uses a typed task in the existing local scheduler queue.
+The session service stages an explicitly selected reference before acknowledging
+it. AppKit, CLI and the terminal menu refer to it by the same ID. MCP reads
+status and artifacts of individually shared tasks. Revoking a share removes
+future MCP access.
+
+The local caller invokes the exact `model3d` channel through chat completions
+with `X-Fluxibri-Task: model3d` and the background job class. The gate checks
+the same surplus, capacity and completion budget for text and image input.
+The worker uses an opt-in channel with a loopback connection. A remote operator
+can forward that connection through SSH.
+
+The first durable result is Sand3D source. Export has a separate checkpoint
+and publishes the GLB and PNG preview together. The scheduler checks a background
+grant for export. The configured renderer treats model output as untrusted code
+and runs it in a bounded offline sandbox. The session service handles records
+and verified file bytes. A failed export can be retried from its saved source.
+[3D task operation](operations.md#run-the-optional-3d-worker)
+
+## 2026-12-14 — Serve compact workspace status through one session service
+
+The session service projects operational power fields and queue counts. The
+menu bar requests power and persona only. The terminal dashboard adds active
+sessions, up to ten recent conversation summaries, and queue state. Opening
+a conversation fetches its contents separately. The existing `status.get`
+method keeps its original response for existing integrations.
+
+The AppKit client and an optional macOS/Linux control executable share the
+bounded Rust transport. The executable serves the read-only MCP tools over
+stdio. Powergate remains responsible for model admission. ACP retains its
+direct gated route and keeps a separate, cancellable turn for each session.
+[Session control API](architecture.md#the-session-control-api)
+
+## 2026-12-14 — Keep Photo Booth cutouts local and gate rendering separately
+
+An Option-click on the Mac menu-bar icon or `/cheese` in Ask opens an
+independent Rust/AppKit popover. The terminal menu and `fluxibri photo`
+invoke a terminal mode in the same signed native binary. Both clients
+use the macOS media bridge for camera capture, preview and Vision foreground
+selection. The terminal receives a small pixel buffer for its preview.
+The captured source, cutout and local PNG export stay outside conversation
+history. The effect can style the cutout in a separate pass. The final
+composition uses a 4096-pixel long edge.
+
+The session socket submits image requests to a loopback Powergate.
+Powergate matches the image operation by endpoint, reserves an exclusive
+local render slot and charges its configured draw. The Mac profile keeps
+Voice and local inference out of that slot while a render is active. The
+optional MFLUX worker runs a pinned model offline and releases its model
+process at the end of each request. [Image worker operations](operations.md#run-the-optional-mac-image-worker)
+
+## 2026-12-14 — Keep dialogue portable and calibrate above the task minimum
+
+The session owner keeps explicit parent links for completed dialogue. The
+harness renders a bounded view as quoted text for the next local worker.
+Current intent, tool permissions, work checkpoints and household facts keep
+their existing owners. Document references survive session service recovery.
+[Context contract](harness-contract.md#shared-conversation-context)
+
+The task plan owns the minimum eligible tier. Calibration may propose a
+promotion for automatic dialogue when validated outcome counts support it.
+Unattributed feedback remains visible as feedback. Paired replay evaluates
+model and configuration changes before any future decision model enters the
+request path. Powergate owns admission and worker eligibility. The Lean
+model verifies that a routing recommendation preserves the minimum and
+that context packing stays within its byte budget.
+[Model qualification](operations.md#qualifying-models-and-routing-changes)
+
+## 2026-12-14 — Scope Ask document continuation to a confirmed turn
+
+The session owner records a successfully read path on that text turn.
+Ask clients pass the previous conversation ID, and the harness rereads
+the referenced file under the current extraction budget. An unrelated
+question starts without document data. A follow-up runs without tools and
+uses the same path validation as a first read. The excerpt remains turn
+context. [Local document contract](harness-contract.md#local-documents)
+
+## 2026-12-14 — Keep household queue jobs within model inference
+
+The queue created by the CLI and session API uses tool-free Pi prompts.
+The optional coding tools belong to an operator-authored task with an
+explicit working directory. This keeps recalled text and ordinary household
+requests away from shell and filesystem effects. [Queue contract](harness-contract.md)
+
+## 2026-12-14 — Give simultaneous connections room to reach admission
+
+Powergate sets a TCP listener backlog of 32 before opening its socket.
+`POWERGATE_LISTEN_BACKLOG` lets operators override the value. Worker slot
+limits and energy reservations still govern admission. Pending connections
+are managed by the operating system.
+
+On macOS with Python 3.9, an isolated gate received 24 bursts of eight
+simultaneous clients per setting. With a backlog of 5, 35 of 192 connections
+ended before receiving HTTP. With 32, all 192 received HTTP. Both runs
+admitted 48 requests through two worker slots. Another 96 requests under
+simulated night conditions all received HTTP 503 with no upstream calls.
+[Operations](operations.md#reading-a-gate-decision)
 
 ## 2026-12-14 — Resolve shared memory from the checkout
 
@@ -118,6 +466,31 @@ native clients and the Pi chat view keep their labels with their views.
 sample user requests can use the household language. Voice errors can
 include a separate `spoken_message` for the persona to say aloud.
 This supersedes the December 11 product language choice below.
+
+## 2026-12-14 — Ask sends image descriptions through Powergate
+
+The shared Ask harness uses the existing multimodal completion for
+description requests about a selected local image. Reading printed words
+continues through `document_read`. Powergate selects the vision channel from
+the image part in both metered and development modes. The Ask receipt can
+return a displayable error separately from its progress output. The session
+API and its file boundary stay the same.
+
+## 2026-12-14 — The menu-bar interface uses Rust and AppKit
+
+The menu-bar interface, its state, and its session client are Rust. The
+AppKit bindings call the system controls and draw on the popover's native
+material. The voice card uses Liquid Glass on systems that provide it and
+the AppKit header material otherwise. System motion and transparency
+preferences apply. The existing Swift Core Audio engine builds as a
+separate audio library. It passes capture state and server events to the
+Rust frontend. The frontend owns the session lease and renders those
+events in the conversation.
+
+The optional app build requires Cargo alongside the macOS command-line
+tools. The installed bundle uses system libraries and its bundled audio
+library. Terminal and worker installations can run without Cargo.
+[Session control API](architecture.md#the-session-control-api)
 
 ## 2026-12-14 — The native menu bar uses the session API
 

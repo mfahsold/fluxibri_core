@@ -19,6 +19,8 @@ much memory recall may inject.
 
 from __future__ import annotations
 
+import base64
+
 import csv
 import io
 import os
@@ -41,27 +43,92 @@ TEXT_SUFFIXES = frozenset({
     ".log", ".html", ".htm", ".xml", ".eml", ".srt", ".vtt",
 })
 OCR_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"})
+VISION_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+               ".webp": "image/webp"}
+# Base64 plus request metadata must fit in the gate's request body.
+MAX_VISION_BYTES = 16 * 1024 * 1024
 PDF_SUFFIXES = frozenset({".pdf"})
 OCR_LANGUAGE = "deu"
 OCR_TIMEOUT_S = 180
 PDF_TIMEOUT_S = 60
 _CONTROL = re.compile(r"[\x00-\x08\x0e-\x1f]")
 _DOCUMENT_PATH = re.compile(
-    r"""(?:^|[\s(])(?:["'„“«`](?P<quoted>(?:~/|/)[^"'“”»`\r\n]+)["'“”»`]|"""
+    r"""(?:^|[\s(])(?:«(?P<guillemet>(?:~/|/)[^»\r\n]+)»|"""
+    r"""["'„“`](?P<quoted>(?:~/|/)[^"'“”»`\r\n]+)["'“”»`]|"""
     r"""(?P<bare>(?:~/|/)[^\s"'«»„“”`()\[\],;]+))""")
+_DOCUMENT_REFERENCE = re.compile(
+    r"\b(?:(?:derselben|demselben|dieser|diesem|(?:der|dem|die|das) gleich(?:e|en))\s+"
+    r"(?:datei|dokument|rechnung|beleg|pdf|tabelle|text|bild|foto|brief)|"
+    r"(?:this|same)\s+(?:image|picture|photo))\b", re.IGNORECASE)
+_VISUAL_REQUEST = re.compile(
+    r"\b(?:beschreib\w*|describe|was siehst du|was (?:ist|sieht man|erkennst du) auf|"
+    r"was zeigt\s+(?:das|dieses|mein)\s+(?:bild|foto)|"
+    r"what (?:do you see|does (?:this|the) (?:image|photo|picture) show|is (?:in|on) (?:this|the) (?:image|photo|picture)))\b",
+    re.IGNORECASE)
+
+
+def refers_to_document(question: str) -> bool:
+    return bool(_DOCUMENT_REFERENCE.search(question))
 
 
 class DocumentError(Exception):
     """A refusal or failure, reported by the tool as ``werkzeug-fehler:``."""
 
 
+def _named_path(match) -> str:
+    return os.path.expanduser(match["guillemet"] or match["quoted"]
+                              or match["bare"].rstrip(".,!?:"))
+
+
 def document_path(text: str) -> str:
     """Return the first document path named in a request, preserving its case."""
     for match in _DOCUMENT_PATH.finditer(str(text or "")):
-        path = match["quoted"] or match["bare"].rstrip(".,!?:")
+        path = _named_path(match)
         if Path(path).suffix.lower() in TEXT_SUFFIXES | OCR_SUFFIXES | PDF_SUFFIXES:
-            return os.path.expanduser(path)
+            return path
     return ""
+
+
+def without_document_path(question: str, path: str) -> str:
+    """Keep the request wording while omitting the selected local path."""
+    for match in _DOCUMENT_PATH.finditer(question):
+        if _named_path(match) == path:
+            return (question[:match.start()] + " " + question[match.end():]).strip()
+    return question
+
+
+def visual_request(question: str, path: str) -> bool:
+    return (Path(path).suffix.lower() in OCR_SUFFIXES
+            and bool(_VISUAL_REQUEST.search(without_document_path(question, path))))
+
+
+def vision_content(question: str, raw_path: str) -> list:
+    """Package one explicitly selected local image for the vision gate."""
+    try:
+        path = resolve_path(raw_path)
+        mime = VISION_MIME.get(path.suffix.lower())
+        if mime is None:
+            raise VisionInputError("ask.vision_format")
+        with path.open("rb") as handle:
+            data = handle.read(MAX_VISION_BYTES + 1)
+    except PermissionError as error:
+        raise VisionInputError("ask.vision_permission") from error
+    except (OSError, DocumentError) as error:
+        raise VisionInputError("ask.vision_unreadable") from error
+    if len(data) > MAX_VISION_BYTES:
+        raise VisionInputError("ask.vision_size")
+    valid = (data.startswith(b"\x89PNG\r\n\x1a\n") if mime == "image/png"
+             else data.startswith(b"\xff\xd8\xff") if mime == "image/jpeg"
+             else data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+    if not valid:
+        raise VisionInputError("ask.vision_unreadable")
+    encoded = base64.b64encode(data).decode("ascii")
+    return [{"type": "text", "text": without_document_path(question, raw_path)},
+            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}]
+
+
+class VisionInputError(Exception):
+    """A display-string key for an image that cannot be sent."""
 
 
 def allowed_roots() -> Tuple[str, ...]:

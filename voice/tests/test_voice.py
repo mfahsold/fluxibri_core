@@ -12,6 +12,7 @@ import os
 import socket
 import struct
 import unittest
+from unittest import mock
 
 # These tests exercise the legacy OpenAI turn runner with mocked responses.
 # Pi's RPC lifecycle is covered by explicit adapter tests instead.
@@ -99,28 +100,36 @@ class ResampleTests(unittest.TestCase):
         second = [v for v in up[100:]]
         self.assertGreater(second[-1], second[0])
 
-    def test_native_rate_is_untouched(self):
-        pcm = shorts([5, 6, 7])
-        self.assertEqual(chain.resample_to_48k(pcm, 48000), pcm)
+    def test_native_rate_preserves_duration_and_converts_to_float32(self):
+        pcm = shorts([-32768, -16384, 0, 16384, 32767])
+        converted = array.array("f")
+        converted.frombytes(chain.resample_to_48k(pcm, 48000))
+        self.assertEqual(list(converted), [-1.0, -0.5, 0.0, 0.5, 32767 / 32768])
 
-    def test_common_24k_to_48k_matches_the_generic_interpolator(self):
-        # The fast path must be a pure optimization, not a different sound.
-        import array as _array
-        src = [((i * 7919) % 65536) - 32768 for i in range(997)]
-        raw = shorts(src)
-        got = _array.array("f")
-        got.frombytes(chain.resample_to_48k(raw, 24000))
-        expected = []
-        for index in range(int(len(src) * chain.IN_RATE / 24000)):
-            position = index * 24000 / chain.IN_RATE
-            left = min(int(position), len(src) - 1)
-            right = min(left + 1, len(src) - 1)
-            weight = position - left
-            expected.append((src[left] * (1.0 - weight)
-                             + src[right] * weight) / 32767.0)
-        self.assertEqual(len(got), len(expected))
-        for actual, wanted in zip(got, expected):
-            self.assertAlmostEqual(actual, wanted, places=6)
+    def test_24k_upsampling_preserves_source_and_rejects_high_image(self):
+        import math
+
+        source = [round(7000 * math.sin(2 * math.pi * 7000 * i / 24000))
+                  for i in range(1440)]
+        converted = array.array("f")
+        converted.frombytes(chain.resample_to_48k(shorts(source), 24000))
+        self.assertEqual(len(converted), len(source) * 2)
+        self.assertEqual(list(converted[::2]), [sample / 32768 for sample in source])
+        steady = converted[48:-48]
+
+        def magnitude(hz):
+            step = 2 * math.pi * hz / 48000
+            real = sum(sample * math.cos(i * step) for i, sample in enumerate(steady))
+            imag = sum(sample * math.sin(i * step) for i, sample in enumerate(steady))
+            return 2 * math.hypot(real, imag) / len(steady)
+
+        self.assertAlmostEqual(magnitude(7000), 7000 / 32768, places=3)
+        self.assertLess(magnitude(17000), magnitude(7000) / 100)
+
+    def test_oversampling_a_constant_preserves_its_level(self):
+        converted = array.array("f")
+        converted.frombytes(chain.resample_to_48k(shorts([12345] * 12), 24000))
+        self.assertEqual(list(converted), [12345 / 32768] * 24)
 
 
 class ToolIntentTests(unittest.TestCase):
@@ -370,6 +379,46 @@ class SentencePumpTests(unittest.TestCase):
         self.assertTrue(pieces[-1].startswith("Weiter"))
 
 
+class SpeechTierTests(unittest.TestCase):
+    def setUp(self):
+        self.server = chain.ChainServer("/unused")
+        self.server.external_grant = False
+        self.server.tts_profiles = {
+            "economy": {"url": "http://localhost:8186/tts", "model": "sanoTTS"},
+            "quality": {"url": "http://localhost:8185/tts", "model": "Phonon-40M"},
+        }
+        self.server.tts_tier = "quality"
+        self.server.send = mock.Mock()
+        self.server.send_status = mock.Mock()
+        self.rounds = {"text": "", "first_audio": None}
+        self.counter = [0]
+        self.audio = chain.wav_bytes(shorts([1000] * 24), 24000)
+
+    def say(self):
+        self.server.say(None, "Hallo.", self.rounds, self.counter, chain.time.monotonic())
+
+    def test_quality_worker_failure_before_playback_pins_economy_for_the_turn(self):
+        with mock.patch.object(chain, "post_bytes", side_effect=[
+                b"truncated wave", self.audio, self.audio]) as post:
+            self.say()
+            self.say()
+        self.assertEqual([call.args[0] for call in post.call_args_list], [
+            "http://localhost:8185/tts", "http://localhost:8186/tts", "http://localhost:8186/tts"])
+        self.server.send_status.assert_any_call(
+            None, "speaking", tts_voice={"tier": "economy", "model": "sanoTTS"})
+        self.assertEqual(self.counter, [2])
+
+    def test_worker_failure_after_quality_audio_keeps_that_voice(self):
+        with mock.patch.object(chain, "post_bytes", side_effect=[self.audio, b""]) as post:
+            self.say()
+            with self.assertRaises(chain.VoiceFailure):
+                self.say()
+        self.assertEqual([call.args[0] for call in post.call_args_list], ["http://localhost:8185/tts"] * 2)
+        self.server.send_status.assert_any_call(
+            None, "speaking", tts_voice={"tier": "quality", "model": "Phonon-40M"})
+        self.assertEqual(self.counter, [1])
+
+
 class FieldBugRegressionTests(unittest.TestCase):
     """Four bugs one kitchen-sink session found on 2026-12-02 — each had
     looked fine in scripted tests, so each gets its pinned answer here."""
@@ -421,6 +470,28 @@ class FieldBugRegressionTests(unittest.TestCase):
                                    ("user", "Zweite")])
         self.assertEqual(seen["call"], ("session.history",
                                         {"session_id": "s_001122334455"}))
+
+    def test_managed_voice_reads_ask_context_without_duplicating_its_own_turns(self):
+        from unittest.mock import patch
+
+        self.server.external_grant = True
+        self.server.legacy_grant = False
+        self.server.control_socket = "/tmp/control.sock"
+        self.server.external_session_id = "s_001122334455"
+        with patch("fluxibri.api.ControlClient") as client:
+            call = client.return_value.call
+            call.side_effect = [
+                {"context_session": "s_004455667788", "turns": [{"user": "OWN", "assistant": "VOICE"}]},
+                {"turns": [{"user": "EARLIER", "assistant": "ASK-956"},
+                           {"user": "B" * 4000, "assistant": "OVERSIZE"}]},
+            ]
+            history = self.server._load_session_history()
+        call.assert_called_with("session.context", session_id="s_001122334455", inherited_only=True)
+        self.assertEqual(history, [("user", "OWN"), ("assistant", "VOICE")])
+        prompt = self.server._system_prompt(pi_guard=True)
+        self.assertIn("ASK-956", prompt)
+        self.assertNotIn("OVERSIZE", prompt)
+        self.assertNotIn('"user":"OWN"', prompt)
 
     def test_history_stays_empty_for_a_standalone_runtime(self):
         self.server.external_grant = False
@@ -1518,10 +1589,11 @@ class PiVoiceHarnessTests(unittest.TestCase):
 
                 self.server.current_turn_id = "t3"
                 # The second section must not replay text already committed.
-                pi.prompt.side_effect = [{"text": bodies[0]}]
+                pi.prompt.side_effect = [{"text": bodies[0]}, {"text": bodies[0]}]
                 reply, _ = self.server.think_speak(None, "Schreibe weiter.", 0.0)
                 self.assertIn("1 von 4 Dossierabschnitten", reply)
                 self.assertEqual(dossier_progress(stored), (1, 4))
+                self.assertEqual(pi.prompt.call_count, 2)
 
                 self.server.current_turn_id = "t4"
                 pi.prompt.reset_mock()
@@ -1687,7 +1759,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 None, "Vergleiche die Vor- und Nachteile von Fusionskraftwerken.", 0.0)
         self.assertEqual(self.server.pi_session.options,
                          {"required_tier": "large", "tool_budget": 2,
-                          "denied_tools": ("memory_save", "note_write", "power_status")})
+                          "denied_tools": ("memory_save", "memory_search", "note_write", "power_status")})
 
     def test_managed_voice_denies_unsolicited_tool_writes_at_execution(self):
         from unittest import mock

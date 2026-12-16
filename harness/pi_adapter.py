@@ -367,6 +367,7 @@ class PiRpcSession:
                required_tier: str = "", tool_budget: int = 0,
                prepare_tool: str = "", followup_tool: str = "",
                prefer_small: bool = False, denied_tools: Iterable[str] = (),
+               stop_after_evidence: bool = False,
                finish_after_tool: str = "", turn_instructions: str = "") -> dict:
         with self._prompt_lock:
             try:
@@ -377,6 +378,7 @@ class PiRpcSession:
                                     tool_budget=tool_budget, prepare_tool=prepare_tool,
                                     followup_tool=followup_tool, prefer_small=prefer_small,
                                     denied_tools=denied_tools,
+                                    stop_after_evidence=stop_after_evidence,
                                     finish_after_tool=finish_after_tool,
                                     turn_instructions=turn_instructions)
             except (PiProtocolError, PiTimeout):
@@ -409,6 +411,7 @@ class PiRpcSession:
                 required_tier: str = "", tool_budget: int = 0,
                 prepare_tool: str = "", followup_tool: str = "",
                 prefer_small: bool = False, denied_tools: Iterable[str] = (),
+                stop_after_evidence: bool = False,
                 finish_after_tool: str = "", turn_instructions: str = "") -> dict:
         if self._closed:
             raise PiError("Pi session is closed")
@@ -445,6 +448,10 @@ class PiRpcSession:
             raise ValueError("preparation requires an initial read-only tool and a large floor")
         if followup_tool and not required_tool:
             raise ValueError("a follow-up tool requires an initial tool")
+        if stop_after_evidence:
+            if required_tool not in WEB_READ_TOOLS or followup_tool or finish_after_tool:
+                raise ValueError("closing on evidence requires a single planned web read")
+            text = "[fluxibri-stop-after-evidence]\n" + text
         if finish_after_tool and finish_after_tool != (followup_tool or required_tool):
             raise ValueError("early completion requires the final planned tool")
         if finish_after_tool:

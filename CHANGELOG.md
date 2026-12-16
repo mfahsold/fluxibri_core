@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Changelog
@@ -10,8 +10,35 @@ All notable changes to this project will be documented in this file.
 
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
-# Unreleased
+# 0.0.3 - 2026-12-16
 
+- **Compare two receipts across a pause.** Submit through the Mac app,
+  terminal menu or CLI. Fluxibri keeps the first checked receipt and resumes
+  on the missing one under the same task ID when solar surplus returns. The
+  code calculates the total and earliest due date and sends conflicts to review.
+- **Open the terminal camera through Fluxibri.** Photo Booth asks for local
+  confirmation and macOS permission before sending a live preview back to
+  the terminal. The native app, Photo Booth and terminal menu fit more of
+  the conversation, sources and task status in smaller windows.
+- **Replay power signals or simulate the full energy balance.** Compare
+  policy decisions against a trace or include inference draw in the
+  battery and grid balance. The swarm panel compares complete requests
+  across worker and join strategies. Physical energy measurement and
+  routing qualification remain follow-up work.
+- **Recall household facts and episodes from shared memory.** Retrieval uses
+  fact validity dates and stable source references across Ask, Voice and
+  the scheduler.
+- **Hear the voice that fits the power budget.** Optional automatic
+  speech levels use sanoTTS at lower surplus and Phonon when Powergate
+  can reserve the higher tier. The Mac app and terminal show which
+  speech worker spoke.
+- **Open a local 3D map for a place.** Use cited public addresses or enter
+  nearby places with `/map`. Tachyon looks them up locally, and the native
+  Mac app can rotate and zoom the installed OpenStreetMap excerpt.
+- **Open sources, photos and videos from an answer.** Researched replies
+  carry numbered source cards from pages Fluxibri read. The Mac app can
+  preview a publisher photo, and the terminal provides the same links.
+  Saved conversations retain the references.
 - **Use the new native Mac workspace.** The Rust/AppKit app keeps Ask,
   Voice, saved conversations, and background tasks in one menu-bar client.
   Opening the chat or Photo Booth focuses its text field. Development
@@ -28,11 +55,12 @@ All notable changes to this project will be documented in this file.
   physical host groups to account for local and tunneled workers. Mac
   image generation can overlap with remote Dust inference when their
   respective slots and combined power budget allow it.
-- **Switch new Voice sessions to Phonon German.** The optional Pi worker
-  synthesizes German with the existing Voice interface. The reference
-  installation verified a complete session with injected German audio.
-  Sessions using the previous TTS worker can still resume. The checkpoint
-  requires Hugging Face access and carries a noncommercial license.
+- **Serve local German speech with sanoTTS.** The Pi 5 serves `de-nano`
+  through the shared Voice endpoint. New sessions in the Mac app and
+  terminal use the configured worker. A managed test with injected audio
+  verified the whole chain. Phonon and tiny-voca-de serve saved sessions
+  and remain available for rollback. The optional German Phonon checkpoint
+  carries a noncommercial license. [Speech worker details](docs/models.md#pi-5-shared-voice-cpu-2026-12-10)
 - **Read status and explicitly shared 3D files over MCP.** The optional
   standalone Rust client shares the native app's Unix socket transport.
   It exposes compact status and approved artifacts through read-only

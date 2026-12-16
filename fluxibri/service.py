@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import heapq
 import logging
 import os
 from pathlib import Path
@@ -15,8 +16,11 @@ from . import config as config_module
 from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
                      SessionKind, VoiceActivity)
 from .events import EventBus
+from .image_queue import ImageQueue
 from .power import PowerAdmission, PowerClient
 from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
+
+CONTEXT_TURNS = 8
 from .text_runtime import TextRuntime
 from .ui_strings import refusal
 from .voice_runtime import VoiceRuntime
@@ -45,8 +49,10 @@ def default_runtime_factory(root: Path, socket_path: Path, profile: dict,
 
 
 def default_power_factory(profile: dict) -> PowerClient:
-    return PowerClient(str(profile.get("runtime", {}).get("gate_url", "")),
-                       str(profile.get("voice", {}).get("brain", "voice:chain")))
+    runtime = profile.get("runtime", {})
+    return PowerClient(str(runtime.get("gate_url", "")),
+                       str(profile.get("voice", {}).get("brain", "voice:chain")),
+                       adaptive_tts=bool(runtime.get("tts_profiles")))
 
 
 class SessionService:
@@ -85,6 +91,7 @@ class SessionService:
         self.power_factory = power_factory
         self.power_required = power_required
         self.events = EventBus()
+        self.images = ImageQueue()
         self._sessions: Dict[str, Session] = {}
         self._runtimes: Dict[str, VoiceRuntime] = {}
         self._power_clients: Dict[str, PowerClient] = {}
@@ -99,6 +106,20 @@ class SessionService:
         self._recover()
 
     # -- durable records --------------------------------------------------
+
+    @property
+    def model3d_enabled(self) -> bool:
+        return bool(self._config.get("model3d"))
+
+    def map_scene(self, places) -> dict:
+        from .maps import preview
+
+        return preview(self._config.get("maps", {}), places)
+
+    @property
+    def maps_enabled(self) -> bool:
+        return bool(self._config.get("maps"))
+
     def _persist(self, session: Session) -> None:
         with self._lock_for(session.id):
             self.store.save(session)
@@ -159,6 +180,24 @@ class SessionService:
         with self._global_lock:
             return [self._public(session) for session in self._sessions.values()]
 
+    def workspace_sessions(self, recent_limit: int) -> list[dict]:
+        """Return menu rows. Conversation bodies are read after a selection."""
+        with self._global_lock:
+            sessions = self._sessions.values()
+            active = [item for item in sessions if item.lifecycle not in TERMINAL_LIFECYCLES]
+            saved = heapq.nlargest(recent_limit,
+                                   (item for item in sessions if item.lifecycle in TERMINAL_LIFECYCLES),
+                                   key=lambda item: item.updated_at)
+            rows = []
+            for item in (*active, *saved):
+                last = item.turns[-1] if item.turns else {}
+                title = item.transcript or item.answer or last.get("user") or last.get("assistant") or ""
+                rows.append({"id": item.id, "kind": item.kind.value, "lifecycle": item.lifecycle.value,
+                             "updated_at": item.updated_at, "history_turns": len(item.turns),
+                             "title": " ".join(title[:240].split())[:120],
+                             "unanswered": bool(item.pending_turn and item.pending_turn.get("user"))})
+            return rows
+
     def recent_conversations(self) -> list[dict]:
         sessions = sorted(self.list_sessions(), key=lambda row: row["updated_at"], reverse=True)
         recent = []
@@ -214,18 +253,21 @@ class SessionService:
 
     # -- lifecycle -------------------------------------------------------
     def create_session(self, kind: str = "voice", profile: Optional[str] = None,
-                       overrides: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+                       overrides: Optional[Mapping[str, Any]] = None, *,
+                       context_session: str = "") -> Dict[str, Any]:
         try:
             session_kind = SessionKind(kind)
         except ValueError:
             raise ValueError("unknown session kind %r" % kind)
         if session_kind not in (SessionKind.VOICE, SessionKind.TEXT):
             raise ValueError("unsupported session kind %r" % kind)
+        if context_session:
+            self._require(context_session)
         snapshot = config_module.resolve(self._config, profile, overrides)
         now = time.time()
         conversation = Conversation(
             id=new_id("s"), kind=session_kind, profile=snapshot,
-            created_at=now, updated_at=now)
+            created_at=now, updated_at=now, context_session=context_session)
         session = Session(conversation=conversation)
         with self._global_lock:
             self._sessions[session.id] = session
@@ -253,7 +295,8 @@ class SessionService:
             # lease identity never does.
             self._update(session, lifecycle=Lifecycle.STARTING,
                          power=PowerState.REQUESTING, lease_id=new_id("l"),
-                         failure=None, pending_turn=None, work_turn="")
+                         failure=None, pending_turn=None, work_turn="",
+                         tts_tier="standard", tts_voice=None)
             try:
                 power = self.power_factory(session.profile)
                 self._power_clients[session_id] = power
@@ -287,7 +330,8 @@ class SessionService:
             if grant_id:
                 self._lease_deadlines[session_id] = time.monotonic() + max(0, seconds)
                 self._update(session, power=PowerState.GRANTED,
-                             grant_id=grant_id, seconds_left=seconds)
+                             grant_id=grant_id, seconds_left=seconds,
+                             tts_tier=admission.tts_tier)
             else:
                 # Explicit standalone/test mode only.
                 self._update(session, power=PowerState.UNKNOWN)
@@ -396,10 +440,20 @@ class SessionService:
             })
             return session.public()
 
-    def update_answer(self, session_id: str, answer: str, turn: str = "") -> Dict[str, Any]:
+    def update_answer(self, session_id: str, answer: str, turn: str = "", *,
+                      document: str = "", sources=None) -> Dict[str, Any]:
         session = self._require(session_id)
         with self._lock_for(session_id):
-            self._record_turn(session, turn, str(answer)[:8000])
+            fields = {}
+            if (session.kind == SessionKind.TEXT and document and len(document) <= 4096
+                    and turn and (session.pending_turn or {}).get("turn_id") == turn):
+                fields["document"] = document
+            if sources and turn and (session.pending_turn or {}).get("turn_id") == turn:
+                from .answer_sources import clean_sources
+
+                if cards := clean_sources(sources):
+                    fields["sources"] = cards
+            self._record_turn(session, turn, str(answer)[:8000], **fields)
             self.events.publish("response.text", {
                 "session_id": session_id, "turn_id": turn,
                 "text": session.answer,
@@ -440,6 +494,9 @@ class SessionService:
 
     def history(self, session_id: str) -> Dict[str, Any]:
         """The durable conversation record, separate from the live lease."""
+        from .answer_sources import answer_cards, map_places
+        from .task_profile import answer_map_allowed
+
         session = self._require(session_id)
         with self._work_lock, self._lock_for(session_id):
             work = self._focused_work(session)
@@ -459,11 +516,49 @@ class SessionService:
             if not unanswered and turn_id and turn_id != last_turn and session.transcript:
                 unanswered = {"turn_id": turn_id, "user": session.transcript,
                               "at": session.updated_at}
+            turns = []
+            for turn in session.turns:
+                record = dict(turn)
+                if sources := record.get("sources"):
+                    answer = record.get("assistant", "")
+                    record["sources"] = answer_cards(sources, answer)
+                    if answer_map_allowed(record.get("user", "")):
+                        if places := map_places(sources, answer):
+                            record["map_places"] = places
+                turns.append(record)
             return {"session_id": session.id,
-                    "turns": [dict(turn) for turn in session.turns],
+                    "turns": turns,
+                    **({"context_session": session.conversation.context_session}
+                       if session.conversation.context_session else {}),
                     **({"unanswered": dict(unanswered)} if unanswered else {}),
                     **({"notes": notes} if notes else {}),
                     **({"work_checkpoint": dict(work)} if work else {})}
+
+    def context(self, session_id: str, *, inherited_only: bool = False) -> dict:
+        """Completed dialogue from this conversation and its explicit parents."""
+        session = self._require(session_id)
+        turns = []
+        seen = set()
+        before = float("inf")
+        for _ in range(CONTEXT_TURNS):
+            if session.id in seen:
+                break
+            seen.add(session.id)
+            with self._lock_for(session.id):
+                if not inherited_only or session.id != session_id:
+                    for turn in reversed(session.turns):
+                        if (not turn.get("failure") and turn.get("user") and turn.get("assistant")
+                                and turn["at"] <= before):
+                            turns.append(dict(turn))
+                            if len(turns) == CONTEXT_TURNS:
+                                return {"turns": list(reversed(turns))}
+                before = min(before, session.conversation.created_at)
+                parent = session.conversation.context_session
+            with self._global_lock:
+                session = self._sessions.get(parent)
+            if session is None:
+                break
+        return {"turns": list(reversed(turns))}
 
     def read_session_note(self, session_id: str, filename: str) -> dict:
         from .chat_view import note_path, notes_dir
@@ -612,6 +707,18 @@ class SessionService:
             self._update(session, activity=state)
             return session.public()
 
+    def set_voice_output(self, session_id: str, tier: str) -> Dict[str, Any]:
+        """Publish the speech worker that returned audio for this voice session."""
+        session = self._require(session_id)
+        with self._lock_for(session_id):
+            profiles = session.profile["runtime"].get("tts_profiles", {})
+            if (session.lifecycle == Lifecycle.ACTIVE and tier in profiles
+                    and (tier == session.tts_tier or tier == "economy")):
+                speech = {"tier": tier, "model": profiles[tier]["model"]}
+                if session.tts_voice != speech:
+                    self._update(session, tts_voice=speech)
+            return self._public(session)
+
     def renew(self, session_id: str) -> Dict[str, Any]:
         """Renew the lease at a turn boundary; Powergate decides yes or no."""
 
@@ -632,26 +739,25 @@ class SessionService:
             if power is None or not session.grant_id:
                 return session.public()
             try:
-                ok, reason, seconds = power.renew(session.grant_id)
+                admission = power.renew(session.grant_id)
             except Exception as error:
                 self._revoke(session, Failure(
                     "power_renewal_failed",
                     refusal("power_renewal_failed"),
                     "power", retryable=True, detail=repr(error)))
                 return session.public()
-            if ok and seconds <= 0:
-                ok, reason = False, "Powergate returned a non-positive lease duration"
-            if ok:
-                self._lease_deadlines[session_id] = time.monotonic() + max(0, seconds)
+            if admission.grant_id and admission.seconds > 0:
+                self._lease_deadlines[session_id] = time.monotonic() + admission.seconds
                 self._update(session, power=PowerState.GRANTED,
                              activity=VoiceActivity.LISTENING,
-                             seconds_left=seconds)
+                             seconds_left=admission.seconds, tts_tier=admission.tts_tier)
                 session.turn += 1
                 session.transcript = ""
                 session.answer = ""
                 session.updated_at = time.time()
                 self.events.publish("turn.started", session.public())
             else:
+                reason = admission.reason or "Powergate returned a non-positive lease duration"
                 self._revoke(session, Failure(
                     "power_revoked",
                     refusal("power_revoked"),
@@ -756,6 +862,7 @@ class SessionService:
             self._shutting_down = True
             ids = list(self._sessions)
         self.text_runtime.close()
+        self.images.close()
         for session_id in ids:
             try:
                 self.end(session_id)

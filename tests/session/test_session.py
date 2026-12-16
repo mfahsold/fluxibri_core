@@ -202,7 +202,8 @@ class VoiceClientWaitTest(unittest.TestCase):
 
 
 class FakePower:
-    def __init__(self, grant=PowerAdmission("grant-1", 600), renew=(True, "", 590), release=True):
+    def __init__(self, grant=PowerAdmission("grant-1", 600),
+                 renew=PowerAdmission("grant-1", 590), release=True):
         self.grant = grant
         self.renew_result = renew
         self.release_result = release
@@ -381,7 +382,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(state["seconds_left"], 590)
         self.assertEqual(state["turn"], 1)
         self.service.set_activity(session["id"], "thinking")
-        self.powers[0].renew_result = (False, "surplus fell", 0)
+        self.powers[0].renew_result = PowerAdmission(reason="surplus fell")
         state = self.service.renew(session["id"])
         self.assertEqual(state["power"], PowerState.REVOKED.value)
         self.assertEqual(state["lifecycle"], Lifecycle.FAILED.value)
@@ -397,6 +398,34 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(after["power"], PowerState.REVOKED.value)
         self.assertEqual(len(self.powers[0].renew_calls), 2)
 
+    def test_speech_selection_comes_from_renewal_and_output_from_runtime(self):
+        config = self.service.effective_config()["runtime"]
+        config["tts_profiles"] = {
+            "economy": {"url": "http://127.0.0.1:8186/tts", "model": "sanoTTS"},
+            "quality": {"url": "http://127.0.0.1:8185/tts", "model": "Phonon-40M"},
+        }
+        self.service._config["runtime"] = config
+        power = PowerClient("http://127.0.0.1:8091", adaptive_tts=True)
+        self.service.power_factory = lambda profile: power
+        session_id = self.service.create_session()["id"]
+        with mock.patch.object(power, "_post", side_effect=[
+                (200, {"grant_id": "id", "seconds_left": 300, "tts_tier": "quality"}),
+                (200, {"seconds_left": 298, "tts_tier": "economy"}),
+                (200, {"released": True})]) as request:
+            session = self.service.start(session_id)
+            self.assertEqual(session["tts_tier"], "quality")
+            self.assertIsNone(session["tts_voice"])
+            self.service.set_voice_output(session_id, "quality")
+            session = self.service.renew(session_id)
+            self.assertEqual(session["tts_tier"], "economy")
+            self.assertEqual(session["tts_voice"], {"tier": "quality", "model": "Phonon-40M"})
+            self.service.set_voice_output(session_id, "economy")
+            session = self.service.set_voice_output(session_id, "quality")
+            self.assertEqual(session["tts_voice"], {"tier": "economy", "model": "sanoTTS"})
+            request.assert_any_call("/v1/session", {"capability": "voice", "adaptive_tts": True})
+            request.assert_any_call("/v1/session/renew", {"grant_id": "id"})
+            self.service.end(session_id)
+
     def test_transcript_and_answer_update_the_session_view(self):
         session = self.service.create_session()
         self.service.start(session["id"])
@@ -411,6 +440,38 @@ class ServiceTests(unittest.TestCase):
         session = self.service.create_session(overrides={"voice.name": "DE-M"})
         self.assertEqual(session["profile"]["voice"]["name"], "DE-M")
         self.assertEqual(session["profile"]["profile"], "household")
+
+    def test_source_links_survive_a_restart_without_preview_bytes(self):
+        session_id = self.service.create_session(kind="text")["id"]
+        self.service.update_transcript(session_id, "Which market should I visit?", "t-1")
+        source = {"url": "https://example.org/market", "title": "Market guide",
+                  "number": 1, "excerpt": "Open until 9 p.m.",
+                  "video_url": "https://example.org/market-video", "image_data": "transient"}
+        self.service.update_answer(session_id, "The market closes at 9 [1].", "t-1",
+                                   sources=[source, {"url": "http://127.0.0.1/"}])
+        service, _, _ = self._service_on_same_state()
+        expected = {key: value for key, value in source.items() if key != "image_data"}
+        self.assertEqual(service.history(session_id)["turns"][0]["sources"], [expected])
+
+    def test_an_explicit_map_opt_out_survives_a_restart(self):
+        session_id = self.service.create_session(kind="text")["id"]
+        self.service.update_transcript(session_id, "Welchen Markt empfiehlst du? Ohne Karte.", "t-1")
+        self.service.update_answer(session_id, "Den Jungfernstieg [1].", "t-1", sources=[
+            {"url": "https://example.org/market", "number": 1, "place": "Jungfernstieg, 20354 Hamburg"}])
+        service, _, _ = self._service_on_same_state()
+        answer = service.history(session_id)["turns"][0]
+        self.assertNotIn("map_places", answer)
+        self.assertEqual(answer["sources"][0]["url"], "https://example.org/market")
+
+    def test_named_places_in_an_article_remain_available_after_a_restart(self):
+        session_id = self.service.create_session(kind="text")["id"]
+        self.service.update_transcript(session_id, "Welche Märkte empfiehlst du?", "t-1")
+        self.service.update_answer(session_id, "Rathausmarkt und Jungfernstieg [1].", "t-1", sources=[
+            {"url": "https://example.org/markets", "number": 1,
+             "places": ["Rathausmarkt, Hamburg", "Jungfernstieg, Hamburg"]}])
+        service, _, _ = self._service_on_same_state()
+        answer = service.history(session_id)["turns"][0]
+        self.assertEqual(answer["map_places"], ["Rathausmarkt, Hamburg", "Jungfernstieg, Hamburg"])
 
     def _service_on_same_state(self):
         powers, runtimes = [], []

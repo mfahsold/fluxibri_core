@@ -1,0 +1,34 @@
+[Unit]
+Description=Fluxibri optional Pi 5 Tarkh text worker
+Documentation=https://github.com/RubenTorney/tarkh/tree/v2.1.4
+After=network.target
+ConditionFileIsExecutable=/opt/fluxibri/tarkh/quanta_core
+
+[Service]
+Type=simple
+User=fluxibri
+Group=fluxibri
+Environment=TARKH_MODEL=/opt/fluxibri/tarkh/models/Nanbeige4.3-3B-Tarkh-v2.tarkh
+Environment=TARKH_ALIAS=nanbeige-3b-tarkh
+Environment=TARKH_CONTEXT=4096
+Environment=TARKH_THREADS=2
+Environment=TARKH_PORT=8191
+EnvironmentFile=-/etc/fluxibri/tarkh.env
+ExecStart=/opt/fluxibri/tarkh/quanta_core --serve --compute-mode cpu --no-spec \
+    --host 127.0.0.1 --port ${TARKH_PORT} --model ${TARKH_MODEL} \
+    --alias ${TARKH_ALIAS} --ctx ${TARKH_CONTEXT} --threads ${TARKH_THREADS}
+Nice=10
+CPUWeight=25
+CPUQuota=200%
+MemoryHigh=2500M
+MemoryMax=3G
+MemorySwapMax=0
+Restart=no
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost

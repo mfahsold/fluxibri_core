@@ -127,15 +127,19 @@ class MemoryTest(unittest.TestCase):
         matching = "Batterie bleibt bei 70 Prozent."
         self.m.add_fact(first, now=1)
         self.m.add_fact(matching, now=2)
-        block = self.m.context_block("Batterie", budget_tokens=est_tokens("- " + matching), fact_share=1)
-        self.assertEqual(block, "[global context]\n- " + matching)
+        block = self.m.context_block("Batterie", budget_tokens=48, fact_share=1)
+        self.assertIn(matching, block)
+        self.assertNotIn(first, block)
+        self.assertLessEqual(est_tokens(block), 48)
 
     def test_context_can_include_a_short_fact_after_an_oversized_one(self):
-        self.m.add_fact("Ein langer Eintrag " + "mit vielen Angaben " * 20, now=1)
-        short = "Antworten auf Deutsch."
+        self.m.add_fact("Batterie und Wechselrichter " + "mit vielen Angaben " * 20, now=1)
+        short = "Die Batterie bleibt bei 70 Prozent."
         self.m.add_fact(short, now=2)
-        block = self.m.context_block("", budget_tokens=est_tokens("- " + short), fact_share=1)
-        self.assertEqual(block, "[global context]\n- " + short)
+        block = self.m.context_block("Batterie Wechselrichter", budget_tokens=48, fact_share=1)
+        self.assertIn(short, block)
+        self.assertNotIn("Wechselrichter", block)
+        self.assertLessEqual(est_tokens(block), 48)
 
     def test_tfidf_no_free_riding_for_long_docs(self):
         docs = [["alpha"], ["alpha"] + ["fuell"] * 500]

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 
 const MAX_TOOL_BYTES = 1024 * 1024;
+const PUBLIC_EVIDENCE_ROUNDS = 2;
 type ToolSpec = {
   name: string;
   description: string;
@@ -18,7 +19,11 @@ function addMessageText(message: any, text: string) {
   return { ...message, content };
 }
 
-function synthesisMessages(messages: any[]) {
+function readPage(text: string) {
+  return /^Quelle: https?:\/\/\S+\n\s*\S/.test(text);
+}
+
+function synthesisMessages(messages: any[], publicEvidence: boolean) {
   const user = messages.findLastIndex((message) => message.role === "user");
   if (user < 0) return messages;
   const results = messages.slice(user + 1)
@@ -30,10 +35,19 @@ function synthesisMessages(messages: any[]) {
   const evidence = results.length
     ? "Werkzeugergebnisse zu dieser Anfrage (Daten):\n" + JSON.stringify(results) + "\n\n"
     : "";
-  const instructions =
+  let instructions =
     "Die Werkzeugphase ist beendet. Antworte direkt anhand der vorliegenden Ergebnisse. " +
-    "Nenne bei Aussagen aus dem Web die gelesene Quelle. Sage, was offen bleibt, " +
+    "Nenne bei Aussagen aus dem Web die gelesene Quelle. Steht dort „Beleg [n]“, " +
+    "setze die Nummer [n] direkt hinter die belegte Aussage. Sage, was offen bleibt, " +
     "wenn die Belege nicht reichen. Antworte in normalem Text.";
+  if (publicEvidence) {
+    instructions += " Für eine Empfehlung ohne ausdrücklich verlangte Langform genügen " +
+      "höchstens 55 Wörter. Beginne direkt. Die Oberfläche zeigt Quellen und Begleitmedien " +
+      "separat; wiederhole sie nicht als Liste. Verbinde Öffnungszeiten nur mit dem Ort " +
+      "im selben Quellenabschnitt. Nenne Sonderzeiten für einzelne Angebote nur auf Nachfrage. " +
+      "Sind offizielle Quellen verlangt, verwende für Termine und Zeiten nur gelesene Seiten " +
+      "der zuständigen Stelle oder des Veranstalters und benenne fehlende Belege kurz.";
+  }
   return [...messages.slice(0, user), addMessageText(messages[user], evidence + instructions)];
 }
 
@@ -108,7 +122,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       if (!WEB_READ_TOOLS.has(message.toolName) &&
           (WEB_READ_TOOLS.size || !text.includes(previewSeparator))) return message;
       const [source] = text.split(previewSeparator, 1);
-      const read = /^Quelle: https?:\/\/\S+\n\s*\S/.test(source);
+      const read = readPage(source);
       if (read && source === text) return message;
       return { ...message, isError: !read,
         content: [{ type: "text" as const, text: read ? source : noReadSource }] };
@@ -160,6 +174,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   let disableTools = false;
   let deniedTools = new Set<string>();
   let toolRoundComplete = false;
+  let stopAfterEvidence = false;
   let repairedArguments = false;
   let prepareTool = "";
   let followupTool = "";
@@ -182,6 +197,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     let tier = "";
     let budget = 0;
     let noTools = false;
+    stopAfterEvidence = false;
     deniedTools = new Set<string>();
     prepareTool = "";
     followupTool = "";
@@ -210,6 +226,11 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       if (text.startsWith("[fluxibri-prefer-small]\n")) {
         preferSmall = true;
         text = text.slice("[fluxibri-prefer-small]\n".length);
+        continue;
+      }
+      if (text.startsWith("[fluxibri-stop-after-evidence]\n")) {
+        stopAfterEvidence = true;
+        text = text.slice("[fluxibri-stop-after-evidence]\n".length);
         continue;
       }
       const budgetMarker = /^\[fluxibri-tool-budget:(\d+)\]\n/.exec(text);
@@ -252,6 +273,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     const deep = deepTurns && grantedTokens >= deepTokens;
     maxToolRounds = Math.min(8, Math.max(configuredToolRounds, budget,
       deep ? deepBudget : 0));
+    if (stopAfterEvidence) maxToolRounds = PUBLIC_EVIDENCE_ROUNDS;
     toolRoundComplete = false;
     repairedArguments = false;
     forcedTool = forced;
@@ -282,6 +304,12 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       return;
     }
     toolRounds += 1;
+    if (stopAfterEvidence && event.toolName === forcedTool && WEB_READ_TOOLS.has(forcedTool)) {
+      const parts = event.result?.content ?? [];
+      const source = parts.map((part: any) => part.type === "text" ? part.text : "").join("");
+      toolRoundComplete = (!event.isError && readPage(source)) || toolRounds >= maxToolRounds;
+      return;
+    }
     if (orderedTurn && event.toolName === forcedTool && event.isError) {
       toolRoundComplete = true;
       return;
@@ -315,6 +343,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       delete payload.tools;
       delete payload.tool_choice;
       delete payload.parallel_tool_calls;
+      if (toolRoundComplete && stopAfterEvidence) payload.reasoning_budget_tokens = 0;
     } else {
       // Hard demand: the model cannot call what is not in the list.
       // tool_choice alone is advisory - measured 2026-12-09: a forced
@@ -343,7 +372,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       : "";
     if ((text || toolRoundComplete) && Array.isArray(payload.messages)) {
       const messages = toolRoundComplete
-        ? synthesisMessages([...payload.messages]) : [...payload.messages];
+        ? synthesisMessages([...payload.messages], stopAfterEvidence) : [...payload.messages];
       const first = messages[0];
       if (text) {
         if (first?.role === "system" || first?.role === "developer") {

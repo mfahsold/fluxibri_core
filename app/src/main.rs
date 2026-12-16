@@ -1,0 +1,2937 @@
+#![allow(non_snake_case)]
+mod answer_sources;
+#[cfg(debug_assertions)]
+mod layout_check;
+mod map;
+mod model3d;
+mod photo;
+mod photo_capture;
+mod photo_terminal;
+mod session;
+mod views;
+
+use block2::RcBlock;
+use objc2::rc::{Retained, autoreleasepool};
+use objc2::runtime::{AnyObject, ProtocolObject};
+use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2_app_kit::*;
+use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol, NSSize, NSUserDefaults};
+use serde_json::{Value, json};
+use session::{SpeechVoice, Voice, VoiceEvent};
+use std::cell::RefCell;
+use std::ffi::c_void;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+use views::{
+    Attachment, CONTENT, CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, Notice, Timeline, WIDTH,
+    button, button_width, description, label, rect, show_popover, string, trailing_button,
+};
+
+thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) }; }
+
+fn with_app<R>(use_app: impl FnOnce(&mut App) -> R) -> Option<R> {
+    APP.with(|app| {
+        app.try_borrow_mut()
+            .ok()
+            .and_then(|mut app| app.as_mut().map(use_app))
+    })
+}
+
+pub fn can_drop() -> bool {
+    with_app(|app| {
+        if app.tab == Tab::Ask
+            && let Some(booth) = &app.photo
+        {
+            booth.can_import()
+        } else {
+            app.can_attach()
+        }
+    })
+    .unwrap_or(false)
+}
+
+pub fn drop_file(path: PathBuf) -> bool {
+    with_app(|app| {
+        if app.tab == Tab::Ask
+            && let Some(booth) = &mut app.photo
+        {
+            let imported = booth.import(path);
+            app.live.fit_inline(false);
+            return imported;
+        }
+        app.can_attach() && app.attachment(Attachment::open(path, &app.document_roots))
+    })
+    .unwrap_or(false)
+}
+
+pub fn show_map(scene: Arc<map::Scene>) {
+    with_app(|app| app.display_map(scene));
+}
+
+pub fn open_map(places: Vec<String>) {
+    with_app(|app| app.open_map(places, None));
+}
+
+enum Incoming {
+    Status(session::Result<Value>),
+    Reply(Request, session::Result<Value>),
+    Voice(VoiceEvent),
+    Attachment(PathBuf),
+    Receipts(Vec<PathBuf>),
+    Photo(u64, photo::PhotoEvent),
+    Model3dDue(String, u64),
+    Model3dStatus(String, u64, session::Result<Value>),
+    Model3dPreview(String, session::Result<Vec<u8>>),
+    Model3dSaved(session::Result<()>),
+    Map(Option<String>, session::Result<Arc<map::Scene>>),
+    MapPreview(Tab, u64, session::Result<Arc<map::Scene>>),
+}
+
+#[link(name = "System")]
+unsafe extern "C" {
+    static _dispatch_main_q: u8;
+    fn dispatch_async_f(
+        queue: *const c_void,
+        context: *mut c_void,
+        work: extern "C" fn(*mut c_void),
+    );
+}
+
+fn post(event: Incoming) {
+    extern "C" fn receive(context: *mut c_void) {
+        let event = unsafe { Box::from_raw(context.cast::<Incoming>()) };
+        let terminate = with_app(|app| app.receive(*event)).unwrap_or(false);
+        if terminate && let Some(mtm) = MainThreadMarker::new() {
+            NSApplication::sharedApplication(mtm).replyToApplicationShouldTerminate(true);
+        }
+    }
+    unsafe {
+        dispatch_async_f(
+            std::ptr::addr_of!(_dispatch_main_q).cast(),
+            Box::into_raw(Box::new(event)).cast(),
+            receive,
+        );
+    }
+}
+
+define_class!(
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    struct Delegate;
+
+    unsafe impl NSObjectProtocol for Delegate {}
+    unsafe impl NSApplicationDelegate for Delegate {
+        #[unsafe(method(applicationDidFinishLaunching:))]
+        fn launched(&self, _: &NSNotification) {
+            let mtm = self.mtm();
+            let app = App::new(self, mtm, popover_height(NSScreen::mainScreen(mtm).as_deref()));
+            APP.with(|slot| *slot.borrow_mut() = Some(app));
+        }
+
+        #[unsafe(method(applicationShouldTerminate:))]
+        fn should_terminate(&self, _: &NSApplication) -> NSApplicationTerminateReply {
+            if with_app(|app| {
+                let Some(voice) = &app.voice else { return false; };
+                app.quitting = true;
+                voice.stop();
+                app.show_voice();
+                true
+            }).unwrap_or(false) { NSApplicationTerminateReply::TerminateLater }
+            else { NSApplicationTerminateReply::TerminateNow }
+        }
+
+        #[unsafe(method(applicationWillTerminate:))]
+        fn terminated(&self, _: &NSNotification) {
+            APP.with(|slot| { slot.borrow_mut().take(); });
+        }
+
+        #[unsafe(method(applicationDidResignActive:))]
+        fn resigned(&self, _: &NSNotification) {
+            with_app(|app| {
+                if let Some(booth) = &mut app.photo {
+                    booth.stop_preview();
+                    app.live.fit_inline(false);
+                }
+            });
+        }
+    }
+
+    unsafe impl NSMenuDelegate for Delegate {
+        #[unsafe(method(menuNeedsUpdate:))]
+        fn menu_needs_update(&self, _: &NSMenu) {
+            with_app(|app| app.refresh_inputs());
+        }
+    }
+
+    unsafe impl NSControlTextEditingDelegate for Delegate {
+        #[unsafe(method(controlTextDidChange:))]
+        fn composer_changed(&self, _: &NSNotification) {
+            with_app(|app| app.update_send_state());
+        }
+    }
+
+    unsafe impl NSTextFieldDelegate for Delegate {}
+
+    impl Delegate {
+        #[unsafe(method(toggle:))]
+        fn toggle(&self, _: &AnyObject) { with_app(|app| app.toggle(self)); }
+
+        #[unsafe(method(action:))]
+        fn action(&self, control: &NSControl) { with_app(|app| app.action(control.tag(), self)); }
+
+        #[unsafe(method(workspaceMenuAction:))]
+        fn workspace_menu_action(&self, item: &NSMenuItem) {
+            with_app(|app| app.action(item.tag(), self));
+        }
+
+        #[unsafe(method(paste:))]
+        fn paste(&self, sender: &AnyObject) {
+            if !with_app(|app| app.paste()).unwrap_or(false) {
+                unsafe { NSApplication::sharedApplication(self.mtm()).sendAction_to_from(sel!(paste:), None, Some(sender)); }
+            }
+        }
+    }
+);
+
+const SEND: isize = 1;
+const ATTACH: isize = 2;
+const REMOVE: isize = 3;
+const COPY: isize = 4;
+const VOICE: isize = 5;
+const NAVIGATE: isize = 6;
+const RECORD: isize = 7;
+const REFRESH: isize = 8;
+const NOTE: isize = 9;
+const RECOVER: isize = 10;
+const DIAGNOSTICS: isize = 11;
+const QUIT: isize = 12;
+const CANCEL: isize = 13;
+const MIC_INPUT: isize = 14;
+const CAPTURE: isize = 15;
+const NEW_CHAT: isize = 16;
+const MIC_PREFERENCE: &str = "VoiceInput";
+const WORKSPACE_Y: f64 = 34.0;
+const VOICE_TOP: f64 = 66.0;
+const VOICE_IDLE_HEIGHT: f64 = 38.0;
+const VOICE_IDLE_DETAIL_HEIGHT: f64 = 48.0;
+const VOICE_ACTIVE_HEIGHT: f64 = 66.0;
+const RECEIPT_COMPOSER_HEIGHT: f64 = 40.0;
+const ATTACHMENT_TRAY_HEIGHT: f64 = 40.0;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Ask,
+    Conversations,
+    Tasks,
+}
+
+struct MapPreviewRequest {
+    tab: Tab,
+    revision: u64,
+    places: Vec<String>,
+}
+
+enum Request {
+    Ask,
+    List(Option<String>),
+    History(String),
+    Note,
+    Task,
+    Queue,
+    Recover,
+    Diagnostics,
+    Model3dCreate,
+    Model3dUpdate(String, bool),
+}
+
+struct PendingAsk {
+    original: String,
+    draft: String,
+    attachment: Option<Attachment>,
+}
+
+#[derive(Clone)]
+struct Note {
+    session: String,
+    file: String,
+}
+
+#[derive(Default)]
+struct VoicePhase {
+    local: String,
+    stage: String,
+    mic: f64,
+    input: String,
+    manual_enabled: bool,
+    speech_voice: Option<SpeechVoice>,
+}
+
+impl VoicePhase {
+    fn can_capture(&self) -> bool {
+        self.manual_enabled
+            && self.stage.is_empty()
+            && matches!(
+                self.local.as_str(),
+                "ready" | "quiet" | "input_silent" | "capture" | "pause" | "recording"
+            )
+    }
+
+    fn should_send(&self) -> bool {
+        matches!(self.local.as_str(), "capture" | "pause" | "recording")
+    }
+
+    fn title(&self) -> &'static str {
+        match (self.stage.as_str(), self.local.as_str()) {
+            ("speaking", _) | ("", "playback") => "Speaking",
+            ("transcribing", _) => "Transcribing",
+            ("thinking", _) => "Thinking",
+            ("processing", _) => "Preparing an answer",
+            ("writing", _) => "Writing the note",
+            ("tool:web_search", _) => "Searching the web",
+            ("tool:web_fetch", _) => "Reading a source",
+            ("tool:note_write", _) => "Saving the note",
+            (stage, _) if stage.starts_with("tool:") => "Using a tool",
+            (_, "capture") => "Hearing you",
+            (_, "recording") => "Recording",
+            (_, "pause") => "Waiting for a pause",
+            (_, "connecting") => "Connecting…",
+            (_, "input_unavailable") => "Microphone unavailable",
+            (_, "input_silent") => "No input signal",
+            (_, "permission") => "Checking microphone access",
+            _ => "Listening",
+        }
+    }
+}
+
+struct App {
+    mtm: MainThreadMarker,
+    socket: PathBuf,
+    document_roots: Vec<PathBuf>,
+    status_item: Retained<NSStatusItem>,
+    popover: Retained<NSPopover>,
+    root: Retained<Canvas>,
+    height: f64,
+    energy: Retained<NSTextField>,
+    energy_values: Retained<NSTextField>,
+    navigation: Retained<NSSegmentedControl>,
+    new_chat: Retained<NSButton>,
+    voice_card: Retained<NSView>,
+    voice_title: Retained<NSTextField>,
+    voice_status: Retained<NSTextField>,
+    voice_synthesis: Retained<NSTextField>,
+    mic_level: Retained<NSLevelIndicator>,
+    microphone: Retained<NSButton>,
+    mic_picker: Retained<NSPopUpButton>,
+    capture: Retained<NSButton>,
+    chosen_mic: Option<String>,
+    empty: Retained<NSTextField>,
+    input: Retained<NSTextField>,
+    send: Retained<NSButton>,
+    attach: Retained<NSButton>,
+    remove: Retained<NSButton>,
+    cancel: Retained<NSButton>,
+    preview: Retained<NSImageView>,
+    attachment_surface: Retained<NSBox>,
+    preview_title: Retained<NSTextField>,
+    preview_kind: Retained<NSTextField>,
+    notice: Notice,
+    copy: Retained<NSButton>,
+    more: Retained<NSPopUpButton>,
+    records: Retained<NSPopUpButton>,
+    refresh: Retained<NSButton>,
+    notes: Retained<NSPopUpButton>,
+    recover: Retained<NSButton>,
+    live: Timeline,
+    archive: Timeline,
+    tab: Tab,
+    busy: bool,
+    polling_status: bool,
+    quitting: bool,
+    draft: Option<Attachment>,
+    document: Option<Attachment>,
+    pending: Option<PendingAsk>,
+    clarification: Option<String>,
+    conversation: Option<String>,
+    ask_draft: String,
+    task_draft: String,
+    receipt_files: Vec<PathBuf>,
+    ask_copy: String,
+    copy_text: String,
+    ask_notes: Vec<Note>,
+    note_links: Vec<Note>,
+    record_ids: Vec<String>,
+    recovery: Option<Value>,
+    voice: Option<Arc<Voice>>,
+    phase: VoicePhase,
+    voice_availability: String,
+    persona: String,
+    spoken_reply: String,
+    photo: Option<photo::Booth>,
+    model3d: model3d::Workspace,
+    map_loading: bool,
+    map_window: Option<Retained<NSWindow>>,
+    maps_available: Option<bool>,
+    map_preview_loading: bool,
+    pending_map_preview: Option<MapPreviewRequest>,
+}
+
+impl App {
+    fn new(target: &Delegate, mtm: MainThreadMarker, height: f64) -> Self {
+        let native = NSApplication::sharedApplication(mtm);
+        native.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+        let menu = NSMenu::new(mtm);
+        let edit = NSMenu::new(mtm);
+        edit.setTitle(&string("Edit"));
+        unsafe {
+            menu.addItem(&NSMenuItem::new(mtm));
+            let holder =
+                menu.addItemWithTitle_action_keyEquivalent(&string("Edit"), None, &string(""));
+            holder.setSubmenu(Some(&edit));
+            for (name, action, key) in [
+                ("Cut", sel!(cut:), "x"),
+                ("Copy", sel!(copy:), "c"),
+                ("Paste", sel!(paste:), "v"),
+                ("Select All", sel!(selectAll:), "a"),
+            ] {
+                let item = edit.addItemWithTitle_action_keyEquivalent(
+                    &string(name),
+                    Some(action),
+                    &string(key),
+                );
+                if key == "v" {
+                    item.setTarget(Some(target.as_ref()));
+                }
+            }
+        }
+        native.setMainMenu(Some(&menu));
+
+        let root = Canvas::new(rect(0.0, 0.0, WIDTH, height), mtm);
+        root.enable_drop();
+        let popover = NSPopover::new(mtm);
+        popover.setBehavior(NSPopoverBehavior::Semitransient);
+        let content = NSViewController::new(mtm);
+        content.setView(&root);
+        content.setPreferredContentSize(NSSize::new(WIDTH, height));
+        popover.setContentViewController(Some(&content));
+        popover.setContentSize(NSSize::new(WIDTH, height));
+        let status_item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.0);
+        if let Some(menu_button) = status_item.button(mtm) {
+            menu_button.setTitle(&string("☀ Fluxibri"));
+            unsafe {
+                menu_button.setTarget(Some(target.as_ref()));
+                menu_button.setAction(Some(sel!(toggle:)));
+            }
+        }
+        let sun = NSImageView::new(mtm);
+        sun.setImage(
+            NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                &string("sun.max.fill"),
+                None,
+            )
+            .as_deref(),
+        );
+        sun.setContentTintColor(Some(&NSColor::systemOrangeColor()));
+        sun.setFrame(rect(INSET, 9.0, 18.0, 20.0));
+        root.addSubview(&sun);
+        let brand = label("Fluxibri", 18.0, true, mtm);
+        brand.setFrame(rect(INSET + 24.0, 6.0, 98.0, 26.0));
+        root.addSubview(&brand);
+        let energy = label("Checking Fluxibri…", 12.0, true, mtm);
+        energy.setAlignment(NSTextAlignment::Right);
+        root.addSubview(&energy);
+        let energy_values = label("", 11.0, false, mtm);
+        energy_values.setAlignment(NSTextAlignment::Right);
+        energy_values.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        views::tabular_digits(&energy_values, 11.0);
+        root.addSubview(&energy_values);
+
+        let navigation = NSSegmentedControl::new(mtm);
+        navigation.setSegmentCount(3);
+        for (index, title) in ["Ask", "Conversations", "Tasks"].iter().enumerate() {
+            navigation.setLabel_forSegment(&string(title), index as isize);
+        }
+        navigation.setSelectedSegment(0);
+        navigation.setTag(NAVIGATE);
+        unsafe {
+            navigation.setTarget(Some(target.as_ref()));
+            navigation.setAction(Some(sel!(action:)));
+        }
+        description(&navigation, "Workspace");
+        root.addSubview(&navigation);
+        let new_chat = button(
+            "",
+            Some("square.and.pencil"),
+            NEW_CHAT,
+            target.as_ref(),
+            mtm,
+        );
+        description(&new_chat, "New conversation");
+        new_chat.setToolTip(Some(&string("New conversation")));
+        root.addSubview(&new_chat);
+
+        let voice_card =
+            views::voice_material(rect(INSET, VOICE_TOP, CONTENT, VOICE_IDLE_HEIGHT), mtm);
+        root.addSubview(&voice_card);
+        let voice_title = label("Voice", 13.0, true, mtm);
+        root.addSubview(&voice_title);
+        let voice_status = label("", 11.0, false, mtm);
+        voice_status.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        voice_status.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+        root.addSubview(&voice_status);
+        let voice_synthesis = label("", 11.0, false, mtm);
+        voice_synthesis.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        voice_synthesis.setHidden(true);
+        root.addSubview(&voice_synthesis);
+        let chosen_mic = NSUserDefaults::standardUserDefaults()
+            .stringForKey(&string(MIC_PREFERENCE))
+            .map(|name| name.to_string());
+        let mic_picker = NSPopUpButton::new(mtm);
+        mic_picker.setBordered(false);
+        mic_picker.setControlSize(NSControlSize::Small);
+        mic_picker.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+        mic_picker.addItemWithTitle(&string("Default microphone"));
+        if let Some(name) = &chosen_mic {
+            mic_picker.addItemWithTitle(&string(name));
+            mic_picker.selectItemAtIndex(1);
+        }
+        mic_picker.setTag(MIC_INPUT);
+        description(&mic_picker, "Microphone input");
+        mic_picker.setToolTip(Some(&string("Choose a microphone for Voice")));
+        unsafe {
+            mic_picker.setTarget(Some(target.as_ref()));
+            mic_picker.setAction(Some(sel!(action:)));
+        }
+        if let Some(menu) = mic_picker.menu() {
+            menu.setDelegate(Some(ProtocolObject::from_ref(target)));
+        }
+        root.addSubview(&mic_picker);
+        let microphone = button("Start voice", Some("mic.fill"), VOICE, target.as_ref(), mtm);
+        root.addSubview(&microphone);
+        let mic_level = NSLevelIndicator::new(mtm);
+        mic_level.setLevelIndicatorStyle(NSLevelIndicatorStyle::ContinuousCapacity);
+        mic_level.setMinValue(0.0);
+        mic_level.setMaxValue(1.0);
+        mic_level.setFillColor(Some(&NSColor::systemTealColor()));
+        mic_level.setHidden(true);
+        description(&mic_level, "Microphone input level");
+        root.addSubview(&mic_level);
+
+        let live = Timeline::new(mtm);
+        let archive = Timeline::new(mtm);
+        root.addSubview(&live.scroll);
+        root.addSubview(&archive.scroll);
+        let empty = label("Ask a question or attach a file.", 14.0, false, mtm);
+        empty.setAlignment(NSTextAlignment::Center);
+        empty.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        root.addSubview(&empty);
+
+        let input = NSTextField::new(mtm);
+        input.setBezeled(true);
+        input.setBezelStyle(NSTextFieldBezelStyle::RoundedBezel);
+        input.setFont(Some(&NSFont::systemFontOfSize(14.0)));
+        input.setUsesSingleLineMode(true);
+        input.setTag(SEND);
+        description(&input, "Message");
+        input.setToolTip(Some(&string("A little surprise: try /cheese.")));
+        unsafe {
+            input.setTarget(Some(target.as_ref()));
+            input.setAction(Some(sel!(action:)));
+            input.setDelegate(Some(ProtocolObject::from_ref(target)));
+        }
+        root.addSubview(&input);
+
+        let attach = button("", Some("paperclip"), ATTACH, target.as_ref(), mtm);
+        description(&attach, "Attach a local file");
+        attach.setToolTip(Some(&string("Attach a local file")));
+        attach.setKeyEquivalent(&string("o"));
+        attach.setKeyEquivalentModifierMask(NSEventModifierFlags::Command);
+        let remove = button("", Some("xmark"), REMOVE, target.as_ref(), mtm);
+        description(&remove, "Remove attachment");
+        let send = button("Ask", Some("arrow.up"), SEND, target.as_ref(), mtm);
+        send.setBezelColor(Some(&NSColor::controlAccentColor()));
+        let cancel = button("Cancel", None, CANCEL, target.as_ref(), mtm);
+        let capture = button("Record", Some("mic"), CAPTURE, target.as_ref(), mtm);
+        capture.setToolTip(Some(&string(
+            "Start a manual turn when automatic listening misses speech.",
+        )));
+        root.addSubview(&capture);
+        let copy = button(
+            "Copy",
+            Some("document.on.document"),
+            COPY,
+            target.as_ref(),
+            mtm,
+        );
+        copy.setKeyEquivalent(&string("c"));
+        copy.setKeyEquivalentModifierMask(
+            NSEventModifierFlags::Command | NSEventModifierFlags::Shift,
+        );
+        let more = NSPopUpButton::initWithFrame_pullsDown(
+            NSPopUpButton::alloc(mtm),
+            rect(0.0, 0.0, 0.0, CONTROL_HEIGHT),
+            true,
+        );
+        more.addItemWithTitle(&string("More"));
+        description(&more, "More actions");
+        if let Some(menu) = more.menu() {
+            for (title, tag) in [("Diagnostics", DIAGNOSTICS), ("Quit Fluxibri", QUIT)] {
+                let item = NSMenuItem::new(mtm);
+                item.setTitle(&string(title));
+                item.setTag(tag);
+                unsafe {
+                    item.setTarget(Some(target.as_ref()));
+                    item.setAction(Some(sel!(workspaceMenuAction:)));
+                }
+                menu.addItem(&item);
+            }
+        }
+        root.addSubview(&more);
+        let refresh = button("", Some("arrow.clockwise"), REFRESH, target.as_ref(), mtm);
+        description(&refresh, "Refresh");
+        refresh.setToolTip(Some(&string("Refresh this list")));
+        let recover = button("Resume work", None, RECOVER, target.as_ref(), mtm);
+        let attachment_surface = views::inset_surface(mtm);
+        root.addSubview(&attachment_surface);
+        for view in [&attach, &remove, &send, &cancel, &copy, &refresh, &recover] {
+            root.addSubview(view);
+        }
+
+        let preview = NSImageView::new(mtm);
+        preview.setImageScaling(NSImageScaling::ScaleProportionallyDown);
+        root.addSubview(&preview);
+        let preview_title = label("", 12.0, true, mtm);
+        preview_title.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+        root.addSubview(&preview_title);
+        let preview_kind = label("", 11.0, false, mtm);
+        preview_kind.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        preview_kind.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+        root.addSubview(&preview_kind);
+        let notice = Notice::new(mtm);
+        root.addSubview(&notice.scroll);
+
+        let picker = |tag| {
+            let picker = NSPopUpButton::new(mtm);
+            picker.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+            picker.setTag(tag);
+            unsafe {
+                picker.setTarget(Some(target.as_ref()));
+                picker.setAction(Some(sel!(action:)));
+            }
+            root.addSubview(&picker);
+            picker
+        };
+        let records = picker(RECORD);
+        records.addItemWithTitle(&string("Saved conversations"));
+        let notes = picker(NOTE);
+        description(&notes, "Open a saved note");
+        let (socket, document_roots) = configuration();
+        let model3d = model3d::Workspace::new(&root, target.as_ref(), mtm);
+        let mut app = Self {
+            mtm,
+            socket,
+            document_roots,
+            status_item,
+            popover,
+            root,
+            height,
+            energy,
+            energy_values,
+            navigation,
+            new_chat,
+            voice_card,
+            voice_title,
+            voice_status,
+            voice_synthesis,
+            mic_level,
+            microphone,
+            mic_picker,
+            capture,
+            chosen_mic,
+            empty,
+            input,
+            send,
+            attach,
+            remove,
+            cancel,
+            preview,
+            attachment_surface,
+            preview_title,
+            preview_kind,
+            notice,
+            copy,
+            more,
+            records,
+            refresh,
+            notes,
+            recover,
+            live,
+            archive,
+            tab: Tab::Ask,
+            busy: false,
+            polling_status: false,
+            quitting: false,
+            draft: None,
+            document: None,
+            pending: None,
+            clarification: None,
+            conversation: None,
+            ask_draft: String::new(),
+            task_draft: String::new(),
+            receipt_files: Vec::new(),
+            ask_copy: String::new(),
+            copy_text: String::new(),
+            ask_notes: Vec::new(),
+            note_links: Vec::new(),
+            record_ids: Vec::new(),
+            recovery: None,
+            voice: None,
+            phase: VoicePhase::default(),
+            voice_availability: String::new(),
+            persona: "Fluxibri".into(),
+            spoken_reply: String::new(),
+            photo: None,
+            model3d,
+            map_loading: false,
+            map_window: None,
+            maps_available: None,
+            map_preview_loading: false,
+            pending_map_preview: None,
+        };
+        app.set_energy("Checking Fluxibri…", "", None);
+        app.layout();
+        app
+    }
+
+    fn toggle(&mut self, target: &Delegate) {
+        let native = NSApplication::sharedApplication(self.mtm);
+        if native
+            .currentEvent()
+            .is_some_and(|event| event.modifierFlags().contains(NSEventModifierFlags::Option))
+        {
+            if self.photo.is_some() && self.tab == Tab::Ask && self.popover.isShown() {
+                self.close_booth();
+            } else {
+                self.open_booth(target);
+            }
+            return;
+        }
+        if self.popover.isShown() {
+            if let Some(booth) = &mut self.photo {
+                booth.stop_preview();
+                self.live.fit_inline(false);
+            }
+            self.popover.close();
+            return;
+        }
+        self.reveal();
+        self.status();
+        self.poll_model3d();
+    }
+
+    fn open_booth(&mut self, target: &Delegate) -> bool {
+        if self.busy || self.voice.is_some() {
+            return false;
+        }
+        if self.tab != Tab::Ask {
+            self.navigation.setSelectedSegment(0);
+            self.change_tab();
+        }
+        if self.photo.is_none() {
+            match photo::Booth::new(target, self.mtm, self.socket.clone()) {
+                Ok(booth) => {
+                    if let Some(window) = self.root.window() {
+                        window.makeFirstResponder(None);
+                    }
+                    self.live.set_inline(Some(booth.view()));
+                    self.photo = Some(booth);
+                }
+                Err(error) => {
+                    self.reveal();
+                    self.feedback(&error);
+                    return false;
+                }
+            }
+        }
+        self.feedback("");
+        self.layout();
+        if !self.popover.isShown() {
+            self.reveal();
+        }
+        self.live.fit_inline(true);
+        true
+    }
+
+    fn close_booth(&mut self) {
+        if let Some(booth) = self.photo.take() {
+            self.live.set_inline(None);
+            booth.close();
+            self.layout();
+            self.focus();
+        }
+    }
+
+    fn reveal(&mut self) {
+        if let Some(button) = self.status_item.button(self.mtm) {
+            let screen = button.window().and_then(|window| window.screen());
+            let height = popover_height(screen.as_deref());
+            if self.height != height {
+                self.height = height;
+                let size = NSSize::new(WIDTH, height);
+                self.root.setFrameSize(size);
+                if let Some(controller) = self.popover.contentViewController() {
+                    controller.setPreferredContentSize(size);
+                }
+                self.popover.setContentSize(size);
+                self.layout();
+            }
+            show_popover(&self.popover, &button, &self.root, self.editor(), self.mtm);
+        }
+    }
+
+    fn editor(&self) -> Option<&NSTextField> {
+        (self.input.isEnabled() && !self.input.isHidden()).then_some(&self.input)
+    }
+
+    fn focus(&self) {
+        if let Some(editor) = self.editor()
+            && let Some(window) = self.root.window()
+        {
+            window.makeFirstResponder(Some(editor));
+        }
+    }
+
+    fn layout(&mut self) {
+        let ask = self.tab == Tab::Ask;
+        let tasks = self.tab == Tab::Tasks;
+        let photo = ask && self.photo.is_some();
+        let show_voice = ask && !photo;
+        let active_voice = self.voice.is_some() && ask;
+        let voice_height = self.voice_card_height();
+        let editor = tasks || (ask && !active_voice && !photo);
+        let free = !self.busy && self.voice.is_none();
+        let attachment = self
+            .draft
+            .as_ref()
+            .filter(|_| ask && !active_voice && !photo);
+        let receipts = tasks && self.receipt_files.len() == 2;
+        let clarifying = ask && self.clarification.is_some();
+        let design = ask && self.model3d.mode && !clarifying;
+        let model3d_button = editor && ask && !clarifying && (self.model3d.available || design);
+        let show_notes = !self.note_links.is_empty();
+        let show_recovery = self.tab == Tab::Conversations && self.recovery.is_some();
+        let right = WIDTH - INSET;
+        let footer = self.height - INSET - CONTROL_HEIGHT;
+        let notice_bottom = footer - GAP;
+        let notice_top = notice_bottom - self.notice.height();
+        let composer_height = if receipts {
+            RECEIPT_COMPOSER_HEIGHT
+        } else {
+            CONTROL_HEIGHT
+        };
+        let composer =
+            notice_top - composer_height - if self.notice.height() > 0.0 { GAP } else { 0.0 };
+        let tray_height = if attachment.is_some() {
+            ATTACHMENT_TRAY_HEIGHT + GAP
+        } else {
+            0.0
+        };
+        let bottom = if editor {
+            composer - tray_height - GAP
+        } else {
+            notice_top
+        };
+        let picker_y = 67.0;
+        let secondary_y = picker_y + CONTROL_HEIGHT + GAP;
+        let card_y = if photo {
+            WORKSPACE_Y + CONTROL_HEIGHT + GAP
+        } else if ask {
+            VOICE_TOP + voice_height + GAP
+        } else if show_notes || show_recovery {
+            secondary_y + CONTROL_HEIGHT + GAP
+        } else {
+            secondary_y
+        };
+        let job = match self.model3d_tab().filter(|_| !photo) {
+            Some(Tab::Ask) => self.model3d.ask.as_ref(),
+            Some(Tab::Tasks) => self.model3d.task.as_ref(),
+            _ => None,
+        };
+        let stale = job.is_some_and(|job| self.model3d.poll_unavailable.as_ref() == Some(&job.id));
+        let detail_room = bottom - card_y - CONTROL_HEIGHT - GAP - 72.0;
+        let top = card_y
+            + self
+                .model3d
+                .card
+                .place(job, card_y, free, CONTENT, detail_room, stale);
+        self.notice.place(INSET, notice_top, CONTENT);
+        // AppKit's glass backdrop has its own compositing view. Detach it when
+        // switching workspaces so that it never paints behind the record picker.
+        let voice_material_attached = self.voice_card.isDescendantOf(&self.root);
+        if show_voice && !voice_material_attached {
+            self.root.addSubview_positioned_relativeTo(
+                &self.voice_card,
+                NSWindowOrderingMode::Below,
+                Some(&self.voice_title),
+            );
+        } else if !show_voice && voice_material_attached {
+            self.voice_card.removeFromSuperview();
+        }
+        self.microphone.setHidden(!show_voice);
+        let viewport = rect(INSET, top, CONTENT, (bottom - top).max(0.0));
+        self.live.scroll.setHidden(!ask);
+        self.archive.scroll.setHidden(ask);
+        self.live.resize(viewport);
+        self.archive.resize(viewport);
+        self.empty.setHidden(!ask || !self.live.is_empty());
+        self.empty
+            .setFrame(rect(INSET, (top + bottom) / 2.0 - 12.0, CONTENT, 24.0));
+
+        self.records.setHidden(ask);
+        description(
+            &self.records,
+            if tasks {
+                "Queued and finished tasks"
+            } else {
+                "Saved conversations"
+            },
+        );
+        self.refresh.setHidden(ask);
+        self.refresh.setEnabled(free);
+        let refresh_at = trailing_button(&self.refresh, right, picker_y);
+        self.records.setFrame(rect(
+            INSET,
+            picker_y,
+            refresh_at - INSET - GAP,
+            CONTROL_HEIGHT,
+        ));
+        self.records.setEnabled(free && !self.record_ids.is_empty());
+        self.recover.setHidden(!show_recovery);
+        self.recover.setEnabled(free);
+        let recover_at = trailing_button(&self.recover, right, secondary_y);
+        self.notes.setHidden(!show_notes);
+        self.notes.setEnabled(free);
+
+        self.navigation.setEnabled(free);
+        let mut navigation = ControlRow::new(INSET, right, WORKSPACE_Y);
+        self.new_chat.setHidden(!ask);
+        if ask {
+            navigation.trailing(&self.new_chat);
+        }
+        let segments = navigation.remaining();
+        self.navigation.setFrame(segments);
+        for index in 0..3 {
+            self.navigation
+                .setWidth_forSegment((segments.size.width - 6.0) / 3.0, index);
+        }
+        self.new_chat
+            .setEnabled(free && ask && !self.live.is_empty());
+        self.input.setHidden(!editor || receipts);
+        self.input.setEnabled(free && !receipts);
+        self.input.setPlaceholderString(Some(&string(if clarifying {
+            "Type your clarification"
+        } else if design {
+            "Describe a 3D part"
+        } else if receipts {
+            "Compare two receipts"
+        } else if tasks {
+            "Describe a background task"
+        } else {
+            "Message Fluxibri"
+        })));
+        self.send.setTitle(&string(if tasks {
+            "Queue"
+        } else if clarifying {
+            "Continue"
+        } else if design {
+            "Queue"
+        } else {
+            "Ask"
+        }));
+        self.send.setHidden(!editor);
+        self.update_send_state();
+        let composer_inset = if receipts { GAP } else { 0.0 };
+        let mut compose = ControlRow::new(
+            INSET + composer_inset,
+            right - composer_inset,
+            composer + (composer_height - CONTROL_HEIGHT) / 2.0,
+        );
+        if editor {
+            compose.trailing(&self.send);
+        }
+        self.cancel.setHidden(!clarifying || active_voice);
+        self.cancel.setEnabled(free);
+        if clarifying {
+            compose.trailing(&self.cancel);
+        }
+        self.attach.setHidden(!editor || clarifying);
+        self.attach.setEnabled(free && !clarifying);
+        let attachment_hint = if receipts {
+            "Replace the two receipts"
+        } else if tasks {
+            "Choose two receipts"
+        } else {
+            "Attach a local file"
+        };
+        description(&self.attach, attachment_hint);
+        self.attach.setToolTip(Some(&string(attachment_hint)));
+        if !self.attach.isHidden() {
+            compose.leading(&self.attach);
+        }
+        let mode = &self.model3d.button;
+        mode.setHidden(!model3d_button);
+        mode.setEnabled(free);
+        mode.setState(if design {
+            NSControlStateValueOn
+        } else {
+            NSControlStateValueOff
+        });
+        let mode_hint = if design {
+            "Return to Ask"
+        } else {
+            "Describe a 3D design"
+        };
+        description(mode, mode_hint);
+        mode.setToolTip(Some(&string(mode_hint)));
+        if model3d_button {
+            compose.leading(mode);
+        }
+        if !receipts {
+            compose.field(&self.input);
+        }
+
+        let show_attachment = attachment.is_some();
+        self.attachment_surface
+            .setHidden(!show_attachment && !receipts);
+        self.preview.setHidden(!show_attachment);
+        self.preview_title.setHidden(!show_attachment && !receipts);
+        self.preview_kind.setHidden(!show_attachment && !receipts);
+        self.remove.setHidden(!show_attachment && !receipts);
+        self.remove.setEnabled(free);
+        if let Some(attachment) = attachment {
+            let generic;
+            let image = if let Some(image) = &attachment.preview {
+                Some(&**image)
+            } else {
+                generic = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                    &string("doc"),
+                    None,
+                );
+                generic.as_deref()
+            };
+            self.preview.setImage(image);
+            description(&self.preview, &attachment.name);
+            let name = string(&attachment.name);
+            self.preview_title.setStringValue(&name);
+            self.preview_title.setToolTip(Some(&name));
+            self.preview_kind
+                .setStringValue(&string(if attachment.preview.is_some() {
+                    "Local image"
+                } else {
+                    "Local document"
+                }));
+            self.preview_kind
+                .setFont(Some(&NSFont::systemFontOfSize(11.0)));
+            self.preview_kind
+                .setTextColor(Some(&NSColor::secondaryLabelColor()));
+            self.preview_kind.setToolTip(None);
+            let tray_y = composer - tray_height;
+            self.attachment_surface
+                .setFrame(rect(INSET, tray_y, CONTENT, ATTACHMENT_TRAY_HEIGHT));
+            let remove_at = trailing_button(&self.remove, right - GAP, tray_y + GAP);
+            let text_x = INSET + 57.0;
+            let text_width = remove_at - GAP - text_x;
+            self.preview
+                .setFrame(rect(INSET + GAP, tray_y + 5.0, 40.0, 30.0));
+            self.preview_title
+                .setFrame(rect(text_x, tray_y + 4.0, text_width, 17.0));
+            self.preview_kind
+                .setFrame(rect(text_x, tray_y + 21.0, text_width, 15.0));
+        } else if receipts {
+            self.attachment_surface
+                .setFrame(rect(INSET, composer, CONTENT, composer_height));
+            self.preview_kind
+                .setFont(self.preview_title.font().as_deref());
+            self.preview_kind.setTextColor(Some(&NSColor::labelColor()));
+            compose.trailing(&self.remove);
+            let available = compose.remaining();
+            for (index, label) in [&self.preview_title, &self.preview_kind].iter().enumerate() {
+                let name = self.receipt_files[index].file_name().map_or_else(
+                    || self.receipt_files[index].to_string_lossy(),
+                    |name| name.to_string_lossy(),
+                );
+                let name = string(&name);
+                label.setStringValue(&name);
+                label.setToolTip(Some(&name));
+                label.setFrame(rect(
+                    available.origin.x,
+                    composer + 4.0 + index as f64 * 16.0,
+                    available.size.width,
+                    16.0,
+                ));
+            }
+        } else {
+            self.preview.setImage(None);
+        }
+        self.empty.setStringValue(&string(if active_voice {
+            "Speak to Fluxibri."
+        } else if design {
+            "Describe a part and optionally attach a reference image."
+        } else {
+            "Ask a question or attach a file."
+        }));
+
+        let more_width = self.more.fittingSize().width.ceil().max(64.0);
+        let more_x = right - more_width;
+        self.more
+            .setFrame(rect(more_x, footer, more_width, CONTROL_HEIGHT));
+        let mut actions = ControlRow::new(INSET, more_x - GAP, footer);
+        self.copy.setHidden(self.copy_text.is_empty());
+        if !self.copy.isHidden() {
+            actions.trailing(&self.copy);
+        }
+        self.copy.setEnabled(!self.copy_text.is_empty());
+        if ask {
+            self.notes.setFrame(rect(
+                INSET,
+                footer,
+                actions.remaining().size.width.min(146.0),
+                CONTROL_HEIGHT,
+            ));
+        } else {
+            let notes_right = if show_recovery {
+                recover_at - GAP
+            } else {
+                right
+            };
+            self.notes.setFrame(rect(
+                INSET,
+                secondary_y,
+                notes_right - INSET,
+                CONTROL_HEIGHT,
+            ));
+        }
+        self.show_voice();
+    }
+
+    fn update_send_state(&self) {
+        let accepts_attachment = self.tab == Tab::Ask
+            && self.clarification.is_none()
+            && !self.model3d.mode
+            && self.draft.is_some();
+        let has_receipts = self.tab == Tab::Tasks && self.receipt_files.len() == 2;
+        let has_text = || {
+            let text = self
+                .input
+                .currentEditor()
+                .map_or_else(|| self.input.stringValue(), |editor| editor.string());
+            !text.to_string().trim().is_empty()
+        };
+        self.send.setEnabled(
+            !self.send.isHidden()
+                && !self.busy
+                && self.voice.is_none()
+                && (has_receipts || accepts_attachment || has_text()),
+        );
+    }
+
+    fn idle_voice_detail(&self) -> Option<&str> {
+        let detail = self.voice_availability.as_str();
+        (!matches!(detail, "" | "Ready to start" | "Voice ended")).then_some(detail)
+    }
+
+    fn voice_card_height(&self) -> f64 {
+        if self.voice.is_some() {
+            VOICE_ACTIVE_HEIGHT
+        } else if self.idle_voice_detail().is_some() {
+            VOICE_IDLE_DETAIL_HEIGHT
+        } else {
+            VOICE_IDLE_HEIGHT
+        }
+    }
+
+    fn show_voice(&self) {
+        let active = self.voice.is_some();
+        let visible = self.tab == Tab::Ask && self.photo.is_none();
+        let idle_detail = self.idle_voice_detail();
+        let stopping = self.voice.as_ref().is_some_and(|voice| voice.is_stopping());
+        let stage = if stopping {
+            "Stopping…"
+        } else {
+            self.phase.title()
+        };
+        let detail = if active {
+            self.phase.input.as_str()
+        } else {
+            idle_detail.unwrap_or_default()
+        };
+        self.voice_title.setHidden(!visible || !active);
+        if active {
+            self.voice_title.setStringValue(&string(stage));
+        }
+        let hint = if matches!(
+            self.phase.local.as_str(),
+            "input_silent" | "input_unavailable"
+        ) {
+            "Check the selected microphone in System Settings → Sound → Input."
+        } else {
+            stage
+        };
+        self.voice_title.setToolTip(Some(&string(hint)));
+        self.voice_status.setHidden(!visible || detail.is_empty());
+        self.voice_synthesis
+            .setHidden(!visible || !active || stopping || self.phase.speech_voice.is_none());
+        self.mic_picker.setHidden(!visible || active);
+        self.mic_picker.setEnabled(!self.busy && !active);
+        self.voice_status.setStringValue(&string(detail));
+        self.voice_status.setToolTip(Some(&string(detail)));
+        self.mic_level.setHidden(!visible || !active);
+        self.mic_level
+            .setDoubleValue(if stopping { 0.0 } else { self.phase.mic });
+        let button_title = if active { "Stop voice" } else { "Start voice" };
+        if self.microphone.title().to_string() != button_title {
+            self.microphone.setTitle(&string(button_title));
+            views::symbol(
+                &self.microphone,
+                if active { "stop.fill" } else { "mic.fill" },
+            );
+        }
+        let height = self.voice_card_height();
+        self.voice_card
+            .setFrame(rect(INSET, VOICE_TOP, CONTENT, height));
+        let voice_left = INSET + 10.0;
+        let voice_right = WIDTH - INSET - 10.0;
+        let action_width = button_width(&self.microphone).max(112.0);
+        let button_left = voice_right - action_width;
+        let stage_width = button_left - GAP - voice_left;
+        let button_y = VOICE_TOP
+            + if active {
+                5.0
+            } else {
+                (height - CONTROL_HEIGHT) / 2.0
+            };
+        self.microphone
+            .setFrame(rect(button_left, button_y, action_width, CONTROL_HEIGHT));
+        self.voice_title
+            .setFrame(rect(voice_left, VOICE_TOP + 4.0, stage_width, 20.0));
+        self.mic_picker.setFrame(rect(
+            voice_left - 3.0,
+            VOICE_TOP
+                + if idle_detail.is_some() {
+                    5.0
+                } else {
+                    (height - 24.0) / 2.0
+                },
+            stage_width + 3.0,
+            24.0,
+        ));
+        self.voice_status
+            .setFrame(rect(voice_left, VOICE_TOP + 25.0, stage_width, 17.0));
+        let synthesis_width = if self.phase.speech_voice.is_some() {
+            self.voice_synthesis.fittingSize().width.ceil() + GAP
+        } else {
+            0.0
+        };
+        let meter_width = (stage_width - synthesis_width).clamp(48.0, 145.0);
+        self.mic_level
+            .setFrame(rect(voice_left, VOICE_TOP + 48.0, meter_width, 10.0));
+        let synthesis_left = voice_left + meter_width + GAP;
+        self.voice_synthesis.setFrame(rect(
+            synthesis_left,
+            VOICE_TOP + 44.0,
+            button_left - GAP - synthesis_left,
+            18.0,
+        ));
+        self.microphone.setEnabled(!self.busy && !stopping);
+        self.capture
+            .setHidden(!visible || !active || !self.phase.manual_enabled);
+        self.capture
+            .setEnabled(active && !stopping && self.phase.can_capture());
+        let sending = self.phase.should_send();
+        let title = if sending { "Send turn" } else { "Record" };
+        if self.capture.title().to_string() != title {
+            self.capture.setTitle(&string(title));
+            views::symbol(&self.capture, if sending { "arrow.up" } else { "mic" });
+            self.capture.setToolTip(Some(&string(if sending {
+                "Send the current recording for transcription."
+            } else {
+                "Start a manual turn when automatic listening misses speech."
+            })));
+        }
+        self.capture.setFrame(rect(
+            button_left,
+            VOICE_TOP + 34.0,
+            action_width,
+            CONTROL_HEIGHT,
+        ));
+        if let Some(button) = self.status_item.button(self.mtm) {
+            let title = if active {
+                "🎙 Fluxibri"
+            } else {
+                "☀ Fluxibri"
+            };
+            if button.title().to_string() != title {
+                button.setTitle(&string(title));
+            }
+        }
+    }
+
+    fn action(&mut self, tag: isize, target: &Delegate) {
+        if tag == photo::CLOSE {
+            self.close_booth();
+            return;
+        }
+        if self.tab == Tab::Ask
+            && photo::Booth::handles_action(tag)
+            && let Some(booth) = &mut self.photo
+        {
+            booth.action(tag);
+            self.live.fit_inline(false);
+            return;
+        }
+        if tag == VOICE {
+            self.toggle_voice();
+            return;
+        }
+        if tag == CAPTURE {
+            if self.phase.can_capture()
+                && let Some(voice) = &self.voice
+            {
+                self.capture.setEnabled(false);
+                voice.toggle_capture();
+            }
+            return;
+        }
+        if tag == QUIT {
+            // Termination may call the delegate synchronously.
+            let app = NSApplication::sharedApplication(self.mtm);
+            unsafe {
+                let _: () = msg_send![&*app, performSelector: sel!(terminate:),
+                    withObject: Option::<&AnyObject>::None, afterDelay: 0.0_f64];
+            }
+            return;
+        }
+        if tag == COPY {
+            if !self.copy_text.is_empty() {
+                let board = NSPasteboard::generalPasteboard();
+                board.clearContents();
+                let copied = board
+                    .setString_forType(&string(&self.copy_text), unsafe { NSPasteboardTypeString });
+                self.feedback(if copied {
+                    "Copied to clipboard."
+                } else {
+                    "Clipboard unavailable."
+                });
+            }
+            return;
+        }
+        if self.busy || self.voice.is_some() {
+            return;
+        }
+        match tag {
+            SEND => self.send(target),
+            NEW_CHAT if self.tab == Tab::Ask => {
+                self.close_booth();
+                self.conversation = None;
+                self.document = None;
+                self.draft = None;
+                self.clarification = None;
+                self.live.clear();
+                self.input.setStringValue(&string(""));
+                self.ask_copy.clear();
+                self.copy_text.clear();
+                self.ask_notes.clear();
+                self.model3d.mode = false;
+                self.model3d.ask = None;
+                self.model3d.submission = None;
+                self.model3d.poll_unavailable = None;
+                self.set_notes(Vec::new());
+                self.feedback("");
+                self.layout();
+                self.focus();
+            }
+            ATTACH if self.can_attach() || self.tab == Tab::Tasks => self.choose(),
+            REMOVE => {
+                if self.tab == Tab::Tasks {
+                    self.receipt_files.clear();
+                } else {
+                    self.draft = None;
+                }
+                self.feedback("");
+                self.layout();
+                self.focus();
+            }
+            CANCEL => {
+                self.clarification = None;
+                self.input.setStringValue(&string(""));
+                self.layout();
+                self.focus();
+            }
+            NAVIGATE => self.change_tab(),
+            MIC_INPUT => self.choose_input(),
+            RECORD => self.open_record(),
+            REFRESH => self.load_records(self.selected_record()),
+            NOTE => self.open_note(),
+            model3d::MODE => {
+                self.model3d.mode = !self.model3d.mode;
+                self.feedback("");
+                self.layout();
+                self.focus();
+                self.poll_model3d();
+            }
+            model3d::PREVIEW => self.preview_model3d(),
+            model3d::EXPORT_MODEL => self.export_model3d(model3d::Artifact::Model),
+            model3d::EXPORT_SOURCE => self.export_model3d(model3d::Artifact::Source),
+            model3d::STOP | model3d::SHARE => self.change_model3d(tag),
+            RECOVER => {
+                if let Some(params) = &self.recovery {
+                    self.rpc(Request::Recover, "session.ask", params.clone(), "Resuming…");
+                }
+            }
+            DIAGNOSTICS => self.rpc(
+                Request::Diagnostics,
+                "diagnostics.run",
+                json!({}),
+                "Checking Fluxibri…",
+            ),
+            _ => {}
+        }
+    }
+
+    fn feedback(&mut self, text: &str) {
+        if self.notice.set(text, CONTENT) {
+            self.layout();
+        }
+    }
+
+    fn set_energy(&self, title: &str, values: &str, reason: Option<&str>) {
+        let x = INSET + 130.0;
+        let width = WIDTH - INSET - x;
+        let detail = !values.is_empty();
+        self.energy.setStringValue(&string(title));
+        self.energy
+            .setFrame(rect(x, if detail { 4.0 } else { 10.0 }, width, 18.0));
+        self.energy_values.setStringValue(&string(values));
+        self.energy_values.setFrame(rect(x, 20.0, width, 15.0));
+        self.energy_values.setHidden(!detail);
+        let tooltip = [Some(title), detail.then_some(values), reason]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join("\n");
+        let tooltip = string(&tooltip);
+        self.energy.setToolTip(Some(&tooltip));
+        self.energy_values.setToolTip(Some(&tooltip));
+    }
+
+    fn can_attach(&self) -> bool {
+        self.tab == Tab::Ask
+            && !self.busy
+            && self.voice.is_none()
+            && self.clarification.is_none()
+            && self.photo.is_none()
+    }
+
+    fn choose(&self) {
+        let receipts = self.tab == Tab::Tasks;
+        let panel = NSOpenPanel::openPanel(self.mtm);
+        panel.setTitle(Some(&string(if receipts {
+            "Choose two receipts"
+        } else if self.model3d.mode {
+            "Attach a reference image"
+        } else {
+            "Attach a local file"
+        })));
+        panel.setPrompt(Some(&string("Attach")));
+        panel.setCanChooseDirectories(false);
+        panel.setAllowsMultipleSelection(receipts);
+        // The panel owns its completion until it closes.
+        let result_panel = panel.clone();
+        let callback = RcBlock::new(move |response: NSModalResponse| {
+            if response != NSModalResponseOK {
+                return;
+            }
+            if receipts {
+                post(Incoming::Receipts(
+                    result_panel
+                        .URLs()
+                        .iter()
+                        .filter_map(|url| url.path().map(|path| PathBuf::from(path.to_string())))
+                        .collect(),
+                ));
+            } else if let Some(path) = result_panel.URL().and_then(|url| url.path()) {
+                post(Incoming::Attachment(PathBuf::from(path.to_string())));
+            }
+        });
+        panel.beginWithCompletionHandler(&callback);
+    }
+
+    fn paste(&mut self) -> bool {
+        if !self.can_attach() || self.input.currentEditor().is_none() {
+            return false;
+        }
+        let board = NSPasteboard::generalPasteboard();
+        let Some(result) = Attachment::pasted(&board, &self.document_roots) else {
+            return false;
+        };
+        self.attachment(result);
+        true
+    }
+
+    fn attachment(&mut self, result: session::Result<Attachment>) -> bool {
+        match result {
+            Ok(attachment) => {
+                if self.model3d.mode
+                    && let Err(error) = model3d::validate_reference(&attachment.path)
+                {
+                    self.feedback(&error);
+                    return false;
+                }
+                self.draft = Some(attachment);
+                self.feedback("");
+                self.layout();
+                self.focus();
+                true
+            }
+            Err(error) => {
+                self.feedback(&error);
+                false
+            }
+        }
+    }
+
+    fn send(&mut self, target: &Delegate) {
+        let draft = self.input.stringValue().to_string().trim().to_owned();
+        if self.tab == Tab::Ask && self.clarification.is_some() && draft.is_empty() {
+            return;
+        }
+        if self.tab == Tab::Ask
+            && self.clarification.is_none()
+            && let Some(request) = map::command(&draft)
+        {
+            match map::command_places(request) {
+                Ok(places) => self.open_map(places, Some(draft)),
+                Err(error) => self.feedback(&error),
+            }
+        } else if self.tab == Tab::Ask && wants_photo_booth(&draft) {
+            if self.open_booth(target) {
+                self.input.setStringValue(&string(""));
+            }
+        } else if self.tab == Tab::Ask && self.model3d.mode && self.clarification.is_none() {
+            self.submit_model3d(draft);
+        } else if self.tab == Tab::Tasks && !self.receipt_files.is_empty() {
+            self.rpc(
+                Request::Queue,
+                "task.create",
+                json!({"kind": "receipts", "paths": self.receipt_files}),
+                "Reading receipts…",
+            );
+        } else if self.tab == Tab::Tasks && !draft.is_empty() {
+            self.rpc(
+                Request::Queue,
+                "task.create",
+                json!({"prompt": draft}),
+                "Queuing…",
+            );
+        } else if self.tab == Tab::Ask && (!draft.is_empty() || self.draft.is_some()) {
+            let attachment = self.draft.take();
+            let prompt = if !draft.is_empty() {
+                draft.as_str()
+            } else if attachment
+                .as_ref()
+                .is_some_and(|file| file.preview.is_some())
+            {
+                "Read the text in this image."
+            } else {
+                "Summarize this document."
+            };
+            let original = self.clarification.clone().unwrap_or_else(|| {
+                attachment
+                    .as_ref()
+                    .map(|file| format!("{prompt}\n\n«{}»", file.path.display()))
+                    .unwrap_or_else(|| prompt.to_owned())
+            });
+            let mut params = json!({"question": original, "progress": true});
+            if self.clarification.is_some() {
+                params["clarification_reply"] = json!(prompt);
+            }
+            if let Some(id) = &self.conversation {
+                params["session_id"] = json!(id);
+            }
+            self.live
+                .append("You", prompt, true, attachment.as_ref(), self.mtm);
+            self.pending = Some(PendingAsk {
+                original,
+                draft,
+                attachment,
+            });
+            self.input.setStringValue(&string(""));
+            self.rpc(Request::Ask, "session.ask", params, "Working…");
+        }
+    }
+
+    fn change_tab(&mut self) {
+        if self.tab == Tab::Ask {
+            self.ask_draft = self.input.stringValue().to_string();
+            if let Some(booth) = &mut self.photo {
+                booth.stop_preview();
+                self.live.fit_inline(false);
+            }
+        }
+        if self.tab == Tab::Tasks {
+            self.task_draft = self.input.stringValue().to_string();
+        }
+        self.tab = match self.navigation.selectedSegment() {
+            1 => Tab::Conversations,
+            2 => Tab::Tasks,
+            _ => Tab::Ask,
+        };
+        self.copy_text.clear();
+        self.recovery = None;
+        self.feedback("");
+        if self.tab == Tab::Ask {
+            self.input.setStringValue(&string(&self.ask_draft));
+            self.copy_text.clone_from(&self.ask_copy);
+            self.set_notes(self.ask_notes.clone());
+            self.layout();
+            self.focus();
+            self.poll_model3d();
+        } else {
+            self.input.setStringValue(&string(&self.task_draft));
+            self.archive.clear();
+            self.set_notes(Vec::new());
+            self.record_ids.clear();
+            self.records.removeAllItems();
+            self.records
+                .addItemWithTitle(&string(if self.tab == Tab::Tasks {
+                    "Tasks"
+                } else {
+                    "Saved conversations"
+                }));
+            self.load_records(None);
+        }
+    }
+
+    fn load_records(&mut self, selected: Option<String>) {
+        let endpoint = if self.tab == Tab::Tasks {
+            "task.list"
+        } else {
+            "session.recent"
+        };
+        self.rpc(Request::List(selected), endpoint, json!({}), "Loading…");
+    }
+
+    fn selected_record(&self) -> Option<String> {
+        usize::try_from(self.records.indexOfSelectedItem())
+            .ok()
+            .and_then(|index| self.record_ids.get(index))
+            .cloned()
+    }
+
+    fn open_record(&mut self) {
+        let Some(id) = self.selected_record() else {
+            return;
+        };
+        self.recovery = None;
+        self.set_notes(Vec::new());
+        if self.tab == Tab::Tasks {
+            self.model3d.task = None;
+            self.rpc(
+                Request::Task,
+                "task.get",
+                json!({"id": id}),
+                "Loading task…",
+            );
+        } else if self.tab == Tab::Conversations {
+            self.rpc(
+                Request::History(id.clone()),
+                "session.history",
+                json!({"session_id": id}),
+                "Loading conversation…",
+            );
+        }
+    }
+
+    fn open_note(&mut self) {
+        let index = self.notes.indexOfSelectedItem();
+        self.notes.selectItemAtIndex(0);
+        if index > 0
+            && let Some(note) = self.note_links.get(index as usize - 1)
+        {
+            self.rpc(
+                Request::Note,
+                "session.note",
+                json!({"session_id": note.session, "file": note.file}),
+                "Loading note…",
+            );
+        } else if self.tab == Tab::Conversations {
+            self.open_record();
+        }
+    }
+
+    fn set_notes(&mut self, links: Vec<Note>) {
+        self.notes.removeAllItems();
+        self.notes
+            .addItemWithTitle(&string(if self.tab == Tab::Ask {
+                "Open note…"
+            } else {
+                "Conversation"
+            }));
+        for note in &links {
+            self.notes.addItemWithTitle(&string(&note.file));
+        }
+        self.note_links = links;
+    }
+
+    fn rpc(&mut self, request: Request, method: &'static str, params: Value, opening: &str) {
+        self.busy = true;
+        self.feedback(opening);
+        self.layout();
+        let socket = self.socket.clone();
+        std::thread::spawn(move || {
+            let read_timeout = if method == "session.ask" {
+                None
+            } else if method == "task.create" && params["kind"] == "receipts" {
+                // Two local conversions can take up to the document tool's OCR deadline each.
+                Some(Duration::from_secs(390))
+            } else {
+                Some(Duration::from_secs(30))
+            };
+            post(Incoming::Reply(
+                request,
+                session::call(&socket, method, params, read_timeout),
+            ));
+        });
+    }
+
+    fn open_map(&mut self, places: Vec<String>, command: Option<String>) {
+        if self.map_loading {
+            return;
+        }
+        self.map_loading = true;
+        self.feedback("Opening 3D map…");
+        let socket = self.socket.clone();
+        std::thread::spawn(move || {
+            let result = map::request(&socket, places);
+            post(Incoming::Map(command, result));
+        });
+    }
+
+    fn display_map(&mut self, scene: Arc<map::Scene>) {
+        let window = map::window(scene, self.mtm);
+        if let Some(previous) = self.map_window.replace(window.clone()) {
+            previous.close();
+        }
+        window.makeKeyAndOrderFront(None);
+    }
+
+    fn map_timeline(&mut self, tab: Tab) -> &mut Timeline {
+        match tab {
+            Tab::Ask => &mut self.live,
+            _ => &mut self.archive,
+        }
+    }
+
+    fn preview_map(&mut self, tab: Tab, places: &Value) {
+        if self.maps_available != Some(false)
+            && let Some(places) = map::answer_places(places)
+            && let Some(revision) = self.map_timeline(tab).last_revision()
+        {
+            self.map_timeline(tab).remove_map_link();
+            self.pending_map_preview = Some(MapPreviewRequest {
+                tab,
+                revision,
+                places,
+            });
+            self.load_map_preview();
+        }
+    }
+
+    fn load_map_preview(&mut self) {
+        if self.map_preview_loading || self.maps_available != Some(true) {
+            return;
+        }
+        if let Some(MapPreviewRequest {
+            tab,
+            revision,
+            places,
+        }) = self.pending_map_preview.take()
+            && self.map_timeline(tab).last_revision() == Some(revision)
+        {
+            self.map_preview_loading = true;
+            let socket = self.socket.clone();
+            std::thread::spawn(move || {
+                post(Incoming::MapPreview(
+                    tab,
+                    revision,
+                    map::request(&socket, places),
+                ));
+            });
+        }
+    }
+
+    fn status(&mut self) {
+        if self.polling_status {
+            return;
+        }
+        self.polling_status = true;
+        let socket = self.socket.clone();
+        std::thread::spawn(move || post(Incoming::Status(session::workspace_status(&socket))));
+    }
+
+    fn model3d_tab(&self) -> Option<Tab> {
+        match self.tab {
+            Tab::Ask if self.voice.is_none() && self.clarification.is_none() => Some(Tab::Ask),
+            Tab::Tasks => Some(Tab::Tasks),
+            _ => None,
+        }
+    }
+
+    fn visible_model3d(&self) -> Option<&model3d::Job> {
+        match self.model3d_tab() {
+            Some(Tab::Ask) => self.model3d.ask.as_ref(),
+            Some(Tab::Tasks) => self.model3d.task.as_ref(),
+            _ => None,
+        }
+    }
+
+    fn submit_model3d(&mut self, draft: String) {
+        if !self.model3d.available {
+            self.feedback("3D designs are unavailable on this installation.");
+            return;
+        }
+        if draft.is_empty() {
+            self.feedback("Describe the part you want to make.");
+            return;
+        }
+        if let Some(file) = &self.draft
+            && let Err(error) = model3d::validate_reference(&file.path)
+        {
+            self.feedback(&error);
+            return;
+        }
+        let params = model3d::Submission::params(
+            &mut self.model3d.submission,
+            &draft,
+            self.draft.as_ref().map(|file| file.path.as_path()),
+            self.conversation.as_deref(),
+        );
+        match params {
+            Ok(params) => {
+                self.pending = Some(PendingAsk {
+                    original: draft.clone(),
+                    draft,
+                    attachment: self.draft.take(),
+                });
+                self.input.setStringValue(&string(""));
+                self.rpc(
+                    Request::Model3dCreate,
+                    "task.create",
+                    params,
+                    "Queuing 3D design…",
+                );
+            }
+            Err(error) => self.feedback(&error),
+        }
+    }
+
+    fn poll_model3d(&mut self) {
+        let Some(job) = self.visible_model3d().filter(|job| job.should_poll()) else {
+            return;
+        };
+        if !self.popover.isShown()
+            || self
+                .model3d
+                .polling
+                .as_ref()
+                .is_some_and(|(id, _)| id == &job.id)
+        {
+            return;
+        }
+        let id = job.id.clone();
+        self.model3d.poll_epoch = self.model3d.poll_epoch.wrapping_add(1);
+        let epoch = self.model3d.poll_epoch;
+        self.model3d.polling = Some((id.clone(), epoch));
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(2));
+            post(Incoming::Model3dDue(id, epoch));
+        });
+    }
+
+    fn fetch_model3d(&mut self, id: String, epoch: u64) {
+        if !self
+            .model3d
+            .polling
+            .as_ref()
+            .is_some_and(|(current, generation)| current == &id && *generation == epoch)
+        {
+            return;
+        }
+        if !self.popover.isShown() || self.visible_model3d().map(|job| job.id.as_str()) != Some(&id)
+        {
+            self.model3d.polling = None;
+            return;
+        }
+        let socket = self.socket.clone();
+        std::thread::spawn(move || {
+            let result = session::call(
+                &socket,
+                "task.get",
+                json!({"id": id}),
+                Some(Duration::from_secs(5)),
+            );
+            post(Incoming::Model3dStatus(id, epoch, result));
+        });
+    }
+
+    fn replace_model3d(&mut self, id: &str, value: &Value) -> session::Result<()> {
+        let job = model3d::Job::from_value(value)?;
+        if job.id != id {
+            return Err("The session service returned a different 3D task.".into());
+        }
+        for selected in [&mut self.model3d.ask, &mut self.model3d.task] {
+            if selected.as_ref().is_some_and(|previous| previous.id == id) {
+                *selected = Some(job.clone());
+            }
+        }
+        if self.model3d.poll_unavailable.as_deref() == Some(id) {
+            self.model3d.poll_unavailable = None;
+        }
+        Ok(())
+    }
+
+    fn change_model3d(&mut self, tag: isize) {
+        let Some(job) = self.visible_model3d() else {
+            return;
+        };
+        let id = job.id.clone();
+        let (endpoint, params, progress) = if tag == model3d::SHARE {
+            (
+                "task.share",
+                json!({"id": id, "shared": !job.shared}),
+                "Updating sharing…",
+            )
+        } else if job.can_retry() {
+            ("task.retry", json!({"id": id}), "Retrying 3D task…")
+        } else if job.can_cancel() {
+            ("task.cancel", json!({"id": id}), "Cancelling 3D task…")
+        } else {
+            return;
+        };
+        self.model3d.polling = None;
+        self.rpc(
+            Request::Model3dUpdate(id, tag == model3d::SHARE),
+            endpoint,
+            params,
+            progress,
+        );
+    }
+
+    fn preview_model3d(&self) {
+        let Some(job) = self
+            .visible_model3d()
+            .filter(|job| job.has(model3d::Artifact::Preview))
+        else {
+            return;
+        };
+        let id = job.id.clone();
+        let socket = self.socket.clone();
+        std::thread::spawn(move || {
+            let result = model3d::preview(&socket, &id);
+            post(Incoming::Model3dPreview(id, result));
+        });
+    }
+
+    fn export_model3d(&self, artifact: model3d::Artifact) {
+        let Some(job) = self.visible_model3d().filter(|job| job.has(artifact)) else {
+            return;
+        };
+        let panel = NSSavePanel::savePanel(self.mtm);
+        panel.setNameFieldStringValue(&string(artifact.filename()));
+        let owner = panel.clone();
+        let id = job.id.clone();
+        let socket = self.socket.clone();
+        panel.beginWithCompletionHandler(&RcBlock::new(move |response: NSModalResponse| {
+            if response == NSModalResponseOK
+                && let Some(path) = owner.URL().and_then(|url| url.path())
+            {
+                let path = PathBuf::from(path.to_string());
+                let socket = socket.clone();
+                let id = id.clone();
+                std::thread::spawn(move || {
+                    let result = model3d::export(&socket, &id, artifact, &path);
+                    post(Incoming::Model3dSaved(result));
+                });
+            }
+        }));
+    }
+
+    fn receive(&mut self, event: Incoming) -> bool {
+        match event {
+            Incoming::Status(result) => {
+                self.polling_status = false;
+                let previous_height = self.voice_card_height();
+                match result {
+                    Ok(value) => {
+                        let available = value["model3d"] == true;
+                        self.maps_available = Some(value["maps"] == true);
+                        if self.model3d.available != available {
+                            self.model3d.available = available;
+                            self.layout();
+                        }
+                        let (title, readings) = power_summary(&value);
+                        let reason = value["power"]["decision"]["reason"]
+                            .as_str()
+                            .filter(|reason| !reason.is_empty());
+                        self.set_energy(title, &readings, reason);
+                        if let Some(name) = value["persona_name"]
+                            .as_str()
+                            .filter(|name| !name.is_empty())
+                        {
+                            self.persona = name.to_owned();
+                        }
+                        let voice = &value["power"]["voice"];
+                        self.voice_availability = if value["power"]["reachable"] != true {
+                            "Powergate unavailable"
+                        } else if voice["image_busy"] == true {
+                            "Waiting for image render"
+                        } else if voice["busy"] == true {
+                            "Microphone in use"
+                        } else if voice["allowed"] == true {
+                            "Ready to start"
+                        } else {
+                            "Waiting for power"
+                        }
+                        .into();
+                    }
+                    Err(_) => {
+                        self.maps_available = None;
+                        self.set_energy("Session service unavailable", "", None);
+                        self.voice_availability = "Session service unavailable".into();
+                    }
+                }
+                self.load_map_preview();
+                if self.voice_card_height() != previous_height {
+                    self.layout();
+                } else {
+                    self.show_voice();
+                }
+            }
+            Incoming::Reply(request, result) => {
+                self.busy = false;
+                self.feedback("");
+                match result {
+                    Ok(value) => self.handle_reply(request, value),
+                    Err(error) => {
+                        if matches!(request, Request::Ask | Request::Model3dCreate) {
+                            self.restore_draft();
+                        }
+                        self.present(
+                            "Fluxibri",
+                            &format!("Fluxibri could not complete the request.\n{error}"),
+                            false,
+                        );
+                    }
+                }
+                self.layout();
+                self.focus();
+                if self.tab == Tab::Ask {
+                    self.status();
+                }
+                self.poll_model3d();
+            }
+            Incoming::Voice(event) => return self.voice_event(event),
+            Incoming::Attachment(path) if self.can_attach() => {
+                self.attachment(Attachment::open(path, &self.document_roots));
+                if !self.popover.isShown() {
+                    self.reveal();
+                }
+            }
+            Incoming::Attachment(_) => {}
+            Incoming::Receipts(paths) if self.tab == Tab::Tasks && !self.busy => {
+                if paths.len() == 2 {
+                    self.receipt_files = paths;
+                    self.feedback("");
+                } else {
+                    self.feedback("Select exactly two receipt files.");
+                }
+                self.layout();
+            }
+            Incoming::Receipts(_) => {}
+            Incoming::Photo(id, event) => {
+                if let Some(booth) = &mut self.photo {
+                    booth.receive(id, event);
+                    self.live.fit_inline(false);
+                }
+            }
+            Incoming::Model3dDue(id, epoch) => self.fetch_model3d(id, epoch),
+            Incoming::Model3dStatus(id, epoch, result) => {
+                if self
+                    .model3d
+                    .polling
+                    .as_ref()
+                    .is_some_and(|(current, generation)| current == &id && *generation == epoch)
+                {
+                    self.model3d.polling = None;
+                    if result
+                        .and_then(|value| self.replace_model3d(&id, &value))
+                        .is_err()
+                    {
+                        self.model3d.poll_unavailable = Some(id);
+                    }
+                    self.layout();
+                    self.poll_model3d();
+                }
+            }
+            Incoming::Model3dPreview(id, result) => {
+                if self.visible_model3d().map(|job| job.id.as_str()) == Some(&id) {
+                    match result.and_then(|bytes| model3d::preview_window(&bytes, self.mtm)) {
+                        Ok(window) => {
+                            if let Some(previous) = self.model3d.window.replace(window.clone()) {
+                                previous.close();
+                            }
+                            window.makeKeyAndOrderFront(None);
+                        }
+                        Err(error) => self.feedback(&error),
+                    }
+                }
+            }
+            Incoming::Model3dSaved(result) => match result {
+                Ok(()) => self.feedback("Saved 3D artifact."),
+                Err(error) => self.feedback(&error),
+            },
+            Incoming::Map(command, result) => {
+                self.map_loading = false;
+                match result {
+                    Ok(scene) => {
+                        if let Some(command) = command {
+                            if self.tab == Tab::Ask
+                                && command == self.input.stringValue().to_string()
+                            {
+                                self.input.setStringValue(&string(""));
+                            }
+                            self.live.append("You", &command, true, None, self.mtm);
+                            self.live
+                                .append("Fluxibri", "Local 3D map", false, None, self.mtm);
+                            if let Some(revision) = self.live.last_revision() {
+                                self.live.add_map(revision, scene, self.mtm);
+                                self.live.fit_inline(true);
+                            }
+                        } else {
+                            self.display_map(scene);
+                        }
+                        self.feedback("");
+                    }
+                    Err(error) => self.feedback(&error),
+                }
+            }
+            Incoming::MapPreview(tab, revision, result) => {
+                self.map_preview_loading = false;
+                let mtm = self.mtm;
+                if let Ok(scene) = result {
+                    self.map_timeline(tab).add_map(revision, scene, mtm);
+                }
+                self.load_map_preview();
+            }
+        }
+        false
+    }
+
+    fn handle_reply(&mut self, request: Request, value: Value) {
+        match request {
+            Request::Ask => self.finish_ask(&value),
+            Request::List(selected) => self.fill_records(&value, selected),
+            Request::History(id) => self.history(&value, id),
+            Request::Task if value["kind"] == "model3d" => match model3d::Job::from_value(&value) {
+                Ok(job) => {
+                    self.archive.clear();
+                    self.archive
+                        .append("3D design", &job.prompt, true, None, self.mtm);
+                    self.archive
+                        .append("Task ID", &job.id, false, None, self.mtm);
+                    self.copy_text.clone_from(&job.id);
+                    if self.model3d.poll_unavailable.as_ref() == Some(&job.id) {
+                        self.model3d.poll_unavailable = None;
+                    }
+                    self.model3d.task = Some(job);
+                }
+                Err(error) => self.feedback(&error),
+            },
+            Request::Task => {
+                let receipt = value["kind"] == "receipts";
+                let receipt_title;
+                let title = if receipt {
+                    receipt_title = format!("Compare receipts · #{}", text(&value["id"]));
+                    &receipt_title
+                } else {
+                    "Task"
+                };
+                if let Some(answer) = value["answer"].as_str().filter(|answer| !answer.is_empty()) {
+                    self.present(title, answer, true);
+                } else {
+                    let prompt = text(&value["prompt"]);
+                    let prompt = prompt.strip_prefix("Compare receipts · ").unwrap_or(prompt);
+                    let body = if let Some(detail) = value["detail"].as_str() {
+                        format!("{prompt}\n{detail}")
+                    } else {
+                        prompt.to_owned()
+                    };
+                    self.present(title, &body, false);
+                }
+                if value["state"] == "pending" {
+                    self.task_status(&value);
+                }
+            }
+            Request::Queue => {
+                if value["kind"] == "receipts" {
+                    self.receipt_files.clear();
+                } else {
+                    self.input.setStringValue(&string(""));
+                }
+                self.load_records(value["id"].as_str().map(str::to_owned));
+            }
+            Request::Note => {
+                self.present("Note", text(&value["text"]), true);
+                if value["truncated"] == true {
+                    self.feedback("Only the visible preview is loaded.");
+                }
+            }
+            Request::Recover => {
+                let answer = answer_text(&value);
+                let links = receipt_notes(&value);
+                if !links.is_empty() {
+                    self.set_notes(links);
+                }
+                self.present("Fluxibri", answer, true);
+                if value["exit_code"] == 0 {
+                    self.recovery = None;
+                }
+            }
+            Request::Diagnostics => {
+                let version = value["version"].as_str().unwrap_or("unknown");
+                let count = rows(&value["sessions"]).len();
+                let (power, readings) = power_summary(&value);
+                let power = if readings.is_empty() {
+                    power.to_owned()
+                } else {
+                    format!("{power} · {readings}")
+                };
+                let output =
+                    format!("Session service {version} · Ready\n{power}\nSaved sessions: {count}");
+                self.present("Diagnostics", &output, true);
+            }
+            Request::Model3dCreate => match model3d::Job::from_value(&value) {
+                Ok(job) => {
+                    if let Some(pending) = self.pending.take() {
+                        self.live.append(
+                            "You · 3D design",
+                            &pending.draft,
+                            true,
+                            pending.attachment.as_ref(),
+                            self.mtm,
+                        );
+                    }
+                    self.live.append("3D task", &job.id, false, None, self.mtm);
+                    self.copy_text.clone_from(&job.id);
+                    self.ask_copy.clone_from(&job.id);
+                    self.model3d.submission = None;
+                    self.model3d.poll_unavailable = None;
+                    self.model3d.ask = Some(job);
+                }
+                Err(error) => {
+                    self.restore_draft();
+                    self.feedback(&error);
+                }
+            },
+            Request::Model3dUpdate(id, sharing) => match self.replace_model3d(&id, &value) {
+                Ok(()) if sharing => self.feedback(if value["shared"] == true {
+                    "Shared with local MCP clients."
+                } else {
+                    "MCP sharing removed."
+                }),
+                Ok(()) => {}
+                Err(error) => self.feedback(&error),
+            },
+        }
+    }
+
+    fn finish_ask(&mut self, value: &Value) {
+        let receipt = &value["receipt"];
+        let pending = self.pending.take();
+        self.clarification = pending
+            .as_ref()
+            .filter(|_| receipt["clarification"].is_object())
+            .map(|draft| draft.original.clone());
+        if value["exit_code"] == 0 {
+            if let Some(id) = receipt["session_id"].as_str() {
+                self.conversation = Some(id.to_owned());
+            }
+            if receipt["document_context"] == true
+                && let Some(attachment) = pending.and_then(|draft| draft.attachment)
+            {
+                self.document = Some(attachment);
+            }
+        } else {
+            self.pending = pending;
+            self.restore_draft();
+        }
+
+        let notes = receipt_notes(value);
+        let names = notes
+            .iter()
+            .map(|note| note.file.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let answer = if receipt["answer"].is_null()
+            && receipt["partial_answer"].is_null()
+            && !names.is_empty()
+        {
+            names.as_str()
+        } else {
+            answer_text(value)
+        };
+        let copy = receipt["answer"].is_string() || receipt["partial_answer"].is_string();
+        self.present("Fluxibri", answer, copy);
+        if self.tab == Tab::Ask {
+            self.live.add_sources(&receipt["sources"], self.mtm);
+            self.preview_map(Tab::Ask, &receipt["map_places"]);
+            if copy {
+                self.copy_text = answer_sources::copy_text(answer, &receipt["sources"]);
+                self.ask_copy.clone_from(&self.copy_text);
+            }
+        }
+        self.ask_notes = notes.clone();
+        self.set_notes(notes);
+        if receipt["partial_answer"].is_string() {
+            self.feedback("The model reached its length limit.");
+        }
+    }
+
+    fn restore_draft(&mut self) {
+        if let Some(pending) = self.pending.take() {
+            self.input.setStringValue(&string(&pending.draft));
+            self.draft = pending.attachment;
+        }
+    }
+
+    fn present(&mut self, speaker: &str, body: &str, copy: bool) {
+        if self.tab == Tab::Ask {
+            self.live.append(speaker, body, false, None, self.mtm);
+        } else {
+            self.archive.clear();
+            self.archive.append(speaker, body, false, None, self.mtm);
+        }
+        if copy {
+            self.copy_text = body.to_owned();
+            if self.tab == Tab::Ask {
+                self.ask_copy.clone_from(&self.copy_text);
+            }
+        } else if self.tab != Tab::Ask {
+            self.copy_text.clear();
+        }
+    }
+
+    fn task_status(&mut self, value: &Value) {
+        if let Some(message) = value["scheduler"]["message"].as_str() {
+            self.feedback(message);
+        }
+    }
+
+    fn fill_records(&mut self, value: &Value, selected: Option<String>) {
+        let tasks = self.tab == Tab::Tasks;
+        self.record_ids.clear();
+        self.records.removeAllItems();
+        let items: Vec<_> = if tasks {
+            rows(&value["pending"])
+                .iter()
+                .chain(rows(&value["finished"]))
+                .chain(rows(&value["model3d"]))
+                .collect()
+        } else {
+            rows(&value["sessions"]).iter().collect()
+        };
+        for item in items {
+            let Some(id) = item["id"].as_str() else {
+                continue;
+            };
+            let title = text(&item[if tasks { "prompt" } else { "title" }])
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            let title: String = title.chars().take(78).collect();
+            let title = if tasks && item["kind"] == "model3d" {
+                let state = model3d::Stage::from_value(&item["state"])
+                    .map_or("3D task", |state| state.label());
+                format!("3D · {state} · {title}")
+            } else if tasks {
+                let state = match item["state"].as_str() {
+                    Some("finished") => "Finished",
+                    Some("needs_review") => "Needs review",
+                    _ => "Waiting",
+                };
+                format!("#{id} · {state} · {title}")
+            } else if title.is_empty() {
+                "Conversation".into()
+            } else {
+                title
+            };
+            // NSPopUpButton's addItemWithTitle replaces duplicate titles.
+            let menu_item = NSMenuItem::new(self.mtm);
+            menu_item.setTitle(&string(&title));
+            if let Some(menu) = self.records.menu() {
+                menu.addItem(&menu_item);
+            }
+            self.record_ids.push(id.to_owned());
+        }
+        if self.record_ids.is_empty() {
+            self.records.addItemWithTitle(&string(if tasks {
+                "No tasks"
+            } else {
+                "No saved conversations"
+            }));
+            self.model3d.task = None;
+            self.present(
+                if tasks { "Tasks" } else { "Conversations" },
+                if tasks {
+                    "No queued or finished tasks."
+                } else {
+                    "No saved conversations."
+                },
+                false,
+            );
+            if tasks {
+                self.task_status(value);
+            }
+        } else {
+            let index = selected
+                .as_ref()
+                .and_then(|id| self.record_ids.iter().position(|row| row == id))
+                .unwrap_or(0);
+            self.records.selectItemAtIndex(index as isize);
+            self.open_record();
+        }
+    }
+
+    fn history(&mut self, value: &Value, id: String) {
+        let mut notes = Vec::new();
+        for row in rows(&value["notes"]) {
+            if let Some(file) = row["file"].as_str()
+                && !notes.iter().any(|note: &Note| note.file == file)
+            {
+                notes.push(Note {
+                    session: id.clone(),
+                    file: file.into(),
+                });
+            }
+        }
+        self.set_notes(notes);
+        let turns = rows(&value["turns"]);
+        let work = &value["work_checkpoint"];
+        self.recovery = work["id"]
+            .as_str()
+            .filter(|_| work["stage"] != "saved")
+            .map(|work_id| json!({"resume": work_id, "progress": true}));
+        if self.recovery.is_some() {
+            self.recover.setTitle(&string("Resume work"));
+        } else if value["unanswered"].is_null()
+            && let Some(retry) = retryable(turns)
+        {
+            self.recovery = Some(json!({"question": retry, "progress": true}));
+            self.recover.setTitle(&string("Try again"));
+        }
+
+        self.archive.clear();
+        let mut copy = Vec::new();
+        let mut map_candidate = None;
+        for turn in turns {
+            for (speaker, item, user, sources) in [
+                ("You", &turn["user"], true, None),
+                (
+                    "Fluxibri",
+                    &turn["assistant"],
+                    false,
+                    Some(&turn["sources"]),
+                ),
+                ("Turn failed", &turn["failure"]["message"], false, None),
+            ] {
+                if let Some(line) = item.as_str().filter(|line| !line.is_empty()) {
+                    self.archive.append(speaker, line, user, None, self.mtm);
+                    map_candidate = sources.map(|_| &turn["map_places"]);
+                    if let Some(sources) = sources {
+                        self.archive.add_sources(sources, self.mtm);
+                        self.archive.add_map_link(&turn["map_places"], self.mtm);
+                        let answer = answer_sources::copy_text(line, sources);
+                        copy.push(format!("{speaker}: {answer}"));
+                    } else {
+                        copy.push(format!("{speaker}: {line}"));
+                    }
+                }
+            }
+        }
+        if let Some(question) = value["unanswered"]["user"].as_str() {
+            map_candidate = None;
+            self.archive
+                .append("Pending question", question, false, None, self.mtm);
+            copy.push(format!("Pending question: {question}"));
+        }
+        if self.recovery.is_some() && work["dossier"].is_object() {
+            map_candidate = None;
+            let steps = rows(&work["dossier"]["sections"]).len();
+            self.archive.append(
+                "Work saved",
+                &format!("{steps} dossier sections saved."),
+                false,
+                None,
+                self.mtm,
+            );
+        }
+        if self.archive.is_empty() {
+            self.archive.append(
+                "Conversation",
+                "This conversation has no recorded turns.",
+                false,
+                None,
+                self.mtm,
+            );
+        }
+        self.copy_text = copy.join("\n\n");
+        if let Some(places) = map_candidate {
+            self.preview_map(Tab::Conversations, places);
+        }
+    }
+
+    fn refresh_inputs(&mut self) {
+        let inputs = match session::audio_inputs() {
+            Ok(devices) => devices,
+            Err(error) => {
+                self.feedback(&error);
+                return;
+            }
+        };
+        self.mic_picker.removeAllItems();
+        self.mic_picker
+            .addItemWithTitle(&string("Default microphone"));
+        let mut selected = 0;
+        for (index, name) in inputs.iter().enumerate() {
+            self.mic_picker.addItemWithTitle(&string(name));
+            if self.chosen_mic.as_ref() == Some(name) {
+                selected = index + 1;
+            }
+        }
+        if selected == 0
+            && let Some(name) = &self.chosen_mic
+        {
+            self.mic_picker.addItemWithTitle(&string(name));
+            selected = inputs.len() + 1;
+        }
+        self.mic_picker.selectItemAtIndex(selected as isize);
+    }
+
+    fn choose_input(&mut self) {
+        let key = string(MIC_PREFERENCE);
+        let prefs = NSUserDefaults::standardUserDefaults();
+        if self.mic_picker.indexOfSelectedItem() > 0
+            && let Some(item) = self.mic_picker.selectedItem()
+        {
+            let name = item.title();
+            self.chosen_mic = Some(name.to_string());
+            unsafe {
+                prefs.setObject_forKey(Some(name.as_ref()), &key);
+            }
+        } else {
+            self.chosen_mic = None;
+            prefs.removeObjectForKey(&key);
+        }
+    }
+
+    fn toggle_voice(&mut self) {
+        if let Some(voice) = &self.voice {
+            voice.stop();
+            self.show_voice();
+            return;
+        }
+        if self.busy || self.tab != Tab::Ask {
+            return;
+        }
+        let voice = Arc::new(Voice::new());
+        self.voice = Some(Arc::clone(&voice));
+        self.phase = VoicePhase {
+            local: "permission".into(),
+            ..VoicePhase::default()
+        };
+        self.spoken_reply.clear();
+        self.feedback("");
+        self.layout();
+        let socket = self.socket.clone();
+        let input = self.chosen_mic.clone();
+        let context = self.conversation.clone();
+        std::thread::spawn(move || {
+            voice.run(&socket, input.as_deref(), context.as_deref(), &|event| {
+                post(Incoming::Voice(event))
+            })
+        });
+    }
+
+    fn voice_event(&mut self, event: VoiceEvent) -> bool {
+        if let VoiceEvent::Finished(error) = event {
+            self.voice = None;
+            self.phase = VoicePhase::default();
+            self.voice_availability = error
+                .as_ref()
+                .map_or("Voice ended", |_| "Voice unavailable")
+                .into();
+            if let Some(error) = error {
+                self.present("Voice", &error, false);
+            }
+            self.layout();
+            self.status();
+            self.focus();
+            return self.quitting;
+        }
+        if self.voice.as_ref().is_none_or(|voice| voice.is_stopping()) {
+            return false;
+        }
+        match event {
+            VoiceEvent::Local(local) => self.phase.local = local,
+            VoiceEvent::Input(input) => self.phase.input = input,
+            VoiceEvent::ManualCapture(enabled) => self.phase.manual_enabled = enabled,
+            VoiceEvent::Stage(stage) => {
+                if stage == "done" {
+                    self.phase.stage.clear();
+                } else {
+                    self.phase.stage = stage;
+                }
+            }
+            VoiceEvent::Level(level) => {
+                self.phase.mic = level;
+                self.mic_level.setDoubleValue(level);
+                return false;
+            }
+            VoiceEvent::Conversation(id) => self.conversation = Some(id),
+            VoiceEvent::Transcript(text) => {
+                self.spoken_reply.clear();
+                self.phase.stage = "thinking".into();
+                self.live.append("You", &text, true, None, self.mtm);
+                self.empty.setHidden(true);
+            }
+            VoiceEvent::Reply(chunk) => {
+                let first = self.spoken_reply.is_empty();
+                self.spoken_reply.push_str(&chunk);
+                if first {
+                    self.live
+                        .append(&self.persona, &self.spoken_reply, false, None, self.mtm);
+                } else {
+                    self.live.update_last(&self.spoken_reply);
+                }
+                self.phase.stage = "speaking".into();
+                let reveal_copy = self.copy.isHidden() && !self.spoken_reply.is_empty();
+                self.copy_text.clone_from(&self.spoken_reply);
+                self.ask_copy.clone_from(&self.copy_text);
+                self.empty.setHidden(true);
+                if reveal_copy {
+                    self.layout();
+                    return false;
+                }
+            }
+            VoiceEvent::SpeechVoice(voice) => {
+                if self.phase.speech_voice.as_ref() == Some(&voice) {
+                    return false;
+                }
+                let label = voice.label();
+                let model = format!("Speech model · {}", voice.model);
+                self.voice_synthesis.setStringValue(&string(label));
+                self.voice_synthesis.setToolTip(Some(&string(&model)));
+                description(&self.voice_synthesis, &format!("{label}, {}", voice.model));
+                self.phase.speech_voice = Some(voice);
+            }
+            VoiceEvent::Sources(value) => {
+                if !self.spoken_reply.is_empty() {
+                    let sources = &value["sources"];
+                    self.live.add_sources(sources, self.mtm);
+                    self.preview_map(Tab::Ask, &value["map_places"]);
+                    self.copy_text = answer_sources::copy_text(&self.spoken_reply, sources);
+                    self.ask_copy.clone_from(&self.copy_text);
+                }
+            }
+            VoiceEvent::Notice(message) => {
+                self.feedback(&message);
+            }
+            VoiceEvent::Finished(_) => unreachable!(),
+        }
+        self.show_voice();
+        false
+    }
+}
+
+fn popover_height(screen: Option<&NSScreen>) -> f64 {
+    screen.map_or(494.0, |screen| {
+        (screen.visibleFrame().size.height - 40.0).clamp(320.0, 494.0)
+    })
+}
+
+fn configuration() -> (PathBuf, Vec<PathBuf>) {
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    let config = std::env::current_exe()
+        .ok()
+        .and_then(|path| {
+            let config = path.parent()?.parent()?.join("Resources/config.json");
+            serde_json::from_slice::<Value>(&std::fs::read(config).ok()?).ok()
+        })
+        .unwrap_or_default();
+    let socket = config["sessionSocket"]
+        .as_str()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".fluxibri/session.sock"));
+    let roots = config["documentRoots"]
+        .as_array()
+        .map(|roots| {
+            roots
+                .iter()
+                .filter_map(Value::as_str)
+                .map(PathBuf::from)
+                .collect()
+        })
+        .unwrap_or_else(|| {
+            [
+                home,
+                PathBuf::from("/tmp"),
+                PathBuf::from("/Volumes"),
+                std::env::temp_dir(),
+            ]
+            .iter()
+            .filter_map(|path| std::fs::canonicalize(path).ok())
+            .collect()
+        });
+    (socket, roots)
+}
+
+fn power_summary(value: &Value) -> (&'static str, String) {
+    let power = &value["power"];
+    if power["reachable"] != true {
+        return ("Powergate unavailable", String::new());
+    }
+    if power["mode"] == "off" {
+        return ("Simulated power", String::new());
+    }
+    if power["error"].is_string() {
+        return ("Power reading unavailable", String::new());
+    }
+    let status = if power["decision"]["allowed"] == true {
+        "Ready"
+    } else {
+        "Waiting for power"
+    };
+    let readings = match (
+        power["signals"]["pv_w"].as_f64(),
+        power["decision"]["surplus_w"].as_f64(),
+    ) {
+        (Some(solar), Some(surplus)) => {
+            format!("{solar:.0} W solar · {surplus:+.0} W surplus")
+        }
+        _ => String::new(),
+    };
+    (status, readings)
+}
+
+fn rows(value: &Value) -> &[Value] {
+    value.as_array().map(Vec::as_slice).unwrap_or_default()
+}
+fn text(value: &Value) -> &str {
+    value.as_str().unwrap_or_default()
+}
+
+fn answer_text(value: &Value) -> &str {
+    let receipt = &value["receipt"];
+    [
+        &receipt["clarification"]["prompt"],
+        &receipt["answer"],
+        &receipt["partial_answer"],
+        &receipt["error"],
+        &value["output"],
+    ]
+    .into_iter()
+    .find_map(|value| value.as_str().filter(|text| !text.is_empty()))
+    .unwrap_or("Fluxibri returned no answer.")
+}
+
+fn receipt_notes(value: &Value) -> Vec<Note> {
+    let receipt = &value["receipt"];
+    let Some(id) = receipt["session_id"].as_str() else {
+        return Vec::new();
+    };
+    rows(&receipt["notes"])
+        .iter()
+        .filter_map(|file| {
+            file.as_str().map(|file| Note {
+                session: id.into(),
+                file: file.into(),
+            })
+        })
+        .collect()
+}
+
+fn retryable(turns: &[Value]) -> Option<&str> {
+    let mut answered = std::collections::HashSet::new();
+    for turn in turns.iter().rev() {
+        let Some(question) = turn["user"]
+            .as_str()
+            .filter(|question| !question.is_empty())
+        else {
+            continue;
+        };
+        if turn["assistant"]
+            .as_str()
+            .is_some_and(|answer| !answer.is_empty())
+        {
+            answered.insert(question);
+        } else if turn["failure"]["retryable"] == true
+            && turn["work_id"].is_null()
+            && !answered.contains(question)
+        {
+            return Some(question);
+        }
+    }
+    None
+}
+
+fn wants_photo_booth(text: &str) -> bool {
+    text.eq_ignore_ascii_case("/cheese") || text == "📸"
+}
+
+fn main() {
+    let mut args = std::env::args_os().skip(1);
+    let command = args.next();
+    #[cfg(debug_assertions)]
+    if command
+        .as_deref()
+        .is_some_and(|arg| arg == "--check-typing")
+    {
+        autoreleasepool(|_| layout_check::typing(args.next().is_some_and(|arg| arg == "photo")));
+    }
+    #[cfg(debug_assertions)]
+    if command
+        .as_deref()
+        .is_some_and(|arg| arg == "--check-layout")
+    {
+        let output = args.next().map(PathBuf::from);
+        if let Err(error) = autoreleasepool(|_| layout_check::run(output.as_deref())) {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(debug_assertions)]
+    if command
+        .as_deref()
+        .is_some_and(|arg| arg == "--check-3d-submit")
+    {
+        let Some(socket) = args.next().map(PathBuf::from) else {
+            eprintln!("Usage: Fluxibri --check-3d-submit SOCKET [PROMPT] [IMAGE]");
+            std::process::exit(2);
+        };
+        let prompt = args.next().map(|value| value.to_string_lossy().into_owned()).unwrap_or_else(||
+            "A single rectangular solid. Exact dimensions 40 x 30 x 20 millimeters. One closed box with no extra parts.".into());
+        let image = args.next().map(PathBuf::from);
+        match autoreleasepool(|_| layout_check::submit_model3d(&socket, &prompt, image.as_deref()))
+        {
+            Ok(id) => println!("{id}"),
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    if command
+        .as_deref()
+        .is_some_and(|arg| arg == "--photo-capture-helper")
+    {
+        let Some(socket) = args.next().map(PathBuf::from) else {
+            std::process::exit(2);
+        };
+        let result = autoreleasepool(|_| photo_capture::run(&socket));
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if command
+        .as_deref()
+        .is_some_and(|arg| arg == "--photo-terminal")
+    {
+        let request = args.next().unwrap_or_default();
+        let result = autoreleasepool(|_| photo_terminal::run(request));
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if command.as_deref().is_some_and(|arg| arg == "--map") {
+        let names = args
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        let (socket, _) = configuration();
+        let result = autoreleasepool(|_| {
+            let mtm = MainThreadMarker::new().expect("AppKit starts on the main thread");
+            map::standalone(&socket, &names, mtm)
+        });
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    autoreleasepool(|_| {
+        let mtm = MainThreadMarker::new().expect("AppKit starts on the main thread");
+        let native = NSApplication::sharedApplication(mtm);
+        let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(mtm), init] };
+        native.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+        native.run();
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn photo_booth_opens_only_for_a_deliberate_chat_command() {
+        assert!(wants_photo_booth("/cheese"));
+        assert!(wants_photo_booth("/CHEESE"));
+        assert!(wants_photo_booth("📸"));
+        assert!(!wants_photo_booth("What does /cheese do?"));
+    }
+
+    #[test]
+    fn voice_keeps_showing_playback_after_server_finishes() {
+        let mut phase = VoicePhase {
+            local: "capture".into(),
+            ..VoicePhase::default()
+        };
+        assert_eq!(phase.title(), "Hearing you");
+        phase.local = "pause".into();
+        assert_eq!(phase.title(), "Waiting for a pause");
+        phase.stage = "transcribing".into();
+        assert_eq!(phase.title(), "Transcribing");
+        phase.stage = "tool:web_search".into();
+        assert_eq!(phase.title(), "Searching the web");
+        phase.local = "playback".into();
+        phase.stage.clear();
+        assert_eq!(phase.title(), "Speaking");
+        phase.local = "quiet".into();
+        assert_eq!(phase.title(), "Listening");
+    }
+
+    #[test]
+    fn retry_skips_answered_questions_and_resumable_work() {
+        let turns = json!([
+            {"user": "unfinished", "failure": {"retryable": true}},
+            {"user": "answered", "failure": {"retryable": true}},
+            {"user": "answered", "assistant": "answer"},
+            {"user": "work", "failure": {"retryable": true}, "work_id": "w"}
+        ]);
+        assert_eq!(retryable(rows(&turns)), Some("unfinished"));
+    }
+}

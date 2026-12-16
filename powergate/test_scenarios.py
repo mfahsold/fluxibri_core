@@ -88,8 +88,9 @@ class DayCycleTest(unittest.TestCase):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 20.0}
         STATE["status"] = 200
         STATE["requests"] = []
+        # A low starting SOC can absorb up to 800 W before either floor opens.
         self.plant = PlantSim(seed=11, start_hour=6.5, front_at=13.0,
-                              front_dur=3600, start_soc=20, peak_pv=1000)
+                              front_dur=3600, start_soc=20, peak_pv=1500)
         self.addCleanup(self.plant.stop)
         self.text = Stub(tagged_upstream("text"))
         self.voice = Stub(tagged_upstream("voice"))

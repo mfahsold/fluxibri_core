@@ -1,6 +1,6 @@
 ---
 description: Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # Operations
@@ -100,8 +100,10 @@ after a JetPack update while Ollama's CUDA JetPack 6 runtime is present, add
 `/usr/local/lib/ollama/cuda_jetpack6` to `/etc/ld.so.conf.d/fluxibri-llama.conf`
 and run `sudo ldconfig`.
 
-On the Pi 5, `npu-vision.service` (`:8082`), `pi-tts.service` (`:8085`), and
-`pi-asr.service` (`:8086`) are the reference vision and audio units. CPU text units
+On the Pi 5, `npu-vision.service` (`:8082`), `fluxibri-sanotts.service`
+(`:8186`), and `pi-asr.service` (`:8086`) serve vision and audio. Keep
+`fluxibri-phonon.service` (`:8185`) and `pi-tts.service` (`:8085`) available
+for earlier voice sessions and rollback. CPU text units
 (`pi-llama.service` on `:8083`, `pi-inkling.service` on `:8084`) are retired
 and disabled.
 
@@ -126,6 +128,7 @@ file, so a one-off override stays a one-off.
 | `UPSTREAM_BASE` | `http://127.0.0.1:8080/v1` | model server |
 | `POWERGATE_BIND` | `127.0.0.1` | never expose the gate without a proxy |
 | `POWERGATE_PORT` | 8091 | the one gate port; the unified MLX server owns 8090 |
+| `POWERGATE_LISTEN_BACKLOG` | 32 | pending TCP connections before Powergate accepts them, subject to the operating system limit |
 | `POWERGATE_MODE` | `on` | `off` bypasses the budget, for debugging |
 | `POLICY_JSON` | built-in defaults | overrides any `Policy` field |
 | `BYPASS_TOKEN` | empty | enables `X-Power-Bypass`; 12+ characters |
@@ -174,11 +177,31 @@ backend URL. Read the selected channel from `X-Fluxibri-Channel` and the model
 from `X-Power-Model`. When the primary is busy, a suitable peer may take the
 request. HTTP `429` reports full slots. HTTP `503` with `power_busy` reports
 too little surplus for more simultaneous work. Both carry `Retry-After`.
+The listener backlog lets bursts reach these HTTP responses. Worker slots
+and energy grants control which requests can start inference.
 `make stats SINCE=24h` counts admitted pool peers, automatic and named
 requests, and exporter and test-mode decisions. The transport report lists
 incomplete streams separately from HTTP status and includes p50/p95 time to
 first stream data when available. That time may include a role or reasoning
 message. Use matched prompts and workloads for a worker comparison.
+
+For an optional text worker whose tool support is still being qualified,
+set `text_only: true` on its channel. The gate checks this capability even
+when a caller names the model. Add the worker to an appropriate model pool
+after measuring its board draw. The pool can route separate requests to
+separate Pi or laptop workers. Record cold and warm time to first answer token, completion rate,
+and active and idle draw. Include concurrent speech on a shared board.
+Mark the channel `on_demand: true` so Fleet and Doctor report standby
+passively. A direct HTTP health probe against its port starts the worker.
+[Pi worker setup](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/pi5/README.md#6-qualify-the-optional-tarkh-text-worker)
+
+Powergate reuses the Theil–Sen slope while the sampled readings stay the
+same. Each query projects its own time and threshold. On the reference Mac,
+50 paired calls to the estimator with 128 readings gave the same result
+with a cold and warm cache. Median estimator time was 1.43 ms cold and
+4.0 µs warm. HTTP and worker latency were outside this microbenchmark.
+The daily Wh admission check uses the unrounded ledger. Admission still
+estimates draw and accounts for a request after it completes.
 
 Powergate writes one `gate.request` line per gated request, one
 `gate.forward` line when the upstream answered, and `gate.session` lines for
@@ -234,8 +257,12 @@ labels and prints, per feature bucket, how many labelled turns ran on each tier
 and the Wilson upper bound of their error rate. `make stats` shows the same
 evidence compactly (turns, switches, limited turns, served models and
 good/bad per bucket); the shared parser is `fluxibri/routing_evidence.py`. `make routing-report WRITE=1`
-stores the table; only buckets with at least 20 labels and a bound below
-`alpha` (default 0.1) override the deterministic prior. Deleting
+stores the proposed table. At runtime a promotion requires at least 20
+attributed outcomes per tier and an automatic request without a required
+tool. The recomputed Wilson interval must put the small tier above the
+error limit and the large tier at or below it. The limit is `alpha`
+(at most 0.1). A proposal
+cannot lower the task's minimum tier. Deleting
 `~/.fluxibri/state/routing-calibration.json` returns to the prior.
 
 `scripts/loadtest.py` is the bounded load probe behind the fleet pass: a
@@ -331,11 +358,12 @@ because they have no session-owned work state.
 
 ## Logs
 
-The gate logs one line per request to stderr and nothing else; launchd writes
-to `~/Library/Logs/powergate.log` (and `~/Library/Logs/vision.log` for the
-unified MLX server), while Linux worker units log to the systemd journal. A
-restart is cheap: the gate is stateless, and the model server reloads cleanly
-on startup.
+The gate writes HTTP access, admission and completion events to stderr.
+Launchd writes them to `~/Library/Logs/powergate.log`. The unified MLX
+server writes to `~/Library/Logs/vision.log`, and Linux worker units use the
+systemd journal. A gate restart clears its in-memory grants, forecast
+samples and energy counters. Saved conversations and work checkpoints
+remain with the session service.
 
 The self-hosted search door (SearXNG on the T14s) is operator-managed Docker:
 its log is `docker compose logs -f searxng` in `deploy/hosts/t14s/searxng/`.
@@ -372,6 +400,19 @@ file when the note tool returns its checked receipt.
 | `voice-server.jsonl` | tools | the same events with `session_id`, `turn_id`, `duration_ms`, error `code` and typed fields |
 | `voice-client.jsonl` | tools | capture, playback, socket and server-error events from the Swift client |
 
+The macOS clients listen across the selected input device's channels and
+keep the active channel for each utterance. This lets a single microphone
+on the second channel of a USB interface trigger a turn. In the compact
+menu-bar panel, the input name and meter distinguish a live input from
+silence. The microphone picker applies an audio-input override only to
+that app's Voice sessions. A manual turn uses **Record** and **Send turn**
+and reaches the same recognizer as an automatic turn. Its macOS unified-log
+category is `microphone` under `org.fluxibri.ask`. It records capture status,
+sample counts and peak input RMS without recording microphone audio.
+Automatic endpointing uses voice-shaped input for both onset and silence
+detection. A half-duplex automatic turn reaches its limit after 20 seconds
+even with sustained noise. Manual recording uses **Send turn**.
+
 `fluxibri voice --debug` sets `FLUXIBRI_LOG_LEVEL=DEBUG` and includes the
 microphone trigger decision, captured utterance length and protocol details.
 Use it when a turn does not open. Without it, normal operation stays quiet.
@@ -398,6 +439,151 @@ technical log retains the detail; a failure is never only a changed status
 line. `talk.sh` now propagates a non-zero client status instead of appending
 `|| true`, and prints the paths above when it exits with an error.
 
+## Run the optional Phonon speech worker
+
+Phonon replaces speech synthesis. The December 15 models speak English.
+For German, use `gradium/phonon-40m-de` Q8 (74.6 MB, CC BY-NC 4.0).
+Accept the model's conditions in the browser with the Hugging Face account
+used by the download credential. If the Hub returns `403 GatedRepo` and says
+the account is outside the authorized list, confirm access on the model page
+with that same account. Keep the checkpoint outside the Fluxibri checkout.
+[New Phonon models](https://huggingface.co/blog/phonon-small) ·
+[German model card and access](https://huggingface.co/gradium/phonon-40m-de)
+
+Set `PHONON_MODEL_DIR` and `PHONON_ENV` to absolute local paths and
+`PHONON_TEST_PORT` to an unused loopback port. With an authenticated
+Hugging Face CLI, fetch the files for the pinned checkpoint, then run the
+worker from the Fluxibri checkout:
+
+```bash
+hf download gradium/phonon-40m-de \
+  config.json tokenizer.json model.q8.gguf default-voice.safetensors \
+  --revision f373084f66f8921049f28700559cf54039e6ef31 \
+  --local-dir "$PHONON_MODEL_DIR"
+python3 -m venv "$PHONON_ENV"
+"$PHONON_ENV/bin/python" -m pip install 'ptts==0.9.0'
+"$PHONON_ENV/bin/python" workers/phonon-tts/server.py \
+  --model-dir "$PHONON_MODEL_DIR" --port "$PHONON_TEST_PORT" --language de
+```
+
+The worker loads local weights and binds to loopback by default. It accepts
+the existing `DE-F` and `DE-M` voice names. Use `--female-voice` and
+`--male-voice` with local voice files to give the names separate voices.
+The request speed defaults to `1.0`.
+
+From a second terminal, check the candidate before changing the voice
+configuration:
+
+```bash
+base="http://127.0.0.1:$PHONON_TEST_PORT"
+curl --fail "$base/health"
+curl --fail "$base/tts" -H 'Content-Type: application/json' \
+  --data '{"text":"Der Termin ist um 15 Uhr.","voice":"DE-M"}' \
+  --output phonon-check.wav
+```
+
+Check that the German model produces intelligible 24 kHz mono WAV, then
+compare full-turn latency and pronunciation with the existing worker on
+the intended host. The public English Phonon 31M and `--language en`
+are suitable for an isolated adapter test. Keep that test endpoint out
+of the German profile.
+[Public English checkpoint](https://huggingface.co/gradium/phonon-31m-en)
+
+On the Pi 5, the unit in `deploy/hosts/pi5/fluxibri-phonon.service` starts
+the qualified worker on `:8185` as `fluxibri`. Install the server, pinned
+Python environment and checkpoint under `/opt/voice/phonon`, with the two
+local voice files in its `voices` directory as `de-f.safetensors` and
+`de-m.safetensors`. The service user needs read access to these files.
+When copying the current `server.py` out of the checkout, place
+`workers/tts_worker.py` beside it.
+The tested aliases use Nele and Henrik from the Gradium voice catalog,
+respectively, from revision `48cc4f312168a83651a71485b58640f09ad4bc36`.
+The unit binds to the trusted LAN so the workstation can reach it. Keep
+`pi-tts.service` on `:8085` reachable for saved sessions and rollback.
+[German voice catalog](https://huggingface.co/gradium/phonon-voices#-german)
+
+After local qualification, set the workstation's top-level
+`runtime.tts_url` to the Pi's `:8185/tts` URL, run
+`fluxibri service reload` and start a fresh Voice session. Use the worker's
+`/health` model field to verify the synthesizer. The `DE-F` and `DE-M` names
+select a voice within that worker. The GUI creates a fresh Voice session
+each time. The CLI's `fluxibri voice --resume` uses the saved session's
+endpoint. To roll back for new sessions, restore the previous `:8085/tts`
+URL and reload the configuration.
+
+## Run the sanoTTS speech worker
+
+Provision the German `de-nano` checkpoint on the Pi 5. Set `SANOTTS_STAGE`
+to a writable staging directory outside the checkout. The `hf` command
+downloads the pinned voice once. The service loads from the installed
+directory on subsequent starts. [Model and voice metadata](https://huggingface.co/ampixa/sanoTTS/tree/31d020e2232c142360cfd30ee3cf52b1e045ec81/de-thorsten-nano)
+
+```bash
+hf download ampixa/sanoTTS --revision 31d020e2232c142360cfd30ee3cf52b1e045ec81 \
+  --include 'de-thorsten-nano/*' --local-dir "$SANOTTS_STAGE"
+sudo install -d /opt/voice/sanotts/voices/de-thorsten-nano
+sudo install -m 0644 "$SANOTTS_STAGE"/de-thorsten-nano/* \
+  /opt/voice/sanotts/voices/de-thorsten-nano/
+sudo python3 -m venv /opt/voice/sanotts/.venv
+sudo /opt/voice/sanotts/.venv/bin/python -m pip install 'sanotts[piper]==0.7.0'
+sudo install -m 0644 workers/sano-tts/server.py workers/tts_worker.py /opt/voice/sanotts/
+sudo install -m 0644 deploy/hosts/pi5/fluxibri-sanotts.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now fluxibri-sanotts.service
+curl --fail http://127.0.0.1:8186/health
+```
+
+Verify `engine: sanotts`, `model: de-thorsten-nano` and `sample_rate: 24000`,
+then request a short German WAV through `/tts`. Both `DE-F` and `DE-M`
+select Thorsten for this checkpoint. The reference Voice runtime reads a
+complete WAV for each utterance segment and sends 48 kHz audio to the client.
+
+Change the workstation's `runtime.tts_url` to the Pi's `:8186/tts` URL and
+run `fluxibri service reload`. Start a fresh session in the Mac app, CLI or
+terminal menu. To roll back, restore the previous URL and reload the
+configuration. Saved sessions use the URL stored in their profile.
+
+## Configure two speech tiers
+
+Start and check both local synthesis workers. Add `tts_profiles` inside
+the workstation configuration's `runtime` object. Replace the example
+addresses with the trusted local worker endpoints or loopback forwards.
+Leave `tts_url` available for the single-worker configuration.
+
+```json
+{
+  "tts_profiles": {
+    "economy": {"url": "http://127.0.0.1:8186/tts", "model": "sanoTTS"},
+    "quality": {"url": "http://127.0.0.1:8185/tts", "model": "Phonon-40M"}
+  }
+}
+```
+
+In Powergate's `POLICY_JSON`, set `voice_quality_draw_w` to a total
+Voice reservation greater than `voice_draw_w`. A quality draw of zero
+disables the higher tier. Set `voice_quality_min_surplus_w` to the required
+headroom after other active reservations. The reference rollout uses an
+initial estimate of 25 W total and asks for 450 W of headroom after the
+plant reserve. These settings are provisional. Worker timings do not
+measure power. The base Voice surplus floor applies to both tiers.
+Reload Powergate with the revised policy and run `fluxibri service reload`
+before starting a new conversation.
+
+The managed client asks for `adaptive_tts` on lease acquisition. Acquire and
+renew return `tts_tier`. The runtime sends an optional `tts_voice` object with
+`tier` and `model` in the speaking status once the selected worker produced
+audio. During a failure before any speech, the quality tier can use the
+economy worker and keep it for the rest of the turn. Status then reports the
+economy worker. The audio stream remains 48 kHz regardless of tier.
+
+To check the switch, use an isolated or simulated energy feed in enforced
+mode. Keep the same session and submit turns with headroom below and above
+the quality floor. Confirm both status labels and listen through the entire
+reply. With stale measurements or insufficient surplus for the base tier,
+verify that the gate refuses or revokes the grant. In development mode
+`off`, the gate bypasses energy admission and picks the highest configured
+tier. This mode does not exercise the switch.
+
 ## Security
 
 Powergate binds to loopback by default and has no user authentication. Do not
@@ -407,8 +593,10 @@ may need LAN listeners for cross-host routing; those listeners do not inherit
 Powergate's decision and may not implement authentication. Restrict them to a
 trusted network with host firewalls, and do not treat a LAN binding as an
 energy-control boundary. `BYPASS_TOKEN` is an operator escape hatch: use a long
-random value, never a shared default. `make config` and `--check` show only its
-length.
+random value. `make config` and `--check` show only its length. Powergate
+consumes the bypass header locally and logs a fingerprint of a voice grant
+for correlation. The HTTP listener caps each request body at 32 MiB and
+uses a 30-second client socket inactivity timeout.
 
 On December 11, 2026, GitHub Dependabot reported zero open alerts and nine
 fixed alerts after the Vite and esbuild updates for the archived Haru web
@@ -457,6 +645,30 @@ tool step. Check saved artifacts on disk and verify that cited sources support
 the requested place and date. Capture the route, tool outcome, and power mode
 with the result.
 
+### Check a voice transcript against the spoken reply
+
+On a test voice socket, use known 48 kHz mono float32 input and check the
+transcript and answer separately. This example uses a recording that says
+“Auf dem Zettel steht die Zahl siebenundvierzig. Welche Zahl steht dort?”
+
+```bash
+python3 scripts/voice_probe.py --socket /tmp/voice.sock --turn /tmp/label.f32 \
+  --out /tmp/label-reply.wav --transcript-contains siebenundvierzig \
+  --answer-matches '(?:Auf dem Zettel steht (?:die Zahl )?)?(?:47|siebenundvierzig)[.!]?'
+```
+
+The probe keeps the WAV when a text check fails. The pattern checks the
+entire answer, so repeating the expected word inside a clarification fails
+this case. Pair this case with a question about a label whose
+contents were omitted and check that the reply asks for the missing detail.
+
+On December 14, 2026, Pi Vosk, Jetson Gemma 4 E2B and Pi TTS returned audio
+and released the grant for all three injected turns under simulated
+surplus. The transcript contained the correct number and object, but the
+two replies asked for more information. The week-length control passed.
+Prompt and model comparisons still produced wrong or contradictory
+answers on the supplied details.
+
 ### Simulated policy replay
 
 On December 14, 2026, an isolated Powergate ran with
@@ -491,6 +703,19 @@ isolated session service, and an extended turn completed the same work.
 The single note contained 2,338 body words and retained the first eight
 sections verbatim. This run exercised generation and recovery under
 development-mode admission.
+
+In a separate acceptance replay with Qwen4-35B-A3B on the T14s CPU,
+simulated surplus paid for the first two sections of a 500-word dossier.
+The next request was refused after a simulated power drop. After the
+surplus returned, the same work item published one note with 540 body words
+and preserved the first two sections verbatim.
+
+A second Qwen replay requested 2,000 words. The simulated power drop
+stopped dispatch after two confirmed sections. A later turn reached 12 of
+15 sections before its 310-second deadline. A new isolated session service
+loaded that checkpoint and completed the same work ID in one more turn.
+It published one note with 2,155 body words and preserved all 12 previously
+confirmed sections verbatim.
 
 ### Staged macOS installation check
 
@@ -573,6 +798,234 @@ with the same settings. Train only on approved examples and keep these
 evaluation prompts out of the training data. Meter the energy for producing
 examples and training separately from the inference runs.
 
+### Qualifying models and routing changes
+
+Run the published task panel while developing. Reserve an independent panel
+with the same case schema and different tasks for qualification. Compare
+one installed baseline and one candidate through the same gate.
+
+```bash
+python3 scripts/task_panel.py --paired --model worker-a:model-a --model worker-b:model-b --panel held-out.json --repeat 3
+make verify-lean
+```
+
+Each pair uses the same case and trial, and model order alternates. The
+summary shows paired regressions and improvements by case, matched latency
+for pairs that both passed, and elapsed seconds per successful task including
+failed attempts. The regression bound covers cases the baseline passed at
+least once, counting repeats of one prompt as one case. The bound assumes
+independent, representative case groups, so use
+separate groups for variations of the same underlying task. Record admissions
+and refusals alongside model outcomes. Measure joules per success with a
+meter and report the worker, artifact digest, quantization, runtime version,
+settings and concurrency. Keep simulated power separate from metered energy.
+
+SelfForge-35B is a candidate for the coding panel on a local worker with
+measured memory headroom. Its model card names Qwen4-35B-A3B as the base.
+The verified revision contains a 36.1 GB Q4_K_M GGUF and an 889 MB adapter.
+Start with the unmodified base and the pinned overlay or merged artifact,
+using the same execution backend and precision. Comparing that GGUF with an
+IQ2 base would qualify the packs as a whole. Check
+numerical correctness before measuring speedup. Keep overlays that regress
+out of the catalog's recommended configurations. Training and its energy
+cost are a separate offline experiment. [Pinned model revision](https://huggingface.co/joshuaswarren/SelfForge-35B/tree/7bad7ad6fdcc9b4e78c652d69016644efc3ee17d)
+
+### Compare split and single-model work
+
+Run the swarm panel against an isolated Powergate in enabled mode. Set its
+exporter to a simulated plant for controlled admission tests. The workers
+can be either deterministic test workers or real models. Use explicit
+registered model names and distinct physical host groups for the two
+branches. A real model run needs an available slot on each worker.
+
+```bash
+python3 scripts/swarm_panel.py --url http://127.0.0.1:18091 \
+  --baseline text:primary-model --worker text:primary-model \
+  --worker edge:second-model --repeat 3 --same-model-control --code-join
+make verify-lean
+```
+
+The single request establishes a quality and elapsed-time baseline. The
+serial split and parallel split use the same prompts, model assignments
+and join. The optional same-model control runs the split on the baseline
+alone. A join runs after both branch answers pass the checks. The panel
+also runs independent tasks as a throughput control. Its JSON Lines output
+contains route receipts and timings. A latency comparison pairs successful
+runs of the same case. Inspect quality counts for all runs. The panel
+records a failed check even if the worker returned HTTP 200.
+
+For routing comparisons, prepare a private JSON array of labelled cases
+that were kept out of prompt tuning. Each entry has an `id`, a `group`,
+two `sources`, and an `expected` result. Each source has `text` and an
+`expected` object with `issuer`, `receipt_id`, `amount_cents`, `currency`
+and `due` in ISO format. The final reference has `total_cents`, `currency`,
+`first_due` and the ordered `first_receipts` list. Use the same group for
+related cases so repeats and close variations do not count as independent
+evidence. The code join uses the production quote and receipt validator.
+
+```bash
+python3 scripts/swarm_panel.py --url http://127.0.0.1:18091 \
+  --baseline text:primary-model --worker text:primary-model \
+  --worker edge:second-model --held-out receipts.local.json --deadline 20
+```
+
+In the held-out mode the panel includes the code join and reports both
+correctness and correctness by the whole-task deadline. It counts every
+attempt in total seconds and checks the group's worst run for the Wilson
+upper failure bound. Even with zero failures, the default 10% bound
+requires at least 35 independent groups. Results do not alter any route.
+
+For physical energy, add `--supply-meter counter.local.json` with a
+local meter writer that atomically publishes
+`meter_id`, `boundary`, `sampled_at_unix_s` and cumulative `joules_total`.
+Give the boundary a name that describes the complete participating
+supply, including the coordinator. Keep unrelated work idle. Use
+`--meter-max-age` for the export cadence and `--meter-settle` to include
+measured post-request draw. Each arm gets its own fresh meter window.
+Missing or reset readings leave the arm's overall energy unavailable.
+Joules per on-time success include failed attempts when all their
+measurement windows are valid. Keep warm and cold runs labelled separately.
+
+Two newly labelled household cases ran on December 16, 2026 with Jetson
+Gemma 4 E2B GGUF and T14s Qwen4-35B-A3B UD-IQ2_XS. The isolated gate was
+enabled with 1,500 W simulated PV, 100 W load and 55% battery state. The
+deadline was 20 s and each request had a 384-token cap. The Jetson served
+the single request, first branch and model join. The T14s served the
+second branch. The median covers both attempts in each arm of the rerun
+with the stricter receipt validator and resident models.
+
+| Arm | Correct | Correct by 20 s | Median elapsed |
+|---|---:|---:|---:|
+| Jetson single request | 0/2 | 0/2 | 2.29 s |
+| Serial split and model join | 2/2 | 2/2 | 18.94 s |
+| Parallel split and model join | 2/2 | 2/2 | 14.28 s |
+| Parallel split and code join | 2/2 | 2/2 | 12.22 s |
+
+The [synthetic cases](https://github.com/mfahsold/fluxibri_core/blob/main/verification/receipt_panel.json)
+are in `verification/receipt_panel.json`. To reproduce this sample, use
+the case file with `--repeat 1 --max-tokens 384 --timeout 25 --deadline 20`.
+The Jetson ran build `b1-8d0323c` and the T14s build
+`b13146-ade310008`, both with thinking disabled and one slot.
+The isolated policy used 100/400/900 W tier floors and 256/512/1024-token
+caps. Use separate, unpublished cases for later routing qualification.
+
+The code join used two requests per case and saved 2.06 s at the median
+compared with the parallel model join. The initial serial arm ran in
+23.99 s at the median, and both of its attempts missed the same deadline.
+Two independent cases give a
+65.8% Wilson upper failure bound even when both pass. Supply energy was
+unmeasured and the routing threshold was unmet.
+
+On December 16, 2026, Jetson Gemma 4 E2B and T14s LFM3 1.7B ran three
+matched trials per fixture under an isolated Powergate with simulated PV.
+Gemma handled the single request and the join. Splitting the inventory
+task passed three of three in both split arms. The single request passed
+zero of three. For invoices, all arms passed and the median elapsed times
+were 1.46 s for one request, 6.19 s for the serial split and 4.88 s for the
+parallel split. The two independent tasks took a median 3.63 s serially and
+2.76 s in parallel. These results cover the specified fixture tasks and
+installed models.
+
+A second inventory panel added the same-model control. That control passed
+three of three on the Jetson in a median 1.89 s. The parallel split passed
+three of three in 3.79 s. Multiplying the configured draw by each stage's
+elapsed time and summing gave median estimates of 37.9 J and 73.2 J. Those
+values describe the request intervals under the configured estimates.
+They exclude an independent measurement of idle and input-supply energy.
+
+A dedicated Pi 5 then supplied the second branch using Qwen4-35B-A3B-M,
+Tarkh 2.1.4 with speculation disabled, four threads and a 4,096-token
+context. Jetson Gemma 4 E2B remained the baseline and model join. In two
+trials per fixture under simulated PV, each inventory split passed and
+the single request missed both. Median time was 2.05 s for Pi plus Jetson
+in parallel and 1.88 s for the split on the Jetson alone. For receipts the
+single worker passed twice in a median 1.46 s and the cross-device parallel
+split passed twice in 7.35 s. Independent pairs returned both codes in all
+trials and took 2.46 s in parallel and 2.34 s serially. Network, worker and
+join costs are included in these elapsed times. A separate supply meter is
+needed to compare energy consumption.
+
+A follow-up alternated the same Pi and Jetson branches with model and
+local-code joins. Both joins passed twice on each fixture. For inventory,
+median elapsed time was 3.22 s with a model join and 1.17 s with local
+code. For receipts it was 7.32 s and 3.80 s respectively. The code join
+made two model requests per task instead of three. It applied an explicit
+operation to validated branch fields. These figures cover two trials per
+join and fixture, with simulated solar and no supply meter.
+
+The swarm Lean model and the Python simulator use integer cost estimates. A
+concurrent reservation must fit the configured slots and cost budget.
+Settlement accounts for a failed stage, and the final join needs every
+branch to succeed. The parity check exercises simulated transitions.
+Live Powergate still makes each request's admission decision. Report
+observed response times separately from estimated costs and meter readings.
+The receipt proof separately covers preservation of accepted inputs,
+dispatch generations and publication prerequisites. The runtime
+acceptance also covers a cloud after the first receipt, a process failure,
+and recovery of a published result whose task file had yet to move.
+
+For worker qualification, add a supply meter and repeat the same task set
+with cold starts, warm bursts and long idle periods. Compare correct tasks
+per observation window, total energy per successful task, and time to the
+final result. The duration of a split task includes the slowest parallel
+branch and the join. Energy accounting includes every participating worker.
+[Parallel function calling](https://proceedings.mlr.press/v235/kim24y.html) ·
+[Long-document splitting](https://aclanthology.org/2025.acl-long.1341/)
+
+### Qualifying memory retrieval
+
+Run the same synthetic household records through the previous recall path
+and the current one. The panel covers archived detail, duplicate digests,
+the user's original wording, corrections before and after a date, an
+earlier answer based on memory, and an oversized record followed by a
+shorter match.
+
+```bash
+python3 scripts/memory_panel.py --timing 100
+make verify-lean
+```
+
+The December 15, 2026 run on the reference Mac yielded 13 of 13 passes for
+the current selector and 5 of 13 for the previous selector. All five previous
+passes were retained. With 100 warm runs per case and selector, median
+retrieval times were about 0.10 ms and 0.04 ms respectively. The panel measures
+retrieval on fixed synthetic records. Use a held-out task panel with real
+local inference to assess how well answers use the returned evidence.
+
+A local acceptance run against Gemma 4 E2B returned the older fixture value
+for a dated Ask query and the corrected value for its current follow-up.
+Managed Voice returned a corrected fact from injected German audio. An
+isolated scheduler run saved one result with the corrected location. All
+three runs used temporary stores and the gate's development bypass.
+
+Lean proves that the packer stays within the count and estimated input
+budget, selects only available records, and skips oversized records. It
+also proves the cutoff behavior for valid, retired and undated facts. The
+Python comparison covers 6,655 ordered packing cases and 288 validity
+cases. This run used Lean 4.28.0. Use `LEAN=/path/to/lean` with the make
+target when the executable is outside `PATH`. The estimate uses rendered
+characters before conversion to a context allocation.
+
+Begin decision-model evaluation with the deterministic plan, fixed-model
+baselines and a compact classifier learning from paired outcomes. Use task
+features, the explicit tools, the known context length and measurements of
+the deployed packs. Group data by task family and keep model configurations
+fixed within a comparison. Score a proposed choice against the paired panel
+before it enters live routing. Require the candidate to meet the agreed
+quality limit, then compare measured joules per successful task and latency.
+Missing or out-of-scope evidence returns control to the existing plan. Any
+live recommendation stays within task and plant eligibility. [RouteLLM](https://arxiv.org/abs/2406.18665) · [LLMRouterBench](https://aclanthology.org/2026.findings-acl.1881/)
+
+For context changes, replay explicit model switches on the same conversation
+and compare an empty handoff with the bounded text handoff. Score recovery
+of exact facts, conflicting dates, file references and confirmed work. Record
+prompt tokens from each serving runtime and time to first answer. Test larger
+windows on the same worker as a separate variable. Compression is a useful
+candidate when measurements show lost information or costly prefill. Require
+it to preserve the same receipts before introducing a model to compress them.
+Cross-model KV translation is experimental and needs backend and model-pair
+validation. [ACON](https://proceedings.mlr.press/v306/kang26b.html) · [Cross-model KV sharing](https://arxiv.org/abs/2608.30963)
+
 Live host inventories, household measurements, service identities, private
 network topology, and per-session observations belong in local operator records,
 not this public runbook. When publishing a benchmark, include only the
@@ -583,6 +1036,198 @@ unrelated service or availability details. Date any evidence that can go stale.
 No inference should be run directly against a worker when that would bypass
 Powergate. If a gate refuses, treat that as the scheduling result; do not switch
 to development mode or another endpoint to claim acceptance.
+
+## Verify the workspace clients locally
+
+`fluxibri status --json` prints the compact workspace status. Run
+`make verify-native` for the shared Rust socket transport and MCP protocol.
+`fluxibri acp --check` validates the ACP configuration without sending an
+inference request. [ACP and MCP setup](harness-acp-bridge.md)
+
+On macOS, run the native layout check to exercise AppKit controls and long
+messages on the main thread. It checks the composer with an attachment, the
+Voice controls and Copy, the workspace tabs, Photo Booth, and 3D status.
+It also checks scrolling in the 320-point compact popover. An optional
+output directory saves light and dark screenshots with sample text.
+
+```bash
+cargo run --locked --manifest-path app/Cargo.toml -- --check-layout
+```
+
+The layout check covers compact and full-height popovers with light and
+dark AppKit appearances. It checks idle and active voice, short and long
+questions, the two-receipt composer, long notices, inline Photo Booth,
+sources before map excerpts, and 3D task actions. Pass a local output
+directory after `--check-layout` to capture the fixture views.
+
+In a logged-in Mac session, the typing check opens the popover and sends a
+character to its AppKit field editor. It uses no clipboard or model request.
+
+```bash
+cargo run --locked --manifest-path app/Cargo.toml -- --check-typing
+cargo run --locked --manifest-path app/Cargo.toml -- --check-typing photo
+```
+
+On an Apple M2 Pro, an isolated session service held 100 synthetic completed
+conversations, the normal retention limit. Each had a 253-character question,
+a 1,188-character answer and one recorded turn. Power replies came from a fixed fixture. After 20
+warm-up rounds, 120 alternating socket calls per variant measured the
+newline-delimited reply and local round-trip latency, including JSON parsing.
+
+| Request | Reply bytes | Median | p95 |
+|---|---:|---:|---:|
+| Original `status.get` | 203,401 | 2.28 ms | 2.54 ms |
+| Mac app `workspace.status` | 334 | 0.32 ms | 0.46 ms |
+| Terminal dashboard with ten recent rows and queue counts | 2,993 | 0.49 ms | 0.63 ms |
+
+These are local status measurements. Meter I/O, model inference, and native
+view rendering were outside the timed interval.
+
+## Run local 3D maps
+
+Install the platform binary for Tachyon v0.2.1 using the release's
+`SHA256SUMS`. Provision a regional index and a geometry pack offline before
+pointing Fluxibri at them. The lookup and map render then use local data.
+[Tachyon release](https://github.com/marselnenaj/tachyon/releases/tag/v0.2.1)
+
+For the Hamburg centre test, the dated Geofabrik OSM extract was
+`hamburg-261214.osm.pbf`. The setup examples below assume the binary and PBF
+are in the current working directory. Supply the PBF and a local destination
+for the geometry builder. Set the bounds to the region you want on screen.
+The Python build dependencies are used for that conversion. Fluxibri's
+runtime opens the resulting GeoJSON directly.
+[Hamburg extract and licence](https://download.geofabrik.de/europe/germany/hamburg.html)
+
+```bash
+./tachyon build --pbf hamburg-261214.osm.pbf --cc de --out shards
+uv run --script scripts/prepare_map_data.py hamburg-261214.osm.pbf hamburg-centre.geojson \
+  --bbox 9.980 53.543 10.014 53.563
+./tachyon serve --data shards --listen 127.0.0.1:8789 --workers 2 --io-workers 2
+```
+
+Add a `maps` object at the top level of the workstation's `config.json`.
+Use the absolute path where you installed the pack.
+
+```json
+{
+  "maps": {
+    "geocoder_url": "http://127.0.0.1:8789",
+    "geometry": "/opt/fluxibri/maps/hamburg-centre.geojson"
+  }
+}
+```
+
+Run `fluxibri service reload`, then `fluxibri map --json "Rathausmarkt Hamburg"`
+to check the configured data. The Mac app opens the same scene from `/map`
+in Ask. The reference pilot pack is 2.83 MB. Geocoding and building the
+640-metre-square Rathausmarkt–Jungfernstieg scene took about 125 ms on one
+Mac test run, before AppKit drew it. Most heights in that excerpt are
+estimated. [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
+
+## Run the optional Mac image worker
+
+Install the optional Python environment and pin the local 4-bit MLX pack.
+The worker loads the saved pack offline and uses one MFLUX process per render.
+
+```bash
+uv venv --python 3.12 workers/apple-image/.venv
+uv pip install --python workers/apple-image/.venv/bin/python 'mflux==0.24.0'
+workers/apple-image/.venv/bin/hf download mflux-community/flux2-klein-4b-mflux-q4 \
+  --revision 794cd159538149ad9830848508c31f0ea7088e58 --local-dir models/flux2-klein-4b-q4
+bash deploy/hosts/workstation/start-image.sh
+```
+
+Merge an `image` entry into the operator's existing `CHANNELS_JSON` and
+reload Powergate. The example uses a simulated draw of 50 W. Use the
+measured board draw for real admission. The worker's timeout must fit within
+the channel timeout. The documented launcher uses a 585-second worker limit
+and the 600-second channel below.
+
+```json
+{"image":{"base":"http://127.0.0.1:8094/v1","capability":"image","models":["flux2-klein-4b"],"draw_w":50,"max_inflight":1,"timeout_s":600}}
+```
+
+Build the Mac client with `make app`, then send `/cheese` in Ask or open
+`fluxibri photo` in the terminal. Use `fluxibri photo --preview FILE` to
+confirm the media bridge is available without a camera or image worker.
+The session service accepts up to eight image requests including the current
+render. It holds a waiting request for up to one hour. The four most recent
+outcomes remain available for up to ten minutes while the service runs. Save
+the finished composition from the client before closing the booth.
+If the session service reports `unknown method image.render`, update the
+checkout and run `fluxibri service restart` before retrying. For worker
+availability, check that Powergate's `/healthz` reports `"image": true`
+and the local image worker's `/v1/models` lists `flux2-klein-4b`.
+
+API clients can post JSON with `prompt`, `width` and `height` to
+`/v1/images/generations`. `/v1/images/edits` takes the same fields and one
+base64 reference in `image`. Both accept an optional `seed`. Results are PNG
+bytes in `data[0].b64_json`. The 1536-pixel worker limit is configurable in
+the launcher. Photo Booth uses a 1536-pixel render and scales the output
+during local composition. Run the first tests on synthetic power before
+qualifying a metered setup. [Pinned model pack](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4)
+
+For the T-shirt workflow, the service's `system.capabilities` response
+includes `photo_print`. The print needs one gated multimodal design request
+followed by one queued image edit. Before ordering a print, inspect the
+separate light- or dark-garment preview and check the printer's requirements.
+The exported sRGB PNG has transparent margins and 300 dpi metadata. The
+illustration starts at the configured image worker's resolution.
+[Photo Booth controls](guide.md#photo-booth-on-the-mac)
+
+## Run the optional 3D worker
+
+Dust research weights are available for noncommercial use. Use an opt-in
+loopback llama.cpp endpoint with a pinned text pack and its matching projector.
+For this model, the optional channel runs on the T14s and binds port 8096 to
+loopback. An operator can forward it to a loopback port on the workstation,
+for example 8097, with authenticated SSH port forwarding. Keep the optional
+worker outside the normal text and vision pools.
+
+Add a `model3d` capability channel to the local gate configuration. Declare the
+exact bare model name, a measured `draw_w` and `max_inflight: 1`. The lab uses a
+separate synthetic meter. Its draw figures are fixtures. The model's named
+background route serves both text and image, with the dedicated
+`POLICY_JSON.model3d_max_tokens` ceiling of 4096 by default. Set the channel's
+`timeout_s` to at least the inference stage deadline. For a route forwarded
+through SSH, set `host_group` to a label for the remote device such as
+`"t14s"`, and use that same label for its other routes. This permits 3D inference
+and Mac image generation to overlap when their combined draw fits the surplus.
+
+Example `model3d` section in the workstation's Fluxibri user configuration:
+
+```json
+{
+  "model3d": {
+    "model": "dust:dust-research-v1-9b",
+    "max_tokens": 3072,
+    "inference_timeout_s": 540,
+    "renderer": ["/absolute/path/to/fluxibri_core/workers/sand3d/render.sh"]
+  }
+}
+```
+
+Here the channel is `dust`. The optional `renderer` is a trusted host command,
+configured by the operator. Fluxibri appends the stored Python source path and
+an empty private output directory. Set up the isolated renderer as described
+in the worker README under `workers/sand3d/`. With no renderer configured,
+verified source remains available. The required export filenames are
+`model.glb` and `preview.png`. The GLB is limited to 4 MiB and cannot refer to
+external resources.
+
+Run `fluxibri scheduler start` to process 3D and regular queued tasks. Use
+`fluxibri scheduler start --model3d-only` to leave ordinary jobs pending.
+`task.create` returns after copying the reference and committing the record.
+The scheduler writes the source once and publishes both export files together.
+Cancellation stops the local stage process. The model worker or remote runtime
+can need time to release its slot. Restarting the workstation service leaves
+queued work and completed artifacts available by the original task ID.
+
+By default, 3D files live under `tasks/.model3d/TASK_ID/` in the configured
+queue directory. On Mac the selected image is normalized to `reference.jpg`.
+The preview lives at `asset/preview.png`, alongside `asset/model.glb`. Native
+and terminal exports write a copy to the location the user selects.
+[Model and license](https://huggingface.co/Sandflow/dust-research-v1-9b)
 
 ## What is not automated
 

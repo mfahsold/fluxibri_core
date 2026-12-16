@@ -15,12 +15,17 @@ import select
 import socket
 import socketserver
 import struct
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
-from .service import SessionService
 from .domain import Failure
-from .tasks import create_task, task_snapshot
+from .image_queue import ImageQueueError
+from .model3d import ID as MODEL3D_ID, Model3DTasks
+from .receipt_work import KIND as RECEIPTS_KIND
+from .tasks import create_receipt_task, create_task, task_queue_summary, task_snapshot
 from .version import VERSION
+
+if TYPE_CHECKING:
+    from .service import SessionService
 
 PROTOCOL_VERSION = 1
 log = logging.getLogger("fluxibri.api")
@@ -53,10 +58,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         while True:
             try:
-                line = self.rfile.readline()
+                line = self.rfile.readline(8 * 1024 * 1024)
             except (ConnectionError, OSError):
                 return
-            if not line:
+            if not line or not line.endswith(b"\n"):
                 return
             request_id: Any = None
             try:
@@ -88,7 +93,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     return
                 result = self._dispatch(method, params)
                 self._reply(request_id, result)
-            except ApiError as error:
+            except (ApiError, ImageQueueError) as error:
                 self._reply(request_id, {"code": error.code, "message": error.message}, ok=False)
             except (KeyError, ValueError, TypeError) as error:
                 self._reply(request_id, {"code": "bad_request", "message": str(error)}, ok=False)
@@ -141,10 +146,14 @@ class ControlHandler(socketserver.StreamRequestHandler):
 
     def _ask(self, request_id: Any, params: Dict[str, Any]) -> dict:
         question, resume = params.get("question", ""), params.get("resume", "")
+        context_session = params.get("session_id", "")
         if (not isinstance(resume, str) or not isinstance(question, str)
                 or bool(resume) == bool(question.strip()) or len(question) > 4000
                 or (resume and not re.fullmatch(r"s_[a-f0-9]{12}/[\w-]{1,64}", resume))):
             raise ApiError("bad_request", "supply a question up to 4000 characters or a work ID")
+        if (not isinstance(context_session, str)
+                or (context_session and (resume or not re.fullmatch(r"s_[a-f0-9]{12}", context_session)))):
+            raise ApiError("bad_request", "session_id must identify a conversation for this question")
         if "clarification_reply" in params:
             from .task_profile import with_weather_location
             location = params["clarification_reply"]
@@ -167,8 +176,9 @@ class ControlHandler(socketserver.StreamRequestHandler):
             if params.get("progress") is True:
                 self._write({"id": request_id, "event": "ask.output", "text": text})
 
+        options = {"context_session": context_session} if context_session else {}
         return service.text_runtime.ask(question.strip(), gate_url, progress=progress,
-                                        disconnected=disconnected, resume=resume)
+                                        disconnected=disconnected, resume=resume, **options)
 
     def _dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         service = self.server.service  # type: ignore[attr-defined]
@@ -179,37 +189,109 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "system.capabilities":
             return {"voice": True, "text": False, "tasks": True,
                     "audio": True, "events": True, "text_work": True, "text_ask": True,
-                    "workspace": True}
+                    "workspace": True, "workspace_summary": True, "image_requests": True, "image_queue": True,
+                    "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled}
+        if method == "image.design":
+            from .photo_design import PhotoDesignError, plan_photo_print
+
+            if set(params) - {"image", "style"}:
+                raise ApiError("bad_request", "Unsupported print design request field.")
+            try:
+                return plan_photo_print(service.effective_config()["runtime"]["gate_url"],
+                                        params.get("image"), params.get("style", ""))
+            except PhotoDesignError as error:
+                raise ApiError(error.code, str(error)) from error
+        if method == "image.render":
+            from .image_runtime import render_image
+
+            try:
+                return render_image(service.effective_config()["runtime"]["gate_url"],
+                                    params.get("operation"), params.get("request"))
+            except OSError as error:
+                raise ApiError("image_unavailable", "The local image gate is unavailable.") from error
+        if method == "image.submit":
+            return service.images.submit(service.effective_config()["runtime"]["gate_url"],
+                                         params.get("operation"), params.get("request"))
+        if method == "image.status":
+            return service.images.status(params.get("id"))
+        if method == "image.cancel":
+            return service.images.cancel(params.get("id"))
+        if method == "image.result":
+            return service.images.result(params.get("id"))
+        if method == "map.scene":
+            from .maps import MapError
+
+            if params.keys() != {"places"}:
+                raise ApiError("map_input", "Send one to three place names.")
+            try:
+                return service.map_scene(params["places"])
+            except MapError as error:
+                raise ApiError(error.code, str(error)) from error
         if method == "config.effective":
             return service.effective_config(params.get("profile"))
         if method == "config.reload":
             service.reload_config()
             return {"reloaded": True}
-        if method == "status.get":
+        if method in ("status.get", "workspace.status"):
             profile = service.effective_config(params.get("profile"))
-            from .power import PowerClient
+            from .power import PowerClient, workspace_power
             from .prompts import persona_display_name
             power = PowerClient(str(profile["runtime"].get("gate_url", "")))
-            return {"sessions": service.list_sessions(), "power": power.status(),
-                    "persona_name": persona_display_name(profile["persona"])}
+            status = power.status()
+            result = {"power": status if method == "status.get" else workspace_power(status),
+                      "persona_name": persona_display_name(profile["persona"])}
+            if method == "status.get":
+                result["sessions"] = service.list_sessions()
+            else:
+                result["model3d"] = service.model3d_enabled
+                if service.maps_enabled:
+                    result["maps"] = True
+                if "recent_sessions" in params:
+                    limit = params["recent_sessions"]
+                    if type(limit) is not int or not 1 <= limit <= 50:
+                        raise ApiError("bad_request", "recent_sessions must be between 1 and 50")
+                    result["sessions"] = service.workspace_sessions(limit)
+                if params.get("include_queue") is True:
+                    result["queue"] = task_queue_summary(service.tasks_dir)
+            return result
+        if method == "workspace.queue":
+            result = task_queue_summary(service.tasks_dir)
+            image_counts = service.images.counts()
+            if image_counts:
+                result["images"] = image_counts
+            rows = Model3DTasks(service.tasks_dir).entries()
+            if rows or service.model3d_enabled:
+                result["model3d"] = {state: sum(row["state"] == state for row in rows)
+                                     for state in sorted({row["state"] for row in rows})}
+            return result
         if method == "session.create":
+            parent = params.get("context_session", "")
+            if not isinstance(parent, str) or (parent and not re.fullmatch(r"s_[a-f0-9]{12}", parent)):
+                raise ApiError("bad_request", "context_session must identify a conversation")
             return service.create_session(kind=str(params.get("kind", "voice")),
                                           profile=params.get("profile"),
-                                          overrides=params.get("overrides") or {})
+                                          overrides=params.get("overrides") or {},
+                                          **({"context_session": parent} if parent else {}))
         if method == "session.start":
             return service.start(str(params["session_id"]))
         if method == "session.renew":
             return service.renew(str(params["session_id"]))
         if method == "session.activity":
             return service.set_activity(str(params["session_id"]), str(params["activity"]))
+        if method == "session.tts_voice":
+            return service.set_voice_output(str(params["session_id"]), str(params["tier"]))
         if method == "session.transcript":
             return service.update_transcript(str(params["session_id"]),
                                              str(params.get("transcript", "")),
                                              str(params.get("turn", "")))
         if method == "session.answer":
+            document = params.get("document", "")
+            if not isinstance(document, str):
+                raise ApiError("bad_request", "document must be a path string")
+            fields = {"sources": params["sources"]} if "sources" in params else {}
             return service.update_answer(str(params["session_id"]),
                                          str(params.get("answer", "")),
-                                         str(params.get("turn", "")))
+                                         str(params.get("turn", "")), document=document, **fields)
         if method == "session.turn_failed":
             failure = params.get("failure")
             if not isinstance(failure, dict):
@@ -223,6 +305,9 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return service.get(str(params["session_id"]))
         if method == "session.history":
             return service.history(str(params["session_id"]))
+        if method == "session.context":
+            return service.context(str(params["session_id"]),
+                                   inherited_only=params.get("inherited_only") is True)
         if method == "session.recent":
             return {"sessions": service.recent_conversations()}
         if method == "session.note":
@@ -241,16 +326,48 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "session.list":
             return {"sessions": service.list_sessions()}
         if method == "task.list":
-            return task_snapshot(service.tasks_dir)
+            return task_snapshot(service.tasks_dir, model3d_enabled=service.model3d_enabled)
         if method == "task.get":
             task_id = params.get("id")
             if not isinstance(task_id, str) or not re.fullmatch(r"[\w-]{1,80}(?:\.json)?", task_id):
                 raise ApiError("bad_request", "invalid task ID")
+            if MODEL3D_ID.fullmatch(task_id) and params.get("shared_only") is True:
+                designs = Model3DTasks(service.tasks_dir)
+                return designs.public(designs.read(task_id), shared_only=True)
+            if params.get("shared_only") is True:
+                raise ApiError("task_not_found", "No shared 3D task with that ID.")
             return task_snapshot(service.tasks_dir, task_id)
+        if method in {"task.cancel", "task.retry", "task.share"}:
+            return Model3DTasks(service.tasks_dir).change(params.get("id"), method[5:], params.get("shared"))
+        if method == "task.artifact":
+            return Model3DTasks(service.tasks_dir).artifact(params.get("id"), params.get("artifact"),
+                         params.get("offset", 0), shared_only=params.get("shared_only") is True)
         if method == "task.create":
+            kind = params.get("kind", "text")
+            if kind == RECEIPTS_KIND:
+                try:
+                    path = create_receipt_task(params.get("paths"), tasks_dir=service.tasks_dir)
+                except OSError as error:
+                    raise ApiError("task_unavailable", "The receipt task could not be saved.") from error
+                return {"id": path.stem, "kind": kind, "state": "pending"}
             prompt = params.get("prompt")
             if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 4000:
                 raise ApiError("bad_request", "task prompt must contain 1 to 4000 characters")
+            if kind == "model3d":
+                if not service.model3d_enabled:
+                    raise ApiError("model3d_unavailable", "The 3D worker has not been configured.")
+                session_id = params.get("session_id", "")
+                if not isinstance(session_id, str) or (session_id and not re.fullmatch(r"s_[a-f0-9]{12}", session_id)):
+                    raise ApiError("bad_request", "Invalid 3D conversation ID.")
+                if session_id:
+                    service.get(session_id)
+                try:
+                    return Model3DTasks(service.tasks_dir).create(prompt, params.get("image_path"),
+                                                                 params.get("request_id"), session_id)
+                except OSError as error:
+                    raise ApiError("model3d_input", "The 3D request or its reference could not be saved.") from error
+            if kind != "text":
+                raise ApiError("bad_request", "Unknown task kind.")
             path = create_task(prompt, tasks_dir=service.tasks_dir, tier=params.get("tier", "small"))
             return {"id": path.stem, "state": "pending"}
         if method == "diagnostics.run":
@@ -318,18 +435,33 @@ class ControlClient:
             client.settimeout(self.timeout)
             client.connect(str(self.path))
             client.sendall(json.dumps(request).encode("utf-8") + b"\n")
-            data = b""
-            while not data.endswith(b"\n"):
-                chunk = client.recv(65536)
-                if not chunk:
-                    raise ConnectionError("session service closed the connection")
-                data += chunk
+            limit = (25 if method in {"image.render", "image.result"} else 8) * 1024 * 1024
+            with client.makefile("rb") as stream:
+                data = stream.readline(limit)
+            if not data.endswith(b"\n"):
+                raise ConnectionError("incomplete reply from the session service")
         response = json.loads(data)
+        if not isinstance(response, dict) or response.get("id") != request["id"]:
+            raise ConnectionError("invalid reply from the session service")
         if not response.get("ok"):
             error = response.get("error") or {}
             raise ApiError(error.get("code", "request_failed"),
                            error.get("message", "request failed"))
         return response.get("result")
+
+    def workspace_status(self, *, recent_sessions=None, include_queue=False):
+        try:
+            options = {"recent_sessions": recent_sessions} if recent_sessions is not None else {}
+            return self.call("workspace.status", include_queue=include_queue, **options)
+        except ApiError as error:
+            if error.code != "method_not_found":
+                raise
+        from .power import workspace_power
+        status = self.call("status.get")
+        status["power"] = workspace_power(status["power"])
+        if recent_sessions is None:
+            status.pop("sessions", None)
+        return status
 
     def attach(self, session_id: str):
         return _AttachedSession(self.path, session_id, self.timeout)

@@ -191,8 +191,10 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         real = scheduler.GateClient
         scheduler.GateClient = lambda *args, **kw: self.client
         out = io.StringIO()
+        profiles = {"runtime": {"gate_url": "http://127.0.0.1:8091"},
+                    "model3d": {"model": "dust:test"}}
         try:
-            with contextlib.redirect_stdout(out):
+            with contextlib.redirect_stdout(out), mock.patch.object(scheduler, "load", return_value=profiles):
                 code = scheduler.main(["--url", "http://unused", "--once",
                                        "--tasks", self.dir, "--runner", "chat"])
         finally:
@@ -478,7 +480,8 @@ class AgentLoopTest(AgentLoopHarness, unittest.TestCase):
         self.assertEqual(session_type.call_args.kwargs["job_class"], "background")
         self.assertEqual(session_type.call_args.kwargs["provider"], "fluxibri-background")
         self.assertEqual(session_type.call_args.kwargs["model"], "fluxibri-small")
-        self.assertIn("bash", session_type.call_args.kwargs["tools"])
+        self.assertEqual(session_type.call_args.kwargs["tools"], ())
+        self.assertIn("single value", session_type.call_args.kwargs["system_prompt"])
         session.prompt.assert_called_once_with("rechne", required_tier="small", prefer_small=True)
         self.assertEqual(self.pending(), [])
         with open(os.path.join(self.dir, "results", "001.json"), encoding="utf-8") as handle:
@@ -565,14 +568,14 @@ class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
         directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, directory, True)
         mem = Memory(directory)
-        mem.add_fact("Dauervorgabe: Antworten auf Deutsch")
-        self.task("t.json", prompt="Was ist der Plan?")
+        mem.add_fact("Der Einkaufsplan enthält Hafermilch.")
+        self.task("t.json", prompt="Was steht im Einkaufsplan?")
         run_cycle(self.client, self.dir, self.log, now=time_clock,
                   sleep=self.sleep, mem=mem)
         sent = STATE["chat_requests"][0]["messages"][0]["content"]
-        self.assertIn("[global context]", sent)
-        self.assertIn("Antworten auf Deutsch", sent)
-        self.assertIn("Was ist der Plan?", sent)
+        self.assertIn("global context", sent)
+        self.assertIn("Der Einkaufsplan enthält Hafermilch.", sent)
+        self.assertIn("Was steht im Einkaufsplan?", sent)
         with open(os.path.join(directory, "journal.jsonl"), encoding="utf-8") as handle:
             row = json.loads(handle.read().strip().splitlines()[-1])
         self.assertEqual(row["task"], "t.json")
@@ -584,26 +587,26 @@ class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
         directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, directory, True)
         mem = Memory(directory)
-        fact = "Dauervorgabe: Antworten auf Deutsch"
+        fact = "Einkaufsplan: Hafermilch bleibt auf der Liste."
         mem.add_fact(fact)
         # Many small episodes, so both depths fit some and the deeper one fits more.
         for i in range(60):
             age = 60 * i
-            mem.append({"ts": time.time() - age, "prompt": "Tagesplan %d" % i,
-                        "summary": "Plan %d" % i})
+            mem.append({"ts": time.time() - age, "prompt": "Einkaufsplan %d" % i,
+                        "summary": "Milch %d" % i})
         sent = {}
         for grant in (256, 1024):
             STATE["decision"] = {"allowed": True, "tier": "large", "retry_after_s": 0,
                                  "reason": "test", "max_tokens": grant}
             STATE["chat_requests"] = []
-            self.task("%d.json" % grant, prompt="Was ist der Plan?")
+            self.task("%d.json" % grant, prompt="Was steht im Einkaufsplan?")
             run_cycle(self.client, self.dir, self.log, now=time_clock,
                       sleep=self.sleep, mem=mem)
             sent[grant] = STATE["chat_requests"][0]["messages"][0]["content"]
             self.assertIn(fact, sent[grant])       # a fact is never truncated
-            self.assertIn("Was ist der Plan?", sent[grant])
+            self.assertIn("Was steht im Einkaufsplan?", sent[grant])
         self.assertLess(len(sent[256]), len(sent[1024]))
-        self.assertGreaterEqual(sent[1024].count("Plan "), 6)  # the deeper turn recalls more
+        self.assertGreaterEqual(sent[1024].count("Einkaufsplan "), 6)  # more matches in the deep turn
 
     def test_reflect_task_saves_a_proposal_without_writing_a_fact_or_recalling_it(self):
         from memory import Memory

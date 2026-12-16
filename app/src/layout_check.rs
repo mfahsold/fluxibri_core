@@ -1,0 +1,735 @@
+//! Native layout regression checks, run on the AppKit main thread.
+
+use crate::{App, Delegate, Incoming, Request, Tab, VoicePhase, json, rect, session, string};
+use objc2::rc::Retained;
+use objc2::{ClassType, MainThreadMarker, MainThreadOnly, msg_send};
+use objc2_app_kit::*;
+use objc2_foundation::{NSData, NSDataBase64EncodingOptions, NSDictionary, NSPoint, NSSize};
+use std::ffi::c_void;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    static kCFRunLoopDefaultMode: *const c_void;
+    fn CFRunLoopRunInMode(mode: *const c_void, seconds: f64, return_after_source: u8) -> i32;
+}
+
+unsafe extern "C" {
+    fn dispatch_time(when: u64, delta: i64) -> u64;
+    fn dispatch_after_f(
+        when: u64,
+        queue: *const c_void,
+        context: *mut c_void,
+        work: extern "C" fn(*mut c_void),
+    );
+}
+
+pub fn fit_button(button: &NSButton) -> session::Result<()> {
+    let actual = button.frame().size;
+    let needed = button.fittingSize();
+    if actual.width + 0.5 < needed.width || actual.height + 0.5 < needed.height {
+        return Err(format!(
+            "{} needs {needed:?}, has {actual:?}",
+            button.title()
+        ));
+    }
+    Ok(())
+}
+
+fn fit_label(label: &NSTextField) -> session::Result<()> {
+    let actual = label.frame().size;
+    let needed = label.intrinsicContentSize();
+    if actual.width + 0.5 < needed.width || actual.height + 0.5 < needed.height {
+        return Err(format!(
+            "{} needs {needed:?}, has {actual:?}",
+            label.stringValue()
+        ));
+    }
+    Ok(())
+}
+
+fn snapshot(
+    view: &NSView,
+    folder: Option<&Path>,
+    name: &str,
+    dark: bool,
+    mtm: MainThreadMarker,
+) -> session::Result<()> {
+    let Some(folder) = folder else {
+        return Ok(());
+    };
+    let bounds = view.bounds();
+    let window = unsafe {
+        NSWindow::initWithContentRect_styleMask_backing_defer(
+            NSWindow::alloc(mtm),
+            bounds,
+            NSWindowStyleMask::Borderless,
+            NSBackingStoreType::Buffered,
+            false,
+        )
+    };
+    let appearance = NSAppearance::appearanceNamed(unsafe {
+        if dark {
+            NSAppearanceNameDarkAqua
+        } else {
+            NSAppearanceNameAqua
+        }
+    });
+    window.setAppearance(appearance.as_deref());
+    // Sample the system appearance against a native opaque backing surface.
+    let backdrop = NSBox::new(mtm);
+    backdrop.setBoxType(NSBoxType::Custom);
+    backdrop.setContentViewMargins(NSSize::new(0.0, 0.0));
+    backdrop.setBorderWidth(0.0);
+    backdrop.setFillColor(&NSColor::windowBackgroundColor());
+    backdrop.setFrame(rect(0.0, 0.0, bounds.size.width, bounds.size.height));
+    backdrop.setContentView(Some(view));
+    window.setContentView(Some(&backdrop));
+    backdrop.layoutSubtreeIfNeeded();
+    let bitmap = backdrop
+        .bitmapImageRepForCachingDisplayInRect(bounds)
+        .ok_or("Could not capture the AppKit view.")?;
+    backdrop.cacheDisplayInRect_toBitmapImageRep(bounds, &bitmap);
+    backdrop.setContentView(None);
+    let png = unsafe {
+        bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
+    }
+    .ok_or("Could not encode the layout check.")?;
+    std::fs::write(folder.join(name), unsafe { png.as_bytes_unchecked() })
+        .map_err(|error| error.to_string())
+}
+
+pub fn run(output: Option<&Path>) -> session::Result<()> {
+    if let Some(folder) = output {
+        std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
+    }
+    let mtm = MainThreadMarker::new().ok_or("Run layout checks on the main thread.")?;
+    let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(mtm), init] };
+    let mut app = App::new(&delegate, mtm, 494.0);
+    app.mic_picker.removeAllItems();
+    app.mic_picker
+        .addItemWithTitle(&string("Default microphone"));
+    app.set_energy(
+        "Waiting for power",
+        "1430 W solar · +880 W surplus",
+        Some("The household is using the available budget."),
+    );
+    app.live.append("You", "Does it wait?", true, None, mtm);
+    let short = app
+        .live
+        .last_card_frame()
+        .ok_or("The short question is missing.")?;
+    app.live.append(
+        "You",
+        "What did the installer say about when a queued task starts?",
+        true,
+        None,
+        mtm,
+    );
+    let long = app
+        .live
+        .last_card_frame()
+        .ok_or("The long question is missing.")?;
+    if short.size.width + 70.0 >= long.size.width || (short.max().x - long.max().x).abs() > 0.5 {
+        return Err(
+            "Question cards should grow with text and align to the same right edge.".into(),
+        );
+    }
+    app.live.append("Fluxibri", "The scheduler starts the task when enough power and a local worker are available.\n\nYou can open the finished result later, even while the system is waiting for power.", false, None, mtm);
+    app.set_notes(vec![crate::Note {
+        session: "test".into(),
+        file: "Solar demo notes.md".into(),
+    }]);
+    app.copy_text = "A saved answer.".into();
+    app.feedback("Choose a file inside one of Fluxibri's local document folders. Open Diagnostics to check which folders are available.");
+    app.layout();
+    let voice_action = app.microphone.frame();
+    fit_button(&app.microphone)?;
+    fit_label(&app.energy)?;
+    fit_label(&app.energy_values)?;
+    if !app.voice_title.isHidden()
+        || !app.voice_status.isHidden()
+        || app.voice_card.frame().size.height != crate::VOICE_IDLE_HEIGHT
+        || (voice_action.mid().y - app.mic_picker.frame().mid().y).abs() > 0.5
+    {
+        return Err(
+            "Idle voice should use one row with the microphone and the start button.".into(),
+        );
+    }
+    if app.send.isEnabled() {
+        return Err("An empty composer should keep its primary action disabled.".into());
+    }
+    let editor = app.input.frame();
+    let attach = app.attach.frame();
+    let send = app.send.frame();
+    if (editor.mid().y - send.mid().y).abs() > 0.5
+        || send.origin.y != attach.origin.y
+        || attach.origin.x + attach.size.width >= editor.origin.x
+        || editor.origin.x + editor.size.width >= send.origin.x
+    {
+        return Err("The composer and its buttons must share one row without overlap.".into());
+    }
+    snapshot(&app.root, output, "ask.png", false, mtm)?;
+    app.voice_availability = "Microphone in use".into();
+    app.layout();
+    if app.voice_status.isHidden()
+        || app.voice_status.stringValue().to_string() != "Microphone in use"
+        || app.mic_picker.frame().max().x >= app.microphone.frame().min().x
+    {
+        return Err("The idle voice row must leave space for its availability message.".into());
+    }
+    app.voice_availability.clear();
+
+    let preview = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/assets/social-card.png");
+    let preview_root = preview.canonicalize().map_err(|error| error.to_string())?;
+    app.draft = Some(crate::views::Attachment::open(
+        preview.clone(),
+        &[preview_root],
+    )?);
+    app.layout();
+    let image = app.preview.frame();
+    let timeline = app.live.scroll.frame();
+    if app.preview.isHidden()
+        || !app.send.isEnabled()
+        || image.origin.y < timeline.origin.y + timeline.size.height
+        || image.origin.y + image.size.height > app.input.frame().origin.y
+    {
+        return Err("An attached image preview must fit between the timeline and composer.".into());
+    }
+    snapshot(&app.root, output, "ask-attachment.png", false, mtm)?;
+    app.draft = None;
+
+    app.voice = Some(Arc::new(session::Voice::new()));
+    app.phase = VoicePhase {
+        local: "permission".into(),
+        input: "External USB studio microphone and multi-channel audio interface".into(),
+        mic: 0.6,
+        manual_enabled: true,
+        ..VoicePhase::default()
+    };
+    app.layout();
+    fit_button(&app.microphone)?;
+    fit_button(&app.capture)?;
+    fit_label(&app.voice_title)?;
+    let stop = app.microphone.frame();
+    let capture = app.capture.frame();
+    let meter = app.mic_level.frame();
+    if app.capture.isHidden()
+        || !app.voice_synthesis.isHidden()
+        || !app.input.isHidden()
+        || !app.attach.isHidden()
+        || stop.origin.x != voice_action.origin.x
+        || capture.origin.x != stop.origin.x
+        || meter.origin.x != app.voice_title.frame().origin.x
+        || meter.origin.x + meter.size.width >= capture.origin.x
+        || capture.origin.y + capture.size.height > app.live.scroll.frame().origin.y
+    {
+        return Err("Voice controls must stay aligned and above the conversation.".into());
+    }
+    for (tier, model, label) in [
+        ("economy", "sanoTTS", "Economy voice"),
+        ("quality", "Phonon", "Quality voice"),
+    ] {
+        let selection = session::SpeechVoice::from_status(&json!({
+            "tts_voice": {"tier": tier, "model": model}
+        }))
+        .ok_or("The client must read the worker selected for speech.")?;
+        app.voice_event(crate::VoiceEvent::SpeechVoice(selection));
+        let synthesis = app.voice_synthesis.frame();
+        if app.voice_synthesis.isHidden()
+            || app.voice_synthesis.stringValue().to_string() != label
+            || synthesis.origin.x < meter.origin.x + meter.size.width
+            || synthesis.origin.x + synthesis.size.width > capture.origin.x
+        {
+            return Err("The speech tier must fit alongside the microphone meter.".into());
+        }
+        fit_label(&app.voice_synthesis)?;
+    }
+    app.copy_text.clear();
+    app.layout();
+    app.voice_event(crate::VoiceEvent::Reply("A spoken answer.".into()));
+    if app.copy.isHidden() || !app.copy.isEnabled() {
+        return Err("The first voice answer must make Copy available.".into());
+    }
+    snapshot(&app.root, output, "voice.png", true, mtm)?;
+
+    let mut app = App::new(&delegate, mtm, 340.0);
+    app.clarification = Some("Which place?".into());
+    app.feedback(&"Check the selected microphone and the local audio service. ".repeat(9));
+    app.layout();
+    fit_button(&app.send)?;
+    fit_button(&app.cancel)?;
+    if !app.attach.isHidden()
+        || !app.notice.scroll.hasVerticalScroller()
+        || app.live.scroll.frame().size.height < 80.0
+    {
+        return Err("Long feedback must scroll and leave room for the conversation.".into());
+    }
+    let clip = app.notice.scroll.contentView();
+    clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, 48.0));
+    if clip.bounds().origin.y < 48.0 {
+        return Err("The notice could not scroll to the remaining text.".into());
+    }
+    clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, 0.0));
+    snapshot(&app.root, output, "compact.png", false, mtm)?;
+    let mut app = App::new(&delegate, mtm, 320.0);
+    app.clarification = Some("Which place?".into());
+    app.live
+        .append("Fluxibri", "Which place?", false, None, mtm);
+    app.feedback(&"Check the selected microphone and the local audio service. ".repeat(9));
+    app.layout();
+    if app.live.scroll.frame().size.height < 60.0 {
+        return Err("The conversation must remain readable at the minimum popover height.".into());
+    }
+    snapshot(&app.root, output, "minimum.png", false, mtm)?;
+
+    let preview_bytes = std::fs::read(&preview).map_err(|error| error.to_string())?;
+    let image = NSData::with_bytes(&preview_bytes)
+        .base64EncodedStringWithOptions(NSDataBase64EncodingOptions::empty())
+        .to_string();
+    let sources = json!([
+        {"url":"https://www.hamburg.de/tourismus/weihnachten-hamburg/",
+         "title":"Historic Christmas Market at Rathausmarkt",
+         "excerpt":"Traditional stalls in front of Hamburg City Hall.",
+         "image_url":"https://www.hamburg.de/example-photo.png", "image_data":image,
+         "video_url":"https://www.ardmediathek.de/video/example"},
+        {"url":"https://www.hamburg-tourism.de/places/jungfernstieg/",
+         "title":"Christmas by the Binnenalster at Jungfernstieg",
+         "excerpt":"White pavilions alongside the illuminated waterfront."},
+        {"url":"file:///private/etc/hosts", "title":"Unsafe source"}
+    ]);
+    let mut app = App::new(&delegate, mtm, 320.0);
+    app.handle_reply(
+        Request::Ask,
+        json!({"exit_code":0, "receipt": {
+            "answer":"Start at the Rathausmarkt [1] and walk to the Jungfernstieg [2].",
+            "sources": sources,
+            "map_places": ["Rathausmarkt Hamburg", "Jungfernstieg Hamburg"],
+        }}),
+    );
+    app.layout();
+    app.live.check_sources(1, 4)?;
+    snapshot(&app.root, output, "sources-without-map.png", false, mtm)?;
+    let revision = app
+        .live
+        .last_revision()
+        .ok_or("The answer has no bubble.")?;
+    app.receive(Incoming::MapPreview(
+        Tab::Ask,
+        revision,
+        Err("No map coverage for this source.".into()),
+    ));
+    if app.live.check_map().is_ok() {
+        return Err("An unavailable map appeared in the answer.".into());
+    }
+    app.receive(Incoming::MapPreview(
+        Tab::Ask,
+        revision,
+        Ok(crate::map::fixture()?),
+    ));
+    app.live.check_map()?;
+    if !app.copy_text.contains("[2] Christmas by the Binnenalster")
+        || app.copy_text.contains("file://")
+    {
+        return Err("Copy must preserve the safe URLs behind the answer's citations.".into());
+    }
+    snapshot(&app.root, output, "answer-sources.png", false, mtm)?;
+    app.live
+        .append("You", "A different question.", true, None, mtm);
+    app.receive(Incoming::MapPreview(
+        Tab::Ask,
+        revision,
+        Ok(crate::map::fixture()?),
+    ));
+    if app.live.check_map().is_ok() {
+        return Err("A delayed map was attached to a different turn.".into());
+    }
+
+    let mut recorded_sources = sources.clone();
+    if let Some(first) = recorded_sources[0].as_object_mut() {
+        first.remove("image_data");
+    }
+    let mut app = App::new(&delegate, mtm, 408.0);
+    app.tab = Tab::Conversations;
+    app.navigation.setSelectedSegment(1);
+    app.handle_reply(
+        Request::History("example".into()),
+        json!({"turns":[{
+            "user":"Which Christmas markets should I visit in Hamburg?",
+            "assistant":"Start at the Rathausmarkt [1] and walk to the Jungfernstieg [2].",
+            "sources":recorded_sources,
+            "map_places": ["Rathausmarkt Hamburg", "Jungfernstieg Hamburg"],
+        }]}),
+    );
+    app.layout();
+    app.archive.check_sources(0, 4)?;
+    let revision = app
+        .archive
+        .last_revision()
+        .ok_or("The saved answer has no bubble.")?;
+    app.receive(Incoming::MapPreview(
+        Tab::Conversations,
+        revision,
+        Ok(crate::map::fixture()?),
+    ));
+    app.archive.check_map()?;
+    snapshot(&app.root, output, "saved-answer-sources.png", true, mtm)?;
+
+    let map = crate::map::check_layout(mtm)?;
+    snapshot(&map, output, "map-native.png", false, mtm)?;
+    let excerpt = crate::map::MapExcerpt::new(crate::map::fixture()?, 312.0, mtm);
+    snapshot(&excerpt.view, output, "map-excerpt.png", true, mtm)?;
+
+    let mut app = App::new(&delegate, mtm, 408.0);
+    app.tab = Tab::Conversations;
+    app.navigation.setSelectedSegment(1);
+    app.handle_reply(
+        Request::Diagnostics,
+        json!({"version":"0.0.2","power":{"reachable":true,"mode":"off"}}),
+    );
+    app.layout();
+    if !app.new_chat.isHidden()
+        || app.navigation.frame().size.width != crate::CONTENT
+        || app.voice_card.isDescendantOf(&app.root)
+    {
+        return Err("The workspace switcher must use the full row outside Ask.".into());
+    }
+    snapshot(&app.root, output, "conversations.png", true, mtm)?;
+    app.tab = Tab::Ask;
+    app.navigation.setSelectedSegment(0);
+    app.live.clear();
+    app.live
+        .append("You", "Keep this chat open.", true, None, mtm);
+    if !app.open_booth(&delegate) {
+        return Err("The inline Photo Booth did not open.".into());
+    }
+    let booth = app
+        .photo
+        .as_mut()
+        .ok_or("The inline Photo Booth is missing.")?;
+    let booth_view = booth.check_layout(&preview)?;
+    if !booth_view.isDescendantOf(&app.live.scroll)
+        || !app.input.isHidden()
+        || !app.microphone.isHidden()
+        || app.navigation.isHidden()
+    {
+        return Err(
+            "Photo Booth must stay in the Ask timeline with its workspace switcher.".into(),
+        );
+    }
+    app.live.fit_inline(true);
+    snapshot(&app.root, output, "photo.png", true, mtm)?;
+    app.close_booth();
+    if app.live.is_empty() || app.input.isHidden() || booth_view.isDescendantOf(&app.live.scroll) {
+        return Err("Closing Photo Booth must restore the same Ask conversation.".into());
+    }
+
+    let mut app = App::new(&delegate, mtm, 320.0);
+    app.tab = Tab::Tasks;
+    app.navigation.setSelectedSegment(2);
+    app.records.removeAllItems();
+    app.records
+        .addItemWithTitle(&string("#031 · Waiting · Compare receipts"));
+    app.handle_reply(
+        Request::Task,
+        json!({
+            "id": "031",
+            "kind": "receipts",
+            "prompt": "Compare receipts · Heating.pdf · Electricity.pdf",
+            "state": "pending",
+            "detail": "1 of 2 receipts checked",
+            "scheduler": {"message": "Waiting for solar power."}
+        }),
+    );
+    app.receipt_files = vec![
+        PathBuf::from("/tmp/Invoice with a long title for the first selected receipt.pdf"),
+        PathBuf::from("/tmp/Second receipt from the energy provider for December.png"),
+    ];
+    app.layout();
+    if app.attach.isHidden()
+        || app.preview_title.isHidden()
+        || app.remove.isHidden()
+        || !app.input.isHidden()
+        || app.send.isHidden()
+        || !app.send.isEnabled()
+        || app.archive.scroll.frame().max().y > app.preview_title.frame().min().y
+        || app.preview_title.frame().max().y > app.preview_kind.frame().min().y
+        || app.preview_kind.frame().max().y > app.attachment_surface.frame().max().y
+        || app.attach.frame().max().x >= app.preview_title.frame().min().x
+        || app.preview_title.frame().max().x >= app.remove.frame().min().x
+        || app.remove.frame().max().x >= app.send.frame().min().x
+        || app.archive.scroll.frame().size.height < 95.0
+        || app.preview_title.toolTip().is_none()
+        || app.preview_kind.toolTip().is_none()
+    {
+        return Err(
+            "The receipt composer must use the existing attachment tray and queue button.".into(),
+        );
+    }
+    fit_button(&app.send)?;
+    fit_button(&app.attach)?;
+    fit_button(&app.remove)?;
+    snapshot(&app.root, output, "receipts.png", true, mtm)?;
+
+    let mut app = App::new(&delegate, mtm, 340.0);
+    app.model3d.available = true;
+    app.model3d.mode = true;
+    app.model3d.ask = Some(crate::model3d::Job::from_value(&json!({
+        "id": "m3-123456789012345678901234",
+        "state": "finished",
+        "artifacts": [{"id": "source"}, {"id": "preview"}, {"id": "model"}],
+        "shared": true,
+    }))?);
+    app.live.append(
+        "You · 3D design",
+        "A compact tray with two compartments.",
+        true,
+        None,
+        mtm,
+    );
+    app.live
+        .append("3D task", "m3-123456789012345678901234", false, None, mtm);
+    app.layout();
+    fit_button(&app.model3d.button)?;
+    fit_button(&app.send)?;
+    fit_label(&app.model3d.card.title)?;
+    for action in &app.model3d.card.actions {
+        if !action.isHidden() {
+            fit_button(action)?;
+        }
+    }
+    if app.live.scroll.frame().size.height < 80.0 || app.input.frame().size.width < 120.0 {
+        return Err("The 3D controls crowd the compact conversation or composer.".into());
+    }
+    snapshot(&app.root, output, "model3d.png", true, mtm)?;
+
+    app.model3d.mode = false;
+    app.model3d.ask = Some(crate::model3d::Job::from_value(&json!({
+        "id": "m3-123456789012345678901234",
+        "state": "waiting_for_worker",
+        "error": "The 3D worker is occupied.",
+        "retry_at": 2_000_000_000,
+    }))?);
+    app.feedback("The conversation can continue while the task waits.");
+    app.layout();
+    let panel = app.model3d.card.details.scroll.frame();
+    let viewport = app.live.scroll.frame();
+    if app.model3d.card.details.scroll.isHidden()
+        || panel.size.height < 15.0
+        || panel.origin.y + panel.size.height > viewport.origin.y
+        || viewport.origin.y + viewport.size.height > app.input.frame().origin.y
+        || app.notice.height() == 0.0
+    {
+        return Err(
+            "The 3D status must stay visible and separate from the conversation and notices."
+                .into(),
+        );
+    }
+    fit_label(&app.model3d.card.title)?;
+    snapshot(&app.root, output, "model3d-waiting.png", false, mtm)?;
+
+    app.feedback("");
+    app.model3d.ask = Some(crate::model3d::Job::from_value(&json!({
+        "id": "m3-123456789012345678901234",
+        "state": "failed",
+        "error": "The 3D model did not return a complete program within its granted budget.",
+    }))?);
+    app.layout();
+    if app.model3d.card.details.scroll.hasVerticalScroller() {
+        return Err("The common token-budget failure must fit without scrolling.".into());
+    }
+    snapshot(&app.root, output, "model3d-failed.png", false, mtm)?;
+
+    // Verify that narrow cards stack the row of actions rather than clipping the stage title.
+    let narrow = crate::views::Canvas::new(rect(0.0, 0.0, 340.0, 150.0), mtm);
+    let mut card = crate::model3d::Card::new(&narrow, delegate.as_ref(), mtm);
+    let job = crate::model3d::Job::from_value(&json!({
+        "id": "m3-123456789012345678901234",
+        "state": "finished",
+        "artifacts": [{"id": "model"}, {"id": "preview"}, {"id": "source"}],
+    }))?;
+    let reserved = card.place(Some(&job), 0.0, true, 316.0, 70.0, false);
+    fit_label(&card.title)?;
+    for action in card.actions.iter().filter(|action| !action.isHidden()) {
+        fit_button(action)?;
+        let frame = action.frame();
+        if frame.origin.y + frame.size.height > reserved
+            || frame.origin.x + frame.size.width > 328.0
+        {
+            return Err("3D actions must fit in the reserved narrow card area.".into());
+        }
+    }
+    println!(
+        "AppKit layout checks passed for Ask, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, and 3D design."
+    );
+    Ok(())
+}
+
+pub fn typing(booth: bool) -> ! {
+    struct Check {
+        _delegate: Retained<Delegate>,
+        booth: bool,
+    }
+
+    fn after_launch(context: *mut c_void, run: extern "C" fn(*mut c_void)) {
+        unsafe {
+            dispatch_after_f(
+                dispatch_time(0, 400_000_000),
+                std::ptr::addr_of!(crate::_dispatch_main_q).cast(),
+                context,
+                run,
+            );
+        }
+    }
+
+    extern "C" fn show(context: *mut c_void) {
+        let check = unsafe { &*context.cast::<Check>() };
+        let ask = crate::with_app(|app| {
+            if check.booth {
+                app.input.setStringValue(&string("/cheese"));
+                app.update_send_state();
+                app.reveal();
+                Some(app.send.clone())
+            } else {
+                app.reveal();
+                None
+            }
+        });
+        if let Some(Some(ask)) = ask {
+            // Use the native Ask button and its real target/action dispatch.
+            // Check retains the delegate (the button's target) until the test ends.
+            unsafe { ask.performClick(None) };
+        }
+        after_launch(context, check_typing);
+    }
+
+    extern "C" fn check_typing(context: *mut c_void) {
+        let check = unsafe { Box::from_raw(context.cast::<Check>()) };
+        let result = if check.booth {
+            crate::with_app(|app| {
+                app.photo
+                    .as_mut()
+                    .ok_or("Ask did not open Photo Booth for /cheese.")?
+                    .check_typing(&app.live)?;
+                app.close_booth();
+                if !app.popover.isShown() || !app.input.stringValue().is_empty() {
+                    return Err("Closing Photo Booth must return to the Ask composer.".into());
+                }
+                app.popover.close();
+                Ok(())
+            })
+            .unwrap_or_else(|| Err("The typing test did not start Fluxibri.".into()))
+        } else if let Some(input) = crate::with_app(|app| app.input.clone()) {
+            let result = type_in(&input, "Ask");
+            let enabled = crate::with_app(|app| {
+                let enabled = app.send.isEnabled();
+                app.popover.close();
+                enabled
+            });
+            result.and_then(|_| {
+                if enabled == Some(true) {
+                    Ok(())
+                } else {
+                    Err("Typing should enable the primary action.".into())
+                }
+            })
+        } else {
+            Err("The typing test did not start Fluxibri.".into())
+        };
+        match result {
+            Ok(()) => {
+                println!("AppKit received a typed character and kept the editor active.");
+                std::process::exit(0);
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    let mtm = MainThreadMarker::new().expect("Run the typing check on the main thread.");
+    let native = NSApplication::sharedApplication(mtm);
+    let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(mtm), init] };
+    native.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*delegate)));
+    let context = Box::into_raw(Box::new(Check {
+        _delegate: delegate,
+        booth,
+    }))
+    .cast();
+    after_launch(context, show);
+    native.run();
+    std::process::exit(1);
+}
+
+pub(crate) fn type_in(field: &NSTextField, name: &str) -> session::Result<()> {
+    let window = field
+        .window()
+        .ok_or_else(|| format!("{name} has no window."))?;
+    if !window.isKeyWindow() {
+        return Err(format!(
+            "{name} does not accept keyboard events because its window is not key."
+        ));
+    }
+    let key = string("x");
+    let event: Option<Retained<NSEvent>> = unsafe {
+        msg_send![NSEvent::class(), keyEventWithType: NSEventType::KeyDown,
+            location: NSPoint::new(0.0, 0.0), modifierFlags: NSEventModifierFlags::empty(),
+            timestamp: 0.0_f64, windowNumber: window.windowNumber(),
+            context: std::ptr::null::<objc2::runtime::AnyObject>(),
+            characters: &*key, charactersIgnoringModifiers: &*key, isARepeat: false, keyCode: 7_u16]
+    };
+    let event = event.ok_or("AppKit could not create the typing test event.")?;
+    let editor = field
+        .currentEditor()
+        .ok_or_else(|| format!("{name} has no active text editor."))?;
+    let before = editor.string().length();
+    window.sendEvent(&event);
+    if editor.string().length() != before + 1 {
+        return Err(format!("{name} did not receive the typed character."));
+    }
+    Ok(())
+}
+
+/// Submit using the actual AppKit composer, then tear down the frontend as soon as the task is acknowledged.
+pub fn submit_model3d(
+    socket: &Path,
+    prompt: &str,
+    image: Option<&Path>,
+) -> session::Result<String> {
+    let status = session::workspace_status(socket)?;
+    if status["model3d"] != true {
+        return Err("The supplied session service does not advertise 3D design.".into());
+    }
+    let mtm = MainThreadMarker::new().ok_or("Run the AppKit submission on the main thread.")?;
+    let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(mtm), init] };
+    let mut app = App::new(&delegate, mtm, 494.0);
+    app.socket = socket.to_owned();
+    app.model3d.available = true;
+    app.action(crate::model3d::MODE, &delegate);
+    if let Some(path) = image {
+        let attachment = crate::views::Attachment::open(path.to_owned(), &app.document_roots)?;
+        crate::model3d::validate_reference(&attachment.path)?;
+        app.attachment(Ok(attachment));
+    }
+    app.input.setStringValue(&string(prompt));
+    app.send(&delegate);
+    if !app.busy {
+        return Err("The native composer did not submit the 3D task.".into());
+    }
+    crate::APP.with(|slot| *slot.borrow_mut() = Some(app));
+    let end = Instant::now() + Duration::from_secs(31);
+    while Instant::now() < end && crate::with_app(|app| app.busy).unwrap_or(false) {
+        // The real completion uses the app's main dispatch queue.
+        unsafe { CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.1, 0) };
+    }
+    let app = crate::APP
+        .with(|slot| slot.borrow_mut().take())
+        .ok_or("The native app closed before confirmation.")?;
+    app.model3d
+        .ask
+        .map(|job| job.id)
+        .ok_or_else(|| "The native app received no confirmed 3D task ID.".into())
+}

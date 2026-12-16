@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flag German display prose in shipped Python, Swift, and Pi chat clients.
+"""Flag German display prose in shipped Python, native, and Pi chat clients.
 
 The Python display catalogue is English. Model payloads, spoken replies,
 fixtures, and parsing tokens use the language of the household. This check
@@ -84,11 +84,11 @@ def is_prose(text: str) -> bool:
 
 def strings_in(path: Path) -> List[Tuple[int, str]]:
     source = path.read_text(encoding="utf-8")
-    if path.suffix in (".swift", ".ts"):
+    if path.suffix in (".rs", ".swift", ".ts"):
         found = []
         for match in NATIVE_LEXEMES.finditer(source):
             value = match["block"] or match["quoted"] or match["template"]
-            if value and (is_prose(value) or (path.suffix == ".swift"
+            if value and (is_prose(value) or (path.suffix in (".rs", ".swift")
                                             and value.strip().casefold().rstrip(":") in SWIFT_LABELS)):
                 found.append((source.count("\n", 0, match.start()) + 1,
                               value.strip().splitlines()[0]))
@@ -134,6 +134,8 @@ def targets(paths: Sequence[str]) -> List[Path]:
     for directory in SWIFT_SOURCES:
         files.extend(path for path in (ROOT / directory).rglob("*.swift")
                      if ".build" not in path.parts and "Tests" not in path.parts)
+    files.extend((ROOT / "app" / "src").glob("*.rs"))
+    files.extend((ROOT / "clients" / "control" / "src").glob("*.rs"))
     files.extend(ROOT / path for path in (PI_CHAT, DIAGNOSTICS))
     return sorted(files)
 
@@ -153,7 +155,7 @@ def main(argv: Sequence[str]) -> int:
     if offenders:
         print("\n%d string(s) found. Use English for fixed display text." % offenders)
         return 1
-    print("strings ok (English display copy in Python, Swift and Pi chat)")
+    print("strings ok (English display copy in Python, Rust, Swift and Pi chat)")
     return 0
 
 

@@ -22,6 +22,8 @@ CHANNELS = {
     "dear": {"base": "http://127.0.0.1:8087/v1", "capability": "text",
              "models": ["big"], "draw_w": 40.0},
     "voice": {"base": "http://127.0.0.1:8085", "capability": "voice"},
+    "dust": {"base": "http://127.0.0.1:8096/v1", "capability": "model3d",
+             "models": ["dust-9b"], "draw_w": 35.0, "max_inflight": 1},
 }
 
 SUNNY = Signals(pv_w=1000.0, load_w=100.0, battery_soc=50.0)
@@ -50,12 +52,53 @@ def image_request(model=""):
 
 class SelectRouteTest(unittest.TestCase):
     def route(self, payload, metered=True, signals=SUNNY, stale=False,
-              job_class="interactive", required_tier="", **env):
+              job_class="interactive", required_tier="", task=None,
+              path=routing.CHAT_COMPLETIONS_PATH, **env):
         return routing.select_route(
             payload=payload, job_class=job_class, metered=metered,
             settings=settings(**env), signals=signals, stale=stale,
             error="stale plant" if stale else "",
-            required_tier=required_tier)
+            required_tier=required_tier, task=task, path=path)
+
+    def test_model3d_text_and_photo_use_the_background_floor_and_own_completion_ceiling(self):
+        requests = ({"model": "dust:dust-9b"}, image_request("dust:dust-9b"))
+        for request in requests:
+            with self.subTest(request=request):
+                options = {"job_class": "background", "task": "model3d",
+                           "path": "/v1/chat/completions", "required_tier": "large"}
+                affordable = self.route(request, signals=Signals(pv_w=1200), **options)
+                self.assertEqual((affordable.status, affordable.channel.name, affordable.served_model),
+                                 (200, "dust", "dust-9b"))
+                self.assertEqual(affordable.decision.max_tokens, 4096)
+                self.assertEqual(affordable.upstream_payload(dict(request, max_tokens=1600))["max_tokens"],
+                                 1600)
+                self.assertEqual(affordable.upstream_payload(dict(request, max_tokens=5000))["max_tokens"],
+                                 4096)
+                self.assertEqual(routing.pool_routes(affordable, request, settings()), [affordable])
+                for denied in (self.route(request, signals=SUNNY, **options),
+                               self.route(request, signals=Signals(pv_w=1200), stale=True, **options)):
+                    self.assertEqual(denied.status, 503)
+                    self.assertTrue(denied.refused)
+                    self.assertIsNone(denied.channel)
+        regular = self.route({"model": "agent"}, job_class="background", signals=Signals(pv_w=1200))
+        self.assertEqual(regular.decision.max_tokens, 1024)
+
+    def test_model3d_requires_an_advertised_named_route(self):
+        for name in ("missing:dust-9b", "dust:other", "text:some-model"):
+            with self.subTest(name=name):
+                result = self.route({"model": name}, job_class="background", task="model3d",
+                                    path="/v1/chat/completions")
+                self.assertEqual((result.status, result.error_type), (503, "model3d_unavailable"))
+                self.assertEqual(result.retry_after_s, 900)
+                self.assertIsNone(result.channel)
+
+    def test_model3d_aliases_are_rejected_by_ordinary_chat(self):
+        for name in ("dust:dust-9b", "dust-9b"):
+            for metered in (True, False):
+                with self.subTest(name=name, metered=metered):
+                    result = self.route(image_request(name), metered=metered)
+                    self.assertEqual(result.status, 400)
+                    self.assertIsNone(result.channel)
 
     def test_text_request_picks_the_granted_tier(self):
         route = self.route({"model": ""})
@@ -65,6 +108,66 @@ class SelectRouteTest(unittest.TestCase):
         self.assertEqual(route.served_model,
                          "mlx-community/gemma-4-12B-it-4bit")
         self.assertEqual(route.channel.name, "text")
+
+    def test_text_only_pool_peer_receives_plain_chat_but_no_tool_protocol(self):
+        channels = {**CHANNELS, "small": dict(CHANNELS["small"], max_inflight=1)}
+        env = {"CHANNELS_JSON": json.dumps(channels)}
+        configured = settings(
+            **env, MODEL_POOLS_JSON='{"large":[{"model":"small:tiny","text_only":true}]}')
+        legacy = settings(**env, MODEL_POOLS_JSON='{"large":[{"model":"small:tiny"}]}')
+        user = {"role": "user", "content": "Hello"}
+        request = {"model": "agent", "messages": [user]}
+        route = self.route(request, **env)
+        self.assertEqual([item.channel.name for item in routing.pool_routes(route, request, configured)],
+                         ["text", "small"])
+        text_part = {"role": "user", "content": [{"type": "text", "text": "Hi"}]}
+        self.assertEqual(routing.eligible_peers(configured, "large", {"messages": [text_part]})[0].model,
+                         "small:tiny")
+
+        call = {"name": "lookup", "arguments": "{}"}
+        requests_with_tools = (
+            dict(request, tools=[{"type": "function", "function": {"name": "lookup"}}]),
+            dict(request, tool_choice="none"),
+            dict(request, parallel_tool_calls=False),
+            dict(request, functions=[{"name": "lookup"}]),
+            dict(request, function_call="auto"),
+            dict(request, messages=[user, {"role": "assistant", "content": None,
+                                          "tool_calls": [{"id": "one", "type": "function",
+                                                          "function": call}]}]),
+            dict(request, messages=[user, {"role": "assistant", "content": "",
+                                          "function_call": call}]),
+            dict(request, messages=[{"role": "tool", "content": "Result"}]),
+            dict(request, messages=[{"role": "function", "content": "Result"}]),
+            dict(request, messages=[dict(user, tool_call_id="one")]),
+        )
+        for with_tools in requests_with_tools:
+            with self.subTest(payload=with_tools):
+                self.assertEqual(routing.pool_routes(route, with_tools, configured), [route])
+                self.assertTrue(routing.eligible_peers(legacy, "large", with_tools))
+        for non_chat in ({"messages": None}, {"messages": []}, image_request("agent")):
+            with self.subTest(payload=non_chat):
+                self.assertFalse(routing.eligible_peers(configured, "large", non_chat))
+
+    def test_plain_text_restriction_applies_to_pinning_and_bypass(self):
+        plain = {"messages": [{"role": "user", "content": "Hi"}]}
+        for channel_flag in (False, True):
+            channels = {**CHANNELS, "small": dict(CHANNELS["small"], max_inflight=1,
+                                                 text_only=channel_flag)}
+            env = {"CHANNELS_JSON": json.dumps(channels), "MODEL_POOLS_JSON": json.dumps({
+                "large": [{"model": "small:tiny", "text_only": not channel_flag}],
+            })}
+            for name in ("tiny", "small:tiny", "fluxibri-small"):
+                for metered in (True, False):
+                    with self.subTest(channel_flag=channel_flag, name=name, metered=metered):
+                        allowed = self.route(dict(plain, model=name), metered=metered, **env)
+                        self.assertEqual((allowed.status, allowed.channel.name), (200, "small"))
+                        for payload in (dict(plain, tool_choice="none"),
+                                        dict(plain, modalities=["text", "audio"]),
+                                        {"messages": [{"role": "tool", "content": "result"}]}):
+                            rejected = self.route(dict(payload, model=name), metered=metered, **env)
+                            self.assertEqual((rejected.status, rejected.error_type),
+                                             (400, "unsupported_capability"))
+                            self.assertIsNone(rejected.channel)
 
     def test_a_cheaper_named_model_is_kept(self):
         route = self.route({"model": "tiny"})
@@ -89,13 +192,22 @@ class SelectRouteTest(unittest.TestCase):
         self.assertEqual(route.channel.name, "vision")
         self.assertEqual(route.served_model, "vl")
 
+    def test_development_mode_still_routes_images_by_capability(self):
+        for requested, expected in (("", "vl"), ("tiny", "vl"), ("vision:other-model", "other-model")):
+            with self.subTest(requested=requested):
+                route = self.route(image_request(requested), metered=False)
+                self.assertEqual(route.channel.name, "vision")
+                self.assertEqual(route.served_model, expected)
+
     def test_vision_without_a_channel_fails_closed(self):
-        route = self.route(image_request(), MODEL_VISION="", MODEL_VOICE="",
-                           MODEL_SMALL="text:tiny", CHANNELS_JSON=json.dumps({
-            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text"}}))
-        self.assertEqual(route.status, 503)
-        self.assertEqual(route.error_type, "power_budget")
-        self.assertEqual(route.retry_after_s, 3600)
+        for metered in (True, False):
+            with self.subTest(metered=metered):
+                route = self.route(image_request(), metered=metered, MODEL_VISION="", MODEL_VOICE="",
+                                   MODEL_SMALL="text:tiny", CHANNELS_JSON=json.dumps({
+                    "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text"}}))
+                self.assertEqual(route.status, 503)
+                self.assertEqual(route.error_type, "power_budget")
+                self.assertEqual(route.retry_after_s, 3600)
 
     def test_the_voice_model_name_is_a_session_not_a_request(self):
         route = self.route({"model": "chain"})

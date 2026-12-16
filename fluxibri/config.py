@@ -30,6 +30,8 @@ DEFAULT_TTS_URL = "http://127.0.0.1:8085/tts"
 DEFAULT_CHAT_URL = DEFAULT_GATE_URL + "/v1/chat/completions"
 AUTO_TEXT_MODEL = "agent"
 DEFAULT_VOICE_MODEL = AUTO_TEXT_MODEL
+DEFAULT_MODEL3D_MAX_TOKENS = 3072
+DEFAULT_MODEL3D_INFERENCE_TIMEOUT_S = 540
 
 DEFAULTS: Dict[str, Any] = {
     "schema": SCHEMA_VERSION,
@@ -237,7 +239,7 @@ def _private_worker_url(value: Any, label: str):
 
 def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -> None:
     config = _mapping(config, "configuration")
-    _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "logging"},
+    _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "logging", "model3d", "maps"},
                   "configuration")
     if config.get("schema") != SCHEMA_VERSION or isinstance(config.get("schema"), bool):
         raise ConfigError("unsupported configuration schema")
@@ -286,7 +288,7 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
                 raise ConfigError("profile %s: audio.%s must be a finite number in 0..1000" % (name, key))
 
     runtime = _mapping(config.get("runtime", {}), "runtime")
-    _unknown_keys(runtime, {"gate_url", "asr_url", "tts_url", "chat_url", "model",
+    _unknown_keys(runtime, {"gate_url", "asr_url", "tts_url", "tts_profiles", "chat_url", "model",
                             "searxng_url", "control_socket"}, "runtime")
     gate = _http_url(runtime.get("gate_url"), "runtime.gate_url")
     try:
@@ -303,6 +305,21 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
         raise ConfigError("runtime.chat_url must use runtime.gate_url and end in /v1/chat/completions")
     for key in ("asr_url", "tts_url"):
         _private_worker_url(runtime.get(key), "runtime.%s" % key)
+    if "tts_profiles" in runtime:
+        speech_profiles = _mapping(runtime["tts_profiles"], "runtime.tts_profiles")
+        tiers = ("economy", "quality")
+        if set(speech_profiles) != set(tiers):
+            raise ConfigError("runtime.tts_profiles requires economy and quality")
+        for tier in tiers:
+            label = "runtime.tts_profiles." + tier
+            speech = _mapping(speech_profiles[tier], label)
+            _unknown_keys(speech, {"url", "model"}, label)
+            _private_worker_url(speech.get("url"), label + ".url")
+            model = speech.get("model")
+            if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", model):
+                raise ConfigError(label + ".model must be a short model name")
+        if speech_profiles["economy"]["url"] == speech_profiles["quality"]["url"]:
+            raise ConfigError("speech profiles must point to distinct workers")
     if runtime.get("searxng_url"):
         _private_worker_url(runtime.get("searxng_url"), "runtime.searxng_url")
     value = runtime.get("model")
@@ -321,6 +338,32 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
     _unknown_keys(logging, {"level"}, "logging")
     if logging.get("level") not in ("DEBUG", "INFO", "WARNING", "ERROR"):
         raise ConfigError("logging.level is invalid")
+    if "model3d" in config:
+        design = _mapping(config["model3d"], "model3d")
+        _unknown_keys(design, {"model", "renderer", "max_tokens", "inference_timeout_s"}, "model3d")
+        model = design.get("model")
+        if not isinstance(model, str) or not re.fullmatch(r"[\w.-]+:[\w./-]+", model, re.ASCII):
+            raise ConfigError("model3d.model must name a configured channel and model")
+        renderer = design.get("renderer", [])
+        if (not isinstance(renderer, list)
+                or any(not isinstance(arg, str) or not arg or "\0" in arg for arg in renderer)
+                or (renderer and not Path(renderer[0]).is_absolute())):
+            raise ConfigError("model3d.renderer must be an argument list with an absolute executable")
+        max_tokens = design.get("max_tokens", DEFAULT_MODEL3D_MAX_TOKENS)
+        if type(max_tokens) is not int or not 1 <= max_tokens <= 4096:
+            raise ConfigError("model3d.max_tokens must be an integer in 1..4096")
+        timeout = design.get("inference_timeout_s", DEFAULT_MODEL3D_INFERENCE_TIMEOUT_S)
+        if type(timeout) is not int or not 1 <= timeout <= 900:
+            raise ConfigError("model3d.inference_timeout_s must be an integer in 1..900")
+    if "maps" in config:
+        maps = _mapping(config["maps"], "maps")
+        _unknown_keys(maps, {"geocoder_url", "geometry"}, "maps")
+        scheme, host, _, route = _http_url(maps.get("geocoder_url"), "maps.geocoder_url")
+        if scheme != "http" or host not in ("127.0.0.1", "::1") or route:
+            raise ConfigError("maps.geocoder_url must be a loopback HTTP origin")
+        path = maps.get("geometry")
+        if not isinstance(path, str) or "\0" in path or not Path(path).is_absolute():
+            raise ConfigError("maps.geometry must be an absolute local path")
 
 
 def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,

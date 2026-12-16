@@ -13,6 +13,7 @@ import fcntl
 from html.parser import HTMLParser
 import importlib.util
 import ipaddress
+import inspect
 import json
 import logging
 import os
@@ -35,6 +36,7 @@ try:  # optional: the stdlib extractor still reads pages without it
 except ImportError:  # pragma: no cover - exercised by the fallback tests via patching
     trafilatura = None
 
+from .answer_sources import FetchedText, SourceCollector, image_preview, source_url
 from .config import default_memory_dir, repo_root
 from .documents import document_path
 from .presentation import summarize_power_state
@@ -413,6 +415,9 @@ def result_urls(search_result: str) -> List[str]:
 
 _CHROME_TAGS = frozenset({
     "script", "style", "nav", "footer", "header", "aside", "form", "noscript"})
+_ARTICLE_TAGS = frozenset({"main", "article"})
+_ARTICLE_HEADINGS = frozenset({"h1", "h2", "h3", "h4"})
+_TEXT_BLOCKS = frozenset({"p", "li", "td", "figcaption", "br"}) | _ARTICLE_HEADINGS
 
 
 class _MainTextExtractor(HTMLParser):
@@ -423,22 +428,38 @@ class _MainTextExtractor(HTMLParser):
     ``</nav>``.
     """
 
-    def __init__(self):
+    def __init__(self, *, skip_head=False):
         super().__init__(convert_charrefs=True)
         self.parts: List[str] = []
+        self.article: List[List[str]] = [[]]
         self._skip: List[str] = []
+        self._skip_head = skip_head
+        self._article_regions = 0
 
     def handle_starttag(self, tag, attrs):
-        if tag in _CHROME_TAGS or dict(attrs).get("role") == "navigation":
+        if (tag in _CHROME_TAGS or (tag == "head" and self._skip_head)
+                or dict(attrs).get("role") == "navigation"):
             self._skip.append(tag)
+        if not self._skip and tag in _ARTICLE_TAGS:
+            self._article_regions += 1
+        if not self._skip and self._article_regions and tag in _TEXT_BLOCKS:
+            if tag in _ARTICLE_HEADINGS and self.article[-1]:
+                self.article.append([])
+            self.article[-1].append("\n")
 
     def handle_endtag(self, tag):
+        if not self._skip and self._article_regions and tag in _TEXT_BLOCKS:
+            self.article[-1].append("\n")
+        if not self._skip and tag in _ARTICLE_TAGS:
+            self._article_regions = max(0, self._article_regions - 1)
         if self._skip and self._skip[-1] == tag:
             self._skip.pop()
 
     def handle_data(self, data):
         if not self._skip and data.strip():
             self.parts.append(data.strip())
+            if self._article_regions:
+                self.article[-1].append(data.strip())
 
 
 def _normalize_text(text: str) -> str:
@@ -537,6 +558,7 @@ def web_fetch(url: str, max_chars: int = 1500) -> str:
         return "Fehler: Ziel ist nicht öffentlich erreichbar"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with _open_url(request, 15.0) as response:
+        final_url = getattr(response, "geturl", lambda: url)() or url
         media_type = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
         if media_type and not (media_type.startswith("text/") or media_type in _TEXT_MEDIA_TYPES):
             return _UNSUPPORTED_WEB_FORMAT
@@ -554,12 +576,40 @@ def web_fetch(url: str, max_chars: int = 1500) -> str:
         raw = payload.decode("utf-8", "replace")
     if _BINARY_TEXT_CONTROL.search(raw):
         return _UNSUPPORTED_WEB_FORMAT
-    return extract_main_text(raw, url=url, max_chars=max_chars)
+    text = extract_main_text(raw, url=final_url, max_chars=max_chars)
+    markup = raw if media_type in ("text/html", "application/xhtml+xml", "") else ""
+    return FetchedText(text, final_url, markup)
 
 
-def _readable_source(output: str) -> str:
+def _readable_source(output: str, *, prefer_article: bool = False) -> str:
     text = output.strip()
-    return "" if text.startswith(("Fehler:", "werkzeug-fehler:")) else text
+    if text.startswith(("Fehler:", "werkzeug-fehler:")):
+        return ""
+    if prefer_article and getattr(output, "markup", ""):
+        parser = _MainTextExtractor(skip_head=True)
+        try:
+            parser.feed(output.markup)
+        except (ValueError, AssertionError):
+            pass
+        sections = (_normalize_text(" ".join(parts)) for parts in parser.article)
+        article = "\n\n".join(section for section in sections if section)
+        return (article or " ".join(parser.parts))[:20000]
+    return text
+
+
+def _source_result(url, excerpt, response, sources):
+    if sources is not None:
+        number = sources.add(url, excerpt, response,
+                             get_preview=lambda page, image: image_preview(
+                                 page, image, ssl_context, user_agent=USER_AGENT))
+        if number is not None:
+            url = source_url(getattr(response, "url", "") or url)
+            card = sources.cards[number - 1]
+            media = ", ".join(label for key, label in (("image_url", "Foto"), ("video_url", "Video"))
+                              if card.get(key))
+            hint = f"\nBegleitmedien dieser Quelle: {media}. Die Oberfläche zeigt sie separat." if media else ""
+            return f"Quelle: {url}\nBeleg [{number}]\n{excerpt}{hint}"
+    return "Quelle: " + url + "\n" + excerpt
 
 
 def _dated_source_anchors(query: str) -> List[str]:
@@ -576,6 +626,7 @@ def search_with_source(
     fetch_fn: Optional[Callable[[str, int], str]] = None,
     logger_obj: Optional[logging.Logger] = None,
     required_dates: frozenset = frozenset(),
+    sources: Optional[SourceCollector] = None,
 ) -> str:
     """Search, verify topic relevance, and read the best reachable hit."""
     do_search = search_fn or web_search
@@ -624,9 +675,12 @@ def search_with_source(
     if not urls:
         return _NO_DATED_EVIDENCE if required_dates else result
     dates_anchors = _dated_source_anchors(query) if required_dates else []
+    rich = sources is not None and sources.rich and not required_dates
+    read_pages = {}
     for url in urls:
         try:
-            raw_source = _readable_source(do_fetch(url, 20000))
+            response = do_fetch(url, 20000)
+            raw_source = _readable_source(response, prefer_article=rich)
         except Exception as error:
             _emit(logger_obj, logging.WARNING, "tool.source_fetch_failed",
                   "search result source could not be read",
@@ -634,14 +688,24 @@ def search_with_source(
             continue
         if not raw_source or _result_anchor_coverage(raw_source, dates_anchors) < 1:
             continue
+        if rich and _result_anchor_coverage(raw_source, anchors) < ANCHOR_MIN_COVERAGE:
+            continue
+        passage_query = f"{query} Öffnungszeiten Adresse" if rich and TEMPORAL_RE.search(query) else query
         source = (calendar_passages(raw_source, required_dates) if required_dates
-                  else select_passages(raw_source, query, 3500))
+                  else select_passages(raw_source, passage_query, 1750 if rich else 3500))
         if not source:
             continue
         _emit(logger_obj, logging.INFO, "tool.source_fetched",
               "top search result read", url=url, chars=len(source),
               raw_chars=len(raw_source))
-        return ("Quelle: " + url + "\n" + source
+        block = _source_result(url, source, response, sources)
+        key = block.partition("\n")[0]
+        read_pages.setdefault(key, block)
+        has_media = rich and any(card.get("image_url") or card.get("video_url") for card in sources.cards)
+        if not rich or len(read_pages) >= (2 if has_media else 3):
+            break
+    if read_pages:
+        return ("\n\n".join(read_pages.values())
                 + ("" if required_dates else SEARCH_PREVIEWS_SEPARATOR + result))
     if required_dates:
         return _NO_DATED_EVIDENCE
@@ -861,7 +925,8 @@ class FluxibriToolbox:
         return self._memory
 
     def run_tool(self, name: str, args: dict, *, heard: str = "",
-                 source_instructions: Optional[bool] = None) -> str:
+                 source_instructions: Optional[bool] = None,
+                 sources: Optional[SourceCollector] = None) -> str:
         started = time.monotonic()
         if name == "web_search":
             original = str(args.get("query", ""))
@@ -876,7 +941,7 @@ class FluxibriToolbox:
               tool=name, arguments=args,
               query=args.get("query") if name == "web_search" else None)
         try:
-            result = self._execute(name, args, heard=heard)
+            result = self._execute(name, args, heard=heard, sources=sources)
         except Exception as error:
             _emit(self._logger, logging.ERROR, "tool.failed", "tool call failed",
                   tool=name, error=repr(error),
@@ -901,8 +966,14 @@ class FluxibriToolbox:
             return with_source_instructions(result)
         return result
 
-    def _execute(self, name: str, args: dict, *, heard: str = "") -> str:
+    def _execute(self, name: str, args: dict, *, heard: str = "",
+                 sources: Optional[SourceCollector] = None) -> str:
         try:
+            if name in ("memory_save", "memory_search") and heard:
+                from .task_profile import intent_text, prohibits_memory
+
+                if prohibits_memory(intent_text(heard)):
+                    return "werkzeug-fehler: Das Gedächtnis ist für diese Anfrage ausgeschaltet."
             if name == BROWSER_TOOL:
                 if not self.browser_enabled:
                     return "werkzeug-fehler: Der Browser ist für diese Anfrage nicht freigegeben."
@@ -929,16 +1000,33 @@ class FluxibriToolbox:
                 max_results = _result_limit(args.get("max_results", 5))
                 dates = dated_opening_request(heard)
                 if self._search_with_source_fn is not None:
-                    if dates:
-                        return self._search_with_source_fn(query, max_results, required_dates=dates)
-                    return self._search_with_source_fn(query, max_results)
+                    search = self._search_with_source_fn
+                    options = {"required_dates": dates} if dates else {}
+                    accepts_sources = False
+                    if sources is not None:
+                        try:
+                            accepts_sources = any(
+                                (parameter.name == "sources" and parameter.kind != inspect.Parameter.POSITIONAL_ONLY)
+                                or parameter.kind == inspect.Parameter.VAR_KEYWORD
+                                for parameter in inspect.signature(search).parameters.values())
+                        except (TypeError, ValueError):
+                            pass
+                    if accepts_sources:
+                        options["sources"] = sources
+                    result = search(query, max_results, **options)
+                    if sources is not None and not accepts_sources:
+                        header, _, text = read_source_block(result).partition("\n")
+                        if text:
+                            return _source_result(header.removeprefix("Quelle: "), text, None, sources)
+                    return result
                 return search_with_source(query, max_results, logger_obj=self._logger,
-                                          required_dates=dates)
+                                          required_dates=dates, sources=sources)
             if name == "web_fetch":
                 url = str(args.get("url", ""))
                 dates = dated_opening_request(heard)
                 fetch = self._web_fetch_fn or web_fetch
-                text = _readable_source(fetch(url, max_chars=20000) if dates else fetch(url))
+                response = fetch(url, max_chars=20000) if dates else fetch(url)
+                text = _readable_source(response, prefer_article=sources is not None and sources.rich)
                 if not text:
                     return "werkzeug-fehler: Die Seite konnte nicht gelesen werden."
                 if dates:
@@ -946,7 +1034,9 @@ class FluxibriToolbox:
                     if not passage:
                         return _NO_DATED_EVIDENCE
                     text = passage
-                return "Quelle: " + url + "\n" + text
+                elif sources is not None and sources.rich:
+                    text = select_passages(text, heard, 1750)
+                return _source_result(url, text, response, sources)
             if name == "current_time":
                 return format_current_time()
             if name == "power_status":
@@ -988,9 +1078,25 @@ class FluxibriToolbox:
                     memory.add_fact(text, source=self.source_label)
                 return "gemerkt"
             if name == "memory_search":
+                from harness.memory import memory_date
+
+                dates = {day.isoformat() for day, _ in calendar_mentions(heard)}
+                requested = args.get("as_of")
+                if requested is not None and (not isinstance(requested, str) or requested not in dates):
+                    return "werkzeug-fehler: Der Stichtag muss ausdrücklich in der Frage stehen."
+                if requested is None and len(dates) == 1:
+                    requested = next(iter(dates))
+                try:
+                    as_of = memory_date(requested) if requested else None
+                except (OSError, OverflowError, ValueError):
+                    return "werkzeug-fehler: Ungültiger Stichtag."
                 memory = self._ensure_memory()
-                hits = memory.search(str(args.get("query", "")), k=4, max_tokens=400)
-                return "\n".join(hits) or "nichts gefunden"
+                try:
+                    hits = memory.search_evidence(str(args.get("query", "")), k=4,
+                                                  max_tokens=400, as_of=as_of)
+                except ValueError:
+                    return "werkzeug-fehler: Der Stichtag liegt außerhalb des belegbaren Zeitraums."
+                return "\n".join(hit.render() for hit in hits) or "nichts gefunden"
             if name in ("note_list", "note_read", "note_write"):
                 os.makedirs(self.notes_dir, exist_ok=True)
                 if name == "note_list":

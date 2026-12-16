@@ -5,6 +5,9 @@ Supply mono 48 kHz little-endian float32 PCM without a file header. The
 probe uses the native client protocol, finishes on the server's "done"
 stage and writes a playable 48 kHz mono signed 16-bit PCM WAV. It uses
 the Python standard library and does not open a microphone or a speaker.
+The transcript can be checked for a substring and the full reply against a
+regular expression. Both checks ignore case. A mismatch exits with 6 and
+keeps the diagnostic WAV.
 
     python3 scripts/voice_probe.py --socket /path/to/voice.sock --turn input.f32
     afplay .run/voice_reply.wav
@@ -17,6 +20,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import socket
 import struct
 import sys
@@ -89,7 +93,8 @@ def open_conversation(sock: socket.socket, language: str) -> None:
             print("gate: " + payload.decode("utf-8", "replace"))
 
 
-def record_reply(sock: socket.socket, output: Path, seconds: float) -> int:
+def record_reply(sock: socket.socket, output: Path, seconds: float, *,
+                 transcript_contains: str = "", answer_pattern: re.Pattern[str] | None = None) -> int:
     deadline = time.monotonic() + seconds
     text_parts = []
     transcript = ""
@@ -130,7 +135,8 @@ def record_reply(sock: socket.socket, output: Path, seconds: float) -> int:
     print("frames:     %d" % frames)
     print("audio:      %d samples (%.3f s @ %d Hz)" % (samples, samples / SAMPLE_RATE, SAMPLE_RATE))
     print("rms:        %.4f" % rms)
-    print("model text: %s" % "".join(text_parts))
+    answer = "".join(text_parts)
+    print("model text: %s" % answer)
     print("wav:        %s" % output)
     if problem:
         print(problem, file=sys.stderr)
@@ -141,6 +147,12 @@ def record_reply(sock: socket.socket, output: Path, seconds: float) -> int:
     if rms < 0.005:
         print("Reply audio is below the probe's RMS threshold (0.005).", file=sys.stderr)
         return 5
+    if transcript_contains.casefold() not in transcript.casefold():
+        print("Transcript did not contain %r." % transcript_contains, file=sys.stderr)
+        return 6
+    if answer_pattern is not None and not answer_pattern.fullmatch(answer.strip()):
+        print("Answer did not match %r." % answer_pattern.pattern, file=sys.stderr)
+        return 6
     return 0
 
 
@@ -151,9 +163,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_WAV, help="48 kHz mono 16-bit PCM reply WAV")
     parser.add_argument("--seconds", type=float, default=30.0, help="deadline for the submitted turn")
     parser.add_argument("--language", default="de")
+    parser.add_argument("--transcript-contains", default="", help="require this text in the ASR transcript")
+    parser.add_argument("--answer-matches", help="match the full reply against a case-insensitive regex")
     args = parser.parse_args(argv)
     if not math.isfinite(args.seconds) or args.seconds <= 0:
         parser.error("--seconds must be a positive finite duration")
+    try:
+        answer_pattern = (re.compile(args.answer_matches, re.IGNORECASE)
+                          if args.answer_matches is not None else None)
+    except re.error as error:
+        parser.error("--answer-matches: %s" % error)
     if not args.turn.is_file():
         print("Supply a raw speech recording with --turn.", file=sys.stderr)
         return 2
@@ -174,7 +193,9 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError) as error:
             print("Could not start voice turn: %s" % error, file=sys.stderr)
             return 3
-        return record_reply(sock, args.out, args.seconds)
+        return record_reply(sock, args.out, args.seconds,
+                            transcript_contains=args.transcript_contains,
+                            answer_pattern=answer_pattern)
 
 
 if __name__ == "__main__":

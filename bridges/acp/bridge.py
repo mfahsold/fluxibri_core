@@ -36,6 +36,7 @@ DEFAULT_MAX_TOKENS = 512
 DEFAULT_CONTEXT_CHARS = 24000
 DEFAULT_CONNECT_ATTEMPTS = 3
 CONNECT_RETRY_SECONDS = 2.0
+MAX_GATE_ERROR_BYTES = 16 * 1024
 
 UNREACHABLE_HINT = (
     "Start the local Powergate with 'make setup' or 'bash install.sh' "
@@ -140,6 +141,7 @@ class Connection:
         self._waiters = {}
         self._waiters_lock = threading.Lock()
         self.handlers = {}
+        self.prepare_handlers = {}
         self.notification_handler = None
         self.closed = threading.Event()
 
@@ -188,14 +190,36 @@ class Connection:
             except ValueError:
                 log("dropping malformed line")
                 continue
+            if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+                self._respond_error(None, -32600, "invalid JSON-RPC message")
+                continue
             if "method" not in message:
                 self._resolve(message)
             elif "id" in message and message["id"] is not None:
-                threading.Thread(target=self._dispatch, args=(message,), daemon=True).start()
+                request_id = message["id"]
+                method = message.get("method")
+                params = message.get("params", {})
+                if type(request_id) not in (int, str) or not isinstance(method, str):
+                    self._respond_error(None, -32600, "invalid JSON-RPC request")
+                    continue
+                if not isinstance(params, dict):
+                    self._respond_error(request_id, -32602, "params must be an object")
+                    continue
+                prepare = self.prepare_handlers.get(method)
+                try:
+                    work = prepare(request_id, params) if prepare else None
+                except RpcError as error:
+                    self._respond_error(request_id, error.code, error.message, error.data)
+                    continue
+                threading.Thread(target=self._dispatch, args=(message, work), daemon=True).start()
             elif self.notification_handler is not None:
-                self.notification_handler(message.get("method"), message.get("params") or {})
+                params = message.get("params", {})
+                if isinstance(params, dict):
+                    self.notification_handler(message.get("method"), params)
 
     def _resolve(self, message):
+        if type(message.get("id")) not in (int, str):
+            return
         with self._waiters_lock:
             waiter = self._waiters.get(message.get("id"))
         if waiter is None:
@@ -203,15 +227,15 @@ class Connection:
         waiter["message"] = message
         waiter["event"].set()
 
-    def _dispatch(self, message):
+    def _dispatch(self, message, work=None):
         method = message["method"]
         params = message.get("params") or {}
         handler = self.handlers.get(method)
-        if handler is None:
+        if handler is None and work is None:
             self._respond_error(message["id"], -32601, "method not found: " + method)
             return
         try:
-            result = handler(params)
+            result = work() if work is not None else handler(params)
         except RpcError as error:
             self._respond_error(message["id"], error.code, error.message, error.data)
         except Exception as error:  # noqa: BLE001 - report, never crash the agent
@@ -231,38 +255,34 @@ class ModelError(Exception):
 
 
 class ModelUnavailable(ModelError):
-    """The gate answered 503: not enough surplus power right now."""
+    """The gate declined to dispatch the request."""
 
     def __init__(self, message, retry_after=None):
         super().__init__(message)
         self.retry_after = retry_after
 
 
-def describe_refusal(detail):
-    """Turn the gate's JSON refusal into a sentence, not a JSON dump."""
-    if not detail:
-        return "not enough surplus power"
+def gate_refusal(detail, retry_after):
+    """Read the gate's reason and retry delay from one bounded response."""
     try:
         payload = json.loads(detail)
     except ValueError:
-        return detail
-    power = payload.get("power") or {}
-    reason = power.get("reason") or (payload.get("error") or {}).get("message")
-    reason = reason or "not enough surplus power"
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    power = payload.get("power")
+    error = payload.get("error")
+    power = power if isinstance(power, dict) else {}
+    error = error if isinstance(error, dict) else {}
+    reason = next((value.strip() for value in (power.get("reason"), error.get("message"))
+                   if isinstance(value, str) and value.strip()), "local admission is unavailable")
     surplus = power.get("surplus_w")
-    if isinstance(surplus, (int, float)):
-        reason = reason + " (" + str(surplus) + " W surplus)"
-    return reason
-
-
-def retry_hint(detail):
-    try:
-        payload = json.loads(detail)
-    except ValueError:
-        return None
-    power = payload.get("power") or {}
-    seconds = power.get("retry_after_s")
-    return str(seconds) if seconds else None
+    if type(surplus) in (int, float):
+        reason = "%s (%s W surplus)" % (reason, surplus)
+    if not (retry_after and retry_after.isascii() and retry_after.isdigit()):
+        seconds = power.get("retry_after_s")
+        retry_after = str(seconds) if type(seconds) is int and seconds > 0 else None
+    return ModelUnavailable(reason, retry_after)
 
 
 def _connection_refused(reason):
@@ -328,15 +348,13 @@ class ModelClient:
             except urllib.error.HTTPError as error:
                 detail = ""
                 try:
-                    detail = error.read().decode("utf-8", "replace")[:400]
+                    detail = error.read(MAX_GATE_ERROR_BYTES).decode("utf-8", "replace")
                 except Exception:  # noqa: BLE001 - body is best effort
                     detail = ""
                 retry_after = error.headers.get("retry-after") if error.headers else None
                 if error.code == 503:
-                    if not retry_after:
-                        retry_after = retry_hint(detail)
-                    raise ModelUnavailable(describe_refusal(detail), retry_after)
-                raise ModelError("model endpoint returned HTTP " + str(error.code) + ": " + detail)
+                    raise gate_refusal(detail, retry_after)
+                raise ModelError("model endpoint returned HTTP " + str(error.code) + ": " + detail[:400])
             except urllib.error.URLError as error:
                 if not _connection_refused(error.reason):
                     raise ModelError("model endpoint unreachable: " + str(error.reason))
@@ -386,6 +404,7 @@ class Agent:
         self.context_chars = context_chars
         self.reset_on_new_session = reset_on_new_session
         self.sessions = {}
+        self.active_requests = {}
         self._session_lock = threading.Lock()
         self._counter = 0
         connection.handlers.update(
@@ -394,10 +413,10 @@ class Agent:
                 "authenticate": lambda params: {},
                 "session/new": self.session_new,
                 "session/load": self.session_load,
-                "session/prompt": self.session_prompt,
                 "session/set_mode": lambda params: {},
             }
         )
+        connection.prepare_handlers["session/prompt"] = self.prepare_prompt
         connection.notification_handler = self.notification
 
     # -- protocol ---------------------------------------------------------
@@ -430,11 +449,12 @@ class Agent:
             system_prompt = system_prompt + "\n\n" + extra.strip()
         elif isinstance(extra, dict) and isinstance(extra.get("text"), str):
             system_prompt = system_prompt + "\n\n" + extra["text"].strip()
-        self.sessions[session_id] = {
-            "cwd": cwd,
-            "messages": [{"role": "system", "content": system_prompt}],
-            "cancel": threading.Event(),
-        }
+        with self._session_lock:
+            self.sessions[session_id] = {
+                "cwd": cwd,
+                "messages": [{"role": "system", "content": system_prompt}],
+                "cancel": None,
+            }
         log("session " + session_id + " opened in " + cwd)
         if self.reset_on_new_session and self.model.reset():
             log("backend conversation cleared for " + session_id)
@@ -444,40 +464,67 @@ class Agent:
         raise RpcError(-32601, "session/load is not supported")
 
     def notification(self, method, params):
-        if method == "session/cancel":
-            session = self.sessions.get(params.get("sessionId"))
-            if session is not None:
-                session["cancel"].set()
-        elif method == "$/cancel_request":
-            for session in self.sessions.values():
-                session["cancel"].set()
+        with self._session_lock:
+            cancel = None
+            if method == "session/cancel" and isinstance(params.get("sessionId"), str):
+                session = self.sessions.get(params["sessionId"])
+                cancel = session and session["cancel"]
+            elif method == "$/cancel_request":
+                request_id = params.get("requestId", params.get("id"))
+                if type(request_id) in (str, int):
+                    cancel = self.active_requests.get(request_id)
+            if cancel is not None:
+                cancel.set()
 
     # -- prompt turn ------------------------------------------------------
 
-    def session_prompt(self, params):
+    def prepare_prompt(self, request_id, params):
+        """Claim a turn before the stdio loop reads a subsequent cancellation."""
         session_id = params.get("sessionId")
-        session = self.sessions.get(session_id)
-        if session is None:
-            raise RpcError(-32602, "unknown session: " + str(session_id))
-        cancel = threading.Event()
-        session["cancel"] = cancel
+        if not isinstance(session_id, str) or not isinstance(params.get("prompt"), list):
+            raise RpcError(-32602, "expected a session ID and prompt blocks")
         user_text = self._prompt_text(params.get("prompt") or [])
         if not user_text.strip():
             raise RpcError(-32602, "empty prompt")
-        session["messages"].append({"role": "user", "content": user_text})
-        stop_reason = "end_turn"
+        with self._session_lock:
+            session = self.sessions.get(session_id)
+            if session is None:
+                raise RpcError(-32602, "unknown session")
+            if session["cancel"] is not None or request_id in self.active_requests:
+                raise RpcError(-32000, "a prompt is already running")
+            cancel = threading.Event()
+            session["cancel"] = cancel
+            self.active_requests[request_id] = cancel
+        return lambda: self.session_prompt(request_id, session_id, session, user_text, cancel)
+
+    def session_prompt(self, request_id, session_id, session, user_text, cancel):
+        turn = {**session, "messages": [*session["messages"], {"role": "user", "content": user_text}]}
+        self._trim(turn["messages"])
         try:
-            stop_reason = self._run_turn(session_id, session, cancel)
-        except ModelUnavailable as error:
-            hint = "No surplus power for the local model: " + str(error) + "."
-            if error.retry_after:
-                hint += " Retry in " + str(error.retry_after) + " s."
-            self._chunk(session_id, hint)
-            stop_reason = "end_turn"
-        except ModelError as error:
-            self._chunk(session_id, "Model endpoint unavailable: " + str(error))
-            stop_reason = "end_turn"
-        return {"stopReason": stop_reason}
+            try:
+                stopped = self._run_turn(session_id, turn, cancel)
+            except ModelUnavailable as error:
+                if cancel.is_set():
+                    return {"stopReason": "cancelled"}
+                hint = "Powergate paused the local request: " + str(error) + "."
+                if error.retry_after:
+                    hint += " Retry in " + str(error.retry_after) + " s."
+                self._chunk(session_id, hint)
+                return {"stopReason": "end_turn"}
+            except ModelError as error:
+                if cancel.is_set():
+                    return {"stopReason": "cancelled"}
+                self._chunk(session_id, "Model endpoint unavailable: " + str(error))
+                return {"stopReason": "end_turn"}
+            with self._session_lock:
+                if stopped == "cancelled" or cancel.is_set():
+                    return {"stopReason": "cancelled"}
+                session["messages"] = turn["messages"]
+            return {"stopReason": stopped}
+        finally:
+            with self._session_lock:
+                session["cancel"] = None
+                self.active_requests.pop(request_id, None)
 
     def _prompt_text(self, blocks):
         parts = []
@@ -491,7 +538,7 @@ class Agent:
                 parts.append("[file] " + str(block.get("uri") or block.get("name") or ""))
             elif kind == "resource":
                 resource = block.get("resource") or {}
-                if isinstance(resource.get("text"), str):
+                if isinstance(resource, dict) and isinstance(resource.get("text"), str):
                     parts.append(resource["text"])
         return "\n\n".join(part for part in parts if part)
 
@@ -501,6 +548,8 @@ class Agent:
             if cancel.is_set():
                 return "cancelled"
             reply = self.model.complete(messages, tools=TOOLS)
+            if cancel.is_set():
+                return "cancelled"
             content = reply["content"]
             tool_calls = self._normalise_tool_calls(reply["tool_calls"])
             if content:
@@ -529,17 +578,18 @@ class Agent:
         return "max_turn_requests"
 
     def _trim(self, messages):
-        """Keep the running context bounded for a small local model."""
-        budget = self.context_chars
-        total = sum(len(str(m.get("content") or "")) for m in messages)
-        while total > budget and len(messages) > 3:
-            for index, message in enumerate(messages):
-                if message.get("role") in ("user", "assistant") and index > 0:
-                    total -= len(str(message.get("content") or ""))
-                    del messages[index]
-                    break
-            else:
+        """Evict the oldest completed turns, keeping tool replies with their calls."""
+        sizes = [len(str(message.get("content") or "")) + sum(
+            len(str((call.get("function") or {}).get("arguments") or ""))
+            for call in message.get("tool_calls", ())) for message in messages]
+        total, keep = sum(sizes), 1
+        for index, message in enumerate(messages[2:], 2):
+            if total <= self.context_chars:
                 break
+            if message["role"] == "user":
+                total -= sum(sizes[keep:index])
+                keep = index
+        del messages[1:keep]
 
     def _normalise_tool_calls(self, raw):
         calls = []

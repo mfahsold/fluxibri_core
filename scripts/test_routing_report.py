@@ -22,6 +22,8 @@ VOICE = "\n".join([
     json.dumps({"event": "task.requirement", "turn_id": "t_2",
                 "required_tier": "small", "granted_tier": "small",
                 "features": None, "switched_model": None}),
+    json.dumps({"event": "brain.pi_done", "turn_id": "t_2",
+                "served_model": "small", "request_id": "r_2"}),
     json.dumps({"event": "task.requirement", "turn_id": "t_3",
                 "required_tier": "large", "granted_tier": "large",
                 "features": "analysis", "switched_model": "big"}),
@@ -62,11 +64,11 @@ class RoutingEvidenceTest(unittest.TestCase):
         self.assertEqual(routing_evidence.served_tier(self.turns["t_1"]), "large")
         self.assertEqual(routing_evidence.served_tier(self.turns["t_2"]), "small")
         self.assertEqual(routing_evidence.served_tier({"granted_tier": ""}),
-                         "small")
+                         "")
 
     def test_labels_group_by_feature_bucket(self):
         buckets = routing_evidence.collect(self.turns, self.labels)
-        self.assertEqual(buckets["analysis"]["large"], {"n": 2, "bad": 1})
+        self.assertEqual(buckets["analysis"]["large"], {"n": 1, "bad": 1})
         self.assertEqual(buckets["short_conversation"]["small"],
                          {"n": 1, "bad": 0})
 
@@ -76,7 +78,7 @@ class RoutingEvidenceTest(unittest.TestCase):
         self.assertEqual(summary["turns"], 3)
         self.assertEqual(summary["switched"], 2)
         self.assertEqual(summary["limited"], 0)
-        self.assertEqual(summary["served_models"], {"big": 1})
+        self.assertEqual(summary["served_models"], {"big": 1, "small": 1})
         self.assertEqual(summary["feedback"]["good"], 2)
         self.assertEqual(summary["feedback"]["bad"], 1)
         self.assertEqual(summary["feedback"]["by_bucket"]["analysis"],
@@ -91,12 +93,19 @@ class RoutingEvidenceTest(unittest.TestCase):
         # With the default minimum, one turn is not evidence.
         self.assertEqual(self.table()["buckets"]["short_conversation"]["tier"], "")
 
-    def test_the_measured_table_overrides_the_prior(self):
+    def test_the_measured_table_only_promotes_with_verified_counts(self):
         table = {"schema": 1, "buckets": {
-            "analysis": {"tier": "small", "n_small": 30, "ucb_small": 0.05}}}
-        chosen = calibration.choose_tier(required_tier("Dossier über Fusion"), table)
-        self.assertEqual(chosen.tier, "small")
+            "analysis": {"tier": "small", "n_small": 200, "bad_small": 0},
+            "short_conversation": {"tier": "large", "n_large": 100, "bad_large": 0,
+                                   "n_small": 100, "bad_small": 30}}}
+        self.assertEqual(calibration.choose_tier(required_tier("Dossier über Fusion"), table).tier, "large")
+        chosen = calibration.choose_tier(required_tier("Hallo"), table)
+        self.assertEqual(chosen.tier, "large")
         self.assertEqual(chosen.reason, "calibrated")
+        table["buckets"]["short_conversation"].update(bad_large=20, ucb_large=0.01)
+        self.assertEqual(calibration.choose_tier(required_tier("Hallo"), table).tier, "small")
+        table["buckets"]["short_conversation"].update(bad_large=0, n_small=0, bad_small=0)
+        self.assertEqual(calibration.choose_tier(required_tier("Hallo"), table).tier, "small")
         # No table, no override.
         self.assertEqual(calibration.choose_tier(
             required_tier("Dossier über Fusion"), {}).tier, "large")

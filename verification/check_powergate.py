@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import subprocess
 
+from fluxibri.calibration import route_tier
+from harness.conversation import pack
 from powergate.policy import Policy, Signals, decide, decide_vision, decide_voice
 
 
@@ -47,12 +49,26 @@ def python_outcomes(signals, policy):
                     int(decide_voice(signals, policy).allowed)]
 
 
+def harness_cases():
+    for floor, candidate, qualified, budget, lines in product(
+        ("small", "large"), ("", "small", "large"), (False, True), range(9),
+        ([], ["abcd"], ["abcdef", "ä", "x"], ["⌛", "€", "🪶", "ab"], ["aa", "bb", "cc"]),
+    ):
+        costs = [len(line.encode("utf-8")) for line in lines]
+        yield ({"floorLarge": floor == "large", "candidateLarge": candidate == "large",
+                "qualified": qualified, "budget": budget, "costs": costs},
+               [int(route_tier(floor, candidate, qualified) == "large"),
+                *(len(line.encode("utf-8")) for line in pack(lines, budget))])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lean", default="lean", help="Lean executable")
     args = parser.parse_args()
-    fixtures = list(cases())
-    inputs = "".join(json.dumps(item) + "\n" for item, _, _ in fixtures)
+    admission = [(item, python_outcomes(signals, policy)) for item, signals, policy in cases()]
+    harness = list(harness_cases())
+    fixtures = admission + harness
+    inputs = "".join(json.dumps(item) + "\n" for item, _ in fixtures)
     proof_dir = Path(__file__).resolve().parent
     result = subprocess.run([args.lean, "--error=warning", "--run", "Powergate.lean"],
                             cwd=proof_dir, input=inputs, text=True, stdout=subprocess.PIPE,
@@ -62,12 +78,12 @@ def main():
     lines = result.stdout.splitlines()
     if len(lines) != len(fixtures):
         raise SystemExit(f"Lean returned {len(lines)} rows for {len(fixtures)} cases")
-    for row, (item, signals, policy) in zip(lines, fixtures):
+    for row, (item, python) in zip(lines, fixtures):
         lean = json.loads(row)
-        python = python_outcomes(signals, policy)
         if lean != python:
-            raise SystemExit(f"Admission mismatch for {item}: Lean {lean}, Python {python}")
-    print(f"Lean proof checked. Python agreed on {len(fixtures)} cases and four admission paths per case.")
+            raise SystemExit(f"Specification mismatch for {item}: Lean {lean}, Python {python}")
+    print(f"Lean proofs checked. Python agreed on {len(admission)} admission cases "
+          f"and {len(harness)} routing and context cases.")
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ from fluxibri.chat_view import notes_dir
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir, repo_root
 from fluxibri.presentation import explain_power_reason, format_wait
 from fluxibri.ui_strings import t
-from harness.memory import Memory, default_dir
+from harness.memory import Memory, default_dir, memory_date
 from harness.memory_compiler import (
     MAX_SOURCE_CHARS,
     Evidence,
@@ -193,7 +193,10 @@ def main(argv=None, *, client=None):
     review.add_argument("--tasks-dir", type=Path, default=default_tasks_dir())
     export = modes.add_parser("export", help=t("memory_cli.help.export"))
     export.add_argument("directory", type=Path)
-    for mode in (review, export):
+    search = modes.add_parser("search", help=t("memory_cli.help.search"))
+    search.add_argument("query")
+    search.add_argument("--as-of", help=t("memory_cli.help.as_of"))
+    for mode in (review, export, search):
         mode.add_argument("--memory-dir", type=Path)
     args = parser.parse_args(argv)
     if args.action == "review" and args.turn is not None and args.session is None:
@@ -202,6 +205,11 @@ def main(argv=None, *, client=None):
     memory_dir = args.memory_dir.expanduser() if args.memory_dir else repo_root() / Path(default_dir()).expanduser()
     mem = Memory(str(memory_dir))
     try:
+        if args.action == "search":
+            cutoff = memory_date(args.as_of) if args.as_of is not None else None
+            hits = mem.search_evidence(args.query, as_of=cutoff)
+            print("\n".join(terminal_text(hit.render()) for hit in hits) or t("memory_cli.search_empty"))
+            return 0
         if args.action == "export":
             from harness.memory_okf import export_okf
             count = export_okf(mem, args.directory.expanduser())
@@ -223,7 +231,7 @@ def main(argv=None, *, client=None):
         with error:
             print(t("memory_cli.http_error", code=error.code), file=sys.stderr)
         return 1
-    except (ApiError, OSError, ValueError) as error:
+    except (ApiError, OSError, OverflowError, ValueError) as error:
         print(t("memory_cli.failed", error=terminal_text(error)), file=sys.stderr)
         return 1
     except KeyboardInterrupt:

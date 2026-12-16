@@ -1,41 +1,33 @@
 ---
-title: Install Fluxibri on Apple Silicon and add Linux workers
+title: Install on Apple Silicon and add Linux workers
 description: Set up Fluxibri's local AI assistant on an Apple Silicon Mac. Add optional NVIDIA Jetson, Raspberry Pi 5 and ThinkPad T14s workers.
-updated: 2026-12-15
+updated: 2026-12-16
+search:
+  boost: 1.4
 ---
 
 <a id="install"></a>
 
 # Install Fluxibri on Apple Silicon
 
-Start with the workstation and add workers for the capabilities you need.
-The reference workstation runs Powergate, the solar scheduler, and a native
-MLX worker. Jetson, ThinkPad T14s, and Raspberry Pi 5 profiles add CUDA,
-Hexagon NPU, CPU, vision, or audio workers. Operators declare the channels
-in Powergate's configuration and run the workers under each host's service
-manager. The installer asks before downloading weights.
-
-| | Workstation | Jetson | T14s (Snapdragon) | Pi 5 (vision and audio) |
-|---|---|---|---|---|
-| Model server | Unified MLX (`mlx_vlm`, Gemma 4 12B), `:8090` | llama.cpp CUDA (`gemma4-e2b`), `:8080` | Hexagon NPU `:8087` (`lfm3-1.7b`); on-demand CPU `:8089` (`qwen4-35b-a3b`) | NPU vision `:8082`, voice workers: TTS `:8085`, ASR `:8086` |
-| Supervision | launchd: `vision` (`:8090`), `powergate`, `plant-sim`, `sessiond` | systemd (`llama`) | systemd user (`fluxibri-lfm3`; `fluxibri-qwen4` on demand) | systemd (`npu-vision`, `pi-tts`, `pi-asr`) |
-| Gate | `com.fluxibri.powergate` on `:8091` (installed by `install.sh` or `--install-gate`; `make up` is the without-installation test variant) | none — it is a channel | none — it is a channel | none — it is a channel |
-| Installed by | `bash install.sh` | `make install-jetson` | `make install-t14s` | `make install-pi` |
+Start with one Apple Silicon Mac. The installer sets up Fluxibri in your user
+account and starts with simulated solar readings. You can connect a meter and
+add other computers later. To see the power decisions first, run the
+[solar demo without model downloads](index.md#try-the-energy-policy-without-models).
 
 ## Workstation (macOS, Apple Silicon)
 
-For a published build, use the [0.0.2 release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.2). The steps below cover the released workstation path. See the [status and roadmap](prd.md) for newer development work.
-
-You need Python 3.9 or newer, about 8 GB of disk for the unified Gemma 4 12B
-4-bit MLX pack, and the Xcode command line tools. Install the
-[Pi CLI](https://docs.pi.dev/latest/quickstart) for the shared Ask, Voice,
-and scheduler workflows. Then:
+Use the source for [Fluxibri 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3).
+The Mac installation needs Python 3.9 or newer and Apple's command-line
+tools (`xcode-select --install`). The default text and vision model pack
+takes about 8 GB on disk. Install the [Pi CLI](https://docs.pi.dev/latest/quickstart)
+for Ask, Voice and scheduled tasks. The optional Rust/AppKit app needs macOS 13
+or later and the Rust toolchain. The installer also sets up the terminal client.
 
 ```bash
-git clone --branch v0.0.2 --single-branch https://github.com/mfahsold/fluxibri_core.git
+git clone --branch v0.0.3 --single-branch https://github.com/mfahsold/fluxibri_core.git
 cd fluxibri_core
-bash install.sh    # default gate, session service, app, and voice client
-make doctor
+bash install.sh
 ```
 
 After installation the user does not need the checkout path: `fluxibri`
@@ -44,21 +36,35 @@ opens the terminal menu, `fluxibri voice` starts a managed voice session,
 shows the energy verdict. `--install-gate` installs the per-user
 `com.fluxibri.sessiond` LaunchAgent and creates `~/.fluxibri/config.json` only
 when missing; `--uninstall-gate` removes the agent but preserves user settings.
-The menu-bar app (`~/Applications/Fluxibri.app`) appears as **Fluxibri**.
+The optional menu-bar app (`~/Applications/Fluxibri.app`) appears as **Fluxibri**
+when the installer can build it. Building from source needs Cargo (Rust 1.88 or later)
+and the macOS command-line tools. Use `make app` to build and install it
+after adding those tools. The installed app runs directly in macOS.
+The installer signs and verifies a temporary bundle before replacing the
+installed copy. It removes an identical legacy `build/Fluxibri.app` and
+leaves differing builds for manual review. For development, run
+`python3 scripts/build_app.py --launch` to build and open **Fluxibri Dev**
+(`org.fluxibri.ask.dev`) under `build/menu.noindex`. Cargo defaults to
+`build/cargo.noindex` when run from the checkout. After Spotlight updates,
+check the signature, Spotlight and Launch Services with
+`FLUXIBRI_CHECK_INSTALLED=1 python3 -m unittest discover -s scripts -p test_menu_install.py`.
+
 Choose **Start voice** and allow microphone access to talk to the configured
 persona. Choose **Stop voice** to end the session. Text questions, voice and
 diagnostics use the session service. The service keeps the conversation and
-asks Powergate for admission. Select **Diagnostics** in the app to check
+asks Powergate for admission. Choose **More → Diagnostics** in the app to check
 the connection or run `fluxibri doctor` for the worker and tool checks.
 Use **Conversations** to read saved turns and confirmed notes or to resume
 unfinished work. Use **Tasks** to queue work and open finished results.
-The result pane has a **Copy** button. Press **⌘C** for selected text or
-**⌘⇧C** for the entire displayed result.
+Press **⌘C** for selected text or **⌘⇧C** for the latest answer or selected
+saved result. The **Copy** button also copies the complete text.
 
-`fluxibri --version` prints the release version, which also appears in the
-app's Diagnostics view. Use `fluxibri scheduler start` to install and start
-the per-user queue service. `fluxibri scheduler stop` suspends background
-processing across logins. Queued work stays on disk.
+`fluxibri --version` prints the checkout's version, which also appears in
+the app's Diagnostics view. Check the [release status](prd.md#published-and-development-versions)
+to see which features are published. Use `fluxibri scheduler start` to
+install and start the per-user queue service. `fluxibri scheduler stop`
+suspends background processing across logins. Queued text and 3D tasks stay
+on disk.
 
 The full installer offers to prepare the unified model worker before
 activating it. Preparing it requires `uv`. Startup can download the selected
@@ -93,18 +99,27 @@ to `~/Library/Logs/vision.log` (unified MLX server) and
 `~/Library/Logs/powergate.log`.
 
 `make setup-voice` creates `voice/.venv` and installs the optional local
-Parakeet ASR dependencies; the chain itself uses the standard library. Pi ASR
-needs no MLX installation. `fluxibri voice` talks to the local session daemon,
-which starts the voice server; the terminal client keeps Core Audio in the
-foreground. Build it with `make voice-client`. `voice/talk.sh` remains a
-standalone development/compatibility path. Haru and its archived model
-packages are neither installed nor started. The former `~/Projects/haru-4b`
-checkout is not part of an installation.
+Parakeet recognition dependencies. The Pi's Vosk worker can handle
+recognition without MLX. Both the menu-bar app and `fluxibri voice` use the
+local session service, which starts the voice runtime. `make voice-client`
+builds the Swift terminal audio client. `voice/talk.sh` is the standalone
+development entry point.
+
+Voice also needs a reachable speech synthesis worker at the top-level
+`runtime.tts_url` in `~/.fluxibri/config.json`. Set up the desired worker
+separately. The Pi can serve sanoTTS, Phonon or tiny-voca-de.
+[sanoTTS installation and validation](operations.md#run-the-sanotts-speech-worker)
+
+Photo Booth needs the Mac app bundle and macOS 14 or later, including for
+`fluxibri photo` in the terminal. Camera and cutout are local macOS features.
+Rendering and 3D design require their own optional worker setups.
+[Image worker](operations.md#run-the-optional-mac-image-worker) ·
+[3D worker](operations.md#run-the-optional-3d-worker)
 
 The first install uses `deploy/hosts/workstation/powergate.local.env.example`,
 a loopback-only profile. It contains no network-specific worker addresses.
-Existing households keep their sacred `~/.fluxibri/powergate.env` untouched;
-additional channels are an explicit operator action. Validate the gate
+The installer preserves existing `~/.fluxibri/powergate.env` files.
+Add channels in that operator configuration and validate the gate
 configuration before restarting:
 
 ```bash
@@ -123,6 +138,15 @@ Registration as a provider is in
 [harness-acp-bridge.md](harness-acp-bridge.md).
 
 ## Remote hosts in one command (Jetson, Pi, T14s)
+
+Add these workers after the workstation is ready.
+
+| Device | Worker | Service manager | Install |
+|---|---|---|---|
+| Apple Silicon Mac | MLX text and vision on `:8090`; Powergate on `:8091` | launchd | `bash install.sh` |
+| NVIDIA Jetson | llama.cpp CUDA on `:8080` | systemd | `make install-jetson` |
+| Snapdragon ThinkPad T14s | Hexagon NPU on `:8087`; on-demand CPU on `:8089` | user systemd | `make install-t14s` |
+| Raspberry Pi 5 | NPU vision on `:8082`, speech recognition on `:8086` and speech synthesis on `:8186` | systemd | `make install-pi` for vision |
 
 `scripts/install_remote.sh` ships the committed tree over ssh, unpacks it to
 the device profile's path, installs the units, creates any profile env file
@@ -271,25 +295,28 @@ start command.
 
 ## Pi 5 (Linux, vision and audio)
 
-The Pi 5 runs the Axera AXCL vision server on `:8082` and the `pi-tts` and
-`pi-asr` workers on `:8085` and `:8086`. CPU text units (`pi-llama.service` on `:8083`
-and `pi-inkling.service` on `:8084`) are retired so the Pi keeps memory and CPU
-headroom for audio and NPU work. The Pi runs no gate; the workstation's gate
-carries it as a channel, and the Pi itself is the reference harness
-([Pi 5 host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/pi5)). Install with
-`make install-pi HOST=user@host RESTART=1`. The Pi profile copies the vision
-wrapper into `/opt/npu-vision/` and restarts the vision unit. Provision the
-vendor tools and weights described in the host profile before installation.
+Provision the vendor tools and weights for the Axera AXCL vision server.
+`make install-pi HOST=user@host RESTART=1` copies the vision wrapper to
+`/opt/npu-vision/` and restarts the vision unit on `:8082`. The workstation's
+Powergate reaches it as a vision channel. The Pi keeps its CPU and memory
+available for recognition and synthesis alongside NPU vision.
+[Pi 5 host profile](https://github.com/mfahsold/fluxibri_core/tree/main/deploy/hosts/pi5)
+
+Provision Vosk on `:8086` and the chosen synthesis worker separately. The
+vision installer probes the existing tiny-voca-de and Vosk endpoints on
+`:8085` and `:8086`. The sanoTTS service uses `:8186`. Select it for new
+sessions through `runtime.tts_url` after testing.
+[sanoTTS setup and rollback](operations.md#run-the-sanotts-speech-worker)
 
 ## Upgrades
 
 ```bash
-git pull && bash install.sh                                    # workstation
-git -C /opt/fluxibri/src pull && sudo systemctl restart llama   # Jetson worker
+git pull && bash install.sh            # workstation
+make install-jetson RESTART=1          # Jetson worker, from the committed checkout
 ```
 
-The workstation gate is stateless. A new model is a new file plus a restart of
-the model server; the plist and the units do not need to change.
+After replacing a model pack, restart its worker and verify that it serves the
+alias declared in the gate configuration.
 
 ## What an install does not do
 

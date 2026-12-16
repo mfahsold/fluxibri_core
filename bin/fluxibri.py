@@ -4,16 +4,22 @@
     fluxibri "Was ist der Plan für heute?"
     fluxibri ask --resume [WORK_ID]
     fluxibri doctor
-    fluxibri status
+    fluxibri status [--json]
     fluxibri fleet      # live health, models and latency across all nodes
     fluxibri dev on|off|status
     fluxibri hosts      # list the channels: host:port, capability, models
     fluxibri task "Fasse meine Notizen zusammen"
+    fluxibri task --receipts FIRST SECOND
     fluxibri tasks [TASK_ID]   # list waiting work or read one result
     fluxibri scheduler [status|start|stop]
     fluxibri chats [SESSION_ID]  # list or read saved conversations
-    fluxibri memory review|export
+    fluxibri memory search|review|export
     fluxibri browser https://example.com/
+    fluxibri photo       # camera, preview and local portrait rendering on the Mac
+    fluxibri 3d          # create, inspect and export a local 3D design
+    fluxibri map PLACE [PLACE]  # locate places in the installed local map
+    fluxibri mcp         # read-only status tools over MCP stdio
+    fluxibri acp         # editor integration over ACP stdio
     fluxibri feedback gut|schlecht   # label the last turn for the router
     fluxibri voice
     fluxibri talk        # compatibility alias for voice
@@ -27,7 +33,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import urllib.error
@@ -40,8 +45,13 @@ if str(REPO) not in sys.path:
 
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir
+from fluxibri.native import control_binary
+from fluxibri.photo_booth import is_shortcut as photo_shortcut, main as photo_booth
+from fluxibri.power import PowerClient, workspace_power
 from fluxibri.presentation import scheduler_summary, summarize_power_state
-from fluxibri.tasks import VALID_TIERS, create_task, scheduler_status, task_snapshot
+from fluxibri.tasks import (VALID_TIERS, create_receipt_task, create_task,
+                            scheduler_status, task_snapshot)
+from fluxibri.terminal import saved_text
 from fluxibri.ui_strings import t
 from fluxibri.version import VERSION
 from fluxibri.voice_client import list_sessions, run_session
@@ -65,10 +75,13 @@ def ask(argv):
     parser.add_argument("question", nargs="+")
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--model")
+    parser.add_argument("--context-session", metavar="SESSION_ID")
     args = parser.parse_args(argv)
     command = ["--url", args.url]
     if args.model:
         command += ["--model", args.model]
+    if args.context_session:
+        command += ["--context-session", args.context_session]
     command.append(" ".join(args.question))
     return run_harness("ask.py", *command)
 
@@ -91,13 +104,27 @@ def doctor(argv):
 
 def status(argv):
     parser = argparse.ArgumentParser(prog="fluxibri status")
-    parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--url", help=t("cli.status.url"))
+    parser.add_argument("--json", action="store_true", help=t("cli.status.json"))
     args = parser.parse_args(argv)
-    try:
-        with urllib.request.urlopen(args.url + "/power", timeout=5) as response:
-            power = json.loads(response.read())
-    except (urllib.error.URLError, OSError, ValueError) as error:
-        print(t("cli.status.unreachable", error=error))
+    if args.json and args.url is None:
+        binary = control_binary()
+        if binary:
+            result = subprocess.run([str(binary), "status", str(default_socket())], capture_output=True, text=True)
+            if result.returncode == 0:
+                print(result.stdout, end="")
+                return 0
+        try:
+            print(json.dumps(ControlClient(default_socket()).workspace_status(), ensure_ascii=False))
+            return 0
+        except (ApiError, OSError, ValueError):
+            pass
+    power = PowerClient(args.url or DEFAULT_URL).status()
+    if args.json:
+        print(json.dumps({"power": workspace_power(power)}, ensure_ascii=False))
+        return 0 if power["reachable"] else 1
+    if not power["reachable"]:
+        print(t("cli.status.unreachable", error=power.get("error", "")))
         print(t("cli.status.unreachable.tip"))
         return 1
     if power.get("error"):
@@ -172,11 +199,20 @@ def hosts(argv):
 
 def task(argv):
     parser = argparse.ArgumentParser(prog="fluxibri task")
-    parser.add_argument("prompt", nargs="+")
-    parser.add_argument("--tier", choices=VALID_TIERS, default="small")
+    parser.add_argument("prompt", nargs="*")
+    parser.add_argument("--tier", choices=VALID_TIERS)
+    parser.add_argument("--receipts", nargs=2, metavar=("FIRST", "SECOND"),
+                        help="compare two local receipt files when solar power is available")
     args = parser.parse_args(argv)
+    if args.receipts and (args.prompt or args.tier):
+        parser.error("--receipts uses the two files and waits for background power")
+    if not (args.receipts or args.prompt):
+        parser.error("provide a prompt or --receipts FIRST SECOND")
+    directory = default_tasks_dir(REPO)
     try:
-        path = create_task(" ".join(args.prompt), tasks_dir=default_tasks_dir(REPO), tier=args.tier)
+        path = (create_receipt_task([os.path.abspath(os.path.expanduser(path)) for path in args.receipts],
+                                    tasks_dir=directory) if args.receipts
+                else create_task(" ".join(args.prompt), tasks_dir=directory, tier=args.tier or "small"))
     except (OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 1
@@ -185,7 +221,7 @@ def task(argv):
 
 
 def _show_saved_text(value):
-    print(re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", str(value)))
+    print(saved_text(value))
 
 
 def tasks(argv):
@@ -200,15 +236,20 @@ def tasks(argv):
         return 1
     if args.json:
         print(json.dumps(data, ensure_ascii=False))
+    elif args.id and data.get("kind") == "model3d":
+        from fluxibri.model3d_cli import show
+        show(data)
     elif args.id:
         _show_saved_text(t("cli.tasks.entry", **data))
         if data.get("state") == "pending":
             _show_saved_text(data["scheduler"]["message"])
+            if data.get("detail"):
+                _show_saved_text(data["detail"])
         if data.get("answer"):
             _show_saved_text(data["answer"])
     else:
         _show_saved_text(data["scheduler"]["message"])
-        rows = data["pending"] + data["finished"]
+        rows = data["pending"] + data["finished"] + data.get("model3d", [])
         if not rows:
             print(t("cli.tasks.empty"))
         for row in rows:
@@ -219,14 +260,18 @@ def tasks(argv):
 def scheduler(argv):
     parser = argparse.ArgumentParser(prog="fluxibri scheduler")
     parser.add_argument("action", choices=("status", "start", "stop"), nargs="?", default="status")
+    parser.add_argument("--model3d-only", action="store_true", help=t("model3d.scheduler_only"))
     args = parser.parse_args(argv)
+    if args.model3d_only and args.action != "start":
+        parser.error(t("model3d.scheduler_start_only"))
     if args.action == "status":
         print(scheduler_summary(scheduler_status(default_tasks_dir(REPO))))
         return 0
     if sys.platform != "darwin":
         print(t("tasks.scheduler.manual"), file=sys.stderr)
         return 1
-    return run_script("setup.py", "--" + args.action + "-scheduler")
+    options = ["--model3d-only"] if args.model3d_only else []
+    return run_script("setup.py", "--" + args.action + "-scheduler", *options)
 
 
 def chats(argv):
@@ -401,6 +446,32 @@ def main(argv=None):
     if argv[0] == "service":
         return service(argv[1:])
     command, rest = argv[0], argv[1:]
+    if command == "acp":
+        os.execv(sys.executable, [sys.executable, str(REPO / "bridges" / "acp" / "bridge.py"), *rest])
+    if command == "mcp":
+        parser = argparse.ArgumentParser(prog="fluxibri mcp", description=t("cli.mcp.help"))
+        parser.add_argument("--socket", type=Path, default=default_socket())
+        args = parser.parse_args(rest)
+        binary = control_binary()
+        if not binary:
+            print(t("cli.mcp.build"), file=sys.stderr)
+            return 1
+        os.execv(str(binary), [str(binary), "mcp", str(args.socket.expanduser()), VERSION])
+    if command == "photo":
+        return photo_booth(rest)
+    if command == "3d":
+        from fluxibri.model3d_cli import main as model3d_main
+        return model3d_main(rest)
+    if command == "map":
+        from fluxibri.map_cli import main as map_main
+        return map_main(rest)
+    from fluxibri.map_cli import shortcut as map_shortcut
+    if (places := map_shortcut(" ".join(rest) if command == "ask" else " ".join(argv))) is not None:
+        from fluxibri.map_cli import show as show_map
+        return show_map(places)
+    if ((len(argv) == 1 and photo_shortcut(command))
+            or (command == "ask" and len(rest) == 1 and photo_shortcut(rest[0]))):
+        return photo_booth([])
     if command == "ask":
         return run_harness("ask.py", *rest)
     if command == "doctor":

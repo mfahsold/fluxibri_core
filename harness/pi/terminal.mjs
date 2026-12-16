@@ -14,7 +14,7 @@ if (action === "copy") {
   const same = (text) => text;
   const tui = new TuiMainScreen(new ProcessTerminal(), true);
   const editor = new Editor(tui, {
-    borderColor: same,
+    borderColor: (border) => border.replace(/─+$/u, "").trimEnd(),
     selectList: {
       selectedPrefix: same, selectedText: same, description: same,
       scrollInfo: same, noMatch: same,

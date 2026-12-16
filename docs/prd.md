@@ -1,7 +1,7 @@
 ---
 title: Project status and release roadmap
 description: See which Fluxibri features are released, what is in development, and what needs testing before the next release.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Product Requirements — Fluxibri
@@ -143,7 +143,7 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
    reason for waiting and supports cancellation before dispatch. The
    session service holds pending renders in memory. Powergate admits each
    attempt and accounts for physical host contention across tunneled workers.
-   [Photo Booth](#household-acceptance-on-a-configured-installation)
+   [Photo Booth](guide.md#photo-booth-on-the-mac)
 
 ### 4.4 Fluxibri Voice
 
@@ -205,6 +205,13 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
 10. The household task list distinguishes a queued request from a finished
     answer. A person can close the menu and return with the task number.
     The scheduler publishes the result before moving the task to completed.
+11. A two-receipt comparison appears in the shared task list from the Mac,
+    terminal menu or CLI. Interrupt after the first valid receipt and resume
+    with the same ID. Only the missing receipt is requested. Duplicate or
+    conflicting documents require review. One completed task has one result.
+12. Opening Photo Booth preserves the current Ask conversation. Camera,
+    preview and export controls fit in the chat and can be dismissed. An
+    explicit local map request adds an excerpt to the same conversation.
     Processing requires a running scheduler and a background grant.
 11. A long dossier saves its plan and each completed section before starting
     the next. When a deadline, refusal or restart interrupts writing, status
@@ -217,7 +224,7 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
     artifacts across restarts. A retry of a failed export reuses the saved
     source. The UI shows the current phase and any refusal or failure. An
     operator can explicitly share a task's status and artifacts with a
-    read-only MCP client. [3D task operation](#household-acceptance-on-a-configured-installation)
+    read-only MCP client. [3D task operation](operations.md#run-the-optional-3d-worker)
 
 ### 4.6 Operations and measurement
 
@@ -258,14 +265,15 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
 
 ### Published and development versions
 
-Fluxibri 0.0.2 was published on December 14, 2026. Clean Apple Silicon VM
-checks used that release's app and simulated plant readings. The development
-checkout adds the Rust/AppKit menu app, Photo Booth, optional 3D tasks, and
-the read-only MCP tools. Its reference installation also qualified Phonon
-40M German with injected audio on the Raspberry Pi 5. These changes are
-tracked as **Unreleased**.
-[0.0.2 release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.2) ·
-[Changelog](https://github.com/mfahsold/fluxibri_core/blob/main/CHANGELOG.md#unreleased)
+Fluxibri 0.0.3 includes the Rust/AppKit menu app, receipt comparisons,
+Photo Booth, optional 3D tasks and read-only MCP tools. On the Pi 5, earlier
+reference runs exercised the optional German sanoTTS and Phonon workers with
+injected audio. Clean Apple Silicon VM checks with simulated plant readings
+were completed for 0.0.2. The results below distinguish that historical
+qualification from 0.0.3 checks. Clean-machine, physical audio and camera,
+and real-plant acceptance for 0.0.3 remain open.
+[0.0.3 release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3) ·
+[Changelog](https://github.com/mfahsold/fluxibri_core/blob/main/CHANGELOG.md#003---2026-12-16)
 
 The documentation site builds from the repository's main branch. The Pages
 deploy history identifies the source revision of the live site. Verify the
@@ -279,7 +287,7 @@ installed services and worker commits separately.
 | Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the release commit |
 | Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Automated voice tests cover routing. The reference operator reports successful day-to-day Voice use. |
 | Speech recognition | Retry submitted audio on the Pi recognizer if the local one produces no words. Keep any nonempty local transcript | Automated fallback tests passed. A synthetic German replay went from an empty local transcript to a Pi transcript with recognition errors. Check device permissions and playback on a clean install. |
-| Speech synthesis | Switch workers through the existing TTS contract and verify both voice aliases | On the Pi 5, Vosk recognized the expected words in all eight Phonon 40M German Q8 test utterances. A managed Voice session with injected German audio used Phonon and returned a spoken answer. Physical microphone and speaker qualification remains open for this setup. [Measurements](models.md#pi-5-shared-voice-cpu-2026-12-10) |
+| Speech synthesis | Switch workers through the existing TTS contract and verify both voice aliases | The Pi 5 served 12 valid 24 kHz WAV responses using both sanoTTS aliases. A managed Voice session recognized a German clock question through Vosk and returned 6.56 seconds of 48 kHz audio. The Phonon run also produced spoken German from injected audio. Physical microphone and speaker qualification remains open. [Measurements](models.md#pi-5-shared-voice-cpu-2026-12-10) |
 | Mac app | Type in the popover, hold a conversation, and review and copy its saved work | The reference Mac built and ran the Rust/AppKit app. Native layout and typed-character checks exercised Ask and Photo Booth. Repeat installation and verify these interactions on the next release candidate. |
 | Terminal client / CLI | Open the menu and managed voice, resolve commands from outside the checkout, and read a confirmed note in the requesting conversation | In a local terminal run with simulated power, the original conversation displayed the note after resumption in a separate text turn. The release workflow checks command resolution from outside the checkout on clean macOS. Interactive audio and individual subcommands are checked separately |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Automated HTTP, harness, and ACP coverage. Verify no-TUI access on the target installation |
@@ -322,6 +330,7 @@ checks below.
 | Ask for a value in a small local text file, then try a long document | Compare the returned value against the file. For a limited read, record the excerpt or page limit and which converter was used. |
 | Interrupt a source-backed report after its first saved section | Resume the same report. Verify that it reuses confirmed work, meets the requested length and produces one note. Open and copy the note from the original conversation. |
 | Queue a self-contained question while background work is refused | Record the task number. Check it stays pending. With the scheduler running and a subsequent grant, read the matching answer from the finished list. |
+| Compare two receipts and interrupt the job after the first extraction | Reopen the same task ID after restarting. Check that the first receipt remains and the next grant produces one result. |
 | Submit an optional 3D design from the app and close it | Reopen the same ID in the CLI after restarting sessiond. Test night-time refusal, a failed export and recovery from the saved source. Read the one shared GLB over MCP and verify a known object's dimensions. |
 | Queue one Photo Booth render while another runs | Check the wait status, cancel the waiting request, and verify that the active image remains available. In a separate run, compare same-host contention and overlap with a remote 3D worker. |
 | Start voice, speak, end it and reopen the saved conversation | Check the actual transcript and speaker output. Confirm a fresh grant before speaking again. Record whether audio came from a physical microphone or a replay file. |
@@ -341,15 +350,15 @@ in strict mode, and its query tool found the approved fact.
 
 ## 7. Open follow-up work
 
-### Plan for the next release
+### Remaining acceptance work
 
 1. **Qualify the current Mac bundle.** Exercise fresh install, upgrade
-   from 0.0.2, repeat install, and data-preserving uninstall. Check one
+   from 0.0.2 to 0.0.3, repeat install, and data-preserving uninstall. Check one
    installed app, text entry and clipboard, permission prompts, and
    loading an existing conversation from the menu.
 2. **Check the reference household with physical audio and real readings.**
    Run a managed Voice turn from microphone to speaker with the selected
-   mouth and verify recovery from a lost grant. Repeat interactive and
+   microphone and verify recovery from a lost grant. Repeat interactive and
    background admission, stale-meter refusal, and the next retry on the
    real plant. Keep the synthetic results as a baseline.
 3. **Finish the optional workflow checks.** Reopen a 3D task across clients

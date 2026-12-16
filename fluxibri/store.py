@@ -19,6 +19,7 @@ import re
 import shutil
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
+from .answer_sources import clean_sources
 from .domain import (Conversation, Failure, Lifecycle, PowerState, Session,
                      SessionKind, VoiceActivity)
 from .work_checkpoint import MAX_WORK_PER_CONVERSATION, checkpoint
@@ -79,6 +80,7 @@ class SessionStore:
                 **({"work_items": list(conversation.work_items.values())}
                    if conversation.work_items else {}),
                 **({"work_ref": conversation.work_ref} if conversation.work_ref else {}),
+                **({"context_session": conversation.context_session} if conversation.context_session else {}),
             },
             # ... the lease does not, and reading it back never grants one.
             # `activity` is deliberately absent: it is live display state
@@ -177,6 +179,9 @@ class SessionStore:
         ref = conversation_data.get("work_ref")
         if isinstance(ref, str):
             conversation.work_ref = ref[:97]
+        parent = conversation_data.get("context_session")
+        if isinstance(parent, str) and SESSION_ID.fullmatch(parent):
+            conversation.context_session = parent
         failure = lease.get("failure")
         if isinstance(failure, dict):
             session.failure = Failure.from_public(failure)
@@ -195,6 +200,11 @@ class SessionStore:
                     row["failure"] = Failure.from_public(turn["failure"]).public()
                     if isinstance(turn.get("work_id"), str):
                         row["work_id"] = turn["work_id"][:97]
+                document = turn.get("document")
+                if isinstance(document, str) and len(document) <= 4096 and "failure" not in row:
+                    row["document"] = document
+                if "failure" not in row and (sources := clean_sources(turn.get("sources"))):
+                    row["sources"] = sources
                 conversation.turns.append(row)
         return session
 

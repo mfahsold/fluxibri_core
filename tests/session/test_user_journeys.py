@@ -89,7 +89,7 @@ class UserJourneysTest(unittest.TestCase):
                 "text": {"base": dependency.url + "/v1", "capability": "text", "draw_w": 20},
                 "voice": {"base": dependency.url, "capability": "voice", "draw_w": 20},
             }),
-            "MODEL_SMALL": "text:fixture", "MODEL_LARGE": "text:fixture", "VOICE_ALIAS": "voice:chain",
+            "MODEL_SMALL": "text:fixture", "MODEL_LARGE": "text:fixture-large", "VOICE_ALIAS": "voice:chain",
         })
         self.addCleanup(self.gate.close)
         config = default_config()
@@ -106,6 +106,29 @@ class UserJourneysTest(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         self.client = ControlClient(self.socket, timeout=10)
+
+    def test_workspace_summary_bounds_conversations_and_keeps_queue_contents_local(self):
+        saved = []
+        for index in range(3):
+            session = self.client.call("session.create", kind="text")["id"]
+            self.client.call("session.transcript", session_id=session, turn="question",
+                             transcript="Private conversation %s" % index)
+            self.client.call("session.end", session_id=session)
+            saved.append(session)
+        self.client.call("task.create", prompt="Private task")
+
+        with patch.object(self.service, "list_sessions", wraps=self.service.list_sessions) as sessions:
+            simple = self.client.workspace_status()
+            sessions.assert_not_called()
+        self.assertNotIn("sessions", simple)
+        self.assertFalse(simple["power"]["decision"]["allowed"])
+        dashboard = self.client.workspace_status(recent_sessions=1, include_queue=True)
+        self.assertEqual([item["id"] for item in dashboard["sessions"]], saved[-1:])
+        summary = self.client.call("workspace.queue")
+        self.assertEqual(dashboard["queue"], summary)
+        self.assertEqual(summary["pending"], 1)
+        self.assertNotIn("Private", json.dumps(summary))
+        self.assertEqual(self.requests, [])
 
     def test_household_member_replies_to_weather_clarification_in_the_same_question(self):
         self.pv_w = 1600
@@ -129,6 +152,70 @@ class UserJourneysTest(unittest.TestCase):
         self.assertEqual(len(saved), 1)
         self.assertIn("Bonn", saved[0]["user"])
         self.assertEqual(saved[0]["assistant"], self.answer)
+
+    def test_image_api_does_not_send_a_prompt_to_a_text_only_gate(self):
+        self.pv_w = 1600
+        render = self.client.call("image.render", operation="generate",
+                                  request={"prompt": "quiet forest", "width": 512, "height": 512})
+        self.assertEqual(render["status"], 503)
+        self.assertEqual(render["payload"]["error"]["type"], "image_unavailable")
+        self.assertEqual(self.requests, [])
+
+    def test_followup_rereads_only_the_confirmed_document_from_the_selected_session(self):
+        source = self.root / "Test Invoice.txt"
+        source.write_text("Test invoice. Amount: 79 EUR. Due: 17 January.", encoding="utf-8")
+        previous = self.client.call("session.create", kind="text")["id"]
+        self.client.call("session.start", session_id=previous)
+        self.client.call("session.transcript", session_id=previous, turn="t_doc",
+                         transcript=f'Lies "{source}" und nenne das Fälligkeitsdatum.')
+        self.client.call("session.answer", session_id=previous, turn="t_doc",
+                         answer="17. Januar", document=str(source))
+        self.client.call("session.end", session_id=previous)
+        self.pv_w = 1600
+        self.answer = "79 EUR"
+        question = "Wie hoch ist der Betrag auf derselben Rechnung?"
+        result = self.client.call("session.ask", question=question, session_id=previous)
+        self.assertEqual(result["receipt"]["answer"], "79 EUR")
+        self.assertTrue(result["receipt"]["document_context"])
+        self.assertIn("Amount: 79 EUR", self.requests[-1]["messages"][-1]["content"])
+        second = result["receipt"]["session_id"]
+        self.assertEqual(self.client.call("session.history", session_id=second)
+                         ["turns"][-1]["document"], str(source))
+        saved = {session.id: session for session in self.service.store.load()}
+        self.assertEqual(saved[second].conversation.context_session, previous)
+        self.assertEqual(saved[second].turns[-1]["document"], str(source))
+        source.unlink()
+        result = self.client.call("session.ask", question=question, session_id=second)
+        self.assertEqual(result["exit_code"], 1)
+        self.assertEqual(len(self.requests), 1)
+
+    def test_ask_carries_confirmed_voice_context_across_models_and_excludes_other_sessions(self):
+        self.pv_w = 1600
+        voice = self.client.call("session.create", kind="voice")["id"]
+        self.client.call("session.transcript", session_id=voice, turn="pickup", transcript="Unser Abholcode?")
+        self.client.call("session.answer", session_id=voice, turn="pickup", answer="KUPFER-72")
+        self.client.call("session.transcript", session_id=voice, turn="unfinished", transcript="UNANSWERED")
+        unrelated = self.client.call("session.create", kind="text")["id"]
+        self.client.call("session.transcript", session_id=unrelated, turn="other", transcript="A separate chat")
+        self.client.call("session.answer", session_id=unrelated, turn="other", answer="OTHER-91")
+        first = self.client.call("session.ask", question="Und wann?", session_id=voice)
+        self.assertEqual(first["exit_code"], 0, first)
+        first_prompt = self.requests[-1]["messages"][-1]["content"]
+        self.assertIn("KUPFER-72", first_prompt)
+        self.assertNotIn("UNANSWERED", first_prompt)
+        self.assertNotIn("OTHER-91", first_prompt)
+
+        second = self.client.call("session.ask", question="Analysiere unseren Abholplan.",
+                                  session_id=first["receipt"]["session_id"])
+        self.assertEqual(second["exit_code"], 0, second)
+        self.assertNotEqual(first["receipt"]["served_model"], second["receipt"]["served_model"])
+        context = self.client.call("session.context", session_id=second["receipt"]["session_id"])
+        self.assertEqual([row["user"] for row in context["turns"]],
+                         ["Unser Abholcode?", "Und wann?", "Analysiere unseren Abholplan."])
+        voice_next = self.client.call("session.create", kind="voice",
+                                      context_session=second["receipt"]["session_id"])["id"]
+        inherited = self.client.call("session.context", session_id=voice_next, inherited_only=True)
+        self.assertEqual(inherited, context)
 
     def test_solar_operator_finds_one_result_by_the_original_task_number_after_restart(self):
         task = self.client.call("task.create", prompt="Auf dem Abholzettel steht Freitag, 09:30. Wann ist die Abholung?")

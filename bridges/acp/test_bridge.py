@@ -42,6 +42,8 @@ class ModelStub:
                     self.send_error(500, "script exhausted")
                     return
                 reply = stub.script.pop(0)
+                if callable(reply):
+                    reply = reply()
                 if isinstance(reply, tuple):
                     status, headers, payload = reply
                     self.send_response(status)
@@ -236,6 +238,59 @@ class BridgeTest(unittest.TestCase):
         chunks = client.drain_notifications(0.5)
         self.assertTrue(any("Hallo" in json.dumps(c) for c in chunks))
 
+    def test_request_cancellation_is_scoped_and_drops_the_uncommitted_turn(self):
+        started = threading.Event()
+        release = threading.Event()
+
+        def late_answer():
+            started.set()
+            release.wait(5)
+            return assistant("Discard this late answer.")
+
+        stub, client = self.start([late_answer, assistant("Independent answer."), assistant("Next answer.")])
+        first = self.handshake(client)
+        second = client.send_request("session/new", {"cwd": os.getcwd()})["sessionId"]
+
+        def prompt(request_id, session_id, text):
+            client._write({"jsonrpc": "2.0", "id": request_id, "method": "session/prompt",
+                           "params": {"sessionId": session_id, "prompt": [{"type": "text", "text": text}]}})
+
+        prompt(80, first, "A cancelled question")
+        try:
+            self.assertTrue(started.wait(5))
+            prompt(81, first, "An overlapping question")
+            client._write({"jsonrpc": "2.0", "method": "$/cancel_request", "params": {"requestId": 80}})
+            prompt(82, second, "An independent question")
+        finally:
+            release.set()
+        replies = {}
+        deadline = time.time() + 5
+        while len(replies) < 3 and time.time() < deadline:
+            message = client._next_message(deadline)
+            if message and "method" in message:
+                client._handle_client_request(message)
+            elif message:
+                replies[message["id"]] = message
+        self.assertEqual(replies[80]["result"]["stopReason"], "cancelled")
+        self.assertEqual(replies[81]["error"]["code"], -32000)
+        self.assertEqual(replies[82]["result"]["stopReason"], "end_turn")
+        self.assertNotIn("Discard this late answer.", json.dumps(client.notifications))
+        self.assertEqual(client.send_request("session/prompt", {
+            "sessionId": first, "prompt": [{"type": "text", "text": "A fresh question"}],
+        })["stopReason"], "end_turn")
+        self.assertNotIn("A cancelled question", json.dumps(stub.requests[-1]["messages"]))
+
+    def test_context_limit_keeps_call_and_tool_response_in_the_same_turn(self):
+        connection = bridge.Connection(None, None)
+        agent = bridge.Agent(connection, None, context_chars=15)
+        messages = [{"role": "system", "content": "System"},
+                    {"role": "user", "content": "An old question"},
+                    {"role": "assistant", "content": "", "tool_calls": [{"id": "test"}]},
+                    {"role": "tool", "content": "An old tool result"},
+                    {"role": "user", "content": "New"}]
+        agent._trim(messages)
+        self.assertEqual([message["role"] for message in messages], ["system", "user"])
+
     def test_tool_call_reads_through_the_client(self):
         stub, client = self.start(
             [
@@ -301,6 +356,7 @@ class BridgeTest(unittest.TestCase):
     def test_gate_503_becomes_a_readable_answer(self):
         refusal = {
             "error": {"type": "power_budget", "message": "stale power signal"},
+            "extra": "A diagnostic field before the power decision. " * 20,
             "power": {
                 "allowed": False,
                 "tier": "idle",

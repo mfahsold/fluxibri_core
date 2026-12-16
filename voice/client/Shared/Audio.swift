@@ -137,69 +137,12 @@ private func setBufferFrames(_ id: AudioDeviceID, _ frames: UInt32) -> UInt32 {
     return property(id, kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal, frames)
 }
 
-// MARK: - Catch-up
-
-/// Shorten `x` by `rate` (0..0.25) without changing its pitch (WSOLA): Hann
-/// windows at 50 % overlap, each taken near its nominal (faster) input position
-/// where it best continues the previous one. The first half window and the
-/// last half window keep the input's own samples, so frames still join.
-func wsolaCompress(_ x: [Float], rate: Double, win: Int = 960, tol: Int = 240) -> [Float] {
-    let n = x.count
-    let outLen = Int((Double(n) * (1 - rate)).rounded())
-    let hop = win / 2
-    if rate <= 0 || n < 4 * win || outLen <= win { return x }
-    let speed = Double(n) / Double(outLen)
-    let w = (0..<win).map { Float(0.5 - 0.5 * cos(2 * Double.pi * Double($0) / Double(win))) }
-    var out = [Float](repeating: 0, count: outLen + win)
-    var wsum = [Float](repeating: 0, count: outLen + win)
-    for i in 0..<win {
-        let wi = i < hop ? 1 : w[i]
-        out[i] += x[i] * wi
-        wsum[i] += wi
-    }
-    var prev = 0
-    var k = 1
-    while k * hop + hop <= outLen {
-        let nominal = Int((Double(k * hop) * speed).rounded())
-        let natural = prev + hop  // what would follow the previous window unchanged
-        let hi = min(n - win, nominal + tol)
-        let lo = min(max(0, nominal - tol), hi)
-        var best = (lo...hi).contains(nominal) ? nominal : lo
-        if natural + win <= n {
-            var bestScore = -Float.infinity
-            for start in lo...hi {
-                var score: Float = 0
-                for i in stride(from: 0, to: win, by: 4) { score += x[start + i] * x[natural + i] }
-                if score > bestScore {
-                    bestScore = score
-                    best = start
-                }
-            }
-        }
-        for i in 0..<win {
-            out[k * hop + i] += x[best + i] * w[i]
-            wsum[k * hop + i] += w[i]
-        }
-        prev = best
-        k += 1
-    }
-    var y = (0..<outLen).map { wsum[$0] > 1e-3 ? out[$0] / wsum[$0] : 0 }
-    for i in 0..<hop {  // crossfade into the input's tail
-        let r = Float(i + 1) / Float(hop)
-        y[outLen - hop + i] = y[outLen - hop + i] * (1 - r) + x[n - hop + i] * r
-    }
-    return y
-}
-
 // MARK: - Playback
 
-/// Model frame 0 starts playing at `startAt` (the first input sample's ADC
-/// time plus the time model frame 1 needs), so frame 1 is ready when frame 0
-/// ends whatever order the devices started in. After an underrun, `margin` of
-/// silence restores the slack. Catch-up: while more than `margin` + 5 ms is
-/// queued when a frame arrives (after an underrun, or frames that came late
-/// together), the frame is shortened by up to 10 % (20 % above 150 ms) with
-/// WSOLA until playback is back on schedule.
+/// Each TTS sentence arrives as a burst of PCM frames. Their queue depth is
+/// the decoded speech still to play, so preserve every sample at the audio
+/// clock. Wait until `startAt` for the first output and add `margin` of
+/// silence when audio resumes after the queue runs dry.
 final class Player {
     var lock = os_unfair_lock()
     var chunks: [(Int, [Float])] = []
@@ -212,7 +155,6 @@ final class Player {
     var dry = false
     var underruns = 0
     var playedFrames = 0
-    var compressed = 0  // samples removed by catch-up
     var dacStart: [Int: Double] = [:]
     var writtenAt: [Int: Double] = [:]
     var recent: [(Int, Double)] = []  // last frames' (index, DAC start), for live display
@@ -224,18 +166,7 @@ final class Player {
 
     func push(_ index: Int, _ pcm: [Float]) {
         os_unfair_lock_lock(&lock)
-        let queued = chunks.reduce(0) { $0 + $1.1.count } - offset + pad
-        let playing = started && !dacStart.isEmpty
-        os_unfair_lock_unlock(&lock)
-        var frame = pcm
-        let excess = queued - margin
-        if playing && excess > Int(0.005 * rate) {
-            let cap = excess > Int(0.150 * rate) ? 0.20 : 0.10
-            frame = wsolaCompress(pcm, rate: min(cap, Double(excess) / Double(pcm.count)))
-        }
-        os_unfair_lock_lock(&lock)
-        compressed += pcm.count - frame.count
-        chunks.append((index, frame))
+        chunks.append((index, pcm))
         os_unfair_lock_unlock(&lock)
     }
 
@@ -313,6 +244,7 @@ struct Resampler {
     init(from input: Double, to output: Double) { ratio = input / output }
 
     mutating func process(_ x: UnsafeBufferPointer<Float>, into out: inout [Float]) {
+        guard !x.isEmpty else { return }
         if ratio == 1 {
             out.append(contentsOf: x)
             return
@@ -321,7 +253,8 @@ struct Resampler {
             let i = Int(position.rounded(.down))
             let frac = Float(position - Double(i))
             let a = i < 0 ? last : x[i]
-            let b = x[i + 1]
+            // An exact output position can land on the final input sample.
+            let b = x[min(i + 1, x.count - 1)]
             out.append(a + (b - a) * frac)
             position += ratio
         }
@@ -338,7 +271,6 @@ struct LatencyReport {
     var playedFrames = 0
     var p50 = 0.0, p95 = 0.0, minimum = 0.0, maximum = 0.0
     var underruns = 0
-    var caughtUpMs = 0.0
     var parts: [(String, Double)] = []
 }
 
@@ -350,6 +282,36 @@ func median(_ v: [Double]) -> Double {
 /// Microphone in and model audio out at 48 kHz, plus the reply latency on the
 /// audio clock: from the last sample of each user frame at the ADC to the
 /// first sample of the model frame answering it at the DAC.
+struct MicrophoneFrame {
+    let channel: Int
+    let samples: UnsafeBufferPointer<Float>
+    let level: Float
+
+    static func select(from buffers: UnsafeMutableAudioBufferListPointer,
+                       frames: Int, lockedChannel: Int?) -> Self? {
+        func frame(_ index: Int) -> Self? {
+            let buffer = buffers[index]
+            guard frames > 0, Int(buffer.mDataByteSize) >= frames * MemoryLayout<Float>.size,
+                  let data = buffer.mData else { return nil }
+            let samples = UnsafeBufferPointer(start: data.assumingMemoryBound(to: Float.self), count: frames)
+            var energy: Float = 0
+            for sample in samples { energy += sample * sample }
+            let level = sqrt(energy / Float(frames))
+            return level.isFinite ? Self(channel: index, samples: samples, level: level) : nil
+        }
+        if let lockedChannel, buffers.indices.contains(lockedChannel) {
+            return frame(lockedChannel)
+        }
+        var best: Self?
+        for channel in buffers.indices {
+            if let candidate = frame(channel), best.map({ candidate.level > $0.level }) ?? true {
+                best = candidate
+            }
+        }
+        return best
+    }
+}
+
 final class DuplexAudio {
     let input: Device
     let output: Device
@@ -379,7 +341,23 @@ final class DuplexAudio {
     private var received: [Int: Double] = [:]    // model frame j: when it arrived from the server
     private var receivedFrames = 0
     private var serverStep: [Int: Double] = [:]  // model frame j: step time the server sent
-    private(set) var inputLevel: Float = 0
+    struct InputStatus {
+        var frames: UInt64 = 0
+        var level: Float = 0
+        var turn: TurnState = .listening
+        var error: OSStatus?
+    }
+
+    private var inputStatusLock = os_unfair_lock()
+    private var publishedInput = InputStatus()
+    private var inputEnvelope: Float = 0
+    private var speechChannel: Int?
+    var inputStatus: InputStatus {
+        os_unfair_lock_lock(&inputStatusLock)
+        defer { os_unfair_lock_unlock(&inputStatusLock) }
+        return publishedInput
+    }
+    var inputLevel: Float { inputStatus.level }
     private(set) var outputLevel: Float = 0
     /// Called on the audio threads with the 48 kHz input sent to the server
     /// (and the ADC time of its first sample), and with what is played (and the
@@ -402,14 +380,10 @@ final class DuplexAudio {
     // one, rebuild (`make client-build`), and say why in its comment.
     /// Speech, not the model's noise floor (about 0.001 RMS in the 8-bit build).
     private let halfDuplexThreshold: Float = 0.005
-    /// The user's own voice, measured on the raw microphone. 0.015: a quiet
-    /// voice a metre from the MacBook mic sits around 0.01-0.03 RMS; 0.05
-    /// only fires on loud syllables, so turns started mid-word and ASR got
-    /// fragments (live complaint, 2026-12-01: "sehr leise"). The walkie-talkie
-    /// word-gate on the server keeps made-up noise turns out, so erring
-    /// sensitive here costs ASR time, not hallucinated conversations.
-    private let userSpeechThreshold: Float = 0.015
-    enum TurnState { case listening, user, waiting, model }
+    /// Quiet USB inputs can carry clear speech below the old 0.015 RMS
+    /// floor. Keep the ambient margin and crest test for automatic turns.
+    private let userSpeechThreshold: Float = 0.004
+    enum TurnState { case listening, user, waiting, recording, model }
     private(set) var turn: TurnState = .listening
     private var transmitAudio = false
     /// The player start time is latched exactly once. The old `if sent == 0`
@@ -420,19 +394,20 @@ final class DuplexAudio {
     private var startScheduled = false
     private var lastUserVoice: Double = 0
     private var lastModelVoice: Double = 0
-    /// Consecutive above-threshold input windows. Speech has syllables;
-    /// clicks and cushion thuds do not (one 20 ms window is a spike).
-    /// Starting a turn needs 3 in a row (~60 ms sustained), while an
-    /// already-open turn refreshes on any single above-threshold window
-    /// so quiet syllables are not cut off (the streak vs. level split).
-    private var voiceStreak = 0
-    /// The walkie-talkie's endpointing: 1.0 s of user silence ends the
-    /// turn, 2.0 s more (was 3.0, live 2026-12-01: "sehr schleppend bis
-    /// gar nicht") confirm it before the commit goes out. Speaking again
-    /// inside the window continues the SAME capture, so a thinking pause
-    /// costs nothing; only a full 3.0 s of silence commits.
+    // Measure the onset in audio time rather than callback count. Pauses
+    // between voiced windows must not reset a quiet syllable immediately.
+    private var onsetVoice: Double = 0
+    private var lastVoicedWindow: Double = 0
+    private let onsetVoiceSeconds = 0.016
+    private let onsetSilenceSeconds = 0.03
+    private let onsetDecay = 0.25
+    /// Both endpoint checks use the last voiced window. A pause of one
+    /// second changes the display, and two seconds commit the capture.
     private let userTail: Double = 1.0
     private let waitForModel: Double = 2.0
+    /// Bound an automatic turn even when background audio passes the VAD.
+    private let automaticCaptureLimit: Double = 20.0
+    private var automaticCaptureStarted: Double = 0
     /// Pauses inside model speech no longer drop the turn back to listening
     /// (0.8 s let room noise open a new turn mid-answer, live 2026-12-01:
     /// "er unterbricht seine Generierung").
@@ -444,12 +419,10 @@ final class DuplexAudio {
     /// asymmetric floor): the room's own energy, learned in unambiguous
     /// listening time only, and held off right after the model so its tail
     /// and the room's reverb cannot train it. The trigger threshold is
-    /// `max(base, floor * margin)` — silence keeps the base 0.015 (a quiet
-    /// voice still opens a turn), a noisy room raises the bar instead of
-    /// turning every kettle into a conversation.
+    /// `max(base, floor * margin)` with a capped contribution from the room.
     private var noiseFloor: Float = 0.0005
-    private let floorRise: Float = 0.02     // slow: sustained noise adopts the floor in ~1 s
-    private let floorFall: Float = 0.05
+    private let floorRiseSeconds = 0.8
+    private let floorFallSeconds = 0.25
     private let floorMargin: Float = 4.0    // ~12 dB above the room
     /// ...but never past this: a measured quiet voice sits at 0.01-0.03 RMS,
     /// and a floor-driven threshold above ~0.018 made turns fail to open at
@@ -462,10 +435,9 @@ final class DuplexAudio {
     private(set) var lastLevel: Float = 0
     private(set) var lastCrest: Float = 0
     private(set) var lastThreshold: Float = 0
-    private(set) var lastStreak: Int = 0
     var triggerSnapshot: String {
-        String(format: "level %.3f crest %.1f floor %.4f thr %.3f streak %d",
-               lastLevel, lastCrest, noiseFloor, lastThreshold, lastStreak)
+        String(format: "level %.3f crest %.1f floor %.4f thr %.3f onset %.0f ms",
+               lastLevel, lastCrest, noiseFloor, lastThreshold, onsetVoice * 1000)
     }
     /// Transient rejection by crest factor (peak / RMS over the window).
     /// A voiced syllable sits near 1.4–2, fricatives under ~5, a single
@@ -474,12 +446,6 @@ final class DuplexAudio {
     /// client-side VAD: "sensitive to any audio energy — background noise,
     /// TV speech, door slams"); the shape does.
     private let voiceCrestMax: Float = 6.0
-    /// Consecutive voice-quality windows to OPEN a turn (5 × 20 ms = 100 ms
-    /// sustained speech-shaped energy). Apple's false-trigger mitigation
-    /// confirmed triggers on ~1 s of post-trigger audio and cut unintended
-    /// triggers by 95.8 %; ours is shorter for responsiveness, and the
-    /// server's word gate still gets the last word.
-    private let voiceStreakOpen = 5
     /// A commit needs speech REGISTERED, not just elapsed duration: "Ja"
     /// passes, 0.4 s of cushion thud does not.
     private let userVoicedMinSeconds: Double = 0.25
@@ -493,6 +459,8 @@ final class DuplexAudio {
     private var userCapturing = false
     private var userCaptureBuffer: [Float] = []
     private var userCaptureStarted: Double = 0
+    private var manualToggleRequested = false
+    private var capturedSignalPeak: Float = 0
     /// Seconds of voice-QUALITY windows inside the current capture — the
     /// commit gate measures embedded speech, not elapsed time.
     private var voicedInCapture: Double = 0
@@ -534,7 +502,27 @@ final class DuplexAudio {
             result = userUtteranceQueue.removeFirst()
         }
         userCaptureLock.unlock()
-        return result
+        guard let (time, pcm) = result else { return nil }
+        // Bring a low-gain capture into the recognizer's working range.
+        // Do this on the sending thread, with bounded gain and headroom.
+        let peak = pcm.reduce(Float.zero) { max($0, abs($1)) }
+        let gain: Float = peak > 0 ? min(8, 0.3 / peak) : 1
+        return (time, gain > 1 ? pcm.map { $0 * gain } : pcm)
+    }
+
+    func toggleManualCapture() {
+        guard halfDuplex else { return }
+        userCaptureLock.lock()
+        manualToggleRequested = true
+        userCaptureLock.unlock()
+    }
+
+    private func takeManualToggle() -> Bool {
+        userCaptureLock.lock()
+        defer { userCaptureLock.unlock() }
+        let requested = manualToggleRequested
+        manualToggleRequested = false
+        return requested
     }
 
     private func userCaptureReset(at t: Double) {
@@ -543,10 +531,11 @@ final class DuplexAudio {
         userCaptureBuffer = preRoll
         userCaptureStarted = t - Double(preRoll.count) / rate
         voicedInCapture = 0
+        capturedSignalPeak = 0
         userCapturing = true
     }
 
-    private func userCaptureCommit() {
+    private func userCaptureCommit(manual: Bool = false) {
         userCaptureLock.lock()
         defer { userCaptureLock.unlock() }
         guard userCapturing else { return }
@@ -556,7 +545,8 @@ final class DuplexAudio {
         let voiced = voicedInCapture
         userCaptureBuffer.removeAll(keepingCapacity: true)
         userCapturing = false
-        if seconds >= userUtteranceMinSeconds && voiced >= userVoicedMinSeconds {
+        let heard = manual ? capturedSignalPeak > 0 : voiced >= userVoicedMinSeconds
+        if seconds >= userUtteranceMinSeconds && heard {
             // Only a queued turn unsuppresses the model; a dropped blip must
             // not open the greeting frames (the model greets itself).
             userTurnHappened = true
@@ -694,20 +684,54 @@ final class DuplexAudio {
         inUnit = nil
     }
 
+    private func publishInput(frames: UInt32 = 0, error: OSStatus? = nil) {
+        // A UI read must never hold up the Core Audio callback.
+        guard os_unfair_lock_trylock(&inputStatusLock) else { return }
+        publishedInput.frames &+= UInt64(frames)
+        publishedInput.level = inputEnvelope
+        publishedInput.turn = turn
+        publishedInput.error = error
+        os_unfair_lock_unlock(&inputStatusLock)
+    }
+
     private func handleInput(_ flags: UnsafeMutablePointer<AudioUnitRenderActionFlags>,
                              _ ts: UnsafePointer<AudioTimeStamp>, _ bus: UInt32, _ frames: UInt32) -> OSStatus {
+        guard frames <= UInt32(capacity) else {
+            publishInput(error: kAudioUnitErr_TooManyFramesToProcess)
+            return kAudioUnitErr_TooManyFramesToProcess
+        }
         for i in 0..<buffers.count { buffers[i].mDataByteSize = frames * 4 }
         let status = AudioUnitRender(inUnit!, flags, ts, bus, frames, buffers.unsafeMutablePointer)
-        if status != noErr { return status }
+        if status != noErr {
+            publishInput(error: status)
+            return status
+        }
         let seenAt = now()
-        let adc = hostSeconds(ts.pointee.mHostTime) - inLatency  // ADC time of the first sample
+        let adc = hostSeconds(ts.pointee.mHostTime) - inLatency
+        processInput(buffers, frames: frames, adc: adc, seenAt: seenAt)
+        return noErr
+    }
+
+    /// Analyse one planar HAL input block. Kept apart from the hardware call
+    /// so the same channel, capture and turn path can be fed a test recording.
+    func processInput(_ buffers: UnsafeMutableAudioBufferListPointer,
+                      frames: UInt32, adc: Double, seenAt: Double) {
+        // USB interfaces often have a single microphone on input 2. Compare
+        // the channels while listening, then keep the selected channel for
+        // the entire utterance to avoid switching or mixing unrelated inputs.
+        let locked = turn == .user || turn == .waiting || turn == .recording ? speechChannel : nil
+        guard let mic = MicrophoneFrame.select(from: buffers, frames: Int(frames), lockedChannel: locked) else {
+            publishInput(error: kAudioUnitErr_InvalidPropertyValue)
+            return
+        }
         schedulePlayerStart(adc: adc)
-        let mono = UnsafeBufferPointer(start: buffers[0].mData!.assumingMemoryBound(to: Float.self),
-                                       count: Int(frames))
-        inputLevel = max(rms(mono), inputLevel * levelDecay(frames))
+        let mono = mic.samples
+        let level = mic.level
+        let duration = Double(frames) / input.rate
+        inputEnvelope = max(level, inputEnvelope * levelDecay(frames))
         resampled.removeAll(keepingCapacity: true)
         resampler.process(mono, into: &resampled)
-        let t = now()
+        let t = seenAt
         let canListen = !halfDuplex || (!awaitingReply && turn != .model
                         && t >= floorHoldUntil && !player.hasQueuedAudio())
         if canListen {
@@ -725,53 +749,70 @@ final class DuplexAudio {
         // Noise can never hallucinate a conversation again. Full-duplex
         // streams live as before.
         // Voice decision: shape + adaptive level, never energy alone.
-        let level = rms(mono)
         let crest = peak(mono) / max(level, 1e-6)
-        if turn == .listening && canListen && t >= floorHoldUntil {
-            // Train only in listening time; nothing here runs while the
-            // model speaks (that case is muted below).
-            let alpha = level < noiseFloor ? floorFall : floorRise
-            noiseFloor += (level - noiseFloor) * alpha
-        }
         let threshold = max(userSpeechThreshold,
                             min(noiseFloor * floorMargin, floorThresholdCap))
         let isVoice = canListen && level > threshold && crest < voiceCrestMax
-        if isVoice { voiceStreak += 1 } else { voiceStreak = 0 }
-        let sustainedVoice = voiceStreak >= voiceStreakOpen
+        if turn == .listening && canListen && !isVoice {
+            // Learn from non-speech windows. Adapting to the leading
+            // syllables can otherwise suppress the very turn they start.
+            let smoothingTime = level < noiseFloor ? floorFallSeconds : floorRiseSeconds
+            let alpha = Float(duration / (duration + smoothingTime))
+            noiseFloor += (min(level, threshold) - noiseFloor) * alpha
+        }
+        if isVoice {
+            lastVoicedWindow = t
+            onsetVoice = min(onsetVoiceSeconds, onsetVoice + duration)
+        } else if t - lastVoicedWindow > onsetSilenceSeconds {
+            onsetVoice = 0
+        } else {
+            onsetVoice = max(0, onsetVoice - duration * onsetDecay)
+        }
+        let sustainedVoice = onsetVoice >= onsetVoiceSeconds
         // Diagnostics for the client's `trigger:` line — why a turn opened
         // or did not, with numbers instead of guesses.
         lastLevel = level
         lastCrest = crest
         lastThreshold = threshold
-        lastStreak = voiceStreak
         let canOpen = t >= floorHoldUntil  // not while the room still rings
+        let manualToggle = halfDuplex && takeManualToggle() && canListen
         switch turn {
         case .listening:
             // Do not open a turn while the model still has audio queued: the
             // user's "Mhm" over a sentence pause used to split the answer.
-            if sustainedVoice && canOpen && (halfDuplex || !player.hasQueuedAudio()) {
-                turn = .user
+            if manualToggle || (sustainedVoice && canOpen && (halfDuplex || !player.hasQueuedAudio())) {
+                speechChannel = mic.channel
+                turn = manualToggle ? .recording : .user
+                automaticCaptureStarted = t
                 lastUserVoice = t
                 userCaptureReset(at: t)
             }
         case .user:
-            // Refresh on level (keeping quiet syllables' tails); opening and
-            // committing decisions elsewhere take the shaped verdict.
-            if isVoice || level > threshold { lastUserVoice = t }
-            if t - lastUserVoice > userTail { turn = .waiting }
+            if isVoice { lastUserVoice = t }
+            if manualToggle { finishManualCapture() }
+            else if halfDuplex && t - automaticCaptureStarted >= automaticCaptureLimit {
+                finishAutomaticCapture()
+            }
+            else if t - lastUserVoice > userTail { turn = .waiting }
         case .waiting:
-            if sustainedVoice && canOpen {
+            if manualToggle {
+                finishManualCapture()
+            } else if halfDuplex && t - automaticCaptureStarted >= automaticCaptureLimit {
+                finishAutomaticCapture()
+            } else if sustainedVoice && canOpen {
                 turn = .user
                 lastUserVoice = t
             } else if t - lastUserVoice > waitForModel {
-                turn = .listening
-                userCaptureCommit()
-                if halfDuplex { preRoll.removeAll(keepingCapacity: true) }
+                finishAutomaticCapture()
+            }
+        case .recording:
+            if manualToggle {
+                finishManualCapture()
             }
         case .model:
             // The microphone stays muted while the model speaks.
             for i in resampled.indices { resampled[i] = 0 }
-            inputLevel = 0
+            inputEnvelope = 0
         }
         transmitAudio = !gated && !halfDuplex
         if transmitAudio {
@@ -799,14 +840,29 @@ final class DuplexAudio {
         userCaptureLock.lock()
         if userCapturing {
             userCaptureBuffer.append(contentsOf: resampled)
+            capturedSignalPeak = max(capturedSignalPeak, level)
             // While the model has the floor the mic is muted below — its
             // echo through the speakers must not count as registered speech.
             if turn != .model && isVoice {
-                voicedInCapture += Double(frames) / rate
+                voicedInCapture += duration
             }
         }
         userCaptureLock.unlock()
-        return noErr
+        publishInput(frames: frames)
+    }
+
+    private func finishManualCapture() {
+        turn = .listening
+        userCaptureCommit(manual: true)
+        onsetVoice = 0
+        preRoll.removeAll(keepingCapacity: true)
+    }
+
+    private func finishAutomaticCapture() {
+        turn = .listening
+        userCaptureCommit()
+        onsetVoice = 0
+        if halfDuplex { preRoll.removeAll(keepingCapacity: true) }
     }
 
     private func handleOutput(_ ts: UnsafePointer<AudioTimeStamp>, _ frames: UInt32,
@@ -825,7 +881,7 @@ final class DuplexAudio {
                     // The model has the floor: stop capturing, or the muted
                     // (zeroed) microphone would pad the utterance with silence.
                     userCaptureCommit()
-                    voiceStreak = 0
+                    onsetVoice = 0
                 }
                 turn = .model
                 lastModelVoice = t
@@ -834,7 +890,7 @@ final class DuplexAudio {
                 // Silence between sentences is still the model's turn while
                 // its audio is queued; only a drained player ends it.
                 turn = .listening
-                voiceStreak = 0
+                onsetVoice = 0
                 floorHoldUntil = t + floorHold  // room still carries the last words
                 transmitAudio = false
             }
@@ -904,7 +960,6 @@ final class DuplexAudio {
         var r = LatencyReport()
         r.underruns = player.underruns
         r.playedFrames = player.playedFrames
-        r.caughtUpMs = Double(player.compressed) / rate * 1000
         os_unfair_lock_unlock(&player.lock)
         statsLock.lock()
         defer { statsLock.unlock() }

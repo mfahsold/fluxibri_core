@@ -32,15 +32,19 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from fluxibri.api import ApiError, ControlClient
+from fluxibri.answer_sources import SourceCollector, clean_sources, map_places
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
+from fluxibri import documents
 from fluxibri.model_output import has_tool_protocol
-from fluxibri.presentation import explain_http_reply, is_short_draft
+from fluxibri.presentation import explain_http_reply, format_answer_sources, is_short_draft
 from fluxibri.prompts import ask_system_prompt, capability_prompt, note_instructions
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.calibration import load as load_calibration
 from fluxibri.skills import for_turn as skills_for_turn
-from fluxibri.task_profile import (MUTATING_TOOLS, browser_requested, browser_target, intent_text, note_append_requested, plan_turn,
-                                   prohibits_writes, tool_prohibitions, weather_needs_location)
+from fluxibri.task_profile import (MUTATING_TOOLS, answer_map_allowed, browser_requested, browser_target,
+                                   intent_text, note_append_requested, plan_turn, prohibits_memory,
+                                   prohibits_writes, rich_answer_requested, tool_prohibitions,
+                                   weather_needs_location)
 from fluxibri.tool_catalog import WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
@@ -49,6 +53,7 @@ from fluxibri.work_checkpoint import (checkpoint, confirm_step, dossier_limits, 
                                       prepare_step, remaining_steps, work_prompt)
 from fluxibri.work_recall import continuation_topic
 
+from harness.conversation import conversation_block
 from harness.memory_depth import depth_for_grant
 
 DEFAULT_URL = default_gate_url()
@@ -80,7 +85,7 @@ def _load_memory(arguments):
 
 
 def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
-              required_tier="", system_prompt=None):
+              required_tier="", system_prompt=None, stream=False):
     payload = {"messages": [
         {"role": "system", "content": system_prompt or ask_system_prompt()},
         {"role": "user", "content": question},
@@ -89,6 +94,8 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
     # channel; an unnamed ask takes whatever the verdict deems affordable.
     if model:
         payload["model"] = model
+    if stream:
+        payload["stream"] = True
     body = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if required_tier:
@@ -100,6 +107,8 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         data=body, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
+            if stream and response.headers.get("Content-Type", "").startswith("text/event-stream"):
+                return _chat_stream(response)
             return response.status, json.loads(response.read().decode("utf-8")), {
                 "X-Power-Model": response.headers.get("X-Power-Model", "")}
     except urllib.error.HTTPError as error:
@@ -120,6 +129,36 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         return 0, {"error": {"type": kind, "message": str(reason)}}, {}
 
 
+def _chat_stream(response):
+    """Collect a single streamed answer without a whole-response idle timeout."""
+    parts = []
+    model = response.headers.get("X-Power-Model", "")
+    reason = None
+    for line in response:
+        if not line.startswith(b"data:"):
+            continue
+        data = line[5:].strip()
+        if data == b"[DONE]":
+            message = {"role": "assistant", "content": "".join(parts)}
+            return response.status, {"model": model, "choices": [
+                {"message": message, "finish_reason": reason}]}, {"X-Power-Model": model}
+        try:
+            event = json.loads(data)
+        except ValueError:
+            break
+        if not isinstance(event, dict):
+            break
+        if event.get("error"):
+            return 502, event, {}
+        model = model or event.get("model", "")
+        choice = (event.get("choices") or [{}])[0]
+        content = (choice.get("delta") or {}).get("content")
+        if isinstance(content, str):
+            parts.append(content)
+        reason = choice.get("finish_reason") or reason
+    return 502, {"error": {"type": "upstream", "message": t("ask.vision_stream_ended")}}, {}
+
+
 def friendly(status, payload, headers):
     """One honest sentence per gate refusal, in the language of the house."""
     return explain_http_reply(status, payload, headers)
@@ -130,13 +169,14 @@ class WorkUnavailable(Exception):
 
 
 @contextmanager
-def _text_work_session(question, turn, enabled, report, *, required=False):
+def _text_work_session(question, turn, enabled, report, *, required=False, context_session=""):
     if not enabled:
         yield None
         return
     client = ControlClient(default_socket())
     try:
-        sid = client.call("session.create", kind="text")["id"]
+        options = {"context_session": context_session} if context_session else {}
+        sid = client.call("session.create", kind="text", **options)["id"]
     except (FileNotFoundError, ConnectionRefusedError) as error:
         if required:
             raise WorkUnavailable from error
@@ -231,6 +271,9 @@ def main(argv=None):
     parser.add_argument("--result-receipt", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--question-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--record-conversation", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--answer-previews", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--context-session", default="", metavar="SESSION_ID",
+                        help="Continue a saved conversation, including its last confirmed document")
     arguments = parser.parse_args(argv)
     receipt = {}
 
@@ -255,6 +298,9 @@ def main(argv=None):
         parser.error('Add a question: python3 harness/ask.py "..."')
     if arguments.resume is not None and question:
         parser.error("Give a question or use --resume with a topic.")
+    if arguments.context_session and (arguments.resume is not None or arguments.no_memory
+            or not re.fullmatch(r"s_[a-f0-9]{12}", arguments.context_session)):
+        parser.error("--context-session requires a question and a conversation ID")
     if weather_needs_location(question):
         prompt = t("ask.weather_where")
         if not report(clarification={"prompt": prompt, "field": "Ort"}):
@@ -276,6 +322,24 @@ def main(argv=None):
                         if name != BROWSER_TOOL
                         and (not arguments.no_memory or not name.startswith("memory_"))))
     intent = ToolIntent()
+    named_document = documents.document_path(question)
+    previous_document = ""
+    context_turns = ()
+    if arguments.context_session:
+        try:
+            history = ControlClient(default_socket()).call("session.context",
+                                                          session_id=arguments.context_session)
+        except (ApiError, OSError):
+            print(t("ask.context_missing"))
+            return 1
+        context_turns = history.get("turns", ())
+    if not named_document and arguments.context_session and documents.refers_to_document(question):
+        previous_document = next((row["document"] for row in reversed(context_turns)
+                                  if row.get("document")), "")
+        if not previous_document:
+            print(t("ask.document_context_missing"))
+            return 1
+        tool_names = ()
     lowered = question.lower()
     operator_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
     if operator_model == AUTO_TEXT_MODEL:
@@ -285,12 +349,17 @@ def main(argv=None):
                      tools=tool_names if arguments.runner == "pi" else (),
                      required_tool=BROWSER_TOOL if requested_browser_url else intent._tool_for_turn(lowered),
                      capability_only=intent.capability_only(lowered))
+    local_file = named_document or previous_document
+    visual_document = (local_file if local_file and topic is None and not requested_browser_url
+                       and not plan.work_steps and documents.visual_request(question, local_file) else "")
     turn = "t_" + uuid.uuid4().hex[:12]
     persist = arguments.record_conversation or (
-        not arguments.no_memory and bool(plan.work_steps or topic is not None))
+        not arguments.no_memory and bool(arguments.context_session or named_document or plan.work_steps
+                                         or topic is not None))
     try:
         with _text_work_session(question or topic or "Fahre fort.", turn, persist, report,
-                                required=arguments.record_conversation) as owner:
+                                required=arguments.record_conversation or bool(arguments.context_session),
+                                context_session=arguments.context_session) as owner:
             if topic is not None:
                 work = _select_work(owner, topic)
                 if work is None:
@@ -327,18 +396,27 @@ def main(argv=None):
                     raise WorkUnavailable
             else:
                 work = None
-            return _answer(arguments, question, tool_names, plan, work, owner, topic is not None, report)
+            return _answer(arguments, question, tool_names, plan, work, owner, topic is not None, report,
+                           previous_document=previous_document, visual_document=visual_document,
+                           context_turns=context_turns)
     except WorkUnavailable:
         print(t("ask.work_state_down"))
         return 1
 
 
-def _answer(arguments, question, tool_names, plan, work, owner, resuming, report):
+def _answer(arguments, question, tool_names, plan, work, owner, resuming, report, *,
+            previous_document="", visual_document="", context_turns=()):
     chosen_model = plan.model or AUTO_TEXT_MODEL
     allowed_browser_url = browser_target(question)
-    memory = None if allowed_browser_url else _load_memory(arguments)
+    memory = (None if allowed_browser_url or visual_document
+              or prohibits_memory(intent_text(question)) else _load_memory(arguments))
     task = work["request"] if work else question
+    sources = SourceCollector(rich=not work and rich_answer_requested(task),
+                              previews=arguments.answer_previews)
     tracked_dossier = work is not None and "dossier" in work
+    confirmed_document = ""
+    depth = depth_for_grant(_granted_tokens(arguments)) if not visual_document and (
+        memory is not None or previous_document or arguments.runner == "pi") else None
     requested_dates = dated_opening_request(task)
     if arguments.progress:
         if resuming and work["evidence"]:
@@ -346,6 +424,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         elif plan.prepare and work:
             message = t("ask.work_prepare_fetch" if plan.tools[0] == "web_fetch"
                         else "ask.work_prepare_search")
+        elif visual_document:
+            message = t("ask.vision_thinking")
         else:
             message = t("ask.thinking")
         print(message, file=sys.stderr, flush=True)
@@ -354,12 +434,34 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     system_prompt = ask_system_prompt()
     if plan.tools_disabled:
         system_prompt += "\n\n" + capability_prompt(tool_names if arguments.runner == "pi" else ())
-    if memory is not None and not resuming:
-        depth = depth_for_grant(_granted_tokens(arguments))
-        block = memory.context_block(question, budget_tokens=depth.budget_tokens,
-                                     fact_share=depth.fact_share, k=depth.recall_k)
-        if block:
-            prompt = block + "\n\n---\n\n" + question
+    context = ""
+    recalled = ""
+    if (depth and context_turns and not (work or resuming or allowed_browser_url or documents.document_path(question)
+                                         or previous_document or plan.tools)):
+        context = conversation_block(context_turns, depth.budget_tokens // 2)
+    if context:
+        system_prompt += "\n\n" + model_text("conversation.grounding")
+        prompt = context + "\n" + question
+    if memory is not None and not resuming and not plan.tools:
+        budget = depth.budget_tokens // 2 if context else depth.budget_tokens
+        recalled = memory.context_block(question, budget_tokens=budget,
+                                        fact_share=depth.fact_share, k=depth.recall_k)
+        if recalled:
+            system_prompt += "\n\n" + model_text("memory.grounding")
+            prompt = recalled + "\n\n---\n\n" + prompt
+    denied_tools = set(plan.denied_tools)
+    if recalled:
+        denied_tools.update(WEB_READ_TOOLS | {BROWSER_TOOL})
+    if previous_document and not visual_document:
+        try:
+            extracted = documents.extract(previous_document, pages_limit=depth.document_pages,
+                                          char_limit=depth.document_chars)
+        except documents.DocumentError:
+            print(t("ask.document_context_missing"))
+            return 1
+        prompt = "[Lokaler Dokumentauszug]\n" + documents.render(extracted, depth.name) + "\n\n" + question
+        system_prompt += "\n\n" + model_text("ask.document_grounding")
+        confirmed_document = previous_document
     loaded_skills = skills_for_turn(task, plan.requirement,
                                   forced_tool=plan.tools[0] if plan.tools else "")
     if work and not tracked_dossier and (instructions := note_instructions(task)):
@@ -372,7 +474,29 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     unconfirmed_date = False
     browser_receipt = ""
     shown_by_terminal = False
-    if arguments.runner == "pi":
+    if visual_document:
+        try:
+            content = documents.vision_content(question, visual_document)
+        except documents.VisionInputError as error:
+            answer = t(str(error))
+            report(error=answer)
+            print(answer)
+            return 1
+        # Images choose the channel by content. The text-tier model and
+        # memory settings do not take part in the vision request.
+        options = {"model": arguments.model} if arguments.model else {}
+        status, payload, headers = post_chat(arguments.url, content, timeout=arguments.timeout,
+                                             stream=True, **options)
+        if status == 200:
+            served_model = headers.get("X-Power-Model", "") or payload.get("model", "")
+            message = (payload.get("choices") or [{}])[0].get("message") or {}
+            content_text = str(message.get("content") or "").strip()
+            if not content_text or has_tool_protocol(content_text):
+                kind = "tool_protocol_output" if content_text else "empty_assistant"
+                status, payload = 502, {"error": {"type": kind}}
+            else:
+                confirmed_document = visual_document
+    elif arguments.runner == "pi":
         from pi_adapter import PiAborted, PiError, PiRpcSession, PiTimeout
         from pi_tool_bridge import PiToolBridge
         from harness.dossier import DossierError, write_dossier
@@ -386,23 +510,25 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         # turn snippets into invented facts just because the medium is text.
         # The same depth mapping as the memory block and the scheduler: one
         # grant, one shape. document_read reads more of a file on a deep turn.
-        turn_depth = depth_for_grant(_granted_tokens(arguments))
         toolbox = FluxibriToolbox(gate_url=arguments.url, memory=memory,
                                   source_label="ask", source_instructions=True,
                                   browser_enabled=bool(allowed_browser_url),
-                                  document_depth_fn=lambda: turn_depth)
+                                  document_depth_fn=lambda: depth)
         written = []
         pending = list(plan.tools)
         source_failed = False
         tool_executed = False
+        document_result = None
+        named_document = documents.document_path(task)
         requested_url = single_page_url(task) if not work and plan.tools == ("web_fetch",) else ""
         tool_lock = threading.Lock()
         finished = threading.Event()
 
         def execute_tool(name, args, _heard):
             nonlocal work, simulated_power, browser_receipt, source_failed, tool_executed
+            nonlocal confirmed_document, document_result
             with tool_lock:
-                if plan.tools_disabled or name in plan.denied_tools or name not in tool_names:
+                if plan.tools_disabled or name in denied_tools or name not in tool_names:
                     return model_text("voice.tool_unavailable")
                 if finished.is_set():
                     return "werkzeug-fehler: Die Aufgabe ist abgeschlossen."
@@ -421,19 +547,30 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         return "werkzeug-fehler: " + str(error)
                 elif pending and name != pending[0]:
                     return model_text("ask.tool_step_required", tool=pending[0])
+                if name == "document_read" and named_document:
+                    if document_result is not None:
+                        return document_result
+                    args = {"path": named_document}
                 if arguments.progress:
                     key = {"web_search": "ask.tool_web_search", "web_fetch": "ask.tool_web_fetch",
                            "note_write": "ask.tool_note_write", BROWSER_TOOL: "ask.tool_browser"}.get(name)
                     if key:
                         print(t(key), file=sys.stderr, flush=True)
                 tool_executed = True
-                output = toolbox.run_tool(name, args, heard=task)
+                if name in WEB_READ_TOOLS and not work:
+                    output = toolbox.run_tool(name, args, heard=task, sources=sources)
+                else:
+                    output = toolbox.run_tool(name, args, heard=task)
+                if name == "document_read" and named_document:
+                    document_result = output
                 if output.startswith("werkzeug-fehler:"):
                     if name in WEB_READ_TOOLS:
                         source_failed = True
                     return output
                 if name == BROWSER_TOOL:
                     browser_receipt = output.split("\nSichtbarer Seitentext:\n", 1)[0]
+                if name == "document_read":
+                    confirmed_document = named_document
                 if name == "power_status":
                     simulated_power = "Testmodus: AKTIV" in output
                 if work:
@@ -469,6 +606,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         try:
             bridge.start()
             pi_options = plan.pi_options()
+            if previous_document or context:
+                pi_options["disable_tools"] = True
+            elif recalled:
+                pi_options["denied_tools"] = tuple(sorted(denied_tools))
             if loaded_skills.text:
                 pi_options["turn_instructions"] = loaded_skills.text
             if work and plan.tools[-1:] == ("note_write",):
@@ -573,8 +714,11 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             shown_by_terminal = not incomplete and report(notes=[path.name])
         elif status == 200 and pending and not incomplete:
             incomplete = True
+            message = ("ask.note_pending" if work else
+                       "ask.document_read_failed" if pending[0] == "document_read" and document_result is not None
+                       else "ask.tool_failed")
             payload = {"choices": [{"message": {
-                "content": t("ask.note_pending" if work else "ask.tool_failed")}}]}
+                "content": t(message)}}]}
         if tracked_dossier and pending:
             done, total = dossier_progress(work)
             print(t("work.dossier_progress", done=done, total=total),
@@ -612,23 +756,35 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         answer = t("ask.simulated_power") + "\n\n" + answer
     truncated = (status == 200 and
                  (payload.get("choices") or [{}])[0].get("finish_reason") == "length")
+    cards = sources.for_answer(answer) if status == 200 and not incomplete else []
     if not shown_by_terminal or unconfirmed_date or simulated_power:
         print(answer, flush=truncated)
+    if cards:
+        print("\n" + format_answer_sources(cards))
+        places = (map_places(cards, answer)
+                  if answer_map_allowed(question) and answer_map_allowed(task) else [])
+        report(sources=cards, **({"map_places": places} if places else {}))
     if status == 200 and not incomplete and not truncated and not shown_by_terminal:
         report(answer=answer)
+    if incomplete or status != 200:
+        report(error=answer)
     if truncated:
         report(partial_answer=answer)
         print(t("ask.output_limit"), file=sys.stderr, flush=True)
-    if owner is not None and status == 200 and not truncated:
+    if owner is not None and status == 200 and not incomplete and not truncated:
         with suppress(WorkUnavailable):
-            owner("session.answer", answer=answer)
+            fields = {"document": confirmed_document} if confirmed_document and not incomplete else {}
+            if cards:
+                fields["sources"] = clean_sources(cards)
+            owner("session.answer", answer=answer, **fields)
+            if confirmed_document:
+                report(document_context=True)
     if (memory is not None and status == 200 and not incomplete and not truncated
-            and not prohibits_writes(intent_text(question))):
-        # One episode per answered question; refusals teach nothing worth
-        # recalling. The journal keeps the human's words, not the injected
-        # block — recall must return what was asked, not what was reminded.
+            and "memory_search" not in plan.tools and not prohibits_writes(intent_text(question))):
+        # Keep new user input. An answer derived from recalled evidence would
+        # duplicate that evidence under a new timestamp.
         memory.append({"kind": "ask", "prompt": question or task,
-                       "summary": answer[:300]})
+                       "summary": "" if recalled else answer[:300]})
     return 0 if status == 200 and not incomplete and not truncated else 1
 
 

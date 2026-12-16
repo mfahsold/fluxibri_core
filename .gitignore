@@ -91,6 +91,8 @@ voice/audio/
 # Live task queue and private memory (examples and layout docs stay tracked).
 tasks/*.json
 tasks/.scheduler.lock
+.model3d/
+.receipts/
 tasks/done/
 tasks/results/
 tasks/memory/*

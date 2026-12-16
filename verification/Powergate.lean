@@ -95,13 +95,68 @@ def outcomes (item : Case) : Array Nat :=
 
 end Powergate
 
+namespace Harness
+
+def route (floorLarge candidateLarge qualified : Bool) : Bool :=
+  if !floorLarge && candidateLarge && qualified then true else floorLarge
+
+theorem route_keeps_large (candidateLarge qualified : Bool) :
+    route true candidateLarge qualified = true := by
+  simp [route]
+
+theorem route_abstains_without_evidence (floorLarge candidateLarge : Bool) :
+    route floorLarge candidateLarge false = floorLarge := by
+  cases floorLarge <;> cases candidateLarge <;> decide
+
+def pack (budget : Nat) : List Nat → List Nat
+  | [] => []
+  | cost :: rest =>
+    if cost ≤ budget then cost :: pack (budget - cost) rest else pack budget rest
+
+theorem pack_within_budget (budget : Nat) (lines : List Nat) :
+    (pack budget lines).sum ≤ budget := by
+  induction lines generalizing budget with
+  | nil => simp [pack]
+  | cons cost rest ih =>
+    by_cases fits : cost ≤ budget
+    · have bounded := ih (budget - cost)
+      simp [pack, fits]
+      omega
+    · simpa [pack, fits] using ih budget
+
+theorem pack_skips_oversize (budget cost : Nat) (rest : List Nat) (oversize : budget < cost) :
+    pack budget (cost :: rest) = pack budget rest := by
+  simp [pack, Nat.not_le.mpr oversize]
+
+structure Case where
+  floorLarge : Bool
+  candidateLarge : Bool
+  qualified : Bool
+  budget : Nat
+  costs : List Nat
+  deriving Lean.FromJson
+
+def outcomes (item : Case) : List Nat :=
+  (if route item.floorLarge item.candidateLarge item.qualified then 1 else 0) ::
+    pack item.budget item.costs
+
+end Harness
+
 def main : IO Unit := do
   let input ← IO.getStdin
   let output ← IO.getStdout
   repeat
     let line ← input.getLine
     if line.isEmpty then break
-    let decoded : Except String Powergate.Case := Lean.Json.parse line >>= Lean.fromJson?
+    let decoded : Except String Lean.Json := Lean.Json.parse line
     match decoded with
     | .error message => throw (IO.userError message)
-    | .ok item => output.putStrLn (Lean.toJson (Powergate.outcomes item)).compress
+    | .ok json =>
+      if (json.getObjVal? "floorLarge").isOk then
+        match (Lean.fromJson? json : Except String Harness.Case) with
+        | .error message => throw (IO.userError message)
+        | .ok item => output.putStrLn (Lean.toJson (Harness.outcomes item)).compress
+      else
+        match (Lean.fromJson? json : Except String Powergate.Case) with
+        | .error message => throw (IO.userError message)
+        | .ok item => output.putStrLn (Lean.toJson (Powergate.outcomes item)).compress

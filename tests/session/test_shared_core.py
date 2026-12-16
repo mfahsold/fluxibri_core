@@ -145,6 +145,41 @@ class PresentationTest(unittest.TestCase):
 
 
 class FleetTest(unittest.TestCase):
+    def test_on_demand_inventory_reports_load_without_contacting_the_socket(self):
+        gate = "http://127.0.0.1:8091"
+        cold = "http://127.0.0.1:8188"
+        warm = "http://127.0.0.1:8189"
+        channels = [
+            {"name": "cold", "base": cold + "/v1", "capability": "text",
+             "on_demand": True, "models": ["candidate"], "inflight": 1},
+            {"name": "alias", "base": cold, "capability": "vision", "inflight": 1},
+            {"name": "warm", "base": warm + "/v1", "capability": "text", "on_demand": False},
+        ]
+        replies = {
+            gate + "/healthz": {"mode": "on"},
+            gate + "/power": {"mode": "on"},
+            gate + "/channels": {"channels": channels},
+            warm + "/health": {"status": "ok"},
+            warm + "/v1/models": {"data": [{"id": "resident"}]},
+        }
+        with mock.patch.object(fleet, "_http_json",
+                               side_effect=lambda url, timeout: (200, replies[url], 1)) as http, \
+                mock.patch.object(fleet, "_probe_sessiond", return_value={
+                    "ok": True, "pid": 42, "active_sessions": 0,
+                }), mock.patch.object(fleet, "load_config", return_value={
+                    "runtime": {"tts_url": cold + "/tts"},
+                }):
+            snapshot = fleet.collect_fleet(gate_url=gate)
+        self.assertEqual({call.args[0] for call in http.call_args_list}, set(replies))
+        self.assertTrue(snapshot["ok"])
+        self.assertIsNone(snapshot["channels"][0]["ok"])
+        self.assertIsNone(snapshot["channels"][0]["latency_ms"])
+        self.assertEqual(snapshot["channels"][0]["inflight"], 1)
+        self.assertEqual(snapshot["channels"][0]["live_models"], [])
+        self.assertTrue(snapshot["channels"][1]["on_demand"])
+        self.assertTrue(snapshot["channels"][2]["ok"])
+        self.assertIn("On demand · 1 in flight · unprobed", fleet.render_fleet(snapshot))
+
     def test_inventory_must_respond_before_fleet_is_healthy(self):
         channel = {"name": "text", "base": "http://127.0.0.1:8080/v1"}
         cases = (

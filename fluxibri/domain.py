@@ -89,6 +89,7 @@ class Conversation:
     pending_turn: Optional[Dict[str, Any]] = None
     work_items: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     work_ref: str = ""
+    context_session: str = ""
     transcript: str = ""
     answer: str = ""
     created_at: float = 0.0
@@ -112,6 +113,8 @@ class Session:
     activity: VoiceActivity = VoiceActivity.IDLE
     grant_id: str = ""
     seconds_left: int = 0
+    tts_tier: str = "standard"
+    tts_voice: Optional[Dict[str, str]] = None
     failure: Optional[Failure] = None
     turn: int = 0
     work_turn: str = ""
@@ -149,4 +152,6 @@ class Session:
             "created_at": self.created_at,
             "updated_at": self.updated_at,
             "lease_id": self.lease_id,
+            **({"tts_tier": self.tts_tier, "tts_voice": self.tts_voice}
+               if self.kind == SessionKind.VOICE else {}),
         }

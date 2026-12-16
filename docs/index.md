@@ -1,7 +1,7 @@
 ---
 title: Fluxibri — local AI that works around solar power
 description: Run AI on your own computers. Talk to a local assistant, queue a job for solar surplus, or try Fluxibri's energy decisions without downloading a model.
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 <a id="fluxibri-solar-powered-local-ai-inference"></a>
@@ -119,16 +119,15 @@ send search terms to providers and visit public pages.
   Use `GET /power` to read the current energy decision.
 - [Agent Client Protocol](harness-acp-bridge.md) connects an editor to a local
   model through Powergate.
-- [Project roadmap](prd.md) tracks read-only Model Context Protocol access
-  for power, queue and explicitly shared export status.
+- [Model Context Protocol](harness-contract.md) exposes read-only status,
+  queue information and explicitly shared 3D files.
 
 ## Status
 
-The latest published release is **Fluxibri 0.0.2**. The project roadmap
-also covers later development work, including the Rust Mac app, German
-Phonon speech and separate image and 3D queues. Check the evidence before
-choosing a release or trying a development workflow.
-[Get Fluxibri 0.0.2](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.2) ·
+**Fluxibri 0.0.3** includes the Rust Mac app, receipt tasks and optional
+speech, image and 3D workers. The status page distinguishes local build and
+simulation results from acceptance on an installed system.
+[Get Fluxibri 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3) ·
 [Status and roadmap](prd.md) ·
 [Acceptance evidence](operations.md#acceptance-evidence) ·
 [Source code](https://github.com/mfahsold/fluxibri_core) ·

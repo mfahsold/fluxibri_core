@@ -69,9 +69,12 @@ def served_tier(turn: Mapping[str, Any]) -> str:
 
     Not from a model name: a name is routing data, the grant is the decision.
     """
+    if not turn.get("served_model") or not turn.get("request_id"):
+        return ""
     if turn.get("switched_model"):
         return "large"
-    return str(turn.get("granted_tier") or "small")
+    granted = turn.get("granted_tier")
+    return granted if granted in ("small", "large") else ""
 
 
 def bucket(turn: Mapping[str, Any]) -> str:
@@ -84,12 +87,12 @@ def collect(turns: Mapping[str, Mapping[str, Any]],
     buckets: Dict[str, Dict[str, Dict[str, int]]] = {}
     for turn_id, label in labels.items():
         turn = turns.get(turn_id)
-        if not turn:
+        tier = served_tier(turn) if turn else ""
+        if not tier:
             continue
         counts = buckets.setdefault(
             bucket(turn), {"small": {"n": 0, "bad": 0},
                            "large": {"n": 0, "bad": 0}})
-        tier = served_tier(turn)
         counts[tier]["n"] += 1
         if label == "bad":
             counts[tier]["bad"] += 1

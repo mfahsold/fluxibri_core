@@ -1,4 +1,5 @@
 import contextlib
+import base64
 import io
 import json
 import os
@@ -47,6 +48,54 @@ class FriendlyTest(unittest.TestCase):
     def test_empty_content_says_so(self):
         text = friendly(200, {"choices": [{"message": {"content": ""}}]}, {})
         self.assertIn("no visible answer", text)
+
+
+class VisionAskTest(unittest.TestCase):
+    def test_describing_an_attachment_sends_pixels_without_a_text_tool(self):
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
+                               "AAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "attached image.png"
+            path.write_bytes(png)
+            receipt = Path(directory) / "receipt.json"
+            response = (200, {"choices": [{"message": {"content": "Ein rotes Bild."}}]},
+                        {"X-Power-Model": "local-vision"})
+            with mock.patch.object(ask, "post_chat", return_value=response) as post, \
+                    mock.patch.object(ask.documents, "extract") as ocr, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                code = ask.main(["--runner", "pi", "--no-memory", "--result-receipt", str(receipt),
+                                 f"Was siehst du hier? Beschreibe das Bild.\n\n«{path}»"])
+            self.assertEqual(code, 0)
+            post.assert_called_once()
+            content = post.call_args.args[1]
+            self.assertEqual(content[0], {"type": "text", "text": "Was siehst du hier? Beschreibe das Bild."})
+            self.assertEqual(content[1]["image_url"]["url"], "data:image/png;base64," +
+                             base64.b64encode(png).decode("ascii"))
+            self.assertNotIn("model", post.call_args.kwargs)
+            self.assertTrue(post.call_args.kwargs["stream"])
+            self.assertEqual(json.loads(receipt.read_text())["served_model"], "local-vision")
+            ocr.assert_not_called()
+
+    def test_text_extraction_requests_keep_the_document_reader(self):
+        for question in ("Lies den Text im Bild.", "Read the text in this image."):
+            with self.subTest(question=question):
+                self.assertFalse(ask.documents.visual_request(question, "/tmp/image.png"))
+
+    def test_vision_stream_preserves_completion_and_checks_interruption(self):
+        response = io.BytesIO(
+            b'data: {"model":"vision","choices":[{"delta":{"content":"A photo."}}]}\n\n'
+            b'data: {"choices":[{"finish_reason":"stop","delta":{}}]}\n\n')
+        response.headers = {}
+        response.status = 200
+        self.assertEqual(ask._chat_stream(response)[0], 502)
+        response.seek(0, io.SEEK_END)
+        response.write(b"data: [DONE]\n\n")
+        response.seek(0)
+        status, result, headers = ask._chat_stream(response)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["X-Power-Model"], "vision")
+        self.assertEqual(result["choices"][0]["message"]["content"], "A photo.")
+        self.assertEqual(result["choices"][0]["finish_reason"], "stop")
 
 
 class SharedMemoryTest(unittest.TestCase):
@@ -103,10 +152,19 @@ class SharedMemoryTest(unittest.TestCase):
         with open(os.path.join(self.dir, "facts.jsonl"), "w", encoding="utf-8") as handle:
             handle.write(json.dumps({"text": "Die Haustür ist blau",
                                      "valid_from": 1, "valid_to": None}) + "\n")
-        self.ask("Wie ist die Tür?")
-        self.assertIn("[global context]", self.seen["question"])
+        self.ask("Welche Farbe hat die Haustür?")
+        self.assertIn("global context", self.seen["question"])
         self.assertIn("Haustür ist blau", self.seen["question"])
-        self.assertTrue(self.seen["question"].endswith("Wie ist die Tür?"))
+        self.assertTrue(self.seen["question"].endswith("Welche Farbe hat die Haustür?"))
+        self.assertEqual(self.journal()[0]["summary"], "")
+
+    def test_explicit_memory_opt_out_prevents_context_and_journaling(self):
+        question = "Was weißt du zur Haustür? Ohne Gedächtnis."
+        with open(os.path.join(self.dir, "facts.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"text": "Haustür ist blau", "valid_from": 1}) + "\n")
+        self.ask(question)
+        self.assertEqual(self.seen["question"], question)
+        self.assertEqual(self.journal(), [])
 
     def test_no_memory_means_nothing_was_asked_and_nothing_was_kept(self):
         self.ask("--no-memory", "Was ist?")
@@ -790,8 +848,10 @@ class ContinuedWorkTest(unittest.TestCase):
             self.assertEqual(options, {"disable_tools": True, "required_tier": "large"})
             self.assertIn(evidence, prompt)
             if "[Dossiergliederung]" in prompt and "[Dossierabschnitt" not in prompt:
-                return {"text": json.dumps(heads)}
+                return {"text": "```json\n" + json.dumps(heads) + "\n```"}
             number = int(re.search(rf"\[Dossierabschnitt (\d+)/{sections}\]", prompt)[1])
+            if number == 1 and "Der vorige Entwurf" not in prompt:
+                return {"text": "Ein zu kurzer Entwurf."}
             if number == 2 and not interrupted:
                 raise PiTimeout("deadline")
             return {"text": bodies[number - 1]}

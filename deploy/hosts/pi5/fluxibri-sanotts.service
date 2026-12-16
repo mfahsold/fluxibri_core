@@ -1,0 +1,24 @@
+[Unit]
+Description=Fluxibri Pi 5 German sanoTTS worker
+Documentation=https://huggingface.co/ampixa/sanoTTS
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/voice/sanotts/.venv/bin/python /opt/voice/sanotts/server.py \
+    --voice-dir /opt/voice/sanotts/voices/de-thorsten-nano --bind 0.0.0.0 --port 8186
+Environment=PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
+User=fluxibri
+Group=fluxibri
+Restart=on-failure
+RestartSec=10
+MemoryMax=512M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

@@ -1,17 +1,36 @@
-"""Recall: TF-IDF over the journal, shaped by recency, fitted to a budget.
+"""Rank dated memory evidence and pack complete records within a budget.
 
-Cheap but monotone (the score only grows with term overlap and recency), so
-the ranking is explainable.  Whole entries only - half a summary is a lie.
+Keep the earlier TF-IDF episode selector for reproducible paired comparisons.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import hashlib
+import json
 import math
 import time
 
-from memory_base import episode_text, est_tokens, words
+from memory_base import CHARS_PER_TOKEN, episode_text, est_tokens, words
+from fluxibri.task_profile import intent_text, local_lookup_scope
 
 RECENCY_HALF_LIFE_S = 14 * 86400.0  # two weeks until an episode is half as interesting
+_MAX_TIMESTAMP = 253402300800  # exclusive, beginning of year 10000 (UTC)
+_STOP_WORDS = frozenset({
+    "a", "about", "am", "an", "and", "answer", "are", "as", "at", "be", "been", "being", "but",
+    "by", "can", "could", "did", "do", "does", "for", "from", "had", "has", "have", "how", "i",
+    "if", "in", "is", "it", "its", "me", "my", "of", "on", "or", "our", "please", "that", "the",
+    "their", "them", "then", "there", "these", "they", "this", "to", "request", "was", "we", "were",
+    "what", "when", "where", "which", "who", "will", "with", "would", "you", "your",
+    "aber", "als", "anfrage", "antwort", "auch", "auf", "aus", "bei", "bin", "bis", "bitte", "da",
+    "das", "dass", "dein", "deine", "dem", "den", "der", "des", "dich", "die", "dies", "diese",
+    "dir", "doch", "du", "ein", "eine", "einem", "einen", "einer", "er", "es", "fuer", "für", "hat",
+    "hatte", "habe", "haben", "ich", "ihr", "im", "ist", "kann", "kannst", "mal", "mein", "meine", "mir",
+    "mit", "nach", "noch", "ob", "oder", "ohne", "sich", "sie", "sind", "so", "um", "und", "uns", "unser",
+    "von", "vor", "war", "welche", "welchem", "welchen", "welcher", "wann", "werde", "wer", "wie", "wir",
+    "wo", "wurde", "zu", "zum", "zur", "über", "ueber",
+})
 
 
 def tfidf_rank(query, docs):
@@ -69,3 +88,124 @@ def recall_lines(rows, query, k=4, max_tokens=512, now=None):
         picked.append(line)
         used += cost
     return picked
+
+
+@dataclass(frozen=True)
+class Evidence:
+    reference: str
+    text: str
+    kind: str
+    ts: float | None = None
+
+    def render(self) -> str:
+        date = "" if self.ts is None else " " + datetime.fromtimestamp(
+            self.ts, timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        line = " ".join("".join(char if char.isprintable() else " " for char in self.text).split())
+        return f"- [{self.reference}{date}] {line}"
+
+    @property
+    def cost(self) -> int:
+        return max(1, (len(self.render()) + 1 + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN)
+
+
+def evidence_timestamp(value):
+    if type(value) in (int, float) and 0 <= value < _MAX_TIMESTAMP:
+        return float(value)
+    return None
+
+
+def fact_is_active(fact, now, historical=False):
+    if not isinstance(fact, dict) or (cutoff := evidence_timestamp(now)) is None:
+        return False
+    if fact.get("valid_to") is not None:
+        end = evidence_timestamp(fact["valid_to"])
+        if end is None or cutoff >= end:
+            return False
+    if "valid_from" not in fact:
+        return not historical
+    start = evidence_timestamp(fact["valid_from"])
+    return start is not None and start <= cutoff
+
+
+def _reference(prefix, *fields):
+    encoded = json.dumps(fields, ensure_ascii=True, separators=(",", ":")).encode("ascii")
+    return prefix + "-" + hashlib.sha256(encoded).hexdigest()[:16]
+
+
+def _text(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _keywords(text):
+    return set(words(_text(text).casefold())) - _STOP_WORDS
+
+
+def _rank_evidence(items, query):
+    query_words = _keywords(query)
+    if not query_words:
+        return []
+    ranked = {}
+    for item in items:
+        evidence_words = _keywords(item.text)
+        overlap = len(query_words & evidence_words)
+        if overlap:
+            score = (-overlap, len(evidence_words), -(item.ts or 0), item.reference)
+            ranked[item.reference] = (score, item)
+    return [item for _, item in sorted(ranked.values(), key=lambda row: row[0])]
+
+
+def rank_facts(facts, query, *, now, historical=False):
+    """Rank live facts that match the query at the selected point in time."""
+    def eligible():
+        for fact in facts:
+            if not fact_is_active(fact, now, historical=historical):
+                continue
+            text = _text(fact.get("text"))
+            if text:
+                stamp = evidence_timestamp(fact.get("valid_from"))
+                yield Evidence(_reference("f", stamp, text), text, "fact", stamp)
+
+    return _rank_evidence(eligible(), query)
+
+
+def rank_episodes(rows, query, *, now):
+    """Rank observable episodes by matching their input and output text."""
+    cutoff = evidence_timestamp(now)
+    if cutoff is None:
+        return []
+
+    def eligible():
+        for row in rows:
+            if not isinstance(row, dict) or row.get("kind") == "reflect":
+                continue
+            stamp = evidence_timestamp(row.get("ts"))
+            if stamp is None or stamp > cutoff:
+                continue
+            prompt = _text(row.get("prompt"))
+            if row.get("kind") == "ask" and local_lookup_scope(intent_text(prompt)) == "memory":
+                # Older releases recorded these model answers as new episodes.
+                continue
+            output = _text(row.get("summary")) or _text(row.get("answer"))
+            if prompt and prompt not in ("(gesprochen)", "(ask)") and output and prompt != output:
+                text = f"Anfrage: {prompt} | Antwort: {output}"
+            else:
+                text = _text(episode_text(row)) or output
+            if text:
+                yield Evidence(_reference("e", stamp, text), text, "episode", stamp)
+
+    return _rank_evidence(eligible(), query)
+
+
+def select_evidence(items, max_items, max_tokens):
+    """Pack whole matching records in priority order, skipping oversized items."""
+    selected = []
+    if max_items <= 0 or max_tokens <= 0:
+        return selected
+    for item in items:
+        cost = item.cost
+        if 0 < cost <= max_tokens:
+            selected.append(item)
+            max_tokens -= cost
+            if len(selected) == max_items or not max_tokens:
+                break
+    return selected

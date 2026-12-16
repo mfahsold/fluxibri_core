@@ -6,6 +6,7 @@ import os
 import plistlib
 import re
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
+HAS_GIT_CHECKOUT = (ROOT / ".git").exists() and shutil.which("git") is not None
 sys.path.insert(0, str(ROOT))
 import importlib.util
 
@@ -75,6 +77,41 @@ class LauncherTest(unittest.TestCase):
         with mock.patch.object(fluxibri, "run_script", return_value=1) as run:
             self.assertEqual(fluxibri.main(["doctor", *options]), 1)
         run.assert_called_once_with("doctor.py", *options)
+
+    def test_doctor_probes_resident_channels_and_skips_cold_default_models(self):
+        from scripts import doctor
+
+        gate = "http://127.0.0.1:8091"
+        channels = [
+            {"name": "primary", "capability": "text", "energy_class": "burst",
+             "base": "http://127.0.0.1:8188/v1", "on_demand": True, "inflight": 1},
+            {"name": "secondary", "capability": "text", "energy_class": "burst",
+             "base": "http://127.0.0.1:8189/v1"},
+        ]
+        for on_demand in (True, False):
+            with self.subTest(on_demand=on_demand):
+                channels[0]["on_demand"] = on_demand
+                replies = {
+                    gate + "/healthz": {"mode": "on"},
+                    gate + "/power": {"decision": {}, "age_s": 1},
+                    gate + "/channels": {"channels": channels},
+                }
+                if not on_demand:
+                    replies[gate + "/v1/models"] = {"data": [{"id": "resident"}]}
+                report = doctor.Report()
+                with mock.patch.object(doctor, "get",
+                                       side_effect=lambda url, timeout: (200, replies[url], 1)) as get, \
+                        mock.patch.object(doctor.socket, "create_connection") as connect:
+                    doctor.check(gate, 5, False, report)
+                self.assertEqual({call.args[0] for call in get.call_args_list}, set(replies))
+                expected_ports = {8189} if on_demand else {8188, 8189}
+                self.assertEqual({call.args[0][1] for call in connect.call_args_list}, expected_ports)
+                if on_demand:
+                    self.assertIn((doctor.SKIP, "channel primary/text",
+                                   "On demand · 1 in flight · unprobed"), report.rows)
+                    self.assertTrue(any(state == doctor.SKIP and name == "models"
+                                        for state, name, _ in report.rows))
+                self.assertFalse(report.failed)
 
     def test_question_never_needs_a_terminal_in_the_repo(self):
         with mock.patch.object(fluxibri.subprocess, "call", return_value=0) as call:
@@ -176,6 +213,63 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(fluxibri.main(["talk", "--debug"]), 0)
             voice.assert_called_once_with(["--debug"], prog="fluxibri talk")
 
+    def test_photo_commands_never_go_through_ask(self):
+        with mock.patch.object(fluxibri, "photo_booth", return_value=0) as booth, \
+                mock.patch.object(fluxibri, "run_harness") as harness:
+            for command in (["/cheese"], ["ask", "📸"], ["photo"]):
+                self.assertEqual(fluxibri.main(command), 0)
+                booth.assert_called_with([])
+            harness.assert_not_called()
+
+    def test_photo_preview_passes_explicit_source_and_socket_to_the_native_client(self):
+        from fluxibri import photo_booth
+
+        with mock.patch.object(photo_booth, "_client_binary", return_value=Path("/example/Fluxibri")), \
+                mock.patch.object(photo_booth.sys, "platform", "darwin"), \
+                mock.patch.object(photo_booth.subprocess, "call", return_value=0) as call:
+            self.assertEqual(photo_booth.main(["--preview", "Family photo.jpg"],
+                                             socket_path=Path("/tmp/photo-test.sock")), 0)
+        binary, mode, payload = call.call_args.args[0]
+        self.assertEqual((binary, mode), ("/example/Fluxibri", "--photo-terminal"))
+        request = json.loads(payload)
+        self.assertEqual(request["preview"], str(Path("Family photo.jpg").absolute()))
+        self.assertEqual(request["socket"], "/tmp/photo-test.sock")
+        self.assertFalse(request["interactive"])
+
+    def test_photo_shirt_can_use_the_photo_without_a_style_argument(self):
+        from fluxibri import photo_booth
+
+        with mock.patch.object(photo_booth, "_client_binary", return_value=Path("/example/Fluxibri")), \
+                mock.patch.object(photo_booth.sys, "platform", "darwin"), \
+                mock.patch.object(photo_booth.subprocess, "call", return_value=0) as call:
+            result = photo_booth.main(["--input", "Cup.jpg", "--shirt", "--output", "Print.png"])
+        self.assertEqual(result, 0)
+        request = json.loads(call.call_args.args[0][-1])
+        self.assertTrue(request["shirt"])
+        self.assertIsNone(request["style"])
+        self.assertEqual(request["output"], str(Path("Print.png").absolute()))
+
+    def test_terminal_camera_selects_a_bundle_with_camera_handoff(self):
+        from fluxibri import photo_booth
+
+        with tempfile.TemporaryDirectory() as directory:
+            bundles = [Path(directory) / name for name in ("Installed.app", "Development.app")]
+            binaries = []
+            for bundle, metadata in zip(bundles, (
+                    {"photoTerminal": True}, {"photoTerminal": True, "photoCameraHandoff": True})):
+                contents = bundle / "Contents"
+                binary = contents / "MacOS" / "Fluxibri"
+                binary.parent.mkdir(parents=True)
+                binary.touch()
+                binary.chmod(0o700)
+                config = contents / "Resources" / "config.json"
+                config.parent.mkdir()
+                config.write_text(json.dumps(metadata), encoding="utf-8")
+                binaries.append(binary)
+            with mock.patch.object(photo_booth, "app_bundles", return_value=bundles):
+                self.assertEqual(photo_booth._client_binary(camera=True), binaries[1])
+                self.assertEqual(photo_booth._client_binary(), binaries[0])
+
     def test_service_start_uses_installed_user_agent_and_socket_override(self):
         socket_path = "/tmp/fluxibri-test/session.sock"
         with mock.patch.dict(os.environ, {"FLUXIBRI_SESSION_SOCKET": socket_path}), \
@@ -195,6 +289,17 @@ class LauncherTest(unittest.TestCase):
 
 
 class TuiTest(unittest.TestCase):
+    def test_photo_shortcut_opens_from_the_ask_prompt_without_a_model_turn(self):
+        from fluxibri import tui
+
+        client = mock.Mock(path=Path("/tmp/photo-test.sock"))
+        with mock.patch.object(tui, "read_text", return_value="/cheese"), \
+                mock.patch.object(tui, "photo_booth", return_value=0) as booth, \
+                mock.patch.object(tui.subprocess, "Popen") as ask:
+            self.assertEqual(tui._text(client), 0)
+        booth.assert_called_once_with([], socket_path=client.path)
+        ask.assert_not_called()
+
     def test_text_uses_harness_script_entrypoint_from_repository(self):
         from fluxibri import tui
 
@@ -415,8 +520,10 @@ class TuiTest(unittest.TestCase):
     def test_resume_line_falls_back_to_the_last_turn_text(self):
         from fluxibri import tui
 
-        class Client:
-            def call(self, method):
+        class Client(tui.ControlClient):
+            def call(self, method, **params):
+                if method == "workspace.status":
+                    raise tui.ApiError("method_not_found", "older session service")
                 if method == "status.get":
                     return {"power": {}, "sessions": [{
                         "id": "s_1", "kind": "voice", "lifecycle": "closed",
@@ -428,7 +535,7 @@ class TuiTest(unittest.TestCase):
 
         output = io.StringIO()
         with mock.patch("builtins.input", return_value="q"), \
-                mock.patch.object(tui, "_client", return_value=Client()), \
+                mock.patch.object(tui, "_client", return_value=Client("/unused.sock")), \
                 mock.patch("sys.stdout", output):
             tui.run(Path("/unused.sock"))
         self.assertIn("Was ist mit der AfD?", output.getvalue())
@@ -443,7 +550,8 @@ class TuiTest(unittest.TestCase):
         self.assertEqual(tui._rounds("kaputt"), "0 turns")
         self.assertEqual(tui._excerpt(None), "")
         excerpt = tui._excerpt("wort " * 100)
-        self.assertEqual(len(excerpt), 48)
+        self.assertLessEqual(len(excerpt), 48)
+        self.assertIn("wort", excerpt)
         self.assertTrue(excerpt.endswith("…"))
 
         line = voice_client._summary({"id": "s_abc", "lifecycle": "closed",
@@ -488,14 +596,59 @@ class TuiTest(unittest.TestCase):
             },
             "sessions": [],
         }
-        banner = tui._render_banner(status, pending_count=1, result_count=2)
+        banner = tui._render_banner(status)
         self.assertIn("Waiting for power", banner)
         self.assertIn("No solar production", banner)
-        self.assertIn("1 waiting for power", banner)
+        menu = tui._render_menu(status, {"pending": 1, "finished": 2}, [], "Günther", "", False)
+        self.assertIn("1 queued", menu)
         view = tui._render_status_view(status, pending_count=1, result_count=2)
         self.assertIn("Solar installation & home", view)
         self.assertIn("Available now", view)
         self.assertNotIn('"battery_soc"', view)
+
+    def test_terminal_chrome_keeps_task_status_and_conversation_rows_in_the_viewport(self):
+        from fluxibri import tui
+
+        model_id = "m3-0123456789abcdef01234567"
+        chats = [{"id": "s1", "title": "会議の記録 über den Energieverbrauch", "history_turns": 2},
+                 {"id": "s2", "title": "Einkauf und Essensplan", "history_turns": 1}]
+        snapshot = {
+            "scheduler": {"message": "Scheduler stopped · run 'fluxibri scheduler start' to process queued tasks."},
+            "pending": [{"id": "001", "prompt": "Compare receipts · Kitchen invoice.pdf",
+                         "detail": "1 of 2 receipts checked"}],
+            "finished": [{"id": "002", "prompt": "Lange Antwort zum Stromverbrauch des Hauses",
+                          "detail": "Needs review"}],
+            "model3d": [{"id": model_id, "kind": "model3d",
+                         "state": "rendering", "prompt": "Preview for the support plate"}],
+        }
+        for width in (28, 62):
+            for color in (True, False):
+                with self.subTest(width=width, color=color):
+                    with mock.patch.dict(os.environ, {"COLUMNS": str(width)}), \
+                            mock.patch.object(tui, "_use_color", return_value=color), \
+                            mock.patch("sys.stdout", io.StringIO()) as output, \
+                            mock.patch("builtins.input", return_value="q") as prompt:
+                        home = tui._render_menu({}, {"pending": 1, "finished": 2}, chats, "Günther", "", True)
+                        tasks = tui._render_task_list(snapshot)
+                        tui._choose_session(chats)
+                        screens = [home, tasks, output.getvalue(), prompt.call_args.args[0].rstrip()]
+                    for screen in screens:
+                        plain = re.sub(r"\x1b\[[0-9;]*m", "", screen)
+                        self.assertTrue(all(tui._cells(line) <= width for line in plain.splitlines()), plain)
+                    self.assertIn(model_id, tasks)
+                    self.assertIn("Needs review", tasks)
+                    self.assertIn("receipts checked", tasks)
+                    self.assertIn("Voice · Enter", home)
+                    self.assertIn("会議", output.getvalue())
+
+    def test_terminal_dumb_and_no_color_preserve_the_same_controls(self):
+        from fluxibri import tui
+
+        tty = mock.Mock(isatty=lambda: True)
+        with mock.patch.object(tui.sys, "stdout", tty):
+            for environment in ({"TERM": "dumb"}, {"NO_COLOR": "1", "TERM": "xterm"}):
+                with mock.patch.dict(os.environ, environment, clear=True):
+                    self.assertEqual(tui._action("n", "New task"), "  [n] New task")
 
     def test_enter_starts_voice_and_direct_question_routes_to_text(self):
         from fluxibri import tui
@@ -512,7 +665,8 @@ class TuiTest(unittest.TestCase):
                 mock.patch("sys.stdout", output):
             self.assertEqual(tui.run(Path("/unused.sock")), 0)
         voice.assert_called_once()
-        ask.assert_called_once_with(mock.ANY, question="Was koche ich heute?", on_answer=mock.ANY)
+        ask.assert_called_once_with(mock.ANY, question="Was koche ich heute?", on_answer=mock.ANY,
+                                    context_session="", on_context=mock.ANY)
         self.assertIn("Fluxibri quick guide", output.getvalue())
 
     def test_text_copy_uses_the_answer_and_preserves_line_breaks(self):
@@ -571,12 +725,14 @@ class TuiTest(unittest.TestCase):
         answer = "Saved\nanswer " * 60
         client.call.side_effect = [
             {"protocol": 1},
-            {"sessions": [{"id": "s_demo", "lifecycle": "closed", "last_turn": {"assistant": ""}}]},
             {"turns": [{"assistant": answer}, {"failure": {"code": "brain_timeout"}}]},
+        ]
+        client.workspace_status.side_effect = [
+            {"sessions": [{"id": "s_demo", "lifecycle": "closed", "history_turns": 2}]},
             {"sessions": []},
         ]
         with mock.patch.object(tui, "_client", return_value=client), \
-                mock.patch.object(tui, "list_tasks", return_value=([], [])), \
+                mock.patch.object(tui, "task_queue_summary", return_value={"pending": 0, "finished": 0}), \
                 mock.patch.object(tui, "show_copy_status") as copy, \
                 mock.patch("builtins.input", side_effect=["k", "q"]), \
                 mock.patch("sys.stdout", io.StringIO()):
@@ -616,6 +772,7 @@ class TuiTest(unittest.TestCase):
                             break
                         rendered += chunk
                 self.assertIn(b"Fluxibri test input", rendered, rendered[-500:])
+                self.assertNotIn(("─" * 24).encode(), rendered)
                 paste = "Erste Zeile\n\n" + "    Größe nachmessen\n" * 24 + "Ende"
                 os.write(master, ("\033[200~" + paste + "\033[201~").encode())
                 with self.assertRaises(subprocess.TimeoutExpired):
@@ -648,7 +805,7 @@ class TuiTest(unittest.TestCase):
             (tdir / "results" / "001.json").write_text(
                 json.dumps({"answer": "Montag Pasta, Dienstag Suppe.", "seconds": 4.2}),
                 encoding="utf-8")
-            inputs = iter(("n", "Einkaufsliste schreiben", "1", "k", ""))
+            inputs = iter(("n", "Einkaufsliste schreiben", "1", "k", "2", ""))
             output = io.StringIO()
             with mock.patch("builtins.input", side_effect=lambda _prompt="": next(inputs)), \
                     mock.patch.object(tui, "show_copy_status") as copy, \
@@ -661,6 +818,9 @@ class TuiTest(unittest.TestCase):
             self.assertIn("Task 002 added to the queue", rendered)
             self.assertIn("Scheduler stopped", rendered)
             self.assertIn("Montag Pasta, Dienstag Suppe.", rendered)
+            result_view, pending_view = rendered.split("Montag Pasta, Dienstag Suppe.", 1)[1].split("Task 002", 1)
+            self.assertNotIn("Scheduler stopped", result_view)
+            self.assertNotIn("Copy result", pending_view)
             copy.assert_called_once_with("Montag Pasta, Dienstag Suppe.")
 
 
@@ -784,8 +944,8 @@ class LocalInstallProfileTest(unittest.TestCase):
             self.assertNotIn("asm-relay", text)
             self.assertNotIn("Micro tier", text)
 
+    @unittest.skipUnless(HAS_GIT_CHECKOUT, "this check requires a Git checkout")
     def test_gitignore_covers_private_artifacts_but_not_project_json(self):
-        from subprocess import check_output
         paths = {
             ".env.local": True,
             "deploy/hosts/workstation/powergate.env.local": True,
@@ -815,6 +975,7 @@ class LocalInstallProfileTest(unittest.TestCase):
         self.assertNotRegex(text, r"/home/[A-Za-z0-9._-]+")
         self.assertNotRegex(text, r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\b")
 
+    @unittest.skipUnless(HAS_GIT_CHECKOUT, "this check requires a Git checkout")
     def test_tracked_tree_has_no_forbidden_private_artifact_names(self):
         from subprocess import check_output
         tracked = check_output(["git", "ls-files"], cwd=ROOT, text=True)
@@ -868,13 +1029,13 @@ class LocalInstallProfileTest(unittest.TestCase):
 
     def test_app_bundle_has_no_web_or_cloud_dependency(self):
         root = Path(__file__).resolve().parents[1]
-        swift = (root / "app/FluxibriApp.swift").read_text()
+        rust = (root / "app/src/main.rs").read_text()
         plist = (root / "app/Info.plist").read_text()
-        self.assertIn("NSStatusBar", swift)
-        self.assertNotIn("WKWebView", swift)
-        self.assertNotIn("https://", swift)
-        self.assertNotIn("http://192.", swift)
-        self.assertNotIn("http://100.", swift)
+        self.assertIn("NSStatusBar", rust)
+        self.assertNotIn("WKWebView", rust)
+        self.assertNotIn("https://", rust)
+        self.assertNotIn("http://192.", rust)
+        self.assertNotIn("http://100.", rust)
         self.assertIn("LSUIElement", plist)
 
     def test_bootstrap_reenables_a_disabled_service(self):

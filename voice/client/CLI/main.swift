@@ -89,6 +89,7 @@ final class LiveView {
     private var connectionError = false
     private var notice = ""
     private var stage = ""
+    private var speechVoice: SpeechVoice?
     private var drawnLines = 0
     /// Turns already moved into the scrollback; separates them subtly.
     private var committedTurns = 0
@@ -129,6 +130,13 @@ final class LiveView {
         draw()
     }
 
+    func setSpeechVoice(_ voice: SpeechVoice) {
+        lock.lock(); defer { lock.unlock() }
+        guard speechVoice != voice else { return }
+        speechVoice = voice
+        draw()
+    }
+
     func append(_ text: String) {
         lock.lock(); defer { lock.unlock() }
         if replaceOnNextReply { reply = ""; replaceOnNextReply = false }
@@ -163,9 +171,10 @@ final class LiveView {
 
     /// A new user turn: the next ASR result and the next model reply replace
     /// what's on screen now - after the finished turn moved to scrollback.
-    func expectNewTurn() {
+    func expectNewTurn(sources: String = "") {
         lock.lock(); defer { lock.unlock() }
         commit()
+        if !sources.isEmpty { write(sources + "\n") }
         replaceOnNextUser = true
         replaceOnNextReply = true
         stage = ""
@@ -209,10 +218,19 @@ final class LiveView {
         var statusLine = "● \(headline)"
         if !meter.isEmpty { statusLine += "   Microphone \(meter)" }
         if connectionError { statusLine += "   ⚠ Connection lost" }
-        lines.append(wrap(statusLine, width: width)[0])
+        lines += statusLines(statusLine, width: width)
         let up = drawnLines > 0 ? "\u{1B}[\(drawnLines)A" : ""
         write(up + "\r\u{1B}[J" + lines.joined(separator: "\n"))
         drawnLines = lines.count - 1
+    }
+
+    private func statusLines(_ text: String, width: Int) -> [String] {
+        guard let speechVoice else { return wrap(text, width: width) }
+        let compact = text + "   " + speechVoice.label
+        let detailed = compact + " · " + speechVoice.model
+        if wrap(detailed, width: width).count == 1 { return [detailed] }
+        if wrap(compact, width: width).count == 1 { return [compact] }
+        return wrap(text, width: width) + wrap(speechVoice.label, width: width)
     }
 
     private func terminalWidth() -> Int {
@@ -277,6 +295,26 @@ final class LiveView {
     }
 }
 
+struct SpeechVoice: Equatable {
+    let label: String
+    let model: String
+
+    init?(status: [String: Any]) {
+        guard let voice = status["tts_voice"] as? [String: Any],
+              let name = voice["model"] as? String else { return nil }
+        let model = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !model.isEmpty, model.utf8.count <= 80,
+              model.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        switch voice["tier"] as? String {
+        case "economy": label = "Economy voice"
+        case "quality": label = "Quality voice"
+        case "standard": label = "Standard voice"
+        default: return nil
+        }
+        self.model = model
+    }
+}
+
 var options = Options.parse()
 if let configError = options.configError {
     fail(configError, code: "client_bad_arguments",
@@ -322,6 +360,7 @@ var start: [String: Any] = [:]
 if let voice = options.voice { start["reference_path"] = URL(fileURLWithPath: voice).path }
 if let guidance = options.guidance { start["guidance_scale"] = guidance }
 if options.halfDuplex { start["speak_first"] = false }
+start["answer_sources"] = true
 conn.sendJSON(.start, start)
 // A wedged model worker leaves the handshake hanging with no output at all;
 // say so after 45 s instead of looking dead.
@@ -436,10 +475,11 @@ Thread.detachNewThread {
             view.setNotice(grantLine(note))
         } else if kind == Message.status.rawValue {
             let body = decodeJSON(payload)
-            diagnostics.event("turn.status", body)
+            diagnostics.event("turn.status", body.filter { $0.key != "source_text" })
+            if let voice = SpeechVoice(status: body) { view.setSpeechVoice(voice) }
             if body["stage"] as? String == "done" {
                 audio.finishReply()
-                view.expectNewTurn()
+                view.expectNewTurn(sources: body["source_text"] as? String ?? "")
             } else {
                 view.setStage(stageLine(body))
             }
@@ -592,7 +632,7 @@ Thread.detachNewThread {
             case .listening:
                 label = audio.awaitingReply ? "Processing your request"
                     : "Ready to listen"
-            case .user: label = "You are speaking"
+            case .user, .recording: label = "You are speaking"
             case .waiting:
                 // After an idle pause the first answer can take tens of
                 // seconds (measured 15-45 s on the MLX host); say so instead
@@ -689,9 +729,9 @@ if connectionLost {
 }
 
 if r.frames > 0 && options.debug {
-    print(String(format: "\n[latency] %d frames: user frame end (ADC) -> model reply (DAC) p50 %.0f ms, p95 %.0f ms, min %.0f ms, max %.0f ms | underruns %d, caught up %.0f ms",
+    print(String(format: "\n[latency] %d frames: user frame end (ADC) -> model reply (DAC) p50 %.0f ms, p95 %.0f ms, min %.0f ms, max %.0f ms | underruns %d",
                  r.frames, r.p50 * 1000, r.p95 * 1000, r.minimum * 1000, r.maximum * 1000,
-                 r.underruns, r.caughtUpMs))
+                 r.underruns))
     print("[latency] p50 parts: " + r.parts.map { String(format: "%@ %.1f ms", $0.0, $0.1 * 1000) }
         .joined(separator: ", "))
 }

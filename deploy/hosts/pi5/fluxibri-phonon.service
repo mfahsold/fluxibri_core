@@ -1,0 +1,27 @@
+[Unit]
+Description=Fluxibri Pi 5 German Phonon TTS worker
+Documentation=https://huggingface.co/gradium/phonon-40m-de
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/voice/phonon/.venv/bin/python /opt/voice/phonon/server.py \
+    --model-dir /opt/voice/phonon/phonon-40m-de --language de \
+    --female-voice /opt/voice/phonon/voices/de-f.safetensors \
+    --male-voice /opt/voice/phonon/voices/de-m.safetensors \
+    --bind 0.0.0.0 --port 8185
+Environment=PYTHONDONTWRITEBYTECODE=1
+User=fluxibri
+Group=fluxibri
+Restart=on-failure
+RestartSec=10
+MemoryMax=800M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

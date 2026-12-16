@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -9,6 +10,11 @@ import tempfile
 
 from .config import repo_root
 from .ui_strings import t
+
+
+def saved_text(value):
+    """Keep saved paragraphs and tabs while removing terminal controls."""
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", str(value))
 
 
 def _helper(action):

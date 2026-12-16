@@ -31,6 +31,29 @@ The HTTP and energy contracts are available to independent clients.
 The queue lives in the harness. A `503` is not an error to paper over; it
 is the scheduling answer, already timed by `Retry-After`.
 
+## Sources on household answers
+
+The local session API adds optional `receipt.sources` to `session.ask` and
+`sources` to completed `session.history` turns. A source has a `number`,
+`url`, `title`, and optional `excerpt`, `image_url` and `video_url`. A live
+answer can also carry `image_data` with a bounded base64 preview. A completed
+turn stores the metadata and links. Source URLs point to pages the web tool
+read. Publisher media are linked to those pages.
+
+Voice clients can send `answer_sources: true` in `START`. The `done` status
+then carries optional `source_text` for terminals. Clients that also send
+`answer_previews: true` receive the structured `sources` list in the same
+status. Audio frames and the 48 kHz playback clock use the existing format.
+
+A turn can also include `map_places` when the user permits maps. It contains
+public addresses from cited pages and named places grounded in the pages
+read for that answer. `map.scene` accepts `places` with
+one to three entries and returns an attributed map excerpt in local
+east/north metres. Features carry `kind`, `points` and `height`. Pins have
+a `title`, geographic coordinates and metre coordinates. The Mac app can
+request a bounded excerpt for the current answer and reuse it for the
+interactive view.
+
 ## The surface, and what to do with each part
 
 | Signal | Where | A harness must |
@@ -47,6 +70,7 @@ is the scheduling answer, already timed by `Retry-After`.
 | `stream: true` | chat request | A granted SSE stream is forwarded line by line until `[DONE]`. If the upstream closes early, the gate sends an SSE error and records the failed stream. Buffered worker responses retain their content type. Refusals before dispatch use JSON and `Retry-After`. A client disconnect closes the upstream stream. |
 | channel `params` | request defaults | set per channel in `CHANNELS_JSON` (`"params": {...}`); merged into every forwarded body, **caller fields always win**. A thinking model's channel carries `num_predict` high enough that reasoning + answer fit the class cap. |
 | channel `headers` | upstream request defaults | set per channel in the local `CHANNELS_JSON` configuration. Powergate fills in headers the caller omitted and keeps configured values out of the `/channels` response. |
+| HTTP request body | transport | send one `Content-Length` for bodies up to 32 MiB. Powergate answers `413` above the bound and `400` for unsupported framing. |
 | `/power[?class=]` | control channel | poll it to plan, never to hold a reservation. It answers: is there a window, how big, is the trend rising, when the next window is nameable (`next_window_s`) — and with a voice channel configured,
  a `voice` block: the same verdict `POST /v1/session` would reach
  (`allowed, reason, seconds, busy`), readable without occupying the slot. When an energy budget is set, a matching `energy` block shows the day's ledger (`budget_wh, used_wh, remaining_wh`). For the wanted class it also names the feasibility window: `next_window_s` until the affordable bar could open, `window_len_s` how long it could hold — `null` whenever the retained slope cannot say. |
@@ -176,6 +200,8 @@ with `status: not_found`. Power-status results identify simulation and
 withhold synthetic readings from model reasoning. Operator energy views
 can inspect the simulated readings.
 
+### Local documents
+
 `document_read` reads a local file named in the current request. The executor
 checks the tool argument against the original request before opening the file.
 Use quotes around paths with spaces. Supported files include text, CSV/TSV,
@@ -183,12 +209,52 @@ PDF through `pdftotext` and pictures through `tesseract`. The receipt names
 the extraction method. Local extraction uses no model call. Its CPU and
 storage power draw is unmeasured. A path outside the house roots
 (home, platform temp, `/Volumes`, `FLUXIBRI_DOCUMENT_ROOTS`) or a binary
-file is refused. Image-only PDFs need a separate OCR step. Understanding
-an image requires a vision-capable worker. Ask uses the completion grant
+file is refused. Image-only PDFs need a separate OCR step. An explicit image
+description in Ask sends the selected JPEG, PNG or WebP (up to 16 MiB) to
+Powergate as an image part. The gate selects a local vision worker and
+applies its vision budget. Ask collects the streamed completion and shares
+the finished answer with the client. Ask uses the completion grant for text extraction
 to select the same depth as memory recall. A lean read covers up to two
 pages and 4,000 characters, a normal read eight pages and 8,000 characters,
 and a deep read all pages and up to 16,000 characters. Voice uses the
 two-page, 4,000-character limit. The model receives the extracted text.
+
+Ask records the path after a successful document read or image description.
+The Mac app checks the selected file against the document roots and
+hands the session service a private temporary copy. This lets a file
+chosen in AppKit reach the LaunchAgent without giving the service access
+to protected folders. The app keeps the copy while the draft or current
+document reference uses it.
+
+A follow-up referring to the same document can pass that turn's
+conversation ID as `session_id` on `session.ask`, or as
+`fluxibri ask --context-session SESSION_ID`. The Terminal menu and Mac app
+carry the reference within the current conversation. The session record
+persists the latest confirmed path across a service restart. The harness
+resolves it again and reads within the current depth limit. The follow-up
+receives the excerpt as data with tools disabled.
+
+## Shared conversation context
+
+The terminal menu and Mac app carry a conversation across Ask and Voice.
+Use **New conversation** to clear this link. The local API accepts a previous
+`session_id` for `session.ask` and a `context_session` when calling
+`session.create`. Each linked session owns its live work and approvals.
+`session.context` returns up to eight completed user and assistant pairs
+from an explicit chain of sessions. `inherited_only: true` reads the parent
+chain for a voice runtime preparing its model prompt. A branch reads parent
+turns completed by the time the branch was created. Failed or pending turns
+are omitted, as are unrelated sessions. The chain is subject to normal
+session retention.
+
+For ordinary Ask follow-ups, the harness packs recent pairs as quoted JSON
+using half the recall depth when conversation context fits. It skips pairs
+that exceed the remaining byte budget. The other half stays available for
+household memory. A voice runtime packs the inherited pairs at lean depth in
+its stable model prompt. Each worker tokenizes the bounded text itself.
+Intent and tool permissions come from the current request. Ask follow-ups
+that use dialogue context run with tools disabled. Confirmed document
+follow-ups use a fresh excerpt, and long work uses its checkpoint.
 
 Managed Pi voice and Ask send confirmed progress to `session.work_checkpoint`
 with `session_id`, `turn`, and `checkpoint`. The initial record has the original
@@ -203,7 +269,9 @@ An explicit long output size adds a `dossier` record with `headings` and
 `sections`. Its `writing` stage starts when the owner confirms the outline.
 The owner permits one new ordered section per update. Each writing prompt
 uses the original request, outline and bounded evidence in a fresh Pi
-context, with tools disabled and a large-tier grant. Truncated replies,
+context, with tools disabled and a large-tier grant. The outline may be
+plain JSON or a single JSON code block. A malformed draft gets one fresh
+attempt within the original time limit. Truncated replies,
 sections outside the remaining length budget and repeated paragraphs do
 not advance the checkpoint. When the checkpoint has retrieved web evidence,
 output links must refer to that page and the final note preserves its URL.
@@ -263,7 +331,10 @@ decision — an unknown value stays queued instead of being silently treated as
 is published atomically in `results/` before the input moves to `done/`. A
 later cycle can finish moving the input using the saved result, even if the
 gate currently refuses model work. With `--runner chat` the same loop makes
-a single OpenAI call, for machines without Pi.
+a single OpenAI call, for machines without Pi. Household queue entries
+created through the CLI or clients use Pi without tools. An operator-authored
+task file with an explicit coding working directory keeps the configured Pi
+tools. Treat access to the task directory as operator access.
 
 **What a refusal looks like inside a Pi run.** The scheduler refuses before
 the harness starts, which is the cheap case. If the sun sets while Pi is
@@ -276,6 +347,22 @@ the final answer reaches `results/` can recur on retry. For a household
 dossier requiring current sources and a saved Fluxibri note, use Ask or
 managed voice. Recognized dossier requests without a coding working directory
 stay pending and the scheduler logs the missing capabilities.
+
+The local session API supports `task.create` with
+`{"kind":"receipts","paths":["/absolute/first.pdf","/absolute/second.pdf"]}`.
+The shared queue snapshots two short documents through the existing local
+extractor. `task.list` and `task.get` expose the same numbered task, progress
+and final answer as the terminal. The snapshots and evidence quotes stay
+inside the local queue. `system.capabilities` advertises `receipt_tasks`.
+The receipt parser checks positive amounts against labelled totals and
+requires an explicit, unambiguous payment date. A credit or a conflict goes
+to review.
+The scheduler submits one tool-free text extraction per admitted background
+cycle. The second source has its own admission. Accepted generations are
+immutable, and an attempted settlement from another version or an older
+generation has no effect. The code join uses integer amounts and ISO
+calendar dates, and the queue's existing result publication is keyed by
+task ID. [Receipt comparison](guide.md#compare-two-receipts)
 
 DeepAI Code connects the same gate over ACP instead
 ([harness-acp-bridge.md](harness-acp-bridge.md)). Different wire, same
@@ -296,9 +383,25 @@ maps the completion budget the gate allows a turn (256, 512 or 1024 tokens in
 the reference policy) to 360, 900 or 1200 injected tokens and 3, 6 or 10
 episodes, and the gate reports the grant back as `X-Power-Tokens`. Ask reads
 the verdict once per turn; the scheduler sizes a whole cycle by one decision.
-A deep grant may also buy more tool rounds in a multi-round turn. Facts are
-ranked for the current question. Each fact must fit in full, and a later short
-fact can still fit after an oversized entry is skipped.
+A deep grant may also buy more tool rounds in a multi-round turn. Automatic
+context includes relevant confirmed facts and recorded episodes in labeled
+sections. Selection counts the estimated cost of complete records and section
+headings. A later short record can still fit after an oversized one is skipped.
+
+Ask and Voice expose the same `memory_search` tool. Its source references
+begin with `f-` for a confirmed fact or `e-` for a recorded episode. Episode
+responses are context about what was said. For a lookup on a supplied
+calendar date, the tool uses the end of that day in the household's local
+timezone or the current instant if the date is today. A fact is eligible from
+`valid_from` up to but excluding `valid_to`. Facts with no recorded start
+remain eligible for current lookup. Episodes dated after the cutoff are
+excluded. Explicit memory lookup closes web and browser tools for the turn.
+Ask also closes them when it injects recalled evidence. An explicit request
+to work without memory turns off recall and automatic journal additions.
+Answers to explicit memory lookups still appear in the conversation. They
+are excluded from the recall journal. Other turns that use recalled context
+can contribute their new user input there. Queued coding runs with a working
+directory receive their task prompt without the household memory block.
 
 A `kind: "reflect"` task sends the day's recorded user prompts through the
 background gate to propose fact changes. The scheduler saves proposals with
@@ -310,7 +413,9 @@ source labels. [Review and export memories](guide.md#review-memories)
 After a completed reflection, `Memory.consolidate()` merges exact duplicate
 facts and replaces episodes older than 30 days with daily digests. The
 original journal lines go to `journal-archive.jsonl` before they are replaced.
-Consolidation is local and requires no inference grant.
+Recall searches the active journal and archive together. When it finds
+original records for a day it suppresses that day's digest. Consolidation
+and direct memory search are local and require no inference grant.
 
 ## What the gate will never do
 

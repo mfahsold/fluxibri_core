@@ -116,7 +116,7 @@ def dossier_progress(work: dict):
     return None
 
 
-def dossier_prompt(work: dict) -> str:
+def dossier_prompt(work: dict, previous: Optional[str] = None) -> str:
     dossier = work["dossier"]
     limits = dossier_limits(work["request"])
     count, _, _, unit = limits
@@ -130,24 +130,34 @@ def dossier_prompt(work: dict) -> str:
     if not dossier["headings"]:
         return (context + f"\n\n[Dossiergliederung]\nPlane {count} inhaltlich verschiedene "
                 "Abschnitte, die zusammen den Auftrag erfüllen. Gib ausschließlich eine "
-                "JSON-Liste mit genau so vielen kurzen Überschriften aus.")
+                f"JSON-Liste mit genau {count} Überschriften aus. Jede hat höchstens "
+                f"{MAX_HEADING_CHARS} Zeichen. Keine Nummerierung und kein Begleittext.")
     number = len(dossier["sections"])
     written = sum(_section_length(text, unit) for text in dossier["sections"])
     lower, upper = _section_range(limits, number, written)
     label = "Wörter" if unit == "words" else "Zeichen einschließlich Leerzeichen"
     outline = "\n".join(f"{i}. {heading}" for i, heading in enumerate(dossier["headings"], 1))
+    revision = ""
+    if previous is not None:
+        length = _section_length(previous.strip(), unit)
+        revision = (f"\nDer vorige Entwurf hatte {length} {label} und wurde nicht "
+                    "übernommen. Schreibe einen vollständigen neuen Abschnitt.")
     return (context + "\n\n[Dossiergliederung]\n" + outline
             + f"\n\n[Dossierabschnitt {number + 1}/{count}]\nSchreibe ausschließlich den "
               f"Fließtext für „{dossier['headings'][number]}“ in {lower} bis {upper} {label}. "
-              "Halte ausreichend Abstand zu beiden Grenzen. Lass Überschrift und Vorbemerkung weg. "
-              "Überlasse die anderen Themen ihren jeweiligen Abschnitten und vermeide Wiederholungen.")
+              f"Zielumfang: {(lower + upper) // 2} {label}. "
+              "Lass Überschrift und Vorbemerkung weg. Überlasse die anderen Themen "
+              "ihren jeweiligen Abschnitten und vermeide Wiederholungen." + revision)
 
 
 def confirm_dossier_text(work: dict, text: str) -> dict:
     dossier = work["dossier"]
     if not dossier["headings"]:
+        # Some local models wrap a valid JSON list in one Markdown fence.
+        fenced = re.fullmatch(r"\s*```(?:json)?[ \t]*\r?\n(.*?)\r?\n```[ \t]*\s*",
+                              text, re.IGNORECASE | re.DOTALL)
         try:
-            headings = json.loads(text)
+            headings = json.loads(fenced[1] if fenced else text)
         except ValueError:
             headings = None
         candidate = {**dossier, "headings": headings}

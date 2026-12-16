@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+from statistics import median
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,10 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 PANEL = ROOT / "verification" / "task_panel.json"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from fluxibri.calibration import wilson_upper
 
 
 def outcome(case, answer, notes):
@@ -109,10 +114,42 @@ def run_case(case, url, model, timeout, *, show_answer=False):
         return result
 
 
+def paired_summary(pairs):
+    """Compare matched trials. Repeats of one prompt count as one case for risk."""
+    cases = {}
+    matched_deltas = []
+    successes = {"baseline": 0, "candidate": 0}
+    seconds = {"baseline": 0.0, "candidate": 0.0}
+    for baseline, candidate in pairs:
+        case = cases.setdefault(baseline["case"], {"baseline_only": 0, "candidate_only": 0,
+                                                   "both_pass": 0, "both_fail": 0})
+        left, right = baseline["success"], candidate["success"]
+        if left == right:
+            result = "both_pass" if left else "both_fail"
+        else:
+            result = "baseline_only" if left else "candidate_only"
+        case[result] += 1
+        for arm, row in (("baseline", baseline), ("candidate", candidate)):
+            successes[arm] += int(row["success"])
+            seconds[arm] += row["seconds"]
+        if left and right:
+            matched_deltas.append(candidate["seconds"] - baseline["seconds"])
+    regressed = sum(bool(case["baseline_only"]) for case in cases.values())
+    baseline_passed = sum(bool(case["both_pass"] or case["baseline_only"]) for case in cases.values())
+    return {"cases": cases, "pairs": len(pairs), "successes": successes,
+            "baseline_passed_cases": baseline_passed, "baseline_only_cases": regressed,
+            "baseline_only_case_rate_upper": wilson_upper(regressed, baseline_passed),
+            "median_matched_delta_seconds": round(median(matched_deltas), 3) if matched_deltas else None,
+            "seconds_per_success": {arm: round(seconds[arm] / count, 3) if count else None
+                                    for arm, count in successes.items()}}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", "http://127.0.0.1:8091"))
     parser.add_argument("--model", action="append", help="repeat to compare models")
+    parser.add_argument("--paired", action="store_true", help="compare one baseline with one candidate per trial")
+    parser.add_argument("--panel", type=Path, default=PANEL, help="use a separate evaluation panel")
     parser.add_argument("--case", action="append", help="run only the named panel cases")
     parser.add_argument("--repeat", type=int, default=1, help="independent trials per case and model")
     parser.add_argument("--show-answer", action="store_true", help="include an excerpt of each answer")
@@ -122,12 +159,32 @@ def main(argv=None):
         parser.error("--timeout must be positive")
     if args.repeat <= 0:
         parser.error("--repeat must be positive")
-    cases = json.loads(PANEL.read_text(encoding="utf-8"))
+    if args.paired and (len(args.model or ()) != 2 or args.model[0] == args.model[1]):
+        parser.error("--paired requires two distinct --model arguments, baseline first")
+    cases = json.loads(args.panel.read_text(encoding="utf-8"))
+    if not cases or len({case["id"] for case in cases}) != len(cases):
+        parser.error("panel must contain cases with distinct IDs")
     if args.case:
         unknown = set(args.case) - {case["id"] for case in cases}
         if unknown:
             parser.error("unknown cases: " + ", ".join(sorted(unknown)))
         cases = [case for case in cases if case["id"] in args.case]
+    if args.paired:
+        pairs = []
+        for case in cases:
+            for trial in range(1, args.repeat + 1):
+                # Reverse globally across pairs so even one trial per case alternates order.
+                order = (1, 0) if len(pairs) % 2 else (0, 1)
+                rows = {}
+                for index in order:
+                    result = run_case(case, args.url, args.model[index], args.timeout,
+                                      show_answer=args.show_answer)
+                    rows[index] = result
+                    print(json.dumps({**result, "trial": trial}, ensure_ascii=False), flush=True)
+                pairs.append((rows[0], rows[1]))
+        summary = paired_summary(pairs)
+        print(json.dumps({"paired": summary}, ensure_ascii=False))
+        return 0 if all(row["success"] for pair in pairs for row in pair) else 1
     passed = True
     for model in args.model or [""]:
         for case in cases:

@@ -1,0 +1,356 @@
+import AVFoundation
+import Foundation
+import os
+
+private let captureLog = Logger(subsystem: "org.fluxibri.ask", category: "microphone")
+
+/// Core Audio transport for a session admitted and owned by the Rust client.
+private final class VoiceAudio {
+    enum Event {
+        case local(String)
+        case input(String)
+        case manualCapture(Bool)
+        case stage(String)
+        case level(Float)
+        case transcript(String)
+        case reply(String)
+        case sources(String)
+        case speechVoice(String)
+        case notice(String)
+        case farewell(String)
+    }
+
+    private let lock = NSLock()
+    private var connection: Connection?
+    private var capture: DuplexAudio?
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    func stop() {
+        lock.lock()
+        cancelled = true
+        let current = connection
+        lock.unlock()
+        current?.close()
+    }
+
+    func toggleCapture() {
+        lock.lock()
+        let current = cancelled ? nil : capture
+        lock.unlock()
+        current?.toggleManualCapture()
+    }
+
+    func run(_ session: [String: Any], emit: @escaping (Event) -> Void) throws {
+        let profile = session["profile"] as? [String: Any] ?? [:]
+        let voice = profile["voice"] as? [String: Any] ?? [:]
+        guard let config = profile["audio"] as? [String: Any],
+              let buffer = config["buffer_ms"] as? Double,
+              let margin = config["margin_ms"] as? Double else {
+            throw VoiceError("The session service did not return the audio settings.")
+        }
+        guard let input = findDevice(config["input"] as? String, input: true) else {
+            throw VoiceError("The selected microphone is unavailable.")
+        }
+        guard let output = findDevice(config["output"] as? String, input: false) else {
+            throw VoiceError("The selected speaker is unavailable.")
+        }
+        let metadata = session["metadata"] as? [String: Any]
+        guard let path = metadata?["audio_socket"] as? String, let conn = Connection(path: path) else {
+            throw VoiceError("The voice server is unreachable.")
+        }
+        lock.lock()
+        let stopped = cancelled
+        if !stopped { connection = conn }
+        lock.unlock()
+        if stopped { return }
+        conn.setReadTimeout(seconds: 45)
+        let sender = DispatchGroup()
+        var engine: DuplexAudio?
+        defer {
+            conn.close()
+            lock.lock()
+            connection = nil
+            capture = nil
+            lock.unlock()
+            sender.wait()
+            engine?.stop()
+        }
+
+        let halfDuplex = voice["mode"] as? String != "full_duplex"
+        let hello = try handshake(conn, halfDuplex: halfDuplex)
+        guard let frameSamples = hello["frame_samples"] as? Int, (1...48_000).contains(frameSamples),
+              let step = hello["step_ms"] as? Double, step.isFinite, step > 0 else {
+            throw VoiceError("The voice server returned an invalid readiness message.")
+        }
+        if isCancelled { return }
+        conn.setReadTimeout(seconds: 0)
+        let audio = DuplexAudio(input: input, output: output, bufferMs: buffer, marginMs: margin,
+                                frameSamples: frameSamples, stepMs: step,
+                                onAudio: { conn.sendAudio($0) })
+        engine = audio
+        audio.halfDuplex = halfDuplex
+        try audio.start()
+        lock.lock()
+        if !cancelled { capture = audio }
+        lock.unlock()
+        captureLog.info("Opened input \(input.name, privacy: .private), channels: \(input.inputs, privacy: .public)")
+        emit(.input(input.name))
+        emit(.manualCapture(halfDuplex))
+        emit(.local("ready"))
+        DispatchQueue.global(qos: .userInitiated).async(group: sender) {
+            var monitor = MicrophoneMonitor(started: now())
+            var previousPhase = "quiet"
+            var previousLevel = 0
+            var peakReading: Float = 0
+            defer {
+                captureLog.info("Input monitor ended: peak RMS \(peakReading, privacy: .public), frames \(audio.inputStatus.frames, privacy: .public)")
+            }
+            while self.hasAudioConnection {
+                if let (_, pcm) = audio.takePendingUserUtterance() {
+                    captureLog.info("Submitting utterance, samples: \(pcm.count, privacy: .public)")
+                    emit(.stage("transcribing"))
+                    pcm.withUnsafeBufferPointer { conn.sendUtterance($0) }
+                    if !conn.lastError.isEmpty {
+                        conn.close()
+                        return
+                    }
+                }
+                let input = audio.inputStatus
+                peakReading = max(peakReading, input.level)
+                let reading = monitor.read(input, at: now(), awaitingReply: audio.awaitingReply)
+                if reading.phase != previousPhase {
+                    previousPhase = reading.phase
+                    if reading.phase == "input_silent" || reading.phase == "input_unavailable" {
+                        captureLog.notice("Input status: \(reading.phase, privacy: .public), frames: \(input.frames, privacy: .public), HAL error: \(input.error ?? 0, privacy: .public)")
+                    } else if reading.phase == "capture" || reading.phase == "pause" || reading.phase == "recording" {
+                        captureLog.info("Capture phase: \(reading.phase, privacy: .public), frames: \(input.frames, privacy: .public)")
+                    }
+                    emit(.local(reading.phase))
+                }
+                if reading.level != previousLevel {
+                    previousLevel = reading.level
+                    emit(.level(Float(reading.level) / Float(MicrophoneMonitor.meterSteps)))
+                }
+                Thread.sleep(forTimeInterval: 0.05)
+            }
+        }
+        try receive(conn, audio: audio, emit: emit)
+    }
+
+    private var hasAudioConnection: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return connection != nil && !cancelled
+    }
+
+    private func handshake(_ conn: Connection, halfDuplex: Bool) throws -> [String: Any] {
+        guard let (kind, _) = conn.readMessage(), kind == Message.assets.rawValue else {
+            throw VoiceError("The voice server did not start a valid session.")
+        }
+        var preferences: [String: Any] = ["answer_sources": true, "answer_previews": true]
+        if halfDuplex { preferences["speak_first"] = false }
+        conn.sendJSON(.start, preferences)
+        while let (kind, payload) = conn.readMessage() {
+            if kind == Message.hello.rawValue { return decodeJSON(payload) }
+            if kind == Message.error.rawValue { throw VoiceError(sessionMessage(decodeJSON(payload))) }
+        }
+        throw VoiceError("The voice server did not become ready.")
+    }
+
+    private func receive(_ conn: Connection, audio: DuplexAudio, emit: (Event) -> Void) throws {
+        while !isCancelled, let (kind, payload) = conn.readMessage() {
+            switch Message(rawValue: kind) {
+            case .frame:
+                guard payload.count >= 8, payload.count.isMultiple(of: 4) else {
+                    throw VoiceError("The voice server returned an invalid audio frame.")
+                }
+                let frame = decodeFrame(payload)
+                audio.gated = false
+                audio.receive(index: frame.index, pcm: frame.pcm, step: frame.stepSeconds)
+            case .transcript:
+                emit(.transcript(String(decoding: payload, as: UTF8.self)))
+            case .text where !audio.suppressesModel:
+                emit(.reply(String(decoding: payload, as: UTF8.self)))
+            case .status:
+                let status = decodeJSON(payload)
+                if status["tts_voice"] is [String: Any] {
+                    emit(.speechVoice(String(decoding: payload, as: UTF8.self)))
+                }
+                if let stage = status["stage"] as? String {
+                    if stage == "done" {
+                        if !audio.suppressesModel, let sources = status["sources"] as? [[String: Any]], !sources.isEmpty {
+                            emit(.sources(String(decoding: payload, as: UTF8.self)))
+                        }
+                        audio.finishReply()
+                    }
+                    let tool = status["tool"] as? String
+                    emit(.stage(stage == "tool" ? "tool:" + (tool ?? "") : stage))
+                }
+            case .error:
+                let error = decodeJSON(payload)
+                let message = sessionMessage(error)
+                if error["reason"] as? String == "power" {
+                    if let farewell = error["spoken_message"] as? String { emit(.farewell(farewell)) }
+                    throw VoiceError(message)
+                }
+                emit(.notice(message))
+            default:
+                break
+            }
+        }
+        if !conn.lastError.isEmpty && !isCancelled {
+            throw VoiceError("The voice server connection was interrupted.")
+        }
+    }
+
+    private func sessionMessage(_ body: [String: Any]) -> String {
+        [body["message"] as? String ?? "Could not start a voice conversation.",
+         body["hint"] as? String].compactMap { $0 }.joined(separator: "\n")
+    }
+}
+
+struct MicrophoneMonitor {
+    static let meterSteps = 24
+    // Display range in dBFS. This is independent of speech detection so
+    // quiet input still moves the meter even if speech never triggers.
+    private static let floor: Float = -72
+    private static let top: Float = -15
+    private let signalGraceSeconds = 3.0
+    private var frames: UInt64 = 0
+    private var lastFramesAt: Double
+    private var lastSignalAt: Double
+
+    init(started: Double) {
+        lastFramesAt = started
+        lastSignalAt = started
+    }
+
+    mutating func read(_ status: DuplexAudio.InputStatus, at time: Double,
+                       awaitingReply: Bool) -> (phase: String, level: Int) {
+        if status.frames != frames {
+            frames = status.frames
+            lastFramesAt = time
+        }
+        let fresh = time - lastFramesAt < signalGraceSeconds && status.error == nil
+        let level = fresh ? Self.meter(status.level) : 0
+        if (fresh && status.level > 0) || status.turn != .listening || awaitingReply {
+            lastSignalAt = time
+        }
+        if time - lastFramesAt >= signalGraceSeconds && !awaitingReply && status.turn != .model {
+            return ("input_unavailable", 0)
+        }
+        switch status.turn {
+        case .listening:
+            if awaitingReply { return ("quiet", level) }
+            if time - lastSignalAt >= signalGraceSeconds { return ("input_silent", level) }
+            return ("quiet", level)
+        case .user: return ("capture", level)
+        case .waiting: return ("pause", level)
+        case .recording: return ("recording", level)
+        case .model: return ("playback", 0)
+        }
+    }
+
+    private static func meter(_ rms: Float) -> Int {
+        guard rms.isFinite, rms > 0 else { return 0 }
+        let db = 20 * log10(rms)
+        let fraction = (db - floor) / (top - floor)
+        return Int((min(1, max(0, fraction)) * Float(meterSteps)).rounded())
+    }
+}
+
+private struct VoiceError: LocalizedError {
+    let errorDescription: String?
+
+    init(_ message: String) {
+        errorDescription = message
+    }
+}
+
+// The bridge sends UTF-8 bytes that are valid only for the callback. The Rust
+// owner holds the opaque handle until run has returned and all senders drained.
+public typealias VoiceEventSink = @convention(c) (UnsafeMutableRawPointer?, Int32, UnsafePointer<UInt8>?, Int) -> Void
+
+@_cdecl("fluxibri_microphone_allowed")
+public func microphoneAllowed() -> Bool {
+    switch AVCaptureDevice.authorizationStatus(for: .audio) {
+    case .authorized: return true
+    case .notDetermined:
+        let done = DispatchSemaphore(value: 0)
+        AVCaptureDevice.requestAccess(for: .audio) { _ in done.signal() }
+        done.wait()
+        return AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    default: return false
+    }
+}
+
+@_cdecl("fluxibri_audio_create")
+public func audioCreate() -> UnsafeMutableRawPointer {
+    Unmanaged.passRetained(VoiceAudio()).toOpaque()
+}
+
+@_cdecl("fluxibri_audio_stop")
+public func audioStop(_ handle: UnsafeMutableRawPointer) {
+    Unmanaged<VoiceAudio>.fromOpaque(handle).takeUnretainedValue().stop()
+}
+
+@_cdecl("fluxibri_audio_toggle_capture")
+public func audioToggleCapture(_ handle: UnsafeMutableRawPointer) {
+    Unmanaged<VoiceAudio>.fromOpaque(handle).takeUnretainedValue().toggleCapture()
+}
+
+@_cdecl("fluxibri_audio_inputs")
+public func audioInputs(_ context: UnsafeMutableRawPointer?, _ callback: VoiceEventSink) {
+    for device in audioDevices() where device.inputs > 0 {
+        Array(device.name.utf8).withUnsafeBufferPointer {
+            callback(context, 0, $0.baseAddress, $0.count)
+        }
+    }
+}
+
+@_cdecl("fluxibri_audio_release")
+public func audioRelease(_ handle: UnsafeMutableRawPointer) {
+    Unmanaged<VoiceAudio>.fromOpaque(handle).release()
+}
+
+private let farewellSpeaker = AVSpeechSynthesizer()
+
+@_cdecl("fluxibri_audio_run")
+public func audioRun(_ handle: UnsafeMutableRawPointer, _ json: UnsafePointer<UInt8>, _ size: Int,
+              _ context: UnsafeMutableRawPointer?, _ callback: VoiceEventSink) {
+    func send(_ kind: Int32, _ text: String) {
+        Array(text.utf8).withUnsafeBufferPointer { callback(context, kind, $0.baseAddress, $0.count) }
+    }
+    let audio = Unmanaged<VoiceAudio>.fromOpaque(handle).takeUnretainedValue()
+    do {
+        let session = decodeJSON(Array(UnsafeBufferPointer(start: json, count: size)))
+        try audio.run(session) { event in
+            switch event {
+            case .local(let code): send(0, code)
+            case .input(let name): send(7, name)
+            case .manualCapture(let enabled): send(8, enabled ? "1" : "0")
+            case .stage(let code): send(1, code)
+            case .level(let level): send(2, String(level))
+            case .transcript(let text): send(3, text)
+            case .reply(let text): send(4, text)
+            case .sources(let json): send(9, json)
+            case .speechVoice(let json): send(10, json)
+            case .notice(let text): send(5, text)
+            case .farewell(let text):
+                DispatchQueue.main.async {
+                    let utterance = AVSpeechUtterance(string: text)
+                    utterance.voice = AVSpeechSynthesisVoice(language: "de-DE")
+                    farewellSpeaker.speak(utterance)
+                }
+            }
+        }
+    } catch {
+        if !audio.isCancelled { send(6, error.localizedDescription) }
+    }
+}

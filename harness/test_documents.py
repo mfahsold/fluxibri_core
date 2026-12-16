@@ -162,6 +162,12 @@ class ToolTest(unittest.TestCase):
 
 
 class RoutingTest(unittest.TestCase):
+    def test_attachment_path_keeps_apostrophes_and_spaces(self):
+        path = "/tmp/Taylor's receipt.png"
+        request = f"«{path}»\nWann ist die Rechnung fällig?"
+        self.assertEqual(document_path(request), path)
+        self.assertEqual(ToolIntent()._tool_for_turn(request), "document_read")
+
     def test_a_typed_path_is_a_document_request(self):
         self.assertEqual(document_path("Was steht in /tmp/rechnung.pdf?"), "/tmp/rechnung.pdf")
         self.assertEqual(document_path("was ist die uhrzeit"), "")

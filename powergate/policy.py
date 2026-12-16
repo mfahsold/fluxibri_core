@@ -7,7 +7,7 @@ Decision back. That keeps the policy testable and the server dumb.
 import json
 import sys
 from dataclasses import dataclass, fields, replace
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -46,6 +46,9 @@ class Policy:
     voice_min_surplus_w: float = 300.0
     voice_draw_w: float = 20.0
     voice_max_minutes: int = 10
+    # Optional higher total draw and surplus floor for adaptive speech synthesis.
+    voice_quality_draw_w: float = 0.0
+    voice_quality_min_surplus_w: float = 0.0
     # The watt thresholds answer "can it start?". This answers "has the day
     # paid for it?": cumulative Wh charged to background traffic, reset at
     # the household's midnight. Same arithmetic as codecarbon's budget and
@@ -61,9 +64,22 @@ class Policy:
     interactive_retry_after_s: int = 120
     scarcity_retry_after_s: int = 300
 
+    # The specialist ceiling applies after a background energy grant.
+    model3d_max_tokens: int = 4096
+
     def solar_floor_w(self, job_class: str) -> float:
         """First PV surplus that pays for this job class."""
         return self.batch_threshold_w if job_class == "background" else self.small_threshold_w
+
+    def voice_allocation(self, remaining_w: Optional[float], adaptive_tts: bool) -> Optional[Tuple[str, float]]:
+        """Size an admitted lease from surplus left after other reservations."""
+        quality_floor = max(self.voice_quality_draw_w, self.voice_quality_min_surplus_w)
+        if adaptive_tts and self.voice_quality_draw_w > 0 and (
+                remaining_w is None or remaining_w >= quality_floor):
+            return "quality", self.voice_quality_draw_w
+        if remaining_w is not None and remaining_w < self.voice_draw_w:
+            return None
+        return ("economy" if adaptive_tts else "standard"), self.voice_draw_w
 
     def retry_after(self, job_class: str) -> int:
         return self.background_retry_after_s if job_class == "background" else self.interactive_retry_after_s
@@ -111,15 +127,20 @@ class Policy:
         if self.battery_floor > self.battery_buffer:
             problems.append("battery_floor (%g) must not exceed battery_buffer (%g)"
                             % (self.battery_floor, self.battery_buffer))
-        for name in ("small_max_tokens", "large_max_tokens", "batch_max_tokens"):
+        for name in ("small_max_tokens", "large_max_tokens", "batch_max_tokens", "model3d_max_tokens"):
             value = getattr(self, name)
             if not 1 <= value <= 4096:
                 problems.append("%s must be between 1 and 4096, got %d" % (name, value))
         if self.cheap_price_eur_kwh < 0:
             problems.append("cheap_price_eur_kwh must be >= 0")
-        for name in ("voice_min_surplus_w", "voice_draw_w", "vision_min_surplus_w", "low_production_w"):
+        for name in ("voice_min_surplus_w", "voice_draw_w", "voice_quality_draw_w",
+                     "voice_quality_min_surplus_w", "vision_min_surplus_w", "low_production_w"):
             if getattr(self, name) < 0:
                 problems.append("%s must be >= 0, got %g" % (name, getattr(self, name)))
+        if self.voice_quality_draw_w and self.voice_quality_draw_w <= self.voice_draw_w:
+            problems.append("voice_quality_draw_w must exceed voice_draw_w or be 0 to disable the tier")
+        if self.voice_quality_min_surplus_w and not self.voice_quality_draw_w:
+            problems.append("voice_quality_min_surplus_w requires a positive voice_quality_draw_w")
         if not 1 <= self.voice_max_minutes <= 120:
             problems.append(
                 "voice_max_minutes must be between 1 and 120, got %d" % self.voice_max_minutes)
@@ -164,7 +185,8 @@ DEFAULT_MODELS = {"small": "gemma4-e2b", "large": "mlx-community/gemma-4-12B-it-
 # Energy classes are derived from a channel's capability, never configured:
 # a text request is a burst, a vision request a forward pass, voice is watts
 # held for minutes.
-ENERGY_CLASSES = {"text": "burst", "vision": "forward", "voice": "continuous"}
+ENERGY_CLASSES = {"text": "burst", "vision": "forward", "voice": "continuous",
+                  "image": "render", "model3d": "burst"}
 
 
 def surplus_w(signals: Signals, policy: Policy) -> float:
@@ -237,6 +259,15 @@ def decide_vision(
                         0, round(surplus, 1))
     return Decision(False, "idle", model, 0, "not enough surplus for vision",
                     policy.interactive_retry_after_s, round(surplus, 1))
+
+
+def decide_image(signals: Signals, policy: Policy, model: str, draw_w: float,
+                 job_class: str) -> Decision:
+    surplus = surplus_w(signals, policy)
+    allowed = draw_w > 0 and surplus >= max(draw_w, policy.solar_floor_w(job_class))
+    return Decision(allowed, "image" if allowed else "idle", model, 0,
+                    "surplus covers image rendering" if allowed else "not enough surplus for image rendering",
+                    0 if allowed else policy.retry_after(job_class), round(surplus, 1), job_class=job_class)
 
 
 def decide_voice(

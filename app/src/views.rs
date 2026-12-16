@@ -1,0 +1,1027 @@
+use crate::answer_sources::SourcePanel;
+use crate::map::{MapExcerpt, Scene, places_button};
+use block2::RcBlock;
+use objc2::rc::Retained;
+use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
+use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2_app_kit::*;
+use objc2_foundation::{NSArray, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURL};
+use serde_json::Value;
+use std::fs;
+use std::io::{self, Read};
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
+
+pub const WIDTH: f64 = 424.0;
+pub const INSET: f64 = 12.0;
+pub const CONTENT: f64 = WIDTH - 2.0 * INSET;
+pub const GAP: f64 = 6.0;
+pub const CONTROL_HEIGHT: f64 = 28.0;
+const INLINE_X: f64 = 3.0;
+// Leave space for a legacy scrollbar and an outside margin.
+pub(crate) const INLINE_WIDTH: f64 = CONTENT - 22.0;
+
+pub fn string(text: &str) -> Retained<NSString> {
+    NSString::from_str(text)
+}
+
+pub fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
+    NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
+}
+
+pub fn show_popover(
+    popover: &NSPopover,
+    anchor: &NSView,
+    content: &NSView,
+    editor: Option<&NSTextField>,
+    mtm: MainThreadMarker,
+) {
+    let app = NSApplication::sharedApplication(mtm);
+    if !app.isActive() {
+        // A click on a menu bar accessory is an explicit request for its UI.
+        // Cooperative activation can leave the preceding application key.
+        #[allow(deprecated)]
+        app.activateIgnoringOtherApps(true);
+    }
+    popover.showRelativeToRect_ofView_preferredEdge(anchor.bounds(), anchor, NSRectEdge::MinY);
+    if let Some(window) = content.window() {
+        window.makeKeyWindow();
+        if let Some(editor) = editor {
+            window.makeFirstResponder(Some(editor));
+        }
+    }
+}
+
+define_class!(
+    #[unsafe(super(NSView, NSResponder, objc2_foundation::NSObject))]
+    #[thread_kind = MainThreadOnly]
+    pub struct Canvas;
+
+    impl Canvas {
+        #[unsafe(method(isFlipped))]
+        fn flipped(&self) -> bool { true }
+
+        #[unsafe(method(draggingEntered:))]
+        fn drag_entered(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            if crate::can_drop() && dropped_path(&sender.draggingPasteboard()).is_some() {
+                NSDragOperation::Copy
+            } else {
+                NSDragOperation::None
+            }
+        }
+
+        #[unsafe(method(performDragOperation:))]
+        fn drop_file(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            dropped_path(&sender.draggingPasteboard()).is_some_and(crate::drop_file)
+        }
+    }
+);
+
+impl Canvas {
+    pub fn new(frame: NSRect, mtm: MainThreadMarker) -> Retained<Self> {
+        unsafe { msg_send![Self::alloc(mtm), initWithFrame: frame] }
+    }
+
+    pub fn enable_drop(&self) {
+        self.registerForDraggedTypes(&NSArray::from_slice(&[unsafe { NSPasteboardTypeFileURL }]));
+    }
+}
+
+pub fn dropped_path(board: &NSPasteboard) -> Option<PathBuf> {
+    let items = board.pasteboardItems()?;
+    if items.count() != 1 {
+        return None;
+    }
+    let raw = items
+        .objectAtIndex(0)
+        .stringForType(unsafe { NSPasteboardTypeFileURL })?;
+    let url = NSURL::URLWithString(&raw)?;
+    if !url.isFileURL() {
+        return None;
+    }
+    Some(PathBuf::from(url.path()?.to_string()))
+}
+
+pub fn label(text: &str, size: f64, bold: bool, mtm: MainThreadMarker) -> Retained<NSTextField> {
+    let field = NSTextField::labelWithString(&string(text), mtm);
+    let font = if bold {
+        NSFont::systemFontOfSize_weight(size, unsafe { NSFontWeightSemibold })
+    } else {
+        NSFont::systemFontOfSize(size)
+    };
+    field.setFont(Some(&font));
+    field.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+    field
+}
+
+pub fn tabular_digits(field: &NSTextField, size: f64) {
+    field.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
+        size,
+        unsafe { NSFontWeightRegular },
+    )));
+}
+
+fn wrapping_text(text: &str, size: f64, mtm: MainThreadMarker) -> Retained<NSTextField> {
+    let field = NSTextField::wrappingLabelWithString(&string(text), mtm);
+    field.setFont(Some(&NSFont::systemFontOfSize(size)));
+    field.setSelectable(true);
+    field.setMaximumNumberOfLines(0);
+    field.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
+    field
+}
+
+fn line_height(field: &NSTextField) -> f64 {
+    field
+        .font()
+        .map_or(16.0, |font| {
+            font.ascender() - font.descender() + font.leading().max(0.0)
+        })
+        .ceil()
+}
+
+pub fn wrapping_height(field: &NSTextField, width: f64) -> f64 {
+    field.setPreferredMaxLayoutWidth(width);
+    let line = line_height(field);
+    let measured = field.cell().map_or(line, |cell| {
+        cell.cellSizeForBounds(rect(0.0, 0.0, width, 1_000_000.0))
+            .height
+    });
+    measured.max(line).ceil() + 3.0
+}
+
+/// A separate line for feedback, expanding with wrapped text and scrolling
+/// when a backend supplies more detail than fits in a compact popover.
+pub struct Notice {
+    pub scroll: Retained<NSScrollView>,
+    document: Retained<Canvas>,
+    text: Retained<NSTextField>,
+    height: f64,
+}
+
+impl Notice {
+    pub fn new(mtm: MainThreadMarker) -> Self {
+        let scroll = NSScrollView::new(mtm);
+        scroll.setDrawsBackground(false);
+        scroll.contentView().setDrawsBackground(false);
+        scroll.setScrollerStyle(NSScrollerStyle::Legacy);
+        scroll.setAutohidesScrollers(false);
+        scroll.setHidden(true);
+        description(&scroll, "Status details");
+        let document = Canvas::new(rect(0.0, 0.0, 1.0, 1.0), mtm);
+        let text = wrapping_text("", 12.0, mtm);
+        text.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        document.addSubview(&text);
+        scroll.setDocumentView(Some(&document));
+        Self {
+            scroll,
+            document,
+            text,
+            height: 0.0,
+        }
+    }
+
+    pub fn height(&self) -> f64 {
+        self.height
+    }
+
+    pub fn set(&mut self, message: &str, width: f64) -> bool {
+        self.set_visible(message, width, 3.0 * line_height(&self.text), true)
+    }
+
+    pub fn set_limited(&mut self, message: &str, width: f64, available: f64, reset: bool) {
+        let line = line_height(&self.text);
+        let visible = ((available - 3.0) / line).floor().max(1.0) * line;
+        self.set_visible(message, width, visible, reset);
+    }
+
+    fn set_visible(&mut self, message: &str, width: f64, visible: f64, reset: bool) -> bool {
+        let previous = self.height;
+        let clip = self.scroll.contentView();
+        let offset = clip.bounds().origin;
+        let message = message.trim();
+        let text = string(message);
+        self.text.setStringValue(&text);
+        self.text
+            .setToolTip((!message.is_empty()).then_some(&*text));
+        let measured = if message.is_empty() {
+            0.0
+        } else {
+            wrapping_height(&self.text, width)
+        };
+        // Show complete initial lines and a native scroller for further detail.
+        let overflow = measured > visible + 3.0;
+        self.height = if overflow { visible } else { measured };
+        self.scroll.setHasVerticalScroller(overflow);
+        self.scroll.setHidden(self.height == 0.0);
+        let origin = self.scroll.frame().origin;
+        self.place(origin.x, origin.y, width);
+        let bottom = (self.document.frame().size.height - clip.bounds().size.height).max(0.0);
+        clip.scrollToPoint(if reset {
+            NSPoint::new(0.0, 0.0)
+        } else {
+            NSPoint::new(offset.x, offset.y.min(bottom))
+        });
+        self.scroll.reflectScrolledClipView(&clip);
+        previous != self.height
+    }
+
+    pub fn place(&self, x: f64, y: f64, width: f64) {
+        self.scroll.setFrame(rect(x, y, width, self.height));
+        if self.height == 0.0 {
+            return;
+        }
+        let width = self.scroll.contentSize().width.max(1.0);
+        let height = wrapping_height(&self.text, width);
+        self.document.setFrameSize(NSSize::new(width, height));
+        self.text.setFrame(rect(0.0, 0.0, width, height));
+    }
+}
+
+pub fn description(field: &NSView, title: &str) {
+    // All accessibility labels are owned by the native view and follow its lifetime.
+    unsafe {
+        let _: () = msg_send![field, setAccessibilityLabel: &*string(title)];
+    }
+}
+
+pub fn button(
+    title: &str,
+    icon: Option<&str>,
+    tag: isize,
+    target: &AnyObject,
+    mtm: MainThreadMarker,
+) -> Retained<NSButton> {
+    let button = NSButton::new(mtm);
+    button.setTitle(&string(title));
+    button.setBezelStyle(NSBezelStyle::Push);
+    button.setTag(tag);
+    unsafe {
+        button.setTarget(Some(target));
+        button.setAction(Some(objc2::sel!(action:)));
+    }
+    if let Some(icon) = icon {
+        symbol(&button, icon);
+    }
+    button
+}
+
+pub fn symbol(button: &NSButton, name: &str) {
+    let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(&string(name), None);
+    button.setImage(image.as_deref());
+    button.setImagePosition(NSCellImagePosition::ImageLeading);
+}
+
+pub fn button_width(button: &NSButton) -> f64 {
+    button.fittingSize().width.ceil().max(32.0)
+}
+
+pub fn trailing_button(button: &NSButton, right: f64, y: f64) -> f64 {
+    let width = button_width(button);
+    let left = right - width;
+    button.setFrame(rect(left, y, width, CONTROL_HEIGHT));
+    left
+}
+
+pub struct ControlRow {
+    left: f64,
+    right: f64,
+    y: f64,
+}
+
+impl ControlRow {
+    pub fn new(left: f64, right: f64, y: f64) -> Self {
+        Self { left, right, y }
+    }
+
+    pub fn leading(&mut self, button: &NSButton) {
+        let width = button_width(button);
+        button.setFrame(rect(self.left, self.y, width, CONTROL_HEIGHT));
+        self.left += width + GAP;
+    }
+
+    pub fn trailing(&mut self, button: &NSButton) {
+        self.trailing_with_min_width(button, 0.0);
+    }
+
+    pub fn trailing_with_min_width(&mut self, button: &NSButton, minimum: f64) {
+        let width = button_width(button).max(minimum);
+        let left = self.right - width;
+        button.setFrame(rect(left, self.y, width, CONTROL_HEIGHT));
+        self.right = left - GAP;
+    }
+
+    pub fn field(&self, field: &NSTextField) {
+        let row = self.remaining();
+        let height = field
+            .fittingSize()
+            .height
+            .ceil()
+            .clamp(1.0, row.size.height);
+        field.setFrame(rect(
+            row.origin.x,
+            row.origin.y + ((row.size.height - height) / 2.0).floor(),
+            row.size.width,
+            height,
+        ));
+    }
+
+    pub fn remaining(&self) -> NSRect {
+        rect(
+            self.left,
+            self.y,
+            (self.right - self.left).max(0.0),
+            CONTROL_HEIGHT,
+        )
+    }
+}
+
+pub fn voice_material(frame: NSRect, mtm: MainThreadMarker) -> Retained<NSView> {
+    let workspace = NSWorkspace::sharedWorkspace();
+    if workspace.accessibilityDisplayShouldReduceTransparency() {
+        let surface = inset_surface(mtm);
+        surface.setFillColor(&NSColor::windowBackgroundColor());
+        surface.setFrame(frame);
+        return Retained::into_super(surface);
+    }
+    if let Some(class) = AnyClass::get(c"NSGlassEffectView") {
+        // Resolve the class at runtime to preserve the macOS 13 deployment target.
+        let glass: Retained<NSView> = unsafe { msg_send![class, new] };
+        glass.setFrame(frame);
+        unsafe {
+            let _: () = msg_send![&*glass, setCornerRadius: 15.0_f64];
+        }
+        return glass;
+    }
+    let material = NSVisualEffectView::initWithFrame(NSVisualEffectView::alloc(mtm), frame);
+    material.setMaterial(NSVisualEffectMaterial::HeaderView);
+    material.setBlendingMode(NSVisualEffectBlendingMode::WithinWindow);
+    Retained::into_super(material)
+}
+
+pub fn inset_surface(mtm: MainThreadMarker) -> Retained<NSBox> {
+    let surface = NSBox::new(mtm);
+    surface.setBoxType(NSBoxType::Custom);
+    surface.setTitlePosition(NSTitlePosition::NoTitle);
+    surface.setBorderWidth(0.5);
+    surface.setBorderColor(&NSColor::separatorColor());
+    surface.setFillColor(&NSColor::controlBackgroundColor());
+    surface.setCornerRadius(10.0);
+    surface
+}
+
+fn fade(view: &NSView) {
+    if !view.window().is_some_and(|window| window.isVisible())
+        || NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+    {
+        return;
+    }
+    view.setWantsLayer(true);
+    view.setAlphaValue(0.0);
+    NSAnimationContext::runAnimationGroup(&RcBlock::new(
+        |context: std::ptr::NonNull<NSAnimationContext>| {
+            // AppKit runs the changes block synchronously.
+            unsafe {
+                context.as_ref().setDuration(0.16);
+                let animator: Retained<AnyObject> = msg_send![view, animator];
+                let _: () = msg_send![&*animator, setAlphaValue: 1.0_f64];
+            }
+        },
+    ));
+}
+
+const MAX_FILE: u64 = 64 * 1024 * 1024;
+const IMAGES: &[&str] = &["png", "jpg", "jpeg", "tif", "tiff", "webp", "bmp"];
+const DOCUMENTS: &[&str] = &[
+    "pdf", "txt", "text", "md", "markdown", "rst", "org", "csv", "tsv", "json", "jsonl", "yaml",
+    "yml", "toml", "ini", "cfg", "log", "html", "htm", "xml", "eml", "srt", "vtt",
+];
+
+pub struct Attachment {
+    pub path: PathBuf,
+    pub name: String,
+    pub preview: Option<Retained<NSImage>>,
+    scratch: PathBuf,
+}
+
+impl Attachment {
+    pub fn open(path: PathBuf, roots: &[PathBuf]) -> crate::session::Result<Self> {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or("Choose a supported image or document.")?;
+        let source = fs::canonicalize(&path).map_err(|error| error.to_string())?;
+        if !roots.iter().any(|root| source.starts_with(root)) {
+            return Err("Choose a file inside one of Fluxibri's local document folders.".into());
+        }
+        let metadata = source.metadata().map_err(|error| error.to_string())?;
+        if !metadata.is_file() || metadata.len() == 0 {
+            return Err("Choose a readable file.".into());
+        }
+        if metadata.len() > MAX_FILE {
+            return Err("Choose a file up to 64 MB.".into());
+        }
+        let file = fs::File::open(&source).map_err(|error| error.to_string())?;
+        Self::stage(name, file)
+    }
+
+    pub fn pasted(board: &NSPasteboard, roots: &[PathBuf]) -> Option<crate::session::Result<Self>> {
+        if let Some(path) = dropped_path(board) {
+            return Some(Self::open(path, roots));
+        }
+        for (kind, name) in [
+            (unsafe { NSPasteboardTypePNG }, "Pasted image.png"),
+            (unsafe { NSPasteboardTypeTIFF }, "Pasted image.tiff"),
+        ] {
+            if let Some(data) = board.dataForType(kind) {
+                // AppKit supplies an immutable, retained NSData for the paste.
+                return Some(Self::stage(name, unsafe { data.as_bytes_unchecked() }));
+            }
+        }
+        None
+    }
+
+    fn stage(name: &str, source: impl Read) -> crate::session::Result<Self> {
+        let suffix = Path::new(name)
+            .extension()
+            .and_then(|part| part.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let image = IMAGES.contains(&suffix.as_str());
+        if (!image && !DOCUMENTS.contains(&suffix.as_str())) || name.contains(['\n', '\r', '»']) {
+            return Err("Choose a supported image or document.".into());
+        }
+
+        // Copy with the AppKit client's access to the selected file. The
+        // LaunchAgent can read the private copy without access to Downloads.
+        let mut template = *b"/tmp/fluxibri-attachment-XXXXXX\0";
+        let folder = unsafe { libc::mkdtemp(template.as_mut_ptr().cast()) };
+        if folder.is_null() {
+            return Err(std::io::Error::last_os_error().to_string());
+        }
+        let bytes = unsafe { std::ffi::CStr::from_ptr(folder) }.to_bytes();
+        let scratch = PathBuf::from(std::ffi::OsStr::from_bytes(bytes));
+        let path = scratch.join(name);
+        let mut attachment = Self {
+            name: name.into(),
+            path,
+            scratch,
+            preview: None,
+        };
+        let mut staged = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&attachment.path)
+            .map_err(|error| error.to_string())?;
+        let bytes = io::copy(&mut source.take(MAX_FILE + 1), &mut staged)
+            .map_err(|error| error.to_string())?;
+        if bytes == 0 {
+            return Err("Choose a readable file.".into());
+        }
+        if bytes > MAX_FILE {
+            return Err("Choose a file up to 64 MB.".into());
+        }
+        if image {
+            attachment.preview =
+                Some(thumbnail(&attachment.path).ok_or("Fluxibri could not preview this image.")?);
+        }
+        Ok(attachment)
+    }
+}
+
+impl Drop for Attachment {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.scratch);
+    }
+}
+
+// Decode a small preview and keep the staged file for the document reader.
+pub fn thumbnail(path: &Path) -> Option<Retained<NSImage>> {
+    let url = NSURL::fileURLWithPath(&string(path.to_str()?));
+    image_io::from_url(&url)
+}
+
+pub fn thumbnail_data(data: &objc2_foundation::NSData) -> Option<Retained<NSImage>> {
+    image_io::from_data(data)
+}
+
+mod image_io {
+    use super::*;
+    use objc2::AnyThread;
+    use objc2_foundation::{NSData, NSDictionary, NSNumber};
+    use std::ffi::c_void;
+    type CF = *const c_void;
+    #[repr(C)]
+    struct CGImage {
+        _opaque: [u8; 0],
+    }
+    // AppKit's initializer takes a CGImageRef, including in checked debug builds.
+    unsafe impl objc2::RefEncode for CGImage {
+        const ENCODING_REF: objc2::Encoding =
+            objc2::Encoding::Pointer(&objc2::Encoding::Struct("CGImage", &[]));
+    }
+    #[link(name = "ImageIO", kind = "framework")]
+    unsafe extern "C" {
+        static kCGImageSourceCreateThumbnailFromImageAlways: &'static NSString;
+        static kCGImageSourceCreateThumbnailWithTransform: &'static NSString;
+        static kCGImageSourceThumbnailMaxPixelSize: &'static NSString;
+        static kCGImagePropertyPixelWidth: &'static NSString;
+        static kCGImagePropertyPixelHeight: &'static NSString;
+        fn CGImageSourceCreateWithURL(url: &NSURL, options: CF) -> CF;
+        fn CGImageSourceCreateWithData(data: &NSData, options: CF) -> CF;
+        fn CGImageSourceCopyPropertiesAtIndex(source: CF, index: usize, options: CF) -> CF;
+        fn CGImageSourceCreateThumbnailAtIndex(
+            source: CF,
+            index: usize,
+            options: CF,
+        ) -> *const CGImage;
+    }
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFRelease(value: CF);
+    }
+    pub fn from_url(url: &NSURL) -> Option<Retained<NSImage>> {
+        // ImageIO returns an owned source, released by decode.
+        unsafe {
+            decode(
+                CGImageSourceCreateWithURL(url, std::ptr::null()),
+                640,
+                false,
+            )
+        }
+    }
+
+    pub fn from_data(data: &NSData) -> Option<Retained<NSImage>> {
+        // NSData is toll-free bridged to the CFData accepted by ImageIO.
+        unsafe {
+            decode(
+                CGImageSourceCreateWithData(data, std::ptr::null()),
+                240,
+                true,
+            )
+        }
+    }
+
+    unsafe fn decode(source: CF, pixels: u32, limit_dimensions: bool) -> Option<Retained<NSImage>> {
+        if source.is_null() {
+            return None;
+        }
+        unsafe {
+            if limit_dimensions && !preview_dimensions_are_safe(source) {
+                CFRelease(source);
+                return None;
+            }
+            let yes = NSNumber::numberWithBool(true);
+            let pixels = NSNumber::numberWithUnsignedInt(pixels);
+            let options: Retained<NSDictionary<NSString, NSNumber>> = NSDictionary::from_slices(
+                &[
+                    kCGImageSourceCreateThumbnailFromImageAlways,
+                    kCGImageSourceCreateThumbnailWithTransform,
+                    kCGImageSourceThumbnailMaxPixelSize,
+                ],
+                &[&yes, &yes, &pixels],
+            );
+            let image = CGImageSourceCreateThumbnailAtIndex(
+                source,
+                0,
+                (&*options as *const NSDictionary<NSString, NSNumber>).cast(),
+            );
+            CFRelease(source);
+            if image.is_null() {
+                return None;
+            }
+            let view =
+                msg_send![NSImage::alloc(), initWithCGImage: image, size: NSSize::new(0.0, 0.0)];
+            CFRelease(image.cast());
+            view
+        }
+    }
+
+    unsafe fn preview_dimensions_are_safe(source: CF) -> bool {
+        unsafe {
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, std::ptr::null());
+            // ImageIO provides NSNumber values for these two documented pixel properties.
+            let Some(values) = properties
+                .cast::<NSDictionary<NSString, NSNumber>>()
+                .as_ref()
+            else {
+                return false;
+            };
+            let width = values.objectForKey(kCGImagePropertyPixelWidth);
+            let height = values.objectForKey(kCGImagePropertyPixelHeight);
+            CFRelease(properties);
+            width.zip(height).is_some_and(|(width, height)| {
+                let width = width.unsignedLongLongValue();
+                let height = height.unsignedLongLongValue();
+                width > 0 && height > 0 && width.saturating_mul(height) <= 8_000_000
+            })
+        }
+    }
+}
+
+pub struct Timeline {
+    pub scroll: Retained<NSScrollView>,
+    document: Retained<Canvas>,
+    last: Option<Bubble>,
+    inline: Option<Retained<NSView>>,
+    bottom: f64,
+    revision: u64,
+}
+
+struct Bubble {
+    card: Retained<NSBox>,
+    canvas: Retained<Canvas>,
+    body: Retained<NSTextField>,
+    x: f64,
+    y: f64,
+    width: f64,
+    offset: f64,
+    sources: Option<SourcePanel>,
+    map: Option<BubbleMap>,
+}
+
+enum BubbleMap {
+    Excerpt(MapExcerpt),
+    Link(Retained<NSButton>),
+}
+
+impl BubbleMap {
+    fn view(&self) -> &NSView {
+        match self {
+            Self::Excerpt(excerpt) => &excerpt.view,
+            Self::Link(button) => button,
+        }
+    }
+}
+
+impl Timeline {
+    pub fn new(mtm: MainThreadMarker) -> Self {
+        let scroll = NSScrollView::new(mtm);
+        scroll.setDrawsBackground(false);
+        scroll.setHasVerticalScroller(true);
+        scroll.contentView().setDrawsBackground(false);
+        description(&scroll, "Conversation");
+        let document = Canvas::new(rect(0.0, 0.0, CONTENT, 0.0), mtm);
+        scroll.setDocumentView(Some(&document));
+        Self {
+            scroll,
+            document,
+            last: None,
+            inline: None,
+            bottom: 8.0,
+            revision: 0,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        for child in self.document.subviews().iter() {
+            child.removeFromSuperview();
+        }
+        self.last = None;
+        self.inline = None;
+        self.bottom = 8.0;
+        self.revision = self.revision.wrapping_add(1);
+        self.fit_inline(true);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.last.is_none() && self.inline.is_none()
+    }
+
+    pub fn resize(&self, frame: NSRect) {
+        if self.scroll.frame() == frame {
+            return;
+        }
+        let at_end = self.near_end();
+        self.scroll.setFrame(frame);
+        self.fit_inline(at_end);
+    }
+
+    fn near_end(&self) -> bool {
+        self.content_bottom() - self.scroll.documentVisibleRect().max().y < 45.0
+    }
+
+    fn content_bottom(&self) -> f64 {
+        self.bottom
+            + self
+                .inline
+                .as_ref()
+                .map_or(0.0, |view| view.frame().size.height + GAP)
+    }
+
+    pub(crate) fn set_inline(&mut self, view: Option<&NSView>) {
+        let follow = view.is_some() || self.near_end();
+        if let Some(previous) = self.inline.take() {
+            previous.removeFromSuperview();
+        }
+        if let Some(view) = view {
+            self.document.addSubview(view);
+            self.inline = Some(view.retain());
+        }
+        self.fit_inline(follow);
+    }
+
+    pub(crate) fn fit_inline(&self, follow: bool) {
+        if let Some(view) = &self.inline {
+            view.setFrameOrigin(NSPoint::new(INLINE_X, self.bottom));
+        }
+        let clip = self.scroll.contentView();
+        self.document.setFrameSize(NSSize::new(
+            CONTENT,
+            self.content_bottom().max(clip.bounds().size.height),
+        ));
+        let y = (self.document.bounds().size.height - clip.bounds().size.height).max(0.0);
+        if follow || clip.bounds().origin.y > y {
+            clip.scrollToPoint(NSPoint::new(0.0, y));
+            self.scroll.reflectScrolledClipView(&clip);
+        }
+    }
+
+    pub fn append(
+        &mut self,
+        speaker: &str,
+        text: &str,
+        user: bool,
+        attachment: Option<&Attachment>,
+        mtm: MainThreadMarker,
+    ) {
+        let follow = user || self.near_end();
+        let heading = label(speaker, 11.0, true, mtm);
+        let body = wrapping_text(text, 14.0, mtm);
+        // Keep the side margin and scrollbar clearance common to cards and tools.
+        let width = if user {
+            let limit = INLINE_WIDTH - 36.0;
+            if attachment.is_some() {
+                limit
+            } else {
+                let text_width = body.cell().map_or(limit, |cell| cell.cellSize().width);
+                (text_width.max(heading.fittingSize().width) + 26.0)
+                    .ceil()
+                    .clamp(82.0, limit)
+            }
+        } else {
+            INLINE_WIDTH
+        };
+        let x = if user {
+            INLINE_X + INLINE_WIDTH - width
+        } else {
+            INLINE_X
+        };
+        let y = self.bottom;
+        let card = NSBox::new(mtm);
+        card.setBoxType(NSBoxType::Custom);
+        card.setBorderWidth(0.0);
+        card.setContentViewMargins(NSSize::new(0.0, 0.0));
+        card.setCornerRadius(13.0);
+        let color = if user {
+            NSColor::systemTealColor().colorWithAlphaComponent(0.16)
+        } else {
+            NSColor::labelColor().colorWithAlphaComponent(0.045)
+        };
+        card.setFillColor(&color);
+
+        let canvas = Canvas::new(rect(0.0, 0.0, width, 1.0), mtm);
+        card.setContentView(Some(&canvas));
+        heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        heading.setFrame(rect(11.0, 7.0, width - 22.0, 17.0));
+        heading.setToolTip(Some(&string(speaker)));
+        canvas.addSubview(&heading);
+        let mut offset = 25.0;
+        if let Some(attachment) = attachment {
+            if let Some(preview) = &attachment.preview {
+                let image = NSImageView::new(mtm);
+                image.setImage(Some(preview));
+                image.setImageScaling(NSImageScaling::ScaleProportionallyDown);
+                image.setFrame(rect(12.0, offset, 220.0, 110.0));
+                description(&image, &attachment.name);
+                canvas.addSubview(&image);
+                offset += 114.0;
+            }
+            let name = label(&attachment.name, 11.0, false, mtm);
+            name.setFrame(rect(12.0, offset, width - 24.0, 17.0));
+            name.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+            name.setToolTip(Some(&string(&attachment.name)));
+            name.setTextColor(Some(&NSColor::secondaryLabelColor()));
+            canvas.addSubview(&name);
+            offset += 20.0;
+        }
+        canvas.addSubview(&body);
+        let bubble = Bubble {
+            card,
+            canvas,
+            body,
+            x,
+            y,
+            width,
+            offset,
+            sources: None,
+            map: None,
+        };
+        self.document.addSubview(&bubble.card);
+        self.bottom = bubble.layout();
+        self.fit_inline(follow);
+        fade(&bubble.card);
+        self.last = Some(bubble);
+        self.revision = self.revision.wrapping_add(1);
+    }
+
+    pub fn update_last(&mut self, text: &str) {
+        let follow = self.near_end();
+        if let Some(bubble) = &self.last {
+            bubble.body.setStringValue(&string(text));
+            self.bottom = bubble.layout();
+            self.fit_inline(follow);
+        }
+    }
+
+    pub fn add_sources(&mut self, sources: &Value, mtm: MainThreadMarker) {
+        let Some(bubble) = self.last.as_mut() else {
+            return;
+        };
+        let Some(panel) = SourcePanel::new(sources, bubble.width - 22.0, mtm) else {
+            return;
+        };
+        if let Some(previous) = bubble.sources.take() {
+            previous.view.removeFromSuperview();
+        }
+        bubble.canvas.addSubview(&panel.view);
+        bubble.sources = Some(panel);
+        self.bottom = bubble.layout();
+        // Keep the text in view as its evidence arrives. The reader can scroll to the cards.
+        self.fit_inline(false);
+    }
+
+    pub fn last_revision(&self) -> Option<u64> {
+        self.last.as_ref().map(|_| self.revision)
+    }
+
+    pub fn add_map_link(&mut self, places: &Value, mtm: MainThreadMarker) {
+        if let Some(action) = places_button(places, mtm) {
+            self.attach_map(BubbleMap::Link(action));
+        }
+    }
+
+    pub fn remove_map_link(&mut self) {
+        if let Some(bubble) = self.last.as_mut()
+            && let Some(BubbleMap::Link(button)) = &bubble.map
+        {
+            button.removeFromSuperview();
+            bubble.map = None;
+            self.bottom = bubble.layout();
+            self.fit_inline(false);
+        }
+    }
+
+    pub fn add_map(&mut self, revision: u64, scene: std::sync::Arc<Scene>, mtm: MainThreadMarker) {
+        if self.revision != revision {
+            return;
+        }
+        let Some(bubble) = self.last.as_mut() else {
+            return;
+        };
+        let map = BubbleMap::Excerpt(MapExcerpt::new(scene, bubble.width - 22.0, mtm));
+        self.attach_map(map);
+    }
+
+    fn attach_map(&mut self, map: BubbleMap) {
+        let Some(bubble) = self.last.as_mut() else {
+            return;
+        };
+        if let Some(previous) = bubble.map.take() {
+            previous.view().removeFromSuperview();
+        }
+        bubble.canvas.addSubview(map.view());
+        bubble.map = Some(map);
+        self.bottom = bubble.layout();
+        self.fit_inline(false);
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn last_card_frame(&self) -> Option<NSRect> {
+        self.last.as_ref().map(|bubble| bubble.card.frame())
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn check_map(&self) -> crate::session::Result<()> {
+        let Some(bubble) = self.last.as_ref() else {
+            return Err("The conversation has no answer.".into());
+        };
+        let Some(BubbleMap::Excerpt(map)) = &bubble.map else {
+            return Err("The answer with canonical places has no map excerpt.".into());
+        };
+        if bubble
+            .sources
+            .as_ref()
+            .is_some_and(|sources| sources.view.frame().max().y > map.view.frame().min().y)
+        {
+            return Err("Cited sources should appear before the map excerpt.".into());
+        }
+        map.check()
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn check_sources(&self, images: usize, actions: usize) -> crate::session::Result<()> {
+        use objc2::ClassType;
+        use objc2_foundation::NSObjectProtocol;
+        let panel = self
+            .last
+            .as_ref()
+            .and_then(|bubble| bubble.sources.as_ref())
+            .ok_or("The answer has no source panel.")?;
+        let mut image_count = 0;
+        let mut action_count = 0;
+        for child in panel.view.subviews().iter() {
+            let frame = child.frame();
+            if frame.min().x < 0.0
+                || frame.max().x > panel.view.bounds().size.width + 0.5
+                || frame.min().y < 0.0
+                || frame.max().y > panel.height + 0.5
+            {
+                return Err("A source control is outside the visible panel bounds.".into());
+            }
+            image_count += usize::from(child.isKindOfClass(NSImageView::class()));
+            if let Ok(button) = child.downcast::<NSButton>() {
+                let control: &AnyObject = button.as_ref();
+                if !button.isEnabled()
+                    || button.action() != Some(objc2::sel!(openSource:))
+                    || button
+                        .target()
+                        .as_deref()
+                        .is_none_or(|target| !std::ptr::eq(target, control))
+                {
+                    return Err("A source action has no active native button target.".into());
+                }
+                action_count += 1;
+            }
+        }
+        if (image_count, action_count) != (images, actions) {
+            return Err(format!(
+                "Expected {images} source previews and {actions} actions, got {image_count} previews and {action_count} actions."
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl Bubble {
+    fn layout(&self) -> f64 {
+        let width = self.width - 22.0;
+        let text_height = wrapping_height(&self.body, width);
+        let mut content_bottom = self.offset + text_height;
+        if let Some(panel) = &self.sources {
+            panel
+                .view
+                .setFrame(rect(11.0, content_bottom + GAP, width, panel.height));
+            content_bottom += GAP + panel.height;
+        }
+        match &self.map {
+            Some(BubbleMap::Excerpt(map)) => {
+                let height = map.view.frame().size.height;
+                map.view
+                    .setFrameOrigin(NSPoint::new(11.0, content_bottom + GAP));
+                content_bottom += GAP + height;
+            }
+            Some(BubbleMap::Link(button)) => {
+                button.setFrame(rect(
+                    11.0,
+                    content_bottom + GAP,
+                    button_width(button),
+                    CONTROL_HEIGHT,
+                ));
+                content_bottom += GAP + CONTROL_HEIGHT;
+            }
+            None => {}
+        }
+        let height = content_bottom + 8.0;
+        self.card.setFrame(rect(self.x, self.y, self.width, height));
+        self.body
+            .setFrame(rect(11.0, self.offset, width, text_height));
+        self.y + height + 7.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn attachments_copy_from_allowed_roots_into_private_storage() {
+        let original = Attachment::stage("receipt.txt", &b"EUR 42"[..]).unwrap();
+        let path = original.path.canonicalize().unwrap();
+        assert!(Attachment::open(path.clone(), &[]).is_err());
+        let root = path.parent().unwrap().to_path_buf();
+        let copy = Attachment::open(path.clone(), &[root]).unwrap();
+        assert_ne!(copy.path.canonicalize().unwrap(), path);
+        assert_eq!(fs::read(&copy.path).unwrap(), b"EUR 42");
+        assert_eq!(
+            copy.path.metadata().unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        let staged = copy.path.clone();
+        drop(copy);
+        assert!(!staged.exists());
+        assert!(path.exists());
+    }
+}

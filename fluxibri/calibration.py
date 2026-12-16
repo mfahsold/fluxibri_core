@@ -1,8 +1,8 @@
 """A measured override for the task prior - only with enough evidence.
 
 ``task_profile.py`` is a guess over the shape of the work. This module turns
-logged outcomes into a bucket table and applies it under a stated risk: a
-bucket may move to a tier only when the upper confidence bound of its
+logged outcomes into a bucket table and applies promotions under a stated risk: a
+bucket may move up a tier only when the upper confidence bound of its
 bad-answer rate is at or below ``alpha`` and it has at least ``min_samples``
 labelled turns. No table or no evidence: the prior stays.
 
@@ -59,7 +59,7 @@ def decide_bucket(counts: Mapping[str, Mapping[str, int]], *,
         bad = int(values.get("bad", 0))
         row["n_" + tier] = n
         row["bad_" + tier] = bad
-        row["ucb_" + tier] = round(wilson_upper(bad, n), 4)
+        row["ucb_" + tier] = wilson_upper(bad, n)
     if row["n_small"] >= min_samples and row["ucb_small"] <= alpha:
         # The cheapest tier whose worst plausible failure rate is acceptable.
         row["tier"] = "small"
@@ -92,13 +92,36 @@ def load(path: Optional[Path] = None) -> Dict[str, Any]:
     return data
 
 
+def route_tier(floor: str, candidate: str, qualified: bool) -> str:
+    """Only a qualified promotion can change the harness minimum."""
+    return "large" if floor == "small" and candidate == "large" and qualified else floor
+
+
+def _validated_counts(row, tier, minimum):
+    n, bad = row.get("n_" + tier), row.get("bad_" + tier)
+    if type(n) is int and type(bad) is int and minimum <= n <= 2**53 and 0 <= bad <= n:
+        return n, bad
+    return 0, 0
+
+
 def choose_tier(requirement, calibration: Optional[Mapping[str, Any]]):
-    """Apply the measured table to one prior; the prior wins without evidence."""
-    if not calibration:
+    """Validate the observation counts before applying a proposed promotion."""
+    if not calibration or not isinstance(calibration.get("buckets"), Mapping):
         return requirement
-    row = (calibration.get("buckets") or {}).get(
-        bucket_name(requirement.features)) or {}
+    row = calibration["buckets"].get(bucket_name(requirement.features))
+    if not isinstance(row, Mapping):
+        return requirement
     tier = row.get("tier")
-    if tier in TIERS and tier != requirement.tier:
-        return replace(requirement, tier=tier, reason="calibrated")
+    alpha = calibration.get("alpha", DEFAULT_ALPHA)
+    minimum = calibration.get("min_samples", DEFAULT_MIN_SAMPLES)
+    if (type(minimum) is not int or minimum < DEFAULT_MIN_SAMPLES
+            or type(alpha) not in (float, int) or not 0 < alpha <= DEFAULT_ALPHA):
+        return requirement
+    small_n, small_bad = _validated_counts(row, "small", minimum)
+    large_n, large_bad = _validated_counts(row, "large", minimum)
+    small_lower = 1 - wilson_upper(small_n - small_bad, small_n)
+    qualified = small_lower > alpha and wilson_upper(large_bad, large_n) <= alpha
+    selected = route_tier(requirement.tier, tier, qualified)
+    if selected != requirement.tier:
+        return replace(requirement, tier=selected, reason="calibrated")
     return requirement

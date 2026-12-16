@@ -37,6 +37,9 @@ _ARTIFACT_TOPIC = re.compile(
 _CREATE = r"(?:erstell(?:e|en)?|verfass(?:e|en)?|schreib(?:e|en)?|entwirf|entwerfen|mach(?:e|en)?)"
 _RESEARCH = r"(?:recherchier\w*|(?:im (?:web|internet|netz)|online) such\w*)"
 _REQUEST_PREFIX = r"^(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)*"
+_ACTION_PREFIX = (
+    r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
+    + _REQUEST_PREFIX[1:])
 _MODAL = r"(?:kannst du|koenntest du|wuerdest du|koennen sie|koennten sie|wuerden sie)"
 _COURTESY = r"(?:(?:mir|uns|bitte|mal)\s+)*"
 _ARTICLE = r"(?:ein(?:e[ns]?)?\s+(?:(?!(?:fuer|zu(?:m|r)?|ueber|in|als)\b)[\w-]+\s+){0,3})?"
@@ -61,6 +64,10 @@ _NO_SAVE = re.compile(
     r"keine\s+notiz\s+(?:anlegen|erstellen|speichern)|"
     r"(?:leg(?:e)?|erstell(?:e)?)\s+(?:bitte\s+)?keine\s+notiz|"
     r"(?:merk(?:e)? dir das nicht|nicht (?:dauerhaft )?merken|nur (?:hier )?im chat))\b")
+_NO_MEMORY = re.compile(
+    r"\b(?:ohne (?:mein(?:e)? |unser(?:e)? |das |die )?(?:gedaechtnis|erinnerungen|memory)"
+    r"|(?:gedaechtnis|erinnerungen|memory) nicht (?:verwenden|benutzen|nutzen)"
+    r"|(?:do not use|without) (?:my |the )?memory)\b")
 _SAVE_VERB = rf"(?:{_SAVE}|merk(?:e|en)?|anleg(?:e|en)?)"
 _SAVE_NEGATION = re.compile(
     rf"\b{_SAVE_VERB}\b[^.!?;]*?\b(?:auf keinen fall|keinesfalls|"
@@ -93,17 +100,101 @@ _CANCEL_ARTIFACT = re.compile(
     rf"^(?:(?:aber|nein|doch|bitte|{_REFERENT})[, ]+)*kein(?:e[nrms]?)?"
     rf"\s+(?:{ARTIFACT_TYPES}|dosier)\b")
 _WITHOUT_RESEARCH = re.compile(
-    r"\b(?:ohne (?:eine |weitere )?(?:websuche|online[- ]recherche|recherche|internet|"
+    r"\b(?:ohne (?:eine |weitere )?(?:websuche|web|(?:online|web)[- ]recherche|recherche|internet|"
     r"im (?:web|internet|netz) zu suchen)|"
     r"(?:recherchier\w*|such\w*|googl\w*) (?:(?:bitte|mal|jetzt) )*nicht|"
     r"nicht (?:suchen|recherchieren|googeln|online|im (?:web|internet|netz))|"
     r"keine (?:websuche|internetrecherche|recherche|suchmaschine|webseiten|websites)|"
     r"nicht (?:auf (?:webseiten|websites)|im internet)\b|"
-    r"nur (?:anhand|aus|mit|auf basis) (?:der|den|dem|dieser|diesen|meiner|meinen))\b")
+    r"nur (?:anhand|aus|mit|auf basis) "
+    r"(?:der|den|dem|dieser|diesen|dieses|meiner|meinen|meines|unserer|unseren|unseres)|"
+    r"(?:antwort\w*|bleib\w*) (?:bitte )?offline|(?:rein|nur) (?:offline|lokal)|"
+    r"(?:stay|answer) (?:fully )?offline|offline only|"
+    r"without (?:a )?(?:web search|internet(?: access)?|browsing)|no (?:internet|web search|browsing)|"
+    r"(?:do not|don't) (?:search|browse)(?: the (?:web|internet))?)\b")
 _LOCAL_LOOKUP = re.compile(
     r"(?:^|[.!?;]\s*)(?=[^.!?;]*\b(?:such\w*|find\w*|schau\w*|lies|nachschlag\w*)\b)[^.!?;]*?"
     r"\bin\s+(?:(?:mein\w*|unser\w*|dein\w*|den|dem|der)\s+)?"
-    r"(?P<scope>notizen|gedaechtnis)\b")
+    r"(?P<scope>notizen|gedaechtnis|erinnerungen)\b")
+_PRIVATE_EVIDENCE = re.compile(
+    r"\b(?:mein\w*|unser\w*|dein\w*|my|our)\s+(?:privat\w*\s+)?"
+    r"(?:notiz\w*|erinnerung\w*|gedaechtnis|unterlagen|datei\w*|kalender\w*|"
+    r"buchung\w*|reservierung\w*|einladung\w*|reiseplan\w*|adresse\w*|wohnung\w*|"
+    r"hotel\w*|unterkunft\w*|"
+    r"(?:chat)?verlauf|foto\w*|bilder\w*|video\w*|notes|memories|files|photos|booking\w*)\b")
+_VENUE = (r"(?:(?:weihnachts|floh|wochen)ma(?:rkt|erkt)\w*|muse(?:um|en)|"
+          r"sehenswuerdig\w*|restaurants?|caf[eé]s?|konzert\w*|festivals?|"
+          r"veranstaltung\w*|ausflugsziel\w*|christmas markets?|museums?|attractions?|events?)")
+_PUBLIC_VENUE = re.compile(rf"\b{_VENUE}\b")
+_VISIT_CHOICE = re.compile(
+    _ACTION_PREFIX + rf"(?:(?:welche[rsn]?|was fuer|which)\s+"
+    rf"(?:(?:besonders|schoen\w*|best\w*|beliebt\w*|traditionell\w*)\s+){{0,3}}{_VENUE}|"
+    r"(?:wo (?:gibt es|finde ich)|where are)|"
+    r"(?:empfiehl|empfehl(?:e)?|zeig(?:e)?|nenn(?:e)?|gib|recommend|show|give|"
+    r"tipps?|ich suche)|"
+    rf"(?:{_MODAL}|(?:can|could) you|wohin|was|what|where|hast du)"
+    r"(?=[^.!?;]*\b(?:empf(?:iehl|ehl)\w*|besuch\w*|tipps?|schoenst\w*|"
+    r"best(?:e[nrms]?)?|recommend\w*|visit|things to do)\b))\b")
+_PLACE_DETAIL = re.compile(
+    r"\b(?:in|am|beim|auf dem|rund um|near|around)\s+"
+    r"(?:(?:der|dem|den|die|the)\s+)?"
+    r"(?!(?:der|dem|den|die|the|naehe|mir|meiner|meinen|uns|unserer|unseren|my|our|"
+    r"einer|einem|film|buch|roman|text|gespraech|internet|netz|web)\b)[\w-]{3,}")
+# General outing questions need a named area. A bare "what can I do?"
+# supplies neither a place nor permission to infer the household location.
+_VISIT_AREA = re.compile(
+    r"\b(?:in|rund um|near|around)\s+"
+    r"(?!(?:der|dem|den|die|the|naeh\w*|mein\w*|dein\w*|unser\w*|dies\w*|ein\w*|"
+    r"film|buch|roman|text|gespraech|internet|netz|web|my|our)\b)[\w-]{3,}\b")
+_OUTING_REQUEST = re.compile(
+    _ACTION_PREFIX
+    + r"(?:(?:was (?:kann|koennte|soll) (?:ich|man|wir))"
+      r"\b[^.!?;]{0,80}\b(?:machen|unternehmen|besichtigen|ansehen|do|visit)\s*(?=[.!?;]|$)|"
+      r"what (?:can|should) (?:i|we) (?:do|visit)\b[^.!?;]{0,80}|"
+      r"(?:wo (?:kann|koennte|soll) (?:ich|man|wir)|where (?:can|should) (?:i|we))"
+      r"\b[^.!?;]{0,80}\b(?:fruehstuecken|essen gehen|kaffee trinken|eat|have breakfast)\b[^.!?;]{0,50}|"
+      r"(?:hast du|gibt es)\s+(?:tipps?|ideen?)\s+fuer\s+(?:ein\w*\s+)?"
+      r"(?:ausflug|besuch|tagesausflug|wochenende)\b[^.!?;]{0,80})")
+_VISIT_CONTEXT = re.compile(
+    r"\b(?:ich bin|wir sind|i am|we are)\s+(?:\w+\s+){0,4}(?:in|near)\s+")
+_NAMED_SITE = (r"(?:[\w-]{3,}(?:markt|platz|stieg|ufer|bahnhof|park|kai|museum)|"
+               r"[\w-]{3,}\s+(?:wunderland|museum|bahnhof|aussichtsturm|stadttheater))")
+_LOCATION_QUESTION = (r"(?:wo (?:ist|liegt|befindet sich)|wann (?:oeffnet|schliesst)|"
+                      r"wie (?:komme ich|kommen wir)|where (?:is|are)|how (?:can i|do i) get to)")
+_POSSESSIVE_TARGET = r"(?:mein\w*|unser\w*|dein\w*|my|our)\b"
+_LOCATION_REQUEST = re.compile(
+    _ACTION_PREFIX + rf"{_LOCATION_QUESTION}\s+(?!{_POSSESSIVE_TARGET})[^.!?;]{{0,80}}\b{_NAMED_SITE}\b")
+_PRIVATE_LOCATION = re.compile(_ACTION_PREFIX + rf"{_LOCATION_QUESTION}\s+{_POSSESSIVE_TARGET}")
+_WORDING_REQUEST = re.compile(
+    _REQUEST_PREFIX + r"(?:uebersetz\w*|formulier\w*|paraphrasier\w*|translate|rephrase)\b")
+_EVIDENCE_ACTION = r"(?:zeig\w*|nenn\w*|verlink\w*|find\w*|such\w*|show|find|give|link)"
+_EVIDENCE_MEDIA = r"(?:foto\w*|bilder?|video\w*|links?|quellen?|photos?|images?|sources?)"
+_EVIDENCE_SUBJECT = (
+    r"\b(?:von|vom|zu(?:m|r)?|ueber|fuer|in|of|about|for)\s+"
+    r"(?:(?:den|dem|der|die|das|the)\s+)?"
+    r"(?!(?:mir|dir|uns|meiner|unserer|deiner|mein|our|my|dies\w*|dem|den|der|das|die|the|"
+    r"demselben|oben|dazu|damit|hier|heute|morgen|you|this|that)\b)[\w-]{3,}")
+_EXPLICIT_EVIDENCE = re.compile(
+    _REQUEST_PREFIX
+    + rf"(?:{_EVIDENCE_ACTION}\s+|{_MODAL}\s+(?=[^.!?;]*\b{_EVIDENCE_ACTION}\b)|"
+      rf"(?:can|could) you\s+{_EVIDENCE_ACTION}\s+|mit\s+)"
+      rf"(?:(?:mir|uns|mal|bitte|auch|noch|nur|passend\w*|offiziell\w*|zuverlaessig\w*|"
+      rf"ein\w*|die|den|das|einige|me|some|official|reliable|a|an|the)\s+){{0,6}}"
+      rf"{_EVIDENCE_MEDIA}\b[^.!?;]*?{_EVIDENCE_SUBJECT}")
+_PERSONAL_MEDIA = re.compile(
+    rf"\b{_EVIDENCE_MEDIA}\s+(?:von|aus|zu|ueber|of|from|about)\s+"
+    r"(?:mein\w*|dein\w*|unser\w*|mir|dir|uns|my|our)\b")
+_FICTIONAL_VISIT = re.compile(r"\b(?:fiktiv\w*|erfundene?\w*|ausgedacht\w*|fictional|imaginary)\b")
+_TEXT_OR_LINKS_ONLY = re.compile(r"\b(?:nur (?:links?|quellen?|text)|(?:text|links?|sources?) only)\b")
+_MAP_MEDIA = r"(?:(?:3d[- ]?)?karten?|kartenausschnitt\w*|maps?)"
+_OTHER_MEDIA = r"(?:medien|bilder?|foto\w*|video\w*|media|images?|photos?)"
+_NO_ANSWER_MEDIA = re.compile(
+    r"\b(?:ohne|kein\w*|without|no)\s+(?:(?:zusaetzlich\w*|extern\w*|eingebettet\w*|embedded)\s+)?"
+    rf"(?:{_MAP_MEDIA}\s+(?:und|oder|and|or)\s+)?{_OTHER_MEDIA}\b")
+_NO_ANSWER_MAP = re.compile(
+    r"\b(?:ohne|kein\w*|without|no)\s+"
+    r"(?:(?:ein\w*|a|eingebettet\w*|zusaetzlich\w*|embedded)\s+)?"
+    rf"(?:{_OTHER_MEDIA}\s+(?:und|oder|and|or)\s+)?{_MAP_MEDIA}\b")
 _FORECAST_TIME = r"(?:heute|morgen|uebermorgen|am wochenende)(?:\s+(?:frueh|abend))?"
 _WEATHER_WITHOUT_LOCATION = re.compile(
     _REQUEST_PREFIX + r"(?:(?:sag mal|hoer mal)[, ]+)?(?:"
@@ -119,9 +210,6 @@ _WEATHER_WITHOUT_LOCATION = re.compile(
 _QUOTED = re.compile(
     r'```[\s\S]*?```|\`[^`\n]*\`|„[^“”\n]*[“”]|“[^”\n]*”|«[^»\n]*»|"[^"\n]*"'
     r"|‚[^‘’\n]*[‘’]|‘[^’\n]*’|(?<!\w)'[^'\n]+'(?!\w)")
-_ACTION_PREFIX = (
-    r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
-    + _REQUEST_PREFIX[1:])
 _COMPOUND_CREATE = re.compile(_ACTION_PREFIX + _CREATE_COMMAND)
 _FETCH_COMMAND = re.compile(_ACTION_PREFIX + r"(?:lies|oeffne|web_fetch)\b")
 _BROWSER_VIEW = re.compile(
@@ -224,13 +312,67 @@ def with_weather_location(question: str, location: str) -> str:
 
 
 def prohibits_web(folded: str) -> bool:
-    return bool(_WITHOUT_RESEARCH.search(folded) or local_lookup_scope(folded))
+    return bool(_WITHOUT_RESEARCH.search(folded) or local_lookup_scope(folded)
+                or _PERSONAL_MEDIA.search(folded) or _PRIVATE_LOCATION.search(folded)
+                or (_PRIVATE_EVIDENCE.search(folded) and _public_evidence_candidate(folded)))
+
+
+def _public_evidence_candidate(folded: str) -> bool:
+    if _FICTIONAL_VISIT.search(folded) or _WORDING_REQUEST.match(folded):
+        return False
+    if _EXPLICIT_EVIDENCE.match(folded) or _LOCATION_REQUEST.search(folded):
+        return True
+    if _VISIT_CHOICE.search(folded) and _PUBLIC_VENUE.search(folded) and _PLACE_DETAIL.search(folded):
+        return True
+    outing = _OUTING_REQUEST.search(folded)
+    if not outing:
+        return False
+    if _VISIT_AREA.search(outing.group()):
+        return True
+    # "I am in Hamburg. What can I do there?" has a location in the
+    # immediately preceding sentence when the question explicitly refers back.
+    before = folded[:outing.start()].rstrip(" .!?;")
+    context = re.split(r"[.!?;]", before)[-1]
+    return bool(re.search(r"\b(?:dort|there)\b", outing.group())
+                and _VISIT_CONTEXT.search(context) and _VISIT_AREA.search(context))
+
+
+def public_evidence_requested(text: str) -> bool:
+    """Whether an actionable public recommendation or evidence request needs a read."""
+    folded = intent_text(text)
+    return _public_evidence_candidate(folded) and not prohibits_web(folded)
+
+
+def public_evidence_tool(text: str) -> str:
+    """Read an explicitly supplied page, otherwise look up the public topic."""
+    if not public_evidence_requested(text):
+        return ""
+    return "web_fetch" if single_page_url(text) else "web_search"
+
+
+def rich_answer_requested(text: str) -> bool:
+    """Opt in to more than a source link for a concrete public request."""
+    folded = intent_text(text)
+    if _TEXT_OR_LINKS_ONLY.search(folded) or _NO_ANSWER_MEDIA.search(folded):
+        return False
+    return public_evidence_requested(folded)
+
+
+def answer_map_allowed(text: str) -> bool:
+    """Whether a verified place supplied by this answer may be displayed."""
+    folded = intent_text(text)
+    return not (_TEXT_OR_LINKS_ONLY.search(folded) or _NO_ANSWER_MAP.search(folded)
+                or prohibits_web(folded))
 
 
 def prohibits_writes(folded: str) -> bool:
     topic = _ARTIFACT_TOPIC.search(folded)
     return bool(_NO_SAVE.search(folded) or _SAVE_NEGATION.search(folded)
                 or (topic and _NO_ARTIFACT.search(folded[:topic.start()])))
+
+
+def prohibits_memory(folded: str) -> bool:
+    return bool(_NO_MEMORY.search(folded))
 
 
 def _artifact_steps(text: str) -> Tuple[str, ...]:
@@ -455,6 +597,8 @@ def tool_prohibitions(text: str) -> frozenset[str]:
     denied = WEB_READ_TOOLS if prohibits_web(folded) or _browser_action(text) else frozenset()
     if not browser_target(text):
         denied = denied | {"browser_open"}
+    if prohibits_memory(folded):
+        denied = denied | {"memory_search", "memory_save"}
     return denied | MUTATING_TOOLS if prohibits_writes(folded) else denied
 
 
@@ -469,6 +613,7 @@ class TurnPlan:
     tool_budget: int = 0
     work_steps: Tuple[str, ...] = ()
     denied_tools: Tuple[str, ...] = ()
+    stop_after_evidence: bool = False
 
     def pi_options(self) -> dict:
         options = {"required_tier": self.floor}
@@ -486,6 +631,8 @@ class TurnPlan:
             options["denied_tools"] = self.denied_tools
         if self.tool_budget:
             options["tool_budget"] = self.tool_budget
+        if self.stop_after_evidence:
+            options["stop_after_evidence"] = True
         return options
 
 
@@ -503,6 +650,11 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
         denied.add("power_status")
     if required_tool in denied:
         required_tool = ""
+    if "memory_search" in available:
+        if required_tool == "memory_search":
+            denied.update(WEB_READ_TOOLS | {"browser_open"})
+        else:
+            denied.add("memory_search")
     inferred = ()
     if work_steps is None and infer_work and required_tool in (
             "", "web_search", "web_fetch", "note_write", "power_status", "current_time"):
@@ -528,6 +680,10 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     denied.update(MUTATING_TOOLS - permitted_writes)
     if required_tool in denied:
         required_tool = ""
+    evidence_tool = public_evidence_tool(permission_text) if WEB_READ_TOOLS & available else ""
+    if not (required_tool or planned_work or completed_work or permitted_writes or capability_only):
+        if evidence_tool in available - denied:
+            required_tool = evidence_tool
     if planned_work or completed_work:
         sequence = planned_work
         requirement = required_tier(text, explicit="large")
@@ -537,7 +693,7 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     else:
         sequence = (required_tool,) if required_tool in available else ()
         requirement = required_tier(text, explicit=explicit_tier)
-        if not explicit_tier:
+        if not (explicit_tier or operator_model or required_tool):
             requirement = choose_tier(requirement, calibration)
     floor = "" if operator_model and not (planned_work or completed_work) else requirement.tier
     model = operator_model or (SMALL_ROUTE if floor == "small" else "")
@@ -549,4 +705,7 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
                     tool_budget=0 if completed_work else max(
                         tool_budget, 2 if floor == "large" and available else 0,
                         len(sequence) if len(sequence) > 1 else 0),
-                    work_steps=planned_work, denied_tools=tuple(sorted(available & denied)))
+                    work_steps=planned_work, denied_tools=tuple(sorted(available & denied)),
+                    stop_after_evidence=(job_class == "interactive" and not planned_work
+                                         and bool(evidence_tool) and sequence == (evidence_tool,)
+                                         and not dated_opening_request(text)))

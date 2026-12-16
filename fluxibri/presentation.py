@@ -13,6 +13,30 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from .ui_strings import t
 
 
+def format_answer_sources(value: Any, *, markdown: bool = False) -> str:
+    from .answer_sources import clean_sources
+
+    lines = []
+    for index, source in enumerate(clean_sources(value), 1):
+        number = source.get("number", index)
+        url = source["url"]
+        title = source["title"].replace("[", "(").replace("]", ")")
+        label = f"[{title}](<{url}>)" if markdown else f"{title} — {url}"
+        line = f"[{number}] {label}"
+        for key, name in (("image_url", "ask.source_photo"), ("video_url", "ask.source_video")):
+            if location := source.get(key):
+                label = t(name)
+                line += (f" · [{label}](<{location}>)" if markdown
+                         else f"\n    {label} — {location}")
+        lines.append(line)
+    return "\n".join([t("ask.sources"), *lines]) if lines else ""
+
+
+def answer_with_sources(answer: str, sources: Any, *, markdown: bool = False) -> str:
+    references = format_answer_sources(sources, markdown=markdown)
+    return f"{answer}\n\n{references}" if references else answer
+
+
 def is_short_draft(path: Path) -> bool:
     from .work_checkpoint import SHORT_DRAFT_LABEL
 
@@ -50,7 +74,10 @@ def scheduler_summary(status: Mapping[str, Any]) -> str:
         "running": "tasks.scheduler.running",
         "retrying": "tasks.scheduler.retry",
     }
-    return t(keys.get(state, "tasks.scheduler.unknown"), id=status.get("task_id", ""))
+    message = t(keys.get(state, "tasks.scheduler.unknown"), id=status.get("task_id", ""))
+    if status.get("scope") == "model3d":
+        return t("tasks.scheduler.scope_model3d", status=message)
+    return message
 
 
 def explain_power_reason(reason: str) -> str:

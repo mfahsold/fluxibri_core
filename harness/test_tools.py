@@ -703,8 +703,9 @@ class ToolboxTest(unittest.TestCase):
         toolbox.run_tool("memory_save", {"text": "Der Hafen ist offen"})
         toolbox.run_tool("memory_save", {"text": "Der Hafen ist offen"})
         self.assertEqual(len(store.facts()), 1)
-        self.assertEqual(toolbox.run_tool("memory_search", {"query": "Hafen"}),
-                         "Der Hafen ist offen")
+        result = toolbox.run_tool("memory_search", {"query": "Hafen"})
+        self.assertIn("Der Hafen ist offen", result)
+        self.assertRegex(result, r"\[f-[0-9a-f]{16}")
         self.assertEqual(toolbox.run_tool("memory_search", {"query": "Wüste"}),
                          "nichts gefunden")
         toolbox.run_tool("memory_save", {"kind": "episode", "text": "Besuch im Planetarium"})
@@ -748,23 +749,27 @@ class ToolboxTest(unittest.TestCase):
                          "kein Gate konfiguriert (GATE_URL leer)")
 
     def test_memory_tools_use_the_shared_store(self):
-        class Memory:
-            def __init__(self):
-                self.facts = []
-
-            def add_fact(self, text, source=""):
-                self.facts.append((text, source))
-
-            def search(self, query, k=4, max_tokens=400):
-                return [text for text, _ in self.facts if query in text]
-
-        memory = Memory()
-        toolbox = FluxibriToolbox(memory=memory)
-        self.assertEqual(toolbox.run_tool("memory_save", {"text": "Tomaten sind rot"}),
+        directory = str(self.root / "shared-memory")
+        writer = FluxibriToolbox(memory_dir=directory, source_label="voice")
+        reader = FluxibriToolbox(memory_dir=directory)
+        self.assertEqual(writer.run_tool("memory_save", {"text": "Tomaten sind rot"}),
                          "gemerkt")
-        self.assertEqual(memory.facts, [("Tomaten sind rot", "ask")])
-        self.assertEqual(toolbox.run_tool("memory_search", {"query": "Tomaten"}),
-                         "Tomaten sind rot")
+        self.assertIn("Tomaten sind rot", reader.run_tool("memory_search", {"query": "Tomaten"}))
+
+    def test_memory_date_comes_from_the_user_request(self):
+        from harness.memory import Memory, memory_date
+
+        store = Memory(str(self.root / "dated-memory"))
+        store.add_fact("Der Gate-Port ist 8091", now=memory_date("2024-01-01"))
+        store.add_fact("Der Gate-Port ist jetzt 8099", now=memory_date("2024-03-01"))
+        toolbox = FluxibriToolbox(memory=store)
+        intent = "Was war der Gate-Port in meinem Gedächtnis am 1. Februar 2024?"
+        result = toolbox.run_tool("memory_search", {"query": "Gate-Port"}, heard=intent)
+        self.assertIn("8091", result)
+        self.assertNotIn("8099", result)
+        unknown = toolbox.run_tool("memory_search", {"query": "Gate-Port", "as_of": "2024-04-01"},
+                                   heard=intent)
+        self.assertTrue(unknown.startswith("werkzeug-fehler:"))
 
     def test_grounding_rule_is_opt_in(self):
         toolbox = FluxibriToolbox(source_instructions=False)

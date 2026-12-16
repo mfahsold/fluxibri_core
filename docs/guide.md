@@ -1,23 +1,27 @@
 ---
-title: Use the local voice and text assistant
-description: Talk to Fluxibri's local voice assistant, ask by text on your Mac, reopen saved notes and queue tasks for solar surplus.
-updated: 2026-12-15
+title: Use the local voice and text assistant on a Mac
+description: Ask Fluxibri by voice or text, attach a file, find a saved note and queue a task for the next period of solar surplus.
+updated: 2026-12-16
+search:
+  boost: 1.4
 ---
 
 # Fluxibri — the simple guide
 
-If Fluxibri is already set up in your home, open Terminal on the Mac and
-type `fluxibri`. Its first screen tells you whether you can speak or type a
-question right now. Fixed controls are in English and the default voice speaks
-German.
+If Fluxibri is already set up in your home, click **☀ Fluxibri** in the Mac
+menu bar or open Terminal and type `fluxibri`. You can check whether there is
+enough power before asking a question. Controls are in English and the default
+assistant speaks German.
 
 | I want to… | Start here |
 |---|---|
 | Ask a quick question | Press `2` or click the sun icon in the Mac menu bar. [Ask questions](#ask-questions) |
-| Speak instead of typing | Press Enter in the terminal menu. [Talk to the house](#talk-to-the-house) |
+| Speak instead of typing | Select **Start voice** or press Enter in the terminal menu. [Talk to the house](#talk-to-the-house) |
 | Understand why the house is waiting | Press `3`. [When something does not work](#when-something-does-not-work) |
-| Leave a task for a sunny period | Press `4`, then `n`. [Tasks for later](#tasks-for-later) |
+| Leave a task for a sunny period | Open **Tasks** or press `4`, then `n` in the terminal. [Tasks for later](#tasks-for-later) |
 | Find something I saved | Press `v` for conversations and notes, or `4` for queued task results. [Find a saved result](#find-a-saved-result) |
+| Create a 3D object | Choose **3D** in Ask or open `b` in the terminal on a configured installation. [Make a 3D design](#make-a-3d-design) |
+| Try Photo Booth | Send `/cheese` on a Mac. [Take or preview a photo](#photo-booth-on-the-mac) |
 
 ## What is it?
 
@@ -34,36 +38,23 @@ search terms to search providers and fetch pages from outside the home.
 
 ## Installation
 
-For a first installation, start with the [0.0.2 release](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.2). The [status and roadmap](prd.md) lists which features are still in development.
-
-The reference installer is for a Mac with Apple Silicon. If someone already
-maintains Fluxibri for you, use the menu on the configured Mac. To set it up
-yourself, install Apple's command line tools with `xcode-select --install`
-if they are missing, then run these commands in Terminal.
-
-```bash
-git clone --branch v0.0.2 --single-branch https://github.com/mfahsold/fluxibri_core.git
-cd fluxibri_core
-bash install.sh
-```
-
+Start with the [Apple Silicon installation guide](install.md#workstation-macos-apple-silicon)
+to install [Fluxibri 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3).
 The installer sets up per-user services, asks before downloading the model
-packs and finishes with a system check. A new installation starts with a
-simulated solar day. To see the readings from your home, the person who
-maintains the installation needs to connect the inverter's data source.
-Keep the checkout in place after installation. If the command is missing,
-open a new terminal window. Use `fluxibri doctor` to check which services
-are ready, including the ones needed for voice.
-[Mac requirements and optional workers](install.md#workstation-macos-apple-silicon)
-· [Connect the inverter](#connect-the-inverter)
+pack and finishes with a system check. Keep the checkout in place after
+installation. If `fluxibri` is missing after setup, open a new Terminal
+window. Run `fluxibri doctor` to see which services are ready.
+A new installation uses simulated solar readings. The person maintaining it
+can connect the inverter later.
+[Connect the inverter](#connect-the-inverter)
 
 ## Ask questions
 
 Open the sun icon in the menu bar, type your question and press Enter. In
-the terminal menu, choose `2`. For a first try, ask in German for three
-meal ideas using ingredients you name. This gives the model the information
-it needs without a web search. For current household solar readings, ask how
-much spare power the house has now.
+**Ask**, your questions, answers and voice transcripts appear in one
+scrollable conversation. In the terminal menu, choose `2`. For a first try,
+ask in German for three meal ideas using ingredients you name. To check the
+current household solar readings, ask how much spare power the house has now.
 
 You can paste several lines into the terminal editor and press Enter once
 to submit them together. Shift+Enter or Ctrl+J adds a line. After an
@@ -71,16 +62,111 @@ answer, `k` in the main menu copies the latest text, with its original
 line breaks and indentation. If an answer reached its length limit,
 Fluxibri labels it as partial.
 
+In the Mac app, status messages wrap below the conversation. Scroll inside a
+long message to read the rest. Hover over a shortened attachment name or
+active microphone name to see the full name.
+
 ### Ask about a file
 
-For a letter, a table or a receipt, choose `2`, type what you want to find
-and drag the file from Finder into the terminal input. Check that the input
-contains its path before sending. Plain text and CSV work directly. A PDF
+In the Mac menu bar, select **Ask** and use the paperclip, drag a file from
+Finder into the conversation, or paste a copied image into the message
+field. You can attach one file per message. Images have a preview before
+sending and stay visible alongside the question. Use the × to remove the
+attachment before sending. With an empty message, **Ask** reads the text
+in an attached image or summarizes an attached document.
+
+Ask “Beschreibe dieses Bild” to get a description of a JPEG, PNG or WebP
+from the local vision worker. Ask “Lies den Text im Bild” to extract
+printed text with OCR. Describing an image uses the vision power budget.
+
+In the terminal, choose `2`, type what you want to find and drag the file
+from Finder into the input. Check that the input contains its path before
+sending. Plain text and CSV work directly. A PDF
 with selectable text requires the local PDF tool `pdftotext`, and reading printed
 words in a photo requires Tesseract. The answer's
 receipt describes what was read. A long document can be limited to an
 excerpt, so check that it includes the passage you need.
 [Supported documents and limits](user-journey.md#j-hand-over-a-document-from-disk)
+
+### Check a recommendation
+
+Ask for places to visit or for current events, for example which Christmas
+markets are worth visiting in Hamburg. Fluxibri can include numbered
+sources for venues, dates and opening hours and add a relevant photo or
+video link from a publisher. Open a source to check the original page.
+The Mac app shows a small image preview when the publisher supplies a
+downloadable rendition within the preview budget.
+The terminal shows the source and media links. Open a video to play it.
+
+The same source links are available when you reopen the conversation.
+Ask for an answer without web search when you want to keep the turn local.
+
+### Open a 3D map
+
+When a read source supports a location named in the answer and it is in
+the installed map area, the Mac can show a small 3D excerpt below the reply.
+Ask for the answer without a map or without images to hide that part. Enter
+`/map Rathausmarkt Hamburg; Jungfernstieg Hamburg` in Ask to add a map to the
+conversation directly. Use **3D map** on the excerpt for the interactive view,
+then drag to turn it and scroll to zoom. Street and building shapes come from the
+installed local map. Buildings with missing height data use estimated
+heights.
+
+From the terminal, `fluxibri map "Rathausmarkt Hamburg" "Jungfernstieg Hamburg"`
+prints the resolved locations. Add `--open` to open the interactive map on
+the Mac. [Set up local map data](operations.md#run-local-3d-maps)
+
+### Photo Booth on the Mac
+
+Photo Booth needs the current Mac app and macOS 14 or later. Send `/cheese` or `📸` as the whole message in Ask.
+The controls appear in the current conversation. You can also hold
+**Option** and click **☀ Fluxibri** to open them in Ask. Choose **Camera**,
+check the live preview and choose **Take photo**, or choose **Open photo…**
+or drop an image onto the card. **Stop camera** closes the live preview.
+Once the cutout is ready, it appears beside the original.
+If the photo contains several subjects, click one in the original or use
+the numbered control beside **Original** to cycle through them.
+In **Save**, choose **Original photo…** for the full photo or
+**Transparent cutout…** for a PNG at the source resolution.
+
+**T-shirt print** is selected when the booth opens. Choose **Generate**
+for a design inspired by the photo, or enter an optional direction such as
+“a two-colour retro club shirt for dark fabric”. Fluxibri reads the scene,
+writes a short slogan and restyles the selected subject as a print motif.
+The preview shows the illustration, slogan and Lixity mark on a matching
+garment colour. **Save → Print PNG…** exports transparent artwork at 3600 × 4800
+pixels, with 300 dpi metadata for a 12 × 16 inch print.
+
+Select **Portrait** for the portrait workflow. Describe a style
+to render a background. **Style subject too** adds a separate render for
+the cutout. The portrait export has a 4096-pixel long edge.
+When energy or the worker is unavailable, the booth shows why the render is
+waiting and when it will check again. You can cancel a waiting render. A 3D
+task on another device can run at the same time if both workers are available
+and there is enough energy. Queued image requests and recent results stay in
+the running session service. Save any image you want to keep before closing
+the booth.
+[Optional image worker setup](operations.md#run-the-optional-mac-image-worker)
+
+In the terminal menu, enter `/cheese` or `📸` at the menu or Ask prompt.
+You can also use `/cheese` while viewing a saved conversation. The booth
+returns to the text you were viewing when you quit. From a shell, run
+`fluxibri photo` to open the same terminal booth. Press Enter and confirm the
+camera in the Fluxibri dialog on the Mac. Allow access for Fluxibri if macOS
+asks. The live preview appears in the terminal. Press Enter again to take
+the photo, or enter `q` to close the camera. If macOS has denied access,
+the booth offers **Camera settings** and **Open photo**. Existing photos can be previewed
+without opening the camera. Camera, preview and cutout work locally without
+the image worker. Generating a print or portrait needs Powergate and the
+image worker. A print also needs a generative vision worker to read the photo.
+
+```bash
+fluxibri photo --capture original.png
+fluxibri photo --preview original.png
+fluxibri photo --input original.png --cutout subject.png
+fluxibri photo --input original.png --shirt --output shirt.png
+fluxibri photo --input original.png --style "a 1930s alpine travel poster" --output portrait.png
+```
 
 ### Find a saved result
 
@@ -90,7 +176,7 @@ excerpt, so check that it includes the passage you need.
 | An answer in a conversation | Press `v`, select the conversation, and enter `/copy-message` to choose a message. |
 | A job you left for later | Press `4` and enter the number from the finished results list. Press `k` to copy the opened result. |
 
-After Ask confirms a note, choose **Open note** on the result. In the Mac
+After Ask confirms a note, choose it from **Open note…**. In the Mac
 menu bar, open **Conversations** and select a saved conversation.
 Its note menu shows the files Fluxibri confirmed, and **Resume work** continues
 an unfinished dossier. If a voice request times out, the conversation displays
@@ -101,16 +187,29 @@ displayed answer, conversation, note or task result. To copy an excerpt,
 select it and press **⌘C**. In a shell, `fluxibri chats SESSION_ID` and
 `fluxibri tasks TASK_ID` show the selected records.
 
-To save research, ask Fluxibri to read a specific public URL and write a
-note about it. If the connection drops, choose `r` to continue the
-unfinished work. Once a page has been successfully read and saved with the
-task, Fluxibri can continue at the writing step. Long dossiers keep each
-confirmed section. If a conversation ends before the dossier is complete,
-ask to continue the same task. You can reopen a finished note even during
-an energy pause.
+### Save a note from a public source
+
+When text requests are available, ask Fluxibri to read a visitor page and
+save a short note. For example, enter this in Terminal:
+
+```bash
+fluxibri "Lies https://www.deutsches-museum.de/museumsinsel/besuch/oeffnungszeiten und schreibe ein kurzes Dossier zum Museumsbesuch."
+```
+
+Once Fluxibri has saved the source, it can continue at the writing step.
+Use **r** or ask it to continue the museum dossier in the same profile.
+Long dossiers keep their completed sections. After the save confirmation,
+open the original conversation with **v** to read or copy the note.
 [Research and writing across turns](operations.md#resume-research-and-writing-in-text-or-voice)
 
 ## Talk to the house
+
+In the Mac menu bar, select **Start voice**. The voice card shows when
+Fluxibri is listening, hears you speaking, transcribes, thinks or speaks.
+Choose an input before starting Voice. During Voice, the card shows the
+microphone in use and its input level. If automatic listening misses your
+speech, choose **Record**, speak, and select **Send turn** in the same card.
+Choose **Stop voice** to end the session.
 
 Press Enter in the main menu to start the microphone, or run `fluxibri voice`.
 Günther is the default German-speaking assistant. Wait until the terminal
@@ -131,6 +230,14 @@ fluxibri voice --resume           # resume the most recent one
 After a voice conversation the menu offers an optional rating for the
 last reply. You can also give it later with `fluxibri feedback gut` or
 `fluxibri feedback schlecht`.
+
+With automatic speech enabled, Fluxibri chooses between **Economy voice**
+and **Quality voice** per turn. The Mac shows the voice beside the microphone
+level. The terminal includes it in the live status. Both show the voice
+that spoke. Voice can pause if the remaining energy is below the admission
+floor. End Voice and start a fresh conversation after a setup change. A
+resumed conversation keeps the speech workers it was originally given.
+[Automatic speech setup](operations.md#configure-two-speech-tiers)
 
 An operator can test a listening voice server with a recorded question.
 Supply its audio socket and a raw 48 kHz mono float32 recording to
@@ -157,23 +264,85 @@ To leave something for later, press `4` in the terminal menu and then
 `n`. Give the task enough context to stand on its own. For example, include
 the ingredients when you ask for a meal plan. Fluxibri assigns a number.
 Return to `4` to see which jobs are waiting and which have results. Enter
-the number under finished results to read the answer. You can close the
-menu while the job waits.
+a task ID to see its current status or answer. Use `l` to return to the
+list. You can close the menu while the job waits.
 
 The task list shows whether the scheduler is stopped, waiting for solar
 power, or running a task. On the Mac, use `fluxibri scheduler start` to
 run it while logged in, and `fluxibri scheduler stop` to stop it. On other
 hosts or in a terminal foreground, the operator can run `make agent`.
+The Mac's **More** menu groups Diagnostics and Quit.
 The command-line equivalent of
 adding a task is `fluxibri task "Suggest three meals using potatoes and beans"`.
 Completed answers are stored in `tasks/results/`, and completed task
 requests in `tasks/done/`.
+
+### Compare two receipts
+
+Open **Tasks** on the Mac and use the paperclip to select two files. Both
+filenames appear beside **Queue**. Choose **Queue** to give the comparison
+a task ID. In the terminal menu, use
+**Tasks → r** and enter the two local paths. For scripts, submit and reopen
+the same job from the command line.
+
+```bash
+fluxibri task --receipts "$HOME/Documents/Receipt A.pdf" "$HOME/Documents/Receipt B.pdf"
+fluxibri tasks
+```
+
+Open the ID printed at submission. The task shows how many receipts have
+been checked. If solar power drops between receipts, leave it in the queue.
+The scheduler keeps the first checked receipt and picks up the missing one
+when the next request can run. The result gives the total and the earliest
+payment date. Identical receipts, conflicting values, credit notes,
+different currencies and unreadable fields are flagged for review. Use
+short receipts with a visible issuer and number, plus a labelled positive
+total, currency and payment date in the German or English receipt text.
+The compared text is saved privately when you queue the job, so moving a
+selected file afterward does not affect the result.
+
+## Make a 3D design
+
+When 3D is configured, select **3D** in Ask or press `b` in the terminal menu.
+Describe one object using its shape, dimensions and material. For example,
+ask for a square chocolate bar, 100 mm wide and 10 mm thick, with 16 raised
+squares in a four-by-four grid. You can attach one PNG or JPEG as a
+reference. Submit the design to get a task ID, then reopen it under **Tasks**.
+The status card explains the current step. While the task is waiting, it shows
+the reason and the next retry when known. The task persists when you close the
+app. A successful export offers a preview and the GLB.
+The editable Sand3D source is available even if export fails.
+
+```bash
+fluxibri 3d create 'A closed box, 40 by 30 by 20 millimeters'
+fluxibri 3d list
+fluxibri 3d status TASK_ID
+fluxibri 3d export TASK_ID model box.glb
+```
+
+Use the share action on a task or `fluxibri 3d share TASK_ID` to let a local MCP
+client read that task. You can revoke sharing from the same control. References
+and outputs stay in the private task directory. Export writes to the location
+you choose. [Operator setup](operations.md#run-the-optional-3d-worker)
 
 ## Review memories
 
 This workflow is available in the development checkout. Check the
 [published version and development status](prd.md#published-and-development-versions)
 if an installed `fluxibri` command lacks the memory menu.
+
+Say or type “Was steht in meinem Gedächtnis zur Papiertonne?” to look up
+saved household facts and relevant conversations. Include a full date to
+look up what was recorded by that day. Say “ohne Gedächtnis” to leave the
+saved memories out of the request.
+
+Search directly in the terminal without running a model. Each match shows
+its local evidence reference and the recorded date when available.
+
+```bash
+fluxibri memory search "Papiertonne"
+fluxibri memory search "Papiertonne" --as-of 2024-02-01
+```
 
 Press **m** in the terminal to review a saved conversation,
 a household note, or the result of a scheduled reflection. The command
@@ -300,7 +469,8 @@ The operator can verify the gate and exporter together using the
 | What you see | What to do |
 |---|---|
 | Voice has to wait but text is available | Ask by typing, or try voice again after the suggested interval. |
-| Too little solar power for this task | Leave it under `4` if it can wait. A retry time tells you when to check again. |
+| Too little solar power for this task | Leave text work under **Tasks** or `4` in the terminal if it can wait. For a queued 3D design or Photo Booth render, its status shows the reason and the next check when available. |
+| The voice still sounds like the previous worker | Start a new Voice session. If the voice remains the same, ask the operator to verify the configured synthesis worker. |
 | Missing or outdated plant readings | Ask the operator to check the inverter connection. The gate needs a fresh reading before it can grant work. |
 | A task stays in the queue even on a bright day | Check the background allowance in the energy view and ask whether the scheduler is running. |
 | A saved note is missing | Open the original conversation under `v` and look for the save confirmation. If you see a source read and a pending write, use `r` to continue. |

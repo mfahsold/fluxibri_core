@@ -22,7 +22,7 @@ from dataclasses import dataclass, replace as _replace
 from typing import Any, Dict, Optional
 
 from config import Channel, Settings
-from policy import Decision, decide, decide_vision
+from policy import Decision, decide, decide_image, decide_vision
 
 
 # The gate's text tiers, ordered. A declared requirement is a floor, never a
@@ -32,6 +32,9 @@ from policy import Decision, decide, decide_vision
 TIER_RANK = {"idle": 0, "small": 1, "large": 2}
 SMALL_ROUTE = "fluxibri-small"
 AUTO_ROUTE = "agent"
+CHAT_COMPLETIONS_PATH = "/v1/chat/completions"
+MODEL3D_TASK = "model3d"
+IMAGE_PATHS = ("/v1/images/generations", "/v1/images/edits")
 
 
 @dataclass(frozen=True)
@@ -145,18 +148,64 @@ def forced_single_tool(payload: Any) -> Optional[str]:
     return tool
 
 
-def eligible_peers(settings: Settings, tier: str, payload: Any):
-    """Only configured peers, with a matching forced tool for specialists."""
+def _plain_chat(payload: dict) -> bool:
+    if any(field in payload for field in ("tools", "tool_choice", "parallel_tool_calls",
+                                           "functions", "function_call", "audio", "web_search_options")):
+        return False
+    if "modalities" in payload and payload["modalities"] != ["text"]:
+        return False
+    messages = payload.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return False
+    for message in messages:
+        if (not isinstance(message, dict)
+                or message.get("role") not in ("system", "developer", "user", "assistant")
+                or any(field in message for field in ("tool_calls", "tool_call_id", "function_call", "audio"))):
+            return False
+        content = message.get("content")
+        if isinstance(content, str):
+            continue
+        if not isinstance(content, list) or not all(
+                isinstance(part, dict) and part.get("type") == "text"
+                and isinstance(part.get("text"), str) for part in content):
+            return False
+    return True
+
+
+def _supports_chat(settings: Settings, channel: Channel, served: str, payload: Any,
+                   path: str = CHAT_COMPLETIONS_PATH) -> bool:
+    # Older deployments declare plain-text support on pool entries. Keep the
+    # same restriction when their model is selected by a qualified or bare name.
+    restricted = channel.text_only or any(
+        member.text_only and settings.route_for(member.model) == (channel.name, served)
+        for members in settings.model_pools.values() for member in members)
+    return not restricted or (path == CHAT_COMPLETIONS_PATH and isinstance(payload, dict) and
+                              _plain_chat({**(channel.params or {}), **payload}))
+
+
+def _unsupported_chat(capability: str, requested: str) -> Route:
+    return Route(capability, requested, status=400, error_type="unsupported_capability",
+                 error_message="the selected worker accepts plain text chat without tools or other media")
+
+
+def eligible_peers(settings: Settings, tier: str, payload: Any, path=CHAT_COMPLETIONS_PATH):
+    """Keep only peers qualified for the chat and its tool requirements."""
     members = settings.model_pools.get(tier, ())
     if not members or not isinstance(payload, dict):
         return ()
     tool = forced_single_tool(payload)
-    return tuple(member for member in members if not member.tools or tool in member.tools)
+    eligible = []
+    for member in members:
+        name, served = settings.route_for(member.model)
+        if (not member.tools or tool in member.tools) and _supports_chat(
+                settings, settings.channels[name], served, payload, path):
+            eligible.append(member)
+    return tuple(eligible)
 
 
-def pool_routes(route: Route, payload: Any, settings: Settings):
+def pool_routes(route: Route, payload: Any, settings: Settings, path=CHAT_COMPLETIONS_PATH):
     candidates = [route]
-    for member in eligible_peers(settings, route.pool_tier, payload):
+    for member in eligible_peers(settings, route.pool_tier, payload, path):
         channel, model = settings.route_for(member.model)
         decision = (_replace(route.decision, model=member.model)
                     if route.decision else None)
@@ -168,7 +217,8 @@ def pool_routes(route: Route, payload: Any, settings: Settings):
 
 def select_route(*, payload: Any, job_class: str, metered: bool,
                  settings: Settings, signals=None, stale: bool = False,
-                 error: str = "", required_tier: str = "") -> Route:
+                 error: str = "", required_tier: str = "", path: str = CHAT_COMPLETIONS_PATH,
+                 task: Optional[str] = None) -> Route:
     """Choose the channel and served model for one request.
 
     ``metered`` is False for a bypassed or ungated request. Named models
@@ -183,6 +233,13 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
     requested = payload.get("model", "") if isinstance(payload, dict) else ""
     if not isinstance(requested, str):
         requested = ""
+    if task is not None:
+        if task != MODEL3D_TASK or path != CHAT_COMPLETIONS_PATH:
+            return Route("text", requested, status=400, error_type="bad_request",
+                         error_message="X-Fluxibri-Task is only supported for model3d chat completions")
+        return select_model3d_route(settings, requested, job_class, metered, signals, stale)
+    if path in IMAGE_PATHS:
+        return select_image_route(settings, requested, job_class, metered, signals, stale)
     images = image_parts(payload)
     capability = "vision" if images else "text"
     required = str(required_tier or "").strip().lower()
@@ -195,23 +252,41 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
         channel_name, upstream = settings.route_for(model)
         return settings.channels[channel_name], upstream
 
-    if not metered:
-        model = requested
-        pool = ""
-        if requested in (AUTO_ROUTE, SMALL_ROUTE) and capability == "text":
-            pool = "small" if requested == SMALL_ROUTE and required != "large" else "large"
-            model = settings.models[pool]
-        channel, served = route(model) if model else (settings.default_channel(), model)
-        return Route(capability=capability, requested=requested,
-                     channel=channel, served_model=served, pool_tier=pool)
+    if requested:
+        requested_channel, requested_model = route(requested)
+        specialist = requested_channel.capability == MODEL3D_TASK or any(
+            channel.capability == MODEL3D_TASK and requested in channel.models
+            for channel in settings.channels.values())
+        if specialist:
+            return Route(MODEL3D_TASK, requested, status=400, error_type="bad_request",
+                         error_message="model3d requires X-Fluxibri-Task and an explicit channel:model")
+        if requested_channel.capability == "image":
+            return Route(capability=capability, requested=requested, status=400,
+                         error_type="bad_request", error_message="use an image endpoint for this model")
+        if settings.routes_model(requested) and not _supports_chat(
+                settings, requested_channel, requested_model, payload, path):
+            return _unsupported_chat(capability, requested)
 
     if capability == "vision" and not settings.vision_model:
-        # Fail closed: an unmetered forward pass is not a silent detour
-        # through the text model.
-        return Route(capability="vision", requested=requested, status=503,
+        return Route(capability=capability, requested=requested, status=503,
                      error_type="power_budget",
                      error_message="vision request but no MODEL_VISION channel",
                      retry_after_s=3600)
+
+    if not metered:
+        model = requested
+        pool = ""
+        if capability == "vision" and route(model)[0].capability != "vision":
+            model = settings.vision_model
+        elif requested in (AUTO_ROUTE, SMALL_ROUTE) and capability == "text":
+            pool = "small" if requested == SMALL_ROUTE and required != "large" else "large"
+            model = settings.models[pool]
+        channel, served = route(model) if model else (settings.default_channel(), model)
+        if not _supports_chat(settings, channel, served, payload, path):
+            return _unsupported_chat(capability, requested)
+        return Route(capability=capability, requested=requested,
+                     channel=channel, served_model=served, pool_tier=pool)
+
     pool = ""
     if capability == "vision":
         decision = decide_vision(signals, settings.policy, settings.vision_model)
@@ -230,7 +305,7 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
             # A large energy grant does not make an explicitly named small
             # model a large one. The primary and qualified large peers can run.
             qualified = (settings.models["large"], *(member.model for member
-                         in eligible_peers(settings, "large", payload)))
+                         in eligible_peers(settings, "large", payload, path)))
             if (settings.routes_model(requested)
                     and all(settings.route_for(requested) != settings.route_for(model)
                             for model in qualified)):
@@ -265,6 +340,53 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                                        decision.reason)),
                      retry_after_s=wait)
     channel, served = route(decision.model)
+    if not _supports_chat(settings, channel, served, payload, path):
+        return _unsupported_chat(capability, requested)
     return Route(capability=capability, requested=requested,
                  decision=decision, channel=channel, served_model=served,
                  named_note=note, required_tier=required or "", pool_tier=pool)
+
+
+def select_model3d_route(settings, requested, job_class, metered, signals, stale):
+    """Use the background grant and a single declared specialist route for both inputs."""
+    if job_class != "background" or not metered:
+        return Route(MODEL3D_TASK, requested, status=400, error_type="bad_request",
+                     error_message="model3d requires a gated background request")
+    name, separator, model = requested.partition(":")
+    if not name or not separator or not model:
+        return Route(MODEL3D_TASK, requested, status=400, error_type="bad_request",
+                     error_message="model3d requires an explicit channel:model")
+    channel = settings.channels.get(name)
+    if channel is None or channel.capability != MODEL3D_TASK or model not in channel.models:
+        return Route(MODEL3D_TASK, requested, status=503, error_type="model3d_unavailable",
+                     error_message="the requested model3d worker is unavailable",
+                     retry_after_s=settings.policy.retry_after(job_class))
+    decision = decide(signals, settings.policy, settings.models, job_class=job_class)
+    decision = settings.policy.with_signal_freshness(_replace(decision, model=requested), stale=stale)
+    if not decision.allowed:
+        return Route(MODEL3D_TASK, requested, decision=decision, status=503,
+                     refused=True, stale=stale, retry_after_s=decision.retry_after_s)
+    decision = _replace(decision, max_tokens=settings.policy.model3d_max_tokens)
+    return Route(MODEL3D_TASK, requested, decision=decision, channel=channel, served_model=model)
+
+
+def select_image_route(settings, requested, job_class, metered, signals, stale):
+    channel = settings.channel_for_capability("image")
+    if channel is None:
+        return Route("image", requested, status=503, error_type="image_unavailable",
+                     error_message="no local image worker is configured")
+    model = channel.models[0]
+    if requested:
+        name, model = settings.route_for(requested)
+        channel = settings.channels[name]
+        if channel.capability != "image" or model not in channel.models:
+            return Route("image", requested, status=400, error_type="bad_request",
+                         error_message="the requested image model is unavailable")
+    decision = None
+    if metered:
+        decision = decide_image(signals, settings.policy, model, channel.draw_w, job_class)
+        decision = settings.policy.with_signal_freshness(decision, stale=stale)
+        if not decision.allowed:
+            return Route("image", requested, decision=decision, status=503,
+                         refused=True, stale=stale, retry_after_s=decision.retry_after_s)
+    return Route("image", requested, decision=decision, channel=channel, served_model=model)

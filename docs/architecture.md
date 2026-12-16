@@ -30,7 +30,7 @@ different device. The workstation runs Powergate and can also serve models.
   Mac (MLX unified :8090)►│ Text   ││Vision││ Fluxibri Voice│
   Jetson (CUDA :8080) ───►│ Worker ││Worker││ ASR→Brain→TTS │
   T14s (Hexagon :8087) ──►└────────┘└──▲───┘└──────▲────────┘
-  Pi 5 (NPU :8082, audio :8085/:8086) ─┴───────────┘
+  Pi 5 (NPU :8082, audio :8186/:8086) ─┴───────────┘
                           audio frames stay off the gate;
                           the voice session is granted by it
 ```
@@ -45,13 +45,14 @@ different device. The workstation runs Powergate and can also serve models.
 | **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
 | **Session service** | Own durable conversation and work records, voice leases, runtime and cleanup; exposes local control API | `fluxibri/` |
 | **Terminal menu** | Reference client for voice, text, status, queued tasks, and saved chats with notes | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
-| **Menu-bar app** | Text, voice, saved conversations, notes, tasks and diagnostics through the session API | `app/` |
+| **Menu-bar app** | Rust/AppKit interface for text, voice, saved conversations, notes, tasks and diagnostics through the session API. The Core Audio library loads on demand. | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
 | **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
 | **Skills** | On-demand instructions in the Agent Skills format, discovered by the developer harness and selected per turn by the household chain | `.agents/skills/`, `fluxibri/skills.py` |
 | **Placement core** | Exact function-to-node assignment under RAM, accelerator and storage constraints; every plan carries one verdict per function naming the constraint that spoke against a node, and measured speed and draw when available | `fluxibri/placement.py`, `scripts/placement_report.py` |
 | **Workers** | Serve native model runtimes behind the channel contract; one worker may span several machines as long as it speaks the same contract and documents draw per node | `workers/` |
-| **ACP bridge** | Offer the gate as a DeepAI Code model | `bridges/acp/bridge.py` |
+| **ACP bridge** | Run editor turns through the gate with request-scoped cancellation | `bridges/acp/bridge.py` |
+| **Rust control client** | Share the local socket transport with AppKit and expose read-only workspace summaries over MCP stdio | `clients/control/` |
 | **Browser bridge** | Open a user-supplied public page in local Chromium for inspection and handoff | `bridges/browser/` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
 | **Harness profile** | Bind Pi as reference harness to the gate | `deploy/harness/pi/` |
@@ -184,13 +185,17 @@ order is fixed, and every step is visible in the decision log
 5. **Automatic text chooses an eligible worker before dispatch.** The
    `agent` alias uses the granted tier. `MODEL_POOLS_JSON` can add peers to
    either tier. A tool specialist participates only when the payload offers
-   that one tool and explicitly forces it. Workers have a configured
+   that one tool and explicitly forces it. A peer marked `text_only`
+   participates only in plain text chat without tool declarations or a
+   tool conversation to continue. Workers have a configured
    `max_inflight`. Among eligible workers, Powergate prefers lower slot
    occupancy, with the primary winning a tie. Powergate skips cooling
    channels and accounts for occupied boards and the continuous voice lease
    against current surplus. A metered voice start or renewal uses that same
    reservation state. The snapshot reports forecast and policy separately
    from the reservation a specific request acquires.
+   Mark socket-activated channels `on_demand: true` so diagnostic polling
+   reads gate configuration and reservations without waking the worker.
    A caller naming a physical channel forgoes this pool choice.
 6. **Dispatch occupies a slot until the request or stream ends.** Aliases that
    share one backend URL also share capacity. If all eligible slots are
@@ -212,6 +217,31 @@ Code-level defaults exist only so a bare
 checkout starts, and the gate warns at startup when the tier models are not
 set explicitly.
 
+### Local image rendering
+
+`POST /v1/images/generations` and `POST /v1/images/edits` route JSON requests
+to the configured `image` channel. The channel runs on loopback with one slot,
+a declared draw and an operator-set worker limit. Image rendering reserves
+its physical host against other inference on that host and Voice leases
+on the Mac. Loopback routes share the local host by default. An explicit
+`host_group` identifies remote workers reached through a loopback tunnel.
+Powergate applies the solar floor and concurrent draw reservation across
+hosts before dispatch.
+The image adapter limits input, render dimensions and process duration.
+
+The Rust Photo Booth uses `image.submit`, `image.status`, `image.result` and
+`image.cancel` on the session socket. The independent image queue runs one
+render at a time and keeps explicit pre-dispatch refusals eligible for a later
+attempt. The Mac app and `fluxibri photo` share that render path and
+use the same system frameworks for camera capture, Vision foreground masking
+and PNG composition. The live camera preview stays in the client. A print
+uses a small JPEG of the chosen photo in `image.design`, then sends the
+selected subject to image editing. The design call uses one stateless
+multimodal request through Powergate. The native compositor masks the
+generated artwork and adds text and the Lixity mark on separate layers.
+The proof uses a garment colour and the export retains transparency.
+[Optional image worker setup](operations.md#run-the-optional-mac-image-worker)
+
 ## The session control API
 
 `fluxibri-sessiond` speaks one JSON object per line over
@@ -221,10 +251,16 @@ set explicitly.
 |---|---|
 | `system.hello`, `system.capabilities` | protocol version, service pid, what it supports |
 | `config.effective`, `config.reload` | resolved profile snapshot; re-read the user file |
-| `status.get` | current power status, persona display name and saved sessions for status displays |
+| `status.get` | original status response with the full session list |
+| `workspace.status` | compact power fields and persona. Optional `recent_sessions` from 1 to 50 adds the active sessions and recent conversation summaries. `include_queue: true` adds queue counts and scheduler state |
+| `workspace.queue` | queue counts and the scheduler's state and retry time. Includes image and 3D counts when available. |
+| `image.design` | turn a local photo and optional style into a short slogan, bounded illustration prompt, headline placement and ink choice |
+| `image.submit`, `image.status` | queue a render with an `operation` of `generate` or `edit` and a `request` payload. Submission returns a job ID. Status reports position or next check time while waiting. |
+| `image.result`, `image.cancel` | fetch the finished render by ID or remove a waiting image job |
 | `session.create`, `session.start` | open a conversation and start its voice runtime when applicable |
 | `session.ask` | submit a nonempty `question` up to 4,000 characters or `resume` an exact work ID. With the original weather question, `clarification_reply` supplies the missing location. `progress: true` streams `ask.output`. Returns exit code, output and receipt. |
 | `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
+| `session.tts_voice` | runtime reports the speech tier that returned audio. Voice session status exposes `tts_tier` for the grant and `tts_voice` for the latest rendered speech |
 | `session.transcript`, `session.answer` | record one turn (persisted, see below) |
 | `session.turn_failed` | mark the matching pending voice turn as failed with a display-safe reason and optional work ID |
 | `session.history` | durable turns, confirmed note references, and optional focused work checkpoint |
@@ -236,6 +272,15 @@ set explicitly.
 | `session.attach`, `session.subscribe` | frontend attachment; event stream |
 | `diagnostics.run` | sessions plus the current power state |
 | `task.list`, `task.get`, `task.create` | list waiting and finished tasks with scheduler status, open a result by ID, or queue a new background task |
+| `task.create` with `kind: model3d` | stage an optional `image_path` before returning an ID. A stable `request_id` makes submission retries idempotent. `task.list` includes recent 3D tasks. |
+| `task.cancel`, `task.retry`, `task.share` | manage one 3D task by ID |
+| `task.artifact` | read a bounded chunk of `source`, `preview` or `model` by ID and offset. MCP requests require `shared_only: true`. |
+
+The Rust transport writes each request as a single JSON frame and bounds
+each reply. AppKit uses it in-process. The optional standalone client
+serves `fluxibri status --json` and the MCP tools. MCP receives selected
+power fields, queue counts and explicitly shared 3D artifacts. It opens the same user-local socket and has
+no network listener. [Connect an MCP client](harness-acp-bridge.md#read-fluxibri-status-from-an-mcp-client)
 
 An Ask receipt includes `served_model` when the runtime reports the model
 that served the request. The model panel uses this field and the structured
@@ -276,9 +321,9 @@ gate configuration. Host supervision sits below the power and API contracts.
 
 ## Port convention
 
-One gate, one front door, one port per role — not per host. The workstation
-is the sole decision authority; every remote host is a worker channel behind
-its single `http://127.0.0.1:8091/v1` gate.
+Powergate is the workstation's single inference front door at
+`http://127.0.0.1:8091/v1`. Each worker service has a documented port. Voice
+uses the configured audio worker URLs after Powergate grants the session.
 
 | Port | Who | What |
 |---|---|---|
@@ -289,11 +334,17 @@ its single `http://127.0.0.1:8091/v1` gate.
 | `8082` | Pi 5 | AX650 NPU vision (`ax-vision`) |
 | `8083` | Pi 5 | retired `pi-llama` CPU text (disabled) |
 | `8084` | Pi 5 | retired `pi-inkling` (disabled) |
-| `8085` | Pi 5 | tiny-voca-de (TTS) |
+| `8085` | Pi 5 | tiny-voca-de (TTS for saved sessions and rollback) |
 | `8086` | Pi 5 | vosk ASR |
 | `8087` | T14s (Snapdragon) | llama.cpp Hexagon NPU (`lfm3-1.7b`) |
 | `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`qwen4-35b-a3b`, stopped at boot) |
 | `8092` | T14s (Snapdragon) | SearXNG metasearch (self-hosted search door, JSON API) |
+| `8094` | Mac (optional loopback worker) | MFLUX image generation and editing |
+| `8185` | Pi 5 | Phonon 40M German (TTS) |
+| `8186` | Pi 5 | sanoTTS `de-nano` (TTS) |
+| `8191` | spare Pi 5 (loopback) | Optional Tarkh CPU text worker for qualification |
+| `8192` | spare Pi 5 (loopback) | Tarkh engine behind the optional on-demand socket on `:8191` |
+| `8789` | workstation loopback (optional) | Tachyon place lookup for local 3D maps |
 
 The workstation's `:8091` Powergate is the sole decision authority, and `:8090`
 is owned by the workstation's unified MLX server (retiring the separate `:8081`
@@ -301,7 +352,8 @@ vision server and legacy `bonsai-serve` worker). The Jetson serves purely as a
 CUDA `llama-server` worker on `:8080` — the historical Jetson `:8090` Powergate
 is retired and disabled. On the Pi 5, both CPU text slots (`:8083` `pi-llama`
 and `:8084` `pi-inkling`) are retired so the Pi serves exclusively as a
-dedicated vision and audio node (`:8082` NPU vision, `:8085` TTS, `:8086` ASR).
+dedicated vision and audio node (`:8082` NPU vision, `:8186` sanoTTS,
+`:8185` Phonon TTS, `:8085` tiny-voca-de TTS, and `:8086` ASR).
 `fluxibri hosts` prints this table from the gate's own channel configuration so
 the active routing stays inspectable in one command. `scripts/check_ports.py`
 (part of `make verify-local`) fails when a tracked unit binds a port that is
@@ -373,8 +425,9 @@ One clear role per node:
   worker (`:8087`, `lfm3-1.7b`) serving overflow for qualified forced
   status calls, plus an on-demand native ARM64 CPU lane
   (`:8089`, `qwen4-35b-a3b` via SSD-backed mmap/lazy-engram offload).
-- **Pi 5 (vision and audio):** AX650 NPU vision (`:8082`), TTS (`:8085`),
-  ASR (`:8086`), and the reference harness — no CPU LLM workers.
+- **Pi 5 (vision and audio):** AX650 NPU vision (`:8082`), sanoTTS
+  (`:8186`), Phonon (`:8185`), tiny-voca-de (`:8085`), ASR (`:8086`), and the reference
+  harness — no CPU LLM workers.
 
 The T14s also hosts the optional SearXNG search door on `:8092`; it is a web
 service for the search tool, not a model channel, and the gate never routes to

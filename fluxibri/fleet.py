@@ -1,9 +1,9 @@
 """Unified hardware & service fleet probe for Fluxibri.
 
-Concurrently checks the local Powergate, every configured hardware channel
-(HTTP ``/healthz`` / ``/health`` and ``/v1/models``), the voice ASR/TTS
-workers from ``fluxibri/config.py``, and the local ``fluxibri-sessiond``
-control socket.  Standard library only.
+Concurrently checks the local Powergate, resident hardware channels, the
+voice ASR/TTS workers from ``fluxibri/config.py``, and the local
+``fluxibri-sessiond`` control socket. On-demand channels use Powergate's
+inventory so a diagnostic connection does not wake them.
 """
 
 from __future__ import annotations
@@ -52,15 +52,38 @@ def _origin(url: str) -> str:
     return f"{parsed.scheme}://{parsed.netloc}"
 
 
-def _probe_channel(channel: Dict[str, Any], timeout: float) -> Dict[str, Any]:
-    name = str(channel.get("name", "?"))
-    base = str(channel.get("base", "")).rstrip("/")
-    parsed = urllib.parse.urlparse(base)
-    host = parsed.hostname or "?"
-    port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    origin = _origin(base)
-    capability = str(channel.get("capability", "?"))
+def worker_address(url: str) -> Tuple[str, int]:
+    parsed = urllib.parse.urlsplit(url)
+    return parsed.hostname or "?", parsed.port or (443 if parsed.scheme == "https" else 80)
 
+
+def on_demand_addresses(channels: List[Dict[str, Any]]) -> set[Tuple[str, int]]:
+    return {worker_address(channel["base"]) for channel in channels
+            if channel.get("on_demand") is True and channel.get("base")}
+
+
+def _probe_channel(channel: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+    base = str(channel.get("base", "")).rstrip("/")
+    host, port = worker_address(base)
+    capability = str(channel.get("capability", "?"))
+    on_demand = channel.get("on_demand") is True
+    inflight = channel.get("inflight", 0)
+    result = {
+        "name": str(channel.get("name", "?")),
+        "capability": capability,
+        "energy_class": str(channel.get("energy_class", "?")),
+        "host": host,
+        "port": port,
+        "draw_w": float(channel.get("draw_w", 0) or 0),
+        "configured_models": list(channel.get("models") or []),
+        "inflight": inflight,
+        "on_demand": on_demand,
+    }
+    if on_demand:
+        return {**result, "live_models": [], "ok": None, "latency_ms": None,
+                "detail": t("fleet.on_demand", inflight=inflight)}
+
+    origin = _origin(base)
     health_ok = False
     health_ms = 0.0
     health_detail = ""
@@ -97,13 +120,7 @@ def _probe_channel(channel: Dict[str, Any], timeout: float) -> Dict[str, Any]:
                         models_live.append(str(item["id"]))
 
     return {
-        "name": name,
-        "capability": capability,
-        "energy_class": str(channel.get("energy_class", "?")),
-        "host": host,
-        "port": port,
-        "draw_w": float(channel.get("draw_w", 0) or 0),
-        "configured_models": list(channel.get("models") or []),
+        **result,
         "live_models": models_live,
         "ok": health_ok,
         "latency_ms": round(health_ms, 1),
@@ -119,7 +136,7 @@ def _probe_worker(name: str, url: str, timeout: float) -> Dict[str, Any]:
     version = body.get("version")
     version_str = ""
     if isinstance(version, dict):
-        code = version.get("code", "")
+        code = version.get("code") or version.get("runtime", "")
         model_v = version.get("model", "")
         version_str = " ".join(p for p in (code, f"model:{model_v}" if model_v else "") if p)
     elif version:
@@ -188,10 +205,17 @@ def collect_fleet(gate_url: Optional[str] = None,
           or any(not isinstance(channel, dict) for channel in reported_channels)):
         inventory_error = t("fleet.inventory.invalid")
     channels_raw = reported_channels if not inventory_error else []
+    standby_addresses = on_demand_addresses(channels_raw)
+    # Aliases and separate speech settings can point to the same listening socket.
+    channels_raw = [
+        {**channel, "on_demand": True}
+        if worker_address(channel.get("base", "")) in standby_addresses else channel
+        for channel in channels_raw
+    ]
     worker_targets: List[Tuple[str, str]] = []
     for key, label in (("asr_url", "voice-asr"), ("tts_url", "voice-tts")):
         w_url = str((runtime_cfg or {}).get(key, "")).strip()
-        if w_url:
+        if w_url and worker_address(w_url) not in standby_addresses:
             worker_targets.append((label, w_url))
 
     channels: List[Dict[str, Any]] = []
@@ -210,7 +234,7 @@ def collect_fleet(gate_url: Optional[str] = None,
         gate_ok
         and not inventory_error
         and sessiond["ok"]
-        and all(ch["ok"] for ch in channels)
+        and all(ch["ok"] or ch.get("on_demand") for ch in channels)
         and all(w["ok"] for w in workers)
     )
     return {
@@ -279,7 +303,7 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
             total_w = max(ch["draw_w"] for ch in by_host[host])
             lines.append(f"    Host {host} (max. ~{total_w:.0f} W):")
             for ch in sorted(by_host[host], key=lambda item: (item["port"], item["name"])):
-                badge = "✓" if ch["ok"] else "✗"
+                badge = "○" if ch.get("on_demand") else "✓" if ch["ok"] else "✗"
                 models = ch["live_models"] or ch["configured_models"]
                 model_str = ", ".join(models) if models else "-"
                 lat = f"{ch['latency_ms']:.0f} ms" if ch["ok"] else ch["detail"]
@@ -301,7 +325,10 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
 
     lines.append("")
     if snapshot["ok"]:
-        if gate["dev_mode"]:
+        if any(ch.get("on_demand") for ch in channels):
+            lines.append(t("fleet.verdict.standby_dev" if gate["dev_mode"] else
+                           "fleet.verdict.standby"))
+        elif gate["dev_mode"]:
             lines.append(t("fleet.verdict.dev"))
         else:
             lines.append(t("fleet.verdict.ok"))

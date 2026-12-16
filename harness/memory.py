@@ -1,34 +1,15 @@
 #!/usr/bin/env python3
-"""The harness memory facade: two tiers, one journal, no server.
+"""Household memory facade over confirmed facts and the dated journal.
 
-SOTA practice for agent memory (MemGPT/Letta's tiers, Zep's bi-temporal
-facts, generative-agents' recency decay) reduced to what a stdlib-only
-house holds:
-
-  tiers   global context (house facts, durable)   <- facts.jsonl
-          local context (task this moment)        <- the prompt
-          episodic memory (what happened)         <- journal.jsonl
-
-  reads   recall(): TF-IDF over the journal with recency decay, plus the
-          live facts, inside a token budget the caller sets.
-
-  writes  append(): every finished task is one journal entry, now.
-          scheduled reflection drafts proposals from recorded prompts.
-          Approval writes each fact alongside its evidence. Replacements
-          supersede the reviewed version under the fact store lock.
-
-The parts live next to this file: memory_base (lock, atomic write, words),
-memory_facts (bi-temporal store), memory_journal (episodes and archive),
-memory_recall (ranking) and memory_dream (consolidation).  This module is
-the facade every front door imports, so the seams can move without moving
-the callers.
-
-Nothing here touches the gate's decisions: the gate meters watts, this
-module holds words. The split is the decision record in docs/.
+Retrieve the applicable fact versions and relevant original episodes, each
+with a local evidence reference. All clients share the same selection and
+estimated input budget. The JSONL records are the source of truth.
 """
 from __future__ import annotations
 
+import datetime
 import os
+import re
 import sys
 import time
 
@@ -57,12 +38,42 @@ from memory_facts import Facts
 from memory_journal import Journal
 from memory_recall import (  # noqa: F401 - re-exported for callers
     RECENCY_HALF_LIFE_S,
+    evidence_timestamp,
     recall_lines,
+    rank_episodes,
+    rank_facts,
+    select_evidence,
     tfidf_rank,
 )
 
 # The old private name, kept because tests and external front doors use it.
 _tfidf_rank = tfidf_rank
+_FACTS_HEADING = "[global context · gespeicherte Haushaltsfakten]"
+_EPISODES_HEADING = "[Aufgezeichnete Episoden · keine bestätigten Fakten]"
+
+
+def memory_date(value: str) -> float:
+    """Resolve an explicitly selected local calendar date at its end."""
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Memory date must be YYYY-MM-DD")
+    day = datetime.date.fromisoformat(value)
+    if day == datetime.date.today():
+        return time.time()
+    return datetime.datetime.combine(day, datetime.time.max).timestamp()
+
+
+def _cutoff(now, as_of):
+    observed_at = time.time() if now is None else now
+    requested_at = observed_at if as_of is None else as_of
+    if (evidence_timestamp(observed_at) is None or evidence_timestamp(requested_at) is None
+            or requested_at > observed_at):
+        raise ValueError("Memory lookup must use a valid point in the past or present")
+    return requested_at
+
+
+def _heading_cost(heading: str) -> int:
+    # Account for the longest separator between sections as well as a newline.
+    return (len(heading) + 3 + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN
 
 
 def default_dir():
@@ -110,49 +121,46 @@ class Memory:
         return self.journal_store.load()
 
     def recall(self, query, k=4, max_tokens=512, now=None):
-        return recall_lines(self.journal_store.load(), query, k=k,
-                            max_tokens=max_tokens, now=now)
+        cutoff = _cutoff(now, None)
+        return [hit.render() for hit in self._episodes(query, k, max_tokens, cutoff)]
 
-    def _ranked_facts(self, query):
-        facts = [fact["text"] for fact in self.facts()]
-        scores = tfidf_rank(query, [words(text) for text in facts])
-        return sorted(zip(scores, facts), key=lambda hit: -hit[0])
+    def _episodes(self, query, k, max_tokens, cutoff):
+        if not query.strip() or k <= 0 or max_tokens <= 0:
+            return []
+        candidates = rank_episodes(self.journal_store.evidence_rows(), query, now=cutoff)
+        return select_evidence(candidates, k, max_tokens)
+
+    def search_evidence(self, query, k=4, max_tokens=512, *, as_of=None, now=None):
+        """Find applicable facts and then dated episodes behind the same view."""
+        cutoff = _cutoff(now, as_of)
+        if not query.strip() or k <= 0 or max_tokens <= 0:
+            return []
+        facts = rank_facts(self._load_facts(), query, now=cutoff, historical=as_of is not None)
+        selected = select_evidence(facts, k, max_tokens)
+        remaining = max_tokens - sum(hit.cost for hit in selected)
+        return selected + self._episodes(query, k - len(selected), remaining, cutoff)
 
     def search(self, query, k=4, max_tokens=512):
-        """Find matching live facts, then fill the remaining budget with episodes."""
-        hits = []
-        for score, text in self._ranked_facts(query):
-            if score <= 0 or len(hits) >= k:
-                break
-            cost = est_tokens(text)
-            if cost <= max_tokens:
-                hits.append(text)
-                max_tokens -= cost
-        if len(hits) < k and max_tokens > 0:
-            hits.extend(self.recall(query, k=k - len(hits), max_tokens=max_tokens))
-        return hits
+        """Text view for existing callers that do not need evidence references."""
+        return [hit.text if hit.kind == "fact" else hit.render()
+                for hit in self.search_evidence(query, k=k, max_tokens=max_tokens)]
 
     def context_block(self, query, budget_tokens=900, fact_share=0.4, k=6,
                       now=None):
-        """The injectable global-context block: live facts first (they are
-        cheap and durable), then recall. Budget split so facts never get
-        squeezed out by a chatty journal."""
-        now = now or time.time()
+        """Render relevant whole evidence, charging headings as well as rows."""
+        if not query.strip() or budget_tokens <= 0:
+            return ""
+        cutoff = _cutoff(now, None)
+        candidates = rank_facts(self._load_facts(), query, now=cutoff)
+        limit = int(budget_tokens * max(0.0, min(1.0, fact_share)))
+        fact_heading = _heading_cost(_FACTS_HEADING)
+        facts = select_evidence(candidates, len(candidates), limit - fact_heading)
         parts = []
-        fact_budget = int(budget_tokens * fact_share)
-        used = 0
-        lines = ["[global context]"]
-        for _, text in self._ranked_facts(query):
-            line = "- %s" % text
-            cost = est_tokens(line)
-            if used + cost > fact_budget:
-                continue
-            lines.append(line)
-            used += cost
-        if len(lines) > 1:
-            parts.append("\n".join(lines))
-        remaining = self.recall(query, k=k, max_tokens=budget_tokens - used,
-                                now=now)
-        if remaining:
-            parts.append("[recalled episodes]\n" + "\n".join(remaining))
-        return "\n\n".join(parts) if parts else ""
+        remaining = budget_tokens
+        if facts:
+            parts.append("\n".join([_FACTS_HEADING, *(hit.render() for hit in facts)]))
+            remaining -= fact_heading + sum(hit.cost for hit in facts)
+        episodes = self._episodes(query, k, remaining - _heading_cost(_EPISODES_HEADING), cutoff)
+        if episodes:
+            parts.append("\n".join([_EPISODES_HEADING, *(hit.render() for hit in episodes)]))
+        return "\n\n".join(parts)

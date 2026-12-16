@@ -13,11 +13,8 @@ model is deliberately simple but honest about the shapes:
   load       base load + morning/evening profile + random appliance events
              (kettle 1.8 kW for minutes, dishwasher 1 kW for an hour)
   battery    usable kWh, charge cap in W, charge decays near full and stops
-             at the target SOC (balcony storage behaviour: the surplus that
-             the battery refuses is what the gate may sell to inference);
-             discharges to the house at night, reported as load_w already
-             reduced (what a grid-side sensor sees), never as negative
-             charge in the snapshot
+             at the target SOC; discharge reduces the exporter's reported
+             load. AC conversion losses are included in offline runs.
   price      day/night shape with a midday dip
 
 Standard library only. Time is accelerated (--speed) deterministically;
@@ -27,6 +24,9 @@ everything is driven by --seed so a scenario test is reproducible.
     curl localhost:9123/energy
     curl localhost:9123/clock        # where the simulated day is
 
+    python3 scripts/plant_sim.py --replay --scenario transitions --details
+    python3 scripts/plant_sim.py --closed-loop --peak-pv 1500 --days 2
+
 Endpoints match the exporter contract (docs/power-signals.md):
     GET /energy   {"pv_w", "load_w", "battery_soc", "battery_charge_w",
                    "price_eur_kwh"}
@@ -35,16 +35,46 @@ Endpoints match the exporter contract (docs/power-signals.md):
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from dataclasses import asdict, dataclass
 import json
 import math
+from pathlib import Path
 import random
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+GATE = Path(__file__).resolve().parents[1] / "powergate"
+if str(GATE) not in sys.path:
+    sys.path.insert(0, str(GATE))
+
+from config import DEFAULTS
+from policy import Policy, Signals, decide, policy_from_json, surplus_w
+from telemetry import finite_number, sample_timestamp, signals_from
+
+
+DAY_S = 24 * 3600
+DEFAULT_STEP_S = 30
+
 
 def clamp(value, low, high):
     return max(low, min(high, value))
+
+
+@dataclass(frozen=True)
+class Flow:
+    """Interval-average AC power and the change in stored battery energy."""
+
+    pv_w: float
+    house_w: float
+    inference_w: float
+    charge_w: float
+    discharge_w: float
+    grid_import_w: float
+    grid_export_w: float
+    stored_delta_wh: float
 
 
 class Plant:
@@ -54,7 +84,9 @@ class Plant:
                  base_load_w=90.0, battery_kwh=2.56, battery_max_in_w=800.0,
                  battery_target_soc=85.0, battery_floor_soc=5.0,
                  cloud_sigma=0.35, cloud_tau_s=600.0, front_at_h=None,
-                 front_w=0.12, front_dur_s=3000.0, price_base=0.32):
+                 front_w=0.12, front_dur_s=3000.0, price_base=0.32,
+                 battery_max_out_w=600.0, charge_efficiency=1.0,
+                 discharge_efficiency=1.0):
         self.rng = random.Random(seed)
         self.peak_pv_w = peak_pv_w
         self.sunrise = sunrise_h * 3600
@@ -62,6 +94,9 @@ class Plant:
         self.base_load_w = base_load_w
         self.battery_cap_wh = battery_kwh * 1000.0
         self.battery_max_in_w = battery_max_in_w
+        self.battery_max_out_w = battery_max_out_w
+        self.charge_efficiency = charge_efficiency
+        self.discharge_efficiency = discharge_efficiency
         self.battery_target_soc = battery_target_soc
         self.battery_floor_soc = battery_floor_soc
         self.cloud_sigma = cloud_sigma
@@ -72,13 +107,13 @@ class Plant:
         self.price_base = price_base
 
         self.t = 0.0                      # simulated seconds since 00:00
+        self.day = 0
         self.cloud = 1.0                  # OU state, mean 1
         self.soc_wh = 0.30 * self.battery_cap_wh
         self.pv_w = 0.0
         self.load_w = base_load_w
+        self.house_w = base_load_w
         self.charge_w = 0.0
-        self.appliances = []              # (until_t, watts) currently on
-        self.events = []                  # (start_t, dur_s, watts), a day
         self._plan_day()
 
     # ---------------------------------------------------------------- day
@@ -86,15 +121,14 @@ class Plant:
     def _plan_day(self):
         """Appliance events spread over the day at plausible times."""
         rng = self.rng
-        def at(h, m=0):
-            return (h * 3600 + m * 60)
-        self.events.append((at(7, 3), 180, rng.uniform(1700, 2200)))   # kettle
-        self.events.append((at(7, 8), 600, rng.uniform(300, 600)))     # breakfast
-        self.events.append((at(12, 15), 3600, 1000))                   # dishwasher
-        self.events.append((at(18, 30), 900, rng.uniform(400, 900)))   # cooking
-        self.events.append((at(19, 5), 180, rng.uniform(1700, 2200)))  # kettle
-        self.events.append((at(21, 0), 2400, rng.uniform(60, 120)))    # TV
-        self.events.sort()
+        self.events = [
+            (7 * 3600 + 3 * 60, 180, rng.uniform(1700, 2200)),  # kettle
+            (7 * 3600 + 8 * 60, 600, rng.uniform(300, 600)),    # breakfast
+            (12 * 3600 + 15 * 60, 3600, 1000),                 # dishwasher
+            (18 * 3600 + 30 * 60, 900, rng.uniform(400, 900)),  # cooking
+            (19 * 3600 + 5 * 60, 180, rng.uniform(1700, 2200)),  # kettle
+            (21 * 3600, 2400, rng.uniform(60, 120)),            # TV
+        ]
 
     def clear_sky_w(self, t):
         if not (self.sunrise < t < self.sunset):
@@ -110,8 +144,11 @@ class Plant:
         self.cloud = clamp(self.cloud, 0.05, 1.02)
         return self.cloud
 
-    def step(self, dt):
-        self.t = (self.t + dt) % 86400
+    def advance_weather_and_load(self, dt):
+        days, self.t = divmod(self.t + dt, DAY_S)
+        for _ in range(int(days)):
+            self.day += 1
+            self._plan_day()
         sky = self.clear_sky_w(self.t)
         factor = self.cloud_factor(dt)
         if self.front_at_h is not None:
@@ -122,58 +159,230 @@ class Plant:
                 factor = min(factor, 1 - w * (1 - self.front_w))
         self.pv_w = max(0.0, sky * factor)
 
-        # household load: base + active appliances (only this simulated day)
-        day_t = self.t
-        self.appliances = [(u, w) for (u, w) in self.appliances if u > day_t]
-        while self.events and self.events[0][0] <= day_t:
-            start, dur, watts = self.events.pop(0)
-            self.appliances.append((start + dur, watts))
         profile = 0.0
-        if 6 * 3600 < day_t < 9 * 3600:
+        if 6 * 3600 < self.t < 9 * 3600:
             profile += 60
-        elif 17 * 3600 < day_t < 22 * 3600:
+        elif 17 * 3600 < self.t < 22 * 3600:
             profile += 90
-        self.load_w = self.base_load_w + profile + sum(w for _, w in self.appliances) \
-            + self.rng.uniform(-15, 15)
+        appliances_w = sum(watts for start, duration, watts in self.events
+                           if start <= self.t < start + duration)
+        self.house_w = max(0.0, self.base_load_w + profile + appliances_w
+                           + self.rng.uniform(-15, 15))
 
-        # battery: soak what the house cannot use, refuse to pass the target,
-        # and the refused spill is exactly what the gate may spend
-        net = self.pv_w - self.load_w
-        self.charge_w = 0.0
+    def dispatch(self, dt, inference_w=0.0):
+        """Allocate one interval's power without changing the battery."""
+        hours = dt / 3600.0
+        net = self.pv_w - self.house_w - inference_w
+        charge_w = discharge_w = 0.0
         if net > 0:
-            headroom_w = (self.battery_target_soc * self.battery_cap_wh / 100) - self.soc_wh
-            headroom_w = max(0.0, headroom_w / 3600 * 1000)  # W usable this step-scale
+            headroom_wh = max(0.0, self.battery_target_soc * self.battery_cap_wh / 100
+                              - self.soc_wh)
             taper = 1.0
             if self.soc_wh > 0.8 * self.battery_cap_wh:
-                taper = clamp((self.battery_target_soc / 100 * self.battery_cap_wh
-                               - self.soc_wh) / (0.2 * self.battery_cap_wh), 0.0, 1.0)
-            want = min(net, self.battery_max_in_w * taper, headroom_w)
-            self.charge_w = max(0.0, want)
-            self.soc_wh = clamp(self.soc_wh + self.charge_w * dt / 3600,
-                                0, self.battery_cap_wh)
-        elif net < 0 and self.soc_wh > self.battery_floor_soc * self.battery_cap_wh / 100:
-            draw = min(-net, 600.0, (self.soc_wh - self.battery_floor_soc
-                                     * self.battery_cap_wh / 100) * 3600 / max(dt, 1e-9))
-            # discharge feeds the house: a grid-side sensor sees less load
-            self.load_w = max(0.0, self.load_w - draw)
-            self.soc_wh = clamp(self.soc_wh - draw * dt / 3600, 0, self.battery_cap_wh)
+                taper = clamp(headroom_wh / (0.2 * self.battery_cap_wh), 0.0, 1.0)
+            rate_w = headroom_wh / (hours * self.charge_efficiency)
+            charge_w = min(net, self.battery_max_in_w * taper, rate_w)
+        elif net < 0:
+            stored_wh = max(0.0, self.soc_wh
+                            - self.battery_floor_soc * self.battery_cap_wh / 100)
+            rate_w = stored_wh * self.discharge_efficiency / hours
+            discharge_w = min(-net, self.battery_max_out_w, rate_w)
+        grid_w = -net + charge_w - discharge_w
+        delta_wh = hours * (charge_w * self.charge_efficiency
+                            - discharge_w / self.discharge_efficiency)
+        return Flow(self.pv_w, self.house_w, inference_w, charge_w, discharge_w,
+                    max(0.0, grid_w), max(0.0, -grid_w), delta_wh)
+
+    def apply(self, flow):
+        self.load_w = flow.house_w + flow.inference_w - flow.discharge_w
+        self.charge_w = flow.charge_w
+        self.soc_wh = clamp(self.soc_wh + flow.stored_delta_wh, 0, self.battery_cap_wh)
+
+    def step(self, dt):
+        if dt > 0:
+            self.advance_weather_and_load(dt)
+            self.apply(self.dispatch(dt))
 
     def price(self):
-        day = self.t / 86400
+        day = self.t / DAY_S
         dip = 0.12 if 11 * 3600 < self.t < 15 * 3600 else 0.0
         return round(self.price_base - dip + 0.04 * math.sin(2 * math.pi * day), 4)
 
-    def snapshot(self):
+    def reading(self, load_w, charge_w):
         return {
             "pv_w": round(self.pv_w, 1),
-            "load_w": round(self.load_w, 1),
+            "load_w": round(load_w, 1),
             "battery_soc": round(100 * self.soc_wh / self.battery_cap_wh, 1),
-            "battery_charge_w": round(self.charge_w, 1),
+            "battery_charge_w": round(charge_w, 1),
             "price_eur_kwh": self.price(),
-            # extras beyond the contract, useful in tests and dashboards:
-            "sim_clock_s": round(self.t),
-            "cloud_factor": round(self.cloud, 3),
         }
+
+    def snapshot(self):
+        return {**self.reading(self.load_w, self.charge_w), "sim_clock_s": round(self.t),
+                "cloud_factor": round(self.cloud, 3)}
+
+
+# Each tuple covers one tick: PV W, base household W, and exporter reachability.
+TRANSITIONS = (
+    (0, 100, True),
+    (2000, 100, True),  # brief surplus window
+    (200, 100, True),   # passing cloud
+    (2000, 2450, True), # appliance start
+    (2000, 100, True),
+    (2000, 100, False), # exporter unavailable while PV keeps producing
+    (2000, 100, False),
+    (2000, 100, True),  # exporter recovery
+    (0, 100, True),
+)
+
+POWER_FIELDS = ("pv_w", "house_w", "inference_w", "charge_w", "discharge_w",
+                "grid_import_w", "grid_export_w")
+
+
+class PolicyReplay:
+    """Evaluate the same policy for each probe, with a timed reading cache."""
+
+    def __init__(self, policy, job_class, max_age_s):
+        self.policy = policy
+        self.job_class = job_class
+        self.max_age_s = max_age_s
+        self.probed_at = -1.0
+        self.sampled_at = None
+        self.signal = Signals()
+        self.invalid = False
+
+    def evaluate(self, at_s, reading):
+        if at_s <= self.probed_at:
+            raise ValueError("trace times must increase strictly")
+        self.probed_at = at_s
+        if reading is not None:
+            try:
+                signal = signals_from(reading)
+                sampled = sample_timestamp(reading)
+                sampled = at_s if sampled is None else sampled
+                if (not 0 <= at_s - sampled <= self.max_age_s
+                        or self.sampled_at is not None and sampled < self.sampled_at
+                        or not math.isfinite(surplus_w(signal, self.policy))):
+                    raise ValueError("invalid or expired sample")
+            except ValueError:
+                self.invalid = True
+            else:
+                self.signal, self.sampled_at, self.invalid = signal, sampled, False
+        stale = (self.invalid or self.sampled_at is None
+                 or at_s - self.sampled_at > self.max_age_s)
+        decision = decide(self.signal, self.policy, job_class=self.job_class)
+        return self.policy.with_signal_freshness(decision, stale=stale)
+
+
+def read_trace(lines):
+    """Read one request probe per line; a null reading represents an outage."""
+    for number, line in enumerate(lines, start=1):
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line)
+            at_s = finite_number(item["at_s"])
+            if at_s < 0:
+                raise ValueError("at_s must be nonnegative")
+            yield at_s, item["signals"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"trace line {number}: expected at_s and signals: {exc}") from exc
+
+
+class Results:
+    def __init__(self, details):
+        self.probes = self.allowed = 0
+        self.denied = Counter()
+        self.records = [] if details else None
+
+    def observe(self, at_s, decision, **extra):
+        self.probes += 1
+        self.allowed += decision.allowed
+        if not decision.allowed:
+            self.denied[decision.reason] += 1
+        if self.records is not None:
+            self.records.append({"at_s": at_s, "allowed": decision.allowed,
+                                 "tier": decision.tier, "reason": decision.reason,
+                                 "surplus_w": decision.surplus_w, **extra})
+
+    def report(self, **extra):
+        summary = {"probes": self.probes, "policy_allowed": self.allowed,
+                   "policy_denials": dict(self.denied), **extra}
+        if self.records is not None:
+            summary["trace"] = self.records
+        return summary
+
+
+def simulate(plant, probe, results, *, ticks, step_s, transitions=False,
+             run_s=None, inference_w=0.0):
+    """Propagate battery charge and household demand through a fixed workload."""
+    active_until = 0
+    started = completed = 0
+    dispatch_blocks = Counter()
+    initial_wh = plant.soc_wh
+    totals = dict.fromkeys(POWER_FIELDS, 0.0)
+    closed_loop = run_s is not None
+    for tick in range(ticks):
+        at_s = tick * step_s
+        if transitions:
+            plant.pv_w, plant.house_w, exporter_up = TRANSITIONS[tick]
+        else:
+            plant.advance_weather_and_load(step_s if tick else 0)
+            exporter_up = True
+
+        running = at_s < active_until
+        flow = plant.dispatch(step_s, inference_w if running else 0.0)
+        reading = None
+        if exporter_up:
+            reading = plant.reading(flow.house_w + flow.inference_w - flow.discharge_w,
+                                    flow.charge_w)
+        decision = probe.evaluate(at_s, reading)
+        if not closed_loop:
+            plant.apply(flow)
+            results.observe(at_s, decision, signals=reading)
+            continue
+
+        available_w = surplus_w(probe.signal, probe.policy)
+        single = decision.tier == "small" and available_w < probe.policy.small_threshold_w
+        if running:
+            dispatch = "busy"
+        elif not decision.allowed:
+            dispatch = "policy"
+        elif not single and available_w < inference_w:
+            dispatch = "draw exceeds surplus"
+        else:
+            dispatch = "started"
+            active_until = at_s + run_s
+            started += 1
+            flow = plant.dispatch(step_s, inference_w)
+        if dispatch != "started":
+            dispatch_blocks[dispatch] += 1
+        plant.apply(flow)
+        if at_s + step_s == active_until:
+            completed += 1
+        for field in POWER_FIELDS:
+            totals[field] += getattr(flow, field) * step_s / 3600
+        results.observe(at_s, decision, signals=reading, dispatch=dispatch,
+                        flow=asdict(flow) if results.records is not None else None)
+
+    if not closed_loop:
+        return results.report(mode="trace-replay", source="synthetic", step_s=step_s)
+    pv, house, inference, charge, discharge, grid_in, grid_out = (
+        totals[field] for field in POWER_FIELDS
+    )
+    stored_delta = plant.soc_wh - initial_wh
+    loss = (charge * (1 - plant.charge_efficiency)
+            + discharge * (1 / plant.discharge_efficiency - 1))
+    energy = {field.removesuffix("_w") + "_wh": value for field, value in totals.items()}
+    energy.update(battery_delta_wh=stored_delta, battery_loss_wh=loss,
+                  battery_balance_error_wh=charge - discharge - stored_delta - loss,
+                  ac_balance_error_wh=pv + discharge + grid_in - house - inference - charge - grid_out)
+    return results.report(mode="closed-loop", step_s=step_s, inference_draw_w=inference_w,
+                          inference_duration_s=run_s, starts=started, completions=completed,
+                          dispatch_blocks=dict(dispatch_blocks),
+                          initial_soc=round(initial_wh * 100 / plant.battery_cap_wh, 3),
+                          final_soc=round(plant.soc_wh * 100 / plant.battery_cap_wh, 3),
+                          energy_wh={key: round(value, 6) or 0.0 for key, value in energy.items()})
 
 
 STATE = {"plant": None, "lock": threading.Lock()}
@@ -221,12 +430,76 @@ def main(argv=None):
                         help="battery state of charge at the start, percent")
     parser.add_argument("--calibrate", action="store_true",
                         help="print a table of the day and exit (no server)")
+    experiments = parser.add_mutually_exclusive_group()
+    experiments.add_argument("--replay", action="store_true",
+                             help="evaluate text policy against a trace without serving HTTP")
+    experiments.add_argument("--closed-loop", action="store_true",
+                             help="apply an admitted synthetic worker's draw to the plant")
+    parser.add_argument("--trace", type=Path, help="read probes from JSONL with --replay")
+    parser.add_argument("--scenario", choices=("transitions",),
+                        help="simulate nine ticks of surplus, cloud, load and exporter failure")
+    parser.add_argument("--days", type=int, default=1, help="number of days in the synthetic trace")
+    parser.add_argument("--step-seconds", type=int, default=DEFAULT_STEP_S)
+    parser.add_argument("--inference-w", type=float, default=40.0)
+    parser.add_argument("--inference-seconds", type=int,
+                        help="synthetic request length, a positive multiple of the step (default: one step)")
+    parser.add_argument("--charge-efficiency", type=float, default=0.95)
+    parser.add_argument("--discharge-efficiency", type=float, default=0.95)
+    parser.add_argument("--job-class", choices=("interactive", "background"), default="background")
+    parser.add_argument("--stale-seconds", type=float, default=float(DEFAULTS["ENERGY_STALE_MAX"]))
+    parser.add_argument("--policy", help="Powergate policy JSON (default: built-in policy)")
+    parser.add_argument("--details", action="store_true", help="include each probe in the offline JSON")
     args = parser.parse_args(argv)
 
+    offline = args.replay or args.closed_loop
+    if args.trace and (not args.replay or args.scenario):
+        parser.error("--trace requires --replay and cannot be combined with --scenario")
+    if args.scenario and not offline:
+        parser.error("--scenario requires --replay or --closed-loop")
+    if offline and args.calibrate:
+        parser.error("--calibrate cannot be combined with an offline experiment")
+    if not (math.isfinite(args.speed) and args.speed >= 0 and
+            math.isfinite(args.peak_pv) and args.peak_pv >= 0 and
+            0 <= args.start_hour <= 24 and 0 <= args.start_soc <= 100 and
+            (args.front_at is None or 0 <= args.front_at <= 24) and
+            math.isfinite(args.front_dur) and args.front_dur >= 0):
+        parser.error("invalid plant parameters")
     plant = Plant(seed=args.seed, peak_pv_w=args.peak_pv, front_at_h=args.front_at,
-                  front_dur_s=args.front_dur)
+                  front_dur_s=args.front_dur,
+                  charge_efficiency=args.charge_efficiency if offline else 1.0,
+                  discharge_efficiency=args.discharge_efficiency if offline else 1.0)
     plant.t = args.start_hour * 3600
     plant.soc_wh = args.start_soc / 100 * plant.battery_cap_wh
+    if offline:
+        run_s = args.step_seconds if args.inference_seconds is None else args.inference_seconds
+        if (args.days < 1 or args.step_seconds < 1 or DAY_S % args.step_seconds
+                or run_s < 1 or run_s % args.step_seconds
+                or not math.isfinite(args.inference_w) or args.inference_w < 0
+                or not math.isfinite(args.stale_seconds) or args.stale_seconds < 0
+                or not 0 < args.charge_efficiency <= 1 or not 0 < args.discharge_efficiency <= 1):
+            parser.error("invalid experiment parameters; the step must divide a day and the inference duration")
+        try:
+            policy = policy_from_json(args.policy) if args.policy else Policy()
+            problems = policy.validate()
+            if problems:
+                raise ValueError("; ".join(problems))
+            probe = PolicyReplay(policy, args.job_class, args.stale_seconds)
+            results = Results(args.details)
+            if args.trace:
+                with args.trace.open(encoding="utf-8") as handle:
+                    for at_s, reading in read_trace(handle):
+                        results.observe(at_s, probe.evaluate(at_s, reading), signals=reading)
+                summary = results.report(mode="trace-replay", source="file")
+            else:
+                ticks = len(TRANSITIONS) if args.scenario else args.days * DAY_S // args.step_seconds
+                summary = simulate(plant, probe, results, ticks=ticks, step_s=args.step_seconds,
+                                   transitions=bool(args.scenario), inference_w=args.inference_w,
+                                   run_s=run_s if args.closed_loop else None)
+            print(json.dumps({"job_class": args.job_class, **summary}, indent=2))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        return 0
+
     for _ in range(4):
         plant.step(60)  # settle the OU cloud factor before the first answer
     STATE["plant"] = plant

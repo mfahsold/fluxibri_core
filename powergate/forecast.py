@@ -1,5 +1,6 @@
 """Trend and window estimates from one ordered snapshot of surplus samples."""
 
+from functools import lru_cache
 from itertools import combinations
 from math import isfinite
 from statistics import median
@@ -19,9 +20,9 @@ def _sample_points(points):
             for i in range(TREND_MAX_POINTS)]
 
 
-def _slope(points):
+@lru_cache(maxsize=8)
+def _slope(sampled):
     """Theil–Sen slope in watts per minute, robust to isolated outliers."""
-    sampled = _sample_points(points)
     start = sampled[0][0]
     timed = [((stamp - start) / 60.0, watts) for stamp, watts in sampled]
     slopes = []
@@ -56,7 +57,9 @@ def estimate(points, *, now, threshold=None):
     count = len(points)
     if count < TREND_MIN_SAMPLES:
         return {"w_per_min": None, "samples": count, "window_s": 0}, None, None
-    slope = _slope(points)
+    # The sampled readings may stay fixed across several /power requests.
+    # Project again on every call because time and the caller's floor can vary.
+    slope = _slope(tuple(_sample_points(points)))
     last_stamp, last_surplus = points[-1]
     trend = {"w_per_min": slope if isfinite(slope) else None, "samples": count,
              "window_s": round(last_stamp - points[0][0])}

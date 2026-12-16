@@ -113,6 +113,20 @@ class PanelReceiptTest(unittest.TestCase):
         missing_model = self.run_with_receipt(CASES["invoice-due-date"], {"answer": "18.12.2026"})
         self.assertEqual(missing_model["failure"], "served model unavailable")
 
+    def test_paired_comparison_counts_prompt_groups_and_cost_of_failures(self):
+        def trial(case, baseline, candidate, left, right):
+            return ({"case": case, "success": baseline, "seconds": left},
+                    {"case": case, "success": candidate, "seconds": right})
+
+        summary = task_panel.paired_summary([
+            trial("invoice", True, False, 2, 6), trial("invoice", True, False, 2, 6),
+            trial("lookup", True, True, 5, 3), trial("lookup", False, True, 2, 2),
+        ])
+        self.assertEqual(summary["baseline_only_cases"], 1)
+        self.assertEqual(summary["successes"], {"baseline": 3, "candidate": 2})
+        self.assertEqual(summary["seconds_per_success"]["candidate"], 8.5)
+        self.assertEqual(summary["median_matched_delta_seconds"], -2)
+
     def test_clarification_has_a_prompt_and_no_model_call(self):
         case = CASES["missing-location"]
         receipt = {"clarification": {"field": "Ort", "prompt": "Für welchen Ort?"}}

@@ -35,6 +35,8 @@
         <string>@PATH@</string>
         <key>FLUXIBRI_CONFIG</key>
         <string>@CONFIG@</string>
+        <key>FLUXIBRI_MODEL3D_ONLY</key>
+        <string>@MODEL3D_ONLY@</string>
     </dict>
 </dict>
 </plist>

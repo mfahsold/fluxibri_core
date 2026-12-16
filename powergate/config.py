@@ -10,6 +10,7 @@ override on the command line a one-off.
 
 import json
 import math
+import re
 import urllib.parse
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
@@ -19,11 +20,14 @@ from policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
 # Seconds one request to a channel may take. Derived from the energy class:
 # a burst decodes for a while, a forward pass is one shot, voice is not
 # proxied at all (its grant lives in /v1/session).
-DEFAULT_TIMEOUTS = {"text": 600.0, "vision": 120.0, "voice": 30.0}
+DEFAULT_TIMEOUTS = {"text": 600.0, "vision": 120.0, "voice": 30.0, "image": 600.0,
+                    "model3d": 600.0}
+LOCAL_HOST_GROUP = "local"
 
 DEFAULTS = {
     "POWERGATE_BIND": "127.0.0.1",
     "POWERGATE_PORT": "8091",
+    "POWERGATE_LISTEN_BACKLOG": "32",
     "POWERGATE_MODE": "on",
     "UPSTREAM_BASE": "http://127.0.0.1:8080/v1",
     "ENERGY_ENDPOINT": "",
@@ -58,7 +62,7 @@ class Channel:
     """One upstream the gate can talk to, and how much power it needs.
 
     base          http(s) URL prefix; OpenAI paths join like UPSTREAM_BASE
-    capability    text | vision | voice; the energy class follows from it
+    capability    text | vision | voice | image | model3d; determines energy class
     timeout       seconds per request to this channel
     session_base  for voice: the URL a granted client contacts directly
     models        extra model names that route to this channel verbatim
@@ -69,6 +73,11 @@ class Channel:
     headers       request headers for this channel only: an upstream key the
                   caller never sees (for example a local server token).
                   A header the caller sent itself wins.
+    host_group    physical host sharing exclusive image resources; declare
+                  the remote group when the base is a loopback tunnel
+    on_demand     opening the endpoint can load the worker; diagnostics
+                  should use the gate inventory instead of probing directly
+    text_only     accept plain text chat without tool protocol
     """
 
     name: str
@@ -82,22 +91,37 @@ class Channel:
     headers: dict = ()  # same idiom: caller-visible intent merged here
     max_inflight: int = 0  # 0 retains the backend's own admission behavior
     forced_tool_params: dict = field(default_factory=dict, hash=False)
+    host_group: str = ""
+    on_demand: bool = False
+    text_only: bool = False
 
     @property
     def energy_class(self) -> str:
         return ENERGY_CLASSES[self.capability]
+
+    @property
+    def physical_group(self) -> str:
+        if self.host_group:
+            return self.host_group
+        hostname = urllib.parse.urlsplit(self.base).hostname
+        # A voice grant covers the local audio path and its remote stages.
+        if self.capability == "voice" or hostname in ("127.0.0.1", "::1", "localhost"):
+            return LOCAL_HOST_GROUP
+        return hostname or LOCAL_HOST_GROUP
 
 
 @dataclass(frozen=True)
 class PoolMember:
     model: str
     tools: Tuple[str, ...]
+    text_only: bool = False
 
 
 @dataclass(frozen=True)
 class Settings:
     bind: str
     port: int
+    listen_backlog: int
     mode: str
     upstream: str
     endpoint: str
@@ -212,6 +236,9 @@ def load(environ: Dict[str, str]) -> Settings:
     port = _number(values, "POWERGATE_PORT", int, problems, 1)
     if port > 65535:
         problems.append("POWERGATE_PORT must be <= 65535, got %d" % port)
+    listen_backlog = _number(values, "POWERGATE_LISTEN_BACKLOG", int, problems, 1)
+    if listen_backlog > 2**31 - 1:
+        problems.append("POWERGATE_LISTEN_BACKLOG exceeds the socket backlog range")
     energy_timeout = _number(values, "ENERGY_TIMEOUT", float, problems, 0.1)
     ttl = _number(values, "ENERGY_TTL", float, problems, 0.0)
     stale_max = _number(values, "ENERGY_STALE_MAX", float, problems, 0.0)
@@ -281,7 +308,8 @@ def load(environ: Dict[str, str]) -> Settings:
                     continue
                 unknown = set(entry) - {"base", "capability", "timeout_s", "session_base",
                                         "models", "draw_w", "params", "headers",
-                                        "max_inflight", "forced_tool_params"}
+                                        "max_inflight", "forced_tool_params", "host_group",
+                                        "on_demand", "text_only"}
                 if unknown:
                     problems.append("channel %r has unknown keys: %s"
                                     % (name, ", ".join(sorted(unknown))))
@@ -347,17 +375,45 @@ def load(environ: Dict[str, str]) -> Settings:
                     problems.append("channel %r: max_inflight must be a nonnegative integer"
                                     % name)
                     continue
+                host_group = entry.get("host_group", "")
+                if "host_group" in entry and (not isinstance(host_group, str) or not re.fullmatch(
+                        r"[a-z0-9][a-z0-9._-]{0,62}", host_group)):
+                    problems.append("channel %r: host_group must be a lowercase host label" % name)
+                    continue
+                on_demand = entry.get("on_demand", False)
+                if type(on_demand) is not bool:
+                    problems.append("channel %r: on_demand must be a boolean" % name)
+                    continue
+                text_only = entry.get("text_only", False)
+                if type(text_only) is not bool or (text_only and (capability != "text" or forced_params)):
+                    problems.append("channel %r: text_only must be a boolean and requires a text channel without forced tools" % name)
+                    continue
+                if capability == "image" and (parsed_base.hostname not in ("127.0.0.1", "::1")
+                                              or parsed_base.username or not extra or draw <= 0 or capacity != 1):
+                    problems.append("channel %r: image requires a loopback worker, model, positive draw_w and max_inflight 1" % name)
+                    continue
+                if capability == "image" and timeout < DEFAULT_TIMEOUTS[capability]:
+                    problems.append("channel %r: image timeout_s must cover the worker deadline (at least %g)"
+                                    % (name, DEFAULT_TIMEOUTS[capability]))
+                    continue
+                if capability == "model3d" and (parsed_base.hostname not in ("127.0.0.1", "::1")
+                                                or parsed_base.username is not None
+                                                or not extra or draw <= 0 or capacity < 1):
+                    problems.append("channel %r: model3d requires a loopback worker, model, positive draw_w and max_inflight" % name)
+                    continue
                 channels[name] = Channel(name=name, base=base, capability=capability,
                                          timeout=timeout,
                                          session_base=str(entry.get("session_base", "")).rstrip("/"),
                                          models=tuple(m.strip() for m in extra),
                                          draw_w=draw, params=params, headers=headers,
-                                         max_inflight=capacity, forced_tool_params=forced_params)
+                                         max_inflight=capacity, forced_tool_params=forced_params,
+                                         host_group=host_group, on_demand=on_demand, text_only=text_only)
                 # Extra names ride straight to this channel, unrenamed; a clash
                 # with an alias is caught where the alias binds.
-                for m in channels[name].models:
-                    routes.setdefault(m, (name, m))
-                    models.setdefault(m, m)
+                if capability != "model3d":
+                    for m in channels[name].models:
+                        routes.setdefault(m, (name, m))
+                        models.setdefault(m, m)
 
     # Without CHANNELS_JSON the single UPSTREAM_BASE is the whole table, so an
     # existing deployment reads and runs unchanged.
@@ -366,7 +422,12 @@ def load(environ: Dict[str, str]) -> Settings:
                                    timeout=DEFAULT_TIMEOUTS["text"])
 
     capacity_by_base = {}
+    group_by_base = {}
     for channel in channels.values():
+        if channel.capability != "voice":
+            group = channel.physical_group
+            if group_by_base.setdefault(channel.base, group) != group:
+                problems.append("channel %r: host_group conflicts with a shared endpoint" % channel.name)
         if channel.max_inflight:
             previous = capacity_by_base.setdefault(channel.base, channel.max_inflight)
             if previous != channel.max_inflight:
@@ -469,6 +530,12 @@ def load(environ: Dict[str, str]) -> Settings:
                         "sessions would have a door with no room behind it")
     if any(c.capability == "vision" for c in channels.values()) and not vision_model:
         problems.append("a vision channel is configured but MODEL_VISION is empty")
+    for channel in channels.values():
+        if channel.capability == "model3d":
+            conflicts = sorted(set(channel.models) & (set(routes) | {"agent", "fluxibri-small"}))
+            if conflicts:
+                problems.append("channel %r: model3d models overlap ordinary chat names: %s"
+                                % (channel.name, ", ".join(conflicts)))
 
 
     policy = Policy()
@@ -495,6 +562,7 @@ def load(environ: Dict[str, str]) -> Settings:
     return Settings(
         bind=bind,
         port=port,
+        listen_backlog=listen_backlog,
         mode=mode,
         upstream=default_text.base if default_text else upstream,
         endpoint=endpoint,
@@ -535,12 +603,13 @@ def _load_model_pools(raw, models, routes, channels, problems):
         configured = []
         seen = {primary}
         for member in members:
-            if not isinstance(member, dict) or set(member) - {"model", "tools"}:
-                problems.append("MODEL_POOLS_JSON %s member must have model and optional tools"
+            if not isinstance(member, dict) or set(member) - {"model", "tools", "text_only"}:
+                problems.append("MODEL_POOLS_JSON %s member must have model and may set tools or text_only"
                                 % tier)
                 continue
             model = member.get("model")
             tools = member.get("tools", [])
+            text_only = member.get("text_only", False)
             if (not isinstance(model, str) or not model.strip() or model.strip() != model
                     or not isinstance(tools, list)
                     or any(not isinstance(tool, str) or not tool.strip()
@@ -548,17 +617,21 @@ def _load_model_pools(raw, models, routes, channels, problems):
                 problems.append("MODEL_POOLS_JSON %s needs a model name and a list of tool names"
                                 % tier)
                 continue
+            if type(text_only) is not bool or (text_only and tools):
+                problems.append("MODEL_POOLS_JSON %s text_only must be a boolean and cannot be "
+                                "enabled with forced tools" % tier)
+                continue
             channel_name, sep, served = model.partition(":")
             channel = channels.get(channel_name) if sep else None
             target = ((channel.name, served) if channel and served in channel.models
                       else routes.get(model))
             if target not in seen and target and primary:
                 channel = channels[target[0]]
-                if (channel.capability == "text"
+                if (channel.capability == "text" and not (channel.text_only and tools)
                         and 0 < channel.draw_w <= channels[primary[0]].draw_w
                         and channel.max_inflight > 0):
                     seen.add(target)
-                    configured.append(PoolMember(model, tuple(tools)))
+                    configured.append(PoolMember(model, tuple(tools), text_only))
                     continue
             problems.append("MODEL_POOLS_JSON %s model %r must be a distinct configured text "
                             "route with max_inflight and draw_w within the primary budget"
@@ -577,6 +650,7 @@ def describe(settings: Settings) -> str:
     lines = [
         "powergate config ok",
         "  bind            %s:%d" % (settings.bind, settings.port),
+        "  listen backlog  %d" % settings.listen_backlog,
         "  upstream        %s" % settings.upstream,
         "  channels        " + ", ".join(
             "%s(%s/%s)" % (c.name, c.capability, c.energy_class)

@@ -120,6 +120,7 @@ def run_session(client: Optional[ControlClient] = None,
                 profile: Optional[str] = None, debug: bool = False,
                 service_started: bool = False,
                 resume: str = "",
+                context_session: str = "",
                 on_session: Optional[Callable[[str], None]] = None) -> int:
     """Create and run one voice session in the current terminal.
 
@@ -135,7 +136,8 @@ def run_session(client: Optional[ControlClient] = None,
                 session = client.call("session.start",
                                       session_id=_resume_target(client, resume))
             else:
-                created = client.call("session.create", kind="voice", profile=profile)
+                context = {"context_session": context_session} if context_session else {}
+                created = client.call("session.create", kind="voice", profile=profile, **context)
                 session = client.call("session.start", session_id=created["id"])
             if session.get("lifecycle") != "active":
                 failure = session.get("failure") or {}

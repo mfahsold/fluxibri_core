@@ -6,7 +6,7 @@ from .search_core import dated_opening_request
 from .tools import document_path
 from .task_profile import (
     browser_target, explicit_fetch_requested, intent_text, local_lookup_scope, local_power_requested,
-    needs_artifact_research, prohibits_web, prohibits_writes, required_tier,
+    needs_artifact_research, prohibits_web, prohibits_writes, public_evidence_tool, required_tier,
     tool_prohibitions, write_intents,
 )
 
@@ -155,7 +155,8 @@ class ToolIntent:
         if browser_target(lowered):
             return "browser_open"
         web_denied = "web_fetch" in tool_prohibitions(lowered)
-        if not web_denied and explicit_fetch_requested(folded):
+        evidence_tool = public_evidence_tool(lowered) if not web_denied else ""
+        if not web_denied and (explicit_fetch_requested(folded) or evidence_tool == "web_fetch"):
             return "web_fetch"
         writes = () if prohibits_writes(folded) else write_intents(folded)
         web_command = _WEB_COMMAND.search(folded) or _RESEARCH_BASIS.search(folded)
@@ -167,6 +168,7 @@ class ToolIntent:
             return writes[0][1]
         if not web_denied and (
                 self._is_web_request(folded)
+                or evidence_tool == "web_search"
                 or _PRECIPITATION_FORECAST.search(folded)
                 or _OPENING_HOURS.search(folded)
                 or dated_opening_request(lowered)

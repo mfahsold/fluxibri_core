@@ -13,13 +13,17 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .config import default_tasks_dir
+from .receipt_work import KIND as RECEIPTS_KIND, STAGES, read_sources, source_version
+from .ui_strings import t
 
 VALID_TIERS = ("small", "large", "background")
 SCHEDULER_LOCK = ".scheduler.lock"
 SCHEDULER_STATE = ".scheduler.local.json"
+RECEIPT_CHECKPOINT_DIR = ".receipts"
 
 
 def _resolve_dir(tasks_dir: Optional[Path] = None) -> Path:
@@ -31,7 +35,7 @@ def next_task_id(tasks_dir: Optional[Path] = None) -> str:
     root = _resolve_dir(tasks_dir)
     used = {
         path.stem
-        for folder in (root, root / "done", root / "results")
+        for folder in (root, root / "done", root / "results", root / RECEIPT_CHECKPOINT_DIR)
         if folder.is_dir()
         for path in folder.glob("*.json")
     }
@@ -51,13 +55,29 @@ def create_task(prompt: str, *,
         raise ValueError("task prompt must not be empty")
     if tier not in VALID_TIERS:
         raise ValueError(f"invalid task tier {tier!r}; expected one of {VALID_TIERS}")
+    return _create({"prompt": cleaned_prompt, "min_tier": tier}, tasks_dir)
+
+
+def create_receipt_task(paths, *, tasks_dir: Optional[Path] = None) -> Path:
+    sources = read_sources(paths)
+    label = " · ".join(source["name"][:64] for source in sources)
+    return _create({"prompt": t("receipts.title") + " · " + label, "min_tier": "background",
+                    "kind": RECEIPTS_KIND, "sources": sources,
+                    "version": source_version(sources), "created_at": time.time()}, tasks_dir)
+
+
+def receipt_checkpoint(root: Path, task_id: str) -> Path:
+    return root / RECEIPT_CHECKPOINT_DIR / (task_id + ".json")
+
+
+def _create(data, tasks_dir):
     root = _resolve_dir(tasks_dir)
     root.mkdir(parents=True, exist_ok=True)
     lock = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(lock, fcntl.LOCK_EX)
         path = root / (next_task_id(root) + ".json")
-        write_queue_json(path, {"prompt": cleaned_prompt, "min_tier": tier})
+        write_queue_json(path, data)
         return path
     finally:
         os.close(lock)
@@ -100,7 +120,7 @@ def scheduler_status(tasks_dir: Optional[Path] = None) -> Dict[str, Any]:
     if (not isinstance(state, dict) or state.get("owner") != owner
             or not isinstance(state.get("state"), str)):
         return {"state": "checking"}
-    return {key: state[key] for key in ("state", "task_id", "retry_at") if key in state}
+    return {key: state[key] for key in ("state", "task_id", "retry_at", "scope") if key in state}
 
 
 def list_pending(tasks_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
@@ -184,26 +204,66 @@ def find_result(query: str, results: Sequence[Dict[str, Any]]) -> Optional[Dict[
     return None
 
 
-def task_snapshot(tasks_dir: Optional[Path] = None, task_id: str = "") -> dict:
-    """Return client-facing queue records without paths or scheduler internals."""
+def _queue_entries(tasks_dir):
     pending, results = list_tasks(tasks_dir)
     finished_ids = {row["id"] for row in results}
-    pending = [row for row in pending if row["id"] not in finished_ids]
+    return [row for row in pending if row["id"] not in finished_ids], results
 
+
+def task_queue_summary(tasks_dir: Optional[Path] = None) -> dict:
+    """Expose queue counts and scheduler state without prompts, paths or answers."""
+    pending, results = _queue_entries(tasks_dir)
+    state = scheduler_status(tasks_dir)
+    return {"pending": len(pending), "finished": len(results),
+            "scheduler": {key: state[key] for key in ("state", "retry_at", "scope") if key in state}}
+
+
+def task_snapshot(tasks_dir: Optional[Path] = None, task_id: str = "", *, model3d_enabled=False) -> dict:
+    """Return client-facing queue records without paths or scheduler internals."""
+    from .model3d import ID as MODEL3D_ID, Model3DTasks
+    designs = Model3DTasks(_resolve_dir(tasks_dir))
+    if MODEL3D_ID.fullmatch(task_id):
+        return designs.public(designs.read(task_id))
+    pending, results = _queue_entries(tasks_dir)
     scheduler = scheduler_status(tasks_dir)
     from .presentation import scheduler_summary
     scheduler["message"] = scheduler_summary(scheduler)
 
     def public(row, state):
-        return {"id": row["id"], "prompt": row["prompt"], "tier": row["tier"], "state": state}
+        item = {"id": row["id"], "prompt": row["prompt"], "tier": row["tier"], "state": state}
+        raw = row["raw"]
+        if raw.get("kind") == RECEIPTS_KIND:
+            if state == "pending":
+                accepted = 0
+                try:
+                    work = json.loads(receipt_checkpoint(_resolve_dir(tasks_dir), row["id"]).read_text(
+                        encoding="utf-8"))
+                    if work.get("version") == raw.get("version"):
+                        accepted = sum(stage.get("state") == "accepted" for stage in work["stages"])
+                except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                    pass
+                item["detail"] = t("receipts.progress", accepted=min(accepted, STAGES), total=STAGES)
+                item["progress"] = {"accepted": min(accepted, STAGES), "total": STAGES}
+            elif raw.get("outcome") == "needs_review":
+                item["state"] = "needs_review"
+                item["detail"] = t("receipts.needs_review")
+            item["kind"] = RECEIPTS_KIND
+        return item
 
     if not task_id:
-        return {"pending": [public(row, "pending") for row in pending],
-                "finished": [public(row, "finished") for row in results], "scheduler": scheduler}
+        snapshot = {"pending": [public(row, "pending") for row in pending],
+                    "finished": [public(row, "finished") for row in results], "scheduler": scheduler}
+        rows = designs.entries()
+        if rows or model3d_enabled:
+            snapshot["model3d"] = [designs.public(row) for row in reversed(rows)]
+        return snapshot
     finished = find_result(task_id, results)
     if finished:
-        return {**public(finished, "finished"), "answer": finished["answer"],
-                "model": finished["model"], "seconds": finished["seconds"], "scheduler": scheduler}
+        result = {**public(finished, "finished"), "answer": finished["answer"],
+                  "model": finished["model"], "seconds": finished["seconds"], "scheduler": scheduler}
+        if finished["raw"].get("kind") == RECEIPTS_KIND and "comparison" in finished["raw"]:
+            result["comparison"] = finished["raw"]["comparison"]
+        return result
     waiting = find_result(task_id, pending)
     if waiting:
         return {**public(waiting, "pending"), "scheduler": scheduler}

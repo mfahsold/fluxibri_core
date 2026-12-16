@@ -709,12 +709,12 @@ def install_launcher(dry=False, start=True):
     command = [sys.executable, str(script)]
     if dry:
         command.append("--check")
-    elif shutil.which("swiftc"):
+    elif shutil.which("swiftc") and shutil.which("cargo"):
         command.append("--install")
         if not start:
             command.append("--no-start")
     else:
-        print("The optional menu-bar app requires swiftc (xcode-select --install).")
+        print("The optional menu-bar app requires Rust (cargo) and the macOS command-line tools (swiftc).")
         return 0
     return subprocess.call(command)
 
@@ -855,11 +855,16 @@ def install_scheduler(args, start=True):
     target = "gui/%d" % os.getuid()
     job = target + "/" + SCHEDULER_LABEL
     fields = harness_launch_fields()
-    if start and not args.dry_run and not shutil.which(fields["@PI_BIN@"]):
+    only = getattr(args, "model3d_only", False)
+    if getattr(args, "install_gate", False) and SCHEDULER_PLIST.is_file():
+        with SCHEDULER_PLIST.open("rb") as current:
+            only = plistlib.load(current).get("EnvironmentVariables", {}).get("FLUXIBRI_MODEL3D_ONLY") == "1"
+    if start and not args.dry_run and not only and not shutil.which(fields["@PI_BIN@"]):
         print("Pi is unavailable. Install Pi before starting the background scheduler.")
         return 1
     render_plist_generic(SCHEDULER_TEMPLATE, SCHEDULER_PLIST, {
         **fields, "@LABEL@": SCHEDULER_LABEL, "@LOG@": str(SCHEDULER_LOG),
+        "@MODEL3D_ONLY@": "1" if only else "0",
     }, SCHEDULER_LOG, dry=args.dry_run)
     if not start:
         return 0
@@ -996,6 +1001,7 @@ def main(argv=None):
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-start", action="store_true",
                         help="write the install files without starting agents or opening the app")
+    parser.add_argument("--model3d-only", action="store_true", help="start only 3D background work")
     parser.add_argument("--prepare-model", action="store_true",
                         help="with --install-gate: ask before preparing the optional model")
     parser.add_argument("--dry-run", action="store_true", help="print commands, change nothing")

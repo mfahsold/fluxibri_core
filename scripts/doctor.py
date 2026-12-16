@@ -43,6 +43,8 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from fluxibri.config import default_gate_url
+from fluxibri.fleet import on_demand_addresses, worker_address
+from fluxibri.ui_strings import t
 
 
 class Report:
@@ -132,6 +134,7 @@ def check(url, timeout, with_acp, report):
     kind = "model server" if "model" in body else "powergate" if "mode" in body else "unknown service"
     report.add(OK, "reachable", "%s at %s (%.0f ms)" % (kind, url, seconds * 1000))
 
+    skip_models = ""
     if kind == "model server":
         ready = body.get("ready")
         if ready is False:
@@ -173,21 +176,24 @@ def check(url, timeout, with_acp, report):
             if energy:
                 report.add(OK, "ledger", "background %g of %g Wh spent today" % (
                     energy["used_wh"], energy["budget_wh"]))
-        check_channels(url, timeout, report)
+        skip_models = check_channels(url, timeout, report)
 
-    status, models, _ = get(url + "/v1/models", timeout)
-    if status == 200:
-        names = [item.get("id") for item in models.get("data") or [] if item.get("id")]
-        report.add(OK, "models", ", ".join(names) if names else "endpoint lists no models")
-    elif status == 503:
-        report.add(WARN, "models", "HTTP 503 (refused for power)",
-                   refusal_hint(models))
-    elif status is None:
-        report.add(FAIL, "models", str(models.get("error")),
-                   "the model server behind the gate is not reachable.")
+    if skip_models:
+        report.add(SKIP, "models", skip_models)
     else:
-        report.add(FAIL, "models", "HTTP %s: %s" % (status, json.dumps(models)[:160]),
-                   "the upstream model server is down, on the wrong port, or still loading.")
+        status, models, _ = get(url + "/v1/models", timeout)
+        if status == 200:
+            names = [item.get("id") for item in models.get("data") or [] if item.get("id")]
+            report.add(OK, "models", ", ".join(names) if names else "endpoint lists no models")
+        elif status == 503:
+            report.add(WARN, "models", "HTTP 503 (refused for power)",
+                       refusal_hint(models))
+        elif status is None:
+            report.add(FAIL, "models", str(models.get("error")),
+                       "the model server behind the gate is not reachable.")
+        else:
+            report.add(FAIL, "models", "HTTP %s: %s" % (status, json.dumps(models)[:160]),
+                       "the upstream model server is down, on the wrong port, or still loading.")
 
     if with_acp:
         if not os.path.exists(BRIDGE):
@@ -214,25 +220,26 @@ def check(url, timeout, with_acp, report):
 
 
 def check_channels(url, timeout, report):
-    """Every configured channel should at least accept a TCP connection."""
+    """Probe resident channels and return a reason when model discovery should be skipped."""
     status, body, _ = get(url + "/channels", timeout)
     if status == 404:
-        return  # an old gate without the channel table: single upstream, nothing to say
+        return ""  # an old gate without the channel table: single upstream, nothing to say
     if status != 200:
         report.add(WARN, "channels", "HTTP %s from /channels" % status,
                    "the gate does not expose its channel table; update powergate.")
-        return
+        return t("fleet.unverified_models")
     def _probe(channel):
-        parsed = urllib.parse.urlparse(channel["base"])
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        host, port = worker_address(channel["base"])
         try:
-            with socket.create_connection((parsed.hostname, port), timeout=timeout):
-                return True, parsed.hostname, port
+            with socket.create_connection((host, port), timeout=timeout):
+                return True, host, port
         except (OSError, socket.timeout):
-            return False, parsed.hostname, port
+            return False, host, port
 
     channels = body.get("channels") or []
-    to_probe = [c for c in channels if c.get("capability") != "voice"]
+    standby_addresses = on_demand_addresses(channels)
+    to_probe = [c for c in channels if c.get("capability") != "voice"
+                and worker_address(c["base"]) not in standby_addresses]
     probed = {}
     if to_probe:
         with ThreadPoolExecutor(max_workers=min(8, len(to_probe))) as pool:
@@ -242,27 +249,35 @@ def check_channels(url, timeout, report):
 
     down = []
     for channel in channels:
-        if channel.get("capability") == "voice":
+        name = "%s/%s" % (channel["name"], channel["capability"])
+        if worker_address(channel["base"]) in standby_addresses:
+            report.add(SKIP, "channel " + name,
+                       t("fleet.on_demand", inflight=channel.get("inflight", 0)))
+        elif channel.get("capability") == "voice":
             # A voice server answers to its own transport (often a local
             # socket) only while a conversation runs; the gate never
             # proxies it. Probing it like a service would call every
             # quiet house broken. Its availability is the grant verdict.
-            report.add(OK, "channel " + channel["name"] + "/voice",
-                       "grant-controlled, not probed (see /power)")
-            continue
-        ok, host, port = probed[channel["name"]]
-        name = "%s/%s" % (channel["name"], channel["capability"])
-        if ok:
             report.add(OK, "channel " + name,
-                       "%s:%d (class %s)" % (host, port, channel["energy_class"]))
+                       "grant-controlled, not probed (see /power)")
         else:
-            down.append(name)
+            ok, host, port = probed[channel["name"]]
+            if ok:
+                report.add(OK, "channel " + name,
+                           "%s:%d (class %s)" % (host, port, channel["energy_class"]))
+            else:
+                down.append(name)
     if down:
         report.add(WARN, "channels down", ", ".join(down),
                    "configured in CHANNELS_JSON but nothing listens; start it or "
                    "remove the channel. Requests routed there answer 502.")
     if body.get("voice_busy"):
         report.add(OK, "voice session", "one grant is live")
+    # Powergate forwards this read to the first configured text channel.
+    default = next((c for c in channels if c.get("capability") == "text"), None)
+    if default and worker_address(default["base"]) in standby_addresses:
+        return t("fleet.on_demand_models")
+    return ""
 
 
 

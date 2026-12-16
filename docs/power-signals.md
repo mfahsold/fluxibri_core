@@ -1,12 +1,22 @@
 ---
 title: Connect a solar meter and battery to Powergate
 description: Send solar production, household load and battery readings to Fluxibri. See how Powergate calculates surplus for local AI inference.
-updated: 2026-12-14
+updated: 2026-12-16
+search:
+  boost: 1.3
 ---
 
-# Power signals
+<a id="power-signals"></a>
 
-The gate consumes exactly one thing: a JSON object behind an HTTP GET.
+# Connect a solar meter to Powergate
+
+A solar meter or inverter can tell Fluxibri how much power the panels
+produce, how much the home draws and whether the battery is charging.
+Powergate uses those readings to decide which local requests can run.
+[Switch from the simulator to your inverter](guide.md#connect-the-inverter)
+
+The meter integration supplies one JSON object over HTTP GET. The fields below
+also work with a local exporter such as a script that reads your inverter.
 
 ## Contract
 
@@ -127,6 +137,50 @@ python3 scripts/fake_plant.py --curve 120 --pv 800             # half-day curve
 ENERGY_ENDPOINT=http://127.0.0.1:9100/energy python3 powergate/server.py
 curl -s localhost:8091/power | python3 -m json.tool
 ```
+
+### Replay a policy or simulate inference draw
+
+Run either experiment from the checkout. Both return JSON and exit without
+starting a service. Add `--details` to see each probe and its verdict.
+
+```bash
+python3 scripts/plant_sim.py --replay --scenario transitions --details
+python3 scripts/plant_sim.py --closed-loop --scenario transitions \
+  --start-soc 5 --inference-w 400 --inference-seconds 120
+python3 scripts/plant_sim.py --closed-loop --peak-pv 1500 --days 2
+```
+
+Replay tests text policy against the same signal stream for each run. Its
+synthetic trace covers a day by default, with new seeded appliance events
+each day. The nine-probe fixture gives a brief surplus, a cloud, a household
+load spike and an exporter outage. At the default 30-second step, the
+last reading can still pay for work during the first missed sample. The
+second missed sample is stale.
+
+Use `--replay --trace FILE.jsonl` to test recorded data. Each line contains
+the probe time in seconds and the exporter reading, or `null` for a missed
+reading. Times must increase and, if the reading has its own timestamp,
+both clocks must use the same time origin. For example:
+
+```json
+{"at_s": 0, "signals": {"pv_w": 2000, "load_w": 140, "battery_soc": 85}}
+{"at_s": 30, "signals": null}
+{"at_s": 60, "signals": null}
+```
+
+The closed-loop experiment tries one synthetic text request at each tick
+when its slot is free. The configured draw runs for the request's length
+even if solar power falls during that interval. Later probes see the
+changed battery state. It records house and inference demand, charge,
+discharge, losses, and grid import and export. It checks the AC balance and
+the battery's change in stored energy. Charge and discharge efficiencies
+each default to 95% offline. Repeat with
+`--inference-w 0` for a same-seed reference without inference draw.
+
+Both experiments use Powergate's text policy and freshness rule. They
+omit live routing, worker and circuit health, the daily admission ledger
+and HTTP cache timing. Closed-loop results use configured draw and duration
+in place of hardware measurements.
 
 ## When the signal is missing
 

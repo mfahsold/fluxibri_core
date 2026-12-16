@@ -28,6 +28,10 @@ device.
 - **Continue work after an interruption.** A tracked report keeps its confirmed
   sources and finished sections. Later, continue from there or read a saved
   note while new model work waits. [Resume research and writing](docs/operations.md#resume-research-and-writing-in-text-or-voice)
+- **Compare two receipts when the sun returns.** Attach them in Tasks or queue
+  their file paths. Fluxibri keeps the first checked receipt during a pause
+  and returns the total and earliest due date under the same task ID.
+  [Compare receipts](docs/guide.md#compare-two-receipts)
 
 For one model on an always-powered computer, a local model server is enough.
 For appliance control, use a home automation platform. Work with firm
@@ -72,8 +76,8 @@ as the simulation moves from daylight to night. When finished, run `make down`.
 The [OpenAI-compatible API](docs/harness-contract.md) serves text and vision.
 `GET /power` reports the energy decision. Editors can use the
 [Agent Client Protocol bridge](docs/harness-acp-bridge.md). The
-[project roadmap](docs/prd.md) tracks the read-only MCP interface for power,
-queue and explicitly shared export status.
+[optional read-only MCP client](docs/harness-contract.md) exposes power,
+queue and explicitly shared 3D files.
 
 ## Installation and operations
 
@@ -125,11 +129,11 @@ make doctor        # Check the configured runtime
 
 ## Status
 
-**[Fluxibri 0.0.2](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.2) is the latest published release.**
-The Rust menu bar, German Phonon speech output, Photo Booth queue and
-3D export are later development work. See the roadmap for what ran on
-the reference hardware and what still needs acceptance. Real solar
-operation and a clean install of the new Mac bundle remain open.
+[Fluxibri 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3)
+includes the Rust menu bar, shared receipt tasks, optional adaptive speech,
+Photo Booth and optional 3D export. The roadmap distinguishes development
+checks and installed-system checks. Real solar operation, clean Mac
+installation and physical audio and camera acceptance remain open.
 [Status and roadmap](docs/prd.md) · [Changelog](CHANGELOG.md) ·
 [Acceptance evidence](docs/operations.md#acceptance-evidence)
 

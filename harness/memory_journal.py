@@ -15,6 +15,37 @@ import time
 from memory_base import atomic_lines, episode_text, exclusive
 
 
+def _read_rows(path):
+    rows = []
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except (ValueError, RecursionError):
+                continue
+    return rows
+
+
+def _read_optional(path):
+    try:
+        return _read_rows(path)
+    except FileNotFoundError:
+        return []
+
+
+def _episode_day(row):
+    stamp = row.get("ts")
+    if type(stamp) not in (int, float):
+        return None
+    try:
+        return time.strftime("%Y-%m-%d", time.localtime(stamp))
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
 class Journal:
     def __init__(self, root):
         self.root = root
@@ -32,19 +63,33 @@ class Journal:
         return entry
 
     def load(self):
-        rows = []
         if not os.path.exists(self.path):
-            return rows
-        with open(self.path, encoding="utf-8") as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rows.append(json.loads(line))
-                except ValueError:
-                    continue
-        return rows
+            return []
+        return _read_rows(self.path)
+
+    def evidence_rows(self):
+        """Snapshot the journal and archive without changing either source."""
+        try:
+            os.stat(self.root)
+        except FileNotFoundError:
+            return []
+        with exclusive(self.root):
+            archived = _read_optional(self.archive_path)
+            hot = _read_optional(self.path)
+        original_days = {
+            day for row in archived if isinstance(row, dict) and not row.get("digest")
+            if (day := _episode_day(row)) is not None
+        }
+        unique = {}
+        for row in archived + hot:
+            if not isinstance(row, dict):
+                continue
+            day = row.get("day")
+            if (row.get("digest") and isinstance(day, str) and day in original_days):
+                continue
+            key = json.dumps(row, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+            unique.setdefault(key, row)
+        return list(unique.values())
 
     def compact(self, now, keep_days, digest_max_chars):
         """Archive episodes older than the cutoff, leave one digest per day.

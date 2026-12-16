@@ -7,6 +7,7 @@ a stale lease cannot leak into the next conversation.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import signal
@@ -40,6 +41,7 @@ class VoiceRuntime:
         env["GATE_URL"] = str(runtime_config.get("gate_url", ""))
         env["ASR_URL"] = str(runtime_config.get("asr_url", ""))
         env["TTS_URL"] = str(runtime_config.get("tts_url", ""))
+        env["CHAIN_TTS_PROFILES"] = json.dumps(runtime_config.get("tts_profiles", {}))
         env["CHAT_URL"] = str(runtime_config.get("chat_url", ""))
         env["CHAIN_MODEL"] = str(runtime_config.get("model", DEFAULT_VOICE_MODEL))
         # Freeze the search door into this session's snapshot. Always set,

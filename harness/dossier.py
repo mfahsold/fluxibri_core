@@ -34,16 +34,25 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
         with PiRpcSession(gate_url=gate_url, job_class="interactive", model=model,
                           binary=binary, timeout=remaining(), system_prompt=_SYSTEM_PROMPT) as pi:
             while done < total:
-                pi.timeout = remaining()
                 planned = bool(work["dossier"]["headings"])
-                result = pi.prompt(dossier_prompt(work), disable_tools=True, required_tier="large")
-                try:
-                    if result.get("stop_reason") == "length":
-                        raise ValueError("the response reached the model output limit")
-                    updated = confirm_dossier_text(work, result["text"])
-                except ValueError as error:
-                    raise DossierError("work.dossier_section_failed" if planned
-                                       else "work.dossier_plan_failed") from error
+                previous = None
+                for retry in (False, True):
+                    pi.timeout = remaining()
+                    result = pi.prompt(dossier_prompt(work, previous), disable_tools=True,
+                                       required_tier="large")
+                    try:
+                        if result.get("stop_reason") == "length":
+                            raise ValueError("the response reached the model output limit")
+                        updated = confirm_dossier_text(work, result["text"])
+                    except ValueError as error:
+                        if retry:
+                            raise DossierError("work.dossier_section_failed" if planned
+                                               else "work.dossier_plan_failed") from error
+                        previous = result["text"]
+                        pi.timeout = remaining()
+                        pi.new_session()
+                    else:
+                        break
                 work = save(updated)
                 done, total = dossier_progress(work)
                 if done < total:

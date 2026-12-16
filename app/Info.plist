@@ -10,6 +10,7 @@
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Fluxibri uses the microphone when you start a voice conversation.</string>
+    <key>NSCameraUsageDescription</key><string>Fluxibri uses the camera when you open it in Photo Booth.</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
