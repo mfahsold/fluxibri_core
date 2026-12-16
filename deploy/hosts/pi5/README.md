@@ -177,6 +177,23 @@ The small model stays as a documented fallback for slow boots; the big one
 takes ~90 s to load from SD before the port binds (RSS climbs, then drops) —
 a resident service, so nobody waits for it after boot.
 
+On a Pi where the Vosk service is already configured, deploy these files
+from the qualified checkout. The unit keeps using the installed Vosk
+environment and model. Wait for the worker after restarting it.
+
+```bash
+sudo install -m 0644 deploy/hosts/pi5/pi-asr.py /opt/voice/pi-asr.py
+sudo install -m 0644 deploy/hosts/pi5/pi-asr.service /etc/systemd/system/pi-asr.service
+sudo systemctl daemon-reload
+sudo systemctl restart pi-asr.service
+curl -fsS --retry 30 --retry-connrefused --retry-delay 4 http://127.0.0.1:8086/health
+```
+
+The worker accepts mono 16-bit WAV uploads through `POST /asr` with a
+4 MiB limit and an idle socket timeout. It rejects malformed or incomplete
+audio before decoding it. Keep the port reachable by the configured voice
+runtime on the trusted network.
+
 ```bash
 curl -s localhost:8086/asr -H 'Content-Type: audio/wav' --data-binary @sprache.wav
 # -> {"text": "welcher planet ist der rote"}

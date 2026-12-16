@@ -10,6 +10,13 @@ All notable changes to this project will be documented in this file.
 
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
+## Unreleased
+
+- Wait for the Mac MLX worker to finish loading before reporting it ready.
+- Bound Pi speech uploads and explain rejected or incomplete WAV input.
+- Verify remote services before stamping a deployed checkout. Reopen the
+  newly installed Mac bundle explicitly after an upgrade.
+
 # 0.0.3 - 2026-12-16
 
 - **Compare two receipts across a pause.** Submit through the Mac app,

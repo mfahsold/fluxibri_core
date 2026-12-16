@@ -66,6 +66,7 @@ worker capabilities and free slots to decide where each request runs.
 | Ask a question or speak to the assistant | Open **☀ Fluxibri** on a configured Mac, or type `fluxibri` in Terminal. [Household guide](guide.md) |
 | Find out why a request is waiting | Open the power status to see the current decision and its reason. [Energy decisions](power-signals.md) |
 | Find an earlier answer or a task result | Open **Conversations** or **Tasks** in the menu bar. [Everyday examples](user-journey.md) |
+| Check an update | Open **More → Diagnostics** on the Mac or run `fluxibri fleet` in Terminal. [Update and check your devices](operations.md#upgrades) |
 
 ## When to use something else
 
@@ -125,8 +126,10 @@ send search terms to providers and visit public pages.
 ## Status
 
 **Fluxibri 0.0.3** includes the Rust Mac app, receipt tasks and optional
-speech, image and 3D workers. The status page distinguishes local build and
-simulation results from acceptance on an installed system.
+speech, image and 3D workers. The development branch also checks whether the
+Mac model is ready after an update and bounds uploads to the Pi speech
+recognizer. See the acceptance evidence for what was exercised with a
+simulated meter, a real model or physical hardware.
 [Get Fluxibri 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3) ·
 [Status and roadmap](prd.md) ·
 [Acceptance evidence](operations.md#acceptance-evidence) ·

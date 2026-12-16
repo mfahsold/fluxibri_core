@@ -373,6 +373,7 @@ STRINGS: Dict[str, str] = {
     "fleet.inventory.unreachable": "No response from /channels",
     "fleet.inventory.invalid": "Invalid or empty channel list from /channels",
     "fleet.on_demand": "On demand · {inflight} in flight · unprobed",
+    "fleet.model_loading": "Model is loading",
     "fleet.on_demand_models": "Default worker is on demand. Using the configured channel inventory.",
     "fleet.unverified_models": "Channel inventory unavailable. Model discovery could wake the worker.",
     "fleet.verdict.standby": "Live checks passed. On-demand workers are shown without a probe.",

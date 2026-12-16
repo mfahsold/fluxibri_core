@@ -605,7 +605,7 @@ def wait_for_unload(label):
     return True
 
 
-def bootstrap_label(label, url, log, wait_s=HTTP_STARTUP_TIMEOUT_S):
+def bootstrap_label(label, url, log, wait_s=HTTP_STARTUP_TIMEOUT_S, *, readiness_key=None):
     uid = os.getuid()
     # A kickstart reuses the already-loaded job definition, so a changed
     # ProgramArguments (a new bind, port or environment) silently stays old.
@@ -635,13 +635,20 @@ def bootstrap_label(label, url, log, wait_s=HTTP_STARTUP_TIMEOUT_S):
     while time.monotonic() < deadline:
         try:
             with urllib.request.urlopen(url, timeout=2) as response:
-                response.read()
-                print("%s is ready at %s" % (label, url))
-                return 0
-        except (urllib.error.URLError, OSError) as exc:
+                body = response.read()
+                if readiness_key is None:
+                    ready = True
+                else:
+                    payload = json.loads(body)
+                    ready = isinstance(payload, dict) and payload.get(readiness_key) is True
+                if ready:
+                    print("%s is ready at %s" % (label, url))
+                    return 0
+                last_error = "%s is not true" % readiness_key
+        except (urllib.error.URLError, OSError, ValueError) as exc:
             last_error = exc
-            time.sleep(1.5)
-    print("%s did not answer at %s (%s). Log: %s" % (label, url, last_error, log))
+        time.sleep(1.5)
+    print("%s did not become ready at %s (%s). Log: %s" % (label, url, last_error, log))
     return 1
 
 
@@ -723,7 +730,8 @@ def install_vision(args, model, allow_download=False):
     }, VISION_LOG, dry=args.dry_run)
     if args.dry_run or args.no_start:
         return 0
-    return bootstrap_label(VISION_LABEL, local_service_url("127.0.0.1", VISION_PORT) + "/v1/models", VISION_LOG)
+    return bootstrap_label(VISION_LABEL, local_service_url("127.0.0.1", VISION_PORT) + "/health",
+                           VISION_LOG, wait_s=120, readiness_key="model_ready")
 
 
 PATH_MARKER = "# Fluxibri command (scripts/setup.py)"

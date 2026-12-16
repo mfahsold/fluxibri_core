@@ -45,6 +45,7 @@ deadlines needs a service designed for continuous availability.
 | See how the power decisions work | [Run a simulated solar day without model downloads](#try-the-energy-policy-without-models) |
 | Use an installation at home | [Ask, talk and find saved answers](docs/guide.md) |
 | Set it up on an Apple Silicon Mac | [Mac requirements and installation](docs/install.md#workstation-macos-apple-silicon) |
+| Update a Mac and its workers | [Update one device at a time and verify it](docs/operations.md#upgrades) |
 | Connect a client to the local LLM gateway | [OpenAI-compatible API and energy decisions](docs/harness-contract.md) or [connect an ACP editor](docs/harness-acp-bridge.md) |
 
 On a configured Mac, open **☀ Fluxibri** in the menu bar or type
@@ -102,12 +103,16 @@ after the other. Individual requests took longer under concurrency. The
 experiment used real inference and a simulated solar decision. [Placement method](docs/architecture.md#model-placement) · [Task timings and measured module energy](docs/models.md#bounded-task-latency-and-jetson-energy-2026-12-11)
 
 For a running system, `fluxibri doctor` checks the configured services. For a
-development checkout, run the appropriate verification target. [Operations and troubleshooting](docs/operations.md)
+development checkout, verify the code and compare the rollout with the
+running devices. `fluxibri fleet` shows worker availability and distinguishes a
+loading model from a ready one when the worker reports that state.
+[Operations and troubleshooting](docs/operations.md)
 
 ```bash
 make verify-local  # Gate, harness, session, ACP, and repository checks
 make verify        # Also verify voice and build its native audio client
 make doctor        # Check the configured runtime
+make release-audit # Compare the Linux worker checkout revisions with this one
 ```
 
 ## What lives in the repository

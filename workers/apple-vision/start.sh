@@ -45,24 +45,18 @@ if [ "${1:-}" = "prepare" ]; then
     exit 0
 fi
 
-if curl -fsS -m 2 "http://127.0.0.1:$PORT/v1/models" >/dev/null 2>&1; then
-    echo "mlx server already answering on :$PORT"
-    exit 0
+if ! curl -fsS -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+    set -- -m mlx_vlm server \
+        --model "$MODEL" \
+        --port "$PORT" \
+        --host 127.0.0.1 \
+        --max-num-seqs 1 \
+        --max-kv-size "$MAX_KV_SIZE"
+    if [ -n "$DRAFT_MODEL" ] && [ "$DRAFT_MODEL" != "none" ]; then
+        set -- "$@" --draft-model "$DRAFT_MODEL" --draft-kind mtp
+    fi
+    nohup "$ROOT/.venv/bin/python" "$@" > "$ROOT/vision-server.log" 2>&1 &
 fi
-
-set -- -m mlx_vlm server \
-    --model "$MODEL" \
-    --port "$PORT" \
-    --host 127.0.0.1 \
-    --max-num-seqs 1 \
-    --max-kv-size "$MAX_KV_SIZE"
-
-if [ -n "$DRAFT_MODEL" ] && [ "$DRAFT_MODEL" != "none" ]; then
-    set -- "$@" --draft-model "$DRAFT_MODEL" --draft-kind mtp
-fi
-
-nohup "$ROOT/.venv/bin/python" "$@" \
-    > "$ROOT/vision-server.log" 2>&1 &
 
 for _ in $(seq 1 120); do
     if curl -fsS -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"model_ready":true'; then

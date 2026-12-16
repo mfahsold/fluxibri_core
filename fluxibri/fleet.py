@@ -91,6 +91,9 @@ def _probe_channel(channel: Dict[str, Any], timeout: float) -> Dict[str, Any]:
         status, body, ms = _http_json(origin + suffix, timeout)
         health_ms = ms
         if status == 200:
+            if body.get("model_ready") is False:
+                return {**result, "live_models": [], "ok": False, "latency_ms": round(ms, 1),
+                        "detail": t("fleet.model_loading")}
             health_ok = True
             health_detail = str(body.get("status") or body.get("model") or "ok")
             break

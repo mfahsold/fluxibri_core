@@ -601,6 +601,12 @@ consumes the bypass header locally and logs a fingerprint of a voice grant
 for correlation. The HTTP listener caps each request body at 32 MiB and
 uses a 30-second client socket inactivity timeout.
 
+For a dedicated deployment account, verify a fresh key-authenticated SSH
+connection before requiring public-key login for that account. Validate the
+effective match with `sshd -T -C` and the syntax with `sshd -t`. Keep the
+original connection open during reload and verify a second connection
+before closing it. Deployments use enrolled SSH host keys.
+
 On December 11, 2026, GitHub Dependabot reported zero open alerts and nine
 fixed alerts after the Vite and esbuild updates for the archived Haru web
 client. This result covers the repository's tracked dependency alerts.
@@ -626,6 +632,19 @@ client. This result covers the repository's tracked dependency alerts.
    Use `fluxibri fleet` and `make doctor` to check the processes. A completed
    request through the gate checks generation. Record which energy source and
    mode were in effect when interpreting the result.
+
+Keep OS package updates and firmware changes separate from source deploys.
+Refresh the vendor repositories, simulate the package transaction, and check
+for removals and kernel or bootloader changes. Verify SSH and every configured
+worker after a reboot before taking the next device offline. A successful
+source deployment records the checkout revision. For optional workers with
+their own installer, use their service health check as well.
+[Pi speech services](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/pi5/README.md#4-german-asr-pi-asr-on-8086-vosk-big-model)
+
+The Mac MLX worker can advertise its model while loading. The workstation
+installer waits for `model_ready: true` from `/health`. Fleet reports an explicit
+loading state even if the model list answers. To measure responsiveness,
+time the first generation and repeated warm generations separately.
 
 ### Isolated session checks
 

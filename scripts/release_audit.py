@@ -59,7 +59,8 @@ def local_head(root=REPO):
 
 def run_ssh(host, command, timeout=15):
     result = subprocess.run(
-        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "--", host, command],
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+         "-o", "StrictHostKeyChecking=yes", "--", host, command],
         capture_output=True, text=True, timeout=timeout)
     return result.returncode, result.stdout.strip()
 

@@ -1151,6 +1151,20 @@ class LocalInstallProfileTest(unittest.TestCase):
         self.assertIn('["launchctl", "bootstrap", "gui/%d" % uid,',
                       source)
 
+    def test_bootstrap_waits_for_explicit_model_readiness(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.side_effect = [
+            b'{"model_ready":false}', b'{"model_ready":true}',
+        ]
+        with mock.patch.object(setup, "loaded", return_value=False), \
+                mock.patch.object(setup, "run", return_value=mock.Mock(returncode=0)), \
+                mock.patch.object(setup.urllib.request, "urlopen", return_value=response) as probe, \
+                mock.patch.object(setup.time, "sleep"):
+            result = setup.bootstrap_label("test", "http://localhost/health", Path("test.log"),
+                                           readiness_key="model_ready")
+        self.assertEqual(result, 0)
+        self.assertEqual(probe.call_count, 2)
+
     def test_demo_installer_preserves_start_conditions_and_rejects_bad_overrides(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

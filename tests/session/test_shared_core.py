@@ -150,6 +150,16 @@ class PresentationTest(unittest.TestCase):
 
 
 class FleetTest(unittest.TestCase):
+    def test_explicit_worker_readiness_cannot_be_overridden_by_an_inventory(self):
+        base = "http://127.0.0.1:8090"
+        channel = {"name": "text", "base": base + "/v1", "capability": "text"}
+        with mock.patch.object(fleet, "_http_json", return_value=(
+                200, {"status": "healthy", "model_ready": False}, 2)) as request:
+            worker = fleet._probe_channel(channel, 4)
+        request.assert_called_once_with(base + "/health", 4)
+        self.assertFalse(worker["ok"])
+        self.assertEqual(worker["detail"], "Model is loading")
+
     def test_on_demand_inventory_reports_load_without_contacting_the_socket(self):
         gate = "http://127.0.0.1:8091"
         cold = "http://127.0.0.1:8188"

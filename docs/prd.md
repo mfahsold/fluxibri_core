@@ -301,6 +301,7 @@ installed services and worker commits separately.
 | Installation | Preserve household configuration and data during fresh install, upgrade, repeat install and uninstall | Staged fresh and 0.0.2 upgrade runs passed with a signed app and data-preserving uninstall on the reference Mac. Clean Apple Silicon VM qualification for the development candidate and optional workers remains open. [Release evidence](operations.md#staged-macos-installation-check) |
 | Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
 | Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
+| Worker rollouts | Verify remote checkout revisions, model readiness and a completed request | The installer records a revision after its readiness probe. The workstation separately checks explicit MLX model readiness. An enrolled SSH key and a healthy endpoint verify the deploy path. Generation and physical I/O have separate acceptance checks. [Upgrade procedure](operations.md#upgrades) |
 
 ### Release verification
 
