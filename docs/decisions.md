@@ -2780,3 +2780,55 @@ room, where `draw_w` (8 W, estimate) makes their cost visible.
   (first event arrives while the upstream still owes the second; a
   buffering gate would fail both bounds) and
   `test_refusal_stays_json_even_when_streaming` pins the dark-hour case.
+
+## 2026-12-17 — A project SWARM.md is a contract: a replaced section keeps its rules
+
+**Decision.** The Fluxibri team prompt layer (`.pi/SWARM.md`) is written as
+a whole, not as a short overlay. pi-swarm lays a project file over the
+bundled one *section by section*: a section the project defines replaces the
+bundled one entirely, a section it leaves out keeps the default. Our layer
+therefore has to carry the operational rules itself, and the rules that keep
+a run alive are now named in a test (`harness/test_swarm_prompt.py`, 8
+tests) so a later edit cannot drop them silently.
+
+- **What the layer had lost.** The first headless team run stalled for
+  seven minutes. The cause was in the prompt, not in the code: the section
+  that describes landing a commit had been replaced by a shorter Fluxibri
+  variant, and with it went the landing procedure. A member pushed onto the
+  team branch, was refused because a teammate landed first, and then tried
+  `git checkout main`, a `git pull` from a remote that does not exist, and
+  the same refused push again — without a word on the board. Silence is what
+  killed the run: nobody could help a member that never spoke.
+- **What the board protocol needs.** A sign-off is recognised by an exact
+  token, not by meaning. The verifier writes `Sign-off:` and names the HEAD
+  of the team branch; the coordinator looks for a post of kind result that
+  starts with that prefix. Before, the verifier wrote "Verified:" and the
+  coordinator did not recognise it, asked again, and the run paid for a
+  second sign-off.
+- **Tools are named as tools.** A member ran `swarm_wait` in a shell and
+  got `command not found`. Every section that parks a member now says
+  `swarm_wait` tool, call the tool, never run it as a shell command.
+- **The coordinator does not end the run.** A load test with three workers
+  showed the coordinator finishing while two of them still worked, because
+  it posted a result of its own. The rule is now explicit: the run ends
+  when the verifier signs off; until then the coordinator answers in a
+  normal message and parks again.
+- **Where the routing stays.** The team does not choose models. All members
+  send the `fleet` alias to the gate, and the gate picks the strongest
+  worker the granted watts pay for, with the remaining alias entries as the
+  ordered fallback. The prompt layer states the house rules (the gate is the
+  decision authority, no hosted fallback) and nothing about routing.
+
+**Why.** A prompt that drops a rule looks like a style change and behaves
+like a protocol change. The team is the one place where a missing sentence
+costs a whole run: the members are small local models with no way to guess
+an unstated procedure. Measuring the runs made the failures legible — three
+of the four came from the text, one from the model being too small, and the
+alias fix (a 9B instead of a 2B worker) changed the outcome more than any
+prompt change.
+
+**Tests.** `harness/test_swarm_prompt.py` names the rules a replaced section
+must keep: the landing procedure, the refusal path, the stub rule, the
+sign-off prefix on both sides, `swarm_wait` as a tool, and the coordinator's
+refusal to end the run. Two verified runs: three members, 344 s, one sign-off,
+no failed tool call; four members, three commits on one branch.

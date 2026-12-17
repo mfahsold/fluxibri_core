@@ -487,6 +487,26 @@ detector for a new task.
 - Model load is mmap-fast (~0.4 s to `model loaded`); the first prompt pays
   warmup (~0.6 s per token before graphs are reused).
 
+## Team runs on the workstation (2026-12-17)
+
+- Host: Apple M2 Pro (16 GB), macOS 27.2.1. Model `smolswarm-9b` through
+  the `fleet` alias, gentle profile 2 slots × 32,768. The alias answered
+  with `X-Power-Model: smolswarm:smolswarm-9b`; every member of a run goes
+  through the gate, no member names a worker.
+- Two members plus a verifier, one file each: 344 s wall clock, outcome
+  `done`, one sign-off, no failed tool call. Tokens per member: 5,106
+  (worker), 6,303 (worker), 6,479 (verifier), 8,184 (coordinator). The
+  second commit landed after the first push was refused, so the rebase
+  path was exercised in a real run.
+- The same task before the prompt layer was repaired: 421 s, outcome
+  `stopped`, the test member silent for 7 minutes in a refused push, the
+  verifier signing off twice, and `swarm_wait` run as a shell command.
+- Four members (three workers plus a verifier) do not fit the gentle
+  profile: the worker served the members one after another and the run
+  needed more than 20 minutes. The gate log shows every request served by
+  `smolswarm` with no 429 and no fallback, so the wait was throughput, not
+  routing. The batch profile (4 slots) is the opt-in for such a run.
+
 ## Voice on the workstation and Pi 5
 
 A dated split-chain benchmark ran on the Raspberry Pi 5's four Arm CPU cores

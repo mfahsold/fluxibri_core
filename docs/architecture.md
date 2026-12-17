@@ -263,6 +263,33 @@ generated artwork and adds text and the Lixity mark on separate layers.
 The proof uses a garment colour and the export retains transparency.
 [Optional image worker setup](operations.md#run-the-optional-mac-image-worker)
 
+## The team path
+
+A team run is a coding task with independent pieces, not a chat answer. The
+pi-swarm extension runs it: a coordinator briefs the members, each member
+works in its own git worktree, and a verifier checks the result. The board
+lives under `.pi/swarms/<run>/` in the target repository.
+
+- **The routing stays with the gate.** Every member sends the `fleet` alias
+  and Powergate picks the worker that the granted watts pay for. The team
+  never names a worker, and a member that gets a slower answer than
+  expected is a capacity question, not a routing question.
+- **The prompt layer is a contract.** `.pi/SWARM.md` overrides the bundled
+  prompt section by section: a section the project defines replaces the
+  bundled one entirely. The project layer therefore carries the operational
+  rules itself — how to land a commit, what to do when a push is refused,
+  how to sign off, when to wait and when a blocker is real — and
+  `harness/test_swarm_prompt.py` names the rules that must survive an edit.
+- **The run ends with a sign-off.** The verifier posts a result that starts
+  with `Sign-off:` and names the HEAD of the team branch; the coordinator
+  recognises that prefix and finishes the run. A member that is still
+  working is not a blocker: waiting is the normal case.
+- **The tool starts and reads the run.** `python3 -m harness.swarm run
+  <plan.json> --folder <repo> --budget <seconds>` starts the team headless,
+  answers the extension's questions, and returns the board, the members'
+  accounts and the outcome. `python3 -m harness.swarm read <folder>` reads a
+  finished run back.
+
 ## The session control API
 
 `fluxibri-sessiond` speaks one JSON object per line over
