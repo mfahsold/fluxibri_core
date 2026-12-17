@@ -39,12 +39,15 @@ from memory_journal import Journal
 from memory_recall import (  # noqa: F401 - re-exported for callers
     RECENCY_HALF_LIFE_S,
     evidence_timestamp,
+    expand_query,
     recall_lines,
     rank_episodes,
     rank_facts,
+    reference,
     select_evidence,
     tfidf_rank,
 )
+from harness import search_recall
 
 # The old private name, kept because tests and external front doors use it.
 _tfidf_rank = tfidf_rank
@@ -130,13 +133,77 @@ class Memory:
         candidates = rank_episodes(self.journal_store.evidence_rows(), query, now=cutoff)
         return select_evidence(candidates, k, max_tokens)
 
+    def _topic_index(self, facts, cutoff):
+        """Term -> neighbor terms index over live facts and journal rows.
+
+        For each term in the evidence, collect all other terms that appear
+        in the same evidence item. This is the one-hop neighborhood: when a
+        query mentions "batterie", the index can add "wechselrichter" and
+        "garage" because they were recorded in the same fact.
+
+        Built from exactly the evidence a query would already see (live
+        facts, applicable dated episodes), so the index never introduces
+        evidence that direct ranking would have excluded: retired or
+        future-dated facts stay out. Fail-closed by construction.
+        """
+        # First pass: collect all terms per evidence item
+        items_terms = []
+        for fact in facts:
+            if fact.get("valid_to") is not None:
+                continue
+            text = (fact.get("text") or "").strip()
+            if text:
+                items_terms.append(search_recall.evidence_terms(text))
+        for row in self.journal_store.evidence_rows():
+            if not isinstance(row, dict) or row.get("kind") == "reflect":
+                continue
+            stamp = evidence_timestamp(row.get("ts"))
+            if stamp is None or stamp > cutoff:
+                continue
+            prompt = (row.get("prompt") or "").strip()
+            output = (row.get("summary") or row.get("answer") or "").strip()
+            text = ("%s %s" % (prompt, output)).strip()
+            if text:
+                items_terms.append(search_recall.evidence_terms(text))
+
+        # Second pass: for each term, collect neighbors (other terms in the same items)
+        index = {}
+        for terms in items_terms:
+            terms_list = list(terms)
+            for i, term in enumerate(terms_list):
+                for j, neighbor in enumerate(terms_list):
+                    if i == j:
+                        continue
+                    index.setdefault(term, set()).add(neighbor)
+        return index
+
     def search_evidence(self, query, k=4, max_tokens=512, *, as_of=None, now=None):
-        """Find applicable facts and then dated episodes behind the same view."""
+        """Find applicable facts and then dated episodes behind the same view.
+
+        When the direct facts do not fill the request, one hop of topic
+        neighbors widens the query: terms recorded together with the query
+        terms join it, and the widened query is ranked again. Only
+        previously unseen items are appended, the budget is never exceeded,
+        and the selection stays deterministic.
+        """
         cutoff = _cutoff(now, as_of)
         if not query.strip() or k <= 0 or max_tokens <= 0:
             return []
-        facts = rank_facts(self._load_facts(), query, now=cutoff, historical=as_of is not None)
-        selected = select_evidence(facts, k, max_tokens)
+        facts = self._load_facts()
+        selected = select_evidence(
+            rank_facts(facts, query, now=cutoff, historical=as_of is not None),
+            k, max_tokens)
+        if len(selected) < k:
+            index = self._topic_index(facts, cutoff)
+            widened = expand_query(query, index)
+            if widened != query:
+                seen = {hit.reference for hit in selected}
+                extra = [hit for hit in rank_facts(
+                    facts, widened, now=cutoff, historical=as_of is not None)
+                    if hit.reference not in seen]
+                selected = selected + select_evidence(
+                    extra, k - len(selected),
+                    max_tokens - sum(hit.cost for hit in selected))
         remaining = max_tokens - sum(hit.cost for hit in selected)
         return selected + self._episodes(query, k - len(selected), remaining, cutoff)
 

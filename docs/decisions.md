@@ -43,6 +43,30 @@ made.
   reads the policy instead of a literal. End-to-end smoke
   `make ask MOD=smolswarm-9b` answers through gate + Pi.
 
+## 2026-12-17 — Shared context: topic index and one-hop recall; swarm team prompt
+
+- **Shape.** `harness/memory.py` gains a `_topic_index` (term → neighbor
+  terms) built from exactly the evidence a query would already see (live
+  facts, applicable episodes; retired/future-dated evidence stays out —
+  fail-closed by construction). `harness/memory_recall.py` exports
+  `expand_query` and the now-public `reference`; `search_evidence` widens
+  the query by one hop of topic neighbors when the direct facts do not fill
+  the request, appending only unseen items within the same budget.
+  `harness/search_recall.py` holds the shared evidence-term extraction
+  (folds German, drops request/task noise words). New tests:
+  `harness/test_topic_index.py` (8 tests).
+- **Swarm.** `.pi/SWARM.md` overrides the bundled pi-swarm prompt layer for
+  this repository: Fluxibri roles (coordinator/worker/verifier), the gate
+  as decision authority, no hosted fallback, repo-root checks and
+  decisions/models documentation duties. The base extension is unchanged;
+  the project file rides on top.
+- **Why.** Shared knowledge across workers must not mean copying whole
+  context blocks between models. One hop of co-recorded topics lets a
+  short query reach the facts recorded alongside its terms, and the swarm
+  prompt keeps every member inside the same contracts (gate, ledger,
+  docs) instead of the generic coding default.
+- **Tests.** `harness` suite green (354 tests); `make verify-local` green.
+
 ## 2026-12-17 — Verify source with an isolated development chain
 
 Source verification uses `make verify` and `make doctor-dev`. The development

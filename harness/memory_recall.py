@@ -127,7 +127,9 @@ def fact_is_active(fact, now, historical=False):
     return start is not None and start <= cutoff
 
 
-def _reference(prefix, *fields):
+def reference(prefix, *fields):
+    """Stable evidence reference. Kept public for the topic index, which
+    builds the same identifiers the rankers use."""
     encoded = json.dumps(fields, ensure_ascii=True, separators=(",", ":")).encode("ascii")
     return prefix + "-" + hashlib.sha256(encoded).hexdigest()[:16]
 
@@ -163,7 +165,7 @@ def rank_facts(facts, query, *, now, historical=False):
             text = _text(fact.get("text"))
             if text:
                 stamp = evidence_timestamp(fact.get("valid_from"))
-                yield Evidence(_reference("f", stamp, text), text, "fact", stamp)
+                yield Evidence(reference("f", stamp, text), text, "fact", stamp)
 
     return _rank_evidence(eligible(), query)
 
@@ -191,7 +193,7 @@ def rank_episodes(rows, query, *, now):
             else:
                 text = _text(episode_text(row)) or output
             if text:
-                yield Evidence(_reference("e", stamp, text), text, "episode", stamp)
+                yield Evidence(reference("e", stamp, text), text, "episode", stamp)
 
     return _rank_evidence(eligible(), query)
 
@@ -209,3 +211,25 @@ def select_evidence(items, max_items, max_tokens):
             if len(selected) == max_items or not max_tokens:
                 break
     return selected
+
+
+def expand_query(query, topic_index, *, hops=1):
+    """Add one-hop topic neighbors to ``query``.
+
+    ``topic_index`` maps a term to the term neighbors that appear together
+    with it in the same evidence item. With ``hops=1``, a query term pulls in
+    its neighbors, and those neighbors' own neighbors are not added (no
+    recursive expansion). This is the shared-context hook: a query about
+    "batterie" also pulls in facts that co-occur with "wechselrichter" or
+    "garage" because they were recorded together.
+    """
+    if hops <= 0:
+        return query
+    terms = set(_keywords(query))
+    # Find all terms that appear in evidence with a query term
+    neighbors = set()
+    for term in terms:
+        for neighbor in topic_index.get(term, set()):
+            if neighbor not in terms:
+                neighbors.add(neighbor)
+    return query + " " + " ".join(sorted(neighbors))
