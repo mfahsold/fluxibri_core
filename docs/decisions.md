@@ -11,6 +11,15 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-17 — Verify source with an isolated development chain
+
+Source verification uses `make verify` and `make doctor-dev`. The development
+check runs the real Doctor against the existing household test fixture.
+Temporary state, simulated plant readings and a loopback worker give each
+run the same starting conditions. Installation acceptance uses live Doctor,
+target readiness and the deployed revision. These checks report availability
+on the actual fleet. [Operations](operations.md#isolated-session-checks)
+
 ## 2026-12-17 — Validate receipts and frames at client boundaries
 
 Rust and Python session clients wait for a final control reply after progress

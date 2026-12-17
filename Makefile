@@ -1,6 +1,6 @@
 # Verification and operations for a small repository with no build system.
 .PHONY: help demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-lean verify-voice verify-native native-client voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
-        powergate plant plant-day agent links ports serve serve-gate doctor \
+        powergate plant plant-day agent links ports serve serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         setup app status start stop uninstall config check-exporter up down \
         install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate
@@ -197,6 +197,9 @@ check-exporter: ## Validate a real exporter (URL=http://host:9100/energy)
 
 doctor: ## Check the running chain; DOCTOR_ARGS=--acp also sends a real prompt
 	$(PY) scripts/doctor.py $(DOCTOR_ARGS)
+
+doctor-dev: ## Check an isolated local chain with simulated power and a fixture worker
+	$(PY) -m unittest discover -s tests/session -p test_user_journeys.py -k test_development_chain -v
 
 serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
 	ENERGY_ENDPOINT=$${ENERGY_ENDPOINT:-http://127.0.0.1:9100/energy} \

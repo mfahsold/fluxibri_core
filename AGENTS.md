@@ -66,12 +66,15 @@ make verify-local     # gate, harness/tool, session/config, ACP tests,
                       # links and anchors
 make verify-voice     # voice runtime tests and imports
 make verify           # both, on the Mac
-make doctor           # is the chain actually up, and what is broken if not
+make doctor-dev       # isolated runtime, simulated plant and fixture worker
+make doctor           # live installation and configured worker health
 ```
 
-`make doctor` is for runtime problems; `make verify` is the gate before a
-commit. Both must pass before you push. On a non-Mac host run
-`make verify-local`; `voice/.venv` is created with `make setup-voice`.
+Run `make verify` before committing and `make doctor-dev` before pushing
+source. On a non-Mac host use `make verify-local` in place of `make verify`.
+Create `voice/.venv` with `make setup-voice`. Run live `make doctor` and
+the target readiness checks for a rollout. Report each unreachable target
+and verify the installed revision on each updated target.
 
 When changing a failure path, inject the failure in the nearest existing
 test suite. Verify the client outcome, persisted state and retry behavior

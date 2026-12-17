@@ -311,8 +311,9 @@ installed services and worker commits separately.
 
 ### Release verification
 
-Run `make verify`, `make verify-native` and `make doctor` locally. Exercise
-the native layout and typing checks. Check fresh install, upgrade from the
+Run `make verify`, `make verify-native` and `make doctor-dev` for the source
+revision. Run live `make doctor` for installation acceptance. Exercise the
+native layout and typing checks. Check fresh install, upgrade from the
 previous release, repeat install, and uninstall on clean Apple Silicon VMs
 using the candidate revision. The manual macOS release workflow covers
 these installation paths. Before tagging, verify version agreement among

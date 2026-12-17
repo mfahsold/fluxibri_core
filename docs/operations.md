@@ -614,7 +614,8 @@ client. This result covers the repository's tracked dependency alerts.
 
 ## Upgrades
 
-1. On the workstation, run `make verify` and `make doctor`. Check
+1. Before pushing source, run `make verify` and `make doctor-dev`. Before
+   updating an installation, run live `make doctor` and check
    `make dev-status` to see whether energy decisions use the development
    override. Schedule restarts between voice sessions.
 2. Deploy the tested commit one host at a time. For a profile with a managed
@@ -648,6 +649,14 @@ loading state even if the model list answers. To measure responsiveness,
 time the first generation and repeated warm generations separately.
 
 ### Isolated session checks
+
+Run `make doctor-dev` for a repeatable development check. It uses the
+household journey fixture to run the real Powergate, session service and
+Doctor with a simulated plant, a local response fixture and temporary
+state. The check confirms a power refusal with zero upstream inference
+calls, then admits one request and reads the saved answer back from disk.
+Repeat against a new temporary directory for each run. Keep live
+`make doctor` for the installed gate and workers.
 
 Give a foreground test daemon its own `FLUXIBRI_STATE_DIR`,
 `FLUXIBRI_TASKS_DIR`, `FLUXIBRI_MEMORY` and `NOTES_DIR`. Start

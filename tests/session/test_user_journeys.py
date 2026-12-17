@@ -31,6 +31,8 @@ class UserJourneysTest(unittest.TestCase):
         self.socket = self.root / "session.sock"
         self.config_path = self.root / "config.json"
         self.tasks = self.root / "tasks"
+        memory = self.root / "memory"
+        memory.mkdir()
         self.requests = []
         self.pv_w = 0
         self.exporter_connected = True
@@ -38,12 +40,14 @@ class UserJourneysTest(unittest.TestCase):
 
         # Child processes inherit only the test's explicit routes and data paths.
         environment = {
+            "HOME": str(self.root),
             "PATH": os.defpath,
             "no_proxy": "127.0.0.1",
             "FLUXIBRI_CONFIG": str(self.config_path),
+            "FLUXIBRI_SESSION_SOCKET": str(self.socket),
             "FLUXIBRI_ASK_RUNNER": "chat",
             "FLUXIBRI_TASKS_DIR": str(self.tasks),
-            "FLUXIBRI_MEMORY": str(self.root / "memory"),
+            "FLUXIBRI_MEMORY": str(memory),
             "NOTES_DIR": str(self.root / "notes"),
         }
         environment_patch = patch.dict(os.environ, environment, clear=True)
@@ -56,12 +60,14 @@ class UserJourneysTest(unittest.TestCase):
                 pass
 
             def do_GET(self):
+                if self.path == "/v1/models":
+                    return self.respond({"object": "list", "data": [{"id": "fixture", "object": "model"}]})
                 if self.path != "/energy":
                     return self.send_error(404)
                 if not scenario.exporter_connected:
                     return self.send_error(503)
                 self.respond({"pv_w": scenario.pv_w, "load_w": 150, "battery_soc": 28,
-                              "battery_charge_w": 0})
+                              "battery_charge_w": 0, "source": "simulated"})
 
             def do_POST(self):
                 if self.path != "/v1/chat/completions":
@@ -111,6 +117,30 @@ class UserJourneysTest(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.server = server
         self.client = ControlClient(self.socket, timeout=10)
+
+    def test_development_chain_checks_refusal_and_persisted_answer(self):
+        doctor = subprocess.run([sys.executable, str(ROOT / "scripts" / "doctor.py"),
+                                 "--timeout", "3"], cwd=ROOT, timeout=12,
+                                capture_output=True, text=True)
+        self.assertEqual(doctor.returncode, 0, doctor.stdout + doctor.stderr)
+        self.assertRegex(doctor.stdout, r"ok\s+session service\s+responding")
+        self.assertRegex(doctor.stdout, r"ok\s+models\s+fixture")
+        self.assertRegex(doctor.stdout, r"/power[^\n]*refused:")
+        self.assertIn("simulated solar readings", doctor.stdout)
+
+        question = "Wann ist die Abholung?"
+        refused = self.client.call("session.ask", question=question)
+        self.assertEqual(refused["exit_code"], 1, refused)
+        self.assertEqual(self.requests, [])
+
+        self.pv_w = 1600
+        answered = self.client.call("session.ask", question=question)
+        self.assertEqual(answered["exit_code"], 0, answered)
+        self.assertEqual(len(self.requests), 1)
+        session_id = answered["receipt"]["session_id"]
+        stored = [session for session in self.service.store.load() if session.id == session_id]
+        self.assertEqual(len(stored), 1)
+        self.assertEqual([turn["assistant"] for turn in stored[0].turns], [self.answer])
 
     def test_workspace_summary_bounds_conversations_and_keeps_queue_contents_local(self):
         saved = []
