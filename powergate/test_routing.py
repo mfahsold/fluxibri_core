@@ -298,7 +298,7 @@ class SelectRouteTest(unittest.TestCase):
                            MODEL_POOLS_JSON='{"large":[{"model":"dear:big"}]}')
         self.assertEqual(route.status, 200)
         self.assertEqual(route.channel.name, "dear")
-        self.assertEqual(route.pool_tier, "")
+        self.assertEqual(route.pool, "")
 
     def test_small_alias_keeps_the_small_budget_during_large_surplus(self):
         route = self.route({"model": routing.SMALL_ROUTE}, required_tier="small")

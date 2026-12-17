@@ -335,6 +335,13 @@ must have an explicit concurrency limit and a positive `draw_w` within the
 primary's draw. List the exact forced tools a specialist is qualified for.
 Omitting `tools` makes the peer eligible for any text request in that tier.
 
+The `aliases` object in the same variable gives a client one name for a
+group of workers of different strength. The members are listed strongest
+first: the first one that is free and that the granted watts pay for
+answers, the next ones are the fallback. Use it when a caller should not
+have to know which machine is up — for example `fleet` for a team that
+should work on the best worker the sun currently pays for.
+
 <a id="the-three-third-parties"></a>
 
 ## Check external integrations

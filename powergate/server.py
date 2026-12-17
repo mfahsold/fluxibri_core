@@ -72,7 +72,7 @@ from typing import Optional
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402 - path set above
-from context_budget import count_request, reserve_completion  # noqa: E402 - path set above
+from context_budget import count_request, fit_completion, reserve_completion  # noqa: E402 - path set above
 from http_server import BoundHTTPServer  # noqa: E402 - path set above
 from policy import (  # noqa: E402 - path set above
     Signals,
@@ -846,16 +846,27 @@ class Handler(BaseHTTPRequestHandler):
             candidates = [candidate for candidate in candidates if candidate.channel.context_window
                           and candidate.channel.base != previous.channel.base]
             if not candidates:
-                return self.context_refusal(refusal)
+                # No other worker can take the whole grant. Serve the request
+                # on the worker that was counted with the room its window
+                # still has instead of refusing what it can answer.
+                room = self.room_left(previous, refusal)
+                if room is None:
+                    return self.context_refusal(refusal)
+                fit_completion(payload, room, room)
+                candidates = [previous]
         available = surplus_w(signals, self.settings.policy) if metered else None
         # A battery or tariff grant can pay for one small request. It cannot
         # extend that grant to concurrent work on additional workers.
         single = (metered and route.decision.tier == "small"
                   and available < self.settings.policy.small_threshold_w)
         started = time.monotonic()
+        # An alias is a list of workers of different strength: the first free
+        # one answers. A tier pool is a group of the same kind: the least
+        # loaded one answers.
+        ordered = route.pool in self.settings.model_aliases
         chosen, blocked = self.reservations.acquire(
             candidates, self.settings, self.circuits, available_w=available, single=single,
-            attempt=started)
+            attempt=started, ordered=ordered)
         if blocked:
             if context_retry:
                 return self.context_refusal(refusal)
@@ -883,11 +894,30 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             self.reservations.release(chosen.channel)
         if rejection:
-            if (not context_retry and rejection[1] == "context_window" and
-                    any(candidate.channel.context_window and candidate.channel.base != chosen.channel.base
-                        for candidate in candidates)):
-                return self.proxy(body, payload, gated=gated, context_retry=(chosen, rejection))
+            if (not context_retry and rejection[1] == "context_window"):
+                others = [candidate for candidate in candidates
+                          if candidate.channel.context_window
+                          and candidate.channel.base != chosen.channel.base]
+                if others:
+                    return self.proxy(body, payload, gated=gated, context_retry=(chosen, rejection))
+                # No other worker can take the whole grant. Serve the request
+                # here with the room the window still has instead of
+                # refusing what this worker can answer.
+                room = self.room_left(chosen, rejection)
+                if room is not None:
+                    fit_completion(payload, room, room)
+                    return self.proxy(body, payload, gated=gated, context_retry=(chosen, rejection))
             return self.context_refusal(rejection)
+
+    def room_left(self, previous, refusal):
+        """How many answer tokens the counted worker still has room for."""
+        details = refusal[3] if len(refusal) > 3 and isinstance(refusal[3], dict) else {}
+        prompt = details.get("input_tokens")
+        if type(prompt) is not int:
+            return None
+        channel = previous.channel
+        room = channel.context_window - prompt - channel.context_margin_tokens
+        return room if room >= 1 else None
 
     def context_refusal(self, rejection):
         status, kind, message, details, headers = rejection
@@ -906,7 +936,7 @@ class Handler(BaseHTTPRequestHandler):
             # The grant itself, not only the tier name: a client sizes its
             # request (tool rounds) by it once per turn.
             headers["X-Power-Tokens"] = str(decision.max_tokens)
-        elif route.pool_tier:
+        elif route.pool:
             headers["X-Power-Model"] = routed
         headers["X-Fluxibri-Request"] = self.request_id
         headers["X-Fluxibri-Channel"] = channel.name
@@ -916,8 +946,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.settings.policy.background_energy_budget_wh)["remaining_wh"])
         if isinstance(payload, dict):
             payload = route.upstream_payload(payload)
-            if channel.context_window and self.path_and_query(self.path)[0] == CHAT_COMPLETIONS_PATH:
-                error = self.check_context(payload, channel)
+            counted = channel.context_window and self.path_and_query(self.path)[0] == CHAT_COMPLETIONS_PATH
+            if counted:
+                error, granted = self.check_context(payload, channel)
                 if error:
                     status, kind, message, details = error
                     self._log_route(_replace(route, status=status, error_type=kind,
@@ -925,6 +956,13 @@ class Handler(BaseHTTPRequestHandler):
                                     **details)
                     self.finish_forward(channel, metered, job_class, started, status, False, kind)
                     return (*error, headers)
+            if counted and decision is not None:
+                # The worker was counted, so the gate knows the allowance it
+                # really gets: the policy grant, the caller's cap and the
+                # worker's window had their say. Report that number.
+                effective = payload.get("max_tokens")
+                if type(effective) is int:
+                    headers["X-Power-Tokens"] = str(effective)
             body = json.dumps(payload).encode("utf-8")
         self._log_route(route, job_class, metered, payload=payload)
         if (isinstance(payload, dict) and payload.get("stream") is True
@@ -938,10 +976,14 @@ class Handler(BaseHTTPRequestHandler):
         return self.emit(status, resp_headers, data, headers)
 
     def check_context(self, payload, channel):
-        """Check the selected worker under the same reservation as generation."""
+        """Check the selected worker under the same reservation as generation.
+
+        Returns the refusal and the granted allowance, or ``(None, None)``
+        when the worker was not asked to count.
+        """
         request = count_request(channel.context_counter, payload)
         if request is None:
-            return None
+            return None, None
         reserved = reserve_completion(payload, self.settings.policy.large_max_tokens)
         path, count_payload = request
         body = json.dumps(count_payload).encode("utf-8")
@@ -957,15 +999,26 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, http.client.HTTPException, ValueError) as error:
             if isinstance(error, urllib.error.HTTPError):
                 error.close()
-            return (503, "context_unavailable",
-                    "The selected worker could not verify its input token count.", {})
+            return ((503, "context_unavailable",
+                     "The selected worker could not verify its input token count.", {}), None)
         margin = channel.context_margin_tokens
-        if prompt + reserved + margin > channel.context_window:
-            return (413, "context_window", "The prompt and answer allowance exceed the worker's context window.",
-                    {"input_tokens": prompt, "answer_tokens": reserved,
-                     "context_window": channel.context_window,
-                     **({"context_margin_tokens": margin} if margin else {})})
-        return None
+        # The window decides how much answer the worker can still hold. The
+        # policy budget is a ceiling, not a demand: a worker with a small
+        # window cannot take the whole grant. The refusal lets the caller
+        # try a wider worker first; if there is none, the request is served
+        # with the room that is left (see proxy).
+        room = channel.context_window - prompt - margin
+        if room < 1:
+            return ((413, "context_window", "The prompt and answer allowance exceed the worker's context window.",
+                     {"input_tokens": prompt, "answer_tokens": 0,
+                      "context_window": channel.context_window,
+                      **({"context_margin_tokens": margin} if margin else {})}), None)
+        if reserved > room:
+            return ((413, "context_window", "The prompt and answer allowance exceed the worker's context window.",
+                     {"input_tokens": prompt, "answer_tokens": reserved,
+                      "context_window": channel.context_window,
+                      **({"context_margin_tokens": margin} if margin else {})}), None)
+        return None, None
 
     def finish_forward(self, channel, metered, job_class, started, status, streaming,
                        outcome, first_data_ms=None):

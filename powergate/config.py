@@ -130,6 +130,20 @@ class PoolMember:
 
 
 @dataclass(frozen=True)
+class ModelAlias:
+    """A named group of workers a client can ask for by that name.
+
+    A tier pool holds peers inside one tier's watt envelope and shares the
+    load between them. An alias is an ordered list of workers of different
+    strength: the strongest that is free answers, the others are the
+    fallback. The name is what the client asks for.
+    """
+
+    name: str
+    members: Tuple[PoolMember, ...]
+
+
+@dataclass(frozen=True)
 class Settings:
     bind: str
     port: int
@@ -149,6 +163,7 @@ class Settings:
     vision_model: str
     warnings: Tuple[str, ...] = ()
     model_pools: Dict[str, Tuple[PoolMember, ...]] = field(default_factory=dict)
+    model_aliases: Dict[str, ModelAlias] = field(default_factory=dict)
     network_profile: dict = field(default_factory=dict)
 
     def route_for(self, model: str) -> tuple:
@@ -595,8 +610,8 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
                     "channel %r has no draw_w: background requests on it are "
                     "refused while the energy budget is set" % channel.name)
 
-    model_pools = _load_model_pools(values["MODEL_POOLS_JSON"], models, routes,
-                                    channels, problems)
+    model_pools, model_aliases = _load_model_pools(values["MODEL_POOLS_JSON"], models,
+                                                    routes, channels, problems)
     if problems:
         raise ConfigError(problems)
     return Settings(
@@ -618,67 +633,115 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
         vision_model=vision_model,
         warnings=tuple(warnings),
         model_pools=model_pools,
+        model_aliases=model_aliases,
         network_profile=network.active(profile),
     )
+
+
+def _pool_member(raw, label, problems):
+    """One pool or alias member: a model name with its tool requirements."""
+    if not isinstance(raw, dict) or set(raw) - {"model", "tools", "text_only"}:
+        problems.append("%s member must have model and may set tools or text_only" % label)
+        return None
+    model = raw.get("model")
+    tools = raw.get("tools", [])
+    text_only = raw.get("text_only", False)
+    if (not isinstance(model, str) or not model.strip() or model.strip() != model
+            or not isinstance(tools, list)
+            or any(not isinstance(tool, str) or not tool.strip()
+                   or tool.strip() != tool for tool in tools)):
+        problems.append("%s needs a model name and a list of tool names" % label)
+        return None
+    if type(text_only) is not bool or (text_only and tools):
+        problems.append("%s text_only must be a boolean and cannot be enabled with "
+                        "forced tools" % label)
+        return None
+    return PoolMember(model, tuple(tools), text_only)
+
+
+def _member_target(member, routes, channels):
+    """Where a member runs: an explicit channel:model, or an advertised name."""
+    channel_name, sep, served = member.model.partition(":")
+    channel = channels.get(channel_name) if sep else None
+    if channel and served in channel.models:
+        return channel.name, served
+    return routes.get(member.model)
 
 
 def _load_model_pools(raw, models, routes, channels, problems):
     """Validate opt-in peers against their tier's existing power envelope."""
     if not raw.strip():
-        return {}
+        return {}, {}
     try:
         entries = json.loads(raw)
     except ValueError as exc:
         problems.append("MODEL_POOLS_JSON is not valid JSON: %s" % exc)
-        return {}
-    if not isinstance(entries, dict) or set(entries) - {"small", "large"}:
-        problems.append("MODEL_POOLS_JSON must be an object with small or large keys")
-        return {}
+        return {}, {}
+    if not isinstance(entries, dict) or set(entries) - {"small", "large", "aliases"}:
+        problems.append("MODEL_POOLS_JSON must be an object with small or large keys "
+                        "and an optional aliases object")
+        return {}, {}
 
     pools = {}
     for tier, members in entries.items():
+        if tier == "aliases":
+            continue
         if not isinstance(members, list):
             problems.append("MODEL_POOLS_JSON %s pool must be a list" % tier)
             continue
         primary = routes.get(models.get(tier, ""))
         configured = []
         seen = {primary}
-        for member in members:
-            if not isinstance(member, dict) or set(member) - {"model", "tools", "text_only"}:
-                problems.append("MODEL_POOLS_JSON %s member must have model and may set tools or text_only"
-                                % tier)
+        for raw_member in members:
+            member = _pool_member(raw_member, "MODEL_POOLS_JSON %s" % tier, problems)
+            if member is None:
                 continue
-            model = member.get("model")
-            tools = member.get("tools", [])
-            text_only = member.get("text_only", False)
-            if (not isinstance(model, str) or not model.strip() or model.strip() != model
-                    or not isinstance(tools, list)
-                    or any(not isinstance(tool, str) or not tool.strip()
-                           or tool.strip() != tool for tool in tools)):
-                problems.append("MODEL_POOLS_JSON %s needs a model name and a list of tool names"
-                                % tier)
-                continue
-            if type(text_only) is not bool or (text_only and tools):
-                problems.append("MODEL_POOLS_JSON %s text_only must be a boolean and cannot be "
-                                "enabled with forced tools" % tier)
-                continue
-            channel_name, sep, served = model.partition(":")
-            channel = channels.get(channel_name) if sep else None
-            target = ((channel.name, served) if channel and served in channel.models
-                      else routes.get(model))
+            target = _member_target(member, routes, channels)
             if target not in seen and target and primary:
                 channel = channels[target[0]]
-                if (channel.capability == "text" and not (channel.text_only and tools)
+                if (channel.capability == "text" and not (channel.text_only and member.tools)
                         and 0 < channel.draw_w <= channels[primary[0]].draw_w
                         and channel.max_inflight > 0):
                     seen.add(target)
-                    configured.append(PoolMember(model, tuple(tools), text_only))
+                    configured.append(member)
                     continue
             problems.append("MODEL_POOLS_JSON %s model %r must be a distinct configured text "
                             "route with max_inflight and draw_w within the primary budget"
-                            % (tier, model))
+                            % (tier, member.model))
         pools[tier] = tuple(configured)
-    return pools
+
+    aliases = {}
+    raw_aliases = entries.get("aliases") or {}
+    if not isinstance(raw_aliases, dict):
+        problems.append("MODEL_POOLS_JSON aliases must be an object")
+        return pools, aliases
+    for name, members in raw_aliases.items():
+        label = "MODEL_POOLS_JSON alias %r" % name
+        if (not isinstance(name, str) or not name.strip() or name != name.strip()
+                or name in models or name in routes):
+            problems.append("%s needs a name that is neither a tier nor a model" % label)
+            continue
+        if not isinstance(members, list) or not members:
+            problems.append("%s must be a non-empty list of members" % label)
+            continue
+        configured = []
+        seen = set()
+        for raw_member in members:
+            member = _pool_member(raw_member, label, problems)
+            if member is None:
+                continue
+            target = _member_target(member, routes, channels)
+            if target and target not in seen:
+                channel = channels[target[0]]
+                if channel.capability == "text" and channel.max_inflight > 0:
+                    seen.add(target)
+                    configured.append(member)
+                    continue
+            problems.append("%s model %r must be a distinct configured text route "
+                            "with max_inflight" % (label, member.model))
+        if configured:
+            aliases[name] = ModelAlias(name, tuple(configured))
+    return pools, aliases
 
 
 def describe(settings: Settings) -> str:

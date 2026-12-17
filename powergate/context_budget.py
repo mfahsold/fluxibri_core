@@ -41,3 +41,18 @@ def reserve_completion(payload, default):
     reserve = min(explicit) if explicit else default
     payload["max_tokens"] = reserve
     return reserve
+
+
+def fit_completion(payload, reserve, room):
+    """Cap the answer allowance to the room the worker's window still has.
+
+    The policy budget is a ceiling, not a demand: a worker that has 8192
+    tokens of window cannot hand out 8192 answer tokens on top of a prompt.
+    The gate grants what fits and refuses only when the prompt alone leaves
+    no room.
+    """
+    allowed = reserve if reserve <= room else room
+    if allowed < 1:
+        return 0
+    payload["max_tokens"] = allowed
+    return allowed

@@ -908,6 +908,137 @@ CHANNEL_ENV = {
 
 
 class ModelPoolTest(unittest.TestCase):
+    def test_an_alias_answers_with_its_first_free_worker(self):
+        """An alias is an ordered list: the first free worker answers."""
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        strong = Stub(tagged_upstream("strong", count_tokens=100))
+        weak = Stub(tagged_upstream("weak", count_tokens=100))
+        for stub in (plant, strong, weak):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": "http://127.0.0.1:1/v1", "capability": "text",
+                     "draw_w": 35, "max_inflight": 1, "models": ["primary"]},
+            "strong": {"base": strong.url + "/v1", "capability": "text",
+                       "draw_w": 35, "max_inflight": 1, "models": ["big"]},
+            "weak": {"base": weak.url + "/v1", "capability": "text",
+                     "draw_w": 5, "max_inflight": 1, "models": ["small"]},
+        }
+        gate = Gate(plant.url, strong.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:primary",
+            "MODEL_POOLS_JSON": json.dumps({"aliases": {"fleet": [
+                {"model": "strong:big"}, {"model": "weak:small"}]}}),
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "fleet", "messages": [{"role": "user", "content": "ping"}]}
+        code, headers, _ = gate.post(prompt)
+        self.assertEqual(code, 200)
+        self.assertEqual(headers["X-Fluxibri-Channel"], "strong")
+        self.assertEqual([entry["from"] for entry in STATE["requests"]], ["strong"])
+
+    def test_an_alias_falls_back_to_the_next_worker_when_the_first_is_busy(self):
+        """The strong worker is taken: the next one in the list answers."""
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        taken, released = threading.Event(), threading.Event()
+        strong = Stub(tagged_upstream("strong", hold=(taken, released), count_tokens=100))
+        weak = Stub(tagged_upstream("weak", count_tokens=100))
+        for stub in (plant, strong, weak):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": "http://127.0.0.1:1/v1", "capability": "text",
+                     "draw_w": 35, "max_inflight": 1, "models": ["primary"]},
+            "strong": {"base": strong.url + "/v1", "capability": "text",
+                       "draw_w": 35, "max_inflight": 1, "models": ["big"]},
+            "weak": {"base": weak.url + "/v1", "capability": "text",
+                     "draw_w": 5, "max_inflight": 1, "models": ["small"]},
+        }
+        gate = Gate(plant.url, strong.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:primary",
+            "MODEL_POOLS_JSON": json.dumps({"aliases": {"fleet": [
+                {"model": "strong:big"}, {"model": "weak:small"}]}}),
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "fleet", "messages": [{"role": "user", "content": "ping"}]}
+
+        def take_slot():
+            gate.post(prompt)
+
+        holder = threading.Thread(target=take_slot)
+        holder.start()
+        try:
+            self.assertTrue(taken.wait(4))
+            code, headers, _ = gate.post(prompt)
+            self.assertEqual(code, 200)
+            self.assertEqual(headers["X-Fluxibri-Channel"], "weak")
+        finally:
+            released.set()
+            holder.join(10)
+
+    def test_a_worker_serves_the_room_its_window_has_when_no_other_worker_fits(self):
+        """The policy budget is a ceiling: a small window gets a smaller grant.
+
+        A worker with an 800 token window cannot hand out the policy's 1024
+        answer tokens on top of a 600 token prompt. Refusing the request
+        would be wrong: the worker can answer 200 tokens, so it does.
+        """
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        worker = Stub(tagged_upstream("worker", count_tokens=600))
+        for stub in (plant, worker):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": worker.url + "/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1, "models": ["only-model"],
+                     "context_window": 800, "context_counter": "chat"},
+        }
+        gate = Gate(plant.url, worker.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:only-model",
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "text:only-model", "messages": [{"role": "user", "content": "ping"}]}
+        code, headers, _ = gate.post(prompt)
+        self.assertEqual(code, 200)
+        # The client is told what it really got, not the policy number.
+        self.assertEqual(headers["X-Power-Tokens"], "200")
+        forwarded = json.loads(STATE["requests"][-1]["body"])
+        self.assertEqual(forwarded["max_tokens"], 200)
+        self.assertEqual([(entry["from"], entry["path"]) for entry in STATE["requests"]], [
+            # The worker counts the prompt twice: once for the full grant,
+            # once for the smaller one the window can hold.
+            ("worker", "/v1/chat/completions/input_tokens"),
+            ("worker", "/v1/chat/completions/input_tokens"),
+            ("worker", "/v1/chat/completions"),
+        ])
+
+    def test_a_prompt_that_leaves_no_room_is_still_refused(self):
+        """The gate fails closed when the prompt alone fills the window."""
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        worker = Stub(tagged_upstream("worker", count_tokens=800))
+        for stub in (plant, worker):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": worker.url + "/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1, "models": ["only-model"],
+                     "context_window": 800, "context_counter": "chat"},
+        }
+        gate = Gate(plant.url, worker.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:only-model",
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "text:only-model", "messages": [{"role": "user", "content": "ping"}]}
+        code, headers, reply = gate.post(prompt)
+        self.assertEqual(code, 413)
+        self.assertEqual(reply["error"]["type"], "context_window")
+        self.assertEqual(reply["error"]["answer_tokens"], 0)
+        # No generation was started on a worker that cannot hold the prompt.
+        self.assertNotIn("/v1/chat/completions", [entry["path"] for entry in STATE["requests"]])
+
     def test_context_overflow_recounts_on_an_eligible_peer_before_generating(self):
         STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
                      status=200, requests=[])

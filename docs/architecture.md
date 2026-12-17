@@ -206,12 +206,24 @@ order is fixed, and every step is visible in the decision log
    Mark socket-activated channels `on_demand: true` so diagnostic polling
    reads gate configuration and reservations without waking the worker.
    A caller naming a physical channel forgoes this pool choice.
+6. **A named alias is a list of workers, not a second tier.** The
+   `aliases` object in `MODEL_POOLS_JSON` gives a client one name for a
+   group of workers of different strength: the strongest one the granted
+   watts pay for answers, the rest are the fallback in the order they are
+   listed. The energy verdict stays the permission; the alias only names
+   the candidates. A tier pool shares the load between workers of the same
+   kind, an alias keeps its order.
 6. **Dispatch occupies a slot until the request or stream ends.** Aliases that
    share one backend URL also share capacity. If all eligible slots are
    busy, the gate returns `429` with `Retry-After` before calling a model.
    Insufficient power for overlapping requests returns `503`. A failure
    after dispatch goes back to the caller. The gate sends the request to
    only one worker. `X-Power-Model` and `X-Fluxibri-Channel` identify the route.
+7. **The answer allowance is what the worker can hold.** The policy budget
+   is a ceiling, not a demand. When the prompt and the granted budget do
+   not fit a worker's context window, the gate grants the room that is
+   left and says so in `X-Power-Tokens`; it refuses only when the prompt
+   alone leaves no room. A worker with a wider window is tried first.
 
 The task floor (step 4) comes from `fluxibri/task_profile.py`: a deterministic
 prior over the request's shape with named features. A measured table built by

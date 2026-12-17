@@ -211,6 +211,47 @@ class ChannelTest(unittest.TestCase):
                 config.load(dict(env, CHANNELS_JSON=json.dumps({
                     "text": primary, "edge": invalid})))
 
+    def test_an_alias_names_workers_of_different_strength(self):
+        """An alias is an ordered list; its members need no shared budget."""
+        strong = {"base": "http://strong/v1", "capability": "text",
+                  "draw_w": 35, "max_inflight": 2, "models": ["big"]}
+        weak = {"base": "http://weak/v1", "capability": "text",
+                "draw_w": 5, "max_inflight": 1, "models": ["small"]}
+        env = dict(BASE, MODEL_SMALL="text:tiny",
+                   MODEL_POOLS_JSON=json.dumps({"aliases": {"fleet": [
+                       {"model": "strong:big"}, {"model": "weak:small"}]}}))
+        settings = config.load(dict(env, CHANNELS_JSON=json.dumps({
+            "text": {"base": "http://primary/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1},
+            "strong": strong, "weak": weak})))
+        alias = settings.model_aliases["fleet"]
+        self.assertEqual([member.model for member in alias.members],
+                         ["strong:big", "weak:small"])
+
+    def test_an_alias_needs_a_name_of_its_own_and_known_workers(self):
+        env = dict(BASE, MODEL_SMALL="text:tiny",
+                   CHANNELS_JSON=json.dumps({
+                       "text": {"base": "http://primary/v1", "capability": "text",
+                                "draw_w": 20, "max_inflight": 1, "models": ["tiny"]},
+                       "weak": {"base": "http://weak/v1", "capability": "text",
+                                "draw_w": 5, "max_inflight": 1, "models": ["small"]}}))
+
+        def load_alias(model="", **rest):
+            return config.load(dict(env, MODEL_POOLS_JSON=json.dumps(
+                {"aliases": {"fleet": [dict(model=model, **rest)] if model else []}})))
+
+        with self.assertRaisesRegex(config.ConfigError, "neither a tier nor a model"):
+            config.load(dict(env, MODEL_POOLS_JSON=json.dumps(
+                {"aliases": {"tiny": [{"model": "weak:small"}]}})))
+        with self.assertRaisesRegex(config.ConfigError, "non-empty list"):
+            config.load(dict(env, MODEL_POOLS_JSON=json.dumps(
+                {"aliases": {"fleet": []}})))
+        with self.assertRaisesRegex(config.ConfigError, "distinct configured text route"):
+            load_alias(model="weak:unknown")
+        with self.assertRaisesRegex(config.ConfigError, "distinct configured text route"):
+            config.load(dict(env, MODEL_POOLS_JSON=json.dumps(
+                {"aliases": {"fleet": [{"model": "weak:small"}, {"model": "weak:small"}]}})))
+
     def test_text_only_peer_flag_requires_boolean_and_no_forced_tools(self):
         primary = {"base": "http://primary/v1", "capability": "text",
                    "draw_w": 20, "max_inflight": 2}

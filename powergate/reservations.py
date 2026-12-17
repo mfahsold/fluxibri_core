@@ -110,14 +110,20 @@ class Reservations:
             return occupied, self._live_voice(time.monotonic()) is not None
 
     def acquire(self, candidates, settings, circuits, available_w=None, single=False,
-                attempt=None):
-        """Reserve one eligible backend slot before sending a request."""
+                attempt=None, ordered=False):
+        """Reserve one eligible backend slot before sending a request.
+
+        With ``ordered`` the candidates are tried in the given order and the
+        first free one wins: that is an alias, a list of workers of different
+        strength. Without it the least loaded worker wins: that is a tier
+        pool, a group of workers of the same kind.
+        """
         with self._lock:
             voice = self._live_voice(time.monotonic())
             reserved = self._board_draw() + (voice.draw_w if voice else 0)
             ready = []
             failure = None
-            for candidate in candidates:
+            for index, candidate in enumerate(candidates):
                 channel = candidate.channel
                 host_group = channel.physical_group
                 if channel.capability == "image":
@@ -140,7 +146,7 @@ class Reservations:
                              or (not single and reserved + additional > available_w))):
                     failure = ("power", 5)
                     continue
-                ready.append((len(draws) / (limit or 1), candidate))
+                ready.append(((index,) if ordered else (len(draws) / (limit or 1),), candidate))
             for _, candidate in sorted(ready, key=lambda entry: entry[0]):
                 channel = candidate.channel
                 wait = circuits.blocked(channel.name, attempt=attempt)

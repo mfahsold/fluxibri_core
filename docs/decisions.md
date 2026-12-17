@@ -11,6 +11,35 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-17 — One gate, one place for routing: the alias replaces the second door
+
+- **Shape.** `MODEL_POOLS_JSON` gains an `aliases` object: a client asks
+  for one name (`fleet`) and the gate answers with the strongest worker of
+  that group that the granted watts pay for; the remaining members are the
+  fallback in the order they are listed. A tier pool shares the load
+  between workers of the same kind, an alias keeps its order. The
+  allowance follows the same rule: the policy budget is a ceiling, so a
+  worker whose window is smaller than the grant gets the room that is left
+  (`X-Power-Tokens` says how much) instead of a refusal it could have
+  served. The gate refuses only when the prompt alone leaves no room.
+  `harness/compare.py` asks the gate's channel table for its candidates
+  instead of keeping a second list of models.
+- **Why.** A team should not have to know which machine is up, and the
+  routing decision belongs to the gate. A separate router in front of the
+  gate would be a second door: it would decide without an energy verdict,
+  it would repeat the pool logic the gate already has, and it would hand a
+  team to a small model because it was next in a rotation. The alias keeps
+  one door and one place where a worker is chosen.
+- **Rejected.** A swarm router as its own service on `:8093`: same
+  function as the gate's pool, weaker rules, one more level. Rotation by
+  order instead of by strength: a team stalled on a 2B model because the
+  round-robin handed it one.
+- **Tests.** `powergate/test_config.py` (alias validation), 
+  `powergate/test_server.py` (the alias answers with its first free
+  worker, falls back when the first is busy, and the window fix serves the
+  room that is left), `harness/test_compare.py` (candidates come from the
+  gate). `make verify-local` green.
+
 ## 2026-12-17 — Multi-agent work rides the same gate; the budgets grow with it
 
 - **Shape.** New `workers/gguf-text/` (llama.cpp GGUF worker on `:8095`):
