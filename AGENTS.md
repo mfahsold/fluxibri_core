@@ -53,6 +53,11 @@ before changing the system.
 8. No hosted fallback (Colab, cloud GPU, API provider). If the sun is gone, the answer is no.
 9. Changing a shape — a port, a contract, a runtime — means a record in
    `docs/decisions.md`, not a paragraph in a pull request.
+10. Catch expected failures around the operation that can fail. A handler
+    at an RPC, process, or worker boundary may catch unexpected failures to
+    contain them and preserve the cause in local diagnostics. Confirm saves,
+    tool effects, and lease changes with the owning service before reporting
+    success. Use existing error codes and states where they fit.
 
 ## Verification
 
@@ -67,6 +72,12 @@ make doctor           # is the chain actually up, and what is broken if not
 `make doctor` is for runtime problems; `make verify` is the gate before a
 commit. Both must pass before you push. On a non-Mac host run
 `make verify-local`; `voice/.venv` is created with `make setup-voice`.
+
+When changing a failure path, inject the failure in the nearest existing
+test suite. Verify the client outcome, persisted state and retry behavior
+where applicable. Review changed code for unused or undefined names and
+check which inputs can reach file, command and network operations.
+[Research on AI-generated technical debt](https://arxiv.org/html/2603.28592v3#S6.SS1)
 
 Run routine verification and model comparisons locally. GitHub Actions
 publishes Pages when site sources change. Use a clean local macOS VM for

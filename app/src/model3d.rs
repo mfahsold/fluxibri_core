@@ -3,11 +3,11 @@
 use crate::session::{self, Result};
 use crate::views::{
     CONTROL_HEIGHT, GAP, INSET, Notice, button, description, label, rect, string, symbol,
-    trailing_button,
+    trailing_button, workspace_window,
 };
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{AnyThread, MainThreadMarker, MainThreadOnly};
+use objc2::{AnyThread, MainThreadMarker};
 use objc2_app_kit::*;
 use objc2_foundation::{NSData, NSDataBase64DecodingOptions};
 use serde_json::{Value, json};
@@ -653,25 +653,13 @@ pub fn preview_window(bytes: &[u8], mtm: MainThreadMarker) -> Result<Retained<NS
     let image = NSImage::initWithData(NSImage::alloc(), &data)
         .ok_or("The 3D preview could not be opened.")?;
     let frame = rect(0.0, 0.0, 480.0, 400.0);
-    let window = unsafe {
-        let window = NSWindow::initWithContentRect_styleMask_backing_defer(
-            NSWindow::alloc(mtm),
-            frame,
-            NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Resizable,
-            NSBackingStoreType::Buffered,
-            false,
-        );
-        window.setReleasedWhenClosed(false);
-        window
-    };
+    let window = workspace_window("3D model preview", frame.size.width, frame.size.height, true, mtm);
     let preview = NSImageView::new(mtm);
     preview.setFrame(frame);
     preview.setImage(Some(&image));
     preview.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
     description(&preview, "Rendered 3D model preview");
-    window.setTitle(&string("3D model preview"));
     window.setContentView(Some(&preview));
-    window.center();
     Ok(window)
 }
 

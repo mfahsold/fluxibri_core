@@ -4,7 +4,8 @@ import Darwin
 
 @main
 struct MicrophoneTest {
-    static func main() {
+    static func main() throws {
+        try exerciseVoiceProtocol()
         exerciseInputResampling()
         exerciseBufferedPlayback()
         let rate = 48_000.0
@@ -134,6 +135,26 @@ struct MicrophoneTest {
         feed(seconds: 0.002, level: 0.2, to: streaming)
         precondition(sentSamples == 2 * Int(frames), "Full duplex must resume after unmuting")
         print("microphone ok: quiet second-channel speech, noisy endpoint, recording limit, manual submission, gain, mute and resume")
+    }
+
+    static func exerciseVoiceProtocol() throws {
+        let hello = try decodeJSON(Array(#"{"frame_samples":4800,"step_ms":100}"#.utf8))
+        let timing = try audioTiming(hello)
+        precondition(timing.frameSamples == 4800 && timing.stepMs == 100)
+        precondition((try? decodeJSON(Array(#"[1,2]"#.utf8))) == nil)
+        precondition((try? decodeJSON(Array(#"{"stage": "done""#.utf8))) == nil)
+        precondition((try? audioTiming(["frame_samples": 0, "step_ms": 100])) == nil)
+        precondition((try? audioTiming(["frame_samples": 4800, "step_ms": Double.infinity])) == nil)
+
+        let frame: [UInt8] = [3, 0, 0, 0, 0, 0, 200, 66, 0, 0, 0, 63]
+        let decoded = try decodeFrame(frame)
+        precondition(decoded.index == 3 && decoded.stepSeconds == 0.1 && decoded.pcm == [0.5])
+        let empty = try decodeFrame(Array(frame.prefix(8)))
+        precondition(empty.pcm.isEmpty)
+        precondition((try? decodeFrame(Array(frame.prefix(7)))) == nil)
+        precondition((try? decodeFrame(Array(frame.dropLast()))) == nil)
+        precondition((try? decodeFrame([0, 0, 0, 0, 0, 0, 192, 127])) == nil)
+        print("voice protocol ok: readiness, signed PCM, invalid JSON and truncated frames")
     }
 
     private static func exerciseInputResampling() {

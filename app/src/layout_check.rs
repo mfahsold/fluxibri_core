@@ -61,6 +61,7 @@ fn snapshot(
         return Ok(());
     };
     let bounds = view.bounds();
+    let owner = view.window().filter(|window| window.contentView().as_deref() == Some(view));
     let window = unsafe {
         NSWindow::initWithContentRect_styleMask_backing_defer(
             NSWindow::alloc(mtm),
@@ -93,6 +94,9 @@ fn snapshot(
         .ok_or("Could not capture the AppKit view.")?;
     backdrop.cacheDisplayInRect_toBitmapImageRep(bounds, &bitmap);
     backdrop.setContentView(None);
+    if let Some(owner) = owner {
+        owner.setContentView(Some(view));
+    }
     let png = unsafe {
         bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
     }
@@ -107,7 +111,16 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }
     let mtm = MainThreadMarker::new().ok_or("Run layout checks on the main thread.")?;
     let delegate: Retained<Delegate> = unsafe { msg_send![Delegate::alloc(mtm), init] };
-    let mut app = App::new(&delegate, mtm, 494.0);
+    let mut app = App::new(&delegate, mtm, crate::workspace_height(None));
+    let mut network = crate::network_settings::Window::new(&app.window, delegate.as_ref(), mtm);
+    network.finish_load(Ok(json!({"mode": "tailscale", "hosts": {
+        "worker.local": "100.100.10.20",
+    }})));
+    network.finish(Ok("Tailscale is connected.\nOne worker is reachable.".into()));
+    network.check_layout()?;
+    let network_view = network.window.contentView().ok_or("Network Settings has no content view.")?;
+    snapshot(&network_view, output, "network.png", false, mtm)?;
+    snapshot(&network_view, output, "network-dark.png", true, mtm)?;
     app.mic_picker.removeAllItems();
     app.mic_picker
         .addItemWithTitle(&string("Default microphone"));
@@ -345,7 +358,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     app.feedback(&"Check the selected microphone and the local audio service. ".repeat(9));
     app.layout();
     if app.live.scroll.frame().size.height < 60.0 {
-        return Err("The conversation must remain readable at the minimum popover height.".into());
+        return Err("The conversation must remain readable at the minimum workspace height.".into());
     }
     snapshot(&app.root, output, "minimum.png", false, mtm)?;
 
@@ -564,10 +577,11 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     );
     app.layout();
     if !app.new_chat.isHidden()
-        || app.navigation.frame().size.width != crate::CONTENT
+        || app.more.frame().origin.x - app.navigation.frame().max().x < crate::GAP
+        || app.more.frame().origin.y != app.navigation.frame().origin.y
         || app.voice_card.isDescendantOf(&app.root)
     {
-        return Err("The workspace switcher must use the full row outside Ask.".into());
+        return Err("The workspace switcher and More must share a row outside Ask.".into());
     }
     snapshot(&app.root, output, "conversations.png", true, mtm)?;
     app.tab = Tab::Ask;
@@ -723,19 +737,20 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         "state": "finished",
         "artifacts": [{"id": "model"}, {"id": "preview"}, {"id": "source"}],
     }))?;
-    let reserved = card.place(Some(&job), 0.0, true, 316.0, 70.0, false);
+    let narrow_width = narrow.bounds().size.width - 2.0 * crate::INSET;
+    let reserved = card.place(Some(&job), 0.0, true, narrow_width, 70.0, false);
     fit_label(&card.title)?;
     for action in card.actions.iter().filter(|action| !action.isHidden()) {
         fit_button(action)?;
         let frame = action.frame();
         if frame.origin.y + frame.size.height > reserved
-            || frame.origin.x + frame.size.width > 328.0
+            || frame.max().x > crate::INSET + narrow_width
         {
             return Err("3D actions must fit in the reserved narrow card area.".into());
         }
     }
     println!(
-        "AppKit layout checks passed for Ask, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, and 3D design."
+        "AppKit layout checks passed for Ask, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, 3D design, and Network Settings."
     );
     Ok(())
 }
@@ -787,26 +802,22 @@ pub fn typing(booth: bool) -> ! {
                     .ok_or("Ask did not open Photo Booth for /cheese.")?
                     .check_typing(&app.live)?;
                 app.close_booth();
-                if !app.popover.isShown() || !app.input.stringValue().is_empty() {
+                if !app.window.isVisible() || !app.input.stringValue().is_empty() {
                     return Err("Closing Photo Booth must return to the Ask composer.".into());
                 }
-                app.popover.close();
+                app.window.close();
                 Ok(())
             })
             .unwrap_or_else(|| Err("The typing test did not start Fluxibri.".into()))
         } else if let Some(input) = crate::with_app(|app| app.input.clone()) {
-            let result = type_in(&input, "Ask");
-            let enabled = crate::with_app(|app| {
-                let enabled = app.send.isEnabled();
-                app.popover.close();
-                enabled
-            });
-            result.and_then(|_| {
-                if enabled == Some(true) {
-                    Ok(())
-                } else {
-                    Err("Typing should enable the primary action.".into())
-                }
+            type_in(&input, "Ask").and_then(|_| {
+                crate::with_app(|app| {
+                    if !app.send.isEnabled() {
+                        return Err("Typing should enable the primary action.".into());
+                    }
+                    check_windows(app, &check._delegate)
+                })
+                .unwrap_or_else(|| Err("The typing test did not start Fluxibri.".into()))
             })
         } else {
             Err("The typing test did not start Fluxibri.".into())
@@ -814,6 +825,9 @@ pub fn typing(booth: bool) -> ! {
         match result {
             Ok(()) => {
                 println!("AppKit received a typed character and kept the editor active.");
+                if !check.booth {
+                    println!("AppKit window focus, movement, close, reopen, and draft retention passed.");
+                }
                 std::process::exit(0);
             }
             Err(error) => {
@@ -837,6 +851,52 @@ pub fn typing(booth: bool) -> ! {
     std::process::exit(1);
 }
 
+fn check_windows(app: &mut App, delegate: &Delegate) -> session::Result<()> {
+    let network = crate::network_settings::Window::new(&app.window, delegate.as_ref(), app.mtm);
+    let document = NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Miniaturizable;
+    if ![&app.window, &network.window].into_iter().all(|window| {
+        window.level() == 0 && window.styleMask().contains(document) && window.parentWindow().is_none()
+    }) {
+        return Err("Ask and Network Settings must be independent standard windows.".into());
+    }
+    let draft = app.input.stringValue();
+    network.show(app.mtm);
+    if !network.window.isKeyWindow() || !app.window.isVisible() {
+        return Err("Network Settings must come forward independently of Ask.".into());
+    }
+    app.reveal();
+    if !app.window.isKeyWindow() || !network.window.isVisible() {
+        return Err("Ask must come forward independently of Network Settings.".into());
+    }
+    let original = app.window.frame().origin;
+    app.window.setFrameOrigin(NSPoint::new(original.x + 12.0, original.y - 12.0));
+    let moved = app.window.frame().origin;
+    if moved == original {
+        return Err("The Ask window could not be moved.".into());
+    }
+    app.window.performClose(None);
+    if app.window.isVisible() || !network.window.isVisible() {
+        return Err("Closing Ask must leave Network Settings visible.".into());
+    }
+    app.reveal();
+    if app.window.frame().origin != moved || app.input.stringValue() != draft {
+        return Err("Reopening Ask must keep its position and draft.".into());
+    }
+    network.show(app.mtm);
+    let close = key_event(&network.window, "w", NSEventModifierFlags::Command, 13)?;
+    let handled = NSApplication::sharedApplication(app.mtm)
+        .mainMenu()
+        .is_some_and(|menu| menu.performKeyEquivalent(&close));
+    if !handled {
+        return Err("The Window menu did not handle Command-W.".into());
+    }
+    if network.window.isVisible() || !app.window.isVisible() {
+        return Err("Closing Network Settings must leave Ask visible.".into());
+    }
+    app.window.performClose(None);
+    Ok(())
+}
+
 pub(crate) fn type_in(field: &NSTextField, name: &str) -> session::Result<()> {
     let window = field
         .window()
@@ -846,15 +906,7 @@ pub(crate) fn type_in(field: &NSTextField, name: &str) -> session::Result<()> {
             "{name} does not accept keyboard events because its window is not key."
         ));
     }
-    let key = string("x");
-    let event: Option<Retained<NSEvent>> = unsafe {
-        msg_send![NSEvent::class(), keyEventWithType: NSEventType::KeyDown,
-            location: NSPoint::new(0.0, 0.0), modifierFlags: NSEventModifierFlags::empty(),
-            timestamp: 0.0_f64, windowNumber: window.windowNumber(),
-            context: std::ptr::null::<objc2::runtime::AnyObject>(),
-            characters: &*key, charactersIgnoringModifiers: &*key, isARepeat: false, keyCode: 7_u16]
-    };
-    let event = event.ok_or("AppKit could not create the typing test event.")?;
+    let event = key_event(&window, "x", NSEventModifierFlags::empty(), 7)?;
     let editor = field
         .currentEditor()
         .ok_or_else(|| format!("{name} has no active text editor."))?;
@@ -864,6 +916,23 @@ pub(crate) fn type_in(field: &NSTextField, name: &str) -> session::Result<()> {
         return Err(format!("{name} did not receive the typed character."));
     }
     Ok(())
+}
+
+fn key_event(
+    window: &NSWindow,
+    characters: &str,
+    modifiers: NSEventModifierFlags,
+    key_code: u16,
+) -> session::Result<Retained<NSEvent>> {
+    let key = string(characters);
+    let event: Option<Retained<NSEvent>> = unsafe {
+        msg_send![NSEvent::class(), keyEventWithType: NSEventType::KeyDown,
+            location: NSPoint::new(0.0, 0.0), modifierFlags: modifiers,
+            timestamp: 0.0_f64, windowNumber: window.windowNumber(),
+            context: std::ptr::null::<objc2::runtime::AnyObject>(),
+            characters: &*key, charactersIgnoringModifiers: &*key, isARepeat: false, keyCode: key_code]
+    };
+    event.ok_or_else(|| "AppKit could not create the typing test event.".into())
 }
 
 /// Submit using the actual AppKit composer, then tear down the frontend as soon as the task is acknowledged.

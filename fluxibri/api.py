@@ -24,6 +24,8 @@ from .image_queue import ImageQueueError
 from .model3d import ID as MODEL3D_ID, Model3DTasks
 from .receipt_work import KIND as RECEIPTS_KIND
 from .tasks import create_receipt_task, create_task, task_queue_summary, task_snapshot
+from .text_runtime import AskDisconnected
+from .ui_strings import t
 from .version import VERSION
 
 if TYPE_CHECKING:
@@ -61,7 +63,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
         while True:
             try:
                 line = self.rfile.readline(8 * 1024 * 1024)
-            except (ConnectionError, OSError):
+            except OSError:
                 return
             if not line or not line.endswith(b"\n"):
                 return
@@ -102,11 +104,16 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 self._reply(request_id, {"code": "conversation_save_failed", "message": str(error)}, ok=False)
             except (KeyError, ValueError, TypeError) as error:
                 self._reply(request_id, {"code": "bad_request", "message": str(error)}, ok=False)
-            except (ConnectionError, OSError):
+            except AskDisconnected:
+                log.debug("Ask client disconnected")
                 return
             except Exception as error:
-                log.exception("control request failed")
-                self._reply(request_id, {"code": "internal_error", "message": str(error)}, ok=False)
+                log.exception("control operation failed")
+                message = t("api.operation_failed")
+                if isinstance(error, OSError) and isinstance(error.errno, int):
+                    message += " " + os.strerror(error.errno)
+                self._reply(request_id, {"code": "internal_error",
+                                         "message": message}, ok=False)
 
     def _peer_uid(self) -> Optional[int]:
         try:
@@ -179,7 +186,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
 
         def disconnected() -> bool:
             ready, _, _ = select.select([self.connection], [], [], 0)
-            return bool(ready and not self.connection.recv(1, socket.MSG_PEEK))
+            try:
+                return bool(ready and not self.connection.recv(1, socket.MSG_PEEK))
+            except ConnectionResetError:
+                return True
 
         def progress(text: str) -> None:
             if params.get("progress") is True:
@@ -248,6 +258,20 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "config.reload":
             service.reload_config()
             return {"reloaded": True}
+        if method in ("network.settings", "network.save", "network.check", "network.apply"):
+            from . import network
+
+            try:
+                if method == "network.settings":
+                    return network.settings()
+                if method == "network.save":
+                    return network.save(params)
+                gate_url = service.effective_config()["runtime"]["gate_url"]
+                if method == "network.check":
+                    return network.check(gate_url)
+                return network.apply(gate_url)
+            except (ValueError, OSError) as error:
+                raise ApiError("network_error", str(error)) from error
         if method in ("status.get", "workspace.status"):
             profile = service.effective_config(params.get("profile"))
             from .power import PowerClient, workspace_power
@@ -423,6 +447,8 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 service.detach(session_id)
             except KeyError:
                 pass
+            except OSError:
+                log.exception("could not finalize detached session %s", session_id)
 
     def _stream(self, params: Dict[str, Any]) -> None:
         service = self.server.service  # type: ignore[attr-defined]
@@ -463,17 +489,24 @@ class ControlClient:
             client.sendall(json.dumps(request).encode("utf-8") + b"\n")
             limit = (25 if method in {"image.render", "image.result"} else 8) * 1024 * 1024
             with client.makefile("rb") as stream:
-                data = stream.readline(limit)
-            if not data.endswith(b"\n"):
-                raise ConnectionError("incomplete reply from the session service")
-        response = json.loads(data)
-        if not isinstance(response, dict) or response.get("id") != request["id"]:
-            raise ConnectionError("invalid reply from the session service")
-        if not response.get("ok"):
-            error = response.get("error") or {}
-            raise ApiError(error.get("code", "request_failed"),
-                           error.get("message", "request failed"))
-        return response.get("result")
+                while True:
+                    data = stream.readline(limit)
+                    if not data.endswith(b"\n"):
+                        raise ConnectionError("incomplete reply from the session service")
+                    response = json.loads(data)
+                    if not isinstance(response, dict) or response.get("id") != request["id"]:
+                        break
+                    if (method in ("session.ask", "session.ask_memory")
+                            and response.get("event") == "ask.output"):
+                        continue
+                    if response.get("ok") is True and "result" in response:
+                        return response["result"]
+                    error = response.get("error")
+                    if (response.get("ok") is False and isinstance(error, dict)
+                            and isinstance(error.get("message"), str)):
+                        raise ApiError(error.get("code", "request_failed"), error["message"])
+                    break
+        raise ConnectionError("invalid reply from the session service")
 
     def workspace_status(self, *, recent_sessions=None, include_queue=False, profile=None):
         options = {"profile": profile} if profile is not None else {}

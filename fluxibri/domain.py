@@ -13,7 +13,7 @@ from typing import Any, Dict, Mapping, Optional
 
 
 class ConversationSaveError(RuntimeError):
-    """A completed turn could not be committed to conversation history."""
+    """A conversation or completed turn could not be committed."""
 
 
 class SessionKind(str, Enum):

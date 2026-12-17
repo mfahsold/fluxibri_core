@@ -35,8 +35,34 @@ if [[ ! -x "$PY" ]]; then
   exit 1
 fi
 
-pkill -f "voice.fluxibri_voice|voice.asr_worker_process" 2>/dev/null || true
-sleep 0.5
+RUNTIME=""
+SOCK="${CHAIN_SOCKET:-}"
+if [[ -z "$SOCK" ]]; then
+  if ! RUNTIME="$(mktemp -d "${TMPDIR:-/tmp}/fluxibri-voice.XXXXXX")"; then
+    say_error "Could not create a private voice runtime directory."
+    exit 1
+  fi
+  SOCK="$RUNTIME/voice.sock"
+elif [[ -e "$SOCK" || -L "$SOCK" ]]; then
+  say_error "The configured voice socket path is already occupied: $SOCK"
+  exit 1
+fi
+
+SERVER_PID=""
+# Called by the EXIT trap.
+# shellcheck disable=SC2329
+cleanup() {
+  trap - EXIT
+  if [[ -n "$SERVER_PID" ]]; then
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+  fi
+  if [[ -n "$RUNTIME" ]]; then
+    rm -f -- "$SOCK"
+    rmdir -- "$RUNTIME"
+  fi
+}
+trap 'cleanup' EXIT
 # One previous session stays as .1 for debugging; older ones are gone.
 [[ -s "$LOG" ]] && mv "$LOG" "$LOG.1"
 : > "$LOG"
@@ -45,17 +71,8 @@ sleep 0.5
 [[ -s "$FLUXIBRI_LOG_JSON" ]] && mv "$FLUXIBRI_LOG_JSON" "$FLUXIBRI_LOG_JSON.1"
 : > "$FLUXIBRI_LOG_JSON"
 
-TMP="${TMPDIR:-/tmp}"
-SOCK="${CHAIN_SOCKET:-$TMP/voice.sock}"
 CHAIN_SOCKET="$SOCK" "$PY" -u -m voice.fluxibri_voice >>"$LOG" 2>&1 &
 SERVER_PID=$!
-cleanup() {
-  trap - EXIT
-  kill "$SERVER_PID" 2>/dev/null || true
-  pkill -f "voice.fluxibri_voice|voice.asr_worker_process" 2>/dev/null || true
-  wait "$SERVER_PID" 2>/dev/null || true
-}
-trap cleanup EXIT
 # Do not let bash turn Ctrl+C into a successful end of a conversation.
 # The client catches SIGINT for its own audio cleanup; this status belongs to
 # the front door and matches the Python launcher's KeyboardInterrupt path.
@@ -99,6 +116,7 @@ if [[ $CLIENT_STATUS -ne 0 && $CLIENT_STATUS -ne 130 ]]; then
   echo "  Debug:   fluxibri voice --debug" >&2
   exit "$CLIENT_STATUS"
 fi
-echo "Protokoll: $LOG"
+echo "Log:       $LOG"
 echo "Details:   $FLUXIBRI_LOG_JSON"
 echo "Client:    $CLIENT_LOG"
+exit "$CLIENT_STATUS"

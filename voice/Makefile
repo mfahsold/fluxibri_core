@@ -27,6 +27,6 @@ client-build:  ## rebuild the Swift CLI client
 client-test:  ## test native microphone channel selection without opening a device
 	mkdir -p $(HERE)client/.build
 	cd $(HERE)client && xcrun swiftc -O -target arm64-apple-macos13.0 \
-		Shared/Audio.swift Tests/microphone.swift -o .build/fluxibri-microphone-test \
+		Shared/*.swift Tests/microphone.swift -o .build/fluxibri-microphone-test \
 		-framework AudioToolbox -framework CoreAudio
 	$(HERE)client/.build/fluxibri-microphone-test

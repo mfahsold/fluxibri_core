@@ -47,13 +47,11 @@ class PiToolBridge:
         while len(data) <= MAX_REQUEST:
             chunk = conn.recv(min(4096, MAX_REQUEST + 1 - len(data)))
             if not chunk:
-                break
+                raise ValueError("tool request ended before the line delimiter")
             data.extend(chunk)
             if b"\n" in chunk:
                 return bytes(data).split(b"\n", 1)[0]
-        if len(data) > MAX_REQUEST:
-            raise ValueError("tool request exceeds size limit")
-        return bytes(data)
+        raise ValueError("tool request exceeds size limit")
 
     def _serve(self) -> None:
         while not self.closed.is_set():
@@ -87,14 +85,17 @@ class PiToolBridge:
                 if type(private_context) is not bool:
                     raise ValueError("private context flag must be a boolean")
                 result = self.call(name, args, heard, private_context)
-                text = str(result)[:MAX_RESPONSE]
+                text = str(result)
                 response = {"result": text,
                             "is_error": text.startswith("werkzeug-fehler:")}
             except Exception as error:
                 response = {"result": "werkzeug-fehler: %s" % error,
                             "is_error": True}
             try:
-                conn.sendall((json.dumps(response, ensure_ascii=False) + "\n").encode("utf-8"))
+                encoded = json.dumps(response, ensure_ascii=False).encode("utf-8")
+                if len(encoded) > MAX_RESPONSE:
+                    encoded = b'{"result":"werkzeug-fehler: tool result exceeds size limit","is_error":true}'
+                conn.sendall(encoded + b"\n")
             except OSError:
                 pass
 

@@ -1,7 +1,7 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Decisions
@@ -10,6 +10,40 @@ These records explain the choices behind the inference layer and its
 reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
+
+## 2026-12-17 — Validate receipts and frames at client boundaries
+
+Rust and Python session clients wait for a final control reply after progress
+events from either Ask method. A success reply carries a result field. The
+Mac app and terminal audio client use the same Swift decoder for readiness,
+JSON status and PCM frames. The Voice server validates start preferences
+before it asks for a grant. Pi accepts a complete UTF-8 tool reply with an
+explicit error flag. The standalone Voice launcher starts and stops its own
+process using a private socket by default. [Architecture](architecture.md)
+
+## 2026-12-17 — Use standard Mac windows for the workspace and settings
+
+The menu-bar button opens the Rust/AppKit workspace as a standard window
+with the system title bar and window controls. Network Settings opens in
+its own window so people can consult it while using Ask. macOS owns window
+ordering, movement and minimization. Closing and reopening within the same
+app process retains the workspace and its draft. Network actions report
+progress and errors in the settings window. File pickers and save dialogs
+attach as sheets to the workspace that initiated them.
+[Apple's macOS design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos/)
+
+## 2026-12-17 — Keep the coordinator local when using Tailscale
+
+The workstation still owns the Unix session socket and the loopback
+Powergate API. A user-owned network profile substitutes configured LAN
+hosts with explicit Tailscale addresses while preserving protocol, ports,
+path, capabilities and power policy. Powergate applies a profile at startup
+and exposes its active revision. Speech and private search use the same
+applied profile, so a saved but unapplied switch cannot silently send their
+requests to a different address than the active profile prescribes.
+Loopback tunnels and unmapped endpoints keep their configured addresses.
+The Tailscale client and tailnet access rules remain operator-managed.
+[Network setup](install.md#connect-over-tailscale)
 
 ## 2026-12-16 — Confirm answers and evidence at their owning boundaries
 

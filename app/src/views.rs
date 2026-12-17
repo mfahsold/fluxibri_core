@@ -5,7 +5,7 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::*;
-use objc2_foundation::{NSArray, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURL};
+use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize, NSString, NSURL};
 use serde_json::Value;
 use std::fs;
 use std::io::{self, Read};
@@ -13,10 +13,10 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-pub const WIDTH: f64 = 424.0;
-pub const INSET: f64 = 12.0;
+pub const WIDTH: f64 = 456.0;
+pub const INSET: f64 = 16.0;
 pub const CONTENT: f64 = WIDTH - 2.0 * INSET;
-pub const GAP: f64 = 6.0;
+pub const GAP: f64 = 8.0;
 pub const CONTROL_HEIGHT: f64 = 28.0;
 const INLINE_X: f64 = 3.0;
 // Leave space for a legacy scrollbar and an outside margin.
@@ -30,26 +30,49 @@ pub fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
     NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
 }
 
-pub fn show_popover(
-    popover: &NSPopover,
-    anchor: &NSView,
-    content: &NSView,
-    editor: Option<&NSTextField>,
+pub fn workspace_window(
+    title: &str,
+    width: f64,
+    height: f64,
+    resizable: bool,
     mtm: MainThreadMarker,
-) {
+) -> Retained<NSWindow> {
+    let mut style = NSWindowStyleMask::Titled
+        | NSWindowStyleMask::Closable
+        | NSWindowStyleMask::Miniaturizable;
+    if resizable {
+        style |= NSWindowStyleMask::Resizable;
+    }
+    let window = unsafe {
+        let window = NSWindow::initWithContentRect_styleMask_backing_defer(
+            NSWindow::alloc(mtm),
+            rect(0.0, 0.0, width, height),
+            style,
+            NSBackingStoreType::Buffered,
+            false,
+        );
+        window.setReleasedWhenClosed(false);
+        window
+    };
+    window.setTitle(&string(title));
+    window.center();
+    window
+}
+
+pub fn show_window(window: &NSWindow, mtm: MainThreadMarker) {
     let app = NSApplication::sharedApplication(mtm);
     if !app.isActive() {
-        // A click on a menu bar accessory is an explicit request for its UI.
-        // Cooperative activation can leave the preceding application key.
         #[allow(deprecated)]
         app.activateIgnoringOtherApps(true);
     }
-    popover.showRelativeToRect_ofView_preferredEdge(anchor.bounds(), anchor, NSRectEdge::MinY);
-    if let Some(window) = content.window() {
-        window.makeKeyWindow();
-        if let Some(editor) = editor {
-            window.makeFirstResponder(Some(editor));
-        }
+    if window.isMiniaturized() {
+        window.deminiaturize(None);
+    }
+    if let Some(sheet) = window.attachedSheet() {
+        window.orderFront(None);
+        sheet.makeKeyAndOrderFront(None);
+    } else {
+        window.makeKeyAndOrderFront(None);
     }
 }
 
@@ -151,7 +174,7 @@ pub fn wrapping_height(field: &NSTextField, width: f64) -> f64 {
 }
 
 /// A separate line for feedback, expanding with wrapped text and scrolling
-/// when a backend supplies more detail than fits in a compact popover.
+/// when a backend supplies more detail than fits in a compact window.
 pub struct Notice {
     pub scroll: Retained<NSScrollView>,
     document: Retained<Canvas>,

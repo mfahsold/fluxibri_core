@@ -1,7 +1,7 @@
 ---
 title: Project status and release roadmap
 description: See which Fluxibri features are released, what is in development, and what needs testing before the next release.
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Product Requirements — Fluxibri
@@ -90,7 +90,7 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
 1. The Mac installation provides `fluxibri` in `PATH` and a native menu-bar
    app. The app shows the product and persona names and uses the shared
    session API for diagnostics, Ask and voice. The user can start or stop
-   the microphone from the popover and read the current transcript and reply.
+   the microphone from the workspace window and read the current transcript and reply.
    The native interface gives the visible composer keyboard focus on opening.
 2. `fluxibri` opens a lightweight voice-first terminal menu. It offers voice,
    text, status, and tasks without owning a second model runtime; voice goes
@@ -116,6 +116,11 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
    worker processes and models. Powergate uses their declared endpoints.
 10. A browser handoff can open a public URL the user supplies and leave the
     rendered page available for inspection in Chromium.
+11. A failed operation leaves its technical cause in local diagnostics and
+    returns a machine-readable reason over a live client connection. A
+    conversation or task enters the shared list after its first save succeeds.
+    Ending voice stops the local audio runtime. The session reports the lease
+    as released only when Powergate confirms it.
 
 ### 4.3 Text and vision
 
@@ -288,10 +293,11 @@ installed services and worker commits separately.
 | Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Automated voice tests cover routing. The reference operator reports successful day-to-day Voice use. |
 | Speech recognition | Retry submitted audio on the Pi recognizer if the local one produces no words. Keep any nonempty local transcript | Automated fallback tests passed. A synthetic German replay went from an empty local transcript to a Pi transcript with recognition errors. Check device permissions and playback on a clean install. |
 | Speech synthesis | Switch workers through the existing TTS contract and verify both voice aliases | The Pi 5 served 12 valid 24 kHz WAV responses using both sanoTTS aliases. A managed Voice session recognized a German clock question through Vosk and returned 6.56 seconds of 48 kHz audio. The Phonon run also produced spoken German from injected audio. Physical microphone and speaker qualification remains open. [Measurements](models.md#pi-5-shared-voice-cpu-2026-12-10) |
-| Mac app | Type in the popover, hold a conversation, and review and copy its saved work | The reference Mac built and ran the Rust/AppKit app. Native layout and typed-character checks exercised Ask and Photo Booth. Repeat installation and verify these interactions on the next release candidate. |
+| Mac app | Type in the workspace, hold a conversation, and review and copy its saved work | The reference Mac built and ran the Rust/AppKit app. Native layout and typed-character checks exercise Ask, Photo Booth and standard window behavior. Repeat installation and verify these interactions on the next release candidate. |
 | Terminal client / CLI | Open the menu and managed voice, resolve commands from outside the checkout, and read a confirmed note in the requesting conversation | In a local terminal run with simulated power, the original conversation displayed the note after resumption in a separate text turn. The release workflow checks command resolution from outside the checkout on clean macOS. Interactive audio and individual subcommands are checked separately |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Automated HTTP, harness, and ACP coverage. Verify no-TUI access on the target installation |
 | Session service | Managed voice sessions acquire/renew/release Powergate leases, clean up on refusal/expiry/disconnect, and expose a private local API | Automated coverage, injected audio, and simulated lease admission and release. |
+| Failure and recovery | Fail a local write and a lease release. Check the client error, shared state and a retry or repeated close | Local socket tests inject storage failure, then verify one saved task or conversation on retry. Session tests cover explicit stop and audio runtime exit with an unconfirmed release. |
 | Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; local inference and refusals preserve the gate contract | Local Ask and voice inference exercised under simulated power. Live refusal handling and background execution on a real plant remain open |
 | Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | A local run with simulated power recovered from a connection interruption after fetching an official museum page. It saved the dated closure in one note and returned that same file on repetition. Wider coverage of dates and sources remains open |
 | Reviewed memory | Show the exact source excerpt and any prior fact. Approve a replacement from the terminal and check recall, history, and export | Synthetic replacement and upstream OKF tool checks passed in the development checkout |

@@ -1,7 +1,7 @@
 //! Native display of bounded, already geocoded map geometry from sessiond.
 
 use crate::session::Result;
-use crate::views::{Canvas, button_width, description, label, rect, string, symbol};
+use crate::views::{Canvas, button_width, description, label, rect, string, symbol, workspace_window};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -885,22 +885,10 @@ pub fn window(scene: Arc<Scene>, mtm: MainThreadMarker) -> Retained<NSWindow> {
         scene.label.clone()
     };
     let canvas = MapCanvas::new(scene, None, mtm);
-    let window = unsafe {
-        let window = NSWindow::initWithContentRect_styleMask_backing_defer(
-            NSWindow::alloc(mtm),
-            rect(0.0, 0.0, WINDOW_WIDTH, WINDOW_HEIGHT),
-            NSWindowStyleMask::Titled | NSWindowStyleMask::Closable | NSWindowStyleMask::Resizable,
-            NSBackingStoreType::Buffered,
-            false,
-        );
-        window.setReleasedWhenClosed(false);
-        window
-    };
+    let window = workspace_window(&title, WINDOW_WIDTH, WINDOW_HEIGHT, true, mtm);
     window.setMinSize(NSSize::new(520.0, 380.0));
-    window.setTitle(&string(&title));
     window.setContentView(Some(&canvas));
     window.makeFirstResponder(Some(&canvas));
-    window.center();
     window
 }
 

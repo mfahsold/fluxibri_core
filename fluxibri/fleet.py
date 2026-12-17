@@ -12,6 +12,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+import socket
 import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -19,6 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from powergate.network import open_endpoint
 from .api import ControlClient
 from .config import default_gate_url, default_socket, load as load_config
 from .presentation import summarize_power_state
@@ -28,7 +30,7 @@ from .ui_strings import t
 def _http_json(url: str, timeout: float) -> Tuple[Optional[int], Dict[str, Any], float]:
     started = time.monotonic()
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
+        with open_endpoint(url, timeout=timeout) as response:
             raw = response.read()
             status = response.status
     except urllib.error.HTTPError as error:
@@ -60,6 +62,27 @@ def worker_address(url: str) -> Tuple[str, int]:
 def on_demand_addresses(channels: List[Dict[str, Any]]) -> set[Tuple[str, int]]:
     return {worker_address(channel["base"]) for channel in channels
             if channel.get("on_demand") is True and channel.get("base")}
+
+
+def resident_connections(channels, timeout):
+    """TCP readiness for resident workers without waking on-demand endpoints."""
+    standby = on_demand_addresses(channels)
+    residents = [(channel["name"], *worker_address(channel["base"])) for channel in channels
+                 if channel["capability"] != "voice" and worker_address(channel["base"]) not in standby]
+    if not residents:
+        return {}
+
+    def probe(row):
+        name, host, port = row
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                reachable = True
+        except OSError:
+            reachable = False
+        return name, (reachable, host, port)
+
+    with ThreadPoolExecutor(max_workers=min(8, len(residents))) as pool:
+        return dict(pool.map(probe, residents))
 
 
 def _probe_channel(channel: Dict[str, Any], timeout: float) -> Dict[str, Any]:
@@ -187,7 +210,15 @@ def collect_fleet(gate_url: Optional[str] = None,
         cfg = load_config()
     except Exception:
         cfg = {}
-    runtime_cfg = cfg.get("runtime") if isinstance(cfg, dict) else {}
+    runtime_cfg = cfg.get("runtime") or {}
+    from .network import voice_runtime
+    try:
+        runtime_cfg = voice_runtime(runtime_cfg, url)
+    except ValueError as error:
+        runtime_cfg = {}
+        voice_network_error = str(error)
+    else:
+        voice_network_error = ""
 
     h_status, h_body, h_ms = _http_json(url + "/healthz", timeout)
     p_status, p_body, _ = _http_json(url + "/power", timeout)
@@ -231,11 +262,11 @@ def collect_fleet(gate_url: Optional[str] = None,
         channels = [f.result() for f in chan_futs]
         workers = [f.result() for f in work_futs]
         sessiond = sess_fut.result()
-
     summary = summarize_power_state(p_body) if p_status == 200 else None
     all_ok = (
         gate_ok
         and not inventory_error
+        and not voice_network_error
         and sessiond["ok"]
         and all(ch["ok"] or ch.get("on_demand") for ch in channels)
         and all(w["ok"] for w in workers)
@@ -256,6 +287,7 @@ def collect_fleet(gate_url: Optional[str] = None,
         "sessiond": sessiond,
         "channels": channels,
         "workers": workers,
+        **({"network_error": voice_network_error} if voice_network_error else {}),
     }
 
 
@@ -288,6 +320,8 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
     inventory = snapshot.get("channel_inventory")
     if inventory and not inventory["ok"]:
         lines.append(t("fleet.inventory.line", error=inventory["error"]))
+    if snapshot.get("network_error"):
+        lines.append(snapshot["network_error"])
 
     if sessiond["ok"]:
         lines.append(

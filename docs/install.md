@@ -207,6 +207,43 @@ The exit code is 0 for a usable configuration and 2 for an invalid one.
 Registration as a provider is in
 [harness-acp-bridge.md](harness-acp-bridge.md).
 
+## Connect over Tailscale
+
+On the workstation, open **More → Settings → Network**. You can move and
+close Network Settings independently of the Fluxibri workspace. Connection
+checks and save results appear under **Connection status**. In the terminal
+menu choose **w · Network**. The settings editor also opens with
+`fluxibri tui --network` when the local session service is unavailable.
+Enter the host already used in a worker URL and that device's Tailscale IP.
+On the workstation, choose **Save and apply** to reload Powergate between
+requests. In the CLI the equivalent workflow is:
+
+```bash
+fluxibri network map jetson.local 100.100.10.20
+fluxibri network mode tailscale
+fluxibri network apply
+fluxibri network check
+```
+
+Replace both example addresses with those of your installation. Run
+`fluxibri network mode lan` followed by `fluxibri network apply` to return
+to the LAN addresses. Mappings stay available for the next trip. Settings
+are saved in `~/.fluxibri/network.json`. Powergate normally reads the file
+next to its `--env-file`. Set `FLUXIBRI_NETWORK_CONFIG` in both the
+Powergate and client service environments for a custom path. On Linux,
+save the profile and restart Powergate using its normal service manager.
+
+Each mapped service must accept traffic on its configured port over the
+tailnet. Keep Powergate and the Unix session API local. Use tailnet access
+rules to limit which devices can reach worker ports. Services behind
+existing loopback SSH forwards keep those forwards, including the forward's
+own target. Systems with a Tailscale subnet route can keep LAN mode.
+
+**Check saved settings** reports the local Tailscale state, the known
+status of mapped peers and unavailable resident ports. It leaves sleeping
+workers asleep. Use the Tailscale app to connect or sign in.
+[Tailscale CLI](https://tailscale.com/docs/reference/tailscale-cli)
+
 ## Remote hosts in one command (Jetson, Pi, T14s)
 
 Add these workers after the workstation is ready.

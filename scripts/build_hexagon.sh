@@ -30,37 +30,41 @@ mkdir -p "$RUN_DIR"
 log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
 
 if [ ! -d "$LLAMA_DIR/.git" ]; then
-  log "llama.cpp checkout fehlt — shallow clone nach $LLAMA_DIR"
+  log "Cloning llama.cpp into $LLAMA_DIR"
   git clone --depth 1 https://github.com/ggml-org/llama.cpp "$LLAMA_DIR"
 fi
 
-if ! docker context show | grep -qx colima; then
+if [[ "$(docker context show)" != "colima" ]]; then
   docker context use colima >/dev/null
 fi
-if ! colima list | awk '$1 == "default" && $2 == "Running"' | grep -q .; then
-  log "Starte colima x86_64 (${VM_CPUS} vCPU, ${VM_MEM} GiB) — Build-Host der Hexagon-Kette"
-  colima start --arch x86_64 --vm-type vz --cpu "$VM_CPUS" --memory "$VM_MEM" >/dev/null 2>&1
+if ! colima list | awk '$1 == "default" && $2 == "Running" { running = 1 } END { exit !running }'; then
+  log "Starting the Colima x86_64 build host (${VM_CPUS} vCPU, ${VM_MEM} GiB)"
+  colima start --arch x86_64 --vm-type vz --cpu "$VM_CPUS" --memory "$VM_MEM" >/dev/null
 fi
 
 DOCKER_OK=0
-for i in $(seq 1 24); do
-  if docker info --format "{{.ServerVersion}}" 2>/dev/null | grep -q .; then DOCKER_OK=1; break; fi
+for _ in $(seq 1 24); do
+  if version="$(docker info --format "{{.ServerVersion}}" 2>/dev/null)" && [[ -n "$version" ]]; then
+    DOCKER_OK=1
+    break
+  fi
   sleep 5
 done
 if [ "$DOCKER_OK" != "1" ]; then
-  log "FATAL: Docker-Daemon nach Start nicht erreichbar" >&2
+  log "Docker did not become ready after starting Colima." >&2
   exit 1
 fi
 
 TARGET_ARGS=(--target linux)
 if [ -n "$HOST" ] && [ "$PUSH" = "1" ]; then
   TARGET_ARGS=(--target "lnx:$HOST" --push)
-  log "Hinweis: --push räumt das Zielverzeichnis (~/llama.cpp) vor dem Kopieren"
+  log "The upstream push replaces the target checkout (~/llama.cpp)."
 fi
 
-log "Build läuft; Log: $LOG"
+log "Building Hexagon. Log file: $LOG"
 cd "$LLAMA_DIR"
-./scripts/snapdragon/build.py "${TARGET_ARGS[@]}" "$@" 2>&1 | tee "$LOG"
-RC=${PIPESTATUS[0]}
-log "build.py exit=$RC"
-exit "$RC"
+status=(0 0)
+./scripts/snapdragon/build.py "${TARGET_ARGS[@]}" "$@" 2>&1 | tee "$LOG" || status=("${PIPESTATUS[@]}")
+log "build.py exit=${status[0]}, tee exit=${status[1]}"
+if (( status[0] != 0 )); then exit "${status[0]}"; fi
+exit "${status[1]}"

@@ -161,7 +161,7 @@ class Sampler:
             self.last_error = "ENERGY_ENDPOINT not configured"
             return
         try:
-            with urllib.request.urlopen(self.endpoint, timeout=self.timeout) as response:
+            with config.network.open_endpoint(self.endpoint, timeout=self.timeout) as response:
                 body = response.read()
         except (OSError, http.client.HTTPException) as exc:
             self.last_error = str(exc)
@@ -466,6 +466,8 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/healthz":
             return self.send_json(200, {"status": "ok", "mode": self.settings.mode,
                                         "image": self.settings.channel_for_capability("image") is not None})
+        if route == "/network":
+            return self.send_json(200, self.settings.network_profile)
         if route == "/power":
             wanted = (query.get("class") or ["interactive"])[0]
             if wanted not in ("interactive", "background"):
@@ -1083,11 +1085,11 @@ class Handler(BaseHTTPRequestHandler):
             if channel.capability in ("image", MODEL3D_TASK):
                 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirects())
                 return opener.open(self.build_request(body, channel), timeout=channel.timeout)
-            return urllib.request.urlopen(self.build_request(body, channel), timeout=channel.timeout)
+            return config.network.open_endpoint(self.build_request(body, channel), timeout=channel.timeout)
         except urllib.error.HTTPError as error:
-            if channel.capability == MODEL3D_TASK and 300 <= error.code < 400:
+            if (channel.capability == MODEL3D_TASK or config.network.is_tailnet(channel.base)) and 300 <= error.code < 400:
                 error.close()
-                raise OSError("the model3d worker returned a redirect") from error
+                raise OSError("the worker returned a redirect") from error
             return error
 
     def read_upstream(self, response, channel):
@@ -1134,7 +1136,8 @@ def main(argv=None):
         if args.env_file:
             for key, value in config.read_env_file(args.env_file).items():
                 environ.setdefault(key, value)
-        settings = config.load(environ)
+        network_path = os.path.join(os.path.dirname(args.env_file), "network.json") if args.env_file else None
+        settings = config.load(environ, network_path=network_path)
     except config.ConfigError as exc:
         print("configuration is not valid:", file=sys.stderr)
         for problem in exc.problems:

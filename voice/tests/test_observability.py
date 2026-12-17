@@ -175,6 +175,15 @@ class VoiceFailureTests(unittest.TestCase):
         self.assertEqual(body["code"], "protocol_expected_start")
         self.assertIn("0x01", body["detail"])
 
+    def test_invalid_start_payload_does_not_acquire_a_grant(self):
+        for payload in (b'{"speak_first":', b'[]'):
+            with self.subTest(payload=payload):
+                self.server.read_message = lambda conn: (chain.START, payload)
+                with mock.patch.object(chain.Grant, "from_env") as grant:
+                    self.server.serve_client(object())
+                self.assertEqual(self.error()["code"], "protocol_expected_start")
+                grant.assert_not_called()
+
     def test_web_tool_failure_is_returned_as_tool_result(self):
         with mock.patch("fluxibri.tools.web_search",
                         side_effect=OSError("network down")):

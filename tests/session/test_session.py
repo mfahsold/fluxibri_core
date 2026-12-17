@@ -14,7 +14,7 @@ from fluxibri.domain import Failure, Lifecycle, PowerState, VoiceActivity
 from fluxibri.power import PowerAdmission, PowerClient
 from fluxibri.service import SessionService
 from fluxibri.ui_strings import t
-from fluxibri.voice_client import _wait_for_client, audio_arguments
+from fluxibri.voice_client import _wait_for_client, audio_arguments, run_session
 
 
 class ConfigTests(unittest.TestCase):
@@ -168,6 +168,21 @@ class ConfigTests(unittest.TestCase):
             config.resolve(config.default_config(), "missing")
 
 
+class PowerClientTests(unittest.TestCase):
+    def test_release_requires_the_gate_to_confirm_this_grant(self):
+        client = PowerClient("http://127.0.0.1:8091")
+        for reply, released in [
+            ((200, {"ok": True, "released": True}), True),
+            ((200, {"ok": True, "released": False}), False),
+            ((200, {}), False),
+            ((200, []), False),
+            ((503, {"released": True}), False),
+        ]:
+            with self.subTest(reply=reply), mock.patch.object(client, "_post", return_value=reply) as post:
+                self.assertIs(client.release("grant-1"), released)
+                post.assert_called_once_with("/v1/session/end", {"grant_id": "grant-1"})
+
+
 class VoiceClientWaitTest(unittest.TestCase):
     class Process:
         def __init__(self, outcomes):
@@ -199,6 +214,19 @@ class VoiceClientWaitTest(unittest.TestCase):
 
     def test_a_normal_exit_is_returned_unchanged(self):
         self.assertEqual(_wait_for_client(self.Process([7])), 7)
+
+    def test_unconfirmed_session_end_is_reported_without_hiding_audio_failure(self):
+        client = mock.MagicMock()
+        created = {"id": "voice-fixture"}
+        active = {**created, "lifecycle": "active", "metadata": {"audio_socket": "fixture.sock"}}
+        for audio_status, expected in ((0, 1), (7, 7), (130, 130)):
+            with self.subTest(audio_status=audio_status):
+                client.call.side_effect = [created, active, ConnectionError("socket closed")]
+                with mock.patch("fluxibri.voice_client.AUDIO_CLIENT"), \
+                        mock.patch("fluxibri.voice_client.subprocess.Popen", return_value=self.Process([audio_status])), \
+                        mock.patch("sys.stderr") as stderr:
+                    self.assertEqual(run_session(client), expected)
+                self.assertIn("socket closed", stderr.write.call_args_list[0].args[0])
 
 
 class FakePower:
@@ -288,11 +316,40 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(started["power"], PowerState.GRANTED.value)
         self.assertTrue(self.runtimes[0].started)
         self.assertEqual(self.runtimes[0].grant_id, "grant-1")
-        self.service.end(session["id"])
-        self.service.end(session["id"])
-        self.assertEqual(self.service.get(session["id"])["lifecycle"], Lifecycle.CLOSED.value)
+        ended = self.service.end(session["id"])
+        self.assertEqual(ended["lifecycle"], Lifecycle.CLOSED.value)
+        self.assertEqual(ended["power"], PowerState.RELEASED.value)
+        self.assertEqual(ended["seconds_left"], 0)
+        self.assertEqual(self.service.end(session["id"])["power"], PowerState.RELEASED.value)
         self.assertTrue(self.runtimes[0].stopped)
         self.assertEqual(self.powers[0].release_calls, ["grant-1"])
+
+    def test_unconfirmed_release_stays_unknown_after_end_and_runtime_exit(self):
+        for exit_mode in ("end", "runtime_exit"):
+            with self.subTest(exit_mode=exit_mode):
+                sid = self.service.create_session()["id"]
+                self.service.start(sid)
+                power = self.powers[-1]
+                power.release_result = False
+                runtime = self.runtimes[-1]
+                with self.assertLogs("fluxibri.session", level="WARNING") as report:
+                    if exit_mode == "end":
+                        self.service.end(sid)
+                    else:
+                        runtime.stop()
+                        deadline = time.monotonic() + 2.0
+                        while time.monotonic() < deadline:
+                            if self.service.get(sid)["lifecycle"] == Lifecycle.CLOSED.value:
+                                break
+                            time.sleep(0.01)
+                self.assertTrue(any("confirm" in entry for entry in report.output))
+                state = self.service.get(sid)
+                self.assertEqual(state["lifecycle"], Lifecycle.CLOSED.value)
+                self.assertEqual(state["power"], PowerState.UNKNOWN.value)
+                self.assertEqual(state["seconds_left"], 0)
+                self.assertTrue(runtime.stopped)
+                self.assertEqual(self.service.end(sid)["power"], PowerState.UNKNOWN.value)
+                self.assertEqual(power.release_calls, ["grant-1"])
 
     def test_expired_lease_stops_runtime_and_releases_grant(self):
         power = FakePower(grant=PowerAdmission("grant-short", 1))
@@ -844,6 +901,52 @@ def _unix_tempdir():
 
 
 class ApiTests(unittest.TestCase):
+    def test_storage_failures_do_not_acknowledge_work_or_look_like_a_disconnect(self):
+        import errno
+        import os
+
+        with _unix_tempdir() as tmp:
+            root = Path(tmp)
+            path = root / "session.sock"
+            with mock.patch.dict("os.environ", {"FLUXIBRI_TASKS_DIR": str(root / "tasks")}):
+                service = SessionService(root, runtime_dir=root / "runtime")
+            with ControlServer(path, service) as server:
+                thread = threading.Thread(target=server.serve_forever,
+                                          kwargs={"poll_interval": 0.01}, daemon=True)
+                thread.start()
+                try:
+                    client = ControlClient(path)
+                    disk_full = OSError(errno.ENOSPC, "disk full", "/private/task-path")
+                    with self.subTest(operation="task.create"):
+                        with mock.patch("fluxibri.tasks.os.fsync", side_effect=disk_full), \
+                                self.assertLogs("fluxibri.api", level="ERROR"), \
+                                self.assertRaises(ApiError) as error:
+                            client.call("task.create", prompt="Compare heating costs.")
+                        self.assertEqual(error.exception.code, "internal_error")
+                        self.assertIn(os.strerror(errno.ENOSPC), error.exception.message)
+                        self.assertNotIn("/private/task-path", error.exception.message)
+                        self.assertEqual(client.call("task.list")["pending"], [])
+                        task = client.call("task.create", prompt="Compare heating costs.")
+                        self.assertEqual(task["id"], "001")
+                        self.assertEqual(len(client.call("task.list")["pending"]), 1)
+
+                    with self.subTest(operation="session.create"):
+                        with mock.patch("fluxibri.store.os.replace", side_effect=disk_full), \
+                                self.assertLogs("fluxibri.session", level="WARNING"), \
+                                self.assertRaises(ApiError) as error:
+                            client.call("session.create", kind="text")
+                        self.assertEqual(error.exception.code, "conversation_save_failed")
+                        self.assertEqual(client.call("session.list")["sessions"], [])
+                        self.assertEqual(list(service.store.sessions_dir.glob("*.tmp")), [])
+                        session = client.call("session.create", kind="text")
+                        self.assertEqual([row["id"] for row in client.call("session.list")["sessions"]],
+                                         [session["id"]])
+                        self.assertEqual([record.id for record in service.store.load()], [session["id"]])
+                finally:
+                    server.shutdown()
+                    thread.join(timeout=1)
+                    service.shutdown()
+
     def test_local_api_handshake_config_and_session_lifecycle(self):
         with _unix_tempdir() as tmp:
             root = Path(tmp)

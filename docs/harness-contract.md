@@ -1,7 +1,7 @@
 ---
 title: OpenAI-compatible local AI API
 description: Connect to Fluxibri's local LLM gateway. Send chat completions, read energy decisions and handle power refusals with Retry-After.
-updated: 2026-12-14
+updated: 2026-12-17
 ---
 
 # Harness contract
@@ -317,6 +317,19 @@ The terminal menu and Mac app carry a conversation across Ask and Voice.
 Use **New conversation** to clear this link. The local API accepts a previous
 `session_id` for `session.ask` and a `context_session` when calling
 `session.create`. Each linked session owns its live work and approvals.
+`session.create` returns `conversation_save_failed` if the initial record
+cannot be saved. Failed creations are absent from `session.list`. Local I/O
+errors without a more specific code return `internal_error` with a safe
+summary. The session service logs the underlying cause locally. A closed
+voice session reports `power: "released"` after Powergate confirms release of
+its grant. An unconfirmed release has `power: "unknown"` and zero remaining
+lease time in the closed session.
+Rust and Python session clients accept `ask.output` progress lines from
+`session.ask` and `session.ask_memory` before reading the final reply. A
+success includes an explicit `result` field. On client disconnect, the
+session service stops the running Ask subprocess. The voice clients report a
+failed `session.end` call while preserving any earlier audio error.
+
 `session.context` returns up to eight completed user and assistant pairs
 from an explicit chain of sessions. `inherited_only: true` reads the parent
 chain for a voice runtime preparing its model prompt. A branch reads parent

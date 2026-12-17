@@ -6,6 +6,7 @@
     fluxibri ask --resume [WORK_ID]
     fluxibri ask --memory-only "Wie heißt unser Fahrradanhänger?"
     fluxibri doctor
+    fluxibri network show|check|mode|map|unmap|apply
     fluxibri status [--json]
     fluxibri fleet      # live health, models and latency across all nodes
     fluxibri dev on|off|status
@@ -484,6 +485,9 @@ def main(argv=None):
         return run_harness("ask.py", *rest)
     if command == "doctor":
         return doctor(rest)
+    if command == "network":
+        from fluxibri.network import main as network_main
+        return network_main(rest)
     if command == "status":
         return status(rest)
     if command == "fleet":

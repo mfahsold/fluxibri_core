@@ -136,7 +136,7 @@ class LauncherTest(unittest.TestCase):
                 report = doctor.Report()
                 with mock.patch.object(doctor, "get",
                                        side_effect=lambda url, timeout: (200, replies[url], 1)) as get, \
-                        mock.patch.object(doctor.socket, "create_connection") as connect:
+                        mock.patch("fluxibri.fleet.socket.create_connection") as connect:
                     doctor.check(gate, 5, False, report)
                 self.assertEqual({call.args[0] for call in get.call_args_list}, set(replies))
                 expected_ports = {8189} if on_demand else {8188, 8189}

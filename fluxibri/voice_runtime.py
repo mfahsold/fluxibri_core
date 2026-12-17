@@ -38,6 +38,8 @@ class VoiceRuntime:
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         env["CHAIN_SOCKET"] = str(self.socket_path)
         runtime_config = self.profile.get("runtime", {})
+        from .network import voice_runtime
+        runtime_config = voice_runtime(runtime_config, str(runtime_config.get("gate_url", "")))
         env["GATE_URL"] = str(runtime_config.get("gate_url", ""))
         env["ASR_URL"] = str(runtime_config.get("asr_url", ""))
         env["TTS_URL"] = str(runtime_config.get("tts_url", ""))

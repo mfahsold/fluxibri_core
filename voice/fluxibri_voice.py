@@ -75,6 +75,7 @@ from fluxibri.config import (
     DEFAULT_ASR_URL, DEFAULT_GATE_URL, DEFAULT_TTS_URL, DEFAULT_VOICE_MODEL, chat_url_for_gate,
 )
 from fluxibri.model_output import has_tool_protocol
+from powergate.network import open_endpoint
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.presentation import format_answer_sources, is_short_draft
 from fluxibri.ui_strings import fail, model_text, speak, t
@@ -204,7 +205,7 @@ def _validate_voice_answer(text: str) -> None:
 
 def post_bytes(url: str, body: bytes, ctype: str, timeout: float) -> bytes:
     request = urllib.request.Request(url, data=body, headers={"content-type": ctype})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with open_endpoint(request, timeout=timeout) as response:
         return response.read()
 
 
@@ -726,9 +727,14 @@ class ChainServer(ToolIntent):
             return
         try:
             preferences = json.loads(payload)
-        except (ValueError, UnicodeError):
-            preferences = {}
-        preferences = preferences if isinstance(preferences, dict) else {}
+            if not isinstance(preferences, dict):
+                raise ValueError("START payload must be a JSON object")
+        except ValueError as error:
+            self.send_failure(conn, VoiceFailure(
+                "protocol_expected_start", fail("voice", "protocol_expected_start"),
+                stage="protocol", detail=str(error),
+                hint=fail("voice", "protocol_expected_start", "tip")))
+            return
         return_sources = preferences.get("answer_sources") is True
         return_previews = return_sources and preferences.get("answer_previews") is True
         self._source_previews = return_previews

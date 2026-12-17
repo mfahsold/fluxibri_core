@@ -70,7 +70,8 @@ function pythonTool(socketPath: string, name: string, args: unknown, ctx: any, p
 
   return new Promise<{ result: string; isError: boolean }>((resolve, reject) => {
     const socket = connect(socketPath);
-    let output = "";
+    const chunks: Buffer[] = [];
+    let bytes = 0;
     let settled = false;
     const finish = (error?: Error, value?: { result: string; isError: boolean }) => {
       if (settled) return;
@@ -82,13 +83,19 @@ function pythonTool(socketPath: string, name: string, args: unknown, ctx: any, p
     socket.setTimeout(30000, () => finish(new Error("Fluxibri tool bridge timed out")));
     socket.on("connect", () => socket.write(payload));
     socket.on("data", (chunk) => {
-      output += chunk.toString("utf8");
-      if (output.length > MAX_TOOL_BYTES) return finish(new Error("Fluxibri tool result exceeded limit"));
-      const end = output.indexOf("\n");
+      const end = chunk.indexOf(0x0a);
+      const part = end < 0 ? chunk : chunk.subarray(0, end);
+      bytes += part.length;
+      if (bytes > MAX_TOOL_BYTES) return finish(new Error("Fluxibri tool result exceeded limit"));
+      chunks.push(part);
       if (end < 0) return;
       try {
-        const record = JSON.parse(output.slice(0, end));
-        finish(undefined, { result: String(record.result ?? ""), isError: Boolean(record.is_error) });
+        const output = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, bytes));
+        const record = JSON.parse(output);
+        if (typeof record?.result !== "string" || typeof record.is_error !== "boolean") {
+          return finish(new Error("Fluxibri tool bridge returned an invalid result"));
+        }
+        finish(undefined, { result: record.result, isError: record.is_error });
       } catch (error) {
         finish(error as Error);
       }

@@ -1,7 +1,7 @@
 ---
 title: "Vision"
 description: "Fluxibri's direction for solar-powered inference across a swarm of heterogeneous local workers."
-updated: 2026-12-14
+updated: 2026-12-17
 ---
 
 # Vision
@@ -80,8 +80,10 @@ The solar simulator lets you exercise the policy before connecting a meter.
    policy. Background work waits for solar surplus; the policy can allow
    limited interactive text on a battery buffer or an explicitly enabled
    cheap tariff.
-4. Saved conversations and confirmed work survive a restart. Work resumes
-   from the last confirmed step, and resuming voice acquires a fresh grant.
+4. Fluxibri shows what completed, what is waiting, and what needs attention.
+   A conversation or task appears as saved after its local write succeeds.
+   Work resumes from the last confirmed step, and resuming voice acquires a
+   fresh grant.
 5. The same local inference and energy contracts work with or without the
    reference clients. Inference stays on local workers.
 

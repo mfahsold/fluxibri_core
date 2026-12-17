@@ -4,6 +4,7 @@ mod answer_sources;
 mod layout_check;
 mod map;
 mod model3d;
+mod network_settings;
 mod photo;
 mod photo_capture;
 mod photo_terminal;
@@ -15,7 +16,7 @@ use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::*;
-use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol, NSSize, NSUserDefaults};
+use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol, NSUserDefaults};
 use serde_json::{Value, json};
 use session::{SpeechVoice, Voice, VoiceEvent};
 use std::cell::RefCell;
@@ -25,7 +26,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use views::{
     Attachment, CONTENT, CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, Notice, Timeline, WIDTH,
-    button, button_width, description, label, rect, show_popover, string, trailing_button,
+    button, button_width, description, label, rect, show_window, string, trailing_button,
 };
 
 thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) }; }
@@ -74,6 +75,8 @@ pub fn open_map(places: Vec<String>) {
 }
 
 enum Incoming {
+    NetworkSettings(session::Result<Value>),
+    NetworkMessage(session::Result<String>),
     Status(session::Result<Value>),
     Reply(Request, session::Result<Value>),
     Voice(VoiceEvent),
@@ -125,7 +128,7 @@ define_class!(
         #[unsafe(method(applicationDidFinishLaunching:))]
         fn launched(&self, _: &NSNotification) {
             let mtm = self.mtm();
-            let app = App::new(self, mtm, popover_height(NSScreen::mainScreen(mtm).as_deref()));
+            let app = App::new(self, mtm, workspace_height(NSScreen::mainScreen(mtm).as_deref()));
             APP.with(|slot| *slot.borrow_mut() = Some(app));
         }
 
@@ -154,6 +157,18 @@ define_class!(
                     app.live.fit_inline(false);
                 }
             });
+        }
+    }
+
+    unsafe impl NSWindowDelegate for Delegate {
+        #[unsafe(method(windowWillClose:))]
+        fn window_closing(&self, _: &NSNotification) {
+            with_app(|app| app.pause_camera());
+        }
+
+        #[unsafe(method(windowDidMiniaturize:))]
+        fn window_minimized(&self, _: &NSNotification) {
+            with_app(|app| app.pause_camera());
         }
     }
 
@@ -213,9 +228,10 @@ const NEW_CHAT: isize = 16;
 const GETTING_STARTED: isize = 17;
 const ASK_SAVED_MEMORIES: isize = 18;
 const MUTE_MIC: isize = 19;
+const NETWORK_SETTINGS: isize = 20;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const WORKSPACE_Y: f64 = 34.0;
-const VOICE_TOP: f64 = 66.0;
+const VOICE_TOP: f64 = WORKSPACE_Y + CONTROL_HEIGHT + GAP;
 const VOICE_IDLE_HEIGHT: f64 = 38.0;
 const VOICE_IDLE_DETAIL_HEIGHT: f64 = 48.0;
 const VOICE_ACTIVE_HEIGHT: f64 = 66.0;
@@ -322,7 +338,8 @@ struct App {
     mtm: MainThreadMarker,
     socket: PathBuf,
     status_item: Retained<NSStatusItem>,
-    popover: Retained<NSPopover>,
+    window: Retained<NSWindow>,
+    network: Option<network_settings::Window>,
     root: Retained<Canvas>,
     height: f64,
     energy: Retained<NSTextField>,
@@ -401,6 +418,8 @@ impl App {
         let menu = NSMenu::new(mtm);
         let edit = NSMenu::new(mtm);
         edit.setTitle(&string("Edit"));
+        let windows = NSMenu::new(mtm);
+        windows.setTitle(&string("Window"));
         unsafe {
             menu.addItem(&NSMenuItem::new(mtm));
             let holder =
@@ -421,18 +440,25 @@ impl App {
                     item.setTarget(Some(target.as_ref()));
                 }
             }
+            let holder =
+                menu.addItemWithTitle_action_keyEquivalent(&string("Window"), None, &string(""));
+            holder.setSubmenu(Some(&windows));
+            for (name, action, key) in [
+                ("Close Window", sel!(performClose:), "w"),
+                ("Minimize", sel!(performMiniaturize:), "m"),
+            ] {
+                windows.addItemWithTitle_action_keyEquivalent(
+                    &string(name), Some(action), &string(key),
+                );
+            }
         }
         native.setMainMenu(Some(&menu));
 
         let root = Canvas::new(rect(0.0, 0.0, WIDTH, height), mtm);
         root.enable_drop();
-        let popover = NSPopover::new(mtm);
-        popover.setBehavior(NSPopoverBehavior::Semitransient);
-        let content = NSViewController::new(mtm);
-        content.setView(&root);
-        content.setPreferredContentSize(NSSize::new(WIDTH, height));
-        popover.setContentViewController(Some(&content));
-        popover.setContentSize(NSSize::new(WIDTH, height));
+        let window = views::workspace_window("Fluxibri", WIDTH, height, false, mtm);
+        window.setContentView(Some(&root));
+        window.setDelegate(Some(ProtocolObject::from_ref(target)));
         let status_item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.0);
         if let Some(menu_button) = status_item.button(mtm) {
             menu_button.setTitle(&string("☀ Fluxibri"));
@@ -441,22 +467,8 @@ impl App {
                 menu_button.setAction(Some(sel!(toggle:)));
             }
         }
-        let sun = NSImageView::new(mtm);
-        sun.setImage(
-            NSImage::imageWithSystemSymbolName_accessibilityDescription(
-                &string("sun.max.fill"),
-                None,
-            )
-            .as_deref(),
-        );
-        sun.setContentTintColor(Some(&NSColor::systemOrangeColor()));
-        sun.setFrame(rect(INSET, 9.0, 18.0, 20.0));
-        root.addSubview(&sun);
-        let brand = label("Fluxibri", 18.0, true, mtm);
-        brand.setFrame(rect(INSET + 24.0, 6.0, 98.0, 26.0));
-        root.addSubview(&brand);
         let energy = label("Checking Fluxibri…", 12.0, true, mtm);
-        energy.setAlignment(NSTextAlignment::Right);
+        energy.setAlignment(NSTextAlignment::Left);
         root.addSubview(&energy);
         let energy_values = label("", 11.0, false, mtm);
         energy_values.setAlignment(NSTextAlignment::Right);
@@ -466,6 +478,7 @@ impl App {
 
         let navigation = NSSegmentedControl::new(mtm);
         navigation.setSegmentCount(3);
+        navigation.setSegmentDistribution(NSSegmentDistribution::FillProportionally);
         for (index, title) in ["Ask", "Conversations", "Tasks"].iter().enumerate() {
             navigation.setLabel_forSegment(&string(title), index as isize);
         }
@@ -616,6 +629,12 @@ impl App {
                 memory_option.setTarget(Some(target.as_ref()));
                 memory_option.setAction(Some(sel!(workspaceMenuAction:)));
                 settings.addItem(&memory_option);
+                let network = NSMenuItem::new(mtm);
+                network.setTitle(&string("Network…"));
+                network.setTag(NETWORK_SETTINGS);
+                network.setTarget(Some(target.as_ref()));
+                network.setAction(Some(sel!(workspaceMenuAction:)));
+                settings.addItem(&network);
                 settings_item.setSubmenu(Some(&settings));
                 menu.addItem(&settings_item);
             }
@@ -679,7 +698,8 @@ impl App {
             mtm,
             socket,
             status_item,
-            popover,
+            window,
+            network: None,
             root,
             height,
             energy,
@@ -761,19 +781,16 @@ impl App {
             .currentEvent()
             .is_some_and(|event| event.modifierFlags().contains(NSEventModifierFlags::Option))
         {
-            if self.photo.is_some() && self.tab == Tab::Ask && self.popover.isShown() {
+            if self.photo.is_some() && self.tab == Tab::Ask && self.workspace_visible() {
                 self.close_booth();
             } else {
                 self.open_booth(target);
             }
             return;
         }
-        if self.popover.isShown() {
-            if let Some(booth) = &mut self.photo {
-                booth.stop_preview();
-                self.live.fit_inline(false);
-            }
-            self.popover.close();
+        if native.isActive() && self.window.isKeyWindow() && self.window.attachedSheet().is_none() {
+            self.pause_camera();
+            self.window.orderOut(None);
             return;
         }
         self.reveal();
@@ -807,7 +824,7 @@ impl App {
         }
         self.feedback("");
         self.layout();
-        if !self.popover.isShown() {
+        if !self.workspace_visible() {
             self.reveal();
         }
         self.live.fit_inline(true);
@@ -823,22 +840,20 @@ impl App {
         }
     }
 
-    fn reveal(&mut self) {
-        if let Some(button) = self.status_item.button(self.mtm) {
-            let screen = button.window().and_then(|window| window.screen());
-            let height = popover_height(screen.as_deref());
-            if self.height != height {
-                self.height = height;
-                let size = NSSize::new(WIDTH, height);
-                self.root.setFrameSize(size);
-                if let Some(controller) = self.popover.contentViewController() {
-                    controller.setPreferredContentSize(size);
-                }
-                self.popover.setContentSize(size);
-                self.layout();
-            }
-            show_popover(&self.popover, &button, &self.root, self.editor(), self.mtm);
+    fn pause_camera(&mut self) {
+        if let Some(booth) = &mut self.photo {
+            booth.stop_preview();
+            self.live.fit_inline(false);
         }
+    }
+
+    fn reveal(&mut self) {
+        show_window(&self.window, self.mtm);
+        self.focus();
+    }
+
+    fn workspace_visible(&self) -> bool {
+        self.window.isVisible() && !self.window.isMiniaturized()
     }
 
     fn editor(&self) -> Option<&NSTextField> {
@@ -874,9 +889,15 @@ impl App {
             editor && ask && !clarifying && !memory && (self.model3d.available || design);
         let show_notes = !self.note_links.is_empty();
         let show_recovery = self.tab == Tab::Conversations && self.recovery.is_some();
+        let show_copy = !self.copy_text.is_empty();
+        let show_footer = show_copy || (ask && show_notes);
         let right = WIDTH - INSET;
         let footer = self.height - INSET - CONTROL_HEIGHT;
-        let notice_bottom = footer - GAP;
+        let notice_bottom = if show_footer {
+            footer - GAP
+        } else {
+            self.height - INSET
+        };
         let notice_top = notice_bottom - self.notice.height();
         let composer_height = if receipts {
             RECEIPT_COMPOSER_HEIGHT
@@ -895,7 +916,7 @@ impl App {
         } else {
             notice_top
         };
-        let picker_y = 67.0;
+        let picker_y = VOICE_TOP;
         let secondary_y = picker_y + CONTROL_HEIGHT + GAP;
         let card_y = if photo {
             WORKSPACE_Y + CONTROL_HEIGHT + GAP
@@ -968,16 +989,21 @@ impl App {
 
         self.navigation.setEnabled(free);
         let mut navigation = ControlRow::new(INSET, right, WORKSPACE_Y);
+        if let Some(item) = self.more.itemAtIndex(0) {
+            let (title, hint) = if memory {
+                ("Memory only", "More actions · Saved memories only")
+            } else {
+                ("More", "More actions")
+            };
+            item.setTitle(&string(title));
+            description(&self.more, hint);
+        }
+        navigation.trailing_with_min_width(&self.more, 64.0);
         self.new_chat.setHidden(!ask);
         if ask {
             navigation.trailing(&self.new_chat);
         }
-        let segments = navigation.remaining();
-        self.navigation.setFrame(segments);
-        for index in 0..3 {
-            self.navigation
-                .setWidth_forSegment((segments.size.width - 6.0) / 3.0, index);
-        }
+        self.navigation.setFrame(navigation.remaining());
         self.new_chat
             .setEnabled(free && ask && !self.live.is_empty());
         self.input.setHidden(!editor || receipts);
@@ -1168,28 +1194,12 @@ impl App {
             NSControlStateValueOff
         });
         self.memory_option.setEnabled(free);
-        if let Some(item) = self.more.itemAtIndex(0) {
-            let title = if memory { "Memory only" } else { "More" };
-            item.setTitle(&string(title));
-            description(
-                &self.more,
-                if memory {
-                    "More actions · Saved memories only"
-                } else {
-                    "More actions"
-                },
-            );
-        }
-        let more_width = self.more.fittingSize().width.ceil().max(64.0);
-        let more_x = right - more_width;
-        self.more
-            .setFrame(rect(more_x, footer, more_width, CONTROL_HEIGHT));
-        let mut actions = ControlRow::new(INSET, more_x - GAP, footer);
-        self.copy.setHidden(self.copy_text.is_empty());
-        if !self.copy.isHidden() {
+        let mut actions = ControlRow::new(INSET, right, footer);
+        self.copy.setHidden(!show_copy);
+        if show_copy {
             actions.trailing(&self.copy);
         }
-        self.copy.setEnabled(!self.copy_text.is_empty());
+        self.copy.setEnabled(show_copy);
         if ask {
             self.notes.setFrame(rect(
                 INSET,
@@ -1534,6 +1544,18 @@ impl App {
                 "Type a question in Ask. Start voice is available once speech is set up. Conversations keeps your replies. Use Diagnostics for setup help.",
             ),
             ASK_SAVED_MEMORIES => self.toggle_memory_ask(),
+            NETWORK_SETTINGS => {
+                let network = self.network.get_or_insert_with(|| {
+                    network_settings::Window::new(&self.window, target.as_ref(), self.mtm)
+                });
+                network.show(self.mtm);
+                network.load(self.socket.clone());
+            }
+            network_settings::CHECK | network_settings::SAVE | network_settings::APPLY => {
+                if let Some(network) = &mut self.network {
+                    network.action(tag, self.socket.clone());
+                }
+            }
             DIAGNOSTICS => self.rpc(
                 Request::Diagnostics,
                 "diagnostics.run",
@@ -1551,14 +1573,26 @@ impl App {
     }
 
     fn set_energy(&self, title: &str, values: &str, reason: Option<&str>) {
-        let x = INSET + 130.0;
-        let width = WIDTH - INSET - x;
         let detail = !values.is_empty();
         self.energy.setStringValue(&string(title));
-        self.energy
-            .setFrame(rect(x, if detail { 4.0 } else { 10.0 }, width, 18.0));
         self.energy_values.setStringValue(&string(values));
-        self.energy_values.setFrame(rect(x, 20.0, width, 15.0));
+        let values_width = if detail {
+            (self.energy_values.fittingSize().width.ceil() + GAP).min(CONTENT)
+        } else {
+            0.0
+        };
+        let title_width = if detail {
+            (CONTENT - values_width - GAP).max(0.0)
+        } else {
+            CONTENT
+        };
+        self.energy.setFrame(rect(INSET, 9.0, title_width, 18.0));
+        self.energy_values.setFrame(rect(
+            WIDTH - INSET - values_width,
+            10.0,
+            values_width,
+            17.0,
+        ));
         self.energy_values.setHidden(!detail);
         let tooltip = [Some(title), detail.then_some(values), reason]
             .into_iter()
@@ -1623,11 +1657,11 @@ impl App {
                 post(Incoming::Attachment(PathBuf::from(path.to_string())));
             }
         });
-        panel.beginWithCompletionHandler(&callback);
+        panel.beginSheetModalForWindow_completionHandler(&self.window, &callback);
     }
 
     fn paste(&mut self) -> bool {
-        if !self.can_attach() || self.input.currentEditor().is_none() {
+        if !self.window.isKeyWindow() || !self.can_attach() || self.input.currentEditor().is_none() {
             return false;
         }
         let board = NSPasteboard::generalPasteboard();
@@ -2041,7 +2075,7 @@ impl App {
         let Some(job) = self.visible_model3d().filter(|job| job.should_poll()) else {
             return;
         };
-        if !self.popover.isShown()
+        if !self.workspace_visible()
             || self
                 .model3d
                 .polling
@@ -2069,7 +2103,8 @@ impl App {
         {
             return;
         }
-        if !self.popover.isShown() || self.visible_model3d().map(|job| job.id.as_str()) != Some(&id)
+        if !self.workspace_visible()
+            || self.visible_model3d().map(|job| job.id.as_str()) != Some(&id)
         {
             self.model3d.polling = None;
             return;
@@ -2153,7 +2188,7 @@ impl App {
         let owner = panel.clone();
         let id = job.id.clone();
         let socket = self.socket.clone();
-        panel.beginWithCompletionHandler(&RcBlock::new(move |response: NSModalResponse| {
+        panel.beginSheetModalForWindow_completionHandler(&self.window, &RcBlock::new(move |response: NSModalResponse| {
             if response == NSModalResponseOK
                 && let Some(path) = owner.URL().and_then(|url| url.path())
             {
@@ -2170,6 +2205,16 @@ impl App {
 
     fn receive(&mut self, event: Incoming) -> bool {
         match event {
+            Incoming::NetworkSettings(result) => {
+                if let Some(network) = &mut self.network {
+                    network.finish_load(result);
+                }
+            }
+            Incoming::NetworkMessage(result) => {
+                if let Some(network) = &mut self.network {
+                    network.finish(result);
+                }
+            }
             Incoming::Status(result) => {
                 self.polling_status = false;
                 let previous_height = self.voice_card_height();
@@ -2257,7 +2302,7 @@ impl App {
             }
             Incoming::Voice(event) => return self.voice_event(event),
             Incoming::Attachment(path) => {
-                if self.request_attachment(path) && !self.popover.isShown() {
+                if self.request_attachment(path) && !self.workspace_visible() {
                     self.reveal();
                 }
             }
@@ -2952,9 +2997,9 @@ impl App {
     }
 }
 
-fn popover_height(screen: Option<&NSScreen>) -> f64 {
-    screen.map_or(494.0, |screen| {
-        (screen.visibleFrame().size.height - 40.0).clamp(320.0, 494.0)
+fn workspace_height(screen: Option<&NSScreen>) -> f64 {
+    screen.map_or(520.0, |screen| {
+        (screen.visibleFrame().size.height - 40.0).clamp(320.0, 520.0)
     })
 }
 

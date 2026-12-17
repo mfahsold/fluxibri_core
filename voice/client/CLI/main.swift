@@ -367,7 +367,16 @@ if let voice = options.voice { start["reference_path"] = URL(fileURLWithPath: vo
 if let guidance = options.guidance { start["guidance_scale"] = guidance }
 if options.halfDuplex { start["speak_first"] = false }
 start["answer_sources"] = true
-conn.sendJSON(.start, start)
+do {
+    try conn.sendJSON(.start, start)
+} catch {
+    fail(error.localizedDescription, code: "protocol_start_failed", detail: conn.lastError)
+}
+
+func startupJSON(_ payload: [UInt8]) -> [String: Any] {
+    do { return try decodeJSON(payload) }
+    catch { fail(error.localizedDescription, code: "protocol_invalid_json") }
+}
 // A wedged model worker leaves the handshake hanging with no output at all;
 // say so after 45 s instead of looking dead.
 let handshake = DispatchSemaphore(value: 0)
@@ -392,11 +401,11 @@ handshake.signal()
 // A gated server may announce the power verdict before HELLO.
 while kind != Message.hello.rawValue {
     if kind == Message.grant.rawValue {
-        let note = decodeJSON(payload)
+        let note = startupJSON(payload)
         diagnostics.event("grant.received", note)
         FileHandle.standardError.write((grantLine(note) + "\n").data(using: .utf8)!)
     } else if kind == Message.error.rawValue {
-        let body = decodeJSON(payload)
+        let body = startupJSON(payload)
         let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
         diagnostics.error("server.error", code: code,
                           message: body["message"] as? String ?? "Server error",
@@ -418,21 +427,23 @@ while kind != Message.hello.rawValue {
     }
     (kind, payload) = next
 }
-let hello = decodeJSON(payload)
+let hello = startupJSON(payload)
 if let serverSession = hello["session_id"] as? String {
     diagnostics.serverSessionID = serverSession
 }
 diagnostics.event("session.ready", hello)
-guard let frameSamples = hello["frame_samples"] as? Int,
-      let stepMs = hello["step_ms"] as? Double else {
-    fail("The voice server returned an invalid readiness message.",
+let timing: (frameSamples: Int, stepMs: Double)
+do {
+    timing = try audioTiming(hello)
+} catch {
+    fail(error.localizedDescription,
          code: "protocol_bad_hello",
-         detail: String(describing: hello),
          hint: "Restart the client and server from the same checkout.")
 }
 
 let audio = DuplexAudio(input: inDevice, output: outDevice, bufferMs: options.bufferMs,
-                        marginMs: options.marginMs, frameSamples: frameSamples, stepMs: stepMs,
+                        marginMs: options.marginMs, frameSamples: timing.frameSamples,
+                        stepMs: timing.stepMs,
                         onAudio: { conn.sendAudio($0) })
 audio.halfDuplex = options.halfDuplex
 
@@ -463,10 +474,10 @@ final class SessionExit {
 
 let ending = SessionExit()
 let view = LiveView()
-Thread.detachNewThread {
+func readVoiceUpdates() throws {
     while let (kind, payload) = conn.readMessage() {
         if kind == Message.frame.rawValue {
-            let f = decodeFrame(payload)
+            let f = try decodeFrame(payload)
             audio.gated = false   // the prompt is done: the model is listening
             audio.receive(index: f.index, pcm: f.pcm, step: f.stepSeconds)
         } else if kind == Message.text.rawValue, !audio.suppressesModel {
@@ -476,11 +487,11 @@ Thread.detachNewThread {
             diagnostics.event("asr.transcript", ["chars": text.count, "text": text])
             view.setUser(text)
         } else if kind == Message.grant.rawValue {
-            let note = decodeJSON(payload)
+            let note = try decodeJSON(payload)
             diagnostics.event("grant.received", note)
             view.setNotice(grantLine(note))
         } else if kind == Message.status.rawValue {
-            let body = decodeJSON(payload)
+            let body = try decodeJSON(payload)
             diagnostics.event("turn.status", body.filter { $0.key != "source_text" })
             if let voice = SpeechVoice(status: body) { view.setSpeechVoice(voice) }
             if body["stage"] as? String == "done" {
@@ -490,7 +501,7 @@ Thread.detachNewThread {
                 view.setStage(stageLine(body))
             }
         } else if kind == Message.error.rawValue {
-            let body = decodeJSON(payload)
+            let body = try decodeJSON(payload)
             let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
             let message = body["message"] as? String ?? "The voice server reported an error."
             diagnostics.error("server.error", code: code, message: message,
@@ -514,9 +525,18 @@ Thread.detachNewThread {
     }
     ending.request(conn.lastError.isEmpty ? "server_closed" : "socket_error")
 }
+Thread.detachNewThread {
+    do {
+        try readVoiceUpdates()
+    } catch {
+        diagnostics.error("protocol.invalid_message", code: "protocol_invalid_message",
+                          message: error.localizedDescription, stage: "protocol")
+        ending.request("protocol_error")
+    }
+}
 
 /// One line for the power gate's voice verdict, shown as the status line.
-func grantLine(_ note: [String: Any]) -> String {
+@Sendable func grantLine(_ note: [String: Any]) -> String {
     switch note["state"] as? String {
     case "granted":
         let minutes = max(1, ((note["seconds_left"] as? Int) ?? 0) / 60)
@@ -530,7 +550,7 @@ func grantLine(_ note: [String: Any]) -> String {
 
 /// An audible end, whenever the power gate revokes the session mid
 /// conversation: the client already displays the text; now it says it.
-func speakFarewell(_ text: String) {
+@Sendable func speakFarewell(_ text: String) {
     let synthesizer = AVSpeechSynthesizer()
     let finished = DispatchSemaphore(value: 0)
     final class Delegate: NSObject, AVSpeechSynthesizerDelegate {
@@ -595,7 +615,7 @@ if options.debug {
         | Buffers: %.1f/%.1f ms | Device latency: %d/%d ms | Step: %.0f ms | Lead: %.0f ms | Margin: %.0f ms
 
         """, audio.inputBufferMs, audio.outputBufferMs, Int(audio.inLatency * 1000),
-        Int(audio.outLatency * 1000), stepMs, audio.lead * 1000, audio.marginMs)
+        Int(audio.outLatency * 1000), timing.stepMs, audio.lead * 1000, audio.marginMs)
 } else {
     greeting += "\n"
 }
@@ -739,6 +759,9 @@ if connectionLost {
     let message = "Fluxibri Voice: The voice server connection was interrupted.\n"
     FileHandle.standardError.write(Data(message.utf8))
 }
+if exitReason == "protocol_error" {
+    FileHandle.standardError.write(Data("Fluxibri Voice: The voice server sent an invalid message.\n".utf8))
+}
 
 if r.frames > 0 && options.debug {
     print(String(format: "\n[latency] %d frames: user frame end (ADC) -> model reply (DAC) p50 %.0f ms, p95 %.0f ms, min %.0f ms, max %.0f ms | underruns %d",
@@ -747,5 +770,5 @@ if r.frames > 0 && options.debug {
     print("[latency] p50 parts: " + r.parts.map { String(format: "%@ %.1f ms", $0.0, $0.1 * 1000) }
         .joined(separator: ", "))
 }
-if connectionLost || exitReason == "power" { exit(1) }
+if connectionLost || exitReason == "power" || exitReason == "protocol_error" { exit(1) }
 if exitReason == "interrupt" { exit(130) }

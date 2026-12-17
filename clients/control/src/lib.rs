@@ -68,25 +68,43 @@ pub fn connect(
         &stream,
         &json!({"id": 1, "method": method, "params": params}),
     )?;
+    let limit = if matches!(method, "image.render" | "image.result") {
+        25
+    } else {
+        8
+    } * 1024
+        * 1024;
     let mut reader = BufReader::new(stream);
+    let reply = read_reply(&mut reader, method, limit)?;
+    Ok((reply, reader.into_inner()))
+}
+
+fn read_reply(reader: &mut impl BufRead, method: &str, limit: u64) -> Result<Value, Error> {
     let mut frame = Vec::new();
-    let limit = if matches!(method, "image.render" | "image.result") { 25 } else { 8 } * 1024 * 1024;
-    while read_frame(&mut reader, &mut frame, limit)? {
+    while read_frame(reader, &mut frame, limit)? {
         let mut reply: Value = serde_json::from_slice(&frame).map_err(io::Error::from)?;
         if reply["id"] != 1 {
             return Err(io::Error::other("Invalid reply from the session service.").into());
         }
-        if method == "session.ask" && reply["event"] == "ask.output" {
+        if matches!(method, "session.ask" | "session.ask_memory") && reply["event"] == "ask.output"
+        {
             continue;
         }
-        if reply["ok"] == true {
-            return Ok((reply["result"].take(), reader.into_inner()));
-        }
-        if let Some(message) = reply["error"]["message"].as_str() {
-            return Err(Error::Request {
-                code: reply["error"]["code"].as_str().unwrap_or("").into(),
-                message: message.into(),
-            });
+        match reply["ok"].as_bool() {
+            Some(true) => {
+                if let Some(result) = reply.get_mut("result") {
+                    return Ok(result.take());
+                }
+            }
+            Some(false) => {
+                if let Some(message) = reply["error"]["message"].as_str() {
+                    return Err(Error::Request {
+                        code: reply["error"]["code"].as_str().unwrap_or("").into(),
+                        message: message.into(),
+                    });
+                }
+            }
+            None => {}
         }
         return Err(io::Error::other("Invalid reply from the session service.").into());
     }
@@ -115,5 +133,31 @@ mod tests {
         assert!(read_frame(&mut input, &mut frame, 4).unwrap());
         assert!(read_frame(&mut input, &mut frame, 4).unwrap());
         assert!(read_frame(&mut input, &mut frame, 4).is_err());
+    }
+
+    #[test]
+    fn both_ask_methods_wait_for_the_final_reply() {
+        let progress = "{\"id\":1,\"event\":\"ask.output\",\"text\":\"Reading\"}\n";
+        let success = format!("{progress}{{\"id\":1,\"ok\":true,\"result\":null}}\n");
+        let failure = format!(
+            "{progress}{{\"id\":1,\"ok\":false,\"error\":{{\"code\":\"internal_error\",\"message\":\"Storage failed\"}}}}\n"
+        );
+        for method in ["session.ask", "session.ask_memory"] {
+            assert_eq!(
+                read_reply(&mut success.as_bytes(), method, 1024).unwrap(),
+                Value::Null
+            );
+            assert!(matches!(read_reply(&mut failure.as_bytes(), method, 1024),
+                Err(Error::Request { code, message }) if code == "internal_error" && message == "Storage failed"));
+        }
+    }
+
+    #[test]
+    fn a_success_reply_requires_an_explicit_result() {
+        let mut frame = &b"{\"id\":1,\"ok\":true}\n"[..];
+        assert!(matches!(
+            read_reply(&mut frame, "session.end", 1024),
+            Err(Error::Wire(_))
+        ));
     }
 }

@@ -111,8 +111,8 @@ class PowerClient:
     def release(self, grant_id: str) -> bool:
         if not grant_id:
             return True
-        status, _ = self._post("/v1/session/end", {"grant_id": grant_id})
-        return status == 200
+        status, receipt = self._post("/v1/session/end", {"grant_id": grant_id})
+        return status == 200 and isinstance(receipt, dict) and receipt.get("released") is True
 
     def status(self) -> Dict[str, Any]:
         if not self.base_url:

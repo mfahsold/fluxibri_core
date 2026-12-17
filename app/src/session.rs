@@ -386,8 +386,10 @@ impl Voice {
             Ok(())
         };
         let outcome = run();
-        let _ = call(socket, "session.end", params, wait);
-        outcome
+        let closed = call(socket, "session.end", params, wait)
+            .map(|_| ())
+            .map_err(|error| format!("Could not confirm the end of the voice session. {error}"));
+        outcome.and(closed)
     }
 }
 

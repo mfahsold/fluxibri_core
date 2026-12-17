@@ -456,7 +456,7 @@ def workstation_gate_settings():
     try:
         # The LaunchAgent reads this file. Installer shell overrides are not
         # inherited by a job started by launchd.
-        settings = gate_config.load(gate_config.read_env_file(str(path)))
+        settings = gate_config.load(gate_config.read_env_file(str(path)), network_path=path.with_name("network.json"))
         if urllib.parse.urlsplit(settings.endpoint).port == 0:
             raise ValueError("ENERGY_ENDPOINT must use a nonzero port")
         return settings
@@ -570,7 +570,7 @@ def set_development_mode(enabled, restart=True, dry=False):
         }
         change = "development energy off: restored the previous mode and policy"
     try:
-        settings = gate_config.load({**values, **updates})
+        settings = gate_config.load({**values, **updates}, network_path=GATE_ENV.with_name("network.json"))
     except (ValueError, gate_config.ConfigError) as error:
         print("Check the Powergate configuration at %s: %s" % (GATE_ENV, error), file=sys.stderr)
         return 1

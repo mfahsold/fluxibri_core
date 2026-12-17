@@ -10,10 +10,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 from typing import Any, Callable, Dict, Optional
 
-from .api import ControlClient
+from .api import ApiError, ControlClient
 from .config import default_socket
 from .ui_strings import t
 
@@ -130,6 +131,7 @@ def run_session(client: Optional[ControlClient] = None,
     """
     client = client or ControlClient(default_socket(), timeout=10)
     session = None
+    status = 1
     try:
         if not service_started:
             if resume:
@@ -159,10 +161,13 @@ def run_session(client: Optional[ControlClient] = None,
         with client.attach(session["id"]):
             command = [str(AUDIO_CLIENT), *audio_arguments(session, debug=debug)]
             process = subprocess.Popen(command, cwd=str(REPO), env=environment)
-            return _wait_for_client(process)
+            status = _wait_for_client(process)
     finally:
         if session is not None and not service_started:
             try:
                 client.call("session.end", session_id=session["id"])
-            except Exception:
-                pass
+            except (ApiError, OSError, ValueError) as error:
+                print(t("voice_client.end_unconfirmed", error=error), file=sys.stderr)
+                if status == 0:
+                    status = 1
+    return status

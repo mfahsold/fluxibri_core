@@ -5,11 +5,10 @@ from pathlib import Path
 import socket
 import tempfile
 import threading
-import time
 import unittest
 from unittest.mock import patch
 
-from fluxibri.api import ControlClient, ControlServer
+from fluxibri.api import ApiError, ControlClient, ControlServer
 from fluxibri.config import default_config
 from fluxibri.service import SessionService
 
@@ -32,6 +31,18 @@ class TextRuntimeTests(unittest.TestCase):
         self.script = self.root / "harness" / "ask.py"
         self.script.parent.mkdir()
 
+    def test_network_settings_can_be_saved_without_powergate_or_tailscale(self):
+        config_path = self.root / "network.json"
+        with patch.dict(os.environ, {"FLUXIBRI_NETWORK_CONFIG": str(config_path)}):
+            client = ControlClient(self.socket)
+            self.assertEqual(client.call("network.settings"), {"mode": "lan", "hosts": {}})
+            saved = client.call("network.save", mode="tailscale", hosts={"pi.local": "100.80.32.11"})
+            self.assertEqual(client.call("network.settings"), saved)
+            with self.assertRaises(ApiError) as error:
+                client.call("network.save", mode="tailscale", hosts={"pi.local": "8.8.8.8"})
+            self.assertEqual(error.exception.code, "network_error")
+            self.assertEqual(client.call("network.settings"), saved)
+
     def test_api_passes_question_privately_and_returns_the_receipt(self):
         self.script.write_text(
             "import json, os, sys\n"
@@ -48,6 +59,23 @@ class TextRuntimeTests(unittest.TestCase):
         self.assertEqual(response, {"exit_code": 0, "output": "Question for the house",
                                     "receipt": {"answer": "Question for the house"}})
 
+    def test_control_client_waits_for_the_final_reply_in_both_ask_modes(self):
+        client = ControlClient(self.socket)
+        for method in ("session.ask", "session.ask_memory"):
+            with self.subTest(method=method):
+                def answer(question, gate, *, progress, **options):
+                    progress("Reading")
+                    if question == "Fail":
+                        raise ApiError("test_refusal", "Request refused")
+                    return {"receipt": {"answer": "Acknowledged"}}
+
+                with patch.object(self.service.text_runtime, "ask", side_effect=answer):
+                    self.assertEqual(client.call(method, question="Read", progress=True),
+                                     {"receipt": {"answer": "Acknowledged"}})
+                    with self.assertRaises(ApiError) as error:
+                        client.call(method, question="Fail", progress=True)
+                    self.assertEqual(error.exception.code, "test_refusal")
+
     def test_api_streams_progress_and_stops_ask_on_disconnect(self):
         self.script.write_text(
             "import os, sys, time\n"
@@ -56,23 +84,23 @@ class TextRuntimeTests(unittest.TestCase):
             "time.sleep(30)\n", encoding="utf-8")
         request = {"id": 2, "method": "session.ask",
                    "params": {"question": "Synthetic question", "progress": True}}
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-            client.settimeout(4)
-            client.connect(str(self.socket))
-            client.sendall(json.dumps(request).encode("utf-8") + b"\n")
-            with client.makefile("rb") as stream:
-                event = json.loads(stream.readline())
-                self.assertEqual(event["id"], 2)
-                self.assertEqual(event["event"], "ask.output")
-                pid = int(event["text"])
-        deadline = time.monotonic() + 4
-        while time.monotonic() < deadline:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                return
-            time.sleep(0.05)
-        self.fail("Ask process was still alive after the client disconnected")
+        finished = threading.Event()
+        with patch("fluxibri.api.log") as log:
+            log.debug.side_effect = lambda *_: finished.set()
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                client.settimeout(4)
+                client.connect(str(self.socket))
+                client.sendall(json.dumps(request).encode("utf-8") + b"\n")
+                with client.makefile("rb") as stream:
+                    event = json.loads(stream.readline())
+                    self.assertEqual(event["id"], 2)
+                    self.assertEqual(event["event"], "ask.output")
+                    pid = int(event["text"])
+            self.assertTrue(finished.wait(4), "Ask did not settle after the client disconnected")
+            log.debug.assert_called_once_with("Ask client disconnected")
+            log.exception.assert_not_called()
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
 
     def test_successful_process_with_missing_or_invalid_receipt_is_reported_as_failed(self):
         for contents in (None, "broken JSON", "[]"):

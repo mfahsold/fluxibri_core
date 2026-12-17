@@ -16,9 +16,11 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
 if __package__:
+    from . import network
     from .context_budget import COUNT_PATHS
     from .policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
 else:
+    import network
     from context_budget import COUNT_PATHS
     from policy import DEFAULT_MODELS, ENERGY_CLASSES, Policy, policy_from_json
 
@@ -147,6 +149,7 @@ class Settings:
     vision_model: str
     warnings: Tuple[str, ...] = ()
     model_pools: Dict[str, Tuple[PoolMember, ...]] = field(default_factory=dict)
+    network_profile: dict = field(default_factory=dict)
 
     def route_for(self, model: str) -> tuple:
         """Where an advertised model is served; unknown names ride the text
@@ -234,7 +237,7 @@ def _number(values, key, cast, problems, minimum=None):
     return number
 
 
-def load(environ: Dict[str, str]) -> Settings:
+def load(environ: Dict[str, str], *, network_path=None) -> Settings:
     values = dict(DEFAULTS)
     for key in KEYS:
         if environ.get(key, "") != "":
@@ -242,6 +245,17 @@ def load(environ: Dict[str, str]) -> Settings:
 
     problems: List[str] = []
     warnings: List[str] = []
+    try:
+        profile = network.load(environ.get("FLUXIBRI_NETWORK_CONFIG") or network_path)
+    except ValueError as error:
+        raise ConfigError([str(error)]) from error
+
+    def endpoint_for(url):
+        try:
+            return network.endpoint(url, profile)
+        except ValueError as error:
+            problems.append("Network endpoint: " + str(error))
+            return url
 
     port = _number(values, "POWERGATE_PORT", int, problems, 1)
     if port > 65535:
@@ -260,7 +274,7 @@ def load(environ: Dict[str, str]) -> Settings:
     if mode not in ("on", "off"):
         problems.append("POWERGATE_MODE must be 'on' or 'off', got %r" % values["POWERGATE_MODE"])
 
-    endpoint = values["ENERGY_ENDPOINT"].strip()
+    endpoint = endpoint_for(values["ENERGY_ENDPOINT"].strip())
     if mode == "on" and not endpoint:
         problems.append(
             "ENERGY_ENDPOINT is required when gating is on; use POWERGATE_MODE=off to bypass")
@@ -269,7 +283,7 @@ def load(environ: Dict[str, str]) -> Settings:
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             problems.append("ENERGY_ENDPOINT must be an http(s) URL, got %r" % endpoint)
 
-    upstream = values["UPSTREAM_BASE"].strip().rstrip("/")
+    upstream = endpoint_for(values["UPSTREAM_BASE"].strip().rstrip("/"))
     parsed_upstream = urllib.parse.urlparse(upstream)
     if parsed_upstream.scheme not in ("http", "https") or not parsed_upstream.netloc:
         problems.append("UPSTREAM_BASE must be an http(s) URL, got %r" % upstream)
@@ -425,9 +439,9 @@ def load(environ: Dict[str, str]) -> Settings:
                                                 or not extra or draw <= 0 or capacity < 1):
                     problems.append("channel %r: model3d requires a loopback worker, model, positive draw_w and max_inflight" % name)
                     continue
-                channels[name] = Channel(name=name, base=base, capability=capability,
+                channels[name] = Channel(name=name, base=endpoint_for(base), capability=capability,
                                          timeout=timeout,
-                                         session_base=str(entry.get("session_base", "")).rstrip("/"),
+                                         session_base=endpoint_for(str(entry.get("session_base", "")).rstrip("/")),
                                          models=tuple(m.strip() for m in extra),
                                          draw_w=draw, params=params, headers=headers,
                                          max_inflight=capacity, forced_tool_params=forced_params,
@@ -604,6 +618,7 @@ def load(environ: Dict[str, str]) -> Settings:
         vision_model=vision_model,
         warnings=tuple(warnings),
         model_pools=model_pools,
+        network_profile=network.active(profile),
     )
 
 

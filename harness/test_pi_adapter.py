@@ -370,6 +370,8 @@ class PiToolBridgeTests(unittest.TestCase):
             conn.settimeout(2)
             conn.connect(str(self.path))
             conn.sendall(payload)
+            if not payload.endswith(b"\n"):
+                conn.shutdown(socket.SHUT_WR)
             data = bytearray()
             while b"\n" not in data:
                 chunk = conn.recv(4096)
@@ -402,6 +404,19 @@ class PiToolBridgeTests(unittest.TestCase):
         result = self.request(payload)
         self.assertTrue(result["is_error"])
         self.assertEqual(self.calls, [])
+
+    def test_request_without_line_delimiter_does_not_run_the_tool(self):
+        result = self.request(b'{"name":"note_write","args":{}}')
+        self.assertTrue(result["is_error"])
+        self.assertEqual(self.calls, [])
+
+    def test_byte_limit_counts_the_complete_utf8_response(self):
+        from pi_tool_bridge import MAX_RESPONSE
+
+        self.bridge.call = lambda *_: "ä" * (MAX_RESPONSE // 2)
+        result = self.request(b'{"name":"memory_search","args":{}}\n')
+        self.assertTrue(result["is_error"])
+        self.assertIn("size limit", result["result"])
 
 
 class ToolCatalogSyncTest(unittest.TestCase):

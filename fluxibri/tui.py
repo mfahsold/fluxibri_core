@@ -889,7 +889,7 @@ def _render_menu(status, queue, chats, persona, conversation, has_copy):
     if has_copy:
         lines.append(_action("k", t("menu.copy")))
     lines.extend(("", _command_bar(*[(key, t(label)) for key, label in
-                 (("3", "menu.energy"), ("m", "menu.memory"), ("d", "menu.doctor"),
+                 (("3", "menu.energy"), ("m", "menu.memory"), ("d", "menu.doctor"), ("w", "menu.network"),
                   ("5", "menu.help"), ("q", "menu.quit"))])))
     return "\n".join(lines)
 
@@ -901,6 +901,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
     except (OSError, ConnectionError) as error:
         print(t("tui.service_down"), file=sys.stderr)
         print(t("tui.service_down.start"), file=sys.stderr)
+        print(t("network.tui_offline"), file=sys.stderr)
         print(_dim(t("tui.service_down.detail", error=error)), file=sys.stderr)
         return 1
     if hello.get("protocol") != 1:
@@ -995,6 +996,9 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 result = 0
             elif choice in ("d", "doctor", "prüfen", "pruefen", "check"):
                 result = _doctor()
+            elif choice in ("w", "network"):
+                from .network import menu
+                result = menu(read_text)
             elif choice in ("j", "json"):
                 raw_status = client.workspace_status(**({"profile": profile} if profile is not None else {}))
                 print(json.dumps(raw_status, ensure_ascii=False, indent=2))
@@ -1028,7 +1032,14 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=t("tui.help.command"))
     parser.add_argument("--socket", default=str(default_socket()))
     parser.add_argument("--profile", default=None)
+    parser.add_argument("--network", action="store_true", help=t("network.help"))
     args = parser.parse_args(argv)
+    if args.network:
+        from .network import menu
+        try:
+            return menu(read_text)
+        except (EOFError, KeyboardInterrupt):
+            return 0
     return run(Path(args.socket).expanduser(), profile=args.profile)
 
 

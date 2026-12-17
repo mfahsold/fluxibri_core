@@ -20,10 +20,8 @@ Exit code 0 when nothing failed, 1 when a check failed.
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import json
 import os
-import socket
 import subprocess
 import sys
 import time
@@ -44,7 +42,7 @@ if ROOT not in sys.path:
 
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import ConfigError, default_gate_url, default_path, default_socket, load
-from fluxibri.fleet import on_demand_addresses, worker_address
+from fluxibri.fleet import on_demand_addresses, resident_connections, worker_address
 from fluxibri.ui_strings import t
 
 
@@ -231,25 +229,9 @@ def check_channels(url, timeout, report):
         report.add(WARN, "channels", "HTTP %s from /channels" % status,
                    "the gate does not expose its channel table; update powergate.")
         return t("fleet.unverified_models")
-    def _probe(channel):
-        host, port = worker_address(channel["base"])
-        try:
-            with socket.create_connection((host, port), timeout=timeout):
-                return True, host, port
-        except (OSError, socket.timeout):
-            return False, host, port
-
     channels = body.get("channels") or []
     standby_addresses = on_demand_addresses(channels)
-    to_probe = [c for c in channels if c.get("capability") != "voice"
-                and worker_address(c["base"]) not in standby_addresses]
-    probed = {}
-    if to_probe:
-        with ThreadPoolExecutor(max_workers=min(8, len(to_probe))) as pool:
-            futures = {c["name"]: pool.submit(_probe, c) for c in to_probe}
-            for cname, fut in futures.items():
-                probed[cname] = fut.result()
-
+    probed = resident_connections(channels, timeout)
     down = []
     for channel in channels:
         name = "%s/%s" % (channel["name"], channel["capability"])
@@ -272,8 +254,7 @@ def check_channels(url, timeout, report):
                 down.append(name)
     if down:
         report.add(WARN, "channels down", ", ".join(down),
-                   "configured in CHANNELS_JSON but nothing listens; start it or "
-                   "remove the channel. Requests routed there answer 502.")
+                   t("network.worker_hint"))
     if body.get("voice_busy"):
         report.add(OK, "voice session", "one grant is live")
     # Powergate forwards this read to the first configured text channel.

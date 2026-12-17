@@ -179,6 +179,23 @@ class T14sDeploymentTest(unittest.TestCase):
                     self.assertEqual([line.removeprefix("arg:") for line in output.splitlines()
                                       if line.startswith("arg:")], forwarded)
 
+            upstream.write_text("#!/bin/sh\necho 'fixture build failed' >&2\nexit 23\n", encoding="utf-8")
+            failed = subprocess.run(["bash", str(entry)], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=8)
+            self.assertEqual(failed.returncode, 23)
+            self.assertIn("build.py exit=23, tee exit=0", failed.stdout)
+            self.assertTrue(any("fixture build failed" in path.read_text(encoding="utf-8")
+                                for path in (root / ".run").glob("*.log")))
+
+            upstream.write_text("#!/bin/sh\necho 'fixture build finished'\n", encoding="utf-8")
+            tee = toolbin / "tee"
+            tee.write_text("#!/bin/sh\ncat >/dev/null\nexit 74\n", encoding="utf-8")
+            tee.chmod(0o755)
+            failed = subprocess.run(["bash", str(entry)], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=8)
+            self.assertEqual(failed.returncode, 74)
+            self.assertIn("build.py exit=0, tee exit=74", failed.stdout)
+
 
 @unittest.skipUnless(shutil.which("git"), "release plans require Git")
 class ReconcileTest(unittest.TestCase):

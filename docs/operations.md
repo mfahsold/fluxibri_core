@@ -1253,21 +1253,24 @@ inference request. [ACP and MCP setup](harness-acp-bridge.md)
 On macOS, run the native layout check to exercise AppKit controls and long
 messages on the main thread. It checks the composer with an attachment, the
 Voice controls and Copy, the workspace tabs, Photo Booth, and 3D status.
-It also checks scrolling in the 320-point compact popover. An optional
+It also checks scrolling in the 320-point compact workspace. An optional
 output directory saves light and dark screenshots with sample text.
 
 ```bash
 cargo run --locked --manifest-path app/Cargo.toml -- --check-layout
 ```
 
-The layout check covers compact and full-height popovers with light and
+The layout check covers compact and full-height windows with light and
 dark AppKit appearances. It checks idle and active voice, short and long
 questions, saved memory scope and retry, the two-receipt composer, long
-notices, inline Photo Booth, sources before map excerpts, and 3D task actions. Pass a local output
-directory after `--check-layout` to capture the fixture views.
+notices, inline Photo Booth, sources before map excerpts, 3D task actions
+and Network Settings. Pass a local output directory after `--check-layout`
+to capture the fixture views.
 
-In a logged-in Mac session, the typing check opens the popover and sends a
-character to its AppKit field editor. It uses no clipboard or model request.
+In a logged-in Mac session, the typing check opens the workspace and sends
+a character to its AppKit field editor. It also checks focus, movement and
+closing for the independent workspace and settings windows, with the Ask
+draft retained on reopening. It uses no clipboard or model request.
 
 ```bash
 cargo run --locked --manifest-path app/Cargo.toml -- --check-typing

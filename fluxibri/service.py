@@ -272,9 +272,10 @@ class SessionService:
             id=new_id("s"), kind=session_kind, profile=snapshot,
             created_at=now, updated_at=now, context_session=context_session)
         session = Session(conversation=conversation)
+        if not self.store.save(session):
+            raise ConversationSaveError(t("session.create_save_failed"))
         with self._global_lock:
             self._sessions[session.id] = session
-        self._persist(session)
         self._prune()
         self.events.publish("session.created", self._public(session))
         return self._public(session)
@@ -409,19 +410,16 @@ class SessionService:
             with self._lock_for(session_id):
                 if session.lifecycle not in (Lifecycle.CLOSED, Lifecycle.FAILED):
                     code = runtime.return_code()
-                    if code not in (0, -2, 130, 143):
+                    if code in (0, -2, 130, 143):
+                        self.end(session_id)
+                    else:
                         self._failure(session, Failure(
                             "audio_endpoint_failed",
                             refusal("audio_endpoint_failed"),
                             "audio", retryable=True,
                             hint=refusal("audio_endpoint_failed", "tip"),
                             detail="exit=%r" % code))
-                    else:
-                        self._update(session, lifecycle=Lifecycle.CLOSED,
-                                     activity=VoiceActivity.IDLE)
-                    self._cleanup(session_id)
-                    if session.lifecycle == Lifecycle.CLOSED:
-                        self._update(session, power=PowerState.RELEASED)
+                        self._cleanup(session_id)
                 else:
                     self._cleanup(session_id, release=False)
         except KeyError:
@@ -833,11 +831,7 @@ class SessionService:
                 return session.public()
             self._update(session, lifecycle=Lifecycle.STOPPING)
             self._cleanup(session_id)
-            self._update(session, lifecycle=Lifecycle.CLOSED,
-                         activity=VoiceActivity.IDLE,
-                         power=(PowerState.RELEASED if session.kind == SessionKind.VOICE and session.power in
-                                (PowerState.GRANTED, PowerState.UNKNOWN)
-                                else session.power))
+            self._update(session, lifecycle=Lifecycle.CLOSED, activity=VoiceActivity.IDLE)
             return session.public()
 
     def _cleanup(self, session_id: str, release: bool = True,
@@ -872,8 +866,11 @@ class SessionService:
             except Exception:
                 log.exception("power lease release failed for %s", session_id)
                 released = False
+            else:
+                if not released:
+                    log.warning("Powergate did not confirm lease release for %s", session_id)
             self._update(session, power=final_power or (
-                PowerState.RELEASED if released else PowerState.UNKNOWN))
+                PowerState.RELEASED if released else PowerState.UNKNOWN), seconds_left=0)
         self.events.publish("session.cleanup", {
             "session_id": session_id,
             "grant_released": released is True,

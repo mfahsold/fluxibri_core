@@ -91,15 +91,11 @@ private final class VoiceAudio {
         }
 
         let halfDuplex = voice["mode"] as? String != "full_duplex"
-        let hello = try handshake(conn, halfDuplex: halfDuplex)
-        guard let frameSamples = hello["frame_samples"] as? Int, (1...48_000).contains(frameSamples),
-              let step = hello["step_ms"] as? Double, step.isFinite, step > 0 else {
-            throw VoiceError("The voice server returned an invalid readiness message.")
-        }
+        let timing = try audioTiming(handshake(conn, halfDuplex: halfDuplex))
         if isCancelled { return }
         conn.setReadTimeout(seconds: 0)
         let audio = DuplexAudio(input: input, output: output, bufferMs: buffer, marginMs: margin,
-                                frameSamples: frameSamples, stepMs: step,
+                                frameSamples: timing.frameSamples, stepMs: timing.stepMs,
                                 onAudio: { conn.sendAudio($0) })
         engine = audio
         audio.halfDuplex = halfDuplex
@@ -164,10 +160,10 @@ private final class VoiceAudio {
         }
         var preferences: [String: Any] = ["answer_sources": true, "answer_previews": true]
         if halfDuplex { preferences["speak_first"] = false }
-        conn.sendJSON(.start, preferences)
+        try conn.sendJSON(.start, preferences)
         while let (kind, payload) = conn.readMessage() {
-            if kind == Message.hello.rawValue { return decodeJSON(payload) }
-            if kind == Message.error.rawValue { throw VoiceError(sessionMessage(decodeJSON(payload))) }
+            if kind == Message.hello.rawValue { return try decodeJSON(payload) }
+            if kind == Message.error.rawValue { throw VoiceError(sessionMessage(try decodeJSON(payload))) }
         }
         throw VoiceError("The voice server did not become ready.")
     }
@@ -176,10 +172,7 @@ private final class VoiceAudio {
         while !isCancelled, let (kind, payload) = conn.readMessage() {
             switch Message(rawValue: kind) {
             case .frame:
-                guard payload.count >= 8, payload.count.isMultiple(of: 4) else {
-                    throw VoiceError("The voice server returned an invalid audio frame.")
-                }
-                let frame = decodeFrame(payload)
+                let frame = try decodeFrame(payload)
                 audio.gated = false
                 audio.receive(index: frame.index, pcm: frame.pcm, step: frame.stepSeconds)
             case .transcript:
@@ -187,7 +180,7 @@ private final class VoiceAudio {
             case .text where !audio.suppressesModel:
                 emit(.reply(String(decoding: payload, as: UTF8.self)))
             case .status:
-                let status = decodeJSON(payload)
+                let status = try decodeJSON(payload)
                 if status["tts_voice"] is [String: Any] {
                     emit(.speechVoice(String(decoding: payload, as: UTF8.self)))
                 }
@@ -202,7 +195,7 @@ private final class VoiceAudio {
                     emit(.stage(stage == "tool" ? "tool:" + (tool ?? "") : stage))
                 }
             case .error:
-                let error = decodeJSON(payload)
+                let error = try decodeJSON(payload)
                 let message = sessionMessage(error)
                 if error["reason"] as? String == "power" {
                     if let farewell = error["spoken_message"] as? String { emit(.farewell(farewell)) }
@@ -213,7 +206,7 @@ private final class VoiceAudio {
                 break
             }
         }
-        if !conn.lastError.isEmpty && !isCancelled {
+        if !isCancelled {
             throw VoiceError("The voice server connection was interrupted.")
         }
     }
@@ -348,7 +341,7 @@ public func audioRun(_ handle: UnsafeMutableRawPointer, _ json: UnsafePointer<UI
     }
     let audio = Unmanaged<VoiceAudio>.fromOpaque(handle).takeUnretainedValue()
     do {
-        let session = decodeJSON(Array(UnsafeBufferPointer(start: json, count: size)))
+        let session = try decodeJSON(Array(UnsafeBufferPointer(start: json, count: size)))
         try audio.run(session) { event in
             switch event {
             case .local(let code): send(0, code)

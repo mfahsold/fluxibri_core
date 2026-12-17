@@ -15,6 +15,19 @@ enum Message: UInt8 {
     case hello = 0x10, frame = 0x11, text = 0x12, assets = 0x13, error = 0x14, ready = 0x15, transcript = 0x16, grant = 0x17, status = 0x18
 }
 
+enum VoiceProtocolError: LocalizedError {
+    case invalidJSON, invalidReadiness, invalidAudioFrame, sendFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidJSON: return "The voice protocol requires a valid JSON object."
+        case .invalidReadiness: return "The voice server returned an invalid readiness message."
+        case .invalidAudioFrame: return "The voice server returned an invalid audio frame."
+        case .sendFailed: return "Could not send settings to the voice server."
+        }
+    }
+}
+
 final class Connection {
     let fd: Int32
     private let writeLock = NSLock()
@@ -75,7 +88,7 @@ final class Connection {
         Darwin.close(fd)
     }
 
-    private func readExactly(_ count: Int) -> [UInt8]? {
+    private func readExactly(_ count: Int, allowEnd: Bool = false) -> [UInt8]? {
         var data = [UInt8](repeating: 0, count: count)
         var got = 0
         while got < count {
@@ -93,7 +106,14 @@ final class Connection {
                 }
                 return nil
             }
-            if n == 0 { return nil }  // orderly server shutdown
+            if n == 0 {
+                if (!allowEnd || got != 0) && recordError("incomplete frame: \(got) of \(count) bytes") {
+                    diagnostics.error("protocol.incomplete_frame", code: "protocol_incomplete_frame",
+                                      message: "The voice server closed during a frame.",
+                                      detail: lastError, stage: "protocol", retryable: true)
+                }
+                return nil
+            }
             got += n
         }
         return data
@@ -101,7 +121,7 @@ final class Connection {
 
     /// The next message, or nil when the connection closed.
     func readMessage() -> (UInt8, [UInt8])? {
-        guard let header = readExactly(5) else { return nil }
+        guard let header = readExactly(5, allowEnd: true) else { return nil }
         let length = header[1...4].enumerated().reduce(0) { $0 | Int($1.element) << (8 * $1.offset) }
         guard length <= 8 * 1024 * 1024 else {
             let detail = "frame too large: \(length) bytes"
@@ -160,24 +180,45 @@ final class Connection {
         send(.utterance, UnsafeRawBufferPointer(samples))
     }
 
-    func sendJSON(_ kind: Message, _ object: [String: Any]) {
-        let data = (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{}".utf8)
+    func sendJSON(_ kind: Message, _ object: [String: Any]) throws {
+        guard JSONSerialization.isValidJSONObject(object),
+              let data = try? JSONSerialization.data(withJSONObject: object) else {
+            throw VoiceProtocolError.invalidJSON
+        }
         data.withUnsafeBytes { send(kind, $0) }
+        if !lastError.isEmpty { throw VoiceProtocolError.sendFailed }
     }
 }
 
-func decodeJSON(_ payload: [UInt8]) -> [String: Any] {
-    (try? JSONSerialization.jsonObject(with: Data(payload))) as? [String: Any] ?? [:]
+func decodeJSON(_ payload: [UInt8]) throws -> [String: Any] {
+    guard let object = (try? JSONSerialization.jsonObject(with: Data(payload))) as? [String: Any] else {
+        throw VoiceProtocolError.invalidJSON
+    }
+    return object
+}
+
+func audioTiming(_ hello: [String: Any]) throws -> (frameSamples: Int, stepMs: Double) {
+    guard let samples = hello["frame_samples"] as? Int, (1...48_000).contains(samples),
+          let step = hello["step_ms"] as? Double, step.isFinite, step > 0 else {
+        throw VoiceProtocolError.invalidReadiness
+    }
+    return (samples, step)
 }
 
 /// FRAME payload: u32 index, f32 step ms, float32 PCM.
-func decodeFrame(_ payload: [UInt8]) -> (index: Int, stepSeconds: Double, pcm: [Float]) {
+func decodeFrame(_ payload: [UInt8]) throws -> (index: Int, stepSeconds: Double, pcm: [Float]) {
+    guard payload.count >= 8, payload.count.isMultiple(of: 4) else {
+        throw VoiceProtocolError.invalidAudioFrame
+    }
     let index = payload[0..<4].enumerated().reduce(0) { $0 | Int($1.element) << (8 * $1.offset) }
-    return payload.withUnsafeBytes { raw in
-        let step = raw.load(fromByteOffset: 4, as: Float.self)
-        let pcm = Array(UnsafeBufferPointer(
-            start: (raw.baseAddress! + 8).assumingMemoryBound(to: Float.self),
-            count: (payload.count - 8) / 4))
+    return try payload.withUnsafeBytes { raw in
+        let step = raw.loadUnaligned(fromByteOffset: 4, as: Float.self)
+        guard step.isFinite, step > 0 else { throw VoiceProtocolError.invalidAudioFrame }
+        let samples = UnsafeRawBufferPointer(rebasing: raw[8...])
+        let pcm = Array<Float>(unsafeUninitializedCapacity: samples.count / 4) { buffer, count in
+            UnsafeMutableRawBufferPointer(buffer).copyMemory(from: samples)
+            count = buffer.count
+        }
         return (index, Double(step) / 1000, pcm)
     }
 }

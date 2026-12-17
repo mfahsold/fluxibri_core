@@ -1,7 +1,7 @@
 ---
 title: Use the local voice and text assistant on a Mac
 description: Ask Fluxibri by voice or text, attach a file, find a saved note and queue a task for the next period of solar surplus.
-updated: 2026-12-16
+updated: 2026-12-17
 search:
   boost: 1.4
 ---
@@ -12,6 +12,10 @@ If Fluxibri is already set up in your home, click **☀ Fluxibri** in the Mac
 menu bar or open Terminal and type `fluxibri`. You can check whether there is
 enough power before asking a question. Controls are in English and the default
 assistant speaks German.
+
+On the Mac, drag the Fluxibri title bar to move the window. Close it with
+the red button or `⌘W`, and minimize it with the yellow button or `⌘M`.
+Click **☀ Fluxibri** to return to your conversation and draft.
 
 | I want to… | Start here |
 |---|---|
@@ -509,6 +513,12 @@ The operator can verify the gate and exporter together using the
 [operations runbook](operations.md#acceptance-evidence).
 
 ## When something does not work
+
+Away from home, open **More → Settings → Network**, choose **w · Network**
+in the terminal menu, or run `fluxibri network check`. A connected
+Tailscale client can still have an unreachable worker. The check shows
+the difference and indicates when saved settings still need to be applied.
+[Set up Tailscale addresses](install.md#connect-over-tailscale)
 
 | What you see | What to do |
 |---|---|

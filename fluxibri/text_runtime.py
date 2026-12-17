@@ -17,6 +17,10 @@ from typing import Optional
 from .ui_strings import t
 
 
+class AskDisconnected(ConnectionError):
+    """The requesting client disconnected before the final Ask reply."""
+
+
 def read_ask_receipt(path: Path, exit_code: int) -> tuple[int, dict]:
     try:
         receipt = json.loads(path.read_text(encoding="utf-8"))
@@ -56,8 +60,10 @@ class TextRuntime:
             if memory_only:
                 command.append("--memory-only")
             with self._lock:
-                if self._closing or disconnected():
-                    raise ConnectionError("client or session service closed")
+                if disconnected():
+                    raise AskDisconnected()
+                if self._closing:
+                    raise ConnectionError("session service closed")
                 process = subprocess.Popen(
                     command, cwd=self.root, env={**os.environ, **self.environment},
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -79,7 +85,9 @@ class TextRuntime:
     def _read(self, descriptor, progress, disconnected):
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         output = ""
-        while not self._closing and not disconnected():
+        while not self._closing:
+            if disconnected():
+                raise AskDisconnected()
             if not select.select([descriptor], [], [], 0.2)[0]:
                 continue
             data = os.read(descriptor, 8192)
@@ -89,7 +97,7 @@ class TextRuntime:
                 output = (output + chunk)[-65536:]
             if not data:
                 return output.strip()
-        raise ConnectionError("client or session service closed")
+        raise ConnectionError("session service closed")
 
     @staticmethod
     def _stop(process):

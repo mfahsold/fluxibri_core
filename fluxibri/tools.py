@@ -78,7 +78,14 @@ def searxng_url() -> str:
         runtime = load().get("runtime") or {}
     except (OSError, ValueError):
         return ""
-    return str(runtime.get("searxng_url") or "").strip().rstrip("/")
+    url = str(runtime.get("searxng_url") or "").strip().rstrip("/")
+    if not url:
+        return ""
+    from .network import applied_settings
+    from powergate.network import endpoint
+
+    profile = applied_settings(runtime["gate_url"])
+    return endpoint(url, profile) if profile else url
 
 
 _CA_BUNDLE_CANDIDATES = (
@@ -252,8 +259,9 @@ def searxng_search(query: str, max_results: int = 5, base_url: str = "") -> str:
         "q": search_query(query), "format": "json", "language": "de"})
     request = urllib.request.Request(base + "/search?" + params,
                                      headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=15.0,
-                                context=ssl_context()) as response:
+    from powergate.network import open_endpoint
+
+    with open_endpoint(request, timeout=15.0, context=ssl_context()) as response:
         data = json.loads(response.read().decode("utf-8", "replace"))
     hits = []
     for item in (data.get("results") if isinstance(data, dict) else []) or []:
@@ -280,7 +288,11 @@ def web_search(query: str, max_results: int = 5) -> str:
     query = search_query(query)
     if not query:
         return "kein suchbegriff"
-    door = searxng_url()
+    try:
+        door = searxng_url()
+    except ValueError as error:
+        _DEFAULT_LOGGER.warning("Search network settings unavailable: %s", error)
+        return "werkzeug-fehler: Die Netzwerkeinstellungen für die lokale Suche sind noch nicht aktiv."
     if door:
         try:
             result = searxng_search(query, max_results, base_url=door)

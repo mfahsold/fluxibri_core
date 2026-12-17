@@ -109,13 +109,13 @@ class SessionStore:
         write is logged and returns False so callers requiring a durable
         acknowledgement can leave the pending turn or work step intact.
         """
+        path = self.record_path(session.id)
+        temp = path.with_name(path.name + ".tmp")
         try:
-            path = self.record_path(session.id)
             payload = json.dumps(self.record(session), ensure_ascii=False,
                                  separators=(",", ":"))
             if path.exists() and self._written.get(path) == payload:
                 return True
-            temp = path.with_name(path.name + ".tmp")
             with open(temp, "w", encoding="utf-8") as handle:
                 handle.write(payload)
             os.chmod(temp, 0o600)
@@ -124,6 +124,11 @@ class SessionStore:
             return True
         except (OSError, TypeError, ValueError):
             log.warning("could not persist session %s", session.id, exc_info=True)
+            try:
+                temp.unlink(missing_ok=True)
+            except OSError:
+                log.warning("could not remove the temporary session record %s", session.id,
+                            exc_info=True)
             return False
 
     def from_record(self, data: Any) -> Optional[Session]:

@@ -1,0 +1,302 @@
+use objc2::MainThreadMarker;
+use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2_app_kit::*;
+use objc2_foundation::{NSPoint, NSRect, NSSize};
+use serde_json::{Map, Value, json};
+use std::path::PathBuf;
+use std::time::Duration;
+
+use crate::views::{
+    CONTROL_HEIGHT, ControlRow, GAP, INSET, button, description, label, rect, show_window, string,
+    workspace_window,
+};
+use crate::{Incoming, post, session};
+
+pub const CHECK: isize = 21;
+pub const SAVE: isize = 22;
+pub const APPLY: isize = 23;
+const WIDTH: f64 = 472.0;
+const HEIGHT: f64 = 368.0;
+
+pub struct Window {
+    pub window: Retained<NSWindow>,
+    mode: Retained<NSPopUpButton>,
+    editor: Retained<NSTextView>,
+    report: Retained<NSTextView>,
+    controls: [Retained<NSButton>; 3],
+    loaded: bool,
+    busy: bool,
+}
+
+impl Window {
+    pub fn new(workspace: &NSWindow, target: &AnyObject, mtm: MainThreadMarker) -> Self {
+        let window = workspace_window("Network Settings", WIDTH, HEIGHT, false, mtm);
+        if let Some(screen) = workspace.screen() {
+            let visible = screen.visibleFrame();
+            let origin = window_origin(workspace.frame(), window.frame().size, visible);
+            window.setFrameOrigin(origin);
+        }
+        let root = crate::views::Canvas::new(rect(0.0, 0.0, WIDTH, HEIGHT), mtm);
+        let width = WIDTH - 2.0 * INSET;
+        let mode_label = label("Connection", 13.0, true, mtm);
+        mode_label.setFrame(rect(INSET, 20.0, 120.0, 18.0));
+        root.addSubview(&mode_label);
+        let mode = NSPopUpButton::new(mtm);
+        mode.setFrame(rect(WIDTH - INSET - 152.0, 14.0, 152.0, CONTROL_HEIGHT));
+        mode.addItemWithTitle(&string("LAN"));
+        mode.addItemWithTitle(&string("Tailscale"));
+        description(&mode, "Connection");
+        root.addSubview(&mode);
+        let hosts = label("Tailscale worker addresses", 13.0, true, mtm);
+        hosts.setFrame(rect(INSET, 55.0, width, 18.0));
+        root.addSubview(&hosts);
+        let format = label("One LAN host = Tailscale IP per line.", 12.0, false, mtm);
+        format.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        format.setFrame(rect(INSET, 75.0, width, 17.0));
+        root.addSubview(&format);
+
+        let (input, editor) = text_box(rect(INSET, 100.0, width, 105.0), true, mtm);
+        description(&editor, "Tailscale worker addresses");
+        root.addSubview(&input);
+
+        let status_label = label("Connection status", 13.0, true, mtm);
+        status_label.setFrame(rect(INSET, 219.0, width, 18.0));
+        root.addSubview(&status_label);
+        let (output, report) = text_box(rect(INSET, 243.0, width, 70.0), false, mtm);
+        description(&report, "Connection status");
+        root.addSubview(&output);
+
+        let check = button("Check connection", None, CHECK, target, mtm);
+        let save = button("Save", None, SAVE, target, mtm);
+        let apply = button("Save and apply", None, APPLY, target, mtm);
+        let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
+        actions.leading(&check);
+        actions.trailing(&apply);
+        actions.trailing(&save);
+        for control in [&check, &save, &apply] {
+            root.addSubview(control);
+        }
+        window.setContentView(Some(&root));
+        window.setInitialFirstResponder(Some(&mode));
+        let result = Self {
+            window,
+            mode,
+            editor,
+            report,
+            controls: [check, save, apply],
+            loaded: false,
+            busy: false,
+        };
+        result.update_controls();
+        result
+    }
+
+    pub fn show(&self, mtm: MainThreadMarker) {
+        show_window(&self.window, mtm);
+    }
+
+    pub fn load(&mut self, socket: PathBuf) {
+        if self.loaded || self.busy {
+            return;
+        }
+        self.begin("Reading saved settings…");
+        std::thread::spawn(move || {
+            let value = session::call(
+                &socket,
+                "network.settings",
+                json!({}),
+                Some(Duration::from_secs(5)),
+            );
+            post(Incoming::NetworkSettings(value));
+        });
+    }
+
+    pub fn finish_load(&mut self, result: session::Result<Value>) {
+        match result {
+            Ok(value) => {
+                self.mode.selectItemAtIndex(if value["mode"] == "tailscale" { 1 } else { 0 });
+                let lines = value["hosts"].as_object().into_iter().flatten()
+                    .filter_map(|(host, ip)| Some(format!("{host} = {}", ip.as_str()?)))
+                    .collect::<Vec<_>>().join("\n");
+                self.editor.setString(&string(&lines));
+                self.loaded = true;
+                self.finish(Ok("Check the saved connection, or edit and save your worker addresses.".into()));
+            }
+            Err(error) => self.finish(Err(format!(
+                "{error}\nRun 'fluxibri network check' in Terminal for local connection diagnostics."
+            ))),
+        }
+    }
+
+    pub fn action(&mut self, tag: isize, socket: PathBuf) {
+        if !self.loaded || self.busy {
+            return;
+        }
+        let value = if tag == CHECK {
+            None
+        } else {
+            let text = self.editor.string().to_string();
+            let hosts = match mappings(&text) {
+                Ok(hosts) => hosts,
+                Err(error) => {
+                    self.finish(Err(error.into()));
+                    self.window.makeFirstResponder(Some(&self.editor));
+                    return;
+                }
+            };
+            let mode = if self.mode.indexOfSelectedItem() == 1 {
+                "tailscale"
+            } else {
+                "lan"
+            };
+            Some(json!({"mode": mode, "hosts": hosts}))
+        };
+        self.begin(match tag {
+            CHECK => "Checking saved settings…",
+            APPLY => "Saving settings and switching the connection…",
+            _ => "Saving settings…",
+        });
+        std::thread::spawn(move || {
+            let timeout = Some(Duration::from_secs(30));
+            let result = (|| {
+                if let Some(value) = value {
+                    session::call(&socket, "network.save", value, timeout)?;
+                }
+                let reply = match tag {
+                    CHECK => session::call(&socket, "network.check", json!({}), timeout)?,
+                    APPLY => session::call(&socket, "network.apply", json!({}), timeout)
+                        .map_err(|error| format!("Settings saved. {error}"))?,
+                    _ => {
+                        return Ok(
+                            "Settings saved. Use Save and apply to switch Powergate.".to_owned()
+                        );
+                    }
+                };
+                reply["message"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| "No network status was returned.".to_owned())
+            })();
+            post(Incoming::NetworkMessage(result));
+        });
+    }
+
+    fn begin(&mut self, message: &str) {
+        self.busy = true;
+        self.report.setString(&string(message));
+        self.update_controls();
+    }
+
+    pub fn finish(&mut self, result: session::Result<String>) {
+        self.busy = false;
+        self.report
+            .setString(&string(&result.unwrap_or_else(|error| error)));
+        self.update_controls();
+    }
+
+    fn update_controls(&self) {
+        let enabled = self.loaded && !self.busy;
+        self.mode.setEnabled(enabled);
+        self.editor.setEditable(enabled);
+        for control in &self.controls {
+            control.setEnabled(enabled);
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn check_layout(&self) -> session::Result<()> {
+        let mut controls = [&self.controls[0], &self.controls[1], &self.controls[2]];
+        controls.sort_by(|left, right| left.frame().origin.x.total_cmp(&right.frame().origin.x));
+        let mut right = 0.0;
+        for control in controls {
+            crate::layout_check::fit_button(control)?;
+            let frame = control.frame();
+            if frame.origin.x < right + GAP || frame.max().x > WIDTH - INSET {
+                return Err("Network actions must fit on one row with space between them.".into());
+            }
+            right = frame.max().x;
+        }
+        Ok(())
+    }
+}
+
+fn window_origin(workspace: NSRect, size: NSSize, screen: NSRect) -> NSPoint {
+    let right = workspace.max().x + GAP;
+    let left = workspace.origin.x - size.width - GAP;
+    let x = if right + size.width <= screen.max().x {
+        right
+    } else if left >= screen.origin.x {
+        left
+    } else {
+        workspace.origin.x + INSET * 2.0
+    };
+    let y = workspace.max().y - size.height;
+    NSPoint::new(
+        x.clamp(
+            screen.origin.x,
+            (screen.max().x - size.width).max(screen.origin.x),
+        ),
+        y.clamp(
+            screen.origin.y,
+            (screen.max().y - size.height).max(screen.origin.y),
+        ),
+    )
+}
+
+fn mappings(text: &str) -> Result<Map<String, Value>, &'static str> {
+    let mut hosts = Map::new();
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let (host, peer) = line
+            .split_once('=')
+            .ok_or("Enter each mapping as LAN host = Tailscale IP.")?;
+        let (host, peer) = (host.trim(), peer.trim());
+        if host.is_empty()
+            || peer.is_empty()
+            || hosts.insert(host.to_owned(), json!(peer)).is_some()
+        {
+            return Err("Give each LAN host one Tailscale IP address.");
+        }
+    }
+    Ok(hosts)
+}
+
+fn text_box(
+    frame: NSRect,
+    editable: bool,
+    mtm: MainThreadMarker,
+) -> (Retained<NSScrollView>, Retained<NSTextView>) {
+    let scroll = NSScrollView::new(mtm);
+    scroll.setFrame(frame);
+    scroll.setHasVerticalScroller(true);
+    scroll.setAutohidesScrollers(true);
+    scroll.setBorderType(if editable {
+        NSBorderType::BezelBorder
+    } else {
+        NSBorderType::NoBorder
+    });
+    let editor = NSTextView::new(mtm);
+    let size = scroll.contentSize();
+    editor.setFrame(rect(0.0, 0.0, size.width, size.height));
+    editor.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+    // The text view owns its text container and both stay on the main thread.
+    if let Some(container) = unsafe { editor.textContainer() } {
+        container.setWidthTracksTextView(true);
+    }
+    let font = if editable {
+        NSFont::monospacedSystemFontOfSize_weight(12.0, unsafe { NSFontWeightRegular })
+    } else {
+        NSFont::systemFontOfSize(12.0)
+    };
+    editor.setFont(Some(&font));
+    editor.setTextContainerInset(NSSize::new(6.0, 4.0));
+    editor.setRichText(false);
+    editor.setEditable(editable);
+    editor.setVerticallyResizable(true);
+    if !editable {
+        editor.setDrawsBackground(false);
+        scroll.setDrawsBackground(false);
+    }
+    scroll.setDocumentView(Some(&editor));
+    (scroll, editor)
+}

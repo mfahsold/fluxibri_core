@@ -923,6 +923,7 @@ impl Booth {
     }
 
     fn choose(&mut self) {
+        let Some(window) = self.view().window() else { return };
         self.close_camera();
         let panel = NSOpenPanel::openPanel(self.mtm);
         panel.setTitle(Some(&string("Open a photo")));
@@ -931,7 +932,7 @@ impl Booth {
         let owner = panel.clone();
         let id = self.id;
         self.busy = true;
-        panel.beginWithCompletionHandler(&RcBlock::new(move |response: NSModalResponse| {
+        panel.beginSheetModalForWindow_completionHandler(&window, &RcBlock::new(move |response: NSModalResponse| {
             let path = if response == NSModalResponseOK {
                 owner
                     .URL()
@@ -945,13 +946,14 @@ impl Booth {
     }
 
     fn export(&mut self, source: &'static str, filename: &str) {
+        let Some(window) = self.view().window() else { return };
         let panel = NSSavePanel::savePanel(self.mtm);
         panel.setNameFieldStringValue(&string(filename));
         let owner = panel.clone();
         let workspace = Arc::clone(&self.workspace);
         let id = self.id;
         self.busy = true;
-        panel.beginWithCompletionHandler(&RcBlock::new(move |response: NSModalResponse| {
+        panel.beginSheetModalForWindow_completionHandler(&window, &RcBlock::new(move |response: NSModalResponse| {
             if response == NSModalResponseOK
                 && let Some(path) = owner.URL().and_then(|url| url.path())
             {

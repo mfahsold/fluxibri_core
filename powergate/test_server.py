@@ -1500,9 +1500,10 @@ class ChannelTest(unittest.TestCase):
         self.assertIn("revoked", revoked["error"]["message"])
 
         # the slot is free again after the revoke
-        status, _headers, _body = self.gate.request("/v1/session/end",
-                                                    {"grant_id": grant_id})
+        status, _headers, receipt = self.gate.request("/v1/session/end",
+                                                      {"grant_id": grant_id})
         self.assertEqual(status, 200)
+        self.assertIs(receipt["released"], False)
 
     def test_session_start_refuses_without_surplus(self):
         STATE["snapshot"] = {"pv_w": 100.0, "load_w": 100.0, "battery_soc": 50.0}
@@ -1588,7 +1589,9 @@ class ChannelTest(unittest.TestCase):
         grant_id = grant["grant_id"]
         self.assertEqual(self.gate.get("/v1/session/" + grant_id)[0], 200)
         self.gate.request("/v1/session/renew", {"grant_id": grant_id})
-        self.gate.request("/v1/session/end", {"grant_id": grant_id})
+        status, _headers, receipt = self.gate.request("/v1/session/end", {"grant_id": grant_id})
+        self.assertEqual(status, 200)
+        self.assertIs(receipt["released"], True)
         events = [fields for event, fields in log_events(self.gate)
                   if event == "gate.session"]
         self.assertEqual([event["action"] for event in events],

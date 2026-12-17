@@ -1,6 +1,6 @@
 ---
 description: Fluxibri's solar-powered inference architecture, including Powergate, heterogeneous local workers, and durable text and voice workflows.
-updated: 2026-12-14
+updated: 2026-12-17
 ---
 
 # Architecture
@@ -155,9 +155,9 @@ reduced to the passages that match the query before it enters the prompt.
 Günther is the default persona used by this chain. It is not the name of the
 chain's runtime. The runtime is `voice.fluxibri_voice`, started by the
 session service for managed sessions. `voice/talk.sh` remains a standalone
-development/compatibility path. The session API is versioned JSON-lines over
-a user-local Unix socket; the Swift audio protocol remains a separate binary
-contract.
+development path with a private default socket. The session API is versioned
+JSON-lines over a user-local Unix socket. The Swift audio protocol is a binary
+contract shared by the terminal client and the Mac app's audio library.
 
 Haru-4B and its upstream PyTorch, MLX and vLLM implementations are archived
 under `archive/`. Haru is not a productive fallback: the chain has exactly one
