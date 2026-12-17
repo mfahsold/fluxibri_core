@@ -14,6 +14,7 @@ session. The 3D renderer runs as a separate export step.
 | `phonon-tts/` | CPU speech synthesis from local Phonon weights through `POST /tts`. The Pi unit uses `:8185`. [Speech worker setup](../docs/operations.md#run-the-optional-phonon-speech-worker) |
 | `sano-tts/` | CPU speech synthesis from the local German `de-nano` voice. The Pi unit uses `:8186`. [sanoTTS setup](../docs/operations.md#run-the-sanotts-speech-worker) |
 | `sand3d/` | Isolated Linux renderer for previews and GLB from validated Sand3D source. [Renderer setup](sand3d/README.md) |
+| `gguf-text/` | Optional Mac llama.cpp GGUF worker on `:8095` (`smolswarm-9b` multi-agent teammate by default, `GGUF_MODEL` selects another pack) |
 
 Powergate owns channel selection and the power budget. Worker measurements
 identify the host and model pack. Store weights in a local cache or model

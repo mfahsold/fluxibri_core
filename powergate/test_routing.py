@@ -81,7 +81,7 @@ class SelectRouteTest(unittest.TestCase):
                     self.assertTrue(denied.refused)
                     self.assertIsNone(denied.channel)
         regular = self.route({"model": "agent"}, job_class="background", signals=Signals(pv_w=1200))
-        self.assertEqual(regular.decision.max_tokens, 1024)
+        self.assertEqual(regular.decision.max_tokens, settings().policy.batch_max_tokens)
 
     def test_model3d_requires_an_advertised_named_route(self):
         for name in ("missing:dust-9b", "dust:other", "text:some-model"):

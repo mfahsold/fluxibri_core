@@ -34,9 +34,9 @@ class Policy:
     small_threshold_w: float = 100.0
     large_threshold_w: float = 450.0
     batch_threshold_w: float = 900.0
-    small_max_tokens: int = 256
-    large_max_tokens: int = 512
-    batch_max_tokens: int = 1024
+    small_max_tokens: int = 512
+    large_max_tokens: int = 2048
+    batch_max_tokens: int = 8192
     battery_floor: float = 30.0
     battery_buffer: float = 70.0
     cheap_price_eur_kwh: float = 0.15
@@ -129,8 +129,8 @@ class Policy:
                             % (self.battery_floor, self.battery_buffer))
         for name in ("small_max_tokens", "large_max_tokens", "batch_max_tokens", "model3d_max_tokens"):
             value = getattr(self, name)
-            if not 1 <= value <= 4096:
-                problems.append("%s must be between 1 and 4096, got %d" % (name, value))
+            if not 1 <= value <= 32768:
+                problems.append("%s must be between 1 and 32768, got %d" % (name, value))
         if self.cheap_price_eur_kwh < 0:
             problems.append("cheap_price_eur_kwh must be >= 0")
         for name in ("voice_min_surplus_w", "voice_draw_w", "voice_quality_draw_w",

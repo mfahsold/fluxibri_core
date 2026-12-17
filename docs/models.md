@@ -464,6 +464,29 @@ detector for a new task.
 [Reference dog photo](https://github.com/pjreddie/darknet/blob/master/data/dog.jpg)
 · [scikit-image example photos](https://scikit-image.org/docs/stable/api/skimage.data.html)
 
+## SmolSwarm-9B multi-agent worker on the workstation (2026-12-17)
+
+- Host: Apple M2 Pro (16 GB), macOS 27.2.1. Pack
+  `models/smolswarm-9b/SmolSwarm-9B-Mixed-Q4_K_XL.gguf` (5.97 GB, mixed
+  Q4_K_XL), runtime `workers/gguf-text/start.sh` (Homebrew `llama-server`,
+  jinja template, flash attention, q8 KV cache).
+- Profiles: gentle default 2 slots × 32,768 (keeps the workstation
+  responsive), batch profile `GGUF_SLOTS=4 GGUF_CTX=262144` (4 × 65,536)
+  opt-in for scheduled background runs.
+- Decode (measured 2026-12-17 with a foreign TypeScript build holding about
+  two cores): serial 6.6 / 16.1 / 16.5 tok/s (median 16.1). Two parallel
+  members: 8.2 and 8.5 tok/s each, 16.5 tok/s aggregate — parallel slots do
+  not scale on this host; the four-slot profile reached 13.9 tok/s aggregate
+  under heavier load and buys no throughput here.
+- Contract: `chat_template_kwargs.enable_thinking=false` is part of the
+  model's contract and set by the channel (`params`); with thinking on, a
+  completion burns its cap silently and returns empty `content`.
+- The gate's counted-context check works against llama.cpp:
+  `POST /v1/chat/completions/input_tokens` returns `input_tokens`; the
+  channel declares a 32,768 per-slot window.
+- Model load is mmap-fast (~0.4 s to `model loaded`); the first prompt pays
+  warmup (~0.6 s per token before graphs are reused).
+
 ## Voice on the workstation and Pi 5
 
 A dated split-chain benchmark ran on the Raspberry Pi 5's four Arm CPU cores
@@ -859,7 +882,8 @@ Serving notes (verified 2026-12-08):
   hits `ggml-hex: fastrpc_mmap failed` during warmup.
 - **Reasoning budget:** `--reasoning-budget 96` balances German arithmetic and
   structured tool calls (`finish_reason=tool_calls` verified on a solar-status
-  schema) against Powergate's `small_max_tokens=256` cap.
+  schema) against Powergate's small-tier cap (512 tokens since the 2026-12-17
+  budget raise).
 - **Gate & thermal checks:** `fluxibri doctor` reports `ok channel
   t14s-lfm3/text`, fail-closed `503` + `Retry-After: 120` verified when PV=0 W,
   and DSP thermals stay around 54–55 °C at idle/light load.

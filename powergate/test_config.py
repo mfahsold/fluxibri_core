@@ -139,8 +139,8 @@ class ValidationTest(unittest.TestCase):
 
     def test_token_caps_are_sanity_checked(self):
         for field in ("large_max_tokens", "model3d_max_tokens"):
-            problems = self.problems(POLICY_JSON=json.dumps({field: 4097}))
-            self.assertTrue(any(field + " must be between 1 and 4096" in p for p in problems))
+            problems = self.problems(POLICY_JSON=json.dumps({field: 32769}))
+            self.assertTrue(any(field + " must be between 1 and 32768" in p for p in problems))
 
     def test_tunnel_groups_default_to_local_and_shared_aliases_must_agree(self):
         text = {"base": "http://127.0.0.1:8080/v1", "capability": "text"}

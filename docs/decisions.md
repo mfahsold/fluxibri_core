@@ -11,6 +11,38 @@ reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
 
+## 2026-12-17 — Multi-agent work rides the same gate; the budgets grow with it
+
+- **Shape.** New `workers/gguf-text/` (llama.cpp GGUF worker on `:8095`):
+  gentle default of 2 slots × 32,768, batch profile 4 × 65,536 opt-in via
+  `GGUF_SLOTS`/`GGUF_CTX`. New `smolswarm/text` channel advertising
+  `smolswarm-9b`, `draw_w: 35` (same host and decode class as the MLX worker
+  on `:8090`), whose `params` set `enable_thinking=False` — the model's own
+  contract; caller fields win. Completion budgets grow with the work: small
+  256→512, large 512→2048, batch 1024→8192, validation ceiling 4096→32768.
+  `pi-swarm` (Pi extension) coordinates the local team; the Pi model tables
+  gain the alias, both providers still point at the gate.
+- **Why.** The swarm pilot (SmolSwarm-9B) and any dossier work make
+  multi-thousand-token turns; the old caps cut every answer to a paragraph.
+  Behind the gate, each member call keeps the energy verdict and the ledger,
+  and a waiting member makes no model call at all — the swarm is bursty
+  batch work, not permanent load.
+- **Watt envelope is routing, the verdict is permission.** The integration
+  tripped `keep_named` twice: a named channel above the granted watts
+  (60 W nominal against 35 W granted) is refused, and the fall-through to an
+  unreachable worker surfaced as `context_unavailable`. Both times the gate
+  was right; the channel now declares a measured envelope instead of the
+  rule being weakened.
+- **Measured (M2 Pro, 16 GB, `SmolSwarm-9B-Mixed-Q4_K_XL`, llama.cpp).**
+  Serial decode 16.1 tok/s median; two parallel members reach only 16.5 tok/s
+  aggregate — slots buy no throughput on this host, so the batch profile is
+  opt-in and the workstation default stays gentle. `enable_thinking=False` is
+  mandatory (otherwise the cap is burned silently and `content` is empty).
+  `/v1/chat/completions/input_tokens` verified for the gate's context check.
+- **Tests.** Token-cap sanity check raised to the new ceiling, route test
+  reads the policy instead of a literal. End-to-end smoke
+  `make ask MOD=smolswarm-9b` answers through gate + Pi.
+
 ## 2026-12-17 — Verify source with an isolated development chain
 
 Source verification uses `make verify` and `make doctor-dev`. The development
