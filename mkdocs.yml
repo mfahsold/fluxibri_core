@@ -43,6 +43,8 @@ nav:
       - Connect a solar meter: power-signals.md
       - Check and update services: operations.md
       - Hardware, models and measurements: models.md
+      - Resource hotspots: resource-hotspots.md
+      - PxlTshirt handoff: pxltshirt-handoff.md
   - Build with Fluxibri:
       - How routing works: architecture.md
       - Connect an application: harness-contract.md

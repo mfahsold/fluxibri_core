@@ -11,4 +11,4 @@ if [[ ! -x "$worker/.venv/bin/python" || ! -d "$model" ]]; then
 fi
 exec "$worker/.venv/bin/python" "$worker/server.py" \
     --model "$model" --port "${FLUXIBRI_IMAGE_PORT:-8094}" \
-    --max-edge "${FLUXIBRI_IMAGE_RENDER_EDGE:-1536}"
+    --max-edge "${FLUXIBRI_IMAGE_RENDER_EDGE:-2048}"

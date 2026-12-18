@@ -8,7 +8,7 @@ from pathlib import Path
 
 from harness.swarm import (SwarmError, SwarmPost, is_team_task, load_plan,
                            named_files, plan_from_packets, plan_pieces,
-                           read_run, run_folder)
+                           read_run, record_reflection, reflect, run_folder)
 
 PLAN = {
     "id": "demo",
@@ -282,6 +282,62 @@ class SignOffTest(unittest.TestCase):
         post = SwarmPost.from_record({"seq": 1, "from": "impl", "to": ["coordinator"],
                                       "kind": "result", "text": "Sign-off: abc"})
         self.assertFalse(post.is_sign_off)
+
+
+class ReflectionTest(unittest.TestCase):
+    """Lessons from one run: the task-level half of recursive harnessing."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.run = run_folder(self.folder) / "demo-1"
+        self.run.mkdir(parents=True)
+        (self.run / "board.jsonl").write_text(
+            "\n".join(json.dumps(record) for record in [
+                {"seq": 1, "from": "coordinator", "to": ["impl"], "kind": "brief",
+                 "text": "Own calc.py."},
+                {"seq": 2, "from": "verifier", "to": ["coordinator"], "kind": "result",
+                 "text": "Sign-off: 1234567 - tests pass"},
+            ]) + "\n", encoding="utf-8")
+        (self.run / "results.json").write_text(json.dumps({
+            "runId": "demo-1", "outcome": "done", "wallMs": 12000, "commit": "1234567" * 5,
+            "goal": "Add calc.py",
+            "members": {"impl": {"wakes": 1, "turns": 2, "toolErrors": 0, "posts": 1,
+                                 "reads": 1, "input": 10, "output": 5},
+                        "tests": {"wakes": 0, "turns": 0, "toolErrors": 0, "posts": 0,
+                                  "reads": 0, "input": 0, "output": 0}},
+        }), encoding="utf-8")
+
+    def test_a_signed_run_keeps_its_verdict(self):
+        lessons = reflect(read_run(self.folder))
+        self.assertTrue(any("1234567 - tests pass" in lesson for lesson in lessons))
+
+    def test_silent_members_become_a_lesson(self):
+        lessons = reflect(read_run(self.folder))
+        self.assertTrue(any("tests" in lesson and "never posted" in lesson
+                            for lesson in lessons))
+
+    def test_an_unfinished_run_teaches_that_it_ran_out(self):
+        (self.run / "board.jsonl").write_text("")  # no sign-off
+        (self.run / "results.json").unlink()
+        lessons = reflect(read_run(self.folder))
+        self.assertTrue(any("did not finish" in lesson for lesson in lessons))
+
+    def test_reflection_writes_facts_with_the_run_as_source(self):
+        root = tempfile.mkdtemp()
+        written = record_reflection(read_run(self.folder), root=root)
+        self.assertTrue(written)
+        from harness.memory import Memory
+        facts = Memory(root).facts()
+        self.assertTrue(all(fact["source"] == "swarm:demo-1" for fact in facts))
+
+    def test_a_second_reflection_adds_nothing(self):
+        from harness.memory import Memory
+        root = tempfile.mkdtemp()
+        first = record_reflection(read_run(self.folder), root=root)
+        second = record_reflection(read_run(self.folder), root=root)
+        self.assertTrue(first)
+        self.assertEqual([], second)
+        self.assertEqual(len(first), len(Memory(root).facts()))
 
 
 if __name__ == "__main__":

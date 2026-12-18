@@ -2936,3 +2936,15 @@ the team with that reason. The threshold lives in the harness
 **Tests.** `harness/test_swarm.py` covers the file count, the refusal for
 one file, the plan the harness builds and the board it reads back;
 `harness/test_swarm_prompt.py` covers the rules the members rely on.
+
+**Recursive harnessing from execution (2026-12-18).** Fluxibri's swarm
+now reflects on each finished run and writes the lessons into the household
+facts, keyed to the run. The task-level half of Harness2's recursive
+agent harnessing (Propose-Probe-Compose without ground-truth) lands as
+experience extraction: the board is the execution record, the sign-off and
+the silent/noisy members are the supported observations, and the facts
+store is the improvement library. `harness/swarm.py` gained `reflect`,
+`record_reflection`, and a `reflect` subcommand; `run_swarm` calls
+`record_reflection` on every finished run. The harnessing-level half
+(updating the improvement mechanism itself) stays manual until the
+experience library has enough entries to learn from.

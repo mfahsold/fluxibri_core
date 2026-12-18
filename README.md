@@ -82,6 +82,16 @@ The [OpenAI-compatible API](docs/harness-contract.md) serves text and vision.
 [optional read-only MCP client](docs/harness-contract.md) exposes power,
 queue and explicitly shared 3D files.
 
+## Local workers and the Mac profile
+
+Powergate routes text and vision to a unified MLX worker (`:8090`), images to
+an optional MFLUX worker (`:8094`), and a GGUF worker (`:8095`, llama.cpp)
+serves a swarm pack for multi-agent work. The GGUF worker is opt-in and can be
+stopped when idle: it keeps the pack resident (several GB) while running.
+Image and GGUF workers load their weights lazily or on start, so idle cost is
+RAM, not CPU. The channel table, draw per worker and measurements are in
+[models](docs/models.md) and [resource hotspots](docs/resource-hotspots.md).
+
 ## Installation and operations
 
 Start with the workstation. Add devices for the roles you need. The reference
@@ -123,7 +133,7 @@ make release-audit # Compare the Linux worker checkout revisions with this one
 | `harness/` | Interactive questions, memory and the solar-driven task scheduler |
 | `voice/`, `app/`, `bin/fluxibri.py` | Voice runtime, native audio client, macOS menu bar and CLI |
 | `fluxibri/` | Session service, turn planning and terminal menu |
-| `workers/`, `deploy/` | Model servers, host profiles and harness wiring |
+| `workers/`, `deploy/` | Model servers (MLX, GGUF/llama.cpp, MFLUX, NPU, TTS, 3D), host profiles and harness wiring |
 | `bridges/` | ACP integration and local browser handoff |
 | `docs/` | Household guide, product, installation, architecture and operations |
 | `archive/` | Retired upstream Haru voice implementation and license notices |

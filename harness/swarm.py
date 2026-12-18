@@ -25,6 +25,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+# Optional memory import: reflection must not break the swarm if memory
+# is unavailable (e.g. in tests or minimal installs).
+try:
+    from harness.memory import Memory
+    from harness.memory import default_dir as default_memory_dir
+    _MEMORY_AVAILABLE = True
+except Exception:  # pragma: no cover - defensive
+    Memory = None
+    default_memory_dir = None
+    _MEMORY_AVAILABLE = False
+
 from harness.pi_adapter import DEFAULT_PI, PiProfile
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -289,6 +300,79 @@ def plan_from_packets(goal: str, pieces: List[Tuple[str, str]], *,
     return {"id": run_id, "goal": goal, "members": members}
 
 
+SIGN_OFF_BODY = re.compile(r"^Sign-off:\s*(.*)$", re.IGNORECASE | re.DOTALL)
+
+
+def _sign_off_text(run: SwarmRun) -> str:
+    """The verifier's sign-off body, without the prefix."""
+    for post in run.posts:
+        if post.is_sign_off:
+            match = SIGN_OFF_BODY.match(post.text.strip())
+            return (match.group(1) if match else post.text).strip()
+    return ""
+
+
+def reflect(run: SwarmRun) -> List[str]:
+    """Lessons from one run, as short reusable statements.
+
+    This is the task-level half of recursive harnessing: the run is the
+    execution record, and the lessons are what the next run may reuse.
+    Only supported observations become lessons - a run that failed for
+    an unknown reason teaches nothing, and an empty list is the honest
+    answer there.
+    """
+    lessons: List[str] = []
+    goal = (run.goal or "").strip().replace("\n", " ")
+    if len(goal) > 120:
+        goal = goal[:117] + "..."
+    team = "%d member(s)" % len(run.members)
+    if run.signed_off:
+        verdict = _sign_off_text(run)
+        if verdict:
+            lessons.append("A team run that signed off (%s, %.0fs) had this verdict: %s"
+                           % (team, run.wall_s, verdict[:300]))
+        else:
+            lessons.append("A team run (%s) signed off without a verdict body; "
+                           "the verifier approved the board as it stood." % team)
+    elif run.finished:
+        lessons.append("A team run (%s, goal %r) finished without a verifier "
+                       "sign-off; the board's outcome was %r."
+                       % (team, goal, run.outcome))
+    else:
+        lessons.append("A team run (%s, goal %r) did not finish inside its budget "
+                       "(outcome %r after %.0fs)."
+                       % (team, goal, run.outcome, run.wall_s))
+    silent = run.silent_members
+    if silent:
+        lessons.append("Silent members are wasted wakes: %s never posted. "
+                       "Name every member in the brief that wakes it."
+                       % ", ".join(silent))
+    noisy = [name for name, member in run.members.items() if member.tool_errors > 0]
+    if noisy:
+        lessons.append("Tool errors appeared in %s; the member's tool guidance "
+                       "or its inputs need a closer look." % ", ".join(sorted(noisy)))
+    return lessons
+
+
+def record_reflection(run: SwarmRun, root: Optional[str] = None) -> List[str]:
+    """Write the run's lessons into the household facts, if memory is there.
+
+    Returns the lessons that were written (empty when memory is unavailable
+    or the store rejects a duplicate). Source is the run, so a lesson can
+    be traced back to its board.
+    """
+    if not _MEMORY_AVAILABLE or Memory is None:
+        return []
+    store = Memory(root) if root else Memory(default_memory_dir())
+    written = []
+    source = "swarm:%s" % (run.run_id or "unknown")
+    for lesson in reflect(run):
+        result = store.add_fact(lesson, source=source)
+        if isinstance(result, dict) and result.get("added"):
+            written.append(lesson)
+    return written
+
+
 def run_folder(folder: Path) -> Path:
     return Path(folder) / ".pi" / "swarms"
 
@@ -484,6 +568,7 @@ def run_swarm(plan_path: Optional[Path], folder: Path, *, gate_url: str, model: 
                 # when it has an outcome. Returning on the board alone would
                 # stop the team in its first minute.
                 if result.outcome:
+                    record_reflection(result)
                     return result
             except SwarmError:
                 pass
@@ -491,28 +576,38 @@ def run_swarm(plan_path: Optional[Path], folder: Path, *, gate_url: str, model: 
     finally:
         process.close()
     try:
-        return read_run(folder)
+        result = read_run(folder)
     except SwarmError as error:
         raise SwarmError("the run left no board: %s" % error) from error
+    record_reflection(result)
+    return result
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if not args or args[0] not in ("run", "read"):
+    if not args or args[0] not in ("run", "read", "reflect"):
         print("usage: python3 -m harness.swarm run <plan.json> [--folder .] "
               "[--budget 1800] [--model fleet] [--provider fluxibri]\n"
               "       python3 -m harness.swarm run --goal \"<task>\" [--folder .] "
               "[--budget 1800]\n"
-              "       python3 -m harness.swarm read <folder> [--run <id>]", file=sys.stderr)
+              "       python3 -m harness.swarm read <folder> [--run <id>]\n"
+              "       python3 -m harness.swarm reflect <folder> [--run <id>]", file=sys.stderr)
         return 2
     action = args.pop(0)
-    if action == "read":
+    if action in ("read", "reflect"):
         folder = Path(args.pop(0) if args else ".")
         run_id = ""
         if "--run" in args:
             run_id = args[args.index("--run") + 1]
         try:
-            print(read_run(folder, run_id).summary())
+            result = read_run(folder, run_id)
+            print(result.summary())
+            if action == "reflect":
+                written = record_reflection(result)
+                for lesson in written:
+                    print("  + %s" % lesson)
+                if not written:
+                    print("  (no new lessons: memory unavailable or all known)")
         except SwarmError as error:
             print(str(error), file=sys.stderr)
             return 1
