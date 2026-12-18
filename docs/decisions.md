@@ -2849,6 +2849,11 @@ tests) so a later edit cannot drop them silently.
   load test shows the fallback working: 41 requests on the local worker
   and 7 on the T14s while the local slots were busy, all with status 200.
 
+- **A model that repeats itself is the other half of the problem.** With
+  the prompt layer repaired and the 35B worker on the T14s, one member
+  posted the same claim eight times in a row. The levers are the batch
+  profile on the workstation and a stronger worker on a faster host — not
+  a longer prompt.
 - **The prompt layer is half of it; the model is the other half.** With
   the rules in place the local 9B member still parked instead of writing,
   and the 35B member on the T14s posted the same claim eight times in a
@@ -2899,6 +2904,16 @@ the team with that reason. The threshold lives in the harness
   it is also the agent that would profit from not forming it, and a
   request in a prompt is a request, not a rule. The threshold is two
   named files: enough to be two pieces, few enough to stay honest.
+- **The strong nodes first for a team.** `fleet` is ordered by strength for
+  everyday answers and keeps the local 9B first; a team needs a worker that
+  holds a plan, so the `quiet` alias puts the T14s 35B first, the Jetson
+  second, and the local 9B last. A team run uses `--model quiet`. The
+  routing stays with the gate: the alias is a name in `MODEL_POOLS_JSON`,
+  not a second door.
+  A worker's context is the real limit: `t14s-cpu` declares 8192 tokens
+  and silently truncated a 20k prompt to 4031 (measured), while a team
+  member carries 100+ messages. The T14s must serve a larger window before
+  it can host a team member for long.
 - **The harness plans the pieces, the coordinator runs the team.** One
   turn at the gate splits the task into one piece per file; the harness
   writes the plan and starts the run. Asking the coordinator to plan

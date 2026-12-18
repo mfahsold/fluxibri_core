@@ -517,6 +517,11 @@ detector for a new task.
   held the CPU at 103 %. A team on this host is a time budget, not a
   speed-up: three workers plus a verifier need 20 minutes or more with
   the gentle profile.
+- Context of the fleet workers, measured on 2026-12-18: `t14s-cpu`
+  (qwen4-35b-a3b) reports `n_ctx` 8192 with one slot and silently truncated
+  a ~20k-token prompt to 4031 tokens; `jetson` (gemma4-e2b) reports 20480
+  with two slots and answered the same prompt. A team member carries 100+
+  messages, so the 8192 window is the limit for a team on the T14s.
 - The local 9B worker is weak as an agent, not as an answerer. With the
   prompt layer repaired it still parked after its claim instead of
   writing the file, and it called `swarm_wait` when it meant to create
