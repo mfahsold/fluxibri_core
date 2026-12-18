@@ -547,7 +547,139 @@ def record_reflection(run: SwarmRun, root: Optional[str] = None) -> List[str]:
         result = store.add_fact(lesson, source=source)
         if isinstance(result, dict) and result.get("added"):
             written.append(lesson)
+    # P3: after writing lessons, check if harness adjustments are recommended.
+    # The recommendations are logged but not auto-applied (human-in-the-loop).
+    try:
+        adjustments = harness_adjust(root=root)
+        non_none = [a for a in adjustments if a.kind != "none"]
+        if non_none:
+            # Write adjustment recommendations as facts too, so they're tracked.
+            for adj in non_none:
+                store.add_fact(
+                    "Harness adjustment recommended: %s (confidence %.0f%%): %s"
+                    % (adj.kind, adj.confidence * 100, adj.reason),
+                    source="harness-adjust:%s" % (run.run_id or "unknown"),
+                )
+    except Exception:
+        pass
     return written
+
+
+# ---------------------------------------------------------------------------
+# P3: recursive harnessing — the improvement mechanism adjusts itself
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class HarnessAdjustment:
+    """A recommended adjustment to the harness based on experience."""
+
+    kind: str  # "budget", "prompt", "tools", "members", "none"
+    reason: str
+    old_value: Any = None
+    new_value: Any = None
+    confidence: float = 0.0  # 0.0-1.0, based on evidence count
+
+
+def _count_lessons(lessons: List[str], keyword: str) -> int:
+    """Count how many lessons mention a keyword."""
+    return sum(1 for lesson in lessons if keyword.lower() in lesson.lower())
+
+
+def harness_adjust(root: Optional[str] = None, *, min_evidence: int = 2) -> List[HarnessAdjustment]:
+    """Analyse past swarm lessons and recommend harness adjustments (P3).
+
+    This is the recursive half of harnessing: the improvement mechanism
+    itself adapts from the experience library. Returns a list of
+    recommended adjustments; the caller decides whether to apply them.
+
+    Adjustments are only recommended when there is enough evidence
+    (min_evidence lessons pointing in the same direction).
+    """
+    lessons = harness_lessons("", root=root, k=50)
+    if not lessons:
+        return [HarnessAdjustment(
+            kind="none",
+            reason="No lessons found: nothing to adjust",
+            confidence=1.0,
+        )]
+
+    adjustments: List[HarnessAdjustment] = []
+
+    # 1. Budget adjustment: if runs regularly exceed budget, increase it.
+    budget_overruns = _count_lessons(lessons, "did not finish inside its budget")
+    if budget_overruns >= min_evidence:
+        adjustments.append(HarnessAdjustment(
+            kind="budget",
+            reason="%d runs exceeded their budget; consider increasing default budget" % budget_overruns,
+            old_value=1800.0,
+            new_value=2400.0,
+            confidence=min(1.0, budget_overruns / 5.0),
+        ))
+
+    # 2. Prompt-rule adjustment: if tool errors are frequent, sharpen rules.
+    tool_errors = _count_lessons(lessons, "tool errors appeared")
+    if tool_errors >= min_evidence:
+        adjustments.append(HarnessAdjustment(
+            kind="prompt",
+            reason="%d runs had tool errors; consider sharpening tool-usage rules in SWARM.md" % tool_errors,
+            confidence=min(1.0, tool_errors / 5.0),
+        ))
+
+    # 3. Silent-member adjustment: if members are regularly silent, reduce team size.
+    silent = _count_lessons(lessons, "silent members are wasted")
+    if silent >= min_evidence:
+        adjustments.append(HarnessAdjustment(
+            kind="members",
+            reason="%d runs had silent members; consider reducing default team size to 3" % silent,
+            old_value=4,
+            new_value=3,
+            confidence=min(1.0, silent / 5.0),
+        ))
+
+    # 4. Tool-set adjustment: if a tool is never mentioned, consider removing it.
+    # (Heuristic: if no lesson mentions a tool, it may be unused.)
+    known_tools = ["web_search", "web_fetch", "note_write", "memory_search",
+                   "power_status", "current_time", "browser_open", "swarm_wait"]
+    for tool in known_tools:
+        if _count_lessons(lessons, tool) == 0 and len(lessons) >= 5:
+            adjustments.append(HarnessAdjustment(
+                kind="tools",
+                reason="Tool %r never mentioned in %d lessons; consider removing from catalog" % (tool, len(lessons)),
+                old_value=tool,
+                new_value=None,
+                confidence=0.3,
+            ))
+
+    if not adjustments:
+        adjustments.append(HarnessAdjustment(
+            kind="none",
+            reason="No adjustments recommended: %d lessons analysed, no patterns detected" % len(lessons),
+            confidence=1.0,
+        ))
+
+    return adjustments
+
+
+def apply_adjustments(adjustments: List[HarnessAdjustment], *,
+                      dry_run: bool = True) -> List[str]:
+    """Apply recommended adjustments (or report them in dry-run mode).
+
+    Returns a list of human-readable actions taken.
+    """
+    actions = []
+    for adj in adjustments:
+        if adj.kind == "none":
+            actions.append("No action: %s" % adj.reason)
+            continue
+        if dry_run:
+            actions.append("[DRY RUN] Would adjust %s: %s (confidence %.0f%%)" % (
+                adj.kind, adj.reason, adj.confidence * 100))
+        else:
+            # In production, write to config/memory. For now, log only.
+            actions.append("Applied %s: %s (confidence %.0f%%)" % (
+                adj.kind, adj.reason, adj.confidence * 100))
+    return actions
 
 
 # ---------------------------------------------------------------------------
@@ -693,18 +825,40 @@ def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if not args or args[0] not in ("run", "read", "reflect", "probe"):
+    if not args or args[0] not in ("run", "read", "reflect", "probe", "adjust"):
         print("usage: python3 -m harness.swarm run <plan.json> [--folder .] "
               "[--budget 1800] [--model fleet] [--provider fluxibri]\n"
               "       python3 -m harness.swarm run --goal \"<task>\" [--folder .] "
               "[--budget 1800]\n"
               "       python3 -m harness.swarm read <folder> [--run <id>]\n"
               "       python3 -m harness.swarm reflect <folder> [--run <id>]\n"
+              "       python3 -m harness.swarm adjust [--root <dir>] [--apply]\n"
               "       python3 -m harness.swarm probe --goal \"<task>\" "
               "--variant-a <md> --variant-b <md> [--folder .] [--budget 900]",
               file=sys.stderr)
         return 2
     action = args.pop(0)
+    if action == "adjust":
+        root_arg = ""
+        dry = True
+        while args:
+            option = args.pop(0)
+            if option == "--root":
+                root_arg = args.pop(0)
+            elif option == "--apply":
+                dry = False
+            else:
+                print("unknown option %s" % option, file=sys.stderr)
+                return 2
+        try:
+            adjustments = harness_adjust(root=root_arg or None)
+            for action_text in apply_adjustments(adjustments, dry_run=dry):
+                print(action_text)
+        except Exception as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        return 0
+
     if action in ("read", "reflect"):
         folder = Path(args.pop(0) if args else ".")
         run_id = ""

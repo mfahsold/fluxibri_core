@@ -6,7 +6,8 @@ import threading
 import unittest
 from pathlib import Path
 
-from harness.swarm import (SwarmError, SwarmPost, ProbeResult, harness_lessons,
+from harness.swarm import (SwarmError, SwarmPost, ProbeResult, HarnessAdjustment,
+                           harness_adjust, apply_adjustments, harness_lessons,
                            is_team_task, load_plan, named_files, plan_from_packets,
                            plan_pieces, probe, read_run, record_reflection,
                            reflect, run_folder)
@@ -403,6 +404,76 @@ class ReflectionTest(unittest.TestCase):
         self.assertTrue(first)
         self.assertEqual([], second)
         self.assertEqual(len(first), len(Memory(root).facts()))
+
+
+
+class HarnessAdjustTest(unittest.TestCase):
+    """P3: recursive harnessing — the improvement mechanism adjusts itself."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        from harness.memory import Memory
+        self.memory = Memory(self.root)
+
+    def seed_lessons(self, lessons):
+        for lesson in lessons:
+            self.memory.add_fact(lesson, source="swarm:run-test")
+
+    def test_no_adjustments_with_no_lessons(self):
+        adjustments = harness_adjust(root=self.root)
+        self.assertEqual(1, len(adjustments))
+        self.assertEqual("none", adjustments[0].kind)
+
+    def test_budget_adjustment_on_overruns(self):
+        self.seed_lessons([
+            "A team run (3 member(s)) did not finish inside its budget (outcome stopped after 1800s).",
+            "A team run (4 member(s)) did not finish inside its budget (outcome stopped after 1200s).",
+        ])
+        adjustments = harness_adjust(root=self.root)
+        budget_adjs = [a for a in adjustments if a.kind == "budget"]
+        self.assertEqual(1, len(budget_adjs))
+        self.assertEqual(2400.0, budget_adjs[0].new_value)
+
+    def test_prompt_adjustment_on_tool_errors(self):
+        self.seed_lessons([
+            "Tool errors appeared in worker2; the member's tool guidance needs a closer look.",
+            "Tool errors appeared in worker1; the member's tool guidance needs a closer look.",
+        ])
+        adjustments = harness_adjust(root=self.root)
+        prompt_adjs = [a for a in adjustments if a.kind == "prompt"]
+        self.assertEqual(1, len(prompt_adjs))
+
+    def test_member_adjustment_on_silent_members(self):
+        self.seed_lessons([
+            "Silent members are wasted wakes: tests never posted. Name every member in the brief.",
+            "Silent members are wasted wakes: docs never posted. Name every member in the brief.",
+        ])
+        adjustments = harness_adjust(root=self.root)
+        member_adjs = [a for a in adjustments if a.kind == "members"]
+        self.assertEqual(1, len(member_adjs))
+        self.assertEqual(3, member_adjs[0].new_value)
+
+    def test_dry_run_does_not_apply(self):
+        self.seed_lessons([
+            "A team run did not finish inside its budget (outcome stopped).",
+            "A team run did not finish inside its budget (outcome stopped).",
+        ])
+        adjustments = harness_adjust(root=self.root)
+        actions = apply_adjustments(adjustments, dry_run=True)
+        self.assertTrue(all("DRY RUN" in a or "No action" in a for a in actions))
+
+    def test_adjustment_confidence_scales_with_evidence(self):
+        self.seed_lessons([
+            "A team run (1 member) did not finish inside its budget (outcome stopped after 1800s).",
+            "A team run (2 member) did not finish inside its budget (outcome stopped after 1200s).",
+            "A team run (3 member) did not finish inside its budget (outcome stopped after 900s).",
+            "A team run (4 member) did not finish inside its budget (outcome stopped after 600s).",
+            "A team run (5 member) did not finish inside its budget (outcome stopped after 300s).",
+        ])
+        adjustments = harness_adjust(root=self.root)
+        budget_adjs = [a for a in adjustments if a.kind == "budget"]
+        self.assertEqual(1, len(budget_adjs))
+        self.assertGreaterEqual(budget_adjs[0].confidence, 0.5)
 
 
 if __name__ == "__main__":
