@@ -6,9 +6,10 @@ import threading
 import unittest
 from pathlib import Path
 
-from harness.swarm import (SwarmError, SwarmPost, is_team_task, load_plan,
-                           named_files, plan_from_packets, plan_pieces,
-                           read_run, record_reflection, reflect, run_folder)
+from harness.swarm import (SwarmError, SwarmPost, ProbeResult, harness_lessons,
+                           is_team_task, load_plan, named_files, plan_from_packets,
+                           plan_pieces, probe, read_run, record_reflection,
+                           reflect, run_folder)
 
 PLAN = {
     "id": "demo",
@@ -282,6 +283,70 @@ class SignOffTest(unittest.TestCase):
         post = SwarmPost.from_record({"seq": 1, "from": "impl", "to": ["coordinator"],
                                       "kind": "result", "text": "Sign-off: abc"})
         self.assertFalse(post.is_sign_off)
+
+
+
+class HarnessLessonsTest(unittest.TestCase):
+    """P1: the harness library index over past swarm lessons."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+
+    def seed(self, text, source="swarm:run-1"):
+        from harness.memory import Memory
+        Memory(self.root).add_fact(text, source=source)
+
+    def test_returns_swarm_lessons(self):
+        self.seed("A team run that signed off had this verdict: tests pass")
+        lessons = harness_lessons("team run", root=self.root)
+        self.assertEqual(1, len(lessons))
+
+    def test_ignores_non_swarm_facts(self):
+        self.seed("The weather is sunny", source="weather")
+        lessons = harness_lessons("weather", root=self.root)
+        self.assertEqual([], lessons)
+
+    def test_returns_empty_when_memory_unavailable(self):
+        # Point at a non-existent module path by monkeypatching.
+        import harness.swarm as swarm
+        original = swarm._MEMORY_AVAILABLE
+        swarm._MEMORY_AVAILABLE = False
+        try:
+            self.assertEqual([], harness_lessons("anything", root=self.root))
+        finally:
+            swarm._MEMORY_AVAILABLE = original
+
+    def test_deduplicates(self):
+        self.seed("same lesson")
+        self.seed("same lesson")
+        lessons = harness_lessons("same", root=self.root)
+        self.assertEqual(1, len(lessons))
+
+
+class ProbeResultTest(unittest.TestCase):
+    """P2: contrastive probe result."""
+
+    def test_no_winner_when_neither_signed_off(self):
+        result = ProbeResult(goal="g", folder=".", budget_s=100,
+                            variant_a="a.md", variant_b="b.md")
+        self.assertIsNone(result.winner)
+
+    def test_winner_a_when_only_a_signed_off(self):
+        from harness.swarm import SwarmRun
+        result = ProbeResult(goal="g", folder=".", budget_s=100,
+                            variant_a="a.md", variant_b="b.md")
+        result.run_a = SwarmRun(outcome="done", posts=[])
+        # manually set signed_off by adding a sign-off post
+        from harness.swarm import SwarmPost
+        result.run_a.posts.append(SwarmPost(seq=1, sender="verifier", to=["coordinator"],
+                                            kind="result", text="Sign-off: abc"))
+        self.assertEqual("a", result.winner)
+
+    def test_summary_reports_no_clear_winner(self):
+        result = ProbeResult(goal="g", folder=".", budget_s=100,
+                            variant_a="a.md", variant_b="b.md")
+        self.assertIn("no clear winner", result.summary())
+
 
 
 class ReflectionTest(unittest.TestCase):

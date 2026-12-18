@@ -50,6 +50,10 @@ NAMED_FILE = re.compile(
 IGNORED_FILES = ("setup.py", "makefile", "requirements.txt")
 
 
+class SwarmError(RuntimeError):
+    """A swarm run could not be started or read."""
+
+
 def named_files(text: str) -> Tuple[str, ...]:
     """The files a task names, in the order they appear and without repeats.
 
@@ -77,8 +81,37 @@ def is_team_task(text: str, minimum: int = 2) -> Tuple[bool, Tuple[str, ...]]:
     return len(files) >= minimum, files
 
 
-class SwarmError(RuntimeError):
-    """A swarm run could not be started or read."""
+def harness_lessons(query: str, *, root: Optional[str] = None, k: int = 6) -> List[str]:
+    """Past swarm lessons relevant to a task, from the household facts.
+
+    This is the harness-library index (P1): every finished run writes its
+    lessons as facts keyed to the run. A new run asks for the lessons that
+    matter to its goal before it starts, so it does not repeat the same
+    mistake. Only facts whose source starts with ``swarm:`` count as
+    harness history. Returns an empty list when memory is unavailable.
+    """
+    if not _MEMORY_AVAILABLE or Memory is None:
+        return []
+    store = Memory(root) if root else Memory(default_memory_dir())
+    facts = [fact for fact in store._load_facts()
+             if str(fact.get("source") or "").startswith("swarm:")]
+    if not facts:
+        return []
+    # Rank by term overlap, deterministic and dependency-free.
+    terms = set(word for word in re.split(r"\W+", (query or "").lower()) if len(word) >= 3)
+    scored = []
+    for fact in facts:
+        text = str(fact.get("text") or "")
+        if not text:
+            continue
+        overlap = sum(1 for term in terms if term in text.lower())
+        scored.append((overlap, fact.get("valid_from", 0), text))
+    scored.sort(key=lambda item: (-item[0], -item[1]))
+    lessons = []
+    for _overlap, _stamp, text in scored[:k]:
+        if text not in lessons:
+            lessons.append(text)
+    return lessons
 
 
 @dataclass
@@ -195,182 +228,18 @@ def load_plan(path: Path) -> Dict[str, Any]:
         name = str(member.get("id") or "").strip()
         role = str(member.get("role") or "").strip()
         if not name:
-            raise SwarmError("every member needs an id")
+            raise SwarmError("member %s needs an id" % name)
         if role not in ("worker", "verifier"):
             raise SwarmError("member %s has an unknown role %r" % (name, role))
         if not str(member.get("brief") or "").strip():
             raise SwarmError("member %s needs a brief" % name)
         names.append(name)
     if len(set(names)) != len(names):
-        raise SwarmError("member ids must be unique")
+        raise SwarmError("plan needs unique member ids")
     if not any(str(m.get("role")) == "verifier" for m in members):
         # Without a verifier no sign-off can arrive and the run never ends.
         raise SwarmError("the plan needs a verifier")
     return plan
-
-
-PLAN_PROMPT = (
-    "Split this task into one piece per file. Answer with a JSON array and "
-    "nothing else: one object per file with the keys \"file\" and "
-    "\"instruction\". The instruction says exactly what that file must "
-    "contain, in one sentence. Use only the files that are listed.\n\n"
-    "Task: %s\n\nFiles: %s")
-
-
-def plan_pieces(goal: str, files: Tuple[str, ...], *, gate_url: str,
-                model: str = "fleet", timeout: float = 300.0) -> List[Tuple[str, str]]:
-    """Ask the gate for the pieces of a task: one line per file.
-
-    Planning through the coordinator takes turns and minutes; one turn that
-    returns the pieces is enough, and the plan it produces is precise.
-    """
-    if not files:
-        raise SwarmError("planning needs the files of the task")
-    url = gate_url.rstrip("/") + "/v1/chat/completions"
-    body = json.dumps({
-        "model": model,
-        "messages": [{"role": "user",
-                      "content": PLAN_PROMPT % (goal, ", ".join(files))}],
-        "max_tokens": 600,
-    }).encode("utf-8")
-    request = urllib.request.Request(url, data=body,
-                                     headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except (OSError, ValueError) as error:
-        raise SwarmError("planning through the gate failed: %s" % error) from error
-    message = (payload.get("choices") or [{}])[0].get("message") or {}
-    text = str(message.get("content") or "")
-    start = text.find("[")
-    end = text.rfind("]")
-    if start < 0 or end <= start:
-        raise SwarmError("the gate did not return a list of pieces: %s" % text[:200])
-    try:
-        pieces = json.loads(text[start:end + 1])
-    except ValueError as error:
-        raise SwarmError("the gate returned unreadable pieces: %s" % error) from error
-    result = []
-    for piece in pieces:
-        if not isinstance(piece, dict):
-            continue
-        path = str(piece.get("file") or "").strip()
-        instruction = str(piece.get("instruction") or "").strip()
-        if path and instruction:
-            result.append((path, instruction))
-    if not result:
-        raise SwarmError("the gate returned no usable piece")
-    return result
-
-
-def plan_from_packets(goal: str, pieces: List[Tuple[str, str]], *,
-                      run_id: str = "auto") -> Dict[str, Any]:
-    """Build a plan from the independent pieces of a task.
-
-    Every piece is a file and what has to go into it. The brief names the
-    member and the file, and says that no other file may be touched: a
-    member that reads "the work the goal asks for" writes the whole goal
-    into the first file it owns.
-
-    Every brief starts with the member's own name. A member wakes up only
-    when a post names it, so a brief that never says its own name leaves
-    that member asleep for the whole run.
-    """
-    if not pieces:
-        raise SwarmError("a plan needs at least one piece of work")
-    members = []
-    for index, (path, instruction) in enumerate(pieces):
-        name = "worker%d" % (index + 1)
-        members.append({
-            "id": name,
-            "role": "worker",
-            "brief": ("@%s: create %s and touch no other file. %s "
-                      "Commit it, land it on the team branch and post the "
-                      "commit SHA to @verifier." % (name, path, instruction)),
-        })
-    members.append({
-        "id": "verifier",
-        "role": "verifier",
-        "brief": "@verifier: once the members have posted their commits, verify "
-                 "the latest commit landed on the team branch, detached: your "
-                 "checkout is moved there each time you are woken. Run the check "
-                 "the goal names, then post the result and that SHA to "
-                 "@coordinator, starting with the words `Sign-off:`.",
-    })
-    return {"id": run_id, "goal": goal, "members": members}
-
-
-SIGN_OFF_BODY = re.compile(r"^Sign-off:\s*(.*)$", re.IGNORECASE | re.DOTALL)
-
-
-def _sign_off_text(run: SwarmRun) -> str:
-    """The verifier's sign-off body, without the prefix."""
-    for post in run.posts:
-        if post.is_sign_off:
-            match = SIGN_OFF_BODY.match(post.text.strip())
-            return (match.group(1) if match else post.text).strip()
-    return ""
-
-
-def reflect(run: SwarmRun) -> List[str]:
-    """Lessons from one run, as short reusable statements.
-
-    This is the task-level half of recursive harnessing: the run is the
-    execution record, and the lessons are what the next run may reuse.
-    Only supported observations become lessons - a run that failed for
-    an unknown reason teaches nothing, and an empty list is the honest
-    answer there.
-    """
-    lessons: List[str] = []
-    goal = (run.goal or "").strip().replace("\n", " ")
-    if len(goal) > 120:
-        goal = goal[:117] + "..."
-    team = "%d member(s)" % len(run.members)
-    if run.signed_off:
-        verdict = _sign_off_text(run)
-        if verdict:
-            lessons.append("A team run that signed off (%s, %.0fs) had this verdict: %s"
-                           % (team, run.wall_s, verdict[:300]))
-        else:
-            lessons.append("A team run (%s) signed off without a verdict body; "
-                           "the verifier approved the board as it stood." % team)
-    elif run.finished:
-        lessons.append("A team run (%s, goal %r) finished without a verifier "
-                       "sign-off; the board's outcome was %r."
-                       % (team, goal, run.outcome))
-    else:
-        lessons.append("A team run (%s, goal %r) did not finish inside its budget "
-                       "(outcome %r after %.0fs)."
-                       % (team, goal, run.outcome, run.wall_s))
-    silent = run.silent_members
-    if silent:
-        lessons.append("Silent members are wasted wakes: %s never posted. "
-                       "Name every member in the brief that wakes it."
-                       % ", ".join(silent))
-    noisy = [name for name, member in run.members.items() if member.tool_errors > 0]
-    if noisy:
-        lessons.append("Tool errors appeared in %s; the member's tool guidance "
-                       "or its inputs need a closer look." % ", ".join(sorted(noisy)))
-    return lessons
-
-
-def record_reflection(run: SwarmRun, root: Optional[str] = None) -> List[str]:
-    """Write the run's lessons into the household facts, if memory is there.
-
-    Returns the lessons that were written (empty when memory is unavailable
-    or the store rejects a duplicate). Source is the run, so a lesson can
-    be traced back to its board.
-    """
-    if not _MEMORY_AVAILABLE or Memory is None:
-        return []
-    store = Memory(root) if root else Memory(default_memory_dir())
-    written = []
-    source = "swarm:%s" % (run.run_id or "unknown")
-    for lesson in reflect(run):
-        result = store.add_fact(lesson, source=source)
-        if isinstance(result, dict) and result.get("added"):
-            written.append(lesson)
-    return written
 
 
 def run_folder(folder: Path) -> Path:
@@ -382,7 +251,7 @@ def read_run(folder: Path, run_id: str = "", after: float = 0.0) -> SwarmRun:
 
     `after` is a timestamp: only runs that started later are considered.
     Without it a finished run from an earlier session would be read back
-    as the result of the run that is starting now.
+    as the result of the new one.
     """
     base = run_folder(folder)
     if not base.is_dir():
@@ -480,7 +349,7 @@ class _SwarmProcess:
             except (OSError, ValueError):
                 pass
 
-    def pump(self) -> None:
+    def pump(self, *args, **kwargs) -> None:
         """Read the process output and answer questions until it ends."""
         if self.process.stdout is None:
             return
@@ -512,86 +381,268 @@ class _SwarmProcess:
                 self.process.kill()
 
 
-def run_swarm(plan_path: Optional[Path], folder: Path, *, gate_url: str, model: str = "fleet",
-              provider: str = "fluxibri", budget_s: float = 1800.0,
-              extension: str = "", binary: str = "", goal: str = "",
-              minimum_files: int = 2, force: bool = False) -> SwarmRun:
-    """Start a team and wait until it is done or the budget is spent.
+PLAN_PROMPT = (
+    "Split this task into one piece per file. Answer with a JSON array and "
+    "nothing else: one object per file with the keys \\\"file\\\" and "
+    "\\\"instruction\\\". The instruction says exactly what that file must "
+    "contain, in one sentence. Use only the files that are listed.\\n\\n"
+    "Task: %s\\n\\nFiles: %s")
 
-    With a plan file the team starts from that plan. With a goal the
-    coordinator plans the run itself: it reads the goal, decides how many
-    pieces the work has and briefs the members.
 
-    A goal that names fewer than `minimum_files` files is one agent's job
-    and is refused, unless the caller forces the team anyway.
+def plan_pieces(goal: str, files: Tuple[str, ...], *, gate_url: str,
+                model: str = "fleet", timeout: float = 300.0) -> List[Tuple[str, str]]:
+    """Ask the gate for the pieces of a task: one line per file.
+
+    Planning through the coordinator takes turns and minutes; one turn that
+    returns the pieces is enough, and the plan it produces is precise.
     """
-    if goal:
-        if plan_path:
-            raise SwarmError("give either a plan file or a goal, not both")
-        team, files = is_team_task(goal, minimum_files)
-        if not team and not force:
-            raise SwarmError(
-                "the task names %d file(s) (%s): that is one agent's job, not a "
-                "team. Name the files that have to change, or pass force."
-                % (len(files), ", ".join(files) or "none"))
-        pieces = plan_pieces(goal, files, gate_url=gate_url, model=model)
-        plan = plan_from_packets(goal, pieces)
-        handle = tempfile.NamedTemporaryFile("w", suffix=".json", prefix="fluxibri-swarm-",
-                                             delete=False)
-        with handle:
-            json.dump(plan, handle)
-        plan_file = Path(handle.name)
-        start = "/swarm plan %s" % plan_file
+    if not files:
+        raise SwarmError("planning needs the files of the task")
+    # Harness-library index (P1): ask for lessons that matter to this goal.
+    lessons = harness_lessons(goal, k=4)
+    prompt = PLAN_PROMPT % (goal, ", ".join(files))
+    if lessons:
+        prompt += ("\n\nPast harness lessons that apply (reuse, do not repeat):\n"
+                   + "\n".join("- " + lesson for lesson in lessons))
+    url = gate_url.rstrip("/") + "/v1/chat/completions"
+    body = json.dumps({
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": 600,
+    }).encode("utf-8")
+    request = urllib.request.Request(url, data=body,
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError) as error:
+        raise SwarmError("planning through the gate failed: %s" % error) from error
+    message = (payload.get("choices") or [{}])[0].get("message") or {}
+    text = str(message.get("content") or "")
+    start = text.find("[")
+    end = text.rfind("]")
+    if start < 0 or end <= start:
+        raise SwarmError("the gate did not return a list of pieces: %s" % text[:200])
+    try:
+        pieces = json.loads(text[start:end + 1])
+    except ValueError as error:
+        raise SwarmError("the gate returned unreadable pieces: %s" % error) from error
+    result = []
+    for piece in pieces:
+        if not isinstance(piece, dict):
+            continue
+        path = str(piece.get("file") or "").strip()
+        instruction = str(piece.get("instruction") or "").strip()
+        if path and instruction:
+            result.append((path, instruction))
+    if not result:
+        raise SwarmError("the gate returned no usable piece")
+    return result
+
+
+def plan_from_packets(goal: str, pieces: List[Tuple[str, str]], *,
+                      run_id: str = "auto") -> Dict[str, Any]:
+    """Build a plan from the independent pieces of a task.
+
+    Every piece is a file and what has to go into it. The brief names the
+    member and the file, and says that no other file may be touched: a
+    member that reads "the work the goal asks for" writes the whole goal
+    into the first file it owns.
+
+    Every brief starts with the member's own name. A member wakes up only
+    when a post names it, so a brief that never says its own name leaves
+    that member asleep for the whole run.
+    """
+    if not pieces:
+        raise SwarmError("a plan needs at least one piece of work")
+    members = []
+    for index, (path, instruction) in enumerate(pieces):
+        name = "worker%d" % (index + 1)
+        members.append({
+            "id": name,
+            "role": "worker",
+            "brief": ("@%s: create %s and touch no other file. %s "
+                      "Commit it, land it on the team branch and post the "
+                      "commit SHA to @verifier." % (name, path, instruction)),
+        })
+    members.append({
+        "id": "verifier",
+        "role": "verifier",
+        "brief": ("@verifier: once the members have posted their commits, verify "
+                  "the latest commit landed on the team branch, detached: your "
+                  "checkout is moved there each time you are woken. Run the check "
+                  "the goal names, then post the result and that SHA to "
+                  "@coordinator, starting with the words `Sign-off:`."),
+    })
+    return {"id": run_id, "goal": goal, "members": members}
+
+
+SIGN_OFF_BODY = re.compile(r"^Sign-off:\s*(.*)$", re.IGNORECASE | re.DOTALL)
+
+
+def _sign_off_text(run: SwarmRun) -> str:
+    """The verifier's sign-off body, without the prefix."""
+    for post in run.posts:
+        if post.is_sign_off:
+            match = SIGN_OFF_BODY.match(post.text.strip())
+            return (match.group(1) if match else post.text).strip()
+    return ""
+
+
+def reflect(run: SwarmRun) -> List[str]:
+    """Lessons from one run, as short reusable statements.
+
+    This is the task-level half of recursive harnessing: the run is the
+    execution record, and the lessons are what the next run may reuse.
+    Only supported observations become lessons - a run that failed for
+    an unknown reason teaches nothing, and an empty list is the honest
+    answer there.
+    """
+    lessons: List[str] = []
+    goal = (run.goal or "").strip().replace("\n", " ")
+    if len(goal) > 120:
+        goal = goal[:117] + "..."
+    team = "%d member(s)" % len(run.members)
+    if run.signed_off:
+        verdict = _sign_off_text(run)
+        if verdict:
+            lessons.append("A team run that signed off (%s, %.0fs) had this verdict: %s"
+                           % (team, run.wall_s, verdict[:300]))
+        else:
+            lessons.append("A team run (%s) signed off without a verdict body; "
+                           "the verifier approved the board as it stood." % team)
+    elif run.finished:
+        lessons.append("A team run (%s, goal %r) finished without a verifier "
+                       "sign-off; the board's outcome was %r."
+                       % (team, goal, run.outcome))
     else:
-        plan = load_plan(Path(plan_path))
-        start = "/swarm plan %s" % Path(plan_path).expanduser()
-    folder = Path(folder).resolve()
-    if not (folder / ".git").exists():
-        raise SwarmError("%s is not a git repository" % folder)
-    profile = PiProfile(gate_url=gate_url, job_class="interactive", model=model,
-                        provider=provider, extension=find_extension(extension),
-                        load_fluxibri_tools=False, binary=binary or DEFAULT_PI)
-    process = _SwarmProcess(profile, folder)
-    reader = threading.Thread(target=process.pump, daemon=True)
-    reader.start()
-    started = time.time()
+        lessons.append("A team run (%s, goal %r) did not finish inside its budget "
+                       "(outcome %r after %.0fs)."
+                       % (team, goal, run.outcome, run.wall_s))
+    silent = run.silent_members
+    if silent:
+        lessons.append("Silent members are wasted wakes: %s never posted. "
+                       "Name every member in the brief that wakes it."
+                       % ", ".join(silent))
+    noisy = [name for name, member in run.members.items() if member.tool_errors > 0]
+    if noisy:
+        lessons.append("Tool errors appeared in %s; the member's tool guidance "
+                       "or its inputs need a closer look." % ", ".join(sorted(noisy)))
+    return lessons
+
+
+def record_reflection(run: SwarmRun, root: Optional[str] = None) -> List[str]:
+    """Write the run's lessons into the household facts, if memory is there.
+
+    Returns the lessons that were written (empty when memory is unavailable
+    or the store rejects a duplicate). Source is the run, so a lesson can
+    be traced back to its board.
+    """
+    if not _MEMORY_AVAILABLE or Memory is None:
+        return []
+    store = Memory(root) if root else Memory(default_memory_dir())
+    written = []
+    source = "swarm:%s" % (run.run_id or "unknown")
+    for lesson in reflect(run):
+        result = store.add_fact(lesson, source=source)
+        if isinstance(result, dict) and result.get("added"):
+            written.append(lesson)
+    return written
+
+
+# ---------------------------------------------------------------------------
+# P2: contrastive probe — two harness variants on the same task
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class ProbeResult:
+    """The outcome of probing two harness variants on one task."""
+
+    goal: str
+    folder: str
+    budget_s: float
+    variant_a: str
+    variant_b: str
+    run_a: Optional[SwarmRun] = None
+    run_b: Optional[SwarmRun] = None
+
+    @property
+    def winner(self) -> Optional[str]:
+        """Which variant signed off, if exactly one did."""
+        a = self.run_a.signed_off if self.run_a else False
+        b = self.run_b.signed_off if self.run_b else False
+        if a and not b:
+            return "a"
+        if b and not a:
+            return "b"
+        return None
+
+    def summary(self) -> str:
+        lines = ["probe on %r (%.0fs budget)" % (self.goal[:60], self.budget_s)]
+        for label, run, variant in (("A", self.run_a, self.variant_a),
+                                     ("B", self.run_b, self.variant_b)):
+            if run is None:
+                lines.append("  %s (%s): no run" % (label, variant))
+                continue
+            sign = "signed off" if run.signed_off else ("finished" if run.finished else "stopped")
+            lines.append("  %s (%s): %s, %.0fs, %d posts, %d silent" % (
+                label, variant, sign, run.wall_s, len(run.posts), len(run.silent_members)))
+        if self.winner:
+            lines.append("  winner: %s" % self.winner.upper())
+        else:
+            lines.append("  no clear winner")
+        return "\n".join(lines)
+
+
+def probe(goal: str, folder: Path, *, variant_a: str, variant_b: str,
+          gate_url: str = "http://127.0.0.1:8091", model: str = "fleet",
+          budget_s: float = 900.0, provider: str = "fluxibri") -> ProbeResult:
+    """Run two harness variants on the same task and compare (P2).
+
+    Each variant is a path to a SWARM.md file. The runs are sequential
+    (the gate serialises anyway). The result records which variant signed
+    off; a caller that wants to keep the winner's harness copies it over
+    `.pi/SWARM.md`.
+
+    This is expensive: two full team runs. Use it deliberately, e.g.
+    before committing a prompt change.
+    """
+    result = ProbeResult(goal=goal, folder=str(folder), budget_s=budget_s,
+                         variant_a=variant_a, variant_b=variant_b)
+    env_backup = os.environ.get("PI_SWARM_MD")
     try:
-        time.sleep(1.5)
-        process.send(start)
-        deadline = time.monotonic() + float(budget_s)
-        while time.monotonic() < deadline:
-            if process.process.poll() is not None:
-                break
-            try:
-                result = read_run(folder, after=started)
-                # The board exists as soon as the run starts; the run is over
-                # when it has an outcome. Returning on the board alone would
-                # stop the team in its first minute.
-                if result.outcome:
-                    record_reflection(result)
-                    return result
-            except SwarmError:
-                pass
-            time.sleep(2)
+        os.environ["PI_SWARM_MD"] = str(Path(variant_a).expanduser())
+        result.run_a = run_swarm(None, folder, gate_url=gate_url, model=model,
+                                 provider=provider, budget_s=budget_s, goal=goal)
+    except SwarmError:
+        result.run_a = None
+    try:
+        os.environ["PI_SWARM_MD"] = str(Path(variant_b).expanduser())
+        result.run_b = run_swarm(None, folder, gate_url=gate_url, model=model,
+                                 provider=provider, budget_s=budget_s, goal=goal)
+    except SwarmError:
+        result.run_b = None
     finally:
-        process.close()
-    try:
-        result = read_run(folder)
-    except SwarmError as error:
-        raise SwarmError("the run left no board: %s" % error) from error
-    record_reflection(result)
+        if env_backup is None:
+            os.environ.pop("PI_SWARM_MD", None)
+        else:
+            os.environ["PI_SWARM_MD"] = env_backup
     return result
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if not args or args[0] not in ("run", "read", "reflect"):
+    if not args or args[0] not in ("run", "read", "reflect", "probe"):
         print("usage: python3 -m harness.swarm run <plan.json> [--folder .] "
               "[--budget 1800] [--model fleet] [--provider fluxibri]\n"
               "       python3 -m harness.swarm run --goal \"<task>\" [--folder .] "
               "[--budget 1800]\n"
               "       python3 -m harness.swarm read <folder> [--run <id>]\n"
-              "       python3 -m harness.swarm reflect <folder> [--run <id>]", file=sys.stderr)
+              "       python3 -m harness.swarm reflect <folder> [--run <id>]\n"
+              "       python3 -m harness.swarm probe --goal \"<task>\" "
+              "--variant-a <md> --variant-b <md> [--folder .] [--budget 900]",
+              file=sys.stderr)
         return 2
     action = args.pop(0)
     if action in ("read", "reflect"):
@@ -612,6 +663,45 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(str(error), file=sys.stderr)
             return 1
         return 0
+    if action == "probe":
+        goal = ""
+        variant_a = ""
+        variant_b = ""
+        folder = Path(".")
+        budget = 900.0
+        model = "fleet"
+        provider = "fluxibri"
+        while args:
+            option = args.pop(0)
+            if option == "--goal":
+                goal = args.pop(0)
+            elif option == "--variant-a":
+                variant_a = args.pop(0)
+            elif option == "--variant-b":
+                variant_b = args.pop(0)
+            elif option == "--folder":
+                folder = Path(args.pop(0))
+            elif option == "--budget":
+                budget = float(args.pop(0))
+            elif option == "--model":
+                model = args.pop(0)
+            elif option == "--provider":
+                provider = args.pop(0)
+            else:
+                print("unknown option %s" % option, file=sys.stderr)
+                return 2
+        if not goal or not variant_a or not variant_b:
+            print("probe needs --goal, --variant-a and --variant-b", file=sys.stderr)
+            return 2
+        try:
+            result = probe(goal, folder, variant_a=variant_a, variant_b=variant_b,
+                           gate_url="http://127.0.0.1:8091", model=model,
+                           provider=provider, budget_s=budget)
+        except SwarmError as error:
+            print(str(error), file=sys.stderr)
+            return 1
+        print(result.summary())
+        return 0 if result.winner else 1
     goal = ""
     force = False
     if args and args[0].startswith("--goal"):
