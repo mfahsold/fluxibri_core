@@ -209,6 +209,35 @@ class SelectRouteTest(unittest.TestCase):
                 self.assertEqual(route.error_type, "power_budget")
                 self.assertEqual(route.retry_after_s, 3600)
 
+    def test_image_model_finds_its_channel_by_name(self):
+        # PxlTshirt asks for image:pixelart while the pixelart worker lives on
+        # its own image channel. The capability stays image; the model name
+        # decides which worker serves it.
+        channels = dict(CHANNELS, **{
+            "image": {"base": "http://127.0.0.1:8094/v1", "capability": "image",
+                      "models": ["flux2-klein-4b"], "draw_w": 50.0, "max_inflight": 1},
+            "pixelart": {"base": "http://127.0.0.1:8096/v1", "capability": "image",
+                         "models": ["pixelart"], "draw_w": 50.0, "max_inflight": 1},
+        })
+        for requested, channel, model in (
+                ("image:pixelart", "pixelart", "pixelart"),
+                ("image:flux2-klein-4b", "image", "flux2-klein-4b"),
+                ("pixelart:pixelart", "pixelart", "pixelart")):
+            with self.subTest(requested=requested):
+                route = self.route({"model": requested}, metered=False,
+                                   CHANNELS_JSON=json.dumps(channels),
+                                   MODEL_SMALL="small:tiny", MODEL_VISION="vision:vl",
+                                   MODEL_VOICE="voice:chain",
+                                   path="/v1/images/generations")
+                self.assertEqual((route.status, route.channel.name, route.served_model),
+                                 (200, channel, model))
+        unknown = self.route({"model": "image:unknown"}, metered=False,
+                             CHANNELS_JSON=json.dumps(channels),
+                             MODEL_SMALL="small:tiny", MODEL_VISION="vision:vl",
+                             MODEL_VOICE="voice:chain",
+                             path="/v1/images/generations")
+        self.assertEqual((unknown.status, unknown.error_type), (400, "bad_request"))
+
     def test_the_voice_model_name_is_a_session_not_a_request(self):
         route = self.route({"model": "chain"})
         self.assertEqual(route.status, 400)

@@ -439,17 +439,36 @@ def select_model3d_route(settings, requested, job_class, metered, signals, stale
 
 
 def select_image_route(settings, requested, job_class, metered, signals, stale):
-    channel = settings.channel_for_capability("image")
+    channel = None
+    model = None
+    if requested:
+        # A client names a model, not a worker: image:pixelart means the
+        # image capability and the pixelart model, whichever channel serves
+        # it. Honour an explicit channel:model form first, then search.
+        name, sep, bare = requested.partition(":")
+        wanted = bare if sep else requested
+        if sep and name in settings.channels:
+            candidate = settings.channels[name]
+            if candidate.capability == "image" and wanted in candidate.models:
+                channel, model = candidate, wanted
+        if channel is None:
+            for candidate in settings.channels.values():
+                if candidate.capability == "image" and wanted in candidate.models:
+                    channel, model = candidate, wanted
+                    break
+        if channel is None:
+            return Route("image", requested, status=400, error_type="bad_request",
+                         error_message="the requested image model is unavailable")
+    if channel is None:
+        channel = settings.channel_for_capability("image")
+        if channel is not None and channel.models:
+            model = channel.models[0]
     if channel is None:
         return Route("image", requested, status=503, error_type="image_unavailable",
                      error_message="no local image worker is configured")
-    model = channel.models[0]
-    if requested:
-        name, model = settings.route_for(requested)
-        channel = settings.channels[name]
-        if channel.capability != "image" or model not in channel.models:
-            return Route("image", requested, status=400, error_type="bad_request",
-                         error_message="the requested image model is unavailable")
+    if model is None or model not in channel.models:
+        return Route("image", requested, status=400, error_type="bad_request",
+                     error_message="the requested image model is unavailable")
     decision = None
     if metered:
         decision = decide_image(signals, settings.policy, model, channel.draw_w, job_class)
