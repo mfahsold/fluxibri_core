@@ -47,8 +47,10 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 8 * 1024 * 1024:
                 raise ValueError("Empty or too large.")
             raw = json.loads(self.rfile.read(size))
-            palette = int(raw.pop("palette", 16))
-            target = tuple(int(x) for x in str(raw.pop("target", "2048x2048")).split("x"))
+            palette = int(raw.pop("palette", 32))
+            target = tuple(int(x) for x in str(raw.pop("target", "4096x4096")).lower().split("x"))
+            if len(target) != 2 or not all(256 <= v <= 4096 and v % 16 == 0 for v in target):
+                raise ValueError("target must be WxH between 256 and 4096, multiples of 16")
             payload = image_request(operation, raw)
             width, height = payload["width"], payload["height"]
         except (ValueError, KeyError) as error:

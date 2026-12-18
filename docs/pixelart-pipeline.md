@@ -9,6 +9,8 @@ Sprite-Sheet-Animationen, mit optionaler Layer-Trennung (Cutout).
    - Palette-Lock (z. B. 16/32 Farben)
    - Nearest-Neighbor-Upscale auf Zielgröße (2K/4K)
    - Ausgabe PNG (verlustfrei)
+- Standard für Qualität: 4096x4096 Zielgröße, 32 Farben (konfigurierbar).
+  Rechenzeit ist nachrangig; Qualität und Bildgröße zählen.
 2. **Powergate**: Capability `image` (bestehend) oder neuer Capability `pixelart`;
    Routing analog zu `select_image_route`. Worker wird über `model=pixelart` oder
    Channel `pixelart` adressiert.
