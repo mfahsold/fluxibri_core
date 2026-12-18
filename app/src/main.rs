@@ -570,7 +570,7 @@ impl App {
         input.setBezeled(true);
         input.setBezelStyle(NSTextFieldBezelStyle::RoundedBezel);
         input.setFont(Some(&NSFont::systemFontOfSize(14.0)));
-        input.setUsesSingleLineMode(true);
+        input.setUsesSingleLineMode(false);
         input.setTag(SEND);
         description(&input, "Message");
         unsafe {
@@ -1661,18 +1661,29 @@ impl App {
     }
 
     fn paste(&mut self) -> bool {
-        if !self.window.isKeyWindow() || !self.can_attach() || self.input.currentEditor().is_none() {
+        if !self.window.isKeyWindow() || self.input.currentEditor().is_none() {
             return false;
         }
         let board = NSPasteboard::generalPasteboard();
+        // Handle file drops first
         if let Some(path) = views::dropped_path(&board) {
-            return self.request_attachment(path);
-        }
-        let Some(result) = Attachment::pasted_image(&board) else {
+            if self.can_attach() {
+                return self.request_attachment(path);
+            }
             return false;
-        };
-        self.attachment(result);
-        true
+        }
+        // Handle pasted images
+        if self.can_attach()
+            && let Some(result) = Attachment::pasted_image(&board)
+        {
+            self.attachment(result);
+            return true;
+        }
+        // For text paste: let the standard Cocoa mechanism handle it.
+        // Return false so the paste: action falls through to the default
+        // NSTextField paste, which handles multi-line text correctly now
+        // that single-line mode is disabled.
+        false
     }
 
     fn attachment(&mut self, result: session::Result<Attachment>) -> bool {
@@ -1722,6 +1733,10 @@ impl App {
 
     fn send(&mut self, target: &Delegate) {
         let draft = self.input.stringValue().to_string().trim().to_owned();
+        // Warn about very large pastes that may exceed the worker's context window.
+        if draft.len() > 12000 {
+            self.feedback("The text is very long and may exceed the worker's context window. Consider using a smaller excerpt or attaching it as a file.");
+        }
         let memory = self.tab == Tab::Ask && self.memory_only;
         if self.tab == Tab::Ask && (memory || self.clarification.is_some()) && draft.is_empty() {
             return;

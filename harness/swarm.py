@@ -631,6 +631,66 @@ def probe(goal: str, folder: Path, *, variant_a: str, variant_b: str,
     return result
 
 
+def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
+              provider: str = "fluxibri", budget_s: float = 1800.0,
+              extension: str = "", binary: str = "", goal: str = "",
+              force: bool = False) -> SwarmRun:
+    """Start a team for the plan and wait until it is done or the budget is spent.
+
+    If ``goal`` is given instead of a plan file, the pieces are planned
+    through the gate first (one piece per named file).
+    """
+    folder = Path(folder).resolve()
+    if not (folder / ".git").exists():
+        raise SwarmError("%s is not a git repository" % folder)
+    if goal:
+        files = named_files(goal)
+        if not files:
+            raise SwarmError("the goal names no files to work on")
+        if len(files) < 2 and not force:
+            raise SwarmError("a team needs at least two named files; "
+                            "use --force for a single-file run")
+        pieces = plan_pieces(goal, files, gate_url=gate_url, model=model)
+        plan = plan_from_packets(goal, pieces, run_id="auto")
+        import tempfile
+        plan_file = Path(tempfile.mktemp(suffix=".json"))
+        plan_file.write_text(json.dumps(plan), encoding="utf-8")
+        plan_path = plan_file
+    plan = load_plan(Path(plan_path))
+    profile = PiProfile(gate_url=gate_url, job_class="interactive", model=model,
+                        provider=provider, extension=find_extension(extension),
+                        load_fluxibri_tools=False, binary=binary or DEFAULT_PI)
+    process = _SwarmProcess(profile, folder)
+    reader = threading.Thread(target=process.pump, daemon=True)
+    reader.start()
+    try:
+        time.sleep(1.5)
+        process.send("/swarm plan %s" % Path(plan_path).expanduser())
+        deadline = time.monotonic() + float(budget_s)
+        while time.monotonic() < deadline:
+            if process.process.poll() is not None:
+                break
+            try:
+                result = read_run(folder)
+                if result.finished or result.signed_off:
+                    break
+            except SwarmError:
+                pass
+            time.sleep(2)
+    finally:
+        process.close()
+    try:
+        result = read_run(folder)
+    except SwarmError as error:
+        raise SwarmError("the run left no board: %s" % error) from error
+    # Record reflection after the run
+    try:
+        record_reflection(result)
+    except Exception:
+        pass
+    return result
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] not in ("run", "read", "reflect", "probe"):
