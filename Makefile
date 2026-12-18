@@ -212,3 +212,12 @@ serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 verify-local: test test-tools test-session test-acp strings links ports ## Everything that must pass before a commit
 
 verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac
+
+
+release: verify-local ## Verify, push, and roll out to all configured nodes
+	git push origin HEAD
+	@for dev in jetson pi pi-worker t14s; do \
+	  make install-$$dev RESTART=1 || echo "unreachable: $$dev"; \
+	done
+	make release-audit
+	make doctor
