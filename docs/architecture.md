@@ -99,6 +99,41 @@ decides energy admission and placement.
 `/power` supplies the same state to humans, menu bar, scheduler, and doctor. A
 client does not have to guess why it must wait.
 
+## The multi-agent swarm path
+
+1. A task names two or more files. The harness (`harness/swarm.py`) detects
+   this and plans one piece per file through the gate: one turn that returns
+   a JSON array of `{file, instruction}` pairs. Relevant lessons from past
+   runs are retrieved from household memory and injected into the planning
+   prompt.
+2. Each piece becomes a member brief. Every brief starts with the member's
+   own name (`@worker1: ...`) so the board wakes it. The brief forbids
+   touching other files and requires a commit, a land on the team branch,
+   and a post of the commit SHA to `@verifier`.
+3. The coordinator starts the team through the pi-swarm extension. Each
+   member gets its own git worktree (`swarm/<run-id>/<member>`). All members
+   send the `fleet` alias; Powergate picks the worker per request.
+4. Members claim, implement, commit, and post. A member that has landed its
+   work parks itself with the `swarm_wait` tool (not a shell command).
+   The verifier wakes when commits are posted, checks the latest commit on
+   the team branch, runs the named test, and posts `Sign-off: <sha> - <result>`.
+5. The coordinator calls `swarm_finish` when all work is done and verified.
+   The harness reads the board and result, then calls `reflect()` and
+   `record_reflection()` to write lessons into household memory.
+6. A contrastive probe (`probe()`) runs two SWARM.md variants on the same
+   task and reports which signed off, so prompt changes are evidence-based.
+
+**Key constraints:**
+- The gate stays the routing authority; members never name a worker.
+- A team of 4+ members creates a bottleneck on single-slot workers
+  (SmolSwarm max_inflight=2, MLX max_inflight=1). Use the batch profile
+  (4 slots) for multi-member runs.
+- Tool errors (swarm_wait as bash command, wrong file operations) are the
+  most common failure mode. The prompt layer names tools explicitly.
+- Silent members (never posted) waste wakes. The brief must name the member.
+- Budget overruns occur when members loop without progress. The default
+  budget is 1800s; increase for complex tasks.
+
 ## The voice path
 
 Fluxibri Voice consists of three decoupled workers:

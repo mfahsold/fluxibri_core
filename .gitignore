@@ -100,3 +100,8 @@ tasks/memory/*
 
 # Voice runtime artifacts and downloaded/generated assets.
 voice/assets/voices/
+
+# Swarm run artifacts (boards, results, worktrees).
+.pi/swarms/
+swarm/
+*.swarm/

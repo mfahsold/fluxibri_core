@@ -26,6 +26,18 @@ Powergate assigns one model request to one eligible worker. A conversation
 or a multi-step task can use several workers in sequence. Independent
 requests can run concurrently when both the power and slot budgets allow.
 
+Multi-agent work rides the same gate. The pi-swarm extension coordinates
+a local team: a coordinator plans the run, workers implement in isolated
+git worktrees, and a verifier signs off. Every member sends the `fleet`
+alias and Powergate picks the worker; a member never names a model. The
+gate serialises naturally: a waiting member makes no model call at all.
+After a run finishes, the harness extracts lessons (sign-off verdict, silent
+members, tool errors, budget outcome) and writes them as bi-temporal facts
+into household memory. The next run retrieves relevant lessons through the
+harness library index and injects them into its planning prompt. A
+contrastive probe runs two prompt variants on the same task and reports
+which signed off, so prompt changes are evidence-based.
+
 Voice is a concrete example. Speech recognition, language inference, and
 speech synthesis can run on separate devices. The session owner manages the
 voice grant and conversation; Powergate owns the energy decision. Workers
@@ -95,13 +107,24 @@ The solar simulator lets you exercise the policy before connecting a meter.
    refusal and recovery.
 2. **Measure native workers under load.** Compare throughput, latency,
    quality, and energy on fixed tasks. Calibrate estimates against measured
-   draw and account for concurrent requests on a shared device.
+   draw and account for concurrent requests on a shared device. The M2 Pro
+   Mac serves SmolSwarm-9B at 16.1 tok/s serial; slots buy no throughput
+   on this host, so the batch profile is opt-in.
 3. **Improve task-to-model routing from evidence.** Test varied requests,
    tool use, and interrupted work. Use measured outcomes to calibrate a
-   model requirement or placement change.
+   model requirement or placement change. The multi-agent swarm (pi-swarm)
+   already runs coding tasks end-to-end: a coordinator plans, workers
+   implement in isolated worktrees, and a verifier signs off. Experience
+   extraction writes lessons from each run into household memory, and the
+   harness library retrieves them for the next run's planning prompt.
 4. **Keep the reference clients usable.** Make saved artifacts, interruptions,
    and next actions legible in the terminal and in the native menu-bar app.
    Use the shared session API to give both clients the same view of the work.
+5. **Recursive harnessing.** The improvement mechanism itself should adapt
+   from the experience library: plan_pieces already injects relevant lessons
+   into the planning prompt. The next step is automatic SWARM.md updates
+   based on contrastive probe results, so prompt changes are evidence-based
+   rather than speculative.
 
 The [product requirements](prd.md) define acceptance. Reproducible
 [model measurements](models.md) and the [operations runbook](operations.md#acceptance-evidence)

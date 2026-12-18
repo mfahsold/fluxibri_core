@@ -6,6 +6,22 @@ updated: 2026-12-17
 
 # Decisions
 
+## 2026-12-18 — Documentation and vision updated for multi-agent swarm experience
+
+- **Shape.** Vision and architecture documentation updated to include
+  multi-agent swarm work, experience extraction (P0), harness library (P1),
+  and contrastive probe (P2). The `.gitignore` now covers swarm run
+  artifacts (`.pi/swarms/`, `swarm/`). A comprehensive dossier
+  (`dossier-swarm-node-behavior.md`) documents real swarm behavior across
+  heterogeneous nodes, routing decisions, and observed failure modes.
+- **Why.** The swarm has run multiple real coding tasks with verified
+  coordinator/worker/verifier handoffs. The experience extraction and
+  harness library are shipped and tested. Documentation must reflect the
+  current state, not the pre-swarm architecture.
+- **Tests.** `make verify-local` green (428 harness, 230 scripts, 172 session,
+  10 ACP, 5 swarm).
+
+
 These records explain the choices behind the inference layer and its
 reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
