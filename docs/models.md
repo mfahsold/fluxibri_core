@@ -517,6 +517,12 @@ detector for a new task.
   held the CPU at 103 %. A team on this host is a time budget, not a
   speed-up: three workers plus a verifier need 20 minutes or more with
   the gentle profile.
+- The local 9B worker is weak as an agent, not as an answerer. With the
+  prompt layer repaired it still parked after its claim instead of
+  writing the file, and it called `swarm_wait` when it meant to create
+  one. The 35B worker on the T14s (qwen4-35b-a3b) posted the same claim
+  eight times in a row. Both are agent failures, not routing failures:
+  a team needs a model that holds a plan over several turns.
 - Planning a run through the coordinator costs several turns before the
   board exists: seven model calls and about ten minutes for a two-file
   task. The harness does not pay that price: one planning turn at the gate

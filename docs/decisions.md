@@ -2823,6 +2823,16 @@ tests) so a later edit cannot drop them silently.
   as a message instead of a result, and the coordinator waited for a kind
   that never came. Both sides now read the words `Sign-off:` and nothing
   else; the post kind is not part of the agreement.
+- **The tools are named.** A member that had just written "now let me
+  create the file" called `swarm_wait` instead of `write`: it had read the
+  parking tool as a tool for work. The member sections now say what each
+  tool is for, and that parking never does the work.
+- **A claim is not a pause.** A worker that posted its claim and then
+  parked — `swarm_wait` instead of an editor — left its file untouched
+  and the run empty: every member parked, nothing left to read, no
+  completion. The member sections now say that the claim and the work
+  belong to the same turn and that parking comes after the work is
+  landed.
 - **A blocker is a dead end, not a colleague at work.** The coordinator
   ended the run early with a blocker while three members were still
   working. A blocker now means a real dead end; members at work mean
@@ -2838,6 +2848,14 @@ tests) so a later edit cannot drop them silently.
   decision authority, no hosted fallback) and nothing about routing. The
   load test shows the fallback working: 41 requests on the local worker
   and 7 on the T14s while the local slots were busy, all with status 200.
+
+- **The prompt layer is half of it; the model is the other half.** With
+  the rules in place the local 9B member still parked instead of writing,
+  and the 35B member on the T14s posted the same claim eight times in a
+  row. The failures stopped being protocol failures: what is left needs a
+  model that can hold a plan over several turns on a local host. The
+  levers are the batch profile (four slots) on the workstation and a
+  stronger worker on a faster host — not a longer prompt.
 
 **Why.** A prompt that drops a rule looks like a style change and behaves
 like a protocol change. The team is the one place where a missing sentence

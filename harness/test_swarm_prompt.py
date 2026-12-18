@@ -43,6 +43,7 @@ REQUIRED = {
     "role: worker": [
         "land small commits on `{{branch}}` often",
         "@{{verifier}}",
+        "A claim is not a pause",
     ],
     "role: verifier": [
         "kind result",
@@ -118,6 +119,23 @@ class SwarmPromptTest(unittest.TestCase):
         coordinator = self.sections["role: coordinator"]
         self.assertIn("starts with the member's own name", coordinator)
         self.assertIn("only when a post names it", coordinator)
+
+    def test_a_post_is_not_repeated(self):
+        """A member posted the same claim eight times in a row."""
+        worker = self.sections["role: worker"]
+        self.assertIn("Post a thing once", worker)
+
+    def test_the_tools_are_named(self):
+        """A member used swarm_wait to create a file: it thought it was a tool for work."""
+        worker = self.sections["role: worker"]
+        self.assertIn("`write` and `edit` for files", worker)
+        self.assertIn("`bash` for commands", worker)
+        self.assertIn("never does your work", worker)
+
+    def test_a_claim_is_not_a_pause(self):
+        """A member posted its claim, parked and never did the work."""
+        self.assertIn("A claim is not a pause", self.sections["role: worker"])
+        self.assertIn("a claim is not a pause", self.sections["wake"])
 
     def test_verifier_does_not_sign_off_a_partial_state(self):
         """A verifier checked the first commit while two pieces were missing."""
