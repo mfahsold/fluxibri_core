@@ -38,6 +38,7 @@ REQUIRED = {
         "a result of your own",
         "is not a blocker",
         "`swarm_wait` tool",
+        "starts with the member's own name",
     ],
     "role: worker": [
         "land small commits on `{{branch}}` often",
@@ -112,6 +113,12 @@ class SwarmPromptTest(unittest.TestCase):
         self.assertIn("a member that is still working is not a blocker", coordinator)
         self.assertIn("ends the run with the work unfinished", coordinator)
         self.assertIn("never a result of your own", self.sections["wake: coordinator"])
+    def test_every_brief_names_its_member(self):
+        """A member whose brief never names it never woke up and never worked."""
+        coordinator = self.sections["role: coordinator"]
+        self.assertIn("starts with the member's own name", coordinator)
+        self.assertIn("only when a post names it", coordinator)
+
     def test_verifier_does_not_sign_off_a_partial_state(self):
         """A verifier checked the first commit while two pieces were missing."""
         verifier = self.sections["role: verifier"]

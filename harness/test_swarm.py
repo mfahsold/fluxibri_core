@@ -2,10 +2,13 @@
 
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
-from harness.swarm import (SwarmError, SwarmPost, load_plan, read_run, run_folder)
+from harness.swarm import (SwarmError, SwarmPost, is_team_task, load_plan,
+                           named_files, plan_from_packets, plan_pieces,
+                           read_run, run_folder)
 
 PLAN = {
     "id": "demo",
@@ -131,6 +134,142 @@ class BoardTest(unittest.TestCase):
     def test_a_folder_without_runs_is_reported(self):
         with self.assertRaises(SwarmError):
             read_run(Path(tempfile.mkdtemp()))
+
+    def test_a_run_without_an_outcome_is_not_finished(self):
+        """The board exists as soon as the run starts, not when it ends."""
+        (self.run / "results.json").unlink()
+        result = read_run(self.folder)
+        self.assertEqual("", result.outcome)
+        self.assertFalse(result.finished)
+
+    def test_an_earlier_run_is_not_the_result_of_a_new_one(self):
+        """A finished run from earlier must not answer for the new one."""
+        import time
+
+        stamp = self.run.stat().st_mtime
+        with self.assertRaises(SwarmError):
+            read_run(self.folder, after=stamp + 60)
+
+
+class PlanFromPacketsTest(unittest.TestCase):
+    def test_one_member_per_piece_and_a_verifier(self):
+        plan = plan_from_packets("Make it work", [("alpha.py", "It doubles.")])
+        self.assertEqual(2, len(plan["members"]))
+        self.assertEqual("worker1", plan["members"][0]["id"])
+        self.assertEqual("verifier", plan["members"][-1]["id"])
+
+    def test_every_brief_names_its_member(self):
+        """A member that no post names never wakes up."""
+        plan = plan_from_packets("Make it work", [("alpha.py", "It doubles."),
+                                                   ("beta.py", "It triples.")])
+        for member in plan["members"]:
+            self.assertTrue(member["brief"].startswith("@%s:" % member["id"]),
+                            "brief does not name %s" % member["id"])
+
+    def test_the_brief_names_the_file_and_the_work(self):
+        plan = plan_from_packets("Make it work", [("alpha.py", "It doubles.")])
+        brief = plan["members"][0]["brief"]
+        self.assertIn("alpha.py", brief)
+        self.assertIn("It doubles.", brief)
+
+    def test_the_brief_forbids_touching_other_files(self):
+        """A member that reads the goal wrote the whole goal into one file."""
+        plan = plan_from_packets("Make it work", [("alpha.py", "It doubles.")])
+        self.assertIn("touch no other file", plan["members"][0]["brief"])
+
+    def test_a_plan_without_a_piece_is_refused(self):
+        with self.assertRaises(SwarmError):
+            plan_from_packets("Make it work", [])
+
+    def test_the_plan_passes_the_check(self):
+        plan = plan_from_packets("Make it work", [("alpha.py", "It doubles.")])
+        self.assertEqual("auto", load_plan(write_plan(plan))["id"])
+
+
+class NamedFilesTest(unittest.TestCase):
+    """The signal for "this task has several pieces"."""
+
+    def test_finds_the_files_a_task_names(self):
+        files = named_files("Add alpha_sum to alpha.py and beta_sum to beta.py")
+        self.assertEqual(("alpha.py", "beta.py"), files)
+
+    def test_a_file_appears_once(self):
+        files = named_files("Change alpha.py, then check alpha.py again")
+        self.assertEqual(("alpha.py",), files)
+
+    def test_keeps_the_order(self):
+        files = named_files("beta.py first, then alpha.py")
+        self.assertEqual(("beta.py", "alpha.py"), files)
+
+    def test_ignores_a_word_that_ends_in_a_known_suffix(self):
+        self.assertEqual((), named_files("the model is fine"))
+
+    def test_ignores_the_boilerplate_files(self):
+        self.assertEqual((), named_files("run make verify-local and setup.py"))
+
+    def test_two_files_make_a_team_task(self):
+        team, files = is_team_task("change alpha.py and beta.py")
+        self.assertTrue(team)
+        self.assertEqual(2, len(files))
+
+    def test_one_file_is_one_agent_s_job(self):
+        team, files = is_team_task("change alpha.py")
+        self.assertFalse(team)
+        self.assertEqual(("alpha.py",), files)
+
+    def test_no_file_is_no_team(self):
+        self.assertFalse(is_team_task("explain the gate")[0])
+
+
+class PlanPiecesTest(unittest.TestCase):
+    """The planning turn: one answer with the pieces of the task."""
+
+    def serve(self, content):
+        import http.server
+
+        class Server(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", 0))
+                self.rfile.read(length)
+                payload = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *a):
+                pass
+
+        httpd = http.server.HTTPServer(("127.0.0.1", 0), Server)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        return "http://127.0.0.1:%d" % httpd.server_address[1]
+
+    def test_reads_the_pieces_of_the_task(self):
+        base = self.serve('[{"file": "alpha.py", "instruction": "It adds."}]')
+        pieces = plan_pieces("do it", ("alpha.py", "beta.py"), gate_url=base)
+        self.assertEqual([("alpha.py", "It adds.")], pieces)
+
+    def test_ignores_a_fence_around_the_list(self):
+        base = self.serve('Here you go:\n```json\n[{"file": "a.py", "instruction": "x"}]\n```')
+        pieces = plan_pieces("do it", ("a.py",), gate_url=base)
+        self.assertEqual([("a.py", "x")], pieces)
+
+    def test_an_answer_without_a_list_is_refused(self):
+        base = self.serve("I cannot do that")
+        with self.assertRaises(SwarmError):
+            plan_pieces("do it", ("a.py",), gate_url=base)
+
+    def test_an_empty_list_is_refused(self):
+        base = self.serve("[]")
+        with self.assertRaises(SwarmError):
+            plan_pieces("do it", ("a.py",), gate_url=base)
+
+    def test_a_missing_gate_is_refused(self):
+        with self.assertRaises(SwarmError):
+            plan_pieces("do it", ("a.py",), gate_url="http://127.0.0.1:1")
 
 
 class SignOffTest(unittest.TestCase):

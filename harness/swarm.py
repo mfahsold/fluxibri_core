@@ -14,10 +14,13 @@ Used by `harness/test_swarm.py` and by the developer workflow:
 
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -29,6 +32,38 @@ PROMPT_LAYER = REPO_ROOT / ".pi" / "SWARM.md"
 SWARM_EXTENSION = (Path.home() / ".pi" / "agent" / "git" / "github.com" / "huggingface"
                     / "pi-swarm" / "src" / "index.ts")
 SIGN_OFF_PREFIX = "Sign-off:"
+
+# A file the task names: the start of a path and a known ending.
+NAMED_FILE = re.compile(
+    r"(?<![\w./-])([\w][\w./-]*\.(?:py|md|sh|rs|swift|json|toml|ya?ml|txt|cfg|ini))")
+IGNORED_FILES = ("setup.py", "makefile", "requirements.txt")
+
+
+def named_files(text: str) -> Tuple[str, ...]:
+    """The files a task names, in the order they appear and without repeats.
+
+    This is the honest signal for "this task has several pieces": the files
+    the request mentions. It says nothing about what has to change in them
+    — that is the coordinator's job when it plans the run.
+    """
+    found: List[str] = []
+    for match in NAMED_FILE.finditer(text or ""):
+        path = match.group(1)
+        if path.lower() in IGNORED_FILES:
+            continue
+        if path not in found:
+            found.append(path)
+    return tuple(found)
+
+
+def is_team_task(text: str, minimum: int = 2) -> Tuple[bool, Tuple[str, ...]]:
+    """Whether a request names enough separate files to be worth a team.
+
+    Two files that are not the same file are two pieces of work. One file
+    is one agent's job: a team would only add coordination.
+    """
+    files = named_files(text)
+    return len(files) >= minimum, files
 
 
 class SwarmError(RuntimeError):
@@ -163,12 +198,108 @@ def load_plan(path: Path) -> Dict[str, Any]:
     return plan
 
 
+PLAN_PROMPT = (
+    "Split this task into one piece per file. Answer with a JSON array and "
+    "nothing else: one object per file with the keys \"file\" and "
+    "\"instruction\". The instruction says exactly what that file must "
+    "contain, in one sentence. Use only the files that are listed.\n\n"
+    "Task: %s\n\nFiles: %s")
+
+
+def plan_pieces(goal: str, files: Tuple[str, ...], *, gate_url: str,
+                model: str = "fleet", timeout: float = 300.0) -> List[Tuple[str, str]]:
+    """Ask the gate for the pieces of a task: one line per file.
+
+    Planning through the coordinator takes turns and minutes; one turn that
+    returns the pieces is enough, and the plan it produces is precise.
+    """
+    if not files:
+        raise SwarmError("planning needs the files of the task")
+    url = gate_url.rstrip("/") + "/v1/chat/completions"
+    body = json.dumps({
+        "model": model,
+        "messages": [{"role": "user",
+                      "content": PLAN_PROMPT % (goal, ", ".join(files))}],
+        "max_tokens": 600,
+    }).encode("utf-8")
+    request = urllib.request.Request(url, data=body,
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError) as error:
+        raise SwarmError("planning through the gate failed: %s" % error) from error
+    message = (payload.get("choices") or [{}])[0].get("message") or {}
+    text = str(message.get("content") or "")
+    start = text.find("[")
+    end = text.rfind("]")
+    if start < 0 or end <= start:
+        raise SwarmError("the gate did not return a list of pieces: %s" % text[:200])
+    try:
+        pieces = json.loads(text[start:end + 1])
+    except ValueError as error:
+        raise SwarmError("the gate returned unreadable pieces: %s" % error) from error
+    result = []
+    for piece in pieces:
+        if not isinstance(piece, dict):
+            continue
+        path = str(piece.get("file") or "").strip()
+        instruction = str(piece.get("instruction") or "").strip()
+        if path and instruction:
+            result.append((path, instruction))
+    if not result:
+        raise SwarmError("the gate returned no usable piece")
+    return result
+
+
+def plan_from_packets(goal: str, pieces: List[Tuple[str, str]], *,
+                      run_id: str = "auto") -> Dict[str, Any]:
+    """Build a plan from the independent pieces of a task.
+
+    Every piece is a file and what has to go into it. The brief names the
+    member and the file, and says that no other file may be touched: a
+    member that reads "the work the goal asks for" writes the whole goal
+    into the first file it owns.
+
+    Every brief starts with the member's own name. A member wakes up only
+    when a post names it, so a brief that never says its own name leaves
+    that member asleep for the whole run.
+    """
+    if not pieces:
+        raise SwarmError("a plan needs at least one piece of work")
+    members = []
+    for index, (path, instruction) in enumerate(pieces):
+        name = "worker%d" % (index + 1)
+        members.append({
+            "id": name,
+            "role": "worker",
+            "brief": ("@%s: create %s and touch no other file. %s "
+                      "Commit it, land it on the team branch and post the "
+                      "commit SHA to @verifier." % (name, path, instruction)),
+        })
+    members.append({
+        "id": "verifier",
+        "role": "verifier",
+        "brief": "@verifier: once the members have posted their commits, verify "
+                 "the latest commit landed on the team branch, detached: your "
+                 "checkout is moved there each time you are woken. Run the check "
+                 "the goal names, then post the result and that SHA to "
+                 "@coordinator, starting with the words `Sign-off:`.",
+    })
+    return {"id": run_id, "goal": goal, "members": members}
+
+
 def run_folder(folder: Path) -> Path:
     return Path(folder) / ".pi" / "swarms"
 
 
-def read_run(folder: Path, run_id: str = "") -> SwarmRun:
-    """Read one run's board and result from the swarm directory."""
+def read_run(folder: Path, run_id: str = "", after: float = 0.0) -> SwarmRun:
+    """Read one run's board and result from the swarm directory.
+
+    `after` is a timestamp: only runs that started later are considered.
+    Without it a finished run from an earlier session would be read back
+    as the result of the run that is starting now.
+    """
     base = run_folder(folder)
     if not base.is_dir():
         raise SwarmError("no swarm runs in %s" % base)
@@ -177,6 +308,7 @@ def read_run(folder: Path, run_id: str = "") -> SwarmRun:
     else:
         runs = sorted((p for p in base.iterdir() if p.is_dir()),
                       key=lambda p: p.stat().st_mtime)
+        runs = [p for p in runs if p.stat().st_mtime >= after]
         if not runs:
             raise SwarmError("no swarm runs in %s" % base)
         run = runs[-1]
@@ -296,11 +428,39 @@ class _SwarmProcess:
                 self.process.kill()
 
 
-def run_swarm(plan_path: Path, folder: Path, *, gate_url: str, model: str = "fleet",
+def run_swarm(plan_path: Optional[Path], folder: Path, *, gate_url: str, model: str = "fleet",
               provider: str = "fluxibri", budget_s: float = 1800.0,
-              extension: str = "", binary: str = "") -> SwarmRun:
-    """Start a team for the plan and wait until it is done or the budget is spent."""
-    plan = load_plan(Path(plan_path))
+              extension: str = "", binary: str = "", goal: str = "",
+              minimum_files: int = 2, force: bool = False) -> SwarmRun:
+    """Start a team and wait until it is done or the budget is spent.
+
+    With a plan file the team starts from that plan. With a goal the
+    coordinator plans the run itself: it reads the goal, decides how many
+    pieces the work has and briefs the members.
+
+    A goal that names fewer than `minimum_files` files is one agent's job
+    and is refused, unless the caller forces the team anyway.
+    """
+    if goal:
+        if plan_path:
+            raise SwarmError("give either a plan file or a goal, not both")
+        team, files = is_team_task(goal, minimum_files)
+        if not team and not force:
+            raise SwarmError(
+                "the task names %d file(s) (%s): that is one agent's job, not a "
+                "team. Name the files that have to change, or pass force."
+                % (len(files), ", ".join(files) or "none"))
+        pieces = plan_pieces(goal, files, gate_url=gate_url, model=model)
+        plan = plan_from_packets(goal, pieces)
+        handle = tempfile.NamedTemporaryFile("w", suffix=".json", prefix="fluxibri-swarm-",
+                                             delete=False)
+        with handle:
+            json.dump(plan, handle)
+        plan_file = Path(handle.name)
+        start = "/swarm plan %s" % plan_file
+    else:
+        plan = load_plan(Path(plan_path))
+        start = "/swarm plan %s" % Path(plan_path).expanduser()
     folder = Path(folder).resolve()
     if not (folder / ".git").exists():
         raise SwarmError("%s is not a git repository" % folder)
@@ -310,15 +470,21 @@ def run_swarm(plan_path: Path, folder: Path, *, gate_url: str, model: str = "fle
     process = _SwarmProcess(profile, folder)
     reader = threading.Thread(target=process.pump, daemon=True)
     reader.start()
+    started = time.time()
     try:
         time.sleep(1.5)
-        process.send("/swarm plan %s" % Path(plan_path).expanduser())
+        process.send(start)
         deadline = time.monotonic() + float(budget_s)
         while time.monotonic() < deadline:
             if process.process.poll() is not None:
                 break
             try:
-                return read_run(folder)
+                result = read_run(folder, after=started)
+                # The board exists as soon as the run starts; the run is over
+                # when it has an outcome. Returning on the board alone would
+                # stop the team in its first minute.
+                if result.outcome:
+                    return result
             except SwarmError:
                 pass
             time.sleep(2)
@@ -335,6 +501,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not args or args[0] not in ("run", "read"):
         print("usage: python3 -m harness.swarm run <plan.json> [--folder .] "
               "[--budget 1800] [--model fleet] [--provider fluxibri]\n"
+              "       python3 -m harness.swarm run --goal \"<task>\" [--folder .] "
+              "[--budget 1800]\n"
               "       python3 -m harness.swarm read <folder> [--run <id>]", file=sys.stderr)
         return 2
     action = args.pop(0)
@@ -349,10 +517,20 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(str(error), file=sys.stderr)
             return 1
         return 0
-    if not args:
-        print("run needs a plan file", file=sys.stderr)
+    goal = ""
+    force = False
+    if args and args[0].startswith("--goal"):
+        args.pop(0)
+        goal = args.pop(0)
+    if "--force" in args:
+        args.remove("--force")
+        force = True
+    if not args and not goal:
+        print("run needs a plan file or --goal <task>", file=sys.stderr)
         return 2
-    plan_path = Path(args.pop(0))
+    plan_path = None
+    if not goal and args:
+        plan_path = Path(args.pop(0))
     folder = Path(".")
     budget = 1800.0
     model = "fleet"
@@ -372,7 +550,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
     try:
         result = run_swarm(plan_path, folder, gate_url="http://127.0.0.1:8091",
-                           model=model, provider=provider, budget_s=budget)
+                           model=model, provider=provider, budget_s=budget,
+                           goal=goal, force=force)
     except SwarmError as error:
         print(str(error), file=sys.stderr)
         return 1

@@ -503,9 +503,27 @@ detector for a new task.
   verifier signing off twice, and `swarm_wait` run as a shell command.
 - Four members (three workers plus a verifier) do not fit the gentle
   profile: the worker served the members one after another and the run
-  needed more than 20 minutes. The gate log shows every request served by
-  `smolswarm` with no 429 and no fallback, so the wait was throughput, not
-  routing. The batch profile (4 slots) is the opt-in for such a run.
+  needed more than 20 minutes. The gate log shows 41 requests served by
+  `smolswarm` and 7 by `t14s-cpu` (qwen4-35b-a3b) while the local slots
+  were busy, all with status 200 — the alias fallback works, and the wait
+  was throughput, not routing. The batch profile (4 slots) is the opt-in
+  for such a run.
+- A member that no post names never wakes up. In the four-member run one
+  worker never started: zero turns, no session, no model request in the
+  gate log. The board wakes a member only when a post mentions it, so
+  every brief has to carry the member's own name.
+- One model call on this host took 5:26 (68 s to the first token, 325 s
+  total) with a growing context, while a foreign qemu virtual machine
+  held the CPU at 103 %. A team on this host is a time budget, not a
+  speed-up: three workers plus a verifier need 20 minutes or more with
+  the gentle profile.
+- Planning a run through the coordinator costs several turns before the
+  board exists: seven model calls and about ten minutes for a two-file
+  task. The harness does not pay that price: one planning turn at the gate
+  (9.4 s on the loaded host) returned one instruction per file — "Define a
+  function alpha_sum(a, b) that returns a + b" and the same for beta —
+  and the coordinator only coordinates. The batch profile (4 slots) and an
+  idle host are the levers for the work itself, not a better prompt.
 
 ## Voice on the workstation and Pi 5
 

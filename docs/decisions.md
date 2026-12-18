@@ -2813,22 +2813,93 @@ tests) so a later edit cannot drop them silently.
   it posted a result of its own. The rule is now explicit: the run ends
   when the verifier signs off; until then the coordinator answers in a
   normal message and parks again.
+- **A brief must name its member.** The board wakes a member only when a
+  post mentions it by name. In the same load test one member never woke
+  up: its brief was addressed to the team and to the verifier, never to
+  itself, so it sat through the whole run with zero turns and no session.
+  Every brief now starts with the member's own name, and the coordinator
+  is told to write briefs that way.
+- **A sign-off is a prefix, not a kind.** The verifier posted its sign-off
+  as a message instead of a result, and the coordinator waited for a kind
+  that never came. Both sides now read the words `Sign-off:` and nothing
+  else; the post kind is not part of the agreement.
+- **A blocker is a dead end, not a colleague at work.** The coordinator
+  ended the run early with a blocker while three members were still
+  working. A blocker now means a real dead end; members at work mean
+  waiting.
+- **The verifier waits for the whole work.** A verifier woke up after the
+  first commit, checked that state and found two pieces missing. It now
+  names the missing piece and waits instead of signing off half the work.
+
 - **Where the routing stays.** The team does not choose models. All members
   send the `fleet` alias to the gate, and the gate picks the strongest
   worker the granted watts pay for, with the remaining alias entries as the
   ordered fallback. The prompt layer states the house rules (the gate is the
-  decision authority, no hosted fallback) and nothing about routing.
+  decision authority, no hosted fallback) and nothing about routing. The
+  load test shows the fallback working: 41 requests on the local worker
+  and 7 on the T14s while the local slots were busy, all with status 200.
 
 **Why.** A prompt that drops a rule looks like a style change and behaves
 like a protocol change. The team is the one place where a missing sentence
 costs a whole run: the members are small local models with no way to guess
-an unstated procedure. Measuring the runs made the failures legible — three
-of the four came from the text, one from the model being too small, and the
+an unstated procedure. Measuring the runs made the failures legible — five
+of the six came from the text, one from the model being too small, and the
 alias fix (a 9B instead of a 2B worker) changed the outcome more than any
 prompt change.
 
 **Tests.** `harness/test_swarm_prompt.py` names the rules a replaced section
 must keep: the landing procedure, the refusal path, the stub rule, the
-sign-off prefix on both sides, `swarm_wait` as a tool, and the coordinator's
-refusal to end the run. Two verified runs: three members, 344 s, one sign-off,
-no failed tool call; four members, three commits on one branch.
+sign-off prefix on both sides, `swarm_wait` as a tool, the brief that
+names its member, the verifier that waits, and the coordinator's refusal
+to end the run. `harness/test_swarm.py` covers the plan check, the board
+reading and the plan the harness builds from the pieces of a task. Two
+verified runs: three members, 344 s, one sign-off, no failed tool call;
+four members, three commits on one branch.
+
+## 2026-12-18 — The harness decides whether a task is a team; the model does not
+
+**Decision.** A request that names two or more files is a team request, and
+the harness starts the team itself:
+
+```bash
+python3 -m harness.swarm run --goal "<task>" --folder . --budget 1800
+```
+
+A request that names one file is one agent's job and the harness refuses
+the team with that reason. The threshold lives in the harness
+(`harness/swarm.py`, `is_team_task`), not in a prompt.
+
+- **The measurement that decided it.** A rule in `AGENTS.md` telling the
+  agent to start a team for several independent files did not make the
+  local model start one: given a task with two files and their two tests,
+  the agent changed `alpha.py`, `beta.py`, `test_alpha.py` and
+  `test_beta.py` on its own and never opened a board. A model that reads
+  the task weighs doing it alone and usually wins, because doing it alone
+  is one agent, one context and no merge.
+- **Why the harness.** Forming a team is a cost decision: parallel members,
+  separate worktrees, a merge, a verification. The agent that would form
+  it is also the agent that would profit from not forming it, and a
+  request in a prompt is a request, not a rule. The threshold is two
+  named files: enough to be two pieces, few enough to stay honest.
+- **The harness plans the pieces, the coordinator runs the team.** One
+  turn at the gate splits the task into one piece per file; the harness
+  writes the plan and starts the run. Asking the coordinator to plan
+  instead cost fifteen minutes and seven model calls before the board even
+  existed, while the planning turn took 9.4 seconds and returned exactly
+  one instruction per file. The harness never writes the briefs itself: a
+  brief written from the goal alone ("do the work the goal asks for this
+  file") made a member write the whole goal into the first file it owned.
+  The same reason makes the brief name its member: a member wakes up only
+  when a post names it.
+- **The limit of the signal.** The threshold counts named files. A task
+  that needs a team without naming a file ("split the gateway") is not
+  recognised, and the developer stays in charge there. The count is a
+  lower bound for the automatic case, not a proof of independence.
+- **What stays with the gate.** The team sends the `fleet` alias; the gate
+  picks the worker. The load test showed the alias fallback working: 41
+  requests on the local worker, 7 on the T14s while the local slots were
+  busy, all with status 200.
+
+**Tests.** `harness/test_swarm.py` covers the file count, the refusal for
+one file, the plan the harness builds and the board it reads back;
+`harness/test_swarm_prompt.py` covers the rules the members rely on.

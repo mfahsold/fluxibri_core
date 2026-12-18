@@ -32,6 +32,25 @@ before changing the system.
   (tool answers, prompts) stays in the household language. Update the docs
   with the code and add a record to `docs/decisions.md` for a shape change.
 
+## Teams
+
+A task with several independent pieces is a team; a task with one piece is
+not. The harness decides: it starts a team when the request names two or
+more files, and refuses one file as a single agent's job.
+
+```bash
+python3 -m harness.swarm run --goal "<task>" --folder . --budget 1800
+```
+
+The coordinator plans the run, the members take one file each in their own
+worktree, and a verifier signs the result off. When the pieces share a
+file or an interface, work alone — two members would fight over the same
+lines, and one agent is the cheaper answer.
+
+The gate stays the routing authority in a team as well: every member sends
+the `fleet` alias and Powergate picks the worker. A member never names a
+model.
+
 ## Rules
 
 1. `powergate/` stays dependency-free and stdlib-only: it is the piece a
