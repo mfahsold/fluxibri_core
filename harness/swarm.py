@@ -960,3 +960,39 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def select_tools(goal, *, lessons=None, tools=None, root=None):
+    """Strategically select the relevant member tools from the existing set.
+
+    Based on the task goal and (optionally) past lessons, keep only the
+    tools that are either named by the goal or have proven useful in past
+    runs. Defaults to the known tool set when nothing is known. Never
+    invents a new tool.
+    """
+    known = list(tools) if tools is not None else [
+        "web_search", "web_fetch", "note_write", "memory_search",
+        "power_status", "current_time", "browser_open", "swarm_wait",
+        "read_board", "post_message", "write", "edit", "bash",
+    ]
+    if lessons is None:
+        try:
+            lessons = harness_lessons(goal, root=root, k=10)
+        except Exception:
+            lessons = []
+    lesson_text = " ".join(str(item) for item in (lessons or [])).casefold()
+    goal_text = str(goal or "").casefold()
+    selected = []
+    for tool in known:
+        if tool in goal_text or tool in lesson_text:
+            selected.append(tool)
+    if not selected:
+        selected = list(known)
+    # swarm_wait is always available for coordination.
+    if "swarm_wait" in known and "swarm_wait" not in selected:
+        selected.append("swarm_wait")
+    return tuple(selected)
+
+
+strategic_tools = select_tools
+strategic_tool_selection = select_tools

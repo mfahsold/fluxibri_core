@@ -21,10 +21,12 @@ from dataclasses import dataclass
 import re
 from typing import Tuple
 
+from .documents import document_path
 from .search_core import PAGE_URL, dated_opening_request, fold_text, single_page_url
 from .calibration import choose_tier
 from .tool_access import ToolAccess
-from .tool_catalog import PREPARATION_TOOLS, PUBLIC_TOOLS, REPEAT_SAFE_TOOLS as MUTATING_TOOLS, WEB_READ_TOOLS
+from .tool_catalog import (FLUXIBRI_TOOL_NAMES, PREPARATION_TOOLS, PUBLIC_TOOLS,
+                            REPEAT_SAFE_TOOLS as MUTATING_TOOLS, WEB_READ_TOOLS)
 from .work_checkpoint import (ARTIFACT_TYPES, FETCH_AND_WRITE, RESEARCH_AND_WRITE,
                               WRITE_NOTE, WORK_SEQUENCES)
 
@@ -724,3 +726,72 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
                         len(sequence) if len(sequence) > 1 else 0),
                     work_steps=planned_work,
                     public_lookup=public_lookup)
+
+
+
+
+def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=False,
+                 browser_url="", memory_available=True):
+    """Select relevant tools from the existing catalog for a turn.
+
+    Pure function: reads the request and an optional lesson list, returns the
+    subset of ``available`` that the request can honestly use.
+    """
+    available_names = [name for name in (available or FLUXIBRI_TOOL_NAMES)
+                       if name in FLUXIBRI_TOOL_NAMES]
+    if not available_names:
+        available_names = [name for name in FLUXIBRI_TOOL_NAMES]
+    available_set = set(available_names)
+
+    folded = intent_text(text or "")
+    denied = set(tool_prohibitions(text or ""))
+    if no_memory or not memory_available:
+        denied |= {"memory_search", "memory_save"}
+    if not browser_url:
+        denied |= {"browser_open"}
+    if not local_power_requested(folded):
+        denied.add("power_status")
+    if not document_path(text or ""):
+        denied.add("document_read")
+
+    writes = () if prohibits_writes(folded) else write_intents(folded)
+    write_tools = {tool for _, tool in writes}
+    artifact_steps = set(_artifact_steps(text or ""))
+    if "memory_save" not in write_tools:
+        denied.add("memory_save")
+    if "note_write" not in write_tools and "note_write" not in artifact_steps:
+        denied.add("note_write")
+    if not writes and not artifact_steps:
+        denied |= {"note_list", "note_read"}
+    if prohibits_web(folded) or not (public_evidence_tool(text or "")
+                                     or explicit_fetch_requested(folded)):
+        denied |= {"web_search", "web_fetch"}
+    if local_lookup_scope(folded) != "memory":
+        denied.add("memory_search")
+    if local_lookup_scope(folded) != "notes":
+        denied |= {"note_list", "note_read"}
+
+    selected = []
+    for name in available_names:
+        if name in denied:
+            continue
+        selected.append(name)
+
+    forced = _forced_tool(text or "")
+    if forced in available_set and forced not in denied and forced not in selected:
+        selected.append(forced)
+
+    selected_set = set(selected)
+    return tuple(name for name in FLUXIBRI_TOOL_NAMES if name in selected_set)
+
+
+def _forced_tool(text):
+    try:
+        from .tool_intent import ToolIntent
+        return ToolIntent()._tool_for_turn(text)
+    except Exception:
+        return ""
+
+
+strategic_tools = select_tools
+strategic_tool_selection = select_tools

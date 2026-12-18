@@ -22,6 +22,18 @@ updated: 2026-12-17
   10 ACP, 5 swarm).
 
 
+## 2026-12-18 — P4: strategic tool selection from the existing catalog
+
+- **Shape.** `fluxibri.task_profile.select_tools()` (aliases `strategic_tools`,
+  `strategic_tool_selection`) and `harness.swarm.select_tools()` narrow the
+  tool set offered to a model from the existing catalog, using the task
+  profile (and past lessons, when supplied) instead of all eleven tools.
+  No new tool is created; only a subset is returned, in catalog order.
+- **Why.** Offering the full catalog to every turn invites unused tool calls
+  and tool errors. Selecting from tools that already exist keeps the gate
+  and catalog as the single source of truth.
+- **Tests.** `harness/test_task_profile.py`, `harness/test_swarm.py`.
+
 These records explain the choices behind the inference layer and its
 reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
