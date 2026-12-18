@@ -43,3 +43,34 @@ def make_pixelart(base: Image.Image, *, colors: int = 16,
     """Full pipeline: palette lock + nearest upscale."""
     locked = palette_lock(base, colors)
     return nearest_upscale(locked, target[0], target[1])
+
+
+def sprite_sheet(frames, *, cols=None, rows=None, padding=0):
+    """Tile RGBA frames into one sheet. Returns a PIL image."""
+    if not frames:
+        raise ValueError("no frames")
+    w, h = frames[0].size
+    n = len(frames)
+    if cols is None:
+        cols = int(n ** 0.5) or 1
+    if rows is None:
+        rows = (n + cols - 1) // cols
+    sheet = Image.new("RGBA", (cols * (w + padding) - padding,
+                               rows * (h + padding) - padding), (0, 0, 0, 0))
+    for i, frame in enumerate(frames):
+        x = (i % cols) * (w + padding)
+        y = (i // cols) * (h + padding)
+        sheet.paste(frame.convert("RGBA"), (x, y))
+    return sheet
+
+
+def cutout_alpha(image, mask):
+    """Apply a grayscale mask (0-255) as alpha channel."""
+    if image.mode != "RGB":
+        image = image.convert("RGB")
+    mask = mask.convert("L")
+    if mask.size != image.size:
+        mask = mask.resize(image.size, Image.Resampling.NEAREST)
+    out = image.convert("RGBA")
+    out.putalpha(mask)
+    return out

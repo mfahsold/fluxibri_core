@@ -2,7 +2,8 @@ import unittest
 
 from PIL import Image
 
-from fluxibri.pixelart import make_pixelart, nearest_upscale, palette_lock
+from fluxibri.pixelart import (cutout_alpha, make_pixelart, nearest_upscale,
+                            palette_lock, sprite_sheet)
 
 
 def sample(size=(32, 32)):
@@ -47,3 +48,26 @@ class PixelArtTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpriteSheetTest(unittest.TestCase):
+    def test_tiles_frames(self):
+        frames = [Image.new("RGBA", (8, 8), (i, 0, 0, 255)) for i in range(4)]
+        sheet = sprite_sheet(frames, cols=2, rows=2, padding=1)
+        self.assertEqual(sheet.size, (2 * 8 + 1, 2 * 8 + 1))
+        self.assertEqual(sheet.getpixel((0, 0)), (0, 0, 0, 255))
+        self.assertEqual(sheet.getpixel((9, 0)), (1, 0, 0, 255))
+
+    def test_empty_raises(self):
+        with self.assertRaises(ValueError):
+            sprite_sheet([])
+
+
+class CutoutTest(unittest.TestCase):
+    def test_applies_mask(self):
+        img = Image.new("RGB", (4, 4), (255, 0, 0))
+        mask = Image.new("L", (4, 4), 128)
+        out = cutout_alpha(img, mask)
+        self.assertEqual(out.mode, "RGBA")
+        self.assertEqual(out.getchannel("A").getextrema(), (128, 128))
+        self.assertEqual(out.getpixel((0, 0))[:3], (255, 0, 0))

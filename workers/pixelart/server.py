@@ -1,27 +1,30 @@
-"""Pixel-art worker: SDXL + LoRA at 1024², then palette lock + nearest upscale.
+"""Pixel-art worker: base generation, palette lock, nearest upscale.
 
-The worker speaks the same image API as apple-image so Powergate routes to it
-unchanged. It accepts an extra `palette` (number of colours) and `target`
-(WxH) in the request and applies the pixel-art post-processing before reply.
+Speaks the same image API as apple-image so Powergate routes to it unchanged.
+The base renderer is a local command (MFLUX/SDXL or any local text-to-image
+CLI) configured with ``--renderer``; without one the worker answers with a
+deterministic placeholder so the HTTP path stays verifiable.
 """
 
 import argparse
 import base64
 import json
-import os
 from pathlib import Path
+import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 
+from PIL import Image
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from fluxibri.image_runtime import IMAGE_TIMEOUT, MAX_IMAGE_REPLY, image_request, reference_bytes
-from fluxibri.pixelart import make_pixelart
+from fluxibri.image_runtime import IMAGE_TIMEOUT, MAX_IMAGE_REPLY, image_request
+from fluxibri.pixelart import make_pixelart, sprite_sheet
 
 MODEL = "pixelart-sdxl"
-COMMANDS = {"generate": "sdxl-generate"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -38,7 +41,32 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"data": [{"id": MODEL}]})
         self.reply(404, {"error": {"message": "Unknown endpoint."}})
 
+    def do_sprite_sheet(self):
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            raw = json.loads(self.rfile.read(size))
+            frames_b64 = raw.get("frames") or []
+            if not (1 <= len(frames_b64) <= 64):
+                raise ValueError("frames must contain 1-64 base64 images")
+            from io import BytesIO
+            import base64 as _b64
+            frames = []
+            for item in frames_b64:
+                frames.append(Image.open(BytesIO(_b64.b64decode(item, validate=True))))
+            palette = int(raw.get("palette", 32))
+            cols = raw.get("cols")
+            rows = raw.get("rows")
+            sheet = sprite_sheet(frames, cols=cols, rows=rows, padding=int(raw.get("padding", 0)))
+            sheet = make_pixelart(sheet, colors=palette, target=(sheet.width, sheet.height))
+            buf = BytesIO()
+            sheet.save(buf, format="PNG")
+            return self.reply(200, {"model": MODEL, "data": [{"b64_json": _b64.b64encode(buf.getvalue()).decode("ascii")}]} )
+        except Exception as error:  # noqa: BLE001
+            return self.reply(400, {"error": {"message": str(error)}})
+
     def do_POST(self):
+        if self.path == "/v1/images/sprite-sheet":
+            return self.do_sprite_sheet()
         operation = {"/v1/images/generations": "generate"}.get(self.path)
         if operation is None:
             return self.reply(404, {"error": {"message": "Unknown endpoint."}})
@@ -51,41 +79,68 @@ class Handler(BaseHTTPRequestHandler):
             target = tuple(int(x) for x in str(raw.pop("target", "4096x4096")).lower().split("x"))
             if len(target) != 2 or not all(256 <= v <= 4096 and v % 16 == 0 for v in target):
                 raise ValueError("target must be WxH between 256 and 4096, multiples of 16")
+            if not 2 <= palette <= 256:
+                raise ValueError("palette must be between 2 and 256")
             payload = image_request(operation, raw)
-            width, height = payload["width"], payload["height"]
         except (ValueError, KeyError) as error:
             return self.reply(400, {"error": {"message": str(error)}})
-        # Delegate base generation to the underlying SDXL toolchain.
-        # For now, reuse the apple-image-style subprocess if available.
         try:
             rendered, seed = self.render(payload, palette, target)
-        except Exception as error:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001 - worker boundary
             print(f"Pixelart worker: {type(error).__name__}: {error}", file=sys.stderr, flush=True)
             return self.reply(502, {"error": {"message": "Render failed."}})
         self.reply(200, {"model": MODEL, "seed": seed, "data": [{"b64_json": rendered}]})
 
     def render(self, payload, palette, target):
-        import base64
-        from PIL import Image
-        from io import BytesIO
-
-        # Placeholder: real implementation calls SDXL+LoRA here.
-        # For verification, produce a deterministic gradient and process it.
-        base = Image.new("RGB", (payload["width"], payload["height"]))
-        for x in range(payload["width"]):
-            for y in range(payload["height"]):
-                base.putpixel((x, y), (x % 256, y % 256, (x + y) % 256))
+        seed = payload.get("seed", secrets.randbits(32))
+        base = self.placeholder(payload["width"], payload["height"])
+        if self.server.renderer:
+            with tempfile.TemporaryDirectory(prefix="fluxibri-pixelart-") as tmp:
+                folder = Path(tmp)
+                output = folder / "base.png"
+                prompt = folder / "prompt.txt"
+                prompt.write_text(payload["prompt"], encoding="utf-8")
+                command = [part.format(
+                    model=str(self.server.model or ""), output=str(output),
+                    prompt=str(prompt), width=payload["width"],
+                    height=payload["height"], seed=seed)
+                    for part in self.server.renderer]
+                subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               check=True, timeout=IMAGE_TIMEOUT - 15)
+                with Image.open(output) as picture:
+                    base = picture.convert("RGB")
         out = make_pixelart(base, colors=palette, target=target)
-        buf = BytesIO()
-        out.save(buf, format="PNG")
-        return base64.b64encode(buf.getvalue()).decode("ascii"), 0
+        buffer = BytesIO()
+        out.save(buffer, format="PNG")
+        if len(buffer.getvalue()) * 4 // 3 >= MAX_IMAGE_REPLY - 1024:
+            raise RuntimeError("The output exceeds the image transport limit")
+        return base64.b64encode(buffer.getvalue()).decode("ascii"), seed
+
+    @staticmethod
+    def placeholder(width, height):
+        image = Image.new("RGB", (width, height))
+        for x in range(width):
+            for y in range(height):
+                image.putpixel((x, y), (x % 256, y % 256, (x + y) % 256))
+        return image
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8096)
+    parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--model", default="", help="local base model pack")
+    parser.add_argument("--renderer", nargs="+", default=[],
+                        metavar="CMD", help="local text-to-image command with "
+                        "{model} {output} {prompt} {width} {height} {seed}")
+    parser.add_argument("--max-edge", type=int, default=2048)
     args = parser.parse_args()
+    if args.renderer and not shutil.which(args.renderer[0]):
+        parser.error("--renderer command not found")
     with HTTPServer(("127.0.0.1", args.port), Handler) as server:
+        server.renderer = args.renderer
+        server.model = args.model
+        server.max_edge = args.max_edge
         server.serve_forever()
 
 
