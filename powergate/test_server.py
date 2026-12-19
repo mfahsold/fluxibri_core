@@ -741,6 +741,19 @@ class GateTest(unittest.TestCase):
         self.assertGreater(row["seconds"], 0.0)
         self.assertAlmostEqual(row["wh"], 10.0 * row["seconds"] / 3600, places=9)
 
+    def test_channels_lists_image_channel_models(self):
+        gate = self.start(CHANNELS_JSON=json.dumps({
+            "text": {"base": self.upstream.url, "capability": "text", "draw_w": 10.0},
+            "pixelart": {"base": self.upstream.url, "capability": "image",
+                         "models": ["pixelart", "pixelart-sdxl"], "draw_w": 50.0,
+                         "max_inflight": 1},
+        }))
+        status, body = gate.get("/channels")
+        self.assertEqual(status, 200)
+        by_name = {row["name"]: row for row in body["channels"]}
+        self.assertEqual(by_name["pixelart"]["capability"], "image")
+        self.assertEqual(by_name["pixelart"]["models"], ["pixelart", "pixelart-sdxl"])
+
 
 class ChannelLedgerTest(unittest.TestCase):
     """P x t, in-process: the ledger is arithmetic, not a model."""
@@ -1049,7 +1062,7 @@ class ModelPoolTest(unittest.TestCase):
             self.addCleanup(stub.close)
         channels = {
             "text": {"base": narrow.url + "/v1", "capability": "text",
-                     "draw_w": 20, "max_inflight": 1,
+                     "draw_w": 15, "max_inflight": 1,
                      "context_window": 768, "context_counter": "responses"},
             "edge": {"base": wide.url + "/v1", "capability": "text",
                      "draw_w": 15, "max_inflight": 1, "models": ["peer"],
@@ -1080,7 +1093,7 @@ class ModelPoolTest(unittest.TestCase):
             self.addCleanup(stub.close)
         channels = {
             "text": {"base": primary.url + "/v1", "capability": "text",
-                     "draw_w": 20, "max_inflight": 1,
+                     "draw_w": 15, "max_inflight": 1,
                      "context_window": 1024, "context_counter": "responses"},
             "edge": {"base": peer.url + "/v1", "capability": "text",
                      "draw_w": 15, "max_inflight": 1, "models": ["peer"],

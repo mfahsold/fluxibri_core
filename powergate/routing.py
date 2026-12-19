@@ -34,7 +34,13 @@ SMALL_ROUTE = "fluxibri-small"
 AUTO_ROUTE = "agent"
 CHAT_COMPLETIONS_PATH = "/v1/chat/completions"
 MODEL3D_TASK = "model3d"
+# Known image endpoints (for docs/tests). Routing accepts any /v1/images/* path
+# so new image operations can be added by workers without a gate code change.
 IMAGE_PATHS = ("/v1/images/generations", "/v1/images/edits")
+
+
+def is_image_path(path: str) -> bool:
+    return isinstance(path, str) and path.startswith("/v1/images/")
 
 
 @dataclass(frozen=True)
@@ -293,7 +299,7 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
             return Route("text", requested, status=400, error_type="bad_request",
                          error_message="X-Fluxibri-Task is only supported for model3d chat completions")
         return select_model3d_route(settings, requested, job_class, metered, signals, stale)
-    if path in IMAGE_PATHS:
+    if is_image_path(path):
         return select_image_route(settings, requested, job_class, metered, signals, stale)
     images = image_parts(payload)
     capability = "vision" if images else "text"

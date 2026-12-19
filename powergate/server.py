@@ -82,8 +82,8 @@ from policy import (  # noqa: E402 - path set above
 )
 from forecast import TREND_RETENTION_S, estimate  # noqa: E402 - path set above
 from reservations import Reservations  # noqa: E402 - path set above
-from routing import (CHAT_COMPLETIONS_PATH, IMAGE_PATHS, MODEL3D_TASK,  # noqa: E402 - path set above
-                     image_parts, pool_routes, select_route)
+from routing import (CHAT_COMPLETIONS_PATH, MODEL3D_TASK,  # noqa: E402 - path set above
+                     image_parts, is_image_path, pool_routes, select_route)
 
 from telemetry import sample_timestamp, signals_from  # noqa: E402 - path set above
 
@@ -461,7 +461,7 @@ class Handler(BaseHTTPRequestHandler):
         route, query = self.path_and_query(self.path)
         if self.headers.get("X-Fluxibri-Task") is not None:
             return self.reject_body(400, "X-Fluxibri-Task requires POST chat completions")
-        if route in IMAGE_PATHS:
+        if is_image_path(route):
             return self.send_json(405, {"error": {"type": "bad_request", "message": "use POST"}})
         if route == "/healthz":
             return self.send_json(200, {"status": "ok", "mode": self.settings.mode,
@@ -531,8 +531,8 @@ class Handler(BaseHTTPRequestHandler):
                     m for m, (chan, _upstream) in self.settings.routes.items()
                     if chan == c.name
                 )
-                if c.capability == MODEL3D_TASK:
-                    model_names = sorted(c.models)
+                if c.capability in (MODEL3D_TASK, "image"):
+                    model_names = sorted(set(model_names) | set(c.models))
                 channels_out.append({
                     "name": c.name, "capability": c.capability,
                     "energy_class": c.energy_class, "base": c.base, "host_group": c.physical_group,
@@ -569,13 +569,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.reject_body(400, "X-Fluxibri-Task requires POST chat completions")
         if task == MODEL3D_TASK and self.client_address[0] not in ("127.0.0.1", "::1"):
             return self.reject_body(403, "model3d requests require a local client")
-        if path in IMAGE_PATHS and self.client_address[0] not in ("127.0.0.1", "::1"):
+        if is_image_path(path) and self.client_address[0] not in ("127.0.0.1", "::1"):
             return self.reject_body(403, "image requests require a local client")
         received = self.read_body()
         if received is None:
             return
         body, payload = received
-        if path in IMAGE_PATHS and not isinstance(payload, dict):
+        if is_image_path(path) and not isinstance(payload, dict):
             return self.reject_body(400, "image requests require a JSON object")
         if task == MODEL3D_TASK and not isinstance(payload, dict):
             return self.reject_body(400, "model3d requests require a JSON object")
@@ -800,7 +800,7 @@ class Handler(BaseHTTPRequestHandler):
             return  # job_class() already answered 400
         path = self.path_and_query(self.path)[0]
         task = self.headers.get("X-Fluxibri-Task")
-        metered = gated and (path in IMAGE_PATHS or task == MODEL3D_TASK or not self.bypassed())
+        metered = gated and (is_image_path(path) or task == MODEL3D_TASK or not self.bypassed())
         # A retry starts with a fresh energy verdict, then reserves a peer.
         signals, stale, error = None, False, ""
         if metered:

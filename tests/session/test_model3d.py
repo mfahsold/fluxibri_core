@@ -204,3 +204,141 @@ class Model3DTaskTest(unittest.TestCase):
         glb_fixture(self.path, external=True)
         with self.assertRaisesRegex(ValueError, "own resources"):
             check_render(self.path)
+
+
+class HttpRenderWorkerRunner(Model3DRunner):
+    def __init__(self, path, renderer_url):
+        super().__init__(path, "http://127.0.0.1:8091", {"model": "dust:test", "renderer_url": renderer_url})
+        self.inferences = 0
+
+    def render_grant(self, task):
+        return True
+
+    def run_child(self, args, task, directory, timeout):
+        if "--render-http" in args:
+            return super().run_child(args, task, directory, timeout)
+        self.inferences += 1
+        Path(args[-1]).write_text(json.dumps({"source": "from sand3d import *\n", "model": "dust:test"}))
+        return 0
+
+
+class Model3DHttpRendererTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name)
+        self.queue = Model3DTasks(self.path)
+
+    def _start_worker(self, *, render_fn=None, max_inflight=1):
+        from tests.session.test_sand3d_worker import protocol, sand3d_server, valid_glb_bytes, valid_png_bytes
+        import threading
+        if render_fn is None:
+            frame = protocol.pack(valid_glb_bytes(), valid_png_bytes())
+            render_fn = lambda _src: frame
+        server = sand3d_server.Sand3DServer(
+            ("127.0.0.1", 0), render_fn=render_fn, ready_fn=lambda: True,
+            max_inflight=max_inflight, quiet=True,
+        )
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (server.shutdown(), server.server_close(), thread.join(timeout=2)))
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def test_http_renderer_publishes_verified_artifacts_and_describes_pipeline(self):
+        url = self._start_worker()
+        task_id = self.queue.create("A 40 mm box")["id"]
+        runner = HttpRenderWorkerRunner(self.path, url)
+        self.assertEqual(runner.pipeline.describe(),
+                         {"name": "model3d", "steps": ["source", "render", "validate", "publish"]})
+        self.assertTrue(runner.run_one(lambda *a, **k: None))
+        row = self.queue.read(task_id)
+        self.assertEqual(row["state"], "finished")
+        self.assertEqual(runner.inferences, 1)
+        artifacts = {a["id"] for a in self.queue.public(row)["artifacts"]}
+        self.assertEqual(artifacts, {"source", "model", "preview"})
+
+    def test_http_renderer_busy_defers_and_reuses_source_on_retry(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        import threading
+        from tests.session.test_sand3d_worker import valid_glb_bytes, valid_png_bytes
+        import base64
+
+        calls = {"n": 0}
+        glb_b64 = base64.b64encode(valid_glb_bytes()).decode("ascii")
+        png_b64 = base64.b64encode(valid_png_bytes()).decode("ascii")
+
+        class FlakyHandler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                size = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(size)
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    body = json.dumps({"error": {"type": "capacity", "message": "busy"}}).encode()
+                    self.send_response(429)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Retry-After", "1")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                body = json.dumps({"model": "sand3d-blender", "artifacts": {
+                    "glb_b64": glb_b64, "png_b64": png_b64,
+                }}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = HTTPServer(("127.0.0.1", 0), FlakyHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (server.shutdown(), server.server_close(), thread.join(timeout=2)))
+        url = f"http://127.0.0.1:{server.server_address[1]}"
+
+        task_id = self.queue.create("A box")["id"]
+        runner = HttpRenderWorkerRunner(self.path, url)
+        self.assertTrue(runner.run_one(lambda *a, **k: None))
+        row = self.queue.read(task_id)
+        self.assertEqual(row["state"], "waiting_for_worker")
+        self.assertIsNotNone(row.get("retry_at"))
+        # Simulate retry window elapsed
+        with mock.patch("fluxibri.model3d.time.time", return_value=row["retry_at"] + 5):
+            self.assertTrue(runner.run_one(lambda *a, **k: None))
+        self.assertEqual(self.queue.read(task_id)["state"], "finished")
+        self.assertEqual(runner.inferences, 1)
+        self.assertEqual(calls["n"], 2)
+
+    def test_http_renderer_502_fails_task_preserving_source(self):
+        def failing(_source):
+            raise RuntimeError("boom")
+
+        url = self._start_worker(render_fn=failing)
+        task_id = self.queue.create("A box")["id"]
+        runner = HttpRenderWorkerRunner(self.path, url)
+        self.assertTrue(runner.run_one(lambda *a, **k: None))
+        row = self.queue.read(task_id)
+        self.assertEqual(row["state"], "failed")
+        self.assertEqual([a["id"] for a in self.queue.public(row)["artifacts"]], ["source"])
+
+    def test_config_validates_renderer_url_and_exclusivity(self):
+        from fluxibri.config import ConfigError, default_config, validate
+
+        cfg = default_config()
+        cfg["model3d"] = {"model": "dust:test", "renderer_url": "http://127.0.0.1:8097"}
+        validate(cfg)
+
+        cfg["model3d"] = {"model": "dust:test", "renderer_url": "https://example.com:8097"}
+        with self.assertRaises(ConfigError):
+            validate(cfg)
+
+        cfg["model3d"] = {
+            "model": "dust:test",
+            "renderer": ["/usr/bin/true"],
+            "renderer_url": "http://127.0.0.1:8097",
+        }
+        with self.assertRaises(ConfigError):
+            validate(cfg)

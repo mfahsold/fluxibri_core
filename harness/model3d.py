@@ -2,7 +2,9 @@
 
 import ast
 import base64
+import binascii
 import fcntl
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -22,6 +24,7 @@ import urllib.request
 from fluxibri.config import DEFAULT_MODEL3D_INFERENCE_TIMEOUT_S, DEFAULT_MODEL3D_MAX_TOKENS
 from fluxibri.model3d import (FINISHED, MAX_MODEL, MAX_PREVIEW, MAX_REFERENCE, MAX_SOURCE,
                               Model3DTasks, image_dimensions, open_regular)
+from fluxibri.pipeline import Pipeline, Step
 from fluxibri.tasks import write_queue_json
 from fluxibri.ui_strings import t
 
@@ -29,6 +32,7 @@ HEADER = {"task": "generate", "lang": "sand3d", "version": "1.x.x", "form": "par
 SYSTEM_PROMPT = "You are a Sandflow 3D model."
 RENDER_TIMEOUT = 180
 POLL_INTERVAL = 5
+MAX_RENDER_REPLY = 10 * 1024 * 1024
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -45,6 +49,25 @@ def gate_base(url):
     return base[:-3] if base.endswith("/v1") else base
 
 
+def render_endpoint(url):
+    parsed = urllib.parse.urlsplit(url.strip())
+    host = (parsed.hostname or "").lower()
+    try:
+        ip = ipaddress.ip_address(host)
+        private = ip.is_loopback or ip.is_private or ip.is_link_local
+    except ValueError:
+        private = host == "localhost" or host.endswith((".local", ".lan", ".home", ".home.arpa", ".internal"))
+    if (parsed.scheme not in {"http", "https"} or not private
+            or parsed.username is not None or parsed.password is not None
+            or parsed.query or parsed.fragment):
+        raise ValueError("3D render worker must be a private HTTP(S) URL.")
+    path = parsed.path.rstrip("/")
+    if path not in {"", "/v1/renders"}:
+        raise ValueError("3D render worker URL must be an origin or /v1/renders.")
+    origin = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
+    return origin + "/v1/renders"
+
+
 def local_http():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
@@ -55,6 +78,13 @@ def route_message(error):
     if error == "capacity":
         return "waiting_for_worker", t("model3d.detail.capacity")
     return "waiting_for_worker", t("model3d.detail.unreachable")
+
+
+def _retry_delay(retry_header, default=15):
+    retry = (retry_header or "").strip()
+    if retry.isdecimal() and len(retry) <= 8:
+        return min(7200, max(1, int(retry)))
+    return default
 
 
 def inference(url, model, max_tokens, prompt, reference, timeout_s=DEFAULT_MODEL3D_INFERENCE_TIMEOUT_S):
@@ -90,7 +120,7 @@ def inference(url, model, max_tokens, prompt, reference, timeout_s=DEFAULT_MODEL
             raise ValueError("Powergate rejected the configured 3D request.") from None
         state, message = route_message(category)
         return {"state": state, "error": message,
-                "retry_at": time.time() + (min(7200, max(1, int(retry))) if retry.isdecimal() and len(retry) <= 8 else 15)}
+                "retry_at": time.time() + _retry_delay(retry)}
     except urllib.error.URLError as error:
         if isinstance(error.reason, (TimeoutError, socket.timeout)):
             raise TimeoutError from None
@@ -137,6 +167,73 @@ def inference(url, model, max_tokens, prompt, reference, timeout_s=DEFAULT_MODEL
     if not complete or reason != "stop":
         raise ValueError(t("model3d.detail.incomplete"))
     return {"source": sand3d_source("".join(parts)), "model": model}
+
+
+def render_http(renderer_url, source_path, output_dir, timeout_s=RENDER_TIMEOUT):
+    endpoint = render_endpoint(renderer_url)
+    with open_regular(source_path) as handle:
+        source_bytes = handle.read(MAX_SOURCE + 1)
+    if not source_bytes or len(source_bytes) > MAX_SOURCE:
+        raise ValueError("Sand3D source is missing or oversized.")
+    body = json.dumps({"source": source_bytes.decode("utf-8")}).encode("utf-8")
+    request = urllib.request.Request(
+        endpoint,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    client = local_http()
+    try:
+        response = client.open(request, timeout=timeout_s)
+    except urllib.error.HTTPError as error:
+        with error:
+            try:
+                category = json.loads(error.read(4096)).get("error", {}).get("type")
+            except (ValueError, AttributeError):
+                category = None
+            retry = error.headers.get("Retry-After", "")
+        if error.code in {429, 503}:
+            _, message = route_message(category or ("capacity" if error.code == 429 else None))
+            return {"state": "waiting_for_worker", "error": message,
+                    "retry_at": time.time() + _retry_delay(retry)}
+        if error.code == 504:
+            raise TimeoutError("The 3D stage exceeded its time limit.") from None
+        raise ValueError("The isolated renderer failed. The Sand3D source is available for retry.") from None
+    except urllib.error.URLError as error:
+        if isinstance(error.reason, (TimeoutError, socket.timeout)):
+            raise TimeoutError("The 3D stage exceeded its time limit.") from None
+        return {"state": "waiting_for_worker",
+                "error": "The 3D render worker is unavailable.",
+                "retry_at": time.time() + 15}
+
+    with response:
+        raw = response.read(MAX_RENDER_REPLY + 1)
+        if len(raw) > MAX_RENDER_REPLY:
+            raise ValueError("The 3D renderer returned an oversized response.")
+    payload = json.loads(raw)
+    artifacts = payload.get("artifacts") if isinstance(payload, dict) else None
+    if not isinstance(artifacts, dict):
+        raise ValueError("The renderer did not return verified 3D artifacts.")
+    glb_b64 = artifacts.get("glb_b64")
+    png_b64 = artifacts.get("png_b64")
+    if not isinstance(glb_b64, str) or not isinstance(png_b64, str):
+        raise ValueError("The renderer must return one GLB and one PNG preview.")
+    try:
+        glb = base64.b64decode(glb_b64, validate=True)
+        png = base64.b64decode(png_b64, validate=True)
+    except (ValueError, binascii.Error) as error:
+        raise ValueError("The renderer returned invalid base64 artifacts.") from error
+    if not 20 <= len(glb) <= MAX_MODEL or not 33 <= len(png) <= MAX_PREVIEW:
+        raise ValueError("The renderer returned out-of-range artifact sizes.")
+    output = Path(output_dir)
+    if not output.is_dir() or output.is_symlink() or any(output.iterdir()):
+        raise ValueError("The renderer needs an empty private output directory.")
+    for name, data in (("model.glb", glb), ("preview.png", png)):
+        path = output / name
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as handle:
+            handle.write(data)
+    check_render(output)
+    return {"ok": True, "model": payload.get("model", "")}
 
 
 def sand3d_source(text):
@@ -193,6 +290,44 @@ def stop_child(child):
         child.wait()
 
 
+def build_model3d_pipeline(runner):
+    """Build the named 3D task pipeline: source -> render -> validate -> publish."""
+
+    def step_source(ctx):
+        if not runner.finish_source(ctx["task"], ctx["folder"], ctx["staging"]):
+            ctx["stopped"] = True
+        return ctx
+
+    def step_render(ctx):
+        output = runner.finish_render(ctx["task"], ctx["folder"], ctx["staging"])
+        if output is None:
+            ctx["stopped"] = True
+        else:
+            ctx["output"] = output
+        return ctx
+
+    def step_validate(ctx):
+        check_render(ctx["output"])
+        return ctx
+
+    def step_publish(ctx):
+        task = ctx["task"]
+        output = ctx["output"]
+        runner.tasks.advance(
+            task["id"], task["attempt"], "finished",
+            publish=lambda directory: output.rename(directory / "asset"),
+        )
+        return ctx
+
+    return Pipeline("model3d", [
+        Step("source", step_source,
+             when=lambda ctx: not ctx.get("stopped") and not (ctx["folder"] / "source.py").is_file()),
+        Step("render", step_render, when=lambda ctx: not ctx.get("stopped")),
+        Step("validate", step_validate, when=lambda ctx: not ctx.get("stopped")),
+        Step("publish", step_publish, when=lambda ctx: not ctx.get("stopped")),
+    ])
+
+
 class Model3DRunner:
     def __init__(self, tasks_dir, url, config):
         self.tasks = Model3DTasks(tasks_dir)
@@ -201,7 +336,13 @@ class Model3DRunner:
         self.max_tokens = config.get("max_tokens", DEFAULT_MODEL3D_MAX_TOKENS)
         self.inference_timeout_s = config.get("inference_timeout_s", DEFAULT_MODEL3D_INFERENCE_TIMEOUT_S)
         self.renderer = config.get("renderer", [])
+        self.renderer_url = config.get("renderer_url", "")
         self.gate = gate_base(url)
+        self.pipeline = build_model3d_pipeline(self)
+
+    @property
+    def has_renderer(self):
+        return bool(self.renderer or self.renderer_url)
 
     def render_grant(self, task):
         try:
@@ -265,6 +406,49 @@ class Model3DRunner:
         return self.tasks.advance(task_id, attempt, "source_ready", model=result["model"],
                                   publish=lambda directory: source.rename(directory / "source.py"))
 
+    def finish_render(self, task, folder, staging):
+        task_id, attempt = task["id"], task["attempt"]
+        if not self.has_renderer:
+            self.tasks.advance(task_id, attempt, "source_ready",
+                               error="Sand3D source is ready. Configure the isolated renderer to export a model.")
+            return None
+        if not self.render_grant(task):
+            return None
+        if not self.tasks.advance(task_id, attempt, "rendering"):
+            return None
+        output = staging / "output"
+        output.mkdir(mode=0o700)
+        if self.renderer_url:
+            args_file = staging / "render_request.json"
+            reply = staging / "render_reply.json"
+            write_queue_json(args_file, {
+                "renderer_url": self.renderer_url,
+                "source_path": str(folder / "source.py"),
+                "output_dir": str(output),
+                "timeout_s": RENDER_TIMEOUT,
+            })
+            code = self.run_child(
+                [sys.executable, "-m", "harness.model3d", "--render-http", str(args_file), str(reply)],
+                task, staging, RENDER_TIMEOUT,
+            )
+            if code is None:
+                return None
+            if code or not reply.is_file():
+                raise ValueError("The isolated renderer failed. The Sand3D source is available for retry.")
+            result = json.loads(reply.read_text(encoding="utf-8"))
+            if not result.get("ok"):
+                self.tasks.advance(task_id, attempt, result.get("state", "failed"),
+                                   error=result.get("error"), retry_at=result.get("retry_at"))
+                return None
+            return output
+        code = self.run_child([*self.renderer, str(folder / "source.py"), str(output)], task, staging,
+                              RENDER_TIMEOUT)
+        if code is None:
+            return None
+        if code != 0:
+            raise ValueError("The isolated renderer failed. The Sand3D source is available for retry.")
+        return output
+
     def perform(self, task):
         task_id, attempt = task["id"], task["attempt"]
         folder = self.tasks.directory(task_id)
@@ -279,27 +463,7 @@ class Model3DRunner:
                 return
             with tempfile.TemporaryDirectory(prefix=".work-", dir=folder) as temp:
                 staging = Path(temp)
-                if not (folder / "source.py").is_file() and not self.finish_source(task, folder, staging):
-                    return
-                if not self.renderer:
-                    self.tasks.advance(task_id, attempt, "source_ready",
-                                       error="Sand3D source is ready. Configure the isolated renderer to export a model.")
-                    return
-                if not self.render_grant(task):
-                    return
-                if not self.tasks.advance(task_id, attempt, "rendering"):
-                    return
-                output = staging / "output"
-                output.mkdir(mode=0o700)
-                code = self.run_child([*self.renderer, str(folder / "source.py"), str(output)], task, staging,
-                                      RENDER_TIMEOUT)
-                if code is None:
-                    return
-                if code != 0:
-                    raise ValueError("The isolated renderer failed. The Sand3D source is available for retry.")
-                check_render(output)
-                self.tasks.advance(task_id, attempt, "finished",
-                                   publish=lambda directory: output.rename(directory / "asset"))
+                self.pipeline.run({"task": task, "folder": folder, "staging": staging})
         except (OSError, ValueError, TypeError, RecursionError, struct.error) as error:
             message = str(error) if isinstance(error, (ValueError, TimeoutError)) else "The 3D stage could not finish."
             self.tasks.advance(task_id, attempt, "failed", error=message)
@@ -314,7 +478,7 @@ class Model3DRunner:
             except BlockingIOError:
                 return False
             for row in tasks.entries():
-                if row["state"] == "source_ready" and row.get("error") and not self.renderer:
+                if row["state"] == "source_ready" and row.get("error") and not self.has_renderer:
                     continue
                 if (task := tasks.claim(row["id"])) is not None:
                     publish("running", task_id=task["id"])
@@ -324,6 +488,17 @@ class Model3DRunner:
 
 
 def main(argv):
+    if argv and argv[0] == "--render-http":
+        request, reply = map(Path, argv[1:3])
+        try:
+            result = render_http(**json.loads(request.read_text(encoding="utf-8")))
+        except (TimeoutError, socket.timeout):
+            result = {"state": "failed", "error": "The 3D stage exceeded its time limit."}
+        except (ValueError, OSError, TypeError, AttributeError, RecursionError, struct.error) as error:
+            result = {"state": "failed", "error": str(error) if isinstance(error, ValueError)
+                      else "The isolated renderer failed. The Sand3D source is available for retry."}
+        write_queue_json(reply, result)
+        return
     request, reply = map(Path, argv)
     try:
         result = inference(**json.loads(request.read_text(encoding="utf-8")))

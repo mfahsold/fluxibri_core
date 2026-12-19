@@ -115,8 +115,10 @@ class Reservations:
 
         With ``ordered`` the candidates are tried in the given order and the
         first free one wins: that is an alias, a list of workers of different
-        strength. Without it the least loaded worker wins: that is a tier
-        pool, a group of workers of the same kind.
+        strength. Without it work is distributed across eligible workers:
+        least loaded first, then prefer an already-active backend (no extra
+        board draw), then lower draw. This keeps the energy cost low while
+        using free capacity for speed.
         """
         with self._lock:
             voice = self._live_voice(time.monotonic())
@@ -146,7 +148,14 @@ class Reservations:
                              or (not single and reserved + additional > available_w))):
                     failure = ("power", 5)
                     continue
-                ready.append(((index,) if ordered else (len(draws) / (limit or 1),), candidate))
+                if ordered:
+                    key = (index,)
+                else:
+                    load = len(draws) / (limit or 1)
+                    # Distribute first (speed), then avoid waking an idle board
+                    # and prefer the cheaper worker (energy).
+                    key = (load, 0 if draws else 1, additional, channel.draw_w, index)
+                ready.append((key, candidate))
             for _, candidate in sorted(ready, key=lambda entry: entry[0]):
                 channel = candidate.channel
                 wait = circuits.blocked(channel.name, attempt=attempt)

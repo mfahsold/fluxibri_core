@@ -413,7 +413,7 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
             raise ConfigError("documents.roots must be a list of absolute folder paths below the filesystem root")
     if "model3d" in config:
         design = _mapping(config["model3d"], "model3d")
-        _unknown_keys(design, {"model", "renderer", "max_tokens", "inference_timeout_s"}, "model3d")
+        _unknown_keys(design, {"model", "renderer", "renderer_url", "max_tokens", "inference_timeout_s"}, "model3d")
         model = design.get("model")
         if not isinstance(model, str) or not re.fullmatch(r"[\w.-]+:[\w./-]+", model, re.ASCII):
             raise ConfigError("model3d.model must name a configured channel and model")
@@ -422,6 +422,13 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
                 or any(not isinstance(arg, str) or not arg or "\0" in arg for arg in renderer)
                 or (renderer and not Path(renderer[0]).is_absolute())):
             raise ConfigError("model3d.renderer must be an argument list with an absolute executable")
+        renderer_url = design.get("renderer_url", "")
+        if renderer_url:
+            _private_worker_url(renderer_url, "model3d.renderer_url")
+        elif "renderer_url" in design and renderer_url != "":
+            raise ConfigError("model3d.renderer_url must be a private HTTP(S) worker URL")
+        if renderer and renderer_url:
+            raise ConfigError("configure either model3d.renderer or model3d.renderer_url, not both")
         max_tokens = design.get("max_tokens", DEFAULT_MODEL3D_MAX_TOKENS)
         if type(max_tokens) is not int or not 1 <= max_tokens <= 4096:
             raise ConfigError("model3d.max_tokens must be an integer in 1..4096")

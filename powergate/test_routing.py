@@ -238,6 +238,22 @@ class SelectRouteTest(unittest.TestCase):
                              path="/v1/images/generations")
         self.assertEqual((unknown.status, unknown.error_type), (400, "bad_request"))
 
+    def test_any_image_path_routes_as_image_capability(self):
+        # New image operations (sprite-sheet, upscale, ...) must route through
+        # the same image capability without a gate code change.
+        channels = dict(CHANNELS, **{
+            "pixelart": {"base": "http://127.0.0.1:8096/v1", "capability": "image",
+                         "models": ["pixelart"], "draw_w": 50.0, "max_inflight": 1},
+        })
+        route = self.route({"model": "pixelart"}, metered=False,
+                           CHANNELS_JSON=json.dumps(channels),
+                           MODEL_SMALL="small:tiny", MODEL_VISION="vision:vl",
+                           MODEL_VOICE="voice:chain",
+                           path="/v1/images/sprite-sheet")
+        self.assertEqual(route.status, 200)
+        self.assertEqual(route.capability, "image")
+        self.assertEqual(route.channel.name, "pixelart")
+
     def test_the_voice_model_name_is_a_session_not_a_request(self):
         route = self.route({"model": "chain"})
         self.assertEqual(route.status, 400)

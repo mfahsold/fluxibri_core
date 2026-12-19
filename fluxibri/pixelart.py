@@ -1,7 +1,7 @@
-"""Pixel-art helpers: palette locking and nearest-neighbor upscaling.
+"""Pixel-art helpers: palette locking, nearest-neighbor upscaling, and cutouts.
 
 These are pure functions over Pillow images so they can be tested without a
-model. The worker composes them after generating the base 1024x1024 image.
+model. The worker composes them after generating or converting a base sprite.
 """
 
 from __future__ import annotations
@@ -37,8 +37,9 @@ def nearest_upscale(image: Image.Image, target_width: int, target_height: int) -
         raise ValueError("target must be an integer multiple of source size")
     return image.resize((target_width, target_height), Image.Resampling.NEAREST)
 
+
 def nearest_upscale_to_canvas(image: Image.Image, target_width: int, target_height: int) -> Image.Image:
-    """Nearest-scale by an integer factor and center on an RGBA delivery canvas."""
+    """Nearest-scale by an integer factor and center on an RGB/RGBA delivery canvas."""
     if target_width <= 0 or target_height <= 0:
         raise ValueError("target must be positive")
     scale = min(target_width // image.width, target_height // image.height)
@@ -58,7 +59,7 @@ def nearest_upscale_to_canvas(image: Image.Image, target_width: int, target_heig
 
 def make_pixelart(base: Image.Image, *, colors: int = 16,
                   target: tuple[int, int] = (2048, 2048)) -> Image.Image:
-    """Full pipeline: palette lock + nearest upscale."""
+    """Full pipeline: palette lock + nearest upscale (or centred canvas upscale)."""
     locked = palette_lock(base, colors)
     if target[0] % locked.width == 0 and target[1] % locked.height == 0:
         return nearest_upscale(locked, target[0], target[1])
@@ -94,3 +95,103 @@ def cutout_alpha(image, mask):
     out = image.convert("RGBA")
     out.putalpha(mask)
     return out
+
+
+# --- Pipeline integration -------------------------------------------------
+
+def _step_palette_lock(ctx):
+    image = ctx["image"]
+    colors = int(ctx.get("palette", 32))
+    ctx = dict(ctx)
+    ctx["image"] = palette_lock(image, colors=colors)
+    ctx["palette"] = colors
+    return ctx
+
+
+def _step_upscale(ctx):
+    image = ctx["image"]
+    target = ctx.get("target")
+    if target is None:
+        return ctx
+    tw, th = (int(target[0]), int(target[1]))
+    ctx = dict(ctx)
+    if tw % image.width == 0 and th % image.height == 0:
+        ctx["image"] = nearest_upscale(image, tw, th)
+    else:
+        ctx["image"] = nearest_upscale_to_canvas(image, tw, th)
+    ctx["target"] = (tw, th)
+    return ctx
+
+
+def _make_cutout_step(default_segmenter=None):
+    def _step_cutout(ctx):
+        image = ctx["image"]
+        mask = ctx.get("mask")
+        if mask is None:
+            segmenter = ctx.get("segmenter") or default_segmenter
+            if callable(segmenter):
+                mask = segmenter(image)
+        if mask is None:
+            return ctx
+        cutout_image = cutout_alpha(image, mask)
+        ctx = dict(ctx)
+        layers = dict(ctx.get("layers") or {})
+        layers["cutout"] = cutout_image
+        ctx["layers"] = layers
+        ctx["cutout_image"] = cutout_image
+        ctx["cutout"] = True
+        if ctx.get("cutout_mode", "replace") != "layer":
+            ctx["image"] = cutout_image
+        return ctx
+
+    return _step_cutout
+
+
+def build_pixelart_pipeline(*, include_cutout=False, segmenter=None):
+    """Build the default pixel-art post-processing pipeline.
+
+    The pipeline expects ``image`` in the context and optionally ``palette``,
+    ``target`` (w, h), ``cutout``, ``mask``, ``segmenter``, and ``cutout_mode``
+    (``"replace"`` updates ``image`` in place; ``"layer"`` keeps ``image``
+    intact and emits the RGBA cutout in ``cutout_image`` and ``layers["cutout"]``).
+    """
+    from .pipeline import Pipeline, Step
+
+    steps = [
+        Step("palette_lock", _step_palette_lock),
+        Step("nearest_upscale", _step_upscale, when=lambda ctx: ctx.get("target") is not None),
+    ]
+    if include_cutout:
+        steps.append(Step(
+            "cutout_alpha",
+            _make_cutout_step(segmenter),
+            when=lambda ctx: bool(ctx.get("cutout")) and (
+                ctx.get("mask") is not None
+                or callable(ctx.get("segmenter"))
+                or callable(segmenter)
+            ),
+        ))
+    return Pipeline("pixelart", steps)
+
+
+def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=False, max_edge=2048):
+    """Return machine-readable capability metadata for worker discovery."""
+    cutout_sources = ["mask"]
+    if xpixel:
+        cutout_sources.append("xpixel")
+    if segmenter:
+        cutout_sources.append("segmenter")
+    return {
+        "operations": ["generate", "edit", "sprite-sheet"],
+        "formats": ["png"],
+        "palette_range": [2, 256],
+        "target_range": [256, 4096],
+        "native_size_range": [12, 96],
+        "variation_range": [0, 11],
+        "max_edge": max_edge,
+        "renderer": bool(renderer),
+        "xpixel": bool(xpixel),
+        "cutout": bool(xpixel or segmenter),
+        "cutout_sources": cutout_sources,
+        "layers": ["cutout"],
+    }
