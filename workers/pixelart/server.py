@@ -152,6 +152,10 @@ class Handler(BaseHTTPRequestHandler):
         out = make_pixelart(base, colors=palette, target=target)
         cutout_out = out if cutout and out.mode == "RGBA" else None
         if cutout_out is not None:
+            bounds = cutout_out.getchannel("A").getbbox()
+            if bounds is None:
+                raise RuntimeError("The pixel-art cutout produced an empty alpha mask")
+            cutout_out = cutout_out.crop(bounds)
             alpha = cutout_out.getchannel("A")
             opaque = Image.new("RGB", cutout_out.size, (255, 255, 255))
             opaque.paste(cutout_out.convert("RGB"), (0, 0), alpha)
