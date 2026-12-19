@@ -24,7 +24,7 @@ fi
 
 for _ in $(seq 1 30); do
   if curl -fsS -m 2 "http://127.0.0.1:$PORT/v1/models" \
-    | grep -q 'pixelart-sdxl'; then
+    | grep -q 'pixelart-xpixel'; then
     echo "pixel-art worker ready: http://127.0.0.1:$PORT/v1"
     exit 0
   fi

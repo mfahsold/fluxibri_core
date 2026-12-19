@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fluxibri.image_runtime import IMAGE_TIMEOUT, MAX_IMAGE_REPLY, image_request
 from fluxibri.pixelart import make_pixelart, sprite_sheet
 
-MODEL = "pixelart-sdxl"
+MODEL = "pixelart-xpixel"
 
 
 class Handler(BaseHTTPRequestHandler):
