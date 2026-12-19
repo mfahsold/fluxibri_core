@@ -3,7 +3,7 @@ import unittest
 from PIL import Image
 
 from fluxibri.pixelart import (cutout_alpha, make_pixelart, nearest_upscale,
-                            palette_lock, sprite_sheet)
+                            nearest_upscale_to_canvas, palette_lock, sprite_sheet)
 
 
 def sample(size=(32, 32)):
@@ -15,6 +15,12 @@ def sample(size=(32, 32)):
 
 
 class PixelArtTest(unittest.TestCase):
+    def test_nearest_upscale_to_canvas_preserves_aspect_and_alpha(self):
+        image = Image.new("RGBA", (64, 42), (12, 34, 56, 255))
+        out = nearest_upscale_to_canvas(image, 2048, 2048)
+        self.assertEqual(out.size, (2048, 2048))
+        self.assertEqual(out.mode, "RGBA")
+        self.assertEqual(out.getpixel((0, 0))[3], 0)
     def test_palette_lock_reduces_colours(self):
         locked = palette_lock(sample(), colors=8)
         self.assertLessEqual(len(locked.getcolors(maxcolors=1 << 20) or []), 8)

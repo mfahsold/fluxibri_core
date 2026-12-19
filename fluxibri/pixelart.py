@@ -37,12 +37,32 @@ def nearest_upscale(image: Image.Image, target_width: int, target_height: int) -
         raise ValueError("target must be an integer multiple of source size")
     return image.resize((target_width, target_height), Image.Resampling.NEAREST)
 
+def nearest_upscale_to_canvas(image: Image.Image, target_width: int, target_height: int) -> Image.Image:
+    """Nearest-scale by an integer factor and center on an RGBA delivery canvas."""
+    if target_width <= 0 or target_height <= 0:
+        raise ValueError("target must be positive")
+    scale = min(target_width // image.width, target_height // image.height)
+    if scale < 1:
+        raise ValueError("target must be >= source size")
+    scaled = image.resize((image.width * scale, image.height * scale), Image.Resampling.NEAREST)
+    canvas_mode = "RGBA" if "A" in image.getbands() else "RGB"
+    canvas_color = (0, 0, 0, 0) if canvas_mode == "RGBA" else (0, 0, 0)
+    canvas = Image.new(canvas_mode, (target_width, target_height), canvas_color)
+    canvas.paste(
+        scaled.convert(canvas_mode),
+        ((target_width - scaled.width) // 2, (target_height - scaled.height) // 2),
+        scaled.convert("RGBA").getchannel("A") if canvas_mode == "RGBA" else None,
+    )
+    return canvas
+
 
 def make_pixelart(base: Image.Image, *, colors: int = 16,
                   target: tuple[int, int] = (2048, 2048)) -> Image.Image:
     """Full pipeline: palette lock + nearest upscale."""
     locked = palette_lock(base, colors)
-    return nearest_upscale(locked, target[0], target[1])
+    if target[0] % locked.width == 0 and target[1] % locked.height == 0:
+        return nearest_upscale(locked, target[0], target[1])
+    return nearest_upscale_to_canvas(locked, target[0], target[1])
 
 
 def sprite_sheet(frames, *, cols=None, rows=None, padding=0):

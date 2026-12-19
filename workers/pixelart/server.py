@@ -67,7 +67,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/v1/images/sprite-sheet":
             return self.do_sprite_sheet()
-        operation = {"/v1/images/generations": "generate"}.get(self.path)
+        operation = {
+            "/v1/images/generations": "generate",
+            "/v1/images/edits": "edit",
+        }.get(self.path)
         if operation is None:
             return self.reply(404, {"error": {"message": "Unknown endpoint."}})
         try:
@@ -76,24 +79,60 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Empty or too large.")
             raw = json.loads(self.rfile.read(size))
             palette = int(raw.pop("palette", 32))
+            cutout = raw.pop("cutout", False)
+            if not isinstance(cutout, bool):
+                raise ValueError("cutout must be boolean")
+            native_size = int(raw.pop("native_size", 64))
+            if native_size < 12 or native_size > 96:
+                raise ValueError("native_size must be between 12 and 96")
             target = tuple(int(x) for x in str(raw.pop("target", "4096x4096")).lower().split("x"))
             if len(target) != 2 or not all(256 <= v <= 4096 and v % 16 == 0 for v in target):
                 raise ValueError("target must be WxH between 256 and 4096, multiples of 16")
             if not 2 <= palette <= 256:
                 raise ValueError("palette must be between 2 and 256")
             payload = image_request(operation, raw)
+            reference = payload.get("image")
         except (ValueError, KeyError) as error:
             return self.reply(400, {"error": {"message": str(error)}})
         try:
-            rendered, seed = self.render(payload, palette, target)
+            rendered, cutout_rendered, seed = self.render(
+                operation, payload, reference, palette, target, native_size, cutout,
+            )
         except Exception as error:  # noqa: BLE001 - worker boundary
             print(f"Pixelart worker: {type(error).__name__}: {error}", file=sys.stderr, flush=True)
             return self.reply(502, {"error": {"message": "Render failed."}})
-        self.reply(200, {"model": MODEL, "seed": seed, "data": [{"b64_json": rendered}]})
+        item = {"b64_json": rendered}
+        if cutout_rendered is not None:
+            item["cutout_b64_json"] = cutout_rendered
+        self.reply(200, {"model": MODEL, "seed": seed, "data": [item]})
 
-    def render(self, payload, palette, target):
+    def render(self, operation, payload, reference, palette, target, native_size, cutout):
         seed = payload.get("seed", secrets.randbits(32))
-        base = self.placeholder(payload["width"], payload["height"])
+        base = None
+        if operation == "edit":
+            if not reference:
+                raise ValueError("Pixel-art conversion requires one reference image.")
+            import base64 as _b64
+            with tempfile.TemporaryDirectory(prefix="fluxibri-xpixel-") as tmp:
+                folder = Path(tmp)
+                reference_path = folder / "reference.png"
+                output = folder / "sprite.png"
+                reference_path.write_bytes(_b64.b64decode(reference, validate=True))
+                command = [
+                    self.server.xpixel, str(reference_path), "-o", str(output),
+                    "--size", str(native_size), "--outline", "2",
+                    "--transparent", "rgba" if cutout else "rgb",
+                    "--backend", "mlx", "--bits", "4", "--seed", str(seed),
+                ]
+                subprocess.run(
+                    command, cwd=folder, stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    check=True, timeout=IMAGE_TIMEOUT - 15,
+                )
+                with Image.open(output) as picture:
+                    base = picture.convert("RGBA" if cutout else "RGB")
+        if base is None:
+            base = self.placeholder(payload["width"], payload["height"])
         if self.server.renderer:
             with tempfile.TemporaryDirectory(prefix="fluxibri-pixelart-") as tmp:
                 folder = Path(tmp)
@@ -111,11 +150,22 @@ class Handler(BaseHTTPRequestHandler):
                 with Image.open(output) as picture:
                     base = picture.convert("RGB")
         out = make_pixelart(base, colors=palette, target=target)
+        cutout_out = out if cutout and out.mode == "RGBA" else None
+        if cutout_out is not None:
+            alpha = cutout_out.getchannel("A")
+            opaque = Image.new("RGB", cutout_out.size, (255, 255, 255))
+            opaque.paste(cutout_out.convert("RGB"), (0, 0), alpha)
+            out = opaque
         buffer = BytesIO()
         out.save(buffer, format="PNG")
         if len(buffer.getvalue()) * 4 // 3 >= MAX_IMAGE_REPLY - 1024:
             raise RuntimeError("The output exceeds the image transport limit")
-        return base64.b64encode(buffer.getvalue()).decode("ascii"), seed
+        cutout_encoded = None
+        if cutout_out is not None:
+            cutout_buffer = BytesIO()
+            cutout_out.save(cutout_buffer, format="PNG")
+            cutout_encoded = base64.b64encode(cutout_buffer.getvalue()).decode("ascii")
+        return base64.b64encode(buffer.getvalue()).decode("ascii"), cutout_encoded, seed
 
     @staticmethod
     def placeholder(width, height):
@@ -134,6 +184,11 @@ def main():
                         metavar="CMD", help="local text-to-image command with "
                         "{model} {output} {prompt} {width} {height} {seed}")
     parser.add_argument("--max-edge", type=int, default=2048)
+    parser.add_argument(
+        "--xpixel",
+        default=str(Path(__file__).resolve().parent / ".venv/bin/xpixel"),
+        help="XPixel CLI used for semantic image-to-pixel conversion",
+    )
     args = parser.parse_args()
     if args.renderer and not shutil.which(args.renderer[0]):
         parser.error("--renderer command not found")
@@ -141,6 +196,9 @@ def main():
         server.renderer = args.renderer
         server.model = args.model
         server.max_edge = args.max_edge
+        if not Path(args.xpixel).is_file():
+            parser.error("--xpixel must point to the installed CLI")
+        server.xpixel = str(Path(args.xpixel).resolve())
         server.serve_forever()
 
 

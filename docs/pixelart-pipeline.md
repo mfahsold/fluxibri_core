@@ -24,16 +24,19 @@ Sprite-Sheet-Animationen, mit optionaler Layer-Trennung (Cutout).
 ## Stand
 - `fluxibri/pixelart.py` (Palette-Lock, Nearest-Upscale, `make_pixelart`) ist
   implementiert und getestet (`tests/session/test_pixelart.py`).
-- `workers/pixelart/server.py` bedient `/v1/images/generations` mit den
-  Zusatzfeldern `palette` und `target`. Die Basisgenerierung ist vorerst ein
-  deterministischer Platzhalter; die echte SDXL+LoRA-Toolchain muss noch
-  installiert werden. Die Nachbearbeitung ist echt.
+- `workers/pixelart/server.py` bedient `/v1/images/generations` und
+  `/v1/images/edits` mit den Zusatzfeldern `palette`, `target`, `cutout` und
+  `native_size`.
+- Der installierte Edit-Renderer ist XPixel MLX 4-bit auf FLUX.2-klein-4B.
+  `cutout=true` liefert RGB plus eine semantische RGBA-Maske. Die reine
+  Textgeneration bleibt als Platzhalter markiert; PxlTshirt verwendet den
+  reference-basierten Edit-Vertrag.
 
 ## Verifikation
 - Worker-Health `/healthz`
 - Test: 1024→2048 Nearest-Upscale behält Pixelgrid
 - Test: Palette-Lock reduziert Farben exakt
-- End-to-End: `make ask` / image request liefert PNG
+- End-to-End: Powergate `image:pixelart` liefert 2048² RGB + optional 2048² RGBA
 
 ## Nicht-Ziele (jetzt)
 - Sprite-Sheet-Animation (später)
