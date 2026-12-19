@@ -1425,11 +1425,13 @@ Example `model3d` section in the workstation's Fluxibri user configuration:
 }
 ```
 
-Here the channel is `dust`. The optional `renderer` is a trusted host command,
-configured by the operator. Fluxibri appends the stored Python source path and
-an empty private output directory. Set up the isolated renderer as described
-in the worker README under `workers/sand3d/`. With no renderer configured,
-verified source remains available. The required export filenames are
+Here the channel is `dust`. Configure either `renderer_url` (recommended: a
+private HTTP(S) worker running `workers/sand3d/server.py` on `:8097`, serving
+`/healthz`, `/v1/models`, and `POST /v1/renders`) or the legacy `renderer`
+command list (local CLI or SSH adapter, where Fluxibri appends the stored
+Python source path and an empty private output directory). Do not set both at
+once. Set up the isolated renderer as described in the worker README under
+`workers/sand3d/`. With neither configured, verified source remains available. The required export filenames are
 `model.glb` and `preview.png`. The GLB is limited to 4 MiB and cannot refer to
 external resources.
 

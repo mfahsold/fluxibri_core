@@ -1,43 +1,120 @@
-# Pixel-Art Pipeline (Plan)
+---
+title: Media pipelines (images, pixel-art and 3D)
+description: Composable local pipelines and HTTP worker contracts for image generation, editing, pixel-art with cutout layers, and isolated Sand3D/Blender 3D export.
+updated: 2026-12-19
+---
 
-## Ziel
-Erzeugung von hochauflösenden Pixel-Art-Bildern (2K/4K) und optionalen
-Sprite-Sheet-Animationen, mit optionaler Layer-Trennung (Cutout).
+# Media pipelines (images, pixel-art and 3D)
 
-## Architektur
-1. **Worker** `workers/pixelart/`: SDXL + Pixel-Art-LoRA bei 1024², dann:
-   - Palette-Lock (z. B. 16/32 Farben)
-   - Nearest-Neighbor-Upscale auf Zielgröße (2K/4K)
-   - Ausgabe PNG (verlustfrei)
-- Standard für Qualität: 4096x4096 Zielgröße, 32 Farben (konfigurierbar).
-  Rechenzeit ist nachrangig; Qualität und Bildgröße zählen.
-2. **Powergate**: Capability `image` (bestehend) oder neuer Capability `pixelart`;
-   Routing analog zu `select_image_route`. Worker wird über `model=pixelart` oder
-   Channel `pixelart` adressiert.
-3. **Pipeline-Helfer** `fluxibri/image_runtime.py`:
-   - `palette_lock(image, n_colors)`
-   - `nearest_upscale(image, target)`
-   - `sprite_sheet(frames, cols, rows)`
-4. **Layer-Trennung**: nach Generierung optional Cutout (BiRefNet/RMBG) →
-   Subjekt, Schatten, Hintergrund als RGBA-Layer.
+Fluxibri separates **admission** (Powergate), **pipeline composition**
+(`fluxibri/pipeline.py`), and **replaceable workers** (`workers/`). Clients
+name logical models or operations; Powergate enforces the household energy
+budget and routes to the matching local worker.
 
-## Stand
-- `fluxibri/pixelart.py` (Palette-Lock, Nearest-Upscale, `make_pixelart`) ist
-  implementiert und getestet (`tests/session/test_pixelart.py`).
-- `workers/pixelart/server.py` bedient `/v1/images/generations` und
-  `/v1/images/edits` mit den Zusatzfeldern `palette`, `target`, `cutout` und
-  `native_size`.
-- Der installierte Edit-Renderer ist XPixel MLX 4-bit auf FLUX.2-klein-4B.
-  `cutout=true` liefert RGB plus eine semantische RGBA-Maske. Die reine
-  Textgeneration bleibt als Platzhalter markiert; PxlTshirt verwendet den
-  reference-basierten Edit-Vertrag.
+## 1. Image and vision consumer contract (through Powergate)
 
-## Verifikation
-- Worker-Health `/healthz`
-- Test: 1024→2048 Nearest-Upscale behält Pixelgrid
-- Test: Palette-Lock reduziert Farben exakt
-- End-to-End: Powergate `image:pixelart` liefert 2048² RGB + optional 2048² RGBA
+External local consumers send requests to Powergate (`http://127.0.0.1:8091`)
+instead of talking directly to workers:
 
-## Nicht-Ziele (jetzt)
-- Sprite-Sheet-Animation (später)
-- Native RGBA-Diffusion (Atlas/LiliPixel) als Alternative (später)
+| Endpoint | Capability | Purpose |
+|---|---|---|
+| `POST /v1/chat/completions` | `vision` / `text` | Multimodal image analysis or text generation (`model: vision:<name>`) |
+| `POST /v1/images/generations` | `image` | Text-to-image rendering (`model: image:<name>`) |
+| `POST /v1/images/edits` | `image` | Image-to-image rendering with base64 reference `image` |
+| `POST /v1/images/sprite-sheet` | `image` | Sprite-sheet tiling and palette locking |
+| `GET /power`, `GET /channels` | gate | Live energy verdict and advertised models per channel |
+
+- **Admission & retries:** Powergate returns `503` (energy unavailable) or
+  `429` (worker busy) with a `Retry-After` header. Consumers should defer and
+  retry rather than falling back to a hosted API.
+- **Core vs. extension fields:** `fluxibri/image_runtime.py` validates core
+  fields (`prompt`, `model`, `width`, `height`, `seed`, `image`) and known
+  optional pixel-art fields (`palette`, `target`, `cutout`, `native_size`,
+  `variation`), and forwards bounded worker-specific extension fields
+  (`mask`, `frames`, `cols`, `rows`, `padding`) unchanged.
+
+## 2. Pixel-art worker and cutout-layer contract (`:8096`)
+
+`workers/pixelart/server.py` (`pixelart-xpixel`) pairs a local semantic
+pixel-art edit backend (XPixel MLX 4-bit on FLUX.2-klein-4B via
+`workers/pixelart/start.sh`, or any `--renderer` command) with the named
+`pixelart` pipeline from `fluxibri/pixelart.py`:
+
+```text
+XPixel MLX edit / base renderer  ──►  palette_lock  ──►  nearest_upscale(_to_canvas)  ──►  optional cutout layer
+```
+
+- **XPixel MLX edit renderer (`--xpixel`):** installed via
+  `workers/pixelart/start.sh prepare` and started with
+  `workers/pixelart/start.sh`. Converts a reference image on `/v1/images/edits`
+  into a native 1× pixel-art sprite (supporting `variation` 0–11 and
+  `native_size` 12–96). Text-only `/v1/images/generations` remains a
+  deterministic placeholder unless `--renderer` is configured; reference-based
+  clients should use `/v1/images/edits`.
+  - *License boundary:* XPixel code and the FLUX.2 base are Apache-2.0; trained
+    LoRA/quantized weights are CC BY-SA 4.0. Keep attribution with the
+    deployment and review share-alike obligations before redistributing weights.
+- **Palette lock:** reduces to 2–256 colours (default 32).
+- **Nearest-neighbour upscale:** exact integer-multiple upscale up to
+  4096×4096 (default), falling back to centred integer-factor canvas upscaling
+  (`nearest_upscale_to_canvas`) for non-square native sprites.
+- **Separate RGBA cutout layer:** when `cutout: true` and either XPixel emits a
+  semantic RGBA sprite, a pluggable `--segmenter {input} {output}` command is
+  configured, or the caller supplies a base64 `mask`, the worker keeps the
+  canonical opaque RGB PNG on the full target canvas in `data[0].b64_json` and
+  emits the 4-channel RGBA cutout in both `data[0].cutout_b64_json` and
+  `data[0].layers.cutout` (`b64_json`, `format: "png"`, `channels: 4`; XPixel
+  cutouts trim transparent border padding to visible artwork bounds). Without a
+  cutout source, no fake opaque cutout is emitted.
+- **Capability discovery:** `GET /healthz` and `GET /v1/models` declare
+  `capability`, `operations` (`generate`, `edit`, `sprite-sheet`), `pipeline`,
+  and `capabilities` (`xpixel`, `renderer`, `cutout`, `cutout_sources`,
+  `layers`, `palette_range`, `target_range`, `native_size_range`,
+  `variation_range`, `max_edge`) so consumers can discover features instead of
+  guessing.
+
+For general Apple Silicon image rendering without pixel-art post-processing,
+`workers/apple-image/server.py` (`:8094`) serves MFLUX (`flux2-klein-4b`) with
+lazy model loading. See [Run the optional Mac image worker](operations.md#run-the-optional-mac-image-worker).
+
+## 3. 3D pipeline and Sand3D HTTP render worker (`:8097`)
+
+3D designs follow the same split between gated inference and a replaceable,
+inspectable render worker (`harness/model3d.py` + `workers/sand3d/server.py`):
+
+```text
+model3d source (Powergate)  ──►  render (Sand3D HTTP worker)  ──►  validate  ──►  publish
+```
+
+1. **Source generation:** the scheduler sends `X-Fluxibri-Task: model3d` with
+   `X-Job-Class: background` through Powergate to the configured `model3d`
+   channel and persists validated Sand3D Python source (`source.py`).
+2. **Isolated rendering (`workers/sand3d/server.py`, `:8097`):**
+   - Endpoints: `GET /healthz`, `GET /v1/models` (`capability: "render3d"`),
+     and `POST /v1/renders` (`{"source": "..."}` or `{"source_b64": "..."}` up
+     to 256 KiB → `artifacts.glb_b64` + `artifacts.png_b64`).
+   - Enforces concurrency (`--max-inflight`, default `1`, returning `429` +
+     `Retry-After` when busy) and runs every job inside the locked-down,
+     offline Blender/Sand3D Docker container (`--network none`, `--read-only`,
+     UID/GID `65532`, `--cap-drop ALL`, 2 CPUs, 1.5 GiB RAM, 96 PIDs).
+   - Validates GLB and PNG framing, rejects external GLB resource URIs, and
+     caps outputs at 4 MiB (GLB) and 2 MiB (PNG).
+3. **Configuration:** set `model3d.renderer_url` in `~/.fluxibri/config.json`
+   to the private HTTP worker URL (or keep the legacy `model3d.renderer`
+   CLI/SSH command list; do not set both). Failed or deferred renders preserve
+   `source.py` for retry without repeating inference.
+
+See [Run the optional 3D worker](operations.md#run-the-optional-3d-worker).
+
+## 4. Verification
+
+```bash
+python3 -m unittest \
+  tests.session.test_pixelart \
+  tests.session.test_pixelart_worker \
+  tests.session.test_pipeline \
+  tests.session.test_image_runtime \
+  tests.session.test_sand3d_worker \
+  tests.session.test_model3d
+python3 -m unittest powergate.test_routing
+```

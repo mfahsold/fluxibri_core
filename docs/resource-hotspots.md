@@ -1,77 +1,63 @@
 ---
-description: "Strategic inventory of Fluxibri's most resource-hungry operations, with measured RAM and CPU, optimisation levers, and security and performance posture."
-updated: 2026-12-18
+title: Resource footprint and tuning
+description: Measured RAM and compute profile of Fluxibri's local workers and runtime paths, with stability, security, and performance controls.
+updated: 2026-12-19
 ---
 
-# Resource hotspots
+# Resource footprint and tuning
 
-Strategic, structured inventory of the most resource-hungry operations in
-Fluxibri, with measurements where available and optimisation levers. Numbers
-carry host and pack per the documentation convention.
+Inventory of Fluxibri's most resource-intensive workers and runtime paths, with
+measured memory footprints (host and model pack noted per project convention)
+and the levers available to keep idle cost low.
 
-## 1. Model weights (RAM, resident)
+## 1. Model weights and worker memory
 
-| Component | Host | RAM idle | CPU idle | Notes |
+| Component | Reference host | RAM (idle / resident) | CPU (idle) | Notes |
 |---|---|---|---|---|
-| Gemma 4 12B (MLX, `:8090`) | Mac M2 Pro 16 GB | ~6.8 GB | ~0% | Unified text+vision; central, not droppable without quality loss |
-| SmolSwarm 9B (llama-server, `:8095`) | Mac M2 Pro 16 GB | ~9.6 GB | ~0% | Optional; only for swarm/PxlTshirt tests; on-demand |
-| MFLUX flux2-klein-4b (`:8094`) | Mac M2 Pro 16 GB | ~4 MB (lazy) | ~0% | Model loaded only on first request |
-| Gemma 4 E2B (Jetson, `:8080`) | Jetson Orin Nano 8 GB | 2.5 GiB | varies | Two 20 K slots |
-| Qwen4-35B-A3B (T14s, `:8089`) | ThinkPad T14s 32 GB | 11.5 GB lazy (24.5 GB total) | varies | Stopped at boot; on-demand |
-| LFM3-1.7B (T14s NPU, `:8087`) | ThinkPad T14s | 1.0 GiB | ~0% | NPU-accelerated |
-| Voice chain (Vosk + Gemma E2B + TTS) | Pi 5 + Jetson | 3.2 GB + 2.5 GiB + 19.5 MB | varies | Split placement |
+| Gemma 4 12B (`workers/apple-vision`, `:8090`) | Mac M2 Pro 16 GB | ~6.8 GB | ~0 % | Unified MLX text + vision worker |
+| SmolSwarm 9B (`workers/gguf-text`, `:8095`) | Mac M2 Pro 16 GB | ~9.6 GB | ~0 % | Optional multi-agent worker; stop when idle |
+| MFLUX `flux2-klein-4b` (`workers/apple-image`, `:8094`) | Mac M2 Pro 16 GB | ~4 MB (lazy) | ~0 % | Weights loaded on demand per render |
+| Pixel-art worker (`workers/pixelart`, `:8096`) | Local image host | Low idle | ~0 % | Base renderer invoked per request |
+| Gemma 4 E2B (`llama.cpp`, `:8080`) | Jetson Orin Nano 8 GB | 2.5 GiB | Low | Two 20 K context slots |
+| Qwen4-35B-A3B (`:8089`) | ThinkPad T14s 32 GB | 11.5 GB lazy (24.5 GB full) | Low | Stopped at boot; started on demand |
+| LFM3-1.7B (`:8087`) | ThinkPad T14s | 1.0 GiB | ~0 % | Hexagon NPU accelerated |
+| Voice chain (Vosk + Gemma E2B + TTS) | Pi 5 + Jetson | 3.2 GB + 2.5 GiB + 19.5 MB | Low | Split placement across devices |
 
-## 2. Virtual machines (Fremdlast, not Fluxibri core)
+See [Hardware, models and measurements](models.md) for latency and energy runs.
 
-| VM | RAM | CPU | Owner | Action |
-|---|---|---|---|---|
-| Colima (x86_64, QEMU) | 6–8 GB | 32–163% | PxlTshirt + SearXNG | Consider aarch64 (native, less RAM) after backup |
-| Lixity VM (aarch64) | 6 GB | 65% | Lixity outreach + Postiz | User manages; Postiz can be retired |
+## 2. Resource-heavy runtime paths
 
-## 3. Resource-hungry code paths
-
-| Path | Resource | Notes |
+| Path | Primary resource | Bound / mitigation |
 |---|---|---|
-| `workers/apple-vision` (mlx-vlm) | 6.8 GB RAM resident | Central; cannot be dropped without quality loss. On-demand start saves idle RAM. |
-| `workers/gguf-text` (llama-server) | 9.6 GB RAM resident | Optional; stop when not testing. |
-| `workers/apple-image` (MFLUX) | Model loaded per request | Already lazy; good. |
-| `workers/sand3d` (Blender) | CPU + disk | Isolated renderer; only on demand. |
-| `harness/swarm` | subprocess per member + worktrees | Budget-gated (default 1800 s). |
-| `powergate` context counting | HTTP call to worker per request | Bounded by `context_window`; margin check. |
-| `fluxibri/store` (SQLite) | Disk I/O | WAL mode; bounded. |
-| `voice` chain | 3 separate workers | Placement core assigns; gate grants session. |
+| `workers/apple-vision` (`mlx-vlm`) | Resident RAM | Single active sequence (`--max-num-seqs 1`), bounded KV cache |
+| `workers/gguf-text` (`llama-server`) | Resident RAM | Opt-in service; stop when not running multi-agent swarms |
+| `workers/apple-image` (MFLUX) | GPU / RAM during render | Lazy load per request; 600 s ceiling |
+| `workers/sand3d` (Blender in Docker) | CPU + temp RAM | Hard container caps: 2 CPUs, 1.5 GiB RAM, 96 PIDs, 130 s timeout, `--max-inflight 1` |
+| `harness/swarm.py` | Subprocesses + Git worktrees | Budget-gated runs (default 1800 s) routed through Powergate |
+| `powergate/` context checks | Short HTTP probe | Bounded by per-channel `context_window` and margin check |
+| `fluxibri/store.py` (SQLite) | Disk I/O | WAL mode with bounded local storage |
 
-## 4. Stability optimisations
+## 3. Stability and security controls
 
-- **Lazy model loading** (image worker already does this; extend to mlx worker on-demand).
-- **On-demand launchd** for heavy workers (smolswarm, mlx) instead of always-on.
-- **Context windows** bounded per channel; margin check prevents overflow.
-- **ThreadingHTTPServer** with bounded backlog; no unbounded queues.
-- **Reservations** atomic per host group; voice lease with hard end.
+- **Fail-closed gate:** uncertain, stale, or missing power telemetry always
+  produces an explicit refusal (`503` / `429` with `Retry-After`).
+- **Atomic host-group reservations:** concurrent requests sharing a physical
+  device respect combined draw (`draw_w`) and `max_inflight` slots; voice
+  sessions hold time-bounded leases.
+- **Bounded request surfaces:** image and `model3d` endpoints require loopback
+  clients; Sand3D renders run offline (`--network none`, `--read-only`,
+  `--cap-drop ALL`, UID/GID `65532`) with GLB/PNG validation.
+- **Constant-time bypass checks:** optional `BYPASS_TOKEN` comparison uses
+  `hmac.compare_digest`; channel tables are validated before binding a port.
 
-## 5. Security posture
+## 4. Tuning levers
 
-- Powergate fails closed (rule 2): uncertain signal → "no".
-- Bypass token via `hmac.compare_digest` (constant-time).
-- Channel validation before port open (`config.py`).
-- No secrets in Git; `.env` is operator data.
-- Worker endpoints loopback-only for image (127.0.0.1).
-- Context counting validates input (no tools, no tool_calls).
-- Model names validated (lowercase, bounded length).
-
-## 6. Performance optimisations
-
-- **KV cache**: mlx `--max-kv-size 8192` (configurable); q8_0 KV on GGUF.
-- **Flash attention** on GGUF (`-fa on`).
-- **Context fit**: per-channel `context_window` + margin; rejects oversized prompts.
-- **Concurrent slots**: `--max-num-seqs 1` on mlx (single consumer); GGUF 2 slots default.
-- **Image timeout**: 600 s (worker deadline 585 s).
-- **Retry-After**: 120 s interactive, 900 s background, 300 s scarcity.
-
-## 7. Recommended next steps
-
-1. Stop smolswarm when not testing (9.6 GB free).
-2. Evaluate on-demand mlx worker (saves 6.8 GB idle).
-3. Backup Postgres/Redis before any Colima aarch64 migration.
-4. Profile long-context prefill on T14s before window increase.
-5. Add `--kv-bits` to mlx if memory pressure rises.
+- **KV cache & attention:** configure `--max-kv-size` on MLX (`8192` default)
+  and quantized KV (`q8_0`) + flash attention (`-fa on`) on GGUF workers.
+- **On-demand heavy workers:** keep optional large packs (`gguf-text`,
+  `qwen4-35b-a3b`) stopped when unused to preserve workstation and laptop RAM.
+- **Context fit:** declare `context_window` per channel so Powergate rejects or
+  reroutes oversized prompts before a worker silently truncates them.
+- **Retry pacing:** Powergate returns `Retry-After` guidance (120 s interactive,
+  900 s background, 300 s scarcity) so schedulers and external consumers back
+  off cleanly instead of polling.

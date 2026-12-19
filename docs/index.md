@@ -1,85 +1,63 @@
 ---
-title: Fluxibri — local AI that works around solar power
-description: Run AI on your own computers. Talk to a local assistant, queue a job for solar surplus, or try Fluxibri's energy decisions without downloading a model.
-updated: 2026-12-16
+title: Fluxibri — solar-powered local AI
+description: Run AI on your own computers around household solar power — energy-gated text, vision, voice, durable tasks, local image and 3D pipelines, and multi-agent coding.
+updated: 2026-12-19
 ---
 
 <a id="fluxibri-solar-powered-local-ai-inference"></a>
 
 # Fluxibri — solar-powered local AI
 
-Fluxibri lets your own computers run AI when your home has power to spare.
-Ask by voice or text, or queue a job that can wait for the next stretch of
-sunshine. **Powergate** checks the household energy budget and picks an
-available device that can do the work.
+Fluxibri runs AI on your own computers and decides when there is enough spare
+power to do the work. **Powergate** evaluates the household energy budget and
+routes admitted requests across a local fleet of heterogeneous devices —
+without cloud fallbacks or a cluster control plane.
 
 <div class="grid cards" markdown>
 
+-   **Explore all features**
+
+    Energy gate, voice, memory, media/3D pipelines, multi-agent swarm, and bridges.
+
+    [Features and capabilities](features.md)
+
 -   **Try a solar day**
 
-    Watch the decision change as sunlight and household demand vary.
+    Exercise the energy policy with a simulated meter — no model downloads required.
 
     [Try the demo without models](#try-the-energy-policy-without-models)
 
 -   **Use Fluxibri at home**
 
-    Ask a question, talk to the assistant or open a saved note.
+    Ask by text or voice, queue background tasks, compare receipts, or save notes.
 
-    [Read the household guide](guide.md)
+    [Household guide](guide.md)
 
--   **Set it up on a Mac**
+-   **Install or integrate**
 
-    Start with an Apple Silicon Mac and simulated power.
+    Set up an Apple Silicon Mac, add Linux workers, or connect an app or editor.
 
-    [Install Fluxibri](install.md#workstation-macos-apple-silicon)
-
--   **Connect an app or editor**
-
-    Send a request to your local model or read the energy decision.
-
-    [Choose an integration](#connect-to-the-openai-compatible-api)
+    [Install](install.md#workstation-macos-apple-silicon) · [Integrate](#connect-to-the-openai-compatible-api)
 
 </div>
 
-## What Fluxibri does well
+## What Fluxibri does
 
-**Leave work for a sunny period.** Queue a meal plan in the evening. When
-there is enough solar surplus and a local model is free, Fluxibri runs the
-task and keeps the answer under its task number. A short question may fit
-in a smaller power window while the queued job waits.
-[Tasks for later](guide.md#tasks-for-later)
-
-**Keep work you can come back to.** A tracked report keeps its confirmed
-sources and completed sections. You can resume from there or read a saved
-note while new requests are waiting.
-[Resume an interrupted report](operations.md#resume-research-and-writing-in-text-or-voice)
-
-**Share the work across devices.** A Mac or a Jetson can run the language
-model while a Raspberry Pi handles speech. Powergate uses available energy,
-worker capabilities and free slots to decide where each request runs.
-[How routing works](architecture.md)
-
-## What can I do with it at home?
-
-| I want to… | Where to start |
-|---|---|
-| Ask a question or speak to the assistant | Open **☀ Fluxibri** on a configured Mac, or type `fluxibri` in Terminal. [Household guide](guide.md) |
-| Find out why a request is waiting | Open the power status to see the current decision and its reason. [Energy decisions](power-signals.md) |
-| Find an earlier answer or a task result | Open **Conversations** or **Tasks** in the menu bar. [Everyday examples](user-journey.md) |
-| Check an update | Open **More → Diagnostics** on the Mac or run `fluxibri fleet` in Terminal. [Update and check your devices](operations.md#upgrades) |
-
-## When to use something else
-
-For a single model on an always-powered computer, a local model server is
-enough. Use a home automation platform for appliances or inverter control.
-Emergency assistance and jobs with hard deadlines need a service designed for
-continuous availability. [Where Fluxibri fits](vision.md#where-fluxibri-fits)
+| Capability | What it gives you | Learn more |
+|---|---|---|
+| **Energy-gated routing (`powergate/`)** | Stdlib-only, fail-closed OpenAI-compatible gateway (`:8091`) that admits or defers work from live PV, load, and battery signals. | [Energy signals](power-signals.md) · [Architecture](architecture.md) |
+| **Text, vision & household memory** | Interactive Q&A, local document inspection, cited web research with resumable dossiers, and two-tier local memory with review. | [Household guide](guide.md) · [Examples](user-journey.md) |
+| **Fluxibri Voice (`voice/`)** | Split local ASR → brain → TTS across devices with adaptive speech tiers and energy-bounded voice grants. | [Talk to the house](guide.md#talk-to-the-house) |
+| **Solar scheduler & durable tasks** | Queue background work (reports, receipt comparison, reflections) to run automatically when a solar window opens. | [Tasks for later](guide.md#tasks-for-later) |
+| **Local media & 3D pipelines** | MFLUX image generation/editing, Photo Booth, composable pixel-art + RGBA cutout layers, isolated Sand3D/Blender GLB export, and local 3D maps. | [Media pipelines](pixelart-pipeline.md) · [3D operations](operations.md#run-the-optional-3d-worker) |
+| **Multi-agent swarm** | Coordinated multi-file coding in isolated Git worktrees with verifier sign-off, experience extraction, and strategic tool selection — routed through the same gate. | [Architecture](architecture.md#the-multi-agent-swarm-path) · [Vision](vision.md) |
+| **Clients & protocols** | Native Rust/AppKit macOS menu-bar app, voice-first terminal TUI/CLI (`fluxibri`), OpenAI API, ACP editor bridge, and read-only MCP server. | [Harness contract](harness-contract.md) · [ACP bridge](harness-acp-bridge.md) |
 
 ## Try the energy policy without models
 
-Use Git, Make, curl and Python 3.9 or later on a computer without running
-Fluxibri services. These commands start a simulated meter and Powergate.
-They need no model download.
+Use Git, Make, curl, and Python 3.9+ on any computer without running Fluxibri
+services. These commands start a simulated solar meter and Powergate without
+downloading any models:
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
@@ -88,50 +66,42 @@ make up
 curl -fsS http://localhost:8091/power
 ```
 
-Look at `decision.allowed` to see whether a text request can run, and
-`decision.reason` to see why. Try the curl command again as the simulated
-clock advances. A sunny reading can let a queued task run. A reading with
-no solar output and a low battery can produce a refusal. Both outcomes show
-the meter and energy policy working together.
+Inspect `decision.allowed` and `decision.reason` as the simulated day moves
+from surplus to night. Stop the demo with `make down`.
+[Connect a real solar meter](power-signals.md) · [Install on Apple Silicon](install.md#workstation-macos-apple-silicon)
 
-```bash
-make down
-```
+## Where it runs and when to use something else
 
-[Connect a real solar meter](power-signals.md) · [Install a model on the Mac](install.md#workstation-macos-apple-silicon)
+The reference setup starts on an **Apple Silicon Mac** and scales with optional
+Linux workers (**NVIDIA Jetson**, **Snapdragon ThinkPad**, **Raspberry Pi 5**)
+for text, vision, audio, image, and 3D rendering. Models and notes stay on your
+hardware.
+[Install by device](install.md) · [Hardware and measurements](models.md) · [Resource footprint](resource-hotspots.md)
 
-## Where does it run?
-
-The reference setup uses an Apple Silicon Mac. Optional Linux workers include
-NVIDIA Jetson, Raspberry Pi 5 and a Snapdragon ThinkPad. You can start with one
-computer and add workers for text, vision or speech.
-[Installation by device](install.md) · [Hardware and measured results](models.md)
-
-The models run on your own hardware, and Fluxibri stores notes and
-conversations on your installation. When asked to research the web, it can
-send search terms to providers and visit public pages.
-[How research is saved](guide.md#find-a-saved-result)
+Use a plain local model server for a single always-powered endpoint, a home
+automation platform for appliance control, or continuously available
+infrastructure for hard deadlines. [Where Fluxibri fits](vision.md#where-fluxibri-fits)
 
 <a id="integrate-a-client-or-worker"></a>
 
 ## Connect to the OpenAI-compatible API
 
-- [OpenAI-compatible HTTP](harness-contract.md) sends text or vision requests.
-  Use `GET /power` to read the current energy decision.
-- [Agent Client Protocol](harness-acp-bridge.md) connects an editor to a local
-  model through Powergate.
-- [Model Context Protocol](harness-contract.md) exposes read-only status,
-  queue information and explicitly shared 3D files.
+- **HTTP API (`:8091`):** `/v1/chat/completions` (text, vision, `model3d`),
+  `/v1/images/*` (generation, editing, sprite sheets), plus `GET /power` and
+  `GET /channels`. [Harness contract](harness-contract.md)
+- **Editor integration:** connect ACP-compatible editors through Powergate.
+  [ACP bridge](harness-acp-bridge.md)
+- **Read-only MCP:** expose power status, task queues, and explicitly shared
+  3D files over stdio (`fluxibri mcp`). [Harness contract](harness-contract.md)
 
 ## Status
 
-**Fluxibri 0.0.3** includes the Rust Mac app, receipt tasks and optional
-speech, image and 3D workers. The development branch also checks whether the
-Mac model is ready after an update and bounds uploads to the Pi speech
-recognizer. See the acceptance evidence for what was exercised with a
-simulated meter, a real model or physical hardware.
-[Get Fluxibri 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3) ·
+**Fluxibri 0.0.3** ships the Rust macOS menu-bar app, shared receipt tasks,
+adaptive speech, Photo Booth, and optional 3D export; the development branch
+adds composable media pipelines, the Sand3D HTTP render worker, and multi-agent
+swarm experience extraction.
+[Release 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3) ·
 [Status and roadmap](prd.md) ·
 [Acceptance evidence](operations.md#acceptance-evidence) ·
-[Source code](https://github.com/mfahsold/fluxibri_core) ·
+[Decisions](decisions.md) ·
 [Licenses](licenses.md)

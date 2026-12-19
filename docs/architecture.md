@@ -425,6 +425,8 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8092` | T14s (Snapdragon) | SearXNG metasearch (self-hosted search door, JSON API) |
 | `8094` | Mac (optional loopback worker) | MFLUX image generation and editing |
 | `8095` | Mac (optional loopback worker) | llama.cpp GGUF worker (`smolswarm-9b` multi-agent teammate) |
+| `8096` | optional image host | Pixel-art image pipeline worker (`workers/pixelart/`) |
+| `8097` | optional render host | Sand3D isolated 3D render worker (`workers/sand3d/server.py`) |
 | `8185` | Pi 5 | Phonon 40M German (TTS) |
 | `8186` | Pi 5 | sanoTTS `de-nano` (TTS) |
 | `8191` | spare Pi 5 (loopback) | Optional Tarkh CPU text worker for qualification |

@@ -6,6 +6,38 @@ updated: 2026-12-17
 
 # Decisions
 
+## 2026-12-19 — Unified media worker contracts, Sand3D HTTP renderer, and cutout layers
+
+- **Shape.** Media workers now share one inspectable contract (`/healthz`,
+  `/v1/models` with `capability`, `operations`, `pipeline`, and `capabilities`),
+  and named pipelines (`fluxibri/pipeline.py`) model both pixel-art
+  (`palette_lock -> nearest_upscale -> cutout_alpha`) and 3D tasks
+  (`source -> render -> validate -> publish`).
+  - `workers/sand3d/server.py` (`:8097`) wraps the existing locked-down Docker
+    renderer (`render_local.py` + `protocol.py`) behind `POST /v1/renders`
+    with bounded concurrency (`429` + `Retry-After`) and without relaxing any
+    sandbox or GLB/PNG validation limit. `model3d.renderer_url` configures the
+    HTTP worker alongside the legacy `model3d.renderer` CLI/SSH adapter (mutually
+    exclusive).
+  - `workers/pixelart/server.py` (`:8096`) supports `/v1/images/generations`,
+    `/v1/images/edits`, and `/v1/images/sprite-sheet`, accepts a pluggable
+    `--segmenter` or caller-supplied `mask`, and emits separate 4-channel RGBA
+    cutouts in `data[0].cutout_b64_json` and `data[0].layers.cutout` while
+    preserving the primary `data[0].b64_json`. When no mask or segmenter is
+    configured, no cutout layer is fabricated and `capabilities.cutout` stays
+    `false`.
+  - Powergate routes any `/v1/images/*` path as the `image` capability, lists
+    configured `image` channel models on `GET /channels`, and keeps admission
+    and energy accounting exclusively in the stdlib gate.
+- **Why.** Replaces ad-hoc SSH/CLI orchestration for 3D rendering with a
+  single-purpose, inspectable worker service and aligns image/cutout responses
+  with downstream image consumers without hardcoding product
+  logic in Powergate or Fluxibri.
+- **Tests.** `tests/session/test_sand3d_worker.py`,
+  `tests/session/test_model3d.py`, `tests/session/test_pixelart_worker.py`,
+  `tests/session/test_pipeline.py`, `tests/session/test_image_runtime.py`,
+  `powergate/test_routing.py`, and `powergate/test_server.py`.
+
 ## 2026-12-18 — Documentation and vision updated for multi-agent swarm experience
 
 - **Shape.** Vision and architecture documentation updated to include
