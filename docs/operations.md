@@ -351,8 +351,14 @@ with “Schreibe weiter” or `fluxibri ask --resume`. Fluxibri publishes the no
 after it reaches the requested size and links it in the original conversation.
 The word count measures body text. The character count includes spaces in
 the body. A single size target allows up to ten percent more body text.
-The writer accepts a minimum size of up to 4,480 words or 24,000 characters
-and keeps at most 32 sections per dossier.
+By default, the writer accepts up to 50,000 words (~140 pages) or 300,000
+characters across up to 64 auto-scaled sections and can dispatch waves in
+parallel across the Fleet swarm (`mode: auto | swarm | sequential`,
+`parallel_workers: 1..8`, `max_words` up to 200,000, `max_sections` up to
+256). Configure these limits in the macOS menu-bar app under **More →
+Settings → Dossiers & Swarm…**, in `~/.fluxibri/config.json` (`dossier`),
+or directly in chat (for example, *“Erhöhe das Dossier-Limit auf 100.000
+Wörter und nutze 4 Worker im Schwarm”*).
 
 Existing labelled short drafts remain readable. Submit a new tracked request
 to write a full dossier on the same topic. Standalone voice and

@@ -50,7 +50,7 @@ from fluxibri.tool_catalog import WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
 from fluxibri.ui_strings import model_text, t
-from fluxibri.work_checkpoint import (checkpoint, confirm_step, dossier_limits, dossier_progress,
+from fluxibri.work_checkpoint import (DossierLengthError, checkpoint, confirm_step, dossier_limits, dossier_progress,
                                       remaining_steps, work_prompt)
 from fluxibri.work_recall import continuation_topic
 
@@ -439,6 +439,15 @@ def _run(arguments, parser, report):
             elif plan.work_steps:
                 try:
                     size = dossier_limits(question)
+                except DossierLengthError as error:
+                    if error.reason == "inverted_range":
+                        print(t("work.dossier_range_inverted"))
+                    elif error.reason == "exceeds_max" and error.limit:
+                        print(t("work.dossier_length_exceeds", requested=error.requested,
+                                limit=error.limit, unit=error.unit))
+                    else:
+                        print(t("work.dossier_length_unsupported"))
+                    return 1
                 except ValueError:
                     print(t("work.dossier_length_unsupported"))
                     return 1
@@ -728,7 +737,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
 
                         write_dossier(work, save_dossier, gate_url=arguments.url,
                                       model=chosen_model, binary=arguments.pi_bin, deadline=deadline,
-                                      notes_dir=toolbox.notes_dir)
+                                      notes_dir=toolbox.notes_dir,
+                                      progress=(lambda line: print(line, file=sys.stderr, flush=True)) if arguments.progress else None)
                         pending.clear()
                     result = {"text": ""}
                 else:

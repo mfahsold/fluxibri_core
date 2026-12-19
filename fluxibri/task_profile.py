@@ -454,10 +454,10 @@ _SOFTWARE_REQUEST = re.compile(
     rf"{_MODAL}\s+[^.!?]*{_SOFTWARE_ARTIFACT}[^.!?]*\b{_DEVELOP}\b)")
 _UNIT_AMOUNT = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:kw|kwh|w|wh|watt|stunden?|minuten?)\b")
 _CALCULATION = re.compile(r"\b(?:berechn\w*|rechne\w*|wie\s*viel|verbrauch\w*|kost\w*|mal|durch|fuer)\b")
-_SIZE_NUMBER = r"(?:[1-9]\d{0,2}(?:[.,]\d{3}){1,2}|[1-9]\d{0,5})"
+_SIZE_NUMBER = r"(?:[1-9]\d{0,2}(?:[.,]\d{3}){1,2}|[1-9]\d{0,6})"
 _OUTPUT_SIZE = re.compile(
-    rf"\b({_SIZE_NUMBER})(?:\s*(?:bis|und|[-–—])\s*({_SIZE_NUMBER}))?"
-    r"\s+(woerter(?:n)?|zeichen)\b")
+    rf"\b({_SIZE_NUMBER})(?:\s*(?:bis|und|to|[-–—])\s*({_SIZE_NUMBER}))?"
+    r"(?:\s+|-)((?:woerter(?:n)?|words?|zeichen|characters?|chars?|seiten?|pages?))\b")
 # Speech recognition can drop the double s in a nominal size specification.
 _APPROXIMATE_SIZE = r"(?:ungefaehr|etwa|rund|circa|ca)"
 _SIZED_DOSSIER = re.compile(
@@ -468,18 +468,75 @@ _DELEGATED_DRAFT = re.compile(
     _REQUEST_PREFIX + rf"{_MODAL}\s+{_COURTESY}"
     rf"(?:(?:es|das|dazu)|(?:(?:so|ungefaehr|etwa|rund|circa)\s+)*{_OUTPUT_SIZE.pattern})"
     rf"\s+{_CREATE}(?:,? bitte)?")
+_SWARM_MODE_HINT = re.compile(
+    r"\b(?:im\s+schwarm|per\s+schwarm|mit\s+(?:dem\s+)?schwarm|im\s+swarm|"
+    r"per\s+swarm|with\s+swarm|swarm[- ]?modus|schwarm[- ]?modus|"
+    r"parallel(?:\s+schreiben|\s+erstellen|\s+im\s+fleet)?|ueber\s+die\s+fleet)\b")
+_SEQUENTIAL_MODE_HINT = re.compile(
+    r"\b(?:sequen[tz]iell|sequential|ohne\s+(?:schwarm|swarm)|einzeln\s+hintereinander|single[- ]?worker)\b")
+_WORKERS_HINT = re.compile(
+    r"\b(?:mit\s+)?([1-8])\s*(?:parallel(?:en)?\s+)?(?:workern?|arbeitern?|agenten|agents?)\b")
+_DOSSIER_SETTINGS_TOPIC = re.compile(
+    r"\b(?:dossier[- ]?(?:einstellung\w*|limit\w*|grenze\w*|laenge\w*|umfang\w*|konfig\w*|"
+    r"settings?|config\w*|modus|mode|schwarm|swarm|worker\w*|abschnitt\w*|sektion\w*)|"
+    r"(?:schwarm|swarm)[- ]?(?:einstellung\w*|modus|mode|worker\w*|konfig\w*|settings?|config\w*)|"
+    r"(?:limit\w*|grenze\w*|einstellung\w*|laenge\w*|umfang\w*|worker\w*|modus|mode)\b[^.!?;]*\bdossiers?\b|"
+    r"\bdossiers?\b[^.!?;]*\b(?:limit\w*|grenze\w*|einstellung\w*|laenge\w*|umfang\w*|worker\w*|modus|mode|schwarm|swarm)\b|"
+    r"maximale[rn]?\s+dossier\w*)\b")
+_DOSSIER_SETTINGS_VERB = re.compile(
+    r"\b(?:zeig\w*|wie\s+(?:sind|ist|lang|viel|hoch)|darf\s+ein\s+dossier|"
+    r"stell\w*|setz\w*|aender\w*|erhoeh\w*|senk\w*|aktivier\w*|deaktivier\w*|"
+    r"schalt\w*|konfigurier\w*|zuruecksetz\w*|"
+    r"show|get|set|change|raise|increase|enable|disable|configure|reset)\b")
+
+
+def dossier_mode_override(text: str) -> str:
+    """Detect an inline per-request execution mode hint (swarm or sequential)."""
+    folded = intent_text(text or "")
+    if _SEQUENTIAL_MODE_HINT.search(folded):
+        return "sequential"
+    if _SWARM_MODE_HINT.search(folded) or _WORKERS_HINT.search(folded):
+        return "swarm"
+    return ""
+
+
+def dossier_workers_override(text: str):
+    """Detect an explicit per-request worker count (1..8) in dialog."""
+    match = _WORKERS_HINT.search(intent_text(text or ""))
+    return int(match[1]) if match else None
+
+
+def dossier_settings_requested(text: str) -> bool:
+    """True when the user asks to inspect or update dossier/swarm configuration."""
+    folded = intent_text(text or "")
+    if not folded or _CREATE_REQUEST.search(folded):
+        return False
+    if _DOSSIER_SETTINGS_TOPIC.search(folded) and _DOSSIER_SETTINGS_VERB.search(folded):
+        return True
+    if re.search(r"\b(?:wie\s+(?:lang|viel\w*)\s+darf\s+ein\s+dossier|"
+                 r"dossier[- ]?(?:einstellung\w*|settings?|config)\s*$)\b", folded):
+        return True
+    return False
 
 
 def long_output_requested(text: str) -> bool:
     return long_output_size(text) is not None
 
 
-def long_output_size(text: str):
+def long_output_size(text: str, *, words_per_page: int = 350):
     """Return the requested lower bound, optional upper bound, and unit."""
     for match in _OUTPUT_SIZE.finditer(intent_text(text)):
         first, last = (int(value.replace(".", "").replace(",", "")) if value else None
                        for value in (match[1], match[2]))
-        unit = "words" if match[3].startswith("woerter") else "characters"
+        token = match[3]
+        if token.startswith(("seite", "page")):
+            first = first * words_per_page
+            last = last * words_per_page if last is not None else None
+            unit = "words"
+        elif token.startswith(("woerter", "word")):
+            unit = "words"
+        else:
+            unit = "characters"
         if first >= (500 if unit == "words" else 2500):
             return first, last, unit
     return None
@@ -689,6 +746,10 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     permitted_writes.update(tool for _, tool in write_intents(folded))
     if _WIKI_EDIT.search(folded):
         permitted_writes.add("note_write")
+    if "dossier_settings" in available and dossier_settings_requested(folded):
+        permitted_writes.add("dossier_settings")
+        if not required_tool and not planned_work:
+            required_tool = "dossier_settings"
     denied.update(MUTATING_TOOLS - permitted_writes)
     if required_tool in denied:
         required_tool = ""
@@ -753,6 +814,8 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         denied.add("power_status")
     if not document_path(text or ""):
         denied.add("document_read")
+    if not dossier_settings_requested(folded):
+        denied.add("dossier_settings")
 
     writes = () if prohibits_writes(folded) else write_intents(folded)
     write_tools = {tool for _, tool in writes}

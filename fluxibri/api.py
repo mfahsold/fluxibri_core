@@ -212,7 +212,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     "audio": True, "events": True, "text_work": True, "text_ask": True,
                     "ask_memory_only": True,
                     "workspace": True, "workspace_summary": True, "image_requests": True, "image_queue": True,
-                    "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled}
+                    "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled, "dossier_settings": True}
         if method == "image.design":
             from .photo_design import PhotoDesignError, plan_photo_print
 
@@ -258,6 +258,32 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "config.reload":
             service.reload_config()
             return {"reloaded": True}
+        if method in ("dossier.settings", "dossier.save"):
+            from .config import (ConfigError, DEFAULT_DOSSIER_CONFIG,
+                                 dossier_config, save_dossier_config)
+
+            try:
+                if method == "dossier.settings":
+                    cfg = dossier_config(service.effective_config())
+                else:
+                    updates = dict(DEFAULT_DOSSIER_CONFIG) if params.get("reset") is True else {
+                        key: params[key] for key in DEFAULT_DOSSIER_CONFIG if key in params
+                    }
+                    unknown = sorted(set(params) - set(DEFAULT_DOSSIER_CONFIG) - {"reset"})
+                    if unknown:
+                        raise ConfigError("unknown dossier setting(s): " + ", ".join(unknown))
+                    cfg = save_dossier_config(updates, path=service.config_path)
+                    service.reload_config()
+            except (ConfigError, ValueError, OSError) as error:
+                raise ApiError("dossier_config_error", str(error)) from error
+            pages = cfg["max_words"] // max(1, cfg["words_per_page"])
+            section_text = "auto" if cfg["section_words"] == 0 else f"{cfg['section_words']} words/section"
+            summary = (
+                f"Up to {cfg['max_words']:,} words (~{pages} pages) / {cfg['max_chars']:,} chars, "
+                f"{cfg['max_sections']} sections ({section_text}), "
+                f"mode {cfg['mode']} ({cfg['parallel_workers']} workers via {cfg['swarm_model']})."
+            )
+            return {**cfg, "defaults": dict(DEFAULT_DOSSIER_CONFIG), "summary": summary}
         if method in ("network.settings", "network.save", "network.check", "network.apply"):
             from . import network
 

@@ -121,6 +121,22 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     let network_view = network.window.contentView().ok_or("Network Settings has no content view.")?;
     snapshot(&network_view, output, "network.png", false, mtm)?;
     snapshot(&network_view, output, "network-dark.png", true, mtm)?;
+    let mut dossier = crate::dossier_settings::Window::new(&app.window, delegate.as_ref(), mtm);
+    dossier.finish_load(Ok(json!({
+        "mode": "auto",
+        "max_words": 50000,
+        "max_chars": 300000,
+        "max_sections": 64,
+        "section_words": 0,
+        "words_per_page": 350,
+        "parallel_workers": 3,
+        "swarm_model": "fleet",
+        "summary": "Up to 50,000 words (~142 pages) / 300,000 chars, 64 sections (auto), mode auto (3 workers via fleet).",
+    })));
+    dossier.check_layout()?;
+    let dossier_view = dossier.window.contentView().ok_or("Dossiers & Swarm has no content view.")?;
+    snapshot(&dossier_view, output, "dossier.png", false, mtm)?;
+    snapshot(&dossier_view, output, "dossier-dark.png", true, mtm)?;
     app.mic_picker.removeAllItems();
     app.mic_picker
         .addItemWithTitle(&string("Default microphone"));

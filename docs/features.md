@@ -43,9 +43,11 @@ See [Energy signals and policy](power-signals.md) and
   review`), consolidation, and private `--memory-only` recall.
 - **Local documents:** inspect local text, Markdown, PDF, and optional Office
   documents (`documents.roots`) without uploading files to external services.
-- **Cited web research & dossiers:** optional self-hosted SearXNG (`:8092`) or
-  public web search with source citations, saved household notes, and
-  checkpointed reports that resume cleanly after an interruption.
+- **Cited web research & swarm dossiers:** optional self-hosted SearXNG
+  (`:8092`) or public web search with source citations, saved household notes,
+  parallel Fleet swarm section waves, and checkpointed long dossiers
+  (configurable up to 200,000 words / 256 sections via **More → Settings →
+  Dossiers & Swarm…** or directly in chat).
 - **Receipt comparison:** attach two receipts (`fluxibri task --receipts` or
   the Tasks UI) to extract and compare totals and due dates with durable
   checkpoints across solar pauses.

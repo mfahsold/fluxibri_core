@@ -17,7 +17,9 @@
           "maximum": 8
         }
       },
-      "required": ["query"]
+      "required": [
+        "query"
+      ]
     }
   },
   {
@@ -32,7 +34,9 @@
           "type": "string"
         }
       },
-      "required": ["url"]
+      "required": [
+        "url"
+      ]
     }
   },
   {
@@ -46,7 +50,9 @@
           "type": "string"
         }
       },
-      "required": ["url"]
+      "required": [
+        "url"
+      ]
     }
   },
   {
@@ -82,10 +88,15 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["fact", "episode"]
+          "enum": [
+            "fact",
+            "episode"
+          ]
         }
       },
-      "required": ["text"]
+      "required": [
+        "text"
+      ]
     }
   },
   {
@@ -105,7 +116,9 @@
           "description": "Nur bei einem in der Frage ausdrücklich genannten Datum. Format YYYY-MM-DD."
         }
       },
-      "required": ["query"]
+      "required": [
+        "query"
+      ]
     }
   },
   {
@@ -132,7 +145,9 @@
           "type": "string"
         }
       },
-      "required": ["name"]
+      "required": [
+        "name"
+      ]
     }
   },
   {
@@ -149,7 +164,9 @@
           "description": "Dateipfad, z. B. ~/Downloads/rechnung.pdf oder ~/Dokumente/konto.csv"
         }
       },
-      "required": ["path"]
+      "required": [
+        "path"
+      ]
     }
   },
   {
@@ -167,10 +184,81 @@
         },
         "operation": {
           "type": "string",
-          "enum": ["replace", "append", "create"]
+          "enum": [
+            "replace",
+            "append",
+            "create"
+          ]
         }
       },
-      "required": ["name", "text"]
+      "required": [
+        "name",
+        "text"
+      ]
+    }
+  },
+  {
+    "name": "dossier_settings",
+    "effect": "repeat_safe_write",
+    "private_result": true,
+    "description": "Aktuelle Dossier- und Schwarm-Einstellungen (maximale Wörter, Zeichen, Abschnitte, Wörter pro Abschnitt/Seite, Modus auto/swarm/sequential, parallele Worker, Schwarm-Modell) anzeigen oder aktualisieren. Ohne Parameter werden nur die aktuellen Einstellungen angezeigt.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "swarm",
+            "sequential"
+          ],
+          "description": "Ausführungsmodus: auto (Schwarm ab >32 Abschnitten), swarm (immer parallel), sequential."
+        },
+        "max_words": {
+          "type": "integer",
+          "minimum": 500,
+          "maximum": 200000,
+          "description": "Maximale Dossierlänge in Wörtern."
+        },
+        "max_chars": {
+          "type": "integer",
+          "minimum": 2500,
+          "maximum": 1200000,
+          "description": "Maximale Dossierlänge in Zeichen."
+        },
+        "max_sections": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 256,
+          "description": "Maximale Anzahl Abschnitte pro Dossier."
+        },
+        "section_words": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Zielwörter pro Abschnitt (0 = automatisch nach Umfang skalieren, sonst 100..1000)."
+        },
+        "words_per_page": {
+          "type": "integer",
+          "minimum": 150,
+          "maximum": 800,
+          "description": "Umrechnungsfaktor Wörter pro Seite für Seitenangaben."
+        },
+        "parallel_workers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "Anzahl paralleler Schwarm-Worker über Powergate."
+        },
+        "swarm_model": {
+          "type": "string",
+          "description": "Powergate-Route oder Modell für Schwarm-Worker (z. B. fleet, agent)."
+        },
+        "reset": {
+          "type": "boolean",
+          "description": "Auf Standardwerte zurücksetzen."
+        }
+      }
     }
   }
 ]

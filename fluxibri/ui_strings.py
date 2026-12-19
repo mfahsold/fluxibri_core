@@ -622,6 +622,8 @@ STRINGS: Dict[str, str] = {
     "work.dossier_plan_failed": "The model returned an invalid dossier outline.",
     "work.dossier_section_failed": "The model returned an incomplete or repeated dossier section.",
     "work.dossier_length_unsupported": "The requested dossier length is outside the supported range.",
+    "work.dossier_range_inverted": "The requested dossier range is inverted (minimum exceeds maximum).",
+    "work.dossier_length_exceeds": "The requested dossier length ({requested} {unit}) exceeds the configured limit ({limit} {unit}). Raise it under Settings -> Dossiers & Swarm or ask me to increase the dossier limit.",
 }
 
 
@@ -660,6 +662,8 @@ SPOKEN = {
     "work.dossier_plan_failed": "Das Modell hat keine gültige Gliederung erstellt.",
     "work.dossier_section_failed": "Der Abschnitt ist unvollständig oder wiederholt einen früheren Abschnitt.",
     "work.dossier_length_unsupported": "Der gewünschte Umfang liegt außerhalb des unterstützten Bereichs.",
+    "work.dossier_range_inverted": "Der angegebene Dossier-Bereich ist umgekehrt (Minimum ist größer als das Maximum).",
+    "work.dossier_length_exceeds": "Der gewünschte Umfang von {requested} {unit} liegt über dem aktuellen Limit von {limit} {unit}. Du kannst das Limit in den Dossier-Einstellungen oder direkt hier im Gespräch erhöhen.",
 }
 
 

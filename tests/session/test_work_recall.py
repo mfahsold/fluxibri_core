@@ -25,8 +25,11 @@ class WorkRecallTests(unittest.TestCase):
         self.assertEqual(dossier_limits("2.000–4,000 Wörter"), (15, 2000, 2700, "words"))
         with self.assertRaises(ValueError):
             dossier_limits("4.000 bis 2.000 Wörter")
+        sections_16k, low_16k, high_16k, unit_16k = dossier_limits("16.000 Wörter")
+        self.assertEqual((low_16k, high_16k, unit_16k), (16000, 17600, "words"))
+        self.assertGreaterEqual(sections_16k, 16)
         with self.assertRaises(ValueError):
-            dossier_limits("16.000 Wörter")
+            dossier_limits("60.000 Wörter")
 
         work = checkpoint({"origin_turn": "turn", "request": "Bericht mit 500 bis 800 Wörtern",
                            "evidence": "Quelle: https://example.com/compost\nGelesener Beleg."},

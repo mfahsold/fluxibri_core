@@ -1,5 +1,6 @@
 #![allow(non_snake_case)]
 mod answer_sources;
+mod dossier_settings;
 #[cfg(debug_assertions)]
 mod layout_check;
 mod map;
@@ -75,6 +76,8 @@ pub fn open_map(places: Vec<String>) {
 }
 
 enum Incoming {
+    DossierSettings(session::Result<Value>),
+    DossierSaved(session::Result<Value>),
     NetworkSettings(session::Result<Value>),
     NetworkMessage(session::Result<String>),
     Status(session::Result<Value>),
@@ -229,6 +232,7 @@ const GETTING_STARTED: isize = 17;
 const ASK_SAVED_MEMORIES: isize = 18;
 const MUTE_MIC: isize = 19;
 const NETWORK_SETTINGS: isize = 20;
+const DOSSIER_SETTINGS: isize = 24;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const WORKSPACE_Y: f64 = 34.0;
 const VOICE_TOP: f64 = WORKSPACE_Y + CONTROL_HEIGHT + GAP;
@@ -339,6 +343,7 @@ struct App {
     socket: PathBuf,
     status_item: Retained<NSStatusItem>,
     window: Retained<NSWindow>,
+    dossier: Option<dossier_settings::Window>,
     network: Option<network_settings::Window>,
     root: Retained<Canvas>,
     height: f64,
@@ -629,6 +634,12 @@ impl App {
                 memory_option.setTarget(Some(target.as_ref()));
                 memory_option.setAction(Some(sel!(workspaceMenuAction:)));
                 settings.addItem(&memory_option);
+                let dossier = NSMenuItem::new(mtm);
+                dossier.setTitle(&string("Dossiers & Swarm…"));
+                dossier.setTag(DOSSIER_SETTINGS);
+                dossier.setTarget(Some(target.as_ref()));
+                dossier.setAction(Some(sel!(workspaceMenuAction:)));
+                settings.addItem(&dossier);
                 let network = NSMenuItem::new(mtm);
                 network.setTitle(&string("Network…"));
                 network.setTag(NETWORK_SETTINGS);
@@ -699,6 +710,7 @@ impl App {
             socket,
             status_item,
             window,
+            dossier: None,
             network: None,
             root,
             height,
@@ -1544,6 +1556,18 @@ impl App {
                 "Type a question in Ask. Start voice is available once speech is set up. Conversations keeps your replies. Use Diagnostics for setup help.",
             ),
             ASK_SAVED_MEMORIES => self.toggle_memory_ask(),
+            DOSSIER_SETTINGS => {
+                let dossier = self.dossier.get_or_insert_with(|| {
+                    dossier_settings::Window::new(&self.window, target.as_ref(), self.mtm)
+                });
+                dossier.show(self.mtm);
+                dossier.load(self.socket.clone());
+            }
+            dossier_settings::RESET | dossier_settings::SAVE => {
+                if let Some(dossier) = &mut self.dossier {
+                    dossier.action(tag, self.socket.clone());
+                }
+            }
             NETWORK_SETTINGS => {
                 let network = self.network.get_or_insert_with(|| {
                     network_settings::Window::new(&self.window, target.as_ref(), self.mtm)
@@ -2220,6 +2244,16 @@ impl App {
 
     fn receive(&mut self, event: Incoming) -> bool {
         match event {
+            Incoming::DossierSettings(result) => {
+                if let Some(dossier) = &mut self.dossier {
+                    dossier.finish_load(result);
+                }
+            }
+            Incoming::DossierSaved(result) => {
+                if let Some(dossier) = &mut self.dossier {
+                    dossier.finish_save(result);
+                }
+            }
             Incoming::NetworkSettings(result) => {
                 if let Some(network) = &mut self.network {
                     network.finish_load(result);

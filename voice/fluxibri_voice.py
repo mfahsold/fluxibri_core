@@ -91,7 +91,7 @@ from fluxibri.tools import (
     default_memory_store as _memory_store, search_with_source, web_fetch,
 )
 from fluxibri.work_checkpoint import (
-    checkpoint, confirm_step, dossier_limits, dossier_progress, remaining_steps,
+    DossierLengthError, checkpoint, confirm_step, dossier_limits, dossier_progress, remaining_steps,
     short_draft, work_prompt,
 )
 from fluxibri.work_recall import continuation_topic, generic_continuation, recall_work, work_progress_requested
@@ -1562,6 +1562,16 @@ class ChainServer(ToolIntent):
         if not work and plan.work_steps and self.current_turn_id:
             try:
                 dossier_limits(context)
+            except DossierLengthError as error:
+                if error.reason == "inverted_range":
+                    reply = speak("work.dossier_range_inverted")
+                elif error.reason == "exceeds_max" and error.limit:
+                    unit_de = "Wörtern" if error.unit == "words" else "Zeichen"
+                    reply = speak("work.dossier_length_exceeds", requested=error.requested,
+                                  limit=error.limit, unit=unit_de)
+                else:
+                    reply = speak("work.dossier_length_unsupported")
+                return self._speak_work_reply(conn, reply, t_start)
             except ValueError:
                 return self._speak_work_reply(conn, speak("work.dossier_length_unsupported"),
                                               t_start)

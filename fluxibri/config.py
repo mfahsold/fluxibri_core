@@ -16,6 +16,7 @@ import plistlib
 import re
 import stat
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional
 from urllib.parse import urlsplit
@@ -38,6 +39,18 @@ AUTO_TEXT_MODEL = "agent"
 DEFAULT_VOICE_MODEL = AUTO_TEXT_MODEL
 DEFAULT_MODEL3D_MAX_TOKENS = 3072
 DEFAULT_MODEL3D_INFERENCE_TIMEOUT_S = 540
+
+DOSSIER_MODES = ("auto", "swarm", "sequential")
+DEFAULT_DOSSIER_CONFIG: Dict[str, Any] = {
+    "mode": "auto",
+    "max_words": 50000,
+    "max_chars": 300000,
+    "max_sections": 64,
+    "section_words": 0,
+    "words_per_page": 350,
+    "parallel_workers": 3,
+    "swarm_model": "fleet",
+}
 
 DEFAULTS: Dict[str, Any] = {
     "schema": SCHEMA_VERSION,
@@ -66,6 +79,7 @@ DEFAULTS: Dict[str, Any] = {
         "model": DEFAULT_VOICE_MODEL,
         "searxng_url": "",
     },
+    "dossier": copy.deepcopy(DEFAULT_DOSSIER_CONFIG),
     "logging": {
         "level": "INFO",
     },
@@ -206,6 +220,99 @@ def active_persona(profile_name: Optional[str] = None,
     return str(DEFAULTS["profiles"][DEFAULT_PROFILE]["persona"])
 
 
+def validate_dossier_config(value: Mapping[str, Any]) -> Dict[str, Any]:
+    """Validate and normalize the dossier & swarm configuration block."""
+    raw = _mapping(value, "dossier")
+    _unknown_keys(raw, set(DEFAULT_DOSSIER_CONFIG), "dossier")
+    merged = {**DEFAULT_DOSSIER_CONFIG, **raw}
+    mode = merged["mode"]
+    if mode not in DOSSIER_MODES:
+        raise ConfigError("dossier.mode must be auto, swarm, or sequential")
+    bounds = (
+        ("max_words", 500, 200000),
+        ("max_chars", 2500, 1200000),
+        ("max_sections", 4, 256),
+        ("words_per_page", 150, 800),
+        ("parallel_workers", 1, 8),
+    )
+    for key, lo, hi in bounds:
+        item = merged[key]
+        if type(item) is not int or not lo <= item <= hi:
+            raise ConfigError("dossier.%s must be an integer in %d..%d" % (key, lo, hi))
+    section_words = merged["section_words"]
+    if type(section_words) is not int or (section_words != 0 and not 100 <= section_words <= 1000):
+        raise ConfigError("dossier.section_words must be 0 (auto) or an integer in 100..1000")
+    swarm_model = merged["swarm_model"]
+    if not isinstance(swarm_model, str) or not re.fullmatch(r"[\w./:-]{1,128}", swarm_model.strip(), re.ASCII):
+        raise ConfigError("dossier.swarm_model must name a valid route or model")
+    merged["swarm_model"] = swarm_model.strip()
+    return merged
+
+
+def dossier_config(config: Optional[Mapping[str, Any]] = None,
+                   *, path: Optional[Path] = None) -> Dict[str, Any]:
+    """Return the validated dossier & swarm configuration."""
+    if config is not None:
+        if "dossier" in config and isinstance(config.get("dossier"), Mapping):
+            return validate_dossier_config(config["dossier"])
+        if any(key in config for key in DEFAULT_DOSSIER_CONFIG):
+            return validate_dossier_config(config)
+        return copy.deepcopy(DEFAULT_DOSSIER_CONFIG)
+    try:
+        loaded = load(path)
+    except ConfigError:
+        return copy.deepcopy(DEFAULT_DOSSIER_CONFIG)
+    return validate_dossier_config(loaded.get("dossier", {}))
+
+
+def save_dossier_config(updates: Mapping[str, Any], *, path: Optional[Path] = None) -> Dict[str, Any]:
+    """Validate and persist dossier & swarm settings into config.json atomically."""
+    if not isinstance(updates, Mapping):
+        raise ConfigError("dossier settings update must be an object")
+    target = Path(path) if path else default_path()
+    if target.exists():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise ConfigError("configuration is not readable: %s" % error) from error
+        if not isinstance(existing, dict):
+            raise ConfigError("configuration must be a JSON object")
+    else:
+        existing = default_config()
+    current = existing.get("dossier")
+    merged_dossier = {
+        **DEFAULT_DOSSIER_CONFIG,
+        **(current if isinstance(current, dict) else {}),
+        **dict(updates),
+    }
+    validated = validate_dossier_config(merged_dossier)
+    candidate = copy.deepcopy(existing)
+    candidate["dossier"] = validated
+    # Validate full merged config before writing to disk.
+    full = _merge(default_config(), candidate)
+    runtime = candidate.get("runtime")
+    if isinstance(runtime, dict) and isinstance(runtime.get("gate_url"), str) and "chat_url" not in runtime:
+        full["runtime"]["chat_url"] = chat_url_for_gate(runtime["gate_url"])
+    validate(full)
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    payload = json.dumps(candidate, indent=2, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=".config-", suffix=".tmp", dir=str(target.parent))
+    try:
+        os.chmod(tmp_name, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    return validated
+
+
 def _merge(base: Dict[str, Any], overlay: Mapping[str, Any]) -> Dict[str, Any]:
     for key, value in overlay.items():
         if isinstance(value, Mapping) and isinstance(base.get(key), dict):
@@ -299,7 +406,8 @@ def _private_worker_url(value: Any, label: str):
 
 def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -> None:
     config = _mapping(config, "configuration")
-    _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "logging", "model3d", "maps", "documents"},
+    _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "dossier",
+                           "logging", "model3d", "maps", "documents"},
                   "configuration")
     if config.get("schema") != SCHEMA_VERSION or isinstance(config.get("schema"), bool):
         raise ConfigError("unsupported configuration schema")
@@ -398,6 +506,8 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
             raise ConfigError("runtime.control_socket is service-managed")
         if not isinstance(control_socket, str) or not Path(control_socket).is_absolute():
             raise ConfigError("runtime.control_socket must be an absolute service path")
+    if "dossier" in config:
+        validate_dossier_config(config["dossier"])
     logging = _mapping(config.get("logging", {}), "logging")
     _unknown_keys(logging, {"level"}, "logging")
     if logging.get("level") not in ("DEBUG", "INFO", "WARNING", "ERROR"):
@@ -480,6 +590,7 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
             profiles[name].get("audio", {})),
         "runtime": {key: copy.deepcopy(value) for key, value in
                     config.get("runtime", {}).items() if key != "control_socket"},
+        "dossier": dossier_config(config),
         "logging": copy.deepcopy(config.get("logging", {})),
     }
     if "documents" in config:
@@ -505,5 +616,6 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
                                    "voice": snapshot["voice"],
                                    "audio": snapshot["audio"]}},
               "runtime": snapshot["runtime"],
+              "dossier": snapshot["dossier"],
               "logging": snapshot["logging"]})
     return snapshot

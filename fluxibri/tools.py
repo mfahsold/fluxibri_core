@@ -1132,6 +1132,39 @@ class FluxibriToolbox:
                     return "werkzeug-fehler: Der Text für die Notiz fehlt oder ist zu lang."
                 _write_note(path, str(text)[:20000], operation)
                 return "geschrieben: " + os.path.basename(path)
+            if name == "dossier_settings":
+                from .config import (ConfigError, DEFAULT_DOSSIER_CONFIG,
+                                     default_socket, dossier_config, save_dossier_config)
+
+                updates = {}
+                if args.get("reset") is True:
+                    updates = dict(DEFAULT_DOSSIER_CONFIG)
+                else:
+                    for key in DEFAULT_DOSSIER_CONFIG:
+                        if key in args and args[key] is not None:
+                            updates[key] = args[key]
+                try:
+                    if updates:
+                        cfg = save_dossier_config(updates)
+                        try:
+                            from .api import ControlClient
+                            ControlClient(default_socket(), timeout=2.0).call("config.reload")
+                        except Exception:
+                            pass
+                        prefix = "Dossier-Einstellungen gespeichert:"
+                    else:
+                        cfg = dossier_config()
+                        prefix = "Aktuelle Dossier-Einstellungen:"
+                except ConfigError as error:
+                    return "werkzeug-fehler: " + str(error)
+                section_label = "auto" if cfg["section_words"] == 0 else f"{cfg['section_words']} Wörter"
+                pages = cfg["max_words"] // max(1, cfg["words_per_page"])
+                return (
+                    f"{prefix}\n"
+                    f"- Modus: {cfg['mode']} (parallele Worker: {cfg['parallel_workers']}, Route: {cfg['swarm_model']})\n"
+                    f"- Maximale Länge: {cfg['max_words']} Wörter (~{pages} Seiten) / {cfg['max_chars']} Zeichen\n"
+                    f"- Abschnitte: max. {cfg['max_sections']} (Abschnittsziel: {section_label}, {cfg['words_per_page']} Wörter/Seite)"
+                )
             return "unbekanntes werkzeug: " + name
         except Exception as error:
             return "werkzeug-fehler: %r" % (error,)

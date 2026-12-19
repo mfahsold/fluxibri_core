@@ -386,7 +386,7 @@ class RoutingTest(unittest.TestCase):
             tuple(name for name in FLUXIBRI_TOOL_NAMES
                   if not name.startswith("memory_") and name != BROWSER_TOOL))
         session.prompt.assert_called_once_with("Hallo?", required_tier="",
-                                               denied_tools=("note_write", "power_status"),
+                                               denied_tools=("dossier_settings", "note_write", "power_status"),
                                                turn_instructions=mock.ANY)
         self.assertIs(toolbox_type.call_args.kwargs["source_instructions"], True)
 
@@ -442,7 +442,7 @@ class RoutingTest(unittest.TestCase):
         self.assertFalse(session_type.called is False)
         session.prompt.assert_called_once_with(
             "Sonne?", required_tier="small", required_tool="power_status", prefer_small=True,
-            denied_tools=("note_write",), turn_instructions=mock.ANY)
+            denied_tools=("dossier_settings", "note_write"), turn_instructions=mock.ANY)
 
     def test_environment_model_pin_does_not_run_an_automatic_preparation_phase(self):
         with mock.patch.dict(os.environ, {"FLUXIBRI_ASK_MODEL": "operator-pack"}), \
