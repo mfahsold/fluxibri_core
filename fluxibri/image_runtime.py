@@ -16,7 +16,11 @@ OPERATIONS = {"generate": "generations", "edit": "edits"}
 def image_request(operation, data):
     if operation not in OPERATIONS or not isinstance(data, dict):
         raise ValueError("An image request must generate or edit an image.")
-    if set(data) - {"prompt", "model", "width", "height", "seed", "image"}:
+    supported = {
+        "prompt", "model", "width", "height", "seed", "image",
+        "palette", "target", "cutout", "native_size", "variation",
+    }
+    if set(data) - supported:
         raise ValueError("Unsupported image request field.")
     if "model" in data and (not isinstance(data["model"], str) or len(data["model"]) > 256):
         raise ValueError("Use a configured image model name.")
@@ -30,6 +34,21 @@ def image_request(operation, data):
     seed = data.get("seed")
     if seed is not None and (type(seed) is not int or not 0 <= seed < 2**32):
         raise ValueError("The image seed must be an unsigned 32-bit integer.")
+    palette = data.get("palette")
+    if palette is not None and (type(palette) is not int or not 2 <= palette <= 256):
+        raise ValueError("Image palette size must be between 2 and 256 colours.")
+    target = data.get("target")
+    if target is not None and (not isinstance(target, str) or len(target) > 16):
+        raise ValueError("Image target must be a bounded dimension string.")
+    cutout = data.get("cutout")
+    if cutout is not None and type(cutout) is not bool:
+        raise ValueError("Image cutout must be boolean.")
+    native_size = data.get("native_size")
+    if native_size is not None and (type(native_size) is not int or not 12 <= native_size <= 96):
+        raise ValueError("Image native size must be between 12 and 96 pixels.")
+    variation = data.get("variation")
+    if variation is not None and (type(variation) is not int or not 0 <= variation <= 11):
+        raise ValueError("Image variation must be between 0 and 11.")
     if operation == "edit":
         reference_bytes(data.get("image"))
     elif "image" in data:

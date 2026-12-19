@@ -83,6 +83,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(cutout, bool):
                 raise ValueError("cutout must be boolean")
             native_size = int(raw.pop("native_size", 64))
+            variation = int(raw.pop("variation", 0))
+            outline, native_size = ((2, 64), (1, 48), (3, 72))[variation % 3]
             if native_size < 12 or native_size > 96:
                 raise ValueError("native_size must be between 12 and 96")
             target = tuple(int(x) for x in str(raw.pop("target", "4096x4096")).lower().split("x"))
@@ -96,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": {"message": str(error)}})
         try:
             rendered, cutout_rendered, seed = self.render(
-                operation, payload, reference, palette, target, native_size, cutout,
+                operation, payload, reference, palette, target, native_size, variation, cutout,
             )
         except Exception as error:  # noqa: BLE001 - worker boundary
             print(f"Pixelart worker: {type(error).__name__}: {error}", file=sys.stderr, flush=True)
@@ -106,7 +108,8 @@ class Handler(BaseHTTPRequestHandler):
             item["cutout_b64_json"] = cutout_rendered
         self.reply(200, {"model": MODEL, "seed": seed, "data": [item]})
 
-    def render(self, operation, payload, reference, palette, target, native_size, cutout):
+    def render(self, operation, payload, reference, palette, target, native_size, variation, cutout):
+        outline = (2, 1, 3)[variation % 3]
         seed = payload.get("seed", secrets.randbits(32))
         base = None
         if operation == "edit":
@@ -124,6 +127,7 @@ class Handler(BaseHTTPRequestHandler):
                     "--transparent", "rgba" if cutout else "rgb",
                     "--backend", "mlx", "--bits", "4", "--seed", str(seed),
                 ]
+                command[command.index("--outline") + 1] = str(outline)
                 subprocess.run(
                     command, cwd=folder, stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
