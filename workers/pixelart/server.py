@@ -84,7 +84,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("cutout must be boolean")
             native_size = int(raw.pop("native_size", 64))
             variation = int(raw.pop("variation", 0))
-            outline, native_size = ((2, 64), (1, 48), (3, 72))[variation % 3]
+            outline, native_size = ((2, 80), (1, 80), (3, 80))[variation % 3]
             if native_size < 12 or native_size > 96:
                 raise ValueError("native_size must be between 12 and 96")
             target = tuple(int(x) for x in str(raw.pop("target", "4096x4096")).lower().split("x"))
@@ -156,14 +156,13 @@ class Handler(BaseHTTPRequestHandler):
         out = make_pixelart(base, colors=palette, target=target)
         cutout_out = out if cutout and out.mode == "RGBA" else None
         if cutout_out is not None:
+            opaque = Image.new("RGB", out.size, (255, 255, 255))
+            opaque.paste(out.convert("RGB"), (0, 0), out.getchannel("A"))
+            out = opaque
             bounds = cutout_out.getchannel("A").getbbox()
             if bounds is None:
                 raise RuntimeError("The pixel-art cutout produced an empty alpha mask")
             cutout_out = cutout_out.crop(bounds)
-            alpha = cutout_out.getchannel("A")
-            opaque = Image.new("RGB", cutout_out.size, (255, 255, 255))
-            opaque.paste(cutout_out.convert("RGB"), (0, 0), alpha)
-            out = opaque
         buffer = BytesIO()
         out.save(buffer, format="PNG")
         if len(buffer.getvalue()) * 4 // 3 >= MAX_IMAGE_REPLY - 1024:
