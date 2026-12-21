@@ -276,14 +276,42 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     service.reload_config()
             except (ConfigError, ValueError, OSError) as error:
                 raise ApiError("dossier_config_error", str(error)) from error
+            from .power import live_swarm_status
+
+            gate_url = str(service.effective_config()["runtime"].get("gate_url", ""))
+            fleet = live_swarm_status(gate_url, timeout=1.0)
             pages = cfg["max_words"] // max(1, cfg["words_per_page"])
             section_text = "auto" if cfg["section_words"] == 0 else f"{cfg['section_words']} words/section"
+            if cfg["parallel_workers"] == 0:
+                if fleet["reachable"]:
+                    workers_text = (
+                        f"auto ({fleet['auto_workers']} live workers across "
+                        f"{fleet['online_nodes']}/{fleet['nodes']} nodes)"
+                    )
+                else:
+                    workers_text = "auto (live fleet)"
+            else:
+                workers_text = f"{cfg['parallel_workers']} workers"
+            fleet_line = ""
+            if fleet["reachable"]:
+                routes_str = ", ".join(fleet["routes"])
+                fleet_line = (
+                    f"\nLive fleet: {fleet['online_nodes']}/{fleet['nodes']} text nodes, "
+                    f"{fleet['resident_slots']} resident / {fleet['total_slots']} total free slots. "
+                    f"Routes: {routes_str}."
+                )
             summary = (
                 f"Up to {cfg['max_words']:,} words (~{pages} pages) / {cfg['max_chars']:,} chars, "
                 f"{cfg['max_sections']} sections ({section_text}), "
-                f"mode {cfg['mode']} ({cfg['parallel_workers']} workers via {cfg['swarm_model']})."
+                f"mode {cfg['mode']} ({workers_text} via {cfg['swarm_model']}).{fleet_line}"
             )
-            return {**cfg, "defaults": dict(DEFAULT_DOSSIER_CONFIG), "summary": summary}
+            return {
+                **cfg,
+                "defaults": dict(DEFAULT_DOSSIER_CONFIG),
+                "fleet": fleet,
+                "fleet_routes": fleet["routes"],
+                "summary": summary,
+            }
         if method in ("network.settings", "network.save", "network.check", "network.apply"):
             from . import network
 

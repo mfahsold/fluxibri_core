@@ -32,6 +32,7 @@ from policy import Decision, decide, decide_image, decide_vision
 TIER_RANK = {"idle": 0, "small": 1, "large": 2}
 SMALL_ROUTE = "fluxibri-small"
 AUTO_ROUTE = "agent"
+SWARM_ROUTE = "swarm"
 CHAT_COMPLETIONS_PATH = "/v1/chat/completions"
 MODEL3D_TASK = "model3d"
 # Known image endpoints (for docs/tests). Routing accepts any /v1/images/* path
@@ -173,6 +174,19 @@ def _alias_decision(decision: Decision, alias, settings: Settings):
     return decision, "no alias worker fits the granted watts"
 
 
+def _swarm_decision(decision: Decision, members, settings: Settings, payload: Any,
+                    path: str = CHAT_COMPLETIONS_PATH):
+    """First dynamic swarm member that fits the granted watts and chat protocol."""
+    limit = granted_watts(settings, decision)
+    for member in members:
+        ch_name, served = settings.route_for(member.model)
+        channel = settings.channels[ch_name]
+        if fits_watts(channel, limit) and _supports_chat(settings, channel, served, payload, path):
+            return (_replace(decision, model=member.model),
+                    "swarm: %s" % member.model)
+    return decision, "no swarm worker fits the granted watts"
+
+
 def forced_single_tool(payload: Any) -> Optional[str]:
     """The named function when it is also the only one offered."""
     if not isinstance(payload, dict):
@@ -245,6 +259,8 @@ def eligible_peers(settings: Settings, pool: str, payload: Any, path=CHAT_COMPLE
     alias = settings.model_aliases.get(pool)
     if alias is not None:
         members = alias.members
+    elif pool == SWARM_ROUTE:
+        members = settings.swarm_members()
     if not members or not isinstance(payload, dict):
         return ()
     tool = forced_single_tool(payload)
@@ -343,6 +359,14 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
             # grant answers, the rest are the fallback.
             pool = requested
             model = alias.members[0].model if alias.members else requested
+        elif requested == SWARM_ROUTE and capability == "text":
+            pool = SWARM_ROUTE
+            swarm = settings.swarm_members()
+            chosen_member = next(
+                (m for m in swarm if _supports_chat(settings, *route(m.model), payload, path)),
+                swarm[0] if swarm else None,
+            )
+            model = chosen_member.model if chosen_member is not None else settings.models["large"]
         elif capability == "vision" and route(model)[0].capability != "vision":
             model = settings.vision_model
         elif requested in (AUTO_ROUTE, SMALL_ROUTE) and capability == "text":
@@ -373,6 +397,9 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
             # wait as the fallback. The energy verdict still decides.
             pool = requested
             decision, note = _alias_decision(decision, alias, settings)
+        elif requested == SWARM_ROUTE:
+            pool = SWARM_ROUTE
+            decision, note = _swarm_decision(decision, settings.swarm_members(), settings, payload, path)
         elif requested in ("", AUTO_ROUTE, SMALL_ROUTE):
             pool = decision.tier
         if required == "large":

@@ -5,6 +5,7 @@ import time
 from typing import Any, Callable, Mapping, Optional
 
 from fluxibri.config import dossier_config
+from fluxibri.power import live_swarm_status
 from fluxibri.task_profile import dossier_mode_override, dossier_workers_override
 from fluxibri.tools import publish_work_note
 from fluxibri.work_checkpoint import (confirm_dossier_text, dossier_markdown,
@@ -32,15 +33,27 @@ def _remaining_seconds(deadline: float) -> float:
     return seconds
 
 
+def _resolve_workers(configured: int, gate_url: str, fallback: int = 3) -> int:
+    """Resolve ``0`` (auto) against Powergate's live fleet capacity, else clamp 1..16."""
+    if configured > 0:
+        return max(1, min(16, int(configured)))
+    live = live_swarm_status(gate_url, timeout=1.0)
+    if live["reachable"]:
+        return max(1, min(16, int(live["auto_workers"])))
+    return max(1, min(16, int(fallback)))
+
+
 def _resolve_execution(work: dict, total: int, config: Optional[Mapping[str, Any]],
-                       fallback_model: str):
+                       fallback_model: str, gate_url: str = ""):
     cfg = dossier_config(config)
     mode = dossier_mode_override(work["request"]) or cfg["mode"]
-    workers = dossier_workers_override(work["request"]) or cfg["parallel_workers"]
-    workers = max(1, min(8, int(workers)))
+    explicit = dossier_workers_override(work["request"])
+    configured = explicit if explicit is not None else int(cfg["parallel_workers"])
+    auto_scale = configured == 0
+    workers = _resolve_workers(configured, gate_url)
     swarm_model = cfg["swarm_model"] or fallback_model
     use_swarm = (mode == "swarm" or (mode == "auto" and total > 32)) and workers > 1
-    return use_swarm, workers, swarm_model
+    return use_swarm, workers, swarm_model, auto_scale
 
 
 def _draft_section_worker(work: dict, index: int, bounds, *, gate_url: str,
@@ -111,10 +124,12 @@ def _write_section_retry(work: dict, previous: Optional[str], *, gate_url: str,
 
 def _write_swarm_sections(work: dict, save, *, gate_url: str, model: str,
                           swarm_model: str, workers: int, binary: str,
-                          deadline: float, progress: Optional[Callable[[str], None]] = None) -> dict:
+                          deadline: float, auto_scale: bool = False,
+                          progress: Optional[Callable[[str], None]] = None) -> dict:
     done, total = dossier_progress(work)
     while done < total:
-        wave = list(range(done, min(total, done + workers)))
+        wave_workers = _resolve_workers(0, gate_url, fallback=workers) if auto_scale else workers
+        wave = list(range(done, min(total, done + wave_workers)))
         if progress is not None:
             if len(wave) > 1:
                 progress(
@@ -181,7 +196,9 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
     """Acknowledge every valid step with the owner before running the next."""
     done, total = dossier_progress(work)
     if done < total:
-        use_swarm, workers, swarm_model = _resolve_execution(work, total, config, model)
+        use_swarm, workers, swarm_model, auto_scale = _resolve_execution(
+            work, total, config, model, gate_url=gate_url
+        )
         if not use_swarm:
             work = _write_outline_and_sequential(
                 work, save, gate_url=gate_url, model=model,
@@ -198,7 +215,7 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
             work = _write_swarm_sections(
                 work, save, gate_url=gate_url, model=model,
                 swarm_model=swarm_model, workers=workers, binary=binary,
-                deadline=deadline, progress=progress,
+                deadline=deadline, auto_scale=auto_scale, progress=progress,
             )
     try:
         note = publish_work_note(notes_dir, work_note_name(work), dossier_markdown(work))

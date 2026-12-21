@@ -22,10 +22,14 @@ multi-agent coding on top of that contract.
 - **Job classes:** separates `interactive` work (allowed on solar surplus or a
   bounded battery buffer / cheap tariff) from `background` batch work (solar
   surplus only, subject to a daily Wh cap).
-- **Multi-device routing:** resolves logical aliases (`agent`, `fleet`,
-  `quiet`, `image:*`, `vision:*`, `channel:model`) across heterogeneous hosts
-  with per-channel draw (`draw_w`), concurrency limits (`max_inflight`),
-  context-window checks, circuit breakers, and energy-aware load balancing.
+- **Dynamic multi-device routing & Lean-verified arbitration:** resolves
+  logical routes (`swarm` across all live text nodes, `agent`, `fleet`, `quiet`,
+  `image:*`, `vision:*`, `channel:model`) across heterogeneous hosts with zero
+  static per-node reservations. Powergate's Lean 4-verified scheduler
+  (`powergate/fleet_scheduler.py`, `verification/FleetDispatch.lean`) handles
+  dynamic node join/drop, automatic worker scaling (`auto_concurrency`),
+  slot limits, cold-start `on_demand` spillover, EWMA latency steering,
+  circuit breakers, and dynamic Voice I/O yield on remote audio boards.
 - **Inspection endpoints:** `GET /power` (live verdict, trend, next solar
   window), `GET /channels` (advertised models, inflight slots, Wh ledger),
   `GET /healthz`, and `GET /network`.

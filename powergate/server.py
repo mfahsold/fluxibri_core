@@ -81,8 +81,14 @@ from policy import (  # noqa: E402 - path set above
     surplus_w,
 )
 from forecast import TREND_RETENTION_S, estimate  # noqa: E402 - path set above
+from fleet_scheduler import (  # noqa: E402 - path set above
+    LatencyTracker,
+    Worker,
+    auto_concurrency,
+    worker_free_slots,
+)
 from reservations import Reservations  # noqa: E402 - path set above
-from routing import (CHAT_COMPLETIONS_PATH, MODEL3D_TASK,  # noqa: E402 - path set above
+from routing import (CHAT_COMPLETIONS_PATH, MODEL3D_TASK, SWARM_ROUTE,  # noqa: E402 - path set above
                      image_parts, is_image_path, pool_routes, select_route)
 
 from telemetry import sample_timestamp, signals_from  # noqa: E402 - path set above
@@ -226,6 +232,19 @@ class Circuits:
         self.cooldown_s = float(cooldown_s)
         self._lock = threading.Lock()
         self._rows = {}
+
+    def wait_seconds(self, channel: str) -> int:
+        """Read-only check: seconds to wait without claiming a half-open probe."""
+        now = time.monotonic()
+        with self._lock:
+            row = self._rows.get(channel)
+            if not row or not row["open_until"]:
+                return 0
+            if now < row["open_until"]:
+                return max(1, int(row["open_until"] - now + 0.999))
+            if row["probing"]:
+                return max(1, int(row["open_until"] + self.cooldown_s - now + 0.999))
+            return 0
 
     def blocked(self, channel: str, attempt=None) -> int:
         """Seconds to wait, or 0 when a request may run (one probe if half-open)."""
@@ -404,6 +423,7 @@ class Handler(BaseHTTPRequestHandler):
     energy = EnergyMeter()
     circuits = Circuits()
     ledger = ChannelLedger()
+    latencies = LatencyTracker()
     # How often a request wanted a channel that was cooling down.  A host-side
     # lease reads this to decide whether starting an on-demand unit is useful;
     # it is a demand signal, never a permission.
@@ -524,6 +544,8 @@ class Handler(BaseHTTPRequestHandler):
             channels_out = []
             ledger = self.ledger.snapshot()
             occupied, voice_busy = self.reservations.snapshot()
+            voice_io_group = self.reservations.active_voice_io_group()
+            image_busy_groups = self.reservations.image_busy_groups()
             for c in self.settings.channels.values():
                 # Mirror the models table so callers can see what routes
                 # to this channel without guessing the table.
@@ -533,6 +555,10 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 if c.capability in (MODEL3D_TASK, "image"):
                     model_names = sorted(set(model_names) | set(c.models))
+                circuit_open = self.circuits.wait_seconds(c.name) > 0
+                voice_yield = bool(
+                    voice_io_group and c.capability == "text" and c.physical_group == voice_io_group
+                )
                 channels_out.append({
                     "name": c.name, "capability": c.capability,
                     "energy_class": c.energy_class, "base": c.base, "host_group": c.physical_group,
@@ -543,11 +569,53 @@ class Handler(BaseHTTPRequestHandler):
                     "inflight": occupied.get(c.base, 0),
                     "max_inflight": self.settings.max_inflight(c) or None,
                     "wanted": self.wanted.get(c.name, 0),
+                    "circuit_open": circuit_open,
+                    "latency_ms": self.latencies.latency_ms(c.name),
+                    "voice_yield": voice_yield,
                 })
+            swarm_members = self.settings.swarm_members()
+            swarm_workers = []
+            host_ids = {}
+            for idx, member in enumerate(swarm_members):
+                ch_name, _served = self.settings.route_for(member.model)
+                ch = self.settings.channels[ch_name]
+                hgroup = ch.physical_group
+                hid = host_ids.setdefault(hgroup, len(host_ids))
+                swarm_workers.append(Worker(
+                    id=idx,
+                    host_group=hid,
+                    capability_ok=(ch.capability == "text"),
+                    online=(self.circuits.wait_seconds(ch.name) == 0),
+                    active_slots=occupied.get(ch.base, 0),
+                    max_slots=self.settings.max_inflight(ch),
+                    on_demand=ch.on_demand,
+                    host_image_busy=(hgroup in image_busy_groups),
+                    host_voice_yield=bool(voice_io_group and hgroup == voice_io_group),
+                ))
+            aliases = [SWARM_ROUTE] + sorted(
+                name for name in self.settings.model_aliases if name != SWARM_ROUTE
+            )
             return self.send_json(200, {
                 "channels": channels_out,
                 "voice_busy": voice_busy,
                 "energy": ledger,
+                "aliases": aliases,
+                "swarm": {
+                    "route": SWARM_ROUTE,
+                    "nodes": len(swarm_workers),
+                    "online_nodes": sum(
+                        1 for w in swarm_workers
+                        if w.online and not w.host_image_busy and not w.host_voice_yield
+                    ),
+                    "resident_slots": sum(
+                        worker_free_slots(w, include_on_demand=False) for w in swarm_workers
+                    ),
+                    "total_slots": sum(
+                        worker_free_slots(w, include_on_demand=True) for w in swarm_workers
+                    ),
+                    "auto_workers": auto_concurrency(swarm_workers, 16, include_on_demand=True),
+                    "members": [m.model for m in swarm_members],
+                },
             })
         if route.startswith("/v1/session/"):
             grant = self.reservations.voice_grant(route.rsplit("/", 1)[1])
@@ -674,7 +742,7 @@ class Handler(BaseHTTPRequestHandler):
             seconds = int(policy.voice_max_minutes * 60)
         grant, blocked = self.reservations.start_voice(
             self.settings.voice_model, seconds, policy, available, channel.physical_group,
-            adaptive_tts=adaptive_tts)
+            adaptive_tts=adaptive_tts, io_host_group=channel.io_host_group)
         if blocked in ("power", "image"):
             reason = VOICE_IMAGE_BUSY if blocked == "image" else VOICE_POWER_BUSY
             gate_log("gate.session", id=self.request_id, action="start",
@@ -866,7 +934,7 @@ class Handler(BaseHTTPRequestHandler):
         ordered = route.pool in self.settings.model_aliases
         chosen, blocked = self.reservations.acquire(
             candidates, self.settings, self.circuits, available_w=available, single=single,
-            attempt=started, ordered=ordered)
+            attempt=started, ordered=ordered, latencies=self.latencies)
         if blocked:
             if context_retry:
                 return self.context_refusal(refusal)
@@ -1027,6 +1095,8 @@ class Handler(BaseHTTPRequestHandler):
             self.circuits.cancel_probe(channel.name, started)
         else:
             self.circuits.record(channel.name, ok=outcome in ("complete", "context_window"), attempt=started)
+            if outcome == "complete":
+                self.latencies.record(channel.name, seconds)
         if metered:
             self.ledger.charge(channel.name, channel.draw_w, seconds)
             if job_class == "background":
@@ -1209,6 +1279,7 @@ def main(argv=None):
     Handler.reservations = Reservations()  # a restart drops all reservations
     Handler.circuits = Circuits()
     Handler.ledger = ChannelLedger()
+    Handler.latencies = LatencyTracker()
     Handler.wanted = {}
     try:
         server = PowergateHTTPServer(settings)

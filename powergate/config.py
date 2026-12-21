@@ -121,6 +121,23 @@ class Channel:
             return LOCAL_HOST_GROUP
         return hostname or LOCAL_HOST_GROUP
 
+    @property
+    def io_host_group(self) -> str:
+        """Remote physical host serving this channel's I/O, or empty if local.
+
+        A voice grant always protects the local host against exclusive image
+        renders via ``physical_group``. ``io_host_group`` additionally identifies
+        the remote board hosting ASR/TTS so co-located burst text workers yield
+        automatically while a voice session is active — and rejoin immediately
+        once it ends.
+        """
+        if self.host_group and self.host_group != LOCAL_HOST_GROUP:
+            return self.host_group
+        hostname = urllib.parse.urlsplit(self.base).hostname
+        if not hostname or hostname in ("127.0.0.1", "::1", "localhost"):
+            return ""
+        return hostname
+
 
 @dataclass(frozen=True)
 class PoolMember:
@@ -205,6 +222,58 @@ class Settings:
         # Text and vision can share one physical model server.
         return max(c.max_inflight for c in self.channels.values()
                    if c.base == channel.base)
+
+    def _primary_model_for_channel(self, channel: Channel) -> str:
+        for tier in ("large", "small"):
+            model = self.models.get(tier, "")
+            if model:
+                ch_name, served = self.route_for(model)
+                if ch_name == channel.name and served:
+                    return served
+        for _alias, (ch_name, served) in self.routes.items():
+            if ch_name == channel.name and served:
+                return served
+        if channel.models:
+            return channel.models[0]
+        return self.models.get("large") or self.models.get("small") or ""
+
+    def swarm_members(self) -> Tuple[PoolMember, ...]:
+        """Dynamic capability pool spanning every configured text channel.
+
+        An explicit ``swarm`` alias overrides this synthesis; otherwise every
+        configured ``text`` channel participates automatically as nodes join
+        or leave ``CHANNELS_JSON`` without static per-node reservation lists.
+        """
+        explicit = self.model_aliases.get("swarm")
+        if explicit is not None:
+            return explicit.members
+        members: List[PoolMember] = []
+        seen_channels = set()
+        fleet = self.model_aliases.get("fleet")
+        if fleet is not None:
+            for member in fleet.members:
+                ch_name, _served = self.route_for(member.model)
+                ch = self.channels.get(ch_name)
+                if ch is not None and ch.capability == "text" and ch_name not in seen_channels:
+                    seen_channels.add(ch_name)
+                    members.append(member)
+        remaining = [
+            ch for ch in self.channels.values()
+            if ch.capability == "text" and ch.name not in seen_channels
+        ]
+        remaining.sort(key=lambda ch: (
+            1 if ch.on_demand else 0,
+            0 if ch.name == "text" else 1,
+            -ch.context_window,
+            ch.name,
+        ))
+        for ch in remaining:
+            served = self._primary_model_for_channel(ch)
+            if not served:
+                continue
+            seen_channels.add(ch.name)
+            members.append(PoolMember("%s:%s" % (ch.name, served), (), text_only=ch.text_only))
+        return tuple(members)
 
 
 def read_env_file(path: str) -> Dict[str, str]:

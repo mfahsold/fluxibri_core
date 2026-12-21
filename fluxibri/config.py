@@ -48,8 +48,8 @@ DEFAULT_DOSSIER_CONFIG: Dict[str, Any] = {
     "max_sections": 64,
     "section_words": 0,
     "words_per_page": 350,
-    "parallel_workers": 3,
-    "swarm_model": "fleet",
+    "parallel_workers": 0,
+    "swarm_model": "swarm",
 }
 
 DEFAULTS: Dict[str, Any] = {
@@ -233,7 +233,7 @@ def validate_dossier_config(value: Mapping[str, Any]) -> Dict[str, Any]:
         ("max_chars", 2500, 1200000),
         ("max_sections", 4, 256),
         ("words_per_page", 150, 800),
-        ("parallel_workers", 1, 8),
+        ("parallel_workers", 0, 16),
     )
     for key, lo, hi in bounds:
         item = merged[key]

@@ -1157,13 +1157,32 @@ class FluxibriToolbox:
                         prefix = "Aktuelle Dossier-Einstellungen:"
                 except ConfigError as error:
                     return "werkzeug-fehler: " + str(error)
+                from .power import live_swarm_status
+                from .config import load as load_config
+
+                gate_url = str(load_config()["runtime"].get("gate_url", ""))
+                fleet = live_swarm_status(gate_url, timeout=1.0)
                 section_label = "auto" if cfg["section_words"] == 0 else f"{cfg['section_words']} Wörter"
                 pages = cfg["max_words"] // max(1, cfg["words_per_page"])
+                if cfg["parallel_workers"] == 0:
+                    workers_label = (
+                        f"auto (live: {fleet['auto_workers']} Worker auf {fleet['online_nodes']}/{fleet['nodes']} Nodes)"
+                        if fleet["reachable"] else "auto (dynamisch nach Live-Flotte)"
+                    )
+                else:
+                    workers_label = str(cfg["parallel_workers"])
+                fleet_note = (
+                    f"\n- Live-Flotte: {fleet['online_nodes']}/{fleet['nodes']} Text-Nodes, "
+                    f"{fleet['resident_slots']} resident / {fleet['total_slots']} gesamt freie Slots "
+                    f"(Routen: {', '.join(fleet['routes'])})"
+                    if fleet["reachable"] else ""
+                )
                 return (
                     f"{prefix}\n"
-                    f"- Modus: {cfg['mode']} (parallele Worker: {cfg['parallel_workers']}, Route: {cfg['swarm_model']})\n"
+                    f"- Modus: {cfg['mode']} (parallele Worker: {workers_label}, Route: {cfg['swarm_model']})\n"
                     f"- Maximale Länge: {cfg['max_words']} Wörter (~{pages} Seiten) / {cfg['max_chars']} Zeichen\n"
                     f"- Abschnitte: max. {cfg['max_sections']} (Abschnittsziel: {section_label}, {cfg['words_per_page']} Wörter/Seite)"
+                    f"{fleet_note}"
                 )
             return "unbekanntes werkzeug: " + name
         except Exception as error:

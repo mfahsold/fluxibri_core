@@ -41,6 +41,7 @@ different device. The workstation runs Powergate and can also serve models.
 |---|---|---|
 | **Powergate** | Validate signals, evaluate policy, choose channels, forward or reject | `powergate/server.py` |
 | **Policy** | Thresholds, classes, aliases, token and session limits | `powergate/policy.py` |
+| **Dynamic fleet scheduler** | Lean 4-verified multi-node arbitration (slots, image exclusivity, dynamic voice I/O yield, cold-start spillover, EWMA latency, dynamic `swarm` route) | `powergate/fleet_scheduler.py`, `verification/FleetDispatch.lean` |
 | **Configuration** | Validate env file and channel table before opening a port | `powergate/config.py` |
 | **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
 | **Session service** | Own durable conversation and work records, voice leases, runtime and cleanup; exposes local control API | `fluxibri/` |
@@ -241,13 +242,16 @@ order is fixed, and every step is visible in the decision log
    Mark socket-activated channels `on_demand: true` so diagnostic polling
    reads gate configuration and reservations without waking the worker.
    A caller naming a physical channel forgoes this pool choice.
-6. **A named alias is a list of workers, not a second tier.** The
-   `aliases` object in `MODEL_POOLS_JSON` gives a client one name for a
-   group of workers of different strength: the strongest one the granted
-   watts pay for answers, the rest are the fallback in the order they are
-   listed. The energy verdict stays the permission; the alias only names
-   the candidates. A tier pool shares the load between workers of the same
-   kind, an alias keeps its order.
+6. **Dynamic `swarm` route & named aliases (`powergate/fleet_scheduler.py`).**
+   Except for hardware-unique host capabilities (such as local MLX), no node is
+   statically reserved for a single task by default. The built-in `swarm` route
+   automatically spans every configured `text` channel and adapts as nodes join
+   or drop out; `aliases` in `MODEL_POOLS_JSON` (such as `fleet`) still offer
+   explicitly ordered fallback groups. All admission and heuristic scoring
+   (slot occupancy, cold-start `on_demand` spillover, EWMA latency steering,
+   exclusive image renders, solar watt budgets, and dynamic Voice I/O yield on
+   remote audio boards via `io_host_group`) is formally verified in
+   `verification/FleetDispatch.lean` (`make verify-lean`).
 6. **Dispatch occupies a slot until the request or stream ends.** Aliases that
    share one backend URL also share capacity. If all eligible slots are
    busy, the gate returns `429` with `Retry-After` before calling a model.

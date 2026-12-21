@@ -475,7 +475,7 @@ _SWARM_MODE_HINT = re.compile(
 _SEQUENTIAL_MODE_HINT = re.compile(
     r"\b(?:sequen[tz]iell|sequential|ohne\s+(?:schwarm|swarm)|einzeln\s+hintereinander|single[- ]?worker)\b")
 _WORKERS_HINT = re.compile(
-    r"\b(?:mit\s+)?([1-8])\s*(?:parallel(?:en)?\s+)?(?:workern?|arbeitern?|agenten|agents?)\b")
+    r"\b(?:mit\s+)?(1[0-6]|[1-9])\s*(?:parallel(?:en)?\s+)?(?:workern?|arbeitern?|agenten|agents?)\b")
 _DOSSIER_SETTINGS_TOPIC = re.compile(
     r"\b(?:dossier[- ]?(?:einstellung\w*|limit\w*|grenze\w*|laenge\w*|umfang\w*|konfig\w*|"
     r"settings?|config\w*|modus|mode|schwarm|swarm|worker\w*|abschnitt\w*|sektion\w*)|"
@@ -501,7 +501,7 @@ def dossier_mode_override(text: str) -> str:
 
 
 def dossier_workers_override(text: str):
-    """Detect an explicit per-request worker count (1..8) in dialog."""
+    """Detect an explicit per-request worker count (1..16) in dialog."""
     match = _WORKERS_HINT.search(intent_text(text or ""))
     return int(match[1]) if match else None
 

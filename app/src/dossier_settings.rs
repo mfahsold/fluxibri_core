@@ -16,7 +16,7 @@ use crate::{Incoming, post, session};
 pub const RESET: isize = 25;
 pub const SAVE: isize = 26;
 const WIDTH: f64 = 492.0;
-const HEIGHT: f64 = 468.0;
+const HEIGHT: f64 = 484.0;
 
 pub struct Window {
     pub window: Retained<NSWindow>,
@@ -71,17 +71,18 @@ impl Window {
         workers_label.setFrame(rect(INSET, 98.0, 170.0, 18.0));
         root.addSubview(&workers_label);
         let workers = NSPopUpButton::new(mtm);
-        workers.setFrame(rect(196.0, 92.0, 96.0, CONTROL_HEIGHT));
-        for count in 1..=8 {
+        workers.setFrame(rect(196.0, 92.0, 134.0, CONTROL_HEIGHT));
+        workers.addItemWithTitle(&string("Auto (live fleet)"));
+        for count in 1..=16 {
             workers.addItemWithTitle(&string(&count.to_string()));
         }
         description(&workers, "Swarm workers");
         root.addSubview(&workers);
 
         let route_label = label("Route", 13.0, true, mtm);
-        route_label.setFrame(rect(304.0, 98.0, 48.0, 18.0));
+        route_label.setFrame(rect(338.0, 98.0, 42.0, 18.0));
         root.addSubview(&route_label);
-        let swarm_model = text_input(rect(356.0, 94.0, WIDTH - INSET - 356.0, 24.0), "fleet", mtm);
+        let swarm_model = text_input(rect(384.0, 94.0, WIDTH - INSET - 384.0, 24.0), "swarm", mtm);
         description(&swarm_model, "Swarm route");
         root.addSubview(&swarm_model);
 
@@ -124,7 +125,7 @@ impl Window {
         let status_label = label("Active profile", 13.0, true, mtm);
         status_label.setFrame(rect(INSET, 314.0, width, 18.0));
         root.addSubview(&status_label);
-        let (output, report) = report_box(rect(INSET, 336.0, width, 74.0), mtm);
+        let (output, report) = report_box(rect(INSET, 336.0, width, 88.0), mtm);
         description(&report, "Active dossier profile");
         root.addSubview(&output);
 
@@ -244,10 +245,10 @@ impl Window {
             _ => 0,
         };
         self.mode.selectItemAtIndex(mode_index);
-        let workers = value["parallel_workers"].as_i64().unwrap_or(3).clamp(1, 8);
-        self.workers.selectItemAtIndex((workers - 1) as isize);
+        let workers = value["parallel_workers"].as_i64().unwrap_or(0).clamp(0, 16);
+        self.workers.selectItemAtIndex(workers as isize);
         self.swarm_model
-            .setStringValue(&string(value["swarm_model"].as_str().unwrap_or("fleet")));
+            .setStringValue(&string(value["swarm_model"].as_str().unwrap_or("swarm")));
         set_u64(&self.max_words, value["max_words"].as_u64().unwrap_or(50_000));
         set_u64(&self.max_chars, value["max_chars"].as_u64().unwrap_or(300_000));
         set_u64(&self.max_sections, value["max_sections"].as_u64().unwrap_or(64));
@@ -261,11 +262,11 @@ impl Window {
             2 => "sequential",
             _ => "auto",
         };
-        let workers = (self.workers.indexOfSelectedItem() + 1).clamp(1, 8);
+        let workers = self.workers.indexOfSelectedItem().clamp(0, 16);
         let route = self.swarm_model.stringValue().to_string();
         let route = route.trim();
         if route.is_empty() {
-            return Err("Enter a swarm route or model name (for example: fleet).".into());
+            return Err("Enter a swarm route or model name (for example: swarm or fleet).".into());
         }
         let max_words = parse_range(&self.max_words, "Max words", 500, 200_000)?;
         let max_chars = parse_range(&self.max_chars, "Max characters", 2_500, 1_200_000)?;

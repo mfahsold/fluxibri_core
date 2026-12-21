@@ -246,13 +246,13 @@
         },
         "parallel_workers": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 8,
-          "description": "Anzahl paralleler Schwarm-Worker über Powergate."
+          "minimum": 0,
+          "maximum": 16,
+          "description": "Anzahl paralleler Schwarm-Worker über Powergate (0 = automatisch nach Live-Flotte, sonst 1..16)."
         },
         "swarm_model": {
           "type": "string",
-          "description": "Powergate-Route oder Modell für Schwarm-Worker (z. B. fleet, agent)."
+          "description": "Powergate-Route oder Modell für Schwarm-Worker (Standard: swarm für alle Text-Nodes, oder z. B. fleet, agent)."
         },
         "reset": {
           "type": "boolean",

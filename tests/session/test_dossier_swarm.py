@@ -62,8 +62,8 @@ class DossierConfigTests(unittest.TestCase):
             {"max_sections": 300},
             {"section_words": 50},
             {"words_per_page": 50},
-            {"parallel_workers": 0},
-            {"parallel_workers": 9},
+            {"parallel_workers": -1},
+            {"parallel_workers": 17},
             {"swarm_model": "   "},
         )
         for bad in bad_cases:
@@ -263,7 +263,7 @@ class DossierSwarmExecutionTests(unittest.TestCase):
                     num = int(match.group(1))
                     # Simulate a transient worker timeout on section 2 on the fleet route,
                     # verifying ordered fallback to primary model.
-                    if num == 2 and model == "fleet" and not failed_once[0]:
+                    if num == 2 and model == "swarm" and not failed_once[0]:
                         failed_once[0] = True
                         raise PiTimeout("worker timeout")
                     low, high = dossier_parallel_bounds(outlined, num - 1)
@@ -294,13 +294,40 @@ class DossierSwarmExecutionTests(unittest.TestCase):
             self.assertEqual(dossier_progress(finished), (total, total))
             self.assertTrue(finished["note"])
             text = (notes_dir / finished["note"]).read_text(encoding="utf-8")
-            self.assertIn("fleet", models_seen)
+            self.assertIn("swarm", models_seen)
             self.assertIn("agent", models_seen)
             self.assertTrue(failed_once[0])
             positions = [text.index(f"## {head}") for head in headings]
             self.assertEqual(positions, sorted(positions))
             self.assertTrue(any("Swarm" in msg for msg in progress_messages))
 
+
+    def test_auto_workers_resolves_from_live_powergate_capacity(self):
+        from harness.dossier import _resolve_execution
+
+        work = {"request": "Schreibe ein Dossier im Schwarm."}
+        cfg = {**config.DEFAULT_DOSSIER_CONFIG, "mode": "swarm", "parallel_workers": 0}
+        with mock.patch("harness.dossier.live_swarm_status", return_value={
+            "reachable": True, "routes": ["swarm", "fleet"], "nodes": 5,
+            "online_nodes": 5, "resident_slots": 6, "total_slots": 8,
+            "auto_workers": 7, "members": [],
+        }):
+            use_swarm, workers, swarm_model, auto_scale = _resolve_execution(
+                work, 20, cfg, "agent", gate_url="http://127.0.0.1:8091"
+            )
+            self.assertTrue(use_swarm)
+            self.assertEqual(workers, 7)
+            self.assertEqual(swarm_model, "swarm")
+            self.assertTrue(auto_scale)
+
+        # Explicit dialog override takes precedence over auto.
+        work_override = {"request": "Schreibe ein Dossier im Schwarm mit 12 Workern."}
+        use_swarm, workers, _model, auto_scale = _resolve_execution(
+            work_override, 20, cfg, "agent", gate_url="http://127.0.0.1:8091"
+        )
+        self.assertTrue(use_swarm)
+        self.assertEqual(workers, 12)
+        self.assertFalse(auto_scale)
 
 if __name__ == "__main__":
     unittest.main()

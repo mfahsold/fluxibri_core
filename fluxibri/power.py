@@ -126,3 +126,78 @@ class PowerClient:
             return body
         except (urllib.error.URLError, OSError, ValueError) as error:
             return {"reachable": False, "error": str(error)}
+
+
+def live_swarm_status(gate_url: str, timeout: float = 1.0) -> Dict[str, Any]:
+    """Query Powergate ``/channels`` for live swarm routes and auto concurrency.
+
+    Always returns a complete dictionary with safe defaults so callers (dossier
+    waves, dialog tools, desktop UI) degrade gracefully when Powergate is
+    unreachable or runs an older channel payload.
+    """
+    fallback: Dict[str, Any] = {
+        "reachable": False,
+        "routes": ["swarm", "fleet", "agent"],
+        "nodes": 0,
+        "online_nodes": 0,
+        "resident_slots": 0,
+        "total_slots": 0,
+        "auto_workers": 3,
+        "members": [],
+    }
+    base = (gate_url or "").strip().rstrip("/")
+    if base.endswith("/v1"):
+        base = base[:-3].rstrip("/")
+    if not base:
+        return fallback
+    try:
+        with urllib.request.urlopen(base + "/channels", timeout=timeout) as response:
+            body = json.loads(response.read() or b"{}")
+    except (urllib.error.URLError, OSError, ValueError):
+        return fallback
+    if not isinstance(body, dict):
+        return fallback
+    aliases = body.get("aliases")
+    routes = [str(item) for item in aliases if isinstance(item, str) and item.strip()] if isinstance(aliases, list) else []
+    if "swarm" not in routes:
+        routes.insert(0, "swarm")
+    swarm = body.get("swarm")
+    if isinstance(swarm, dict):
+        auto_w = int(swarm.get("auto_workers") or 1)
+        return {
+            "reachable": True,
+            "routes": routes,
+            "nodes": int(swarm.get("nodes") or 0),
+            "online_nodes": int(swarm.get("online_nodes") or 0),
+            "resident_slots": int(swarm.get("resident_slots") or 0),
+            "total_slots": int(swarm.get("total_slots") or 0),
+            "auto_workers": max(1, min(16, auto_w)),
+            "members": [str(m) for m in (swarm.get("members") or []) if isinstance(m, str)],
+        }
+    channels = body.get("channels") if isinstance(body.get("channels"), list) else []
+    text_channels = [
+        ch for ch in channels
+        if isinstance(ch, dict) and ch.get("capability") == "text"
+    ]
+    online_channels = [
+        ch for ch in text_channels
+        if not ch.get("circuit_open") and not ch.get("voice_yield")
+    ]
+    total_slots = sum(
+        max(0, int(ch.get("max_inflight") or 1) - int(ch.get("inflight") or 0))
+        for ch in online_channels
+    )
+    resident_slots = sum(
+        max(0, int(ch.get("max_inflight") or 1) - int(ch.get("inflight") or 0))
+        for ch in online_channels if not ch.get("on_demand")
+    )
+    return {
+        "reachable": True,
+        "routes": routes,
+        "nodes": len(text_channels),
+        "online_nodes": len(online_channels),
+        "resident_slots": resident_slots,
+        "total_slots": total_slots,
+        "auto_workers": max(1, min(16, max(1, total_slots))),
+        "members": [str(ch.get("name", "")) for ch in text_channels if ch.get("name")],
+    }

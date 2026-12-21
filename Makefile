@@ -119,6 +119,7 @@ verify-lean: ## Check Lean admission, memory, swarm and receipt proofs against P
 	$(PY) -m verification.check_swarm --lean "$(LEAN)"
 	$(PY) -m verification.check_receipt_work --lean "$(LEAN)"
 	$(PY) -m verification.check_tool_access --lean "$(LEAN)"
+	$(PY) -m verification.check_fleet_dispatch --lean "$(LEAN)"
 
 voice: ## Start Fluxibri Voice through the shared session service
 	$(PY) bin/fluxibri.py voice
