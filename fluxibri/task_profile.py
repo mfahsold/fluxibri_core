@@ -45,7 +45,7 @@ _ACTION_PREFIX = (
     + _REQUEST_PREFIX[1:])
 _MODAL = r"(?:kannst du|koenntest du|wuerdest du|koennen sie|koennten sie|wuerden sie)"
 _COURTESY = r"(?:(?:mir|uns|bitte|mal)\s+)*"
-_ARTICLE = r"(?:ein(?:e[ns]?)?\s+(?:(?!(?:fuer|zu(?:m|r)?|ueber|in|als)\b)[\w-]+\s+){0,3})?"
+_ARTICLE = r"(?:ein(?:e[ns]?)?\s+(?:(?!(?:fuer|zu(?:m|r)?|ueber|in|als)\b)[\w.-]+\s+){0,6})?"
 _CREATE_COMMAND = (
     rf"(?:{_CREATE}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b|"
     rf"{_RESEARCH}\b(?=.*\b{_CREATE}\s+{_COURTESY}{_ARTICLE}{ARTIFACT_TYPES}\b)|"
@@ -58,7 +58,7 @@ _ARTIFACT_NEEDED = re.compile(
     rf"[^.!?;]*\b{_CREATE}$")
 _EXISTING_ARTIFACT = re.compile(
     r"\b(?:den|das|die|dem|der|mein\w*|unser\w*|bestehend\w*|vorhanden\w*)\s*$")
-_NO_ARTIFACT = re.compile(r"\bkein(?:e[nmrs]?)?(?:\s+\w+){0,3}\s*$")
+_NO_ARTIFACT = re.compile(r"\bkein(?:e[nmrs]?)?(?:\s+[\w.-]+){0,6}\s*$")
 _SAVE = r"(?:speicher(?:e|n)?|notier(?:e|en)?|festhalten|(?:auf)?schreib(?:e|en)?)"
 _NO_SAVE = re.compile(
     rf"\b(?:nicht\s+(?:(?:als (?:eine )?notiz|dauerhaft|bitte)\s+)*{_SAVE}|"
@@ -381,7 +381,8 @@ def prohibits_memory(folded: str) -> bool:
 def _artifact_steps(text: str) -> Tuple[str, ...]:
     folded = intent_text(PAGE_URL.sub(
         lambda match: " link " + match[0].removeprefix(match[0].rstrip(".,!;")), text))
-    clauses = [clause.strip() for clause in re.split(r"[!?;]+|\.(?=\s|$)", folded)]
+    clauses = [clause.strip() for clause in re.split(
+        r"[!?;]+|(?<!\bca)(?<!\bbzw)(?<!\busw)(?<!\bdr)(?<!\bnr)\.(?=\s|$)", folded)]
     if prohibits_writes(folded) or any(_CANCEL_ARTIFACT.match(clause) for clause in clauses):
         return ()
     allows_web = not prohibits_web(folded)
@@ -418,6 +419,13 @@ def _artifact_steps(text: str) -> Tuple[str, ...]:
         if tail and not _WITHOUT_RESEARCH.fullmatch(tail):
             continue
         if allows_web and (_CURRENT_OR_RESEARCH.search(preceding) or _STATUS_QUESTION.search(preceding)):
+            return RESEARCH_AND_WRITE
+        return WRITE_NOTE
+    if (long_output_size(text) is not None
+            and re.match(_REQUEST_PREFIX + rf"(?:{_CREATE}|{_MODAL})\b", folded)
+            and re.search(rf"\b{_CREATE}\b", folded)
+            and not _EXISTING_ARTIFACT.search(folded)):
+        if allows_web and _CURRENT_OR_RESEARCH.search(folded):
             return RESEARCH_AND_WRITE
         return WRITE_NOTE
     return ()
@@ -523,9 +531,148 @@ def long_output_requested(text: str) -> bool:
     return long_output_size(text) is not None
 
 
+_DE_UNITS = {
+    "ein": 1, "eine": 1, "einen": 1, "einem": 1, "einer": 1, "eins": 1,
+    "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fuenf": 5, "sechs": 6,
+    "sieben": 7, "acht": 8, "neun": 9,
+}
+_DE_TEENS = {
+    "zehn": 10, "elf": 11, "zwoelf": 12, "dreizehn": 13, "vierzehn": 14,
+    "fuenfzehn": 15, "sechzehn": 16, "siebzehn": 17, "achtzehn": 18, "neunzehn": 19,
+}
+_DE_TENS = {
+    "zwanzig": 20, "dreissig": 30, "vierzig": 40, "fuenfzig": 50,
+    "sechzig": 60, "siebzig": 70, "achtzig": 80, "neunzig": 90,
+}
+_EN_NUMS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+    "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+    "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+    "seventeen": 17, "eighteen": 18, "nineteen": 19,
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+}
+_SIZE_UNIT_WORD = r"(?:woerter(?:n)?|words?|zeichen|characters?|chars?|seiten?|pages?)"
+_K_SHORTHAND = re.compile(
+    rf"\b([1-9]\d{{0,2}}(?:[.,]\d)?)k(?=\s*(?:(?:bis|und|to|[-–—])\s*\S+\s+)?{_SIZE_UNIT_WORD}\b)"
+)
+_NUMBER_WORD_TOKEN = (
+    r"(?:(?:[a-z]+)?(?:tausend|hundert)(?:[a-z]+)?|"
+    r"ein(?:e[nmrs]?|s)?|zwei|zwo|drei|vier|fuenf|sechs|sieben|acht|neun|"
+    r"zehn|elf|zwoelf|(?:drei|vier|fuenf|sech|sieb|acht|neun)zehn|"
+    r"(?:(?:ein|zwei|drei|vier|fuenf|sechs|sieben|acht|neun)und)?"
+    r"(?:zwanzig|dreissig|vierzig|fuenfzig|sechzig|siebzig|achtzig|neunzig)|"
+    r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|"
+    r"twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)"
+)
+_NUMBER_PHRASE = rf"(?:{_NUMBER_WORD_TOKEN}(?:[\s-]+{_NUMBER_WORD_TOKEN}){{0,4}})"
+_WORD_SIZE_CONTEXT = re.compile(
+    rf"\b({_NUMBER_PHRASE})(?:(\s*(?:bis|und|to|[-–—])\s*)({_NUMBER_PHRASE}|{_SIZE_NUMBER}))?"
+    rf"((?:\s+|-){_SIZE_UNIT_WORD})\b"
+)
+
+
+def _parse_de_under_100(token: str):
+    if not token:
+        return 0
+    if token in _DE_UNITS:
+        return _DE_UNITS[token]
+    if token in _DE_TEENS:
+        return _DE_TEENS[token]
+    if token in _DE_TENS:
+        return _DE_TENS[token]
+    if "und" in token:
+        left, right = token.split("und", 1)
+        if left in _DE_UNITS and right in _DE_TENS:
+            return _DE_UNITS[left] + _DE_TENS[right]
+    return None
+
+
+def _parse_de_under_1000(token: str):
+    if not token:
+        return 0
+    if "hundert" in token:
+        left, right = token.split("hundert", 1)
+        hundreds = 1 if not left else _DE_UNITS.get(left)
+        if hundreds is None:
+            return None
+        rem = _parse_de_under_100(right) if right else 0
+        if rem is None:
+            return None
+        return hundreds * 100 + rem
+    return _parse_de_under_100(token)
+
+
+def _parse_number_words(phrase: str):
+    """Parse folded German or English spelled-out positive integers up to 999,999."""
+    raw = phrase.strip().lower()
+    if not raw:
+        return None
+    if re.fullmatch(_SIZE_NUMBER, raw):
+        return int(raw.replace(".", "").replace(",", ""))
+    compact = re.sub(r"[\s-]+", "", raw)
+    if "tausend" in compact:
+        left, right = compact.split("tausend", 1)
+        thousands = 1 if not left else _parse_de_under_1000(left)
+        if thousands is None or thousands <= 0:
+            return None
+        rem = _parse_de_under_1000(right) if right else 0
+        if rem is None:
+            return None
+        return thousands * 1000 + rem
+    de_val = _parse_de_under_1000(compact)
+    if de_val is not None and de_val > 0:
+        return de_val
+    tokens = [tok for tok in re.split(r"[\s-]+", raw) if tok and tok != "and"]
+    if not tokens:
+        return None
+    total, current, matched = 0, 0, False
+    for tok in tokens:
+        if tok in _EN_NUMS:
+            current += _EN_NUMS[tok]
+            matched = True
+        elif tok == "hundred":
+            current = (current or 1) * 100
+            matched = True
+        elif tok == "thousand":
+            total += (current or 1) * 1000
+            current = 0
+            matched = True
+        else:
+            return None
+    value = total + current
+    return value if matched and value > 0 else None
+
+
+def _normalize_size_numbers(folded: str) -> str:
+    """Normalize spelled-out numbers and k-shorthand adjacent to output size units."""
+    def repl_k(match):
+        val = float(match[1].replace(",", "."))
+        return str(int(round(val * 1000)))
+
+    text = _K_SHORTHAND.sub(repl_k, folded)
+
+    def repl_words(match):
+        first = _parse_number_words(match[1])
+        if first is None:
+            return match[0]
+        if match[3]:
+            second = _parse_number_words(match[3])
+            if second is None:
+                return match[0]
+            # Handle German shorthand like "drei bis fuenftausend woerter".
+            if first < 100 and second >= 1000 and second % 1000 == 0:
+                first *= 1000
+            return f"{first}{match[2]}{second}{match[4]}"
+        return f"{first}{match[4]}"
+
+    return _WORD_SIZE_CONTEXT.sub(repl_words, text)
+
+
 def long_output_size(text: str, *, words_per_page: int = 350):
     """Return the requested lower bound, optional upper bound, and unit."""
-    for match in _OUTPUT_SIZE.finditer(intent_text(text)):
+    for match in _OUTPUT_SIZE.finditer(_normalize_size_numbers(intent_text(text))):
         first, last = (int(value.replace(".", "").replace(",", "")) if value else None
                        for value in (match[1], match[2]))
         token = match[3]

@@ -50,9 +50,10 @@ def _resolve_execution(work: dict, total: int, config: Optional[Mapping[str, Any
     explicit = dossier_workers_override(work["request"])
     configured = explicit if explicit is not None else int(cfg["parallel_workers"])
     auto_scale = configured == 0
-    workers = _resolve_workers(configured, gate_url)
+    fallback = 3 if mode == "swarm" else 1
+    workers = _resolve_workers(configured, gate_url, fallback=fallback)
     swarm_model = cfg["swarm_model"] or fallback_model
-    use_swarm = (mode == "swarm" or (mode == "auto" and total > 32)) and workers > 1
+    use_swarm = (mode == "swarm" or (mode == "auto" and total >= 4)) and workers > 1
     return use_swarm, workers, swarm_model, auto_scale
 
 

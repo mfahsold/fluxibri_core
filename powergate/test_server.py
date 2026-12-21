@@ -1130,6 +1130,77 @@ class ModelPoolTest(unittest.TestCase):
             request.join(10)
         self.assertEqual(outcome[0][0], 200)
 
+    def test_context_overflow_across_equal_window_peers_fits_completion_instead_of_413(self):
+        """When every pool peer shares the same window and none can hold the full grant,
+        Powergate fits max_tokens to the remaining room instead of failing with 413."""
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        primary = Stub(tagged_upstream("primary", count_tokens=7500))
+        peer = Stub(tagged_upstream("peer", count_tokens=7400))
+        for stub in (plant, primary, peer):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": primary.url + "/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1, "models": ["big-a"],
+                     "context_window": 8192, "context_counter": "chat"},
+            "peer": {"base": peer.url + "/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1, "models": ["big-b"],
+                     "context_window": 8192, "context_counter": "chat"},
+        }
+        gate = Gate(plant.url, primary.url, {
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_LARGE": "text:big-a",
+            "MODEL_POOLS_JSON": '{"large":[{"model":"peer:big-b","tools":[]}]}',
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "agent", "messages": [{"role": "user", "content": "long synthesis"}],
+                  "max_tokens": 8192}
+        code, headers, _ = gate.post(prompt)
+        self.assertEqual(code, 200)
+        self.assertEqual(headers["X-Fluxibri-Channel"], "text")
+        self.assertEqual(headers["X-Power-Tokens"], "692")
+        forwarded = json.loads(STATE["requests"][-1]["body"])
+        self.assertEqual(forwarded["max_tokens"], 692)
+        self.assertEqual([(entry["from"], entry["path"]) for entry in STATE["requests"]], [
+            ("primary", "/v1/chat/completions/input_tokens"),
+            ("peer", "/v1/chat/completions/input_tokens"),
+            ("primary", "/v1/chat/completions/input_tokens"),
+            ("primary", "/v1/chat/completions"),
+        ])
+
+    def test_context_overflow_jumps_straight_to_strictly_wider_peer(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        first = Stub(tagged_upstream("first", count_tokens=7500))
+        same = Stub(tagged_upstream("same", count_tokens=7500))
+        wide = Stub(tagged_upstream("wide", count_tokens=7500))
+        for stub in (plant, first, same, wide):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": first.url + "/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1, "models": ["m-a"],
+                     "context_window": 8192, "context_counter": "chat"},
+            "b": {"base": same.url + "/v1", "capability": "text",
+                  "draw_w": 15, "max_inflight": 1, "models": ["m-b"],
+                  "context_window": 8192, "context_counter": "chat"},
+            "c": {"base": wide.url + "/v1", "capability": "text",
+                  "draw_w": 15, "max_inflight": 1, "models": ["m-c"],
+                  "context_window": 16384, "context_counter": "chat"},
+        }
+        gate = Gate(plant.url, first.url, {
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_LARGE": "text:m-a",
+            "MODEL_POOLS_JSON": '{"large":[{"model":"b:m-b","tools":[]},{"model":"c:m-c","tools":[]}]}',
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "agent", "messages": [{"role": "user", "content": "wide check"}],
+                  "max_tokens": 8192}
+        code, headers, _ = gate.post(prompt)
+        self.assertEqual((code, headers["X-Fluxibri-Channel"]), (200, "c"))
+        self.assertNotIn("same", [entry["from"] for entry in STATE["requests"]])
+
     def test_restricted_on_demand_worker_receives_only_admitted_plain_chat(self):
         now = time.time()
         STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 30, "ts": now - 60},

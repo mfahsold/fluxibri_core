@@ -12,7 +12,7 @@ from .tool_catalog import WEB_READ_TOOLS as SOURCE_TOOLS
 
 
 MAX_WORK_PER_CONVERSATION = 8
-ARTIFACT_TYPES = r"(?:dossier|bericht|ausarbeitung|analyse|vergleich|leitfaden)"
+ARTIFACT_TYPES = r"(?:dossier|bericht|ausarbeitung|analyse|vergleich|leitfaden|dokument|report|fachartikel|aufsatz)"
 RESEARCH_AND_WRITE = ("web_search", "note_write")
 FETCH_AND_WRITE = ("web_fetch", "note_write")
 WRITE_NOTE = ("note_write",)

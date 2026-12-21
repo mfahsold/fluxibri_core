@@ -862,7 +862,7 @@ class Handler(BaseHTTPRequestHandler):
                 stream=bool(payload.get("stream")))
         gate_log("gate.request", **fields, **extra)
 
-    def proxy(self, body, payload, *, gated, context_retry=None):
+    def proxy(self, body, payload, *, gated, context_tried=(), context_fitted=False):
         job_class = self.job_class() if gated else "interactive"
         if job_class is None:
             return  # job_class() already answered 400
@@ -909,19 +909,36 @@ class Handler(BaseHTTPRequestHandler):
                     "budget_wh": budget_wh}}, {"Retry-After": str(retry)})
 
         candidates = pool_routes(route, payload, self.settings, path)
-        if context_retry:
-            previous, refusal = context_retry
-            candidates = [candidate for candidate in candidates if candidate.channel.context_window
-                          and candidate.channel.base != previous.channel.base]
+        if context_tried and not context_fitted:
+            tried_bases = {previous.channel.base for previous, _ in context_tried}
+            max_tried_window = max(previous.channel.context_window for previous, _ in context_tried)
+            untried = [candidate for candidate in candidates
+                       if candidate.channel.context_window
+                       and candidate.channel.base not in tried_bases]
+            wider = [candidate for candidate in untried
+                     if candidate.channel.context_window > max_tried_window]
+            candidates = wider or untried
             if not candidates:
-                # No other worker can take the whole grant. Serve the request
-                # on the worker that was counted with the room its window
-                # still has instead of refusing what it can answer.
-                room = self.room_left(previous, refusal)
-                if room is None:
-                    return self.context_refusal(refusal)
-                fit_completion(payload, room, room)
-                candidates = [previous]
+                # No untried worker can take the whole grant. Serve the request
+                # on the counted worker with the widest window that still has
+                # room (tie-breaking in acquisition order) instead of refusing
+                # what it can answer.
+                best = None
+                for previous, refusal in context_tried:
+                    room = self.room_left(previous, refusal)
+                    if room is None:
+                        continue
+                    key = previous.channel.context_window
+                    if best is None or key > best[0]:
+                        best = (key, previous, refusal, room)
+                if best is None:
+                    return self.context_refusal(context_tried[-1][1])
+                _, best_route, _, best_room = best
+                if isinstance(payload, dict):
+                    payload = dict(payload)
+                    fit_completion(payload, best_room, best_room)
+                candidates = [best_route]
+                context_fitted = True
         available = surplus_w(signals, self.settings.policy) if metered else None
         # A battery or tariff grant can pay for one small request. It cannot
         # extend that grant to concurrent work on additional workers.
@@ -936,8 +953,8 @@ class Handler(BaseHTTPRequestHandler):
             candidates, self.settings, self.circuits, available_w=available, single=single,
             attempt=started, ordered=ordered, latencies=self.latencies)
         if blocked:
-            if context_retry:
-                return self.context_refusal(refusal)
+            if context_tried:
+                return self.context_refusal(context_tried[-1][1])
             kind, wait = blocked
             channel = route.channel.name
             if kind == "circuit":
@@ -962,19 +979,9 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             self.reservations.release(chosen.channel)
         if rejection:
-            if (not context_retry and rejection[1] == "context_window"):
-                others = [candidate for candidate in candidates
-                          if candidate.channel.context_window
-                          and candidate.channel.base != chosen.channel.base]
-                if others:
-                    return self.proxy(body, payload, gated=gated, context_retry=(chosen, rejection))
-                # No other worker can take the whole grant. Serve the request
-                # here with the room the window still has instead of
-                # refusing what this worker can answer.
-                room = self.room_left(chosen, rejection)
-                if room is not None:
-                    fit_completion(payload, room, room)
-                    return self.proxy(body, payload, gated=gated, context_retry=(chosen, rejection))
+            if not context_fitted and rejection[1] == "context_window":
+                tried = context_tried + ((chosen, rejection),)
+                return self.proxy(body, payload, gated=gated, context_tried=tried)
             return self.context_refusal(rejection)
 
     def room_left(self, previous, refusal):

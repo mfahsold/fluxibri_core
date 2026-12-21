@@ -177,7 +177,7 @@ class DossierToolAndRpcTests(unittest.TestCase):
                 self.assertIn("Modus: auto", reset_res)
 
     def test_api_dossier_settings_and_save_rpcs(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir="/tmp") as tmp:
             root = Path(tmp)
             cfg_path = root / "config.json"
             sock_path = root / "session.sock"
@@ -328,6 +328,59 @@ class DossierSwarmExecutionTests(unittest.TestCase):
         self.assertTrue(use_swarm)
         self.assertEqual(workers, 12)
         self.assertFalse(auto_scale)
+
+    def test_spelled_out_number_words_and_dokument_trigger_dossier_and_auto_swarm(self):
+        from harness.dossier import _resolve_execution
+
+        req = (
+            "Bitte schreibe mir ein ca. f\u00fcnftausend w\u00f6rter langes dokument "
+            "\u00fcber die neuestne entwicklungen bei Fusionskraftwerken weltweit. "
+            "recherchiere nach wissenschaftliche nartikeln und expertenmeinungen aus dem aktuellen Monaten."
+        )
+        self.assertEqual(long_output_size(req), (5000, None, "words"))
+        self.assertEqual(long_output_size("Schreibe drei bis f\u00fcnftausend W\u00f6rter."), (3000, 5000, "words"))
+        self.assertEqual(long_output_size("Erstelle zehn Seiten \u00fcber Solarenergie."), (3500, None, "words"))
+        self.assertEqual(long_output_size("Write five thousand words about fusion."), (5000, None, "words"))
+        self.assertEqual(long_output_size("Schreibe 5k W\u00f6rter \u00fcber Batterien."), (5000, None, "words"))
+        plan = dossier_plan(req)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan["lower"], 5000)
+        self.assertGreaterEqual(plan["count"], 4)
+
+        turn = plan_turn(req, tools=FLUXIBRI_TOOL_NAMES)
+        self.assertEqual(turn.work_steps, ("web_search", "note_write"))
+        self.assertEqual(turn.floor, "large")
+        self.assertTrue(turn.prepare)
+
+        # In auto mode, a reachable fleet activates swarm starting at 4 sections.
+        cfg = {**config.DEFAULT_DOSSIER_CONFIG, "mode": "auto", "parallel_workers": 0}
+        with mock.patch("harness.dossier.live_swarm_status", return_value={
+            "reachable": True, "routes": ["swarm"], "nodes": 6,
+            "online_nodes": 6, "resident_slots": 7, "total_slots": 8,
+            "auto_workers": 8, "members": [],
+        }):
+            use_swarm, workers, swarm_model, _ = _resolve_execution(
+                {"request": req}, 6, cfg, "agent", gate_url="http://127.0.0.1:8091"
+            )
+            self.assertTrue(use_swarm)
+            self.assertEqual(workers, 8)
+            self.assertEqual(swarm_model, "swarm")
+
+            use_small, _, _, _ = _resolve_execution(
+                {"request": req}, 3, cfg, "agent", gate_url="http://127.0.0.1:8091"
+            )
+            self.assertFalse(use_small)
+
+        # When gate is unreachable in auto mode, stay safely sequential.
+        with mock.patch("harness.dossier.live_swarm_status", return_value={
+            "reachable": False, "routes": [], "nodes": 0, "online_nodes": 0,
+            "resident_slots": 0, "total_slots": 0, "auto_workers": 1, "members": [],
+        }):
+            use_offline, workers_offline, _, _ = _resolve_execution(
+                {"request": req}, 10, cfg, "agent", gate_url="http://127.0.0.1:8091"
+            )
+            self.assertFalse(use_offline)
+            self.assertEqual(workers_offline, 1)
 
 if __name__ == "__main__":
     unittest.main()
