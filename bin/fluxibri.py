@@ -314,6 +314,12 @@ def chats(argv):
                 _show_saved_text(t("cli.chats.turn", **turn))
         if data.get("unanswered"):
             _show_saved_text(t("cli.chats.unanswered", **data["unanswered"]))
+        work = data.get("work_checkpoint")
+        if work:
+            from fluxibri.presentation import format_work_status
+            status = format_work_status(work)
+            if status:
+                _show_saved_text(status)
         for note in data.get("notes", ()):
             _show_saved_text(t("cli.chats.note", **note))
     else:

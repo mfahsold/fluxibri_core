@@ -248,6 +248,101 @@ def dossier_progress(work: dict):
     return None
 
 
+def _excerpt(text: str, limit: int = 160) -> str:
+    line = " ".join(str(text).split())
+    if len(line) <= limit:
+        return line
+    cut = line[: max(1, limit - 1)].rsplit(" ", 1)[0].rstrip()
+    return (cut or line[: max(1, limit - 1)]) + "…"
+
+
+def dossier_status(work: dict) -> Optional[dict]:
+    """Structured progress view: which sections are done/open, with excerpts."""
+    progress = dossier_progress(work)
+    if progress is None:
+        return None
+    done, total = progress
+    dossier = work["dossier"]
+    plan = _work_plan(work) or {}
+    unit = plan.get("unit", "words")
+    headings = list(dossier.get("headings") or [])
+    sections = list(dossier.get("sections") or [])
+    written = sum(_section_length(text, unit) for text in sections if isinstance(text, str))
+    items = []
+    for index in range(total):
+        heading = headings[index] if index < len(headings) else ""
+        if index < len(sections):
+            text = sections[index]
+            items.append({
+                "index": index + 1,
+                "heading": heading,
+                "status": "done",
+                "length": _section_length(text, unit),
+                "excerpt": _excerpt(text),
+            })
+        elif index < len(headings):
+            items.append({
+                "index": index + 1,
+                "heading": heading,
+                "status": "open",
+            })
+        else:
+            items.append({
+                "index": index + 1,
+                "heading": heading,
+                "status": "planned",
+            })
+    status = {
+        "kind": "dossier",
+        "stage": work.get("stage", ""),
+        "done": done,
+        "total": total,
+        "unit": unit,
+        "written": written,
+        "requested": {"lower": plan.get("lower", 0), "upper": plan.get("upper", 0)},
+        "outline_ready": len(headings) == total and total > 0,
+        "sections": items,
+    }
+    last_error = work.get("last_error")
+    if isinstance(last_error, dict) and last_error.get("type"):
+        status["last_error"] = {
+            "type": str(last_error.get("type") or "")[:80],
+            "message": str(last_error.get("message") or "")[:300],
+        }
+    return status
+
+
+def work_status(work: dict) -> Optional[dict]:
+    """Structured progress view for a tracked work item."""
+    if not isinstance(work, dict):
+        return None
+    dossier = dossier_status(work)
+    if dossier is not None:
+        dossier["id"] = work.get("id", "")
+        dossier["request"] = work.get("request", "")
+        dossier["note"] = work.get("note", "")
+        return dossier
+    steps = work.get("steps") or ()
+    if not steps:
+        return None
+    status = {
+        "kind": "work",
+        "id": work.get("id", ""),
+        "request": work.get("request", ""),
+        "stage": work.get("stage", ""),
+        "steps": list(steps),
+        "done_steps": [step for step in steps if work.get(f"{step}_turn") or (step == "note_write" and work.get("note"))],
+        "note": work.get("note", ""),
+    }
+    last_error = work.get("last_error")
+    if isinstance(last_error, dict) and last_error.get("type"):
+        status["last_error"] = {
+            "type": str(last_error.get("type") or "")[:80],
+            "message": str(last_error.get("message") or "")[:300],
+        }
+    return status
+
+
 def dossier_prompt(work: dict, previous: Optional[str] = None, *,
                    index: Optional[int] = None, bounds=None) -> str:
     dossier = work["dossier"]

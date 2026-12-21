@@ -2851,21 +2851,128 @@ impl App {
             self.archive.append(label, question, false, None, self.mtm);
             copy.push(format!("{label}: {question}"));
         }
-        if self
-            .recovery
-            .as_ref()
-            .is_some_and(|recovery| recovery.params["resume"].is_string())
-            && work["dossier"].is_object()
-        {
+        let status = &value["work_status"];
+        if status.is_object() {
             map_candidate = None;
-            let steps = rows(&work["dossier"]["sections"]).len();
-            self.archive.append(
-                "Work saved",
-                &format!("{steps} dossier sections saved."),
-                false,
-                None,
-                self.mtm,
-            );
+            let stage = status["stage"].as_str().unwrap_or(work["stage"].as_str().unwrap_or("requested"));
+            let kind = status["kind"].as_str().unwrap_or("work");
+            let request = status["request"].as_str().or_else(|| work["request"].as_str()).unwrap_or("Work");
+            let mut lines = Vec::new();
+            if kind == "dossier" {
+                let done = status["done"].as_u64().unwrap_or(0);
+                let total = status["total"].as_u64().unwrap_or(done);
+                let written = status["written"].as_u64().unwrap_or(0);
+                let unit = status["unit"].as_str().unwrap_or("words");
+                lines.push(format!("Dossier progress: {done}/{total} sections saved · {written} {unit} · {stage}"));
+                for section in rows(&status["sections"]) {
+                    let index = section["index"].as_u64().unwrap_or(0) + 1;
+                    let heading = section["heading"].as_str().unwrap_or("Untitled section");
+                    let state = section["status"].as_str().unwrap_or("open");
+                    match state {
+                        "done" => {
+                            let length = if unit == "words" {
+                                section["words"].as_u64().unwrap_or(0)
+                            } else {
+                                section["chars"].as_u64().unwrap_or(0)
+                            };
+                            lines.push(format!("[done] {index}. {heading} ({length} {unit})"));
+                            if let Some(excerpt) = section["excerpt"].as_str().filter(|text| !text.is_empty()) {
+                                lines.push(format!("  {excerpt}"));
+                            }
+                        }
+                        "open" => lines.push(format!("[open] {index}. {heading}")),
+                        _ => lines.push(format!("[planned] {index}. {heading}")),
+                    }
+                }
+                if total == 0 && lines.len() == 1 {
+                    lines.push(request.to_string());
+                }
+            } else {
+                lines.push(format!("Work progress: {stage}"));
+                lines.push(request.to_string());
+            }
+            if let Some(note) = status["note"].as_str().or_else(|| work["note"].as_str()).filter(|name| !name.is_empty()) {
+                lines.push(format!("Note: {note}"));
+            }
+            if status["resumable"] == true {
+                if let Some(work_id) = status["work_id"].as_str().or_else(|| work["id"].as_str()).filter(|id| !id.is_empty()) {
+                    lines.push(format!("Resume: fluxibri ask --resume {work_id}"));
+                }
+            }
+            self.archive.append("Work status", &lines.join("\n"), false, None, self.mtm);
+        } else if work["dossier"].is_object() {
+            map_candidate = None;
+            let dossier = &work["dossier"];
+            let headings = rows(&dossier["headings"]);
+            let sections = rows(&dossier["sections"]);
+            let total = dossier["plan"]["count"].as_u64().unwrap_or(headings.len() as u64) as usize;
+            let done = sections.len();
+            let unit = match dossier["plan"]["unit"].as_str() {
+                Some("characters") => "characters",
+                _ => "words",
+            };
+            let written: usize = sections
+                .iter()
+                .map(|section| {
+                    let text = section.as_str().unwrap_or_default();
+                    if unit == "words" {
+                        text.split_whitespace().count()
+                    } else {
+                        text.chars().count()
+                    }
+                })
+                .sum();
+            let stage = work["stage"].as_str().unwrap_or("requested");
+            let mut lines = vec![format!(
+                "Dossier progress: {done}/{total} sections saved · {written} {unit} · {stage}"
+            )];
+            let limit = if total > headings.len() { total } else { headings.len().max(total) };
+            for index in 0..limit {
+                let heading = headings
+                    .get(index)
+                    .and_then(|value| value.as_str())
+                    .unwrap_or("Untitled section");
+                if index < sections.len() {
+                    let text = sections[index].as_str().unwrap_or_default();
+                    let length = if unit == "words" {
+                        text.split_whitespace().count()
+                    } else {
+                        text.chars().count()
+                    };
+                    lines.push(format!("[done] {}. {} ({} {})", index + 1, heading, length, unit));
+                    let excerpt: String = text.split_whitespace().take(24).collect::<Vec<_>>().join(" ");
+                    if !excerpt.is_empty() {
+                        let suffix = if text.split_whitespace().count() > 24 { "…" } else { "" };
+                        lines.push(format!("  {}{}", excerpt, suffix));
+                    }
+                } else if index < headings.len() {
+                    lines.push(format!("[open] {}. {}", index + 1, heading));
+                } else {
+                    lines.push(format!("[planned] {}.", index + 1));
+                }
+            }
+            if let Some(note) = work["note"].as_str().filter(|name| !name.is_empty()) {
+                lines.push(format!("Note: {note}"));
+            }
+            if let Some(work_id) = work["id"].as_str().filter(|id| !id.is_empty()) {
+                if stage != "saved" {
+                    lines.push(format!("Resume: fluxibri ask --resume {work_id}"));
+                }
+            }
+            self.archive.append("Work status", &lines.join("\n"), false, None, self.mtm);
+        } else if work.is_object() && work["id"].as_str().is_some() {
+            let stage = work["stage"].as_str().unwrap_or("requested");
+            let request = work["request"].as_str().unwrap_or("Work");
+            let mut lines = vec![format!("Work progress: {stage}"), request.to_string()];
+            if let Some(note) = work["note"].as_str().filter(|name| !name.is_empty()) {
+                lines.push(format!("Note: {note}"));
+            }
+            if let Some(work_id) = work["id"].as_str().filter(|id| !id.is_empty()) {
+                if stage != "saved" {
+                    lines.push(format!("Resume: fluxibri ask --resume {work_id}"));
+                }
+            }
+            self.archive.append("Work status", &lines.join("\n"), false, None, self.mtm);
         }
         if self.archive.is_empty() {
             self.archive.append(

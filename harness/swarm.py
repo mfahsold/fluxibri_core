@@ -195,15 +195,32 @@ class SwarmRun:
                       if member.posts == 0 and name != "coordinator")
 
     def summary(self) -> str:
-        lines = ["run %s: %s (%.0fs) commit=%s" % (self.run_id, self.outcome,
+        state = "done (signed off)" if self.signed_off else ("done" if self.finished else "open")
+        lines = ["run %s: %s (%.0fs) commit=%s" % (self.run_id, self.outcome or "running",
                                                    self.wall_s, self.commit[:8])]
-        for post in self.posts:
-            lines.append("  %2d %-11s [%s] %s" % (post.seq, post.sender, post.kind,
-                                                  post.text[:160].replace("\n", " ")))
+        lines.append("  status: %s" % state)
+        lines.append("  members:")
         for name, member in self.members.items():
-            lines.append("  %-11s wakes=%-3s turns=%-3s toolErrors=%-3s posts=%-3s tokens=%s"
-                         % (name, member.wakes, member.turns, member.tool_errors,
-                            member.posts, member.tokens))
+            member_state = "open" if (member.posts == 0 and name != "coordinator") else "active"
+            if self.signed_off and name == "verifier":
+                member_state = "done"
+            elif self.signed_off and member.posts > 0:
+                member_state = "done"
+            elif not self.finished and member.posts > 0 and name != "coordinator":
+                member_state = "active"
+            lines.append("    %-11s %-6s wakes=%-3s posts=%-3s toolErrors=%-3s tokens=%s"
+                         % (name, member_state, member.wakes, member.posts,
+                            member.tool_errors, member.tokens))
+        if self.posts:
+            lines.append("  recent board posts (excerpts):")
+            for post in self.posts[-12:]:
+                text = post.text[:200].replace("\n", " ").strip()
+                lines.append("  %2d %-11s [%s] %s" % (post.seq, post.sender, post.kind, text))
+        open_members = [name for name in self.silent_members]
+        if open_members:
+            lines.append("  open (no posts yet): %s" % ", ".join(open_members))
+        if self.signed_off:
+            lines.append("  sign-off: %s" % (_sign_off_text(self)[:300].replace("\n", " ")))
         return "\n".join(lines)
 
 
@@ -825,12 +842,13 @@ def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    if not args or args[0] not in ("run", "read", "reflect", "probe", "adjust"):
+    if not args or args[0] not in ("run", "read", "list", "reflect", "probe", "adjust"):
         print("usage: python3 -m harness.swarm run <plan.json> [--folder .] "
               "[--budget 1800] [--model fleet] [--provider fluxibri]\n"
               "       python3 -m harness.swarm run --goal \"<task>\" [--folder .] "
               "[--budget 1800]\n"
               "       python3 -m harness.swarm read <folder> [--run <id>]\n"
+              "       python3 -m harness.swarm list <folder>\n"
               "       python3 -m harness.swarm reflect <folder> [--run <id>]\n"
               "       python3 -m harness.swarm adjust [--root <dir>] [--apply]\n"
               "       python3 -m harness.swarm probe --goal \"<task>\" "
@@ -857,6 +875,31 @@ def main(argv: Optional[List[str]] = None) -> int:
         except Exception as error:
             print(str(error), file=sys.stderr)
             return 1
+        return 0
+
+    if action == "list":
+        folder = Path(args.pop(0) if args else ".")
+        base = run_folder(folder)
+        if not base.is_dir():
+            print("no swarm runs in %s" % base, file=sys.stderr)
+            return 1
+        runs = sorted((p for p in base.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True)
+        if not runs:
+            print("no swarm runs in %s" % base)
+            return 0
+        for run_dir in runs[:20]:
+            try:
+                result = read_run(folder, run_dir.name)
+            except SwarmError:
+                continue
+            state = "done" if (result.signed_off or result.finished) else "open"
+            done = sum(1 for m in result.members.values() if m.posts > 0)
+            total = len(result.members)
+            goal = (result.goal or "").replace("\n", " ").strip()
+            if len(goal) > 72:
+                goal = goal[:69] + "..."
+            print("%-28s %-10s members=%d/%d posted  posts=%d  %s" % (
+                result.run_id, state, done, total, len(result.posts), goal))
         return 0
 
     if action in ("read", "reflect"):

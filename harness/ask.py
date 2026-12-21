@@ -161,6 +161,21 @@ def _chat_stream(response):
     return 502, {"error": {"type": "upstream", "message": t("ask.vision_stream_ended")}}, {}
 
 
+def _transient_gate_retry(status, payload, headers, attempt, *, limit=3):
+    err_type = str(((payload or {}).get("error") or {}).get("type") or "")
+    retryable = status == 429 or (
+        status == 503 and err_type in {"context_unavailable", "capacity", "busy"})
+    if not retryable or attempt >= limit - 1:
+        return None
+    try:
+        delay = float(str((headers or {}).get("Retry-After") or "").strip())
+    except (TypeError, ValueError):
+        delay = 0.0
+    if delay <= 0:
+        delay = 5.0 * (attempt + 1)
+    return max(2.0, min(delay, 30.0))
+
+
 def friendly(status, payload, headers):
     """One honest sentence per gate refusal, in the language of the house."""
     return explain_http_reply(status, payload, headers)
@@ -461,6 +476,20 @@ def _run(arguments, parser, report):
                     raise WorkUnavailable
             else:
                 work = None
+            dossier_requested = plan.work_steps == ("dossier",) or (
+                isinstance(work, dict) and "dossier" in work)
+            if dossier_requested:
+                floor = 1800.0
+                dossier = (work or {}).get("dossier") if isinstance(work, dict) else None
+                count = int(((dossier or {}).get("plan") or {}).get("count") or 0)
+                if count > 10:
+                    floor = min(max(floor, count * 120.0), 6 * 3600.0)
+                arguments.timeout = max(float(arguments.timeout), floor)
+                if (arguments.progress or topic is not None) and isinstance(work, dict):
+                    from fluxibri.presentation import format_work_status
+                    status = format_work_status(work)
+                    if status:
+                        print(status, file=sys.stderr, flush=True)
             return _answer(arguments, question, tool_names, plan, work, owner, topic is not None, report,
                            previous_document=previous_document, previous_version=previous_version,
                            visual_document=visual_document,
@@ -578,8 +607,16 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         # Images choose the channel by content. The text-tier model and
         # memory settings do not take part in the vision request.
         options = {"model": arguments.model} if arguments.model else {}
-        status, payload, headers = post_chat(arguments.url, content, timeout=arguments.timeout,
-                                             stream=True, **options)
+        for attempt in range(3):
+            status, payload, headers = post_chat(arguments.url, content, timeout=arguments.timeout,
+                                                 stream=True, **options)
+            delay = _transient_gate_retry(status, payload, headers, attempt)
+            if delay is None:
+                break
+            if arguments.progress:
+                print(t("ask.retry_transient", status=status, seconds=int(delay)),
+                      file=sys.stderr, flush=True)
+            time.sleep(delay)
         if status == 200:
             served_model = headers.get("X-Power-Model", "") or payload.get("model", "")
             message = (payload.get("choices") or [{}])[0].get("message") or {}
@@ -671,6 +708,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         confirmed = confirm_step(work, name, args, output)
                     except ValueError as error:
                         return "werkzeug-fehler: " + str(error)
+                    if isinstance(confirmed, dict):
+                        confirmed.pop("last_error", None)
                     if owner is not None:
                         try:
                             saved = checkpoint(owner("session.work_checkpoint",
@@ -706,13 +745,36 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             deadline = time.monotonic() + arguments.timeout
 
             def ask_model(model, options):
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise PiTimeout("prompt deadline reached")
-                with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
-                                  tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
-                                  binary=arguments.pi_bin, timeout=remaining) as session:
-                    return session.prompt(prompt, **options)
+                transient = 0
+                while True:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise PiTimeout("prompt deadline reached")
+                    try:
+                        with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
+                                          tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
+                                          binary=arguments.pi_bin, timeout=remaining) as session:
+                            return session.prompt(prompt, **options)
+                    except PiError as error:
+                        retryable = error.status == 429 or (
+                            error.status == 503
+                            and error.error_type in {"context_unavailable", "capacity", "busy"})
+                        if not retryable or transient >= 3:
+                            raise
+                        transient += 1
+                        try:
+                            delay = float(str(error.retry_after or "").strip())
+                        except (TypeError, ValueError):
+                            delay = 0.0
+                        if delay <= 0:
+                            delay = 5.0 * transient
+                        delay = max(2.0, min(delay, 30.0))
+                        if delay >= (deadline - time.monotonic() - 1.0):
+                            raise
+                        if arguments.progress:
+                            print(t("ask.retry_transient", status=error.status, seconds=int(delay)),
+                                  file=sys.stderr, flush=True)
+                        time.sleep(delay)
 
             limit_error = None
             try:
@@ -820,11 +882,19 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     else:
         if instructions:
             system_prompt += "\n\n" + instructions
-        status, payload, headers = post_chat(arguments.url, prompt,
-                                             timeout=arguments.timeout,
-                                             model=chosen_model,
-                                             required_tier=plan.floor,
-                                             system_prompt=system_prompt)
+        for attempt in range(3):
+            status, payload, headers = post_chat(arguments.url, prompt,
+                                                 timeout=arguments.timeout,
+                                                 model=chosen_model,
+                                                 required_tier=plan.floor,
+                                                 system_prompt=system_prompt)
+            delay = _transient_gate_retry(status, payload, headers, attempt)
+            if delay is None:
+                break
+            if arguments.progress:
+                print(t("ask.retry_transient", status=status, seconds=int(delay)),
+                      file=sys.stderr, flush=True)
+            time.sleep(delay)
         if status == 200:
             served_model = headers.get("X-Power-Model", "")
         if status == 200:
@@ -838,6 +908,22 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     answer = friendly(status, payload, headers)
     if browser_receipt:
         answer = browser_receipt + "\n\n" + answer
+    if status != 200 and isinstance(work, dict) and not work.get("note"):
+        err = ((payload or {}).get("error") or {})
+        work["last_error"] = {
+            "type": str(err.get("type") or "error")[:80],
+            "message": str(answer)[:300],
+        }
+        if owner is not None:
+            try:
+                saved = checkpoint(owner("session.work_checkpoint", checkpoint=work).get("work"))
+                if isinstance(saved, dict):
+                    work = saved
+            except (WorkUnavailable, ApiError, OSError, ValueError, TypeError):
+                pass
+        work_id = str(work.get("id") or "").strip()
+        if work_id:
+            answer = answer + "\n" + t("cli.chats.resume_hint", command=f"fluxibri ask --resume {work_id}")
     if unconfirmed_date:
         answer = (t("ask.unconfirmed_date")
                   + ("\n\n" + answer if work or status >= 400 else ""))

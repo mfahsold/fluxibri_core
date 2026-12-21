@@ -62,9 +62,13 @@ def render_endpoint(url):
             or parsed.query or parsed.fragment):
         raise ValueError("3D render worker must be a private HTTP(S) URL.")
     path = parsed.path.rstrip("/")
-    if path not in {"", "/v1/renders"}:
-        raise ValueError("3D render worker URL must be an origin or /v1/renders.")
+    # Support both /v1/renders (legacy) and /v1/models (aligned with Image worker contract)
+    if path not in {"", "/v1/renders", "/v1/models"}:
+        raise ValueError("3D render worker URL must be an origin or /v1/renders or /v1/models.")
     origin = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
+    # Keep /v1/renders as default for legacy; /v1/models can be used for Image-worker alignment
+    if path == "/v1/models":
+        return origin + "/v1/models"
     return origin + "/v1/renders"
 
 
@@ -75,7 +79,7 @@ def local_http():
 def route_message(error):
     if error in ("power", "power_budget", "power_busy"):
         return "waiting_for_power", t("model3d.detail." + error)
-    if error == "capacity":
+    if error in ("capacity", "busy", "context_unavailable"):
         return "waiting_for_worker", t("model3d.detail.capacity")
     return "waiting_for_worker", t("model3d.detail.unreachable")
 

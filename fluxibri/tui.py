@@ -538,13 +538,8 @@ def _offer_notes(names, continue_voice=None) -> bool:
 
 
 def _work_status(work: dict) -> str:
-    if work.get("stage") == "writing":
-        from .work_checkpoint import dossier_progress
-        done, total = dossier_progress(work)
-        return t("work.dossier_progress", done=done, total=total)
-    if work.get("stage") == "researched":
-        return t("work.source_stored")
-    return t("work.task_stored")
+    from .presentation import format_work_status
+    return format_work_status(work)
 
 
 def _show_outcome(client, session_id: str, *, after: float, names=(), previous=None,
@@ -565,7 +560,10 @@ def _show_outcome(client, session_id: str, *, after: float, names=(), previous=N
         return True
     work = history.get("work_checkpoint") or {}
     if work.get("stage") in ("requested", "researched", "writing"):
-        print(t("tui.work_continue", status=_work_status(work)))
+        status = _work_status(work)
+        if status:
+            print(status)
+        print(t("tui.work_continue"))
         return True
     if unanswered.get("turn_id") in fresh:
         print(t("tui.question_kept_retry"))
@@ -595,7 +593,9 @@ def _continue_chat(client, chosen: dict, profile: Optional[str], *, on_answer=No
     if _offer_notes(notes, continue_voice):
         return 0
     if not scoped_retry and work.get("stage") in ("requested", "researched", "writing") and work.get("id"):
-        print(_work_status(work))
+        status = _work_status(work)
+        if status:
+            print(status)
         if input(t("tui.work_menu")).strip().lower() == "a":
             return _text(client, work_id=work["id"], on_answer=on_answer)
         return 0

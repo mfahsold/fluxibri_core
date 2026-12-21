@@ -32,7 +32,10 @@ from fluxibri.work_checkpoint import (
     dossier_parallel_bounds,
     dossier_plan,
     dossier_progress,
+    dossier_status,
+    work_status,
 )
+from fluxibri.presentation import format_work_status
 
 
 class DossierConfigTests(unittest.TestCase):
@@ -381,6 +384,39 @@ class DossierSwarmExecutionTests(unittest.TestCase):
             )
             self.assertFalse(use_offline)
             self.assertEqual(workers_offline, 1)
+
+class WorkStatusTests(unittest.TestCase):
+    def test_dossier_status_shows_done_open_and_excerpts(self):
+        cp = checkpoint({"origin_turn": "t1",
+                         "request": "Schreibe ein Dossier mit 5000 Wörtern über Fusionskraftwerke",
+                         "steps": ["web_search", "note_write"]}, "s_test")
+        status = dossier_status(cp)
+        self.assertEqual(status["kind"], "dossier")
+        self.assertEqual(status["done"], 0)
+        self.assertEqual(status["total"], 36)
+        self.assertFalse(status["outline_ready"])
+
+        work = dict(cp)
+        work["dossier"] = {**cp["dossier"],
+                           "headings": [f"Abschnitt {i}" for i in range(1, 37)],
+                           "sections": ["Kernfusion liefert Energie. " * 20,
+                                        "Plasma wird magnetisch eingeschlossen. " * 20]}
+        status = work_status(work)
+        self.assertEqual(status["done"], 2)
+        self.assertEqual(status["total"], 36)
+        self.assertTrue(status["outline_ready"])
+        self.assertEqual(status["sections"][0]["status"], "done")
+        self.assertEqual(status["sections"][0]["heading"], "Abschnitt 1")
+        self.assertIn("Kernfusion", status["sections"][0]["excerpt"])
+        self.assertEqual(status["sections"][2]["status"], "open")
+        self.assertEqual(status["sections"][2]["heading"], "Abschnitt 3")
+
+        text = format_work_status(work)
+        self.assertIn("Dossier progress: 2/36 sections saved", text)
+        self.assertIn("[done] 1. Abschnitt 1", text)
+        self.assertIn("[open] 3. Abschnitt 3", text)
+        self.assertIn("Kernfusion", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -174,11 +174,19 @@ def build_pixelart_pipeline(*, include_cutout=False, segmenter=None):
     return Pipeline("pixelart", steps)
 
 
-def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=False, max_edge=2048):
-    """Return machine-readable capability metadata for worker discovery."""
+def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=False, sdxl=False, max_edge=2048):
+    """Return machine-readable capability metadata for worker discovery.
+    
+    The "cutout" flag is True only when explicit cutout modes beyond the default "mask" source are enabled.
+    Cutout sources: "mask" (default segmentation), "xpixel" (XL CLI), "segmenter" (CLI mask), "sdxl" (SDXL-based).
+    The "layers" field describes the RGBA layer output format.
+    """
     cutout_sources = ["mask"]
+    cutout = bool(xpixel or segmenter or sdxl)  # True only for explicit modes
     if xpixel:
         cutout_sources.append("xpixel")
+    if sdxl:
+        cutout_sources.append("sdxl")
     if segmenter:
         cutout_sources.append("segmenter")
     return {
@@ -191,7 +199,9 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
         "max_edge": max_edge,
         "renderer": bool(renderer),
         "xpixel": bool(xpixel),
-        "cutout": bool(xpixel or segmenter),
+        "sdxl": bool(sdxl),
+        "cutout": cutout,
         "cutout_sources": cutout_sources,
         "layers": ["cutout"],
+        "cutout_contract": "RGBA layer + mask payload per operation contract",
     }

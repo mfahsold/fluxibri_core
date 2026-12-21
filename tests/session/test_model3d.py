@@ -101,6 +101,12 @@ class Model3DTaskTest(unittest.TestCase):
         self.assertEqual(route_message("capacity")[0], "waiting_for_worker")
         self.assertNotEqual(route_message("capacity")[1], route_message("upstream")[1])
 
+    def test_busy_and_context_unavailable_wait_for_worker_not_unreachable(self):
+        for error in ("busy", "context_unavailable"):
+            state, message = route_message(error)
+            self.assertEqual(state, "waiting_for_worker")
+            self.assertEqual(message, route_message("capacity")[1])
+
     def test_incomplete_stream_and_token_limit_have_distinct_errors(self):
         frame = b'data: {"model":"test","choices":[{"finish_reason":"length"}]}\n'
         for body, message in ((frame + b"data: [DONE]\n", "token limit"),

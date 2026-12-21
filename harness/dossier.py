@@ -10,7 +10,7 @@ from fluxibri.task_profile import dossier_mode_override, dossier_workers_overrid
 from fluxibri.tools import publish_work_note
 from fluxibri.work_checkpoint import (confirm_dossier_text, dossier_markdown,
                                       dossier_parallel_bounds, dossier_progress,
-                                      dossier_prompt, work_note_name)
+                                      dossier_prompt, work_note_name, _excerpt)
 from harness.pi_adapter import PiError, PiRpcSession, PiTimeout
 
 
@@ -31,6 +31,41 @@ def _remaining_seconds(deadline: float) -> float:
     if seconds <= 0:
         raise PiTimeout("dossier deadline reached")
     return seconds
+
+
+def _prompt_retry(pi, prompt: str, *, deadline: float,
+                  progress: Optional[Callable[[str], None]] = None, **options) -> dict:
+    """Retry transient gate refusals; reset the Pi session between attempts."""
+    transient = 0
+    while True:
+        try:
+            pi.timeout = _remaining_seconds(deadline)
+            return pi.prompt(prompt, **options)
+        except PiError as error:
+            retryable = error.status == 429 or (
+                error.status == 503
+                and error.error_type in {"context_unavailable", "capacity", "busy"})
+            if not retryable or transient >= 3:
+                raise
+            transient += 1
+            try:
+                delay = float(str(error.retry_after or "").strip())
+            except (TypeError, ValueError):
+                delay = 0.0
+            if delay <= 0:
+                delay = 5.0 * transient
+            delay = max(2.0, min(delay, 30.0))
+            if delay >= (deadline - time.monotonic() - 1.0):
+                raise
+            if progress is not None:
+                from fluxibri.ui_strings import t
+                progress(t("ask.retry_transient", status=error.status, seconds=int(delay)))
+            time.sleep(delay)
+            pi.timeout = _remaining_seconds(deadline)
+            try:
+                pi.new_session()
+            except Exception:
+                pass
 
 
 def _resolve_workers(configured: int, gate_url: str, fallback: int = 3) -> int:
@@ -64,15 +99,45 @@ def _draft_section_worker(work: dict, index: int, bounds, *, gate_url: str,
     with PiRpcSession(gate_url=gate_url, job_class="interactive", model=model,
                       binary=binary, timeout=_remaining_seconds(deadline),
                       system_prompt=_SYSTEM_PROMPT) as pi:
-        result = pi.prompt(prompt, disable_tools=True, required_tier="large")
+        result = _prompt_retry(pi, prompt, deadline=deadline,
+                               disable_tools=True, required_tier="large")
         if result.get("stop_reason") == "length":
             raise ValueError("the response reached the model output limit")
         return str(result.get("text") or "")
 
 
+def _report_dossier_progress(work: dict, progress: Optional[Callable[[str], None]]) -> None:
+    if progress is None:
+        return
+    done, total = dossier_progress(work)
+    dossier = work["dossier"]
+    headings = list(dossier.get("headings") or [])
+    sections = list(dossier.get("sections") or [])
+    if not sections and headings:
+        progress(f"Outline ready: {len(headings)}/{total} sections planned.")
+        for index, heading in enumerate(headings[:8], 1):
+            progress(f"  {index}. {heading}")
+        if len(headings) > 8:
+            progress(f"  ... (+{len(headings) - 8} more)")
+        return
+    if sections:
+        index = len(sections)
+        heading = headings[index - 1] if index - 1 < len(headings) else f"Section {index}"
+        text = sections[-1]
+        words = len(str(text).split())
+        progress(f"[{done}/{total} done] {index}. {heading} ({words} words)")
+        excerpt = _excerpt(text, 140)
+        if excerpt:
+            progress(f"  excerpt: {excerpt}")
+        if done < total:
+            next_heading = headings[done] if done < len(headings) else f"Section {done + 1}"
+            progress(f"  next: {done + 1}. {next_heading} · open: {total - done}")
+
+
 def _write_outline_and_sequential(work: dict, save, *, gate_url: str, model: str,
                                   binary: str, deadline: float,
-                                  stop_after_outline: bool = False) -> dict:
+                                  stop_after_outline: bool = False,
+                                  progress: Optional[Callable[[str], None]] = None) -> dict:
     done, total = dossier_progress(work)
     with PiRpcSession(gate_url=gate_url, job_class="interactive", model=model,
                       binary=binary, timeout=_remaining_seconds(deadline),
@@ -83,9 +148,9 @@ def _write_outline_and_sequential(work: dict, save, *, gate_url: str, model: str
                 break
             previous = None
             for retry in (False, True):
-                pi.timeout = _remaining_seconds(deadline)
-                result = pi.prompt(dossier_prompt(work, previous), disable_tools=True,
-                                   required_tier="large")
+                result = _prompt_retry(pi, dossier_prompt(work, previous), deadline=deadline,
+                                       progress=progress, disable_tools=True,
+                                       required_tier="large")
                 try:
                     if result.get("stop_reason") == "length":
                         raise ValueError("the response reached the model output limit")
@@ -101,6 +166,7 @@ def _write_outline_and_sequential(work: dict, save, *, gate_url: str, model: str
                     break
             work = save(updated)
             done, total = dossier_progress(work)
+            _report_dossier_progress(work, progress)
             if stop_after_outline and work["dossier"]["headings"]:
                 break
             if done < total:
@@ -112,12 +178,13 @@ def _write_outline_and_sequential(work: dict, save, *, gate_url: str, model: str
 
 
 def _write_section_retry(work: dict, previous: Optional[str], *, gate_url: str,
-                         model: str, binary: str, deadline: float) -> dict:
+                         model: str, binary: str, deadline: float,
+                         progress: Optional[Callable[[str], None]] = None) -> dict:
     with PiRpcSession(gate_url=gate_url, job_class="interactive", model=model,
                       binary=binary, timeout=_remaining_seconds(deadline),
                       system_prompt=_SYSTEM_PROMPT) as pi:
-        result = pi.prompt(dossier_prompt(work, previous), disable_tools=True,
-                           required_tier="large")
+        result = _prompt_retry(pi, dossier_prompt(work, previous), deadline=deadline,
+                               progress=progress, disable_tools=True, required_tier="large")
         if result.get("stop_reason") == "length":
             raise ValueError("the response reached the model output limit")
         return confirm_dossier_text(work, result["text"])
@@ -181,12 +248,13 @@ def _write_swarm_sections(work: dict, save, *, gate_url: str, model: str,
                 try:
                     updated = _write_section_retry(
                         work, text, gate_url=gate_url, model=model,
-                        binary=binary, deadline=deadline,
+                        binary=binary, deadline=deadline, progress=progress,
                     )
                 except ValueError as error:
                     raise DossierError("work.dossier_section_failed") from (errors.get(idx) or error)
             work = save(updated)
             done, total = dossier_progress(work)
+            _report_dossier_progress(work, progress)
     return work
 
 
@@ -203,7 +271,7 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
         if not use_swarm:
             work = _write_outline_and_sequential(
                 work, save, gate_url=gate_url, model=model,
-                binary=binary, deadline=deadline,
+                binary=binary, deadline=deadline, progress=progress,
             )
         else:
             if not work["dossier"]["headings"]:
@@ -212,6 +280,7 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
                 work = _write_outline_and_sequential(
                     work, save, gate_url=gate_url, model=model,
                     binary=binary, deadline=deadline, stop_after_outline=True,
+                    progress=progress,
                 )
             work = _write_swarm_sections(
                 work, save, gate_url=gate_url, model=model,

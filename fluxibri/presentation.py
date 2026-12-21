@@ -47,6 +47,56 @@ def is_short_draft(path: Path) -> bool:
         return False
 
 
+def format_work_status(work: Optional[Mapping[str, Any]], *, excerpts: bool = True) -> str:
+    """Render a tracked work checkpoint as a readable status summary."""
+    from .work_checkpoint import work_status
+
+    status = work_status(work) if isinstance(work, dict) else None
+    if not status:
+        return ""
+    if status.get("kind") == "dossier":
+        total = int(status.get("total") or 0)
+        done = int(status.get("done") or 0)
+        written = int(status.get("written") or 0)
+        unit = t("work.unit.words") if status.get("unit") == "words" else t("work.unit.characters")
+        stage = t(f"work.stage.{status.get('stage') or 'requested'}")
+        lines = [t("work.status.dossier", done=done, total=total, written=written, unit=unit, stage=stage)]
+        for item in status.get("sections", []):
+            index = int(item.get("index") or 0)
+            heading = str(item.get("heading") or "").strip() or t("work.section.untitled")
+            state = str(item.get("status") or "planned")
+            if state == "done":
+                length = int(item.get("length") or 0)
+                line = t("work.status.section_done", index=index, heading=heading, length=length, unit=unit)
+                excerpt = str(item.get("excerpt") or "").strip()
+                if excerpts and excerpt:
+                    line += "\n    " + excerpt
+            elif state == "open":
+                line = t("work.status.section_open", index=index, heading=heading)
+            else:
+                line = t("work.status.section_planned", index=index, heading=heading)
+            lines.append(line)
+        if status.get("note"):
+            lines.append(t("work.status.note", name=status["note"]))
+        last_error = status.get("last_error")
+        if isinstance(last_error, dict) and last_error.get("message"):
+            lines.append(t("work.status.last_error", message=str(last_error["message"])))
+        return "\n".join(lines)
+
+    # Generic (non-dossier) work.
+    stage = t(f"work.stage.{status.get('stage') or 'requested'}")
+    lines = [t("work.status.generic", stage=stage)]
+    for step in status.get("steps", []):
+        marker = "x" if step in set(status.get("done_steps") or []) else " "
+        lines.append(f"  [{marker}] {step}")
+    if status.get("note"):
+        lines.append(t("work.status.note", name=status["note"]))
+    last_error = status.get("last_error")
+    if isinstance(last_error, dict) and last_error.get("message"):
+        lines.append(t("work.status.last_error", message=str(last_error["message"])))
+    return "\n".join(lines)
+
+
 def format_wait(seconds: Any) -> str:
     """Format a Retry-After duration for people."""
     try:
