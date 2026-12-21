@@ -154,11 +154,19 @@ class Handler(BaseHTTPRequestHandler):
             cutout = raw.pop("cutout", False)
             if not isinstance(cutout, bool):
                 raise ValueError("cutout must be boolean")
-            native_size = int(raw.pop("native_size", 64))
+            native_size = raw.pop("native_size", None)
             variation = int(raw.pop("variation", 0))
             if variation < 0 or variation > 11:
                 raise ValueError("variation must be between 0 and 11")
-            outline, native_size = ((2, 80), (1, 80), (3, 80))[variation % 3]
+            outline = raw.pop("outline", None)
+            pixel_perfect = raw.pop("pixel_perfect", True)
+            default_outline, default_native_size = ((2, 80), (1, 80), (3, 80))[variation % 3]
+            outline = default_outline if outline is None else int(outline)
+            native_size = default_native_size if native_size is None else int(native_size)
+            if outline not in (1, 2, 3):
+                raise ValueError("outline must be 1, 2, or 3")
+            if not isinstance(pixel_perfect, bool):
+                raise ValueError("pixel_perfect must be boolean")
             if native_size < 12 or native_size > 96:
                 raise ValueError("native_size must be between 12 and 96")
             target_parts = str(raw.pop("target", "4096x4096")).lower().split("x")
@@ -197,6 +205,7 @@ class Handler(BaseHTTPRequestHandler):
                 target,
                 native_size=native_size,
                 outline=outline,
+                pixel_perfect=pixel_perfect,
                 cutout=cutout,
                 reference=reference,
                 mask_image=mask_image,
@@ -215,6 +224,7 @@ class Handler(BaseHTTPRequestHandler):
         *,
         native_size=64,
         outline=2,
+        pixel_perfect=False,
         cutout=False,
         reference=None,
         mask_image=None,
@@ -238,6 +248,8 @@ class Handler(BaseHTTPRequestHandler):
                     "--transparent", "rgba" if cutout else "rgb",
                     "--backend", "mlx", "--bits", "4", "--seed", str(seed),
                 ]
+                if pixel_perfect:
+                    command.append("--pixel-perfect")
                 subprocess.run(
                     command, cwd=folder, stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -342,6 +354,13 @@ class Handler(BaseHTTPRequestHandler):
             "source": source,
             "pipeline": result["pipeline"],
             "steps": steps,
+            "render_settings": {
+                "native_size": native_size,
+                "outline": outline,
+                "palette": palette,
+                "pixel_perfect": pixel_perfect,
+                "target": list(target),
+            },
             "data": [item],
         }
 

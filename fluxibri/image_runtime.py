@@ -95,6 +95,12 @@ def image_request(operation, data, *, allow_extra=True):
     variation = data.get("variation")
     if variation is not None and (type(variation) is not int or not 0 <= variation <= 11):
         raise ValueError("Image variation must be between 0 and 11.")
+    outline = data.get("outline")
+    if outline is not None and (type(outline) is not int or outline not in (1, 2, 3)):
+        raise ValueError("Image outline must be 1, 2, or 3.")
+    pixel_perfect = data.get("pixel_perfect")
+    if pixel_perfect is not None and type(pixel_perfect) is not bool:
+        raise ValueError("Image pixel-perfect mode must be boolean.")
     if operation == "edit":
         reference_bytes(data.get("image"))
     elif "image" in data and known:

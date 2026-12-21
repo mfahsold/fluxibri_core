@@ -30,7 +30,7 @@ instead of talking directly to workers:
 - **Core vs. extension fields:** `fluxibri/image_runtime.py` validates core
   fields (`prompt`, `model`, `width`, `height`, `seed`, `image`) and known
   optional pixel-art fields (`palette`, `target`, `cutout`, `native_size`,
-  `variation`), and forwards bounded worker-specific extension fields
+  `outline`, `pixel_perfect`, `variation`), and forwards bounded worker-specific extension fields
   (`mask`, `frames`, `cols`, `rows`, `padding`) unchanged.
 
 ## 2. Pixel-art worker and cutout-layer contract (`:8096`)
@@ -47,14 +47,15 @@ XPixel MLX edit / base renderer  ──►  palette_lock  ──►  nearest_ups
 - **XPixel MLX edit renderer (`--xpixel`):** installed via
   `workers/pixelart/start.sh prepare` and started with
   `workers/pixelart/start.sh`. Converts a reference image on `/v1/images/edits`
-  into a native 1× pixel-art sprite (supporting `variation` 0–11 and
-  `native_size` 12–96). Text-only `/v1/images/generations` remains a
+  into a native 1× pixel-art sprite (supporting   `variation` 0–11, `native_size` 12–96, outline 1–3 and optional
+  `pixel_perfect`). These controls are client-configurable instead of hidden
+  worker policy. Text-only `/v1/images/generations` remains a
   deterministic placeholder unless `--renderer` is configured; reference-based
   clients should use `/v1/images/edits`.
   - *License boundary:* XPixel code and the FLUX.2 base are Apache-2.0; trained
     LoRA/quantized weights are CC BY-SA 4.0. Keep attribution with the
     deployment and review share-alike obligations before redistributing weights.
-- **Palette lock:** reduces to 2–256 colours (default 32).
+- **Palette lock:** reduces to 2–256 colours with client-selected role profile.
 - **Nearest-neighbour upscale:** exact integer-multiple upscale up to
   4096×4096 (default), falling back to centred integer-factor canvas upscaling
   (`nearest_upscale_to_canvas`) for non-square native sprites.

@@ -163,6 +163,9 @@ class PixelArtWorkerServerTest(unittest.TestCase):
                 "import sys\n"
                 "from PIL import Image\n"
                 "out = sys.argv[sys.argv.index('-o') + 1]\n"
+                "assert sys.argv[sys.argv.index('--size') + 1] == '96'\n"
+                "assert sys.argv[sys.argv.index('--outline') + 1] == '1'\n"
+                "assert '--pixel-perfect' in sys.argv\n"
                 "img = Image.new('RGBA', (64, 42), (0, 0, 0, 0))\n"
                 "for x in range(16, 48):\n"
                 "    for y in range(10, 32):\n"
@@ -185,6 +188,9 @@ class PixelArtWorkerServerTest(unittest.TestCase):
                 "palette": 8,
                 "target": "512x512",
                 "variation": 2,
+                "native_size": 96,
+                "outline": 1,
+                "pixel_perfect": True,
                 "cutout": True,
                 "image": _png_b64(ref),
             })
