@@ -909,31 +909,35 @@ class Handler(BaseHTTPRequestHandler):
                     "budget_wh": budget_wh}}, {"Retry-After": str(retry)})
 
         candidates = pool_routes(route, payload, self.settings, path)
-        if context_tried and not context_fitted:
+        has_strictly_wider = False
+        if context_tried and context_fitted:
+            candidates = [context_tried[0][0]]
+        elif context_tried and not context_fitted:
             tried_bases = {previous.channel.base for previous, _ in context_tried}
             max_tried_window = max(previous.channel.context_window for previous, _ in context_tried)
-            untried = [candidate for candidate in candidates
-                       if candidate.channel.context_window
-                       and candidate.channel.base not in tried_bases]
+            last_details = (context_tried[-1][1][3]
+                            if len(context_tried[-1][1]) > 3 and isinstance(context_tried[-1][1][3], dict)
+                            else {})
+            reserved_tokens = last_details.get("answer_tokens") or 0
+            untried = [
+                candidate for candidate in candidates
+                if candidate.channel.context_window
+                and candidate.channel.base not in tried_bases
+                and (candidate.channel.context_window - candidate.channel.context_margin_tokens) > reserved_tokens
+            ]
             wider = [candidate for candidate in untried
                      if candidate.channel.context_window > max_tried_window]
+            has_strictly_wider = bool(wider)
             candidates = wider or untried
             if not candidates:
                 # No untried worker can take the whole grant. Serve the request
                 # on the counted worker with the widest window that still has
                 # room (tie-breaking in acquisition order) instead of refusing
                 # what it can answer.
-                best = None
-                for previous, refusal in context_tried:
-                    room = self.room_left(previous, refusal)
-                    if room is None:
-                        continue
-                    key = previous.channel.context_window
-                    if best is None or key > best[0]:
-                        best = (key, previous, refusal, room)
+                best = self._best_fitted_candidate(context_tried)
                 if best is None:
                     return self.context_refusal(context_tried[-1][1])
-                _, best_route, _, best_room = best
+                best_route, _, best_room = best
                 if isinstance(payload, dict):
                     payload = dict(payload)
                     fit_completion(payload, best_room, best_room)
@@ -954,6 +958,18 @@ class Handler(BaseHTTPRequestHandler):
             attempt=started, ordered=ordered, latencies=self.latencies)
         if blocked:
             if context_tried:
+                if not context_fitted and not has_strictly_wider:
+                    best = self._best_fitted_candidate(context_tried)
+                    if best is not None:
+                        best_route, best_refusal, best_room = best
+                        fitted_payload = dict(payload) if isinstance(payload, dict) else payload
+                        if isinstance(fitted_payload, dict):
+                            fit_completion(fitted_payload, best_room, best_room)
+                        return self.proxy(
+                            body, fitted_payload, gated=gated,
+                            context_tried=((best_route, best_refusal),),
+                            context_fitted=True,
+                        )
                 return self.context_refusal(context_tried[-1][1])
             kind, wait = blocked
             channel = route.channel.name
@@ -983,6 +999,17 @@ class Handler(BaseHTTPRequestHandler):
                 tried = context_tried + ((chosen, rejection),)
                 return self.proxy(body, payload, gated=gated, context_tried=tried)
             return self.context_refusal(rejection)
+
+    def _best_fitted_candidate(self, context_tried):
+        best = None
+        for previous, refusal in context_tried:
+            room = self.room_left(previous, refusal)
+            if room is None:
+                continue
+            key = previous.channel.context_window
+            if best is None or key > best[0]:
+                best = (key, previous, refusal, room)
+        return None if best is None else best[1:]
 
     def room_left(self, previous, refusal):
         """How many answer tokens the counted worker still has room for."""

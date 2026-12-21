@@ -1201,6 +1201,50 @@ class ModelPoolTest(unittest.TestCase):
         self.assertEqual((code, headers["X-Fluxibri-Channel"]), (200, "c"))
         self.assertNotIn("same", [entry["from"] for entry in STATE["requests"]])
 
+    def test_context_overflow_when_equal_window_peer_is_busy_fits_on_free_worker(self):
+        """If an equal-window peer is busy (e.g. shared MLX host_group running vision),
+        Powergate must fit max_tokens on the free counted worker instead of returning 413."""
+        STATE.update(snapshot={"pv_w": 10000, "load_w": 100, "battery_soc": 80},
+                     status=200, requests=[])
+        entered, released = threading.Event(), threading.Event()
+        plant = Stub(Plant)
+        busy_peer = Stub(tagged_upstream("busy_peer", hold=(entered, released), count_tokens=100))
+        free_worker = Stub(tagged_upstream("free_worker", count_tokens=1258))
+        for stub in (plant, busy_peer, free_worker):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": busy_peer.url + "/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1, "models": ["big-a"],
+                     "context_window": 8192, "context_counter": "chat"},
+            "peer": {"base": free_worker.url + "/v1", "capability": "text",
+                     "draw_w": 15, "max_inflight": 1, "models": ["big-b"],
+                     "context_window": 8192, "context_counter": "chat"},
+        }
+        gate = Gate(plant.url, busy_peer.url, {
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_LARGE": "text:big-a",
+            "MODEL_POOLS_JSON": '{"large":[{"model":"peer:big-b","tools":[]}]}',
+            "POLICY_JSON": json.dumps({**POLICY, "large_max_tokens": 8192, "batch_max_tokens": 8192}),
+        })
+        self.addCleanup(gate.close)
+        hold_req = {"model": "text:big-a", "messages": [{"role": "user", "content": "hold"}], "max_tokens": 64}
+        holder = []
+        t = threading.Thread(target=lambda: holder.append(gate.post(hold_req)))
+        t.start()
+        try:
+            self.assertTrue(entered.wait(4))
+            prompt = {"model": "agent", "messages": [{"role": "user", "content": "outline"}],
+                      "max_tokens": 8192}
+            code, headers, _ = gate.post(prompt)
+            self.assertEqual(code, 200)
+            self.assertEqual(headers["X-Fluxibri-Channel"], "peer")
+            forwarded = json.loads(STATE["requests"][-1]["body"])
+            self.assertEqual(forwarded["max_tokens"], 6934)
+        finally:
+            released.set()
+            t.join(10)
+        self.assertEqual(holder[0][0], 200)
+
     def test_restricted_on_demand_worker_receives_only_admitted_plain_chat(self):
         now = time.time()
         STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 30, "ts": now - 60},
