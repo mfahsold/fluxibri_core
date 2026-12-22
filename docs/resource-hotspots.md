@@ -1,7 +1,7 @@
 ---
 title: Resource footprint and tuning
 description: Measured RAM and compute profile of Fluxibri's local workers and runtime paths, with stability, security, and performance controls.
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
 # Resource footprint and tuning
@@ -21,6 +21,7 @@ and the levers available to keep idle cost low.
 | Gemma 4 E2B (`llama.cpp`, `:8080`) | Jetson Orin Nano 8 GB | 2.5 GiB | Low | Two 20 K context slots |
 | Qwen4-35B-A3B (`:8089`) | ThinkPad T14s 32 GB | 11.5 GB lazy (24.5 GB full) | Low | Stopped at boot; started on demand |
 | LFM3-1.7B (`:8087`) | ThinkPad T14s | 1.0 GiB | ~0 % | Hexagon NPU accelerated |
+| Qwen3-8B (`:8098`) | ThinkPad T14s 32 GB | 4.68 GiB (3-session NPU) | ~0 % | On-demand Hexagon NPU lane; stopped after 900 s idle |
 | Voice chain (Vosk + Gemma E2B + TTS) | Pi 5 + Jetson | 3.2 GB + 2.5 GiB + 19.5 MB | Low | Split placement across devices |
 
 See [Hardware, models and measurements](models.md) for latency and energy runs.

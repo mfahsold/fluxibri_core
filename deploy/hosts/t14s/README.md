@@ -1,9 +1,9 @@
-# T14s Hexagon NPU Worker (`:8087`)
+# T14s Hexagon NPU Workers (`:8087`, `:8098`)
 
 ThinkPad T14s Gen 6 (Snapdragon X Elite, Ubuntu ARM64) running
 `LFM3-1.7B-QAD-Q4_0` on the Qualcomm Hexagon HTP v73 NPU as an
 OpenAI-compatible `llama-server` channel behind the workstation Powergate
-(`:8091`).
+(`:8091`), plus an optional on-demand Qwen3-8B lane on the same NPU.
 
 ## Role in the Fleet
 
@@ -58,6 +58,11 @@ unit with `systemctl --user restart fluxibri-lfm3` after editing it. If the
 launcher is missing, the unit records the setting to fix in the journal and
 waits for a manual restart.
 
+Both NPU launchers share one `cdsprpcd` daemon. Start it with `setsid` only
+when `pgrep -x cdsprpcd` is empty; do not `pkill` it on every wake, because
+stopping one on-demand backend kills its process group and would take the
+other active NPU lane down with it.
+
 Ensure user lingering is enabled once on the host so the service stays up
 across SSH logouts:
 
@@ -83,6 +88,61 @@ journalctl -k -b | grep -E "cdsp|sleep_stats"
 `gcc-x1e80100`/`gpucc` `sync_state() pending due to 3d6a000.gmu` about 20 s
 after boot is a missing GMU driver binding, not a Fluxibri problem.
 
+## On-demand second NPU lane: `Qwen3-8B` (`:8098`)
+
+`fluxibri-npu-8b.service` wraps `~/llama.cpp/abmod/qwen3-8b-npu-server.sh`
+in `workers/on_demand.py`: the public `:8098` proxy starts the backend on
+`:18098` on the first admitted request and stops it after 900 s idle. The
+pack is operator-provisioned at
+`~/models/qwen3-8b-q4_k_m/Qwen3-8B-Q4_K_M.gguf` (4.68 GiB); the installer
+does not download weights and the first request fails until the file and
+launcher exist.
+
+The reference launcher uses three virtual HTP sessions with layer split:
+
+```bash
+#!/bin/bash
+set -euo pipefail
+if ! pgrep -x cdsprpcd >/dev/null 2>&1; then
+  ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp setsid /opt/fastrpc/sbin/cdsprpcd \
+    >/tmp/cdsp-qwen8.log 2>&1 </dev/null &
+  sleep 0.8
+fi
+export GGML_HEXAGON_BACKEND=1 GGML_HEXAGON_HTP_ARCH=v73
+export GGML_HEXAGON_OPPOLL=1 GGML_HEXAGON_OPBATCH=512
+export GGML_HEXAGON_POWER_MODE=sustained_high_performance
+export GGML_HEXAGON_FA_SELECT=3
+export GGML_HEXAGON_MBUF=",256M"
+export GGML_HEXAGON_HOSTBUF=0
+export GGML_HEXAGON_DEVICES=3
+export ADSP_LIBRARY_PATH="$HOME/llama.cpp/lib"
+export LD_LIBRARY_PATH="$HOME/llama.cpp/abmod/fastrpc-qm-install/lib:$HOME/llama.cpp/lib:/usr/local/lib"
+exec "$HOME/llama.cpp/bin/llama-server" \
+  -m "$HOME/models/qwen3-8b-q4_k_m/Qwen3-8B-Q4_K_M.gguf" \
+  --alias qwen3-8b --host 127.0.0.1 --port "${FLUXIBRI_HEXAGON_QWEN8_PORT:-18098}" \
+  --device HTP0,HTP1,HTP2 -ts 3,3,2 -sm layer \
+  --no-host --jinja -fit off -fa on -ub 128 \
+  -ctk q8_0 -ctv q8_0 -c "${FLUXIBRI_HEXAGON_QWEN8_CONTEXT:-16384}" \
+  -ngl 99 -t 2 --parallel 1
+```
+
+`--no-host` plus `GGML_HEXAGON_HOSTBUF=0` keeps CPU-assigned tensors out of
+the 32-bit FastRPC IOVA window; without it even 4B hits
+`ggml-hex: fastrpc_mmap failed`. Qwen3-8B Q4_K_M measured 7.79 tok/s decode
+and 352 tok/s `pp128` with 16k context (7.1 s cold start); Q3_K_M reached
+8.80 tok/s and 390 tok/s with 32k context. A single-session Qwen3-4B Q4_K_M
+worked at 18.31 tok/s decode and 601 tok/s `pp128` with 8k context, but 16k
+failed mapping. The 8B lane stays explicit; use model `qwen3-8b` or
+`t14s-npu:qwen3-8b` through Powergate.
+
+```bash
+systemctl --user status fluxibri-npu-8b
+curl -s http://127.0.0.1:8098/healthz
+```
+
+If `fastrpc_mmap failed` occurs, stop/start `remoteproc1` before retrying;
+a failed map can leave the DSP or memory unavailable until reset or reboot.
+
 ## Health & Logs
 
 ```bash
@@ -100,7 +160,7 @@ in `workers/on_demand.py`: the public `:8089` port stays as the proxy, the
 backend wakes on the first admitted request and stops after 900 s idle. The
 reference script should honor `QWEN4_PORT` (default `8089`) so the unit can
 pass the loopback backend port `18089`. The T14s installer manages the NPU
-service. Operators who have provisioned the optional CPU unit can start it
+services. Operators who have provisioned the optional CPU unit can start it
 on demand.
 
 ```bash

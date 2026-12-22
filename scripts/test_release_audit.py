@@ -151,6 +151,19 @@ class T14sDeploymentTest(unittest.TestCase):
             started = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
             self.assertEqual(started.returncode, 0)
 
+    def test_second_hexagon_unit_uses_an_on_demand_multi_session_lane(self):
+        unit = (ROOT / "deploy/hosts/t14s/fluxibri-npu-8b.service").read_text(encoding="utf-8")
+        self.assertIn("EnvironmentFile=-%h/.fluxibri/t14s.env", unit)
+        self.assertIn("FLUXIBRI_HEXAGON_QWEN8_LAUNCHER=%h/llama.cpp/abmod/qwen3-8b-npu-server.sh", unit)
+        self.assertIn("workers/on_demand.py", unit)
+        self.assertIn("--port 8098", unit)
+        self.assertIn("--backend-port 18098", unit)
+        self.assertIn("--idle-seconds 900", unit)
+        self.assertIn("-- ${FLUXIBRI_HEXAGON_QWEN8_LAUNCHER}", unit)
+        self.assertIn("RestartPreventExitStatus=78", unit)
+        profile = (ROOT / "deploy/hosts/t14s/install.json").read_text(encoding="utf-8")
+        self.assertIn("fluxibri-npu-8b.service", profile)
+
     @unittest.skipUnless(shutil.which("make") and shutil.which("bash"), "worker build needs Make and Bash")
     def test_make_and_shell_pass_linux_build_arguments_to_upstream(self):
         with tempfile.TemporaryDirectory() as work:

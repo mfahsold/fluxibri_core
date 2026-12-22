@@ -1,6 +1,6 @@
 ---
 description: Fluxibri's solar-powered inference architecture, including Powergate, heterogeneous local workers, and durable text and voice workflows.
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 # Architecture
@@ -429,6 +429,7 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8087` | T14s (Snapdragon) | llama.cpp Hexagon NPU (`lfm3-1.7b`) |
 | `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`qwen4-35b-a3b`, stopped at boot) |
 | `8092` | T14s (Snapdragon) | SearXNG metasearch (self-hosted search door, JSON API) |
+| `8098` | T14s (Snapdragon) | on-demand Hexagon NPU multi-session (`qwen3-8b`, 3 virtual HTP sessions) |
 | `8094` | Mac (optional loopback worker) | MFLUX image generation and editing |
 | `8095` | Mac (optional loopback worker) | llama.cpp GGUF worker (`smolswarm-9b` multi-agent teammate) |
 | `8096` | optional image host | Pixel-art image pipeline worker (`workers/pixelart/`) |
@@ -447,18 +448,22 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `18087` | T14s loopback | on-demand Hexagon NPU backend behind the `:8087` proxy |
 | `18089` | T14s loopback | on-demand Qwen4 CPU backend behind the `:8089` proxy |
 | `18096` | T14s loopback | on-demand Dust backend behind the `:8096` proxy |
+| `18098` | T14s loopback | on-demand Qwen3-8B multi-session NPU backend behind the `:8098` proxy |
 | `18185` | Pi 5 loopback | on-demand Phonon TTS backend behind the `:8185` proxy |
 | `18186` | Pi 5 loopback | on-demand sanoTTS backend behind the `:8186` proxy |
 | `8789` | workstation loopback (optional) | Tachyon place lookup for local 3D maps |
 
 Model worker ports (`:8090`, `:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8089`,
-`:8094`, `:8095`, `:8096`, `:8185`, `:8186`) are served by the small resident
+`:8094`, `:8095`, `:8096`, `:8098`, `:8185`, `:8186`) are served by the small resident
 on-demand proxy (`workers/on_demand.py`). The proxy answers `/healthz` itself;
 it also answers `/health` except for tiny-voca, where `/health` wakes the
 backend and returns its version. The proxy starts the real backend on loopback (`82xx`/`180xx`) on the
 first admitted request, and stops it after an idle window. Powergate remains
 the only admission and routing authority; on-demand channels are marked
-`on_demand: true` so fleet/doctor probes do not wake them.
+`on_demand: true` so fleet/doctor probes do not wake them. On the T14s the
+optional `:8098` lane runs Qwen3-8B across three virtual Hexagon sessions
+(layer split) with `--no-host`, because one session's 32-bit FastRPC IOVA
+window does not fit an 8B pack; LFM3 remains the always-available fast lane.
 
 The workstation's `:8091` Powergate is the sole decision authority, and `:8090`
 is owned by the workstation's unified MLX server (retiring the separate `:8081`

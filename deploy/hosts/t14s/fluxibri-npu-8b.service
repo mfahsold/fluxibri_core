@@ -1,0 +1,28 @@
+[Unit]
+Description=Fluxibri T14s on-demand Hexagon NPU — Qwen3-8B-Q4_K_M (:8098)
+After=network-online.target
+
+[Service]
+Type=simple
+Environment="FLUXIBRI_HEXAGON_QWEN8_LAUNCHER=%h/llama.cpp/abmod/qwen3-8b-npu-server.sh"
+Environment="FLUXIBRI_HEXAGON_QWEN8_PORT=18098"
+EnvironmentFile=-%h/.fluxibri/t14s.env
+ExecStartPre=/bin/sh -c '\
+    case "$FLUXIBRI_HEXAGON_QWEN8_LAUNCHER" in \
+        /*) [ -f "$FLUXIBRI_HEXAGON_QWEN8_LAUNCHER" ] && [ -x "$FLUXIBRI_HEXAGON_QWEN8_LAUNCHER" ] && exit 0 ;; \
+    esac; \
+    printf "Set FLUXIBRI_HEXAGON_QWEN8_LAUNCHER in ~/.fluxibri/t14s.env to an executable absolute path (current: %%s).\\n" "$FLUXIBRI_HEXAGON_QWEN8_LAUNCHER" >&2; \
+    exit 78'
+ExecStart=/usr/bin/python3 %h/fluxibri_core/workers/on_demand.py \
+    --host 0.0.0.0 --port 8098 \
+    --backend-host 127.0.0.1 --backend-port 18098 \
+    --idle-seconds 900 --start-timeout 180 \
+    -- ${FLUXIBRI_HEXAGON_QWEN8_LAUNCHER}
+Restart=on-failure
+RestartPreventExitStatus=78 126 127
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

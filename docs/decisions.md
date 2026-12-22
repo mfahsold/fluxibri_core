@@ -1,10 +1,54 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-17
+updated: 2026-12-22
 ---
 
 # Decisions
+
+## 2026-12-22 — T14s adds an on-demand multi-session NPU lane for Qwen3-8B
+
+- **Shape.** `fluxibri-npu-8b.service` adds a second Hexagon NPU lane on the
+  T14s: public `:8098` proxy (backend `:18098`), `on_demand: true`, 900 s idle,
+  operator-provisioned `Qwen3-8B-Q4_K_M` at
+  `~/models/qwen3-8b-q4_k_m/Qwen3-8B-Q4_K_M.gguf` and launcher
+  `~/llama.cpp/abmod/qwen3-8b-npu-server.sh`. The launcher runs three virtual
+  HTP sessions with layer split (`GGML_HEXAGON_DEVICES=3`,
+  `--device HTP0,HTP1,HTP2 -ts 3,3,2 -sm layer`), `GGML_HEXAGON_MBUF=",256M"`,
+  `GGML_HEXAGON_HOSTBUF=0`, `--no-host`, q8_0 KV, `-ub 128`, `-t 2`, `-c 16384`.
+  Powergate channel `t14s-npu` (`qwen3-8b`) uses `draw_w: 20.0` as a
+  conservative uncalibrated estimate, `max_inflight: 1`, `context_window:
+  16384`, and `enable_thinking: false` defaults. Both NPU launchers start one
+  shared `cdsprpcd` with `setsid` only when it is absent, so an on-demand stop
+  of one backend does not kill the daemon for the other lane. LFM3 stays the
+  fast small lane (`:8087`); Qwen4-35B-A3B stays the on-demand CPU lane
+  (`:8089`). The new channel is explicit (`qwen3-8b` or
+  `t14s-npu:qwen3-8b`) and is not added to the default `fleet` or `quiet`
+  alias.
+- **Why.** The HTP v73 can execute more than LFM3-1.7B, but each FastRPC
+  session has a 32-bit IOVA window of about 3.5 GiB usable. On the existing
+  `llama.cpp` ARM64 build, Qwen3-8B Q4_K_M measured 7.79 tok/s decode and
+  352 tok/s `pp128` with 16k context across three sessions (cold start
+  7.1 s); Q3_K_M measured 8.80 tok/s and 390 tok/s with 32k context. The
+  larger 8B lane gives the T14s a stronger NPU model on demand without
+  replacing LFM3 or pushing 27B+ models onto the NPU. Qwen3-4B Q4_K_M also
+  worked in one session at 18.31 tok/s decode and 601 tok/s `pp128` with 8k
+  context, but 16k failed mapping and 8B was the more useful quality step.
+  Using `GGML_HEXAGON_HOSTBUF=0` and `--no-host` was necessary: CPU-assigned
+  tensors otherwise filled the session IOVA and caused `fastrpc_mmap failed`.
+- **Limits.** Model weights and launchers stay operator artifacts outside
+  Git; the installer only installs the unit, and the first request fails
+  until the pack exists. Qwen3-8B Q4_K_M at 32k context still fails mapping
+  (use Q3_K_M if 32k is required). LFM3 and the 8B lane can coexist and were
+  verified together, but share the same physical NPU and contention under
+  simultaneous load is not qualified. Qwen4 CPU and the 8B lane loaded
+  together on the 30 GiB host with about 11 GiB available; that is not a
+  guarantee for concurrent long contexts. Failed mappings can wedge the DSP
+  and leave memory held until remoteproc reset or reboot.
+- **Tests.** `scripts/test_release_audit.py` (unit contract and install
+  profile), `tests/session/test_on_demand.py`, live T14s checks for
+  `/healthz`, wake/stop, German answer, tool call, LFM3 coexistence and
+  Powergate routing (`t14s-npu`, HTTP 200).
 
 ## 2026-12-22 — Gate explains per-capability verdicts and observed channel health
 

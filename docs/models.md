@@ -1,7 +1,7 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 
 # Models
@@ -9,8 +9,9 @@ updated: 2026-12-16
 Each worker holds its weights and uses its native runtime. Powergate selects
 a channel per request. In the reference deployment, the workstation's unified
 MLX server serves text and vision. Jetson CUDA serves small text and voice
-language inference. The ThinkPad T14s offers Hexagon NPU text and an on-demand
-CPU lane for Qwen4 35B. Raspberry Pi 5 contributes NPU vision, ASR, and TTS.
+language inference. The ThinkPad T14s offers Hexagon NPU text (LFM3 plus an
+on-demand Qwen3-8B multi-session lane) and an on-demand CPU lane for Qwen4 35B.
+Raspberry Pi 5 contributes NPU vision, ASR, and TTS.
 These workers can carry different requests or workflow stages. The reference
 deployment serves each model call on a single worker. [Architecture](architecture.md)
 
@@ -25,6 +26,7 @@ below record the exact host, runtime, pack, and measurements.
 | `large` & `vision` (unified) | Mac (M2 Pro 16 GB, `mlx_vlm` `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
 | `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | Two 20K slots. The earlier 16K-slot test measured 61.64 tok/s aggregate at two concurrent short requests |
 | `t14s-lfm3` (fast text) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 `:8087`) | `LiquidAI/LFM3-1.7B-QAD-Q4_0` (`lfm3-1.7b`) | 1.0 GiB | 45.2 tok/s decode and ~3700 tok/s prefill on NPU with native tool calling |
+| `t14s-npu` (on-demand 8B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 multi-session `:8098`) | `unsloth/Qwen3-8B-GGUF:Q4_K_M` (`qwen3-8b`) | 4.68 GiB | Three virtual HTP sessions; 7.7–8.0 tok/s decode, ~352 tok/s pp128, 16k context, ~7 s cold start. See [Qwen3-8B multi-session NPU lane](#qwen3-8b-multi-session-npu-lane-2026-12-22) |
 | `t14s-qwen4` (on-demand) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy mmap `:8089`) | `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XS` (`qwen4-35b-a3b`) | 24.5 GB (11.5 GB lazy on NVMe) | Stopped at boot; verified on-demand 35B MoE lane (6.2–14.6 tok/s decode depending on prompt, 15.0 tok/s tool calls with MTP). Pack audit 2026-12-11: AtomicChat `AD-IQ2-Quality-v3` is closer to BF16 (85.75 % top-1 vs 79.83 %) and faster on this host, see [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
 | `voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
 | German TTS (reference development) | Pi 5 (CPU `:8186`, `sanotts` 0.7.0) | Ampixa sanoTTS `de-nano` (Thorsten) | About 215 KB for the voice package | Local 24 kHz mono synthesis. Both German voice aliases select the same speaker. |
@@ -946,6 +948,35 @@ solar-status requests through Powergate produced the expected forced
 tool call. The fleet example admits LFM3 for those calls under load on
 the CUDA worker. General answers and synthesis use their configured
 primary routes.
+
+### Qwen3-8B multi-session NPU lane (2026-12-22)
+
+The T14s Hexagon backend can spread one model across virtual HTP sessions
+(`GGML_HEXAGON_DEVICES=3`, `--device HTP0,HTP1,HTP2 -ts 3,3,2 -sm layer`).
+Each session has its own 32-bit FastRPC IOVA window (about 3.5 GiB usable),
+so the layer split gives an 8B model enough address space while sharing the
+same physical NPU. On the current ARM64 build (`c0bdc41`) the active
+`t14s-npu` lane runs `Qwen3-8B-Q4_K_M` at `:8098` through the on-demand
+proxy (backend `:18098`, 900 s idle).
+
+| Pack (T14s, HTP v73) | Sessions / context | pp128 | tg32 | Server check |
+|---|---|---:|---:|---|
+| `Qwen3-4B-Q4_K_M` (2.32 GiB) | 1 / 8,192 | 600.96 tok/s | 18.31 tok/s | Works; 16,384 fails HTP0 mapping (~325 MiB) |
+| `Qwen3-8B-Q3_K_M` (3.84 GiB) | 3 / 32,768 | 390.49 tok/s | 8.80 tok/s | Works; cold start 5.1 s; tool call verified |
+| **`Qwen3-8B-Q4_K_M` (4.68 GiB)** | **3 / 16,384** | **352.09 tok/s** | **7.79 tok/s** | **Active pack; cold start 7.1 s; short German answer 8.0 tok/s; 32,768 fails HTP2 mapping (~128 MiB)** |
+
+Common flags: `GGML_HEXAGON_MBUF=",256M"`, `GGML_HEXAGON_HOSTBUF=0`,
+`--no-host`, `-ub 128`, `-ctk q8_0 -ctv q8_0`, `-fa on -fit off -ngl 99`,
+`-t 2 --parallel 1`, and `--jinja`. `--no-host` is required: host-buffer
+mappings for CPU-assigned tensors otherwise consume the per-session IOVA
+and make even 4B fail with `ggml-hex: fastrpc_mmap failed`. The launchers
+share one `cdsprpcd` daemon started with `setsid` only when absent; this
+keeps LFM3 alive when the on-demand 8B backend stops. LFM3 and the 8B lane
+ran concurrently, and stopping the 8B backend left LFM3 serving. Qwen4 CPU
+and the 8B lane also loaded together on the 30 GiB host (about 11 GiB
+available after both), but they still share the same RAM and are best kept
+as explicit channels rather than forced concurrent residents. `draw_w` for
+`t14s-npu` is a conservative 20 W estimate until rail power is calibrated.
 
 ### Earlier Hexagon NPU & native Vulkan measurements (2026-12-08)
 

@@ -16,6 +16,9 @@ All notable changes to this project will be documented in this file.
 - Bound Pi speech uploads and explain rejected or incomplete WAV input.
 - Verify remote services before stamping a deployed checkout. Reopen the
   newly installed Mac bundle explicitly after an upgrade.
+- Add the T14s on-demand multi-session Hexagon NPU lane for Qwen3-8B
+  (`:8098`), sharing one `cdsprpcd` with LFM3; document the `--no-host`
+  IOVA requirement and measured 4B/8B limits.
 
 # 0.0.3 - 2026-12-16
 

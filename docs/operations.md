@@ -1,6 +1,6 @@
 ---
 description: Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 
 # Operations
@@ -1581,6 +1581,56 @@ Stability settings (verified with `llama-bench` and restart loops):
 - `TimeoutStopSec=5` gives a clean DSP teardown on restarts without wedging
   remoteproc.
 
+### Second on-demand NPU lane: Qwen3-8B (2026-12-22)
+
+`fluxibri-npu-8b.service` (`:8098`, backend `:18098`) wraps an operator
+launcher for `Qwen3-8B-Q4_K_M` in `workers/on_demand.py`. The model file
+(`~/models/qwen3-8b-q4_k_m/Qwen3-8B-Q4_K_M.gguf`, 4.68 GiB) and
+`~/llama.cpp/abmod/qwen3-8b-npu-server.sh` stay outside Git. The T14s
+installer manages the unit's proxy; a first request fails until the model is
+provisioned.
+
+The Hexagon backend supports layer splitting across virtual HTP sessions.
+One session has ~3.5 GiB usable 32-bit IOVA space, so 8B packs use three
+sessions (`GGML_HEXAGON_DEVICES=3`, `--device HTP0,HTP1,HTP2 -ts 3,3,2
+-sm layer`). The verified launch settings are:
+
+```text
+GGML_HEXAGON_MBUF=",256M"
+GGML_HEXAGON_HOSTBUF=0
+GGML_HEXAGON_DEVICES=3
+--device HTP0,HTP1,HTP2 -ts 3,3,2 -sm layer
+--no-host -ub 128 -ctk q8_0 -ctv q8_0 -fa on -fit off -ngl 99 -t 2 --parallel 1
+-c 16384
+```
+
+`--no-host` (with `GGML_HEXAGON_HOSTBUF=0`) is required on this build:
+`-ot token_embd.weight=CPU` alone still maps CPU-assigned tensors into
+FastRPC host buffers and can exhaust a session's IOVA. Measured with
+`llama.cpp` build `c0bdc41` on HTP v73: Qwen3-8B Q4_K_M at 7.79 tok/s
+`tg32` and 352 tok/s `pp128` (7.1 s cold start, 16k context); Q3_K_M at
+8.80 tok/s `tg32` and 390 tok/s `pp128` (5.1 s cold start, 32k context).
+A single-session Qwen3-4B Q4_K_M ran at 18.31 tok/s `tg32` and 601 tok/s
+`pp128` with 8k context; 16k failed in one session. Tool calling was
+verified on the 8B and 4B packs with `--jinja`.
+
+Both NPU launchers share one `cdsprpcd` daemon. Start it only when
+`pgrep -x cdsprpcd` is empty and launch it with `setsid`, so an on-demand
+proxy stopping its backend process group does not kill the daemon while
+the other NPU lane is active. Stopping the 8B backend left LFM3 serving in
+the 2026-12-22 check; the two lanes can coexist, though they share the same
+physical NPU and contention under load is not yet qualified. Qwen4 CPU and
+the 8B lane also loaded together on the 30 GiB host, leaving about 11 GiB
+available; keep them as explicit channels instead of forcing concurrent
+residency.
+
+If `ggml-hex: fastrpc_mmap failed` occurs, stop and start the CDSP
+remoteproc (`remoteproc1` on the reference T14s) before the next attempt.
+A failed map or OOM-killed NPU process can leave DSP/kernel memory
+unavailable even after the process exits; reset the DSP and check
+`free -h`, rebooting if the memory is still held. Do not rely on reloading
+a module or merely restarting `cdsprpcd`.
+
 For [#3368](https://github.com/mfahsold/fluxibri_core/issues/3368), track
 the CDSP assertion and recovery separately from the service health and the
 Adreno clock warnings. A running service can have recovered from a CDSP
@@ -1627,9 +1677,14 @@ then reports the Adreno X1-85 via turnip (Mesa). GPU compute uses Vulkan only.
 
 ### Known limits
 
-The Hexagon SMMU has a 32-bit per-session IOVA window. Larger models fail to
-map: `Qwen3.6-35B-A3B UD-Q4_K_M` (22.1 GB) aborts at load with `ggml-hex:
-fastrpc_mmap failed` (`iommu_dma_map_sg` → `-ENOMEM`), and
-`Qwen2.5-Omni-7B-Q4_K_M` loads but fails in the compute graph with the same
-signature. Both wedge the DSP; restart the remoteproc before the next run.
-The 0.5B Qwen2.5 remains the clean verification path (~103 tok/s decode).
+The Hexagon SMMU has a 32-bit per-session IOVA window (~3.5 GiB usable).
+Larger models fail to map in one session: `Qwen3.6-35B-A3B UD-Q4_K_M`
+(22.1 GB) aborts at load with `ggml-hex: fastrpc_mmap failed`
+(`iommu_dma_map_sg` → `-ENOMEM`), and `Qwen2.5-Omni-7B-Q4_K_M` loads but
+fails in the compute graph with the same signature. Both wedge the DSP;
+restart the remoteproc before the next run. Multi-session layer split
+extends the address space for the 4–8B class (Qwen3-8B Q4_K_M at 16k
+context, Q3_K_M at 32k) but does not make 27B+ weights fit or add physical
+compute; Qwen3-4B at 16k context and Qwen3-8B Q4_K_M at 32k still fail
+mapping. The 0.5B Qwen2.5 remains the clean verification path (~103 tok/s
+decode).
