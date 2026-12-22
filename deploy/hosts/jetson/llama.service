@@ -32,10 +32,20 @@ ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>
 # from 36.83 to 61.64 tok/s at concurrency 2. Each slot kept its full context.
 # 2026-12-16: two 20480-token slots passed concurrent ground-truth lookups
 # with about 17.8K prompt tokens each and no observed system swap growth.
-ExecStart=/opt/fluxibri/llama-server \
+# llama-server is owned by the on-demand proxy on :8080. The proxy answers
+# /health and /healthz itself without loading the model; the first admitted
+# request starts llama-server on loopback :18080 and after the idle window the
+# proxy stops it again, releasing GPU and unified memory. Powergate remains
+# the admission authority; the proxy only starts a worker after admission.
+ExecStart=/usr/bin/python3 /opt/fluxibri/src/workers/on_demand.py \
+    --host 0.0.0.0 --port 8080 \
+    --backend-host 127.0.0.1 --backend-port 18080 \
+    --idle-seconds 900 --start-timeout 180 \
+    -- \
+    /opt/fluxibri/llama-server \
     --model /opt/fluxibri/models/gemma4-e2b.gguf \
     --alias gemma4-e2b \
-    --host 0.0.0.0 --port 8080 \
+    --host 127.0.0.1 --port 18080 \
     --jinja --ctx-size 40960 --parallel 2 --no-kv-unified \
     --reasoning off \
     -ctk q8_0 -ctv q8_0 \

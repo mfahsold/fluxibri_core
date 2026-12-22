@@ -63,13 +63,35 @@ PLANT_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.t
 VISION_LABEL = "com.fluxibri.vision"
 VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
 VISION_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.vision.plist.template"
+ON_DEMAND_PROXY = REPO / "workers/on_demand.py"
+ON_DEMAND_IDLE_SECONDS = 900
 VISION_PORT = 8090   # unified MLX worker (Gemma 4 12B text+vision); template and probe share it
+VISION_BACKEND_PORT = 8290  # loopback backend behind the on-demand proxy
 VISION_ROOT = REPO / "workers/apple-vision"
 VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
 VISION_LOG = Path.home() / "Library/Logs/vision.log"
 SESSIOND_PLIST = PLIST_DIR / (SESSIOND_LABEL + ".plist")
 SESSIOND_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.sessiond.plist.template"
 SESSIOND_LOG = Path.home() / "Library/Logs/fluxibri-sessiond.log"
+IMAGE_LABEL = "com.fluxibri.image"
+IMAGE_PLIST = PLIST_DIR / (IMAGE_LABEL + ".plist")
+IMAGE_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.image.plist.template"
+IMAGE_SCRIPT = REPO / "deploy/hosts/workstation/start-image.sh"
+IMAGE_LOG = Path.home() / "Library/Logs/fluxibri-image.log"
+PIXELART_LABEL = "com.fluxibri.pixelart"
+PIXELART_PLIST = PLIST_DIR / (PIXELART_LABEL + ".plist")
+PIXELART_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.pixelart.plist.template"
+PIXELART_LOG = Path.home() / "Library/Logs/fluxibri-pixelart.log"
+PIXELART_PORT = 8096
+PIXELART_BACKEND_PORT = 8296
+SMOLSWARM_LABEL = "com.fluxibri.smolswarm"
+SMOLSWARM_PLIST = PLIST_DIR / (SMOLSWARM_LABEL + ".plist")
+SMOLSWARM_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.smolswarm.plist.template"
+SMOLSWARM_LOG = Path.home() / "Library/Logs/fluxibri-smolswarm.log"
+SMOLSWARM_PORT = 8095
+SMOLSWARM_BACKEND_PORT = 8295
+SMOLSWARM_MODEL = REPO / "models/smolswarm-9b/SmolSwarm-9B-Mixed-Q4_K_XL.gguf"
+IMAGE_PORT = 8094
 SESSIOND_SOCKET = default_socket(previous_install=True).absolute()
 SESSIOND_CONFIG = default_path(previous_install=True).absolute()
 SCHEDULER_LABEL = "com.fluxibri.scheduler"
@@ -742,21 +764,97 @@ def install_vision(args, model, allow_download=False):
     except (TypeError, ValueError, AttributeError):
         print("PREFILL_STEP_SIZE must be a positive number of tokens.")
         return 2
+    try:
+        idle_seconds = int(os.environ.get("FLUXIBRI_ON_DEMAND_IDLE_SECONDS")
+                           or ON_DEMAND_IDLE_SECONDS)
+        if idle_seconds <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        print("FLUXIBRI_ON_DEMAND_IDLE_SECONDS must be a positive number.")
+        return 2
     render_plist_generic(VISION_TEMPLATE, VISION_PLIST, {
         "@LABEL@": VISION_LABEL,
         "@PYTHON@": str(VISION_PYTHON),
+        "@PROXY@": str(ON_DEMAND_PROXY),
         "@MODEL@": model,
         "@MAX_KV_SIZE@": str(window),
         "@PREFILL_STEP_SIZE@": str(prefill),
         "@HF_OFFLINE@": "0" if allow_download else "1",
         "@PORT@": str(VISION_PORT),
+        "@BACKEND_PORT@": str(VISION_BACKEND_PORT),
+        "@IDLE_SECONDS@": str(idle_seconds),
         "@WORKDIR@": str(VISION_ROOT),
         "@LOG@": str(VISION_LOG),
     }, VISION_LOG, dry=args.dry_run)
     if args.dry_run or args.no_start:
         return 0
-    return bootstrap_label(VISION_LABEL, local_service_url("127.0.0.1", VISION_PORT) + "/health",
-                           VISION_LOG, wait_s=120, readiness_key="model_ready")
+    return bootstrap_label(VISION_LABEL, local_service_url("127.0.0.1", VISION_PORT) + "/healthz",
+                           VISION_LOG, wait_s=30)
+
+
+def install_local_workers(args):
+    """Install optional local model proxies when their worker is provisioned."""
+    status = 0
+    try:
+        idle = int(os.environ.get("FLUXIBRI_ON_DEMAND_IDLE_SECONDS")
+                   or ON_DEMAND_IDLE_SECONDS)
+        if idle <= 0:
+            raise ValueError
+    except (TypeError, ValueError):
+        print("FLUXIBRI_ON_DEMAND_IDLE_SECONDS must be a positive number.")
+        return 2
+    if (REPO / "workers/apple-image/.venv/bin/python").is_file() and \
+            (REPO / "models/flux2-klein-4b-q4").is_dir():
+        render_plist_generic(IMAGE_TEMPLATE, IMAGE_PLIST, {
+            "@LABEL@": IMAGE_LABEL,
+            "@SCRIPT@": str(IMAGE_SCRIPT),
+            "@WORKDIR@": str(REPO),
+            "@LOG@": str(IMAGE_LOG),
+        }, IMAGE_LOG, dry=args.dry_run)
+        if not args.dry_run and not getattr(args, "no_start", False):
+            status += bootstrap_label(
+                IMAGE_LABEL, local_service_url("127.0.0.1", IMAGE_PORT) + "/healthz",
+                IMAGE_LOG, wait_s=30)
+    pixelart_python = REPO / "workers/pixelart/.venv/bin/python"
+    if pixelart_python.is_file():
+        render_plist_generic(PIXELART_TEMPLATE, PIXELART_PLIST, {
+            "@LABEL@": PIXELART_LABEL,
+            "@PYTHON@": sys.executable,
+            "@PROXY@": str(ON_DEMAND_PROXY),
+            "@PORT@": str(PIXELART_PORT),
+            "@BACKEND_PORT@": str(PIXELART_BACKEND_PORT),
+            "@IDLE_SECONDS@": str(idle),
+            "@WORKER_PYTHON@": str(pixelart_python),
+            "@WORKER_SERVER@": str(REPO / "workers/pixelart/server.py"),
+            "@WORKDIR@": str(REPO / "workers/pixelart"),
+            "@LOG@": str(PIXELART_LOG),
+        }, PIXELART_LOG, dry=args.dry_run)
+        if not args.dry_run and not getattr(args, "no_start", False):
+            status += bootstrap_label(
+                PIXELART_LABEL, local_service_url("127.0.0.1", PIXELART_PORT) + "/healthz",
+                PIXELART_LOG, wait_s=30)
+    llama_server = shutil.which("llama-server")
+    if llama_server and SMOLSWARM_MODEL.is_file():
+        render_plist_generic(SMOLSWARM_TEMPLATE, SMOLSWARM_PLIST, {
+            "@LABEL@": SMOLSWARM_LABEL,
+            "@PYTHON@": sys.executable,
+            "@PROXY@": str(ON_DEMAND_PROXY),
+            "@PORT@": str(SMOLSWARM_PORT),
+            "@BACKEND_PORT@": str(SMOLSWARM_BACKEND_PORT),
+            "@IDLE_SECONDS@": str(idle),
+            "@LLAMA_SERVER@": llama_server,
+            "@MODEL@": str(SMOLSWARM_MODEL),
+            "@ALIAS@": "smolswarm-9b",
+            "@CTX@": "65536",
+            "@SLOTS@": "2",
+            "@WORKDIR@": str(REPO),
+            "@LOG@": str(SMOLSWARM_LOG),
+        }, SMOLSWARM_LOG, dry=args.dry_run)
+        if not args.dry_run and not getattr(args, "no_start", False):
+            status += bootstrap_label(
+                SMOLSWARM_LABEL, local_service_url("127.0.0.1", SMOLSWARM_PORT) + "/healthz",
+                SMOLSWARM_LOG, wait_s=30)
+    return status
 
 
 PATH_MARKER = "# Fluxibri command (scripts/setup.py)"
@@ -1067,6 +1165,7 @@ def install_gate(args):
         if install_vision(args, model, allow_download):
             print("Optional vision worker unavailable (:%d). Run bash install.sh "
                   "in a terminal to set it up." % VISION_PORT)
+        status += install_local_workers(args)
     status += install_session_service(args, start=start, gate_url=client_url)
     if SCHEDULER_PLIST.exists():
         status += install_scheduler(args, start=start and loaded(SCHEDULER_LABEL))
@@ -1079,7 +1178,8 @@ def install_gate(args):
 def uninstall_gate(args):
     uid = os.getuid()
     status = 0
-    for label in (SCHEDULER_LABEL, SESSIOND_LABEL, GATE_LABEL, PLANT_LABEL, VISION_LABEL):
+    for label in (SCHEDULER_LABEL, SESSIOND_LABEL, GATE_LABEL, PLANT_LABEL,
+                  VISION_LABEL, IMAGE_LABEL, PIXELART_LABEL, SMOLSWARM_LABEL):
         if loaded(label):
             run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)],
                 dry=args.dry_run, check=False)

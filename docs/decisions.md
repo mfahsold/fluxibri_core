@@ -30,6 +30,30 @@ updated: 2026-12-17
   `POWERGATE_MODE=off`.
 - **Tests.** `powergate/test_policy.py`, `powergate/test_server.py`.
 
+## 2026-12-22 — Model workers sleep and wake on demand
+
+- **Shape.** `workers/on_demand.py` is a stdlib-only HTTP proxy that stays on
+  the channel's public port, answers `/health`/`/healthz` without loading a
+  model, starts the configured backend command on the first request, waits for
+  readiness, forwards requests and streaming responses, and stops the backend
+  process group after an idle window (default 900 s; audio workers 1800 s).
+  On the workstation it wraps the MLX text/vision backend (`:8090` → `:8290`),
+  MFLUX image (`:8094` → `:8294`), GGUF swarm (`:8095` → `:8295`) and pixel-art
+  (`:8096` → `:8296`); `scripts/setup.py` installs the relevant LaunchAgents
+  when the worker/model is present. On remote nodes it wraps Jetson llama
+  (`:8080` → `:18080`), Pi AX650 vision (`:8082` → `:18082`), Pi ASR/TTS
+  (`:8086`/`:8185`/`:8186` → `:18086`/`:18185`/`:18186`), and T14s Hexagon
+  (`:8087` → `:18087`) and Qwen4 (`:8089` → `:18089`) units. Backend ports are
+  loopback-only and documented in the architecture port table.
+- **Why.** Every model becomes reachable on request without keeping multi-GB
+  weights and accelerators resident between uses; the first request pays the
+  cold-start latency, later requests reuse the warm backend, and an idle
+  worker returns RAM/GPU/NPU capacity to the laptop. Powergate still decides
+  whether a request is admitted; the proxy never overrides a verdict and the
+  `/health`/`/healthz` probe does not wake a sleeping model.
+- **Tests.** `tests/session/test_on_demand.py`, `scripts/test_launcher.py`,
+  `make verify-local`.
+
 ## 2026-12-22 — DeskDive desktop bridge routed through Powergate
 
 - **Shape.** `fluxibri/desktop.py` integrates DeskDive (`v0.4.2`, separate

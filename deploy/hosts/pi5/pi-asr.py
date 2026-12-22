@@ -92,6 +92,8 @@ if __name__ == "__main__":
 
     SetLogLevel(-1)
     model = Model(MODEL_DIR)
-    with ThreadingHTTPServer(("0.0.0.0", 8086), Handler) as server:
+    port = int(os.environ.get("ASR_PORT", "8086"))
+    bind = os.environ.get("ASR_BIND", "0.0.0.0")
+    with ThreadingHTTPServer((bind, port), Handler) as server:
         server.recognizer = lambda rate: KaldiRecognizer(model, rate)
         server.serve_forever()

@@ -174,4 +174,5 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("NPU_PORT", "8082"))
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    bind = os.environ.get("NPU_BIND", "0.0.0.0")
+    ThreadingHTTPServer((bind, port), Handler).serve_forever()

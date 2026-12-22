@@ -4,6 +4,8 @@
   "owner": "",
   "scope": "user",
   "sudo": false,
-  "units": ["deploy/hosts/t14s/fluxibri-lfm3.service:fluxibri-lfm3.service"],
-  "probe": "curl -fsS -m 3 http://127.0.0.1:8087/health"
+  "units": ["deploy/hosts/t14s/fluxibri-lfm3.service:fluxibri-lfm3.service",
+            "deploy/hosts/t14s/fluxibri-qwen4.service:fluxibri-qwen4.service",
+            "deploy/hosts/t14s/fluxibri-dust.service:fluxibri-dust.service"],
+  "probe": "curl -fsS -m 3 http://127.0.0.1:8087/healthz"
 }

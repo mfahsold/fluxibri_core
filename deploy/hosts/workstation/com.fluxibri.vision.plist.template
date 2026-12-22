@@ -2,7 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Rendered by the gate installer into ~/Library/LaunchAgents.
-  Serves unified Gemma 4 12B (text + vision) via mlx_vlm on :8090.
+  Serves unified Gemma 4 12B (text + vision) via mlx_vlm on :8090 through
+  the on-demand worker proxy. The proxy stays resident and starts/stops the
+  MLX backend on request and after an idle window.
   Weights stay in the Hugging Face cache; the venv is workers/apple-vision/.venv.
 -->
 <plist version="1.0">
@@ -11,6 +13,21 @@
     <string>@LABEL@</string>
     <key>ProgramArguments</key>
     <array>
+        <string>@PYTHON@</string>
+        <string>@PROXY@</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>@PORT@</string>
+        <string>--backend-host</string>
+        <string>127.0.0.1</string>
+        <string>--backend-port</string>
+        <string>@BACKEND_PORT@</string>
+        <string>--idle-seconds</string>
+        <string>@IDLE_SECONDS@</string>
+        <string>--start-timeout</string>
+        <string>240</string>
+        <string>--</string>
         <string>@PYTHON@</string>
         <string>-m</string>
         <string>mlx_vlm</string>
@@ -22,7 +39,7 @@
         <string>--max-kv-size</string>
         <string>@MAX_KV_SIZE@</string>
         <string>--port</string>
-        <string>@PORT@</string>
+        <string>@BACKEND_PORT@</string>
         <string>--host</string>
         <string>127.0.0.1</string>
     </array>

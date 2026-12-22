@@ -21,6 +21,7 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PORT="${GGUF_PORT:-8095}"
+BACKEND_PORT="${GGUF_BACKEND_PORT:-8295}"
 MODEL="${GGUF_MODEL:-$ROOT/models/smolswarm-9b/SmolSwarm-9B-Mixed-Q4_K_XL.gguf}"
 ALIAS="${GGUF_ALIAS:-smolswarm-9b}"
 CTX="${GGUF_CTX:-65536}"
@@ -28,12 +29,10 @@ SLOTS="${GGUF_SLOTS:-2}"
 LLAMA_SERVER="${LLAMA_SERVER:-llama-server}"
 
 if [ "${1:-}" = "stop" ]; then
-    if pkill -f "llama-server.*--port $PORT"; then
-        sleep 2
-        pkill -9 -f "llama-server.*--port $PORT" 2>/dev/null || true
-        echo "gguf worker stopped (:$PORT)"
+    if pkill -f "on_demand.py.*--port $PORT"; then
+        echo "gguf worker proxy stopped (:$PORT)"
     else
-        echo "no gguf worker was running on :$PORT"
+        echo "no gguf worker proxy was running on :$PORT"
     fi
     exit 0
 fi
@@ -47,8 +46,15 @@ fi
 # The sampling and template flags follow the SmolSwarm recipe: jinja chat
 # template, no vision projector, flash attention, q8 KV cache. The recipe
 # keeps thinking disabled at the request level (enable_thinking=False).
-exec "$LLAMA_SERVER" -m "$MODEL" \
+# The on-demand proxy keeps this port listening and starts/stops the engine.
+exec "${FLUXIBRI_PYTHON:-python3}" "$ROOT/workers/on_demand.py" \
+    --host 127.0.0.1 --port "$PORT" \
+    --backend-host 127.0.0.1 --backend-port "$BACKEND_PORT" \
+    --idle-seconds "${FLUXIBRI_ON_DEMAND_IDLE_SECONDS:-900}" \
+    --start-timeout "${FLUXIBRI_ON_DEMAND_START_TIMEOUT:-300}" \
+    -- \
+    "$LLAMA_SERVER" -m "$MODEL" \
     --alias "$ALIAS" --jinja --no-mmproj \
     -ngl 999 -fa on -ctk q8_0 -ctv q8_0 \
     -c "$CTX" -np "$SLOTS" --ctx-checkpoints "$SLOTS" \
-    --host 127.0.0.1 --port "$PORT"
+    --host 127.0.0.1 --port "$BACKEND_PORT"

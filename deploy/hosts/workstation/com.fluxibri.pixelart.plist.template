@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Rendered by the gate installer into ~/Library/LaunchAgents.
+  Keeps the pixel-art on-demand proxy on :8096; the XPixel backend wakes on
+  an admitted request and stops after an idle window.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>@LABEL@</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@PYTHON@</string>
+        <string>@PROXY@</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>@PORT@</string>
+        <string>--backend-host</string>
+        <string>127.0.0.1</string>
+        <string>--backend-port</string>
+        <string>@BACKEND_PORT@</string>
+        <string>--idle-seconds</string>
+        <string>@IDLE_SECONDS@</string>
+        <string>--start-timeout</string>
+        <string>300</string>
+        <string>--</string>
+        <string>@WORKER_PYTHON@</string>
+        <string>@WORKER_SERVER@</string>
+        <string>--port</string>
+        <string>@BACKEND_PORT@</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>WorkingDirectory</key>
+    <string>@WORKDIR@</string>
+    <key>StandardOutPath</key>
+    <string>@LOG@</string>
+    <key>StandardErrorPath</key>
+    <string>@LOG@</string>
+</dict>
+</plist>

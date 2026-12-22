@@ -197,11 +197,14 @@ after measuring its board draw. The pool can route separate requests to
 separate Pi or laptop workers. Record cold and warm time to first answer token, completion rate,
 and active and idle draw. Include concurrent speech on a shared board.
 Mark the channel `on_demand: true` so Fleet and Doctor report standby
-passively as well. A direct HTTP health probe against its port starts the
-worker; clients should send work through the gate and allow the first-request
-cold-start latency rather than treating an idle port as an outage. `/channels`
-lists it without contacting it, and `circuit_open: false` is breaker state,
-not a liveness promise.
+passively as well. Model channels use the resident `workers/on_demand.py`
+proxy on their public port: `/health` and `/healthz` answer without loading a
+model, the first admitted request starts the backend on loopback, and an idle
+window stops it again (default 900 s; audio workers 1800 s). Clients send work
+through the gate and allow the first-request cold-start latency rather than
+treating a sleeping worker as an outage. `/channels` lists it without
+contacting it, and `circuit_open: false` is breaker state, not a liveness
+promise.
 [Pi worker setup](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/pi5/README.md#6-qualify-the-optional-tarkh-text-worker)
 
 Powergate reuses the Theil–Sen slope while the sampled readings stay the
@@ -233,11 +236,12 @@ is never logged - counts (`messages`, `tools`, `image_parts`) stand in for it.
 
 `/channels` also reports each channel's served watt-hours (the ledger) and its
 `wanted` count - requests refused while the channel was cooling down. The
-on-demand T14s CPU lane is leased from that: `python3 scripts/channel_lease.py
---once` starts the whitelisted `fluxibri-qwen4.service` only when demand went
-unserved and `/power` allows the work, and stops it after an idle window. The
-unit table in the script is the whitelist; no command-line argument can name
-another unit or grant power.
+legacy `scripts/channel_lease.py --once` sidecar remains for operator units
+that are not wrapped by an on-demand proxy; wrapped services start and stop
+their own backend child process, so `fluxibri-qwen4.service` must stay
+running as the proxy and must not be stopped by an idle lease. The unit table
+in the script is the whitelist; no command-line argument can name another unit
+or grant power.
 
 `circuit_open` is breaker state, not a liveness probe: it stays `false` until
 repeated upstream failures open it, and `/channels` never contacts a worker.

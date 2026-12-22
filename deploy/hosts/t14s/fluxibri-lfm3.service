@@ -5,17 +5,23 @@ After=network-online.target
 [Service]
 Type=simple
 Environment="FLUXIBRI_HEXAGON_LAUNCHER=%h/llama.cpp/abmod/lfm3-npu-server.sh"
+Environment="FLUXIBRI_HEXAGON_PORT=18087"
 EnvironmentFile=-%h/.fluxibri/t14s.env
-ExecStart=:/bin/sh -c '\
+ExecStartPre=/bin/sh -c '\
     case "$FLUXIBRI_HEXAGON_LAUNCHER" in \
-        /*) [ -f "$FLUXIBRI_HEXAGON_LAUNCHER" ] && [ -x "$FLUXIBRI_HEXAGON_LAUNCHER" ] && exec "$FLUXIBRI_HEXAGON_LAUNCHER" ;; \
+        /*) [ -f "$FLUXIBRI_HEXAGON_LAUNCHER" ] && [ -x "$FLUXIBRI_HEXAGON_LAUNCHER" ] && exit 0 ;; \
     esac; \
     printf "Set FLUXIBRI_HEXAGON_LAUNCHER in ~/.fluxibri/t14s.env to an executable absolute path (current: %%s).\\n" "$FLUXIBRI_HEXAGON_LAUNCHER" >&2; \
     exit 78'
+ExecStart=/usr/bin/python3 %h/fluxibri_core/workers/on_demand.py \
+    --host 0.0.0.0 --port 8087 \
+    --backend-host 127.0.0.1 --backend-port 18087 \
+    --idle-seconds 900 --start-timeout 120 \
+    -- ${FLUXIBRI_HEXAGON_LAUNCHER}
 Restart=on-failure
 RestartPreventExitStatus=78 126 127
 RestartSec=3
-TimeoutStopSec=5
+TimeoutStopSec=15
 NoNewPrivileges=true
 
 [Install]

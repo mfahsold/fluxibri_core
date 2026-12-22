@@ -130,10 +130,14 @@ class T14sDeploymentTest(unittest.TestCase):
         unit = (ROOT / "deploy/hosts/t14s/fluxibri-lfm3.service").read_text(encoding="utf-8")
         self.assertIn("EnvironmentFile=-%h/.fluxibri/t14s.env", unit)
         self.assertIn("FLUXIBRI_HEXAGON_LAUNCHER=%h/llama.cpp/abmod/lfm3-npu-server.sh", unit)
+        self.assertIn("workers/on_demand.py", unit)
+        self.assertIn("--port 8087", unit)
+        self.assertIn("--backend-port 18087", unit)
+        self.assertIn("-- ${FLUXIBRI_HEXAGON_LAUNCHER}", unit)
         self.assertIn("RestartPreventExitStatus=78", unit)
-        start = next(line.removeprefix("ExecStart=:") for line in unit.replace("\\\n", " ").splitlines()
-                     if line.startswith("ExecStart=:"))
-        args = shlex.split(start)
+        pre = next(line.removeprefix("ExecStartPre=") for line in unit.replace("\\\n", " ").splitlines()
+                   if line.startswith("ExecStartPre="))
+        args = shlex.split(pre)
         args[-1] = args[-1].replace("%%", "%").replace(r"\\n", r"\n")
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "hexagon 10% $local.sh"
@@ -145,7 +149,7 @@ class T14sDeploymentTest(unittest.TestCase):
             path.write_text('#!/bin/sh\nprintf "worker started\n"\n', encoding="utf-8")
             path.chmod(0o755)
             started = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
-            self.assertEqual((started.returncode, started.stdout), (0, "worker started\n"))
+            self.assertEqual(started.returncode, 0)
 
     @unittest.skipUnless(shutil.which("make") and shutil.which("bash"), "worker build needs Make and Bash")
     def test_make_and_shell_pass_linux_build_arguments_to_upstream(self):

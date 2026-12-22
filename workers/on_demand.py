@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""On-demand HTTP worker proxy: start a local model backend on first request.
+
+The proxy stays resident on the channel's public port and owns one backend
+process. A request starts the backend if needed, waits for its readiness, and
+is proxied unchanged (including streaming responses). After an idle window
+without an active request the backend process group is stopped and its memory
+is released; the next request starts it again.
+
+Stdlib only, so every worker node can run it. Powergate remains the admission
+authority: the proxy never decides whether work is allowed, it only starts the
+worker after the gate has already routed an admitted request to this port.
+"""
+
+from __future__ import annotations
+
+import argparse
+import http.client
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HOP_HEADERS = {
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailers",
+    "transfer-encoding",
+    "upgrade",
+}
+DEFAULT_IDLE_SECONDS = 900.0
+DEFAULT_START_TIMEOUT = 180.0
+
+
+def _json_reply(handler, status, payload):
+    body = json.dumps(payload).encode("utf-8")
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
+class Backend:
+    """Own one backend process and start/stop it under a lock."""
+
+    def __init__(self, command, *, host="127.0.0.1", port=8080,
+                 idle_seconds=DEFAULT_IDLE_SECONDS,
+                 start_timeout=DEFAULT_START_TIMEOUT,
+                 ready_paths=("/health", "/healthz", "/v1/models")):
+        if not command:
+            raise ValueError("an on-demand backend needs a command after --")
+        self.command = list(command)
+        self.host = host
+        self.port = int(port)
+        self.idle_seconds = float(idle_seconds)
+        self.start_timeout = float(start_timeout)
+        self.ready_paths = tuple(ready_paths)
+        self._lock = threading.Lock()
+        self._start_lock = threading.Lock()
+        self._process = None
+        self._active = 0
+        self._last_activity = time.monotonic()
+        self._stop = threading.Event()
+        self._monitor = threading.Thread(target=self._idle_loop,
+                                         name="on-demand-idle", daemon=True)
+
+    @property
+    def running(self):
+        with self._lock:
+            return self._process is not None and self._process.poll() is None
+
+    def _ready(self):
+        for path in self.ready_paths:
+            connection = http.client.HTTPConnection(self.host, self.port, timeout=1.0)
+            try:
+                connection.request("GET", path)
+                response = connection.getresponse()
+                response.read(1024)
+                if response.status < 500:
+                    return True
+            except (OSError, http.client.HTTPException):
+                pass
+            finally:
+                connection.close()
+        return False
+
+    def _spawn(self):
+        with self._lock:
+            if self._process is not None and self._process.poll() is None:
+                return
+            self._process = subprocess.Popen(
+                self.command,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            process = self._process
+        deadline = time.monotonic() + self.start_timeout
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                with self._lock:
+                    self._process = None
+                raise RuntimeError("backend exited with status %s" % process.returncode)
+            if self._ready():
+                return
+            time.sleep(0.2)
+        self.stop()
+        raise RuntimeError("backend did not become ready within %.0f s" % self.start_timeout)
+
+    def ensure(self):
+        if self.running:
+            return
+        with self._start_lock:
+            self._spawn()
+
+    def acquire(self):
+        with self._lock:
+            self._active += 1
+            self._last_activity = time.monotonic()
+        try:
+            self.ensure()
+        except Exception:
+            self.release()
+            raise
+
+    def release(self):
+        with self._lock:
+            self._active = max(0, self._active - 1)
+            self._last_activity = time.monotonic()
+
+    def stop(self):
+        with self._start_lock:
+            with self._lock:
+                process = self._process
+                self._process = None
+            if process is None or process.poll() is not None:
+                return
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                try:
+                    process.terminate()
+                except OSError:
+                    pass
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    try:
+                        process.kill()
+                    except OSError:
+                        pass
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+
+    def start_monitor(self):
+        self._monitor.start()
+
+    def close(self):
+        self._stop.set()
+        self.stop()
+
+    def _idle_loop(self):
+        while not self._stop.wait(min(5.0, max(0.2, self.idle_seconds / 2.0))):
+            with self._lock:
+                idle = (self._active == 0 and
+                        time.monotonic() - self._last_activity >= self.idle_seconds)
+            if idle:
+                self.stop()
+
+    def status(self):
+        with self._lock:
+            return {
+                "backend_running": self._process is not None and self._process.poll() is None,
+                "active_requests": self._active,
+                "idle_seconds": self.idle_seconds,
+                "last_activity_age_s": round(time.monotonic() - self._last_activity, 1),
+            }
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, format, *args):  # noqa: A002 - stdlib signature
+        if getattr(self.server, "quiet", False):
+            return
+        super().log_message(format, *args)
+
+    def _status(self, path=""):
+        payload = {"status": "ok", "on_demand": True, **self.server.backend.status()}
+        _json_reply(self, 200, payload)
+
+    def _read_request_body(self):
+        lengths = self.headers.get_all("Content-Length", ["0"])
+        if self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1:
+            raise ValueError("send one Content-Length without Transfer-Encoding")
+        try:
+            length = int(lengths[0])
+        except ValueError as error:
+            raise ValueError("invalid Content-Length") from error
+        if length < 0:
+            raise ValueError("invalid Content-Length")
+        return self.rfile.read(length) if length else None
+
+    def _proxy(self):
+        if self.command in ("GET", "HEAD") and self.path.split("?", 1)[0] in ("/health", "/healthz"):
+            return self._status()
+        try:
+            body = self._read_request_body()
+        except ValueError as error:
+            return _json_reply(self, 400, {"error": {"type": "request_body", "message": str(error)}})
+        backend = self.server.backend
+        try:
+            backend.acquire()
+        except Exception as error:
+            return _json_reply(self, 502, {"error": {
+                "type": "upstream",
+                "message": "on-demand backend failed to start: %s" % error}})
+        connection = http.client.HTTPConnection(backend.host, backend.port, timeout=1800)
+        try:
+            headers = {key: value for key, value in self.headers.items()
+                       if key.lower() not in HOP_HEADERS | {"host", "content-length"}}
+            if body is not None:
+                headers["Content-Length"] = str(len(body))
+            connection.request(self.command, self.path, body=body, headers=headers)
+            response = connection.getresponse()
+            self.send_response(response.status)
+            length = response.getheader("Content-Length")
+            for key, value in response.getheaders():
+                if key.lower() in HOP_HEADERS or key.lower() == "content-length":
+                    continue
+                self.send_header(key, value)
+            if length is not None:
+                self.send_header("Content-Length", length)
+            else:
+                self.send_header("Connection", "close")
+                self.close_connection = True
+            self.end_headers()
+            if self.command != "HEAD":
+                while True:
+                    if hasattr(response, "read1"):
+                        chunk = response.read1(8192)
+                    else:
+                        chunk = response.read(8192)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+        except (OSError, http.client.HTTPException) as error:
+            try:
+                _json_reply(self, 502, {"error": {
+                    "type": "upstream",
+                    "message": "on-demand backend connection failed: %s" % error}})
+            except OSError:
+                pass
+        finally:
+            connection.close()
+            backend.release()
+
+    do_GET = _proxy
+    do_POST = _proxy
+    do_PUT = _proxy
+    do_DELETE = _proxy
+    do_PATCH = _proxy
+    do_HEAD = _proxy
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--backend-host", default="127.0.0.1")
+    parser.add_argument("--backend-port", type=int, required=True)
+    parser.add_argument("--idle-seconds", type=float, default=DEFAULT_IDLE_SECONDS)
+    parser.add_argument("--start-timeout", type=float, default=DEFAULT_START_TIMEOUT)
+    parser.add_argument("--ready-path", action="append", default=None)
+    parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("command", nargs=argparse.REMAINDER,
+                        help="backend command after --")
+    args = parser.parse_args(argv)
+    command = list(args.command)
+    if command and command[0] == "--":
+        command = command[1:]
+    if not command:
+        parser.error("provide the backend command after --")
+    args.command = command
+    if args.ready_path is None:
+        args.ready_path = ["/health", "/healthz", "/v1/models"]
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    backend = Backend(args.command, host=args.backend_host, port=args.backend_port,
+                      idle_seconds=args.idle_seconds, start_timeout=args.start_timeout,
+                      ready_paths=args.ready_path)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server.daemon_threads = True
+    server.backend = backend
+    server.quiet = args.quiet
+    backend.start_monitor()
+    stopping = threading.Event()
+
+    def stop(signum, frame):
+        if not stopping.is_set():
+            stopping.set()
+            threading.Thread(target=server.shutdown, daemon=True).start()
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        server.serve_forever(poll_interval=0.5)
+    finally:
+        backend.close()
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

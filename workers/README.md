@@ -16,6 +16,7 @@ session. The 3D renderer runs as a separate export step.
 | `pixelart/` | Composable pixel-art generation, editing, sprite-sheet, and cutout-layer worker on `:8096`. [Pixel-art pipeline](../docs/pixelart-pipeline.md) |
 | `sand3d/` | Isolated Linux renderer for previews and GLB from validated Sand3D source (HTTP worker on `:8097` plus local CLI/SSH adapters). [Renderer setup](sand3d/README.md) |
 | `gguf-text/` | Optional Mac llama.cpp GGUF worker on `:8095` (`smolswarm-9b` multi-agent teammate by default, `GGUF_MODEL` selects another pack) |
+| `on_demand.py` | Shared stdlib HTTP proxy: keeps a worker's public port listening, starts the backend on the first admitted request, forwards streaming responses, and stops the backend after an idle window. Used by the workstation LaunchAgents and remote systemd units. |
 
 Powergate owns channel selection and the power budget. Worker measurements
 identify the host and model pack. Store weights in a local cache or model

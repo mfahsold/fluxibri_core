@@ -44,8 +44,11 @@ FLUXIBRI_HEXAGON_LAUNCHER="/path/to/hexagon/lfm3-npu-server.sh"
 ```
 
 The reference launcher passes `FLUXIBRI_HEXAGON_CONTEXT` to llama.cpp's
-`-c` flag. For an existing launcher, replace the fixed context argument
-with `-c "${FLUXIBRI_HEXAGON_CONTEXT:-16384}"`. The reference T14s qualified
+`-c` flag and `FLUXIBRI_HEXAGON_PORT` to `--port` (default `8087`; the unit
+sets the loopback backend port to `18087` behind the on-demand proxy). For an
+existing launcher, replace the fixed context and port arguments with
+`-c "${FLUXIBRI_HEXAGON_CONTEXT:-16384}"` and
+`--port "${FLUXIBRI_HEXAGON_PORT:-8087}"`. The reference T14s qualified
 24,576 tokens. To use that profile, set `FLUXIBRI_HEXAGON_CONTEXT=24576` in
 the same environment file and confirm the worker's `n_ctx` at `/slots`.
 
@@ -92,12 +95,17 @@ curl -s http://127.0.0.1:8087/v1/models
 ## On-demand CPU lane: `Qwen4-35B-A3B` (`:8089`)
 
 `fluxibri-qwen4.service` runs the 35B MoE on the Oryon CPU with the engram
-shard lazy-mapped from NVMe. The T14s installer manages the NPU service.
-Operators who have provisioned the optional CPU unit can start it on demand.
+shard lazy-mapped from NVMe. Its unit wraps `~/llama.cpp-vulkan/qwen4-server.sh`
+in `workers/on_demand.py`: the public `:8089` port stays as the proxy, the
+backend wakes on the first admitted request and stops after 900 s idle. The
+reference script should honor `QWEN4_PORT` (default `8089`) so the unit can
+pass the loopback backend port `18089`. The T14s installer manages the NPU
+service. Operators who have provisioned the optional CPU unit can start it
+on demand.
 
 ```bash
 systemctl --user start fluxibri-qwen4     # stop / status likewise
-curl -s http://127.0.0.1:8089/health
+curl -s http://127.0.0.1:8089/healthz
 ```
 
 Build flags, memory notes and measured rates are in

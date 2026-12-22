@@ -7,12 +7,18 @@ Wants=network-online.target
 Type=simple
 User=fluxibri
 Environment=NPU_BASE=/opt/npu-vision/axcl_tests
+Environment=NPU_PORT=18082
+Environment=NPU_BIND=127.0.0.1
 ExecCondition=/usr/bin/test -x ${NPU_BASE}/cv_demo/axcl_sample_yolov5s
 ExecCondition=/usr/bin/test -r ${NPU_BASE}/cv_demo/yolov5s.axmodel
 ExecCondition=/usr/bin/test -x ${NPU_BASE}/cv_demo/axcl_sample_classification
 ExecCondition=/usr/bin/test -r ${NPU_BASE}/cv_demo/mobilenetv2.axmodel
 ExecCondition=/usr/bin/test -r /opt/npu-vision/fluxibri_server.py
-ExecStart=/usr/bin/python3 /opt/npu-vision/fluxibri_server.py
+ExecStart=/usr/bin/python3 /opt/npu-vision/on_demand.py \
+    --host 0.0.0.0 --port 8082 \
+    --backend-host 127.0.0.1 --backend-port 18082 \
+    --idle-seconds 900 --start-timeout 120 \
+    -- /usr/bin/python3 /opt/npu-vision/fluxibri_server.py
 Restart=on-failure
 RestartSec=5
 

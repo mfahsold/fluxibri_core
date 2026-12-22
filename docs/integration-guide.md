@@ -64,7 +64,7 @@ directly to a worker port. The gate is the single admission authority.
 
 | Field | Meaning |
 |---|---|
-| `on_demand` | Worker sleeps when idle and starts on request; send work through the gate and allow the first-request latency instead of treating an idle port as an outage or starting it manually |
+| `on_demand` | Worker sleeps when idle and starts on request through `workers/on_demand.py`; `/health`/`/healthz` answer without waking it, the first admitted request starts the backend, and an idle window stops it. Send work through the gate and allow the first-request latency instead of treating an idle backend as an outage |
 | `circuit_open` | Breaker state: stays `false` until repeated observed failures trip it; it is **not** a liveness flag |
 | `circuit_failures` | Observed failures since the last success |
 | `last_outcome`, `last_status` | Last observed upstream result (`null` before the first request), for example `upstream_error` / `502` |
@@ -73,9 +73,13 @@ directly to a worker port. The gate is the single admission authority.
 
 Use `fluxibri fleet` or `fluxibri doctor` for active probes of resident workers.
 For an on-demand worker, sleeping between requests is normal and the first
-request pays the model-start latency. Size client timeouts for that cold start
-(a 600 s timeout is appropriate for image renders) and let the gate reach the
-worker instead of reporting an idle port as a permanent outage.
+request pays the model-start latency. Model channels keep a small on-demand
+proxy on the public port (`/health` and `/healthz` do not load the model); the
+first admitted request starts the backend on loopback and an idle window stops
+it again (900 s for models, 1800 s for audio workers). Size client timeouts
+for that cold start (a 600 s timeout is appropriate for image renders) and let
+the gate reach the worker instead of reporting an idle backend as a permanent
+outage.
 
 ### Refusal contract
 
@@ -228,6 +232,7 @@ optional and operator-managed.
 | Ask, memory, scheduler, swarm | `harness/`, matching `harness/test_*.py` |
 | Desktop bridge (DeskDive) | `fluxibri/desktop.py`, `bin/fluxibri.py` (`fluxibri desktop`), `tests/session/test_desktop.py`, `clients/control/src/mcp.rs` |
 | Worker or media operation | `workers/<name>/`, `fluxibri/image_runtime.py`, `fluxibri/pipeline.py`, `tests/session/test_*` |
+| On-demand worker lifecycle | `workers/on_demand.py`, `scripts/setup.py` (workstation LaunchAgents), `deploy/hosts/*/*.service`, `tests/session/test_on_demand.py` |
 | CLI subcommand | `bin/fluxibri.py`, `fluxibri/ui_strings.py` (display copy), `scripts/test_launcher.py` |
 | MCP tool | `clients/control/src/mcp.rs`, `fluxibri/api.py`, `scripts/test_launcher.py` / Rust tests |
 | macOS app | `app/src/`, `make app`, `make verify-native` |

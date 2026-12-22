@@ -4,7 +4,8 @@
   "owner": "",
   "scope": "system",
   "sudo": true,
-  "files": ["workers/pi-vision/npu_server.py:/opt/npu-vision/fluxibri_server.py"],
+  "files": ["workers/pi-vision/npu_server.py:/opt/npu-vision/fluxibri_server.py",
+            "workers/on_demand.py:/opt/npu-vision/on_demand.py"],
   "units": ["deploy/hosts/pi5/npu-vision.service:npu-vision.service"],
-  "probe": "curl -fsS -m 3 http://127.0.0.1:8082/health"
+  "probe": "curl -fsS -m 3 http://127.0.0.1:8082/healthz"
 }

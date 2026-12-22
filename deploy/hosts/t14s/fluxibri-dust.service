@@ -1,0 +1,24 @@
+[Unit]
+Description=Fluxibri optional Sandflow Dust 9B worker (on demand)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/fluxibri/models/dust-research-v1-9b
+ExecStart=/usr/bin/python3 %h/fluxibri_core/workers/on_demand.py \
+    --host 127.0.0.1 --port 8096 \
+    --backend-host 127.0.0.1 --backend-port 18096 \
+    --idle-seconds 900 --start-timeout 120 \
+    -- %h/llama.cpp-vulkan/build/bin/llama-server \
+    --model dust-research-v1-9b.Q4_K_M.gguf \
+    --mmproj dust-research-v1-9b.mmproj-Q8_0.gguf \
+    --alias dust-research-v1-9b --host 127.0.0.1 --port 18096 \
+    --n-gpu-layers 0 --no-mmproj-offload --threads 8 --threads-batch 10 \
+    --ctx-size 8192 --parallel 1 --flash-attn on --fit off --jinja \
+    --no-webui --no-warmup
+Environment=HF_HUB_OFFLINE=1
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,19 @@
+[Unit]
+Description=Fluxibri T14s on-demand Qwen4-35B-A3B CPU/SSD-Engram worker (:8089)
+After=network-online.target
+
+[Service]
+Type=simple
+Environment="QWEN4_PORT=18089"
+ExecStart=/usr/bin/python3 %h/fluxibri_core/workers/on_demand.py \
+    --host 0.0.0.0 --port 8089 \
+    --backend-host 127.0.0.1 --backend-port 18089 \
+    --idle-seconds 900 --start-timeout 180 \
+    -- %h/llama.cpp-vulkan/qwen4-server.sh
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
