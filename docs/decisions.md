@@ -49,7 +49,7 @@ updated: 2026-12-22
 
 - **Shape.** Configured segmentation or a supplied mask refines XPixel alpha
   on the native sprite before enlargement. The workstation launcher enables a
-  bounded light-gradient fallback only for completely opaque XPixel alpha;
+  bounded light-gradient fallback only for entirely empty or opaque XPixel alpha;
   unsuitable backgrounds fail instead of producing an opaque cutout. The
   heuristic is not semantic segmentation and may remove similarly coloured
   edge-connected subject pixels. XPixel retains its 12–96 requested-size cap

@@ -23,13 +23,15 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   palette lock, exact nearest-neighbour (or centred canvas) upscale, and
   optional cutout/trim.
 - The standard launcher enables `--gradient-fallback`: if XPixel returns a
-  completely opaque alpha channel, a bounded colour heuristic removes a
+  completely opaque or empty alpha channel, a bounded colour heuristic removes a
   light neutral, gently varying background connected to the image edge. It
   rejects unsuitable or uniform images instead of claiming a cutout. This is
   not semantic segmentation: light subject areas connected to the border can
   be lost, so inspect the layer. The fallback is not used when the caller
   supplies a mask or a `--segmenter` command is configured. Those sources
-  refine XPixel's alpha before the sprite is enlarged.
+  refine XPixel's alpha before the sprite is enlarged. If XPixel's alpha is
+  entirely empty, a supplied or estimated mask replaces it; for partially
+  transparent images, it is combined with the existing alpha.
 - XPixel itself caps the long side at 96 and also limits the grid area; the
   requested size is an upper bound, not a guarantee of a 96-pixel square.
   Larger native grids need upstream model and prompt-cache support.

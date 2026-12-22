@@ -297,13 +297,15 @@ class PixelArtWorkerServerTest(unittest.TestCase):
                 f"#!{sys.executable}\n"
                 "import sys\n"
                 "from PIL import Image, ImageDraw\n"
+                "seed = sys.argv[sys.argv.index('--seed') + 1]\n"
+                "a = 0 if seed in ('3', '4') else 255\n"
                 "img = Image.new('RGBA', (64, 64))\n"
                 "for y in range(64):\n"
                 "    for x in range(64):\n"
                 "        v = 205 + x // 4 + y // 6\n"
-                "        img.putpixel((x, y), (v, v, v, 255))\n"
-                "if sys.argv[sys.argv.index('--seed') + 1] != '2':\n"
-                "    ImageDraw.Draw(img).ellipse((15, 15, 48, 48), fill=(20, 80, 120, 255))\n"
+                "        img.putpixel((x, y), (v, v, v, a))\n"
+                "if seed not in ('2', '4'):\n"
+                "    ImageDraw.Draw(img).ellipse((15, 15, 48, 48), fill=(20, 80, 120, a))\n"
                 "img.save(sys.argv[sys.argv.index('-o') + 1], format='PNG')\n",
                 encoding="utf-8",
             )
@@ -326,6 +328,60 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             status, _ = _http_json(base + "/v1/images/edits", payload)
             self.assertEqual(status, 502)
             payload["seed"] = 1
+            self.assertEqual(_http_json(base + "/v1/images/edits", payload)[0], 200)
+            payload["seed"] = 3
+            status, body = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 200)
+            cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["cutout_b64_json"])))
+            primary = Image.open(BytesIO(base64.b64decode(body["data"][0]["b64_json"])))
+            self.assertEqual(cutout.getchannel("A").getextrema(), (0, 255))
+            self.assertEqual(cutout.getpixel((0, 0))[3], 0)
+            self.assertEqual(primary.getpixel((0, 0)), (255, 255, 255))
+            self.assertNotEqual(primary.getpixel((128, 128)), (255, 255, 255))
+            payload["seed"] = 4
+            self.assertEqual(_http_json(base + "/v1/images/edits", payload)[0], 502)
+            payload["seed"] = 3
+            self.assertEqual(_http_json(base + "/v1/images/edits", payload)[0], 200)
+
+    def test_xpixel_empty_alpha_uses_mask_or_segmenter_before_gradient(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-fake-xpixel-") as tmp:
+            cli = Path(tmp) / "fake_xpixel.py"
+            cli.write_text(
+                f"#!{sys.executable}\n"
+                "import sys\n"
+                "from PIL import Image\n"
+                "Image.new('RGBA', (64, 64), (20, 80, 120, 0)).save(\n"
+                "    sys.argv[sys.argv.index('-o') + 1], format='PNG')\n",
+                encoding="utf-8",
+            )
+            cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+            calls = []
+            def segmenter(image):
+                calls.append(image.size)
+                return Image.new("L", image.size, 128)
+
+            base = self._start(xpixel=cli, segmenter_fn=segmenter, gradient_fallback=True)
+            payload = {
+                "prompt": "pixel mascot", "width": 256, "height": 256,
+                "target": "256x256", "cutout": True,
+                "image": _png_b64(Image.new("RGB", (64, 64), (10, 20, 30))),
+            }
+            status, body = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(calls, [(64, 64)])
+            cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["cutout_b64_json"])))
+            self.assertEqual(cutout.getchannel("A").getextrema(), (128, 128))
+            primary = Image.open(BytesIO(base64.b64decode(body["data"][0]["b64_json"])))
+            self.assertNotEqual(primary.getpixel((128, 128)), (255, 255, 255))
+            payload["mask"] = _png_b64(Image.new("L", (64, 64), 64))
+            status, body = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(calls, [(64, 64)])
+            cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["cutout_b64_json"])))
+            self.assertEqual(cutout.getchannel("A").getextrema(), (64, 64))
+            payload["mask"] = _png_b64(Image.new("L", (64, 64), 0))
+            self.assertEqual(_http_json(base + "/v1/images/edits", payload)[0], 502)
+            payload["mask"] = _png_b64(Image.new("L", (64, 64), 64))
             self.assertEqual(_http_json(base + "/v1/images/edits", payload)[0], 200)
 
     def test_xpixel_refined_mask_tracks_nonuniform_exact_upscale(self):

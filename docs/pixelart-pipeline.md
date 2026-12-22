@@ -71,13 +71,15 @@ XPixel MLX edit / base renderer  ──►  palette_lock  ──►  nearest_ups
   `data[0].layers.cutout` (`b64_json`, `format: "png"`, `channels: 4`; XPixel
   cutouts trim transparent border padding to visible artwork bounds). Without a
   cutout source, no fake opaque cutout is emitted.
-- **Opaque-alpha fallback:** the standard workstation launcher enables
-  `--gradient-fallback`. If XPixel returns an entirely opaque alpha channel,
+- **Opaque or empty alpha fallback:** the standard workstation launcher enables
+  `--gradient-fallback`. If XPixel returns an entirely opaque or empty alpha channel,
   the worker estimates a mask for a light, neutral, gently varying background
   connected to the edge of the native sprite. Ambiguous images fail the render;
   the heuristic can remove similarly coloured edge-connected subject areas and
   must be visually checked. A caller mask or configured `--segmenter` takes
-  precedence; both refine XPixel alpha before enlargement. A trimmed cutout can
+  precedence; both refine XPixel alpha before enlargement. If the original alpha
+  is completely empty, the chosen mask replaces it, restoring the visible RGB;
+  partially transparent alpha is preserved. A trimmed cutout can
   have opaque corners even when transparency exists elsewhere.
 - **Native size:** XPixel clamps the requested long side to 96 and limits
   grid area, so even `native_size: 96` does not guarantee a 96×96 grid.

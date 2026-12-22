@@ -298,11 +298,13 @@ class Handler(BaseHTTPRequestHandler):
             segmenter_fn = _command_segmenter(self.server.segmenter)
         want_cutout = bool(cutout) or mask_image is not None
         native_rgba = base.mode == "RGBA" and bool(cutout)
+        native_alpha = base.getchannel("A") if native_rgba else None
+        alpha_extrema = native_alpha.getextrema() if native_alpha is not None else None
         if (native_rgba and mask_image is None and segmenter_fn is None
                 and self.server.gradient_fallback
-                and base.getchannel("A").getextrema() == (255, 255)):
-            # Only recover an entirely opaque XPixel alpha. If the background
-            # cannot be distinguished, fail instead of returning a fake cutout.
+                and alpha_extrema in ((0, 0), (255, 255))):
+            # Recover a wholly empty or opaque XPixel alpha only when the
+            # native RGB supports a distinguishable light background.
             mask_image = gradient_mask(base)
         refine_cutout = mask_image is not None or segmenter_fn is not None
         if native_rgba and refine_cutout:
@@ -312,7 +314,15 @@ class Handler(BaseHTTPRequestHandler):
             refinement = refinement.convert("L")
             if refinement.size != base.size:
                 refinement = refinement.resize(base.size, Image.Resampling.NEAREST)
-            alpha = ImageChops.multiply(base.getchannel("A"), refinement)
+            if alpha_extrema == (0, 0):
+                # XPixel sometimes loses its entire alpha while leaving RGB
+                # intact. A supplied/segmented/estimated mask replaces it;
+                # otherwise multiplying by zero destroys every pixel.
+                alpha = refinement
+                base = base.copy()
+                base.putalpha(alpha)
+            else:
+                alpha = ImageChops.multiply(native_alpha, refinement)
             alpha_sprite = Image.new("RGBA", base.size)
             alpha_sprite.putalpha(alpha)
             if target[0] % base.width == 0 and target[1] % base.height == 0:
@@ -438,7 +448,7 @@ def main():
                         metavar="CMD", help="optional local cutout segmentation command with "
                         "{input} {output} writing a grayscale PNG mask")
     parser.add_argument("--gradient-fallback", action="store_true",
-                        help="estimate a light gradient mask if XPixel alpha is fully opaque")
+                        help="estimate a light gradient mask if XPixel alpha is fully opaque or empty")
     parser.add_argument("--max-edge", type=int, default=2048)
     parser.add_argument(
         "--xpixel",
