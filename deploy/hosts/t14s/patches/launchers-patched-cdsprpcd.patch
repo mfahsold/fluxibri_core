@@ -1,0 +1,22 @@
+--- a/abmod/lfm3-npu-server.sh
++++ b/abmod/lfm3-npu-server.sh
+@@ -5,7 +5,7 @@
+ # Share one CDSP daemon with the other NPU lanes. setsid keeps it alive when
+ # an on-demand proxy stops its own backend process group.
+ if ! pgrep -x cdsprpcd >/dev/null 2>&1; then
+-  ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp setsid /opt/fastrpc/sbin/cdsprpcd >/tmp/cdsp-lfm3.log 2>&1 </dev/null &
++  ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp LD_LIBRARY_PATH="$HOME/llama.cpp/abmod/fastrpc-qm-install/lib:/opt/fastrpc/lib" setsid "$HOME/llama.cpp/abmod/fastrpc-qm-install/sbin/cdsprpcd" >/tmp/cdsp-lfm3.log 2>&1 </dev/null &
+   sleep 0.8
+ fi
+ 
+--- a/abmod/qwen3-8b-npu-server.sh
++++ b/abmod/qwen3-8b-npu-server.sh
+@@ -5,7 +5,7 @@
+ # Share one CDSP daemon with the LFM3 lane. setsid keeps it out of the
+ # on-demand backend process group so an idle stop does not tear it down.
+ if ! pgrep -x cdsprpcd >/dev/null 2>&1; then
+-  ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp setsid /opt/fastrpc/sbin/cdsprpcd >/tmp/cdsp-qwen8.log 2>&1 </dev/null &
++  ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp LD_LIBRARY_PATH="$HOME/llama.cpp/abmod/fastrpc-qm-install/lib:/opt/fastrpc/lib" setsid "$HOME/llama.cpp/abmod/fastrpc-qm-install/sbin/cdsprpcd" >/tmp/cdsp-qwen8.log 2>&1 </dev/null &
+   sleep 0.8
+ fi
+ 

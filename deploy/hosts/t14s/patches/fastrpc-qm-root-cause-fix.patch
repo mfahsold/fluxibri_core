@@ -1,0 +1,266 @@
+--- a/src/dspqueue/dspqueue_cpu.c
++++ b/src/dspqueue/dspqueue_cpu.c
+@@ -610,67 +610,68 @@
+     }
+   }
+ 
+-  // First attempt to create the queue with an invalid version. If the call
+-  // succeeds we know the DSP side is ignoring the version and flags and does
+-  // not support wait counts in the header, driver signaling, or any other
+-  // post-v1 features. Unfortunately the initial DSP codebase ignores the
+-  // version and flags...
+-  q->header->version = UINT32_MAX;
+-  nErr = dspqueue_rpc_create_queue(dq->dsp_handle, q->id, q->user_queue_fd,
+-                                   queue_count, &q->dsp_id);
+-  if ((nErr == AEE_EUNSUPPORTED) ||
+-      (nErr == (int)(DSP_AEE_EOFFSET + AEE_EUNSUPPORTED))) {
+-    // OK, the DSP does pay attention to the version. It should also support
+-    // wait counts and optionally driver signaling. Create the queue.
+-    FARF(HIGH, "Initial queue create failed with %0x%x as expected", nErr);
+-    q->header->version = DSPQUEUE_HEADER_CURRENT_VERSION;
+-    q->header->flags = DSPQUEUE_HEADER_FLAG_WAIT_COUNTS;
+-    if (q->have_driver_signaling) {
+-      q->header->flags |= DSPQUEUE_HEADER_FLAG_DRIVER_SIGNALING;
++  // Newer CDSP firmware supports create_queue2. Try it first with the
++  // current header version instead of probing with an invalid version: the
++  // probe returns AEE_EUNSUPPORTED, which the FastRPC layer logs as an error
++  // even though it is an expected compatibility check. Fall back to the
++  // legacy probe only when create_queue2 is unsupported or disabled.
++  q->header->version = DSPQUEUE_HEADER_CURRENT_VERSION;
++  q->header->flags = DSPQUEUE_HEADER_FLAG_WAIT_COUNTS;
++  if (q->have_driver_signaling) {
++    q->header->flags |= DSPQUEUE_HEADER_FLAG_DRIVER_SIGNALING;
++  }
++  nErr = AEE_EUNSUPPORTED;
++  if (!getenv("DSPQUEUE_DISABLE_QM")) {
++    nErr = dspqueue_rpc_create_queue2(dq->dsp_handle, q->id,
++                                      q->user_queue_fd, queue_count,
++                                      &q->dsp_id, 0, NULL, 0, NULL, 0);
++    if (nErr == AEE_SUCCESS) {
++      q->have_queue_monitor = 1;
++      q->have_wait_counts = 1;
++      FARF(ALWAYS,
++           "dspqueue: Queue Monitor supported on DSP (create_queue2 succeeded)");
++    } else if ((nErr == AEE_EUNSUPPORTED) ||
++               (nErr == (int)(DSP_AEE_EOFFSET + AEE_EUNSUPPORTED))) {
++      nErr = AEE_EUNSUPPORTED;
++    } else {
++      FARF(ERROR, "dspqueue_rpc_create_queue2 failed: 0x%x", nErr);
++      goto bail;
+     }
+-    if (!getenv("DSPQUEUE_DISABLE_QM")) {
+-      nErr = dspqueue_rpc_create_queue2(dq->dsp_handle, q->id, q->user_queue_fd,
+-                                        queue_count, &q->dsp_id, 0, NULL, 0,
+-                                        NULL, 0);
+-      if (nErr == AEE_SUCCESS) {
+-        q->have_queue_monitor = 1;
+-        FARF(ALWAYS,
+-             "dspqueue: Queue Monitor supported on DSP (create_queue2 succeeded)");
+-      } else if ((nErr == AEE_EUNSUPPORTED) ||
+-                 (nErr == (int)(DSP_AEE_EOFFSET + AEE_EUNSUPPORTED))) {
+-        VERIFY((nErr = dspqueue_rpc_create_queue(dq->dsp_handle, q->id,
+-                                                 q->user_queue_fd, queue_count,
+-                                                 &q->dsp_id)) == 0);
+-      } else {
+-        FARF(ERROR, "dspqueue_rpc_create_queue2 failed: 0x%x", nErr);
+-        goto bail;
++  }
++  if (nErr != AEE_SUCCESS) {
++    // Legacy probe: invalid version detects old firmware ignoring flags.
++    q->header->version = UINT32_MAX;
++    q->header->flags = 0;
++    nErr = dspqueue_rpc_create_queue(dq->dsp_handle, q->id, q->user_queue_fd,
++                                     queue_count, &q->dsp_id);
++    if ((nErr == AEE_EUNSUPPORTED) ||
++        (nErr == (int)(DSP_AEE_EOFFSET + AEE_EUNSUPPORTED))) {
++      FARF(HIGH, "Initial queue create failed with 0x%x as expected", nErr);
++      q->header->version = DSPQUEUE_HEADER_CURRENT_VERSION;
++      q->header->flags = DSPQUEUE_HEADER_FLAG_WAIT_COUNTS;
++      if (q->have_driver_signaling) {
++        q->header->flags |= DSPQUEUE_HEADER_FLAG_DRIVER_SIGNALING;
+       }
+-    } else {
+       VERIFY((nErr = dspqueue_rpc_create_queue(dq->dsp_handle, q->id,
+                                                q->user_queue_fd, queue_count,
+                                                &q->dsp_id)) == 0);
+-    }
+-    q->have_wait_counts = 1;
+-    // Note that we expect the DSP will support both wait counts and driver
+-    // signaling or neither. However we can operate with wait counts only in
+-    // case we have an updated DSP image but an older CPU kernel driver without
+-    // driver signaling support.
+-  } else if (nErr != AEE_SUCCESS) {
+-    FARF(ERROR, "dspqueue_rpc_create_queue failed: 0x%x", nErr);
+-    goto bail;
+-  } else {
+-    FARF(HIGH, "First-cut queue create succeeded unexpectedly? 0x%x", nErr);
+-    // No new features available, including driver signaling
+-    if (q->have_driver_signaling) {
+-      unsigned i;
+-      FARF(HIGH, "Driver signaling not supported on DSP, fall back to FastRPC "
+-                 "signaling");
+-      for (i = 0; i < signals; i++) {
+-        VERIFY((nErr = dspsignal_destroy(domain, QUEUE_SIGNAL(id, i))) == 0);
++      q->have_wait_counts = 1;
++    } else if (nErr != AEE_SUCCESS) {
++      FARF(ERROR, "dspqueue_rpc_create_queue failed: 0x%x", nErr);
++      goto bail;
++    } else {
++      FARF(HIGH, "First-cut queue create succeeded unexpectedly? 0x%x", nErr);
++      if (q->have_driver_signaling) {
++        unsigned i;
++        FARF(HIGH, "Driver signaling not supported on DSP, fall back to FastRPC "
++                   "signaling");
++        for (i = 0; i < signals; i++) {
++          VERIFY((nErr = dspsignal_destroy(domain, QUEUE_SIGNAL(id, i))) == 0);
++        }
++        signals = 0;
+       }
+-      signals = 0;
++      q->have_driver_signaling = 0;
+     }
+-    q->have_driver_signaling = 0;
+   }
+ 
+   // Create synchronization resources
+--- a/src/fastrpc_procbuf.c
++++ b/src/fastrpc_procbuf.c
+@@ -82,7 +82,11 @@
+ 	{
+ 		struct dirent *entry;
+ 		DIR *dir = opendir(path);
+-		VERIFYC(NULL != dir, AEE_EBADPARM);
++		if (!dir) {
++			/* Search-path entries may not exist on every image. */
++			path = strtok_r(NULL, ";", &saveptr);
++			continue;
++		}
+ 
+ 		while ((entry = readdir(dir)) != NULL) {
+ 			if ( entry -> d_type == DT_REG) {
+@@ -104,6 +108,10 @@
+ 		}
+ 		path = strtok_r(NULL,";", &saveptr);
+ 	}
++	if ((*lib_names)[0] == '\0') {
++		nErr = AEE_EGETENV;
++		goto bail;
++	}
+ 	*buffer_size = strlen(*lib_names) + 1;
+ 
+ bail:
+--- a/src/log_config.c
++++ b/src/log_config.c
+@@ -419,9 +419,7 @@
+       errno = current_errno;
+       if (ret != 0)
+         strlcpy(data_paths, dsp_search_path, ENV_PATH_LEN);
+-      VERIFY_WPRINTF("%s: Couldn't find file %s, errno (%s) at %s\n", __func__,
+-                     log_config_watcher[dom].fileToWatch, strerror(errno),
+-                     data_paths);
++      /* Missing optional .farf log config is normal on a stock image. */
+     } else {
+       VERIFY_WPRINTF(
+           "%s: Calloc failed for %d bytes. Couldn't find file %s, errno (%s)\n",
+@@ -439,8 +437,7 @@
+                      log_config_watcher[dom].fileToWatch, errno);
+       break;
+     } else if (pfd[1].revents & POLLIN) { // Check for exit
+-      VERIFY_WPRINTF("Warning: %s received exit for domain %d, file %s\n",
+-                     __func__, dom, log_config_watcher[dom].fileToWatch);
++      /* Normal watcher shutdown; not a warning. */
+       break;
+     } else {
+       length = read(log_config_watcher[dom].fd, buffer, EVENT_BUF_LEN);
+--- a/src/fastrpc_apps_user.c
++++ b/src/fastrpc_apps_user.c
+@@ -331,24 +331,25 @@
+ 
+ static void build_dsp_search_path_cache_for_domain(int domain) {
+   int nErr = AEE_SUCCESS;
++  int base_domain = GET_DOMAIN_FROM_EFFEC_DOMAIN_ID(domain);
+   fastrpc_capability cap = {0, ARCH_VER, 0};
+   char arch_str[64] = {0};
+   char arch_path[PATH_MAX] = {0};
+   char *domain_path_cache = NULL;
+   const char *yaml_arch = NULL;
+ 
+-  if (!IS_VALID_DOMAIN_ID(domain)) {
++  if (!IS_VALID_EFFECTIVE_DOMAIN_ID(domain) || !IS_VALID_DOMAIN_ID(base_domain)) {
+     FARF(ALWAYS, "Warning: %s: Invalid domain %d", __func__, domain);
+     return;
+   }
+ 
+-  domain_path_cache = DSP_SEARCH_PATHS_CACHE[domain];
++  domain_path_cache = DSP_SEARCH_PATHS_CACHE[base_domain];
+ 
+   /*
+    * Resolve arch string: capability API is preferred; YAML is the fallback
+    * for legacy targets where the capability is not supported.
+    */
+-  cap.domain = domain;
++  cap.domain = base_domain;
+   nErr = fastrpc_get_cap(cap.domain, cap.attribute_ID, &cap.capability);
+   if (nErr == AEE_SUCCESS && cap.capability != 0) {
+     snprintf(arch_str, sizeof(arch_str), "v%02x", cap.capability & 0xFF);
+@@ -360,7 +361,7 @@
+          "Warning 0x%x: %s: ARCH_VER capability not supported for domain %d, "
+          "trying YAML ARCH config",
+          nErr, __func__, domain);
+-    yaml_arch = get_dsp_arch_from_yaml(domain);
++    yaml_arch = get_dsp_arch_from_yaml(base_domain);
+     if (!yaml_arch || yaml_arch[0] == '\0') {
+       FARF(ALWAYS,
+            "Warning: %s: No YAML ARCH config for domain %d, "
+@@ -409,8 +410,10 @@
+ }
+ 
+ static const char *get_dsp_search_path_for_domain(int domain) {
+-  if (IS_VALID_DOMAIN_ID(domain) && DSP_SEARCH_PATHS_CACHE[domain][0] != '\0')
+-    return DSP_SEARCH_PATHS_CACHE[domain];
++  int base_domain = GET_DOMAIN_FROM_EFFEC_DOMAIN_ID(domain);
++  if (IS_VALID_EFFECTIVE_DOMAIN_ID(domain) && IS_VALID_DOMAIN_ID(base_domain) &&
++      DSP_SEARCH_PATHS_CACHE[base_domain][0] != '\0')
++    return DSP_SEARCH_PATHS_CACHE[base_domain];
+ 
+   return DSP_LIBS_LOCATION;
+ }
+@@ -2226,8 +2229,8 @@
+       break;
+     }
+     case RPC_PM_QOS: {
+-      FARF(ALWAYS, "Warning: PM QoS is not supported; ignoring request and returning "
+-           "success for backward compatibility");
++      FARF(RUNTIME_RPC_HIGH, "PM QoS is not supported; ignoring request and "
++           "returning success for backward compatibility");
+       break;
+     }
+     case RPC_ADAPTIVE_QOS: {
+@@ -2250,7 +2253,7 @@
+            __func__, lp->enable);
+       goto bail;
+     }
+-    FARF(ALWAYS,
++    FARF(RUNTIME_RPC_HIGH,
+          "%s: requested QOS %d, latency %u for domain %d handle 0x%" PRIx64
+          "\n",
+          __func__, lp->enable, lp->latency, domain, h);
+--- a/src/listener_android.c
++++ b/src/listener_android.c
+@@ -187,7 +187,15 @@
+         goto bail;
+       }
+     }
+-    FASTRPC_GET_REF(domain);
++    nErr = fastrpc_session_get(domain);
++    if (nErr != AEE_SUCCESS) {
++      if (nErr != AEE_ENOTINITIALIZED) {
++        FARF(ERROR,
++             "Error 0x%x: %s: fastrpc_session_get failed for domain %d\n",
++             nErr, __func__, domain);
++      }
++      goto bail;
++    }
+     if (__builtin_smul_overflow(inBufsLenReq, 2, &bufs_len)) {
+       FARF(ERROR,
+            "Error: %s: overflow occurred while multiplying input buffer size: "

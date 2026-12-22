@@ -88,6 +88,53 @@ journalctl -k -b | grep -E "cdsp|sleep_stats"
 `gcc-x1e80100`/`gpucc` `sync_state() pending due to 3d6a000.gmu` about 20 s
 after boot is a missing GMU driver binding, not a Fluxibri problem.
 
+## FastRPC fork fixes (`~/llama.cpp/abmod/fastrpc-qm`)
+
+The Hexagon lanes use a locally built FastRPC fork at
+`~/llama.cpp/abmod/fastrpc-qm` with Queue Monitor support. Apply
+`patches/fastrpc-qm-root-cause-fix.patch` from this directory before rebuilding
+it, then install the library and daemon with:
+
+```bash
+make -C ~/llama.cpp/abmod/fastrpc-qm/src -j"$(nproc)"
+make -C ~/llama.cpp/abmod/fastrpc-qm/src install
+```
+
+A full top-level `make install` also tries to install a sysusers file into
+`/usr/lib`, which fails without root. The patch addresses the FastRPC log
+errors and warnings:
+
+- `dspqueue` now tries `create_queue2` with the current header version first.
+  It previously probed `create_queue` with an invalid version and expected
+  `AEE_EUNSUPPORTED`, which the FastRPC stub logged as a method-3 error before
+  `create_queue2` succeeded.
+- `get_non_preload_lib_names` skips missing default search directories (such
+  as `/usr/lib/rfsa/adsp`) and treats an empty optional `DSP_LIBRARY_PATH` as
+  normal instead of logging `Error 0xe`.
+- Missing optional `.farf` log configuration and normal watcher shutdown are
+  no longer emitted as warnings.
+- Search-path cache setup resolves effective domains (`11`, `19`) to their
+  base CDSP domain (`3`) instead of rejecting valid HTP sessions.
+- The listener thread exits quietly when a domain is already deinitialised
+  during shutdown, and unsupported PM QoS is logged only at RPC-high verbosity.
+
+Both NPU launchers start the patched `fastrpc-qm-install/sbin/cdsprpcd` with
+`LD_LIBRARY_PATH` pointing at `fastrpc-qm-install/lib` so the daemon loads the
+same patched library as `llama-server`. Stop both units before stopping the
+shared `cdsprpcd`; killing the daemon under an active backend can leave CDSP
+IOVA mappings allocated. If a later start fails with `fastrpc_mmap failed ...
+Cannot allocate memory`, stop the units and reset CDSP once:
+
+```bash
+echo stop  | sudo tee /sys/class/remoteproc/remoteproc1/state
+echo start | sudo tee /sys/class/remoteproc/remoteproc1/state
+```
+
+After the fix a fresh LFM3/Qwen3-8B start and shutdown produced no FastRPC
+errors or warnings, both models returned HTTP 200, and the long comparison
+measured LFM3 at 3.07 s for 128 tokens versus Qwen3-8B at 16.04 s for 125
+tokens through Powergate.
+
 ## On-demand second NPU lane: `Qwen3-8B` (`:8098`)
 
 `fluxibri-npu-8b.service` wraps `~/llama.cpp/abmod/qwen3-8b-npu-server.sh`
@@ -104,7 +151,9 @@ The reference launcher uses three virtual HTP sessions with layer split:
 #!/bin/bash
 set -euo pipefail
 if ! pgrep -x cdsprpcd >/dev/null 2>&1; then
-  ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp setsid /opt/fastrpc/sbin/cdsprpcd \
+  ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp \
+  LD_LIBRARY_PATH="$HOME/llama.cpp/abmod/fastrpc-qm-install/lib:/opt/fastrpc/lib" \
+    setsid "$HOME/llama.cpp/abmod/fastrpc-qm-install/sbin/cdsprpcd" \
     >/tmp/cdsp-qwen8.log 2>&1 </dev/null &
   sleep 0.8
 fi
