@@ -4,7 +4,6 @@
 //! Model-agnostic: works on capabilities, not model names.
 
 use crate::circuits::Circuits;
-use crate::fleet::{DispatchRequest, Worker};
 
 /// Given a list of candidate channels (name, capability, models) and a
 /// circuit breaker, return the first channel whose circuit is not open.

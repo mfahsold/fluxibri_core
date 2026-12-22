@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP_DIRS = {".git", ".venv", "archive", "node_modules", "models", "__pycache__"}
 CATALOGUE = Path("fluxibri/ui_strings.py")
 # These modules define household-language model inputs and tool outputs.
-PROMPT_LAYERS = {"tools.py", "prompts.py", "tool_intent.py",
+PROMPT_LAYERS = {"dossier.py", "tools.py", "prompts.py", "tool_intent.py",
                  "search_core.py", "memory_compiler.py", "work_checkpoint.py"}
 # Fixtures keep the German they test; the guard covers what a person reads.
 FIXTURE_DIRS = {"tests", "voice/tests", "scripts"}

@@ -87,6 +87,7 @@ from fleet_scheduler import (  # noqa: E402 - path set above
     auto_concurrency,
     worker_free_slots,
 )
+from dynamic_inflight import dynamic_max_inflight  # noqa: E402 - path set above
 from reservations import Reservations  # noqa: E402 - path set above
 from routing import (CHAT_COMPLETIONS_PATH, MODEL3D_TASK, SWARM_ROUTE,  # noqa: E402 - path set above
                      image_parts, is_image_path, pool_routes, select_route)
@@ -567,7 +568,10 @@ class Handler(BaseHTTPRequestHandler):
                     **({"context_window": c.context_window} if c.context_window else {}),
                     "models": model_names, "energy": ledger.get(c.name),
                     "inflight": occupied.get(c.base, 0),
-                    "max_inflight": self.settings.max_inflight(c) or None,
+                    "max_inflight": dynamic_max_inflight(
+                        self.latencies.latency_ms(c.name),
+                        self.settings.max_inflight(c),
+                    ) or None,
                     "wanted": self.wanted.get(c.name, 0),
                     "circuit_open": circuit_open,
                     "latency_ms": self.latencies.latency_ms(c.name),
@@ -581,13 +585,15 @@ class Handler(BaseHTTPRequestHandler):
                 ch = self.settings.channels[ch_name]
                 hgroup = ch.physical_group
                 hid = host_ids.setdefault(hgroup, len(host_ids))
+                base_slots = self.settings.max_inflight(ch)
                 swarm_workers.append(Worker(
                     id=idx,
                     host_group=hid,
                     capability_ok=(ch.capability == "text"),
                     online=(self.circuits.wait_seconds(ch.name) == 0),
                     active_slots=occupied.get(ch.base, 0),
-                    max_slots=self.settings.max_inflight(ch),
+                    max_slots=dynamic_max_inflight(
+                        self.latencies.latency_ms(ch.name), base_slots),
                     on_demand=ch.on_demand,
                     host_image_busy=(hgroup in image_busy_groups),
                     host_voice_yield=bool(voice_io_group and hgroup == voice_io_group),

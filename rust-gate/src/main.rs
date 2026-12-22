@@ -5,23 +5,18 @@
 //!
 //! Usage: cargo run -- --bind 127.0.0.1 --port 8091 --env ~/.fluxibri/powergate.env
 
-mod circuits;
-mod config;
-mod fleet;
-mod policy;
-mod routing;
-
 use actix_web::{web, App, HttpResponse, HttpServer, middleware};
-use config::GateConfig;
-use policy::{Policy, Signals};
+use fluxibri_gate::config::{self, GateConfig};
+use fluxibri_gate::policy::{Policy, Signals};
+use fluxibri_gate::circuits::Circuits;
 use std::env;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 #[derive(Clone)]
 struct AppState {
     config: GateConfig,
     policy: Policy,
-    circuits: Arc<circuits::Circuits>,
+    circuits: Arc<fluxibri_gate::circuits::Circuits>,
 }
 
 async fn healthz(data: web::Data<AppState>) -> HttpResponse {
@@ -77,6 +72,7 @@ async fn channels(data: web::Data<AppState>) -> HttpResponse {
                     "capability": v.capability,
                     "draw_w": v.draw_w,
                     "models": v.models,
+                    "circuit_open": data.circuits.wait_seconds(k, now_s()) > 0,
                 }),
             )
         })
@@ -94,23 +90,63 @@ async fn models() -> HttpResponse {
     }))
 }
 
+fn now_s() -> f64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(d) => d.as_secs() as f64,
+        Err(_) => 0.0,
+    }
+}
+
+fn parse_args() -> std::io::Result<(Option<String>, Option<u16>)> {
+    let args: Vec<String> = env::args().collect();
+    let mut env_path = None;
+    let mut port_override = None;
+    let mut i = 1;
+    while i < args.len() {
+        if args[i] == "--env" && i + 1 < args.len() {
+            env_path = Some(args[i + 1].clone());
+            i += 2;
+        } else if args[i] == "--port" && i + 1 < args.len() {
+            port_override = Some(args[i + 1].parse::<u16>().unwrap());
+            i += 2;
+        } else if args[i] == "--bind" && i + 1 < args.len() {
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    Ok((env_path, port_override))
+}
+
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    let bind = env::var("POWERGATE_BIND").unwrap_or_else(|_| "127.0.0.1".to_string());
-    let port: u16 = env::var("POWERGATE_PORT")
-        .unwrap_or_else(|_| "8091".to_string())
-        .parse()
-        .unwrap_or(8091);
+    // Load config from --env file (powergate.env style), env vars win.
+    let (env_path, port_override) = parse_args()?;
+    let mut config = {
+        let mut cfg = GateConfig::default();
+        if let Some(path) = &env_path {
+            if let Ok(pairs) = config::load_env_file(path) {
+                cfg = config::config_from_pairs(&pairs);
+            }
+        }
+        config::merge_env(cfg)
+    };
+    if let Some(port) = port_override {
+        config.port = port;
+    }
 
-    let config = GateConfig::default();
-    let policy = Policy::default();
-    let circuits = Arc::new(circuits::Circuits::new(3, 30.0));
+    let policy = config.policy.clone();
+    let circuits = Arc::new(Circuits::new(3, 30.0));
 
     let state = web::Data::new(AppState {
         config,
         policy,
         circuits,
     });
+
+    let bind = state.config.bind.clone();
+    let port = state.config.port;
 
     println!("Fluxibri Powergate (Rust) listening on {}:{}", bind, port);
 
@@ -123,7 +159,7 @@ async fn main() -> std::io::Result<()> {
             .route("/channels", web::get().to(channels))
             .route("/v1/models", web::get().to(models))
     })
-    .bind((bind.as_str(), port))?
+    .bind((bind, port))?
     .run()
     .await
 }
