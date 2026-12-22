@@ -182,6 +182,7 @@ def live_swarm_status(gate_url: str, timeout: float = 1.0) -> Dict[str, Any]:
     online_channels = [
         ch for ch in text_channels
         if not ch.get("circuit_open") and not ch.get("voice_yield")
+        and ch.get("last_outcome") not in ("upstream_error", "upstream_truncated")
     ]
     total_slots = sum(
         max(0, int(ch.get("max_inflight") or 1) - int(ch.get("inflight") or 0))

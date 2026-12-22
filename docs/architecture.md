@@ -92,13 +92,14 @@ decides energy admission and placement.
    silent model choice by the LLM. A unified multimodal server (such as Gemma 4
    on MLX `:8090`) can back both the `text` and `vision` channels on one base
    URL while keeping distinct capability policies (`decide` vs `decide_vision`).
-6. A refusal identifies the reason and wait. An approval sets a worker and
-   one token limit, forwards the request, and returns the decision in
-   `X-Power-*` headers. A stream without its completion marker fails the
-   request and updates channel health.
+6. A refusal identifies the reason, its stable `error.code`, and the wait. An
+   approval sets a worker and one token limit, forwards the request, and
+   returns the decision in `X-Power-*` headers. A stream without its
+   completion marker fails the request and updates channel health.
 
-`/power` supplies the same state to humans, menu bar, scheduler, and doctor. A
-client does not have to guess why it must wait.
+`/power` supplies the same state to humans, menu bar, scheduler, and doctor,
+including the separate `voice` and `vision` verdicts when those channels are
+configured. A client does not have to guess why it must wait.
 
 ## The multi-agent swarm path
 

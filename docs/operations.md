@@ -179,7 +179,9 @@ Use `/channels` to see current `inflight` and configured `max_inflight` by
 backend URL. Read the selected channel from `X-Fluxibri-Channel` and the model
 from `X-Power-Model`. When the primary is busy, a suitable peer may take the
 request. HTTP `429` reports full slots. HTTP `503` with `power_busy` reports
-too little surplus for more simultaneous work. Both carry `Retry-After`.
+too little surplus for more simultaneous work. A policy refusal (`503` with
+`error.type=power`) carries a stable `error.code` and `error.retry_after_s`.
+All carry `Retry-After`.
 The listener backlog lets bursts reach these HTTP responses. Worker slots
 and energy grants control which requests can start inference.
 `make stats SINCE=24h` counts admitted pool peers, automatic and named
@@ -232,6 +234,16 @@ on-demand T14s CPU lane is leased from that: `python3 scripts/channel_lease.py
 unserved and `/power` allows the work, and stops it after an idle window. The
 unit table in the script is the whitelist; no command-line argument can name
 another unit or grant power.
+
+`circuit_open` is breaker state, not a liveness probe: it stays `false` until
+repeated upstream failures open it, and `/channels` never contacts a worker.
+Read `last_outcome` and `last_status` for the last observed answer (`null`
+before any request), `circuit_failures` for failures since the last success,
+or run `fluxibri fleet` / `make doctor` for active resident-channel probes.
+For a local test where simulated readings should not block work, use
+`fluxibri dev on` (`POWERGATE_MODE=off`) instead of lowering a policy threshold;
+`mode=on` with a simulated plant still enforces admission, and vision requires
+live surplus in `vision_min_surplus_w` independent of the battery buffer.
 
 `make stats` aggregates the installed system's own logs - gate decisions,
 per-channel latency, voice turns, tool calls, refusals and durable

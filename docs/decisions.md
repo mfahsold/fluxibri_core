@@ -6,6 +6,30 @@ updated: 2026-12-17
 
 # Decisions
 
+## 2026-12-22 — Gate explains per-capability verdicts and observed channel health
+
+- **Shape.** `/power` now carries a `vision` block (`allowed`, `reason`,
+  `code`, `model`, `surplus_w`, `min_surplus_w`, `retry_after_s`) whenever a
+  vision channel is configured, matching the existing `voice` block. The
+  top-level `decision` stays the text verdict for the requested class. Power
+  refusals keep `error.type=power` and add the machine-readable `error.code`
+  (`insufficient_surplus`, `background_wait`, `stale_signal`,
+  `power_deferred`), `error.retry_after_s`, and the response headers
+  `X-Fluxibri-Error-Type: power` and `X-Fluxibri-Error-Code`. `/channels`
+  keeps `circuit_open` as breaker state and adds `circuit_failures`,
+  `last_outcome` and `last_status` from the last observed upstream answer;
+  fleet `online` checks treat an observed upstream error as offline even
+  before the breaker opens. `/channels` still never contacts a worker.
+- **Why.** Simulated or battery-buffered text can be allowed while vision is
+  refused by its own forward-pass threshold, which looked like a
+  contradiction when `/power` only showed the text decision. Clients also
+  need a stable code and `Retry-After` without matching prose, and operators
+  need to distinguish "breaker has not tripped yet" from "worker answered".
+  The energy policy, including the independent vision threshold, is
+  unchanged; development mode without admission limits remains
+  `POWERGATE_MODE=off`.
+- **Tests.** `powergate/test_policy.py`, `powergate/test_server.py`.
+
 ## 2026-12-19 — Unified media worker contracts, Sand3D HTTP renderer, and cutout layers
 
 - **Shape.** Media workers now share one inspectable contract (`/healthz`,

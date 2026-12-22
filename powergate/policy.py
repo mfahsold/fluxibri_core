@@ -180,6 +180,24 @@ class Decision:
     job_class: str = "interactive"
 
 
+def refusal_code(reason: str) -> str:
+    """Machine-readable code for a power refusal, stable across wording.
+
+    Clients branch on this instead of pattern-matching the human-readable
+    reason. Only the documented refusal classes get their own code; anything
+    else stays the generic deferred power verdict.
+    """
+    text = (reason or "").lower()
+    if "stale" in text:
+        return "stale_signal"
+    if "background" in text and "wait" in text:
+        return "background_wait"
+    if any(marker in text for marker in
+           ("surplus", "production", "battery", "tariff", "grid")):
+        return "insufficient_surplus"
+    return "power_deferred"
+
+
 DEFAULT_MODELS = {"small": "gemma4-e2b", "large": "mlx-community/gemma-4-12B-it-4bit"}
 
 # Energy classes are derived from a channel's capability, never configured:

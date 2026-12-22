@@ -2,7 +2,7 @@
 
 import unittest
 
-from policy import Signals, Policy, decide, decide_vision, decide_voice, surplus_w
+from policy import Signals, Policy, decide, decide_vision, decide_voice, refusal_code, surplus_w
 
 
 class SurplusTest(unittest.TestCase):
@@ -55,6 +55,22 @@ class DecideTest(unittest.TestCase):
     def test_battery_charging_is_not_available_surplus(self):
         d = decide(Signals(pv_w=500, load_w=120, battery_charge_w=300))
         self.assertFalse(d.allowed)
+
+
+class RefusalCodeTest(unittest.TestCase):
+    def test_documented_refusal_classes_have_stable_codes(self):
+        cases = (
+            ("not enough surplus", "insufficient_surplus"),
+            ("not enough surplus for vision", "insufficient_surplus"),
+            ("no production, battery below floor", "insufficient_surplus"),
+            ("background job waits for batch surplus", "background_wait"),
+            ("stale power signal", "stale_signal"),
+            ("surplus 0 W does not cover a 300 W voice session", "insufficient_surplus"),
+            ("some future policy wording", "power_deferred"),
+        )
+        for reason, expected in cases:
+            with self.subTest(reason=reason):
+                self.assertEqual(refusal_code(reason), expected)
 
 
 if __name__ == "__main__":

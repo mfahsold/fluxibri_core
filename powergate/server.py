@@ -77,7 +77,9 @@ from http_server import BoundHTTPServer  # noqa: E402 - path set above
 from policy import (  # noqa: E402 - path set above
     Signals,
     decide,
+    decide_vision,
     decide_voice,
+    refusal_code,
     surplus_w,
 )
 from forecast import TREND_RETENTION_S, estimate  # noqa: E402 - path set above
@@ -261,15 +263,21 @@ class Circuits:
             row.update(probing=True, probe_attempt=attempt)
             return 0
 
-    def record(self, channel: str, ok: bool, attempt=None) -> None:
+    def record(self, channel: str, ok: bool, attempt=None, *,
+               outcome: Optional[str] = None, status: Optional[int] = None) -> None:
         now = time.monotonic()
         with self._lock:
             row = self._rows.setdefault(
                 channel, {"failures": 0, "open_until": 0.0, "probing": False,
-                          "probe_attempt": None})
+                          "probe_attempt": None, "last_outcome": None,
+                          "last_status": None})
             if (row["open_until"] and attempt is not None
                     and (not row["probing"] or row["probe_attempt"] != attempt)):
                 return
+            if outcome:
+                row["last_outcome"] = outcome
+            if status is not None:
+                row["last_status"] = int(status)
             if ok:
                 row.update(failures=0, open_until=0.0, probing=False, probe_attempt=None)
                 return
@@ -286,7 +294,9 @@ class Circuits:
     def snapshot(self):
         with self._lock:
             return {name: {"open": bool(row["open_until"]),
-                           "failures": row["failures"]}
+                           "failures": row["failures"],
+                           "last_outcome": row["last_outcome"],
+                           "last_status": row["last_status"]}
                     for name, row in self._rows.items()}
 
     def cancel_probe(self, channel, attempt):
@@ -537,13 +547,29 @@ class Handler(BaseHTTPRequestHandler):
                                      reason=VOICE_IMAGE_BUSY if image_busy else VOICE_POWER_BUSY)
                 payload["voice"] = {
                     "allowed": voice.allowed, "reason": voice.reason,
+                    "code": None if voice.allowed else refusal_code(voice.reason),
                     "seconds": voice.seconds, "surplus_w": voice.surplus_w, "busy": busy,
-                    "image_busy": image_busy,
+                    "image_busy": image_busy, "retry_after_s": voice.retry_after_s,
+                }
+            # Vision has its own forward-pass threshold, independent of the text
+            # battery and tariff paths. Publish that verdict so /power never
+            # looks like a promise for an image request the gate will refuse.
+            if self.settings.vision_model:
+                policy = self.settings.policy
+                vision = decide_vision(signals, policy, self.settings.vision_model)
+                vision = policy.with_signal_freshness(vision, stale=stale)
+                payload["vision"] = {
+                    "allowed": vision.allowed, "reason": vision.reason,
+                    "code": None if vision.allowed else refusal_code(vision.reason),
+                    "model": vision.model, "surplus_w": vision.surplus_w,
+                    "min_surplus_w": policy.vision_min_surplus_w,
+                    "retry_after_s": vision.retry_after_s,
                 }
             return self.send_json(200, payload)
         if route == "/channels":
             channels_out = []
             ledger = self.ledger.snapshot()
+            circuit_rows = self.circuits.snapshot()
             occupied, voice_busy = self.reservations.snapshot()
             voice_io_group = self.reservations.active_voice_io_group()
             image_busy_groups = self.reservations.image_busy_groups()
@@ -556,6 +582,7 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 if c.capability in (MODEL3D_TASK, "image"):
                     model_names = sorted(set(model_names) | set(c.models))
+                circuit_row = circuit_rows.get(c.name, {})
                 circuit_open = self.circuits.wait_seconds(c.name) > 0
                 voice_yield = bool(
                     voice_io_group and c.capability == "text" and c.physical_group == voice_io_group
@@ -574,6 +601,9 @@ class Handler(BaseHTTPRequestHandler):
                     ) or None,
                     "wanted": self.wanted.get(c.name, 0),
                     "circuit_open": circuit_open,
+                    "circuit_failures": circuit_row.get("failures", 0),
+                    "last_outcome": circuit_row.get("last_outcome"),
+                    "last_status": circuit_row.get("last_status"),
                     "latency_ms": self.latencies.latency_ms(c.name),
                     "voice_yield": voice_yield,
                 })
@@ -586,11 +616,15 @@ class Handler(BaseHTTPRequestHandler):
                 hgroup = ch.physical_group
                 hid = host_ids.setdefault(hgroup, len(host_ids))
                 base_slots = self.settings.max_inflight(ch)
+                circuit_row = circuit_rows.get(ch_name, {})
+                observed_down = circuit_row.get("last_outcome") in (
+                    "upstream_error", "upstream_truncated")
                 swarm_workers.append(Worker(
                     id=idx,
                     host_group=hid,
                     capability_ok=(ch.capability == "text"),
-                    online=(self.circuits.wait_seconds(ch.name) == 0),
+                    online=(self.circuits.wait_seconds(ch.name) == 0
+                            and not observed_down),
                     active_slots=occupied.get(ch.base, 0),
                     max_slots=dynamic_max_inflight(
                         self.latencies.latency_ms(ch.name), base_slots),
@@ -669,11 +703,17 @@ class Handler(BaseHTTPRequestHandler):
     def refuse(self, decision, error):
         # "power" is the gate saying not now; "power_budget" stays reserved
         # for the ledger's spent-for-today verdict, so clients can tell a
-        # dark hour from a full day.
+        # dark hour from a full day. The code is the stable machine-readable
+        # reason (insufficient_surplus, background_wait, stale_signal).
+        code = refusal_code(decision.reason)
         return self.send_json(503, {
-            "error": {"type": "power", "message": decision.reason},
-            "power": {**decision.__dict__, "error": error},
-        }, {"Retry-After": str(decision.retry_after_s)})
+            "error": {"type": "power", "code": code,
+                      "message": decision.reason,
+                      "retry_after_s": decision.retry_after_s},
+            "power": {**decision.__dict__, "code": code, "error": error},
+        }, {"Retry-After": str(decision.retry_after_s),
+            "X-Fluxibri-Error-Type": "power",
+            "X-Fluxibri-Error-Code": code})
 
     def read_body(self):
         lengths = self.headers.get_all("Content-Length", ["0"])
@@ -1134,7 +1174,8 @@ class Handler(BaseHTTPRequestHandler):
         if outcome in ("client_closed", "context_unavailable"):
             self.circuits.cancel_probe(channel.name, started)
         else:
-            self.circuits.record(channel.name, ok=outcome in ("complete", "context_window"), attempt=started)
+            self.circuits.record(channel.name, ok=outcome in ("complete", "context_window"),
+                                 attempt=started, outcome=outcome, status=status)
             if outcome == "complete":
                 self.latencies.record(channel.name, seconds)
         if metered:

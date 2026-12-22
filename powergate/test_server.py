@@ -460,6 +460,11 @@ class GateTest(unittest.TestCase):
         # ledger's spent-for-today verdict — a client must be able to tell
         # the two apart.
         self.assertEqual(body["error"]["type"], "power")
+        self.assertEqual(body["error"]["code"], "insufficient_surplus")
+        self.assertEqual(body["error"]["retry_after_s"], int(headers["Retry-After"]))
+        self.assertEqual(body["power"]["code"], "insufficient_surplus")
+        self.assertEqual(headers.get("X-Fluxibri-Error-Type"), "power")
+        self.assertEqual(headers.get("X-Fluxibri-Error-Code"), "insufficient_surplus")
         self.assertEqual(STATE["requests"], [])
 
     def test_simulation_is_labelled_without_bypassing_admission(self):
@@ -727,6 +732,24 @@ class GateTest(unittest.TestCase):
         self.assertEqual(last_event(gate, "gate.request")["circuit"], "open")
         _status, channels = gate.get("/channels")
         self.assertEqual(channels["channels"][0]["wanted"], 1)
+
+    def test_channels_show_the_last_observed_outcome_before_the_breaker_opens(self):
+        gate = self.start(CHANNELS_JSON=json.dumps({
+            "text": {"base": "http://127.0.0.1:1/v1", "capability": "text"}}))
+        _status, body = gate.get("/channels")
+        row = body["channels"][0]
+        self.assertFalse(row["circuit_open"])
+        self.assertEqual(row["circuit_failures"], 0)
+        self.assertIsNone(row["last_outcome"])
+        self.assertIsNone(row["last_status"])
+        status, _headers, _body = gate.post({"model": "x", "messages": []})
+        self.assertEqual(status, 502)
+        _status, body = gate.get("/channels")
+        row = body["channels"][0]
+        self.assertFalse(row["circuit_open"])   # one failure does not open it yet
+        self.assertEqual(row["circuit_failures"], 1)
+        self.assertEqual(row["last_outcome"], "upstream_error")
+        self.assertEqual(row["last_status"], 502)
 
     def test_the_channel_ledger_books_watt_hours(self):
         gate = self.start(CHANNELS_JSON=json.dumps({
@@ -1693,13 +1716,15 @@ class ChannelTest(unittest.TestCase):
         STATE["snapshot"] = {"pv_w": 200.0, "load_w": 100.0, "battery_soc": 50.0}
         self.gate.wait_until_up()
         time.sleep(0.5)  # ENERGY_TTL 0.3 s, let the gate see the new plant state
-        status, _headers, body = self.gate.post({
+        status, headers, body = self.gate.post({
             "model": "anything",
             "messages": [{"role": "user", "content": [
                 {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}}]}],
         })
         self.assertEqual(status, 503)
         self.assertIn("vision", body["error"]["message"])
+        self.assertEqual(body["error"]["code"], "insufficient_surplus")
+        self.assertEqual(headers.get("X-Fluxibri-Error-Code"), "insufficient_surplus")
         self.assertEqual([r for r in STATE["requests"] if r["from"] == "vision"], [])
 
     def test_the_voice_model_is_a_session_not_a_chat_request(self):
@@ -2266,6 +2291,35 @@ class PowerVoiceBlockTest(unittest.TestCase):
         gate = self.gate_with({})
         _status, power = gate.get("/power")
         self.assertNotIn("voice", power)
+
+    def test_power_shows_the_vision_verdict_next_to_the_text_decision(self):
+        STATE["snapshot"] = {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 80.0}
+        channels = json.dumps({
+            "text": {"base": self.upstream.url + "/v1", "capability": "text"},
+            "vision": {"base": self.upstream.url + "/v1", "capability": "vision"},
+        })
+        gate = self.gate_with({"CHANNELS_JSON": channels,
+                               "MODEL_VISION": "vision:qwen-vl"})
+        status, power = gate.get("/power")
+        self.assertEqual(status, 200)
+        # Text may ride the battery buffer; vision needs live forward-pass
+        # surplus. /power publishes both so the control channel cannot look
+        # like a promise for an image request the gate will refuse.
+        self.assertTrue(power["decision"]["allowed"])
+        self.assertFalse(power["vision"]["allowed"])
+        self.assertEqual(power["vision"]["code"], "insufficient_surplus")
+        self.assertEqual(power["vision"]["min_surplus_w"], 150.0)
+        self.assertGreater(power["vision"]["retry_after_s"], 0)
+        status, headers, body = gate.post({
+            "model": "anything",
+            "messages": [{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}}]}],
+        })
+        self.assertEqual(status, 503)
+        self.assertEqual(body["error"]["type"], "power")
+        self.assertEqual(body["error"]["code"], "insufficient_surplus")
+        self.assertEqual(headers.get("X-Fluxibri-Error-Type"), "power")
+        self.assertEqual(headers.get("X-Fluxibri-Error-Code"), "insufficient_surplus")
 
 
 
