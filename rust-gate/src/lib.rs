@@ -3,3 +3,4 @@ pub mod fleet;
 pub mod routing;
 pub mod policy;
 pub mod circuits;
+pub mod failover;
