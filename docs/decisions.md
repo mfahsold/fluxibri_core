@@ -30,6 +30,27 @@ updated: 2026-12-17
   `POWERGATE_MODE=off`.
 - **Tests.** `powergate/test_policy.py`, `powergate/test_server.py`.
 
+## 2026-12-22 — Central implementation guide and shared client surfaces
+
+- **Shape.** `docs/integration-guide.md` is the single entry point for
+  integrators: guide map, layer boundaries, Powergate refusal codes, on-demand
+  cold starts, `/channels` semantics, client state machine, the PxlTshirt image
+  client checklist, where-to-change map, CLI/MCP/app surface map, and
+  verification/rollout steps. `fluxibri --help` is rendered from one grouped
+  command catalogue instead of a flat docstring. The shared
+  `fluxibri.power.workspace_power()` projection now keeps the `vision` block
+  and refusal `code` fields, so `fluxibri status`, TUI, the Mac app diagnostics
+  and MCP `fluxibri_status` report the same vision verdict; the Mac app
+  Diagnostics panel and TUI status view show vision readiness explicitly.
+- **Why.** Clients, operators and coding agents had to stitch the same
+  contract together from several pages, CLI help, MCP descriptions and UI
+  labels. One central guide plus one shared status projection keeps refusal
+  handling (`insufficient_surplus` as a queue state, not `upstream_error`) and
+  on-demand worker expectations consistent across surfaces. No energy or
+  admission policy changed.
+- **Tests.** `scripts/test_launcher.py`, `tests/session/test_shared_core.py`,
+  `scripts/test_check_links.py` via `make verify-local`.
+
 ## 2026-12-19 — Unified media worker contracts, Sand3D HTTP renderer, and cutout layers
 
 - **Shape.** Media workers now share one inspectable contract (`/healthz`,

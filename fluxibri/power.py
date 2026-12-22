@@ -11,8 +11,11 @@ from typing import Any, Dict, Tuple
 
 _STATUS_FIELDS = {
     "signals": ("pv_w", "load_w", "battery_charge_w", "battery_soc"),
-    "decision": ("allowed", "tier", "surplus_w", "reason", "retry_after_s"),
-    "voice": ("allowed", "busy", "seconds", "image_busy", "reason"),
+    "decision": ("allowed", "tier", "surplus_w", "reason", "code", "retry_after_s"),
+    "vision": ("allowed", "reason", "code", "model", "surplus_w", "min_surplus_w",
+               "retry_after_s"),
+    "voice": ("allowed", "busy", "seconds", "image_busy", "reason", "code",
+              "retry_after_s"),
     "energy": ("used_wh", "budget_wh"),
 }
 

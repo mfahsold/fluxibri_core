@@ -315,6 +315,15 @@ def _render_status_view(status: Optional[Dict[str, Any]],
     else:
         lines.append(t("status.voice.pause", reason=summary["voice_reason"]))
 
+    if summary["vision_configured"]:
+        if summary["vision_ok"]:
+            lines.append(t("status.vision.ok"))
+        else:
+            wait_note = (t("tui.wait_suffix", wait=summary["vision_wait"])
+                         if summary["vision_wait"] else "")
+            lines.append(t("status.vision.pause",
+                           reason=summary["vision_reason"] + wait_note))
+
     lines.extend(queue_lines)
 
     if summary["budget_wh"]:

@@ -9,6 +9,7 @@ without cloud fallbacks, a cluster control plane, or a web UI.
 [Features](docs/features.md) ·
 [Solar demo](#try-the-energy-policy-without-models) ·
 [Household guide](docs/guide.md) ·
+[Implementation & integration guide](docs/integration-guide.md) ·
 [Install on Apple Silicon](docs/install.md#workstation-macos-apple-silicon) ·
 [Status and roadmap](docs/prd.md)
 
@@ -79,7 +80,8 @@ moves from sunlight to night, then stop with `make down`.
 | Use an installation at home | [Household guide](docs/guide.md) · [Everyday examples](docs/user-journey.md) |
 | Set up an Apple Silicon Mac + workers | [Install on your devices](docs/install.md#workstation-macos-apple-silicon) |
 | Use image, pixel-art, or 3D workers | [Media pipelines](docs/pixelart-pipeline.md) · [Sand3D setup](workers/sand3d/README.md) |
-| Connect an app, editor, or MCP client | [Harness & API contract](docs/harness-contract.md) · [ACP editor bridge](docs/harness-acp-bridge.md) |
+| Connect an app, editor, or MCP client | [Implementation & integration guide](docs/integration-guide.md) · [Harness & API contract](docs/harness-contract.md) · [ACP editor bridge](docs/harness-acp-bridge.md) |
+| Understand CLI, MCP and the Mac app | [Surfaces](docs/integration-guide.md#cli-mcp-and-mac-app-surfaces) · [Daily operation](docs/guide.md#daily-operation) |
 | Inspect resource footprint & updates | [Resource footprint](docs/resource-hotspots.md) · [Operations & upgrades](docs/operations.md#upgrades) |
 
 ## Heterogeneous fleet and placement

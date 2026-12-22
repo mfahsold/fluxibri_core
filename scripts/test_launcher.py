@@ -191,7 +191,16 @@ class LauncherTest(unittest.TestCase):
                              {"answer": "old"})
 
     def test_unknown_question_is_not_swallowed_as_a_subcommand(self):
-        self.assertEqual(fluxibri.main(["--help"]), 0)
+        output = io.StringIO()
+        with mock.patch("sys.stdout", output):
+            self.assertEqual(fluxibri.main(["--help"]), 0)
+        help_text = output.getvalue()
+        for heading in ("Ask and voice", "Status and fleet",
+                        "Clients and integrations", "Service and configuration"):
+            self.assertIn(heading, help_text)
+        for command in ("fluxibri voice", "fluxibri status", "fluxibri mcp",
+                        "fluxibri service"):
+            self.assertIn(command, help_text)
         with mock.patch.object(fluxibri, "ask", return_value=0) as ask:
             fluxibri.main(["Wie", "spät", "ist", "es?"])
             ask.assert_called_once_with(["Wie", "spät", "ist", "es?"])
@@ -657,6 +666,14 @@ class TuiTest(unittest.TestCase):
                     "reason": "surplus -280 W does not cover a 300 W voice session",
                     "seconds": 0,
                 },
+                "vision": {
+                    "allowed": False,
+                    "reason": "not enough surplus for vision",
+                    "code": "insufficient_surplus",
+                    "surplus_w": -280.0,
+                    "min_surplus_w": 150.0,
+                    "retry_after_s": 120,
+                },
                 "energy": {"budget_wh": 40.0, "used_wh": 0.5},
             },
             "sessions": [],
@@ -669,6 +686,8 @@ class TuiTest(unittest.TestCase):
         view = tui._render_status_view(status, pending_count=1, result_count=2)
         self.assertIn("Solar installation & home", view)
         self.assertIn("Available now", view)
+        self.assertIn("Vision:", view)
+        self.assertIn("Not enough solar surplus", view)
         self.assertNotIn('"battery_soc"', view)
 
     def test_first_run_shows_setup_separately_from_solar_admission(self):

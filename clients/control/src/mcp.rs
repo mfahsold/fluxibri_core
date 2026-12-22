@@ -20,7 +20,7 @@ const TOOLS: [(&str, &str, &str); 2] = [
     ),
     (
         "fluxibri_status",
-        "Read local power and text and voice availability.",
+        "Read local power, vision, text and voice availability.",
         STATUS_METHOD,
     ),
 ];

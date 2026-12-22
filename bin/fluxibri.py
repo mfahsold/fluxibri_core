@@ -66,6 +66,74 @@ HARNESS = REPO / "harness"
 VOICE = REPO / "voice"
 DEFAULT_URL = default_gate_url()
 
+# One structured catalogue for `fluxibri --help` and `fluxibri help`. Keep
+# the same grouping in docs/integration-guide.md when commands change.
+HELP_SECTIONS = (
+    ("Ask and voice", (
+        ('fluxibri "<question>"', "ask through Powergate (short form)"),
+        ("fluxibri ask [--model M] [--context-session ID] <question>", "ask with options"),
+        ("fluxibri voice [--resume] [--list-sessions]", "managed voice session"),
+        ("fluxibri feedback gut|schlecht", "label the last turn for routing"),
+    )),
+    ("Status and fleet", (
+        ("fluxibri status [--json] [--url URL]", "power, vision, voice and queue summary"),
+        ("fluxibri fleet", "live probe of gate, workers, channels and services"),
+        ("fluxibri doctor", "diagnose the installed chain"),
+        ("fluxibri hosts [--url URL]", "list configured channels by host"),
+        ("fluxibri dev on|off|status", "temporary development energy override"),
+    )),
+    ("Work and memory", (
+        ("fluxibri task [--tier T] <prompt>", "queue background work for solar surplus"),
+        ("fluxibri task --receipts FIRST SECOND", "queue a receipt comparison"),
+        ("fluxibri tasks [ID] [--json]", "list queued work or read one result"),
+        ("fluxibri scheduler [status|start|stop]", "inspect or control the scheduler"),
+        ("fluxibri chats [ID] [--note FILE] [--json]", "list or read saved conversations"),
+        ("fluxibri memory search|review|export", "search, review or export local memories"),
+        ("fluxibri browser URL", "open a public page in the local browser"),
+    )),
+    ("Media and maps", (
+        ("fluxibri photo", "Photo Booth capture, preview and rendering on macOS"),
+        ("fluxibri 3d create|list|status|export|share|unshare", "durable 3D design and export"),
+        ("fluxibri map PLACE...", "locate places in the installed local map"),
+    )),
+    ("Clients and integrations", (
+        ("fluxibri acp", "ACP editor bridge over stdio"),
+        ("fluxibri mcp [--socket PATH]", "read-only status and queue tools over MCP stdio"),
+        ("fluxibri tui", "start the terminal menu explicitly"),
+    )),
+    ("Service and configuration", (
+        ("fluxibri service status|start|stop|restart|config|reload|validate", "manage the local session service"),
+        ("fluxibri network show|check|mode|map|unmap|apply", "inspect or change network settings"),
+        ("fluxibri version", "print the installed version"),
+    )),
+)
+
+
+def render_help() -> str:
+    lines = [
+        "Fluxibri — solar-powered local AI",
+        "",
+        "Usage:",
+        "  fluxibri                 # voice-first terminal menu",
+        '  fluxibri "<question>"    # ask through Powergate',
+        "  fluxibri <command> [options]",
+    ]
+    for heading, rows in HELP_SECTIONS:
+        lines.extend(["", heading])
+        width = min(52, max(len(usage) for usage, _summary in rows))
+        for usage, summary in rows:
+            if len(usage) <= width:
+                lines.append("  %-*s  %s" % (width, usage, summary))
+            else:
+                lines.append("  %s" % usage)
+                lines.append("    %s" % summary)
+    lines.extend([
+        "",
+        "Docs: docs/index.md · Integrator guide: docs/integration-guide.md",
+        "Every command also accepts --help for its own options.",
+    ])
+    return "\n".join(lines)
+
 
 def run_script(name, *args):
     return subprocess.call([sys.executable, str(SCRIPTS / name), *args])
@@ -76,7 +144,7 @@ def run_harness(name, *args):
 
 
 def ask(argv):
-    parser = argparse.ArgumentParser(prog="fluxibri", description=__doc__)
+    parser = argparse.ArgumentParser(prog="fluxibri", description="Ask a question through Powergate.")
     parser.add_argument("question", nargs="+")
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--model")
@@ -144,6 +212,15 @@ def status(argv):
     print(t("cli.status.decision",
             decision=t("cli.status.allowed") if summary["allowed"] else t("cli.status.not_now"),
             reason=summary["reason"], wait=wait_part))
+    if summary["vision_configured"]:
+        vision_wait = (t("cli.status.next_attempt", wait=summary["vision_wait"])
+                       if not summary["vision_ok"] and summary["vision_wait"] else "")
+        print(t("cli.status.vision",
+                decision=(t("cli.status.allowed") if summary["vision_ok"]
+                          else t("cli.status.not_now")),
+                reason=(summary["vision_reason"] if not summary["vision_ok"]
+                        else t("power.reason.enough")),
+                wait=vision_wait))
     if summary.get("dev_mode"):
         print(t("cli.status.dev_mode"))
     elif summary["simulated"]:
@@ -198,9 +275,14 @@ def hosts(argv):
             port = parsed.port or (443 if parsed.scheme == "https" else 80)
             models = c.get("models") or []
             model_str = ", ".join(models) if models else "-"
-            print("    %-12s %-8s %-7s port %-5s draw %-5sW models: %s" % (
+            mode = "on-demand" if c.get("on_demand") else "resident"
+            if c.get("circuit_open"):
+                mode += ",circuit-open"
+            last = c.get("last_outcome") or "-"
+            print("    %-12s %-8s %-7s %-11s port %-5s draw %-5sW last=%-14s models: %s" % (
                 c.get("name", "?"), c.get("capability", "?"),
-                c.get("energy_class", "?"), port, c.get("draw_w", 0), model_str))
+                c.get("energy_class", "?"), mode, port, c.get("draw_w", 0),
+                last, model_str))
     return 0
 
 
@@ -450,7 +532,7 @@ def main(argv=None):
         except KeyboardInterrupt:
             return 130
     if argv[0] in ("-h", "--help", "help"):
-        print(__doc__.strip())
+        print(render_help())
         return 0
     if argv[0] in ("--version", "version"):
         print("Fluxibri " + VERSION)

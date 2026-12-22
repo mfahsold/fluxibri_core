@@ -15,6 +15,7 @@ import unittest
 from unittest import mock
 
 from fluxibri import config, fleet, presentation, prompts, tasks
+from fluxibri.power import workspace_power
 from fluxibri.ui_strings import t
 
 
@@ -149,6 +150,34 @@ class PresentationTest(unittest.TestCase):
         self.assertFalse(result["voice_ok"])
         self.assertEqual(result["voice_minutes"], 0)
         self.assertEqual(result["voice_reason"], t("power.reason.busy"))
+
+    def test_workspace_power_keeps_the_vision_verdict_and_refusal_codes(self):
+        projected = workspace_power({
+            "mode": "on",
+            "signals": {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 80.0},
+            "decision": {"allowed": True, "tier": "small", "surplus_w": -200.0,
+                         "reason": "battery buffer above threshold", "retry_after_s": 0},
+            "vision": {
+                "allowed": False, "reason": "not enough surplus for vision",
+                "code": "insufficient_surplus", "model": "vision:qwen-vl",
+                "surplus_w": -200.0, "min_surplus_w": 150.0, "retry_after_s": 120,
+                "internal": "drop",
+            },
+            "voice": {
+                "allowed": False, "reason": "surplus -200 W does not cover a 300 W voice session",
+                "code": "insufficient_surplus", "seconds": 0, "busy": False,
+                "image_busy": False, "retry_after_s": 300,
+            },
+        })
+        self.assertEqual(projected["vision"]["code"], "insufficient_surplus")
+        self.assertEqual(projected["vision"]["min_surplus_w"], 150.0)
+        self.assertNotIn("internal", projected["vision"])
+        summary = presentation.summarize_power_state(projected)
+        self.assertTrue(summary["vision_configured"])
+        self.assertFalse(summary["vision_ok"])
+        self.assertEqual(summary["vision_code"], "insufficient_surplus")
+        self.assertEqual(summary["vision_reason"], t("power.reason.little_surplus"))
+        self.assertEqual(summary["vision_wait"], "about 2 min")
 
 
 class FleetTest(unittest.TestCase):

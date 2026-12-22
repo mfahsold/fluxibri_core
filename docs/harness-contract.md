@@ -11,7 +11,9 @@ request and selects an eligible worker. A harness handles conversation,
 tool execution, retries, and its own queue. Managed Fluxibri clients use the
 local session service for durable conversations and confirmed work.
 [Pi](https://github.com/badlogic/pi-mono) is the reference agent harness.
-The HTTP and energy contracts are available to independent clients.
+The HTTP and energy contracts are available to independent clients. For the
+implementation order, refusal-code table, on-demand worker notes and CLI/MCP/
+app map, start with the [implementation & integration guide](integration-guide.md).
 
 ```text
         what a harness owns                what the gate owns

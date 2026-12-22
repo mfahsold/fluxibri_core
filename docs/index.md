@@ -37,7 +37,7 @@ without cloud fallbacks or a cluster control plane.
 
     Set up an Apple Silicon Mac, add Linux workers, or connect an app or editor.
 
-    [Install](install.md#workstation-macos-apple-silicon) · [Integrate](#connect-to-the-openai-compatible-api)
+    [Install](install.md#workstation-macos-apple-silicon) · [Implementation guide](integration-guide.md) · [Integrate](#connect-to-the-openai-compatible-api)
 
 </div>
 
@@ -51,7 +51,7 @@ without cloud fallbacks or a cluster control plane.
 | **Solar scheduler & durable tasks** | Queue background work (reports, receipt comparison, reflections) to run automatically when a solar window opens. | [Tasks for later](guide.md#tasks-for-later) |
 | **Local media & 3D pipelines** | MFLUX image generation/editing, Photo Booth, composable pixel-art + RGBA cutout layers, isolated Sand3D/Blender GLB export, and local 3D maps. | [Media pipelines](pixelart-pipeline.md) · [3D operations](operations.md#run-the-optional-3d-worker) |
 | **Multi-agent swarm** | Coordinated multi-file coding in isolated Git worktrees with verifier sign-off, experience extraction, and strategic tool selection — routed through the same gate. | [Architecture](architecture.md#the-multi-agent-swarm-path) · [Vision](vision.md) |
-| **Clients & protocols** | Native Rust/AppKit macOS menu-bar app, voice-first terminal TUI/CLI (`fluxibri`), OpenAI API, ACP editor bridge, and read-only MCP server. | [Harness contract](harness-contract.md) · [ACP bridge](harness-acp-bridge.md) |
+| **Clients & protocols** | Native Rust/AppKit macOS menu-bar app, voice-first terminal TUI/CLI (`fluxibri`), OpenAI API, ACP editor bridge, and read-only MCP server. | [Implementation guide](integration-guide.md) · [Harness contract](harness-contract.md) · [ACP bridge](harness-acp-bridge.md) |
 
 ## Try the energy policy without models
 

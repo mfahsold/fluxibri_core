@@ -238,6 +238,7 @@ def summarize_power_state(power: Mapping[str, Any]) -> Dict[str, Any]:
     """Normalize a ``/power`` payload into display-ready household fields."""
     signals = power.get("signals") or {}
     decision = power.get("decision") or {}
+    vision = power.get("vision") or {}
     voice = power.get("voice") or {}
     energy = power.get("energy") or {}
 
@@ -251,6 +252,11 @@ def summarize_power_state(power: Mapping[str, Any]) -> Dict[str, Any]:
     voice_busy = bool(voice.get("busy"))
     voice_ok = bool(voice.get("allowed")) and not voice_busy
     voice_seconds = int(voice.get("seconds", 0) or 0)
+    vision_configured = "allowed" in vision
+    vision_ok = bool(vision.get("allowed"))
+    vision_reason = ("" if vision_ok else
+                     explain_power_reason(str(vision.get("reason", ""))))
+    vision_wait = ("" if vision_ok else format_wait(vision.get("retry_after_s")))
 
     dev_mode = str(power.get("mode", "")).strip().lower() == "off"
     if dev_mode:
@@ -287,6 +293,11 @@ def summarize_power_state(power: Mapping[str, Any]) -> Dict[str, Any]:
         "voice_reason": (t("power.reason.busy") if voice_busy else
                          explain_power_reason(str(voice.get("reason", "")))),
         "wait": format_wait(decision.get("retry_after_s")),
+        "vision_configured": vision_configured,
+        "vision_ok": vision_ok,
+        "vision_code": str(vision.get("code") or "") if vision_configured else "",
+        "vision_reason": vision_reason,
+        "vision_wait": vision_wait,
         "budget_wh": energy.get("budget_wh"),
         "used_wh": energy.get("used_wh"),
     }

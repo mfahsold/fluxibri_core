@@ -2544,8 +2544,11 @@ impl App {
                 } else {
                     ""
                 };
+                let vision = vision_status(&value)
+                    .map(|status| format!("\n{status}"))
+                    .unwrap_or_default();
                 let mut output = format!(
-                    "Session service {version} · Connected\n{power}{setup}\nSaved sessions: {count}"
+                    "Session service {version} · Connected\n{power}{vision}{setup}\nSaved sessions: {count}"
                 );
                 let roots = document_roots(&value);
                 if !roots.is_empty() {
@@ -3232,6 +3235,18 @@ fn power_summary(value: &Value) -> (&'static str, String) {
 
 fn voice_route_missing(value: &Value) -> bool {
     value["power"]["reachable"] == true && !value["power"]["voice"]["allowed"].is_boolean()
+}
+
+fn vision_status(value: &Value) -> Option<&'static str> {
+    let vision = &value["power"]["vision"];
+    if !vision["allowed"].is_boolean() {
+        return None;
+    }
+    Some(if vision["allowed"] == true {
+        "Vision ready"
+    } else {
+        "Vision waiting for power"
+    })
 }
 
 fn voice_status(value: &Value) -> Option<&'static str> {

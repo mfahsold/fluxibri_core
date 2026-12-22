@@ -197,7 +197,11 @@ after measuring its board draw. The pool can route separate requests to
 separate Pi or laptop workers. Record cold and warm time to first answer token, completion rate,
 and active and idle draw. Include concurrent speech on a shared board.
 Mark the channel `on_demand: true` so Fleet and Doctor report standby
-passively. A direct HTTP health probe against its port starts the worker.
+passively as well. A direct HTTP health probe against its port starts the
+worker; clients should send work through the gate and allow the first-request
+cold-start latency rather than treating an idle port as an outage. `/channels`
+lists it without contacting it, and `circuit_open: false` is breaker state,
+not a liveness promise.
 [Pi worker setup](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/pi5/README.md#6-qualify-the-optional-tarkh-text-worker)
 
 Powergate reuses the Theil–Sen slope while the sampled readings stay the

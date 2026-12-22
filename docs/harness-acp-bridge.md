@@ -29,8 +29,11 @@ may need the absolute path to the `fluxibri` executable. Use
 }
 ```
 
-- `fluxibri_status` reads power readings and the current text and Voice decisions.
+- `fluxibri_status` reads power readings and the current text, vision and Voice verdicts.
 - `fluxibri_queue` reads waiting and finished task counts, scheduler state and retry time.
+
+The implementation order and refusal-code table for independent clients are
+collected in the [implementation & integration guide](integration-guide.md).
 
 - `fluxibri_3d_status` accepts one 3D task ID and returns phase and artifact links
   after the operator has explicitly shared the task. Use `resources/read` on an
