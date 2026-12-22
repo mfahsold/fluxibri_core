@@ -1,6 +1,6 @@
 ---
 description: Fluxibri's solar-powered inference architecture, including Powergate, heterogeneous local workers, and durable text and voice workflows.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Architecture
@@ -55,6 +55,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **Workers** | Serve native model runtimes behind the channel contract; one worker may span several machines as long as it speaks the same contract and documents draw per node | `workers/` |
 | **ACP bridge** | Run editor turns through the gate with request-scoped cancellation | `bridges/acp/bridge.py` |
 | **Rust control client** | Share the local socket transport with AppKit and expose read-only workspace summaries over MCP stdio | `clients/control/` |
+| **Experimental Rust gate** | Incremental port with parity-tested telemetry, config/policy, fleet scheduler and voice grants; explicit loopback-only experiment, not the production gate | `rust-gate/` |
 | **Browser bridge** | Open a user-supplied public page in local Chromium for inspection and handoff | `bridges/browser/` |
 | **Desktop bridge** | Configure DeskDive to observe and control the local desktop with its local Confirm gate, routing its Brain through Powergate (`fluxibri desktop`) | `fluxibri/desktop.py` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |

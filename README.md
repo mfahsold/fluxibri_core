@@ -103,8 +103,9 @@ python3 scripts/placement_report.py deploy/placement.example.json --explain
 ## Verification and operations
 
 ```bash
-make verify-local  # Gate, harness, session, ACP, strings, links, and port checks
+make verify-local  # Gate, harness, session, ACP, Rust gate parity, strings, links, and port checks
 make verify        # Also verify voice runtime and build its native audio client
+make verify-rust   # Run the experimental Rust gate tests and Python parity checks
 make doctor-dev    # Isolated runtime with simulated plant and fixture worker
 make doctor        # Check live installation and configured worker health
 make release-audit # Compare remote worker checkout revisions with this one
@@ -118,10 +119,11 @@ make release-audit # Compare remote worker checkout revisions with this one
 | `fluxibri/` | Session service, turn planning, composable media pipelines, and terminal TUI |
 | `harness/` | Interactive Ask, two-tier memory, solar scheduler, 3D runner, and multi-agent swarm |
 | `voice/`, `app/`, `clients/control/`, `bin/fluxibri.py` | Voice runtime, native macOS menu-bar app, Rust control/MCP client, and CLI |
+| `rust-gate/` | Experimental incremental Rust Powergate port with Python parity tests; not the production authority |
 | `workers/`, `deploy/` | Replaceable workers (MLX, GGUF, MFLUX, pixel-art, Sand3D, NPU, TTS) and host profiles |
 | `bridges/` | ACP editor bridge and local browser handoff |
 | `docs/` | MkDocs Material site source (GitHub Pages), guides, architecture, and decisions |
-| `archive/` | Retired upstream Haru voice implementation and license notices |
+| `archive/` | Retired upstream Haru implementation, license notices, and archived working papers |
 
 ## Status and license
 

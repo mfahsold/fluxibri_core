@@ -22,3 +22,9 @@ power gate at it.
 
 The native Swift client in `voice/client/` is the one piece that stays live:
 it is only a microphone, speaker and terminal surface for the split chain.
+
+## Archived working papers
+
+`working-papers/` holds historical design and research notes that are no
+longer maintained. They are not current contracts or accepted measurements;
+see [working-papers/README.md](working-papers/README.md).

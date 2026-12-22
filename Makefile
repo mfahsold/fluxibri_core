@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-lean verify-voice verify-native native-client voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
+.PHONY: help demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-rust verify-lean verify-voice verify-native native-client voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
         powergate plant plant-day agent links ports serve serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         setup app status start stop uninstall config check-exporter up down \
@@ -210,7 +210,10 @@ serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
 serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
 	cd workers/apple-text && .venv/bin/python server.py
 
-verify-local: test test-tools test-session test-acp strings links ports ## Everything that must pass before a commit
+verify-rust: ## Run the experimental Rust gate tests and Python parity checks
+	cargo test --locked --manifest-path rust-gate/Cargo.toml
+
+verify-local: test test-tools test-session test-acp verify-rust strings links ports ## Everything that must pass before a commit
 
 verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac
 
@@ -224,4 +227,4 @@ release: verify-local ## Verify, push, and roll out to all configured nodes
 	make doctor
 
 rust-gate: ## Build the Rust Powergate (experimental)
-	cd rust-gate && cargo build --release
+	cargo build --locked --release --manifest-path rust-gate/Cargo.toml

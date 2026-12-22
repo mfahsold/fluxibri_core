@@ -1,6 +1,6 @@
 ---
 description: Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Operations
@@ -1630,6 +1630,16 @@ the 8B lane also loaded together on the 30 GiB host, leaving about 11 GiB
 available; keep them as explicit channels instead of forcing concurrent
 residency.
 
+The local FastRPC fork also carries the 2026-12-22 root-cause fixes in
+[`deploy/hosts/t14s/patches/`](../deploy/hosts/t14s/patches/) and the
+[`t14s README`](../deploy/hosts/t14s/README.md): newer CDSP firmware creates
+queues directly via `create_queue2` instead of logging the expected
+`create_queue` probe error, optional `.farf`/search-path noise and effective
+HTP-domain warnings are removed, and shutdown exits quietly. The launchers
+start the patched `fastrpc-qm-install/sbin/cdsprpcd` with the matching
+`LD_LIBRARY_PATH`. Stop both units before stopping `cdsprpcd`; killing it
+while a backend holds sessions can leave CDSP IOVA mappings allocated.
+
 If `ggml-hex: fastrpc_mmap failed` occurs, stop and start the CDSP
 remoteproc (`remoteproc1` on the reference T14s) before the next attempt.
 A failed map or OOM-killed NPU process can leave DSP/kernel memory
@@ -1677,9 +1687,13 @@ opt-in and measure the workload).
 ### Adreno GPU via Vulkan
 
 `/dev/dri/renderD128` is owned by `root:render`. A service account outside the
-`render` group sees no Vulkan device; OpenCL is absent on this host. Fix once
-with `sudo usermod -aG render <service-user>` and a fresh login. `vulkaninfo`
-then reports the Adreno X1-85 via turnip (Mesa). GPU compute uses Vulkan only.
+`render` group sees no Vulkan device. Fix once with
+`sudo usermod -aG render <service-user>` and a fresh login. `vulkaninfo`
+then reports the Adreno X1-85 via turnip (Mesa). After the 2026-12-22 Mesa
+`26.2.4` upgrade, `clinfo -l` also reports the Adreno X1-85 via Rusticl;
+`RUSTICL_ENABLE=freedreno` was required on the older 26.0.8 host and a
+vector-add OpenCL compute test on 4096 elements returned `compute=ok`.
+llama.cpp GPU compute still uses Vulkan.
 
 ### Known limits
 

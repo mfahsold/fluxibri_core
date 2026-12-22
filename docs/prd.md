@@ -1,7 +1,7 @@
 ---
 title: Project status and release roadmap
 description: See which Fluxibri features are released, what is in development, and what needs testing before the next release.
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 # Product Requirements — Fluxibri
@@ -285,6 +285,13 @@ deploy history identifies the source revision of the live site. Verify the
 installed services and worker commits separately.
 [Pages deploy history](https://github.com/mfahsold/fluxibri_core/actions/workflows/pages.yml) ·
 [Deployment audit](operations.md#upgrades)
+
+The development candidate also carries the incremental experimental Rust gate
+(`rust-gate/`) with Python parity tests for telemetry, configuration, policy,
+fleet scheduling and voice grants; it is isolated from production traffic and
+does not replace Python Powergate. The default-off Webxtract article extractor
+and the isolated Pokka TTS worker remain optional experiments outside release
+acceptance.
 
 | Area | Evidence | Status |
 |---|---|---|

@@ -1,7 +1,7 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Models
@@ -907,7 +907,10 @@ integrations directly at `:8090`; the workstation ACP default is the gate on
 All measurements below were made on the ThinkPad T14s Snapdragon X Elite
 (12-core Oryon CPU, Adreno X1-85 GPU, Hexagon HTP v73 NPU, 30 GiB usable
 unified RAM, kernel `7.2.0-18-qcom-x1e`, firmware
-`CDSP.HT.2.9.c1-00078-HAMOA-1`, Mesa `26.0.8` turnip, Ubuntu 26.04.1).
+`CDSP.HT.2.9.c1-00078-HAMOA-1`, Mesa `26.0.8` turnip at measurement time,
+Ubuntu 26.04.1). On 2026-12-22 the host was upgraded to Mesa
+`26.2.4-1ubuntu1~26.04.1`; the older table rows below remain dated
+measurements, see the Adreno notes for the updated Rusticl check.
 Hardware rail power telemetry is not yet calibrated on this host; `draw_w`
 remains a conservative estimate (`15.0 W`) until measured on the rail.
 
@@ -915,7 +918,8 @@ remains a conservative estimate (`15.0 W`) until measured on the rail.
 
 `LiquidAI/LFM3-1.7B-QAD-Q4_0.gguf` (1.0 GiB, tool-calling and reasoning
 compact model) runs on the T14s Hexagon HTP v73 NPU via the patched
-`libcdsprpc` (Queue Monitor support; see [operations.md](operations.md)) as a
+`libcdsprpc` (Queue Monitor support and FastRPC log/launcher fixes; see
+[operations.md](operations.md) and the T14s FastRPC patch notes) as a
 persistent user systemd service (`fluxibri-lfm3.service` on `:8087`, alias
 `lfm3-1.7b`), routed behind the workstation Powergate as channel `t14s-lfm3`.
 
@@ -989,13 +993,19 @@ as explicit channels rather than forced concurrent residents. `draw_w` for
 | `Qwen2.5-Omni-7B` Q4_K_M (4.7 GB) | Hexagon HTP v73 | — | — | **unsupported**: compute graph hits `fastrpc_mmap failed` (32-bit SMMU IOVA limit) |
 | `Qwen3.6-35B-A3B` UD-Q4_K_M (22.1 GB) | Hexagon HTP v73 | — | — | **unsupported**: `token_embd.weight` (~540 MB) exceeds per-session 32-bit SMMU IOVA |
 
-**Adreno X1-85 Vulkan notes:** Adding the service user to the `render` group
-resolves the `/dev/dri/renderD128` permission denial
-(`VK_ERROR_INCOMPATIBLE_DRIVER` before the fix). OpenCL is absent (only
-`rusticl`, 0 devices), so GPU compute uses Vulkan (`turnip` Mesa 26.0.8,
-`23581 MiB` heap). Always pass `-fit off` on T14s Vulkan builds to avoid a
-`common_fit_params` graph-split crash. Turnip exposes 32 KB shared memory and
-no matrix cores, so small models run faster on Hexagon NPU and large MoE
+**Adreno X1-85 Vulkan/OpenCL notes:** Adding the service user to the `render`
+group resolves the `/dev/dri/renderD128` permission denial
+(`VK_ERROR_INCOMPATIBLE_DRIVER` before the fix). With Mesa `26.0.8` OpenCL
+exposed no device; after the 2026-12-22 upgrade to Mesa
+`26.2.4-1ubuntu1~26.04.1`, `clinfo -l` reports the Adreno X1-85 via Rusticl
+(with a warning that upstream, non-patched Mesa libclc is in use) and an
+OpenCL vector-add kernel on 4096 elements returned `compute=ok`
+(`driver=26.2.4-1ubuntu1~26.04.1`). `RUSTICL_ENABLE=freedreno` was needed to
+expose the device on the old Mesa and no longer was on the upgraded host.
+llama.cpp GPU compute still uses Vulkan (`turnip` Mesa 26.0.8 at measurement
+time, `23581 MiB` heap). Always pass `-fit off` on T14s Vulkan builds to avoid
+a `common_fit_params` graph-split crash. Turnip exposes 32 KB shared memory
+and no matrix cores, so small models run faster on Hexagon NPU and large MoE
 models with big vocabularies run faster on the 12-core Oryon CPU.
 
 ### `Qwen4-35B-A3B` evaluation on T14s (2026-12-08; verified on-demand)

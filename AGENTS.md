@@ -11,6 +11,9 @@ before changing the system.
 ## Shape
 
 - `powergate/` is the decision authority. Standard library only, Python 3.9+.
+- `rust-gate/` is the experimental incremental Rust Powergate port tested
+  against Python contracts; Python `powergate/` remains the production
+  authority until full contract, failure and interoperability parity is proven.
 - `harness/` holds ask, memory and the solar scheduler; it calls, never overrides.
 - `workers/` holds replaceable model services; `bridges/` holds external seams.
 - `deploy/hosts/` describes machines, not application logic; `deploy/harness/` describes harness wiring.
@@ -81,8 +84,9 @@ model.
 ## Verification
 
 ```bash
-make verify-local     # gate, harness/tool, session/config, ACP tests,
-                      # links and anchors
+make verify-local     # gate, harness/tool, session/config, ACP, Rust gate
+                      # parity tests, strings, links and anchors
+make verify-rust      # experimental Rust gate unit and Python parity tests
 make verify-voice     # voice runtime tests and imports
 make verify           # both, on the Mac
 make doctor-dev       # isolated runtime, simulated plant and fixture worker

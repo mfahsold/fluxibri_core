@@ -12,18 +12,23 @@ models/*
 *.env.*
 !.env.example
 !*.env.example
+.envrc
 *.pem
 *.p12
 *.pfx
 *.key
+*.jks
 id_rsa
 id_ed25519
 id_ecdsa
 .ssh/
+.fluxibri/
 
 # Python environments, caches, and package outputs.
 __pycache__/
 *.py[cod]
+*.egg
+.eggs/
 .venv/
 venv/
 .tox/
@@ -33,20 +38,37 @@ venv/
 .ruff_cache/
 .hypothesis/
 *.egg-info/
+pip-wheel-metadata/
+.python-version
 .coverage
 .coverage.*
+coverage.xml
 htmlcov/
+junit*.xml
 
-# Build outputs across Python, Swift, JS, and native toolchains.
+# Build outputs across Python, Swift, JS, Rust, and native toolchains.
 .build/
 build/
 dist/
+site/
 target/
 DerivedData/
 .swiftpm/
+cmake-build-*/
+compile_commands.json
+.ninja_deps
+.ninja_log
+*.pdb
 node_modules/
-# MkDocs output for GitHub Pages
-site/
+.npm/
+.pnpm-store/
+.yarn/
+
+# Rust coverage and profiling artifacts.
+*.profraw
+*.profdata
+*.gcda
+*.gcno
 
 # Self-hosted SearXNG cache (operator runtime data).
 deploy/hosts/t14s/searxng/cache/
@@ -75,10 +97,27 @@ voice/audio/
 *.capture.wav
 *.capture.mp3
 
+# Local tool/agent state and temporary backups.
+.claude/
+.codex/
+.opencode/
+.aider*
+.continue/
+.direnv/
+*.tmp
+*.temp
+*.orig
+*.rej
+*.bak
+*.bak.*
+._*
+
 # Editors and operating-system metadata.
 .DS_Store
 .AppleDouble
 .LSOverride
+Thumbs.db
+Desktop.ini
 *.swp
 *.swo
 *~

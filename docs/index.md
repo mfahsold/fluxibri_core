@@ -1,7 +1,7 @@
 ---
 title: Fluxibri — solar-powered local AI
 description: Run AI on your own computers around household solar power — energy-gated text, vision, voice, durable tasks, local image and 3D pipelines, and multi-agent coding.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 <a id="fluxibri-solar-powered-local-ai-inference"></a>
@@ -98,8 +98,12 @@ infrastructure for hard deadlines. [Where Fluxibri fits](vision.md#where-fluxibr
 
 **Fluxibri 0.0.3** ships the Rust macOS menu-bar app, shared receipt tasks,
 adaptive speech, Photo Booth, and optional 3D export; the development branch
-adds composable media pipelines, the Sand3D HTTP render worker, and multi-agent
-swarm experience extraction.
+adds composable media pipelines, the Sand3D HTTP render worker, multi-agent
+swarm experience extraction, and an incremental experimental Rust gate
+(`rust-gate/`) with telemetry, config, fleet-scheduler and voice-grant parity.
+Python Powergate remains the production authority. Optional experiments
+include the default-off Webxtract article extractor and the isolated Pokka
+speech worker.
 [Release 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3) ·
 [Status and roadmap](prd.md) ·
 [Acceptance evidence](operations.md#acceptance-evidence) ·

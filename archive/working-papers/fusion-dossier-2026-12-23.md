@@ -3,6 +3,12 @@ description: Fused Fluxibri dossier — architecture, contracts, Rust gate migra
 updated: 2026-12-23
 ---
 
+> **Archived working paper (2026-12-23).** This interim fusion dossier is
+> retained for historical context only. Its claims about the Rust gate,
+> `/v1/models`, memory and latency were superseded or not reproducible.
+> Current documentation lives in `docs/architecture.md`, `docs/models.md`,
+> `docs/operations.md`, `docs/harness-contract.md` and `docs/decisions.md`.
+
 # Fluxibri Fusion Dossier
 
 This dossier fuses the Fluxibri system description: the Powergate authority, the model-agnostic channel contract, the Rust gate migration, dynamic `max_inflight`, on-demand loading, node discovery, and the measured performance of the Python and Rust gates. Every factual claim carries a source marker; gaps are marked `[Quellenlücke: ...]`.

@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-16
+updated: 2026-12-23
 ---
 
 # Changelog
@@ -12,6 +12,25 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Add passive fleet snapshots to the session API (`workspace.fleet`) and the
+  Rust `fluxibri-control fleet` CLI. The call reports gate inventory without
+  probing or waking on-demand workers; readiness stays unknown.
+- Advance the experimental Rust gate with real exporter telemetry and
+  freshness checks, production channel schema and model-pool validation,
+  Python policy/config/telemetry/fleet parity tests, and HTTP voice session
+  grants. Python Powergate remains the production authority.
+- Add the opt-in `FLUXIBRI_WEB_EXTRACTOR=webxtract` article extraction
+  experiment with bundled-checkpoint safety, single-page reuse, existing
+  fallback behavior and an offline extractor comparison runner. The default
+  remains Trafilatura with the stdlib fallback.
+- Add the optional isolated Pokka TTS worker experiment (`workers/pokka-tts/`)
+  for a provisioned local Q8 bundle with only the German male `DE-M` voice,
+  plus supported-voice validation and a voice sentence-pump decimal fix.
+- Document and patch the T14s FastRPC fork root causes (Queue Monitor probe,
+  optional `.farf` logs, missing default search directories, effective HTP
+  domains, listener shutdown), update Mesa/OpenCL to 26.2.4 with a verified
+  Adreno Rusticl compute test, and archive the obsolete fusion dossier under
+  `archive/working-papers/`.
 - Wait for the Mac MLX worker to finish loading before reporting it ready.
 - Bound Pi speech uploads and explain rejected or incomplete WAV input.
 - Verify remote services before stamping a deployed checkout. Reopen the

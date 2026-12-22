@@ -51,7 +51,6 @@ nav:
   - Architecture & integration:
       - Architecture & routing: architecture.md
       - Implementation & integration guide: integration-guide.md
-      - Fusion dossier: fusion-dossier.md
       - Harness & API contract: harness-contract.md
       - Editor bridge (ACP): harness-acp-bridge.md
       - System invariants: invariants.md

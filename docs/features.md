@@ -1,7 +1,7 @@
 ---
 title: Features and capabilities
 description: Complete overview of Fluxibri's features — solar-aware routing, text and vision, voice, durable tasks, local media and 3D pipelines, multi-agent swarm, and client integrations.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 # Features and capabilities
@@ -33,6 +33,11 @@ multi-agent coding on top of that contract.
 - **Inspection endpoints:** `GET /power` (live verdict, trend, next solar
   window), `GET /channels` (advertised models, inflight slots, Wh ledger),
   `GET /healthz`, and `GET /network`.
+- **Experimental Rust gate (`rust-gate/`):** incremental port with real
+  exporter telemetry and freshness, production config/policy parity, fleet
+  scheduler parity, and HTTP voice session grants. It is explicitly isolated
+  (`--experimental`, loopback only, never on `:8091`); Python Powergate remains
+  the production authority.
 
 See [Energy signals and policy](power-signals.md) and
 [Architecture and routing](architecture.md).
@@ -51,7 +56,10 @@ See [Energy signals and policy](power-signals.md) and
   (`:8092`) or public web search with source citations, saved household notes,
   parallel Fleet swarm section waves, and checkpointed long dossiers
   (configurable up to 200,000 words / 256 sections via **More → Settings →
-  Dossiers & Swarm…** or directly in chat).
+  Dossiers & Swarm…** or directly in chat). The default-off
+  `FLUXIBRI_WEB_EXTRACTOR=webxtract` experiment can supply article text from
+  a locally installed Webxtract 0.0.2 package and falls back to the existing
+  extractors on absence, error or non-article output.
 - **Receipt comparison:** attach two receipts (`fluxibri task --receipts` or
   the Tasks UI) to extract and compare totals and due dates with durable
   checkpoints across solar pauses.
@@ -68,6 +76,10 @@ See [Household guide](guide.md) and [Everyday examples](user-journey.md).
 - **Managed sessions:** `fluxibri-sessiond` owns the voice session and native
   audio client (`fluxibri voice` / `fluxibri talk`); Powergate issues
   time-bounded voice grants and stops new turns cleanly when solar power drops.
+- **Optional speech experiment:** `workers/pokka-tts/` adapts a locally
+  provisioned Pokka Q8 bundle to the existing WAV worker contract with only
+  the German male `DE-M` preset. It is not registered with Powergate or the
+  voice session runtime by default.
 
 See [Household guide — Talk to the house](guide.md#talk-to-the-house) and
 [Architecture — The voice path](architecture.md#the-voice-path).

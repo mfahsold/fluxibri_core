@@ -1,7 +1,7 @@
 ---
 title: OpenAI-compatible local AI API
 description: Connect to Fluxibri's local LLM gateway. Send chat completions, read energy decisions and handle power refusals with Retry-After.
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 # Harness contract

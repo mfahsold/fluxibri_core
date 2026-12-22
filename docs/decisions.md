@@ -1,10 +1,26 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Decisions
+
+## 2026-12-23 — Documentation archive and repository hygiene
+
+- **Shape.** The stale fusion dossier moved to
+  `archive/working-papers/fusion-dossier-2026-12-23.md` and was removed from
+  the MkDocs navigation; `archive/working-papers/` marks historical papers as
+  non-authoritative. Current status stays in `docs/architecture.md`,
+  `docs/models.md`, `docs/operations.md`, `docs/decisions.md` and the
+  changelog. `Makefile` gained `verify-rust` and includes it in
+  `verify-local`; `.gitignore`, `.gitattributes` and `.editorconfig` cover
+  Rust/Python build outputs, coverage/profiling data, local agent state and
+  line-ending/binary handling. The T14s FastRPC patches live under
+  `deploy/hosts/t14s/patches/`.
+- **Boundary.** Archived papers are retained for history, not cited as
+  current contracts or measured claims. The Rust gate remains experimental
+  and Python Powergate stays the production authority.
 
 ## 2026-12-22 — Rust fleet parity and voice session grants
 
@@ -3434,9 +3450,9 @@ output (`max_inflight`) and by the swarm worker construction, so the
 effective inflight limit follows measured latency. The Rust gate also
 loads `powergate.env` (KEY=VALUE) for `POWERGATE_BIND`, `POWERGATE_PORT`,
 `POWERGATE_MODE`, `CHANNELS_JSON`, `POLICY_JSON`, and `ENERGY_ENDPOINT`;
-real environment variables win. A fused dossier `docs/fusion-dossier.md`
-records architecture, contracts, migration status, and performance
-evidence.
+real environment variables win. A fused dossier
+`archive/working-papers/fusion-dossier-2026-12-23.md` records earlier
+migration notes and is archived.
 
 **Why.** Dynamic limits can use observed latency. Configuration and output
 parity between the two gates require independent verification.
