@@ -114,6 +114,12 @@ class PiTtsReleaseTests(unittest.TestCase):
         # subprocess.Popen globally, which breaks run's context manager.
         self.assertEqual(os.system("bash -n " + shlex.quote(str(INSTALLER))), 0)
 
+    def test_installer_rejects_port_without_room_for_backend(self):
+        with TemporaryDirectory() as directory:
+            result = self.run_installer(directory, "--dry-run", TINY_VOCA_PORT="55536")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("55535", result.stderr)
+
     def run_installer(self, directory, argument, *, installed="", **settings):
         stub = Path(directory) / "systemctl"
         stub.write_text('#!/bin/sh\n[ "$1" = show ] || exit 99\nprintf "%s\\n" "$TEST_UNIT"\n')
@@ -129,15 +135,9 @@ class PiTtsReleaseTests(unittest.TestCase):
                                         FLUXIBRI_USER="tts-test", TINY_VOCA_PORT="18085")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse(Path(custom).exists())
-            interpreter = Path(custom) / ".venv/bin/python"
-            interpreter.parent.mkdir(parents=True)
-            interpreter.write_text('#!/bin/sh\nprintf "%s" "$1"\n')
-            interpreter.chmod(0o755)
-            command = next(line.removeprefix("ExecStart=:") for line in result.stdout.splitlines()
-                           if line.startswith("ExecStart=:"))
-            called = subprocess.check_output(shlex.split(command), text=True, timeout=3,
-                                             env={"TINY_VOCA_HOME": custom})
-            self.assertEqual(called, custom + "/fluxibri-pi-tts.py")
+            self.assertIn('"$TINY_VOCA_HOME/fluxibri-on-demand.py"', result.stdout)
+            self.assertIn("--backend-port %d" % (int("18085") + 10000), result.stdout)
+            self.assertIn("fluxibri-pi-tts.py", result.stdout)
         escaped = custom.replace("%", "%%")
         self.assertIn(f'Environment="TINY_VOCA_HOME={escaped}"', result.stdout)
         self.assertIn("User=tts-test\n", result.stdout)
@@ -159,13 +159,15 @@ class PiTtsReleaseTests(unittest.TestCase):
             def log_message(self, _format, *_args):
                 pass
 
+        # macOS ephemeral ports can exceed the installer's supported public range.
         with TemporaryDirectory() as directory, ThreadingHTTPServer(("127.0.0.1", 0), Health) as server:
             thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
             thread.start()
             port = server.server_port
-            installed = f'User=tts-test\nEnvironment="TINY_VOCA_HOME=/var/lib/voice data" TINY_VOCA_PORT={port}'
+            installed = 'User=tts-test\nEnvironment="TINY_VOCA_HOME=/var/lib/voice data" TINY_VOCA_PORT=18085'
             try:
-                health = self.run_installer(directory, "--check", installed=installed)
+                health = self.run_installer(directory, "--check", installed=installed,
+                                            FLUXIBRI_TTS_URL=f"http://127.0.0.1:{port}/health")
                 plan = self.run_installer(directory, "--dry-run", installed=installed)
             finally:
                 server.shutdown()
@@ -173,7 +175,7 @@ class PiTtsReleaseTests(unittest.TestCase):
         self.assertEqual(health.returncode, 0, health.stderr)
         self.assertEqual(json.loads(health.stdout)["version"]["vocos"], "small")
         self.assertEqual(plan.returncode, 0, plan.stderr)
-        self.assertIn(f"TINY_VOCA_PORT={port}", plan.stdout)
+        self.assertIn("TINY_VOCA_PORT=18085", plan.stdout)
         self.assertIn('Environment="TINY_VOCA_HOME=/var/lib/voice data"', plan.stdout)
         self.assertIn("User=tts-test\n", plan.stdout)
 

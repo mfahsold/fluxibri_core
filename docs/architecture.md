@@ -453,8 +453,9 @@ uses the configured audio worker URLs after Powergate grants the session.
 
 Model worker ports (`:8090`, `:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8089`,
 `:8094`, `:8095`, `:8096`, `:8185`, `:8186`) are served by the small resident
-on-demand proxy (`workers/on_demand.py`). The proxy answers `/health` and
-`/healthz` itself, starts the real backend on loopback (`82xx`/`180xx`) on the
+on-demand proxy (`workers/on_demand.py`). The proxy answers `/healthz` itself;
+it also answers `/health` except for tiny-voca, where `/health` wakes the
+backend and returns its version. The proxy starts the real backend on loopback (`82xx`/`180xx`) on the
 first admitted request, and stops it after an idle window. Powergate remains
 the only admission and routing authority; on-demand channels are marked
 `on_demand: true` so fleet/doctor probes do not wake them.

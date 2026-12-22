@@ -12,6 +12,7 @@ import tempfile
 import time
 import unittest
 import urllib.request
+import concurrent.futures
 
 ROOT = Path(__file__).resolve().parents[2]
 PROXY = ROOT / "workers" / "on_demand.py"
@@ -162,6 +163,62 @@ class OnDemandProxyTest(unittest.TestCase):
         status, body = post("http://127.0.0.1:%d/v1/again" % self.port, {"n": 2})
         self.assertEqual(status, 200)
         self.assertTrue(self._wait(lambda: self._starts() == 2))
+
+    def test_forward_health_wakes_backend_while_healthz_does_not(self):
+        port = free_port()
+        backend_port = free_port()
+        process = subprocess.Popen([
+            sys.executable, str(PROXY), "--port", str(port),
+            "--backend-port", str(backend_port), "--forward-health",
+            "--start-timeout", "5", "--", sys.executable,
+            str(self.backend_script), str(backend_port), str(self.log),
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        def stop():
+            process.terminate()
+            process.wait(timeout=10)
+        self.addCleanup(stop)
+        def ready():
+            try:
+                return get("http://127.0.0.1:%d/healthz" % port, timeout=1)[0] == 200
+            except OSError:
+                return False
+        self.assertTrue(self._wait(ready))
+        self.assertEqual(self._starts(), 0)
+        _, body = get("http://127.0.0.1:%d/health" % port)
+        self.assertTrue(json.loads(body)["model_ready"])
+        self.assertEqual(self._starts(), 1)
+
+
+class BackendFailureTest(unittest.TestCase):
+    def test_timeout_releases_start_lock_and_allows_retry(self):
+        from workers.on_demand import Backend
+        backend = Backend([sys.executable, "-c", "import time; time.sleep(30)"],
+                          port=free_port(), start_timeout=0.3)
+        self.addCleanup(backend.close)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            for _ in range(2):
+                future = pool.submit(backend.acquire)
+                with self.assertRaisesRegex(RuntimeError, "did not become ready"):
+                    future.result(timeout=5)
+                self.assertFalse(backend.running)
+                self.assertEqual(backend.status()["active_requests"], 0)
+
+    def test_concurrent_requests_wait_for_readiness(self):
+        from workers.on_demand import Backend
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "backend.py"
+            script.write_text("import time\ntime.sleep(0.7)\n" + BACKEND)
+            log = Path(directory) / "starts"
+            port = free_port()
+            backend = Backend([sys.executable, str(script), str(port), str(log)],
+                              port=port, start_timeout=4)
+            self.addCleanup(backend.close)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                futures = [pool.submit(backend.acquire) for _ in range(2)]
+                for future in futures:
+                    future.result(timeout=5)
+                    backend.release()
+            self.assertEqual(log.read_text().splitlines(), ["start"])
 
 
 if __name__ == "__main__":

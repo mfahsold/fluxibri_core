@@ -64,6 +64,8 @@ if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", owner):
     raise SystemExit("TINY_VOCA_USER must name a local service account.")
 if not re.fullmatch(r"[0-9]{1,5}", port) or not 1 <= int(port) <= 65535:
     raise SystemExit("TINY_VOCA_PORT must be a port number from 1 to 65535.")
+if int(port) + 10000 > 65535:
+    raise SystemExit("TINY_VOCA_PORT must be at most 55535 for the on-demand backend port.")
 print(os.path.normpath(home), owner, int(port), sep="\n")
 PY
 )"
@@ -132,6 +134,7 @@ def quote(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%") + '"'
 
 values = {"HOME_ENV": quote("TINY_VOCA_HOME=" + home), "PORT": port,
+          "BACKEND_PORT": str(int(port) + 10000),
           "USER": owner, "GROUP": group}
 print(re.sub(r"@([A-Z_]+)@", lambda match: values[match[1]],
              Path(template).read_text(encoding="utf-8")), end="")
@@ -218,6 +221,7 @@ install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de-vocos-big.pt" \
 install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de-vocos-small.pt" \
   "$ROOT/tiny-voca-de-vocos-small.pt"
 install -o "$owner" -g "$group" -m 0644 "$repo/deploy/hosts/pi5/pi-tts.py" "$ROOT/fluxibri-pi-tts.py"
+install -o "$owner" -g "$group" -m 0644 "$repo/workers/on_demand.py" "$ROOT/fluxibri-on-demand.py"
 cat > "$stage/release.json" <<EOF
 {"code":"$CODE_TAG","model":"$MODEL_TAG","model_sha256":"$MODEL_SHA256","vocos":"big"}
 EOF

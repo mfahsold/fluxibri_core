@@ -54,6 +54,12 @@ updated: 2026-12-17
 - **Tests.** `tests/session/test_on_demand.py`, `scripts/test_launcher.py`,
   `make verify-local`.
 
+**tiny-voca compatibility.** The Pi installer also wraps tiny-voca on its
+existing public port. `/healthz` reports proxy state without waking it;
+`/health` wakes and forwards to the worker so existing release checks retain
+their version information. The installer places the proxy alongside the
+worker and uses a loopback backend port 10000 above the public port.
+
 ## 2026-12-22 — DeskDive desktop bridge routed through Powergate
 
 - **Shape.** `fluxibri/desktop.py` integrates DeskDive (`v0.4.2`, separate

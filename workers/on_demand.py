@@ -111,12 +111,10 @@ class Backend:
             if self._ready():
                 return
             time.sleep(0.2)
-        self.stop()
+        self._stop_process()
         raise RuntimeError("backend did not become ready within %.0f s" % self.start_timeout)
 
     def ensure(self):
-        if self.running:
-            return
         with self._start_lock:
             self._spawn()
 
@@ -137,32 +135,38 @@ class Backend:
 
     def stop(self):
         with self._start_lock:
-            with self._lock:
-                process = self._process
-                self._process = None
-            if process is None or process.poll() is not None:
+            self._stop_process()
+
+    def _stop_process(self, only_if_idle=False):
+        with self._lock:
+            if only_if_idle and (self._active or
+                    time.monotonic() - self._last_activity < self.idle_seconds):
                 return
+            process = self._process
+            self._process = None
+        if process is None or process.poll() is not None:
+            return
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
             try:
-                os.killpg(process.pid, signal.SIGTERM)
+                process.terminate()
+            except OSError:
+                pass
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
             except (ProcessLookupError, PermissionError):
                 try:
-                    process.terminate()
+                    process.kill()
                 except OSError:
                     pass
             try:
-                process.wait(timeout=10)
+                process.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    try:
-                        process.kill()
-                    except OSError:
-                        pass
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    pass
+                pass
 
     def start_monitor(self):
         self._monitor.start()
@@ -177,7 +181,8 @@ class Backend:
                 idle = (self._active == 0 and
                         time.monotonic() - self._last_activity >= self.idle_seconds)
             if idle:
-                self.stop()
+                with self._start_lock:
+                    self._stop_process(only_if_idle=True)
 
     def status(self):
         with self._lock:
@@ -214,7 +219,10 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(length) if length else None
 
     def _proxy(self):
-        if self.command in ("GET", "HEAD") and self.path.split("?", 1)[0] in ("/health", "/healthz"):
+        path = self.path.split("?", 1)[0]
+        lightweight = path == "/healthz" or (
+            path == "/health" and not getattr(self.server, "forward_health", False))
+        if self.command in ("GET", "HEAD") and lightweight:
             return self._status()
         try:
             body = self._read_request_body()
@@ -285,6 +293,8 @@ def parse_args(argv=None):
     parser.add_argument("--idle-seconds", type=float, default=DEFAULT_IDLE_SECONDS)
     parser.add_argument("--start-timeout", type=float, default=DEFAULT_START_TIMEOUT)
     parser.add_argument("--ready-path", action="append", default=None)
+    parser.add_argument("--forward-health", action="store_true",
+                        help="forward /health (may wake the backend); /healthz stays lightweight")
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument("command", nargs=argparse.REMAINDER,
                         help="backend command after --")
@@ -309,6 +319,7 @@ def main(argv=None):
     server.daemon_threads = True
     server.backend = backend
     server.quiet = args.quiet
+    server.forward_health = args.forward_health
     backend.start_monitor()
     stopping = threading.Event()
 
