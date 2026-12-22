@@ -222,3 +222,6 @@ release: verify-local ## Verify, push, and roll out to all configured nodes
 	done
 	make release-audit
 	make doctor
+
+rust-gate: ## Build the Rust Powergate (experimental)
+	cd rust-gate && cargo build --release

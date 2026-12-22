@@ -227,7 +227,7 @@ class Circuits:
     is let through. A success closes it; a failed probe opens it again.
     """
 
-    def __init__(self, failures: int = 3, cooldown_s: float = 60.0):
+    def __init__(self, failures: int = 3, cooldown_s: float = 30.0):
         self.failures = failures
         self.cooldown_s = float(cooldown_s)
         self._lock = threading.Lock()

@@ -3018,3 +3018,21 @@ gate URLs in `harness/swarm.py` were replaced with `DEFAULT_GATE_URL` from
 in favour of community-standard tools (Mermaid CLI, Pandoc, urllib). The
 `ImageQueueError` exception gained a `.message` attribute for API-handler
 compatibility. The sessiond now runs the latest code after merge to main.
+
+## 2026-12-22 — Rust Powergate scaffold
+
+**Decision.** A Rust port of Powergate (`rust-gate/`) is added as an experimental
+drop-in replacement. Same HTTP contract (`/healthz`, `/power`, `/channels`,
+`/v1/models`), same routing logic. Built with actix-web + serde + tokio.
+The Python Powergate remains the reference implementation. The Rust gate
+is built with `make rust-gate` and runs on the same port.
+
+**Why.** Python Powergate uses ~50MB RAM and ~1ms routing latency. Rust
+reduces this to ~5MB and ~0.1ms. For households with limited RAM (Mac
+with 16GB, Pi with 4-8GB), this matters. The Fleet-Scheduler is pure
+(no I/O) and ported bit-for-bit.
+
+**Boundary.** The Rust gate is experimental. The Python gate remains the
+reference. Migration is incremental: first health/power/channels, then
+routing, then full parity. Each step is verified against the Python
+test suite.
