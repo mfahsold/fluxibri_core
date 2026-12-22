@@ -29,6 +29,28 @@ voice use stable interfaces as the suitable device, model and available
 energy change. A different client can use the same underlying contracts.
 [Architecture](architecture.md) · [Integration contract](harness-contract.md)
 
+### Product thesis and principles
+
+Fluxibri is an energy-aware local inference appliance for a trusted household
+or small lab, not a model trainer, cloud gateway or multi-tenant serving
+platform. Its value comes from making energy, hardware heterogeneity and
+durable work first-class without hiding the decision from the operator.
+
+1. **Energy is a scheduling input, not a dashboard afterthought.** Every model
+   call can be explained by the current signal, policy and reservation state.
+2. **The gate is auditable and fail-closed.** The decision authority stays
+   small, dependency-free and testable; uncertain signals refuse.
+3. **Native runtimes, common contracts.** CPU, GPU and NPU workers use their
+   best local runtime behind stable OpenAI-style and session contracts.
+4. **Work survives interruption.** Conversations, dossiers, background tasks
+   and voice leases checkpoint confirmed state and resume under a fresh grant.
+5. **Evidence beats configuration.** Claims about quality, throughput, draw
+   or parity carry host, pack, workload and power conditions; unmeasured paths
+   stay marked open.
+6. **Local privacy and calm clients.** Data stays on the installation unless a
+   user explicitly invokes a web tool; clients show state and reasons without
+   pretending an unavailable worker or refusal succeeded.
+
 ## 2. Terms
 
 | Name | Meaning |
@@ -253,6 +275,58 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
    energy sensor and its scope for energy claims. Whole-house savings
    require evidence at that boundary. [Measured task panel](models.md#bounded-task-latency-and-jetson-energy-2026-12-11)
 
+### 4.7 Engineering quality, security and migration
+
+1. **Contracts before implementations.** OpenAI-compatible HTTP, the JSON
+   energy contract, worker endpoints, the session socket API and ACP remain
+   usable without the TUI or menu-bar app. Host paths, service managers and
+   model names stay below those boundaries.
+2. **Explicit ownership and failure codes.** Each owner (gate, session service,
+   worker, scheduler) confirms its own state changes. Expected failures are
+   caught around the failing operation with concrete error types and bounds;
+   unexpected boundary failures are contained with local diagnostics. Do not
+   claim a save, release or tool effect before the owning service confirms it.
+3. **Incremental Rust migration.** Python Powergate remains authoritative until
+   the Rust gate proves contract, telemetry, policy, config, routing,
+   reservations, context, HTTP/stream and failure parity. The experimental
+   gate stays behind `--experimental`, loopback-only and off `:8091`; a cutover
+   includes parity tests, interoperability checks, rollback and an operational
+   benchmark, never module presence alone.
+4. **Verification is layered.** Pure policy/parsing/parity tests run locally
+   (`make verify-local`, including `verify-rust`); voice/runtime checks run
+   with `make verify`; isolated journeys run with `make doctor-dev`; live
+   installs are checked with `make doctor`, `release-audit` and a bounded
+   request. Failure paths get an injected failure in the nearest suite.
+5. **Documentation is part of the change.** Architecture changes update
+   architecture and decisions; operational behavior updates this runbook;
+   measurements update models; acceptance changes update this PRD; product
+   direction updates vision; user-visible behavior updates CHANGELOG. Stale
+   working papers are archived under `archive/working-papers/`, not left as
+   current guidance.
+6. **Public repository and secret hygiene.** No credentials, private keys,
+   real hostnames/LAN addresses, user paths, live inventories, household
+   telemetry, logs or local env files in Git. Secrets are never printed or
+   passed in arguments or chat; exposed credentials are rotated. Optional
+   experiments such as Webxtract and Pokka remain default-off with safe
+   fallbacks and no model weights in Git.
+7. **Measurement discipline.** Separate warm and cold-start timings,
+   simulated/development energy from real readings, and sequential from
+   concurrent load. Record host, pack, quantization, mode and workload. Do not
+   run two large resident workers on a 16 GiB workstation for a comparison; a
+   200 response alone does not prove NPU execution, output quality or energy
+   savings.
+8. **Model artifact governance.** Keep operator inventories local and ignored;
+   catalog active, legacy and experimental packs before deleting anything.
+   Remove only disposable logs/caches/stale locks; weights stay outside Git.
+9. **Release and rollback.** Verify before push/deploy; deploy a known commit
+   through host profiles; confirm readiness and installed revision; leave no
+   development override or stale secret behind; roll back by deploying the
+   last known-good revision.
+10. **Optionality stays honest.** Experiments are disabled by default, do not
+    enter production routes implicitly and document their license and resource
+    boundaries. A feature flag must not create an unreported security or
+    fallback path.
+
 ## 5. Non-goals
 
 - Cluster administration and automatic discovery are outside the worker
@@ -327,6 +401,26 @@ these installation paths. Before tagging, verify version agreement among
 the CLI, session service and Mac app and match deployed worker revisions
 to the candidate with `make release-audit`. Record physical audio and
 plant tests separately. [Release evidence](operations.md#staged-macos-installation-check)
+
+### Engineering release gate
+
+A release candidate must satisfy all applicable gates before tagging or
+cutover:
+
+- [ ] `make verify` (or `make verify-local` on non-Mac), including Rust gate
+  parity, strings, links, anchors and ports; `make verify-native` when the
+  native control client changed.
+- [ ] `make doctor-dev` passes and failure-path tests assert client outcome,
+  persisted state and retry semantics.
+- [ ] Live `make doctor`, `make release-audit` and a bounded request through
+  Powergate pass on the target; any unreachable node is reported.
+- [ ] `make dev-status` shows production mode restored; docs, changelog,
+  decisions and archived working papers are current; no secrets/operator
+  data/model weights are staged.
+- [ ] Measurements name host, pack, workload, concurrency, warm/cold state and
+  power source; unmeasured or simulated claims are labeled as such.
+- [ ] The Rust gate (if included) remains isolated unless a documented parity
+  matrix, interoperability test and rollback support an explicit cutover.
 
 ### Household acceptance on a configured installation
 
@@ -410,7 +504,37 @@ in strict mode, and its query tool found the approved fact.
 - Assess signing/notarization and a global shortcut for the menu-bar app.
 - Reassess stable SenseNova Loop operation once the required llama.cpp support
   is available.
+- Close the Rust gate migration with the remaining routing/proxy, slot
+  reservation, context counting, network-profile and full `/channels`/models
+  contracts, then run a document-backed cutover drill with rollback.
+- Qualify cold-start behavior for on-demand channels, especially the
+  context-count check timeout versus real model loading, and measure the
+  16 GiB workstation co-residency boundary for large local packs.
+- Qualify the T14s Adreno Rusticl/Vulkan and Hexagon NPU paths under sustained
+  load with hardware power telemetry, including the FastRPC fork patches and
+  firmware/package baseline.
 
 Record further acceptance evidence in
 [Operations](operations.md#acceptance-evidence). Separate automated checks,
 simulated power, real plant readings, and physical audio tests.
+
+## 8. Delivery and prioritization strategy
+
+Work proceeds in small vertical slices ordered by user risk and evidence
+value:
+
+1. **Correctness and safety first.** Gate policy, telemetry freshness,
+   reservations/voice leases, persistence and failure behavior are fixed
+   before optimizing throughput or adding optional models.
+2. **Operator-visible honesty.** Refusals, diagnostics, doctor/fleet views,
+   release stamps and documentation must describe the installed system
+   accurately, including simulated power and unmeasured paths.
+3. **Parity before cutover.** Port a contract only with golden/failure tests,
+   interop checks and rollback; never run two decision authorities for live
+   traffic.
+4. **Measure before promoting.** Evaluate model/runtime candidates on fixed
+   tasks, then update docs/models and placement evidence; keep experiments
+   opt-in until qualified.
+5. **Keep the repository maintainable.** Archive superseded working papers,
+   keep configs/gitignore/verification checks current, and leave operator
+   files outside Git.

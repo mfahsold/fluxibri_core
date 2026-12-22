@@ -35,6 +35,79 @@ before changing the system.
   (tool answers, prompts) stays in the household language. Update the docs
   with the code and add a record to `docs/decisions.md` for a shape change.
 
+## Operating model
+
+- **One authority.** Powergate owns admission, capacity and routing. The
+  harness owns its queue and tools; the session service owns durable
+  conversations and voice leases; workers own their local runtimes and
+  hardware. Do not duplicate another owner's decision in a client, worker or
+  deployment script.
+- **Contracts before implementations.** OpenAI HTTP, the JSON energy
+  contracts, worker health/model endpoints, the session socket API and ACP
+  are integration seams. Host adaptation and model names stay behind them.
+  Keep clients usable without the TUI or menu-bar app.
+- **Fail closed, degrade explicitly.** Missing, stale or invalid telemetry,
+  unknown draw, exhausted budgets and unavailable capacity produce a concrete
+  refusal or bounded retry guidance. Never substitute a cloud route, a silent
+  model downgrade or a guessed default. Optional experiments stay off by
+  default and must fall back safely.
+- **Local and privacy-preserving.** Models, sessions, notes and audio stay on
+  the installation unless a user explicitly invokes a web tool. Keep
+  credentials, operator data and live inventories out of Git and out of
+  diagnostics. Do not print or pass secrets in command arguments, logs or chat;
+  use the app or OS privacy prompt and rotate any credential that was exposed.
+- **Incremental migration.** Python `powergate/` remains authoritative until
+  the Rust gate proves contract, safety, failure and interoperability parity.
+  The experimental gate stays isolated behind `--experimental`, loopback-only
+  and off `:8091`. Cutover needs a parity matrix plus rollback, not module
+  presence.
+
+## Development strategy
+
+1. **Start with the contract and the risk.** Read `docs/vision.md`,
+   `docs/prd.md`, `docs/architecture.md`, `docs/operations.md` and
+   `docs/decisions.md`. Identify the owning process, state transition, failure
+   mode and observable outcome before changing code. A change to a port,
+   contract, runtime, authority or deployment shape needs a dated decision
+   record; small fixes need a focused test.
+2. **Build vertical slices.** Prefer one complete behavior (config → decision →
+   HTTP/CLI → failure path → documentation) over broad scaffolding. Keep pure
+   policy/parsing code free of I/O and clocks, and inject time/transport at
+   boundaries so parity and failure tests are deterministic.
+3. **Prove parity and failure behavior.** Compare Python and Rust golden cases
+   for policy, telemetry, config, routing, fleet scheduling and leases. Inject
+   expected failures at the nearest suite: stale signal, backend timeout,
+   malformed input, missing model, disconnected lease, failed save. Assert the
+   client outcome, persisted state and retry path, not only a status code.
+4. **Measure claims on the named host and pack.** Separate warm from cold-start
+   timings and simulated from real-plant power. Record host, model/quantization,
+   supply mode, request workload and concurrency. On a 16 GB workstation do not
+   benchmark or run two large resident local workers together (for example
+   Gemma 12B MLX plus a 9B GGUF): unload one first and account for the memory
+   ceiling. State evidence gaps instead of inferring throughput, energy or
+   NPU execution from an HTTP 200.
+5. **Use temporary modes cleanly.** `make dev-on` and `make dev-off` are for
+   tests and benchmarks only. Check `make dev-status`; restore production mode
+   with `make dev-off` after the run and verify `POWERGATE_MODE=on` on the
+   configured gate. Never leave a development override or stale marker behind.
+6. **Keep documentation current.** Update the relevant docs in the same change:
+   architecture for boundaries/flows, operations for runbooks/recovery,
+   models for measurements, PRD for acceptance, vision for direction, decisions
+   for shape changes and CHANGELOG for user-visible behavior. Archive superseded
+   working papers under `archive/working-papers/` instead of letting stale
+   claims sit in `docs/`.
+7. **Treat model files as operator artifacts.** Never commit weights, caches,
+   tokens or live inventories. Keep active, legacy and experimental packs
+   documented in an ignored local inventory before deleting anything; retain
+   packs other measurements may need and delete only disposable logs, stale
+   download locks or clearly temporary files. Keep the tracked
+   `models/README.md` generic.
+8. **Release and roll back deliberately.** Commit/push the verified revision,
+   roll out with the host profile, confirm readiness and installed revision,
+   then run `make doctor` and live smoke tests. Roll back by deploying the last
+   known-good revision; do not hand-edit deployed service units. Report every
+   unreachable host and any pre-existing dirty operator state left untouched.
+
 ## Teams
 
 A task with several independent pieces is a team; a task with one piece is
@@ -81,6 +154,25 @@ model.
     tool effects, and lease changes with the owning service before reporting
     success. Use existing error codes and states where they fit.
 
+## Operational safety
+
+- Back up the operator env/marker before temporary changes and never overwrite
+  unrelated dirty files in another checkout. Preserve existing
+  `~/.fluxibri/powergate.env`, `config.json` and household data on install.
+- Shared processes and hardware need a drain step. On the T14s, stop both NPU
+  units before stopping the shared `cdsprpcd` or resetting `remoteproc`; on the
+  Mac, stop/unload an on-demand backend before replacing a wrapper so no orphan
+  worker keeps memory or a port. Check the process/port before concluding a
+  restart worked.
+- Keep diagnostics bounded and secret-free. Gate logs record decisions,
+  counts, statuses and fingerprints, never prompts, credentials or live
+  sessions. Use explicit error types/codes and `Retry-After`; confirm lease
+  release and writes with the owning service.
+- Treat public-repository hygiene as a functional requirement: no LAN
+  addresses, host keys, user paths, household telemetry, live model
+  inventories, or local env files in Git. `.gitignore`/`.gitattributes` and
+  `scripts/check_strings.py` are part of the review.
+
 ## Verification
 
 ```bash
@@ -109,3 +201,18 @@ Run routine verification and model comparisons locally. GitHub Actions
 publishes Pages when site sources change. Use a clean local macOS VM for
 installation checks when available. The hosted macOS release check runs
 only by manual dispatch.
+
+## Definition of done
+
+- [ ] The owning process and failure semantics are unchanged or recorded in
+  `docs/decisions.md`.
+- [ ] Focused tests (including a failure path when one exists) and the
+  applicable parity checks pass.
+- [ ] Docs, runbook, PRD/vision and changelog match the behavior; stale papers
+  are archived rather than left as guidance.
+- [ ] No secrets, operator inventories, model weights or local paths entered
+  Git; `git diff --check` is clean.
+- [ ] Temporary modes are restored (`make dev-off`, services healthy), model
+  directories are inventoried, and rollout stamps match the verified commit.
+- [ ] Performance/energy claims name host, pack, workload, concurrency, warm or
+  cold state and power source; unmeasured claims are marked open.

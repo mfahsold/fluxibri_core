@@ -6,6 +6,25 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Central operating, architecture and PRD guidance
+
+- **Shape.** `AGENTS.md` now records the operating model, vertical-slice
+  development strategy, parity/failure evidence rules, temporary-mode
+  restoration, operator-artifact hygiene and a definition of done.
+  `docs/operations.md` adds the change/rollback flow, benchmark protocol,
+  model-directory/cache hygiene and credential incident handling;
+  `docs/architecture.md` adds principles, the Python-to-Rust migration matrix
+  and observability boundaries; `docs/prd.md` and `docs/vision.md` state the
+  product thesis, quality attributes, release gates and prioritization.
+- **Evidence.** Guidance reflects the 2026-12-23 fleet checks: temporary
+  `dev-on` runs must end with `dev-off`; a 16 GiB Mac cannot fairly benchmark
+  Gemma 12B MLX and SmolSwarm 9B together; cold-start on-demand requests can
+  miss the 5-second context-count check; simulated power is not a real-plant
+  acceptance. These are explicit open findings, not hidden assumptions.
+- **Boundary.** These documents define process and product intent; concrete
+  ports, schemas and runtime contracts still change only through dated
+  decision records and tests.
+
 ## 2026-12-23 — Documentation archive and repository hygiene
 
 - **Shape.** The stale fusion dossier moved to

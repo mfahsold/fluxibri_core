@@ -17,6 +17,36 @@ On the LAN, the Axera worker checks the same 32 MiB request limit as
 Powergate and times out idle client sockets. Keep direct worker ports within
 the trusted network.
 
+## Operating principles and change flow
+
+- **One authority, explicit ownership.** Powergate decides admission,
+  routing and capacity. The session service owns conversations and voice
+  leases; workers own their runtimes. Clients and scripts never bypass or
+  duplicate the gate's decision. Details are in
+  [Architecture](architecture.md) and the
+  [invariants](invariants.md).
+- **Fail closed and stay local.** Missing, stale or invalid signals, unknown
+  draw and full slots produce a refusal or bounded `Retry-After`, never a
+  cloud fallback or silent model downgrade. Optional experiments
+  (`FLUXIBRI_WEB_EXTRACTOR=webxtract`, Pokka TTS) stay opt-in with documented
+  fallbacks.
+- **Change flow.** Work on a clean branch, run `make verify-local` and the
+  applicable `make verify`/`make doctor-dev` checks, update docs, changelog
+  and `docs/decisions.md` together, then commit and push. Roll out the exact
+  revision with the host profile, confirm each target's readiness probe and
+  `.fluxibri-release` stamp, and run `make release-audit`, `make doctor` and
+  a live smoke request. Roll back by deploying the last known-good revision;
+  never hand-edit a deployed unit. Report unreachable targets and untouched
+  operator changes.
+- **Temporary overrides are bounded.** Use `make dev-on` only for a named
+  test or benchmark; check `make dev-status`, then `make dev-off` and verify
+  `POWERGATE_MODE=on` and `source != development` (or the expected simulator
+  source) before handing the environment back. Do not leave a marker or
+  private backup behind.
+- **Operator data stays local.** Secrets, env files, host lists, benchmark
+  captures and model inventories belong outside Git. Keep the repository's
+  tracked examples generic; see the security section and
+  [AGENTS.md](../AGENTS.md).
 
 ## Development mode: the phantom sun (2026-12-01)
 
@@ -41,9 +71,48 @@ simulation without giving it simulated wattage or battery figures.
 `dev-on` stores the previous values in `~/.fluxibri/development-mode.json`
 and a full private backup in `~/.fluxibri/powergate.env.before-development`.
 It changes only `POWERGATE_MODE` and `POLICY_JSON`; settings added while
-development mode is active survive `dev-off`. Do not use it to claim a real
-solar measurement or acceptance of the power-limited path. Return to normal
-operation with `make dev-off`; the real or demo sun decides again.
+development mode is active survive `dev-off`. Verify that no stale marker
+exists with `make dev-status`; `make dev-off` removes it and restores the
+previous policy and mode. Do not use development mode to claim a real solar
+measurement or acceptance of the power-limited path.
+
+## Benchmark and capacity-test protocol
+
+Measurement separates **warm** steady-state timings from **cold-start**
+behavior, and simulated/development energy from a real or configured
+exporter. Record the host, model/pack/quantization, power source and mode,
+request payload, concurrency, and whether the backend was already resident.
+Do not compare results from different modes or memory states as one series.
+
+- **Gate baseline.** `python3 scripts/measure_gate.py --url
+  http://127.0.0.1:8091 --requests 30` measures sequential endpoint latency
+  and process RSS without waking a worker.
+- **Correctness panel.** `python3 scripts/benchmark_placement.py` runs a
+  bounded lookup task and a forced-tool task through Powergate. A model that
+  is `text_only` correctly rejects tool calls with HTTP 400; that is not a
+  transport failure. Include the default and `thinking-off` modes separately.
+- **Vision and media.** Use the synthetic color tiles (`--vision`), a
+  valid image size (pixel-art accepts multiples of 16 from 256 through 2048),
+  and a real PNG inspection instead of counting a 200 response alone. Verify
+  the model/channel headers and payload bytes.
+- **Voice lifecycle.** Exercise `POST /v1/session`, status, renew and end
+  against the configured voice channel. A grant confirms admission, not
+  microphone/speaker quality; physical audio needs a separate check.
+- **Power state.** On a 16 GiB workstation, large resident workers do not
+  coexist safely: Gemma 12B MLX and a 9B GGUF together push the host into
+  swap and can turn a sub-second prefill into minutes. Stop/unload one
+  on-demand backend before measuring the other, wait for memory to recover,
+  and never run a benchmark while an unrelated heavy pack is still warm.
+- **On-demand cold starts.** Some backends return `model_loading` or take
+  longer than the gate's 5-second context-token check on their first
+  request. Record that refusal as a cold-start finding, warm the backend,
+  and repeat the measurement separately. Do not present a warm median as
+  cold-start behavior or hide a failed cold request.
+- **Restore.** Finish with `make dev-off` when development energy was used,
+  leave only the intended services running, and remove disposable temp
+  captures after recording the evidence. A dated report belongs with the
+  measured host/pack conditions; do not copy local paths or hostnames into
+  tracked docs.
 
 ## Daily commands
 
@@ -81,6 +150,23 @@ unloads sessiond while preserving `~/.fluxibri/config.json`.
 On the workstation the checkout is wherever you cloned it, and the generated
 plists live in `~/Library/LaunchAgents/`. The plists have absolute paths.
 Run `bash install.sh` after moving the repository.
+
+## Model directory and cache hygiene
+
+The tracked [models/README.md](../models/README.md) is a generic catalog, not a
+live inventory. Actual packs under a checkout's `models/` directory and the
+Hugging Face cache (`~/.cache/huggingface/hub`) are operator data outside Git.
+Keep an ignored local inventory (for example `models/INVENTORY.local.md`)
+listing active, legacy rollback, experimental and incomplete packs with sizes
+and consumers before deleting anything. Do not delete weights merely because
+they are not currently configured; mark them retained/experimental instead.
+
+Routine cleanup may remove disposable download logs, stale Hugging Face lock
+directories for absent models and empty cache metadata after checking that no
+download is active. Confirm the active channels, launcher paths and running
+services still resolve before and after. A repository checkout and its main
+working copy may have different untracked model directories, so inspect the
+path a worker actually uses.
 
 ## Units
 
@@ -632,6 +718,19 @@ random value. `make config` and `--check` show only its length. Powergate
 consumes the bypass header locally and logs a fingerprint of a voice grant
 for correlation. The HTTP listener caps each request body at 32 MiB and
 uses a 30-second client socket inactivity timeout.
+
+### Credentials and incident handling
+
+Never put a password, token or private key in a command line, tracked file,
+log line or chat message. Prefer an OS/app privacy prompt or stdin pipe for
+local administration and ensure prompts do not echo the value. Before and
+after any privileged operation inspect the command output for accidental
+secret disclosure; if a credential appears in output, logs or shell history,
+stop, remove the leaked copy where possible and rotate the credential
+immediately. Store operator env files with mode `0600`, keep backups private,
+and do not include secrets in benchmark captures, tickets or screenshots.
+`request_secret`-style app storage or an OS keychain is preferable to shell
+substitution; never rely on `ps`-visible arguments for passwords.
 
 For a dedicated deployment account, verify a fresh key-authenticated SSH
 connection before requiring public-key login for that account. Validate the

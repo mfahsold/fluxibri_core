@@ -35,6 +35,39 @@ different device. The workstation runs Powergate and can also serve models.
                           the voice session is granted by it
 ```
 
+## Architectural principles
+
+- **Single decision authority.** Powergate is the only component that decides
+  whether and where a model call runs. Workers advertise capability and
+  capacity; clients, harnesses and schedulers submit requests and honor the
+  verdict. There is no second gate hidden in a client or host adapter.
+- **Pure decisions at the center.** Policy, telemetry decoding, routing,
+  context accounting and fleet scheduling are small deterministic functions
+  with injected inputs and clocks where needed. I/O sits in thin adapters so
+  Python/Rust parity and failure cases can be tested without a network.
+- **Fail closed with explicit refusals.** Uncertainty refuses or defers with
+  a machine-readable type/code and bounded retry guidance. Missing draw,
+  stale telemetry, invalid payloads, full capacity and open circuits never
+  silently reroute outside the configured local workers.
+- **Contracts are the seams.** OpenAI-compatible HTTP, the JSON energy view,
+  worker `/healthz`/`/v1/models`, the session socket API and ACP are stable
+  boundaries. Host-specific service managers, model paths, device runtimes
+  and optional experiments live below or beside those contracts, not inside
+  them.
+- **One state owner per resource.** Powergate owns in-memory reservations and
+  voice grants; the session service owns durable conversations, work records
+  and leases; a worker owns its process and model memory; the scheduler owns
+  its task queue. Confirm side effects with the owner before reporting
+  success.
+- **Local by construction.** Inference, household memory and audio stay on
+  the installation. There is no cloud fallback, cluster control plane or web
+  UI; optional web/speech/model experiments are opt-in and must fall back
+  safely.
+- **Incremental migration with rollback.** The production authority stays on
+  Python until the Rust gate passes contract, safety, failure and
+  interoperability tests; the experimental gate stays explicitly isolated.
+  Each migration slice adds parity evidence before it can replace a contract.
+
 ## Responsibilities
 
 | Component | Responsibility | Code |
@@ -410,6 +443,32 @@ A model server on another host can join through an OpenAI-compatible channel.
 The channel can carry request defaults and authentication headers in the local
 gate configuration. Host supervision sits below the power and API contracts.
 
+## Migration architecture: Python authority to Rust
+
+The Rust gate is an incremental, parity-tested port, not a second production
+authority. It shares the same config/contracts conceptually but remains in
+`rust-gate/` behind explicit guards: `--experimental` is required, the bind
+must be loopback, the default port is isolated (`18091`), and `:8091` is
+refused. No client or deployment profile points household traffic at it until
+a cutover is recorded.
+
+| Contract area | Python reference | Rust status | Evidence boundary |
+|---|---|---|---|
+| Telemetry decoding, freshness, trend | `powergate/telemetry.py`, `server.py` Sampler | Implemented; `/power` baseline | `rust-gate/tests/telemetry_parity.rs`, fixture-exporter E2E; real HTTP serving of model traffic not yet exercised |
+| Policy and config schema | `policy.py`, `config.py` | Implemented incl. channels, aliases, pools, `POLICY_JSON` validation | `policy_parity.rs`, `telemetry_parity.rs`; new fields require golden cases |
+| Fleet scheduler | `fleet_scheduler.py`, Lean model | Eligibility, scoring, slots, concurrency, EWMA tracker | `fleet_parity.rs` grid and fixed-clock cases |
+| Routing and response proxy | `routing.py`, `server.py` | Image route tests exist; full chat/vision/pool/proxy/context/stream path is missing | Not ready for cutover |
+| Reservations and voice leases | `reservations.py` | Voice grant lifecycle and `/v1/session*` endpoints implemented; model-slot acquisition/release still missing | Rust lifecycle tests; proxy integration pending |
+| `/channels`, `/v1/models`, network profile | `server.py`, `network.py` | Partial/absent, explicitly documented as open | Cutover gate |
+
+A cutover requires: complete endpoint/response/header parity; failure and
+timeout injection; reservation/lease race tests; context counting and
+streaming behavior; protocol interoperability with existing clients and
+workers; a documented rollback to Python; and a measured operational check.
+Until then Python `powergate/` remains the reference and production decision
+authority. See [Operations](operations.md#operating-principles-and-change-flow)
+and [PRD](prd.md#engineering-release-gate).
+
 ## Port convention
 
 Powergate is the workstation's single inference front door at
@@ -554,6 +613,33 @@ service for the search tool, not a model channel, and the gate never routes to
 it. Actual models, quantizations, and measurements are in
 [models.md](models.md). A faster small answer is not evidence of generally
 higher intelligence.
+
+## Observability and diagnostics
+
+Operational truth is exposed at the gate, not inferred from a green port:
+
+- **Decision trail.** Each request carries an `X-Fluxibri-Request` id and
+  bounded `gate.request` / `gate.forward` lines with capability, requested
+  and served model, channel, tier, refusal reason, duration and status. Logs
+  never include prompts, credentials or raw session grants; voice grants are
+  fingerprinted.
+- **State snapshots.** `/healthz` reports mode/image availability, `/power`
+  reports signals, trend, decision, energy ledger and baseline voice/vision
+  verdicts, and `/channels` reports live inflight, circuit, last outcome,
+  latency and wanted counters. Doctor and the passive fleet snapshot read
+  these views without waking on-demand workers.
+- **Readiness vs work.** `/healthz` or an `on_demand` proxy answering proves
+  the control surface, not that a model finished loading or can answer.
+  Distinguish control-plane readiness, backend loading, and a completed
+  bounded request. Check logs for upstream errors and circuit transitions.
+- **Failure containment.** Expected failures return explicit types/codes and
+  `Retry-After`; circuit breakers open per channel; request bodies and reply
+  sizes are bounded; unknown energy is refused rather than guessed. Local
+  diagnostics preserve the cause while clients receive a stable outcome.
+- **Known measurement boundaries.** Cold-start context checks can fail on a
+  slow on-demand load; 16 GiB workstations cannot benchmark two large local
+  workers resident at once; an HTTP 200 on an NPU lane does not alone prove
+  which subgraph ran on the NPU. Record those limits in benchmark reports.
 
 ## Why this shape
 

@@ -1,7 +1,7 @@
 ---
 title: "Vision"
 description: "Fluxibri's direction for solar-powered inference across a swarm of heterogeneous local workers."
-updated: 2026-12-17
+updated: 2026-12-23
 ---
 
 # Vision
@@ -17,6 +17,46 @@ load, and battery state vary over the day, and the devices have different
 memory, accelerators, and power draws. The same setup supports text and
 vision requests, stages of a voice conversation, and work queued for a later
 solar window.
+
+## Product thesis
+
+Fluxibri is a **local, energy-aware inference layer** that turns a household's
+uneven solar power and mixed hardware into one predictable contract. The goal
+is not to hide the machines or run the biggest model; it is to make every
+admitted request explainable, bounded and useful at the moment the house can
+afford it.
+
+- **Energy is a first-class input.** The same prompt can be admitted now,
+  deferred to a sunnier window, or refused because the signal is stale. The
+  reason is visible to the person and usable by a client's retry logic.
+- **Heterogeneity is normal.** A Mac MLX server, Jetson CUDA worker, Pi audio
+  and vision boards, and a Snapdragon NPU/GPU/CPU laptop contribute through
+  native runtimes rather than a lowest-common-denominator cluster runtime.
+- **Local and legible by default.** Decisions, models and work stay on the
+  installation; the gate is small, auditable and fail-closed; clients show
+  refusals, progress and saved state without pretending work happened.
+- **Evidence over enthusiasm.** A faster model or a new runtime is promoted
+  only after fixed-task measurements, failure tests and documented limits.
+
+## Product principles
+
+1. **One authority.** Powergate decides admission, capacity and routing; other
+   components own their state and honor the verdict.
+2. **Fail closed, degrade explicitly.** No silent cloud fallback, hidden queue
+   or unannounced downgrade. Optional experiments stay opt-in with safe
+   fallbacks.
+3. **Contracts at the seams.** OpenAI-compatible HTTP, JSON energy, worker
+   health/models, session API and ACP let clients, models and hosts evolve
+   independently.
+4. **Born local.** No cloud dependency, cluster control plane or web UI in the
+   runtime path. Web search/read tools and model downloads are explicit
+   operator or user actions.
+5. **Durable useful work.** Conversations, dossiers, background tasks and
+   voice grants survive interruptions and resume from confirmed state.
+6. **Measured, not assumed.** Numbers carry host, pack, workload, concurrency,
+   warm/cold state and power source; unmeasured paths remain named gaps.
+7. **Boring operations.** One gate, native service managers, a clear runbook,
+   versioned releases and rollback matter more than orchestration novelty.
 
 ## A swarm of native workers
 
@@ -99,37 +139,41 @@ The solar simulator lets you exercise the policy before connecting a meter.
 5. The same local inference and energy contracts work with or without the
    reference clients. Inference stays on local workers.
 
-## Near-term plan
+## Strategy and near-term plan
 
 1. **Validate admission on a real plant.** Record allowed and refused text,
-   vision, and background requests under changing measured surplus. Complete
+   vision and background requests under changing measured surplus. Complete
    the managed voice check from physical microphone to speaker, including
-   refusal and recovery.
-2. **Measure native workers under load.** Compare throughput, latency,
-   quality, and energy on fixed tasks. Calibrate estimates against measured
-   draw and account for concurrent requests on a shared device. The M2 Pro
-   Mac serves SmolSwarm-9B at 16.1 tok/s serial; slots buy no throughput
-   on this host, so the batch profile is opt-in.
-3. **Improve task-to-model routing from evidence.** Test varied requests,
-   tool use, and interrupted work. Use measured outcomes to calibrate a
-   model requirement or placement change. The multi-agent swarm (pi-swarm)
-   already runs coding tasks end-to-end: a coordinator plans, workers
-   implement in isolated worktrees, and a verifier signs off. Experience
-   extraction writes lessons from each run into household memory, and the
-   harness library retrieves them for the next run's planning prompt.
-4. **Keep the reference clients usable.** Make saved artifacts, interruptions,
-   and next actions legible in the terminal and in the native menu-bar app.
-   Use the shared session API to give both clients the same view of the work.
-5. **Recursive harnessing.** The improvement mechanism itself should adapt
-   from the experience library: plan_pieces already injects relevant lessons
-   into the planning prompt. The next step is automatic SWARM.md updates
-   based on contrastive probe results, so prompt changes are evidence-based
-   rather than speculative.
+   refusal and recovery. Keep simulated runs labeled as baselines.
+2. **Measure native workers under load.** Compare throughput, latency, quality
+   and energy on fixed tasks, separating warm and cold starts. Calibrate draw
+   estimates and concurrency on shared devices; avoid benchmarking two large
+   resident workers together on a 16 GiB host. Qualify the T14s Hexagon NPU
+   (LFM3/Qwen3-8B), Oryon CPU lane and Adreno X1-85 Vulkan/Rusticl compute
+   with sustained tests and hardware telemetry.
+3. **Improve task-to-model routing from evidence.** Test varied requests, tool
+   use and interrupted work. Use reviewed outcomes and placement measurements
+   to calibrate model floors and candidate packs; never promote from release
+   notes alone.
+4. **Finish the Rust migration with a real cutover gate.** Port the remaining
+   proxy/routing, slot reservation, context, network-profile and inventory
+   contracts under parity and failure tests. Python stays authoritative until
+   a documented cutover drill, benchmark and rollback are proven.
+5. **Keep clients usable and work durable.** Make saved artifacts,
+   interruptions, refusals and next actions legible in the terminal and native
+   menu-bar app through the shared session API. Keep optional experiments
+   (Webxtract, Pokka speech) opt-in and outside default voice routes until
+   qualified.
+6. **Recursive harnessing.** Continue feeding extracted experience into the
+   planning prompt and make prompt/configuration improvements evidence-based
+   through contrastive probes.
 
 The [product requirements](prd.md) define acceptance. Reproducible
 [model measurements](models.md) and the [operations runbook](operations.md#acceptance-evidence)
 distinguish automated coverage, simulated-power generation, and checks
-against real energy and audio hardware.
+against real energy and audio hardware. The
+[architecture](architecture.md) records decision boundaries and migration
+gates; [AGENTS.md](../AGENTS.md) records the working method.
 
 ## Deliberate limits
 

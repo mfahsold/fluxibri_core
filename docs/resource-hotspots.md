@@ -1,7 +1,7 @@
 ---
 title: Resource footprint and tuning
 description: Measured RAM and compute profile of Fluxibri's local workers and runtime paths, with stability, security, and performance controls.
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # Resource footprint and tuning
@@ -55,8 +55,11 @@ See [Hardware, models and measurements](models.md) for latency and energy runs.
 
 - **KV cache & attention:** configure `--max-kv-size` on MLX (`8192` default)
   and quantized KV (`q8_0`) + flash attention (`-fa on`) on GGUF workers.
-- **On-demand heavy workers:** keep optional large packs (`gguf-text`,
-  `qwen4-35b-a3b`) stopped when unused to preserve workstation and laptop RAM.
+- **On-demand heavy workers and co-residency:** keep optional large packs
+  (`gguf-text`, `qwen4-35b-a3b`) stopped when unused. On a 16 GiB Mac do not
+  keep Gemma 12B MLX (~6.8 GB) and SmolSwarm 9B GGUF (~9.6 GB) resident at
+  the same time; the resulting swap turns sub-second prefills into minutes.
+  Stop or unload one backend before waking or benchmarking the other.
 - **Context fit:** declare `context_window` per channel so Powergate rejects or
   reroutes oversized prompts before a worker silently truncates them.
 - **Retry pacing:** Powergate returns `Retry-After` guidance (120 s interactive,
