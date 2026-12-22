@@ -3036,3 +3036,21 @@ with 16GB, Pi with 4-8GB), this matters. The Fleet-Scheduler is pure
 reference. Migration is incremental: first health/power/channels, then
 routing, then full parity. Each step is verified against the Python
 test suite.
+
+## 2026-12-23 — Rust Powergate modules complete + model-agnostic design
+
+**Decision.** All Powergate core modules are now ported to Rust: config,
+fleet scheduler, routing, energy policy, circuit breaker, auto-failover,
+and dynamic max_inflight. All modules are model-agnostic — they route on
+capabilities, not model names. Parity tests verify identical outputs
+between Rust and Python. On-demand model loading and mDNS node discovery
+added as Python wrappers for power saving.
+
+**Why.** The Rust gate reduces memory from ~50MB to ~5MB and routing
+latency from ~1ms to ~0.1ms. Model-agnostic design ensures any
+OpenAI-compatible backend works without code changes. Auto-failover and
+dynamic max_inflight improve resilience and throughput.
+
+**Boundary.** The Rust gate remains experimental. The Python gate is the
+reference. Migration is incremental: each module is verified against
+the Python test suite before proceeding.
