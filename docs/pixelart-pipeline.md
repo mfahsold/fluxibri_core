@@ -33,6 +33,10 @@ instead of talking directly to workers:
   `outline`, `pixel_perfect`, `variation`), and forwards bounded worker-specific extension fields
   (`mask`, `frames`, `cols`, `rows`, `padding`) unchanged.
 
+- **Image dimensions:** use `width` and `height` (or `target` for the
+  pixel-art native resolution) — **not** the OpenAI `size` string
+  (e.g. `"256x256"`), which the worker rejects with HTTP 400.
+
 ## 2. Pixel-art worker and cutout-layer contract (`:8096`)
 
 `workers/pixelart/server.py` (`pixelart-xpixel`) pairs a local semantic
