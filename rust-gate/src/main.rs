@@ -5,97 +5,84 @@
 //!
 //! Usage: cargo run -- --bind 127.0.0.1 --port 8091 --env ~/.fluxibri/powergate.env
 
+mod circuits;
 mod config;
+mod fleet;
+mod policy;
+mod routing;
+
 use actix_web::{web, App, HttpResponse, HttpServer, middleware};
-use serde::{Deserialize, Serialize};
+use config::GateConfig;
+use policy::{Policy, Signals};
 use std::env;
+use std::sync::{Arc, Mutex};
 
-#[derive(Serialize, Deserialize, Clone)]
-struct HealthResponse {
-    status: String,
-    mode: String,
-    image: bool,
+#[derive(Clone)]
+struct AppState {
+    config: GateConfig,
+    policy: Policy,
+    circuits: Arc<circuits::Circuits>,
 }
 
-#[derive(Serialize, Deserialize, Clone)]
-struct PowerResponse {
-    mode: String,
-    source: String,
-    signals: PowerSignals,
-    decision: PowerDecision,
-    trend: PowerTrend,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-struct PowerSignals {
-    pv_w: f64,
-    load_w: f64,
-    battery_soc: f64,
-    battery_charge_w: f64,
-    price_eur_kwh: Option<f64>,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-struct PowerDecision {
-    allowed: bool,
-    tier: String,
-    model: String,
-    max_tokens: u32,
-    reason: String,
-    retry_after_s: u32,
-    surplus_w: f64,
-    seconds: u32,
-    job_class: String,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-struct PowerTrend {
-    w_per_min: Option<f64>,
-    samples: u32,
-    window_s: u32,
-}
-
-async fn healthz() -> HttpResponse {
-    HttpResponse::Ok().json(HealthResponse {
-        status: "ok".to_string(),
-        mode: "off".to_string(),
-        image: true,
-    })
-}
-
-async fn power() -> HttpResponse {
-    HttpResponse::Ok().json(PowerResponse {
-        mode: "off".to_string(),
-        source: "development".to_string(),
-        signals: PowerSignals {
-            pv_w: 10000.0,
-            load_w: 0.0,
-            battery_soc: 0.0,
-            battery_charge_w: 0.0,
-            price_eur_kwh: None,
-        },
-        decision: PowerDecision {
-            allowed: true,
-            tier: "large".to_string(),
-            model: "".to_string(),  // Model selection is the gate's job, not hardcoded
-            max_tokens: 8192,
-            reason: "surplus covers a batch run".to_string(),
-            retry_after_s: 0,
-            surplus_w: 9900.0,
-            seconds: 0,
-            job_class: "interactive".to_string(),
-        },
-        trend: PowerTrend {
-            w_per_min: None,
-            samples: 0,
-            window_s: 0,
-        },
-    })
-}
-
-async fn channels() -> HttpResponse {
+async fn healthz(data: web::Data<AppState>) -> HttpResponse {
     HttpResponse::Ok().json(serde_json::json!({
-        "channels": [],
+        "status": "ok",
+        "mode": data.config.mode,
+        "image": true,
+    }))
+}
+
+async fn power(data: web::Data<AppState>) -> HttpResponse {
+    let signals = Signals::default();
+    let decision = data.policy.decide(&signals, "interactive");
+    HttpResponse::Ok().json(serde_json::json!({
+        "mode": data.config.mode,
+        "source": "development",
+        "signals": {
+            "pv_w": signals.pv_w,
+            "load_w": signals.load_w,
+            "battery_soc": signals.battery_soc,
+            "battery_charge_w": signals.battery_charge_w,
+            "price_eur_kwh": signals.price_eur_kwh,
+        },
+        "decision": {
+            "allowed": decision.allowed,
+            "tier": decision.tier,
+            "model": decision.model,
+            "max_tokens": decision.max_tokens,
+            "reason": decision.reason,
+            "retry_after_s": decision.retry_after_s,
+            "surplus_w": decision.surplus_w,
+            "seconds": 0,
+            "job_class": "interactive",
+        },
+        "trend": {
+            "w_per_min": null,
+            "samples": 0,
+            "window_s": 0,
+        },
+    }))
+}
+
+async fn channels(data: web::Data<AppState>) -> HttpResponse {
+    let chans: serde_json::Map<String, serde_json::Value> = data
+        .config
+        .channels
+        .iter()
+        .map(|(k, v)| {
+            (
+                k.clone(),
+                serde_json::json!({
+                    "base": v.base,
+                    "capability": v.capability,
+                    "draw_w": v.draw_w,
+                    "models": v.models,
+                }),
+            )
+        })
+        .collect();
+    HttpResponse::Ok().json(serde_json::json!({
+        "channels": chans,
         "voice_busy": false,
     }))
 }
@@ -115,10 +102,21 @@ async fn main() -> std::io::Result<()> {
         .parse()
         .unwrap_or(8091);
 
+    let config = GateConfig::default();
+    let policy = Policy::default();
+    let circuits = Arc::new(circuits::Circuits::new(3, 30.0));
+
+    let state = web::Data::new(AppState {
+        config,
+        policy,
+        circuits,
+    });
+
     println!("Fluxibri Powergate (Rust) listening on {}:{}", bind, port);
 
-    HttpServer::new(|| {
+    HttpServer::new(move || {
         App::new()
+            .app_data(state.clone())
             .wrap(middleware::Logger::default())
             .route("/healthz", web::get().to(healthz))
             .route("/power", web::get().to(power))
