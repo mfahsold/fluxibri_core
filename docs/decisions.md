@@ -3054,3 +3054,22 @@ dynamic max_inflight improve resilience and throughput.
 **Boundary.** The Rust gate remains experimental. The Python gate is the
 reference. Migration is incremental: each module is verified against
 the Python test suite before proceeding.
+
+## 2026-12-23 — Dynamic max_inflight wired into the Python gate + Rust env config
+
+**Decision.** `powergate/dynamic_inflight.py` mirrors
+`rust-gate/src/dynamic_inflight.rs` and is now used by the `/channels`
+output (`max_inflight`) and by the swarm worker construction, so the
+effective inflight limit follows measured latency. The Rust gate also
+loads `powergate.env` (KEY=VALUE) for `POWERGATE_BIND`, `POWERGATE_PORT`,
+`POWERGATE_MODE`, `CHANNELS_JSON`, `POLICY_JSON`, and `ENERGY_ENDPOINT`;
+real environment variables win. A fused dossier `docs/fusion-dossier.md`
+records architecture, contracts, migration status, and performance
+evidence.
+
+**Why.** The planned steps "dynamic max_inflight based on measured
+latency" and "Rust gate reads the same env file" were implemented with
+parity tests (Python and Rust), so both sides stay bit-for-bit aligned.
+
+**Boundary.** The Python gate remains the reference; the Rust gate is
+experimental and exposes the same HTTP contract.

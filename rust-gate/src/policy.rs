@@ -26,6 +26,7 @@ impl Default for Signals {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
 pub struct Policy {
     pub reserve_w: f64,
     pub small_threshold_w: f64,

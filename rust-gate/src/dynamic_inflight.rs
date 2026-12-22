@@ -8,16 +8,16 @@ const FAST_MS: f64 = 500.0;
 const MEDIUM_MS: f64 = 2000.0;
 const SLOW_MS: f64 = 5000.0;
 
-/// Base max_inflight for a channel.
-const BASE_INFLIGHT: u32 = 1;
-
 /// Calculate dynamic max_inflight based on measured latency.
 /// Faster channels get higher inflight, slower channels get reduced.
 pub fn dynamic_max_inflight(latency_ms: Option<f64>, base: u32) -> u32 {
+    if base == 0 {
+        return 0; // unbounded stays unbounded
+    }
     match latency_ms {
-        None => base.max(1), // No data: use base
+        None => base, // No data: use base
         Some(ms) if ms < FAST_MS => (base + 1).min(4), // Fast: +1
-        Some(ms) if ms < MEDIUM_MS => base.max(1), // Medium: base
+        Some(ms) if ms < MEDIUM_MS => base, // Medium: base
         Some(ms) if ms < SLOW_MS => (base.saturating_sub(1)).max(1), // Slow: -1
         Some(_) => 1, // Very slow: 1
     }
@@ -68,6 +68,13 @@ mod tests {
     #[test]
     fn test_very_slow_minimum() {
         assert_eq!(dynamic_max_inflight(Some(10000.0), 3), 1);
+    }
+
+    #[test]
+    fn test_base_zero_unbounded() {
+        assert_eq!(dynamic_max_inflight(None, 0), 0);
+        assert_eq!(dynamic_max_inflight(Some(100.0), 0), 0);
+        assert_eq!(dynamic_max_inflight(Some(10000.0), 0), 0);
     }
 
     #[test]
