@@ -11,6 +11,8 @@ import plistlib
 import subprocess
 import sys
 import tempfile
+import threading
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -181,6 +183,64 @@ class PresentationTest(unittest.TestCase):
 
 
 class FleetTest(unittest.TestCase):
+    def test_workspace_fleet_rpc_keeps_on_demand_and_session_unverified(self):
+        from fluxibri.api import ApiError, ControlClient, ControlServer
+        gate = "http://127.0.0.1:8091"
+        replies = {
+            gate + "/healthz": (200, {"mode": "on"}, 1),
+            gate + "/power": (200, {"mode": "on"}, 1),
+            gate + "/channels": (200, {"channels": [{
+                "name": "cold", "base": "http://127.0.0.1:8188/v1",
+                "capability": "text", "on_demand": True}, {
+                "name": "misconfigured", "base": "http://127.0.0.1:8199/v1",
+                "capability": "text", "on_demand": False, "inflight": 1,
+                "circuit_open": True, "last_status": 503,
+                "last_outcome": "upstream_error"}]}, 1),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            sock = Path(tmp) / "session.sock"
+            service = SimpleNamespace(effective_config=lambda: {"runtime": {"gate_url": gate}})
+            server = ControlServer(sock, service)
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+            thread.start()
+            try:
+                with mock.patch.object(fleet, "_http_json", side_effect=lambda url, timeout: replies[url]) as http, \
+                     mock.patch.object(fleet, "_probe_sessiond") as session_probe, \
+                     mock.patch.object(fleet, "load_config", return_value={}), \
+                     mock.patch("fluxibri.network.voice_runtime", return_value={
+                         "asr_url": "http://127.0.0.1:8186/asr"}):
+                    result = ControlClient(sock).call("workspace.fleet")
+                    self.assertIsNone(result["ok"])
+                    self.assertIsNone(result["sessiond"]["ok"])
+                    self.assertIsNone(result["channels"][0]["ok"])
+                    self.assertIsNone(result["channels"][1]["ok"])
+                    self.assertEqual(result["channels"][1]["inflight"], 1)
+                    self.assertTrue(result["channels"][1]["circuit_open"])
+                    self.assertEqual(result["channels"][1]["last_status"], 503)
+                    self.assertIsNone(result["workers"][0]["ok"])
+                    self.assertTrue(result["channel_inventory"]["ok"])
+                    self.assertEqual({call.args[0] for call in http.call_args_list}, set(replies))
+                    session_probe.assert_not_called()
+                    with self.assertRaises(ApiError) as error:
+                        ControlClient(sock).call("workspace.fleet", gate_url="http://outside")
+                    self.assertEqual(error.exception.code, "bad_request")
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=1)
+
+    def test_unprobed_session_cannot_mask_gate_and_inventory_failure(self):
+        with mock.patch.object(fleet, "_http_json", return_value=(None, {"error": "offline"}, 0)), \
+             mock.patch.object(fleet, "_probe_sessiond") as session_probe, \
+             mock.patch.object(fleet, "load_config", return_value={}), \
+             mock.patch("fluxibri.network.voice_runtime", return_value={}):
+            result = fleet.collect_fleet(gate_url="http://127.0.0.1:8091", probe_session=False)
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["gate"]["ok"])
+        self.assertFalse(result["channel_inventory"]["ok"])
+        self.assertIsNone(result["sessiond"]["ok"])
+        session_probe.assert_not_called()
+
     def test_explicit_worker_readiness_cannot_be_overridden_by_an_inventory(self):
         base = "http://127.0.0.1:8090"
         channel = {"name": "text", "base": base + "/v1", "capability": "text"}

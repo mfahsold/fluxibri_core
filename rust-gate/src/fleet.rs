@@ -24,10 +24,20 @@ pub struct Worker {
 impl Default for Worker {
     fn default() -> Self {
         Worker {
-            id: 0, host_group: 0, capability_ok: true, online: true,
-            active_slots: 0, max_slots: 1, draw_w: 0, additional_w: 0,
-            on_demand: false, host_image_busy: false, host_voice_yield: false,
-            host_any_busy: false, quality_rank: 0, latency_bucket: 0,
+            id: 0,
+            host_group: 0,
+            capability_ok: true,
+            online: true,
+            active_slots: 0,
+            max_slots: 1,
+            draw_w: 0,
+            additional_w: 0,
+            on_demand: false,
+            host_image_busy: false,
+            host_voice_yield: false,
+            host_any_busy: false,
+            quality_rank: 0,
+            latency_bucket: 0,
         }
     }
 }
@@ -46,8 +56,13 @@ pub struct DispatchRequest {
 impl Default for DispatchRequest {
     fn default() -> Self {
         DispatchRequest {
-            is_image: false, metered: false, single: false,
-            available_w: 0, reserved_w: 0, any_active: false, ordered: false,
+            is_image: false,
+            metered: false,
+            single: false,
+            available_w: 0,
+            reserved_w: 0,
+            any_active: false,
+            ordered: false,
         }
     }
 }
@@ -118,14 +133,21 @@ mod tests {
     #[test]
     fn test_eligible_offline() {
         let req = DispatchRequest::default();
-        let w = Worker { online: false, ..Default::default() };
+        let w = Worker {
+            online: false,
+            ..Default::default()
+        };
         assert!(!eligible(&req, &w));
     }
 
     #[test]
     fn test_eligible_slots_full() {
         let req = DispatchRequest::default();
-        let w = Worker { active_slots: 1, max_slots: 1, ..Default::default() };
+        let w = Worker {
+            active_slots: 1,
+            max_slots: 1,
+            ..Default::default()
+        };
         assert!(!eligible(&req, &w));
     }
 
@@ -139,7 +161,10 @@ mod tests {
     #[test]
     fn test_select_none_when_all_ineligible() {
         let req = DispatchRequest::default();
-        let workers = vec![Worker { online: false, ..Default::default() }];
+        let workers = vec![Worker {
+            online: false,
+            ..Default::default()
+        }];
         assert_eq!(select(&req, &workers), None);
     }
 }

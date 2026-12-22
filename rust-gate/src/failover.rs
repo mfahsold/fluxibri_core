@@ -42,8 +42,16 @@ mod tests {
         circuits.record("ch1", false, None, 2.0);
 
         let channels = vec![
-            ("ch1".to_string(), "text".to_string(), vec!["model-a".to_string()]),
-            ("ch2".to_string(), "text".to_string(), vec!["model-b".to_string()]),
+            (
+                "ch1".to_string(),
+                "text".to_string(),
+                vec!["model-a".to_string()],
+            ),
+            (
+                "ch2".to_string(),
+                "text".to_string(),
+                vec!["model-b".to_string()],
+            ),
         ];
 
         let result = select_failover(&channels, "text", &circuits, 2.5);
@@ -61,8 +69,16 @@ mod tests {
         circuits.record("ch2", false, None, 2.0);
 
         let channels = vec![
-            ("ch1".to_string(), "text".to_string(), vec!["model-a".to_string()]),
-            ("ch2".to_string(), "text".to_string(), vec!["model-b".to_string()]),
+            (
+                "ch1".to_string(),
+                "text".to_string(),
+                vec!["model-a".to_string()],
+            ),
+            (
+                "ch2".to_string(),
+                "text".to_string(),
+                vec!["model-b".to_string()],
+            ),
         ];
 
         let result = select_failover(&channels, "text", &circuits, 2.5);

@@ -26,7 +26,7 @@ impl Default for Signals {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Policy {
     pub reserve_w: f64,
     pub small_threshold_w: f64,
@@ -84,6 +84,109 @@ impl Default for Policy {
 }
 
 impl Policy {
+    /// Every reason this policy would misbehave, in operator terms.
+    pub fn validate(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        for value in [
+            self.reserve_w,
+            self.small_threshold_w,
+            self.large_threshold_w,
+            self.batch_threshold_w,
+            self.battery_floor,
+            self.battery_buffer,
+            self.cheap_price_eur_kwh,
+            self.voice_min_surplus_w,
+            self.voice_draw_w,
+            self.voice_quality_draw_w,
+            self.voice_quality_min_surplus_w,
+            self.background_energy_budget_wh,
+            self.vision_min_surplus_w,
+            self.low_production_w,
+        ] {
+            if !value.is_finite() {
+                problems.push("policy numbers must be finite".into());
+                return problems;
+            }
+        }
+        if self.reserve_w < 0.0 {
+            problems.push("reserve_w must be >= 0".into());
+        }
+        for (name, value) in [
+            ("small_threshold_w", self.small_threshold_w),
+            ("large_threshold_w", self.large_threshold_w),
+            ("batch_threshold_w", self.batch_threshold_w),
+        ] {
+            if value < 0.0 {
+                problems.push(format!("{name} must be >= 0"));
+            }
+        }
+        if !(self.small_threshold_w <= self.large_threshold_w
+            && self.large_threshold_w <= self.batch_threshold_w)
+        {
+            problems.push("thresholds must ascend: small <= large <= batch".into());
+        }
+        if !(0.0..=100.0).contains(&self.battery_floor)
+            || !(0.0..=100.0).contains(&self.battery_buffer)
+        {
+            problems.push("battery_floor and battery_buffer must be percentages 0-100".into());
+        }
+        if self.battery_floor > self.battery_buffer {
+            problems.push("battery_floor must not exceed battery_buffer".into());
+        }
+        for (name, value) in [
+            ("small_max_tokens", self.small_max_tokens),
+            ("large_max_tokens", self.large_max_tokens),
+            ("batch_max_tokens", self.batch_max_tokens),
+            ("model3d_max_tokens", self.model3d_max_tokens),
+        ] {
+            if !(1..=32768).contains(&value) {
+                problems.push(format!("{name} must be between 1 and 32768"));
+            }
+        }
+        if self.cheap_price_eur_kwh < 0.0 {
+            problems.push("cheap_price_eur_kwh must be >= 0".into());
+        }
+        for (name, value) in [
+            ("voice_min_surplus_w", self.voice_min_surplus_w),
+            ("voice_draw_w", self.voice_draw_w),
+            ("voice_quality_draw_w", self.voice_quality_draw_w),
+            (
+                "voice_quality_min_surplus_w",
+                self.voice_quality_min_surplus_w,
+            ),
+            ("vision_min_surplus_w", self.vision_min_surplus_w),
+            ("low_production_w", self.low_production_w),
+        ] {
+            if value < 0.0 {
+                problems.push(format!("{name} must be >= 0"));
+            }
+        }
+        if self.voice_quality_draw_w > 0.0 && self.voice_quality_draw_w <= self.voice_draw_w {
+            problems.push("voice_quality_draw_w must exceed voice_draw_w or be 0".into());
+        }
+        if self.voice_quality_min_surplus_w > 0.0 && self.voice_quality_draw_w <= 0.0 {
+            problems.push(
+                "voice_quality_min_surplus_w requires a positive voice_quality_draw_w".into(),
+            );
+        }
+        if !(1..=120).contains(&self.voice_max_minutes) {
+            problems.push("voice_max_minutes must be between 1 and 120".into());
+        }
+        if !(60..=7200).contains(&self.background_retry_after_s) {
+            problems.push("background_retry_after_s must be between 60 and 7200".into());
+        }
+        if self.interactive_retry_after_s == 0 {
+            problems.push("interactive_retry_after_s must be positive".into());
+        }
+        if self.scarcity_retry_after_s == 0 {
+            problems.push("scarcity_retry_after_s must be positive".into());
+        }
+        if self.background_energy_budget_wh < 0.0 {
+            problems.push("background_energy_budget_wh must be >= 0".into());
+        }
+        problems
+    }
+
     pub fn solar_floor_w(&self, job_class: &str) -> f64 {
         if job_class == "background" {
             self.batch_threshold_w
@@ -92,47 +195,355 @@ impl Policy {
         }
     }
 
-    pub fn decide(&self, signals: &Signals, job_class: &str) -> Decision {
-        let surplus = signals.pv_w - signals.load_w - signals.battery_charge_w;
-        let available = surplus - self.reserve_w;
-
-        let tier = if available >= self.large_threshold_w as f64 {
-            "large"
-        } else if available >= self.small_threshold_w as f64 {
-            "small"
+    pub fn retry_after(&self, job_class: &str) -> u32 {
+        if job_class == "background" {
+            self.background_retry_after_s
         } else {
-            "idle"
-        };
+            self.interactive_retry_after_s
+        }
+    }
 
-        let allowed = available >= self.solar_floor_w(job_class);
-        let max_tokens = match tier {
-            "large" => self.large_max_tokens,
-            "small" => self.small_max_tokens,
-            _ => 0,
-        };
+    /// Mark a decision stale: fail closed and reset the grant.
+    pub fn with_signal_freshness(&self, decision: &Decision, stale: bool) -> Decision {
+        if !stale {
+            return decision.clone();
+        }
+        let mut updated = decision.clone();
+        updated.allowed = false;
+        updated.tier = "idle".into();
+        updated.max_tokens = 0;
+        updated.seconds = 0;
+        updated.reason = "stale power signal".into();
+        updated.retry_after_s = self.retry_after(&decision.job_class);
+        updated
+    }
 
-        let retry_after = if !allowed {
-            if signals.pv_w < self.low_production_w {
-                self.scarcity_retry_after_s
-            } else {
-                self.interactive_retry_after_s
+    /// A vision turn is one expensive forward pass with its own threshold.
+    pub fn decide_vision(&self, signals: &Signals, model: &str) -> Decision {
+        let surplus = surplus_w(signals, self);
+        let rounded = round_surplus(surplus);
+        if surplus >= self.vision_min_surplus_w {
+            Decision {
+                allowed: true,
+                tier: "vision".into(),
+                model: model.into(),
+                max_tokens: 0,
+                reason: "surplus covers a vision turn".into(),
+                retry_after_s: 0,
+                surplus_w: rounded,
+                seconds: 0,
+                job_class: "interactive".into(),
             }
         } else {
-            0
-        };
+            Decision {
+                allowed: false,
+                tier: "idle".into(),
+                model: model.into(),
+                max_tokens: 0,
+                reason: "not enough surplus for vision".into(),
+                retry_after_s: self.interactive_retry_after_s,
+                surplus_w: rounded,
+                seconds: 0,
+                job_class: "interactive".into(),
+            }
+        }
+    }
 
+    /// Whether a voice session may start, and for how long.
+    ///
+    /// Battery buffer and cheap grid cannot fund minutes of continuous draw.
+    pub fn decide_voice(&self, signals: &Signals, model: &str) -> Decision {
+        let surplus = surplus_w(signals, self);
+        let rounded = round_surplus(surplus);
+        let need = self.voice_min_surplus_w.max(self.voice_draw_w);
+        if surplus >= need {
+            Decision {
+                allowed: true,
+                tier: "voice".into(),
+                model: model.into(),
+                max_tokens: 0,
+                reason: "surplus covers a voice session".into(),
+                retry_after_s: 0,
+                surplus_w: rounded,
+                seconds: self.voice_max_minutes * 60,
+                job_class: "interactive".into(),
+            }
+        } else {
+            let retry = if surplus > 0.0 {
+                self.interactive_retry_after_s
+            } else {
+                self.scarcity_retry_after_s
+            };
+            Decision {
+                allowed: false,
+                tier: "idle".into(),
+                model: model.into(),
+                max_tokens: 0,
+                reason: format!(
+                    "surplus {surplus:.0} W does not cover a {need:.0} W voice session"
+                ),
+                retry_after_s: retry,
+                surplus_w: rounded,
+                seconds: 0,
+                job_class: "interactive".into(),
+            }
+        }
+    }
+
+    /// Whether one image render fits by draw and tier floor.
+    pub fn decide_image(
+        &self,
+        signals: &Signals,
+        model: &str,
+        draw_w: f64,
+        job_class: &str,
+    ) -> Decision {
+        let surplus = surplus_w(signals, self);
+        let allowed = draw_w > 0.0 && surplus >= draw_w.max(self.solar_floor_w(job_class));
         Decision {
             allowed,
-            tier: tier.to_string(),
-            model: String::new(), // Model selection is the gate's job
-            max_tokens,
-            reason: if allowed {
-                format!("surplus covers a {} run", job_class)
+            tier: if allowed {
+                "image".into()
             } else {
-                "power insufficient".to_string()
+                "idle".into()
             },
-            retry_after_s: retry_after,
-            surplus_w: available,
+            model: model.into(),
+            max_tokens: 0,
+            reason: if allowed {
+                "surplus covers image rendering".into()
+            } else {
+                "not enough surplus for image rendering".into()
+            },
+            retry_after_s: if allowed {
+                0
+            } else {
+                self.retry_after(job_class)
+            },
+            surplus_w: round_surplus(surplus),
+            seconds: 0,
+            job_class: job_class.into(),
+        }
+    }
+
+    pub fn decide(&self, signals: &Signals, job_class: &str) -> Decision {
+        self.decide_with_models(signals, job_class, &Models::default())
+    }
+
+    /// Text admission with caller-supplied small and large model identities.
+    pub fn decide_with_models(
+        &self,
+        signals: &Signals,
+        job_class: &str,
+        models: &Models,
+    ) -> Decision {
+        let surplus = signals.pv_w - signals.load_w - signals.battery_charge_w - self.reserve_w;
+        let wait = if job_class == "background" {
+            self.background_retry_after_s
+        } else {
+            self.interactive_retry_after_s
+        };
+        let valid = [
+            signals.pv_w,
+            signals.load_w,
+            signals.battery_soc,
+            signals.battery_charge_w,
+            self.reserve_w,
+            self.small_threshold_w,
+            self.large_threshold_w,
+            self.batch_threshold_w,
+            self.battery_floor,
+            self.battery_buffer,
+            self.cheap_price_eur_kwh,
+            self.low_production_w,
+            surplus,
+        ]
+        .iter()
+        .all(|value| value.is_finite())
+            && signals.price_eur_kwh.map_or(true, f64::is_finite)
+            // Mirrors the physical ranges checked by Python telemetry.
+            // Freshness and exporter validation are separate, not done here.
+            && signals.pv_w >= 0.0
+            && signals.load_w >= 0.0
+            && signals.battery_charge_w >= 0.0
+            && (0.0..=100.0).contains(&signals.battery_soc)
+            && self.reserve_w >= 0.0
+            && self.small_threshold_w >= 0.0
+            && self.small_threshold_w <= self.large_threshold_w
+            && self.large_threshold_w <= self.batch_threshold_w
+            && (0.0..=100.0).contains(&self.battery_floor)
+            && (self.battery_floor..=100.0).contains(&self.battery_buffer)
+            && self.cheap_price_eur_kwh >= 0.0
+            && self.low_production_w >= 0.0
+            && [
+                self.small_max_tokens,
+                self.large_max_tokens,
+                self.batch_max_tokens,
+            ]
+            .iter()
+            .all(|tokens| (1..=32768).contains(tokens))
+            && (60..=7200).contains(&self.background_retry_after_s)
+            && self.interactive_retry_after_s > 0
+            && self.scarcity_retry_after_s > 0
+            && !models.small.is_empty()
+            && !models.large.is_empty();
+        // JSON cannot represent non-finite floats. Report a conservative,
+        // finite zero instead of passing an invalid signal into an allowance.
+        let rounded = round_surplus(surplus);
+        let decision = |allowed: bool,
+                        tier: &str,
+                        model: &str,
+                        max_tokens: u32,
+                        reason: &str,
+                        retry_after_s: u32| Decision {
+            allowed,
+            tier: tier.into(),
+            model: model.into(),
+            max_tokens,
+            reason: reason.into(),
+            retry_after_s,
+            surplus_w: rounded,
+            seconds: 0,
+            job_class: job_class.into(),
+        };
+        if !valid {
+            return decision(
+                false,
+                "idle",
+                &models.small,
+                0,
+                "invalid power signal or model configuration",
+                wait,
+            );
+        }
+        if job_class == "background" {
+            return if surplus >= self.batch_threshold_w {
+                decision(
+                    true,
+                    "large",
+                    &models.large,
+                    self.batch_max_tokens,
+                    "background: surplus pays for a batch run",
+                    0,
+                )
+            } else {
+                decision(
+                    false,
+                    "idle",
+                    &models.small,
+                    0,
+                    "background job waits for batch surplus",
+                    wait,
+                )
+            };
+        }
+        if surplus >= self.batch_threshold_w {
+            decision(
+                true,
+                "large",
+                &models.large,
+                self.batch_max_tokens,
+                "surplus covers a batch run",
+                0,
+            )
+        } else if surplus >= self.large_threshold_w {
+            decision(
+                true,
+                "large",
+                &models.large,
+                self.large_max_tokens,
+                "surplus covers the large model",
+                0,
+            )
+        } else if surplus >= self.small_threshold_w {
+            decision(
+                true,
+                "small",
+                &models.small,
+                self.small_max_tokens,
+                "surplus covers the small model",
+                0,
+            )
+        } else if signals.battery_soc >= self.battery_buffer {
+            decision(
+                true,
+                "small",
+                &models.small,
+                self.small_max_tokens,
+                "battery buffer above threshold",
+                0,
+            )
+        } else if self.allow_cheap_grid
+            && signals
+                .price_eur_kwh
+                .map_or(false, |price| price <= self.cheap_price_eur_kwh)
+        {
+            decision(
+                true,
+                "small",
+                &models.small,
+                self.small_max_tokens,
+                "cheap grid tariff",
+                0,
+            )
+        } else if signals.battery_soc < self.battery_floor && signals.pv_w < self.low_production_w {
+            decision(
+                false,
+                "idle",
+                &models.small,
+                0,
+                "no production, battery below floor",
+                self.scarcity_retry_after_s,
+            )
+        } else {
+            decision(false, "idle", &models.small, 0, "not enough surplus", wait)
+        }
+    }
+}
+
+/// Power free for inference: production minus house, battery and reserve.
+pub fn surplus_w(signals: &Signals, policy: &Policy) -> f64 {
+    signals.pv_w - signals.load_w - signals.battery_charge_w - policy.reserve_w
+}
+
+fn round_surplus(surplus: f64) -> f64 {
+    if surplus.is_finite() {
+        format!("{surplus:.1}").parse().unwrap_or(0.0)
+    } else {
+        0.0
+    }
+}
+
+/// Machine-readable code for a power refusal, stable across wording.
+pub fn refusal_code(reason: &str) -> &'static str {
+    let text = reason.to_lowercase();
+    if text.contains("stale") {
+        return "stale_signal";
+    }
+    if text.contains("background") && text.contains("wait") {
+        return "background_wait";
+    }
+    if ["surplus", "production", "battery", "tariff", "grid"]
+        .iter()
+        .any(|marker| text.contains(marker))
+    {
+        return "insufficient_surplus";
+    }
+    "power_deferred"
+}
+
+/// Same defaults as `powergate.policy.DEFAULT_MODELS`; callers should pass
+/// their configured model identities to `decide_with_models`.
+#[derive(Clone, Debug)]
+pub struct Models {
+    pub small: String,
+    pub large: String,
+}
+
+impl Default for Models {
+    fn default() -> Self {
+        Self {
+            small: "gemma4-e2b".into(),
+            large: "mlx-community/gemma-4-12B-it-4bit".into(),
         }
     }
 }
@@ -146,11 +557,271 @@ pub struct Decision {
     pub reason: String,
     pub retry_after_s: u32,
     pub surplus_w: f64,
+    pub seconds: u32,
+    pub job_class: String,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn unknown_policy_fields_are_rejected() {
+        assert!(
+            serde_json::from_str::<Policy>(r#"{"reserve_w": 100, "reserve_typo": 1}"#).is_err()
+        );
+    }
+
+    #[test]
+    fn text_decisions_match_python_policy_golden_cases() {
+        // Generated with Python powergate.policy.decide and dataclasses.asdict,
+        // using Policy(allow_cheap_grid=True) and these exact fixture models.
+        let p = Policy {
+            allow_cheap_grid: true,
+            ..Default::default()
+        };
+        let models = Models {
+            small: "small-id".into(),
+            large: "large-id".into(),
+        };
+        let cases = [
+            (
+                1100.,
+                0.,
+                None,
+                "interactive",
+                true,
+                "large",
+                "large-id",
+                8192,
+                "surplus covers a batch run",
+                0,
+                900.,
+            ),
+            (
+                650.,
+                0.,
+                None,
+                "interactive",
+                true,
+                "large",
+                "large-id",
+                2048,
+                "surplus covers the large model",
+                0,
+                450.,
+            ),
+            (
+                300.,
+                0.,
+                None,
+                "interactive",
+                true,
+                "small",
+                "small-id",
+                512,
+                "surplus covers the small model",
+                0,
+                100.,
+            ),
+            (
+                0.,
+                70.,
+                None,
+                "interactive",
+                true,
+                "small",
+                "small-id",
+                512,
+                "battery buffer above threshold",
+                0,
+                -200.,
+            ),
+            (
+                0.,
+                0.,
+                Some(0.15),
+                "interactive",
+                true,
+                "small",
+                "small-id",
+                512,
+                "cheap grid tariff",
+                0,
+                -200.,
+            ),
+            (
+                0.,
+                0.,
+                None,
+                "interactive",
+                false,
+                "idle",
+                "small-id",
+                0,
+                "no production, battery below floor",
+                300,
+                -200.,
+            ),
+            (
+                200.,
+                40.,
+                None,
+                "interactive",
+                false,
+                "idle",
+                "small-id",
+                0,
+                "not enough surplus",
+                120,
+                0.,
+            ),
+            (
+                1100.,
+                0.,
+                None,
+                "background",
+                true,
+                "large",
+                "large-id",
+                8192,
+                "background: surplus pays for a batch run",
+                0,
+                900.,
+            ),
+            (
+                1099.,
+                99.,
+                Some(0.),
+                "background",
+                false,
+                "idle",
+                "small-id",
+                0,
+                "background job waits for batch surplus",
+                900,
+                899.,
+            ),
+        ];
+        for (pv, soc, price, job, allowed, tier, model, tokens, reason, retry, surplus) in cases {
+            let s = Signals {
+                pv_w: pv,
+                load_w: 100.,
+                battery_soc: soc,
+                price_eur_kwh: price,
+                ..Default::default()
+            };
+            let got = serde_json::to_value(p.decide_with_models(&s, job, &models)).unwrap();
+            assert_eq!(
+                got,
+                json!({"allowed":allowed,"tier":tier,"model":model,"max_tokens":tokens,
+                "reason":reason,"retry_after_s":retry,"surplus_w":surplus,"seconds":0,"job_class":job})
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_numbers_and_configuration_refuse_with_finite_output() {
+        let p = Policy::default();
+        for s in [
+            Signals {
+                pv_w: f64::NAN,
+                battery_soc: 100.,
+                ..Default::default()
+            },
+            Signals {
+                pv_w: f64::INFINITY,
+                ..Default::default()
+            },
+            Signals {
+                battery_charge_w: f64::NEG_INFINITY,
+                ..Default::default()
+            },
+            Signals {
+                price_eur_kwh: Some(f64::NAN),
+                battery_soc: 100.,
+                ..Default::default()
+            },
+            Signals {
+                pv_w: f64::MAX,
+                load_w: -f64::MAX,
+                ..Default::default()
+            },
+        ] {
+            let result = p.decide(&s, "background");
+            assert!(!result.allowed);
+            assert_eq!(result.retry_after_s, 900);
+            assert!(result.surplus_w.is_finite());
+            assert!(serde_json::to_string(&result).is_ok());
+        }
+        let malformed = Policy {
+            small_threshold_w: -1.,
+            ..Default::default()
+        };
+        assert!(
+            !malformed
+                .decide(
+                    &Signals {
+                        pv_w: 5000.,
+                        ..Default::default()
+                    },
+                    "interactive"
+                )
+                .allowed
+        );
+    }
+
+    #[test]
+    fn invalid_physical_signals_never_allow_battery_or_cheap_grid() {
+        let p = Policy {
+            allow_cheap_grid: true,
+            ..Default::default()
+        };
+        let valid = Signals {
+            pv_w: 0.0,
+            load_w: 0.0,
+            battery_soc: 80.0,
+            battery_charge_w: 0.0,
+            price_eur_kwh: Some(-0.2),
+        };
+        for invalid in [
+            Signals {
+                pv_w: -0.1,
+                ..valid.clone()
+            },
+            Signals {
+                load_w: -0.1,
+                ..valid.clone()
+            },
+            Signals {
+                battery_charge_w: -0.1,
+                ..valid.clone()
+            },
+            Signals {
+                battery_soc: -0.1,
+                ..valid.clone()
+            },
+            Signals {
+                battery_soc: 100.1,
+                ..valid.clone()
+            },
+        ] {
+            for class in ["interactive", "background"] {
+                let result = p.decide(&invalid, class);
+                assert!(!result.allowed);
+                assert_eq!(result.tier, "idle");
+                assert_eq!(result.max_tokens, 0);
+            }
+        }
+        let cheap = Signals {
+            battery_soc: 0.0,
+            ..valid
+        };
+        let decision = p.decide(&cheap, "interactive");
+        assert!(decision.allowed);
+        assert_eq!(decision.reason, "cheap grid tariff");
+    }
 
     #[test]
     fn test_solar_floor() {
@@ -162,7 +833,11 @@ mod tests {
     #[test]
     fn test_decide_allowed_large() {
         let p = Policy::default();
-        let s = Signals { pv_w: 1000.0, load_w: 100.0, ..Default::default() };
+        let s = Signals {
+            pv_w: 1000.0,
+            load_w: 100.0,
+            ..Default::default()
+        };
         let d = p.decide(&s, "interactive");
         assert!(d.allowed);
         assert_eq!(d.tier, "large");
@@ -171,7 +846,11 @@ mod tests {
     #[test]
     fn test_decide_refused() {
         let p = Policy::default();
-        let s = Signals { pv_w: 50.0, load_w: 100.0, ..Default::default() };
+        let s = Signals {
+            pv_w: 50.0,
+            load_w: 100.0,
+            ..Default::default()
+        };
         let d = p.decide(&s, "interactive");
         assert!(!d.allowed);
     }

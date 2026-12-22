@@ -6,6 +6,44 @@ updated: 2026-12-22
 
 # Decisions
 
+## 2026-12-22 — Rust gate real telemetry and production config schema
+
+- **Shape.** The experimental Rust gate now reads the configured plant
+  exporter with JSON/epoch/ISO timestamp decoding, `ENERGY_TTL` caching,
+  `ENERGY_STALE_MAX` freshness, monotonic source checks and a bounded sampled
+  trend. Invalid, old, future, backwards or unreachable signals are marked
+  stale and fail closed. Its config loader accepts the production channel
+  schema (params, headers, forced tool params, context window/counter/margin,
+  session base, host group, on-demand, text-only), model aliases, model pools
+  and `POLICY_JSON` validation, and resolves routes in the same order as
+  Python. `/power` now reports the real signal, policy decision, freshness,
+  energy meter snapshot, trend, and baseline voice/vision verdicts.
+- **Evidence.** `rust-gate/tests/telemetry_parity.rs` compares telemetry,
+  timestamps, forecast, voice/vision/freshness policy, and the example
+  workstation env configuration against the Python modules. A local
+  end-to-end run against a fixture exporter matched Python `/power` in both
+  `off` and `on` modes; when the exporter stopped, both gates failed closed
+  with `stale power signal`.
+- **Boundary.** Python Powergate remains the sole production authority. The
+  Rust gate still lacks inference proxying, reservations and voice grants,
+  session endpoints, context counting, network profile substitution and the
+  full `/channels` inventory shape. It refuses port `8091` and non-loopback
+  binds and requires `--experimental`.
+
+## 2026-12-22 — Rust fleet status migration
+
+- **Shape.** `fluxibri-control fleet SOCKET` calls the local session service's
+  read-only `workspace.fleet` method and returns its JSON snapshot. The
+  session service consults the configured Powergate only; it does not contact
+  workers or wake models for this call. Worker and session readiness remain
+  unknown unless independently verified. Gate-reported inflight and last
+  outcome fields are observations, not proof of present worker health.
+- **Boundary.** This is an incremental client migration, not a Rust gate
+  cutover or a remote administration service. Release stamps, OS updates,
+  firmware, and inferred host/channel membership are outside this snapshot.
+  A restart or deployment needs an atomic maintenance/drain contract before
+  it can safely be automated; a momentary zero-inflight value is not a lock.
+
 ## 2026-12-22 — Opt-in Webxtract article experiment
 
 - **Shape.** `FLUXIBRI_WEB_EXTRACTOR=webxtract` enables an optional local
@@ -3319,39 +3357,29 @@ compatibility. The sessiond now runs the latest code after merge to main.
 
 ## 2026-12-22 — Rust Powergate scaffold
 
-**Decision.** A Rust port of Powergate (`rust-gate/`) is added as an experimental
-drop-in replacement. Same HTTP contract (`/healthz`, `/power`, `/channels`,
-`/v1/models`), same routing logic. Built with actix-web + serde + tokio.
-The Python Powergate remains the reference implementation. The Rust gate
-is built with `make rust-gate` and runs on the same port.
+**Decision.** `rust-gate/` is an experimental Rust scaffold, not a
+drop-in replacement for the production Python Powergate. It does not yet
+read real energy signals, implement the production channel schema, proxy
+inference, or manage grants. It may run only as an explicitly requested,
+isolated experiment and must not serve household traffic.
 
-**Why.** Python Powergate uses ~50MB RAM and ~1ms routing latency. Rust
-reduces this to ~5MB and ~0.1ms. For households with limited RAM (Mac
-with 16GB, Pi with 4-8GB), this matters. The Fleet-Scheduler is pure
-(no I/O) and ported bit-for-bit.
+**Why.** The port is intended to explore Rust for this role. Earlier claims
+of equivalent HTTP behavior and specific memory or latency improvements were
+not supported by the implementation or reproducible measurements.
 
-**Boundary.** The Rust gate is experimental. The Python gate remains the
-reference. Migration is incremental: first health/power/channels, then
-routing, then full parity. Each step is verified against the Python
-test suite.
+**Boundary.** Python Powergate remains the sole production authority until
+the Rust implementation passes contract, safety, failure and interoperability
+tests against it. An experimental health response does not imply readiness.
 
 ## 2026-12-23 — Rust Powergate modules complete + model-agnostic design
 
-**Decision.** All Powergate core modules are now ported to Rust: config,
-fleet scheduler, routing, energy policy, circuit breaker, auto-failover,
-and dynamic max_inflight. All modules are model-agnostic — they route on
-capabilities, not model names. Parity tests verify identical outputs
-between Rust and Python. On-demand model loading and mDNS node discovery
-added as Python wrappers for power saving.
+**Decision.** The Rust scaffold includes preliminary config, fleet,
+routing, policy, circuit-breaker and inflight modules. Their presence does
+not establish feature or behavioral parity with Python Powergate.
 
-**Why.** The Rust gate reduces memory from ~50MB to ~5MB and routing
-latency from ~1ms to ~0.1ms. Model-agnostic design ensures any
-OpenAI-compatible backend works without code changes. Auto-failover and
-dynamic max_inflight improve resilience and throughput.
-
-**Boundary.** The Rust gate remains experimental. The Python gate is the
-reference. Migration is incremental: each module is verified against
-the Python test suite before proceeding.
+**Boundary.** Python remains the reference and production authority. Parity
+and performance must be measured for each implemented contract before a
+cutover; no memory or latency reduction is claimed here.
 
 ## 2026-12-23 — Dynamic max_inflight wired into the Python gate + Rust env config
 
@@ -3365,9 +3393,8 @@ real environment variables win. A fused dossier `docs/fusion-dossier.md`
 records architecture, contracts, migration status, and performance
 evidence.
 
-**Why.** The planned steps "dynamic max_inflight based on measured
-latency" and "Rust gate reads the same env file" were implemented with
-parity tests (Python and Rust), so both sides stay bit-for-bit aligned.
+**Why.** Dynamic limits can use observed latency. Configuration and output
+parity between the two gates require independent verification.
 
-**Boundary.** The Python gate remains the reference; the Rust gate is
-experimental and exposes the same HTTP contract.
+**Boundary.** The Python gate remains the reference; the experimental Rust
+scaffold does not yet expose the production HTTP contract.

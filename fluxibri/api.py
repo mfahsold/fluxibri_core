@@ -332,6 +332,13 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 return network.apply(gate_url)
             except (ValueError, OSError) as error:
                 raise ApiError("network_error", str(error)) from error
+        if method == "workspace.fleet":
+            if params:
+                raise ApiError("bad_request", "workspace.fleet does not accept parameters")
+            from .fleet import collect_fleet
+            profile = service.effective_config()
+            return collect_fleet(gate_url=str(profile["runtime"].get("gate_url", "")),
+                                 timeout=1.0, probe_session=False, passive_only=True)
         if method in ("status.get", "workspace.status"):
             profile = service.effective_config(params.get("profile"))
             from .power import PowerClient, workspace_power

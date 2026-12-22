@@ -85,7 +85,7 @@ def resident_connections(channels, timeout):
         return dict(pool.map(probe, residents))
 
 
-def _probe_channel(channel: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+def _probe_channel(channel: Dict[str, Any], timeout: float, *, passive_only: bool = False) -> Dict[str, Any]:
     base = str(channel.get("base", "")).rstrip("/")
     host, port = worker_address(base)
     capability = str(channel.get("capability", "?"))
@@ -102,6 +102,12 @@ def _probe_channel(channel: Dict[str, Any], timeout: float) -> Dict[str, Any]:
         "inflight": inflight,
         "on_demand": on_demand,
     }
+    if passive_only:
+        # These are observations reported by the gate, not a liveness probe.
+        result.update({key: channel.get(key) for key in
+                       ("circuit_open", "last_outcome", "last_status", "wanted")})
+        return {**result, "live_models": [], "ok": None, "latency_ms": None,
+                "detail": "not probed"}
     if on_demand:
         return {**result, "live_models": [], "ok": None, "latency_ms": None,
                 "detail": t("fleet.on_demand", inflight=inflight)}
@@ -202,8 +208,15 @@ def _probe_sessiond(socket_path: Path, timeout: float) -> Dict[str, Any]:
 
 def collect_fleet(gate_url: Optional[str] = None,
                   socket_path: Optional[Path] = None,
-                  timeout: float = 4.0) -> Dict[str, Any]:
-    """Collect a full live snapshot of Powergate, hardware channels, voice workers, and sessiond."""
+                  timeout: float = 4.0, *,
+                  probe_session: bool = True,
+                  passive_only: bool = False) -> Dict[str, Any]:
+    """Collect gate and worker status.
+
+    ``passive_only`` leaves worker readiness unknown without contacting them.
+    ``probe_session=False`` also avoids calling the session socket from a
+    handler already serving that socket. Existing callers retain live probes.
+    """
     url = (gate_url or default_gate_url()).rstrip("/")
     sock = socket_path or default_socket()
     try:
@@ -256,12 +269,26 @@ def collect_fleet(gate_url: Optional[str] = None,
     workers: List[Dict[str, Any]] = []
     total_jobs = len(channels_raw) + len(worker_targets) + 1
     with ThreadPoolExecutor(max_workers=min(12, max(1, total_jobs))) as pool:
-        chan_futs = [pool.submit(_probe_channel, ch, timeout) for ch in channels_raw]
-        work_futs = [pool.submit(_probe_worker, name, w_url, timeout) for name, w_url in worker_targets]
-        sess_fut = pool.submit(_probe_sessiond, sock, timeout)
+        chan_futs = [pool.submit(_probe_channel, ch, timeout, passive_only=True)
+                     if passive_only else pool.submit(_probe_channel, ch, timeout)
+                     for ch in channels_raw]
+        work_futs = ([] if passive_only else
+                     [pool.submit(_probe_worker, name, w_url, timeout) for name, w_url in worker_targets])
+        sess_fut = pool.submit(_probe_sessiond, sock, timeout) if probe_session else None
         channels = [f.result() for f in chan_futs]
-        workers = [f.result() for f in work_futs]
-        sessiond = sess_fut.result()
+        if passive_only:
+            workers = []
+            for name, w_url in worker_targets:
+                parsed = urllib.parse.urlparse(_origin(w_url))
+                workers.append({"name": name, "host": parsed.hostname or "?",
+                                "port": parsed.port or (443 if parsed.scheme == "https" else 80),
+                                "ok": None, "latency_ms": None, "model": "",
+                                "version": "", "detail": "not probed"})
+        else:
+            workers = [f.result() for f in work_futs]
+        sessiond = (sess_fut.result() if sess_fut is not None else
+                    {"ok": None, "pid": None, "active_sessions": None,
+                     "detail": "not independently probed"})
     summary = summarize_power_state(p_body) if p_status == 200 else None
     all_ok = (
         gate_ok
@@ -271,6 +298,14 @@ def collect_fleet(gate_url: Optional[str] = None,
         and all(ch["ok"] or ch.get("on_demand") for ch in channels)
         and all(w["ok"] for w in workers)
     )
+    # An RPC made from sessiond cannot independently probe its own socket.
+    # Preserve failures, but do not claim the unprobed fleet is healthy.
+    if not probe_session or passive_only:
+        known_failure = (not gate_ok or bool(inventory_error) or bool(voice_network_error)
+                         or sessiond["ok"] is False
+                         or any(ch["ok"] is False for ch in channels)
+                         or any(w["ok"] is False for w in workers))
+        all_ok = False if known_failure else None
     return {
         "ok": all_ok,
         "gate": {

@@ -15,11 +15,11 @@ pub fn dynamic_max_inflight(latency_ms: Option<f64>, base: u32) -> u32 {
         return 0; // unbounded stays unbounded
     }
     match latency_ms {
-        None => base, // No data: use base
-        Some(ms) if ms < FAST_MS => (base + 1).min(4), // Fast: +1
-        Some(ms) if ms < MEDIUM_MS => base, // Medium: base
+        None => base,                                                // No data: use base
+        Some(ms) if ms < FAST_MS => (base + 1).min(4),               // Fast: +1
+        Some(ms) if ms < MEDIUM_MS => base,                          // Medium: base
         Some(ms) if ms < SLOW_MS => (base.saturating_sub(1)).max(1), // Slow: -1
-        Some(_) => 1, // Very slow: 1
+        Some(_) => 1,                                                // Very slow: 1
     }
 }
 

@@ -1,0 +1,329 @@
+//! Compare Rust telemetry, forecast and configuration parsing with the
+//! production Python implementations. HTTP proxying is not covered here.
+
+use fluxibri_gate::config;
+use fluxibri_gate::forecast::estimate;
+use fluxibri_gate::policy::{Policy, Signals};
+use fluxibri_gate::telemetry::{sample_timestamp, signals_from};
+use serde_json::{json, Value};
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+fn python(root: &std::path::Path, script: &str, input: &Value) -> Value {
+    let mut child = Command::new("python3")
+        .current_dir(root)
+        .arg("-c")
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(serde_json::to_string(input).unwrap().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "Python reference failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+fn repo_root() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+#[test]
+fn telemetry_decoding_matches_python() {
+    let root = repo_root();
+    let payloads = vec![
+        json!({"pv_w": 420.5, "load_w": 120, "battery_soc": 80, "battery_charge_w": 10, "price_cents": 25}),
+        json!({"generation_w": "350", "consumption_w": "90", "soc": 55, "eur_per_kwh": 0.22}),
+        json!({"solar_generation_w": 0, "price_eur_kwh": null}),
+        json!({"pv_power_w": 1000, "house_load_w": 200, "battery_state_percent": 100}),
+        json!({"pv_w": 100}),
+        json!({}),
+        json!([]),
+        json!({"pv_w": true}),
+        json!({"pv_w": -1}),
+        json!({"pv_w": 100, "load_w": -5}),
+        json!({"pv_w": 100, "battery_soc": 101}),
+        json!({"pv_w": 100, "battery_soc": "nan"}),
+        json!({"pv_w": 100, "load_w": "bad"}),
+    ];
+    let script = r#"import json,sys
+sys.path.insert(0, "powergate")
+from dataclasses import asdict
+from telemetry import signals_from
+out=[]
+for payload in json.load(sys.stdin):
+    try:
+        out.append({"ok": asdict(signals_from(payload))})
+    except ValueError:
+        out.append({"err": True})
+print(json.dumps(out))
+"#;
+    let reference = python(&root, script, &json!(payloads));
+    for (index, payload) in payloads.iter().enumerate() {
+        let actual = match signals_from(payload) {
+            Ok(signals) => json!({"ok": signals}),
+            Err(_) => json!({"err": true}),
+        };
+        assert_eq!(actual, reference[index], "payload {payload}");
+    }
+}
+
+#[test]
+fn timestamp_decoding_matches_python() {
+    let root = repo_root();
+    let payloads = vec![
+        json!({"ts": 1700000000}),
+        json!({"ts": 1700000000000i64}),
+        json!({"updated_at": "2023-11-14T22:13:20Z"}),
+        json!({"time": "2023-11-14T23:13:20+01:00"}),
+        json!({"timestamp": "2023-11-14T22:13:20.250Z"}),
+        json!({"ts": "1700000000"}),
+        json!({"ts": "2023-11-14T22:13:20"}),
+        json!({"pv_w": 1}),
+        json!({"ts": true}),
+        json!({"ts": "not-a-time"}),
+        json!({"ts": "inf"}),
+    ];
+    let script = r#"import json,sys
+sys.path.insert(0, "powergate")
+from telemetry import sample_timestamp
+out=[]
+for payload in json.load(sys.stdin):
+    try:
+        out.append({"ok": sample_timestamp(payload)})
+    except ValueError:
+        out.append({"err": True})
+print(json.dumps(out))
+"#;
+    let reference = python(&root, script, &json!(payloads));
+    for (index, payload) in payloads.iter().enumerate() {
+        let actual = match sample_timestamp(payload) {
+            Ok(value) => json!({"ok": value}),
+            Err(_) => json!({"err": true}),
+        };
+        assert_eq!(actual, reference[index], "payload {payload}");
+    }
+}
+
+#[test]
+fn forecast_estimates_match_python() {
+    let root = repo_root();
+    let cases = vec![
+        json!({"points": [], "now": 10.0, "threshold": 100.0}),
+        json!({"points": [[0.0, 100.0], [10.0, 120.0]], "now": 20.0, "threshold": 150.0}),
+        json!({"points": [[0.0, 100.0], [60.0, 160.0], [120.0, 220.0]], "now": 180.0, "threshold": 350.0}),
+        json!({"points": [[0.0, 400.0], [60.0, 340.0], [120.0, 280.0]], "now": 120.0, "threshold": 200.0}),
+        json!({"points": [[0.0, 200.0], [60.0, 200.0], [120.0, 200.0]], "now": 120.0, "threshold": 150.0}),
+        json!({"points": [[0.0, 200.0], [60.0, 200.0], [120.0, 200.0]], "now": 120.0, "threshold": 300.0}),
+        json!({"points": [[0.0, 250.0], [60.0, 220.0], [120.0, 180.0]], "now": 120.0, "threshold": null}),
+    ];
+    let script = r#"import json,sys
+from powergate.forecast import estimate
+out=[]
+for case in json.load(sys.stdin):
+    points=[tuple(p) for p in case["points"]]
+    trend,start,length=estimate(points, now=case["now"], threshold=case["threshold"])
+    out.append({"trend": trend, "start": start, "length": length})
+print(json.dumps(out))
+"#;
+    let reference = python(&root, script, &json!(cases));
+    for (index, case) in cases.iter().enumerate() {
+        let points: Vec<(f64, f64)> = case["points"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|point| {
+                let pair = point.as_array().unwrap();
+                (pair[0].as_f64().unwrap(), pair[1].as_f64().unwrap())
+            })
+            .collect();
+        let (trend, start, length) = estimate(
+            &points,
+            case["now"].as_f64().unwrap(),
+            case["threshold"].as_f64(),
+        );
+        let actual = json!({"trend": trend, "start": start, "length": length});
+        assert_eq!(actual, reference[index], "case {case}");
+    }
+}
+
+#[test]
+fn example_environment_config_matches_python() {
+    let root = repo_root();
+    let path = root.join("deploy/hosts/workstation/powergate.env.example");
+    let pairs = config::parse_env_text(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let cfg = config::config_from_pairs(&pairs).unwrap();
+
+    let script = r#"import json,sys
+from powergate import config
+values=json.load(sys.stdin)
+values["FLUXIBRI_NETWORK_CONFIG"]="/nonexistent/fluxibri-network-config"
+s=config.load(values)
+print(json.dumps({
+  "bind": s.bind, "port": s.port, "mode": s.mode,
+  "endpoint": s.endpoint, "timeout": s.timeout, "ttl": s.ttl,
+  "stale_max": s.stale_max,
+  "models": {"small": s.models["small"], "large": s.models["large"]},
+  "voice_model": s.voice_model, "vision_model": s.vision_model,
+  "channels": {
+    name: {
+      "base": c.base, "capability": c.capability, "timeout": c.timeout,
+      "draw_w": c.draw_w, "models": list(c.models),
+      "max_inflight": c.max_inflight, "on_demand": c.on_demand,
+      "text_only": c.text_only,
+      "context_window": c.context_window,
+      "context_counter": c.context_counter,
+      "context_margin_tokens": c.context_margin_tokens,
+      "host_group": c.host_group,
+      "physical_group": c.physical_group,
+    }
+    for name, c in sorted(s.channels.items())
+  },
+  "routes": {k: list(v) for k, v in sorted(s.routes.items())},
+  "pools": {tier: [m.model for m in s.model_pools.get(tier, ())]
+            for tier in ("small", "large")},
+  "aliases": sorted(s.model_aliases),
+}))
+"#;
+    let values: serde_json::Map<String, Value> = pairs
+        .iter()
+        .map(|(key, value)| (key.clone(), Value::String(value.clone())))
+        .collect();
+    let reference = python(&root, script, &Value::Object(values));
+    let channels: serde_json::Map<String, Value> = cfg
+        .channels
+        .iter()
+        .map(|(name, channel)| {
+            (
+                name.clone(),
+                json!({
+                    "base": channel.base,
+                    "capability": channel.capability,
+                    "timeout": channel.timeout(),
+                    "draw_w": channel.draw_w,
+                    "models": channel.models,
+                    "max_inflight": channel.max_inflight.unwrap_or(0),
+                    "on_demand": channel.on_demand(),
+                    "text_only": channel.text_only(),
+                    "context_window": channel.context_window(),
+                    "context_counter": channel.context_counter.clone().unwrap_or_default(),
+                    "context_margin_tokens": channel.context_margin_tokens(),
+                    "host_group": channel.host_group.clone().unwrap_or_default(),
+                    "physical_group": channel.physical_group(),
+                }),
+            )
+        })
+        .collect();
+    let routes: serde_json::Map<String, Value> = cfg
+        .routes
+        .iter()
+        .map(|(model, (channel, served))| (model.clone(), json!([channel, served])))
+        .collect();
+    let pools: serde_json::Map<String, Value> = [
+        (
+            "small".to_string(),
+            json!(cfg
+                .model_pools
+                .small
+                .iter()
+                .map(|member| member.model.clone())
+                .collect::<Vec<_>>()),
+        ),
+        (
+            "large".to_string(),
+            json!(cfg
+                .model_pools
+                .large
+                .iter()
+                .map(|member| member.model.clone())
+                .collect::<Vec<_>>()),
+        ),
+    ]
+    .into_iter()
+    .collect();
+    let actual = json!({
+        "bind": cfg.bind,
+        "port": cfg.port,
+        "mode": cfg.mode,
+        "endpoint": cfg.energy_endpoint,
+        "timeout": cfg.energy_timeout,
+        "ttl": cfg.energy_ttl,
+        "stale_max": cfg.energy_stale_max,
+        "models": {
+            "small": cfg.models.small,
+            "large": cfg.models.large,
+        },
+        "voice_model": cfg.voice_model,
+        "vision_model": cfg.vision_model,
+        "channels": channels,
+        "routes": routes,
+        "pools": pools,
+        "aliases": cfg.model_pools.aliases.keys().cloned().collect::<Vec<_>>(),
+    });
+    assert_eq!(actual, reference);
+}
+
+#[test]
+fn policy_voice_vision_and_freshness_match_python() {
+    let root = repo_root();
+    let signals = vec![
+        json!({"pv_w": 0, "load_w": 120, "battery_soc": 0, "battery_charge_w": 0, "price_eur_kwh": null}),
+        json!({"pv_w": 500, "load_w": 120, "battery_soc": 40, "battery_charge_w": 0, "price_eur_kwh": null}),
+        json!({"pv_w": 1000, "load_w": 120, "battery_soc": 80, "battery_charge_w": 0, "price_eur_kwh": 0.1}),
+    ];
+    let script = r#"import json,sys
+from dataclasses import asdict
+from powergate.policy import Signals, Policy, decide_voice, decide_vision, refusal_code
+out=[]
+p=Policy()
+for raw in json.load(sys.stdin):
+    s=Signals(**raw)
+    voice=decide_voice(s,p,"voice-model")
+    vision=decide_vision(s,p,"vision-model")
+    out.append({
+      "voice": asdict(voice),
+      "vision": asdict(vision),
+      "voice_stale": asdict(p.with_signal_freshness(voice, stale=True)),
+      "vision_stale": asdict(p.with_signal_freshness(vision, stale=True)),
+      "codes": [refusal_code(r) for r in [
+        "stale power signal", "background job waits for batch surplus",
+        "not enough surplus for vision", "no production, battery below floor",
+        "something else"]],
+    })
+print(json.dumps(out))
+"#;
+    let reference = python(&root, script, &json!(signals));
+    let policy = Policy::default();
+    for (index, raw) in signals.iter().enumerate() {
+        let parsed: Signals = serde_json::from_value(raw.clone()).unwrap();
+        let voice = policy.decide_voice(&parsed, "voice-model");
+        let vision = policy.decide_vision(&parsed, "vision-model");
+        let actual = json!({
+            "voice": voice,
+            "vision": vision,
+            "voice_stale": policy.with_signal_freshness(&voice, true),
+            "vision_stale": policy.with_signal_freshness(&vision, true),
+            "codes": [
+                fluxibri_gate::policy::refusal_code("stale power signal"),
+                fluxibri_gate::policy::refusal_code("background job waits for batch surplus"),
+                fluxibri_gate::policy::refusal_code("not enough surplus for vision"),
+                fluxibri_gate::policy::refusal_code("no production, battery below floor"),
+                fluxibri_gate::policy::refusal_code("something else"),
+            ],
+        });
+        assert_eq!(actual, reference[index], "signals {raw}");
+    }
+}
