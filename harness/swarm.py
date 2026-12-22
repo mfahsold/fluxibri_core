@@ -21,6 +21,8 @@ import tempfile
 import threading
 import time
 import urllib.request
+
+from fluxibri.config import DEFAULT_GATE_URL
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -745,7 +747,7 @@ class ProbeResult:
 
 
 def probe(goal: str, folder: Path, *, variant_a: str, variant_b: str,
-          gate_url: str = "http://127.0.0.1:8091", model: str = "fleet",
+          gate_url: str = DEFAULT_GATE_URL, model: str = "fleet",
           budget_s: float = 900.0, provider: str = "fluxibri") -> ProbeResult:
     """Run two harness variants on the same task and compare (P2).
 
@@ -952,7 +954,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 2
         try:
             result = probe(goal, folder, variant_a=variant_a, variant_b=variant_b,
-                           gate_url="http://127.0.0.1:8091", model=model,
+                           gate_url=DEFAULT_GATE_URL, model=model,
                            provider=provider, budget_s=budget)
         except SwarmError as error:
             print(str(error), file=sys.stderr)
@@ -991,7 +993,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("unknown option %s" % option, file=sys.stderr)
             return 2
     try:
-        result = run_swarm(plan_path, folder, gate_url="http://127.0.0.1:8091",
+        result = run_swarm(plan_path, folder, gate_url=DEFAULT_GATE_URL,
                            model=model, provider=provider, budget_s=budget,
                            goal=goal, force=force)
     except SwarmError as error:

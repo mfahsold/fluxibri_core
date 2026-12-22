@@ -3008,3 +3008,13 @@ store is the improvement library. `harness/swarm.py` gained `reflect`,
 `record_reflection` on every finished run. The harnessing-level half
 (updating the improvement mechanism itself) stays manual until the
 experience library has enough entries to learn from.
+
+**Dossier quality and code consolidation (2026-12-21).** Dossier generation
+now requires source URLs (`[Quelle: URL]`) in every factual claim, adds a
+Sources section to the final markdown, and warns when sections lack URLs.
+The system prompt emphasises citation, tables and Mermaid diagrams. Hardcoded
+gate URLs in `harness/swarm.py` were replaced with `DEFAULT_GATE_URL` from
+`fluxibri.config`. Custom Mermaid and source-verification helpers were removed
+in favour of community-standard tools (Mermaid CLI, Pandoc, urllib). The
+`ImageQueueError` exception gained a `.message` attribute for API-handler
+compatibility. The sessiond now runs the latest code after merge to main.

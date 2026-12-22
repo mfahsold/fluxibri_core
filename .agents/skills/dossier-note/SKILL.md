@@ -15,7 +15,8 @@ description: Erstelle eine längere, strukturierte Ausarbeitung (Dossier, Berich
    - Diagramme als Mermaid-Codeblöcke (```mermaid) wo sinnvoll,
    - Lücken und Widersprüche ausdrücklich,
    - eine kurze Einordnung am Ende.
-4. Quellenverifikation: URLs mit source_verify.check_url() prüfen vor dem Schreiben.
-5. Mermaid-Diagramme: flowchart, comparison_table, timeline, mindmap aus fluxibri.mermaid.
+4. Quellenverifikation: URLs mit urllib.request (stdlib) oder httpx prüfen vor dem Schreiben.
+5. Mermaid-Diagramme: Als ```mermaid Codeblöcke schreiben; Rendering via Mermaid CLI (mmdc) oder Browser.
+6. Tabellen: Als Markdown-Tabellen schreiben; Konvertierung via Pandoc falls PDF/DOCX gewünscht.
 4. Danach mündlich nur zwei bis drei Sätze und der Notizname.
 5. Nichts als belegt darstellen, was nur aus dem eigenen Wissen stammt; Unbelegtes als Lücke markieren.
