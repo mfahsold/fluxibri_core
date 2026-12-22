@@ -30,6 +30,27 @@ updated: 2026-12-22
   production authority; the isolated experimental guard (`--experimental`,
   loopback only, refusing port `8091`) remains in force.
 
+## 2026-12-22 — Optional Pokka speech experiment
+
+- **Shape.** `workers/pokka-tts/server.py` adapts a locally provisioned,
+  explicitly selected Pokka Q8 bundle to the existing WAV speech-worker
+  contract. It serves only the German male preset `DE-M`, refuses incomplete
+  synthesis, and cannot download a missing model during operation. Other
+  speech workers retain their existing voice choices. No model or runtime
+  package is stored in Git.
+- **Evidence.** An isolated Apple M2 Pro test used `pokka-tts` 1.0.4,
+  the Mini Q8 bundle at `b446ce463298e0b45565b8885c6ab5d74b5e141e`, and
+  Metal. The model loaded in 0.77 s; a warm local HTTP request returned a
+  3.43-second German WAV in 0.11 s. A separate three-run warm synthesis
+  median was 0.14 s for 8.79 seconds of audio. These are small local
+  measurements, not a listening study, streaming benchmark or energy test.
+- **Boundary.** This is an isolated experiment, not a new default or a
+  provisioned voice service. Powergate remains responsible for voice grants;
+  target-hardware readiness, power draw, quality and on-demand lifecycle must
+  be qualified before connecting it to a managed voice session. Pokka and its
+  bundled voices have separate attribution requirements, documented with the
+  worker.
+
 ## 2026-12-22 — Rust gate real telemetry and production config schema
 
 - **Shape.** The experimental Rust gate now reads the configured plant

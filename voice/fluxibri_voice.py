@@ -2182,9 +2182,7 @@ class ChainServer(ToolIntent):
     SENTENCE_END = re.compile(r"(?<=[.!?…])[\"\"')\]]*\s+")
 
     def pump_sentences(self, conn, rounds, counter, t_start, final):
-        """Speak every sentence the buffer has closed; keep the open tail.
-        (A full stop inside '3.5 Zimmer' can still cut early — speech
-        forgives that, a wedged mouth does not.)"""
+        """Speak every sentence followed by whitespace; keep the open tail."""
         pieces = self.SENTENCE_END.split(rounds["buf"])
         rest = pieces.pop()
         if final and rest.strip():

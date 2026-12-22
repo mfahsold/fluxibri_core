@@ -73,6 +73,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Invalid text")
             if voice not in VOICES or payload.get("speed", 1) != 1:
                 return self.fail(400, "Choose DE-F or DE-M and use the standard speech speed.")
+            supported = getattr(self.server.engine, "supported_voices", VOICES)
+            if voice not in supported:
+                return self.fail(400, "The requested voice is not supported by this worker.")
         except (AttributeError, OSError, TypeError, ValueError):
             return self.fail(400, "Supply a short text in a JSON speech request.")
         if not self.server.synth_slot.acquire(blocking=False):

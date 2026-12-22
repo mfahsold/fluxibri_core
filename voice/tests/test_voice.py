@@ -396,6 +396,30 @@ class SentencePumpTests(unittest.TestCase):
         self.assertEqual(len(pieces), 3)
         self.assertTrue(pieces[-1].startswith("Weiter"))
 
+    def test_decimal_split_across_chunks_stays_together_until_sentence_end(self):
+        server = chain.ChainServer("/unused")
+        server.say = mock.Mock()
+        rounds = {"buf": ""}
+        for chunk in ("Die Temperatur beträgt 3.", "5 Grad", ". Weiter"):
+            rounds["buf"] += chunk
+            server.pump_sentences(None, rounds, [0], 0.0, final=False)
+        self.assertEqual([call.args[1] for call in server.say.call_args_list],
+                         ["Die Temperatur beträgt 3.5 Grad."])
+        self.assertEqual(rounds["buf"], "Weiter")
+        server.pump_sentences(None, rounds, [0], 0.0, final=True)
+        self.assertEqual([call.args[1] for call in server.say.call_args_list],
+                         ["Die Temperatur beträgt 3.5 Grad.", "Weiter"])
+        self.assertEqual(rounds["buf"], "")
+
+    def test_number_at_sentence_end_still_closes_before_next_number(self):
+        server = chain.ChainServer("/unused")
+        server.say = mock.Mock()
+        rounds = {"buf": "Es waren 3. 5 kamen später! "}
+        server.pump_sentences(None, rounds, [0], 0.0, final=False)
+        self.assertEqual([call.args[1] for call in server.say.call_args_list],
+                         ["Es waren 3.", "5 kamen später!"])
+        self.assertEqual(rounds["buf"], "")
+
 
 class SpeechTierTests(unittest.TestCase):
     def setUp(self):
