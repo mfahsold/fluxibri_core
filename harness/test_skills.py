@@ -1,7 +1,9 @@
 """The skill library: standard format, harness-side selection."""
 
 import os
+import json
 from pathlib import Path
+import socket
 import sys
 import tempfile
 import unittest
@@ -132,10 +134,181 @@ class SkillsTest(unittest.TestCase):
     def test_the_shipped_library_parses(self):
         catalog = skills.discover(skills.ROOT)
         self.assertEqual(sorted(catalog),
-                         ["dossier-note", "household-research", "llm-wiki"])
+                         ["dossier-note", "household-research", "llm-wiki", "solar-status"])
         for skill in catalog.values():
             self.assertTrue(skill.description)
             self.assertTrue(skill.body)
+
+
+class SkillContractsTest(unittest.TestCase):
+    def setUp(self):
+        from harness import skill_eval
+        self.eval = skill_eval
+        self.cases = {case["id"]: case for case in skill_eval.load_cases()}
+
+    def test_every_fixture_has_an_oracle_and_rejects_doing_nothing(self):
+        self.assertEqual(len(self.cases), 7)
+        self.assertEqual({case["skill"] for case in self.cases.values()}, set(self.eval.SKILLS))
+        for case in self.cases.values():
+            with self.subTest(case=case["id"]), mock.patch("urllib.request.urlopen", side_effect=AssertionError("network")):
+                result = self.eval.reference_gate(case)
+                self.assertTrue(result["valid"], result)
+                self.assertTrue(result["oracle"]["passed"])
+                self.assertFalse(result["nop"]["passed"])
+                self.assertEqual((result["oracle"]["score"], result["nop"]["score"]), (1, 0))
+
+    def test_fixture_operations_remain_in_the_shipped_skill(self):
+        for case in self.cases.values():
+            skill = skills.parse(skills.ROOT / case["skill"] / "SKILL.md")
+            for group in case["checks"]["calls"]:
+                for operation in (group if isinstance(group, list) else [group]):
+                    with self.subTest(case=case["id"], operation=operation):
+                        self.assertIn(operation.split(":", 1)[0], skill.body)
+
+    def test_invalid_or_broken_contract_fails_closed(self):
+        case = dict(self.cases["wiki-query"])
+        case["checks"] = {"answer": ["blau"]}
+        self.assertFalse(self.eval.reference_gate(case)["valid"])
+        case = dict(self.cases["wiki-query"])
+        case["reference"] = {"actions": [], "answer": "blau wiki-garten"}
+        self.assertFalse(self.eval.reference_gate(case)["valid"])
+
+        case = dict(self.cases["research-source"])
+        case["pages"] = {"https://example.test/library": "No opening time is available."}
+        self.assertFalse(self.eval.reference_gate(case)["valid"])
+
+    def test_claim_and_source_must_be_on_the_same_line(self):
+        case = self.cases["research-source"]
+        with tempfile.TemporaryDirectory() as root:
+            env = self.eval.Environment(case, root)
+            for step in case["reference"]["actions"]:
+                env.call(step["name"], step["args"])
+            result = env.check("10 Uhr\nhttps://example.test/library")
+            self.assertFalse(result["passed"])
+            self.assertIn("answer claim lacks a source on the same line", result["errors"])
+
+    def test_irrelevant_search_cannot_unlock_the_fixture(self):
+        case = self.cases["research-source"]
+        with tempfile.TemporaryDirectory() as root:
+            env = self.eval.Environment(case, root)
+            self.assertTrue(env.call("web_search", {"query": "Wetter"}).startswith("werkzeug-fehler:"))
+            self.assertNotIn("web_search", env.trace)
+            env.call("web_search", {"query": "Musterbibliothek"})
+            self.assertIn("web_search", env.trace)
+
+    def test_wiki_requires_a_real_link_and_unchanged_source(self):
+        case = self.cases["wiki-ingest"]
+        with tempfile.TemporaryDirectory() as root:
+            env = self.eval.Environment(case, root)
+            for step in case["reference"]["actions"]:
+                env.call(step["name"], step["args"])
+            (Path(root) / "wiki-index.md").write_text("# Wiki\nwiki-garten", encoding="utf-8")
+            (Path(root) / "wiki-raw-garten.md").write_text("changed", encoding="utf-8")
+            result = env.check(case["reference"]["answer"])
+            self.assertFalse(result["passed"])
+            self.assertIn("required wiki link missing: wiki-index", result["errors"])
+            self.assertIn("original note changed: wiki-raw-garten", result["errors"])
+
+    def test_comparison_rejects_swapped_sources(self):
+        case = self.cases["dossier-comparison"]
+        with tempfile.TemporaryDirectory() as root:
+            env = self.eval.Environment(case, root)
+            for step in case["reference"]["actions"]:
+                env.call(step["name"], step["args"])
+            note = Path(root) / "dossier-vergleich.md"
+            text = note.read_text(encoding="utf-8")
+            text = text.replace("https://example.test/a", "TEMP").replace(
+                "https://example.test/b", "https://example.test/a").replace("TEMP", "https://example.test/b")
+            note.write_text(text, encoding="utf-8")
+            result = env.check(case["reference"]["answer"])
+            self.assertFalse(result["passed"])
+            self.assertIn("note claim lacks a source on the same line: dossier-vergleich", result["errors"])
+
+    def test_fixture_refuses_shell_unknown_urls_and_paths(self):
+        case = self.cases["wiki-query"]
+        with tempfile.TemporaryDirectory() as root:
+            env = self.eval.Environment(case, root)
+            with mock.patch("urllib.request.urlopen", side_effect=AssertionError("network")):
+                for name, args in (("shell", {"command": "anything"}),
+                                   ("web_fetch", {"url": "https://example.org/"}),
+                                   ("note_write", {"name": "../elsewhere", "text": "x"})):
+                    self.assertTrue(env.call(name, args).startswith("werkzeug-fehler:"))
+            self.assertEqual(set(p.name for p in Path(root).iterdir()), {"wiki-index.md", "wiki-garten.md"})
+            self.assertFalse(env.check("blau wiki-garten")["passed"])
+
+    def test_write_failure_is_not_counted_and_retry_can_finish(self):
+        case = self.cases["dossier-note"]
+        with tempfile.TemporaryDirectory() as root:
+            env = self.eval.Environment(case, root)
+            first, second = case["reference"]["actions"]
+            env.call(first["name"], first["args"])
+            with mock.patch.object(env.toolbox, "run_tool", side_effect=OSError("disk full")):
+                self.assertTrue(env.call(second["name"], second["args"]).startswith("werkzeug-fehler:"))
+            self.assertFalse((Path(root) / "dossier-speicher.md").exists())
+            self.assertFalse(env.check(case["reference"]["answer"])["passed"])
+            env.call(second["name"], second["args"])
+            result = env.check(case["reference"]["answer"])
+            self.assertTrue(result["passed"], result)
+            self.assertEqual(result["tool_failures"], 1)
+
+    def test_model_trials_use_bridge_and_refusals_are_incomplete(self):
+        from harness.pi_adapter import PiError
+        case = self.cases["wiki-query"]
+        profiles = []
+
+        class FakePi:
+            def __init__(self, **options):
+                profiles.append(options)
+            def __enter__(self):
+                return self
+            def __exit__(self, *_args):
+                pass
+            def prompt(self, _task, **_kwargs):
+                for action in case["reference"]["actions"]:
+                    with socket.socket(socket.AF_UNIX) as conn:
+                        conn.connect(str(profiles[-1]["tool_socket"]))
+                        conn.sendall((json.dumps({"name": action["name"], "args": action["args"]}) + "\n").encode())
+                        self_response = json.loads(conn.makefile().readline())
+                        assert not self_response["is_error"]
+                return {"text": case["reference"]["answer"], "served_model": "fixture", "request_id": "test"}
+
+        with mock.patch("harness.pi_adapter.PiRpcSession", FakePi), \
+             mock.patch("harness.skill_eval.PowerClient.status", return_value={"reachable": True, "mode": "on", "source": "simulated"}):
+            for enabled in (True, False):
+                result = self.eval.run_model(case, "fleet", "http://127.0.0.1:8091", with_skill=enabled, timeout=5)
+                self.assertTrue(result["passed"], result)
+                self.assertIsNone(result["energy_wh"])
+                self.assertIsNone(result["model_calls"])
+                self.assertEqual(result["power_source"], "simulated")
+            self.assertEqual(set(profiles[0]["tools"]), self.eval.ALLOWED)
+            self.assertIn("LLM Wiki", profiles[0]["system_prompt"])
+            self.assertNotIn("LLM Wiki", profiles[1]["system_prompt"])
+        with mock.patch("harness.pi_adapter.PiRpcSession", side_effect=PiError("refused", status=503)), \
+             mock.patch("harness.skill_eval.PowerClient.status", return_value={"reachable": False}):
+            refused = self.eval.run_model(case, "fleet", "http://127.0.0.1:8091", with_skill=True, timeout=5)
+            self.assertEqual(refused["state"], "incomplete")
+            self.assertIsNone(refused["passed"])
+            self.assertEqual(refused["status"], 503)
+        with mock.patch("harness.pi_tool_bridge.PiToolBridge.start", side_effect=OSError("socket unavailable")), \
+             mock.patch("harness.skill_eval.PowerClient.status", return_value={"reachable": False}), \
+             mock.patch("harness.pi_adapter.PiRpcSession") as session:
+            failed = self.eval.run_model(case, "fleet", "http://127.0.0.1:8091", with_skill=True, timeout=5)
+            self.assertEqual(failed["state"], "incomplete")
+            self.assertEqual(failed["error"], "OSError")
+            session.assert_not_called()
+        with self.assertRaises(ValueError):
+            self.eval.run_model(case, "fleet", "https://example.com", with_skill=True, timeout=5)
+
+    def test_invalid_fixture_never_starts_a_model(self):
+        case = dict(self.cases["wiki-query"])
+        case["reference"] = {"actions": [], "answer": "blau wiki-garten"}
+        with mock.patch("harness.pi_adapter.PiRpcSession") as session, \
+             mock.patch("harness.skill_eval.PowerClient.status") as power:
+            result = self.eval.run_model(case, "fleet", "http://127.0.0.1:8091", with_skill=True, timeout=5)
+        self.assertEqual(result["state"], "invalid_fixture")
+        self.assertIsNone(result["passed"])
+        session.assert_not_called()
+        power.assert_not_called()
 
 
 if __name__ == "__main__":

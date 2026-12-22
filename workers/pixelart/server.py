@@ -24,14 +24,15 @@ import subprocess
 import sys
 import tempfile
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageChops, UnidentifiedImageError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fluxibri.image_runtime import (IMAGE_TIMEOUT, MAX_IMAGE_REPLY,  # noqa: E402
                                     image_request, reference_bytes)
 from fluxibri.pixelart import (build_pixelart_pipeline,  # noqa: E402
                                describe_pixelart_capabilities, make_pixelart,
-                               sprite_sheet)
+                               nearest_upscale, nearest_upscale_to_canvas, sprite_sheet)
+from workers.pixelart.gradient_segmenter import gradient_mask  # noqa: E402
 
 MODEL = "pixelart-xpixel"
 DEFAULT_XPIXEL = Path(__file__).resolve().parent / ".venv/bin/xpixel"
@@ -71,12 +72,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _capabilities(self):
         has_segmenter = bool(self.server.segmenter or self.server.segmenter_fn)
-        return describe_pixelart_capabilities(
+        caps = describe_pixelart_capabilities(
             renderer=bool(self.server.renderer),
             segmenter=has_segmenter,
             xpixel=bool(self.server.xpixel),
             max_edge=self.server.max_edge,
         )
+        caps["gradient_fallback"] = self.server.gradient_fallback
+        return caps
 
     def do_GET(self):
         pipeline = build_pixelart_pipeline(include_cutout=True).describe()
@@ -294,16 +297,38 @@ class Handler(BaseHTTPRequestHandler):
         if segmenter_fn is None and self.server.segmenter:
             segmenter_fn = _command_segmenter(self.server.segmenter)
         want_cutout = bool(cutout) or mask_image is not None
-        native_rgba = base.mode == "RGBA" and bool(cutout) and mask_image is None
+        native_rgba = base.mode == "RGBA" and bool(cutout)
+        if (native_rgba and mask_image is None and segmenter_fn is None
+                and self.server.gradient_fallback
+                and base.getchannel("A").getextrema() == (255, 255)):
+            # Only recover an entirely opaque XPixel alpha. If the background
+            # cannot be distinguished, fail instead of returning a fake cutout.
+            mask_image = gradient_mask(base)
+        refine_cutout = mask_image is not None or segmenter_fn is not None
+        if native_rgba and refine_cutout:
+            # Segment the native sprite before the target canvas introduces padding.
+            # An explicit mask takes precedence over a configured segmenter.
+            refinement = mask_image if mask_image is not None else segmenter_fn(base)
+            refinement = refinement.convert("L")
+            if refinement.size != base.size:
+                refinement = refinement.resize(base.size, Image.Resampling.NEAREST)
+            alpha = ImageChops.multiply(base.getchannel("A"), refinement)
+            alpha_sprite = Image.new("RGBA", base.size)
+            alpha_sprite.putalpha(alpha)
+            if target[0] % base.width == 0 and target[1] % base.height == 0:
+                alpha_canvas = nearest_upscale(alpha_sprite, *target)
+            else:
+                alpha_canvas = nearest_upscale_to_canvas(alpha_sprite, *target)
+            mask_image = alpha_canvas.getchannel("A")
         pipe = build_pixelart_pipeline(
-            include_cutout=want_cutout and not native_rgba,
+            include_cutout=want_cutout and (not native_rgba or refine_cutout),
             segmenter=segmenter_fn,
         )
         result = pipe.run({
             "image": base,
             "palette": palette,
             "target": target,
-            "cutout": want_cutout and not native_rgba,
+            "cutout": want_cutout and (not native_rgba or refine_cutout),
             "mask": mask_image,
             "cutout_mode": "layer",
         })
@@ -313,7 +338,8 @@ class Handler(BaseHTTPRequestHandler):
         steps = list(result["steps"])
 
         if native_rgba:
-            cutout_image = primary_image
+            if cutout_image is None:
+                cutout_image = primary_image
             opaque = Image.new("RGB", primary_image.size, (255, 255, 255))
             opaque.paste(primary_image.convert("RGB"), (0, 0), primary_image.getchannel("A"))
             primary_image = opaque
@@ -383,6 +409,7 @@ class PixelArtServer(HTTPServer):
         renderer=(),
         segmenter=(),
         segmenter_fn=None,
+        gradient_fallback=False,
         xpixel=None,
         model="",
         max_edge=2048,
@@ -392,6 +419,7 @@ class PixelArtServer(HTTPServer):
         self.renderer = list(renderer)
         self.segmenter = list(segmenter)
         self.segmenter_fn = segmenter_fn
+        self.gradient_fallback = gradient_fallback
         self.xpixel = str(Path(xpixel).resolve()) if xpixel else None
         self.model = model
         self.max_edge = max_edge
@@ -409,6 +437,8 @@ def main():
     parser.add_argument("--segmenter", nargs="+", default=[],
                         metavar="CMD", help="optional local cutout segmentation command with "
                         "{input} {output} writing a grayscale PNG mask")
+    parser.add_argument("--gradient-fallback", action="store_true",
+                        help="estimate a light gradient mask if XPixel alpha is fully opaque")
     parser.add_argument("--max-edge", type=int, default=2048)
     parser.add_argument(
         "--xpixel",
@@ -431,6 +461,7 @@ def main():
         (args.host, args.port),
         renderer=args.renderer,
         segmenter=args.segmenter,
+        gradient_fallback=args.gradient_fallback,
         xpixel=xpixel_path,
         model=args.model,
         max_edge=args.max_edge,

@@ -13,6 +13,7 @@ import math
 import time
 
 from memory_base import CHARS_PER_TOKEN, episode_text, est_tokens, words
+from memory_facts import TRUST_ORDER, fact_trust
 from fluxibri.task_profile import intent_text, local_lookup_scope
 
 RECENCY_HALF_LIFE_S = 14 * 86400.0  # two weeks until an episode is half as interesting
@@ -96,16 +97,22 @@ class Evidence:
     text: str
     kind: str
     ts: float | None = None
+    trust: str = "unverified"
+    source: str = ""
 
     def render(self) -> str:
         date = "" if self.ts is None else " " + datetime.fromtimestamp(
             self.ts, timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
         line = " ".join("".join(char if char.isprintable() else " " for char in self.text).split())
-        return f"- [{self.reference}{date}] {line}"
+        source = " ".join("".join(c if c.isprintable() and c not in "[]" else " "
+                                  for c in self.source).split())[:100]
+        origin = " source=" + json.dumps(source, ensure_ascii=False) if source else ""
+        value = json.dumps(line, ensure_ascii=False).replace("[", "\\u005b").replace("]", "\\u005d")
+        return f"- [{self.reference}{date} trust={self.trust}{origin}] {value}"
 
     @property
     def cost(self) -> int:
-        return max(1, (len(self.render()) + 1 + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN)
+        return max(1, (len((self.render() + "\n").encode("utf-8")) + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN)
 
 
 def evidence_timestamp(value):
@@ -151,7 +158,7 @@ def _rank_evidence(items, query):
         evidence_words = _keywords(item.text)
         overlap = len(query_words & evidence_words)
         if overlap:
-            score = (-overlap, len(evidence_words), -(item.ts or 0), item.reference)
+            score = (-TRUST_ORDER.get(item.trust, 0), -overlap, len(evidence_words), -(item.ts or 0), item.reference)
             ranked[item.reference] = (score, item)
     return [item for _, item in sorted(ranked.values(), key=lambda row: row[0])]
 
@@ -165,7 +172,12 @@ def rank_facts(facts, query, *, now, historical=False):
             text = _text(fact.get("text"))
             if text:
                 stamp = evidence_timestamp(fact.get("valid_from"))
-                yield Evidence(reference("f", stamp, text), text, "fact", stamp)
+                source = fact.get("source")
+                evidence = fact.get("evidence")
+                if not source and isinstance(evidence, dict):
+                    source = evidence.get("ref")
+                yield Evidence(reference("f", stamp, text), text, "fact", stamp,
+                               fact_trust(fact), source if isinstance(source, str) else "")
 
     return _rank_evidence(eligible(), query)
 
@@ -193,7 +205,9 @@ def rank_episodes(rows, query, *, now):
             else:
                 text = _text(episode_text(row)) or output
             if text:
-                yield Evidence(reference("e", stamp, text), text, "episode", stamp)
+                source = row.get("task") or row.get("kind") or "journal"
+                yield Evidence(reference("e", stamp, text), text, "episode", stamp,
+                               "unverified", source if isinstance(source, str) else "journal")
 
     return _rank_evidence(eligible(), query)
 

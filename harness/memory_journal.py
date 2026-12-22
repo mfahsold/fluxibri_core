@@ -55,6 +55,9 @@ class Journal:
     def append(self, entry):
         entry = dict(entry)
         entry.setdefault("ts", time.time())
+        # A journal row may mix user input, tool output and a model answer.
+        # It is evidence for review, not a confirmed fact.
+        entry["trust"] = "unverified"
         # The same lock as compaction: an append that lands between its read
         # and its atomic replace would otherwise be dropped.
         with exclusive(self.root):

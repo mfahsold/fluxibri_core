@@ -30,6 +30,7 @@
         <string>@WORKER_SERVER@</string>
         <string>--port</string>
         <string>@BACKEND_PORT@</string>
+        <string>--gradient-fallback</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

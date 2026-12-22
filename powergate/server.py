@@ -306,6 +306,20 @@ class Circuits:
             if row and row["probing"] and row["probe_attempt"] == attempt:
                 row.update(probing=False, probe_attempt=None)
 
+    def record_loading(self, channel, attempt):
+        """Record a neutral loading response without hiding previous failures."""
+        with self._lock:
+            row = self._rows.setdefault(
+                channel, {"failures": 0, "open_until": 0.0, "probing": False,
+                          "probe_attempt": None, "last_outcome": None,
+                          "last_status": None})
+            if (row["open_until"] and
+                    (not row["probing"] or row["probe_attempt"] != attempt)):
+                return
+            row.update(last_outcome="model_loading", last_status=503)
+            if row["probing"]:
+                row.update(probing=False, probe_attempt=None)
+
 
 class ChannelLedger:
     """Display-only watt-hours per channel: the arithmetic is P x t, nothing else.
@@ -390,6 +404,14 @@ def seconds_to_midnight():
 _LOG_LOCK = threading.Lock()
 
 
+def _log_text(value, limit=512):
+    """Keep client-supplied values bounded and on one physical log line."""
+    text = str(value)
+    if len(text) > limit:
+        text = text[:limit] + "..."
+    return "".join(ch if ch.isprintable() else "\\u%04x" % ord(ch) for ch in text)
+
+
 def gate_log(event, **fields):
     """One greppable line per decision, next to the access log on stderr.
 
@@ -407,7 +429,7 @@ def gate_log(event, **fields):
         elif isinstance(value, float):
             text = "%.1f" % value
         else:
-            text = str(value)
+            text = _log_text(value)
         if not text or any(ch.isspace() or ch in '="' for ch in text):
             text = '"' + text.replace('"', "'") + '"'
         parts.append("%s=%s" % (key, text))
@@ -441,15 +463,27 @@ class Handler(BaseHTTPRequestHandler):
     wanted = {}
 
     def log_message(self, fmt, *args):
-        sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
+        sys.stderr.write("%s %s\n" % (self.address_string(), _log_text(fmt % args, 2048)))
+
+    def log_error(self, fmt, *args):
+        # BaseHTTPRequestHandler error messages can include the raw request
+        # line, including credentials in a query. Keep only the status code.
+        value = args[0] if args else ""
+        status = str(int(value)) if isinstance(value, int) else str(value)
+        if not re.fullmatch(r"[0-9]{3}", status):
+            status = "-"
+        self.log_message("protocol_error status=%s", status)
 
     def log_request(self, code="-", size="-"):
-        if (getattr(self, "command", "") == "GET"
-                and self.path.startswith("/v1/session/")):
-            self.log_message('"GET /v1/session/<grant> %s" %s %s',
-                             self.request_version, str(code), str(size))
-            return
-        super().log_request(code, size)
+        # Queries can contain credentials or user data and are not necessary
+        # for the access record. Never log a session grant in the path.
+        path = getattr(self, "path", "-").partition("?")[0]
+        if path.startswith("/v1/session/"):
+            path = "/v1/session/<grant>"
+        self.log_message('"%s %s %s" %s %s',
+                         _log_text(getattr(self, "command", "-")),
+                         _log_text(path).replace('"', "'"), _log_text(self.request_version),
+                         str(code), str(size))
 
     def begin_request(self):
         """Every request gets one id, echoed in the answer and in the log."""
@@ -1119,7 +1153,8 @@ class Handler(BaseHTTPRequestHandler):
             # never got here (they are answered above, before any byte)
             return self.forward_stream(body, channel, headers, metered, job_class, started)
         status, resp_headers, data = self.forward(body, channel)
-        outcome = "complete" if status < 500 else "upstream_error"
+        outcome = ("model_loading" if self.is_model_loading(status, data)
+                   else "complete" if status < 500 else "upstream_error")
         self.finish_forward(channel, metered, job_class, started, status, False, outcome)
         return self.emit(status, resp_headers, data, headers)
 
@@ -1171,7 +1206,9 @@ class Handler(BaseHTTPRequestHandler):
     def finish_forward(self, channel, metered, job_class, started, status, streaming,
                        outcome, first_data_ms=None):
         seconds = time.monotonic() - started
-        if outcome in ("client_closed", "context_unavailable"):
+        if outcome == "model_loading":
+            self.circuits.record_loading(channel.name, started)
+        elif outcome in ("client_closed", "context_unavailable"):
             self.circuits.cancel_probe(channel.name, started)
         else:
             self.circuits.record(channel.name, ok=outcome in ("complete", "context_window"),
@@ -1196,20 +1233,41 @@ class Handler(BaseHTTPRequestHandler):
         sent = set()
         for key, value in self.headers.items():
             if key.lower() in ("host", "content-length", "connection",
-                               "x-required-tier", "x-power-bypass", "x-fluxibri-task"):
+                               "x-required-tier", "x-power-bypass", "x-fluxibri-task",
+                               "x-request-id", "x-fluxibri-request"):
                 continue
             sent.add(key.lower())
             request.add_header(key, value)
         # A keyed upstream gets its header from the channel when the caller
         # does not supply one. The gate never returns the configured key.
         for key, value in (channel.headers or {}).items():
-            if key.lower() not in sent:
+            if key.lower() not in sent and key.lower() not in ("x-request-id", "x-fluxibri-request"):
                 request.add_header(key, value)
+        # The gate's validated correlation ID owns both headers across every
+        # attempt, regardless of caller or configured upstream header values.
+        request.add_header("X-Request-ID", self.request_id)
+        request.add_header("X-Fluxibri-Request", self.request_id)
         return request
+
+    @staticmethod
+    def is_model_loading(status, data):
+        if status != 503 or len(data) > 65536:
+            return False
+        try:
+            payload = json.loads(data)
+            detail = payload.get("detail") if isinstance(payload, dict) else None
+            return isinstance(detail, dict) and detail.get("code") == "model_loading"
+        except (ValueError, UnicodeDecodeError):
+            return False
 
     def emit(self, status, resp_headers, data, extra_headers):
         """One buffered answer to the client — the shape the streaming path
         falls back to when the upstream errored before any event."""
+        # Some workers signal a cold model in a FastAPI-style JSON detail.
+        # Expose that exact state in a header too, without treating arbitrary
+        # 503s or failed starts as a model that is still loading.
+        if self.is_model_loading(status, data):
+            extra_headers = {**extra_headers, "X-Fluxibri-Error-Code": "model_loading"}
         self.send_response(status)
         overridden = {key.lower() for key in extra_headers}
         for key, value in resp_headers:
@@ -1233,7 +1291,8 @@ class Handler(BaseHTTPRequestHandler):
                              self.upstream_error(channel, str(exc)), extra_headers)
         if response.headers.get_content_type() != "text/event-stream" or response.status >= 400:
             status, headers, data = self.read_upstream(response, channel)
-            outcome = "complete" if status < 500 else "upstream_error"
+            outcome = ("model_loading" if self.is_model_loading(status, data)
+                       else "complete" if status < 500 else "upstream_error")
             self.finish_forward(channel, metered, job_class, started, status, False, outcome)
             return self.emit(status, headers, data, extra_headers)
 

@@ -131,12 +131,26 @@ Power refusals carry `error.type=power`, `error.code`, `error.retry_after_s`,
 
 ### PxlTshirt-style image client checklist
 
-- Use the local gate URL, not `:8096`; request `model: "image:pixelart"` for the
-  pixel-art worker (or the configured model name from `/channels`).
-- Reference-based editing: `POST /v1/images/edits` with a base64 `image`,
-  `prompt`, `width`/`height` (multiples of 16, 256–2048) or `target`
-  (`WxH`), and optional pixel-art fields (`palette`, `cutout`, `native_size`,
-  `outline`, `pixel_perfect`, `variation`). Do not send `size`.
+- For a prompt-directed subject, first call the gate's
+  `POST /v1/images/edits` with `model: "image:flux2-klein-4b"`, the base64
+  reference `image`, `prompt`, and `width` and `height`. Use
+  `/v1/images/generations` without `image` for a new subject. This is a
+  separate render, not a guarantee that the subject is isolated correctly.
+- For pixel conversion, send the first response's `data[0].b64_json` to a
+  second `POST /v1/images/edits` with `model: "image:pixelart"`, `image`,
+  `prompt`, `width`, `height`, and `cutout: true`. The current XPixel edit
+  path requires but does not use the prompt; without an external renderer it
+  converts the supplied image rather than following new composition instructions.
+  The second reference must be JPEG or PNG, at most 2048 pixels per side and
+  5 MiB; resize or re-encode a larger first result. Both calls go through the
+  gate and each can be refused or deferred.
+- `width` and `height` are both required, multiples of 16 from 256 to 2048.
+  Pixel conversion also accepts `target` (`WxH`, 256–4096) and optional
+  `palette`, `native_size`, `outline`, `pixel_perfect`, and `variation`. Do
+  not send `size`. For a transparent decal use the returned RGBA cutout layer
+  when present, not the opaque primary canvas. Verify that the cutout contains
+  the intended subject; neither model guarantees this. Requesting a cutout
+  without an available cutout source can yield no cutout layer.
 - Sprite sheets use `POST /v1/images/sprite-sheet` with `frames`, `cols`,
   `rows`, `padding` as supported by the worker.
 - Vision analysis uses a chat request with an image content part and should

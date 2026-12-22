@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "job": "solar-status",
+  "version": 1,
+  "source": "Powergate GET /power",
+  "states": ["simulated", "exporter", "development", "unknown"],
+  "expected_plant_source": "exporter",
+  "preconditions": ["reachable gate", "valid source, age and text decision"],
+  "postconditions": ["source and each available capability verdict are identified", "no grant is inferred"]
+}

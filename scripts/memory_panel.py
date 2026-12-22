@@ -158,7 +158,7 @@ def passes(case, result):
     return (frequency >= 1 and (not case.once or frequency == 1)
             and (not case.forbidden or case.forbidden not in text)
             and (not case.kind or set(kinds) == {case.kind}) and references_present
-            and est_tokens(text) <= case.budget)
+            and len(text.encode("utf-8")) <= case.budget * 4)
 
 
 def write_fixture(path, rows):
@@ -170,6 +170,7 @@ def write_fixture(path, rows):
 def run_panel(timing=0):
     results = []
     times = {"baseline": [], "candidate": []}
+    byte_counts = {"baseline": 0, "candidate": 0}
     with TemporaryDirectory(prefix="fluxibri-memory-panel-") as temporary:
         for case in cases():
             root = Path(temporary) / case.name
@@ -180,7 +181,9 @@ def run_panel(timing=0):
             write_fixture(memory.archive_path, case.archive)
             row = {"case": case.name}
             for name, run in (("baseline", baseline), ("candidate", candidate)):
-                row[name] = passes(case, run(memory, case))
+                outcome = run(memory, case)
+                row[name] = passes(case, outcome)
+                byte_counts[name] += len(outcome[0].encode("utf-8"))
                 for _ in range(timing):
                     started = perf_counter()
                     run(memory, case)
@@ -192,6 +195,9 @@ def run_panel(timing=0):
               "improved": [case["case"] for case in results if case["candidate"] and not case["baseline"]],
               "regressed": [case["case"] for case in results if case["baseline"] and not case["candidate"]],
               "candidate_failures": [case["case"] for case in results if not case["candidate"]]}
+    report["recall_bytes"] = byte_counts
+    report["recall_tokens_estimated"] = {name: (size + 3) // 4 for name, size in byte_counts.items()}
+    report["measured_energy_wh"] = None
     if timing:
         report["median_ms"] = {name: round(median(values), 3) for name, values in times.items()}
     return report

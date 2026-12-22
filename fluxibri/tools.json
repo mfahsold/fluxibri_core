@@ -79,7 +79,7 @@
   {
     "name": "memory_save",
     "effect": "repeat_safe_write",
-    "description": "Dem Haus etwas merken. Lass kind für einen Dauer-Fakt weg. Nutze kind=episode ausschließlich für einen Tagebucheintrag.",
+    "description": "Dem Haus eine ausdrücklich gewünschte Aussage merken. Gib in text den vollständigen Wortlaut der Aussage aus der aktuellen Nutzeranfrage wieder, ohne Umformulierung, Ergänzung oder Auslassung. Lass kind für einen Dauer-Fakt weg; nutze kind=episode ausschließlich für einen Tagebucheintrag.",
     "parameters": {
       "type": "object",
       "properties": {

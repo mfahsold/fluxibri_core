@@ -52,7 +52,6 @@ def nearest_upscale_to_canvas(image: Image.Image, target_width: int, target_heig
     canvas.paste(
         scaled.convert(canvas_mode),
         ((target_width - scaled.width) // 2, (target_height - scaled.height) // 2),
-        scaled.convert("RGBA").getchannel("A") if canvas_mode == "RGBA" else None,
     )
     return canvas
 

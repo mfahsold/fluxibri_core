@@ -187,6 +187,7 @@ def compose_voice_system_prompt(persona_value: Optional[str] = None, *,
     parts = [
         resolve_persona(persona_value, today=today),
         voice_tools_prompt(today=today),
+        model_text("memory.grounding"),
     ]
     if include_pi_guard:
         parts.append(voice_pi_guard_prompt(today=today))

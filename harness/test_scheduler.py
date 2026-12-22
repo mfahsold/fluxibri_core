@@ -573,7 +573,10 @@ class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
         self.task("t.json", prompt="Was steht im Einkaufsplan?")
         run_cycle(self.client, self.dir, self.log, now=time_clock,
                   sleep=self.sleep, mem=mem)
-        sent = STATE["chat_requests"][0]["messages"][0]["content"]
+        sent = STATE["chat_requests"][0]["messages"][-1]["content"]
+        system = STATE["chat_requests"][0]["messages"][0]
+        self.assertEqual(system["role"], "system")
+        self.assertIn("trust=unverified", system["content"])
         self.assertIn("global context", sent)
         self.assertIn("Der Einkaufsplan enthält Hafermilch.", sent)
         self.assertIn("Was steht im Einkaufsplan?", sent)
@@ -603,7 +606,7 @@ class MemoryIntegrationTest(AgentLoopHarness, unittest.TestCase):
             self.task("%d.json" % grant, prompt="Was steht im Einkaufsplan?")
             run_cycle(self.client, self.dir, self.log, now=time_clock,
                       sleep=self.sleep, mem=mem)
-            sent[grant] = STATE["chat_requests"][0]["messages"][0]["content"]
+            sent[grant] = STATE["chat_requests"][0]["messages"][-1]["content"]
             self.assertIn(fact, sent[grant])       # a fact is never truncated
             self.assertIn("Was steht im Einkaufsplan?", sent[grant])
         self.assertLess(len(sent[256]), len(sent[1024]))

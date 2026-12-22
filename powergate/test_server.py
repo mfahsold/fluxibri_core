@@ -9,6 +9,8 @@ actually receives — status, headers, rewritten body, Retry-After.
 from __future__ import annotations
 
 import json
+import importlib.util
+import io
 import os
 import re
 import socket
@@ -136,7 +138,9 @@ class Upstream(BaseHTTPRequestHandler):
         body = self.rfile.read(length).decode("utf-8")
         STATE["requests"].append({"path": self.path, "body": body,
                                   "authorization": self.headers.get("Authorization", ""),
-                                  "bypass": self.headers.get("X-Power-Bypass")})
+                                  "bypass": self.headers.get("X-Power-Bypass"),
+                                  "request_id": self.headers.get("X-Request-ID"),
+                                  "fluxibri_id": self.headers.get("X-Fluxibri-Request")})
         if '"stream": true' in body and STATE["stream_case"] != "json":
             truncated = STATE["stream_case"] == "truncated"
             return serve_sse(self, gap=0 if truncated else 0.6, truncated=truncated)
@@ -348,6 +352,117 @@ class GateTest(unittest.TestCase):
         gate = Gate(self.plant.url, self.upstream.url, extra_env)
         self.gates.append(gate)
         return gate
+
+    def test_request_id_survives_gate_proxy_backend_and_cannot_be_spoofed(self):
+        path = os.path.join(HERE, "..", "workers", "on_demand.py")
+        spec = importlib.util.spec_from_file_location("on_demand_test", path)
+        proxy_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(proxy_module)
+
+        class ReadyBackend:
+            host, port = "127.0.0.1", self.upstream.port
+
+            def acquire(self):
+                pass
+
+            def release(self):
+                pass
+
+        proxy = ThreadingHTTPServer(("127.0.0.1", 0), proxy_module.Handler)
+        proxy.backend = ReadyBackend()
+        proxy.quiet = False
+        thread = threading.Thread(target=proxy.serve_forever,
+                                  kwargs={"poll_interval": 0.02}, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (proxy.shutdown(), proxy.server_close(), thread.join()))
+        gate = self.start(UPSTREAM_BASE="http://127.0.0.1:%d/v1" % proxy.server_address[1])
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as log:
+            status, headers, _ = gate.post({"model": "x", "messages": []}, {
+                "X-Request-ID": "invalid id!", "X-Fluxibri-Request": "forged-id"})
+        self.assertEqual(status, 200)
+        identifier = headers["X-Fluxibri-Request"]
+        self.assertRegex(identifier, r"^r_[0-9a-f]{8}$")
+        self.assertEqual(STATE["requests"][-1]["request_id"], identifier)
+        self.assertEqual(STATE["requests"][-1]["fluxibri_id"], identifier)
+        self.assertIn("request method=POST status=200 id=" + identifier, log.getvalue())
+        self.assertNotIn("forged-id", log.getvalue())
+        self.assertEqual(one_event(gate, "gate.request")["id"], identifier)
+        self.assertEqual(one_event(gate, "gate.forward")["id"], identifier)
+        request = urllib.request.Request(
+            gate.url + "/v1/chat/completions",
+            data=json.dumps({"model": "x", "stream": True}).encode(),
+            headers={"Content-Type": "application/json", "X-Request-ID": "stream-42",
+                     "X-Fluxibri-Request": "forged-stream"}, method="POST")
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as log:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                self.assertEqual(response.headers["X-Fluxibri-Request"], "stream-42")
+                self.assertIn(b"[DONE]", response.read())
+        self.assertEqual(STATE["requests"][-1]["request_id"], "stream-42")
+        self.assertEqual(STATE["requests"][-1]["fluxibri_id"], "stream-42")
+        self.assertIn("request method=POST status=200 id=stream-42", log.getvalue())
+        self.assertNotIn("forged-stream", log.getvalue())
+
+    def test_upstream_model_loading_header_and_retry(self):
+        class LoadingWorker(BaseHTTPRequestHandler):
+            calls = 0
+
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                type(self).calls += 1
+                loading = type(self).calls <= 5
+                body = json.dumps({"detail": {"code": "model_loading"}} if loading
+                                  else {"result": "ready"}).encode()
+                self.send_response(503 if loading else 200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Retry-After", "1")
+                if loading:
+                    self.send_header("X-Fluxibri-Error-Code", "upstream_error")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        worker = Stub(LoadingWorker)
+        self.addCleanup(worker.close)
+        gate = self.start(UPSTREAM_BASE=worker.url + "/v1")
+        for i in range(5):
+            status, headers, body = gate.post({"model": "x", "stream": i % 2 == 0})
+            self.assertEqual(status, 503)
+            self.assertEqual(body["detail"]["code"], "model_loading")
+            self.assertEqual(headers.get("X-Fluxibri-Error-Code"), "model_loading")
+            self.assertEqual(headers.get("Retry-After"), "1")
+        _, state = gate.get("/channels")
+        self.assertFalse(state["channels"][0]["circuit_open"])
+        self.assertEqual(state["channels"][0]["circuit_failures"], 0)
+        self.assertEqual(state["channels"][0]["last_outcome"], "model_loading")
+        status, headers, body = gate.post({"model": "x"})
+        self.assertEqual(status, 200)
+        self.assertEqual(body["result"], "ready")
+        self.assertNotIn("X-Fluxibri-Error-Code", headers)
+
+    def test_generic_upstream_503_is_not_model_loading(self):
+        class ErrorWorker(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                body = b'{"detail":{"code":"unavailable"}}'
+                self.send_response(503)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        worker = Stub(ErrorWorker)
+        self.addCleanup(worker.close)
+        gate = self.start(UPSTREAM_BASE=worker.url + "/v1")
+        status, headers, body = gate.post({"model": "x"})
+        self.assertEqual(status, 503)
+        self.assertEqual(body["detail"]["code"], "unavailable")
+        self.assertNotIn("X-Fluxibri-Error-Code", headers)
 
     def test_surplus_is_allowed_and_the_body_is_rewritten(self):
         gate = self.start()
@@ -648,6 +763,41 @@ class GateTest(unittest.TestCase):
         self.assertEqual(forward["id"], request["id"])
         self.assertEqual(forward["status"], "200")
 
+    def test_log_lines_escape_model_controls_and_hide_http_queries(self):
+        gate = self.start()
+        marker = "secret-query-value-1742"
+        with urllib.request.urlopen(gate.url + "/power?token=" + marker, timeout=5) as response:
+            self.assertEqual(response.status, 200)
+        model = "example\nforged-log-entry\rnext"
+        status, _, _ = gate.post({"model": model, "messages": []})
+        self.assertEqual(status, 200)
+        text = gate.log_text()
+        self.assertNotIn(marker, text)
+        self.assertNotIn("\nforged-log-entry", text)
+        request = one_event(gate, "gate.request")
+        self.assertEqual(request["requested"], "example\\u000aforged-log-entry\\u000dnext")
+        self.assertEqual(one_event(gate, "gate.forward")["id"], request["id"])
+
+    def test_access_log_handles_request_rejected_before_path_parsing(self):
+        gate = self.start()
+        with socket.create_connection(("127.0.0.1", gate.port), timeout=5) as conn:
+            conn.sendall(b"GET / HTTP/2.0\r\n\r\n")
+            response = conn.recv(4096)
+        self.assertIn(b"505", response)
+        self.assertEqual(gate.get("/power")[0], 200)
+
+    def test_bad_request_error_log_omits_raw_query_and_recovers(self):
+        gate = self.start()
+        secret = "private-query-secret-278"
+        with socket.create_connection(("127.0.0.1", gate.port), timeout=5) as conn:
+            conn.sendall(("GET /?token=" + secret + " HTTP/1.1 EXTRA\r\n\r\n").encode())
+            response = conn.recv(4096)
+        self.assertIn(b"400", response)
+        self.assertEqual(gate.get("/power")[0], 200)
+        text = gate.log_text()
+        self.assertIn("protocol_error status=400", text)
+        self.assertNotIn(secret, text)
+
     def test_decision_log_explains_a_refusal_and_never_forwards(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 120.0, "battery_soc": 10.0}
         gate = self.start()
@@ -814,6 +964,19 @@ class CircuitTest(unittest.TestCase):
     def setUp(self):
         import server
         self.server = server
+
+    def test_loading_keeps_prior_failures_and_releases_half_open_probe(self):
+        circuits = self.server.Circuits(failures=2, cooldown_s=0.05)
+        circuits.record("x", ok=False, attempt=1)
+        circuits.record_loading("x", attempt=2)
+        self.assertEqual(circuits.snapshot()["x"]["failures"], 1)
+        circuits.record("x", ok=False, attempt=3)
+        time.sleep(0.06)
+        self.assertEqual(circuits.blocked("x", attempt=4), 0)
+        circuits.record_loading("x", attempt=4)
+        self.assertEqual(circuits.blocked("x", attempt=5), 0)
+        circuits.record("x", ok=True, attempt=5)
+        self.assertFalse(circuits.snapshot()["x"]["open"])
 
     def test_failures_open_one_probe_and_success_closes(self):
         circuits = self.server.Circuits(failures=2, cooldown_s=0.05)

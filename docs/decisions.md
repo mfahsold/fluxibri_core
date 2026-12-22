@@ -6,6 +6,117 @@ updated: 2026-12-22
 
 # Decisions
 
+## 2026-12-22 — Swarm recommendations require review
+
+- **Shape.** `swarm adjust` reports heuristic lessons for review; `--apply`
+  returns a nonzero status when recommendations exist because no application
+  path has been implemented. Missing tool names in lessons do not imply that
+  those tools are unused. The swarm-specific `select_tools` helper remains
+  unwired; no automatic removal or policy change follows from it.
+- **Why.** An unapplied suggestion must not be reported as an applied change,
+  and a count of lessons is not independent evidence that a budget, team size
+  or tool catalog should change. Adjustment-analysis failures are logged by
+  type without logging private lessons.
+- **Tests.** `harness/test_swarm.py`.
+
+## 2026-12-22 — Independent power verdicts and local diagnostics
+
+- **Shape.** The solar-status job and `power_status` tool share strict
+  per-capability verdict extraction; an invalid source, age, status or verdict
+  stays unknown. The tool reports text, vision and voice separately and labels
+  simulation and development mode. Its two-fixture comparison now checks the
+  updated tool as well as the standalone job. The on-demand proxy requires a
+  successful health response before forwarding, sends no body for HEAD and
+  closes a truncated response instead of sending a second HTTP response.
+  Gate and proxy logs exclude query strings; gate text fields escape control
+  characters and session identifiers are masked. The validated gate request
+  ID is forwarded to the worker in `X-Request-ID` and `X-Fluxibri-Request`;
+  the on-demand proxy logs this ID without logging the target. Statistics treat an unknown
+  energy source as unknown, reject an invalid time window and skip malformed
+  measurements instead of counting them as exporter samples. Missing request
+  verdicts and unconfirmed voice releases are counted separately from refusals
+  and confirmed releases.
+- **Why.** A text grant is not a vision grant, and neither an HTTP error page
+  nor an unidentified source proves a worker or plant is ready. Diagnostics
+  must not introduce false availability measurements or leak query values.
+  Existing historical samples without recorded provenance cannot be corrected
+  retrospectively. These checks do not prove physical energy use.
+- **Tests.** `harness/test_solar_status.py`, `harness/test_tools.py`,
+  `tests/session/test_on_demand.py`, `powergate/test_server.py`,
+  `scripts/test_stats.py`.
+
+## 2026-12-22 — Pixel-art cutout refinement and loading responses
+
+- **Shape.** Configured segmentation or a supplied mask refines XPixel alpha
+  on the native sprite before enlargement. The workstation launcher enables a
+  bounded light-gradient fallback only for completely opaque XPixel alpha;
+  unsuitable backgrounds fail instead of producing an opaque cutout. The
+  heuristic is not semantic segmentation and may remove similarly coloured
+  edge-connected subject pixels. XPixel retains its 12–96 requested-size cap
+  and its own area limit. A worker HTTP 503 with JSON `detail.code` equal to
+  `model_loading` is surfaced in `X-Fluxibri-Error-Code` and recorded as a
+  neutral circuit outcome; unrelated 503 responses remain failures.
+- **Why.** XPixel's alpha and a configured segmenter need to compose; an opaque
+  alpha alone is not evidence that a background was removed. Its installed
+  lattice and precomputed prompt cache do not support claiming a larger native
+  grid. A loading worker is not necessarily a failed worker. The current
+  on-demand proxy waits synchronously and does not itself emit this state.
+- **Tests.** `tests/session/test_pixelart_worker.py`,
+  `tests/session/test_pixelart_gradient.py`, `powergate/test_server.py`.
+
+## 2026-12-22 — Offline skill contracts and gated comparison
+
+- **Shape.** Seven curated tasks across the three household skills live next to
+  their instructions. `harness/skill_eval.py` runs their reference actions
+  against synthetic sources and a temporary notebook, rejecting a task unless
+  its reference passes and a no-op fails. Optional paired Pi trials route
+  through local Powergate with a restricted fixture tool bridge and no shell.
+  The verifier checks observable fixture outcomes; it does not execute
+  generated programs or change production routing.
+- **Why.** A loadable Markdown instruction alone does not demonstrate that a
+  workflow was completed. These tasks exercise specific source, note and wiki
+  contracts without accounts, network access or model weights. A small
+  fixture suite is not a general evaluation of prose quality or model safety.
+- **Tests.** `harness/test_skills.py`, `python3 -m harness.skill_eval`.
+
+## 2026-12-22 — Provenance and bounded recall for working context
+
+- **Shape.** New facts record their trust and source. Verbatim user-directed
+  writes and reviewed changes are distinct from unverified model or swarm
+  observations; unknown older records stay `legacy`. Unverified writes cannot
+  retire other facts. Review remains the explicit path for promoting a
+  proposal. Recall labels evidence, prioritizes trusted matching entries and
+  packs complete records into a UTF-8 byte budget shared with Ask conversation
+  context. The journal and all historical versions stay durable; OKF fact
+  exports omit unverified observations. Ask, Voice, the scheduler and swarm
+  receive instructions to treat recalled observations as data.
+- **Why.** A model-generated memory or tool result must not silently revise a
+  user statement, and a long or multibyte recall must not exceed the configured
+  working-memory byte allocation. The byte estimate is not an exact model
+  tokenizer and does not limit the whole prompt. Model obedience to labels is
+  not guaranteed by the storage boundary.
+- **Tests.** `harness/test_memory.py`, `harness/test_memory_compiler.py`,
+  `harness/test_tools.py`, `harness/test_scheduler.py`, and
+  `scripts/memory_panel.py`.
+
+## 2026-12-22 — A bounded job model for solar status
+
+- **Shape.** `.agents/skills/solar-status/` holds a versioned map, knowledge
+  and a skill description. `python3 -m harness.solar_status` uses the existing
+  Powergate client to report independent capability verdicts without a model.
+  Unknown or malformed responses fail closed. An explicitly requested review
+  records a dated simulation or development-mode observation in the
+  existing journal, then uses the existing individual memory approval path.
+  Observations never change the map, policy, or executable code automatically.
+  The command is explicit; it does not yet replace normal conversational
+  routing or automatically fall back to a model for unknown states.
+- **Why.** This is one inspectable job and a test of evidence and review, not a
+  general self-modifying agent. The map contains no household telemetry. A
+  two-fixture comparison checks vision-verdict reporting against the
+  existing tool text; it does not measure learned skill quality or energy.
+- **Tests.** `harness/test_solar_status.py` covers independent verdicts,
+  unavailable and invalid inputs, journal failure and retry, and review.
+
 ## 2026-12-22 — T14s adds an on-demand multi-session NPU lane for Qwen3-8B
 
 - **Shape.** `fluxibri-npu-8b.service` adds a second Hexagon NPU lane on the
@@ -199,10 +310,10 @@ worker and uses a loopback backend port 10000 above the public port.
 ## 2026-12-18 — P4: strategic tool selection from the existing catalog
 
 - **Shape.** `fluxibri.task_profile.select_tools()` (aliases `strategic_tools`,
-  `strategic_tool_selection`) and `harness.swarm.select_tools()` narrow the
-  tool set offered to a model from the existing catalog, using the task
-  profile (and past lessons, when supplied) instead of all eleven tools.
-  No new tool is created; only a subset is returned, in catalog order.
+  `strategic_tool_selection`) and `harness.swarm.select_tools()` provide
+  selection helpers over the existing catalog. The latter is not connected to
+  swarm execution; see the 2026-12-22 review decision above. No new tool is
+  created by either helper.
 - **Why.** Offering the full catalog to every turn invites unused tool calls
   and tool errors. Selecting from tools that already exist keeps the gate
   and catalog as the single source of truth.
@@ -3141,11 +3252,10 @@ one file, the plan the harness builds and the board it reads back;
 
 **Recursive harnessing from execution (2026-12-18).** Fluxibri's swarm
 now reflects on each finished run and writes the lessons into the household
-facts, keyed to the run. The task-level half of Harness2's recursive
-agent harnessing (Propose-Probe-Compose without ground-truth) lands as
-experience extraction: the board is the execution record, the sign-off and
-the silent/noisy members are the supported observations, and the facts
-store is the improvement library. `harness/swarm.py` gained `reflect`,
+facts, keyed to the run. This experience extraction is a simplified
+observation mechanism, not Harness2's Propose-Probe-Compose loop: the board
+is the execution record and the sign-off and silent/noisy members are the
+supported observations. `harness/swarm.py` gained `reflect`,
 `record_reflection`, and a `reflect` subcommand; `run_swarm` calls
 `record_reflection` on every finished run. The harnessing-level half
 (updating the improvement mechanism itself) stays manual until the

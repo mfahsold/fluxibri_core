@@ -219,7 +219,13 @@ Powergate writes one `gate.request` line per gated request, one
 `gate.forward` line when the upstream answered, and `gate.session` lines for
 voice grants. All lines of one request share an `id`; the same value is
 returned as `X-Fluxibri-Request` (and a client's own `X-Request-ID` is reused
-when it is a safe token):
+when it is a safe token).
+
+Powergate forwards the validated ID to the selected worker in both
+`X-Request-ID` and `X-Fluxibri-Request`. An on-demand proxy records the
+same ID with its method and status, but not the request path or query. This
+correlates routing and worker-start failures without logging prompt content.
+For example:
 
 ```text
 gate.request id=r_1a2b3c4d capability=text job_class=interactive requested=lfm3-1.7b model=lfm3-1.7b channel=t14s-lfm3 tier=large allowed=true surplus_w=9900.0 reason="surplus covers a batch run" max_tokens=512 messages=3 tools=9 stream=false

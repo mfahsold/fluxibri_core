@@ -15,6 +15,19 @@ import time
 
 from memory_base import atomic_lines, exclusive, words
 
+TRUST_ORDER = {"unverified": 0, "legacy": 1, "reviewed": 2, "user": 3, "operator": 3}
+
+
+def fact_trust(fact):
+    """Unknown and older records stay protected but are not called verified."""
+    value = fact.get("trust") if isinstance(fact, dict) else None
+    if isinstance(value, str) and value in TRUST_ORDER:
+        return value
+    source = fact.get("source") if isinstance(fact, dict) else ""
+    if isinstance(source, str) and source.startswith(("swarm:", "harness-adjust:")):
+        return "unverified"
+    return "legacy"
+
 
 class Facts:
     def __init__(self, root):
@@ -72,7 +85,9 @@ class Facts:
         with exclusive(self.root):
             facts = self.load()
             live = [index for index, fact in enumerate(facts) if fact.get("valid_to") is None]
-            if any(self.key(facts[index]["text"]) == key for index in live):
+            if any(self.key(facts[index]["text"]) == key
+                   and TRUST_ORDER[fact_trust(facts[index])] >= TRUST_ORDER["reviewed"]
+                   for index in live):
                 return False
             if target is not None:
                 matches = [index for index in live if facts[index]["text"] == target["text"]
@@ -81,24 +96,35 @@ class Facts:
                     raise ValueError("The fact changed since this proposal was prepared")
                 index = matches[0]
                 facts[index] = dict(facts[index], valid_to=now, superseded_by=now)
+            for index in live:
+                if (facts[index].get("valid_to") is None
+                        and self.key(facts[index]["text"]) == key
+                        and fact_trust(facts[index]) == "unverified"):
+                    facts[index] = dict(facts[index], valid_to=now, superseded_by=now)
             facts.append({"text": text, "valid_from": now, "valid_to": None,
-                          "source": evidence["ref"], "evidence": dict(evidence)})
+                          "source": evidence["ref"], "evidence": dict(evidence),
+                          "trust": "reviewed"})
             atomic_lines(self.root, self.path, facts)
         return True
 
-    def add(self, text, source=None, now=None):
+    def add(self, text, source=None, now=None, trust=None):
         """Supersede-never-overwrite. A live fact is retired when the new
         one speaks about its whole topic (topics of the old are contained
         in the new) and either restates it verbatim-ish or changes a
         number - the bi-temporal update pattern from Zep. Coarse on
         purpose: reflection is a human-auditable proposal stream, not an
         oracle."""
-        now = now or time.time()
+        now = time.time() if now is None else now
+        trust = trust if trust is not None else ("unverified" if source else "operator")
+        if trust not in ("unverified", "user", "operator"):
+            raise ValueError("Invalid fact trust")
         key = self.key(text)
         with exclusive(self.root):
             facts = self.load()
             if key and any(fact.get("valid_to") is None
-                           and self.key(fact.get("text")) == key for fact in facts):
+                           and self.key(fact.get("text")) == key
+                           and TRUST_ORDER[fact_trust(fact)] >= TRUST_ORDER[trust]
+                           for fact in facts):
                 # A repeated write (a resumed tool call) must not duplicate
                 # the fact: the live row already says exactly this.
                 return {"added": False, "superseded": False}
@@ -113,12 +139,13 @@ class Facts:
                     old_nums = self.numbers(fact["text"])
                     update = bool(old_topic) and old_topic.issubset(new_topic) and (
                         not old_nums or (new_nums and new_nums != old_nums))
-                    if same_claim or update:
+                    if (trust != "unverified" and TRUST_ORDER[trust] >= TRUST_ORDER[fact_trust(fact)]
+                            and (same_claim or update or (key and self.key(fact["text"]) == key))):
                         fact = dict(fact, valid_to=now, superseded_by=None)
                         replaced = True
                 updated.append(fact)
             updated.append({"text": text, "valid_from": now, "valid_to": None,
-                            "source": source or ""})
+                            "source": source or "", "trust": trust})
             atomic_lines(self.root, self.path, updated)
         return {"added": True, "superseded": replaced}
 
@@ -139,9 +166,14 @@ class Facts:
                 if not key:
                     continue
                 if key in seen:
-                    keeper = facts[seen[key]]
-                    facts[index] = dict(fact, valid_to=now,
-                                        superseded_by=keeper.get("valid_from"))
+                    previous = seen[key]
+                    if TRUST_ORDER[fact_trust(fact)] > TRUST_ORDER[fact_trust(facts[previous])]:
+                        loser, keeper = previous, index
+                        seen[key] = index
+                    else:
+                        loser, keeper = index, previous
+                    facts[loser] = dict(facts[loser], valid_to=now,
+                                        superseded_by=facts[keeper].get("valid_from"))
                     changed += 1
                 else:
                     seen[key] = index

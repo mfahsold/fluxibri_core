@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Household memory facade over confirmed facts and the dated journal.
+"""Household memory facade over dated claims and the episodic journal.
 
 Retrieve the applicable fact versions and relevant original episodes, each
 with a local evidence reference. All clients share the same selection and
@@ -51,7 +51,7 @@ from harness import search_recall
 
 # The old private name, kept because tests and external front doors use it.
 _tfidf_rank = tfidf_rank
-_FACTS_HEADING = "[global context · gespeicherte Haushaltsfakten]"
+_FACTS_HEADING = "[global context · Gedächtniseinträge, trust je Eintrag]"
 _EPISODES_HEADING = "[Aufgezeichnete Episoden · keine bestätigten Fakten]"
 
 
@@ -72,11 +72,6 @@ def _cutoff(now, as_of):
             or requested_at > observed_at):
         raise ValueError("Memory lookup must use a valid point in the past or present")
     return requested_at
-
-
-def _heading_cost(heading: str) -> int:
-    # Account for the longest separator between sections as well as a newline.
-    return (len(heading) + 3 + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN
 
 
 def default_dir():
@@ -110,8 +105,8 @@ class Memory:
 
     _fact_key = staticmethod(Facts.key)
 
-    def add_fact(self, text, source=None, now=None):
-        return self.facts_store.add(text, source=source, now=now)
+    def add_fact(self, text, source=None, now=None, trust=None):
+        return self.facts_store.add(text, source=source, now=now, trust=trust)
 
     def consolidate(self, now=None, keep_days=JOURNAL_KEEP_DAYS):
         """The dream pass; see memory_dream for the invariants."""
@@ -208,26 +203,78 @@ class Memory:
         return selected + self._episodes(query, k - len(selected), remaining, cutoff)
 
     def search(self, query, k=4, max_tokens=512):
-        """Text view for existing callers that do not need evidence references."""
-        return [hit.text if hit.kind == "fact" else hit.render()
-                for hit in self.search_evidence(query, k=k, max_tokens=max_tokens)]
+        """Text view retains the same provenance as structured evidence."""
+        return [hit.render() for hit in self.search_evidence(query, k=k, max_tokens=max_tokens)]
 
     def context_block(self, query, budget_tokens=900, fact_share=0.4, k=6,
                       now=None):
-        """Render relevant whole evidence, charging headings as well as rows."""
+        """Render relevant whole evidence within the byte-derived budget."""
+        return self.context_plan(query, budget_tokens, fact_share, k, now=now)["text"]
+
+    def context_plan(self, query, budget_tokens=900, fact_share=0.4, k=6, *, now=None):
+        """Pack whole records deterministically; no durable memory is evicted.
+
+        The budget uses UTF-8 bytes / 4 as an estimate, not model tokenization.
+        It applies to this recall block, not the complete model prompt.
+        """
+        budget_bytes = max(0, int(budget_tokens)) * CHARS_PER_TOKEN
+        result = {"text": "", "budget_bytes": budget_bytes, "used_bytes": 0,
+                  "facts_selected": 0, "episodes_selected": 0, "omitted": 0}
         if not query.strip() or budget_tokens <= 0:
-            return ""
+            return result
         cutoff = _cutoff(now, None)
         candidates = rank_facts(self._load_facts(), query, now=cutoff)
-        limit = int(budget_tokens * max(0.0, min(1.0, fact_share)))
-        fact_heading = _heading_cost(_FACTS_HEADING)
-        facts = select_evidence(candidates, len(candidates), limit - fact_heading)
-        parts = []
-        remaining = budget_tokens
-        if facts:
-            parts.append("\n".join([_FACTS_HEADING, *(hit.render() for hit in facts)]))
-            remaining -= fact_heading + sum(hit.cost for hit in facts)
-        episodes = self._episodes(query, k, remaining - _heading_cost(_EPISODES_HEADING), cutoff)
-        if episodes:
-            parts.append("\n".join([_EPISODES_HEADING, *(hit.render() for hit in episodes)]))
-        return "\n\n".join(parts)
+        episodes = rank_episodes(self.journal_store.evidence_rows(), query, now=cutoff)
+        chosen_facts, chosen_episodes = [], []
+
+        def render():
+            sections = []
+            if chosen_facts:
+                sections.append("\n".join([_FACTS_HEADING, *(hit.render() for hit in chosen_facts)]))
+            if chosen_episodes:
+                sections.append("\n".join([_EPISODES_HEADING, *(hit.render() for hit in chosen_episodes)]))
+            return "\n\n".join(sections)
+
+        fact_limit = int(budget_bytes * max(0.0, min(1.0, fact_share)))
+        used = 0
+        def extra(item, heading, existing, other):
+            line = len(item.render().encode("utf-8"))
+            if existing:
+                return 1 + line
+            return (2 if other else 0) + len(heading.encode("utf-8")) + 1 + line
+
+        for item in candidates:
+            if item.trust not in ("user", "operator", "reviewed"):
+                continue
+            cost = extra(item, _FACTS_HEADING, chosen_facts, chosen_episodes)
+            if used + cost <= budget_bytes:
+                chosen_facts.append(item)
+                used += cost
+        for item in candidates:
+            if item.trust in ("user", "operator", "reviewed"):
+                continue
+            cost = extra(item, _FACTS_HEADING, chosen_facts, chosen_episodes)
+            if used + cost <= fact_limit:
+                chosen_facts.append(item)
+                used += cost
+        for item in episodes:
+            if len(chosen_episodes) >= max(0, k):
+                break
+            cost = extra(item, _EPISODES_HEADING, chosen_episodes, chosen_facts)
+            if used + cost <= budget_bytes:
+                chosen_episodes.append(item)
+                used += cost
+        # Let useful facts use otherwise unused room, without evicting episodes.
+        selected_refs = {item.reference for item in chosen_facts}
+        for item in candidates:
+            if item.reference in selected_refs:
+                continue
+            cost = extra(item, _FACTS_HEADING, chosen_facts, chosen_episodes)
+            if used + cost <= budget_bytes:
+                chosen_facts.append(item)
+                used += cost
+        result.update(text=render(), facts_selected=len(chosen_facts),
+                      episodes_selected=len(chosen_episodes),
+                      omitted=len(candidates) + len(episodes) - len(chosen_facts) - len(chosen_episodes))
+        result["used_bytes"] = len(result["text"].encode("utf-8"))
+        return result

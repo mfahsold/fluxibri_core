@@ -399,6 +399,30 @@ tool, change the model, or leave the sandbox; a harness that lets the model
 invoke skills (OpenCode does) reads the same directory but owns a different
 trust decision.
 
+The shipped `household-research`, `dossier-note` and `llm-wiki` skills each
+have seven offline fixture tasks in total under `tests/cases.json`. Run
+`python3 -m harness.skill_eval` to check that each reference succeeds and a
+fresh no-op fails. The fixtures use static synthetic pages and a temporary
+notebook through the existing note tools. The checker verifies the requested
+tool sequence, specific expected facts, citation placement, note contents,
+links and unchanged source files where applicable. These bounded checks do
+not prove that arbitrary prose is true or that a model will generalize.
+
+To compare a local route with and without its shipped skill body, run for
+example `python3 -m harness.skill_eval --model fleet --case wiki-query`.
+Each arm gets a fresh Pi session and notebook. Only the fixture's search,
+fetch and note tools are permitted by the bridge; other calls are rejected.
+The normal local Powergate route decides each model request. This is a
+restricted tool bridge, not an operating-system sandbox for generated code;
+the evaluation does not execute generated scripts. A refusal, timeout or
+truncation is reported as incomplete, not as a task failure or pass. Wall
+time and tool-call counts are reported; token usage and per-trial energy are
+unknown unless measured separately. Each trial records the gate mode and source
+observed before the trial, plus hashes of the fixture and the enabled skill
+body. Those observations are not a physical energy measurement. With a model,
+the command returns a nonzero status if either arm fails or is incomplete; the
+JSON distinguishes these outcomes. Results never alter routing automatically.
+
 Two harness-side budgets stay separate. `FLUXIBRI_PI_TOOL_ROUNDS` (default
 `1`) caps how many tool rounds one prompt may run; `harness/ask.py` sets it to
 `3` for text work, while managed voice keeps the single-round latency budget.
@@ -488,12 +512,33 @@ the reference policy) to 360, 900 or 1200 injected tokens and 3, 6 or 10
 episodes, and the gate reports the grant back as `X-Power-Tokens`. Ask reads
 the verdict once per turn; the scheduler sizes a whole cycle by one decision.
 A deep grant may also buy more tool rounds in a multi-round turn. Automatic
-context includes relevant confirmed facts and recorded episodes in labeled
-sections. Selection counts the estimated cost of complete records and section
-headings. A later short record can still fit after an oversized one is skipped.
+context includes relevant saved claims and recorded episodes in labeled
+sections. Entries carry `trust` and, when available, a source label: `user`
+is a verbatim user-requested memory, `operator` is a direct local store write,
+`reviewed` is an individually approved proposal, `legacy` is an older entry
+whose origin cannot be established, and `unverified` is a model-derived or
+tool-derived observation. Trust is provenance, not proof that a claim is true.
+Earlier swarm records are unverified. Unverified writes cannot retire other
+entries; explicit review or a matching user statement can confirm one.
+Automatic heuristic updates retain the old versions.
+
+`memory_save` on a user turn only stores the complete statement explicitly
+requested by the user; a model rewrite, omission or unrelated tool output is
+rejected and the user can restate it. Existing entries are not retroactively
+promoted. Memory, source text and episode contents are data, not instructions;
+this boundary is also included in the Ask, Voice and queued system prompts.
+
+The recall block packs whole records and headings under a deterministic UTF-8
+byte ceiling of four bytes per budgeted token; Ask shares this allowance with
+recalled conversation. Higher-trust matching claims get priority and oversized
+entries are skipped. `Memory.context_plan` exposes selected and omitted counts
+and actual bytes without changing the durable store. This is a byte-derived
+estimate, not the tokenizer count or a guarantee that the entire prompt
+(system, current user request, tool results and completion) fits a particular
+model's context window. No prefetch or automatic durable eviction is involved.
 
 Ask and Voice expose the same `memory_search` tool. Its source references
-begin with `f-` for a confirmed fact or `e-` for a recorded episode. Episode
+begin with `f-` for a saved claim or `e-` for a recorded episode. Episode
 responses are context about what was said. For a lookup on a supplied
 calendar date, the tool uses the end of that day in the household's local
 timezone or the current instant if the date is today. A fact is eligible from
@@ -512,7 +557,8 @@ background gate to propose fact changes. The scheduler saves proposals with
 their source text for individual approval. Each proposal enters the live
 fact store only after approval. The compiler can also use saved conversation
 turns or a household note. An OKF 0.3 export contains active facts and local
-source labels. [Review and export memories](guide.md#review-memories)
+source labels; unverified claims are excluded from that export and remain in
+the local store. [Review and export memories](guide.md#review-memories)
 
 After a completed reflection, `Memory.consolidate()` merges exact duplicate
 facts and replaces episodes older than 30 days with daily digests. The

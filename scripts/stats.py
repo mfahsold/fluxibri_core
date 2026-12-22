@@ -70,7 +70,9 @@ def session_records(state_dir=None) -> list:
     records = []
     for path in paths:
         try:
-            records.append(json.loads(path.read_text(encoding="utf-8")))
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(record, dict):
+                records.append(record)
         except (OSError, ValueError):
             continue
     return records
@@ -91,12 +93,16 @@ def parse_fields(rest: str) -> dict:
 
 def gate_events(paths):
     for path in paths:
-        if not path or not path.exists():
+        if not path:
             continue
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            match = GATE_LINE.match(line)
-            if match:
-                yield parse_ts(match.group(1)), match.group(2), parse_fields(match.group(3))
+        try:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    match = GATE_LINE.match(line)
+                    if match:
+                        yield parse_ts(match.group(1)), match.group(2), parse_fields(match.group(3))
+        except OSError:
+            continue
 
 
 def voice_events(paths):
@@ -133,7 +139,8 @@ def _power_reply(origin, job_class):
             or "age_s" not in age or not isinstance(decision, dict)
             or not isinstance(decision.get("allowed"), bool)):
         return {"status": "invalid_response"}
-    status = "simulated" if power_source(payload) == "simulated" else "exporter_reported"
+    status = {"simulated": "simulated", "exporter": "exporter_reported"}.get(
+        power_source(payload), "unknown_source")
     sample = {"status": status, **age, "allowed": decision["allowed"]}
     if decision.get("tier") in ("small", "large", "idle"):
         sample["tier"] = decision["tier"]
@@ -202,7 +209,7 @@ def power_summary(state_dir, cutoff):
         if not isinstance(interactive, dict):
             continue
         status = interactive.get("status")
-        if status not in (*POWER_READINGS, "exporter_error", "gate_off",
+        if status not in (*POWER_READINGS, "unknown_source", "exporter_error", "gate_off",
                           "gate_unreachable", "gate_http_error", "invalid_response"):
             continue
         counts = result["samples"]
@@ -249,14 +256,24 @@ def since_cutoff(text: str):
 
 
 def _inside(stamp, cutoff):
-    return cutoff is None or stamp is None or stamp >= cutoff
+    return cutoff is None or (stamp is not None and stamp >= cutoff)
+
+
+def _duration(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return value if math.isfinite(value) and value >= 0 else None
 
 
 def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
               labels_path=None):
     report = {
         "window_cutoff": cutoff,
-        "requests": {"total": 0, "allowed": 0, "refused": 0, "bypass": 0,
+        "requests": {"total": 0, "allowed": 0, "refused": 0, "unknown": 0, "bypass": 0,
                      "by_capability": {}, "by_channel": {}, "by_model": {},
                      "by_route_request": {}, "by_mode": {},
                      "pool_peers": {},
@@ -264,7 +281,7 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
         "upstream": {"count": 0, "statuses": {}, "by_channel": {},
                      "outcomes": {}, "latency_ms": {}, "first_data_ms": {}, "estimated_wh": {}},
         "voice_sessions": {"started": 0, "renewed": 0, "ended": 0,
-                           "refused": 0},
+                           "refused": 0, "unconfirmed": 0},
         "turns": {"count": 0, "asr_ms": [], "brain_ms": [], "total_ms": [],
                   "first_audio_ms": []},
         "tools": {"count": 0, "by_name": {}, "duration_ms": [], "errors": 0},
@@ -282,8 +299,9 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
         if event == "gate.request":
             requests = report["requests"]
             requests["total"] += 1
-            allowed = fields.get("allowed") == "true"
-            requests["allowed" if allowed else "refused"] += 1
+            verdict = fields.get("allowed")
+            allowed = verdict == "true"
+            requests["allowed" if allowed else "refused" if verdict == "false" else "unknown"] += 1
             if fields.get("bypass") == "true":
                 requests["bypass"] += 1
             mode = fields.get("mode")
@@ -300,7 +318,7 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
                     bump(requests["pool_peers"], fields["channel"])
             if fields.get("model"):
                 bump(requests["by_model"], fields["model"])
-            if not allowed and fields.get("reason"):
+            if verdict == "false" and fields.get("reason"):
                 bump(requests["refused_reasons"], fields["reason"])
             named = fields.get("named", "")
             if named == "named model kept":
@@ -315,22 +333,25 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
                 bump(upstream["outcomes"], fields["outcome"])
             channel = fields.get("channel", "?")
             bump(upstream["by_channel"], channel)
-            if fields.get("duration_ms"):
-                upstream["latency_ms"].setdefault(channel, []).append(
-                    float(fields["duration_ms"]))
-            if fields.get("first_data_ms"):
-                upstream["first_data_ms"].setdefault(channel, []).append(
-                    float(fields["first_data_ms"]))
+            duration = _duration(fields.get("duration_ms"))
+            first_data = _duration(fields.get("first_data_ms"))
+            if duration is not None:
+                upstream["latency_ms"].setdefault(channel, []).append(duration)
+            if first_data is not None:
+                upstream["first_data_ms"].setdefault(channel, []).append(first_data)
         elif event == "gate.session":
             sessions = report["voice_sessions"]
             action = fields.get("action", "")
-            allowed = fields.get("allowed") != "false"
-            if action == "start":
-                sessions["started" if allowed else "refused"] += 1
-            elif action == "renew":
-                sessions["renewed" if allowed else "refused"] += 1
+            verdict = fields.get("allowed")
+            if action in ("start", "renew"):
+                if verdict == "true":
+                    sessions["started" if action == "start" else "renewed"] += 1
+                elif verdict == "false":
+                    sessions["refused"] += 1
+                else:
+                    sessions["unconfirmed"] += 1
             elif action == "end":
-                sessions["ended"] += 1
+                sessions["ended" if fields.get("released") == "true" else "unconfirmed"] += 1
 
     routing_rows = []
     for stamp, event, row in voice_events(voice_paths):
@@ -342,14 +363,16 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
             turns = report["turns"]
             turns["count"] += 1
             for key in ("asr_ms", "brain_ms", "total_ms", "first_audio_ms"):
-                if row.get(key) is not None:
-                    turns[key].append(float(row[key]))
+                duration = _duration(row.get(key))
+                if duration is not None:
+                    turns[key].append(duration)
         elif event == "tool.complete":
             tools = report["tools"]
             tools["count"] += 1
             bump(tools["by_name"], row.get("tool", "?"))
-            if row.get("duration_ms") is not None:
-                tools["duration_ms"].append(float(row["duration_ms"]))
+            duration = _duration(row.get("duration_ms"))
+            if duration is not None:
+                tools["duration_ms"].append(duration)
             if row.get("error"):
                 tools["errors"] += 1
         elif event and ("failed" in event or event.endswith(".error")):
@@ -361,15 +384,18 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
 
     conversations = report["conversations"]
     for record in records:
+        if not isinstance(record, dict):
+            continue
         conversation = record.get("conversation") if isinstance(
             record.get("conversation"), dict) else record
         lease = record.get("lease") if isinstance(record.get("lease"), dict) else record
-        stamp = conversation.get("updated_at")
-        if cutoff is not None and stamp is not None and float(stamp) < cutoff:
+        stamp = _duration(conversation.get("updated_at"))
+        if not _inside(stamp, cutoff):
             continue
         conversations["count"] += 1
         bump(conversations["by_lifecycle"], str(lease.get("lifecycle", "?")))
-        conversations["turns"].append(len(conversation.get("turns") or []))
+        turns = conversation.get("turns")
+        conversations["turns"].append(len(turns) if isinstance(turns, list) else 0)
 
     if url:
         live = live_gate(url)
@@ -377,9 +403,12 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
         # Wh per channel from the logged serving time and the gate's own
         # draw table. draw_w is an estimate for most channels, so the number
         # is labelled as one; without a reachable gate it is simply absent.
-        draw = {str(row.get("name")): float(row["draw_w"])
-                for row in live.get("channels") or []
-                if row.get("draw_w")}
+        draw = {}
+        for row in live.get("channels") or []:
+            if isinstance(row, dict):
+                watts = _duration(row.get("draw_w"))
+                if watts is not None:
+                    draw[str(row.get("name"))] = watts
         for channel, values in report["upstream"]["latency_ms"].items():
             if channel in draw and values:
                 wh = draw[channel] * (sum(values) / 1000.0) / 3600.0
@@ -401,14 +430,25 @@ def live_gate(url):
             channels = json.loads(response.read().decode("utf-8"))
     except (OSError, ValueError):
         return {"reachable": False}
+    if not isinstance(channels, dict) or not isinstance(channels.get("channels"), list):
+        return {"reachable": False, "reason": "invalid_response"}
     rows = []
-    for channel in channels.get("channels") or []:
-        rows.append({"name": channel.get("name"),
-                     "draw_w": channel.get("draw_w"),
-                     "energy": channel.get("energy"),
-                     "wanted": channel.get("wanted", 0)})
-    return {"reachable": True, "channels": rows,
-            "voice_busy": channels.get("voice_busy")}
+    invalid = 0
+    for channel in channels["channels"]:
+        if not isinstance(channel, dict) or not isinstance(channel.get("name"), str) or not channel["name"]:
+            invalid += 1
+            continue
+        wanted = channel.get("wanted")
+        energy = channel.get("energy")
+        rows.append({"name": channel["name"],
+                     "draw_w": _duration(channel.get("draw_w")),
+                     "energy": energy if isinstance(energy, dict) else None,
+                     "wanted": wanted if type(wanted) is int and wanted >= 0 else None})
+    result = {"reachable": True, "channels": rows,
+              "voice_busy": channels.get("voice_busy")}
+    if invalid:
+        result["invalid_channels"] = invalid
+    return result
 
 
 def _ms(value):
@@ -427,8 +467,8 @@ def render(report) -> str:
         "alles" if report["window_cutoff"] is None
         else "seit %s" % time.strftime("%Y-%m-%d %H:%M",
                                        time.localtime(report["window_cutoff"])))]
-    lines.append("  Gate-Anfragen        %d (%d erlaubt, %d verweigert, %d Bypass)"
-                 % (requests["total"], requests["allowed"], requests["refused"],
+    lines.append("  Gate-Anfragen        %d (%d erlaubt, %d verweigert, %d unbekannt, %d Bypass)"
+                 % (requests["total"], requests["allowed"], requests["refused"], requests["unknown"],
                     requests["bypass"]))
     if requests["by_capability"]:
         lines.append("    nach Fähigkeit     " + " · ".join(
@@ -476,9 +516,9 @@ def render(report) -> str:
             "%s %.3f Wh / %d Anfragen" % (
                 channel, wh, upstream["by_channel"].get(channel, 0))
             for channel, wh in sorted(upstream["estimated_wh"].items())))
-    lines.append("  Sprache              %d Grants · %d verlängert · %d beendet · %d verweigert"
+    lines.append("  Sprache              %d Grants · %d verlängert · %d beendet · %d verweigert · %d unbestätigt"
                  % (sessions["started"], sessions["renewed"], sessions["ended"],
-                    sessions["refused"]))
+                    sessions["refused"], sessions["unconfirmed"]))
     lines.append("  Turns                %d · ASR p50 %s · Gehirn p50 %s · gesamt p50 %s · erstes Audio p50 %s"
                  % (turns["count"], _ms(percentile(turns["asr_ms"], 50)),
                     _ms(percentile(turns["brain_ms"], 50)),
@@ -525,7 +565,9 @@ def render(report) -> str:
             "%s %d" % (row["name"], row["wanted"]) for row in live["channels"]
             if row.get("wanted")))
     elif live:
-        lines.append("  Live-Ledger          Gate nicht erreichbar")
+        lines.append("  Live-Ledger          " + (
+            "Gate-Antwort ungültig" if live.get("reason") == "invalid_response"
+            else "Gate nicht erreichbar"))
     power = report.get("power", {})
     if power.get("samples"):
         lines.append("  Stromstichproben     " + " · ".join(
@@ -549,13 +591,16 @@ def main(argv=None):
                         help="repeatable; default: voice/voice-server.jsonl(.1)")
     parser.add_argument("--state-dir", default=None,
                         help="session records and feedback (default ~/.fluxibri/state)")
-    parser.add_argument("--since", default="", help="24h, 7d, 90m or an ISO time")
+    parser.add_argument("--since", default=None, help="24h, 7d, 90m or an ISO time")
     parser.add_argument("--url", default=os.environ.get("FLUXIBRI_URL", ""),
                         help="gate URL for the live ledger or --sample-power (uses the configured gate)")
     parser.add_argument("--sample-power", action="store_true",
                         help="append one power sample from localhost and exit")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    cutoff = since_cutoff(args.since)
+    if args.since is not None and (cutoff is None or not math.isfinite(cutoff)):
+        parser.error("--since must be a duration like 24h or an ISO timestamp")
     gate_paths = [Path(args.gate_log).expanduser() if args.gate_log
                   else default_gate_log()]
     voice_paths = [Path(path).expanduser() for path in args.voice_log] or voice_logs()
@@ -566,7 +611,6 @@ def main(argv=None):
         except ValueError as error:
             parser.error(str(error))
         return 0
-    cutoff = since_cutoff(args.since)
     report = summarize(gate_paths, voice_paths, session_records(state_dir),
                        cutoff=cutoff, url=gate_base_url(args.url),
                        labels_path=feedback_path(state_dir))

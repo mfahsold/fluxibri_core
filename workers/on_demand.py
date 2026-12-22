@@ -18,6 +18,7 @@ import argparse
 import http.client
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -39,13 +40,30 @@ DEFAULT_IDLE_SECONDS = 900.0
 DEFAULT_START_TIMEOUT = 180.0
 
 
+def _correlation_id(headers):
+    if headers is not None:
+        for name in ("X-Fluxibri-Request", "X-Request-ID"):
+            values = headers.get_all(name, [])
+            if len(values) == 1 and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", values[0]):
+                return values[0]
+    return ""
+
+
+def _write_log(message, *, flush=False):
+    timestamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    sys.stderr.write("%s on-demand %s\n" % (timestamp, message))
+    if flush:
+        sys.stderr.flush()
+
+
 def _json_reply(handler, status, payload):
     body = json.dumps(payload).encode("utf-8")
     handler.send_response(status)
     handler.send_header("Content-Type", "application/json")
     handler.send_header("Content-Length", str(len(body)))
     handler.end_headers()
-    handler.wfile.write(body)
+    if handler.command != "HEAD":
+        handler.wfile.write(body)
 
 
 class Backend:
@@ -84,7 +102,7 @@ class Backend:
                 connection.request("GET", path)
                 response = connection.getresponse()
                 response.read(1024)
-                if response.status < 500:
+                if 200 <= response.status < 300:
                     return True
             except (OSError, http.client.HTTPException):
                 pass
@@ -200,7 +218,29 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):  # noqa: A002 - stdlib signature
         if getattr(self.server, "quiet", False):
             return
-        super().log_message(format, *args)
+        _write_log(format % args)
+
+    def log_error(self, format, *args):  # noqa: A002 - may contain a raw request
+        value = args[0] if args else ""
+        status = str(int(value)) if isinstance(value, int) else str(value)
+        if not re.fullmatch(r"[0-9]{3}", status):
+            status = "-"
+        self.log_message("protocol_error status=%s", status)
+
+    def log_request(self, code="-", size="-"):
+        # Paths and query strings can contain private job data. The proxy log
+        # needs the method and result, not the original request target.
+        method = getattr(self, "command", "") or ""
+        if not re.fullmatch(r"[A-Z]{1,16}", method):
+            method = "other"
+        status = str(int(code)) if isinstance(code, int) else str(code)
+        if not re.fullmatch(r"[0-9]{3}", status):
+            status = "-"
+        correlation = _correlation_id(getattr(self, "headers", None))
+        if correlation:
+            self.log_message("request method=%s status=%s id=%s", method, status, correlation)
+        else:
+            self.log_message("request method=%s status=%s", method, status)
 
     def _status(self, path=""):
         payload = {"status": "ok", "on_demand": True, **self.server.backend.status()}
@@ -236,6 +276,7 @@ class Handler(BaseHTTPRequestHandler):
                 "type": "upstream",
                 "message": "on-demand backend failed to start: %s" % error}})
         connection = http.client.HTTPConnection(backend.host, backend.port, timeout=1800)
+        response_started = False
         try:
             headers = {key: value for key, value in self.headers.items()
                        if key.lower() not in HOP_HEADERS | {"host", "content-length"}}
@@ -255,6 +296,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Connection", "close")
                 self.close_connection = True
             self.end_headers()
+            response_started = True
             if self.command != "HEAD":
                 while True:
                     if hasattr(response, "read1"):
@@ -262,16 +304,28 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         chunk = response.read(8192)
                     if not chunk:
+                        if response.length is not None and response.length > 0:
+                            raise http.client.IncompleteRead(b"", response.length)
                         break
                     self.wfile.write(chunk)
                     self.wfile.flush()
         except (OSError, http.client.HTTPException) as error:
-            try:
-                _json_reply(self, 502, {"error": {
-                    "type": "upstream",
-                    "message": "on-demand backend connection failed: %s" % error}})
-            except OSError:
-                pass
+            if response_started:
+                # HTTP headers are already on the wire. A second response here
+                # would corrupt the stream and can hide a truncated answer.
+                self.close_connection = True
+                correlation = _correlation_id(getattr(self, "headers", None))
+                message = "backend_response_interrupted error=%s" % type(error).__name__
+                if correlation:
+                    message += " id=" + correlation
+                _write_log(message, flush=True)
+            else:
+                try:
+                    _json_reply(self, 502, {"error": {
+                        "type": "upstream",
+                        "message": "on-demand backend connection failed: %s" % error}})
+                except OSError:
+                    pass
         finally:
             connection.close()
             backend.release()

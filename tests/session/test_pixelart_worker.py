@@ -45,11 +45,12 @@ def _http_json(url, payload=None):
 
 
 class PixelArtWorkerServerTest(unittest.TestCase):
-    def _start(self, *, segmenter_fn=None, xpixel=None):
+    def _start(self, *, segmenter_fn=None, xpixel=None, gradient_fallback=False):
         server = pixelart_server.PixelArtServer(
             ("127.0.0.1", 0),
             segmenter_fn=segmenter_fn,
             xpixel=xpixel,
+            gradient_fallback=gradient_fallback,
             quiet=True,
         )
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -174,7 +175,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
                 encoding="utf-8",
             )
             fake_cli.chmod(fake_cli.stat().st_mode | stat.S_IXUSR)
-            base = self._start(xpixel=fake_cli)
+            base = self._start(xpixel=fake_cli, gradient_fallback=True)
             _, health = _http_json(base + "/healthz")
             self.assertTrue(health["xpixel"])
             self.assertTrue(health["capabilities"]["cutout"])
@@ -229,6 +230,133 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         })
         self.assertEqual(status, 400)
         self.assertIn("multiples of 16", err["error"]["message"])
+
+    def test_xpixel_segmenter_refines_alpha_and_explicit_mask_takes_precedence(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-fake-xpixel-") as tmp:
+            cli = Path(tmp) / "fake_xpixel.py"
+            cli.write_text(
+                f"#!{sys.executable}\n"
+                "import sys\n"
+                "from PIL import Image, ImageDraw\n"
+                "img = Image.new('RGBA', (64, 64), (0, 0, 0, 0))\n"
+                "ImageDraw.Draw(img).rectangle((16, 16, 47, 47), fill=(20, 180, 90, 255))\n"
+                "img.save(sys.argv[sys.argv.index('-o') + 1], format='PNG')\n",
+                encoding="utf-8",
+            )
+            cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+            calls = []
+            failures = []
+
+            def segmenter(image):
+                calls.append(image.size)
+                if failures:
+                    raise RuntimeError("segmentation unavailable")
+                mask = Image.new("L", image.size, 0)
+                # Include transparent XPixel background to verify it stays transparent.
+                for x in range(image.width // 2):
+                    for y in range(image.height):
+                        mask.putpixel((x, y), 255)
+                return mask
+
+            base = self._start(segmenter_fn=segmenter, xpixel=cli)
+            payload = {
+                "prompt": "pixel mascot", "width": 256, "height": 256,
+                "target": "256x256", "cutout": True,
+                "image": _png_b64(Image.new("RGB", (64, 64), (10, 20, 30))),
+            }
+            status, body = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(calls, [(64, 64)])
+            self.assertIn("cutout_alpha", body["steps"])
+            cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["cutout_b64_json"])))
+            self.assertEqual(cutout.size, (64, 128))
+            self.assertEqual(cutout.getchannel("A").getextrema(), (255, 255))
+
+            payload["mask"] = _png_b64(Image.new("L", (64, 64), 128))
+            status, body = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(len(calls), 1, "explicit mask must bypass the segmenter")
+            cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["cutout_b64_json"])))
+            self.assertEqual(cutout.size, (128, 128))
+            self.assertEqual(cutout.getchannel("A").getextrema(), (128, 128))
+
+            del payload["mask"]
+            failures.append(True)
+            status, body = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 502)
+            self.assertEqual(body["error"]["message"], "Render failed.")
+            failures.clear()
+            status, body = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 200)
+            self.assertIn("cutout_b64_json", body["data"][0])
+
+    def test_xpixel_opaque_gradient_fallback_and_unsuitable_retry(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-fake-xpixel-") as tmp:
+            cli = Path(tmp) / "fake_xpixel.py"
+            cli.write_text(
+                f"#!{sys.executable}\n"
+                "import sys\n"
+                "from PIL import Image, ImageDraw\n"
+                "img = Image.new('RGBA', (64, 64))\n"
+                "for y in range(64):\n"
+                "    for x in range(64):\n"
+                "        v = 205 + x // 4 + y // 6\n"
+                "        img.putpixel((x, y), (v, v, v, 255))\n"
+                "if sys.argv[sys.argv.index('--seed') + 1] != '2':\n"
+                "    ImageDraw.Draw(img).ellipse((15, 15, 48, 48), fill=(20, 80, 120, 255))\n"
+                "img.save(sys.argv[sys.argv.index('-o') + 1], format='PNG')\n",
+                encoding="utf-8",
+            )
+            cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+            base = self._start(xpixel=cli, gradient_fallback=True)
+            _, health = _http_json(base + "/healthz")
+            self.assertTrue(health["capabilities"]["gradient_fallback"])
+            payload = {
+                "prompt": "pixel mascot", "width": 256, "height": 256,
+                "target": "256x256", "cutout": True, "seed": 1,
+                "image": _png_b64(Image.new("RGB", (64, 64), (10, 20, 30))),
+            }
+            status, body = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 200)
+            self.assertIn("cutout_alpha", body["steps"])
+            cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["cutout_b64_json"])))
+            self.assertEqual(cutout.getchannel("A").getextrema(), (0, 255))
+            self.assertEqual(cutout.getpixel((0, 0))[3], 0)
+            payload["seed"] = 2
+            status, _ = _http_json(base + "/v1/images/edits", payload)
+            self.assertEqual(status, 502)
+            payload["seed"] = 1
+            self.assertEqual(_http_json(base + "/v1/images/edits", payload)[0], 200)
+
+    def test_xpixel_refined_mask_tracks_nonuniform_exact_upscale(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-fake-xpixel-") as tmp:
+            cli = Path(tmp) / "fake_xpixel.py"
+            cli.write_text(
+                f"#!{sys.executable}\n"
+                "import sys\n"
+                "from PIL import Image\n"
+                "Image.new('RGBA', (64, 32), (20, 80, 120, 255)).save(\n"
+                "    sys.argv[sys.argv.index('-o') + 1], format='PNG')\n",
+                encoding="utf-8",
+            )
+            cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+
+            def half_mask(image):
+                mask = Image.new("L", image.size, 0)
+                for y in range(image.height // 2):
+                    for x in range(image.width):
+                        mask.putpixel((x, y), 255)
+                return mask
+
+            base = self._start(xpixel=cli, segmenter_fn=half_mask)
+            status, body = _http_json(base + "/v1/images/edits", {
+                "prompt": "wide sprite", "width": 256, "height": 256,
+                "target": "256x256", "cutout": True,
+                "image": _png_b64(Image.new("RGB", (64, 32), (20, 30, 40))),
+            })
+            self.assertEqual(status, 200)
+            cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["cutout_b64_json"])))
+            self.assertEqual(cutout.size, (256, 128))
 
 
 if __name__ == "__main__":

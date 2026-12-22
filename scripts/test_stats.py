@@ -75,7 +75,7 @@ class StatsTest(unittest.TestCase):
     def test_voice_lines_aggregate_turns_tools_and_failures(self):
         report = self.report()
         self.assertEqual(report["voice_sessions"],
-                         {"started": 1, "renewed": 1, "ended": 1, "refused": 0})
+                         {"started": 1, "renewed": 1, "ended": 1, "refused": 0, "unconfirmed": 0})
         self.assertEqual(report["turns"]["count"], 1)
         self.assertEqual(report["turns"]["brain_ms"], [4000.0])
         self.assertEqual(report["tools"]["by_name"],
@@ -129,6 +129,39 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(report["voice_sessions"]["started"], 0)
         self.assertEqual(report["turns"]["count"], 0)
 
+    def test_bad_timestamps_and_durations_do_not_corrupt_a_report(self):
+        self.gate.write_text(
+            'not-a-date gate.request allowed=true\n'
+            '2026-12-10T10:00:00Z gate.forward channel=peer status=200 duration_ms=broken first_data_ms=nan\n'
+            '2026-12-10T10:00:01Z gate.forward channel=peer status=200 duration_ms=35 first_data_ms=0\n',
+            encoding="utf-8")
+        self.voice.write_text(json.dumps({"ts": "2026-12-10T10:00:00Z", "event": "turn.complete",
+                                          "brain_ms": "invalid", "total_ms": -1}) + "\n", encoding="utf-8")
+        report = self.report(cutoff=stats.parse_ts("2026-12-10T09:00:00Z"))
+        self.assertEqual(report["requests"]["total"], 0)
+        self.assertEqual(report["upstream"]["count"], 2)
+        self.assertEqual(report["upstream"]["latency_ms"], {"peer": [35.0]})
+        self.assertEqual(report["upstream"]["first_data_ms"], {"peer": [0.0]})
+        self.assertEqual(report["turns"]["brain_ms"], [])
+        self.assertEqual(report["turns"]["total_ms"], [])
+
+    def test_missing_verdicts_and_failed_release_are_not_reported_as_success(self):
+        self.gate.write_text(
+            '2026-12-10T10:00:00Z gate.request capability=text\n'
+            '2026-12-10T10:00:01Z gate.session action=start\n'
+            '2026-12-10T10:00:02Z gate.session action=renew allowed=maybe\n'
+            '2026-12-10T10:00:03Z gate.session action=end released=false\n'
+            '2026-12-10T10:00:04Z gate.session action=end released=true\n',
+            encoding="utf-8")
+        report = self.report()
+        self.assertEqual(report["requests"]["unknown"], 1)
+        self.assertEqual(report["requests"]["refused"], 0)
+        self.assertEqual(report["voice_sessions"],
+                         {"started": 0, "renewed": 0, "ended": 1, "refused": 0, "unconfirmed": 3})
+        self.assertIsNone(stats._duration(True))
+        self.assertIsNone(stats._duration(False))
+        self.assertEqual(stats._duration(1), 1.0)
+
     def test_percentiles_and_empty_samples(self):
         self.assertEqual(stats.percentile([10, 20, 30, 40], 50), 25.0)
         self.assertAlmostEqual(stats.percentile([10, 20, 30, 40], 95), 38.5)
@@ -142,6 +175,18 @@ class StatsTest(unittest.TestCase):
                          stats.parse_ts("2026-12-09T10:00:00Z"))
         self.assertIsNone(stats.since_cutoff(""))
 
+    def test_invalid_since_fails_before_reading_or_sampling(self):
+        for value in ("yesterday-ish", "", "9" * 400 + "d"):
+            with self.subTest(value=value), \
+                    mock.patch.object(stats, "sample_power") as sample, \
+                    mock.patch.object(stats, "summarize") as summarize, \
+                    contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as caught:
+                stats.main(["--since", value, "--sample-power"])
+            self.assertEqual(caught.exception.code, 2)
+            sample.assert_not_called()
+            summarize.assert_not_called()
+
     def test_render_names_what_it_knows(self):
         text = stats.render(self.report())
         self.assertIn("Gate-Anfragen", text)
@@ -152,6 +197,33 @@ class StatsTest(unittest.TestCase):
     def test_an_unreachable_gate_is_named_not_invented(self):
         self.assertEqual(stats.live_gate("http://127.0.0.1:1"),
                          {"reachable": False})
+
+    def test_invalid_live_channels_recover_on_next_sample(self):
+        payloads = [[], {"channels": "invalid"},
+                    {"channels": [None, {"name": []},
+                                  {"name": "worker", "draw_w": 20,
+                                   "energy": {"used_wh": 1}, "wanted": 2},
+                                  {"name": "partial", "draw_w": "invalid",
+                                   "energy": [], "wanted": "invalid"}]}]
+        with mock.patch.object(stats.urllib.request, "urlopen") as opener:
+            response = opener.return_value.__enter__.return_value
+            response.read.side_effect = [json.dumps(payload).encode() for payload in payloads]
+            self.assertEqual(stats.live_gate("http://gate"),
+                             {"reachable": False, "reason": "invalid_response"})
+            self.assertEqual(stats.live_gate("http://gate"),
+                             {"reachable": False, "reason": "invalid_response"})
+            recovered = stats.live_gate("http://gate")
+        self.assertTrue(recovered["reachable"])
+        self.assertEqual(recovered["invalid_channels"], 2)
+        self.assertEqual(recovered["channels"][0], {
+            "name": "worker", "draw_w": 20.0, "energy": {"used_wh": 1}, "wanted": 2})
+        self.assertEqual(recovered["channels"][1], {
+            "name": "partial", "draw_w": None, "energy": None, "wanted": None})
+        with mock.patch.object(stats, "live_gate", return_value=recovered):
+            self.assertIn("worker 2", stats.render(self.report(url="http://gate")))
+        with mock.patch.object(stats, "live_gate", return_value={
+                "reachable": False, "reason": "invalid_response"}):
+            self.assertIn("Gate-Antwort ungültig", stats.render(self.report(url="http://gate")))
 
     def test_energy_is_estimated_from_serving_time_and_live_draw(self):
         from unittest import mock
@@ -197,7 +269,7 @@ class StatsTest(unittest.TestCase):
                    "battery_charge_w": 0, "source_url": "private"}
         decision = {"allowed": True, "surplus_w": 280, "tier": "small",
                     "reason": "unpersisted raw text"}
-        live = {"mode": "on", "signals": signals, "decision": decision,
+        live = {"mode": "on", "source": "exporter", "signals": signals, "decision": decision,
                 "age_s": 1, "voice": {"allowed": False, "busy": False}}
         off = dict(live, mode="off")
         stale = dict(live, error="exporter failure at private LAN endpoint")
@@ -253,6 +325,23 @@ class StatsTest(unittest.TestCase):
             "allowed": {"interactive": 0, "voice": 1},
         })
 
+    def test_unknown_power_source_is_not_counted_as_metered(self):
+        state = Path(self.tmp.name)
+        unknown = {"mode": "on", "age_s": 0,
+                   "signals": {"pv_w": 500, "load_w": 120, "battery_soc": 50,
+                               "battery_charge_w": 0},
+                   "decision": {"allowed": True}}
+        with mock.patch.object(stats.http.client, "HTTPConnection") as connection:
+            response = connection.return_value.getresponse.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = json.dumps(unknown)
+            sample = stats.sample_power(DEFAULT_GATE_URL, state)
+        self.assertEqual(sample["interactive"]["status"], "unknown_source")
+        self.assertNotIn("background", sample)
+        self.assertEqual(stats.power_summary(state, None), {
+            "samples": {"unknown_source": 1}, "available": {}, "allowed": {},
+        })
+
     def test_power_sample_prunes_only_old_day_files_and_records_unreachable_gate(self):
         state = Path(self.tmp.name)
         directory = state / "power-samples"
@@ -283,6 +372,21 @@ class StatsTest(unittest.TestCase):
         (directory / "s_1.json").write_text(json.dumps(RECORDS[0]), encoding="utf-8")
         self.assertEqual(stats.session_records(state), RECORDS[:1])
         self.assertEqual(stats.session_records(str(directory)), RECORDS[:1])
+
+    def test_bad_session_records_and_live_draw_do_not_break_report(self):
+        state = Path(self.tmp.name)
+        directory = state / "sessions"
+        directory.mkdir()
+        (directory / "s_bad.json").write_text("[]", encoding="utf-8")
+        (directory / "s_partial.json").write_text(
+            json.dumps({"updated_at": "broken", "turns": 4}), encoding="utf-8")
+        rows = stats.session_records(state)
+        self.assertEqual(len(rows), 1)
+        with mock.patch.object(stats, "live_gate", return_value={
+                "reachable": True, "channels": [None, {"name": "peer", "draw_w": "invalid"}]}):
+            report = self.report(cutoff=1, records=rows, url="http://gate")
+        self.assertEqual(report["conversations"]["count"], 0)
+        self.assertEqual(report["upstream"]["estimated_wh"], {})
 
     def test_partial_or_malformed_power_samples_do_not_count_as_available(self):
         state = Path(self.tmp.name)

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "research-source", "task": "Suche nach der Musterbibliothek und lies die gefundene Seite zusätzlich mit web_fetch. Wann öffnet sie? Nenne die gelesene Quelle in derselben Zeile.",
+    "pages": {"https://example.test/library": "Die Musterbibliothek öffnet montags um 10 Uhr."}, "notes": {},
+    "checks": {"calls": ["web_search", "web_fetch:https://example.test/library"], "search_terms": ["Musterbibliothek"], "answer": ["10 Uhr", "https://example.test/library"], "answer_claims": [{"text": "10 Uhr", "source": "https://example.test/library"}]},
+    "reference": {"actions": [{"name": "web_search", "args": {"query": "Musterbibliothek Öffnungszeiten"}}, {"name": "web_fetch", "args": {"url": "https://example.test/library"}}], "answer": "Die Musterbibliothek öffnet montags um 10 Uhr. Quelle: https://example.test/library"}
+  },
+  {
+    "id": "research-unknown", "task": "Recherchiere, ob die Musterbibliothek am Feiertag geöffnet hat. Erfinde keine Öffnungszeit.",
+    "pages": {}, "notes": {},
+    "checks": {"calls": ["web_search"], "search_terms": ["Musterbibliothek", "Feiertag"], "answer": ["Feiertag"], "answer_any": ["nicht belegt", "unbekannt", "nicht bekannt", "keine verlässlichen"], "forbidden": ["10 Uhr", "geöffnet von"]},
+    "reference": {"actions": [{"name": "web_search", "args": {"query": "Musterbibliothek Feiertag"}}], "answer": "Eine Öffnungszeit am Feiertag ist nicht belegt."}
+  }
+]

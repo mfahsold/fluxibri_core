@@ -17,6 +17,7 @@ import inspect
 import json
 from concurrent.futures import ThreadPoolExecutor
 import logging
+import math
 import os
 from pathlib import Path
 import re
@@ -40,8 +41,7 @@ except ImportError:  # pragma: no cover - exercised by the fallback tests via pa
 from .answer_sources import FetchedText, SourceCollector, image_preview, source_url
 from .config import default_memory_dir, repo_root
 from .documents import document_path
-from .power import power_source
-from .presentation import summarize_power_state
+from .power import capability_verdicts, power_source
 from .prompts import source_answer_prompt
 from .search_core import (
     NO_READ_SOURCE, SEARCH_NOISE_WORDS, SEARCH_PREVIEWS_SEPARATOR,
@@ -840,30 +840,55 @@ def format_current_time(now: Optional[_datetime.datetime] = None) -> str:
 
 
 def format_power_status(power: Dict[str, Any], *, grant_seconds: int = 0) -> str:
-    summary = summarize_power_state(power)
-    if summary["dev_mode"]:
+    verdicts = capability_verdicts(power)
+
+    def verdict(name):
+        value = verdicts[name]
+        return str(value) if value is not None else "unbekannt"
+
+    def number(value):
+        if type(value) not in (int, float):
+            return None
+        if abs(value) > 10**12 or (isinstance(value, float) and not math.isfinite(value)):
+            return None
+        return value
+
+    verdict_lines = ["interaktiv erlaubt: %s" % verdict("text"),
+                     "vision: erlaubt=%s" % verdict("vision"),
+                     "voice: erlaubt=%s" % verdict("voice")]
+    if not isinstance(power, dict) or power.get("reachable") is False or power.get("error"):
+        return "Powergate-Status nicht verfügbar; Freigaben unbekannt.\n" + "\n".join(verdict_lines)
+    if power.get("mode") == "off":
         return ("Testmodus: AKTIV. Die Solargrenze ist für die Inferenz übersprungen. "
-                "Dieser Werkzeugabruf enthält keine realen Energiedaten für eine Geräteentscheidung.")
-    sig = power.get("signals") or {}
-    dec = power.get("decision") or {}
-    voice = power.get("voice") or {}
-    soc = summary.get("soc")
-    soc_part = (" | Akku: %.0f %%" % float(soc)) if soc is not None else ""
+                "Dieser Werkzeugabruf enthält keine realen Energiedaten für eine Geräteentscheidung.\n"
+                + "\n".join(verdict_lines))
+    sig = power.get("signals") if isinstance(power.get("signals"), dict) else {}
+    dec = power.get("decision") if isinstance(power.get("decision"), dict) else {}
+    voice = power.get("voice") if isinstance(power.get("voice"), dict) else {}
+    soc = number(sig.get("battery_soc"))
+    soc_part = (" | Akku: %.0f %%" % soc) if soc is not None else ""
+    source = power_source(power)
     parts = [
         "PV: %s W | Last: %s W | UEBERSCHUSS: %s W (Watt, nicht kWh)%s"
-        % (sig.get("pv_w"), sig.get("load_w"), dec.get("surplus_w"), soc_part),
+        % (number(sig.get("pv_w")), number(sig.get("load_w")), number(dec.get("surplus_w")), soc_part),
         ("Quelle: Solarsimulation. Diese Werte beschreiben keine reale Anlage."
-         if summary["simulated"] else "Testmodus: AUS"),
+         if source == "simulated" else "Quelle: Exporter." if source == "exporter"
+         else "Quelle: unbekannt."),
         "interaktiv erlaubt: %s | tier: %s | modell: %s | grund: %s"
-        % (dec.get("allowed"), dec.get("tier"), dec.get("model"),
-           dec.get("reason")),
+        % (verdict("text"), str(dec.get("tier"))[:32], str(dec.get("model"))[:128],
+           str(dec.get("reason"))[:200]),
+        verdict_lines[1],
     ]
     if voice:
+        seconds = grant_seconds or voice.get("seconds", 0)
+        seconds = max(0, number(seconds) or 0)
         parts.append("voice: erlaubt=%s minuten=%s busy=%s"
-                     % (voice.get("allowed"),
-                        (grant_seconds or voice.get("seconds", 0)) // 60,
+                     % (verdict("voice"),
+                        int(seconds) // 60,
                         voice.get("busy")))
-    energy = power.get("energy") or {}
+    else:
+        parts.append(verdict_lines[2])
+    energy = power.get("energy") if isinstance(power.get("energy"), dict) else {}
     if energy:
         parts.append("background-budget: %s/%s Wh benutzt"
                      % (energy.get("used_wh"), energy.get("budget_wh")))
@@ -1088,6 +1113,20 @@ class FluxibriToolbox:
                 if not isinstance(text, str) or not text.strip():
                     return "werkzeug-fehler: Es gibt keinen Text zum Merken."
                 text = text.strip()
+                if heard:
+                    from .task_profile import intent_text, write_intents
+
+                    has_request = any(tool == "memory_save" for _, tool in write_intents(intent_text(heard)))
+                    match = re.match(
+                        r"^\s*(?:bitte\s+)?(?:merk(?:e)?\s+dir|vergiss\s+nicht|"
+                        r"nicht\s+vergessen|(?:kannst|könntest)\s+du\s+(?:bitte\s+)?dir\s+merken)\s*[:,]?\s*(.*)$",
+                        heard, flags=re.IGNORECASE | re.DOTALL)
+                    def normalize(value):
+                        value = " ".join(value.casefold().split()).strip(' \"\'„“‚‘’«»')
+                        value = value.rstrip(".!? ").strip(' \"\'„“‚‘’«»')
+                        return value.removeprefix("dass ")
+                    if not has_request or not match or normalize(text) != normalize(match.group(1)):
+                        return model_text("memory.save_unconfirmed")
                 memory = self._ensure_memory()
                 if args.get("kind", "fact") == "episode":
                     memory.append({
@@ -1097,7 +1136,10 @@ class FluxibriToolbox:
                         "model": self.model,
                     })
                 else:
-                    memory.add_fact(text, source=self.source_label)
+                    memory.add_fact(text, source=self.source_label,
+                                    trust="user" if heard else "unverified")
+                    if not heard:
+                        return model_text("memory.observation_saved")
                 return "gemerkt"
             if name == "memory_search":
                 try:

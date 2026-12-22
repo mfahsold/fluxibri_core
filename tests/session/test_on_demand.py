@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import json
+import http.client
+import io
 import os
 from pathlib import Path
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
+from unittest import mock
 import urllib.request
 import concurrent.futures
 
@@ -61,11 +65,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 time.sleep(0.03)
             return
+        if self.path == "/v1/truncated":
+            self.send_response(200)
+            self.send_header("Content-Length", "100")
+            self.end_headers()
+            self.wfile.write(b"partial")
+            self.wfile.flush()
+            self.close_connection = True
+            return
         self.reply({"path": self.path})
     def do_POST(self):
         size = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(size)
-        self.reply({"echo": raw.decode(), "path": self.path})
+        self.reply({"echo": raw.decode(), "path": self.path,
+                    "request_id": self.headers.get("X-Request-ID"),
+                    "fluxibri_id": self.headers.get("X-Fluxibri-Request")})
 
 server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
 signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
@@ -100,6 +114,9 @@ class OnDemandProxyTest(unittest.TestCase):
         self.backend_script = root / "backend.py"
         self.backend_script.write_text(BACKEND, encoding="utf-8")
         self.log = root / "starts.log"
+        self.proxy_log = root / "proxy.log"
+        log_file = self.proxy_log.open("w", encoding="utf-8")
+        self.addCleanup(log_file.close)
         self.port = free_port()
         self.backend_port = free_port()
         self.process = subprocess.Popen([
@@ -108,7 +125,7 @@ class OnDemandProxyTest(unittest.TestCase):
             "--idle-seconds", "0.6", "--start-timeout", "5",
             "--", sys.executable, str(self.backend_script),
             str(self.backend_port), str(self.log),
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ], stdout=subprocess.DEVNULL, stderr=log_file)
         self.addCleanup(self._stop)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
@@ -131,6 +148,16 @@ class OnDemandProxyTest(unittest.TestCase):
     def _starts(self):
         return len(self.log.read_text().splitlines()) if self.log.exists() else 0
 
+    def test_direct_proxy_keeps_supplied_correlation_headers(self):
+        request = urllib.request.Request(
+            "http://127.0.0.1:%d/v1/chat/completions" % self.port,
+            data=b"{}", method="POST",
+            headers={"X-Request-ID": "direct id!", "X-Fluxibri-Request": "direct.example"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            result = json.loads(response.read())
+        self.assertEqual(result["request_id"], "direct id!")
+        self.assertEqual(result["fluxibri_id"], "direct.example")
+
     def _wait(self, predicate, timeout=6):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -147,6 +174,35 @@ class OnDemandProxyTest(unittest.TestCase):
         self.assertFalse(snapshot["backend_running"])
         time.sleep(0.2)
         self.assertEqual(self._starts(), 0)
+
+    def test_head_health_on_persistent_connection_has_no_body(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(connection.close)
+        connection.request("HEAD", "/healthz")
+        reply = connection.getresponse()
+        self.assertEqual(reply.status, 200)
+        self.assertEqual(reply.read(), b"")
+        connection.request("GET", "/healthz")
+        reply = connection.getresponse()
+        self.assertEqual(reply.status, 200)
+        self.assertFalse(json.loads(reply.read())["backend_running"])
+        self.assertEqual(self._starts(), 0)
+
+    def test_truncated_backend_closes_without_writing_second_response(self):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(connection.close)
+        connection.request("GET", "/v1/truncated", headers={
+            "X-Fluxibri-Request": "r_truncated_1", "X-Request-ID": "private invalid id!"})
+        reply = connection.getresponse()
+        self.assertEqual(reply.status, 200)
+        with self.assertRaises(http.client.IncompleteRead) as caught:
+            reply.read()
+        self.assertEqual(caught.exception.partial, b"partial")
+        self.assertEqual(post("http://127.0.0.1:%d/v1/retry" % self.port, {"n": 1})[0], 200)
+        output = self.proxy_log.read_text(encoding="utf-8")
+        self.assertRegex(output, r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z on-demand "
+                                 r"backend_response_interrupted error=IncompleteRead id=r_truncated_1")
+        self.assertNotIn("private invalid id", output)
 
     def test_request_starts_backend_streams_and_idle_stops_it(self):
         status, body = post("http://127.0.0.1:%d/v1/test" % self.port, {"hello": "world"})
@@ -190,6 +246,74 @@ class OnDemandProxyTest(unittest.TestCase):
 
 
 class BackendFailureTest(unittest.TestCase):
+    def test_protocol_error_is_timestamped_redacted_and_next_request_works(self):
+        from http.server import ThreadingHTTPServer
+        from workers.on_demand import Handler
+
+        class HealthBackend:
+            def status(self):
+                return {"backend_running": False}
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.backend = HealthBackend()
+        server.quiet = False
+        thread = threading.Thread(target=server.serve_forever,
+                                  kwargs={"poll_interval": 0.02}, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (server.shutdown(), server.server_close(), thread.join()))
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as log:
+            with socket.create_connection(server.server_address, timeout=5) as conn:
+                conn.sendall(b"GET /?token=private-query-secret HTTP/2.0\r\n\r\n")
+                response = conn.recv(4096)
+            self.assertIn(b"505", response)
+            status, _ = get("http://127.0.0.1:%d/healthz" % server.server_address[1])
+            self.assertEqual(status, 200)
+            output = log.getvalue()
+        self.assertRegex(output, r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z on-demand protocol_error status=505")
+        self.assertIn("request method=GET status=200", output)
+        self.assertNotIn("private-query-secret", output)
+
+    def test_request_log_omits_request_target(self):
+        from email.message import Message
+        from workers.on_demand import Handler
+        handler = object.__new__(Handler)
+        handler.command = "GET"
+        handler.path = "/v1/private?token=secret"
+        handler.requestline = "GET /v1/private?token=secret HTTP/1.1"
+        entries = []
+        handler.log_message = lambda fmt, *args: entries.append(fmt % args)
+        handler.log_request(200)
+        self.assertEqual(entries, ["request method=GET status=200"])
+        handler.headers = Message()
+        handler.headers["X-Fluxibri-Request"] = "r_example"
+        handler.log_request(503)
+        self.assertEqual(entries[-1], "request method=GET status=503 id=r_example")
+        handler.headers.replace_header("X-Fluxibri-Request", "secret?value")
+        handler.log_request(503)
+        self.assertEqual(entries[-1], "request method=GET status=503")
+
+    def test_readiness_requires_success_and_tries_next_path(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        import threading
+        from workers.on_demand import Backend
+
+        class Health(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                self.send_response(200 if self.path == "/ready" else 404)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Health)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (server.shutdown(), server.server_close(), thread.join()))
+        port = server.server_address[1]
+        self.assertFalse(Backend(["ignored"], port=port, ready_paths=("/missing",))._ready())
+        self.assertTrue(Backend(["ignored"], port=port, ready_paths=("/missing", "/ready"))._ready())
+
     def test_timeout_releases_start_lock_and_allows_retry(self):
         from workers.on_demand import Backend
         backend = Backend([sys.executable, "-c", "import time; time.sleep(30)"],

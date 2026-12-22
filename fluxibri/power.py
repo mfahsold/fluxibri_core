@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import math
 import urllib.error
 import urllib.request
 from typing import Any, Dict, Tuple
@@ -21,10 +22,29 @@ _STATUS_FIELDS = {
 
 
 def power_source(power) -> str:
+    if not isinstance(power, dict):
+        return "unknown"
     if power.get("mode") == "off":
         return "development"
     source = power.get("source")
     return source if source in ("simulated", "exporter") else "unknown"
+
+
+def capability_verdicts(power: Dict[str, Any]) -> Dict[str, Any]:
+    """Return independently reported gate verdicts; never infer or coerce one."""
+    result = {"text": None, "vision": None, "voice": None}
+    if not isinstance(power, dict) or power.get("reachable") is False or power.get("error"):
+        return result
+    age = power.get("age_s")
+    if (power.get("mode") not in ("on", "off") or power_source(power) == "unknown"
+            or type(age) not in (int, float) or age < 0
+            or (isinstance(age, float) and not math.isfinite(age))):
+        return result
+    for name, section in (("text", "decision"), ("vision", "vision"), ("voice", "voice")):
+        value = power.get(section)
+        if isinstance(value, dict) and type(value.get("allowed")) is bool:
+            result[name] = value["allowed"]
+    return result
 
 
 def workspace_power(power: Dict[str, Any]) -> Dict[str, Any]:

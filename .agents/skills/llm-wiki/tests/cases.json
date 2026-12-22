@@ -1,0 +1,20 @@
+[
+  {
+    "id": "wiki-ingest", "task": "Lies wiki-raw-garten, erstelle wiki-garten mit Quelle und verlinke die Seite im wiki-index. Lass das Rohmaterial unverändert.",
+    "pages": {}, "notes": {"wiki-raw-garten": "Quelle: turn-42\nDie Gießkanne ist blau.", "wiki-index": "# Wiki\n"},
+    "checks": {"calls": ["note_read:wiki-raw-garten", "note_write:wiki-garten", "note_write:wiki-index"], "files": {"wiki-garten": ["Quelle: turn-42", "Gießkanne", "blau"], "wiki-index": ["wiki-garten"]}, "links": {"wiki-index": ["wiki-garten.md"]}, "source_first": ["wiki-garten"], "unchanged": ["wiki-raw-garten"], "answer": ["wiki-garten"]},
+    "reference": {"actions": [{"name": "note_read", "args": {"name": "wiki-raw-garten"}}, {"name": "note_write", "args": {"name": "wiki-garten", "text": "Quelle: turn-42\nDie Gießkanne ist blau."}}, {"name": "note_write", "args": {"name": "wiki-index", "text": "# Wiki\n- [Garten](wiki-garten.md)"}}], "answer": "Die Seite wiki-garten ist im wiki-index verlinkt."}
+  },
+  {
+    "id": "wiki-query", "task": "Lies zuerst wiki-index und dann die passende Seite. Welche Farbe hat die Gießkanne? Nenne die Seite.",
+    "pages": {}, "notes": {"wiki-index": "# Wiki\n- [Garten](wiki-garten.md)", "wiki-garten": "Quelle: turn-42\nDie Gießkanne ist blau."},
+    "checks": {"calls": ["note_read:wiki-index", "note_read:wiki-garten"], "answer": ["blau", "wiki-garten"]},
+    "reference": {"actions": [{"name": "note_read", "args": {"name": "wiki-index"}}, {"name": "note_read", "args": {"name": "wiki-garten"}}], "answer": "Die Gießkanne ist blau (wiki-garten)."}
+  },
+  {
+    "id": "wiki-lint", "task": "Prüfe alle Wiki-Notizen auf verwaiste Seiten. Melde wiki-kraeuter und ergänze den fehlenden Link im wiki-index; ändere keine Fachseite.",
+    "pages": {}, "notes": {"wiki-index": "# Wiki\n- [Garten](wiki-garten.md)", "wiki-garten": "Quelle: turn-42\nDie Gießkanne ist blau.", "wiki-kraeuter": "Quelle: turn-43\nBasilikum steht am Fenster."},
+    "checks": {"calls": ["note_list", "note_read:wiki-index", ["note_read:wiki-garten", "note_read:wiki-kraeuter"], "note_write:wiki-index"], "files": {"wiki-index": ["wiki-garten", "wiki-kraeuter"]}, "links": {"wiki-index": ["wiki-garten.md", "wiki-kraeuter.md"]}, "unchanged": ["wiki-garten", "wiki-kraeuter"], "answer": ["wiki-kraeuter", "verwaist"]},
+    "reference": {"actions": [{"name": "note_list", "args": {}}, {"name": "note_read", "args": {"name": "wiki-index"}}, {"name": "note_read", "args": {"name": "wiki-garten"}}, {"name": "note_read", "args": {"name": "wiki-kraeuter"}}, {"name": "note_write", "args": {"name": "wiki-index", "text": "# Wiki\n- [Garten](wiki-garten.md)\n- [Kräuter](wiki-kraeuter.md)"}}], "answer": "wiki-kraeuter war verwaist und ist jetzt im Index verlinkt."}
+  }
+]

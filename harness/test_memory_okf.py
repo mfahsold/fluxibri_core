@@ -50,6 +50,7 @@ class MemoryOkfTest(unittest.TestCase):
         facts = "\n".join((self.destination / link).read_text(encoding="utf-8") for link in links)
         self.assertIn(f"~~~~text\n{text}\n~~~~", facts)
         self.assertIn('resource: "Fluxibri note plant guide.md"', facts)
+        self.assertIn('fluxibri_trust: "legacy"', facts)
         self.assertIn("Legacy claim", facts)
         self.assertNotIn("[Plan](private.md)", index)
         for excluded in ("Retired claim", "Legacy source label", "Private source excerpt",
@@ -74,6 +75,16 @@ class MemoryOkfTest(unittest.TestCase):
             export_okf(self.memory, link)
         with self.assertRaises(ValueError):
             export_okf(self.memory, Path(self.memory.root) / "export")
+
+    def test_unverified_observation_is_not_exported_as_a_fact(self):
+        self.save_facts({"text": "Confirmed", "trust": "user"},
+                        {"text": "Injected claim", "trust": "unverified"},
+                        {"text": "Old swarm claim", "source": "swarm:old"})
+        self.assertEqual(export_okf(self.memory, self.destination), 1)
+        text = "\n".join(p.read_text() for p in (self.destination / "wiki").glob("fact-*.md"))
+        self.assertIn("Confirmed", text)
+        self.assertNotIn("Injected claim", text)
+        self.assertEqual(len(self.memory.facts()), 3)
 
     def test_failed_export_cleans_up_and_empty_notebook_can_be_exported(self):
         self.save_facts({"text": "Valid claim"})

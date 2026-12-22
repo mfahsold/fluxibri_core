@@ -21,6 +21,13 @@ class PixelArtTest(unittest.TestCase):
         self.assertEqual(out.size, (2048, 2048))
         self.assertEqual(out.mode, "RGBA")
         self.assertEqual(out.getpixel((0, 0))[3], 0)
+
+    def test_canvas_keeps_partial_alpha_without_compositing_twice(self):
+        image = Image.new("RGBA", (4, 2), (12, 34, 56, 128))
+        out = nearest_upscale_to_canvas(image, 16, 16)
+        self.assertEqual(out.getpixel((0, 4)), (12, 34, 56, 128))
+        self.assertEqual(out.getpixel((0, 0))[3], 0)
+
     def test_palette_lock_reduces_colours(self):
         locked = palette_lock(sample(), colors=8)
         self.assertLessEqual(len(locked.getcolors(maxcolors=1 << 20) or []), 8)

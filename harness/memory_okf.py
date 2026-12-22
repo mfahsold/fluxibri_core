@@ -9,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 
 from harness.memory_compiler import contains_credentials, valid_source_ref
+from memory_facts import fact_trust
 
 
 _INDEX_LABEL_ESCAPES = str.maketrans({
@@ -36,7 +37,8 @@ def _source_descriptor(evidence):
 
 
 def _render_fact(fact, title):
-    metadata = f'type: "Fact"\ntitle: {_yaml_string(title)}\n'
+    metadata = (f'type: "Fact"\ntitle: {_yaml_string(title)}\n'
+                f'fluxibri_trust: {_yaml_string(fact_trust(fact))}\n')
     source = _source_descriptor(fact.get("evidence"))
     if source:
         metadata += f"sources:\n  - resource: {_yaml_string(source)}\n"
@@ -72,7 +74,8 @@ def export_okf(memory, destination) -> int:
     if destination.is_relative_to(Path(memory.root).resolve()):
         raise ValueError("Export the bundle outside the memory directory.")
 
-    facts = memory.facts()
+    # Observations are not exported as confirmed facts. They remain in memory.
+    facts = [fact for fact in memory.facts() if fact_trust(fact) != "unverified"]
     _validate_facts(facts)
     destination.mkdir(mode=0o700)
     try:

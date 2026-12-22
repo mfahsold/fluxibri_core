@@ -529,6 +529,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     append_note = not work and note_append_requested(intent_text(task))
     prompt = work_prompt(work) if resuming else question
     system_prompt = ask_system_prompt()
+    if "memory_search" in plan.tools and not arguments.memory_only:
+        system_prompt += "\n\n" + model_text("memory.grounding")
     context = ""
     recalled = ""
     if (depth and context_turns and not (work or resuming or allowed_browser_url or documents.document_path(question)
@@ -540,7 +542,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     if arguments.memory_only:
         try:
             hits = FluxibriToolbox(memory=memory).memory_evidence(
-                question, question, k=depth.recall_k, max_tokens=depth.budget_tokens)
+                question, question, k=depth.recall_k, max_tokens=max(0, depth.budget_tokens - 2))
         except (OSError, ValueError):
             answer = t("ask.memory_scope_unavailable")
             report(error=answer, error_type="memory_unavailable")
@@ -555,7 +557,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         system_prompt += "\n\n" + model_text("memory.grounding") + "\n" + model_text("memory.scope")
         prompt = recalled + "\n\n---\n\n" + question
     elif memory is not None and not resuming and not plan.tools:
-        budget = depth.budget_tokens // 2 if context else depth.budget_tokens
+        # Conversation and recall share one byte-derived context budget.
+        # Reserve separators too; the current question itself is never cut.
+        budget = (max(0, depth.budget_tokens - ((len(context.encode("utf-8")) + 3) // 4) - 3)
+                  if context else max(0, depth.budget_tokens - 2))
         recalled = memory.context_block(question, budget_tokens=budget,
                                         fact_share=depth.fact_share, k=depth.recall_k)
         if recalled:

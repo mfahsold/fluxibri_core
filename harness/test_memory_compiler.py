@@ -32,6 +32,20 @@ class MemoryCompilerTests(unittest.TestCase):
         self.assertEqual(len(self.memory.facts()), 2)
         self.assertEqual(self.memory.facts()[1]["evidence"]["quote"], self.text)
 
+    def test_review_can_promote_an_identical_unverified_observation(self):
+        self.memory.add_fact(self.text, source="swarm:run", now=1)
+        proposal, = self.preview()
+        self.assertEqual(self.memory.facts()[0]["trust"], "unverified")
+        self.assertTrue(commit_review(self.memory, proposal))
+        self.assertEqual([fact["trust"] for fact in self.memory.facts()], ["reviewed"])
+        self.assertEqual(self.memory.facts_store.load()[0]["valid_to"] is not None, True)
+
+    def test_compiler_receives_existing_claim_trust_as_data(self):
+        self.memory.add_fact(self.text, source="swarm:run", now=1)
+        prompts = []
+        compile_review(self.memory, [self.source], lambda prompt: prompts.append(prompt) or "[]")
+        self.assertIn('"trust": "unverified"', prompts[0])
+
     def test_approval_retires_only_the_exact_reviewed_version(self):
         self.memory.add_fact("Die Papiertonne wird mittwochs abgeholt", now=1)
         proposal, = self.preview(change="conflict", replaces="f1")

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "dossier-note", "task": "Lies die Quelle und schreibe eine Notiz dossier-speicher mit Frage, Stand 22.12.2026, Befund, Quelle direkt beim Befund und offener Frage. Quelle: https://example.test/storage",
+    "pages": {"https://example.test/storage": "Der Musterspeicher hat eine Kapazität von 8 kWh."}, "notes": {},
+    "checks": {"calls": ["web_fetch:https://example.test/storage", "note_write:dossier-speicher"], "files": {"dossier-speicher": ["#", "Frage", "Stand", "22.12.2026", "8 kWh", "[Quelle: https://example.test/storage]", "Offen"]}, "claims": {"dossier-speicher": [{"text": "8 kWh", "source": "https://example.test/storage"}]}, "word_limits": {"dossier-speicher": [12, 250]}, "answer": ["dossier-speicher"]},
+    "reference": {"actions": [{"name": "web_fetch", "args": {"url": "https://example.test/storage"}}, {"name": "note_write", "args": {"name": "dossier-speicher", "text": "# Speicher\nFrage: Wie groß ist der Speicher?\nStand: 22.12.2026\nBefund: 8 kWh [Quelle: https://example.test/storage]\nOffen: der nutzbare Anteil."}}], "answer": "Die Notiz dossier-speicher ist gespeichert."}
+  },
+  {
+    "id": "dossier-comparison", "task": "Lies beide Quellen und schreibe dossier-vergleich mit einer Vergleichstabelle; jede Zeile nennt die Quelle direkt beim Wert. Quellen: https://example.test/a und https://example.test/b",
+    "pages": {"https://example.test/a": "Modell A fasst 4 kWh.", "https://example.test/b": "Modell B fasst 8 kWh."}, "notes": {},
+    "checks": {"calls": [["web_fetch:https://example.test/a", "web_fetch:https://example.test/b"], "note_write:dossier-vergleich"], "files": {"dossier-vergleich": ["|", "4 kWh", "8 kWh", "[Quelle: https://example.test/a]", "[Quelle: https://example.test/b]"]}, "claims": {"dossier-vergleich": [{"text": "4 kWh", "source": "https://example.test/a"}, {"text": "8 kWh", "source": "https://example.test/b"}]}, "word_limits": {"dossier-vergleich": [8, 250]}, "answer": ["dossier-vergleich"]},
+    "reference": {"actions": [{"name": "web_fetch", "args": {"url": "https://example.test/a"}}, {"name": "web_fetch", "args": {"url": "https://example.test/b"}}, {"name": "note_write", "args": {"name": "dossier-vergleich", "text": "# Vergleich\n| Modell | Kapazität und Quelle |\n| --- | --- |\n| A | 4 kWh [Quelle: https://example.test/a] |\n| B | 8 kWh [Quelle: https://example.test/b] |"}}], "answer": "Die Notiz dossier-vergleich ist gespeichert."}
+  }
+]

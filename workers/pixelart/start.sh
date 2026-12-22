@@ -33,7 +33,7 @@ if ! curl -fsS -m 2 "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then
     --backend-host 127.0.0.1 --backend-port $BACKEND_PORT \
     --idle-seconds ${FLUXIBRI_ON_DEMAND_IDLE_SECONDS:-900} \
     --start-timeout ${FLUXIBRI_ON_DEMAND_START_TIMEOUT:-300} \
-    -- $PYTHON $ROOT/server.py --port $BACKEND_PORT" \
+    -- $PYTHON $ROOT/server.py --port $BACKEND_PORT --gradient-fallback" \
     > "$ROOT/pixelart-server.log" 2>&1 &
   echo $! > "$PIDFILE"
 fi
