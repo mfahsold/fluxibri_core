@@ -5,6 +5,7 @@
 //!
 //! Usage: cargo run -- --bind 127.0.0.1 --port 8091 --env ~/.fluxibri/powergate.env
 
+mod config;
 use actix_web::{web, App, HttpResponse, HttpServer, middleware};
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -76,7 +77,7 @@ async fn power() -> HttpResponse {
         decision: PowerDecision {
             allowed: true,
             tier: "large".to_string(),
-            model: "qwen4-35b-a3b".to_string(),
+            model: "".to_string(),  // Model selection is the gate's job, not hardcoded
             max_tokens: 8192,
             reason: "surplus covers a batch run".to_string(),
             retry_after_s: 0,
