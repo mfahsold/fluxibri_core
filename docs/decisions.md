@@ -6,6 +6,52 @@ updated: 2026-12-22
 
 # Decisions
 
+## 2026-12-22 — Opt-in Webxtract article experiment
+
+- **Shape.** `FLUXIBRI_WEB_EXTRACTOR=webxtract` enables an optional local
+  Webxtract 0.0.2 article candidate in the shared web-tool path, including
+  rich-source article reads. The existing public-URL, redirect, input-size,
+  citation and untrusted-source boundaries remain. The adapter uses only the
+  installed package's checkpoint and falls back on missing or incompatible
+  dependencies, non-articles, short results or errors. No weights or new
+  packages are placed in Git and Powergate does not load the extractor.
+  `scripts/compare_web_extractors.py` compares operator-provided snapshots
+  offline against both existing extractors. pi-swarm members do not currently
+  inherit the shared `web_fetch` bridge. A fetched page retains its accepted
+  or declined candidate locally so a later rich-source read does not run
+  Webxtract again; different requests do not share a page cache.
+- **Evidence.** A small exploratory Mac ARM64 run with Python 3.12.16,
+  Webxtract 0.0.2 from upstream commit `6946305` and Trafilatura 2.4.0 used
+  six public-page snapshots; five had ten manually selected content and ten
+  noise markers. Webxtract returned 7/10 content markers and 3/10 noise
+  markers; Trafilatura returned 8/10 and 0/10, while the stdlib fallback
+  returned 10/10 and 5/10. Two index pages gave Webxtract only 7–9 characters
+  and are redirected to fallback by the prototype. Warm per-page Webxtract
+  timings were slower on five of six snapshots; these checks are not a
+  statistically representative or independently held-out quality benchmark.
+  The same snapshots on a Pi 5 (aarch64, Python 3.13.5, one BLAS/OMP thread)
+  produced identical marker outcomes; warm medians for Webxtract versus
+  Trafilatura ranged from 16.5/7.3 ms on IANA to 413.4/147.6 ms on the
+  Wikipedia snapshot. The sixth, index-page result was faster but nearly
+  empty. Imports, network access and Trafilatura's separate metadata pass are
+  outside these timings. No electricity or model-token measurements were
+  made. The measurements compare raw outputs, not the bridge's non-article and
+  short-result fallback or the end-to-end search path. The runner bounded
+  inputs at 400,000 bytes without recording truncation; the original snapshot
+  sizes were not retained, so its findings cannot establish performance on
+  complete pages. Index pages are outside the extractor's article-focused
+  scope. Upstream's reported JavaScript benchmark and these Python timings
+  are not directly comparable. Default routing and the existing extractors
+  therefore remain unchanged.
+- **Request reuse.** An isolated Mac ARM64 test with Python 3.12.16 and the
+  pinned extractor compared the previous repeated-extraction path with the
+  request-local reuse on identical saved pages. Seven warm runs without
+  network or DNS gave a median of 60.08 to 30.59 ms on an article and 43.05
+  to 27.69 ms on an index using fallback; excerpt and rich-source outputs
+  matched. Two pages do not establish general speed or extraction quality.
+- **Tests.** `harness/test_tools.py`, `tests/session/test_webxtract_bridge.py`,
+  `scripts/test_compare_web_extractors.py`.
+
 ## 2026-12-22 — Swarm recommendations require review
 
 - **Shape.** `swarm adjust` reports heuristic lessons for review; `--apply`

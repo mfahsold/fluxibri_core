@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -264,6 +265,59 @@ class SearchWithSourceTest(unittest.TestCase):
 
 
 class ExtractionTest(unittest.TestCase):
+    def test_incompatible_optional_trafilatura_import_uses_stdlib(self):
+        import subprocess
+
+        code = (
+            "import builtins\n"
+            "original = builtins.__import__\n"
+            "def blocked(name, *args, **kwargs):\n"
+            "    if name == 'trafilatura': raise SyntaxError('private diagnostic')\n"
+            "    return original(name, *args, **kwargs)\n"
+            "builtins.__import__ = blocked\n"
+            "from fluxibri.tools import extract_main_text\n"
+            "assert 'Useful content' in extract_main_text('<main>Useful content</main>')\n"
+        )
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("SyntaxError", result.stderr)
+        self.assertNotIn("private diagnostic", result.stderr)
+
+    def test_experimental_webxtract_is_opt_in_and_keeps_budget_and_source(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        with mock.patch.dict(os.environ, {"FLUXIBRI_WEB_EXTRACTOR": "webxtract"}), \
+             mock.patch("fluxibri.webxtract_bridge.extract_article", return_value="Guter Artikeltext") as extract:
+            self.assertEqual(tools.extract_main_text("<main>Quelle</main>",
+                             url="https://example.test/article", max_chars=5), "Guter")
+        extract.assert_called_once_with("<main>Quelle</main>", url="https://example.test/article")
+
+    def test_experimental_webxtract_falls_back_to_existing_paths(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        fake = mock.Mock()
+        fake.extract.return_value = "Trafilatura result"
+        page = tools.FetchedText("Existing excerpt", "https://example.test/article",
+                                 "<main><p>Article body</p></main>")
+        with mock.patch.dict(os.environ, {"FLUXIBRI_WEB_EXTRACTOR": "webxtract"}), \
+             mock.patch("fluxibri.webxtract_bridge.extract_article", return_value=None), \
+             mock.patch.object(tools, "trafilatura", fake):
+            self.assertEqual(tools.extract_main_text(page.markup), "Trafilatura result")
+            self.assertIn("Article body", tools._readable_source(page, prefer_article=True))
+
+    def test_rich_source_uses_experimental_article_instead_of_reparsing(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        page = tools.FetchedText("Short excerpt", "https://example.test/article",
+                                 "<main><p>Original article</p></main>")
+        with mock.patch.dict(os.environ, {"FLUXIBRI_WEB_EXTRACTOR": "webxtract"}), \
+             mock.patch("fluxibri.webxtract_bridge.extract_article", return_value="Complete article") as extract:
+            self.assertEqual(tools._readable_source(page, prefer_article=True), "Complete article")
+        extract.assert_called_once_with(page.markup, url=page.url)
+
     def test_trafilatura_is_used_when_available(self):
         from unittest import mock
         import fluxibri.tools as tools
@@ -359,6 +413,76 @@ class WebFetchSafetyTest(unittest.TestCase):
                 out = tools.web_fetch(url)
             opened.assert_not_called()
             self.assertTrue(out.startswith("Fehler:"), out)
+
+    def test_experimental_extractor_keeps_fetch_boundary_and_provenance(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        response = self.Response(b"<html><main><p>Useful article</p></main></html>", "utf-8", "text/html")
+        candidate = "Ein Artikel mit sorgfältig ausgewählten Fakten und verlässlicher Quellenangabe. " * 3
+        with mock.patch.dict(os.environ, {"FLUXIBRI_WEB_EXTRACTOR": "webxtract"}), \
+             mock.patch.object(tools, "_open_url", return_value=response) as opened, \
+             mock.patch("fluxibri.webxtract_bridge.extract_article", return_value=candidate) as extract:
+            self.assertTrue(tools.web_fetch("http://127.0.0.1:8091/power").startswith("Fehler:"))
+            opened.assert_not_called()
+            extract.assert_not_called()
+            result = tools.web_fetch("http://8.8.8.8/article", max_chars=500)
+            self.assertEqual(result.url, "http://8.8.8.8/article")
+            self.assertIn("sorgfältig", result)
+            self.assertTrue(result.markup.startswith("<html>"))
+
+    def test_experimental_extraction_is_reused_per_fetched_page(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        body = b"<html><main><p>Useful article body</p></main></html>"
+        candidate = "Evidence from the full article. " * 20
+        response = self.Response(body, "utf-8", "text/html")
+        response.geturl = lambda: "https://example.test/redirected"
+        with mock.patch.dict(os.environ, {"FLUXIBRI_WEB_EXTRACTOR": "webxtract"}), \
+             mock.patch.object(tools, "_open_url", return_value=response), \
+             mock.patch("fluxibri.webxtract_bridge.extract_article", return_value=candidate) as extract:
+            page = tools.web_fetch("http://8.8.8.8/article", max_chars=30)
+            self.assertEqual(len(page), 30)
+            self.assertEqual(page.url, "https://example.test/redirected")
+            self.assertEqual(tools._readable_source(page, prefer_article=True), candidate.strip())
+            self.assertEqual(tools._readable_source(page, prefer_article=True), candidate.strip())
+            extract.assert_called_once_with(page.markup, url=page.url)
+
+    def test_experimental_decline_is_cached_only_for_that_fetch(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        body = b"<html><main><p>Useful article body</p></main></html>"
+        response = self.Response(body, "utf-8", "text/html")
+        with mock.patch.dict(os.environ, {"FLUXIBRI_WEB_EXTRACTOR": "webxtract"}), \
+             mock.patch.object(tools, "_open_url", return_value=response), \
+             mock.patch.object(tools, "trafilatura", None), \
+             mock.patch("fluxibri.webxtract_bridge.extract_article", return_value=None) as extract:
+            first = tools.web_fetch("http://8.8.8.8/article")
+            self.assertIn("Useful article body", tools._readable_source(first, prefer_article=True))
+            self.assertIn("Useful article body", tools._readable_source(first, prefer_article=True))
+            self.assertEqual(extract.call_count, 1)
+            second = tools.web_fetch("http://8.8.8.8/article")
+            self.assertEqual(extract.call_count, 2)
+            self.assertIn("Useful article body", tools._readable_source(second, prefer_article=True))
+            self.assertEqual(extract.call_count, 2)
+
+    def test_rich_source_respects_changed_extractor_setting(self):
+        from unittest import mock
+        import fluxibri.tools as tools
+
+        response = self.Response(b"<main><p>Original article</p></main>", "utf-8", "text/html")
+        with mock.patch.object(tools, "_open_url", return_value=response), \
+             mock.patch.object(tools, "trafilatura", None), \
+             mock.patch("fluxibri.webxtract_bridge.extract_article", return_value="Candidate article") as extract, \
+             mock.patch.dict(os.environ, {"FLUXIBRI_WEB_EXTRACTOR": "webxtract"}):
+            page = tools.web_fetch("http://8.8.8.8/article")
+            with mock.patch.dict(os.environ, {"FLUXIBRI_WEB_EXTRACTOR": ""}):
+                self.assertIn("Original article", tools._readable_source(page, prefer_article=True))
+                other = tools.web_fetch("http://8.8.8.8/other")
+            self.assertEqual(tools._readable_source(other, prefer_article=True), "Candidate article")
+            self.assertEqual(extract.call_count, 2)
 
     def test_public_target_uses_the_response_charset(self):
         from unittest import mock

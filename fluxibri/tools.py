@@ -37,6 +37,10 @@ try:  # optional: the stdlib extractor still reads pages without it
     import trafilatura
 except ImportError:  # pragma: no cover - exercised by the fallback tests via patching
     trafilatura = None
+except (OSError, SyntaxError) as error:  # incompatible optional dependency
+    logging.getLogger("fluxibri.tools").warning(
+        "Optional article extractor unavailable (%s)", type(error).__name__)
+    trafilatura = None
 
 from .answer_sources import FetchedText, SourceCollector, image_preview, source_url
 from .config import default_memory_dir, repo_root
@@ -450,7 +454,16 @@ def _parse_html(raw: str, *, skip_head: bool = False) -> _MainTextExtractor:
     return parser
 
 
-def extract_main_text(raw: str, url: str = "", max_chars: int = 1500) -> str:
+def _experimental_webxtract(raw: str, url: str) -> Optional[str]:
+    """Use the explicitly selected local candidate; None preserves the old path."""
+    if os.environ.get("FLUXIBRI_WEB_EXTRACTOR", "").strip().lower() != "webxtract":
+        return None
+    from .webxtract_bridge import extract_article
+    return extract_article(raw, url=url)
+
+
+def extract_main_text(raw: str, url: str = "", max_chars: int = 1500, *,
+                      _capture_candidate: Optional[list] = None) -> str:
     """Readable article text instead of navigation and boilerplate.
 
     Trafilatura is the measured choice (WCXB held-out F1 0.833 vs 0.791 for
@@ -461,6 +474,16 @@ def extract_main_text(raw: str, url: str = "", max_chars: int = 1500) -> str:
         budget = max(0, int(max_chars))
     except (TypeError, ValueError):
         budget = 0
+    if not budget:
+        return ""
+    candidate = _experimental_webxtract(raw, url)
+    if (_capture_candidate is not None and
+            os.environ.get("FLUXIBRI_WEB_EXTRACTOR", "").strip().lower() == "webxtract"):
+        # A caller handling this same page can reuse both a successful result
+        # and a failed/declined attempt. Never share untrusted pages globally.
+        _capture_candidate.append(candidate)
+    if candidate is not None:
+        return _normalize_text(candidate)[:budget]
     if trafilatura is not None:
         try:
             extracted = trafilatura.extract(
@@ -556,13 +579,20 @@ def web_fetch(url: str, max_chars: int = 1500) -> str:
         raw = payload.decode("utf-8", "replace")
     if _BINARY_TEXT_CONTROL.search(raw):
         return _UNSUPPORTED_WEB_FORMAT
+    captured_candidate = []
     try:
-        text = extract_main_text(raw, url=final_url, max_chars=max_chars)
+        text = extract_main_text(raw, url=final_url, max_chars=max_chars,
+                                 _capture_candidate=captured_candidate)
     except WebExtractionError as error:
         _DEFAULT_LOGGER.warning("Web text extraction failed (%s)", error)
         return "Fehler: Der Seiteninhalt konnte nicht gelesen werden."
     markup = raw if media_type in ("text/html", "application/xhtml+xml", "") else ""
-    return FetchedText(text, final_url, markup)
+    result = FetchedText(text, final_url, markup)
+    if captured_candidate:
+        candidate = captured_candidate[0]
+        result._webxtract_article = (_normalize_text(candidate)[:20000]
+                                    if candidate is not None else None)
+    return result
 
 
 def _readable_source(output: str, *, prefer_article: bool = False) -> str:
@@ -570,6 +600,16 @@ def _readable_source(output: str, *, prefer_article: bool = False) -> str:
     if text.startswith(("Fehler:", "werkzeug-fehler:")):
         return ""
     if prefer_article and getattr(output, "markup", ""):
+        # FetchedText holds the result for this response only. Other callers
+        # can supply their own page objects, for which extraction remains lazy.
+        if os.environ.get("FLUXIBRI_WEB_EXTRACTOR", "").strip().lower() != "webxtract":
+            candidate = None
+        elif hasattr(output, "_webxtract_article"):
+            candidate = output._webxtract_article
+        else:
+            candidate = _experimental_webxtract(output.markup, getattr(output, "url", ""))
+        if candidate is not None:
+            return _normalize_text(candidate)[:20000]
         try:
             parser = _parse_html(output.markup, skip_head=True)
         except WebExtractionError as error:

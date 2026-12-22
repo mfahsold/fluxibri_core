@@ -251,6 +251,46 @@ An interrupted HTML parse provides no evidence. When an article reparse
 fails after a separate extractor completed, the tool can use that completed
 excerpt. Only successfully extracted text can become a source card.
 
+For an explicit local experiment, `FLUXIBRI_WEB_EXTRACTOR=webxtract` opts
+the existing `web_fetch` path into Webxtract 0.0.2. The package must be
+installed in the Python environment running Ask or Voice; Python 3.10+ and
+the package's NumPy, BeautifulSoup and lxml dependencies are required. The
+default stays Trafilatura with the stdlib fallback. An absent, incompatible,
+failing, non-article or very short Webxtract result returns to those existing
+paths. It receives only the already bounded HTML: public-address and redirect
+checks, source URLs and the treatment of web text as untrusted remain in the
+existing fetch path. The Python prototype uses its installed `tiny.bin` and
+does not follow a `WEBXTRACT_CHECKPOINT` override. No model is added to Git.
+
+For a reproducible offline comparison, install the candidate in a separate
+Python 3.10+ environment, using reviewed upstream revision
+[`6946305`](https://github.com/taehnkim/webxtract/tree/6946305852891c3cfe4e10e7b98597a0efb748a2).
+For example, from the Fluxibri checkout:
+
+```sh
+python3.12 -m venv /tmp/fluxibri-web-extract
+/tmp/fluxibri-web-extract/bin/python -m pip install 'git+https://github.com/taehnkim/webxtract.git@6946305852891c3cfe4e10e7b98597a0efb748a2' 'trafilatura==2.4.0'
+FLUXIBRI_WEB_EXTRACTOR=webxtract /tmp/fluxibri-web-extract/bin/python -m harness.ask 'Summarize https://example.org/article'
+```
+
+These commands create an isolated experiment, not an installed service.
+Run `python scripts/compare_web_extractors.py <manifest.json>` in that
+environment. The manifest names local HTML snapshots and optional required
+and forbidden text markers or expected metadata; the command's `--help`
+and module docstring describe the format. No webpages are downloaded by the
+runner and no page contents are printed in its report. Optional dependencies
+are explicitly reported as unavailable. This switch reaches the Ask/Voice
+tool executor; pi-swarm members do not currently inherit this web tool.
+The runner reports the original snapshot size, whether the 400,000-byte input
+limit truncated it, and Webxtract's article classification. An optional
+`charset` in each manifest case matches the response charset used by Fetch;
+the report also records the decoded UTF-8 size. Raw extractor results use a
+20,000-character limit. `--include-fluxibri` additionally compares the
+normal and opt-in extraction paths at the same 1,500-character budget,
+including fallback, and reports whether Webxtract supplied the result. It
+does not reproduce network access, rich-source selection, or the full Ask
+path. Trafilatura's metadata timing is separate from its body extraction.
+
 Tool results report confirmed actions or absent data, such as a note lookup
 with `status: not_found`. Power-status results identify simulation and
 withhold synthetic readings from model reasoning. Operator energy views
