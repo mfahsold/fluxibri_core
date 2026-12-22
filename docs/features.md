@@ -132,7 +132,8 @@ and [Vision](vision.md).
 | **macOS menu-bar app** | `app/`, `clients/control/` | Native Rust/AppKit status bar app sharing the local session socket |
 | **Terminal TUI & CLI** | `bin/fluxibri.py`, `fluxibri/tui.py` | Voice-first terminal menu and direct commands (`ask`, `task`, `3d`, `photo`, `map`, `fleet`, `doctor`) |
 | **ACP editor bridge** | `bridges/acp/` | Connects ACP-compatible editors to Powergate (`fluxibri acp`) |
-| **Read-only MCP server** | `clients/control/` | Exposes power status, task queue, and explicitly shared 3D files over MCP stdio (`fluxibri mcp`) |
+| **Desktop control bridge** | `fluxibri/desktop.py`, `bin/fluxibri.py` | Configures DeskDive with Powergate-routed Brain and serves its desktop tools over MCP (`fluxibri desktop`) |
+| **Read-only MCP server** | `clients/control/` | Exposes power status, task queue, desktop-bridge status, and explicitly shared 3D files over MCP stdio (`fluxibri mcp`) |
 | **Browser handoff** | `bridges/browser/` | Opens inspected pages cleanly in the local browser (`fluxibri browser`) |
 | **Fleet & placement** | `fluxibri/fleet.py`, `fluxibri/placement.py` | Live node health (`fluxibri fleet`) and constraint-based model-to-host planning (`placement_report.py`) |
 

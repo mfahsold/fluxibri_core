@@ -1484,6 +1484,51 @@ The MCP resource matched the CLI export byte for byte while shared. Private
 and revoked artifacts were refused. This run used the configured isolated
 renderer and simulated power.
 
+## Optional DeskDive desktop bridge
+
+Fluxibri can centralise **DeskDive** (`v0.4.2`, MIT OR Apache-2.0), a small
+native Rust desktop-control agent. The bridge keeps DeskDive as a separate
+replaceable binary, writes a Fluxibri-owned config (`~/.fluxibri/deskdive.toml`)
+and routes DeskDive's Brain role through Powergate with the `fleet` alias. The
+other roles stay local (`speech = disabled`, `decide = local`, `motor =
+direct`, `verify = os`) so there is no hosted fallback, and DeskDive's local
+**Confirm** click for risky actions remains mandatory.
+
+Install the pinned binary manually from GitHub Releases
+(`https://github.com/lymvista/DeskDive/releases/tag/v0.4.2`, verify the archive
+against `SHA256SUMS`, place `deskdive` on `PATH` or set `DESKDIVE_BIN`). Then:
+
+```bash
+fluxibri desktop setup
+fluxibri desktop status
+fluxibri desktop doctor
+fluxibri desktop config
+fluxibri desktop run --text-only --prompt "Describe the active window."
+fluxibri desktop mcp --print-config
+```
+
+`status` and `doctor` report the binary, config, desktop readiness (capture,
+input injection, monitor, recording) and the Powergate endpoint check. On
+macOS grant **Screen Recording** and **Accessibility** to the terminal or
+coding-agent host that starts `deskdive`, then reopen that host. Linux X11 has
+full capture/input/HUD support; native Wayland is capture-only and confirmation
+cards fail closed.
+
+`fluxibri desktop mcp --headless` serves DeskDive's six desktop tools
+(`desktop_observe`, `desktop_act`, `overlay_annotate`, `session_status`,
+`session_resume`, `session_stop`) over MCP stdio with Fluxibri's config. This
+is separate from the read-only `fluxibri mcp` server, whose new
+`fluxibri_desktop_status` tool reports bridge readiness. `fluxibri desktop daemon
+...` and `fluxibri desktop session ...` pass through to DeskDive's own
+controls. The AppKit **Diagnostics** panel also shows whether DeskDive is
+installed and ready.
+
+The default place for DeskDive is the machine with the visible desktop, so no
+extra VM is needed. A small Linux X11 VM is optional only for an isolated
+headless browser/layout target; run DeskDive there as an ordinary host with
+its own config. Fluxibri intentionally does not add a cluster or VM control
+plane for it.
+
 ## What is not automated
 
 Choose the model pack and approve any download during setup. Configure a

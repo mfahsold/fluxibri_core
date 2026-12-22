@@ -147,6 +147,76 @@ Power refusals carry `error.type=power`, `error.code`, `error.retry_after_s`,
   the cold-start latency, and do not manually start the worker or abandon the
   gate because an idle port refused a probe.
 
+## Desktop control bridge (DeskDive)
+
+DeskDive is an optional, separate Rust desktop-control executable
+(`MIT OR Apache-2.0`) integrated through `fluxibri/desktop.py`. It gives an
+agent HUD-free screen observation, pointer/keyboard actions, overlays and a
+local Confirm gate. Fluxibri owns only the bridge configuration and keeps
+DeskDive's model roles on Powergate; no hosted model keys are added.
+
+### Setup
+
+1. Install the pinned DeskDive release (`v0.4.2`) from its GitHub Releases
+   page, verify the archive against `SHA256SUMS`, and place `deskdive` on
+   `PATH` or set `DESKDIVE_BIN`. The bridge never downloads or patches the
+   binary.
+2. Write the Fluxibri-managed configuration (default
+   `~/.fluxibri/deskdive.toml`, private `0600`):
+   ```bash
+   fluxibri desktop setup
+   fluxibri desktop status
+   fluxibri desktop doctor
+   ```
+   `setup --force` replaces an existing file. `config` prints the effective
+   TOML. Set `FLUXIBRI_DESKDIVE_CONFIG` to use another config path;
+   `FLUXIBRI_URL` selects the gate.
+3. On macOS grant **Screen Recording** and **Accessibility** to the terminal
+   or coding-agent host that launches DeskDive, then reopen that host. Linux
+   X11 has full capture/input/HUD support; native Wayland is capture-only and
+   keeps confirmation fail-closed.
+
+The generated configuration routes `brain` to Powergate's
+`http://127.0.0.1:8091/v1` endpoint with the `fleet` alias (the gate picks the
+worker from live energy and capability), sets `speech = "disabled"`,
+`decide = "local"`, `motor = "direct"` and `verify = "os"`, and sends
+`X-Job-Class: interactive` on model HTTP requests. DeskDive therefore adds no
+cloud fallback and keeps its local **Confirm** gate for risky actions; an
+external MCP caller cannot approve a confirmation. Override the gate with
+`FLUXIBRI_URL` (or the Fluxibri config `runtime.gate_url`) and the model alias
+with `FLUXIBRI_DESKDIVE_MODEL`.
+
+### Running and MCP
+
+- Standalone session through the gate: `fluxibri desktop run --text-only`
+  (add `--prompt` for a one-shot command; omit `--text-only` to use the
+  configured voice path, which is disabled by the Fluxibri template).
+- Interactive console: `fluxibri desktop ui`.
+- Resident daemon and session control: `fluxibri desktop daemon ...` and
+  `fluxibri desktop session ...` (for example `fluxibri desktop daemon
+  status`, `fluxibri desktop session pause`).
+- Desktop tools for a coding agent over MCP stdio:
+  ```bash
+  fluxibri desktop mcp --print-config   # JSON snippet for the host
+  fluxibri desktop mcp --headless       # serve desktop_observe/desktop_act/...
+  ```
+  The snippet registers `fluxibri desktop mcp`, which runs DeskDive with the
+  Fluxibri config and `--headless` by default; pass `--with-hud` to keep the
+  floating HUD pill. This is an **active desktop-control** MCP server separate
+  from the read-only `fluxibri mcp` status server.
+- The read-only MCP tool `fluxibri_desktop_status` reports whether DeskDive is
+  installed, its version, config path, doctor result and daemon/session
+  readiness. `fluxibri status` does not spawn DeskDive.
+
+### Small VMs
+
+The default integration belongs on the machine with the visible desktop, so
+it needs no extra VM. A small Linux X11 VM is useful only when you want an
+isolated headless browser/layout target; run DeskDive there as a normal host
+with its own `fluxibri desktop` config and do not add a cluster controller to
+Fluxibri (repository rule 7: no cluster or control plane). Keep such a VM
+optional and operator-managed.
+
 ## Where to change what
 
 | Change | Code and tests |
@@ -156,6 +226,7 @@ Power refusals carry `error.type=power`, `error.code`, `error.retry_after_s`,
 | Shared client status fields | `fluxibri/power.py`, `fluxibri/presentation.py`, `tests/session/test_shared_core.py` |
 | Session service or turn plan | `fluxibri/service.py`, `fluxibri/api.py`, `fluxibri/task_profile.py`, `tests/session/test_session.py` |
 | Ask, memory, scheduler, swarm | `harness/`, matching `harness/test_*.py` |
+| Desktop bridge (DeskDive) | `fluxibri/desktop.py`, `bin/fluxibri.py` (`fluxibri desktop`), `tests/session/test_desktop.py`, `clients/control/src/mcp.rs` |
 | Worker or media operation | `workers/<name>/`, `fluxibri/image_runtime.py`, `fluxibri/pipeline.py`, `tests/session/test_*` |
 | CLI subcommand | `bin/fluxibri.py`, `fluxibri/ui_strings.py` (display copy), `scripts/test_launcher.py` |
 | MCP tool | `clients/control/src/mcp.rs`, `fluxibri/api.py`, `scripts/test_launcher.py` / Rust tests |
@@ -170,20 +241,22 @@ contract; they do not implement separate admission rules.
 - **CLI (`fluxibri`):** run `fluxibri --help` for grouped commands. Common
   entry points are `fluxibri "question"`, `fluxibri status --json`,
   `fluxibri fleet`, `fluxibri hosts`, `fluxibri service status`,
-  `fluxibri 3d`, `fluxibri photo`, `fluxibri map`, `fluxibri acp` and
-  `fluxibri mcp`. See [Household guide](guide.md) for everyday flows.
+  `fluxibri 3d`, `fluxibri photo`, `fluxibri map`, `fluxibri desktop ...`,
+  `fluxibri acp` and `fluxibri mcp`. See [Household guide](guide.md) for
+  everyday flows.
 - **MCP (`fluxibri mcp`):** read-only stdio tools `fluxibri_status`
   (power including text, vision and voice availability), `fluxibri_queue`
-  (scheduler state and task counts) and `fluxibri_3d_status` (one explicitly
-  shared 3D task and artifact links via `fluxibri://3d/...` resources).
+  (scheduler state and task counts), `fluxibri_desktop_status` (optional
+  DeskDive bridge readiness) and `fluxibri_3d_status` (one explicitly shared
+  3D task and artifact links via `fluxibri://3d/...` resources).
   [ACP and MCP setup](harness-acp-bridge.md#read-fluxibri-status-from-an-mcp-client).
 - **Mac app (`app/`):** menu-bar window with **Ask**, **Conversations** and
   **Tasks** tabs. **More** contains **Settings** (Saved memories only,
   Dossiers & Swarm…, Network…), **Getting started**, **Diagnostics** and
-  **Quit Fluxibri**. Diagnostics shows the same power summary, vision state
-  and document folders returned by the session service. The terminal menu
-  (`fluxibri` with no arguments) offers the household shortcuts and quick
-  guide.
+  **Quit Fluxibri**. Diagnostics shows the same power summary, vision state,
+  desktop-bridge state and document folders returned by the session service.
+  The terminal menu (`fluxibri` with no arguments) offers the household
+  shortcuts and quick guide.
 
 ## Verification and rollout
 

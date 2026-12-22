@@ -212,7 +212,13 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     "audio": True, "events": True, "text_work": True, "text_ask": True,
                     "ask_memory_only": True,
                     "workspace": True, "workspace_summary": True, "image_requests": True, "image_queue": True,
-                    "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled, "dossier_settings": True}
+                    "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled,
+                    "dossier_settings": True, "desktop": True}
+        if method == "desktop.status":
+            from .desktop import status as desktop_status
+            profile = service.effective_config(params.get("profile"))
+            return desktop_status(gate_url=str(profile["runtime"].get("gate_url", "")),
+                                  config=params.get("config"))
         if method == "image.design":
             from .photo_design import PhotoDesignError, plan_photo_print
 
@@ -474,6 +480,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return {"id": path.stem, "state": "pending"}
         if method == "diagnostics.run":
             result = {**self._dispatch("status.get", {}), "version": VERSION}
+            from .desktop import status as desktop_status
+            gate_url = service.effective_config(params.get("profile"))["runtime"]["gate_url"]
+            result["desktop"] = desktop_status(gate_url=str(gate_url),
+                                               include_power=False)
             if params.get("include_document_roots") is True:
                 from .documents import allowed_roots
                 result["document_roots"] = allowed_roots(service.effective_config())

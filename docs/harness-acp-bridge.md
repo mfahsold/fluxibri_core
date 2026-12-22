@@ -31,6 +31,8 @@ may need the absolute path to the `fluxibri` executable. Use
 
 - `fluxibri_status` reads power readings and the current text, vision and Voice verdicts.
 - `fluxibri_queue` reads waiting and finished task counts, scheduler state and retry time.
+- `fluxibri_desktop_status` reads whether the optional DeskDive desktop bridge
+  is installed, its config path, doctor result and daemon/session readiness.
 
 The implementation order and refusal-code table for independent clients are
 collected in the [implementation & integration guide](integration-guide.md).

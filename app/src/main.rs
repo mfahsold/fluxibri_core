@@ -2547,8 +2547,18 @@ impl App {
                 let vision = vision_status(&value)
                     .map(|status| format!("\n{status}"))
                     .unwrap_or_default();
+                let desktop = if value["desktop"]["installed"] == true {
+                    let status = if value["desktop"]["doctor"]["status"] == "ok" {
+                        "ready"
+                    } else {
+                        "needs attention"
+                    };
+                    format!("\nDesktop control: DeskDive {status}")
+                } else {
+                    "\nDesktop control: DeskDive not installed".to_string()
+                };
                 let mut output = format!(
-                    "Session service {version} · Connected\n{power}{vision}{setup}\nSaved sessions: {count}"
+                    "Session service {version} · Connected\n{power}{vision}{desktop}{setup}\nSaved sessions: {count}"
                 );
                 let roots = document_roots(&value);
                 if !roots.is_empty() {

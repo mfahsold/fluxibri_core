@@ -199,11 +199,25 @@ class LauncherTest(unittest.TestCase):
                         "Clients and integrations", "Service and configuration"):
             self.assertIn(heading, help_text)
         for command in ("fluxibri voice", "fluxibri status", "fluxibri mcp",
-                        "fluxibri service"):
+                        "fluxibri desktop", "fluxibri service"):
             self.assertIn(command, help_text)
         with mock.patch.object(fluxibri, "ask", return_value=0) as ask:
             fluxibri.main(["Wie", "spät", "ist", "es?"])
             ask.assert_called_once_with(["Wie", "spät", "ist", "es?"])
+
+    def test_desktop_config_prints_a_powergate_routed_bridge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = io.StringIO()
+            with mock.patch("sys.stdout", output), \
+                    mock.patch.dict(os.environ, {
+                        "FLUXIBRI_DESKDIVE_CONFIG": str(Path(tmp) / "deskdive.toml"),
+                    }):
+                self.assertEqual(fluxibri.main(["desktop", "config"]), 0)
+            text = output.getvalue()
+            self.assertIn('endpoint = "http://127.0.0.1:8091/v1"', text)
+            self.assertIn('brain = { provider = "powergate", model = "fleet" }', text)
+            self.assertIn('decide = "local"', text)
+            self.assertIn('speech = "disabled"', text)
 
     def test_memory_review_sends_only_saved_user_text_and_requires_each_approval(self):
         from harness import memory_cli

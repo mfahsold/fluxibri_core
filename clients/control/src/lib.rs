@@ -9,6 +9,7 @@ use std::time::Duration;
 
 pub const STATUS_METHOD: &str = "workspace.status";
 pub const QUEUE_METHOD: &str = "workspace.queue";
+pub const DESKTOP_METHOD: &str = "desktop.status";
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug)]

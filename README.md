@@ -49,8 +49,10 @@ without cloud fallbacks, a cluster control plane, or a web UI.
 - **Native clients & open protocols (`app/`, `clients/control/`, `bridges/`):**
   Rust/AppKit macOS menu-bar app, voice-first terminal TUI and CLI
   (`fluxibri`), OpenAI-compatible HTTP API, ACP editor bridge, read-only MCP
-  server (`fluxibri mcp`), and fleet diagnostics (`fluxibri fleet`).
-  [Full feature catalog](docs/features.md)
+  server (`fluxibri mcp`), optional DeskDive desktop-control bridge
+  (`fluxibri desktop`, Brain routed through Powergate), and fleet diagnostics
+  (`fluxibri fleet`).
+  [Full feature catalog](docs/features.md) · [Desktop bridge](docs/integration-guide.md#desktop-control-bridge-deskdive)
 
 For one model on an always-powered computer, a plain model server is enough.
 For appliance control, use a home automation platform. Work with firm deadlines

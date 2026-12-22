@@ -56,6 +56,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **ACP bridge** | Run editor turns through the gate with request-scoped cancellation | `bridges/acp/bridge.py` |
 | **Rust control client** | Share the local socket transport with AppKit and expose read-only workspace summaries over MCP stdio | `clients/control/` |
 | **Browser bridge** | Open a user-supplied public page in local Chromium for inspection and handoff | `bridges/browser/` |
+| **Desktop bridge** | Configure DeskDive to observe and control the local desktop with its local Confirm gate, routing its Brain through Powergate (`fluxibri desktop`) | `fluxibri/desktop.py` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
 | **Harness profile** | Bind Pi as reference harness to the gate | `deploy/harness/pi/` |
 | **Fluxibri Voice** | Native audio client and split speech chain | `voice/` |

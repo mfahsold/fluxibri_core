@@ -99,6 +99,7 @@ HELP_SECTIONS = (
     ("Clients and integrations", (
         ("fluxibri acp", "ACP editor bridge over stdio"),
         ("fluxibri mcp [--socket PATH]", "read-only status and queue tools over MCP stdio"),
+        ("fluxibri desktop status|setup|doctor|config|run|ui|mcp", "DeskDive desktop bridge through Powergate"),
         ("fluxibri tui", "start the terminal menu explicitly"),
     )),
     ("Service and configuration", (
@@ -471,6 +472,140 @@ def managed_voice(argv, prog="fluxibri voice"):
         return 1
 
 
+def desktop(argv):
+    """Configure and launch the DeskDive desktop bridge through Powergate."""
+    from fluxibri import desktop as desktop_bridge
+
+    args = list(argv)
+    config_arg = None
+    if "--config" in args:
+        index = args.index("--config")
+        if index + 1 >= len(args):
+            print("--config requires a path", file=sys.stderr)
+            return 2
+        config_arg = Path(args[index + 1])
+        del args[index:index + 2]
+    if not args or args[0] in ("-h", "--help"):
+        print(t("cli.desktop.help"))
+        print("  fluxibri desktop status [--json]")
+        print("  fluxibri desktop setup [--force]")
+        print("  fluxibri desktop doctor [--json]")
+        print("  fluxibri desktop config [--write] [--force]")
+        print("  fluxibri desktop mcp [--print-config] [--with-hud]")
+        print("  fluxibri desktop run|ui|daemon|session [options]")
+        print(t("cli.desktop.mcp_hint"))
+        return 0
+    action, rest = args[0], args[1:]
+    try:
+        if action == "status":
+            summary = desktop_bridge.status(gate_url=DEFAULT_URL, config=config_arg)
+            if "--json" in rest:
+                print(json.dumps(summary, ensure_ascii=False, indent=2))
+                return 0 if summary["installed"] else 1
+            if summary["installed"]:
+                print(t("cli.desktop.installed", version=summary["version"],
+                        binary=summary["binary"]))
+            else:
+                print(t("cli.desktop.not_installed",
+                        release=desktop_bridge.PINNED_RELEASE))
+            print(t("cli.desktop.config", path=summary["config"],
+                    state=("exists" if summary["config_exists"] else "missing")))
+            doctored = summary.get("doctor") or {}
+            if doctored:
+                print(t("cli.desktop.doctor",
+                        status=("ok" if doctored.get("status") == "ok" else
+                                doctored.get("error") or doctored.get("status") or "failed")))
+            daemon = summary.get("daemon") or {}
+            if daemon:
+                print(t("cli.desktop.daemon",
+                        state=("available" if daemon.get("ok") else
+                               daemon.get("error") or "unavailable")))
+            session = summary.get("session") or {}
+            if session:
+                print(t("cli.desktop.session",
+                        state=("available" if session.get("ok") else
+                               session.get("error") or "unavailable")))
+            power = summary.get("power") or {}
+            if power:
+                decision = power.get("decision") or {}
+                print(t("cli.desktop.powergate",
+                        state=("reachable" if power.get("reachable") and
+                               decision.get("allowed") else
+                               "limited" if power.get("reachable") else "unreachable")))
+            if summary["installed"]:
+                print(t("cli.desktop.run_hint"))
+            return 0 if summary["installed"] else 1
+        if action == "setup":
+            path = desktop_bridge.write_config(config_arg, gate_url=DEFAULT_URL,
+                                               force="--force" in rest)
+            print(t("cli.desktop.config_written", path=path))
+            if desktop_bridge.find_binary():
+                payload = desktop_bridge.doctor(path)
+                print(t("cli.desktop.doctor",
+                        status=("ok" if payload.get("status") == "ok" else
+                                payload.get("error") or payload.get("status") or "failed")))
+            else:
+                print(t("cli.desktop.not_installed",
+                        release=desktop_bridge.PINNED_RELEASE))
+            return 0
+        if action == "doctor":
+            binary = desktop_bridge.find_binary()
+            if not binary:
+                print(t("cli.desktop.not_installed",
+                        release=desktop_bridge.PINNED_RELEASE), file=sys.stderr)
+                return 1
+            path = Path(config_arg).expanduser() if config_arg else desktop_bridge.default_config_path()
+            payload = desktop_bridge.doctor(path if path.exists() else None, binary)
+            if "--json" in rest:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+                return 0 if payload.get("status") == "ok" else 1
+            if payload.get("error"):
+                print(payload["error"], file=sys.stderr)
+                return 1
+            for check in payload.get("checks") or []:
+                marker = "ok" if check.get("ok") else "FAIL"
+                line = "  [%s] %s: %s" % (marker, check.get("name", "?"),
+                                         check.get("detail", ""))
+                print(line)
+                if not check.get("ok") and check.get("fix"):
+                    print("        fix: %s" % check["fix"])
+            status_text = payload.get("status", "unknown")
+            print(t("cli.desktop.doctor", status=status_text))
+            return 0 if status_text == "ok" else 1
+        if action == "config":
+            if "--write" in rest or "--force" in rest:
+                path = desktop_bridge.write_config(config_arg, gate_url=DEFAULT_URL,
+                                                   force="--force" in rest)
+                print(t("cli.desktop.config_written", path=path))
+                return 0
+            path = Path(config_arg).expanduser() if config_arg else desktop_bridge.default_config_path()
+            if path.exists():
+                print(path.read_text(encoding="utf-8"), end="")
+            else:
+                print(desktop_bridge.config_text(DEFAULT_URL), end="")
+            return 0
+        if action == "mcp":
+            headless = "--with-hud" not in rest
+            extra = [item for item in rest if item not in
+                     ("--print-config", "--with-hud", "--headless")]
+            if "--print-config" in rest:
+                print(json.dumps(desktop_bridge.mcp_config(config_arg, headless=headless),
+                                 ensure_ascii=False, indent=2))
+                return 0
+            path = desktop_bridge.ensure_config(config_arg, gate_url=DEFAULT_URL)
+            command = desktop_bridge.mcp_argv(config=path, headless=headless, extra=extra)
+            os.execv(command[0], command)
+        if action in ("run", "ui", "daemon", "session"):
+            path = desktop_bridge.ensure_config(config_arg, gate_url=DEFAULT_URL)
+            command = desktop_bridge.launch_argv(action, rest, config=path)
+            os.execv(command[0], command)
+        print("unknown desktop action: %s" % action, file=sys.stderr)
+        return 2
+    except desktop_bridge.DesktopError as error:
+        print(str(error), file=sys.stderr)
+        return 1
+
+
 def service(argv):
     parser = argparse.ArgumentParser(prog="fluxibri service")
     parser.add_argument("action", choices=("status", "start", "stop", "restart",
@@ -556,6 +691,8 @@ def main(argv=None):
         os.execv(str(binary), [str(binary), "mcp", str(args.socket.expanduser()), VERSION])
     if command == "photo":
         return photo_booth(rest)
+    if command == "desktop":
+        return desktop(rest)
     if command == "3d":
         from fluxibri.model3d_cli import main as model3d_main
         return model3d_main(rest)

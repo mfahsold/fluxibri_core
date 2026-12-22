@@ -30,6 +30,29 @@ updated: 2026-12-17
   `POWERGATE_MODE=off`.
 - **Tests.** `powergate/test_policy.py`, `powergate/test_server.py`.
 
+## 2026-12-22 — DeskDive desktop bridge routed through Powergate
+
+- **Shape.** `fluxibri/desktop.py` integrates DeskDive (`v0.4.2`, separate
+  MIT/Apache-2.0 binary) as an optional bridge instead of vendoring it or
+  adding a cluster controller. `fluxibri desktop setup|status|doctor|config|
+  run|ui|daemon|session|mcp` owns a private `~/.fluxibri/deskdive.toml` whose
+  Brain role calls Powergate's OpenAI-compatible endpoint with `fleet` and
+  `X-Job-Class: interactive`; speech stays disabled and decide/motor/verify
+  stay local, preserving no hosted fallback and DeskDive's local Confirm gate.
+  `fluxibri desktop mcp` serves DeskDive's six active desktop tools over stdio
+  separately from the read-only `fluxibri mcp` server; the latter gains
+  read-only `fluxibri_desktop_status` through `desktop.status`, also included
+  in session diagnostics and the Mac app Diagnostics panel. The binary is
+  installed by the operator from the pinned release with checksum
+  verification, never downloaded or patched by Fluxibri. Small VMs remain an
+  optional operator-managed Linux X11 host, not a Fluxibri control plane.
+- **Why.** DeskDive adds local screen observation and pointer/keyboard control
+  with a local safety gate. Routing its model roles through Powergate keeps
+  energy admission and local-only inference central, while keeping the
+  read-only status MCP contract intact.
+- **Tests.** `tests/session/test_desktop.py`, `scripts/test_launcher.py`,
+  Rust `clients/control` MCP tests, and `cargo check` for `app/`.
+
 ## 2026-12-22 — Central implementation guide and shared client surfaces
 
 - **Shape.** `docs/integration-guide.md` is the single entry point for

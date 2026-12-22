@@ -1,6 +1,6 @@
 //! Read-only MCP tools over stdio. The session owner supplies all status data.
 
-use crate::{QUEUE_METHOD, STATUS_METHOD, call, read_frame, write_frame};
+use crate::{DESKTOP_METHOD, QUEUE_METHOD, STATUS_METHOD, call, read_frame, write_frame};
 use serde_json::{Value, json};
 use std::io::{self, Write};
 use std::path::Path;
@@ -12,7 +12,7 @@ const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 const TOOL_TIMEOUT: Duration = Duration::from_secs(3);
 const ARTIFACT_LIMIT: usize = 4 * 1024 * 1024;
 
-const TOOLS: [(&str, &str, &str); 2] = [
+const TOOLS: [(&str, &str, &str); 3] = [
     (
         "fluxibri_queue",
         "Read the scheduler state and task counts.",
@@ -22,6 +22,11 @@ const TOOLS: [(&str, &str, &str); 2] = [
         "fluxibri_status",
         "Read local power, vision, text and voice availability.",
         STATUS_METHOD,
+    ),
+    (
+        "fluxibri_desktop_status",
+        "Read the optional DeskDive desktop bridge status through Fluxibri.",
+        DESKTOP_METHOD,
     ),
 ];
 
@@ -299,7 +304,7 @@ mod tests {
             let list = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/list", "params": params});
             let reply = respond(socket, "0.0.2", &list, &mut legacy).unwrap();
             let offered = reply["result"]["tools"].as_array().unwrap();
-            assert_eq!(offered.len(), 3);
+            assert_eq!(offered.len(), 4);
             assert!(
                 offered
                     .iter()
