@@ -1,16 +1,17 @@
 //! Fluxibri Powergate — Rust port (experimental)
 //!
-//! Reads the real plant exporter with freshness checks and reports the
-//! policy decision, but it does not proxy inference or hold reservations yet.
+//! Reads the real plant exporter with freshness checks, reports the policy
+//! decision and holds voice session grants. It does not proxy inference yet.
 //! Not a replacement for the production gate.
 //!
 //! Usage: cargo run -- --experimental --bind 127.0.0.1 --port 18091
 
-use actix_web::{middleware, web, App, HttpResponse, HttpServer};
+use actix_web::{middleware, web, App, HttpRequest, HttpResponse, HttpServer};
 use fluxibri_gate::circuits::Circuits;
 use fluxibri_gate::config::{self, GateConfig};
 use fluxibri_gate::meter::{seconds_to_midnight, EnergyMeter};
 use fluxibri_gate::policy::{refusal_code, surplus_w, Decision};
+use fluxibri_gate::reservations::Reservations;
 use fluxibri_gate::sampler::{PowerReading, Sampler};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -18,12 +19,137 @@ use std::env;
 use std::sync::Arc;
 
 const VOICE_POWER_BUSY: &str = "not enough surplus for voice alongside active model requests";
+const VOICE_IMAGE_BUSY: &str = "a local image render is in progress";
 
 struct AppState {
     config: GateConfig,
     circuits: Arc<Circuits>,
     sampler: Arc<Sampler>,
     energy: Arc<EnergyMeter>,
+    reservations: Arc<Reservations>,
+}
+
+fn random_hex(bytes: usize) -> String {
+    use std::fs::File;
+    use std::io::Read;
+    let mut buffer = vec![0u8; bytes];
+    if File::open("/dev/urandom")
+        .and_then(|mut file| file.read_exact(&mut buffer))
+        .is_err()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos() as u64);
+        for (index, byte) in buffer.iter_mut().enumerate() {
+            *byte = (nanos.rotate_left((index * 8) as u32) as u8)
+                ^ (index as u8).wrapping_mul(97)
+                ^ (std::process::id() as u8);
+        }
+    }
+    buffer.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn request_id(req: &HttpRequest) -> String {
+    let supplied = req
+        .headers()
+        .get("X-Request-ID")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .trim();
+    if !supplied.is_empty()
+        && supplied.len() <= 64
+        && supplied
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'))
+    {
+        supplied.to_string()
+    } else {
+        format!("r_{}", random_hex(4))
+    }
+}
+
+fn bypass_matches(req: &HttpRequest, config: &GateConfig) -> bool {
+    let token = config.bypass.as_bytes();
+    if token.is_empty() {
+        return false;
+    }
+    let supplied = req
+        .headers()
+        .get("X-Power-Bypass")
+        .map(|value| value.as_bytes())
+        .unwrap_or(b"");
+    if supplied.len() != token.len() {
+        return false;
+    }
+    supplied
+        .iter()
+        .zip(token)
+        .fold(0u8, |acc, (left, right)| acc | (left ^ right))
+        == 0
+}
+
+fn response_with(
+    id: &str,
+    mut builder: actix_web::HttpResponseBuilder,
+    body: Value,
+    extra: &[(&str, String)],
+) -> HttpResponse {
+    builder.insert_header(("X-Fluxibri-Request", id.to_string()));
+    for (key, value) in extra {
+        builder.insert_header((*key, value.clone()));
+    }
+    builder.json(body)
+}
+
+fn send_json(id: &str, status: u16, body: Value) -> HttpResponse {
+    let builder = HttpResponse::build(actix_web::http::StatusCode::from_u16(status).unwrap());
+    response_with(id, builder, body, &[])
+}
+
+fn decision_refusal(id: &str, decision: &Decision, error: &str) -> HttpResponse {
+    let code = refusal_code(&decision.reason);
+    let mut power = serde_json::to_value(decision).unwrap_or_else(|_| json!({}));
+    if let Some(object) = power.as_object_mut() {
+        object.insert("code".into(), Value::String(code.to_string()));
+        object.insert("error".into(), Value::String(error.to_string()));
+    }
+    let builder = HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE);
+    response_with(
+        id,
+        builder,
+        json!({
+            "error": {
+                "type": "power",
+                "code": code,
+                "message": decision.reason,
+                "retry_after_s": decision.retry_after_s,
+            },
+            "power": power,
+        }),
+        &[
+            ("Retry-After", decision.retry_after_s.to_string()),
+            ("X-Fluxibri-Error-Type", "power".to_string()),
+            ("X-Fluxibri-Error-Code", code.to_string()),
+        ],
+    )
+}
+
+fn parse_body(body: &web::Bytes) -> Option<Value> {
+    if body.is_empty() {
+        None
+    } else {
+        serde_json::from_slice::<Value>(body).ok()
+    }
+}
+
+fn payload_string(payload: &Option<Value>, key: &str) -> String {
+    payload
+        .as_ref()
+        .and_then(Value::as_object)
+        .and_then(|object| object.get(key))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
 }
 
 async fn healthz(data: web::Data<AppState>) -> HttpResponse {
@@ -109,7 +235,9 @@ async fn power_payload(state: &AppState, wanted: &str) -> Value {
         .sampler
         .forecast(if stale { None } else { Some(threshold) })
         .await;
-    let age_s = reading.age.map(|age| (age * 10.0).round() / 10.0);
+    let age_s = reading
+        .age
+        .map(|age| format!("{age:.1}").parse::<f64>().unwrap_or(age));
     let mut payload = json!({
         "mode": config.mode,
         "source": reading.source,
@@ -126,29 +254,35 @@ async fn power_payload(state: &AppState, wanted: &str) -> Value {
     });
 
     // Baseline voice eligibility without reserving a slot or choosing a tier.
-    if config.channel_for_capability("voice").is_some() && !config.voice_model.is_empty() {
-        let mut voice = policy.decide_voice(signals, &config.voice_model);
-        let busy = false;
-        let fits = policy.voice_draw_w <= surplus_w(signals, policy);
-        let image_busy = false;
-        voice = policy.with_signal_freshness(&voice, stale);
-        if voice.allowed && (image_busy || !fits) {
-            voice.allowed = false;
-            voice.seconds = 0;
-            if !fits {
-                voice.reason = VOICE_POWER_BUSY.to_string();
+    if let Some(voice_channel) = config.channel_for_capability("voice") {
+        if !config.voice_model.is_empty() {
+            let mut voice = policy.decide_voice(signals, &config.voice_model);
+            let (busy, fits, image_busy) = state.reservations.voice_status(
+                policy.voice_draw_w,
+                surplus_w(signals, policy),
+                &voice_channel.physical_group(),
+            );
+            voice = policy.with_signal_freshness(&voice, stale);
+            if voice.allowed && (image_busy || !fits) {
+                voice.allowed = false;
+                voice.seconds = 0;
+                voice.reason = if image_busy {
+                    VOICE_IMAGE_BUSY.to_string()
+                } else {
+                    VOICE_POWER_BUSY.to_string()
+                };
             }
+            payload["voice"] = json!({
+                "allowed": voice.allowed,
+                "reason": voice.reason,
+                "code": code_or_null(&voice),
+                "seconds": voice.seconds,
+                "surplus_w": voice.surplus_w,
+                "busy": busy,
+                "image_busy": image_busy,
+                "retry_after_s": voice.retry_after_s,
+            });
         }
-        payload["voice"] = json!({
-            "allowed": voice.allowed,
-            "reason": voice.reason,
-            "code": code_or_null(&voice),
-            "seconds": voice.seconds,
-            "surplus_w": voice.surplus_w,
-            "busy": busy,
-            "image_busy": image_busy,
-            "retry_after_s": voice.retry_after_s,
-        });
     }
     if !config.vision_model.is_empty() {
         let mut vision = policy.decide_vision(signals, &config.vision_model);
@@ -167,22 +301,304 @@ async fn power_payload(state: &AppState, wanted: &str) -> Value {
 }
 
 async fn power(
+    req: HttpRequest,
     data: web::Data<AppState>,
     query: web::Query<HashMap<String, String>>,
 ) -> HttpResponse {
+    let id = request_id(&req);
     let wanted = query
         .get("class")
         .map(String::as_str)
         .unwrap_or("interactive");
     if wanted != "interactive" && wanted != "background" {
-        return HttpResponse::BadRequest().json(json!({
-            "error": {
-                "type": "job_class",
-                "message": "class must be interactive or background",
-            }
-        }));
+        return send_json(
+            &id,
+            400,
+            json!({
+                "error": {
+                    "type": "job_class",
+                    "message": "class must be interactive or background",
+                }
+            }),
+        );
     }
-    HttpResponse::Ok().json(power_payload(&data, wanted).await)
+    send_json(&id, 200, power_payload(&data, wanted).await)
+}
+
+fn expired_session(id: &str, _grant_id: &str) -> HttpResponse {
+    send_json(
+        id,
+        410,
+        json!({
+            "error": {
+                "type": "session",
+                "message": "grant expired or unknown; the voice session must end with a spoken goodbye, then ask again",
+            }
+        }),
+    )
+}
+
+fn revoked_session(id: &str, decision: &Decision, error: &str) -> HttpResponse {
+    let mut power = serde_json::to_value(decision).unwrap_or_else(|_| json!({}));
+    if let Some(object) = power.as_object_mut() {
+        object.insert("error".into(), Value::String(error.to_string()));
+    }
+    send_json(
+        id,
+        410,
+        json!({
+            "error": {
+                "type": "session",
+                "message": format!("revoked: {}", decision.reason),
+            },
+            "power": power,
+        }),
+    )
+}
+
+async fn session_start(
+    req: HttpRequest,
+    data: web::Data<AppState>,
+    body: web::Bytes,
+) -> HttpResponse {
+    let id = request_id(&req);
+    let payload = parse_body(&body);
+    let object = payload.as_ref().and_then(Value::as_object);
+    let capability = match object.and_then(|map| map.get("capability")) {
+        None => "voice".to_string(),
+        Some(Value::String(value)) => value.clone(),
+        Some(value) => value.to_string(),
+    };
+    if capability != "voice" {
+        return send_json(
+            &id,
+            400,
+            json!({
+                "error": {
+                    "type": "session",
+                    "message": format!("only voice needs a session; {capability} is gated per request"),
+                }
+            }),
+        );
+    }
+    let adaptive_tts = match object.and_then(|map| map.get("adaptive_tts")) {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => {
+            return send_json(
+                &id,
+                400,
+                json!({
+                    "error": {
+                        "type": "session",
+                        "message": "adaptive_tts must be a boolean",
+                    }
+                }),
+            )
+        }
+    };
+    let config = &data.config;
+    let Some(channel) = config.channel_for_capability("voice") else {
+        return response_with(
+            &id,
+            HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE),
+            json!({"error": {"type": "session", "message": "no voice channel configured"}}),
+            &[("Retry-After", "3600".to_string())],
+        );
+    };
+    if config.voice_model.is_empty() {
+        return response_with(
+            &id,
+            HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE),
+            json!({"error": {"type": "session", "message": "no voice channel configured"}}),
+            &[("Retry-After", "3600".to_string())],
+        );
+    }
+    let policy = &config.policy;
+    let bypass = bypass_matches(&req, config);
+    let mut available: Option<f64> = None;
+    let seconds = if !bypass {
+        let reading = collect_signals(&data).await;
+        let signals = &reading.signals;
+        let mut verdict = policy.decide_voice(signals, &config.voice_model);
+        verdict = policy.with_signal_freshness(&verdict, reading.stale);
+        if !verdict.allowed {
+            return decision_refusal(&id, &verdict, &reading.error);
+        }
+        let seconds = verdict.seconds;
+        available = Some(surplus_w(signals, policy));
+        seconds
+    } else {
+        policy.voice_max_minutes * 60
+    };
+    let (grant, blocked) = data.reservations.start_voice(
+        &config.voice_model,
+        seconds,
+        policy,
+        available,
+        &channel.physical_group(),
+        adaptive_tts,
+        &channel.io_host_group(),
+    );
+    if blocked == Some("power") || blocked == Some("image") {
+        let reason = if blocked == Some("image") {
+            VOICE_IMAGE_BUSY
+        } else {
+            VOICE_POWER_BUSY
+        };
+        return response_with(
+            &id,
+            HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE),
+            json!({"error": {"type": "power_busy", "message": reason}}),
+            &[
+                ("Retry-After", "5".to_string()),
+                ("X-Fluxibri-Error-Type", "power_busy".to_string()),
+            ],
+        );
+    }
+    if blocked == Some("busy") {
+        return response_with(
+            &id,
+            HttpResponse::build(actix_web::http::StatusCode::TOO_MANY_REQUESTS),
+            json!({
+                "error": {
+                    "type": "session",
+                    "message": "one voice session at a time; end the other first",
+                }
+            }),
+            &[("Retry-After", "30".to_string())],
+        );
+    }
+    let Some(grant) = grant else {
+        return send_json(
+            &id,
+            503,
+            json!({"error": {"type": "session", "message": "voice grant unavailable"}}),
+        );
+    };
+    let session_base = channel
+        .session_base
+        .clone()
+        .filter(|base| !base.is_empty())
+        .unwrap_or_else(|| channel.base.clone());
+    send_json(
+        &id,
+        200,
+        json!({
+            "ok": true,
+            "grant_id": grant.id,
+            "capability": "voice",
+            "model": config.voice_model,
+            "base_url": channel.base,
+            "session_base": session_base,
+            "seconds_left": grant.seconds_left(),
+            "tts_tier": grant.tts_tier,
+        }),
+    )
+}
+
+async fn session_renew(
+    req: HttpRequest,
+    data: web::Data<AppState>,
+    body: web::Bytes,
+) -> HttpResponse {
+    let id = request_id(&req);
+    let payload = parse_body(&body);
+    let grant_id = payload_string(&payload, "grant_id");
+    let Some(mut grant) = data.reservations.voice_grant(&grant_id) else {
+        return expired_session(&id, &grant_id);
+    };
+    let config = &data.config;
+    let policy = &config.policy;
+    let bypass = bypass_matches(&req, config);
+    if bypass {
+        let (renewed, _) =
+            data.reservations
+                .renew_voice(&grant_id, policy.voice_max_minutes * 60, policy, None);
+        let Some(renewed) = renewed else {
+            return expired_session(&id, &grant_id);
+        };
+        grant = renewed;
+    } else {
+        let reading = collect_signals(&data).await;
+        let signals = &reading.signals;
+        let mut decision = policy.decide_voice(signals, &grant.model);
+        decision = policy.with_signal_freshness(&decision, reading.stale);
+        if !decision.allowed {
+            data.reservations.end_voice(&grant_id);
+            return revoked_session(&id, &decision, &reading.error);
+        }
+        let renewed = data.reservations.renew_voice(
+            &grant_id,
+            decision.seconds,
+            policy,
+            Some(surplus_w(signals, policy)),
+        );
+        if renewed.1 == Some("power") {
+            decision.allowed = false;
+            decision.tier = "idle".into();
+            decision.seconds = 0;
+            decision.reason = VOICE_POWER_BUSY.to_string();
+            decision.retry_after_s = 5;
+            return revoked_session(&id, &decision, &reading.error);
+        }
+        let Some(renewed) = renewed.0 else {
+            return expired_session(&id, &grant_id);
+        };
+        grant = renewed;
+    }
+    send_json(
+        &id,
+        200,
+        json!({
+            "ok": true,
+            "seconds_left": grant.seconds_left(),
+            "tts_tier": grant.tts_tier,
+        }),
+    )
+}
+
+async fn session_end(
+    req: HttpRequest,
+    data: web::Data<AppState>,
+    body: web::Bytes,
+) -> HttpResponse {
+    let id = request_id(&req);
+    let payload = parse_body(&body);
+    let grant_id = payload_string(&payload, "grant_id");
+    let released = data.reservations.end_voice(&grant_id);
+    send_json(&id, 200, json!({"ok": true, "released": released}))
+}
+
+async fn session_status(
+    req: HttpRequest,
+    data: web::Data<AppState>,
+    grant_id: web::Path<String>,
+) -> HttpResponse {
+    let id = request_id(&req);
+    let Some(grant) = data.reservations.voice_grant(&grant_id) else {
+        return send_json(
+            &id,
+            410,
+            json!({
+                "error": {
+                    "type": "grant",
+                    "message": "no such grant or expired",
+                }
+            }),
+        );
+    };
+    send_json(
+        &id,
+        200,
+        json!({
+            "alive": true,
+            "capability": "voice",
+            "model": grant.model,
+            "seconds_left": grant.seconds_left(),
+            "tts_tier": grant.tts_tier,
+        }),
+    )
 }
 
 async fn channels(data: web::Data<AppState>) -> HttpResponse {
@@ -203,9 +619,10 @@ async fn channels(data: web::Data<AppState>) -> HttpResponse {
             )
         })
         .collect();
+    let (_, voice_busy) = data.reservations.snapshot();
     HttpResponse::Ok().json(json!({
         "channels": chans,
-        "voice_busy": false,
+        "voice_busy": voice_busy,
     }))
 }
 
@@ -299,6 +716,17 @@ fn validate_isolation(config: &GateConfig) -> std::io::Result<()> {
     Ok(())
 }
 
+fn configure(cfg: &mut web::ServiceConfig) {
+    cfg.route("/healthz", web::get().to(healthz))
+        .route("/power", web::get().to(power))
+        .route("/channels", web::get().to(channels))
+        .route("/v1/models", web::get().to(models))
+        .route("/v1/session", web::post().to(session_start))
+        .route("/v1/session/renew", web::post().to(session_renew))
+        .route("/v1/session/end", web::post().to(session_end))
+        .route("/v1/session/{grant_id}", web::get().to(session_status));
+}
+
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
     // Load config from --env file (powergate.env style), env vars win.
@@ -336,13 +764,14 @@ async fn main() -> std::io::Result<()> {
         circuits,
         sampler,
         energy: Arc::new(EnergyMeter::default()),
+        reservations: Arc::new(Reservations::new()),
     });
 
     let bind = state.config.bind.clone();
     let port = state.config.port;
 
     eprintln!(
-        "EXPERIMENTAL ONLY: real energy admission is wired, but inference proxying and reservations are missing. Not production-ready."
+        "EXPERIMENTAL ONLY: real energy admission and voice session grants are wired, but inference proxying and model-slot reservations are missing. Not production-ready."
     );
     println!(
         "Experimental Rust gate scaffold listening on {}:{}",
@@ -353,10 +782,7 @@ async fn main() -> std::io::Result<()> {
         App::new()
             .app_data(state.clone())
             .wrap(middleware::Logger::default())
-            .route("/healthz", web::get().to(healthz))
-            .route("/power", web::get().to(power))
-            .route("/channels", web::get().to(channels))
-            .route("/v1/models", web::get().to(models))
+            .configure(configure)
     })
     .bind((bind, port))?
     .run()
@@ -386,6 +812,7 @@ mod tests {
             circuits: Arc::new(Circuits::new(3, 30.0)),
             sampler,
             energy: Arc::new(EnergyMeter::default()),
+            reservations: Arc::new(Reservations::new()),
         }
     }
 
@@ -464,5 +891,180 @@ mod tests {
     fn telemetry_bridge_parses_the_canonical_plant_fields() {
         let signals = signals_from(&json!({"pv_w": 600.0, "load_w": 100.0})).unwrap();
         assert_eq!(signals.pv_w, 600.0);
+    }
+
+    fn voice_config(extra: &[(&str, &str)]) -> GateConfig {
+        let channels = r#"{"text":{"base":"http://127.0.0.1:1/v1","capability":"text"},"voice":{"base":"http://127.0.0.1:2","capability":"voice","session_base":"http://127.0.0.1:1/v1","draw_w":20}}"#;
+        let mut pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), channels.to_string()),
+            ("MODEL_SMALL".to_string(), "text:small".to_string()),
+            ("MODEL_LARGE".to_string(), "text:large".to_string()),
+            ("VOICE_ALIAS".to_string(), "voice:chain".to_string()),
+        ];
+        for (key, value) in extra {
+            pairs.push((key.to_string(), value.to_string()));
+        }
+        config::config_from_pairs(&pairs).unwrap()
+    }
+
+    #[actix_web::test]
+    async fn voice_session_http_lifecycle_grants_renews_and_releases() {
+        use actix_web::{http::header, test};
+        let data = web::Data::new(state(voice_config(&[])));
+        let app = test::init_service(App::new().app_data(data.clone()).configure(configure)).await;
+
+        let start = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/session")
+                .insert_header(("X-Request-ID", "voice-test"))
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"capability":"voice"}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(start.status().as_u16(), 200);
+        assert_eq!(
+            start.headers().get("X-Fluxibri-Request").unwrap(),
+            "voice-test"
+        );
+        let body: Value = test::read_body_json(start).await;
+        assert_eq!(body["ok"], true);
+        assert_eq!(body["capability"], "voice");
+        assert_eq!(body["model"], "chain");
+        assert_eq!(body["base_url"], "http://127.0.0.1:2");
+        assert_eq!(body["session_base"], "http://127.0.0.1:1/v1");
+        assert_eq!(body["tts_tier"], "standard");
+        let seconds = body["seconds_left"].as_i64().unwrap();
+        assert!((595..=600).contains(&seconds), "seconds_left was {seconds}");
+        let grant = body["grant_id"].as_str().unwrap().to_string();
+
+        let status = test::call_service(
+            &app,
+            test::TestRequest::get()
+                .uri(&format!("/v1/session/{grant}"))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(status.status().as_u16(), 200);
+        let body: Value = test::read_body_json(status).await;
+        assert_eq!(body["alive"], true);
+        assert_eq!(body["model"], "chain");
+
+        let second = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/session")
+                .set_payload(r#"{"capability":"voice"}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(second.status().as_u16(), 429);
+        assert_eq!(second.headers().get(header::RETRY_AFTER).unwrap(), "30");
+        let body: Value = test::read_body_json(second).await;
+        assert_eq!(
+            body["error"]["message"],
+            "one voice session at a time; end the other first"
+        );
+
+        let power =
+            test::call_service(&app, test::TestRequest::get().uri("/power").to_request()).await;
+        let power: Value = test::read_body_json(power).await;
+        assert_eq!(power["voice"]["busy"], true);
+        assert_eq!(power["voice"]["allowed"], true);
+
+        let renew = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/session/renew")
+                .set_payload(json!({"grant_id": grant}).to_string())
+                .to_request(),
+        )
+        .await;
+        assert_eq!(renew.status().as_u16(), 200);
+        let body: Value = test::read_body_json(renew).await;
+        assert_eq!(body["ok"], true);
+        assert_eq!(body["tts_tier"], "standard");
+
+        let end = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/session/end")
+                .set_payload(json!({"grant_id": grant}).to_string())
+                .to_request(),
+        )
+        .await;
+        assert_eq!(end.status().as_u16(), 200);
+        let body: Value = test::read_body_json(end).await;
+        assert_eq!(body["released"], true);
+
+        let status = test::call_service(
+            &app,
+            test::TestRequest::get()
+                .uri(&format!("/v1/session/{grant}"))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(status.status().as_u16(), 410);
+        let body: Value = test::read_body_json(status).await;
+        assert_eq!(body["error"]["type"], "grant");
+    }
+
+    #[actix_web::test]
+    async fn voice_session_rejects_bad_requests_and_stale_power() {
+        use actix_web::test;
+        let data = web::Data::new(state(voice_config(&[])));
+        let app = test::init_service(App::new().app_data(data).configure(configure)).await;
+        for (payload, message) in [
+            (
+                r#"{"capability":"text"}"#,
+                "only voice needs a session; text is gated per request",
+            ),
+            (
+                r#"{"capability":"voice","adaptive_tts":"yes"}"#,
+                "adaptive_tts must be a boolean",
+            ),
+        ] {
+            let response = test::call_service(
+                &app,
+                test::TestRequest::post()
+                    .uri("/v1/session")
+                    .set_payload(payload)
+                    .to_request(),
+            )
+            .await;
+            assert_eq!(response.status().as_u16(), 400);
+            let body: Value = test::read_body_json(response).await;
+            assert_eq!(body["error"]["message"], message);
+        }
+
+        let stale = voice_config(&[
+            ("POWERGATE_MODE", "on"),
+            ("ENERGY_ENDPOINT", "http://127.0.0.1:1/energy"),
+        ]);
+        let data = web::Data::new(state(stale));
+        let app = test::init_service(App::new().app_data(data).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/session")
+                .set_payload(r#"{"capability":"voice"}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 503);
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Error-Code").unwrap(),
+            "stale_signal"
+        );
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Error-Type").unwrap(),
+            "power"
+        );
+        let body: Value = test::read_body_json(response).await;
+        assert_eq!(body["error"]["code"], "stale_signal");
+        assert_eq!(body["power"]["reason"], "stale power signal");
+        assert_eq!(body["power"]["allowed"], false);
     }
 }

@@ -40,8 +40,9 @@ fn median(values: &mut [f64]) -> Option<f64> {
 }
 
 fn round_to(value: f64, digits: i32) -> f64 {
-    let factor = 10f64.powi(digits);
-    (value * factor).round() / factor
+    format!("{:.*}", digits as usize, value)
+        .parse()
+        .unwrap_or(value)
 }
 
 /// Theil–Sen slope in watts per minute, robust to isolated outliers.

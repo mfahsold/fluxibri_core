@@ -1,0 +1,513 @@
+//! Atomic power reservations for model requests and the continuous voice lease.
+//!
+//! Port of `powergate/reservations.py`. The voice lease is complete; model
+//! slot acquisition will be wired when the inference proxy is ported.
+
+use crate::config::LOCAL_HOST_GROUP;
+use crate::policy::Policy;
+use crate::sampler::mono_now;
+use std::collections::{HashMap, HashSet};
+use std::fs::File;
+use std::io::Read;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VoiceGrant {
+    pub id: String,
+    pub model: String,
+    pub draw_w: f64,
+    pub deadline: f64,
+    pub hard_end: f64,
+    pub host_group: String,
+    pub adaptive_tts: bool,
+    pub tts_tier: String,
+    pub io_host_group: String,
+}
+
+impl VoiceGrant {
+    pub fn seconds_left_at(&self, now: f64) -> u32 {
+        (self.deadline - now).max(0.0).floor().min(u32::MAX as f64) as u32
+    }
+
+    pub fn seconds_left(&self) -> u32 {
+        self.seconds_left_at(mono_now())
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ActiveBackend {
+    pub host_group: String,
+    pub image: bool,
+    pub draws: Vec<f64>,
+}
+
+#[derive(Default)]
+struct ReservationState {
+    active: HashMap<String, ActiveBackend>,
+    voice: Option<VoiceGrant>,
+}
+
+impl ReservationState {
+    fn board_draw(&self) -> f64 {
+        self.active
+            .values()
+            .map(|backend| {
+                backend
+                    .draws
+                    .iter()
+                    .copied()
+                    .fold(f64::NEG_INFINITY, f64::max)
+                    .max(0.0)
+            })
+            .sum()
+    }
+
+    fn image_busy(&self, host_group: &str) -> bool {
+        self.active
+            .values()
+            .any(|backend| backend.image && backend.host_group == host_group)
+    }
+
+    fn live_voice_at(&mut self, now: f64) -> bool {
+        if self
+            .voice
+            .as_ref()
+            .map_or(false, |voice| voice.deadline <= now)
+        {
+            self.voice = None;
+        }
+        self.voice.is_some()
+    }
+}
+
+fn token_urlsafe(bytes: usize) -> String {
+    let mut buffer = vec![0u8; bytes];
+    let read = File::open("/dev/urandom")
+        .and_then(|mut file| file.read_exact(&mut buffer))
+        .is_ok();
+    if !read {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let seed = COUNTER.fetch_add(1, Ordering::Relaxed)
+            ^ std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |duration| duration.as_nanos() as u64)
+            ^ (std::process::id() as u64) << 32;
+        for (index, byte) in buffer.iter_mut().enumerate() {
+            *byte = seed.rotate_left((index as u32 % 64) as u32) as u8
+                ^ (index as u8).wrapping_mul(167);
+        }
+    }
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut output = String::new();
+    for chunk in buffer.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = chunk.get(1).copied().unwrap_or(0) as u32;
+        let b2 = chunk.get(2).copied().unwrap_or(0) as u32;
+        let joined = (b0 << 16) | (b1 << 8) | b2;
+        output.push(ALPHABET[((joined >> 18) & 63) as usize] as char);
+        output.push(ALPHABET[((joined >> 12) & 63) as usize] as char);
+        if chunk.len() > 1 {
+            output.push(ALPHABET[((joined >> 6) & 63) as usize] as char);
+        }
+        if chunk.len() > 2 {
+            output.push(ALPHABET[(joined & 63) as usize] as char);
+        }
+    }
+    output
+}
+
+pub struct Reservations {
+    state: Mutex<ReservationState>,
+}
+
+impl Default for Reservations {
+    fn default() -> Self {
+        Reservations {
+            state: Mutex::new(ReservationState::default()),
+        }
+    }
+}
+
+impl Reservations {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn voice_status_at(
+        &self,
+        draw_w: f64,
+        available_w: f64,
+        host_group: &str,
+        now: f64,
+    ) -> (bool, bool, bool) {
+        let mut state = self.state.lock().unwrap();
+        let busy = state.live_voice_at(now);
+        let fits = state.board_draw() + draw_w <= available_w;
+        let image_busy = state.image_busy(host_group);
+        (busy, fits, image_busy)
+    }
+
+    pub fn voice_status(
+        &self,
+        draw_w: f64,
+        available_w: f64,
+        host_group: &str,
+    ) -> (bool, bool, bool) {
+        self.voice_status_at(draw_w, available_w, host_group, mono_now())
+    }
+
+    fn voice_allocation(
+        state: &ReservationState,
+        policy: &Policy,
+        available_w: Option<f64>,
+        adaptive_tts: bool,
+    ) -> Option<(String, f64)> {
+        let remaining = available_w.map(|available| available - state.board_draw());
+        policy.voice_allocation(remaining, adaptive_tts)
+    }
+
+    fn start_voice_at(
+        &self,
+        model: &str,
+        seconds: u32,
+        policy: &Policy,
+        available_w: Option<f64>,
+        host_group: &str,
+        adaptive_tts: bool,
+        io_host_group: &str,
+        now: f64,
+    ) -> (Option<VoiceGrant>, Option<&'static str>) {
+        let mut state = self.state.lock().unwrap();
+        if state.live_voice_at(now) {
+            return (None, Some("busy"));
+        }
+        if state.image_busy(host_group) {
+            return (None, Some("image"));
+        }
+        let Some((tier, draw_w)) =
+            Self::voice_allocation(&state, policy, available_w, adaptive_tts)
+        else {
+            return (None, Some("power"));
+        };
+        let end = now + f64::from(seconds);
+        let grant = VoiceGrant {
+            id: token_urlsafe(16),
+            model: model.to_string(),
+            draw_w,
+            deadline: end,
+            hard_end: end,
+            host_group: host_group.to_string(),
+            adaptive_tts,
+            tts_tier: tier,
+            io_host_group: io_host_group.to_string(),
+        };
+        state.voice = Some(grant.clone());
+        (Some(grant), None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_voice(
+        &self,
+        model: &str,
+        seconds: u32,
+        policy: &Policy,
+        available_w: Option<f64>,
+        host_group: &str,
+        adaptive_tts: bool,
+        io_host_group: &str,
+    ) -> (Option<VoiceGrant>, Option<&'static str>) {
+        self.start_voice_at(
+            model,
+            seconds,
+            policy,
+            available_w,
+            host_group,
+            adaptive_tts,
+            io_host_group,
+            mono_now(),
+        )
+    }
+
+    fn voice_grant_at(&self, grant_id: &str, now: f64) -> Option<VoiceGrant> {
+        let mut state = self.state.lock().unwrap();
+        state.live_voice_at(now);
+        state
+            .voice
+            .as_ref()
+            .filter(|grant| grant.id == grant_id)
+            .cloned()
+    }
+
+    pub fn voice_grant(&self, grant_id: &str) -> Option<VoiceGrant> {
+        self.voice_grant_at(grant_id, mono_now())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn renew_voice_at(
+        &self,
+        grant_id: &str,
+        seconds: u32,
+        policy: &Policy,
+        available_w: Option<f64>,
+        now: f64,
+    ) -> (Option<VoiceGrant>, Option<&'static str>) {
+        let mut state = self.state.lock().unwrap();
+        state.live_voice_at(now);
+        let Some(grant) = state.voice.clone() else {
+            return (None, Some("expired"));
+        };
+        if grant.id != grant_id {
+            return (None, Some("expired"));
+        }
+        let Some((tier, draw_w)) =
+            Self::voice_allocation(&state, policy, available_w, grant.adaptive_tts)
+        else {
+            state.voice = None;
+            return (None, Some("power"));
+        };
+        let updated = VoiceGrant {
+            draw_w,
+            tts_tier: tier,
+            deadline: grant.hard_end.min(now + f64::from(seconds)),
+            ..grant
+        };
+        state.voice = Some(updated.clone());
+        (Some(updated), None)
+    }
+
+    pub fn renew_voice(
+        &self,
+        grant_id: &str,
+        seconds: u32,
+        policy: &Policy,
+        available_w: Option<f64>,
+    ) -> (Option<VoiceGrant>, Option<&'static str>) {
+        self.renew_voice_at(grant_id, seconds, policy, available_w, mono_now())
+    }
+
+    fn end_voice_at(&self, grant_id: &str, now: f64) -> bool {
+        let mut state = self.state.lock().unwrap();
+        state.live_voice_at(now);
+        let matches = state
+            .voice
+            .as_ref()
+            .map_or(false, |grant| grant.id == grant_id);
+        if !matches {
+            return false;
+        }
+        state.voice = None;
+        true
+    }
+
+    pub fn end_voice(&self, grant_id: &str) -> bool {
+        self.end_voice_at(grant_id, mono_now())
+    }
+
+    fn snapshot_at(&self, now: f64) -> (HashMap<String, usize>, bool) {
+        let mut state = self.state.lock().unwrap();
+        let voice_busy = state.live_voice_at(now);
+        let occupied = state
+            .active
+            .iter()
+            .map(|(base, backend)| (base.clone(), backend.draws.len()))
+            .collect();
+        (occupied, voice_busy)
+    }
+
+    pub fn snapshot(&self) -> (HashMap<String, usize>, bool) {
+        self.snapshot_at(mono_now())
+    }
+
+    pub fn active_voice_io_group(&self) -> String {
+        let mut state = self.state.lock().unwrap();
+        state.live_voice_at(mono_now());
+        state
+            .voice
+            .as_ref()
+            .map(|grant| grant.io_host_group.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn image_busy_groups(&self) -> HashSet<String> {
+        let state = self.state.lock().unwrap();
+        state
+            .active
+            .values()
+            .filter(|backend| backend.image)
+            .map(|backend| backend.host_group.clone())
+            .collect()
+    }
+
+    /// Decrement one reserved draw for a backend base; used by the proxy.
+    pub fn release_backend(&self, base: &str, draw_w: f64) {
+        let mut state = self.state.lock().unwrap();
+        if let Some(backend) = state.active.get_mut(base) {
+            if let Some(index) = backend.draws.iter().position(|value| *value == draw_w) {
+                backend.draws.remove(index);
+            } else if let Some(index) = backend.draws.iter().rposition(|_| true) {
+                backend.draws.remove(index);
+            }
+            if backend.draws.is_empty() {
+                state.active.remove(base);
+            }
+        }
+    }
+}
+
+/// Default fixed host group identifier used by Python settings.
+pub fn local_host_group() -> &'static str {
+    LOCAL_HOST_GROUP
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOST: &str = "local";
+
+    #[test]
+    fn token_is_urlsafe_and_unique() {
+        let first = token_urlsafe(16);
+        let second = token_urlsafe(16);
+        assert_eq!(first.len(), 22);
+        assert_ne!(first, second);
+        assert!(first
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'));
+    }
+
+    #[test]
+    fn start_voice_grants_until_end_or_expiry() {
+        let reservations = Reservations::new();
+        let policy = Policy::default();
+        let (grant, blocked) = reservations.start_voice_at(
+            "chain",
+            60,
+            &policy,
+            Some(500.0),
+            HOST,
+            false,
+            "pi.local",
+            10.0,
+        );
+        assert_eq!(blocked, None);
+        let grant = grant.unwrap();
+        assert_eq!(grant.model, "chain");
+        assert_eq!(grant.draw_w, 20.0);
+        assert_eq!(grant.tts_tier, "standard");
+        assert_eq!(grant.seconds_left_at(10.0), 60);
+        assert_eq!(grant.seconds_left_at(40.5), 29);
+        assert_eq!(grant.seconds_left_at(80.0), 0);
+        assert_eq!(
+            reservations.voice_status_at(20.0, 500.0, HOST, 20.0),
+            (true, true, false)
+        );
+        let (_, blocked) =
+            reservations.start_voice_at("chain", 60, &policy, Some(500.0), HOST, false, "", 20.0);
+        assert_eq!(blocked, Some("busy"));
+        assert_eq!(
+            reservations.voice_grant_at(&grant.id, 20.0).unwrap().id,
+            grant.id
+        );
+        assert_eq!(reservations.active_voice_io_group(), "pi.local");
+        assert!(reservations.end_voice_at(&grant.id, 30.0));
+        assert!(!reservations.end_voice_at(&grant.id, 30.0));
+        assert!(reservations.voice_grant_at(&grant.id, 30.0).is_none());
+
+        let (grant, _) =
+            reservations.start_voice_at("chain", 10, &policy, Some(500.0), HOST, false, "", 100.0);
+        let grant = grant.unwrap();
+        assert!(reservations.voice_grant_at(&grant.id, 111.0).is_none());
+        assert!(!reservations.end_voice_at(&grant.id, 111.0));
+    }
+
+    #[test]
+    fn voice_requires_power_and_image_exclusivity() {
+        let reservations = Reservations::new();
+        let policy = Policy::default();
+        let (grant, blocked) =
+            reservations.start_voice_at("chain", 60, &policy, Some(10.0), HOST, false, "", 10.0);
+        assert!(grant.is_none());
+        assert_eq!(blocked, Some("power"));
+
+        reservations.state.lock().unwrap().active.insert(
+            "http://127.0.0.1:8090/v1".into(),
+            ActiveBackend {
+                host_group: HOST.into(),
+                image: true,
+                draws: vec![35.0],
+            },
+        );
+        assert_eq!(reservations.image_busy_groups().len(), 1);
+        assert_eq!(
+            reservations.voice_status_at(20.0, 500.0, HOST, 10.0),
+            (false, true, true)
+        );
+        let (_, blocked) =
+            reservations.start_voice_at("chain", 60, &policy, Some(500.0), HOST, false, "", 10.0);
+        assert_eq!(blocked, Some("image"));
+    }
+
+    #[test]
+    fn adaptive_voice_tiers_and_reservation_headroom() {
+        let policy = Policy {
+            voice_quality_draw_w: 45.0,
+            voice_quality_min_surplus_w: 400.0,
+            ..Policy::default()
+        };
+        let reservations = Reservations::new();
+        let (grant, _) =
+            reservations.start_voice_at("chain", 60, &policy, Some(450.0), HOST, true, "", 10.0);
+        let grant = grant.unwrap();
+        assert_eq!(grant.tts_tier, "quality");
+        assert_eq!(grant.draw_w, 45.0);
+        reservations.end_voice_at(&grant.id, 10.0);
+
+        let (grant, _) =
+            reservations.start_voice_at("chain", 60, &policy, Some(300.0), HOST, true, "", 10.0);
+        let grant = grant.unwrap();
+        assert_eq!(grant.tts_tier, "economy");
+        assert_eq!(grant.draw_w, 20.0);
+
+        reservations.state.lock().unwrap().active.insert(
+            "busy".into(),
+            ActiveBackend {
+                host_group: HOST.into(),
+                image: false,
+                draws: vec![35.0],
+            },
+        );
+        // Existing reservations reduce the remaining surplus for renewal.
+        let (renewed, blocked) =
+            reservations.renew_voice_at(&grant.id, 60, &policy, Some(50.0), 20.0);
+        assert!(renewed.is_none());
+        assert_eq!(blocked, Some("power"));
+        assert!(reservations.voice_grant_at(&grant.id, 20.0).is_none());
+        reservations.release_backend("busy", 35.0);
+        assert!(reservations.snapshot().0.is_empty());
+    }
+
+    #[test]
+    fn renewal_extends_deadline_without_exceeding_hard_end() {
+        let reservations = Reservations::new();
+        let policy = Policy::default();
+        let (grant, _) =
+            reservations.start_voice_at("chain", 60, &policy, Some(500.0), HOST, false, "", 10.0);
+        let grant = grant.unwrap();
+        let (renewed, blocked) =
+            reservations.renew_voice_at(&grant.id, 30, &policy, Some(500.0), 20.0);
+        assert_eq!(blocked, None);
+        let renewed = renewed.unwrap();
+        assert_eq!(renewed.deadline, 50.0);
+        assert_eq!(renewed.hard_end, 70.0);
+        let (renewed, blocked) =
+            reservations.renew_voice_at(&grant.id, 60, &policy, Some(500.0), 30.0);
+        assert_eq!(blocked, None);
+        assert_eq!(renewed.unwrap().deadline, 70.0);
+        assert_eq!(
+            reservations.renew_voice_at("missing", 60, &policy, Some(500.0), 30.0),
+            (None, Some("expired"))
+        );
+    }
+}

@@ -187,6 +187,32 @@ impl Policy {
         problems
     }
 
+    /// Size an admitted lease from surplus left after other reservations.
+    pub fn voice_allocation(
+        &self,
+        remaining_w: Option<f64>,
+        adaptive_tts: bool,
+    ) -> Option<(String, f64)> {
+        let quality_floor = self
+            .voice_quality_draw_w
+            .max(self.voice_quality_min_surplus_w);
+        if adaptive_tts
+            && self.voice_quality_draw_w > 0.0
+            && remaining_w.map_or(true, |remaining| remaining >= quality_floor)
+        {
+            return Some(("quality".into(), self.voice_quality_draw_w));
+        }
+        if let Some(remaining) = remaining_w {
+            if remaining < self.voice_draw_w {
+                return None;
+            }
+        }
+        Some((
+            if adaptive_tts { "economy" } else { "standard" }.into(),
+            self.voice_draw_w,
+        ))
+    }
+
     pub fn solar_floor_w(&self, job_class: &str) -> f64 {
         if job_class == "background" {
             self.batch_threshold_w

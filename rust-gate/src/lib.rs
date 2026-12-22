@@ -6,6 +6,7 @@ pub mod fleet;
 pub mod forecast;
 pub mod meter;
 pub mod policy;
+pub mod reservations;
 pub mod routing;
 pub mod sampler;
 pub mod telemetry;

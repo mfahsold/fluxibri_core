@@ -6,6 +6,30 @@ updated: 2026-12-22
 
 # Decisions
 
+## 2026-12-22 — Rust fleet parity and voice session grants
+
+- **Shape.** `rust-gate/src/fleet.rs` now matches the Python/Lean fleet
+  scheduler contract: exact eligibility (including image exclusivity and
+  voice I/O yield), rejection reasons, total-order scoring, slot counts,
+  bounded auto-concurrency, quarter-watts rounding, and the EWMA latency
+  tracker with decay. The gate also holds the continuous voice lease and
+  exposes `POST /v1/session`, `POST /v1/session/renew`,
+  `POST /v1/session/end` and `GET /v1/session/{grant}` with the same
+  bypass, freshness, adaptive-tier, single-session, expiry and revocation
+  behavior as Python. `/power` reports live voice busy/image/fit state, and
+  `/channels` reports the live voice busy flag.
+- **Evidence.** `rust-gate/tests/fleet_parity.rs` compares scheduler output
+  and latency tracking against `powergate/fleet_scheduler.py` over a
+  generated grid and fixed-clock samples. Rust tests cover the voice lease,
+  HTTP lifecycle, bad requests, single-session refusal, adaptive tiers and
+  stale-signal refusal with headers; a local end-to-end run matched the
+  Python gate's session lifecycle.
+- **Boundary.** Inference proxying, model-slot acquisition, context counting,
+  network profile substitution, full `/channels` inventory shape and
+  `/v1/models` routing remain unimplemented. Python Powergate stays the sole
+  production authority; the isolated experimental guard (`--experimental`,
+  loopback only, refusing port `8091`) remains in force.
+
 ## 2026-12-22 — Rust gate real telemetry and production config schema
 
 - **Shape.** The experimental Rust gate now reads the configured plant

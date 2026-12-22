@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 
+pub const LOCAL_HOST_GROUP: &str = "local";
+
 pub const DEFAULT_TIMEOUTS: &[(&str, f64)] = &[
     ("text", 600.0),
     ("vision", 120.0),

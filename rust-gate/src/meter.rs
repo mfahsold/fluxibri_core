@@ -30,7 +30,7 @@ impl MeterState {
 }
 
 fn round4(value: f64) -> f64 {
-    (value * 10_000.0).round() / 10_000.0
+    format!("{value:.4}").parse().unwrap_or(value)
 }
 
 impl EnergyMeter {
