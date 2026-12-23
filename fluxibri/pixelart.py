@@ -9,20 +9,101 @@ from __future__ import annotations
 from PIL import Image
 
 
-def palette_lock(image: Image.Image, colors: int = 16) -> Image.Image:
-    """Reduce the image to at most ``colors`` colours (nearest palette)."""
-    if colors < 2 or colors > 256:
-        raise ValueError("colors must be between 2 and 256")
+_QUANTIZERS = {
+    "mediancut": Image.Quantize.MEDIANCUT,
+    "maxcoverage": Image.Quantize.MAXCOVERAGE,
+    "fastoctree": Image.Quantize.FASTOCTREE,
+    "libimagequant": Image.Quantize.LIBIMAGEQUANT,
+}
+_DITHERS = {
+    "none": Image.Dither.NONE,
+    "ordered": Image.Dither.ORDERED,
+    "bayer": Image.Dither.ORDERED,
+    "rasterize": Image.Dither.RASTERIZE,
+    "floyd": Image.Dither.FLOYDSTEINBERG,
+    "floyd-steinberg": Image.Dither.FLOYDSTEINBERG,
+}
+
+
+def _quantizer_method(value):
+    if value is None:
+        return Image.Quantize.MEDIANCUT
+    if not isinstance(value, str) or value.lower() not in _QUANTIZERS:
+        raise ValueError("quantizer must be mediancut, maxcoverage, fastoctree or libimagequant")
+    return _QUANTIZERS[value.lower()]
+
+
+def _dither_mode(value):
+    if value is None:
+        return Image.Dither.NONE
+    if not isinstance(value, str) or value.lower() not in _DITHERS:
+        raise ValueError("dither must be none, ordered, rasterize or floyd-steinberg")
+    return _DITHERS[value.lower()]
+
+
+def _foreground_mask(image, mask=None):
+    if mask is not None:
+        mask = mask.convert("L")
+        if mask.size != image.size:
+            mask = mask.resize(image.size, Image.Resampling.NEAREST)
+        return mask.point(lambda value: 255 if value > 0 else 0)
+    if "A" in image.getbands():
+        return image.getchannel("A").point(lambda value: 255 if value > 0 else 0)
+    return None
+
+
+def palette_lock(image: Image.Image, colors: int = 16, *, quantizer="mediancut",
+                 dither="none", mask=None, foreground_aware=False) -> Image.Image:
+    """Reduce the image to at most ``colors`` colours (nearest palette).
+
+    ``colors=0`` skips quantization for a true-colour print. A foreground mask
+    (or the alpha channel with ``foreground_aware``) keeps large flat
+    backgrounds from consuming palette entries; dithering defaults to none so
+    pixel-art edges stay crisp.
+    """
+    if type(colors) is not int or not (colors == 0 or 2 <= colors <= 256):
+        raise ValueError("colors must be 0 (lossless) or between 2 and 256")
     if image.mode not in ("RGB", "RGBA"):
-        image = image.convert("RGB")
+        image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+    if colors == 0:
+        return image.copy()
     has_alpha = image.mode == "RGBA"
-    if has_alpha:
-        rgb = image.convert("RGB")
-        alpha = image.getchannel("A")
+    rgb = image.convert("RGB")
+    alpha = image.getchannel("A") if has_alpha else None
+    method = _quantizer_method(quantizer)
+    dither_mode = _dither_mode(dither)
+    selected_mask = None
+    if foreground_aware or mask is not None:
+        selected_mask = _foreground_mask(image, mask=mask)
+    if selected_mask is not None:
+        raw = rgb.tobytes()
+        fg = list(selected_mask.getdata())
+        pixels = bytearray()
+        count = 0
+        for index, value in enumerate(fg):
+            if value:
+                offset = index * 3
+                pixels.extend(raw[offset:offset + 3])
+                count += 1
+        if count:
+            max_sample = 262144
+            step = max(1, count // max_sample)
+            sampled = bytearray()
+            taken = 0
+            for i in range(0, count, step):
+                sampled.extend(pixels[i * 3:(i + 1) * 3])
+                taken += 1
+            cols = min(512, taken)
+            rows = (taken + cols - 1) // cols
+            padded = bytes(sampled) + bytes(sampled[-3:]) * (cols * rows - taken)
+            sample = Image.frombytes("RGB", (cols, rows), padded)
+            palette_image = sample.quantize(colors=colors, method=method,
+                                            dither=Image.Dither.NONE)
+            quantized = rgb.quantize(palette=palette_image, dither=dither_mode)
+        else:
+            quantized = rgb.quantize(colors=colors, method=method, dither=dither_mode)
     else:
-        rgb = image
-        alpha = None
-    quantized = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT)
+        quantized = rgb.quantize(colors=colors, method=method, dither=dither_mode)
     result = quantized.convert("RGB")
     if has_alpha:
         result.putalpha(alpha)
@@ -38,8 +119,33 @@ def nearest_upscale(image: Image.Image, target_width: int, target_height: int) -
     return image.resize((target_width, target_height), Image.Resampling.NEAREST)
 
 
-def nearest_upscale_to_canvas(image: Image.Image, target_width: int, target_height: int) -> Image.Image:
-    """Nearest-scale by an integer factor and center on an RGB/RGBA delivery canvas."""
+def _border_background(image: Image.Image):
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    step_x = max(1, width // 256)
+    step_y = max(1, height // 256)
+    samples = []
+    for x in range(0, width, step_x):
+        samples.append(rgb.getpixel((x, 0)))
+        samples.append(rgb.getpixel((x, height - 1)))
+    for y in range(0, height, step_y):
+        samples.append(rgb.getpixel((0, y)))
+        samples.append(rgb.getpixel((width - 1, y)))
+    channels = []
+    for channel in range(3):
+        values = sorted(pixel[channel] for pixel in samples)
+        channels.append(values[len(values) // 2])
+    return tuple(channels)
+
+
+def nearest_upscale_to_canvas(image: Image.Image, target_width: int, target_height: int,
+                              *, background=None) -> Image.Image:
+    """Nearest-scale by an integer factor and centre on a delivery canvas.
+
+    Opaque RGB canvases inherit the median border colour instead of black
+    letterbox bars; RGBA canvases stay transparent unless a background is
+    supplied explicitly.
+    """
     if target_width <= 0 or target_height <= 0:
         raise ValueError("target must be positive")
     scale = min(target_width // image.width, target_height // image.height)
@@ -47,19 +153,36 @@ def nearest_upscale_to_canvas(image: Image.Image, target_width: int, target_heig
         raise ValueError("target must be >= source size")
     scaled = image.resize((image.width * scale, image.height * scale), Image.Resampling.NEAREST)
     canvas_mode = "RGBA" if "A" in image.getbands() else "RGB"
-    canvas_color = (0, 0, 0, 0) if canvas_mode == "RGBA" else (0, 0, 0)
+    if background is None:
+        canvas_color = (0, 0, 0, 0) if canvas_mode == "RGBA" else _border_background(image)
+    elif canvas_mode == "RGBA":
+        canvas_color = tuple(background) if len(background) == 4 else tuple(background) + (255,)
+    else:
+        canvas_color = tuple(background[:3])
     canvas = Image.new(canvas_mode, (target_width, target_height), canvas_color)
-    canvas.paste(
-        scaled.convert(canvas_mode),
-        ((target_width - scaled.width) // 2, (target_height - scaled.height) // 2),
-    )
+    canvas.paste(scaled.convert(canvas_mode),
+                 ((target_width - scaled.width) // 2, (target_height - scaled.height) // 2))
     return canvas
 
 
+def snap_to_grid(image: Image.Image, native_size: int) -> Image.Image:
+    """Downscale a high-resolution base to a native pixel-art grid."""
+    if type(native_size) is not int or not 12 <= native_size <= 512:
+        raise ValueError("native_size must be between 12 and 512")
+    width, height = image.size
+    scale = native_size / max(width, height)
+    target = (max(1, min(native_size, round(width * scale))),
+              max(1, min(native_size, round(height * scale))))
+    resample = Image.Resampling.LANCZOS if scale <= 1 else Image.Resampling.NEAREST
+    return image.resize(target, resample)
+
+
 def make_pixelart(base: Image.Image, *, colors: int = 16,
-                  target: tuple[int, int] = (2048, 2048)) -> Image.Image:
+                  target: tuple[int, int] = (2048, 2048), quantizer="mediancut",
+                  dither="none", mask=None, foreground_aware=False) -> Image.Image:
     """Full pipeline: palette lock + nearest upscale (or centred canvas upscale)."""
-    locked = palette_lock(base, colors)
+    locked = palette_lock(base, colors, quantizer=quantizer, dither=dither,
+                          mask=mask, foreground_aware=foreground_aware)
     if target[0] % locked.width == 0 and target[1] % locked.height == 0:
         return nearest_upscale(locked, target[0], target[1])
     return nearest_upscale_to_canvas(locked, target[0], target[1])
@@ -102,7 +225,13 @@ def _step_palette_lock(ctx):
     image = ctx["image"]
     colors = int(ctx.get("palette", 32))
     ctx = dict(ctx)
-    ctx["image"] = palette_lock(image, colors=colors)
+    ctx["image"] = palette_lock(
+        image, colors=colors,
+        quantizer=ctx.get("quantizer", "mediancut"),
+        dither=ctx.get("dither", "none"),
+        mask=ctx.get("palette_mask"),
+        foreground_aware=bool(ctx.get("palette_foreground", False)),
+    )
     ctx["palette"] = colors
     return ctx
 
@@ -173,15 +302,12 @@ def build_pixelart_pipeline(*, include_cutout=False, segmenter=None):
     return Pipeline("pixelart", steps)
 
 
-def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=False, sdxl=False, max_edge=2048):
-    """Return machine-readable capability metadata for worker discovery.
-    
-    The "cutout" flag is True only when explicit cutout modes beyond the default "mask" source are enabled.
-    Cutout sources: "mask" (default segmentation), "xpixel" (XL CLI), "segmenter" (CLI mask), "sdxl" (SDXL-based).
-    The "layers" field describes the RGBA layer output format.
-    """
+def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=False, sdxl=False,
+                                   max_edge=2048, max_target_edge=5120,
+                                   xpixel_bits=4, binary_alpha=True):
+    """Return machine-readable capability metadata for worker discovery."""
     cutout_sources = ["mask"]
-    cutout = bool(xpixel or segmenter or sdxl)  # True only for explicit modes
+    cutout = bool(xpixel or segmenter or sdxl)
     if xpixel:
         cutout_sources.append("xpixel")
     if sdxl:
@@ -191,16 +317,27 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
     return {
         "operations": ["generate", "edit", "sprite-sheet"],
         "formats": ["png"],
-        "palette_range": [2, 256],
-        "target_range": [256, 4096],
-        "native_size_range": [12, 96],
+        "palette_range": [0, 256],
+        "palette_unquantized": 0,
+        "quantizers": sorted(_QUANTIZERS),
+        "dither_modes": ["none", "ordered", "rasterize", "floyd-steinberg"],
+        "target_range": [256, max_target_edge],
+        "native_size_range": [12, 512],
+        "native_size_presets": [128, 192, 256, 320, 512],
+        "xpixel_native_size_range": [12, 96],
+        "high_detail_grid": True,
         "variation_range": [0, 11],
         "max_edge": max_edge,
         "renderer": bool(renderer),
         "xpixel": bool(xpixel),
+        "xpixel_bits": int(xpixel_bits),
         "sdxl": bool(sdxl),
         "cutout": cutout,
         "cutout_sources": cutout_sources,
         "layers": ["cutout"],
         "cutout_contract": "RGBA layer + mask payload per operation contract",
+        "cutout_bbox": True,
+        "binary_alpha": bool(binary_alpha),
+        "scale_factor": True,
+        "memory_release": True,
     }

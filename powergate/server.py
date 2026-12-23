@@ -1153,8 +1153,7 @@ class Handler(BaseHTTPRequestHandler):
             # never got here (they are answered above, before any byte)
             return self.forward_stream(body, channel, headers, metered, job_class, started)
         status, resp_headers, data = self.forward(body, channel)
-        outcome = ("model_loading" if self.is_model_loading(status, data)
-                   else "complete" if status < 500 else "upstream_error")
+        outcome = self.response_outcome(status, data)
         self.finish_forward(channel, metered, job_class, started, status, False, outcome)
         return self.emit(status, resp_headers, data, headers)
 
@@ -1211,7 +1210,8 @@ class Handler(BaseHTTPRequestHandler):
         elif outcome in ("client_closed", "context_unavailable"):
             self.circuits.cancel_probe(channel.name, started)
         else:
-            self.circuits.record(channel.name, ok=outcome in ("complete", "context_window"),
+            self.circuits.record(channel.name,
+                                 ok=outcome in ("complete", "context_window", "client_error"),
                                  attempt=started, outcome=outcome, status=status)
             if outcome == "complete":
                 self.latencies.record(channel.name, seconds)
@@ -1260,6 +1260,16 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             return False
 
+    @classmethod
+    def response_outcome(cls, status, data):
+        if cls.is_model_loading(status, data):
+            return "model_loading"
+        if 200 <= status < 300:
+            return "complete"
+        if status >= 500:
+            return "upstream_error"
+        return "client_error"
+
     def emit(self, status, resp_headers, data, extra_headers):
         """One buffered answer to the client — the shape the streaming path
         falls back to when the upstream errored before any event."""
@@ -1291,8 +1301,7 @@ class Handler(BaseHTTPRequestHandler):
                              self.upstream_error(channel, str(exc)), extra_headers)
         if response.headers.get_content_type() != "text/event-stream" or response.status >= 400:
             status, headers, data = self.read_upstream(response, channel)
-            outcome = ("model_loading" if self.is_model_loading(status, data)
-                       else "complete" if status < 500 else "upstream_error")
+            outcome = self.response_outcome(status, data)
             self.finish_forward(channel, metered, job_class, started, status, False, outcome)
             return self.emit(status, headers, data, extra_headers)
 

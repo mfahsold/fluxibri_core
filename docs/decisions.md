@@ -6,6 +6,63 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — High-detail pixel-art pipeline, transport limits and structured worker errors
+
+- **Shape.** `workers/pixelart/server.py` accepts `native_size` 12–512. At
+  12–96 it keeps the XPixel MLX path (now with configurable
+  `--xpixel-bits 4|8`, `--xpixel-lora-scale`, `--xpixel-lora` and
+  `--xpixel-local-files-only`). Above 96 it snapshots a high-resolution
+  reference/renderer output to the requested grid (`snap_to_grid`), applies
+  palette lock/upscale and reports the real `effective_native_size`,
+  `native_grid`, `scale_factor`, `scaled_size`, `padding`, `canvas_size` and
+  `crop_bbox`. Targets accept multiples of 16 from 256 to 5120; `palette=0`
+  disables quantization; palette lock supports foreground-aware sampling,
+  `mediancut`/`fastoctree`/`maxcoverage`/`libimagequant`, and ordered or
+  Floyd–Steinberg dithering; opaque canvas padding uses the median border
+  colour instead of black.
+- **Limits and output contract.** `fluxibri/image_runtime.py` defaults to a
+  4000-character prompt, 4096-pixel image side, 5120 target edge, 16 MiB
+  reference image, 64 MiB reply and env-configurable `IMAGE_TIMEOUT`;
+  `workers/apple-image/server.py` exposes `--steps`, `--guidance`,
+  `--low-ram/--no-low-ram`, `--model-name`, `--max-edge` (up to 4096) and a
+  32 MiB request body. Pixel-art cutouts default to binary 0/255 alpha
+  (`binary_alpha` can disable this), report `crop_bbox`/`canvas_size`, and
+  accept `include_legacy_cutout_alias: false` to omit the duplicate
+  `cutout_b64_json` string. The control socket and Rust control client accept
+  image replies up to 96 MiB. `outline` semantics are fixed and documented:
+  `1=lineless`, `2=natural thin`, `3=crisp 1px dark`.
+- **Memory and observability.** `workers/on_demand.py` adds loopback
+  `POST /_fluxibri/unload` (200 idle, 409 active). The pixel-art launcher
+  posts to the `:8090` and `:8094` proxies before rendering so idle
+  vision/FLUX backends are evicted instead of stacking MLX heaps. Worker
+  failures return structured JSON and `X-Fluxibri-Error-Code` (`oom_killed`,
+  `timeout`, `segmenter_failed`, `gradient_fallback_ambiguous`,
+  `empty_alpha_mask`, `reply_too_large`, `invalid_outline`, `invalid_target`,
+  `invalid_reference`, `model_unavailable`, ...) with `stage` and bounded
+  `detail`. Powergate records non-2xx 4xx worker replies as `client_error`,
+  not `complete`. `pixelart-sdxl` is rejected and `capabilities.sdxl` stays
+  `false` until a real SDXL weight/route exists; capabilities advertise the
+  new ranges/options.
+- **Why.** A PxlTshirt live run hit `outline=0` (a client bug, now documented
+  with explicit error wording), but the real blocker was architectural:
+  XPixel caps native grids at 96, so a 4096 PNG was a coarse 42× block
+  upscale; target/reference/reply limits blocked 4000+ px output; duplicate
+  base64 cutouts doubled payloads; and idle Gemma/FLUX heaps could trigger
+  SIGKILL during Stage 3. The change makes the high-detail path available
+  from existing Stage 2 references without pretending XPixel has a larger
+  model, and makes failures and memory pressure observable.
+- **Tests.** `tests/session/test_pixelart.py`,
+  `tests/session/test_pixelart_worker.py`,
+  `tests/session/test_image_runtime.py`,
+  `tests/session/test_apple_image_worker.py`,
+  `tests/session/test_on_demand.py`, and
+  `powergate/test_server.py` (4xx outcome).
+- **Limits.** This adds a deterministic grid-snap high-detail path, not a new
+  prompt-driven 512-px generative model or bundled BiRefNet/BEN2/RMBG
+  weights; a real segmenter is wired through the existing `--segmenter`
+  command contract. No throughput or energy claim is made for larger
+  renders, and physical output/printer acceptance remains with PxlTshirt.
+
 ## 2026-12-23 — Consolidate duplicate entry points, status text and URL policy
 
 - **Shape.** The terminal audio client and the menu-bar app's audio bridge now

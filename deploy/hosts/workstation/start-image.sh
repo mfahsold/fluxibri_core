@@ -11,6 +11,13 @@ if [[ ! -x "$worker/.venv/bin/python" || ! -d "$model" ]]; then
     printf '%s\n' 'Install the optional MFLUX environment and local model pack first.' >&2
     exit 1
 fi
+extra=()
+if [[ -n "${FLUXIBRI_IMAGE_GUIDANCE:-}" ]]; then
+    extra+=(--guidance "$FLUXIBRI_IMAGE_GUIDANCE")
+fi
+if [[ "${FLUXIBRI_IMAGE_LOW_RAM:-1}" = "0" ]]; then
+    extra+=(--no-low-ram)
+fi
 exec "${FLUXIBRI_PYTHON:-python3}" "$repo/workers/on_demand.py" \
     --host 127.0.0.1 --port "$port" \
     --backend-host 127.0.0.1 --backend-port "$backend_port" \
@@ -18,5 +25,8 @@ exec "${FLUXIBRI_PYTHON:-python3}" "$repo/workers/on_demand.py" \
     --start-timeout "${FLUXIBRI_ON_DEMAND_START_TIMEOUT:-300}" \
     -- \
     "$worker/.venv/bin/python" "$worker/server.py" \
-    --model "$model" --port "$backend_port" \
-    --max-edge "${FLUXIBRI_IMAGE_RENDER_EDGE:-2048}"
+    --model "$model" --model-name "${FLUXIBRI_IMAGE_MODEL_NAME:-flux2-klein-4b}" \
+    --port "$backend_port" \
+    --max-edge "${FLUXIBRI_IMAGE_RENDER_EDGE:-2048}" \
+    --steps "${FLUXIBRI_IMAGE_STEPS:-4}" "${extra[@]}" \
+    --max-reference-edge "${FLUXIBRI_IMAGE_MAX_REFERENCE_EDGE:-4096}"

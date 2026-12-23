@@ -45,13 +45,14 @@ def _http_json(url, payload=None):
 
 
 class PixelArtWorkerServerTest(unittest.TestCase):
-    def _start(self, *, segmenter_fn=None, xpixel=None, gradient_fallback=False):
+    def _start(self, *, segmenter_fn=None, xpixel=None, gradient_fallback=False, **options):
         server = pixelart_server.PixelArtServer(
             ("127.0.0.1", 0),
             segmenter_fn=segmenter_fn,
             xpixel=xpixel,
             gradient_fallback=gradient_fallback,
             quiet=True,
+            **options,
         )
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -69,6 +70,17 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         self.assertEqual(entry["pipeline"]["name"], "pixelart")
         self.assertFalse(entry["capabilities"]["cutout"])
         self.assertEqual(entry["capabilities"]["cutout_sources"], ["mask"])
+        self.assertFalse(entry["capabilities"]["sdxl"])
+        self.assertEqual(entry["capabilities"]["target_range"], [256, 5120])
+        self.assertEqual(entry["capabilities"]["native_size_range"], [12, 512])
+        self.assertEqual(entry["capabilities"]["palette_range"], [0, 256])
+        self.assertIn(256, entry["capabilities"]["native_size_presets"])
+        status, rejected = _http_json(base + "/v1/images/generations", {
+            "prompt": "pixel shirt", "width": 256, "height": 256,
+            "model": "pixelart-sdxl",
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(rejected["error"]["code"], "model_unavailable")
 
         status, health = _http_json(base + "/healthz")
         self.assertEqual(status, 200)
@@ -145,6 +157,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             "target": "512x512",
             "variation": 1,
             "cutout": True,
+            "binary_alpha": False,
             "image": _png_b64(ref),
             "mask": _png_b64(mask),
         })
@@ -209,6 +222,15 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             self.assertLess(cutout.width, 512)
             self.assertLess(cutout.height, 512)
             self.assertEqual(item["cutout_b64_json"], item["layers"]["cutout"]["b64_json"])
+            settings = body["render_settings"]
+            self.assertEqual(body["effective_native_size"], 64)
+            self.assertEqual(body["native_grid"], [64, 42])
+            self.assertEqual(settings["requested_native_size"], 96)
+            self.assertEqual(settings["scale_factor"], 8)
+            self.assertEqual(settings["scaled_size"], [512, 336])
+            self.assertEqual(settings["padding"], [0, 88, 0, 88])
+            self.assertEqual(body["canvas_size"], [512, 512])
+            self.assertEqual(body["crop_bbox"], [128, 168, 384, 344])
 
     def test_canvas_upscale_for_non_multiple_target_and_rejects_bad_target(self):
         base = self._start()
@@ -261,7 +283,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             base = self._start(segmenter_fn=segmenter, xpixel=cli)
             payload = {
                 "prompt": "pixel mascot", "width": 256, "height": 256,
-                "target": "256x256", "cutout": True,
+                "target": "256x256", "cutout": True, "binary_alpha": False,
                 "image": _png_b64(Image.new("RGB", (64, 64), (10, 20, 30))),
             }
             status, body = _http_json(base + "/v1/images/edits", payload)
@@ -284,7 +306,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             failures.append(True)
             status, body = _http_json(base + "/v1/images/edits", payload)
             self.assertEqual(status, 502)
-            self.assertEqual(body["error"]["message"], "Render failed.")
+            self.assertEqual(body["error"]["code"], "segmenter_failed")
             failures.clear()
             status, body = _http_json(base + "/v1/images/edits", payload)
             self.assertEqual(status, 200)
@@ -363,7 +385,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             base = self._start(xpixel=cli, segmenter_fn=segmenter, gradient_fallback=True)
             payload = {
                 "prompt": "pixel mascot", "width": 256, "height": 256,
-                "target": "256x256", "cutout": True,
+                "target": "256x256", "cutout": True, "binary_alpha": False,
                 "image": _png_b64(Image.new("RGB", (64, 64), (10, 20, 30))),
             }
             status, body = _http_json(base + "/v1/images/edits", payload)
@@ -413,6 +435,168 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             self.assertEqual(status, 200)
             cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["cutout_b64_json"])))
             self.assertEqual(cutout.size, (256, 128))
+
+    def test_high_detail_grid_snap_uses_reference_and_reports_effective_grid(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-marker-") as tmp:
+            marker = Path(tmp) / "called"
+            cli = Path(tmp) / "fake_xpixel.py"
+            cli.write_text(
+                f"#!{sys.executable}\n"
+                f"open({str(marker)!r}, 'w').write('called')\n",
+                encoding="utf-8",
+            )
+            cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+            base = self._start(xpixel=cli)
+            reference = Image.new("RGB", (512, 512), (10, 20, 30))
+            for x in range(256, 512):
+                for y in range(512):
+                    reference.putpixel((x, y), (200, 40, 60))
+            status, body = _http_json(base + "/v1/images/edits", {
+                "prompt": "high detail pixel scene",
+                "width": 512,
+                "height": 512,
+                "target": "1024x1024",
+                "native_size": 256,
+                "palette": 0,
+                "binary_alpha": False,
+                "image": _png_b64(reference),
+            })
+            self.assertEqual(status, 200, body)
+            self.assertFalse(marker.exists(), "high-detail grid snap must not invoke 96px xpixel")
+            self.assertEqual(body["source"], "grid_snap")
+            self.assertEqual(body["effective_native_size"], 256)
+            self.assertEqual(body["native_grid"], [256, 256])
+            self.assertEqual(body["render_settings"]["scale_factor"], 4)
+            self.assertEqual(body["render_settings"]["scaled_size"], [1024, 1024])
+            self.assertEqual(body["render_settings"]["padding"], [0, 0, 0, 0])
+            primary = Image.open(BytesIO(base64.b64decode(body["data"][0]["b64_json"])))
+            self.assertEqual((primary.size, primary.mode), ((1024, 1024), "RGB"))
+            self.assertEqual(primary.getpixel((0, 0)), primary.getpixel((3, 3)))
+            self.assertNotEqual(primary.getpixel((0, 0)), primary.getpixel((1023, 1023)))
+
+    def test_legacy_cutout_alias_can_be_disabled(self):
+        def segmenter(image):
+            return Image.new("L", image.size, 255)
+
+        base = self._start(segmenter_fn=segmenter)
+        payload = {
+            "prompt": "pixel cat", "width": 256, "height": 256,
+            "target": "512x512", "palette": 8, "cutout": True,
+        }
+        status, concise = _http_json(base + "/v1/images/generations", {
+            **payload, "include_legacy_cutout_alias": False,
+        })
+        self.assertEqual(status, 200)
+        item = concise["data"][0]
+        self.assertNotIn("cutout_b64_json", item)
+        self.assertIn("b64_json", item["layers"]["cutout"])
+        status, legacy = _http_json(base + "/v1/images/generations", payload)
+        self.assertEqual(status, 200)
+        item = legacy["data"][0]
+        self.assertEqual(item["cutout_b64_json"], item["layers"]["cutout"]["b64_json"])
+
+    def test_structured_validation_errors_and_binary_alpha_metadata(self):
+        base = self._start()
+        status, body = _http_json(base + "/v1/images/generations", {
+            "prompt": "bad outline", "width": 256, "height": 256,
+            "outline": 0,
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_outline")
+        self.assertIn("lineless", body["error"]["message"])
+        status, body = _http_json(base + "/v1/images/generations", {
+            "prompt": "bad target", "width": 256, "height": 256,
+            "target": "5136x5136",
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_target")
+        status, body = _http_json(base + "/v1/images/generations", {
+            "prompt": "high palette", "width": 256, "height": 256,
+            "palette": 0,
+        })
+        self.assertEqual(status, 200)
+
+    def test_xpixel_oom_is_reported_with_stable_code(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-kill-xpixel-") as tmp:
+            cli = Path(tmp) / "fake_xpixel.py"
+            cli.write_text(
+                f"#!{sys.executable}\n"
+                "import os, signal\n"
+                "os.kill(os.getpid(), signal.SIGKILL)\n",
+                encoding="utf-8",
+            )
+            cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+            base = self._start(xpixel=cli)
+            status, body = _http_json(base + "/v1/images/edits", {
+                "prompt": "oom", "width": 256, "height": 256,
+                "target": "512x512", "native_size": 64,
+                "image": _png_b64(Image.new("RGB", (64, 64), (10, 20, 30))),
+            })
+            self.assertEqual(status, 502)
+            self.assertEqual(body["error"]["code"], "oom_killed")
+            self.assertEqual(body["error"]["stage"], "xpixel")
+
+    def test_xpixel_quality_options_reach_the_backend(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-opts-xpixel-") as tmp:
+            argv_file = Path(tmp) / "argv.json"
+            cli = Path(tmp) / "fake_xpixel.py"
+            cli.write_text(
+                f"#!{sys.executable}\n"
+                "import json, sys\n"
+                "from PIL import Image\n"
+                f"open({str(argv_file)!r}, 'w').write(json.dumps(sys.argv[1:]))\n"
+                "Image.new('RGBA', (32, 32), (30, 180, 90, 255)).save(\n"
+                "  sys.argv[sys.argv.index('-o') + 1], format='PNG')\n",
+                encoding="utf-8",
+            )
+            cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+            base = self._start(xpixel=cli, xpixel_bits=8,
+                               xpixel_lora_scale=1.3, xpixel_local_files_only=True)
+            _, health = _http_json(base + "/healthz")
+            self.assertEqual(health["capabilities"]["xpixel_bits"], 8)
+            self.assertEqual(health["capabilities"]["xpixel_lora_scale"], 1.3)
+            self.assertTrue(health["capabilities"]["xpixel_local_files_only"])
+            status, _ = _http_json(base + "/v1/images/edits", {
+                "prompt": "quality", "width": 256, "height": 256,
+                "target": "512x512", "native_size": 64, "outline": 2,
+                "image": _png_b64(Image.new("RGB", (64, 64), (10, 20, 30))),
+            })
+            self.assertEqual(status, 200)
+            args = json.loads(argv_file.read_text())
+            self.assertEqual(args[args.index("--bits") + 1], "8")
+            self.assertEqual(args[args.index("--lora-scale") + 1], "1.3")
+            self.assertIn("--local-files-only", args)
+
+    def test_binary_alpha_and_gradient_ambiguity_codes(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-grad-xpixel-") as tmp:
+            cli = Path(tmp) / "fake_xpixel.py"
+            cli.write_text(
+                f"#!{sys.executable}\n"
+                "import sys\n"
+                "from PIL import Image\n"
+                "Image.new('RGBA', (64, 64), (240, 240, 240, 255)).save(\n"
+                "  sys.argv[sys.argv.index('-o') + 1], format='PNG')\n",
+                encoding="utf-8",
+            )
+            cli.chmod(cli.stat().st_mode | stat.S_IXUSR)
+            base = self._start(xpixel=cli, gradient_fallback=True)
+            status, body = _http_json(base + "/v1/images/edits", {
+                "prompt": "ambiguous", "width": 256, "height": 256,
+                "target": "256x256", "cutout": True,
+                "image": _png_b64(Image.new("RGB", (64, 64), (10, 20, 30))),
+            })
+            self.assertEqual(status, 502)
+            self.assertEqual(body["error"]["code"], "gradient_fallback_ambiguous")
+        base = self._start(segmenter_fn=lambda image: Image.new("L", image.size, 128))
+        status, body = _http_json(base + "/v1/images/generations", {
+            "prompt": "binary alpha", "width": 256, "height": 256,
+            "target": "256x256", "cutout": True,
+        })
+        self.assertEqual(status, 200)
+        cutout = Image.open(BytesIO(base64.b64decode(body["data"][0]["layers"]["cutout"]["b64_json"])))
+        self.assertEqual(cutout.getchannel("A").getextrema(), (255, 255))
+        self.assertEqual(body["crop_bbox"], [0, 0, 256, 256])
+        self.assertEqual(body["canvas_size"], [256, 256])
 
 
 if __name__ == "__main__":

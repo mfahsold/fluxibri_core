@@ -1,7 +1,7 @@
 ---
 title: Media pipelines (images, pixel-art and 3D)
 description: Composable local pipelines and HTTP worker contracts for image generation, editing, pixel-art with cutout layers, and isolated Sand3D/Blender 3D export.
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 # Media pipelines (images, pixel-art and 3D)
@@ -29,9 +29,14 @@ instead of talking directly to workers:
   retry rather than falling back to a hosted API.
 - **Core vs. extension fields:** `fluxibri/image_runtime.py` validates core
   fields (`prompt`, `model`, `width`, `height`, `seed`, `image`) and known
-  optional pixel-art fields (`palette`, `target`, `cutout`, `native_size`,
-  `outline`, `pixel_perfect`, `variation`), and forwards bounded worker-specific extension fields
-  (`mask`, `frames`, `cols`, `rows`, `padding`) unchanged.
+  optional pixel-art fields (`palette` 0 for lossless or 2–256, `target` up
+  to 5120, `cutout`, `native_size` 12–512, `outline`, `pixel_perfect`,
+  `variation`, `quantizer`, `dither`, `palette_foreground`, `binary_alpha`,
+  `include_legacy_cutout_alias`), and forwards bounded worker-specific
+  extension fields (`mask`, `frames`, `cols`, `rows`, `padding`) unchanged.
+- **Pixel-art outline semantics:** `outline=1` is lineless, `2` is natural
+  thin, and `3` is a crisp 1px dark outline. Values outside 1–3 return HTTP
+  400 (`invalid_outline`).
 
 - **Image dimensions:** use `width` and `height` (or `target` for the
   pixel-art native resolution) — **not** the OpenAI `size` string
@@ -50,27 +55,49 @@ XPixel MLX edit / base renderer  ──►  palette_lock  ──►  nearest_ups
 
 - **XPixel MLX edit renderer (`--xpixel`):** installed via
   `workers/pixelart/start.sh prepare` and started with
-  `workers/pixelart/start.sh`. Converts a reference image on `/v1/images/edits`
-  into a native 1× pixel-art sprite (supporting   `variation` 0–11, `native_size` 12–96, outline 1–3 and optional
-  `pixel_perfect`). These controls are client-configurable instead of hidden
-  worker policy. Text-only `/v1/images/generations` remains a
-  deterministic placeholder unless `--renderer` is configured; reference-based
-  clients should use `/v1/images/edits`.
+  `workers/pixelart/start.sh`. At `native_size` 12–96 it converts a reference
+  image on `/v1/images/edits` into a native 1× pixel-art sprite (supporting
+  `variation` 0–11, `outline` 1=lineless / 2=natural thin / 3=crisp 1px dark
+  and optional `pixel_perfect`). These controls are client-configurable
+  instead of hidden worker policy; `--xpixel-bits 4|8`, `--xpixel-lora-scale`,
+  `--xpixel-lora`, and `--xpixel-local-files-only` are configurable.
+  Text-only `/v1/images/generations` remains a deterministic placeholder
+  unless `--renderer` is configured; reference-based clients should use
+  `/v1/images/edits`.
+  - **High-detail grids (`native_size` 128–512):** because XPixel is capped
+    at 96, the worker snaps a high-resolution reference/renderer output to the
+    requested native grid, applies palette lock, and enlarges with exact
+    integer nearest-neighbour scaling. Responses report
+    `effective_native_size`, `native_grid`, `scale_factor`, `scaled_size`,
+    `padding`, `canvas_size`, and `crop_bbox` so coarse 96-grid output and
+    hidden letterbox bars are visible/avoidable. Supported presets are 128,
+    192, 256, 320 and 512; target canvases reach 5120 px.
   - *License boundary:* XPixel code and the FLUX.2 base are Apache-2.0; trained
     LoRA/quantized weights are CC BY-SA 4.0. Keep attribution with the
     deployment and review share-alike obligations before redistributing weights.
-- **Palette lock:** reduces to 2–256 colours with client-selected role profile.
+- **Palette lock:** reduces to 2–256 colours with client-selected
+  `quantizer` (`mediancut`, `fastoctree`, `maxcoverage`, `libimagequant`),
+  optional `dither` (`none`, `ordered`, `rasterize`, `floyd-steinberg`), and
+  foreground-aware sampling (`palette_foreground`, default true) so large
+  flat backgrounds do not consume palette entries. `palette=0` keeps lossless
+  true colour.
 - **Nearest-neighbour upscale:** exact integer-multiple upscale up to
-  4096×4096 (default), falling back to centred integer-factor canvas upscaling
-  (`nearest_upscale_to_canvas`) for non-square native sprites.
+  5120×5120, falling back to centred integer-factor canvas upscaling
+  (`nearest_upscale_to_canvas`) for non-square native sprites; opaque RGB
+  padding inherits the median border colour instead of black, and
+  `render_settings` reports scale factor, scaled size and padding.
 - **Separate RGBA cutout layer:** when `cutout: true` and either XPixel emits a
   semantic RGBA sprite, a pluggable `--segmenter {input} {output}` command is
   configured, or the caller supplies a base64 `mask`, the worker keeps the
   canonical opaque RGB PNG on the full target canvas in `data[0].b64_json` and
-  emits the 4-channel RGBA cutout in both `data[0].cutout_b64_json` and
-  `data[0].layers.cutout` (`b64_json`, `format: "png"`, `channels: 4`; XPixel
-  cutouts trim transparent border padding to visible artwork bounds). Without a
-  cutout source, no fake opaque cutout is emitted.
+  emits the 4-channel RGBA cutout in `data[0].layers.cutout` (`b64_json`,
+  `format: "png"`, `channels: 4`) plus top-level `crop_bbox`/`canvas_size`.
+  `include_legacy_cutout_alias: false` omits the duplicate
+  `data[0].cutout_b64_json` string (default true for compatibility; large
+  prints should disable it). `binary_alpha` defaults true and thresholds
+  cutout alpha to 0/255 for DTF; pass false for soft masks. XPixel cutouts
+  trim transparent border padding to visible artwork bounds. Without a cutout
+  source, no fake opaque cutout is emitted.
 - **Opaque or empty alpha fallback:** the standard workstation launcher enables
   `--gradient-fallback`. If XPixel returns an entirely opaque or empty alpha channel,
   the worker estimates a mask for a light, neutral, gently varying background
@@ -82,14 +109,31 @@ XPixel MLX edit / base renderer  ──►  palette_lock  ──►  nearest_ups
   partially transparent alpha is preserved. A trimmed cutout can
   have opaque corners even when transparency exists elsewhere.
 - **Native size:** XPixel clamps the requested long side to 96 and limits
-  grid area, so even `native_size: 96` does not guarantee a 96×96 grid.
-  Enlarging this limit needs a compatible prompt cache and model qualification.
+  grid area, so even `native_size: 96` does not guarantee a 96×96 grid; the
+  response reports the actual `effective_native_size`/`native_grid`. Requests
+  above 96 use the high-detail grid snap path instead of XPixel. Limits are
+  configurable: `FLUXIBRI_IMAGE_TIMEOUT`, `FLUXIBRI_IMAGE_MAX_REPLY_BYTES`
+  (64 MiB default), `FLUXIBRI_IMAGE_MAX_REFERENCE_BYTES` (16 MiB), prompt
+  length 4000 characters, `target` up to 5120, reference up to 4096 px.
+- **Memory pressure:** the pixel-art launcher injects loopback release URLs
+  for the on-demand proxies on `:8090` and `:8094`; before each render the
+  worker posts `/_fluxibri/unload` so idle vision/FLUX backends are evicted
+  instead of stacking large MLX heaps. Busy proxies return 409 and are left
+  untouched. Structured worker errors carry `X-Fluxibri-Error-Code` and
+  `error.code`/`stage`/`detail` (`oom_killed`, `timeout`, `invalid_outline`,
+  `invalid_target`, `gradient_fallback_ambiguous`, `segmenter_failed`,
+  `empty_alpha_mask`, `reply_too_large`, `model_unavailable`, ...).
 - **Capability discovery:** `GET /healthz` and `GET /v1/models` declare
   `capability`, `operations` (`generate`, `edit`, `sprite-sheet`), `pipeline`,
-  and `capabilities` (`xpixel`, `renderer`, `cutout`, `cutout_sources`,
-  `layers`, `palette_range`, `target_range`, `native_size_range`,
-  `variation_range`, `max_edge`) so consumers can discover features instead of
-  guessing.
+  and `capabilities` (`xpixel`, `xpixel_bits`, `renderer`, `sdxl`, `cutout`,
+  `cutout_sources`, `layers`, `palette_range`, `quantizers`, `dither_modes`,
+  `target_range`, `native_size_range`, `native_size_presets`,
+  `xpixel_native_size_range`, `high_detail_grid`, `variation_range`,
+  `max_edge`, `binary_alpha`, `cutout_bbox`, `scale_factor`, `memory_release`,
+  `max_request_bytes`, `max_reference_edge`) so consumers can discover
+  features instead of guessing. `pixelart-sdxl` is rejected
+  (`model_unavailable`) and `capabilities.sdxl` stays false until a real SDXL
+  weight and route exist; do not list it in `/channels` speculatively.
 
 For general Apple Silicon image rendering without pixel-art post-processing,
 `workers/apple-image/server.py` (`:8094`) serves MFLUX (`flux2-klein-4b`) with
@@ -130,8 +174,10 @@ See [Run the optional 3D worker](operations.md#run-the-optional-3d-worker).
 python3 -m unittest \
   tests.session.test_pixelart \
   tests.session.test_pixelart_worker \
+  tests.session.test_apple_image_worker \
   tests.session.test_pipeline \
   tests.session.test_image_runtime \
+  tests.session.test_on_demand \
   tests.session.test_sand3d_worker \
   tests.session.test_model3d
 python3 -m unittest powergate.test_routing

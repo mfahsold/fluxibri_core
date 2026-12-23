@@ -324,7 +324,12 @@ on the Mac. Loopback routes share the local host by default. An explicit
 `host_group` identifies remote workers reached through a loopback tunnel.
 Powergate applies the solar floor and concurrent draw reservation across
 hosts before dispatch.
-The image adapter limits input, render dimensions and process duration.
+The image adapter limits input, render dimensions and process duration. The
+optional pixel-art worker (`:8096`) has a deterministic high-detail grid path
+for 128–512 logical pixels (snapping a high-resolution reference to the grid,
+then integer nearest-neighbour upscale to at most 5120 px), exposes
+structured worker error codes, and asks idle on-demand vision/FLUX proxies to
+unload via loopback `POST /_fluxibri/unload` before heavy renders.
 
 The Rust Photo Booth uses `image.submit`, `image.status`, `image.result` and
 `image.cancel` on the session socket. The independent image queue runs one

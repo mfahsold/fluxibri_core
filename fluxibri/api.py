@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from .service import SessionService
 
 PROTOCOL_VERSION = 1
+IMAGE_WAIT_MAX = 96 * 1024 * 1024
 log = logging.getLogger("fluxibri.api")
 
 
@@ -62,7 +63,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
     def handle(self) -> None:
         while True:
             try:
-                line = self.rfile.readline(8 * 1024 * 1024)
+                line = self.rfile.readline(32 * 1024 * 1024)
             except OSError:
                 return
             if not line or not line.endswith(b"\n"):
@@ -558,7 +559,7 @@ class ControlClient:
             client.settimeout(self.timeout)
             client.connect(str(self.path))
             client.sendall(json.dumps(request).encode("utf-8") + b"\n")
-            limit = (25 if method in {"image.render", "image.result"} else 8) * 1024 * 1024
+            limit = IMAGE_WAIT_MAX if method in {"image.render", "image.result"} else 8 * 1024 * 1024
             with client.makefile("rb") as stream:
                 while True:
                     data = stream.readline(limit)

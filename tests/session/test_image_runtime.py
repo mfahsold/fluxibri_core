@@ -53,5 +53,30 @@ class TestImageRequest(unittest.TestCase):
             image_request("generate", self._base(image="abc"))
 
 
+    def test_accepts_high_detail_pixelart_ranges(self):
+        data = self._base(prompt="x" * 4000, native_size=512, palette=0,
+                          target="5120x5120", quantizer="fastoctree",
+                          dither="ordered", palette_foreground=True,
+                          binary_alpha=True, include_legacy_cutout_alias=False)
+        out = image_request("generate", data)
+        self.assertEqual(out["native_size"], 512)
+        self.assertEqual(out["palette"], 0)
+        self.assertEqual(out["target"], "5120x5120")
+
+    def test_rejects_out_of_range_high_detail_values(self):
+        for overrides in (
+            {"prompt": "x" * 4001},
+            {"width": 4096 + 16},
+            {"palette": 1},
+            {"target": "5136x5136"},
+            {"target": "500x500"},
+            {"native_size": 513},
+            {"quantizer": "unknown"},
+            {"dither": "noise"},
+        ):
+            with self.subTest(overrides=overrides):
+                with self.assertRaises(ValueError):
+                    image_request("generate", self._base(**overrides))
+
 if __name__ == "__main__":
     unittest.main()

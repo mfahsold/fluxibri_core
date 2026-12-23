@@ -81,7 +81,7 @@ pub fn connect_with_progress(
         &json!({"id": 1, "method": method, "params": params}),
     )?;
     let limit = if matches!(method, "image.render" | "image.result") {
-        25
+        96
     } else {
         8
     } * 1024

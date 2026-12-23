@@ -92,9 +92,12 @@ Do not compare results from different modes or memory states as one series.
   is `text_only` correctly rejects tool calls with HTTP 400; that is not a
   transport failure. Include the default and `thinking-off` modes separately.
 - **Vision and media.** Use the synthetic color tiles (`--vision`), a
-  valid image size (pixel-art accepts multiples of 16 from 256 through 2048),
-  and a real PNG inspection instead of counting a 200 response alone. Verify
-  the model/channel headers and payload bytes.
+  valid image size (pixel-art accepts multiples of 16 from 256 through 5120;
+  use `target`/`native_size` for high-detail grids), and a real PNG inspection
+  instead of counting a 200 response alone. Verify the model/channel headers
+  and payload bytes. For large pixel-art prints, set
+  `include_legacy_cutout_alias: false` and `binary_alpha: true` (the defaults
+  for alpha are binary; the legacy alias defaults true for compatibility).
 - **Voice lifecycle.** Exercise `POST /v1/session`, status, renew and end
   against the configured voice channel. A grant confirms admission, not
   microphone/speaker quality; physical audio needs a separate check.
@@ -1514,11 +1517,18 @@ and the local image worker's `/v1/models` lists `flux2-klein-4b`.
 
 API clients can post JSON with `prompt`, `width` and `height` to
 `/v1/images/generations`. `/v1/images/edits` takes the same fields and one
-base64 reference in `image`. Both accept an optional `seed`. Results are PNG
-bytes in `data[0].b64_json`. The 1536-pixel worker limit is configurable in
-the launcher. Photo Booth uses a 1536-pixel render and scales the output
-during local composition. Run the first tests on synthetic power before
-qualifying a metered setup. [Pinned model pack](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4)
+base64 reference in `image`. Both accept an optional `seed`, `steps`, and
+`guidance`; the launcher exposes `FLUXIBRI_IMAGE_STEPS`,
+`FLUXIBRI_IMAGE_LOW_RAM`, `FLUXIBRI_IMAGE_RENDER_EDGE`,
+`FLUXIBRI_IMAGE_MAX_REFERENCE_EDGE`, and `FLUXIBRI_IMAGE_TIMEOUT`. Results
+are PNG bytes in `data[0].b64_json`. The worker image side is limited to
+4096 px (default launcher 2048, configurable in `start-image.sh`).
+Photo Booth uses a 1536-pixel render and scales the output during local
+composition. Run the first tests on synthetic power before qualifying a
+metered setup. Pixel-art workers also accept `/_fluxibri/unload` on their
+on-demand proxy (POST; 200 when idle, 409 when work is active) so Stage 3 can
+evict idle vision/FLUX backends before a large render; see
+[pixel-art pipeline](pixelart-pipeline.md#2-pixel-art-worker-and-cutout-layer-contract-). [Pinned model pack](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4)
 
 For the T-shirt workflow, the service's `system.capabilities` response
 includes `photo_print`. The print needs one gated multimodal design request

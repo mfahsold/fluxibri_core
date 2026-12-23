@@ -1,20 +1,40 @@
 """Bounded local image requests shared by the client and the optional worker."""
 
+from __future__ import annotations
+
 import base64
 import binascii
 import json
+import os
+import re
 import threading as _threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-IMAGE_TIMEOUT = 600
-MAX_IMAGE_REPLY = 24 * 1024 * 1024
-MAX_REFERENCE_BYTES = 5 * 1024 * 1024
+
+def _env_int(name: str, default: int, minimum: int = 1) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return value if value >= minimum else default
+
+
+IMAGE_TIMEOUT = _env_int("FLUXIBRI_IMAGE_TIMEOUT", 600, 30)
+MAX_IMAGE_REPLY = _env_int("FLUXIBRI_IMAGE_MAX_REPLY_BYTES", 64 * 1024 * 1024, 1024)
+MAX_REFERENCE_BYTES = _env_int("FLUXIBRI_IMAGE_MAX_REFERENCE_BYTES", 16 * 1024 * 1024, 1024)
+MAX_PROMPT_CHARS = _env_int("FLUXIBRI_IMAGE_MAX_PROMPT_CHARS", 4000, 64)
+MAX_IMAGE_SIDE = _env_int("FLUXIBRI_IMAGE_MAX_SIDE", 4096, 256)
+MAX_TARGET_EDGE = _env_int("FLUXIBRI_IMAGE_MAX_TARGET_EDGE", 5120, 256)
 # Known operations map to URL path segments. Workers may support additional
 # operations; the client validates the core fields and forwards the rest.
 OPERATIONS = {"generate": "generations", "edit": "edits"}
+_TARGET_RE = re.compile(r"^(\d{2,5})x(\d{2,5})$")
 
 # Core fields validated by the client. Workers may accept extra fields
 # (e.g. palette, target, cutout, native_size, variation, frames) — unknown
@@ -70,28 +90,34 @@ def image_request(operation, data, *, allow_extra=True):
         raise ValueError("Use a configured image model name.")
     if "prompt" in data or known:
         prompt = data.get("prompt")
-        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 1600:
-            raise ValueError("Use a style or prompt up to 1600 characters.")
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
+            raise ValueError("Use a style or prompt up to %d characters." % MAX_PROMPT_CHARS)
     for axis in ("width", "height"):
         if axis in data or known:
             size = data.get(axis)
-            if type(size) is not int or not 256 <= size <= 2048 or size % 16:
-                raise ValueError("Image sides must be multiples of 16 between 256 and 2048 pixels.")
+            if type(size) is not int or not 256 <= size <= MAX_IMAGE_SIDE or size % 16:
+                raise ValueError("Image sides must be multiples of 16 between 256 and %d pixels." % MAX_IMAGE_SIDE)
     seed = data.get("seed")
     if seed is not None and (type(seed) is not int or not 0 <= seed < 2**32):
         raise ValueError("The image seed must be an unsigned 32-bit integer.")
     palette = data.get("palette")
-    if palette is not None and (type(palette) is not int or not 2 <= palette <= 256):
-        raise ValueError("Image palette size must be between 2 and 256 colours.")
+    if palette is not None and (type(palette) is not int
+                                or not (palette == 0 or 2 <= palette <= 256)):
+        raise ValueError("Image palette size must be 0 (no quantization) or between 2 and 256 colours.")
     target = data.get("target")
-    if target is not None and (not isinstance(target, str) or len(target) > 16):
-        raise ValueError("Image target must be a bounded dimension string.")
+    if target is not None:
+        if not isinstance(target, str) or len(target) > 16 or not _TARGET_RE.fullmatch(target.lower()):
+            raise ValueError("Image target must be a WxH dimension string.")
+        width_str, height_str = target.lower().split("x", 1)
+        if not all(256 <= int(part) <= MAX_TARGET_EDGE and int(part) % 16 == 0
+                   for part in (width_str, height_str)):
+            raise ValueError("Image target must be between 256 and %d, multiples of 16." % MAX_TARGET_EDGE)
     cutout = data.get("cutout")
     if cutout is not None and type(cutout) is not bool:
         raise ValueError("Image cutout must be boolean.")
     native_size = data.get("native_size")
-    if native_size is not None and (type(native_size) is not int or not 12 <= native_size <= 96):
-        raise ValueError("Image native size must be between 12 and 96 pixels.")
+    if native_size is not None and (type(native_size) is not int or not 12 <= native_size <= 512):
+        raise ValueError("Image native size must be between 12 and 512 pixels.")
     variation = data.get("variation")
     if variation is not None and (type(variation) is not int or not 0 <= variation <= 11):
         raise ValueError("Image variation must be between 0 and 11.")
@@ -101,6 +127,20 @@ def image_request(operation, data, *, allow_extra=True):
     pixel_perfect = data.get("pixel_perfect")
     if pixel_perfect is not None and type(pixel_perfect) is not bool:
         raise ValueError("Image pixel-perfect mode must be boolean.")
+    for flag in ("palette_foreground", "binary_alpha", "include_legacy_cutout_alias"):
+        value = data.get(flag)
+        if value is not None and type(value) is not bool:
+            raise ValueError("Image %s must be boolean." % flag)
+    quantizer = data.get("quantizer")
+    if quantizer is not None and (not isinstance(quantizer, str) or
+                                  quantizer.lower() not in
+                                  ("mediancut", "maxcoverage", "fastoctree", "libimagequant")):
+        raise ValueError("Image quantizer must be mediancut, maxcoverage, fastoctree or libimagequant.")
+    dither = data.get("dither")
+    if dither is not None and (not isinstance(dither, str) or
+                               dither.lower() not in
+                               ("none", "ordered", "rasterize", "floyd-steinberg", "floyd")):
+        raise ValueError("Image dither must be none, ordered, rasterize or floyd-steinberg.")
     if operation == "edit":
         reference_bytes(data.get("image"))
     elif "image" in data and known:
@@ -180,7 +220,7 @@ def render_image(gate_url, operation, data, *, retries=0, path=None):
         with response:
             raw = response.read(MAX_IMAGE_REPLY + 1)
             if len(raw) > MAX_IMAGE_REPLY:
-                raise ValueError("The image worker returned more than 24 MiB.")
+                raise ValueError("The image worker returned more than %d MiB." % (MAX_IMAGE_REPLY // (1024 * 1024)))
             return {"status": response.status, "payload": json.loads(raw),
                     "model": response.headers.get("X-Power-Model", ""),
                     "retry_after": response.headers.get("Retry-After", ""),

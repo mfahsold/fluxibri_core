@@ -442,6 +442,34 @@ class GateTest(unittest.TestCase):
         self.assertEqual(body["result"], "ready")
         self.assertNotIn("X-Fluxibri-Error-Code", headers)
 
+    def test_4xx_worker_response_is_not_reported_as_complete(self):
+        class BadWorker(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                body = json.dumps({"error": {"type": "request",
+                                              "message": "bad request"}}).encode()
+                self.send_response(400)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        worker = Stub(BadWorker)
+        self.addCleanup(worker.close)
+        gate = self.start(UPSTREAM_BASE=worker.url + "/v1")
+        status, _headers, body = gate.post({"model": "x"})
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["message"], "bad request")
+        _status, state = gate.get("/channels")
+        row = state["channels"][0]
+        self.assertEqual(row["last_outcome"], "client_error")
+        self.assertEqual(row["last_status"], 400)
+        self.assertFalse(row["circuit_open"])
+        self.assertEqual(row["circuit_failures"], 0)
+
     def test_generic_upstream_503_is_not_model_loading(self):
         class ErrorWorker(BaseHTTPRequestHandler):
             def log_message(self, *args):

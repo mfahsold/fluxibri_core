@@ -24,13 +24,23 @@
         <string>--idle-seconds</string>
         <string>@IDLE_SECONDS@</string>
         <string>--start-timeout</string>
-        <string>300</string>
+        <string>@START_TIMEOUT@</string>
         <string>--</string>
         <string>@WORKER_PYTHON@</string>
         <string>@WORKER_SERVER@</string>
         <string>--port</string>
         <string>@BACKEND_PORT@</string>
         <string>--gradient-fallback</string>
+        <string>--max-edge</string>
+        <string>@MAX_EDGE@</string>
+        <string>--max-target-edge</string>
+        <string>@MAX_TARGET_EDGE@</string>
+        <string>--xpixel-bits</string>
+        <string>@XPIXEL_BITS@</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8090/_fluxibri/unload</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8094/_fluxibri/unload</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

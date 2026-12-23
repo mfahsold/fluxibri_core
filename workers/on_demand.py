@@ -155,6 +155,15 @@ class Backend:
         with self._start_lock:
             self._stop_process()
 
+    def unload_if_idle(self):
+        """Stop an idle backend immediately; active requests stay undisturbed."""
+        with self._start_lock:
+            with self._lock:
+                if self._active:
+                    return False
+            self._stop_process()
+            return True
+
     def _stop_process(self, only_if_idle=False):
         with self._lock:
             if only_if_idle and (self._active or
@@ -260,6 +269,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def _proxy(self):
         path = self.path.split("?", 1)[0]
+        if path == "/_fluxibri/unload":
+            if self.command != "POST":
+                return _json_reply(self, 405, {"error": {
+                    "type": "request", "message": "use POST for /_fluxibri/unload"}})
+            try:
+                self._read_request_body()
+            except ValueError as error:
+                return _json_reply(self, 400, {"error": {
+                    "type": "request_body", "message": str(error)}})
+            backend = self.server.backend
+            if backend.unload_if_idle():
+                return _json_reply(self, 200, {
+                    "status": "unloaded", "on_demand": True, **backend.status()})
+            return _json_reply(self, 409, {
+                "status": "busy", "on_demand": True, **backend.status()})
         lightweight = path == "/healthz" or (
             path == "/health" and not getattr(self.server, "forward_health", False))
         if self.command in ("GET", "HEAD") and lightweight:

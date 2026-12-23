@@ -12,6 +12,21 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **High-detail pixel art (for PxlTshirt).** Pixel-art `native_size` now
+  accepts 12–512 grids: XPixel remains for 12–96, while 128–512 snap a
+  high-resolution reference/renderer output to a true grid and report real
+  `effective_native_size`, scale factor, padding, crop bbox and canvas size.
+  Targets reach 5120 px; prompt/reference/reply limits, configurable
+  quantizer/dither/foreground palette, `palette=0`, binary alpha, optional
+  legacy cutout alias, structured worker error codes and
+  `/_fluxibri/unload` memory release are wired. Apple-image exposes steps,
+  guidance, low-RAM/model name/edge controls; Powergate reports 4xx worker
+  responses as `client_error`; docs spell out `outline` 1/2/3 semantics.
+- **Rust gate migration slice.** `rust-gate` now ports network profiles and
+  endpoint rewriting, full pure route/pool/alias selection, model-slot
+  reservation acquisition and circuit outcome tracking; Python `powergate/`
+  remains the production authority while the HTTP proxy port is still in
+  progress.
 - **One voice protocol owner.** The terminal voice client and the menu-bar
   app now share `voice/client/Shared/VoiceProtocol.swift` for handshake,
   status, grant and error frames. The dead `bin/fluxibri.py voice()` wrapper,

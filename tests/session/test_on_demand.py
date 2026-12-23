@@ -15,6 +15,7 @@ import threading
 import time
 import unittest
 from unittest import mock
+import urllib.error
 import urllib.request
 import concurrent.futures
 
@@ -54,6 +55,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"status": "ok", "model_ready": True})
         if self.path == "/v1/models":
             return self.reply({"data": [{"id": "stub"}]})
+        if self.path == "/v1/slow":
+            time.sleep(0.4)
+            return self.reply({"slow": True})
         if self.path == "/v1/stream":
             body = b"data: one\n\ndata: two\n\ndata: [DONE]\n\n"
             self.send_response(200)
@@ -243,6 +247,40 @@ class OnDemandProxyTest(unittest.TestCase):
         _, body = get("http://127.0.0.1:%d/health" % port)
         self.assertTrue(json.loads(body)["model_ready"])
         self.assertEqual(self._starts(), 1)
+
+
+    def test_unload_endpoint_stops_idle_backend_and_refuses_active_work(self):
+        status, body = post("http://127.0.0.1:%d/_fluxibri/unload" % self.port, {})
+        self.assertEqual((status, body["status"], body["backend_running"]),
+                         (200, "unloaded", False))
+        status, _ = get("http://127.0.0.1:%d/v1/models" % self.port)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(get("http://127.0.0.1:%d/healthz" % self.port)[1])["backend_running"])
+        status, body = post("http://127.0.0.1:%d/_fluxibri/unload" % self.port, {})
+        self.assertEqual((status, body["status"], body["backend_running"]),
+                         (200, "unloaded", False))
+        self.assertEqual(self._starts(), 1)
+        result = []
+        worker = threading.Thread(target=lambda: result.append(
+            get("http://127.0.0.1:%d/v1/slow" % self.port)))
+        worker.start()
+        try:
+            self.assertTrue(self._wait(
+                lambda: json.loads(get("http://127.0.0.1:%d/healthz" % self.port)[1])["active_requests"] == 1))
+            request = urllib.request.Request(
+                "http://127.0.0.1:%d/_fluxibri/unload" % self.port,
+                data=b"{}", method="POST")
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                urllib.request.urlopen(request, timeout=5)
+            self.assertEqual(caught.exception.code, 409)
+            payload = json.loads(caught.exception.read())
+            self.assertEqual((payload["status"], payload["active_requests"]), ("busy", 1))
+        finally:
+            worker.join(timeout=5)
+        self.assertEqual(result[0][0], 200)
+        status, body = post("http://127.0.0.1:%d/_fluxibri/unload" % self.port, {})
+        self.assertEqual(status, 200)
+        self.assertFalse(body["backend_running"])
 
 
 class BackendFailureTest(unittest.TestCase):

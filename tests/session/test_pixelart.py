@@ -3,7 +3,8 @@ import unittest
 from PIL import Image
 
 from fluxibri.pixelart import (cutout_alpha, make_pixelart, nearest_upscale,
-                            nearest_upscale_to_canvas, palette_lock, sprite_sheet)
+                            nearest_upscale_to_canvas, palette_lock, snap_to_grid,
+                            sprite_sheet)
 
 
 def sample(size=(32, 32)):
@@ -58,6 +59,49 @@ class PixelArtTest(unittest.TestCase):
         self.assertEqual(out.size, (64, 64))
         self.assertLessEqual(len(out.getcolors(maxcolors=1 << 20) or []), 4)
 
+
+class HighDetailPixelArtTest(unittest.TestCase):
+    def test_foreground_palette_keeps_small_accent_colours(self):
+        image = Image.new("RGB", (64, 64), (245, 245, 245))
+        for x in range(20, 45):
+            for y in range(20, 45):
+                image.putpixel((x, y), (20, 180, 90) if x < 32 else (200, 30, 40))
+        image.putpixel((31, 31), (10, 20, 250))
+        mask = Image.new("L", image.size, 0)
+        for x in range(20, 45):
+            for y in range(20, 45):
+                mask.putpixel((x, y), 255)
+        locked = palette_lock(image, colors=4, mask=mask, foreground_aware=True)
+        self.assertLessEqual(len(locked.getcolors(maxcolors=1 << 20) or []), 4)
+        # The accent remains distinct from both large foreground colours.
+        colors = {color for _, color in locked.getcolors(maxcolors=1 << 20)}
+        self.assertGreaterEqual(len(colors), 3)
+
+    def test_palette_lock_zero_preserves_true_colour(self):
+        image = sample((16, 16))
+        self.assertEqual(palette_lock(image, colors=0).tobytes(), image.tobytes())
+
+    def test_palette_lock_dither_and_quantizer_options(self):
+        image = sample((32, 32))
+        for method in ("mediancut", "fastoctree", "maxcoverage"):
+            with self.subTest(method=method):
+                locked = palette_lock(image, colors=8, quantizer=method, dither="ordered")
+                self.assertLessEqual(len(locked.getcolors(maxcolors=1 << 20) or []), 8)
+
+    def test_canvas_rgb_padding_uses_border_colour_not_black(self):
+        image = Image.new("RGB", (32, 16), (230, 220, 210))
+        out = nearest_upscale_to_canvas(image, 128, 128)
+        self.assertEqual(out.size, (128, 128))
+        self.assertEqual(out.getpixel((0, 0)), (230, 220, 210))
+        self.assertEqual(out.getpixel((127, 127)), (230, 220, 210))
+
+    def test_snap_to_grid_limits_long_side_and_high_detail_upscale(self):
+        source = Image.new("RGB", (1024, 768), (10, 20, 30))
+        grid = snap_to_grid(source, 256)
+        self.assertEqual(grid.size, (256, 192))
+        out = make_pixelart(grid, colors=0, target=(1024, 1024))
+        self.assertEqual(out.size, (1024, 1024))
+        self.assertEqual(out.getpixel((0, 0)), out.getpixel((3, 3)))
 
 if __name__ == "__main__":
     unittest.main()

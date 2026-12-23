@@ -105,10 +105,11 @@ See [Household guide — Tasks for later](guide.md#tasks-for-later) and
   cutout, gated style rendering, and layered composition.
 - **Pixel-art pipeline (`:8096`):** composable `palette_lock -> nearest_upscale
   -> cutout_alpha` pipeline (`fluxibri/pipeline.py`), supporting generations,
-  edits, sprite sheets (`/v1/images/sprite-sheet`), pluggable foreground
-  segmentation (`--segmenter` or explicit mask) returning a separate 4-channel
-  RGBA cutout layer, and machine-readable capability discovery on `/v1/models`
-  and `/healthz`.
+  edits, sprite sheets (`/v1/images/sprite-sheet`), 128–512-pixel high-detail
+  grids up to 5120 px targets, foreground-aware palette control, binary-alpha
+  or soft RGBA cutouts, pluggable foreground segmentation (`--segmenter` or
+  explicit mask), structured error codes and machine-readable capability
+  discovery on `/v1/models` and `/healthz`.
 - **3D design & isolated export (`fluxibri 3d`, `:8097`):** two-stage durable
   pipeline (`source -> render -> validate -> publish`). Powergate gates Sand3D
   source generation (`X-Fluxibri-Task: model3d`), and the Sand3D HTTP render
