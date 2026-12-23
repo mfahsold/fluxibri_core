@@ -42,7 +42,7 @@ instead of talking directly to workers:
   pixel-art native resolution) — **not** the OpenAI `size` string
   (e.g. `"256x256"`), which the worker rejects with HTTP 400.
 
-## 2. Pixel-art worker and cutout-layer contract (`:8096`)
+## 2. Pixel-art worker and cutout-layer contract
 
 `workers/pixelart/server.py` (`pixelart-xpixel`) pairs a local semantic
 pixel-art edit backend (XPixel MLX 4-bit on FLUX.2-klein-4B via

@@ -174,7 +174,7 @@ The [product requirements](prd.md) define acceptance. Reproducible
 distinguish automated coverage, simulated-power generation, and checks
 against real energy and audio hardware. The
 [architecture](architecture.md) records decision boundaries and migration
-gates; [AGENTS.md](../AGENTS.md) records the working method.
+gates; [AGENTS.md](https://github.com/mfahsold/fluxibri_core/blob/main/AGENTS.md) records the working method.
 
 ## Deliberate limits
 

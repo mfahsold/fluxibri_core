@@ -46,7 +46,7 @@ the trusted network.
 - **Operator data stays local.** Secrets, env files, host lists, benchmark
   captures and model inventories belong outside Git. Keep the repository's
   tracked examples generic; see the security section and
-  [AGENTS.md](../AGENTS.md).
+  [AGENTS.md](https://github.com/mfahsold/fluxibri_core/blob/main/AGENTS.md).
 
 ## Development mode: the phantom sun (2026-12-01)
 
@@ -156,7 +156,7 @@ Run `bash install.sh` after moving the repository.
 
 ## Model directory and cache hygiene
 
-The tracked [models/README.md](../models/README.md) is a generic catalog, not a
+The tracked [models/README.md](https://github.com/mfahsold/fluxibri_core/blob/main/models/README.md) is a generic catalog, not a
 live inventory. Actual packs under a checkout's `models/` directory and the
 Hugging Face cache (`~/.cache/huggingface/hub`) are operator data outside Git.
 Keep an ignored local inventory (for example `models/INVENTORY.local.md`)
@@ -1528,7 +1528,7 @@ composition. Run the first tests on synthetic power before qualifying a
 metered setup. Pixel-art workers also accept `/_fluxibri/unload` on their
 on-demand proxy (POST; 200 when idle, 409 when work is active) so Stage 3 can
 evict idle vision/FLUX backends before a large render; see
-[pixel-art pipeline](pixelart-pipeline.md#2-pixel-art-worker-and-cutout-layer-contract-). [Pinned model pack](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4)
+[pixel-art pipeline](pixelart-pipeline.md#2-pixel-art-worker-and-cutout-layer-contract). [Pinned model pack](https://huggingface.co/mflux-community/flux2-klein-4b-mflux-q4)
 
 For the T-shirt workflow, the service's `system.capabilities` response
 includes `photo_print`. The print needs one gated multimodal design request
@@ -1645,7 +1645,7 @@ name); the first helper/imatrix setup may need `git`, `cmake` and operator
 network access. The worker itself still serves without that export step.
 Keep one large model resident on a 16 GB Mac and stop the production Gemma
 backend before training. Full setup, limits and license boundaries are in
-[the worker README](../workers/unsloth-text/README.md).
+[the worker README](https://github.com/mfahsold/fluxibri_core/blob/main/workers/unsloth-text/README.md).
 
 ### Verified artifact promotion and rollback
 
@@ -1889,8 +1889,8 @@ available; keep them as explicit channels instead of forcing concurrent
 residency.
 
 The local FastRPC fork also carries the 2026-12-22 root-cause fixes in
-[`deploy/hosts/t14s/patches/`](../deploy/hosts/t14s/patches/) and the
-[`t14s README`](../deploy/hosts/t14s/README.md): newer CDSP firmware creates
+[`deploy/hosts/t14s/patches/`](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/t14s/patches/) and the
+[`t14s README`](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/t14s/README.md): newer CDSP firmware creates
 queues directly via `create_queue2` instead of logging the expected
 `create_queue` probe error, optional `.farf`/search-path noise and effective
 HTP-domain warnings are removed, and shutdown exits quietly. The launchers

@@ -294,7 +294,7 @@ split and writes an `artifact.json` manifest for MLX adapters and llama.cpp
 GGUF artifacts. The pilot is not the production `:8090` Gemma worker; no
 quality, throughput or energy comparison against Gemma 12B is claimed. See
 [operations](operations.md#run-the-unsloth-core-mlx-workers-unified-gemma-text-pilot)
-and [the worker README](../workers/unsloth-text/README.md).
+and [the worker README](https://github.com/mfahsold/fluxibri_core/blob/main/workers/unsloth-text/README.md).
 
 ## Unified Gemma 4 12B on the workstation (2026-12-08; runtime migrated 2026-12-23)
 
@@ -360,6 +360,48 @@ The production text/vision channels remain on the same base URL and model id.
 The historical `mlx-vlm 0.8.1` numbers above are retained for comparison; no
 quality, throughput or energy advantage over them is claimed from this smoke
 run.
+
+## Fleet load and performance campaign (2026-12-23)
+
+Measured end-to-end through the workstation Powergate on **2026-12-23**, with
+the simulated plant temporarily in development bypass for the load phase and
+the production policy restored for refusal checks. Mac is an **Apple M2 Pro,
+16 GB**; remote nodes are the reference Jetson Orin Nano Super, T14s Snapdragon
+X Elite and Raspberry Pi 5 described above. Workers were unloaded between
+stages so large models did not overlap in memory. These are smoke/load timings
+on the named hardware, not a controlled electrical-energy benchmark.
+
+| Test | Measured result |
+|---|---|
+| Powergate control plane (`/healthz`, `/power`, `/channels`) | p95 **0.54–0.83 ms**; `/power` load test 50 req / 4 concurrent = **2,312 rps**, p95 **4 ms**, 0 errors |
+| Mac Gemma 4 12B cold load through on-demand proxy | **11.78 s** |
+| Mac warm hard German task, 384 completion tokens | **30.63 s** (~12.5 tok/s) |
+| Mac SSE streaming | first content **0.611 s**, complete **3.99 s** |
+| Mac tool call (`power_status`) | **1.61 s**, structured `tool_calls` |
+| Mac long context (4,798 prompt tokens) | **23.97 s**, exact code retrieval |
+| Mac vision (shapes, colours and `42`) | **5.85 s**, all elements correct |
+| Mac context overflow (12,014 tokens) | **413** in **0.116 s**, no generation |
+| Mac 2 concurrent requests on one slot | one `200` in 5.74 s, one `429` with `Retry-After: 5` |
+| Jetson Gemma 4 E2B cold load | **36.32 s** |
+| Jetson warm hard task, 256 completion tokens | **7.68 s** (~33 tok/s); stream first content **0.095 s**, total **2.23 s** |
+| Jetson 2 concurrent requests (two slots) | both `200`, **0.50–0.53 s** |
+| T14s LFM3 NPU hard task, 256 tokens | **6.68 s** (~38 tok/s); tool **0.43 s**; 4,697-token context **1.85 s** |
+| T14s Qwen3-8B NPU hard task, 256 tokens | **34.70 s** (~7.4 tok/s); tool **3.04 s**; stream first content **0.305 s**, total **13.19 s** |
+| T14s Qwen4-35B CPU hard task, 256 tokens | **22.01 s** (~11.6 tok/s); tool **6.71 s** |
+| Pi NPU vision (`ax-vision`) | **0.755 s**; synthetic shape image had no COCO detections, as expected |
+| Pi sanoTTS / Phonon TTS | **0.524 s** / **1.275 s** for 4.5 s / 4.1 s German audio |
+| Pi Vosk ASR round trip | **1.22 s**, transcript correct, word similarity **0.987** |
+| Full managed voice probe (TTS input → ASR → gate/brain → TTS output) | **38.05 s**, correct transcript and spoken reply audio (1.89 s) |
+| Mac MFLUX FLUX.2 Klein generate / edit | **52.71 s** (1024×1024 PNG) / **74.81 s** (768×768 edit) |
+| PxlTshirt high-detail pixel-art (`native_size=128`, target 2048) | **0.436 s**, 16× integer scale, RGB canvas + RGBA cutout layer, 32-colour palette |
+| Dust 3D source generation + Sand3D render | **60.86 s** (833-char source) + **3.63 s** (17 KB GLB, 7 KB PNG) |
+| Production refusal: background job / vision | `503 background_wait` (Retry-After 900) in 13 ms / `503 insufficient_surplus` (Retry-After 120) in 2 ms |
+
+**Known observation:** with Powergate's `CONTEXT_COUNT_TIMEOUT_S = 5 s`, the
+first gated request after an on-demand idle period can return `503
+context_unavailable` while the worker is still loading (11.8 s Mac, 36.3 s
+Jetson). After the backend is warm, or after a retry, all requests succeed.
+This is a documented cold-start boundary rather than a model failure.
 
 ## Jetson Orin Nano Super 4-way A/B (2026-12-08)
 

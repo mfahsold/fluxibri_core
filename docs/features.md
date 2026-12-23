@@ -150,8 +150,32 @@ and [Vision](vision.md).
 | **Browser handoff** | `bridges/browser/` | Opens inspected pages cleanly in the local browser (`fluxibri browser`) |
 | **Fleet & placement** | `fluxibri/fleet.py`, `fluxibri/placement.py` | Live node health (`fluxibri fleet`) and constraint-based model-to-host planning (`placement_report.py`) |
 
-Supported reference hardware profiles include **Apple Silicon Macs** (MLX,
-MFLUX, GGUF), **NVIDIA Jetson** (CUDA), **Snapdragon ThinkPad** (Hexagon NPU +
-on-demand ARM64 CPU), and **Raspberry Pi 5** (AX650 NPU vision + ASR/TTS).
-See [Install on your devices](install.md) and
-[Hardware, models and measurements](models.md).
+## 8. Unsloth Core MLX, GGUF training and verified artifact promotion
+
+- **Mac unified worker (`workers/unsloth-text/`):** bare-metal Unsloth Core
+  MLX serves unified Gemma 4 12B text+vision (and an optional small text pilot)
+  behind the on-demand proxy; a stdlib-only Fluxibri contract is separated from
+  the vendor adapter.
+- **Central opt-in fine-tuning data:** durable Sessiond conversations and
+  explicit feedback labels stay local on the workstation;
+  `scripts/unsloth_dataset.py` exports filtered train/eval JSONL outside Git
+  with counts/hashes only in its manifest.
+- **MLX/GGUF artifacts:** `scripts/unsloth_train.py` trains LoRA/QLoRA on MLX
+  and can export GGUF packs for Jetson CUDA and T14s Hexagon/CPU llama.cpp
+  nodes, writing an `artifact.json` manifest with hashes and serving metadata.
+- **Hash-verified node promotion:** `scripts/promote_unsloth_artifact.py`
+  verifies local and remote hashes, backs up the existing model with a sidecar
+  hash, atomically replaces it, can run contract qualification and rolls back
+  automatically on failure. The pure decisions in
+  `fluxibri/artifact_promotion.py` are mirrored and proved in
+  `verification/ArtifactPromotion.lean`.
+- **Native specialists stay native:** Pi AX8850 vision, Vosk ASR, TTS,
+  MFLUX, XPixel pixel-art and Sand3D keep their hardware engines behind the
+  same Powergate and worker contracts.
+
+Supported reference hardware profiles include **Apple Silicon Macs** (Unsloth
+Core MLX, MFLUX, GGUF), **NVIDIA Jetson** (CUDA + Unsloth GGUF), **Snapdragon
+ThinkPad** (Hexagon NPU + on-demand ARM64 CPU + Unsloth GGUF), and **Raspberry
+Pi 5** (AX650 NPU vision + ASR/TTS). See [Install on your
+devices](install.md), [Hardware, models and measurements](models.md), and
+[the fleet campaign](models.md#fleet-load-and-performance-campaign-2026-12-23).

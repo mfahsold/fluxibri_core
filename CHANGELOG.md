@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Documentation home refresh.** Rebuilt the root README and GitHub Pages
+  home around the current Unsloth Core MLX/GGUF workflow, verified artifact
+  promotion, Lean-proved decisions and the 2026-12-23 fleet campaign results.
+  Fixed strict MkDocs cross-document links and added tabbed navigation,
+  tracking, edit links and a teal/amber theme.
 - **Verified Unsloth artifact promotion and Lean-checked decisions.** Add
   `scripts/promote_unsloth_artifact.py` with explicit node `artifact_targets`
   in host profiles, local/remote hash verification, sidecar-backed backup,
