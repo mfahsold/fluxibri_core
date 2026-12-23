@@ -149,14 +149,15 @@ def image_request(operation, data, *, allow_extra=True):
 
 
 def reference_bytes(reference):
+    limit = "%d MiB" % max(1, MAX_REFERENCE_BYTES // (1024 * 1024))
     if not isinstance(reference, str) or len(reference) > (MAX_REFERENCE_BYTES + 2) // 3 * 4:
-        raise ValueError("An edit requires one reference image up to 5 MiB.")
+        raise ValueError("An edit requires one reference image up to %s." % limit)
     try:
         image = base64.b64decode(reference, validate=True)
     except (ValueError, binascii.Error) as error:
         raise ValueError("The reference must contain base64 image bytes.") from error
     if not image or len(image) > MAX_REFERENCE_BYTES:
-        raise ValueError("An edit requires one reference image up to 5 MiB.")
+        raise ValueError("An edit requires one reference image up to %s." % limit)
     return image
 
 

@@ -145,16 +145,25 @@ Power refusals carry `error.type=power`, `error.code`, `error.retry_after_s`,
   `prompt`, `width`, `height`, and `cutout: true`. The current XPixel edit
   path requires but does not use the prompt; without an external renderer it
   converts the supplied image rather than following new composition instructions.
-  The second reference must be JPEG or PNG, at most 2048 pixels per side and
-  5 MiB; resize or re-encode a larger first result. Both calls go through the
-  gate and each can be refused or deferred.
-- `width` and `height` are both required, multiples of 16 from 256 to 2048.
-  Pixel conversion also accepts `target` (`WxH`, 256–4096) and optional
-  `palette`, `native_size`, `outline`, `pixel_perfect`, and `variation`. Do
-  not send `size`. For a transparent decal use the returned RGBA cutout layer
-  when present, not the opaque primary canvas. Verify that the cutout contains
-  the intended subject; neither model guarantees this. Requesting a cutout
-  without an available cutout source can yield no cutout layer.
+  The second reference must be JPEG or PNG, at most 4096 pixels per side and
+  16 MiB; resize or re-encode a larger first result. Both calls go through the
+  gate and each can be refused or deferred. The first MFLUX render is also
+  limited to 4096 pixels per side; for large prints, render a modest
+  composition (for example 1024–1536 px) and let the pixel-art stage produce
+  the final print canvas.
+- `width` and `height` are both required, multiples of 16 from 256 to 4096.
+  Pixel conversion also accepts `target` (`WxH`, multiples of 16 from 256 to
+  5120; 4000×4000 is valid) and optional `palette`, `native_size`, `outline`,
+  `pixel_perfect`, and `variation`. Do not send `size`. A 4000×4000 target is
+  produced on a 4000 px canvas; with a 128 grid the exact integer scale is 31
+  (3968 px, 16 px padding on each side), while `native_size: 125` gives an
+  exact 32× scale or `target: "4096x4096"` gives an exact 32× scale on a 4096
+  canvas. For large prints set `include_legacy_cutout_alias: false` and use
+  `binary_alpha: true` when hard 0/255 DTF alpha is wanted. For a transparent
+  decal use `data[0].layers.cutout` when present, not the opaque primary
+  canvas. Verify that the cutout contains the intended subject; neither model
+  guarantees this. Requesting a cutout without an available cutout source can
+  yield no cutout layer.
 - Sprite sheets use `POST /v1/images/sprite-sheet` with `frames`, `cols`,
   `rows`, `padding` as supported by the worker.
 - Vision analysis uses a chat request with an image content part and should
