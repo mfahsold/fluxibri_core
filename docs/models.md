@@ -23,7 +23,7 @@ below record the exact host, runtime, pack, and measurements.
 
 | Tier / Channel | Host & Runtime | Model | Weights | Why |
 |---|---|---|---|---|
-| `large` & `vision` (unified) | Mac (M2 Pro 16 GB, `mlx_vlm` `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
+| `large` & `vision` (unified) | Mac (M2 Pro 16 GB, Unsloth Core MLX `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
 | `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | Two 20K slots. The earlier 16K-slot test measured 61.64 tok/s aggregate at two concurrent short requests |
 | `t14s-lfm3` (fast text) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 `:8087`) | `LiquidAI/LFM3-1.7B-QAD-Q4_0` (`lfm3-1.7b`) | 1.0 GiB | 45.2 tok/s decode and ~3700 tok/s prefill on NPU with native tool calling |
 | `t14s-npu` (on-demand 8B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 multi-session `:8098`) | `unsloth/Qwen3-8B-GGUF:Q4_K_M` (`qwen3-8b`) | 4.68 GiB | Three virtual HTP sessions; 7.7–8.0 tok/s decode, ~352 tok/s pp128, 16k context, ~7 s cold start. See [Qwen3-8B multi-session NPU lane](#qwen3-8b-multi-session-npu-lane-2026-12-22) |
@@ -289,12 +289,20 @@ not a convergence or task-quality result. Contract tests cover health,
 models, non-stream chat, SSE streaming, tool calls, text-only rejection,
 context errors and request limits. The pilot is not the production `:8090`
 Gemma worker; no quality, throughput or energy comparison against Gemma 12B
-is claimed. See [operations](operations.md#run-the-optional-unsloth-core-mlx-text-pilot)
+is claimed. See [operations](operations.md#run-the-unsloth-core-mlx-workers-unified-gemma-text-pilot)
 and [the worker README](../workers/unsloth-text/README.md).
 
-## Unified Gemma 4 12B on the workstation (2026-12-08)
+## Unified Gemma 4 12B on the workstation (2026-12-08; runtime migrated 2026-12-23)
 
-Measured on **Apple M2 Pro, 16 GB unified memory**, `mlx-vlm 0.8.1`, `mlx 0.32.5`,
+On **2026-12-23** the `:8090` backend moved from `mlx_vlm server` to the
+bare-metal Unsloth Core MLX worker in `workers/unsloth-text/server.py` (same
+model pack `mlx-community/gemma-4-12B-it-4bit`). It keeps the same text +
+vision contract, `logit_bias`, Gemma 4 tool parsing, data-URL images, token
+count endpoints and on-demand lifecycle. The table below is the historical
+`mlx-vlm 0.8.1` baseline; Unsloth-runtime smoke numbers are recorded in
+[Unsloth Core MLX migration measurements](#unsloth-core-mlx-migration-measurements-2026-12-23).
+
+Measured before the runtime migration on **Apple M2 Pro, 16 GB unified memory**, `mlx-vlm 0.8.1`, `mlx 0.32.5`,
 serving `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, 6.77 GB, Apache 2.0)
 on `127.0.0.1:8090` with `--max-num-seqs 1 --max-kv-size 8192`. One resident
 server backs both the `text` (`MODEL_LARGE`) and `vision` (`MODEL_VISION`)
@@ -325,6 +333,29 @@ pressure. The worker reported under one second for prefill compute once it
 ran. System swap-ins increased by about 16 GiB during the wait. This is a
 latency observation under competing workloads. Evaluate residency before
 changing token limits or adding a retry.
+
+## Unsloth Core MLX migration measurements (2026-12-23)
+
+Measured on **Apple M2 Pro, 16 GB unified memory**, Unsloth 2026.12.14,
+`mlx-vlm 0.8.5`, offline (`HF_HUB_OFFLINE=1`), serving
+`mlx-community/gemma-4-12B-it-4bit` through `workers/on_demand.py` on a
+loopback proxy. Other workstation background services were present; this is a
+contract/migration smoke run, not a controlled benchmark.
+
+| Check | Result |
+|---|---|
+| On-demand cold start (`/v1/models` through proxy) | 10.2 s |
+| First text reply after load (23 prompt tokens, 1 completion token) | 7.25 s including first-request initialization |
+| Vision request (blue circle, 27 completion tokens) | 3.04 s, accurate German description |
+| Tool call | Gemma 4 `<|tool_call>` parsed into OpenAI `tool_calls` |
+| `logit_bias` (`258882`/`258883: -100`) | forwarded to `mlx_lm` logits processors |
+| Token counters | `/v1/responses/input_tokens` and `/v1/chat/completions/input_tokens` return `input_tokens`; Gemma 4 sample counts matched the `mlx_vlm 0.8.5` baseline exactly (15, 18 with `enable_thinking=true`, 24 with a developer instruction) |
+| Idle lifecycle | backend stopped after idle; `/_fluxibri/unload` released it |
+
+The production text/vision channels remain on the same base URL and model id.
+The historical `mlx-vlm 0.8.1` numbers above are retained for comparison; no
+quality, throughput or energy advantage over them is claimed from this smoke
+run.
 
 ## Jetson Orin Nano Super 4-way A/B (2026-12-08)
 
@@ -895,19 +926,22 @@ Prerequisites: macOS on Apple Silicon with 16 GB unified memory or more, `uv`,
 and ~7 GB of disk for the 4-bit MLX pack.
 
 ```sh
-cd workers/apple-vision
-uv venv .venv --python 3.12
-uv pip install --python .venv/bin/python -r requirements.txt
-./start.sh                                      # binds 127.0.0.1:8090/v1
+workers/unsloth-text/start.sh prepare                      # uv venv + pinned unsloth
+workers/unsloth-text/start.sh fetch                        # explicit model download
+workers/apple-vision/start.sh                              # compatibility wrapper, :8090
+# production path: scripts/setup.py --install-gate renders com.fluxibri.vision
 ```
 
 For persistent operation, render and bootstrap
 `deploy/hosts/workstation/com.fluxibri.vision.plist.template` as LaunchAgent
-`com.fluxibri.vision` (`~/Library/Logs/vision.log`). `start.sh` defaults to
-`mlx-community/gemma-4-12B-it-4bit` on `127.0.0.1:8090` with
-`--max-num-seqs 1 --max-kv-size 8192` and waits for `/health` to report
-`"model_ready": true`. Set `MLX_DRAFT_MODEL` and `MLX_DRAFT_KIND=mtp` only
-when explicitly testing speculative decoding.
+`com.fluxibri.vision` (`~/Library/Logs/vision.log`) with
+`python3 scripts/setup.py --install-gate`. The worker defaults to
+`mlx-community/gemma-4-12B-it-4bit` on `127.0.0.1:8090` behind
+`workers/on_demand.py` and waits for `/health` to report `"model_ready": true`.
+`workers/apple-vision/start.sh` is a compatibility wrapper that delegates to
+the Unsloth environment. The old MTP speculative helper (`MLX_DRAFT_MODEL`)
+belonged to the retired `mlx_vlm server` backend and is not used by the
+Unsloth worker.
 
 Configure Powergate's `text` and `vision` channels on `http://127.0.0.1:8090/v1`
 with `"params": {"logit_bias": {"258882": -100, "258883": -100}}` (see
@@ -922,8 +956,9 @@ integrations directly at `:8090`; the workstation ACP default is the gate on
 
 ## Boundaries
 
-- On 16 GB unified memory, `--max-kv-size 8192` and `--max-num-seqs 1` keep
-  `gemma-4-12B-it-4bit` (6.77 GB) comfortably resident without swap pressure.
+- On 16 GB unified memory, one resident `gemma-4-12B-it-4bit` (6.77 GB) with
+  the prompt budget capped at 8,192 tokens stays comfortably resident without
+  swap pressure under the on-demand proxy.
 - One generation at a time. A second request waits for the lock; the gate's
   token caps exist to keep that wait short.
 - Model weights are third-party artifacts with their own licenses; check the

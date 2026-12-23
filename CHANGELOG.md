@@ -12,6 +12,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Unsloth Core now powers the unified Mac Gemma worker.** The production
+  `:8090` text+vision backend migrated from `mlx_vlm server` to the
+  bare-metal Unsloth Core MLX worker (`workers/unsloth-text/server.py`) with
+  the same model id, on-demand proxy, `logit_bias`, Gemma 4 tool parsing,
+  streaming, inline data-URL vision input and exact `responses`/`chat` token
+  counters. `workers/apple-vision/start.sh` and `scripts/setup.py` use the
+  Unsloth environment; the optional 1B pilot remains on `:8099`. Jetson and
+  T14s continue on their Unsloth GGUF packs and native CUDA/Hexagon/CPU
+  runtimes; Pi and specialist Mac workers keep their hardware engines.
 - **Unsloth Core MLX text pilot and training path.** Add an optional
   bare-metal Apple MLX worker (`workers/unsloth-text/`) using only Unsloth
   Core behind the standard OpenAI-compatible worker contract and on-demand

@@ -6,6 +6,52 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Migrate unified MLX inference to Unsloth Core across the fleet contract
+
+- **Shape.** The workstation `:8090` unified Gemma 4 12B text+vision backend
+  now runs `workers/unsloth-text/server.py` on bare-metal Unsloth Core MLX
+  instead of `mlx_vlm server`. The LaunchAgent template
+  `com.fluxibri.vision.plist.template` and `scripts/setup.py` use
+  `workers/unsloth-text/.venv`; `workers/apple-vision/start.sh` remains a
+  compatibility wrapper delegating to that environment. The same model id
+  (`mlx-community/gemma-4-12B-it-4bit`) and on-demand proxy topology
+  (`:8090` → backend `:8290`) stay unchanged. The worker preserves Fluxibri's
+  production tricks: `logit_bias` (Gemma 4 audio/image token suppression),
+  Gemma 4 tool-call parsing via `mlx_vlm.tools`, SSE streaming, inline
+  `data:image/...` vision input (remote URLs refused), `/v1/props`, and
+  exact token counters for Powergate's `text` channel at
+  `/v1/responses/input_tokens` and `/v1/chat/completions/input_tokens`.
+  Text models still work through the same server (the small Llama 1B pilot
+  remains on `:8099`/`:8299` behind `com.fluxibri.unsloth`).
+- **Fleet boundaries.** Jetson already serves the Unsloth Dynamic QAT GGUF
+  (`gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL`) through CUDA `llama.cpp`; T14s
+  `qwen3-8b` (Hexagon NPU) and `qwen4-35b-a3b` (CPU) already use Unsloth
+  GGUF packs with llama.cpp. Unsloth Core there remains the offline
+  QLoRA → GGUF export/training path, not a replacement for the hardware
+  runtime. LFM3/Dust and Pi Vosk/AX8850/TTS, plus Mac MFLUX/Pixel-Art/smoltalk
+  specialist workers, keep their native engines because Unsloth has no
+  compatible serving runtime for them. `scripts/unsloth_train.py` produces
+  MLX adapters or GGUF for those text lanes.
+- **Why.** One maintained model-loading, quantization, LoRA/QLoRA and
+  training layer on the Mac, with our safety and serving behavior kept above
+  it rather than rewritten. Switching the backend without changing Powergate,
+  Sessiond, Harness or client contracts makes rollback a plist/runtime switch
+  and lets operators fine-tune the same models they serve.
+- **Limits.** MLX work remains single-threaded on the loading thread; the
+  on-demand proxy owns idle unloading. The production unified model currently
+  stays the existing Gemma 4 12B 4-bit pack; switching to Unsloth's Dynamic
+  MLX quant is a separate quality measurement. MTP speculative decoding from
+  the old `mlx_vlm server` is not part of the Unsloth worker. Only inline
+  data-URL images are accepted; remote image fetches and audio are refused.
+  `unsloth` is Apache-2.0, `unsloth_zoo` is published as LGPL-3.0-or-later
+  (some upstream MLX headers mention AGPL-3.0), and Studio/Desktop are not
+  installed. No new energy, latency or quality claim is made from the switch
+  alone.
+- **Tests.** `tests/session/test_unsloth_worker.py` (vision, tools, logit_bias,
+  token counters, streaming, errors), `scripts/test_setup_unsloth.py`
+  (production plist + pilot install), existing on-demand/Powergate/harness
+  suites, and live contract checks against `:8090`/`:8099`.
+
 ## 2026-12-23 — Unsloth Core MLX text pilot and training path
 
 - **Shape.** Add an optional, bare-metal Mac text worker in

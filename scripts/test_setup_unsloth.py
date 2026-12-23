@@ -44,6 +44,26 @@ class UnslothInstallTest(unittest.TestCase):
                     self.assertEqual(setup.install_local_workers(args), 0)
                 self.assertFalse(plist.exists())
 
+    def test_unified_vision_plist_uses_unsloth_worker_and_keeps_token_limits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            plist = root / "vision.plist"
+            args = mock.Mock(dry_run=False, no_start=True)
+            with mock.patch.multiple(setup, PLIST_DIR=root, VISION_PLIST=plist,
+                                     VISION_LOG=root / "vision.log"), \
+                    mock.patch.object(setup, "vision_ready", return_value=True):
+                self.assertEqual(setup.install_vision(args, "example/model"), 0)
+                generated = plistlib.loads(plist.read_bytes())
+                self.assertEqual(generated["EnvironmentVariables"]["HF_HUB_OFFLINE"], "1")
+                self.assertEqual(generated["EnvironmentVariables"]["PREFILL_STEP_SIZE"], "512")
+                arguments = generated["ProgramArguments"]
+                self.assertIn("workers/unsloth-text/server.py",
+                              " ".join(str(item) for item in arguments))
+                self.assertIn("--max-seq-length", arguments)
+                self.assertIn("--prefill-step-size", arguments)
+                self.assertIn("33554432", arguments)
+                self.assertNotIn("mlx_vlm", arguments)
+
 
 if __name__ == "__main__":
     unittest.main()

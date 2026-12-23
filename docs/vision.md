@@ -161,9 +161,10 @@ The solar simulator lets you exercise the policy before connecting a meter.
    a documented cutover drill, benchmark and rollback are proven.
 5. **Keep clients usable and work durable.** Make saved artifacts,
    interruptions, refusals and next actions legible in the terminal and native
-   menu-bar app through the shared session API. Keep optional experiments
-   (Webxtract, Pokka speech, the Unsloth Core MLX text pilot) opt-in and
-   outside default routes until qualified.
+   menu-bar app through the shared session API. Keep the optional small text pilot and specialist
+   experiments (Webxtract, Pokka speech) opt-in and outside default routes
+   until qualified; the unified Mac Gemma worker uses Unsloth Core MLX in
+   production.
 6. **Recursive harnessing.** Continue feeding extracted experience into the
    planning prompt and make prompt/configuration improvements evidence-based
    through contrastive probes.

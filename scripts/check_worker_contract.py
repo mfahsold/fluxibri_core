@@ -155,6 +155,16 @@ def check(base, model="", timeout=120.0, require_tools=False, expect_text_only=F
         and isinstance(body["error"].get("message"), str))
     report["timings"]["invalid_request_ms"] = round(elapsed * 1000, 2)
 
+    status, headers, raw, elapsed = _request(
+        base + "/v1/responses/input_tokens",
+        {"model": model_id, "input": [{"role": "user", "content": "Hallo Welt"}]},
+        timeout=min(timeout, 15))
+    body = _json(raw)
+    checks["token_count"] = bool(
+        status == 200 and isinstance(body, dict)
+        and isinstance(body.get("input_tokens"), int) and body["input_tokens"] > 0)
+    report["timings"]["token_count_ms"] = round(elapsed * 1000, 2)
+
     vision_payload = {
         "model": model_id,
         "messages": [{"role": "user", "content": [

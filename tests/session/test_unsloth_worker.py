@@ -27,12 +27,15 @@ server = _load_server()
 
 
 class FakeEngine:
+    supports_vision = False
+
     def __init__(self, text="Hallo Welt", finish="stop", error=None):
         self.text = text
         self.finish = finish
         self.error = error
         self.calls = []
         self.tool_parser = None
+        self.count_value = 7
 
     def describe(self):
         return {
@@ -40,7 +43,12 @@ class FakeEngine:
             "unsloth": "test",
             "model": "fake-model",
             "max_seq_length": 4096,
+            "supports_vision": self.supports_vision,
         }
+
+    def count_tokens(self, messages, chat_template_kwargs=None):
+        self.calls.append(("count_tokens", messages, {"chat_template_kwargs": chat_template_kwargs}))
+        return self.count_value
 
     def generate(self, messages, **kwargs):
         self.calls.append(("generate", messages, kwargs))
@@ -225,6 +233,115 @@ class UnslothWorkerContractTest(unittest.TestCase):
         self.assertEqual(body["error"]["code"], "invalid_max_tokens")
         status, _, body = self._json("/v1/unknown")
         self.assertEqual(status, 404)
+
+    def test_vision_engine_accepts_inline_images_and_rejects_remote_urls(self):
+        self.engine.supports_vision = True
+        status, _, health = self._json("/healthz")
+        self.assertTrue(health["capabilities"]["vision"])
+        status, _, body = self._json("/v1/chat/completions", {
+            "model": "test-model",
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "Beschreibe das Bild."},
+                {"type": "image_url", "image_url": {
+                    "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/"}},
+            ]}],
+            "max_tokens": 8,
+        })
+        self.assertEqual(status, 200)
+        call = self.engine.calls[0]
+        self.assertIsInstance(call[1][0]["content"], list)
+        status, headers, body = self._json("/v1/chat/completions", {
+            "model": "test-model",
+            "messages": [{"role": "user", "content": [
+                {"type": "image_url", "image_url": {"url": "https://example.test/a.png"}}]}],
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "unsupported_content")
+        self.assertEqual(headers["X-Fluxibri-Error-Code"], "unsupported_content")
+
+    def test_logit_bias_is_forwarded_and_validated(self):
+        status, _, body = self._json("/v1/chat/completions", {
+            "model": "test-model",
+            "messages": [{"role": "user", "content": "Hallo"}],
+            "logit_bias": {"258882": -100, "258883": -100},
+            "max_tokens": 8,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(self.engine.calls[0][2]["logit_bias"],
+                         {258882: -100.0, 258883: -100.0})
+        for bias in ({"abc": -100}, {"1": "bad"}, {"1": True}):
+            with self.subTest(bias=bias):
+                status, _, body = self._json("/v1/chat/completions", {
+                    "model": "test-model",
+                    "messages": [{"role": "user", "content": "Hallo"}],
+                    "logit_bias": bias,
+                })
+                self.assertEqual(status, 400)
+                self.assertEqual(body["error"]["code"], "invalid_logit_bias")
+
+    def test_context_token_count_endpoints(self):
+        status, _, body = self._json("/v1/chat/completions/input_tokens", {
+            "model": "test-model",
+            "messages": [{"role": "user", "content": "Hallo Welt"}],
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {"input_tokens": 7})
+        status, _, body = self._json("/v1/responses/input_tokens", {
+            "model": "test-model",
+            "instructions": "Sei kurz.",
+            "input": [{"role": "user", "content": [
+                {"type": "input_text", "text": "Hallo Welt"}]}],
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {"input_tokens": 7})
+        messages = self.engine.calls[-1][1]
+        self.assertEqual(messages[0], {"role": "system", "content": "Sei kurz."})
+        self.assertEqual(messages[1]["content"], "Hallo Welt")
+
+    def test_vision_rejects_more_than_one_image(self):
+        self.engine.supports_vision = True
+        image = {"type": "image_url", "image_url": {
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/"}}
+        status, _, body = self._json("/v1/chat/completions", {
+            "model": "test-model",
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "Vergleiche."}, image, image]}],
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "unsupported_content")
+        self.assertEqual(self.engine.calls, [])
+
+    def test_thinking_controls_are_merged_into_template_kwargs(self):
+        status, _, _ = self._json("/v1/chat/completions", {
+            "model": "test-model",
+            "messages": [{"role": "user", "content": "Hallo"}],
+            "chat_template_kwargs": {"enable_thinking": True},
+            "reasoning_effort": "none",
+            "max_tokens": 8,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(self.engine.calls[0][2]["chat_template_kwargs"],
+                         {"enable_thinking": True, "reasoning_effort": "none",
+                          "reasoning_strength": "none"})
+        status, _, _ = self._json("/v1/chat/completions", {
+            "model": "test-model",
+            "messages": [{"role": "user", "content": "Hallo"}],
+            "enable_thinking": False,
+            "max_tokens": 8,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(self.engine.calls[-1][2]["chat_template_kwargs"],
+                         {"enable_thinking": False})
+        status, _, _ = self._json("/v1/responses/input_tokens", {
+            "model": "test-model",
+            "input": [{"role": "developer", "content": "Sei kurz."},
+                      {"role": "user", "content": "Hallo"}],
+            "enable_thinking": False,
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(self.engine.calls[-1][2]["chat_template_kwargs"],
+                         {"enable_thinking": False})
+        self.assertEqual(self.engine.calls[-1][1][0]["role"], "system")
 
     def test_tool_parser_fallback_keeps_plain_text_when_no_tool_matches(self):
         content, calls = server.parse_tool_calls("einfach nur Text", [{

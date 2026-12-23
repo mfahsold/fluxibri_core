@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Bare-metal Unsloth Core MLX pilot worker on the workstation.
+# Unsloth Core MLX worker (production unified Gemma + text pilot)
+#
+# The bare-metal, headless runtime behind the standard worker contract. It
+# serves text models (optional small Llama pilot on :8099) and MLX vision
+# models (production unified Gemma 4 12B on :8090 through on_demand.py).
 #
 #   ./start.sh prepare   # create the isolated venv, no model download
 #   ./start.sh fetch     # explicit operator model download (network)
@@ -20,6 +24,8 @@ MODEL_NAME="${UNSLOTH_MODEL_NAME:-unsloth-mlx}"
 PORT="${UNSLOTH_PORT:-8099}"
 BACKEND_PORT="${UNSLOTH_BACKEND_PORT:-8299}"
 MAX_SEQ_LENGTH="${UNSLOTH_MAX_SEQ_LENGTH:-4096}"
+MAX_KV_SIZE="${UNSLOTH_MAX_KV_SIZE:-${MLX_MAX_KV_SIZE:-8192}}"
+PREFILL_STEP_SIZE="${UNSLOTH_PREFILL_STEP_SIZE:-${PREFILL_STEP_SIZE:-512}}"
 MAX_REQUEST_BYTES="${UNSLOTH_MAX_REQUEST_BYTES:-8388608}"
 MAX_OUTPUT_TOKENS="${UNSLOTH_MAX_OUTPUT_TOKENS:-8192}"
 IDLE_SECONDS="${FLUXIBRI_ON_DEMAND_IDLE_SECONDS:-900}"
@@ -73,6 +79,8 @@ server_args() {
         --model "$MODEL" \
         --model-name "$MODEL_NAME" \
         --max-seq-length "$MAX_SEQ_LENGTH" \
+        --max-kv-size "$MAX_KV_SIZE" \
+        --prefill-step-size "$PREFILL_STEP_SIZE" \
         --max-request-bytes "$MAX_REQUEST_BYTES" \
         --max-output-tokens "$MAX_OUTPUT_TOKENS"
 }

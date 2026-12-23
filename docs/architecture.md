@@ -483,7 +483,7 @@ uses the configured audio worker URLs after Powergate grants the session.
 
 | Port | Who | What |
 |---|---|---|
-| `8090` | workstation | Unified MLX server (`mlx_vlm`, Gemma 4 12B — text + vision) |
+| `8090` | workstation | Unified MLX server (Unsloth Core MLX, Gemma 4 12B — text + vision) |
 | `8091` | workstation | Powergate (the sole gate) |
 | `9123` | workstation | plant-sim (demo PV) |
 | `8080` | Jetson | llama.cpp CUDA (`gemma4-e2b` QAT — voice brain & small text) |
@@ -505,7 +505,7 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8186` | Pi 5 | sanoTTS `de-nano` (TTS) |
 | `8191` | spare Pi 5 (loopback) | Optional Tarkh CPU text worker for qualification |
 | `8192` | spare Pi 5 (loopback) | Tarkh engine behind the optional on-demand socket on `:8191` |
-| `8290` | workstation loopback | on-demand MLX backend behind the `:8090` proxy |
+| `8290` | workstation loopback | on-demand Unsloth Core MLX backend behind the `:8090` proxy |
 | `8294` | workstation loopback | on-demand MFLUX backend behind the `:8094` proxy |
 | `8295` | workstation loopback | on-demand GGUF backend behind the `:8095` proxy |
 | `8296` | workstation loopback | on-demand pixel-art backend behind the `:8096` proxy |
@@ -536,8 +536,10 @@ optional `:8098` lane runs Qwen3-8B across three virtual Hexagon sessions
 window does not fit an 8B pack; LFM3 remains the always-available fast lane.
 
 The workstation's `:8091` Powergate is the sole decision authority, and `:8090`
-is owned by the workstation's unified MLX server (retiring the separate `:8081`
-vision server and legacy `bonsai-serve` worker). The Jetson serves purely as a
+is owned by the workstation's unified Unsloth Core MLX server (retiring the
+separate `:8081` vision server, the legacy `bonsai-serve` worker and the old
+`mlx_vlm server` backend; `workers/apple-vision/start.sh` stays as a
+compatibility wrapper). The Jetson serves purely as a
 CUDA `llama-server` worker on `:8080` — the historical Jetson `:8090` Powergate
 is retired and disabled. On the Pi 5, both CPU text slots (`:8083` `pi-llama`
 and `:8084` `pi-inkling`) are retired so the Pi serves exclusively as a

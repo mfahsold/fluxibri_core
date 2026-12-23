@@ -1,31 +1,39 @@
 #!/usr/bin/env python3
-"""Loopback OpenAI-compatible text worker using Unsloth Core on Apple MLX.
+"""Loopback OpenAI-compatible worker using Unsloth Core on Apple MLX.
 
-This is the bare-metal, headless pilot worker: it imports the Apache-2.0
-``unsloth`` Core package only, not Unsloth Studio or Desktop (both AGPL-3.0),
-runs on 127.0.0.1, serves one loaded model and keeps the standard Fluxibri
-worker contract:
+This is the bare-metal, headless Fluxibri MLX worker: it imports the
+Apache-2.0 ``unsloth`` Core package only, not Unsloth Studio or Desktop (both
+AGPL-3.0), runs on 127.0.0.1, serves one loaded model and keeps the standard
+Fluxibri worker contract:
 
     GET  /healthz
     GET  /v1/models
     POST /v1/chat/completions   stream=False JSON, stream=True SSE
+    POST /v1/chat/completions/input_tokens
+    POST /v1/responses/input_tokens
+
+It serves text models (for example the small Llama pilot) and MLX vision
+models (the production unified Gemma 4 12B worker on :8090 through
+``workers/on_demand.py``). Text chat, streaming, OpenAI tool calls, image
+data URLs, ``logit_bias`` and token counting are supported; only inline
+``data:image/...`` URLs are accepted so the worker never fetches remote
+content. Audio and embeddings are not served here.
 
 The surrounding ``workers/on_demand.py`` proxy owns process lifecycle and
 idle memory release. This process starts, loads the model once, serves requests
 and exits on SIGTERM; it never downloads weights at request time. Fetch the
 model explicitly with ``workers/unsloth-text/start.sh fetch`` before serving.
-
-Text and OpenAI-style tool calls are supported. Image/audio inputs are rejected
-with a structured 400 in this text pilot; the existing unified Gemma MLX
-worker remains the production vision path.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 from dataclasses import dataclass
 import hashlib
+import io
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -42,7 +50,9 @@ DEFAULT_MODEL = "mlx-community/Llama-3.2-1B-Instruct-4bit"
 DEFAULT_MODEL_NAME = "unsloth-mlx"
 DEFAULT_MAX_REQUEST_BYTES = 8 * 1024 * 1024
 DEFAULT_MAX_OUTPUT_TOKENS = 8192
-DEFAULT_MAX_SEQ_LENGTH = 4096
+DEFAULT_MAX_SEQ_LENGTH = 8192
+DEFAULT_MAX_KV_SIZE = 8192
+DEFAULT_PREFILL_STEP_SIZE = 512
 
 MODEL_CAPABILITIES = {
     "text": True,
@@ -109,17 +119,46 @@ def _chain(first: StreamUpdate, rest: Iterable[StreamUpdate]) -> Iterable[Stream
     yield from rest
 
 
-def _content_text(content: Any) -> str:
-    """Return plain text, refusing image/audio/other multimodal parts."""
+def _image_url(part: Mapping[str, Any]) -> str:
+    kind = part.get("type")
+    if kind == "image_url":
+        value = part.get("image_url")
+        if isinstance(value, Mapping):
+            value = value.get("url")
+        url = value
+    elif kind in ("input_image", "image"):
+        url = part.get("image_url", part.get("url", part.get("image")))
+    else:
+        url = None
+    if not isinstance(url, str) or not url.strip():
+        raise UnsupportedContent("image content needs a non-empty image URL")
+    url = url.strip()
+    # Keep the worker loopback/offline: only inline data URLs are accepted,
+    # never remote HTTP fetches from a model request.
+    if not url.startswith("data:image/"):
+        raise UnsupportedContent("only inline data:image/... URLs are accepted")
+    return url
+
+
+def _normalize_content(content: Any, *, allow_images: bool = False,
+                       role: str = "user") -> Any:
+    """Return text, or a normalized content-part list when images exist.
+
+    Text-only workers keep the historical refusal. Vision-capable workers
+    accept inline data:image parts on user messages.
+    """
     if content is None:
         return ""
     if isinstance(content, str):
         return content
     if isinstance(content, list):
         pieces = []
+        normalized_parts = []
+        has_image = False
         for part in content:
             if isinstance(part, str):
                 pieces.append(part)
+                normalized_parts.append({"type": "text", "text": part})
                 continue
             if not isinstance(part, Mapping):
                 raise UnsupportedContent("message content parts must be objects")
@@ -129,17 +168,35 @@ def _content_text(content: Any) -> str:
                 if not isinstance(text, str):
                     raise RequestError("text content part needs a string text field")
                 pieces.append(text)
+                normalized_parts.append({"type": "text", "text": text})
                 continue
-            if kind in ("image_url", "input_image", "image", "audio", "input_audio"):
-                raise UnsupportedContent(
-                    "this Unsloth text pilot accepts text only; image/audio parts are not supported"
-                )
+            if kind in ("image_url", "input_image", "image"):
+                if not allow_images:
+                    raise UnsupportedContent(
+                        "this Unsloth text pilot accepts text only; image/audio parts are not supported"
+                    )
+                if role != "user":
+                    raise UnsupportedContent("image content is only supported in user messages")
+                normalized_parts.append({"type": "image_url",
+                                         "image_url": {"url": _image_url(part)}})
+                has_image = True
+                continue
+            if kind in ("audio", "input_audio"):
+                raise UnsupportedContent("audio content is not supported")
             raise UnsupportedContent("unsupported message content type %r" % (kind,))
-        return "".join(pieces)
+        return normalized_parts if has_image else "".join(pieces)
     raise RequestError("message content must be a string or a list of text parts")
 
 
-def normalize_messages(messages: Any) -> List[Dict[str, Any]]:
+def _content_text(content: Any) -> str:
+    """Return plain text, refusing image/audio/other multimodal parts."""
+    value = _normalize_content(content, allow_images=False)
+    if not isinstance(value, str):
+        raise UnsupportedContent("image content is not supported")
+    return value
+
+
+def normalize_messages(messages: Any, *, allow_images: bool = False) -> List[Dict[str, Any]]:
     if not isinstance(messages, list) or not messages:
         raise RequestError("messages must be a non-empty list")
     normalized = []
@@ -147,11 +204,14 @@ def normalize_messages(messages: Any) -> List[Dict[str, Any]]:
         if not isinstance(message, Mapping):
             raise RequestError("messages[%d] must be an object" % index)
         role = message.get("role")
+        if role == "developer":
+            role = "system"
         if role not in ("system", "user", "assistant", "tool"):
             raise RequestError("messages[%d].role is invalid" % index)
         item: Dict[str, Any] = {
             "role": role,
-            "content": _content_text(message.get("content")),
+            "content": _normalize_content(
+                message.get("content"), allow_images=allow_images, role=role),
         }
         if role == "assistant" and message.get("tool_calls") is not None:
             tool_calls = message.get("tool_calls")
@@ -184,6 +244,8 @@ def normalize_messages(messages: Any) -> List[Dict[str, Any]]:
                 item["tool_call_id"] = str(message["tool_call_id"])
             if message.get("name") is not None:
                 item["name"] = str(message["name"])
+        if isinstance(message.get("reasoning_content"), str):
+            item["reasoning_content"] = message["reasoning_content"]
         normalized.append(item)
     return normalized
 
@@ -266,6 +328,124 @@ def _convert_tool_call(call: Mapping[str, Any], names: set) -> Optional[Dict[str
     }
 
 
+def normalize_template_kwargs(body: Mapping[str, Any]) -> Optional[Dict[str, Any]]:
+    """Merge chat_template_kwargs with OpenAI-compatible thinking controls."""
+    value = body.get("chat_template_kwargs")
+    if value is None:
+        args: Dict[str, Any] = {}
+    elif not isinstance(value, Mapping):
+        raise RequestError("chat_template_kwargs must be an object")
+    else:
+        args = dict(value)
+    top_enable = body.get("enable_thinking")
+    if top_enable is not None and not isinstance(top_enable, bool):
+        raise RequestError("enable_thinking must be a boolean")
+    reasoning_enabled = None
+    effort = None
+    reasoning = body.get("reasoning")
+    if reasoning is not None:
+        if isinstance(reasoning, bool):
+            reasoning_enabled = reasoning
+        elif isinstance(reasoning, str):
+            normalized = reasoning.strip().lower()
+            if normalized:
+                reasoning_enabled = normalized not in ("none", "off", "disabled", "false", "0")
+                effort = reasoning
+        elif isinstance(reasoning, Mapping):
+            raw_effort = reasoning.get("effort")
+            if raw_effort is None:
+                reasoning_enabled = True
+            else:
+                normalized = str(raw_effort).strip().lower()
+                if normalized:
+                    reasoning_enabled = normalized not in ("none", "off", "disabled", "false", "0")
+                    effort = str(raw_effort)
+        else:
+            raise RequestError("reasoning is invalid")
+    elif body.get("reasoning_effort") is not None:
+        raw_effort = body["reasoning_effort"]
+        normalized = str(raw_effort).strip().lower()
+        if normalized:
+            reasoning_enabled = normalized not in ("none", "off", "disabled", "false", "0")
+            effort = str(raw_effort)
+    if top_enable is not None:
+        args["enable_thinking"] = top_enable
+    elif reasoning_enabled is not None and "enable_thinking" not in args:
+        args["enable_thinking"] = reasoning_enabled
+    if effort is not None:
+        args.setdefault("reasoning_effort", effort)
+        args.setdefault("reasoning_strength", effort)
+    return args or None
+
+
+def normalize_logit_bias(value: Any) -> Optional[Dict[int, float]]:
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        raise RequestError("logit_bias must be an object", code="invalid_logit_bias")
+    cleaned: Dict[int, float] = {}
+    for key, bias in value.items():
+        try:
+            if isinstance(key, bool):
+                raise ValueError
+            token_id = int(key)
+        except (TypeError, ValueError) as error:
+            raise RequestError("logit_bias keys must be token ids",
+                               code="invalid_logit_bias") from error
+        if token_id < 0 or isinstance(bias, bool) or not isinstance(bias, (int, float)) \
+                or not math.isfinite(float(bias)):
+            raise RequestError("logit_bias values must be finite numbers",
+                               code="invalid_logit_bias")
+        cleaned[token_id] = float(bias)
+    return cleaned or None
+
+
+def decode_data_image(url: str):
+    """Decode one inline data:image URL into a PIL image for MLX VLM input."""
+    try:
+        header, encoded = url.split(",", 1)
+    except ValueError as error:
+        raise UnsupportedContent("image data URL is malformed") from error
+    if not header.lower().startswith("data:image/") or ";base64" not in header.lower():
+        raise UnsupportedContent("image data URL must contain base64 image bytes")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError) as error:
+        raise UnsupportedContent("image data URL is not valid base64") from error
+    try:
+        from PIL import Image
+        image = Image.open(io.BytesIO(raw))
+        image.load()
+    except Exception as error:  # noqa: BLE001 - optional image decoding boundary
+        raise UnsupportedContent("image data URL is not a readable image") from error
+    return image
+
+
+def _template_messages(messages: Sequence[Mapping[str, Any]]):
+    """Flatten user text/image parts for the chat template and collect images."""
+    flattened = []
+    images = []
+    for message in messages:
+        item = dict(message)
+        content = item.get("content")
+        if isinstance(content, list):
+            text_parts = []
+            for part in content:
+                if not isinstance(part, Mapping):
+                    continue
+                if part.get("type") == "text":
+                    text_parts.append(str(part.get("text") or ""))
+                elif part.get("type") == "image_url":
+                    url = ((part.get("image_url") or {}) if isinstance(
+                        part.get("image_url"), Mapping) else {}).get("url")
+                    if not isinstance(url, str):
+                        raise UnsupportedContent("image content has no URL")
+                    images.append(decode_data_image(url))
+            item["content"] = "".join(text_parts)
+        flattened.append(item)
+    return flattened, images
+
+
 def parse_tool_calls(
     text: str,
     tools: Optional[Sequence[Mapping[str, Any]]],
@@ -318,7 +498,9 @@ def parse_tool_calls(
 class UnslothEngine:
     """Thin model adapter over Unsloth Core's MLX FastLanguageModel API."""
 
-    def __init__(self, model_id: str, *, max_seq_length: int = DEFAULT_MAX_SEQ_LENGTH):
+    def __init__(self, model_id: str, *, max_seq_length: int = DEFAULT_MAX_SEQ_LENGTH,
+                 max_kv_size: int = DEFAULT_MAX_KV_SIZE,
+                 prefill_step_size: Optional[int] = None):
         # Import only the Apache-2.0 Core package here so module import and
         # contract tests do not need the model stack.
         from unsloth import FastLanguageModel
@@ -332,6 +514,9 @@ class UnslothEngine:
 
         self.model_id = model_id
         self.max_seq_length = int(max_seq_length)
+        self.max_kv_size = int(max_kv_size)
+        self.prefill_step_size = (None if prefill_step_size is None
+                                  else int(prefill_step_size))
         self._GenerationDefaults = GenerationDefaults
         self._GenerationRequest = GenerationRequest
         self._SamplingParams = SamplingParams
@@ -345,7 +530,28 @@ class UnslothEngine:
         )
         if not hasattr(self.model, "_tokenizer"):
             self.model._tokenizer = self.tokenizer
+        self._pending_image_count = 0
+        self.supports_vision = bool(
+            hasattr(self.tokenizer, "image_processor")
+            or getattr(self.model, "_is_vlm_model", False)
+        )
         self._tool_parser = getattr(self.tokenizer, "tool_parser", None)
+        self._tool_module = None
+        try:
+            from mlx_vlm.tools.registry import (
+                _infer_tool_parser_from_processor,
+                load_tool_module,
+            )
+            parser_name = _infer_tool_parser_from_processor(self.tokenizer)
+            if parser_name:
+                self._tool_module = load_tool_module(parser_name)
+        except Exception:
+            # Tool parsing is optional for models without a known parser; the
+            # generic JSON fallback still handles common Python/JSON formats.
+            self._tool_module = None
+        self._parser_name = None
+        if self._tool_module is not None:
+            self._parser_name = getattr(self._tool_module, "__name__", "mlx_vlm").split(".")[-1]
         self.version = self._package_version("unsloth")
 
     @staticmethod
@@ -362,44 +568,94 @@ class UnslothEngine:
             "unsloth": self.version,
             "model": self.model_id,
             "max_seq_length": self.max_seq_length,
+            "max_kv_size": self.max_kv_size,
+            "prefill_step_size": self.prefill_step_size,
+            "supports_vision": self.supports_vision,
+            "tool_parser": self._parser_name,
         }
 
-    def _prepare(self, messages: Any, tools: Any, chat_template_kwargs: Any):
-        normalized = normalize_messages(messages)
-        normalized_tools = normalize_tools(tools)
-        template_args: Dict[str, Any] = {}
+    @staticmethod
+    def _template_args(chat_template_kwargs: Any) -> Dict[str, Any]:
+        args: Dict[str, Any] = {}
         if chat_template_kwargs is not None:
             if not isinstance(chat_template_kwargs, Mapping):
                 raise RequestError("chat_template_kwargs must be an object")
-            template_args.update(chat_template_kwargs)
+            args.update(chat_template_kwargs)
+        return args
+
+    def _render_prompt(self, normalized, normalized_tools, template_args) -> str:
         if normalized_tools:
+            template_args = dict(template_args)
             template_args["tools"] = normalized_tools
-            try:
+        try:
+            if self.supports_vision:
+                from mlx_vlm.prompt_utils import apply_chat_template as vlm_template
+                prompt = vlm_template(
+                    self.tokenizer, getattr(self.model, "config", {}), normalized,
+                    num_images=self._pending_image_count,
+                    add_generation_prompt=True, **template_args,
+                )
+            else:
                 prompt = self.tokenizer.apply_chat_template(
                     normalized, tokenize=False, add_generation_prompt=True, **template_args
                 )
-            except TypeError as error:
+        except TypeError as error:
+            if normalized_tools:
                 raise RequestError(
                     "this model's chat template does not support tools: %s" % error,
                     status=400, code="unsupported_tools", error_type="invalid_request",
                 ) from error
-        else:
-            prompt = self.tokenizer.apply_chat_template(
-                normalized, tokenize=False, add_generation_prompt=True, **template_args
-            )
+            raise RequestError("chat template failed: %s" % error) from error
         if not isinstance(prompt, str) or not prompt:
             raise RequestError("chat template produced an empty prompt", status=400)
+        return prompt
+
+    def _count_prompt(self, prompt: str) -> int:
+        tokenizer = getattr(self.tokenizer, "tokenizer", self.tokenizer)
         try:
-            prompt_tokens = len(self.tokenizer.encode(prompt))
+            return len(tokenizer.encode(prompt))
         except Exception:
-            prompt_tokens = 0
+            try:
+                return len(self.tokenizer.encode(prompt))
+            except Exception:
+                return 0
+
+    def _prepare(self, messages: Any, tools: Any, chat_template_kwargs: Any):
+        normalized = normalize_messages(messages, allow_images=self.supports_vision)
+        normalized_tools = normalize_tools(tools)
+        template_args = self._template_args(chat_template_kwargs)
+        template_messages, images = _template_messages(normalized)
+        if images and not self.supports_vision:
+            raise UnsupportedContent("this model does not support image input")
+        if len(images) > 1:
+            raise UnsupportedContent("only one image per request is supported")
+        self._pending_image_count = len(images)
+        try:
+            prompt = self._render_prompt(template_messages, normalized_tools, template_args)
+        finally:
+            self._pending_image_count = 0
+        prompt_tokens = self._count_prompt(prompt)
         if prompt_tokens and prompt_tokens > self.max_seq_length:
             raise ContextLengthError(prompt_tokens, self.max_seq_length)
-        return normalized, normalized_tools, prompt
+        image = images[0] if images else None
+        return normalized, normalized_tools, prompt, image
+
+    def count_tokens(self, messages: Any, *, chat_template_kwargs: Any = None) -> int:
+        normalized = normalize_messages(messages, allow_images=self.supports_vision)
+        template_messages, images = _template_messages(normalized)
+        if len(images) > 1:
+            raise UnsupportedContent("only one image per request is supported")
+        self._pending_image_count = len(images)
+        try:
+            prompt = self._render_prompt(template_messages, None,
+                                         self._template_args(chat_template_kwargs))
+        finally:
+            self._pending_image_count = 0
+        return self._count_prompt(prompt)
 
     def _sampling(self, *, max_tokens: int, temperature: float, top_p: float,
                   top_k: int, stop: Tuple[str, ...]):
-        return self._GenerationDefaults(
+        kwargs = dict(
             max_tokens=int(max_tokens),
             sampling=self._SamplingParams(
                 temperature=float(temperature),
@@ -408,6 +664,25 @@ class UnslothEngine:
             ),
             stop_strings=tuple(stop),
         )
+        if not self.supports_vision:
+            # mlx-vlm 0.8.5's batched VLM generator has no KV-window control;
+            # the text and vision paths still enforce max_seq_length / room.
+            kwargs["max_kv_size"] = self.max_kv_size
+        if self.prefill_step_size is not None:
+            kwargs["prefill_step_size"] = self.prefill_step_size
+        return self._GenerationDefaults(**kwargs)
+
+    def _logit_processor(self, logit_bias: Optional[Mapping[int, float]]):
+        if not logit_bias:
+            return None
+        import mlx.core as mx
+        indices = mx.array([int(key) for key in logit_bias.keys()], dtype=mx.int32)
+        values = [float(value) for value in logit_bias.values()]
+
+        def processor(_, logits):
+            return logits.at[:, indices].add(mx.array(values, dtype=logits.dtype))
+
+        return processor
 
     def _completion(self, result: Any) -> Completion:
         text = result.text if isinstance(getattr(result, "text", None), str) else ""
@@ -420,14 +695,22 @@ class UnslothEngine:
 
     def generate(self, messages: Any, *, max_tokens: int = 1024, temperature: float = 0.7,
                  top_p: float = 0.95, top_k: int = 0, stop: Tuple[str, ...] = (),
-                 tools: Any = None, chat_template_kwargs: Any = None) -> Completion:
+                 tools: Any = None, chat_template_kwargs: Any = None,
+                 logit_bias: Optional[Mapping[int, float]] = None) -> Completion:
         with self._lock:
-            _normalized, _tools, prompt = self._prepare(messages, tools, chat_template_kwargs)
+            _normalized, _tools, prompt, image = self._prepare(
+                messages, tools, chat_template_kwargs)
             defaults = self._sampling(
                 max_tokens=max_tokens, temperature=temperature, top_p=top_p,
                 top_k=top_k, stop=stop,
             )
-            request = self._GenerationRequest(prompt=prompt)
+            processor = self._logit_processor(logit_bias)
+            request_kwargs: Dict[str, Any] = {"prompt": prompt}
+            if image is not None:
+                request_kwargs["image"] = image
+            if processor is not None:
+                request_kwargs["logits_processors"] = [processor]
+            request = self._GenerationRequest(**request_kwargs)
             results = self._generate_batch(self.model, self.tokenizer, [request], defaults=defaults)
             if not results:
                 raise RuntimeError("Unsloth MLX returned no generation result")
@@ -435,16 +718,23 @@ class UnslothEngine:
 
     def stream(self, messages: Any, *, max_tokens: int = 1024, temperature: float = 0.7,
                top_p: float = 0.95, top_k: int = 0, stop: Tuple[str, ...] = (),
-               tools: Any = None,
-               chat_template_kwargs: Any = None) -> Iterable[StreamUpdate]:
+               tools: Any = None, chat_template_kwargs: Any = None,
+               logit_bias: Optional[Mapping[int, float]] = None) -> Iterable[StreamUpdate]:
         def run():
             with self._lock:
-                _normalized, _tools, prompt = self._prepare(messages, tools, chat_template_kwargs)
+                _normalized, _tools, prompt, image = self._prepare(
+                    messages, tools, chat_template_kwargs)
                 defaults = self._sampling(
                     max_tokens=max_tokens, temperature=temperature, top_p=top_p,
                     top_k=top_k, stop=stop,
                 )
-                request = self._GenerationRequest(prompt=prompt)
+                processor = self._logit_processor(logit_bias)
+                request_kwargs: Dict[str, Any] = {"prompt": prompt}
+                if image is not None:
+                    request_kwargs["image"] = image
+                if processor is not None:
+                    request_kwargs["logits_processors"] = [processor]
+                request = self._GenerationRequest(**request_kwargs)
                 for event in self._stream_batch(
                     self.model, self.tokenizer, [request], defaults=defaults
                 ):
@@ -455,6 +745,30 @@ class UnslothEngine:
                     if result is not None:
                         yield StreamUpdate(result=self._completion(result))
         return run()
+
+    def parse_tool_calls(self, text: str, tools: Optional[Sequence[Mapping[str, Any]]]):
+        if not tools:
+            return text, []
+        if self._tool_module is not None:
+            try:
+                from mlx_vlm.tools.extractor import process_tool_calls
+                result = process_tool_calls(text, self._tool_module, list(tools))
+                names = {
+                    str(tool["function"]["name"])
+                    for tool in tools
+                    if isinstance(tool, Mapping) and isinstance(tool.get("function"), Mapping)
+                    and isinstance(tool["function"].get("name"), str)
+                }
+                calls = []
+                for call in result.calls:
+                    converted = _convert_tool_call(call, names)
+                    if converted is not None:
+                        calls.append(converted)
+                if calls:
+                    return (result.remaining_text or "").strip(), calls
+            except Exception:
+                pass
+        return parse_tool_calls(text, tools, None)
 
     @property
     def tool_parser(self):
@@ -477,6 +791,11 @@ class WorkerServer(HTTPServer):
         self.max_request_bytes = int(max_request_bytes)
         self.max_output_tokens = int(max_output_tokens)
         self.quiet = bool(quiet)
+
+    def capabilities(self):
+        result = dict(MODEL_CAPABILITIES)
+        result["vision"] = bool(getattr(self.engine, "supports_vision", False))
+        return result
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -545,7 +864,7 @@ class Handler(BaseHTTPRequestHandler):
                 "backend": info.get("backend", "unsloth-core-mlx"),
                 "unsloth": info.get("unsloth", "unknown"),
                 "max_seq_length": info.get("max_seq_length", None),
-                "capabilities": dict(MODEL_CAPABILITIES),
+                "capabilities": self.server.capabilities(),
             })
             return
         if path == "/v1/models":
@@ -556,7 +875,7 @@ class Handler(BaseHTTPRequestHandler):
                     "object": "model",
                     "created": 0,
                     "owned_by": "fluxibri",
-                    "capabilities": dict(MODEL_CAPABILITIES),
+                    "capabilities": self.server.capabilities(),
                 }],
             })
             return
@@ -566,15 +885,82 @@ class Handler(BaseHTTPRequestHandler):
                 "model": self.server.model_name,
                 "backend": info.get("backend", "unsloth-core-mlx"),
                 "max_seq_length": info.get("max_seq_length"),
-                "capabilities": dict(MODEL_CAPABILITIES),
+                "capabilities": self.server.capabilities(),
             })
             return
         self._send_error(RequestError("not found", status=404, code="not_found",
                                       error_type="not_found"))
 
+    def _messages_from_responses_input(self, body: Mapping[str, Any]):
+        raw_input = body.get("input")
+        messages = []
+        if isinstance(raw_input, str):
+            if raw_input:
+                messages.append({"role": "user", "content": raw_input})
+        elif isinstance(raw_input, list) and raw_input:
+            for item in raw_input:
+                if isinstance(item, str):
+                    messages.append({"role": "user", "content": item})
+                    continue
+                if not isinstance(item, Mapping):
+                    raise RequestError("each responses input item must be an object")
+                role = item.get("role", "user")
+                if role == "developer":
+                    role = "system"
+                content = item.get("content")
+                if isinstance(content, list):
+                    parts = []
+                    for part in content:
+                        if not isinstance(part, Mapping) or part.get("type") not in (
+                                "input_text", "text", "output_text"):
+                            raise UnsupportedContent("token counting supports text input only")
+                        text = part.get("text")
+                        if not isinstance(text, str):
+                            raise RequestError("text input part needs a string text field")
+                        parts.append(text)
+                    content = "".join(parts)
+                elif not isinstance(content, str):
+                    raise RequestError("responses input content must be text")
+                messages.append({"role": role, "content": content})
+        else:
+            raise RequestError("input must be a string or a non-empty list")
+        instructions = body.get("instructions")
+        if instructions is not None:
+            if not isinstance(instructions, str):
+                raise RequestError("instructions must be a string")
+            if instructions:
+                messages.insert(0, {"role": "system", "content": instructions})
+        if not messages:
+            raise RequestError("input is required")
+        return normalize_messages(messages)
+
+    def _count_tokens(self, path: str, body: Mapping[str, Any]):
+        if path == "/v1/responses/input_tokens":
+            messages = self._messages_from_responses_input(body)
+        else:
+            messages = normalize_messages(body.get("messages"))
+        counter = getattr(self.server.engine, "count_tokens", None)
+        if not callable(counter) or body.get("tools"):
+            raise RequestError("this worker cannot count this request", status=501,
+                               code="context_counter_unavailable",
+                               error_type="not_implemented")
+        chat_template_kwargs = normalize_template_kwargs(body)
+        count = counter(messages, chat_template_kwargs=chat_template_kwargs)
+        if not isinstance(count, int) or count < 0:
+            raise RequestError("worker token count is invalid", status=502,
+                               code="invalid_token_count", error_type="upstream_error")
+        return {"input_tokens": count}
+
+    def _parse_tool_calls(self, text: str, tools):
+        method = getattr(self.server.engine, "parse_tool_calls", None)
+        if callable(method):
+            return method(text, tools)
+        return parse_tool_calls(text, tools, getattr(self.server.engine, "tool_parser", None))
+
     def do_POST(self):  # noqa: N802
         path = urlsplit(self.path).path
-        if path != "/v1/chat/completions":
+        count_paths = ("/v1/chat/completions/input_tokens", "/v1/responses/input_tokens")
+        if path not in count_paths + ("/v1/chat/completions",):
             self._send_error(RequestError("not found", status=404, code="not_found",
                                           error_type="not_found"))
             return
@@ -583,7 +969,19 @@ class Handler(BaseHTTPRequestHandler):
         result_for_log: Optional[Completion] = None
         try:
             body = self._read_json()
-            messages = normalize_messages(body.get("messages"))
+            if path in count_paths:
+                self._send_json(self._count_tokens(path, body))
+                return
+            allow_images = bool(getattr(self.server.engine, "supports_vision", False))
+            messages = normalize_messages(body.get("messages"), allow_images=allow_images)
+            if allow_images:
+                image_count = sum(
+                    1 for message in messages if isinstance(message.get("content"), list)
+                    for part in message["content"]
+                    if isinstance(part, Mapping) and part.get("type") == "image_url"
+                )
+                if image_count > 1:
+                    raise UnsupportedContent("only one image per request is supported")
             tools = body.get("tools")
             tool_choice = body.get("tool_choice")
             if tool_choice is not None and tool_choice not in ("auto", "none", "required"):
@@ -612,14 +1010,15 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 0:
                 raise RequestError("top_k must be a non-negative integer")
             stop = normalize_stop(body.get("stop"))
-            chat_template_kwargs = body.get("chat_template_kwargs")
+            chat_template_kwargs = normalize_template_kwargs(body)
+            logit_bias = normalize_logit_bias(body.get("logit_bias"))
             if normalized_tools and stream:
                 # Keep tool markup out of visible SSE content: generate first,
                 # then emit a valid OpenAI SSE stream with the parsed result.
                 result_for_log = self.server.engine.generate(
                     messages, max_tokens=max_tokens, temperature=temperature,
                     top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
-                    chat_template_kwargs=chat_template_kwargs,
+                    chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
                 )
                 self._stream_buffered(result_for_log, normalized_tools)
                 return
@@ -627,19 +1026,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._stream_live(
                     messages, max_tokens=max_tokens, temperature=temperature,
                     top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
-                    chat_template_kwargs=chat_template_kwargs,
+                    chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
                 )
                 return
             completion = self.server.engine.generate(
                 messages, max_tokens=max_tokens, temperature=temperature,
                 top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
-                chat_template_kwargs=chat_template_kwargs,
+                chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
             )
             result_for_log = completion
-            content, tool_calls = parse_tool_calls(
-                completion.text, normalized_tools,
-                getattr(self.server.engine, "tool_parser", None),
-            )
+            content, tool_calls = self._parse_tool_calls(completion.text, normalized_tools)
             if not content.strip() and not tool_calls:
                 raise RequestError("model returned an empty answer", status=502,
                                    code="empty_answer", error_type="upstream_error")
@@ -712,14 +1108,17 @@ class Handler(BaseHTTPRequestHandler):
         }
 
     def _stream_live(self, messages, *, max_tokens, temperature, top_p, top_k, stop,
-                     tools, chat_template_kwargs):
+                     tools, chat_template_kwargs, logit_bias=None):
         started = time.perf_counter()
         final: Optional[Completion] = None
-        updates = iter(self.server.engine.stream(
-            messages, max_tokens=max_tokens, temperature=temperature,
+        stream_kwargs = dict(
+            max_tokens=max_tokens, temperature=temperature,
             top_p=top_p, top_k=top_k, stop=stop, tools=tools,
             chat_template_kwargs=chat_template_kwargs,
-        ))
+        )
+        if logit_bias is not None:
+            stream_kwargs["logit_bias"] = logit_bias
+        updates = iter(self.server.engine.stream(messages, **stream_kwargs))
         # Pull the first update before sending SSE headers, so prompt/template
         # validation failures still produce an ordinary JSON 400 response.
         first = next(updates, None)
@@ -757,9 +1156,7 @@ class Handler(BaseHTTPRequestHandler):
                 pass
 
     def _stream_buffered(self, completion: Completion, tools):
-        content, tool_calls = parse_tool_calls(
-            completion.text, tools, getattr(self.server.engine, "tool_parser", None),
-        )
+        content, tool_calls = self._parse_tool_calls(completion.text, tools)
         if not content.strip() and not tool_calls:
             raise RequestError("model returned an empty answer", status=502,
                                code="empty_answer", error_type="upstream_error")
@@ -826,6 +1223,14 @@ def parse_args(argv: Optional[Sequence[str]] = None):
     parser.add_argument("--max-seq-length", type=int,
                         default=int(os.environ.get("UNSLOTH_MAX_SEQ_LENGTH",
                                                    str(DEFAULT_MAX_SEQ_LENGTH))))
+    parser.add_argument("--max-kv-size", type=int,
+                        default=int(os.environ.get("UNSLOTH_MAX_KV_SIZE",
+                                                   os.environ.get("MLX_MAX_KV_SIZE",
+                                                                  str(DEFAULT_MAX_KV_SIZE)))))
+    parser.add_argument("--prefill-step-size", type=int,
+                        default=int(os.environ.get("UNSLOTH_PREFILL_STEP_SIZE",
+                                                   os.environ.get("PREFILL_STEP_SIZE",
+                                                                  str(DEFAULT_PREFILL_STEP_SIZE)))))
     parser.add_argument("--max-request-bytes", type=int,
                         default=int(os.environ.get("UNSLOTH_MAX_REQUEST_BYTES",
                                                    str(DEFAULT_MAX_REQUEST_BYTES))))
@@ -838,12 +1243,17 @@ def parse_args(argv: Optional[Sequence[str]] = None):
 
 def main(argv: Optional[Sequence[str]] = None):
     args = parse_args(argv)
-    if args.max_seq_length <= 0 or args.max_request_bytes <= 0 or args.max_output_tokens <= 0:
+    if args.max_seq_length <= 0 or args.max_request_bytes <= 0 or args.max_output_tokens <= 0 \
+            or args.max_kv_size <= 0 or args.prefill_step_size <= 0:
         print("limits must be positive", file=sys.stderr)
         return 2
     configure_offline_environment()
     try:
-        engine = UnslothEngine(args.model, max_seq_length=args.max_seq_length)
+        engine = UnslothEngine(
+            args.model, max_seq_length=args.max_seq_length,
+            max_kv_size=args.max_kv_size,
+            prefill_step_size=args.prefill_step_size,
+        )
     except Exception as error:
         print("unsloth-text failed to load model %r: %s: %s"
               % (args.model, type(error).__name__, error), file=sys.stderr)

@@ -125,15 +125,17 @@ client configuration, edit `runtime.gate_url` to match the port. Remove
 If `ENERGY_ENDPOINT` points to your own meter, setup starts Powergate and
 leaves any existing demo meter installation as it is.
 
-The unified workstation MLX worker runs via `workers/apple-vision/start.sh`
-and `deploy/hosts/workstation/com.fluxibri.vision.plist.template` on
+The unified workstation MLX worker runs via
+`workers/unsloth-text/start.sh` / `scripts/setup.py` and
+`deploy/hosts/workstation/com.fluxibri.vision.plist.template` on
 `127.0.0.1:8090` (`com.fluxibri.vision`, serving both text and vision through
-`mlx-community/gemma-4-12B-it-4bit`). The legacy `workers/apple-text/` worker
-and its `com.fluxibri.bonsai-serve` template remain in the repository for
-operators who still serve ternary Bonsai packs manually; the active Bonsai
-installer and `make setup`/`make serve` targets were retired so no second agent
-competes for `:8090`. The packs and their sizes are in
-[models.md](models.md#catalog).
+`mlx-community/gemma-4-12B-it-4bit` with bare-metal Unsloth Core MLX).
+`workers/apple-vision/start.sh` remains a compatibility wrapper around that
+worker; `workers/apple-text/` and its `com.fluxibri.bonsai-serve` template
+remain in the repository only for operators who still serve ternary Bonsai
+packs manually. The active Bonsai installer and `make setup`/`make serve`
+targets were retired so no second agent competes for `:8090`. The packs and
+their sizes are in [models.md](models.md#catalog).
 
 The plist contains absolute paths. If you move or rename the repository, run
 `bash install.sh` again to refresh the LaunchAgents and CLI link. Logs go
@@ -156,7 +158,7 @@ Photo Booth needs the Mac app bundle and macOS 14 or later, including for
 `fluxibri photo` in the terminal. Camera and cutout are local macOS features.
 Rendering and 3D design require their own optional worker setups.
 [Image worker](operations.md#run-the-optional-mac-image-worker) ·
-[Unsloth Core MLX text pilot](operations.md#run-the-optional-unsloth-core-mlx-text-pilot) ·
+[Unsloth Core MLX text pilot](operations.md#run-the-unsloth-core-mlx-workers-unified-gemma-text-pilot) ·
 [3D worker](operations.md#run-the-optional-3d-worker)
 
 ### Optional Office document reader

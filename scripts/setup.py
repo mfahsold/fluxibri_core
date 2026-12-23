@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install, check and operate the per-user workstation side of Fluxibri.
 
-The channel model worker is prepared by workers/apple-vision/start.sh; this
+The channel model worker is prepared by workers/unsloth-text/start.sh; this
 script installs the Powergate, session service, optional local worker
 LaunchAgents, scheduler and client links. Each step is idempotent, and every
 action is printed before it runs, so --dry-run is an honest preview.
@@ -60,8 +60,9 @@ ON_DEMAND_PROXY = REPO / "workers/on_demand.py"
 ON_DEMAND_IDLE_SECONDS = 900
 VISION_PORT = 8090   # unified MLX worker (Gemma 4 12B text+vision); template and probe share it
 VISION_BACKEND_PORT = 8290  # loopback backend behind the on-demand proxy
-VISION_ROOT = REPO / "workers/apple-vision"
+VISION_ROOT = REPO / "workers/unsloth-text"
 VISION_PYTHON = VISION_ROOT / ".venv/bin/python"
+VISION_SERVER = VISION_ROOT / "server.py"
 VISION_LOG = Path.home() / "Library/Logs/vision.log"
 SESSIOND_PLIST = PLIST_DIR / (SESSIOND_LABEL + ".plist")
 SESSIOND_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.sessiond.plist.template"
@@ -365,7 +366,7 @@ def bootstrap_label(label, url, log, wait_s=HTTP_STARTUP_TIMEOUT_S, *, readiness
 
 def vision_ready():
     return VISION_PYTHON.is_file() and subprocess.run(
-        [str(VISION_PYTHON), "-c", "import mlx_vlm"],
+        [str(VISION_PYTHON), "-c", "import unsloth, mlx_vlm"],
         capture_output=True, check=False).returncode == 0
 
 
@@ -427,7 +428,7 @@ def prepare_vision(model):
 
 def install_vision(args, model, allow_download=False):
     if not vision_ready():
-        print("Vision environment unavailable; run workers/apple-vision/start.sh prepare, "
+        print("Vision environment unavailable; run workers/unsloth-text/start.sh prepare, "
               "then re-run --install-gate")
         return 1
     try:
@@ -462,10 +463,15 @@ def install_vision(args, model, allow_download=False):
         "@LABEL@": VISION_LABEL,
         "@PYTHON@": str(VISION_PYTHON),
         "@PROXY@": str(ON_DEMAND_PROXY),
+        "@SERVER@": str(VISION_SERVER),
         "@MODEL@": model,
+        "@MODEL_NAME@": model,
         "@MAX_KV_SIZE@": str(window),
         "@PREFILL_STEP_SIZE@": str(prefill),
         "@HF_OFFLINE@": "0" if allow_download else "1",
+        "@COMPILE_LOCATION@": os.environ.get(
+            "UNSLOTH_COMPILE_LOCATION",
+            str(Path.home() / ".cache" / "fluxibri" / "unsloth-compiled")),
         "@PORT@": str(VISION_PORT),
         "@BACKEND_PORT@": str(VISION_BACKEND_PORT),
         "@IDLE_SECONDS@": str(idle_seconds),

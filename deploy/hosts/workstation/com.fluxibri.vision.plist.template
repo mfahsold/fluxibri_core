@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Rendered by the gate installer into ~/Library/LaunchAgents.
-  Serves unified Gemma 4 12B (text + vision) via mlx_vlm on :8090 through
-  the on-demand worker proxy. The proxy stays resident and starts/stops the
-  MLX backend on request and after an idle window.
-  Weights stay in the Hugging Face cache; the venv is workers/apple-vision/.venv.
+  Serves unified Gemma 4 12B (text + vision) via bare-metal Unsloth Core MLX
+  on :8090 through the on-demand worker proxy. The proxy stays resident and
+  starts/stops the Unsloth backend on request and after an idle window.
+  Weights stay in the Hugging Face cache; the venv is workers/unsloth-text/.venv.
 -->
 <plist version="1.0">
 <dict>
@@ -29,19 +29,23 @@
         <string>240</string>
         <string>--</string>
         <string>@PYTHON@</string>
-        <string>-m</string>
-        <string>mlx_vlm</string>
-        <string>server</string>
-        <string>--model</string>
-        <string>@MODEL@</string>
-        <string>--max-num-seqs</string>
-        <string>1</string>
-        <string>--max-kv-size</string>
-        <string>@MAX_KV_SIZE@</string>
-        <string>--port</string>
-        <string>@BACKEND_PORT@</string>
+        <string>@SERVER@</string>
         <string>--host</string>
         <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>@BACKEND_PORT@</string>
+        <string>--model</string>
+        <string>@MODEL@</string>
+        <string>--model-name</string>
+        <string>@MODEL_NAME@</string>
+        <string>--max-seq-length</string>
+        <string>@MAX_KV_SIZE@</string>
+        <string>--max-kv-size</string>
+        <string>@MAX_KV_SIZE@</string>
+        <string>--prefill-step-size</string>
+        <string>@PREFILL_STEP_SIZE@</string>
+        <string>--max-request-bytes</string>
+        <string>33554432</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -49,8 +53,16 @@
     <dict>
         <key>HF_HUB_OFFLINE</key>
         <string>@HF_OFFLINE@</string>
+        <key>TRANSFORMERS_OFFLINE</key>
+        <string>@HF_OFFLINE@</string>
+        <key>HF_HUB_DISABLE_TELEMETRY</key>
+        <string>1</string>
+        <key>TOKENIZERS_PARALLELISM</key>
+        <string>false</string>
         <key>PREFILL_STEP_SIZE</key>
         <string>@PREFILL_STEP_SIZE@</string>
+        <key>UNSLOTH_COMPILE_LOCATION</key>
+        <string>@COMPILE_LOCATION@</string>
     </dict>
     <key>KeepAlive</key>
     <true/>

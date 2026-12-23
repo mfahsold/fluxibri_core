@@ -1538,16 +1538,50 @@ The exported sRGB PNG has transparent margins and 300 dpi metadata. The
 illustration starts at the configured image worker's resolution.
 [Photo Booth controls](guide.md#photo-booth-on-the-mac)
 
-## Run the optional Unsloth Core MLX text pilot
+## Fleet runtime map after the Unsloth Core migration
 
-The optional pilot worker uses only the `unsloth` Core package on Apple MLX
-(headless, no Studio/Desktop, no UI/tools/LAN listener). It speaks the same
-OpenAI-compatible worker contract on `127.0.0.1:8099` behind
-`workers/on_demand.py` (backend `:8299`) and never downloads weights while
-serving. Prepare the isolated environment and fetch a model explicitly:
+| Node / lane | Serving runtime | Model artifact |
+|---|---|---|
+| Mac unified text + vision `:8090` | Unsloth Core MLX (`workers/unsloth-text/server.py`) behind `on_demand.py` | `mlx-community/gemma-4-12B-it-4bit` |
+| Mac optional text pilot `:8099` | Unsloth Core MLX (same worker, small model) | `mlx-community/Llama-3.2-1B-Instruct-4bit` |
+| Mac image / pixel-art / smoltalk | MFLUX / XPixel / llama.cpp specialist workers | existing local packs (Unsloth training can export LoRA/GGUF for text) |
+| Jetson Orin Nano `:8080` | CUDA `llama-server` behind `on_demand.py` | Unsloth Dynamic QAT GGUF `gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` |
+| T14s `:8098` / `:8089` | Hexagon NPU / ARM CPU llama.cpp behind `on_demand.py` | Unsloth GGUFs `qwen3-8b`, `qwen4-35b-a3b` |
+| T14s `:8087` | Hexagon NPU llama.cpp | LFM3 specialist pack |
+| Pi 5 vision / ASR / TTS | AX8850 NPU / Vosk / sanoTTS / Phonon / tiny-voca-de | hardware-specific packs; Unsloth has no runtime for these engines |
+
+Unsloth Core is the single training/quantization/export toolchain for text
+lanes (`scripts/unsloth_train.py`, `--export-gguf`); each node still serves
+with the runtime its hardware supports. Powergate remains the only admission
+and routing authority.
+
+## Run the Unsloth Core MLX workers (unified Gemma + text pilot)
+
+The production unified text+vision worker and the optional small text pilot
+use only the `unsloth` Core package on Apple MLX (headless, no Studio/Desktop,
+no UI/tools/LAN listener). They speak the same OpenAI-compatible worker
+contract as before and never download weights while serving.
+
+Production unified Gemma 4 12B on `:8090` behind `workers/on_demand.py`
+(backend `:8290`):
 
 ```bash
 workers/unsloth-text/start.sh prepare   # uv venv --python 3.12 + pinned unsloth
+python3 scripts/setup.py --install-gate # renders com.fluxibri.vision + optional pilot
+# or during a manual pilot:
+workers/apple-vision/start.sh prepare    # compatibility wrapper -> Unsloth prepare
+workers/apple-vision/start.sh            # starts Unsloth worker on 127.0.0.1:8090
+```
+
+The production worker keeps the existing model id
+`mlx-community/gemma-4-12B-it-4bit`, `logit_bias`, Gemma 4 tool parsing,
+streaming, data-URL vision input, `/v1/chat/completions/input_tokens` and
+`/v1/responses/input_tokens`. Powergate's `text`/`vision` channels stay on
+`http://127.0.0.1:8090/v1`; no channel profile changes are required.
+
+Optional small text pilot on `127.0.0.1:8099` (`:8299` backend):
+
+```bash
 workers/unsloth-text/start.sh fetch     # explicit network step; not run at serve time
 workers/unsloth-text/start.sh proxy     # on-demand proxy :8099 -> :8299
 python3 scripts/check_worker_contract.py --base http://127.0.0.1:8099 \
@@ -1555,15 +1589,13 @@ python3 scripts/check_worker_contract.py --base http://127.0.0.1:8099 \
 ```
 
 `UNSLOTH_MODEL` selects the cached model id or a local adapter directory
-(default `mlx-community/Llama-3.2-1B-Instruct-4bit`), and
+(default `mlx-community/Llama-3.2-1B-Instruct-4bit` for the pilot), and
 `UNSLOTH_MODEL_NAME` sets the alias. `scripts/setup.py --install-gate` renders
 `com.fluxibri.unsloth` when the checkout has `workers/unsloth-text/.venv`
-(set `FLUXIBRI_INSTALL_UNSLOTH=0` to skip). This is a pilot, not a replacement
-for the unified `:8090` Gemma worker; keep it out of production channels
-until the contract, quality and memory measurements qualify it, and never
-load it beside Gemma 12B on a 16 GB Mac. To route an admitted pilot request,
-add a separate channel entry only after choosing a measured `draw_w`; the
-default household profile is unchanged.
+(set `FLUXIBRI_INSTALL_UNSLOTH=0` to skip). Keep the pilot out of production
+channels until its own contract/quality measurements qualify it, and never
+load it beside Gemma 12B on a 16 GB Mac. The default household profile is
+unchanged.
 
 Small local LoRA/QLoRA smoke training uses the same environment and local
 JSONL data (`{"messages":[...]}` or `{"text":"..."}`):

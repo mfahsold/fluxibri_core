@@ -1,68 +1,64 @@
 #!/bin/sh
-# Unified Apple Silicon MLX worker (text + vision): mlx-vlm's OpenAI-compatible
-# server on :8090, serving Gemma 4 12B 4-bit for both MODEL_LARGE (text/logic/
-# tool-calling) and Mac-side vision. Weights land in the Hugging Face cache on
-# first run and never in the repo.
+# Compatibility entry point for the unified Apple Silicon MLX worker.
+# Since the Unsloth Core migration the production text+vision backend is
+# workers/unsloth-text/server.py (bare-metal Unsloth Core MLX). This script
+# keeps the old manual commands working and delegates preparation to the
+# Unsloth environment. Unsloth Studio/Desktop are not used.
 #
-# The reference profile qualifies Gemma without speculative decoding.
-#
-#   ./start.sh prepare    # create the venv without starting or loading a model
-#   ./start.sh            # bring the server up (creates the venv once)
-#   ./start.sh stop       # take it down
+#   ./start.sh prepare    # create the isolated Unsloth Core venv
+#   ./start.sh            # start :8090 in the background
+#   ./start.sh stop       # stop the backend on :8090
 set -eu
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+UNSLOTH_ROOT="$(cd "$ROOT/../unsloth-text" && pwd)"
 PORT="${MLX_PORT:-${VISION_PORT:-8090}}"
 MODEL="${MLX_MODEL:-${VISION_MODEL:-mlx-community/gemma-4-12B-it-4bit}}"
-DRAFT_MODEL="${MLX_DRAFT_MODEL:-}"
+MODEL_NAME="${MLX_MODEL_NAME:-$MODEL}"
 MAX_KV_SIZE="${MLX_MAX_KV_SIZE:-8192}"
-MLX_VLM_VERSION="${MLX_VLM_VERSION:-0.8.5}"
+PREFILL_STEP_SIZE="${PREFILL_STEP_SIZE:-512}"
+MAX_REQUEST_BYTES="${UNSLOTH_MAX_REQUEST_BYTES:-33554432}"
+PY="$UNSLOTH_ROOT/.venv/bin/python"
 
 if [ "${1:-}" = "stop" ]; then
-    if pkill -f "mlx_vlm server.*--port $PORT"; then
-        echo "mlx server stopped (:$PORT)"
+    if pkill -f "unsloth-text/server.py.*--port $PORT"; then
+        echo "unsloth MLX server stopped (:$PORT)"
     else
-        echo "no mlx server was running on :$PORT"
+        echo "no unsloth MLX server was running on :$PORT"
     fi
     exit 0
 fi
 
-if [ ! -x "$ROOT/.venv/bin/python" ] ||
-   ! "$ROOT/.venv/bin/python" -c 'from importlib.metadata import version; import sys; sys.exit(version("mlx-vlm") != sys.argv[1])' \
-       "$MLX_VLM_VERSION" >/dev/null 2>&1; then
-    if ! command -v uv >/dev/null 2>&1; then
-        echo "Install uv to prepare the Apple Vision worker." >&2
-        exit 1
-    fi
-    echo "creating the apple-vision venv (mlx-vlm, one time)…"
-    if [ ! -x "$ROOT/.venv/bin/python" ]; then
-        uv venv "$ROOT/.venv" --python 3.12
-    fi
-    uv pip install --python "$ROOT/.venv/bin/python" "mlx-vlm==$MLX_VLM_VERSION"
-fi
 if [ "${1:-}" = "prepare" ]; then
-    exit 0
+    exec "$UNSLOTH_ROOT/start.sh" prepare
+fi
+
+if [ ! -x "$PY" ]; then
+    echo "Unsloth Core MLX environment missing; run: $UNSLOTH_ROOT/start.sh prepare" >&2
+    exit 1
 fi
 
 if ! curl -fsS -m 2 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
-    set -- -m mlx_vlm server \
-        --model "$MODEL" \
-        --port "$PORT" \
-        --host 127.0.0.1 \
-        --max-num-seqs 1 \
-        --max-kv-size "$MAX_KV_SIZE"
-    if [ -n "$DRAFT_MODEL" ] && [ "$DRAFT_MODEL" != "none" ]; then
-        set -- "$@" --draft-model "$DRAFT_MODEL" --draft-kind mtp
-    fi
-    nohup "$ROOT/.venv/bin/python" "$@" > "$ROOT/vision-server.log" 2>&1 &
+    export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
+    export TRANSFORMERS_OFFLINE="${TRANSFORMERS_OFFLINE:-1}"
+    export HF_HUB_DISABLE_TELEMETRY=1
+    export TOKENIZERS_PARALLELISM=false
+    export UNSLOTH_COMPILE_LOCATION="${UNSLOTH_COMPILE_LOCATION:-$HOME/.cache/fluxibri/unsloth-compiled}"
+    nohup "$PY" "$UNSLOTH_ROOT/server.py" \
+        --host 127.0.0.1 --port "$PORT" \
+        --model "$MODEL" --model-name "$MODEL_NAME" \
+        --max-seq-length "$MAX_KV_SIZE" --max-kv-size "$MAX_KV_SIZE" \
+        --prefill-step-size "$PREFILL_STEP_SIZE" \
+        --max-request-bytes "$MAX_REQUEST_BYTES" \
+        > "$ROOT/vision-server.log" 2>&1 &
 fi
 
 for _ in $(seq 1 120); do
     if curl -fsS -m 2 "http://127.0.0.1:$PORT/health" 2>/dev/null | grep -q '"model_ready":true'; then
-        echo "mlx server ready: http://127.0.0.1:$PORT/v1 ($MODEL)"
+        echo "unsloth MLX server ready: http://127.0.0.1:$PORT/v1 ($MODEL)"
         exit 0
     fi
     sleep 1
 done
-echo "mlx server did not become ready within 120 s; see $ROOT/vision-server.log" >&2
+echo "unsloth MLX server did not become ready within 120 s; see $ROOT/vision-server.log" >&2
 exit 1

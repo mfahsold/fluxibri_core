@@ -30,6 +30,8 @@ class StubHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
         body = json.loads(raw or b"{}")
+        if self.path in ("/v1/chat/completions/input_tokens", "/v1/responses/input_tokens"):
+            return self._json({"input_tokens": 3})
         messages = body.get("messages") or []
         if not messages:
             return self._json({"error": {"message": "messages required"}}, 400)
@@ -78,6 +80,7 @@ class ContractProbeTest(unittest.TestCase):
                              expect_text_only=True)
         self.assertTrue(report["ok"], report)
         self.assertTrue(report["checks"]["tools"])
+        self.assertTrue(report["checks"]["token_count"])
         self.assertTrue(report["tool_calls_valid"])
         self.assertEqual(report["vision_error_code"], "unsupported_content")
         self.assertNotIn("OK", json.dumps(report))
