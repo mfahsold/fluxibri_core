@@ -5,6 +5,7 @@ pub mod failover;
 pub mod fleet;
 pub mod forecast;
 pub mod meter;
+pub mod network;
 pub mod policy;
 pub mod reservations;
 pub mod routing;

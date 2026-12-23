@@ -12,6 +12,8 @@ struct CircuitRow {
     open_until: f64,
     probing: bool,
     probe_attempt: Option<u64>,
+    last_outcome: Option<String>,
+    last_status: Option<u32>,
 }
 
 pub struct Circuits {
@@ -56,6 +58,8 @@ impl Circuits {
             open_until: 0.0,
             probing: false,
             probe_attempt: None,
+            last_outcome: None,
+            last_status: None,
         });
 
         if row.open_until == 0.0 {
@@ -74,12 +78,27 @@ impl Circuits {
 
     /// Record a health verdict.
     pub fn record(&self, channel: &str, ok: bool, attempt: Option<u64>, now: f64) {
+        self.record_with(channel, ok, attempt, None, None, now)
+    }
+
+    /// Record a health verdict with the observed outcome/status for inventory.
+    pub fn record_with(
+        &self,
+        channel: &str,
+        ok: bool,
+        attempt: Option<u64>,
+        outcome: Option<&str>,
+        status: Option<u32>,
+        now: f64,
+    ) {
         let mut rows = self.rows.lock().unwrap();
         let row = rows.entry(channel.to_string()).or_insert(CircuitRow {
             failures: 0,
             open_until: 0.0,
             probing: false,
             probe_attempt: None,
+            last_outcome: None,
+            last_status: None,
         });
 
         // Stale probe check
@@ -87,6 +106,12 @@ impl Circuits {
             if !row.probing || row.probe_attempt != attempt {
                 return;
             }
+        }
+        if let Some(outcome) = outcome {
+            row.last_outcome = Some(outcome.to_string());
+        }
+        if let Some(status) = status {
+            row.last_status = Some(status);
         }
 
         if ok {
@@ -124,6 +149,54 @@ impl Circuits {
                 row.probe_attempt = None;
             }
         }
+    }
+
+    /// Record a neutral loading response without hiding previous failures.
+    pub fn record_loading(&self, channel: &str, attempt: Option<u64>) {
+        let mut rows = self.rows.lock().unwrap();
+        let row = rows.entry(channel.to_string()).or_insert(CircuitRow {
+            failures: 0,
+            open_until: 0.0,
+            probing: false,
+            probe_attempt: None,
+            last_outcome: None,
+            last_status: None,
+        });
+        if row.open_until != 0.0
+            && (!row.probing || row.probe_attempt != attempt)
+        {
+            return;
+        }
+        row.last_outcome = Some("model_loading".into());
+        row.last_status = Some(503);
+        if row.probing {
+            row.probing = false;
+            row.probe_attempt = None;
+        }
+    }
+
+    pub fn failures(&self, channel: &str) -> u32 {
+        self.rows
+            .lock()
+            .unwrap()
+            .get(channel)
+            .map_or(0, |row| row.failures)
+    }
+
+    pub fn last_outcome(&self, channel: &str) -> Option<String> {
+        self.rows
+            .lock()
+            .unwrap()
+            .get(channel)
+            .and_then(|row| row.last_outcome.clone())
+    }
+
+    pub fn last_status(&self, channel: &str) -> Option<u32> {
+        self.rows
+            .lock()
+            .unwrap()
+            .get(channel)
+            .and_then(|row| row.last_status)
     }
 }
 

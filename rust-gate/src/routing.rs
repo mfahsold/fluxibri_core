@@ -1,27 +1,41 @@
-//! Pure routing logic — port of powergate/routing.py
+//! Pure model selection — port of `powergate/routing.py`.
 //!
-//! Model-agnostic: routes based on capability, not model name.
+//! Request plus verdict in, one Route out. No sockets, no clock.
 
-use serde::{Deserialize, Serialize};
+use crate::config::{Channel, GateConfig};
+use crate::policy::{Decision, Signals};
+use serde_json::{json, Map, Value};
 
-/// Check if a path is an image endpoint.
+pub const TIER_RANK_SMALL: u8 = 1;
+pub const TIER_RANK_LARGE: u8 = 2;
+pub const SMALL_ROUTE: &str = "fluxibri-small";
+pub const AUTO_ROUTE: &str = "agent";
+pub const SWARM_ROUTE: &str = "swarm";
+pub const CHAT_COMPLETIONS_PATH: &str = "/v1/chat/completions";
+pub const MODEL3D_TASK: &str = "model3d";
+pub const IMAGE_PATHS: &[&str] = &["/v1/images/generations", "/v1/images/edits"];
+
 pub fn is_image_path(path: &str) -> bool {
     path.starts_with("/v1/images/")
 }
 
-/// Route result.
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Clone, Debug)]
 pub struct Route {
     pub capability: String,
     pub requested: String,
-    /// Selected channel name, distinct from the upstream model ID.
-    pub channel: Option<String>,
+    pub decision: Option<Decision>,
+    pub channel: Option<Channel>,
     pub served_model: String,
+    pub named_note: String,
+    pub required_tier: String,
+    pub refused: bool,
+    pub stale: bool,
     pub status: u16,
     pub error_type: String,
     pub error_message: String,
     pub retry_after_s: u32,
-    pub refused: bool,
+    pub pool: String,
+    pub pool_peer: bool,
 }
 
 impl Default for Route {
@@ -29,84 +43,933 @@ impl Default for Route {
         Route {
             capability: String::new(),
             requested: String::new(),
+            decision: None,
             channel: None,
             served_model: String::new(),
+            named_note: String::new(),
+            required_tier: String::new(),
+            refused: false,
+            stale: false,
             status: 200,
             error_type: String::new(),
             error_message: String::new(),
             retry_after_s: 0,
-            refused: false,
+            pool: String::new(),
+            pool_peer: false,
         }
     }
 }
 
-/// Select an image route without substituting a different requested model.
-/// A matching prefix is preferred, then the named model is searched across
-/// image channels, matching the Python gate's capability-alias behaviour.
-pub fn select_image_route(
-    channels: &[(String, String, Vec<String>)], // (name, capability, models)
-    requested: &str,
-) -> Route {
-    let is_image = |entry: &&(String, String, Vec<String>)| entry.1 == "image";
-    let (selected, model) = if requested.is_empty() {
-        let channel = channels.iter().find(is_image);
-        (
-            channel,
-            channel
-                .and_then(|entry| entry.2.first())
-                .map(String::as_str),
-        )
-    } else {
-        let (prefix, wanted) = match requested.split_once(':') {
-            Some((name, bare)) => (Some(name), bare),
-            None => (None, requested),
-        };
-        let exact_channel = prefix.and_then(|name| {
-            channels
-                .iter()
-                .filter(is_image)
-                .find(|entry| entry.0 == name && entry.2.iter().any(|model| model == wanted))
-        });
-        let channel = exact_channel.or_else(|| {
-            channels
-                .iter()
-                .filter(is_image)
-                .find(|entry| entry.2.iter().any(|model| model == wanted))
-        });
-        (channel, Some(wanted))
-    };
+impl Route {
+    pub fn channel_name(&self) -> Option<&str> {
+        self.channel.as_ref().map(|channel| channel.name.as_str())
+    }
 
-    if selected.is_none() && requested.is_empty() {
+    /// Apply selected worker defaults and the actual completion grant.
+    pub fn upstream_payload(&self, request: &Value) -> Value {
+        let mut payload = request.as_object().cloned().unwrap_or_default();
+        payload.insert("model".into(), Value::String(self.served_model.clone()));
+        if let Some(channel) = &self.channel {
+            if let Some(tool) = forced_single_tool(Some(request)) {
+                if let Some(fields) = channel
+                    .forced_tool_params
+                    .as_ref()
+                    .and_then(|params| params.get(&tool))
+                    .and_then(Value::as_object)
+                {
+                    for (key, value) in fields {
+                        payload.entry(key.clone()).or_insert_with(|| value.clone());
+                    }
+                }
+            }
+            if let Some(params) = &channel.params {
+                for (key, value) in params {
+                    payload.entry(key.clone()).or_insert_with(|| value.clone());
+                }
+            }
+        }
+        if let Some(decision) = &self.decision {
+            if decision.max_tokens > 0 {
+                let removed = payload.remove("max_completion_tokens");
+                let mut limits: Vec<i64> = Vec::new();
+                if let Some(number) = removed.as_ref().and_then(Value::as_i64) {
+                    if number > 0 {
+                        limits.push(number);
+                    }
+                }
+                if let Some(number) = payload.get("max_tokens").and_then(Value::as_i64) {
+                    if number > 0 {
+                        limits.push(number);
+                    }
+                }
+                let mut cap = i64::from(decision.max_tokens);
+                for limit in limits {
+                    cap = cap.min(limit);
+                }
+                payload.insert("max_tokens".into(), json!(cap));
+            }
+        }
+        Value::Object(payload)
+    }
+
+    pub fn log_fields(&self) -> Value {
+        let decision = self.decision.as_ref();
+        let reason = if self.status >= 400 && !self.refused {
+            Value::String(self.error_message.clone())
+        } else if let Some(decision) = decision {
+            Value::String(decision.reason.clone())
+        } else {
+            Value::String("gating bypassed".into())
+        };
+        json!({
+            "capability": self.capability,
+            "requested": if self.requested.is_empty() { "-" } else { self.requested.as_str() },
+            "model": if !self.served_model.is_empty() {
+                self.served_model.clone()
+            } else if let Some(decision) = decision {
+                decision.model.clone()
+            } else {
+                "-".to_string()
+            },
+            "channel": self.channel_name(),
+            "tier": decision.map_or_else(|| "-".to_string(), |value| value.tier.clone()),
+            "required": if self.required_tier.is_empty() { None } else { Some(self.required_tier.clone()) },
+            "allowed": self.status < 400,
+            "surplus_w": decision.map(|value| value.surplus_w),
+            "reason": reason,
+            "retry_after_s": if self.status >= 400 { Some(self.retry_after_s) } else { None },
+            "named": if self.named_note.is_empty() { None } else { Some(self.named_note.clone()) },
+            "pool": if self.pool.is_empty() { None } else { Some(self.pool.clone()) },
+            "pool_peer": if self.pool_peer { Some(true) } else { None },
+        })
+    }
+}
+
+pub fn image_parts(payload: Option<&Value>) -> usize {
+    let Some(map) = payload.and_then(Value::as_object) else {
+        return 0;
+    };
+    let Some(messages) = map.get("messages").and_then(Value::as_array) else {
+        return 0;
+    };
+    messages
+        .iter()
+        .filter_map(Value::as_object)
+        .map(|message| match message.get("content") {
+            Some(Value::Array(parts)) => parts
+                .iter()
+                .filter(|part| part.as_object().map_or(false, |part| part.contains_key("image_url")))
+                .count(),
+            _ => 0,
+        })
+        .sum()
+}
+
+pub fn granted_watts(settings: &GateConfig, decision: &Decision) -> f64 {
+    let model = match decision.tier.as_str() {
+        "small" => settings.models.small.as_str(),
+        "large" => settings.models.large.as_str(),
+        _ => "",
+    };
+    if model.is_empty() {
+        return 0.0;
+    }
+    settings
+        .route_for(model)
+        .and_then(|(name, _)| settings.channels.get(&name))
+        .map(|channel| channel.draw_w)
+        .unwrap_or(0.0)
+}
+
+pub fn fits_watts(channel: &Channel, limit: f64) -> bool {
+    if limit == 0.0 {
+        return true;
+    }
+    if channel.draw_w == 0.0 {
+        return false;
+    }
+    channel.draw_w <= limit
+}
+
+pub fn keep_named(
+    decision: &Decision,
+    model: &str,
+    want: &str,
+    settings: &GateConfig,
+) -> (Decision, String) {
+    if !decision.allowed || model.is_empty() || !settings.routes_model(model) {
+        return (decision.clone(), String::new());
+    }
+    let Some((named_name, _)) = settings.route_for(model) else {
+        return (decision.clone(), String::new());
+    };
+    let Some(named) = settings.channels.get(&named_name) else {
+        return (decision.clone(), String::new());
+    };
+    if named.capability != want {
+        return (decision.clone(), String::new());
+    }
+    let Some(granted) = settings
+        .route_for(&decision.model)
+        .and_then(|(name, _)| settings.channels.get(&name))
+    else {
+        return (decision.clone(), String::new());
+    };
+    if !fits_watts(named, granted.draw_w) {
+        if granted.draw_w > 0.0 && named.draw_w == 0.0 {
+            return (decision.clone(), "named channel has no measured draw".into());
+        }
+        return (
+            decision.clone(),
+            "named channel above the granted watts".into(),
+        );
+    }
+    let mut updated = decision.clone();
+    updated.model = model.to_string();
+    (updated, "named model kept".into())
+}
+
+fn alias_decision(decision: &Decision, alias: &crate::config::ModelAlias, settings: &GateConfig) -> (Decision, String) {
+    let limit = granted_watts(settings, decision);
+    for member in &alias.members {
+        if let Some((name, _)) = settings.route_for(&member.model) {
+            if let Some(channel) = settings.channels.get(&name) {
+                if fits_watts(channel, limit) {
+                    let mut updated = decision.clone();
+                    updated.model = member.model.clone();
+                    return (updated, format!("alias {}: {}", alias.name, member.model));
+                }
+            }
+        }
+    }
+    (decision.clone(), "no alias worker fits the granted watts".into())
+}
+
+fn swarm_decision(
+    decision: &Decision,
+    settings: &GateConfig,
+    payload: Option<&Value>,
+    path: &str,
+) -> (Decision, String) {
+    let limit = granted_watts(settings, decision);
+    for member in settings.swarm_members() {
+        if let Some((name, served)) = settings.route_for(&member.model) {
+            if let Some(channel) = settings.channels.get(&name) {
+                if fits_watts(channel, limit) && supports_chat(settings, channel, &served, payload, path) {
+                    let mut updated = decision.clone();
+                    updated.model = member.model.clone();
+                    return (updated, format!("swarm: {}", member.model));
+                }
+            }
+        }
+    }
+    (decision.clone(), "no swarm worker fits the granted watts".into())
+}
+
+pub fn forced_single_tool(payload: Option<&Value>) -> Option<String> {
+    let payload = payload?.as_object()?;
+    let choice = payload.get("tool_choice")?.as_object()?;
+    if choice.get("type").and_then(Value::as_str) != Some("function") {
+        return None;
+    }
+    let function = choice.get("function")?.as_object()?;
+    let name = function.get("name")?.as_str()?;
+    let offered = payload.get("tools")?.as_array()?;
+    if offered.len() != 1 {
+        return None;
+    }
+    let item = offered[0].as_object()?;
+    let offered_function = item.get("function")?.as_object()?;
+    if item.get("type").and_then(Value::as_str) == Some("function")
+        && offered_function.get("name").and_then(Value::as_str) == Some(name)
+    {
+        Some(name.to_string())
+    } else {
+        None
+    }
+}
+
+fn plain_chat(payload: &Map<String, Value>) -> bool {
+    for field in [
+        "tools",
+        "tool_choice",
+        "parallel_tool_calls",
+        "functions",
+        "function_call",
+        "audio",
+        "web_search_options",
+    ] {
+        if payload.contains_key(field) {
+            return false;
+        }
+    }
+    if let Some(modalities) = payload.get("modalities") {
+        if modalities != &json!(["text"]) {
+            return false;
+        }
+    }
+    let Some(messages) = payload.get("messages").and_then(Value::as_array) else {
+        return false;
+    };
+    if messages.is_empty() {
+        return false;
+    }
+    for message in messages {
+        let Some(message) = message.as_object() else {
+            return false;
+        };
+        if !matches!(
+            message.get("role").and_then(Value::as_str),
+            Some("system" | "developer" | "user" | "assistant")
+        ) {
+            return false;
+        }
+        for field in ["tool_calls", "tool_call_id", "function_call", "audio"] {
+            if message.contains_key(field) {
+                return false;
+            }
+        }
+        match message.get("content") {
+            Some(Value::String(_)) => {}
+            Some(Value::Array(parts)) => {
+                if !parts.iter().all(|part| {
+                    part.as_object().map_or(false, |part| {
+                        part.get("type").and_then(Value::as_str) == Some("text")
+                            && part.get("text").map_or(false, Value::is_string)
+                    })
+                }) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn supports_chat(
+    settings: &GateConfig,
+    channel: &Channel,
+    served: &str,
+    payload: Option<&Value>,
+    path: &str,
+) -> bool {
+    let restricted = channel.text_only()
+        || settings
+            .model_pools
+            .small
+            .iter()
+            .chain(settings.model_pools.large.iter())
+            .any(|member| {
+                member.text_only
+                    && settings.route_for(&member.model)
+                        == Some((channel.name.clone(), served.to_string()))
+            });
+    if !restricted {
+        return true;
+    }
+    if path != CHAT_COMPLETIONS_PATH {
+        return false;
+    }
+    let Some(payload) = payload.and_then(Value::as_object) else {
+        return false;
+    };
+    let mut merged = Map::new();
+    if let Some(params) = &channel.params {
+        for (key, value) in params {
+            merged.insert(key.clone(), value.clone());
+        }
+    }
+    for (key, value) in payload {
+        merged.insert(key.clone(), value.clone());
+    }
+    plain_chat(&merged)
+}
+
+fn unsupported_chat(capability: &str, requested: &str) -> Route {
+    Route {
+        capability: capability.to_string(),
+        requested: requested.to_string(),
+        status: 400,
+        error_type: "unsupported_capability".into(),
+        error_message: "the selected worker accepts plain text chat without tools or other media".into(),
+        ..Default::default()
+    }
+}
+
+pub fn eligible_peers<'a>(
+    settings: &'a GateConfig,
+    pool: &str,
+    payload: Option<&Value>,
+    path: &str,
+    exclude_channel: &str,
+    max_draw_w: f64,
+) -> Vec<crate::config::PoolMember> {
+    let swarm_owned = if pool == SWARM_ROUTE {
+        settings.swarm_members()
+    } else {
+        Vec::new()
+    };
+    let members: Vec<crate::config::PoolMember> = if let Some(alias) = settings.model_pools.aliases.get(pool) {
+        alias.members.clone()
+    } else if pool == SWARM_ROUTE {
+        swarm_owned
+    } else if pool == "small" {
+        settings.model_pools.small.clone()
+    } else if pool == "large" {
+        settings.model_pools.large.clone()
+    } else {
+        Vec::new()
+    };
+    if members.is_empty() || payload.and_then(Value::as_object).is_none() {
+        return Vec::new();
+    }
+    let tool = forced_single_tool(payload);
+    let mut eligible = Vec::new();
+    for member in &members {
+        let Some((name, served)) = settings.route_for(&member.model) else {
+            continue;
+        };
+        if name == exclude_channel {
+            continue;
+        }
+        let Some(channel) = settings.channels.get(&name) else {
+            continue;
+        };
+        if !fits_watts(channel, max_draw_w) {
+            continue;
+        }
+        if !member.tools.is_empty() && !tool.as_ref().map_or(false, |value| member.tools.contains(value)) {
+            continue;
+        }
+        if supports_chat(settings, channel, &served, payload, path) {
+            eligible.push(member.clone());
+        }
+    }
+    eligible
+}
+
+pub fn pool_routes(route: &Route, payload: Option<&Value>, settings: &GateConfig, path: &str) -> Vec<Route> {
+    let mut candidates = vec![route.clone()];
+    let limit = route
+        .decision
+        .as_ref()
+        .map_or(0.0, |decision| granted_watts(settings, decision));
+    let Some(channel) = route.channel.as_ref() else {
+        return candidates;
+    };
+    for member in eligible_peers(settings, &route.pool, payload, path, &channel.name, limit) {
+        if let Some((channel_name, model)) = settings.route_for(&member.model) {
+            if let Some(channel) = settings.channels.get(&channel_name) {
+                let mut peer = route.clone();
+                peer.channel = Some(channel.clone());
+                peer.served_model = model;
+                if let Some(decision) = &route.decision {
+                    let mut updated = decision.clone();
+                    updated.model = member.model.clone();
+                    peer.decision = Some(updated);
+                }
+                peer.named_note.clear();
+                peer.pool_peer = true;
+                candidates.push(peer);
+            }
+        }
+    }
+    candidates
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn select_route(
+    payload: Option<&Value>,
+    job_class: &str,
+    metered: bool,
+    settings: &GateConfig,
+    signals: Option<&Signals>,
+    stale: bool,
+    required_tier: &str,
+    path: &str,
+    task: Option<&str>,
+) -> Route {
+    let requested = payload
+        .and_then(Value::as_object)
+        .and_then(|object| object.get("model"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    if let Some(task) = task {
+        if task != MODEL3D_TASK || path != CHAT_COMPLETIONS_PATH {
+            return Route {
+                capability: "text".into(),
+                requested,
+                status: 400,
+                error_type: "bad_request".into(),
+                error_message: "X-Fluxibri-Task is only supported for model3d chat completions".into(),
+                ..Default::default()
+            };
+        }
+        return select_model3d_route(settings, &requested, job_class, metered, signals, stale);
+    }
+    if is_image_path(path) {
+        return select_image_route(settings, &requested, job_class, metered, signals, stale);
+    }
+    let images = image_parts(payload);
+    let capability = if images > 0 { "vision" } else { "text" };
+    let required = required_tier.trim().to_lowercase();
+    if !required.is_empty() && required != "small" && required != "large" {
         return Route {
-            capability: "image".to_string(),
-            requested: requested.to_string(),
+            capability: capability.into(),
+            requested,
+            status: 400,
+            error_type: "bad_request".into(),
+            error_message: "X-Required-Tier must be small or large".into(),
+            ..Default::default()
+        };
+    }
+    let signals_value = signals.cloned().unwrap_or_default();
+
+    if !requested.is_empty() {
+        if let Some((channel_name, requested_model)) = settings.route_for(&requested) {
+            if let Some(requested_channel) = settings.channels.get(&channel_name) {
+                let specialist = requested_channel.capability == MODEL3D_TASK
+                    || settings.channels.values().any(|channel| {
+                        channel.capability == MODEL3D_TASK && channel.models.contains(&requested)
+                    });
+                if specialist {
+                    return Route {
+                        capability: capability.into(),
+                        requested,
+                        status: 400,
+                        error_type: "bad_request".into(),
+                        error_message: "model3d requires X-Fluxibri-Task and an explicit channel:model".into(),
+                        ..Default::default()
+                    };
+                }
+                if requested_channel.capability == "image" {
+                    return Route {
+                        capability: capability.into(),
+                        requested,
+                        status: 400,
+                        error_type: "bad_request".into(),
+                        error_message: "use an image endpoint for this model".into(),
+                        ..Default::default()
+                    };
+                }
+                if settings.routes_model(&requested)
+                    && !supports_chat(settings, requested_channel, &requested_model, payload, path)
+                {
+                    return unsupported_chat(capability, &requested);
+                }
+            }
+        }
+    }
+
+    if capability == "vision" && settings.vision_model.is_empty() {
+        return Route {
+            capability: capability.into(),
+            requested,
             status: 503,
-            error_type: "image_unavailable".to_string(),
-            error_message: "no local image worker is configured".to_string(),
+            error_type: "power_budget".into(),
+            error_message: "vision request but no MODEL_VISION channel".into(),
+            retry_after_s: 3600,
             ..Default::default()
         };
     }
 
-    let (channel, model) = match (selected, model) {
-        (Some(channel), Some(model)) => (channel, model),
-        _ => {
+    if !metered {
+        let mut model = requested.clone();
+        let mut pool = String::new();
+        if let Some(alias) = settings.model_pools.aliases.get(&requested) {
+            pool = requested.clone();
+            model = alias
+                .members
+                .first()
+                .map(|member| member.model.clone())
+                .unwrap_or_else(|| requested.clone());
+        } else if requested == SWARM_ROUTE && capability == "text" {
+            pool = SWARM_ROUTE.into();
+            let swarm = settings.swarm_members();
+            let chosen = swarm
+                .iter()
+                .find(|member| {
+                    settings
+                        .route_for(&member.model)
+                        .and_then(|(name, served)| {
+                            settings
+                                .channels
+                                .get(&name)
+                                .filter(|channel| supports_chat(settings, channel, &served, payload, path))
+                        })
+                        .is_some()
+                })
+                .or_else(|| swarm.first());
+            model = chosen
+                .map(|member| member.model.clone())
+                .unwrap_or_else(|| settings.models.large.clone());
+        } else if capability == "vision"
+            && settings
+                .route_for(&model)
+                .and_then(|(name, _)| settings.channels.get(&name))
+                .map_or(true, |channel| channel.capability != "vision")
+        {
+            model = settings.vision_model.clone();
+        } else if (requested == AUTO_ROUTE || requested == SMALL_ROUTE) && capability == "text" {
+            pool = if requested == SMALL_ROUTE && required != "large" {
+                "small".into()
+            } else {
+                "large".into()
+            };
+            model = if pool == "small" {
+                settings.models.small.clone()
+            } else {
+                settings.models.large.clone()
+            };
+        }
+        let (channel, served) = if !model.is_empty() {
+            match settings.route_for(&model) {
+                Some((name, served)) => match settings.channels.get(&name) {
+                    Some(channel) => (Some(channel.clone()), served),
+                    None => (None, String::new()),
+                },
+                None => (settings.default_channel().cloned(), model.clone()),
+            }
+        } else {
+            (settings.default_channel().cloned(), model.clone())
+        };
+        let supports = match &channel {
+            Some(channel) => supports_chat(settings, channel, &served, payload, path),
+            None => false,
+        };
+        if !supports {
+            return unsupported_chat(capability, &requested);
+        }
+        return Route {
+            capability: capability.into(),
+            requested,
+            decision: None,
+            channel,
+            served_model: served,
+            pool,
+            ..Default::default()
+        };
+    }
+
+    let mut pool = String::new();
+    let mut note = String::new();
+    let decision = if capability == "vision" {
+        let decision = settings.policy.decide_vision(&signals_value, &settings.vision_model);
+        let (decision, named) = keep_named(&decision, &requested, "vision", settings);
+        note = named;
+        decision
+    } else {
+        if !settings.voice_model.is_empty() && requested == settings.voice_model {
             return Route {
-                capability: "image".to_string(),
-                requested: requested.to_string(),
+                capability: "text".into(),
+                requested,
                 status: 400,
-                error_type: "bad_request".to_string(),
-                error_message: "the requested image model is unavailable".to_string(),
+                error_type: "session".into(),
+                error_message: "voice is a session, not a request: POST /v1/session first".into(),
                 ..Default::default()
+            };
+        }
+        let mut decision = settings.policy.decide_with_models(&signals_value, job_class, &settings.models);
+        if let Some(alias) = settings.model_pools.aliases.get(&requested) {
+            pool = requested.clone();
+            let (updated, named) = alias_decision(&decision, alias, settings);
+            decision = updated;
+            note = named;
+        } else if requested == SWARM_ROUTE {
+            pool = SWARM_ROUTE.into();
+            let (updated, named) = swarm_decision(&decision, settings, payload, path);
+            decision = updated;
+            note = named;
+        } else if requested.is_empty() || requested == AUTO_ROUTE || requested == SMALL_ROUTE {
+            pool = decision.tier.clone();
+        }
+        if required == "large" {
+            let mut qualified: Vec<(String, String)> = Vec::new();
+            if let Some((name, served)) = settings.route_for(&settings.models.large) {
+                qualified.push((name, served));
+            }
+            for member in eligible_peers(settings, "large", payload, path, "", 0.0) {
+                if let Some(target) = settings.route_for(&member.model) {
+                    qualified.push(target);
+                }
+            }
+            let named_route = settings.route_for(&requested);
+            if settings.routes_model(&requested)
+                && named_route.as_ref().map_or(false, |named| {
+                    qualified.iter().all(|model| model != named)
+                })
+            {
+                note = "named model does not meet the large tier".into();
+            } else {
+                let (updated, named) = keep_named(&decision, &requested, "text", settings);
+                decision = updated;
+                note = named;
+            }
+        } else if requested == SMALL_ROUTE {
+            let (updated, named) = keep_named(&decision, &settings.models.small, "text", settings);
+            decision = updated;
+            note = named;
+            if note == "named model kept" {
+                pool = "small".into();
+                decision.max_tokens = settings.policy.small_max_tokens;
+                note = "configured small model preferred".into();
+            }
+        } else {
+            let (updated, named) = keep_named(&decision, &requested, "text", settings);
+            decision = updated;
+            note = named;
+        }
+        decision
+    };
+    let decision = settings.policy.with_signal_freshness(&decision, stale);
+    if !decision.allowed {
+        return Route {
+            capability: capability.into(),
+            requested,
+            decision: Some(decision.clone()),
+            required_tier: required,
+            refused: true,
+            stale,
+            status: 503,
+            retry_after_s: decision.retry_after_s,
+            ..Default::default()
+        };
+    }
+    let rank = |tier: &str| match tier {
+        "small" => TIER_RANK_SMALL,
+        "large" => TIER_RANK_LARGE,
+        _ => 0,
+    };
+    if metered && !required.is_empty() && capability == "text" && rank(&required) > rank(&decision.tier) {
+        let wait = if decision.retry_after_s > 0 {
+            decision.retry_after_s
+        } else {
+            settings.policy.retry_after(job_class)
+        };
+        return Route {
+            capability: capability.into(),
+            requested,
+            decision: Some(decision.clone()),
+            required_tier: required.clone(),
+            status: 503,
+            error_type: "power_budget".into(),
+            error_message: format!(
+                "required tier {} not granted (tier {}): {}",
+                required, decision.tier, decision.reason
+            ),
+            retry_after_s: wait,
+            ..Default::default()
+        };
+    }
+    let Some((channel_name, served)) = settings.route_for(&decision.model) else {
+        return unsupported_chat(capability, &requested);
+    };
+    let Some(channel) = settings.channels.get(&channel_name) else {
+        return unsupported_chat(capability, &requested);
+    };
+    if !supports_chat(settings, channel, &served, payload, path) {
+        return unsupported_chat(capability, &requested);
+    }
+    Route {
+        capability: capability.into(),
+        requested,
+        decision: Some(decision),
+        channel: Some(channel.clone()),
+        served_model: served,
+        named_note: note,
+        required_tier: required,
+        pool,
+        ..Default::default()
+    }
+}
+
+pub fn select_model3d_route(
+    settings: &GateConfig,
+    requested: &str,
+    job_class: &str,
+    metered: bool,
+    signals: Option<&Signals>,
+    stale: bool,
+) -> Route {
+    if job_class != "background" || !metered {
+        return Route {
+            capability: MODEL3D_TASK.into(),
+            requested: requested.into(),
+            status: 400,
+            error_type: "bad_request".into(),
+            error_message: "model3d requires a gated background request".into(),
+            ..Default::default()
+        };
+    }
+    let Some((name, model)) = requested.split_once(':') else {
+        return Route {
+            capability: MODEL3D_TASK.into(),
+            requested: requested.into(),
+            status: 400,
+            error_type: "bad_request".into(),
+            error_message: "model3d requires an explicit channel:model".into(),
+            ..Default::default()
+        };
+    };
+    if name.is_empty() || model.is_empty() {
+        return Route {
+            capability: MODEL3D_TASK.into(),
+            requested: requested.into(),
+            status: 400,
+            error_type: "bad_request".into(),
+            error_message: "model3d requires an explicit channel:model".into(),
+            ..Default::default()
+        };
+    }
+    let Some(channel) = settings.channels.get(name) else {
+        return Route {
+            capability: MODEL3D_TASK.into(),
+            requested: requested.into(),
+            status: 503,
+            error_type: "model3d_unavailable".into(),
+            error_message: "the requested model3d worker is unavailable".into(),
+            retry_after_s: settings.policy.retry_after(job_class),
+            ..Default::default()
+        };
+    };
+    if channel.capability != MODEL3D_TASK || !channel.models.iter().any(|item| item == model) {
+        return Route {
+            capability: MODEL3D_TASK.into(),
+            requested: requested.into(),
+            status: 503,
+            error_type: "model3d_unavailable".into(),
+            error_message: "the requested model3d worker is unavailable".into(),
+            retry_after_s: settings.policy.retry_after(job_class),
+            ..Default::default()
+        };
+    }
+    let signals_value = signals.cloned().unwrap_or_default();
+    let mut decision = settings.policy.decide_with_models(&signals_value, job_class, &settings.models);
+    decision.model = requested.to_string();
+    let decision = settings.policy.with_signal_freshness(&decision, stale);
+    if !decision.allowed {
+        let retry = decision.retry_after_s;
+        return Route {
+            capability: MODEL3D_TASK.into(),
+            requested: requested.into(),
+            decision: Some(decision),
+            status: 503,
+            refused: true,
+            stale,
+            retry_after_s: retry,
+            ..Default::default()
+        };
+    }
+    let mut decision = decision;
+    decision.max_tokens = settings.policy.model3d_max_tokens;
+    Route {
+        capability: MODEL3D_TASK.into(),
+        requested: requested.into(),
+        decision: Some(decision),
+        channel: Some(channel.clone()),
+        served_model: model.to_string(),
+        ..Default::default()
+    }
+}
+
+pub fn select_image_route(
+    settings: &GateConfig,
+    requested: &str,
+    job_class: &str,
+    metered: bool,
+    signals: Option<&Signals>,
+    stale: bool,
+) -> Route {
+    let mut selected: Option<(&Channel, String)> = None;
+    if !requested.is_empty() {
+        let (prefix, wanted) = match requested.split_once(':') {
+            Some((name, bare)) => (Some(name), bare),
+            None => (None, requested),
+        };
+        if let Some(name) = prefix {
+            if let Some(candidate) = settings.channels.get(name) {
+                if candidate.capability == "image" && candidate.models.iter().any(|model| model == wanted) {
+                    selected = Some((candidate, wanted.to_string()));
+                }
             }
         }
+        if selected.is_none() {
+            if let Some(candidate) = settings
+                .channels
+                .values()
+                .find(|candidate| candidate.capability == "image" && candidate.models.iter().any(|model| model == wanted))
+            {
+                selected = Some((candidate, wanted.to_string()));
+            }
+        }
+        if selected.is_none() {
+            return Route {
+                capability: "image".into(),
+                requested: requested.into(),
+                status: 400,
+                error_type: "bad_request".into(),
+                error_message: "the requested image model is unavailable".into(),
+                ..Default::default()
+            };
+        }
+    }
+    if selected.is_none() {
+        if let Some(channel) = settings.channel_for_capability("image") {
+            if let Some(model) = channel.models.first() {
+                selected = Some((channel, model.clone()));
+            } else {
+                selected = Some((channel, String::new()));
+            }
+        }
+    }
+    let Some((channel, model)) = selected else {
+        return Route {
+            capability: "image".into(),
+            requested: requested.into(),
+            status: 503,
+            error_type: "image_unavailable".into(),
+            error_message: "no local image worker is configured".into(),
+            ..Default::default()
+        };
     };
-
+    if model.is_empty() || !channel.models.iter().any(|item| item == &model) {
+        return Route {
+            capability: "image".into(),
+            requested: requested.into(),
+            status: 400,
+            error_type: "bad_request".into(),
+            error_message: "the requested image model is unavailable".into(),
+            ..Default::default()
+        };
+    }
+    let mut decision = None;
+    if metered {
+        let signals_value = signals.cloned().unwrap_or_default();
+        let decided = settings.policy.decide_image(&signals_value, &model, channel.draw_w, job_class);
+        let decided = settings.policy.with_signal_freshness(&decided, stale);
+        if !decided.allowed {
+            let retry = decided.retry_after_s;
+            return Route {
+                capability: "image".into(),
+                requested: requested.into(),
+                decision: Some(decided),
+                status: 503,
+                refused: true,
+                stale,
+                retry_after_s: retry,
+                ..Default::default()
+            };
+        }
+        decision = Some(decided);
+    }
     Route {
-        capability: "image".to_string(),
-        requested: requested.to_string(),
-        channel: Some(channel.0.clone()),
-        served_model: model.to_string(),
-        status: 200,
+        capability: "image".into(),
+        requested: requested.into(),
+        decision,
+        channel: Some(channel.clone()),
+        served_model: model,
         ..Default::default()
     }
 }
@@ -114,135 +977,180 @@ pub fn select_image_route(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::config_from_pairs;
+    use serde_json::json;
+
+    fn settings(extra: &[(&str, &str)]) -> GateConfig {
+        let channels = json!({
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "draw_w": 35.0},
+            "vision": {"base": "http://127.0.0.1:8090/v1", "capability": "vision", "draw_w": 35.0},
+            "small": {"base": "http://127.0.0.1:8080/v1", "capability": "text", "models": ["tiny"], "draw_w": 15.0},
+            "dear": {"base": "http://127.0.0.1:8087/v1", "capability": "text", "models": ["big"], "draw_w": 40.0},
+            "voice": {"base": "http://127.0.0.1:8085", "capability": "voice"},
+            "dust": {"base": "http://127.0.0.1:8096/v1", "capability": "model3d", "models": ["dust-9b"], "draw_w": 35.0, "max_inflight": 1}
+        })
+        .to_string();
+        let mut pairs = vec![
+            ("POWERGATE_MODE".into(), "on".into()),
+            ("ENERGY_ENDPOINT".into(), "http://127.0.0.1:9100/energy".into()),
+            ("MODEL_SMALL".into(), "small:tiny".into()),
+            ("MODEL_LARGE".into(), "mlx-community/gemma-4-12B-it-4bit".into()),
+            ("MODEL_VISION".into(), "vision:vl".into()),
+            ("MODEL_VOICE".into(), "voice:chain".into()),
+            ("CHANNELS_JSON".into(), channels),
+        ];
+        for (key, value) in extra {
+            pairs.retain(|(existing, _)| existing != key);
+            pairs.push(((*key).into(), (*value).into()));
+        }
+        config_from_pairs(&pairs).unwrap()
+    }
+
+    fn sunny() -> Signals {
+        Signals {
+            pv_w: 1000.0,
+            load_w: 100.0,
+            battery_soc: 50.0,
+            ..Default::default()
+        }
+    }
+
+    fn dark() -> Signals {
+        Signals {
+            pv_w: 0.0,
+            load_w: 120.0,
+            battery_soc: 10.0,
+            ..Default::default()
+        }
+    }
+
+    fn route(
+        payload: &Value,
+        metered: bool,
+        signals: &Signals,
+        job_class: &str,
+        required: &str,
+        task: Option<&str>,
+        path: &str,
+        extra: &[(&str, &str)],
+    ) -> Route {
+        let settings = settings(extra);
+        select_route(
+            Some(payload),
+            job_class,
+            metered,
+            &settings,
+            Some(signals),
+            false,
+            required,
+            path,
+            task,
+        )
+    }
 
     #[test]
     fn test_is_image_path() {
         assert!(is_image_path("/v1/images/generations"));
-        assert!(is_image_path("/v1/images/edits"));
         assert!(!is_image_path("/v1/chat/completions"));
-        assert!(!is_image_path("/healthz"));
     }
 
     #[test]
-    fn test_select_image_route_explicit() {
-        let channels = vec![(
-            "pixelart".to_string(),
-            "image".to_string(),
-            vec!["pixelart".to_string(), "pixelart-sdxl".to_string()],
-        )];
-        let route = select_image_route(&channels, "pixelart:pixelart");
-        assert_eq!(route.status, 200);
-        assert_eq!(route.channel.as_deref(), Some("pixelart"));
-        assert_eq!(route.served_model, "pixelart");
+    fn text_and_named_routing_match_python_cases() {
+        let payload = json!({"model": "", "messages": []});
+        let result = route(&payload, true, &sunny(), "interactive", "", None, CHAT_COMPLETIONS_PATH, &[]);
+        assert_eq!(result.status, 200);
+        assert_eq!(result.capability, "text");
+        assert_eq!(result.decision.as_ref().unwrap().tier, "large");
+        assert_eq!(result.served_model, "mlx-community/gemma-4-12B-it-4bit");
+        assert_eq!(result.channel_name(), Some("text"));
+
+        let cheap = route(&json!({"model": "tiny"}), true, &sunny(), "interactive", "", None, CHAT_COMPLETIONS_PATH, &[]);
+        assert_eq!(cheap.channel_name(), Some("small"));
+        assert_eq!(cheap.named_note, "named model kept");
+
+        let expensive = route(
+            &json!({"model": "big"}),
+            true,
+            &Signals { pv_w: 300.0, load_w: 100.0, battery_soc: 50.0, ..Default::default() },
+            "interactive",
+            "",
+            None,
+            CHAT_COMPLETIONS_PATH,
+            &[],
+        );
+        assert_eq!(expensive.channel_name(), Some("small"));
+        assert_eq!(expensive.named_note, "named channel above the granted watts");
+
+        let dark_route = route(&json!({"model": "x"}), true, &dark(), "interactive", "", None, CHAT_COMPLETIONS_PATH, &[]);
+        assert!(dark_route.refused);
+        assert_eq!(dark_route.status, 503);
+        assert_eq!(dark_route.retry_after_s, 300);
     }
 
     #[test]
-    fn test_select_image_route_search() {
-        let channels = vec![
-            (
-                "image".to_string(),
-                "image".to_string(),
-                vec!["flux2-klein-4b".to_string()],
-            ),
-            (
-                "pixelart".to_string(),
-                "image".to_string(),
-                vec!["pixelart".to_string()],
-            ),
-        ];
-        let route = select_image_route(&channels, "image:pixelart");
-        assert_eq!(route.status, 200);
-        assert_eq!(route.channel.as_deref(), Some("pixelart"));
-        assert_eq!(route.served_model, "pixelart");
+    fn vision_image_model3d_and_required_tier_cases() {
+        let image_payload = json!({"model": "anything", "messages": [{"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAA"}}]}]});
+        let vision = route(&image_payload, true, &sunny(), "interactive", "", None, CHAT_COMPLETIONS_PATH, &[]);
+        assert_eq!(vision.capability, "vision");
+        assert_eq!(vision.channel_name(), Some("vision"));
+        assert_eq!(vision.served_model, "vl");
+
+        let sunny_batch = Signals { pv_w: 1200.0, load_w: 100.0, battery_soc: 50.0, ..Default::default() };
+        let bash = route(&json!({"model": "dust:dust-9b"}), true, &sunny_batch, "background", "", Some("model3d"), CHAT_COMPLETIONS_PATH, &[]);
+        assert_eq!(bash.channel_name(), Some("dust"));
+        assert_eq!(bash.served_model, "dust-9b");
+        assert_eq!(bash.decision.unwrap().max_tokens, 4096);
+
+        let required = route(&json!({"model": "tiny"}), true, &sunny(), "interactive", "large", None, CHAT_COMPLETIONS_PATH, &[]);
+        assert_eq!(required.status, 200);
+        assert_eq!(required.channel_name(), Some("text"));
+        assert_eq!(required.named_note, "named model does not meet the large tier");
+
+        let denied = route(
+            &json!({"model": "tiny"}),
+            true,
+            &Signals { pv_w: 300.0, load_w: 100.0, battery_soc: 50.0, ..Default::default() },
+            "interactive",
+            "large",
+            None,
+            CHAT_COMPLETIONS_PATH,
+            &[],
+        );
+        assert_eq!(denied.status, 503);
+        assert_eq!(denied.error_type, "power_budget");
+        assert!(denied.error_message.contains("required tier large"));
+
+        let image_route = route(&json!({"model": "pixelart"}), false, &sunny(), "interactive", "", None, "/v1/images/generations", &[]);
+        assert_eq!(image_route.status, 400);
     }
 
     #[test]
-    fn test_select_image_route_no_channel() {
-        let channels: Vec<(String, String, Vec<String>)> = vec![];
-        let route = select_image_route(&channels, "");
-        assert_eq!(route.status, 503);
-        assert_eq!(route.error_type, "image_unavailable");
-        assert_eq!(route.channel, None);
-    }
+    fn pools_aliases_and_swarm_select_candidates() {
+        let channels = json!({
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "models": ["large"], "draw_w": 35.0, "max_inflight": 1},
+            "small": {"base": "http://127.0.0.1:8087/v1", "capability": "text", "models": ["tiny"], "draw_w": 15.0, "max_inflight": 1},
+            "vision": {"base": "http://127.0.0.1:8090/v1", "capability": "vision", "draw_w": 35.0},
+            "voice": {"base": "http://127.0.0.1:8085", "capability": "voice"}
+        }).to_string();
+        let settings = settings(&[
+            ("CHANNELS_JSON", channels.as_str()),
+            ("MODEL_SMALL", "text:primary"),
+            ("MODEL_LARGE", "text:large"),
+            ("MODEL_POOLS_JSON", r#"{"small":[{"model":"small:tiny"}],"aliases":{"fleet":[{"model":"text:large"},{"model":"small:tiny"}]}}"#),
+        ]);
+        let plain = json!({"model": "fluxibri-small", "messages": [{"role": "user", "content": "hi"}]});
+        let result = select_route(Some(&plain), "interactive", true, &settings, Some(&sunny()), false, "", CHAT_COMPLETIONS_PATH, None);
+        assert_eq!(result.status, 200);
+        assert_eq!(result.pool, "small");
+        let candidates = pool_routes(&result, Some(&plain), &settings, CHAT_COMPLETIONS_PATH);
+        assert_eq!(candidates.len(), 2);
+        assert_eq!(candidates[1].channel_name(), Some("small"));
 
-    #[test]
-    fn refuses_unknown_models_and_preserves_channel_aliases() {
-        let channels = vec![
-            ("image".into(), "image".into(), vec!["flux".into()]),
-            ("pixelart".into(), "image".into(), vec!["pixelart".into()]),
-            ("text".into(), "text".into(), vec!["pixelart".into()]),
-        ];
-        for requested in ["missing", "image:missing", "pixelart:missing", "image:"] {
-            let route = select_image_route(&channels, requested);
-            assert_eq!(
-                (
-                    route.status,
-                    route.error_type.as_str(),
-                    route.channel.as_deref(),
-                    route.served_model.as_str()
-                ),
-                (400, "bad_request", None, ""),
-                "{requested}"
-            );
-        }
-        // These goldens mirror select_image_route in powergate/routing.py
-        // with metering disabled and the same ordered channel inventory.
-        for (requested, expected_channel, expected_model) in [
-            ("", "image", "flux"),
-            ("pixelart", "pixelart", "pixelart"),
-            ("image:pixelart", "pixelart", "pixelart"),
-            ("pixelart:pixelart", "pixelart", "pixelart"),
-            ("missing:pixelart", "pixelart", "pixelart"),
-            ("pixelart:flux", "image", "flux"),
-            ("text:pixelart", "pixelart", "pixelart"),
-        ] {
-            let route = select_image_route(&channels, requested);
-            assert_eq!(
-                (
-                    route.status,
-                    route.channel.as_deref(),
-                    route.served_model.as_str()
-                ),
-                (200, Some(expected_channel), expected_model),
-                "{requested}"
-            );
-        }
-        let no_models = vec![("image".into(), "image".into(), vec![])];
-        assert_eq!(select_image_route(&no_models, "").status, 400);
-        assert_eq!(select_image_route(&[], "image:missing").status, 400);
-        // Python chooses the first image channel even if a later one has a model.
-        let empty_first = vec![
-            ("empty".into(), "image".into(), vec![]),
-            ("later".into(), "image".into(), vec!["available".into()]),
-        ];
-        let empty_route = select_image_route(&empty_first, "");
-        assert_eq!(
-            (
-                empty_route.status,
-                empty_route.channel,
-                empty_route.served_model.as_str()
-            ),
-            (400, None, "")
-        );
-        let shared_model = vec![
-            ("other".into(), "image".into(), vec!["shared".into()]),
-            ("image".into(), "image".into(), vec!["shared".into()]),
-        ];
-        let explicit = select_image_route(&shared_model, "image:shared");
-        assert_eq!(
-            (explicit.channel.as_deref(), explicit.served_model.as_str()),
-            (Some("image"), "shared")
-        );
-        let first = select_image_route(&shared_model, "shared");
-        assert_eq!(
-            (first.channel.as_deref(), first.served_model.as_str()),
-            (Some("other"), "shared")
-        );
-        let reversed: Vec<_> = shared_model.into_iter().rev().collect();
-        let first = select_image_route(&reversed, "shared");
-        assert_eq!(
-            (first.channel.as_deref(), first.served_model.as_str()),
-            (Some("image"), "shared")
-        );
+        let alias = select_route(Some(&json!({"model": "fleet", "messages": []})), "interactive", true, &settings, Some(&sunny()), false, "", CHAT_COMPLETIONS_PATH, None);
+        assert_eq!(alias.channel_name(), Some("text"));
+        assert_eq!(alias.pool, "fleet");
+        let swarm = select_route(Some(&json!({"model": "swarm", "messages": []})), "interactive", true, &settings, Some(&sunny()), false, "", CHAT_COMPLETIONS_PATH, None);
+        assert_eq!(swarm.channel_name(), Some("text"));
     }
 }

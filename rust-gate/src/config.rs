@@ -3,7 +3,9 @@
 //! The gate is model-agnostic: it reads the channel table and policy from
 //! config; no model names are hardcoded beyond the documented defaults.
 
+use crate::network::{self, NetworkProfile};
 use crate::policy::{Models, Policy};
+use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -29,6 +31,8 @@ fn default_timeout(capability: &str) -> f64 {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Channel {
+    #[serde(skip)]
+    pub name: String,
     pub base: String,
     pub capability: String,
     pub draw_w: f64,
@@ -71,6 +75,16 @@ impl Channel {
 
     pub fn context_margin_tokens(&self) -> u32 {
         self.context_margin_tokens.unwrap_or(0)
+    }
+
+    pub fn energy_class(&self) -> &'static str {
+        match self.capability.as_str() {
+            "text" | "model3d" => "burst",
+            "vision" => "forward",
+            "voice" => "continuous",
+            "image" => "render",
+            _ => "burst",
+        }
     }
 
     pub fn hostname(&self) -> String {
@@ -149,6 +163,7 @@ pub struct ModelPools {
 pub struct GateConfig {
     pub bind: String,
     pub port: u16,
+    pub listen_backlog: u32,
     pub mode: String,
     pub energy_endpoint: String,
     pub energy_timeout: f64,
@@ -163,12 +178,15 @@ pub struct GateConfig {
     pub voice_model: String,
     pub vision_model: String,
     pub model_pools: ModelPools,
+    pub network_profile: NetworkProfile,
     raw_small: String,
     raw_large: String,
     raw_vision: String,
     raw_voice: String,
     raw_model_voice: String,
     raw_pools: String,
+    raw_network_config: String,
+    env_file_path: Option<PathBuf>,
 }
 
 impl Default for GateConfig {
@@ -178,6 +196,7 @@ impl Default for GateConfig {
             bind: "127.0.0.1".to_string(),
             // Keep the incomplete scaffold off the production Powergate port.
             port: 18091,
+            listen_backlog: 32,
             mode: "on".to_string(),
             energy_endpoint: String::new(),
             energy_timeout: 3.0,
@@ -192,12 +211,15 @@ impl Default for GateConfig {
             voice_model: String::new(),
             vision_model: String::new(),
             model_pools: ModelPools::default(),
+            network_profile: NetworkProfile::lan(),
             raw_small: defaults.small,
             raw_large: defaults.large,
             raw_vision: String::new(),
             raw_voice: String::new(),
             raw_model_voice: String::new(),
             raw_pools: String::new(),
+            raw_network_config: String::new(),
+            env_file_path: None,
         }
     }
 }
@@ -249,15 +271,92 @@ impl GateConfig {
         self.channels
             .values()
             .find(|channel| channel.capability == "text")
-            .map(|channel| {
-                let name = self
-                    .channels
-                    .iter()
-                    .find(|(_, candidate)| std::ptr::eq(*candidate, channel))
-                    .map(|(name, _)| name.clone())
-                    .unwrap_or_else(|| "text".to_string());
-                (name, model.to_string())
+            .map(|channel| (channel.name.clone(), model.to_string()))
+    }
+
+    pub fn routes_model(&self, model: &str) -> bool {
+        if self.routes.contains_key(model) {
+            return true;
+        }
+        match model.split_once(':') {
+            Some((channel, bare)) => !bare.is_empty() && self.channels.contains_key(channel),
+            None => false,
+        }
+    }
+
+    fn primary_model_for_channel(&self, channel: &Channel) -> String {
+        for tier in [&self.models.large, &self.models.small] {
+            if !tier.is_empty() {
+                if let Some((name, served)) = self.route_for(tier) {
+                    if name == channel.name && !served.is_empty() {
+                        return served;
+                    }
+                }
+            }
+        }
+        for (name, served) in self.routes.values() {
+            if name == &channel.name && !served.is_empty() {
+                return served.clone();
+            }
+        }
+        if let Some(first) = channel.models.first() {
+            return first.clone();
+        }
+        if !self.models.large.is_empty() {
+            self.models.large.clone()
+        } else {
+            self.models.small.clone()
+        }
+    }
+
+    pub fn swarm_members(&self) -> Vec<PoolMember> {
+        if let Some(explicit) = self.model_pools.aliases.get("swarm") {
+            return explicit.members.clone();
+        }
+        let mut members = Vec::new();
+        let mut seen_channels = std::collections::BTreeSet::new();
+        if let Some(fleet) = self.model_pools.aliases.get("fleet") {
+            for member in &fleet.members {
+                if let Some((channel_name, _)) = self.route_for(&member.model) {
+                    if let Some(channel) = self.channels.get(&channel_name) {
+                        if channel.capability == "text" && seen_channels.insert(channel_name) {
+                            members.push(member.clone());
+                        }
+                    }
+                }
+            }
+        }
+        let mut remaining: Vec<&Channel> = self
+            .channels
+            .values()
+            .filter(|channel| {
+                channel.capability == "text" && !seen_channels.contains(channel.name.as_str())
             })
+            .collect();
+        remaining.sort_by(|left, right| {
+            let key = |channel: &Channel| {
+                (
+                    if channel.on_demand() { 1 } else { 0 },
+                    if channel.name == "text" { 0 } else { 1 },
+                    std::cmp::Reverse(channel.context_window()),
+                    channel.name.clone(),
+                )
+            };
+            key(left).cmp(&key(right))
+        });
+        for channel in remaining {
+            let served = self.primary_model_for_channel(channel);
+            if served.is_empty() {
+                continue;
+            }
+            seen_channels.insert(channel.name.clone());
+            members.push(PoolMember {
+                model: format!("{}:{}", channel.name, served),
+                tools: Vec::new(),
+                text_only: channel.text_only(),
+            });
+        }
+        members
     }
 }
 
@@ -415,6 +514,7 @@ fn parse_channels(value: &str) -> Result<BTreeMap<String, Channel>, String> {
         return Err("invalid CHANNELS_JSON".into());
     }
     for (name, channel) in channels.iter_mut() {
+        channel.name = name.clone();
         validate_channel(name, channel)?;
         channel.base = channel.base.trim().trim_end_matches('/').to_string();
         if let Some(base) = &channel.session_base {
@@ -622,6 +722,18 @@ pub fn apply_pairs(cfg: &mut GateConfig, pairs: &[(String, String)]) -> Result<(
                     .filter(|port| *port != 0)
                     .ok_or("invalid POWERGATE_PORT")?;
             }
+            "POWERGATE_LISTEN_BACKLOG" => {
+                let backlog = value
+                    .trim()
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|value| *value >= 1)
+                    .ok_or("invalid POWERGATE_LISTEN_BACKLOG")?;
+                cfg.listen_backlog = backlog;
+            }
+            "FLUXIBRI_NETWORK_CONFIG" => {
+                cfg.raw_network_config = value.trim().to_string();
+            }
             "POWERGATE_MODE" => {
                 let mode = value.trim().to_ascii_lowercase();
                 if mode != "on" && mode != "off" {
@@ -730,6 +842,21 @@ fn resolve_alias(
 
 /// Validate cross-field constraints and resolve model aliases.
 pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
+    if cfg.listen_backlog == 0 || cfg.listen_backlog > i32::MAX as u32 {
+        return Err("POWERGATE_LISTEN_BACKLOG must be between 1 and 2147483647".into());
+    }
+    let explicit_network = if cfg.raw_network_config.trim().is_empty() {
+        None
+    } else {
+        Some(cfg.raw_network_config.as_str())
+    };
+    let network_path = network::profile_path(explicit_network, cfg.env_file_path.as_deref());
+    let profile = network::load(network_path.as_deref())
+        .map_err(|error| format!("Network profile: {error}"))?;
+    cfg.energy_endpoint = network::endpoint(&cfg.energy_endpoint, &profile)
+        .map_err(|error| format!("Network endpoint: {error}"))?;
+    cfg.upstream_base = network::endpoint(&cfg.upstream_base, &profile)
+        .map_err(|error| format!("Network endpoint: {error}"))?;
     if !cfg.energy_timeout.is_finite() || cfg.energy_timeout < 0.1 {
         return Err("ENERGY_TIMEOUT must be >= 0.1".into());
     }
@@ -754,6 +881,19 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
     if !is_http_url(&cfg.upstream_base) {
         return Err("UPSTREAM_BASE must be an http(s) URL".into());
     }
+    for channel in cfg.channels.values_mut() {
+        if channel.name.is_empty() {
+            // Fill below after we know the map key; validation happens in the
+            // next loop once names and rewritten endpoints are assigned.
+        }
+        channel.base = network::endpoint(&channel.base, &profile)
+            .map_err(|error| format!("Network endpoint: {error}"))?;
+        if let Some(session_base) = &channel.session_base {
+            let rewritten = network::endpoint(session_base, &profile)
+                .map_err(|error| format!("Network endpoint: {error}"))?;
+            channel.session_base = Some(rewritten);
+        }
+    }
     if cfg.bind.trim().is_empty() {
         return Err("POWERGATE_BIND must not be empty".into());
     }
@@ -762,13 +902,20 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
     }
     cfg.upstream_base = cfg.upstream_base.trim().trim_end_matches('/').to_string();
     for (name, channel) in cfg.channels.iter_mut() {
+        if channel.name.is_empty() {
+            channel.name = name.clone();
+        }
         validate_channel(name, channel)?;
         channel.base = channel.base.trim().trim_end_matches('/').to_string();
+        if let Some(session_base) = &channel.session_base {
+            channel.session_base = Some(session_base.trim().trim_end_matches('/').to_string());
+        }
     }
     if cfg.channels.is_empty() {
         cfg.channels.insert(
             "text".to_string(),
             Channel {
+                name: "text".to_string(),
                 base: cfg.upstream_base.clone(),
                 capability: "text".to_string(),
                 ..Channel::default()
@@ -900,12 +1047,21 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
     cfg.routes = routes;
 
     cfg.model_pools = load_model_pools(&cfg.raw_pools, &cfg.models, &cfg.routes, &cfg.channels)?;
+    cfg.network_profile = profile;
     Ok(())
 }
 
 /// Build a GateConfig from KEY=VALUE pairs (env file contents).
 pub fn config_from_pairs(pairs: &[(String, String)]) -> Result<GateConfig, String> {
+    config_from_pairs_with_env_file(pairs, None)
+}
+
+pub fn config_from_pairs_with_env_file(
+    pairs: &[(String, String)],
+    env_file: Option<&Path>,
+) -> Result<GateConfig, String> {
     let mut cfg = GateConfig::default();
+    cfg.env_file_path = env_file.map(|path| path.to_path_buf());
     apply_pairs(&mut cfg, pairs)?;
     finalize(&mut cfg)?;
     Ok(cfg)
@@ -917,6 +1073,7 @@ pub fn env_pairs() -> Result<Vec<(String, String)>, String> {
     for key in [
         "POWERGATE_BIND",
         "POWERGATE_PORT",
+        "POWERGATE_LISTEN_BACKLOG",
         "POWERGATE_MODE",
         "UPSTREAM_BASE",
         "ENERGY_ENDPOINT",
@@ -932,6 +1089,7 @@ pub fn env_pairs() -> Result<Vec<(String, String)>, String> {
         "CHANNELS_JSON",
         "MODEL_POOLS_JSON",
         "POLICY_JSON",
+        "FLUXIBRI_NETWORK_CONFIG",
     ] {
         match std::env::var(key) {
             Ok(value) => pairs.push((key.to_string(), value)),

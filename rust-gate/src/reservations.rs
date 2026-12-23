@@ -3,8 +3,13 @@
 //! Port of `powergate/reservations.py`. The voice lease is complete; model
 //! slot acquisition will be wired when the inference proxy is ported.
 
-use crate::config::LOCAL_HOST_GROUP;
+use crate::circuits::Circuits;
+use crate::config::{GateConfig, LOCAL_HOST_GROUP};
+use crate::fleet::{
+    quarter_watts, rejection_reason, select, DispatchRequest, LatencyTracker, Worker,
+};
 use crate::policy::Policy;
+use crate::routing::Route;
 use crate::sampler::mono_now;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -352,6 +357,173 @@ impl Reservations {
                 state.active.remove(base);
             }
         }
+    }
+
+    pub fn release(&self, base: &str, draw_w: f64) {
+        self.release_backend(base, draw_w);
+    }
+
+    /// Reserve one eligible backend slot via the fleet scheduler.
+    #[allow(clippy::too_many_arguments)]
+    pub fn acquire(
+        &self,
+        candidates: &[Route],
+        settings: &GateConfig,
+        circuits: &Circuits,
+        available_w: Option<f64>,
+        single: bool,
+        attempt: Option<u64>,
+        ordered: bool,
+        latencies: Option<&LatencyTracker>,
+    ) -> (Option<Route>, Option<(&'static str, u32)>) {
+        if candidates.is_empty() {
+            return (None, None);
+        }
+        let mut state = self.state.lock().unwrap();
+        let now = mono_now();
+        let voice = {
+            state.live_voice_at(now);
+            state.voice.clone()
+        };
+        let reserved = state.board_draw() + voice.as_ref().map_or(0.0, |grant| grant.draw_w);
+        let metered = available_w.is_some();
+        let (available_q, reserved_q) = if metered {
+            let available = available_w.unwrap_or(0.0);
+            if available < 0.0 {
+                (
+                    0i64,
+                    ((reserved * 4.0).ceil() as i64 + 1).max(1),
+                )
+            } else {
+                (
+                    (available * 4.0).floor() as i64,
+                    (reserved * 4.0).ceil() as i64,
+                )
+            }
+        } else {
+            (0, 0)
+        };
+        let is_image = candidates[0]
+            .channel
+            .as_ref()
+            .map_or(false, |channel| channel.capability == "image");
+        let request = DispatchRequest {
+            is_image,
+            metered,
+            single,
+            available_w: available_q,
+            reserved_w: reserved_q,
+            any_active: !state.active.is_empty() || voice.is_some(),
+            ordered,
+        };
+        let mut host_ids: HashMap<String, i32> = HashMap::new();
+        let mut workers = Vec::new();
+        let mut circuit_waits: HashMap<i32, u32> = HashMap::new();
+        for (index, candidate) in candidates.iter().enumerate() {
+            let Some(channel) = candidate.channel.as_ref() else {
+                continue;
+            };
+            let host_group = channel.physical_group();
+            let next_id = host_ids.len() as i32;
+            let host_id = *host_ids.entry(host_group.clone()).or_insert(next_id);
+            let draws: Vec<f64> = state
+                .active
+                .get(&channel.base)
+                .map(|backend| backend.draws.clone())
+                .unwrap_or_default();
+            let limit = settings.max_inflight(channel) as i32;
+            let current_max = draws.iter().copied().fold(0.0_f64, f64::max);
+            let additional = (channel.draw_w - current_max).max(0.0);
+            let host_image_busy = state.image_busy(&host_group);
+            let host_any_busy = voice
+                .as_ref()
+                .map_or(false, |grant| grant.host_group == host_group)
+                || state
+                    .active
+                    .values()
+                    .any(|backend| backend.host_group == host_group);
+            let host_voice_yield = voice.as_ref().map_or(false, |grant| {
+                !grant.io_host_group.is_empty() && grant.io_host_group == host_group
+            });
+            let wait = circuits.wait_seconds(&channel.name, now);
+            if wait > 0 {
+                circuit_waits.insert(index as i32, wait);
+            }
+            let latency_bucket = latencies
+                .map(|tracker| tracker.bucket(&channel.name, Some(now)))
+                .unwrap_or(0);
+            workers.push(Worker {
+                id: index as i32,
+                host_group: host_id,
+                capability_ok: true,
+                online: wait == 0,
+                active_slots: draws.len() as i32,
+                max_slots: limit,
+                draw_w: quarter_watts(Some(channel.draw_w)),
+                additional_w: (additional * 4.0).ceil() as i32,
+                on_demand: channel.on_demand(),
+                host_image_busy,
+                host_voice_yield,
+                host_any_busy,
+                quality_rank: index as i32,
+                latency_bucket,
+            });
+        }
+        let mut remaining = workers.clone();
+        loop {
+            let Some(chosen) = select(&request, &remaining) else {
+                break;
+            };
+            let worker_id = remaining[chosen].id;
+            let candidate = &candidates[worker_id as usize];
+            let Some(channel) = candidate.channel.as_ref() else {
+                break;
+            };
+            let wait = circuits.blocked(&channel.name, attempt, mono_now());
+            if wait == 0 {
+                let entry = state
+                    .active
+                    .entry(channel.base.clone())
+                    .or_insert_with(|| ActiveBackend {
+                        host_group: channel.physical_group(),
+                        image: channel.capability == "image",
+                        draws: Vec::new(),
+                    });
+                entry.draws.push(channel.draw_w);
+                return (Some(candidate.clone()), None);
+            }
+            circuit_waits.insert(worker_id, wait);
+            remaining = remaining
+                .into_iter()
+                .map(|item| {
+                    if item.id == worker_id {
+                        Worker {
+                            online: false,
+                            ..item
+                        }
+                    } else {
+                        item
+                    }
+                })
+                .collect();
+        }
+        let mut resource_failure: Option<(&'static str, u32)> = None;
+        let mut circuit_failure: Option<(&'static str, u32)> = None;
+        for worker in &remaining {
+            match rejection_reason(&request, worker) {
+                "busy" | "power" => {
+                    resource_failure = Some((rejection_reason(&request, worker), 5))
+                }
+                "circuit" if circuit_failure.is_none() => {
+                    circuit_failure = Some((
+                        "circuit",
+                        circuit_waits.get(&worker.id).copied().unwrap_or(5),
+                    ))
+                }
+                _ => {}
+            }
+        }
+        (None, resource_failure.or(circuit_failure))
     }
 }
 
