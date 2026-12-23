@@ -17,14 +17,24 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   `binary_alpha` (boolean, default `true`; masks become hard `0/255` alpha for
   DTF without white halos), `include_legacy_cutout_alias` (boolean, default
   `true`; set `false` to emit the cutout only once under
-  `data[0].layers.cutout.b64_json`), and an optional base64 `mask`.
+  `data[0].layers.cutout.b64_json`), `require_cutout` (boolean; fail with
+  `cutout_unavailable` when no mask/segmenter/XPixel alpha source exists),
+  `dpi` (integer 72–1200; adds PNG dpi metadata), an optional base64 `mask`,
+  and the fixed `preset: "pxltshirt-print"`. The preset requires
+  `/v1/images/edits` with reference and mask/segmenter, defaults to
+  `target: "4000x4000"`, `palette: 32`, `binary_alpha: true`, `dpi: 300`,
+  `include_legacy_cutout_alias: false`, and chooses the largest exact native
+  grid between 500 and 2048 without padding. See
+  [PxlTshirt print workflow](../../docs/pxltshirt-integration.md).
 - **High-detail grid (`native_size > 96`):** XPixel's model-side limit is 96
   native pixels. For `native_size` `128–2048`, an edit reference or a
   configured renderer is snapped directly to the requested native grid,
   palette-locked, and enlarged with exact integer nearest-neighbour scaling.
   Responses carry `effective_native_size`, `native_grid`, and
   `render_settings` (`scale_factor`, `scaled_size`, `padding`, `canvas_size`,
-  `crop_bbox`, `grid_snapped`, `source_grid`, `source_limited`, `xpixel_used`).
+  `crop_bbox`, `grid_snapped`, `source_grid`, `source_limited`, `preset`, `dpi`,
+  `xpixel_used`). Legacy or non-preset requests may also return `warnings`
+  (`cutout_unavailable`, `source_limited`, `canvas_padding`).
   The output canvas can be 4000–5120 px, but the real detail is the native
   grid: use a base render at least as large as `native_size` (for example a
   1536 px MFLUX composition snapped to `native_size: 1024` and

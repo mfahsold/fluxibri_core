@@ -6,6 +6,42 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — PxlTshirt print preset, explicit cutout failures and print metadata
+
+- **Shape.** Add `preset: "pxltshirt-print"` to the pixel-art worker. It
+  accepts only `/v1/images/edits` with a reference and mask/segmenter,
+  defaults to `target: "4000x4000"`, `palette: 32`, `dither: "none"`,
+  `binary_alpha: true`, `include_legacy_cutout_alias: false`, `dpi: 300`,
+  and selects the largest exact native grid from reference and target
+  (`auto_native_grid`, minimum 500, maximum 2048, exact integer scale ≥2,
+  matching aspect, no padding). It rejects `native_size` overrides, aspect
+  mismatches (`print_grid_unavailable`), missing cutout sources
+  (`cutout_unavailable`) and non-print endpoints (`invalid_preset`).
+  Add `require_cutout` for non-preset callers, `dpi` validation (72–1200),
+  PNG dpi metadata on primary/cutout outputs, and response `warnings`
+  (`cutout_unavailable`, `source_limited`, `canvas_padding`) so legacy calls
+  are explicit without silently changing their old behavior. Capabilities
+  advertise `print_profiles: ["pxltshirt-print"]`.
+- **Why.** The live pipeline trial showed the worker now produces detailed
+  1000-grid 4000 px art, but the client still had many interacting knobs and
+  two silent edge cases: `cutout: true` without a mask returned HTTP 200 with
+  no cutout layer, and grid/target mismatches could add large borders. The
+  preset makes the production recipe one call, enforces the mask and exact
+  geometry, adds 300-dpi DTF metadata, and leaves the advanced fields for
+  non-print uses.
+- **Research basis.** Documentation and client feedback in
+  `docs/pxltshirt-integration.md` cite BFL FLUX.2 klein (4B Apache 2.0 vs 9B
+  non-commercial), Sunrise Press DTF guidance (300 ppi, transparent PNG, no
+  soft edges/glows, line-weight check), TinyPNG upscaling tests (nearest only
+  for pixel art at whole-number ratios), BiRefNet MIT/high-resolution models
+  and BRIA RMBG-2.0's CC BY-NC self-hosted weights. Recommendations are marked
+  as advice, not legal or printer guarantees.
+- **Tests.** Extended `tests/session/test_pixelart.py` (`auto_native_grid`) and
+  `tests/session/test_pixelart_worker.py` (preset auto-grid, mask requirement,
+  DPI, warnings, invalid preset/dpi, cutout strictness); live gate pipeline
+  trial on 2026-12-23 included FLUX.2 Klein 1024 px (49.9 s) and pixel-art
+  128/512/1000 grids with/without masks before the preset existed.
+
 ## 2026-12-23 — Detailed pixel-art base grids up to 2048 and source-honest detail
 
 - **Shape.** Raise the pixel-art `native_size` range from 12–512 to **12–2048**

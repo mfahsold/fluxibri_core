@@ -12,6 +12,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **PxlTshirt print preset and explicit print feedback.** Add
+  `preset: "pxltshirt-print"` to the pixel-art worker: one call selects the
+  largest exact native grid for a `4000x4000` (or custom) target, requires a
+  reference and mask/segmenter, defaults to 32 colours, binary alpha, no
+  legacy cutout alias and 300-dpi PNG metadata, and rejects padding, aspect
+  mismatches and missing cutouts explicitly. Legacy calls gain
+  `require_cutout`, validated `dpi` and non-blocking `warnings`;
+  capabilities advertise the print profile. Add the researched
+  [PxlTshirt integration guide](docs/pxltshirt-integration.md) with the
+  recommended client workflow, DTF/upscaling/segmentation notes and sources.
 - **Detailed high-resolution pixel-art grids.** Pixel-art `native_size` now
   reaches 12–2048 (presets include 1000, 1024, 1536, 2000 and 2048), so a
   4000×4000 print can use a real 1000×1000 or 2000×2000 base grid instead of

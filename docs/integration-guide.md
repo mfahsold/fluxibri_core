@@ -135,57 +135,39 @@ Power refusals carry `error.type=power`, `error.code`, `error.retry_after_s`,
 
 ### PxlTshirt-style image client checklist
 
-- For a prompt-directed subject, first call the gate's
-  `POST /v1/images/edits` with `model: "image:flux2-klein-4b"`, the base64
-  reference `image`, `prompt`, and `width` and `height`. Use
-  `/v1/images/generations` without `image` for a new subject. This is a
-  separate render, not a guarantee that the subject is isolated correctly.
-- For pixel conversion, send the first response's `data[0].b64_json` to a
-  second `POST /v1/images/edits` with `model: "image:pixelart"`, `image`,
-  `prompt`, `width`, `height`, and `cutout: true`. The current XPixel edit
-  path requires but does not use the prompt; without an external renderer it
-  converts the supplied image rather than following new composition instructions.
-  The second reference must be JPEG or PNG, at most 4096 pixels per side and
-  16 MiB; resize or re-encode a larger first result. Both calls go through the
-  gate and each can be refused or deferred. The first MFLUX render is also
-  limited to 4096 pixels per side; for large prints, render a modest
-  composition (for example 1024–1536 px; 2048 px only when the operator
-  accepts its memory/swap cost) and let the pixel-art stage produce the final
-  print canvas.
-- `width` and `height` are both required, multiples of 16 from 256 to 4096.
-  Pixel conversion also accepts `target` (`WxH`, multiples of 16 from 256 to
-  5120; 4000×4000 is valid), `native_size` (12–2048) and optional `palette`,
-  `outline`, `pixel_perfect`, and `variation`. Do not send `size`. A 4000 px
-  canvas is not automatically 4000 px of detail: the real detail is
-  `effective_native_size`/`native_grid`. For detailed prints use a base render
-  at least as large as the requested grid:
-  - 1536 px base → `native_size: 1000`, `target: "4000x4000"` (4×) or
-    `native_size: 1024`, `target: "4096x4096"` (4×);
-  - 2048 px base → `native_size: 2000`, `target: "4000x4000"` (2×) or
-    `native_size: 2048`, `target: "4096x4096"` (2×).
-  Smaller grids such as 128 or 512 remain valid for chunkier pixel-art styles
-  and fast draft renders, but are not substitutes for a detailed base. Check
-  `render_settings.source_grid` and `render_settings.source_limited`; nearest
-  scaling cannot add detail the base image did not have. For large prints set
-  `include_legacy_cutout_alias: false`, use a bounded palette (for example
-  `palette: 32`) and `binary_alpha: true` when hard 0/255 DTF alpha is wanted.
-  For a transparent decal use `data[0].layers.cutout` when present, not the
-  opaque primary canvas. Verify that the cutout contains the intended subject;
-  neither model guarantees this. Requesting a cutout without an available
-  cutout source can yield no cutout layer.
-- Sprite sheets use `POST /v1/images/sprite-sheet` with `frames`, `cols`,
-  `rows`, `padding` as supported by the worker.
-- Vision analysis uses a chat request with an image content part and should
-  read the `vision` block from `/power` for UI planning. Image rendering is
-  admitted per request; handle its `503` code as a queue/defer state.
-- Map `insufficient_surplus`, `background_wait` and `power_busy` to a waiting
-  queue; `capacity` to a busy worker; `power_budget` to the daily budget;
-  `stale_signal` to power unavailable; `upstream` to a retryable transport
-  problem. This is what keeps "Nächster Anlauf" from replacing "Warteschlange"
-  on a solar refusal.
-- Sleeping on-demand workers are normal. Send the request to the gate, allow
-  the cold-start latency, and do not manually start the worker or abandon the
-  gate because an idle port refused a probe.
+Read the full [PxlTshirt print workflow and integration feedback](pxltshirt-integration.md)
+for the fixed preset, DTF research and acceptance checklist. Short version:
+
+- **Production conversion:** `POST /v1/images/edits` through the gate with
+  `model: "image:pixelart"`, the base64 reference `image`, a base64 foreground
+  `mask`, the base `width`/`height`, `target: "4000x4000"` and
+  `preset: "pxltshirt-print"`. The preset requires a cutout, chooses the
+  largest exact native grid (for example 1000×1000 for a 1024/1536 px base or
+  2000×2000 for a 2048 px base), writes 300-dpi PNGs and omits the duplicate
+  `cutout_b64_json` alias. Do not send `native_size` or `size` with the preset.
+- **Base stage:** render a prompt-directed subject with `model:
+  "image:flux2-klein-4b"` at 1024–1536 px on the 16 GB workstation (2048 px
+  is an operator memory/swap trade-off), then convert it. Do not request a
+  4000 px generative render.
+- **Mask stage:** provide a user-confirmed/segmented mask (or configure a
+  worker `--segmenter`). `cutout: true` without a source is warned on legacy
+  calls and rejected with `cutout_unavailable` under the print preset; an
+  RGB-only success is not a decal.
+- **Output checks:** reject `warnings` (`source_limited`, `canvas_padding`,
+  `cutout_unavailable`), verify `data[0].layers.cutout` is RGBA 4000×4000 at
+  300 dpi, binary alpha 0/255, zero padding and no white box; then run a small
+  physical transfer check. See the [research notes and print-size
+  formulas](pxltshirt-integration.md#research-notes-checked-2026-12-23).
+- **Manual/advanced fields:** reference must be JPEG or PNG, at most 4096 px
+  per side and 16 MiB; `width`/`height` are multiples of 16 from 256 to 4096;
+  `target` reaches 5120; `native_size` reaches 2048. Without the preset,
+  explicit `cutout: true` plus `require_cutout: true` gives the same strict
+  cutout failure, and specialized sprite/draft uses can still choose smaller
+  grids explicitly.
+- **Gate behaviour:** each stage is admitted by Powergate and may return
+  `503`/`429` with `Retry-After`; on-demand cold starts return
+  `503 model_loading` and should show waiting progress and retry within the
+  bounded loading window instead of bypassing the gate.
 
 ## Desktop control bridge (DeskDive)
 

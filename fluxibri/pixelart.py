@@ -11,6 +11,8 @@ from PIL import Image
 
 MAX_NATIVE_SIZE = 2048
 NATIVE_SIZE_PRESETS = (128, 192, 256, 320, 512, 1000, 1024, 1536, 2000, 2048)
+PRINT_PROFILE = "pxltshirt-print"
+PRINT_MIN_NATIVE_SIZE = 500
 
 _QUANTIZERS = {
     "mediancut": Image.Quantize.MEDIANCUT,
@@ -180,6 +182,34 @@ def snap_to_grid(image: Image.Image, native_size: int) -> Image.Image:
     return image.resize(target, resample)
 
 
+def auto_native_grid(source_size, target, *, minimum=12, maximum=MAX_NATIVE_SIZE):
+    """Pick the largest exact native grid for a print target and source.
+
+    The grid must preserve the source aspect, divide the target exactly at an
+    integer scale of at least 2, fit within ``maximum`` and not exceed the
+    source's longest side (so nearest scaling never invents detail). Returns
+    ``(native_size, scale)`` or ``None`` when no exact grid exists.
+    """
+    sw, sh = (int(source_size[0]), int(source_size[1]))
+    tw, th = (int(target[0]), int(target[1]))
+    if min(sw, sh, tw, th) < 1:
+        return None
+    largest_scale = max(2, min(tw, th) // 12)
+    for scale in range(2, largest_scale + 1):
+        if tw % scale or th % scale:
+            continue
+        grid = (tw // scale, th // scale)
+        native = max(grid)
+        if native < minimum or native > maximum or native > max(sw, sh):
+            continue
+        factor = native / max(sw, sh)
+        snapped = (max(1, min(native, round(sw * factor))),
+                   max(1, min(native, round(sh * factor))))
+        if snapped == grid:
+            return native, scale
+    return None
+
+
 def make_pixelart(base: Image.Image, *, colors: int = 16,
                   target: tuple[int, int] = (2048, 2048), quantizer="mediancut",
                   dither="none", mask=None, foreground_aware=False) -> Image.Image:
@@ -327,6 +357,7 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
         "target_range": [256, max_target_edge],
         "native_size_range": [12, MAX_NATIVE_SIZE],
         "native_size_presets": list(NATIVE_SIZE_PRESETS),
+        "print_profiles": [PRINT_PROFILE],
         "xpixel_native_size_range": [12, 96],
         "high_detail_grid": True,
         "variation_range": [0, 11],

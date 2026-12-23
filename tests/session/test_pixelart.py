@@ -2,7 +2,7 @@ import unittest
 
 from PIL import Image
 
-from fluxibri.pixelart import (cutout_alpha, make_pixelart, nearest_upscale,
+from fluxibri.pixelart import (auto_native_grid, cutout_alpha, make_pixelart, nearest_upscale,
                             nearest_upscale_to_canvas, palette_lock, snap_to_grid,
                             sprite_sheet)
 
@@ -94,6 +94,15 @@ class HighDetailPixelArtTest(unittest.TestCase):
         self.assertEqual(out.size, (128, 128))
         self.assertEqual(out.getpixel((0, 0)), (230, 220, 210))
         self.assertEqual(out.getpixel((127, 127)), (230, 220, 210))
+
+    def test_auto_native_grid_chooses_the_largest_exact_detail_grid(self):
+        self.assertEqual(auto_native_grid((1024, 1024), (4000, 4000), minimum=500), (1000, 4))
+        self.assertEqual(auto_native_grid((1536, 1536), (4000, 4000), minimum=500), (1000, 4))
+        self.assertEqual(auto_native_grid((2048, 2048), (4000, 4000), minimum=500), (2000, 2))
+        self.assertEqual(auto_native_grid((1024, 1024), (4096, 4096), minimum=500), (1024, 4))
+        self.assertEqual(auto_native_grid((1024, 768), (4096, 3072), minimum=500), (1024, 4))
+        self.assertIsNone(auto_native_grid((1024, 1024), (4000, 4800), minimum=500))
+        self.assertIsNone(auto_native_grid((256, 256), (4000, 4000), minimum=500))
 
     def test_snap_to_grid_limits_long_side_and_high_detail_upscale(self):
         source = Image.new("RGB", (1024, 768), (10, 20, 30))

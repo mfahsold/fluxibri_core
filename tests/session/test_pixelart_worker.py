@@ -77,6 +77,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         self.assertIn(256, entry["capabilities"]["native_size_presets"])
         self.assertIn(1000, entry["capabilities"]["native_size_presets"])
         self.assertIn(2048, entry["capabilities"]["native_size_presets"])
+        self.assertEqual(entry["capabilities"]["print_profiles"], ["pxltshirt-print"])
         status, rejected = _http_json(base + "/v1/images/generations", {
             "prompt": "pixel shirt", "width": 256, "height": 256,
             "model": "pixelart-sdxl",
@@ -113,6 +114,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         item = body["data"][0]
         self.assertNotIn("cutout_b64_json", item)
         self.assertNotIn("layers", item)
+        self.assertEqual([w["code"] for w in body["warnings"]], ["cutout_unavailable"])
         primary = Image.open(BytesIO(base64.b64decode(item["b64_json"])))
         self.assertEqual((primary.format, primary.size, primary.mode), ("PNG", (512, 512), "RGB"))
 
@@ -521,6 +523,84 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         self.assertEqual(body["effective_native_size"], 1024)
         self.assertEqual(body["render_settings"]["source_grid"], [256, 256])
         self.assertTrue(body["render_settings"]["source_limited"])
+
+    def test_pxltshirt_print_preset_auto_grids_cutout_dpi_and_strict_mask(self):
+        base = self._start()
+        reference = Image.new("RGB", (1024, 1024), (10, 20, 30))
+        reference.paste((200, 40, 60), (512, 0, 1024, 1024))
+        mask = Image.new("L", (1024, 1024), 255)
+        payload = {
+            "model": "pixelart-xpixel",
+            "prompt": "print-ready pixel art emblem",
+            "width": 1024, "height": 1024,
+            "preset": "pxltshirt-print",
+            "image": _png_b64(reference),
+            "mask": _png_b64(mask),
+        }
+        status, body = _http_json(base + "/v1/images/edits", payload)
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["preset"], "pxltshirt-print")
+        self.assertEqual(body["effective_native_size"], 1000)
+        self.assertEqual(body["native_grid"], [1000, 1000])
+        self.assertEqual(body["render_settings"]["scale_factor"], 4)
+        self.assertEqual(body["render_settings"]["scaled_size"], [4000, 4000])
+        self.assertEqual(body["render_settings"]["padding"], [0, 0, 0, 0])
+        self.assertEqual(body["render_settings"]["dpi"], 300)
+        self.assertFalse(body["render_settings"]["source_limited"])
+        self.assertNotIn("warnings", body)
+        item = body["data"][0]
+        self.assertNotIn("cutout_b64_json", item)
+        self.assertIn("cutout", item["layers"])
+        primary = Image.open(BytesIO(base64.b64decode(item["b64_json"])))
+        cutout = Image.open(BytesIO(base64.b64decode(item["layers"]["cutout"]["b64_json"])))
+        self.assertEqual((primary.size, primary.mode), ((4000, 4000), "RGB"))
+        self.assertEqual((cutout.size, cutout.mode), ((4000, 4000), "RGBA"))
+        self.assertEqual(tuple(round(v) for v in primary.info["dpi"]), (300, 300))
+        self.assertEqual(tuple(round(v) for v in cutout.info["dpi"]), (300, 300))
+        self.assertEqual(cutout.getchannel("A").getextrema(), (255, 255))
+
+        status, body = _http_json(base + "/v1/images/edits", {
+            k: v for k, v in payload.items() if k != "mask"
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "cutout_unavailable")
+        self.assertEqual(body["error"]["stage"], "cutout")
+
+        status, body = _http_json(base + "/v1/images/edits", {
+            **payload, "native_size": 1000,
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_preset")
+
+        status, body = _http_json(base + "/v1/images/edits", {
+            **payload, "target": "4000x4800",
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "print_grid_unavailable")
+
+        status, body = _http_json(base + "/v1/images/generations", {
+            "prompt": "wrong endpoint", "width": 256, "height": 256,
+            "preset": "pxltshirt-print",
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_preset")
+
+    def test_require_cutout_and_cutout_warning_are_explicit(self):
+        base = self._start()
+        status, body = _http_json(base + "/v1/images/generations", {
+            "prompt": "strict cutout", "width": 256, "height": 256,
+            "target": "512x512", "cutout": True, "require_cutout": True,
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "cutout_unavailable")
+        self.assertEqual(body["error"]["stage"], "cutout")
+
+        status, body = _http_json(base + "/v1/images/generations", {
+            "prompt": "dpi", "width": 256, "height": 256,
+            "target": "512x512", "dpi": 10,
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_dpi")
 
     def test_legacy_cutout_alias_can_be_disabled(self):
         def segmenter(image):

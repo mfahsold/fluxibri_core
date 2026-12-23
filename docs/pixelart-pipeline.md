@@ -32,7 +32,8 @@ instead of talking directly to workers:
   optional pixel-art fields (`palette` 0 for lossless or 2–256, `target` up
   to 5120, `cutout`, `native_size` 12–2048, `outline`, `pixel_perfect`,
   `variation`, `quantizer`, `dither`, `palette_foreground`, `binary_alpha`,
-  `include_legacy_cutout_alias`), and forwards bounded worker-specific
+  `include_legacy_cutout_alias`, `require_cutout`, `dpi` and the fixed
+  `preset: "pxltshirt-print"`), and forwards bounded worker-specific
   extension fields (`mask`, `frames`, `cols`, `rows`, `padding`) unchanged.
 - **Pixel-art outline semantics:** `outline=1` is lineless, `2` is natural
   thin, and `3` is a crisp 1px dark outline. Values outside 1–3 return HTTP
@@ -64,14 +65,24 @@ XPixel MLX edit / base renderer  ──►  palette_lock  ──►  nearest_ups
   Text-only `/v1/images/generations` remains a deterministic placeholder
   unless `--renderer` is configured; reference-based clients should use
   `/v1/images/edits`.
+  - **Print preset (`preset: "pxltshirt-print"`):** the supported production
+    recipe for PxlTshirt. It requires `/v1/images/edits` with a reference and
+    a mask (or configured segmenter), defaults to `target: "4000x4000"`,
+    `palette: 32`, hard `binary_alpha: true`, `dpi: 300` and no legacy cutout
+    alias, and chooses the largest exact native grid from the reference and
+    target (minimum 500, maximum 2048). It rejects `native_size` overrides,
+    aspect mismatches, unavailable cutouts and mismatched grids explicitly;
+    responses carry `preset`, print/cutout metadata and any `warnings`. See
+    [PxlTshirt print workflow](pxltshirt-integration.md).
   - **High-detail grids (`native_size` 128–2048):** because XPixel is capped
     at 96, the worker snaps a high-resolution reference/renderer output to the
     requested native grid, applies palette lock, and enlarges with exact
     integer nearest-neighbour scaling. Responses report
     `effective_native_size`, `native_grid`, `scale_factor`, `scaled_size`,
-    `padding`, `canvas_size`, `crop_bbox`, `source_grid` and
-    `source_limited` so coarse 96-grid output, limited source resolution and
-    hidden letterbox bars are visible/avoidable. Presets include 128, 192,
+    `padding`, `canvas_size`, `crop_bbox`, `source_grid`, `source_limited`,
+    `preset` and `dpi` so coarse 96-grid output, limited source resolution and
+    hidden letterbox bars are visible/avoidable. Optional `warnings` report
+    omitted cutouts, limited sources or non-exact canvas padding. Presets include 128, 192,
     256, 320, 512, 1000, 1024, 1536, 2000 and 2048; any integer in 12–2048 is
     accepted and target canvases reach 5120 px. A 4000 px canvas is not 4000 px
     of detail: the real detail is the native grid. For detailed 4000 px prints

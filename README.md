@@ -139,7 +139,7 @@ moves from sunlight to night, then stop with `make down`.
 | Use an installation at home | [Household guide](docs/guide.md) · [Everyday examples](docs/user-journey.md) |
 | Set up an Apple Silicon Mac + workers | [Install on your devices](docs/install.md#workstation-macos-apple-silicon) |
 | Run or fine-tune local text models | [Unsloth Core worker](workers/unsloth-text/README.md) · [Training and promotion](docs/operations.md#run-the-unsloth-core-mlx-workers-unified-gemma-text-pilot) |
-| Use image, pixel-art or 3D workers | [Media pipelines](docs/pixelart-pipeline.md) · [Sand3D setup](workers/sand3d/README.md) |
+| Use image, pixel-art or 3D workers | [Media pipelines](docs/pixelart-pipeline.md) · [PxlTshirt print workflow](docs/pxltshirt-integration.md) · [Sand3D setup](workers/sand3d/README.md) |
 | Connect an app, editor or MCP client | [Implementation guide](docs/integration-guide.md) · [Harness & API contract](docs/harness-contract.md) · [ACP bridge](docs/harness-acp-bridge.md) |
 | Understand CLI, MCP and the Mac app | [Surfaces](docs/integration-guide.md#cli-mcp-and-mac-app-surfaces) · [Daily operation](docs/guide.md#daily-operation) |
 | Inspect footprint, measurements & updates | [Resource footprint](docs/resource-hotspots.md) · [Models](docs/models.md) · [Operations & upgrades](docs/operations.md#upgrades) |

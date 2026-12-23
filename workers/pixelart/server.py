@@ -32,7 +32,8 @@ from PIL import Image, ImageChops, UnidentifiedImageError
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fluxibri.image_runtime import (IMAGE_TIMEOUT, MAX_IMAGE_REPLY, image_request,  # noqa: E402
                                     reference_bytes)
-from fluxibri.pixelart import (MAX_NATIVE_SIZE,  # noqa: E402
+from fluxibri.pixelart import (MAX_NATIVE_SIZE, PRINT_MIN_NATIVE_SIZE,  # noqa: E402
+                               PRINT_PROFILE, auto_native_grid,
                                build_pixelart_pipeline,
                                describe_pixelart_capabilities, make_pixelart,
                                nearest_upscale, nearest_upscale_to_canvas,
@@ -233,16 +234,34 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(raw, dict):
             raise WorkerError("invalid_request", "An image request must be a JSON object.",
                               status=400, stage="request")
+        preset = raw.pop("preset", None)
+        if preset is not None and preset != PRINT_PROFILE:
+            raise WorkerError("invalid_preset",
+                              "preset must be %s" % PRINT_PROFILE,
+                              status=400, stage="request")
+        print_preset = preset == PRINT_PROFILE
+        if print_preset and operation != "edit":
+            raise WorkerError("invalid_preset",
+                              "pxltshirt-print requires /v1/images/edits with a reference image",
+                              status=400, stage="request")
         palette = int(raw.pop("palette", 32))
         if not (palette == 0 or 2 <= palette <= 256):
             raise WorkerError("invalid_palette",
                               "palette must be 0 (no quantization) or between 2 and 256",
                               status=400, stage="request")
-        cutout = raw.pop("cutout", False)
+        cutout = raw.pop("cutout", True if print_preset else False)
         if not isinstance(cutout, bool):
             raise WorkerError("invalid_cutout", "cutout must be boolean",
                               status=400, stage="request")
+        if print_preset and not cutout:
+            raise WorkerError("invalid_preset",
+                              "pxltshirt-print requires cutout: true",
+                              status=400, stage="request")
         native_explicit = "native_size" in raw
+        if print_preset and native_explicit:
+            raise WorkerError("invalid_preset",
+                              "pxltshirt-print chooses native_size automatically",
+                              status=400, stage="request")
         native_value = raw.pop("native_size", None)
         variation = int(raw.pop("variation", 0))
         if variation < 0 or variation > 11:
@@ -269,7 +288,8 @@ class Handler(BaseHTTPRequestHandler):
                               "native_size must be between 12 and %d"
                               % MAX_NATIVE_SIZE,
                               status=400, stage="request")
-        target_parts = str(raw.pop("target", "4096x4096")).lower().split("x")
+        target_default = "4000x4000" if print_preset else "4096x4096"
+        target_parts = str(raw.pop("target", target_default)).lower().split("x")
         try:
             target = tuple(int(x) for x in target_parts)
         except ValueError as error:
@@ -283,6 +303,12 @@ class Handler(BaseHTTPRequestHandler):
                 "target must be WxH between 256 and %d, multiples of 16"
                 % self.server.max_target_edge, status=400, stage="request")
         mask_b64 = raw.pop("mask", None)
+        dpi = raw.pop("dpi", 300 if print_preset else None)
+        if dpi is not None:
+            if type(dpi) is not int or not 72 <= dpi <= 1200:
+                raise WorkerError("invalid_dpi",
+                                  "dpi must be an integer between 72 and 1200",
+                                  status=400, stage="request")
         quantizer = str(raw.pop("quantizer", "mediancut")).lower()
         if quantizer not in ("mediancut", "maxcoverage", "fastoctree", "libimagequant"):
             raise WorkerError("invalid_quantizer",
@@ -300,8 +326,11 @@ class Handler(BaseHTTPRequestHandler):
                                   status=400, stage="request")
             return value
         palette_foreground = flag("palette_foreground", True)
-        binary_alpha = flag("binary_alpha", self.server.binary_alpha_default)
-        include_legacy = flag("include_legacy_cutout_alias", True)
+        require_cutout = flag("require_cutout", print_preset)
+        binary_alpha = flag("binary_alpha",
+                            True if print_preset else self.server.binary_alpha_default)
+        include_legacy = flag("include_legacy_cutout_alias",
+                              False if print_preset else True)
         model_name = raw.get("model")
         if model_name not in (None, ""):
             if not isinstance(model_name, str):
@@ -360,6 +389,24 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as error:
                 raise WorkerError("invalid_mask", str(error), status=400,
                                   stage="mask") from error
+        if print_preset:
+            if reference is None:
+                raise WorkerError("invalid_reference",
+                                  "pxltshirt-print requires a reference image.",
+                                  status=400, stage="reference")
+            planned = auto_native_grid(reference[1].size, target,
+                                       minimum=PRINT_MIN_NATIVE_SIZE,
+                                       maximum=MAX_NATIVE_SIZE)
+            if planned is None:
+                raise WorkerError(
+                    "print_grid_unavailable",
+                    "The target must match the reference aspect and allow an exact "
+                    "integer pixel grid between %d and %d."
+                    % (PRINT_MIN_NATIVE_SIZE, MAX_NATIVE_SIZE),
+                    status=400, stage="request",
+                    detail="source=%dx%d target=%dx%d"
+                    % (*reference[1].size, *target))
+            native_size, _scale = planned
         return {
             "payload": payload, "palette": palette, "target": target,
             "native_size": native_size, "native_explicit": native_explicit,
@@ -367,6 +414,7 @@ class Handler(BaseHTTPRequestHandler):
             "reference": reference, "mask_image": mask_image,
             "quantizer": quantizer, "dither": dither,
             "palette_foreground": palette_foreground,
+            "require_cutout": require_cutout, "preset": preset, "dpi": dpi,
             "binary_alpha": binary_alpha,
             "include_legacy_cutout_alias": include_legacy,
         }
@@ -472,6 +520,9 @@ class Handler(BaseHTTPRequestHandler):
         quantizer="mediancut",
         dither="none",
         palette_foreground=True,
+        require_cutout=False,
+        preset=None,
+        dpi=None,
         binary_alpha=True,
         include_legacy_cutout_alias=True,
     ):
@@ -572,6 +623,11 @@ class Handler(BaseHTTPRequestHandler):
                 threshold=self.server.segmenter_threshold)
         want_cutout = bool(cutout) or mask_image is not None
         native_rgba = base.mode == "RGBA" and bool(cutout)
+        if (want_cutout and require_cutout and mask_image is None
+                and segmenter_fn is None and not native_rgba):
+            raise WorkerError("cutout_unavailable",
+                              "A cutout was requested but no mask or segmenter is available.",
+                              status=400, stage="cutout")
         native_alpha = base.getchannel("A") if native_rgba else None
         alpha_extrema = native_alpha.getextrema() if native_alpha is not None else None
         palette_mask = None
@@ -719,14 +775,17 @@ class Handler(BaseHTTPRequestHandler):
                    target[0] - scaled_size[0] - (target[0] - scaled_size[0]) // 2,
                    target[1] - scaled_size[1] - (target[1] - scaled_size[1]) // 2]
 
+        save_options = {"format": "PNG"}
+        if dpi is not None:
+            save_options["dpi"] = (dpi, dpi)
         primary_buf = BytesIO()
-        primary_image.save(primary_buf, format="PNG")
+        primary_image.save(primary_buf, **save_options)
         primary_raw = primary_buf.getvalue()
 
         cutout_raw = None
         if cutout_image is not None:
             cutout_buf = BytesIO()
-            cutout_image.convert("RGBA").save(cutout_buf, format="PNG")
+            cutout_image.convert("RGBA").save(cutout_buf, **save_options)
             cutout_raw = cutout_buf.getvalue()
 
         primary_b64 = base64.b64encode(primary_raw).decode("ascii")
@@ -751,6 +810,22 @@ class Handler(BaseHTTPRequestHandler):
                               stage="encode",
                               detail="limit=%d" % MAX_IMAGE_REPLY)
         effective_native = max(effective_grid)
+        warnings = []
+        if cutout and cutout_image is None:
+            warnings.append({
+                "code": "cutout_unavailable",
+                "message": "No mask or segmenter was available; the cutout layer was omitted.",
+            })
+        if source_limited:
+            warnings.append({
+                "code": "source_limited",
+                "message": "The requested grid is larger than the source; nearest scaling adds no detail.",
+            })
+        if any(padding):
+            warnings.append({
+                "code": "canvas_padding",
+                "message": "The target is not an exact integer multiple of the native grid.",
+            })
         render_settings = {
             "native_size": native_size,
             "requested_native_size": native_size,
@@ -773,6 +848,8 @@ class Handler(BaseHTTPRequestHandler):
             "binary_alpha": binary_alpha,
             "include_legacy_cutout_alias": include_legacy_cutout_alias,
             "canvas_size": canvas_size,
+            "preset": preset,
+            "dpi": dpi,
         }
         if crop_bbox is not None:
             render_settings["crop_bbox"] = crop_bbox
@@ -787,6 +864,10 @@ class Handler(BaseHTTPRequestHandler):
             "render_settings": render_settings,
             "data": [item],
         }
+        if preset:
+            response["preset"] = preset
+        if warnings:
+            response["warnings"] = warnings
         if crop_bbox is not None:
             response["crop_bbox"] = crop_bbox
             response["canvas_size"] = canvas_size

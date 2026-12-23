@@ -96,8 +96,9 @@ Do not compare results from different modes or memory states as one series.
   `target` reaches 5120 and `native_size` reaches 2048, so 4000×4000 with
   `native_size: 1000` or `2000` is valid; use `target`/`native_size` for
   high-detail grids and reject a `source_limited: true` result when print
-  detail matters), and a real PNG inspection
-  instead of counting a 200 response alone. Verify the model/channel headers
+  detail matters; PxlTshirt production uses the `pxltshirt-print` preset with
+  a mask and target 4000×4000), and a real PNG inspection instead of counting
+  a 200 response alone. Verify the model/channel headers
   and payload bytes. For large pixel-art prints, set
   `include_legacy_cutout_alias: false` and `binary_alpha: true` (the defaults
   for alpha are binary; the legacy alias defaults true for compatibility).
