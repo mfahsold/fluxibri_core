@@ -15,7 +15,7 @@ worker_args=(
     --model "$model"
     --model-name "${FLUXIBRI_IMAGE_MODEL_NAME:-flux2-klein-4b}"
     --port "$backend_port"
-    --max-edge "${FLUXIBRI_IMAGE_RENDER_EDGE:-2048}"
+    --max-edge "${FLUXIBRI_IMAGE_RENDER_EDGE:-4096}"
     --steps "${FLUXIBRI_IMAGE_STEPS:-4}"
     --max-reference-edge "${FLUXIBRI_IMAGE_MAX_REFERENCE_EDGE:-4096}"
 )

@@ -137,7 +137,7 @@ def main(argv=None):
     parser.add_argument("--model", type=Path, required=True, help="directory of the local MFLUX Q4 pack")
     parser.add_argument("--model-name", default=MODEL, help="advertised model name")
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--max-edge", type=int, default=2048, choices=range(256, 4097, 16))
+    parser.add_argument("--max-edge", type=int, default=4096, choices=range(256, 4097, 16))
     parser.add_argument("--max-reference-edge", type=int, default=4096)
     parser.add_argument("--max-request-bytes", type=int, default=DEFAULT_MAX_REQUEST_BYTES)
     parser.add_argument("--steps", type=int, default=4)

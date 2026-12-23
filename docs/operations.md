@@ -1522,7 +1522,7 @@ base64 reference in `image`. Both accept an optional `seed`, `steps`, and
 `FLUXIBRI_IMAGE_LOW_RAM`, `FLUXIBRI_IMAGE_RENDER_EDGE`,
 `FLUXIBRI_IMAGE_MAX_REFERENCE_EDGE`, and `FLUXIBRI_IMAGE_TIMEOUT`. Results
 are PNG bytes in `data[0].b64_json`. The worker image side is limited to
-4096 px (default launcher 2048, configurable in `start-image.sh`).
+4096 px (launcher default 4096, configurable in `start-image.sh`).
 Photo Booth uses a 1536-pixel render and scales the output during local
 composition. Run the first tests on synthetic power before qualifying a
 metered setup. Pixel-art workers also accept `/_fluxibri/unload` on their
