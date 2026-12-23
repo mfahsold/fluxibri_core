@@ -500,6 +500,7 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8095` | Mac (optional loopback worker) | llama.cpp GGUF worker (`smolswarm-9b` multi-agent teammate) |
 | `8096` | optional image host | Pixel-art image pipeline worker (`workers/pixelart/`) |
 | `8097` | optional render host | Sand3D isolated 3D render worker (`workers/sand3d/server.py`) |
+| `8099` | Mac (optional loopback pilot) | Unsloth Core MLX text worker behind `on_demand` (`workers/unsloth-text/`) |
 | `8185` | Pi 5 | Phonon 40M German (TTS) |
 | `8186` | Pi 5 | sanoTTS `de-nano` (TTS) |
 | `8191` | spare Pi 5 (loopback) | Optional Tarkh CPU text worker for qualification |
@@ -508,6 +509,7 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8294` | workstation loopback | on-demand MFLUX backend behind the `:8094` proxy |
 | `8295` | workstation loopback | on-demand GGUF backend behind the `:8095` proxy |
 | `8296` | workstation loopback | on-demand pixel-art backend behind the `:8096` proxy |
+| `8299` | workstation loopback | on-demand Unsloth Core MLX backend behind the `:8099` pilot proxy |
 | `18080` | Jetson loopback | on-demand llama.cpp backend behind the `:8080` proxy |
 | `18082` | Pi 5 loopback | on-demand AX650 vision backend behind the `:8082` proxy |
 | `18087` | T14s loopback | on-demand Hexagon NPU backend behind the `:8087` proxy |
@@ -606,7 +608,9 @@ One clear role per node:
 - **Mac (M2 Pro, 16 GB, MLX):** control, Powergate (`:8091`), menu bar,
   Fluxibri command, and one unified multimodal MLX worker (`:8090`,
   `mlx-community/gemma-4-12B-it-4bit`) serving both large text/reasoning/tool
-  calling and vision.
+  calling and vision. An optional bare-metal Unsloth Core text pilot may run
+  separately on loopback `:8099` behind the on-demand proxy, but it is not
+  the production `:8090` worker and must not overlap the Gemma heap.
 - **Jetson Orin Nano Super (8 GB, CUDA):** the measured voice brain and
   always-ready small text/tool-calling worker (`:8080`, `gemma4-e2b` QAT),
   with two independent 16K context slots.

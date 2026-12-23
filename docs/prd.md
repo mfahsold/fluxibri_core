@@ -363,9 +363,9 @@ installed services and worker commits separately.
 The development candidate also carries the incremental experimental Rust gate
 (`rust-gate/`) with Python parity tests for telemetry, configuration, policy,
 fleet scheduling and voice grants; it is isolated from production traffic and
-does not replace Python Powergate. The default-off Webxtract article extractor
-and the isolated Pokka TTS worker remain optional experiments outside release
-acceptance.
+does not replace Python Powergate. The default-off Webxtract article extractor,
+the isolated Pokka TTS worker and the optional Unsloth Core MLX text pilot
+remain optional experiments outside release acceptance.
 
 | Area | Evidence | Status |
 |---|---|---|

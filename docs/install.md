@@ -156,6 +156,7 @@ Photo Booth needs the Mac app bundle and macOS 14 or later, including for
 `fluxibri photo` in the terminal. Camera and cutout are local macOS features.
 Rendering and 3D design require their own optional worker setups.
 [Image worker](operations.md#run-the-optional-mac-image-worker) ·
+[Unsloth Core MLX text pilot](operations.md#run-the-optional-unsloth-core-mlx-text-pilot) ·
 [3D worker](operations.md#run-the-optional-3d-worker)
 
 ### Optional Office document reader

@@ -162,8 +162,8 @@ The solar simulator lets you exercise the policy before connecting a meter.
 5. **Keep clients usable and work durable.** Make saved artifacts,
    interruptions, refusals and next actions legible in the terminal and native
    menu-bar app through the shared session API. Keep optional experiments
-   (Webxtract, Pokka speech) opt-in and outside default voice routes until
-   qualified.
+   (Webxtract, Pokka speech, the Unsloth Core MLX text pilot) opt-in and
+   outside default routes until qualified.
 6. **Recursive harnessing.** Continue feeding extracted experience into the
    planning prompt and make prompt/configuration improvements evidence-based
    through contrastive probes.

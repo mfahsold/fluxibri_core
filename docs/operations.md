@@ -1538,6 +1538,51 @@ The exported sRGB PNG has transparent margins and 300 dpi metadata. The
 illustration starts at the configured image worker's resolution.
 [Photo Booth controls](guide.md#photo-booth-on-the-mac)
 
+## Run the optional Unsloth Core MLX text pilot
+
+The optional pilot worker uses only the `unsloth` Core package on Apple MLX
+(headless, no Studio/Desktop, no UI/tools/LAN listener). It speaks the same
+OpenAI-compatible worker contract on `127.0.0.1:8099` behind
+`workers/on_demand.py` (backend `:8299`) and never downloads weights while
+serving. Prepare the isolated environment and fetch a model explicitly:
+
+```bash
+workers/unsloth-text/start.sh prepare   # uv venv --python 3.12 + pinned unsloth
+workers/unsloth-text/start.sh fetch     # explicit network step; not run at serve time
+workers/unsloth-text/start.sh proxy     # on-demand proxy :8099 -> :8299
+python3 scripts/check_worker_contract.py --base http://127.0.0.1:8099 \
+  --model unsloth-mlx --expect-text-only
+```
+
+`UNSLOTH_MODEL` selects the cached model id or a local adapter directory
+(default `mlx-community/Llama-3.2-1B-Instruct-4bit`), and
+`UNSLOTH_MODEL_NAME` sets the alias. `scripts/setup.py --install-gate` renders
+`com.fluxibri.unsloth` when the checkout has `workers/unsloth-text/.venv`
+(set `FLUXIBRI_INSTALL_UNSLOTH=0` to skip). This is a pilot, not a replacement
+for the unified `:8090` Gemma worker; keep it out of production channels
+until the contract, quality and memory measurements qualify it, and never
+load it beside Gemma 12B on a 16 GB Mac. To route an admitted pilot request,
+add a separate channel entry only after choosing a measured `draw_w`; the
+default household profile is unchanged.
+
+Small local LoRA/QLoRA smoke training uses the same environment and local
+JSONL data (`{"messages":[...]}` or `{"text":"..."}`):
+
+```bash
+workers/unsloth-text/.venv/bin/python scripts/unsloth_train.py \
+  --model mlx-community/Llama-3.2-1B-Instruct-4bit \
+  --dataset /path/to/local-train.jsonl \
+  --output models/unsloth-adapters/demo --max-steps 4 --batch-size 1 --max-seq-length 256
+```
+
+The script is offline by default; `--allow-download` is explicit. Adapters
+land outside Git under the chosen output directory and can be served by
+passing that directory as `UNSLOTH_MODEL`. `--export-gguf` runs Unsloth's
+llama.cpp export (`fast_quantized` Q8_0 by default) and needs `git`, `cmake`
+and network access for the first helper build under `~/.unsloth`; the worker
+itself still serves without that export step. Full setup, limits and license
+boundaries are in [the worker README](../workers/unsloth-text/README.md).
+
 ## Run the optional 3D worker
 
 Dust research weights are available for noncommercial use. Use an opt-in

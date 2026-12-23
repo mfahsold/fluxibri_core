@@ -12,6 +12,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Unsloth Core MLX text pilot and training path.** Add an optional
+  bare-metal Apple MLX worker (`workers/unsloth-text/`) using only Unsloth
+  Core behind the standard OpenAI-compatible worker contract and on-demand
+  proxy on loopback `:8099`/`:8299`; it is offline by default, text-only,
+  single-threaded for MLX thread affinity and never installs Studio/Desktop.
+  Add offline JSONL LoRA/QLoRA training via `scripts/unsloth_train.py` and a
+  content-free worker contract probe `scripts/check_worker_contract.py`.
+  The default Gemma `:8090`, Jetson `llama.cpp`, T14s Hexagon/CPU and Pi
+  workers are unchanged.
 - **High-detail pixel art (for PxlTshirt).** Pixel-art `native_size` now
   accepts 12–512 grids: XPixel remains for 12–96, while 128–512 snap a
   high-resolution reference/renderer output to a true grid and report real

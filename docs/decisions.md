@@ -6,6 +6,54 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Unsloth Core MLX text pilot and training path
+
+- **Shape.** Add an optional, bare-metal Mac text worker in
+  `workers/unsloth-text/` that imports only Unsloth Core (Apache-2.0) on
+  Apple MLX, not Studio/Desktop (AGPL-3.0). It binds loopback
+  `127.0.0.1:8099` behind the existing `workers/on_demand.py` proxy with
+  backend `:8299`, serves `/healthz`, `/v1/models`, `/v1/props` and
+  `/v1/chat/completions` (JSON and SSE, OpenAI tool calls, structured errors
+  with `X-Fluxibri-Error-Code`) and runs single-threaded because MLX work
+  must stay on the thread that loaded the model. Serving is offline by default
+  (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`); only `start.sh fetch`
+  downloads a model explicitly. Text-only input is enforced with
+  `400 unsupported_content`; the existing unified Gemma `:8090` worker remains
+  the production text/vision path. `scripts/setup.py --install-gate` installs
+  the optional LaunchAgent only when the checkout has the worker `.venv`
+  (`FLUXIBRI_INSTALL_UNSLOTH=0` opts out). Add
+  `scripts/unsloth_train.py` for offline JSONL LoRA/QLoRA training on the
+  same environment, saving MLX adapters outside Git and optionally invoking
+  Unsloth's GGUF export path; add `scripts/check_worker_contract.py` for
+  content-free contract probes.
+- **Why.** Unsloth provides a maintained MLX/GGUF runtime and training path
+  without making it a second control plane. Keeping the worker boundary and
+  on-demand proxy lets Fluxibri replace or remove the engine without touching
+  Powergate, Sessiond, Harness or Swarm logic. Jetson keeps `llama.cpp` CUDA
+  for serving (Unsloth there is only an offline QLoRA→GGUF experiment), and
+  T14s Hexagon/CPU and Pi NPU/ASR/TTS workers remain untouched.
+- **Licenses and limits.** `unsloth` is Apache-2.0 and `unsloth_zoo` is
+  published as LGPL-3.0-or-later, though some upstream MLX source headers
+  mention AGPL-3.0; verify that discrepancy before redistributing a bundled
+  environment. Unsloth Studio/Desktop are AGPL-3.0 and are not installed or
+  launched. Model weights remain operator artifacts under their own licenses.
+  No production channel was switched: this is the Phase 1/2 pilot from the
+  Unsloth migration plan.
+- **Evidence.** On the M2 Pro 16 GB, Unsloth 2026.12.14 with
+  `mlx-community/Llama-3.2-1B-Instruct-4bit` offline: worker cold process start
+  3.9 s, peak RSS about 978 MiB; first non-stream reply 0.31 s, stream 0.12 s,
+  tool call 0.18 s; 4-step/8-example LoRA smoke took 10.3 s of training
+  (15.8 s total), peak training memory 1.05 GB and saved a 22.5 MB adapter;
+  adapter reload and on-demand proxy start/idle-stop were verified. A first
+  `fast_quantized` (Q8_0) GGUF export took 52.4 s, used about 1.8 GB peak RSS
+  and produced a 1.23 GB file (it builds the pinned llama.cpp helper under
+  `~/.unsloth` on first use). These are pipeline smoke numbers, not a
+  German-quality or energy benchmark and not a comparison against Gemma 12B.
+- **Tests.** `tests/session/test_unsloth_worker.py`,
+  `scripts/test_unsloth_train.py`, existing `workers/on_demand.py` tests,
+  `scripts/check_worker_contract.py` against the live pilot, and artifact
+  checks (`make verify-local`, `make doctor-dev`).
+
 ## 2026-12-23 — High-detail pixel-art pipeline, transport limits and structured worker errors
 
 - **Shape.** `workers/pixelart/server.py` accepts `native_size` 12–512. At

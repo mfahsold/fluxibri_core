@@ -85,6 +85,15 @@ SMOLSWARM_PORT = 8095
 SMOLSWARM_BACKEND_PORT = 8295
 SMOLSWARM_MODEL = REPO / "models/smolswarm-9b/SmolSwarm-9B-Mixed-Q4_K_XL.gguf"
 IMAGE_PORT = 8094
+UNSLOTH_LABEL = "com.fluxibri.unsloth"
+UNSLOTH_PLIST = PLIST_DIR / (UNSLOTH_LABEL + ".plist")
+UNSLOTH_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.unsloth.plist.template"
+UNSLOTH_LOG = Path.home() / "Library/Logs/fluxibri-unsloth.log"
+UNSLOTH_ROOT = REPO / "workers/unsloth-text"
+UNSLOTH_PYTHON = UNSLOTH_ROOT / ".venv/bin/python"
+UNSLOTH_PORT = 8099
+UNSLOTH_BACKEND_PORT = 8299
+UNSLOTH_MODEL_DEFAULT = "mlx-community/Llama-3.2-1B-Instruct-4bit"
 SESSIOND_SOCKET = default_socket(previous_install=True).absolute()
 SESSIOND_CONFIG = default_path(previous_install=True).absolute()
 SCHEDULER_LABEL = "com.fluxibri.scheduler"
@@ -492,6 +501,32 @@ def install_local_workers(args):
             status += bootstrap_label(
                 IMAGE_LABEL, local_service_url("127.0.0.1", IMAGE_PORT) + "/healthz",
                 IMAGE_LOG, wait_s=30)
+    if UNSLOTH_PYTHON.is_file() and os.environ.get("FLUXIBRI_INSTALL_UNSLOTH", "1") != "0":
+        render_plist_generic(UNSLOTH_TEMPLATE, UNSLOTH_PLIST, {
+            "@LABEL@": UNSLOTH_LABEL,
+            "@PYTHON@": sys.executable,
+            "@PROXY@": str(ON_DEMAND_PROXY),
+            "@PORT@": str(UNSLOTH_PORT),
+            "@BACKEND_PORT@": str(UNSLOTH_BACKEND_PORT),
+            "@IDLE_SECONDS@": str(idle),
+            "@START_TIMEOUT@": os.environ.get("FLUXIBRI_ON_DEMAND_START_TIMEOUT", "300"),
+            "@WORKER_PYTHON@": str(UNSLOTH_PYTHON),
+            "@WORKER_SERVER@": str(UNSLOTH_ROOT / "server.py"),
+            "@MODEL@": os.environ.get("UNSLOTH_MODEL", UNSLOTH_MODEL_DEFAULT),
+            "@MODEL_NAME@": os.environ.get("UNSLOTH_MODEL_NAME", "unsloth-mlx"),
+            "@MAX_SEQ_LENGTH@": os.environ.get("UNSLOTH_MAX_SEQ_LENGTH", "4096"),
+            "@MAX_REQUEST_BYTES@": os.environ.get("UNSLOTH_MAX_REQUEST_BYTES", "8388608"),
+            "@MAX_OUTPUT_TOKENS@": os.environ.get("UNSLOTH_MAX_OUTPUT_TOKENS", "8192"),
+            "@COMPILE_LOCATION@": os.environ.get(
+                "UNSLOTH_COMPILE_LOCATION",
+                str(Path.home() / ".cache" / "fluxibri" / "unsloth-compiled")),
+            "@WORKDIR@": str(UNSLOTH_ROOT),
+            "@LOG@": str(UNSLOTH_LOG),
+        }, UNSLOTH_LOG, dry=args.dry_run)
+        if not args.dry_run and not getattr(args, "no_start", False):
+            status += bootstrap_label(
+                UNSLOTH_LABEL, local_service_url("127.0.0.1", UNSLOTH_PORT) + "/healthz",
+                UNSLOTH_LOG, wait_s=30)
     pixelart_python = REPO / "workers/pixelart/.venv/bin/python"
     if pixelart_python.is_file():
         render_plist_generic(PIXELART_TEMPLATE, PIXELART_PLIST, {
@@ -860,7 +895,8 @@ def uninstall_gate(args):
     uid = os.getuid()
     status = 0
     for label in (SCHEDULER_LABEL, SESSIOND_LABEL, GATE_LABEL, PLANT_LABEL,
-                  VISION_LABEL, IMAGE_LABEL, PIXELART_LABEL, SMOLSWARM_LABEL):
+                  VISION_LABEL, IMAGE_LABEL, PIXELART_LABEL, SMOLSWARM_LABEL,
+                  UNSLOTH_LABEL):
         if loaded(label):
             run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)],
                 dry=args.dry_run, check=False)

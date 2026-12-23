@@ -263,6 +263,35 @@ swap-out pages. This counter covers the whole Mac. The booth uses the
 operator-configured test. Energy draw and webcam capture are separate
 acceptance checks. [Worker setup](operations.md#run-the-optional-mac-image-worker)
 
+## Unsloth Core MLX text pilot on the workstation (2026-12-23)
+
+Measured on **Apple M2 Pro, 16 GB unified memory**, macOS 27.3.1, Python
+3.12.16, `unsloth==2026.12.14`, `unsloth_zoo==2026.12.11`,
+`mlx-lm==0.32.2`, offline (`HF_HUB_OFFLINE=1`), model
+`mlx-community/Llama-3.2-1B-Instruct-4bit`. Other workstation background
+services were present; this is a smoke run, not a controlled energy or
+quality benchmark.
+
+| Check | Result |
+|---|---|
+| Worker cold process start to `/healthz` | 3.9 s warm OS cache (6.1 s first run after download) |
+| Worker RSS after requests | ~978 MiB |
+| Non-stream reply (7 generated tokens, temperature 0) | 0.31 s first request |
+| Streamed reply (same 7 tokens) | 0.12 s |
+| Tool-call reply (17 generated tokens) | 0.18 s; parsed into OpenAI `tool_calls` |
+| On-demand proxy first request / idle stop | 5.2 s cold through `on_demand.py`; backend gone after 1 s idle test window |
+| 4-step LoRA smoke (8 examples, 256-token limit, rank 8, batch 1) | 10.3 s training / 15.8 s total, peak training memory 1.05 GB, 22.5 MB `adapters.safetensors` |
+| Adapter reload | 1.42 s offline reload onto the base model; generated a reply |
+| GGUF export (`fast_quantized`, Q8_0) | 52.4 s on first run (builds the pinned llama.cpp helper), 1.23 GB GGUF, ~1.8 GB peak RSS |
+
+The 4-step training smoke verifies the MLX pipeline and export only; it is
+not a convergence or task-quality result. Contract tests cover health,
+models, non-stream chat, SSE streaming, tool calls, text-only rejection,
+context errors and request limits. The pilot is not the production `:8090`
+Gemma worker; no quality, throughput or energy comparison against Gemma 12B
+is claimed. See [operations](operations.md#run-the-optional-unsloth-core-mlx-text-pilot)
+and [the worker README](../workers/unsloth-text/README.md).
+
 ## Unified Gemma 4 12B on the workstation (2026-12-08)
 
 Measured on **Apple M2 Pro, 16 GB unified memory**, `mlx-vlm 0.8.1`, `mlx 0.32.5`,

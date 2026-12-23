@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Optional Unsloth Core MLX text pilot on :8099. The on-demand proxy stays
+  resident; the backend wakes on an admitted request, loads the local model
+  offline and stops after an idle window. No Unsloth Studio/Desktop is used.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>@LABEL@</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@PYTHON@</string>
+        <string>@PROXY@</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>@PORT@</string>
+        <string>--backend-host</string>
+        <string>127.0.0.1</string>
+        <string>--backend-port</string>
+        <string>@BACKEND_PORT@</string>
+        <string>--idle-seconds</string>
+        <string>@IDLE_SECONDS@</string>
+        <string>--start-timeout</string>
+        <string>@START_TIMEOUT@</string>
+        <string>--</string>
+        <string>@WORKER_PYTHON@</string>
+        <string>@WORKER_SERVER@</string>
+        <string>--host</string>
+        <string>127.0.0.1</string>
+        <string>--port</string>
+        <string>@BACKEND_PORT@</string>
+        <string>--model</string>
+        <string>@MODEL@</string>
+        <string>--model-name</string>
+        <string>@MODEL_NAME@</string>
+        <string>--max-seq-length</string>
+        <string>@MAX_SEQ_LENGTH@</string>
+        <string>--max-request-bytes</string>
+        <string>@MAX_REQUEST_BYTES@</string>
+        <string>--max-output-tokens</string>
+        <string>@MAX_OUTPUT_TOKENS@</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>WorkingDirectory</key>
+    <string>@WORKDIR@</string>
+    <key>StandardOutPath</key>
+    <string>@LOG@</string>
+    <key>StandardErrorPath</key>
+    <string>@LOG@</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HF_HUB_OFFLINE</key>
+        <string>1</string>
+        <key>TRANSFORMERS_OFFLINE</key>
+        <string>1</string>
+        <key>HF_HUB_DISABLE_TELEMETRY</key>
+        <string>1</string>
+        <key>TOKENIZERS_PARALLELISM</key>
+        <string>false</string>
+        <key>UNSLOTH_COMPILE_LOCATION</key>
+        <string>@COMPILE_LOCATION@</string>
+    </dict>
+</dict>
+</plist>
