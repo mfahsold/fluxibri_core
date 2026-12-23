@@ -22,6 +22,7 @@ from worker_contract import (
     RequestError,
     StreamUpdate,
     UnsupportedContent,
+    _convert_tool_call,
     flatten_messages,
     normalize_messages,
     normalize_tools,

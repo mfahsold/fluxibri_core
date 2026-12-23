@@ -343,6 +343,28 @@ class UnslothWorkerContractTest(unittest.TestCase):
                          {"enable_thinking": False})
         self.assertEqual(self.engine.calls[-1][1][0]["role"], "system")
 
+    def test_adapter_tool_parser_converts_gemma_calls(self):
+        from types import SimpleNamespace, ModuleType
+        from unittest import mock
+        engine = object.__new__(server.UnslothEngine)
+        engine._tool_module = SimpleNamespace()
+        fake_extractor = ModuleType("mlx_vlm.tools.extractor")
+        fake_extractor.process_tool_calls = lambda text, module, tools: SimpleNamespace(
+            calls=[{"name": "power_status", "parameters": {}}], remaining_text="")
+        packages = {
+            "mlx_vlm": ModuleType("mlx_vlm"),
+            "mlx_vlm.tools": ModuleType("mlx_vlm.tools"),
+            "mlx_vlm.tools.extractor": fake_extractor,
+        }
+        tools = [{"type": "function", "function": {
+            "name": "power_status", "parameters": {"type": "object", "properties": {}}}}]
+        with mock.patch.dict(sys.modules, packages):
+            content, calls = engine.parse_tool_calls(
+                "<|tool_call>call:power_status{}<tool_call|>", tools)
+        self.assertEqual(content, "")
+        self.assertEqual(calls[0]["function"]["name"], "power_status")
+        self.assertEqual(calls[0]["function"]["arguments"], "{}")
+
     def test_vendor_imports_stay_in_the_unsloth_adapter(self):
         contract = (SERVER.parent / "worker_contract.py").read_text(encoding="utf-8")
         entrypoint = SERVER.read_text(encoding="utf-8")
