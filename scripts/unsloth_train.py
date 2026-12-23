@@ -30,6 +30,11 @@ import time
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 REPO = Path(__file__).resolve().parents[1]
+WORKER_DIR = REPO / "workers" / "unsloth-text"
+if str(WORKER_DIR) not in sys.path:
+    sys.path.insert(0, str(WORKER_DIR))
+import unsloth_mlx  # noqa: E402 - vendor adapter keeps third-party imports out of this CLI
+
 DEFAULT_MODEL = "mlx-community/Llama-3.2-1B-Instruct-4bit"
 
 
@@ -227,59 +232,21 @@ def run_training(args) -> Dict[str, Any]:
     if not args.overwrite and output.exists() and any(output.iterdir()):
         raise TrainingInputError("output directory already exists and is not empty: %s" % output)
 
-    started = time.monotonic()
-    from unsloth import FastLanguageModel
-    from unsloth_zoo.mlx.trainer import MLXTrainer, MLXTrainingConfig
-    from datasets import Dataset
-
-    model, tokenizer = FastLanguageModel.from_pretrained(
-        model_name=args.model,
-        max_seq_length=args.max_seq_length,
-        load_in_4bit=True,
+    output.mkdir(parents=True, exist_ok=True)
+    result = unsloth_mlx.run_mlx_training(
+        model_id=args.model, output=output, examples=examples,
+        eval_examples=eval_examples, render_examples=render_examples,
+        max_seq_length=args.max_seq_length, lora_rank=args.lora_rank,
+        lora_alpha=args.lora_alpha, use_rslora=args.use_rslora,
+        seed=args.seed, batch_size=args.batch_size,
+        gradient_accumulation=args.gradient_accumulation,
+        max_steps=args.max_steps, learning_rate=args.learning_rate,
+        logging_steps=args.logging_steps, export_gguf=args.export_gguf,
+        gguf_method=args.gguf_method,
     )
-    model = FastLanguageModel.get_peft_model(
-        model,
-        r=args.lora_rank,
-        lora_alpha=args.lora_alpha,
-        use_rslora=bool(args.use_rslora),
-        lora_dropout=0.0,
-        bias="none",
-        use_gradient_checkpointing="mlx",
-        random_state=args.seed,
-        max_seq_length=args.max_seq_length,
-    )
-    rendered = render_examples(examples, tokenizer)
-    dataset = Dataset.from_list(rendered)
-    eval_dataset = None
-    if eval_examples:
-        eval_dataset = Dataset.from_list(render_examples(eval_examples, tokenizer))
-    config_kwargs = dict(
-        per_device_train_batch_size=args.batch_size,
-        gradient_accumulation_steps=args.gradient_accumulation,
-        max_steps=args.max_steps,
-        learning_rate=args.learning_rate,
-        logging_steps=max(1, args.logging_steps),
-        seed=args.seed,
-        max_seq_length=args.max_seq_length,
-        dataset_text_field="text",
-        output_dir=str(output),
-        report_to="none",
-    )
-    if eval_dataset is not None:
-        config_kwargs["eval_steps"] = max(1, args.logging_steps)
-    config = MLXTrainingConfig(**config_kwargs)
-    trainer = MLXTrainer(
-        model=model,
-        tokenizer=tokenizer,
-        train_dataset=dataset,
-        eval_dataset=eval_dataset,
-        dataset_text_field="text",
-        max_seq_length=args.max_seq_length,
-        args=config,
-    )
-    metrics = trainer.train()
-    trainer.save_model(str(output))
-    elapsed = time.monotonic() - started
+    metrics = result.get("metrics")
+    gguf_files = list(result.get("gguf_files") or [])
+    elapsed = float(result.get("train_elapsed_s") or 0.0)
     adapter = output / "adapters.safetensors"
     summary = {
         "backend": "unsloth-core-mlx",
@@ -306,16 +273,9 @@ def run_training(args) -> Dict[str, Any]:
             if key in summary["metrics"]
             and isinstance(summary["metrics"][key], (int, float, str, bool, type(None)))
         }
-    gguf_files: List[Path] = []
     if args.export_gguf:
-        started_gguf = time.monotonic()
-        gguf_dir = output / "gguf"
-        gguf_dir.mkdir(parents=True, exist_ok=True)
-        model.save_pretrained_gguf(
-            str(gguf_dir), tokenizer, quantization_method=args.gguf_method)
-        gguf_files = sorted(path for path in gguf_dir.glob("*.gguf"))
         summary["gguf"] = {
-            "elapsed_s": round(time.monotonic() - started_gguf, 3),
+            "elapsed_s": round(float(result.get("gguf_elapsed_s") or 0.0), 3),
             "method": args.gguf_method,
             "files": [{"name": path.name, "bytes": path.stat().st_size} for path in gguf_files],
         }

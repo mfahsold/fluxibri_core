@@ -12,6 +12,20 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Verified Unsloth artifact promotion and Lean-checked decisions.** Add
+  `scripts/promote_unsloth_artifact.py` with explicit node `artifact_targets`
+  in host profiles, local/remote hash verification, sidecar-backed backup,
+  atomic model replacement, optional restart and contract qualification with
+  automatic rollback. Pure promotion/rollback policy lives in
+  `fluxibri/artifact_promotion.py` and is matched by a Lean proof
+  (`verification/ArtifactPromotion.lean`, `make verify-lean`). The worker
+  contract probe gains runtime profiles (`llama-cpp` accepts an explicitly
+  unadvertised token-count endpoint while MLX stays strict).
+- **Unsloth wrapper/vendor separation.** Split the Mac worker into
+  `worker_contract.py` (stdlib contract), `unsloth_mlx.py` (Unsloth/MLX/PIL
+  adapter and trainer) and a thin `server.py`; `scripts/unsloth_train.py`
+  keeps Fluxibri dataset/artifact logic and delegates vendor calls to the
+  adapter.
 - **Central opt-in fine-tuning data and Unsloth artifact manifests.** Add
   `scripts/unsloth_dataset.py` to export labelled/filtered local Sessiond
   turns into a private local JSONL train/eval dataset outside Git

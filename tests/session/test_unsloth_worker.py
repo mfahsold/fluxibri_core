@@ -343,6 +343,20 @@ class UnslothWorkerContractTest(unittest.TestCase):
                          {"enable_thinking": False})
         self.assertEqual(self.engine.calls[-1][1][0]["role"], "system")
 
+    def test_vendor_imports_stay_in_the_unsloth_adapter(self):
+        contract = (SERVER.parent / "worker_contract.py").read_text(encoding="utf-8")
+        entrypoint = SERVER.read_text(encoding="utf-8")
+        trainer = (ROOT / "scripts" / "unsloth_train.py").read_text(encoding="utf-8")
+        adapter = (SERVER.parent / "unsloth_mlx.py").read_text(encoding="utf-8")
+        vendor = r"(?m)^\s*(?:from|import)\s+(?:unsloth|unsloth_zoo|mlx|mlx_vlm|PIL|datasets|torch|transformers)\b"
+        for name, source in (("contract", contract), ("entrypoint", entrypoint),
+                             ("trainer", trainer)):
+            with self.subTest(name=name):
+                self.assertNotRegex(source, vendor)
+        self.assertIn("from unsloth import FastLanguageModel", adapter)
+        self.assertIn("from unsloth_zoo.mlx.trainer", adapter)
+        self.assertIn("from PIL import Image", adapter)
+
     def test_tool_parser_fallback_keeps_plain_text_when_no_tool_matches(self):
         content, calls = server.parse_tool_calls("einfach nur Text", [{
             "type": "function", "function": {"name": "known"}}])

@@ -4,9 +4,18 @@
   "owner": "",
   "scope": "user",
   "sudo": false,
-  "units": ["deploy/hosts/t14s/fluxibri-lfm3.service:fluxibri-lfm3.service",
-            "deploy/hosts/t14s/fluxibri-npu-8b.service:fluxibri-npu-8b.service",
-            "deploy/hosts/t14s/fluxibri-qwen4.service:fluxibri-qwen4.service",
-            "deploy/hosts/t14s/fluxibri-dust.service:fluxibri-dust.service"],
-  "probe": "curl -fsS -m 3 http://127.0.0.1:8087/healthz"
+  "units": [
+    "deploy/hosts/t14s/fluxibri-lfm3.service:fluxibri-lfm3.service",
+    "deploy/hosts/t14s/fluxibri-npu-8b.service:fluxibri-npu-8b.service",
+    "deploy/hosts/t14s/fluxibri-qwen4.service:fluxibri-qwen4.service",
+    "deploy/hosts/t14s/fluxibri-dust.service:fluxibri-dust.service"
+  ],
+  "probe": "curl -fsS -m 3 http://127.0.0.1:8087/healthz",
+  "artifact_targets": {
+    "qwen3-8b": {
+      "runtime": "llama.cpp",
+      "path": "$HOME/models/qwen3-8b-q4_k_m/Qwen3-8B-Q4_K_M.gguf",
+      "service": "fluxibri-npu-8b.service"
+    }
+  }
 }

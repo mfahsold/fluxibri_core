@@ -53,6 +53,27 @@ class PortCheckTest(unittest.TestCase):
             problems = check_ports.manifest_problems(root)
             self.assertTrue(any("missing runtime file missing.py" in item for item in problems), problems)
 
+    def test_manifest_check_validates_artifact_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host = root / "deploy" / "hosts" / "x"
+            host.mkdir(parents=True)
+            profile = host / "install.json"
+            profile.write_text("""{
+              "device": "x", "root": "$HOME/fluxibri_core", "scope": "user", "sudo": false,
+              "probe": "true",
+              "artifact_targets": {"model": {
+                "runtime": "llama.cpp",
+                "path": "$HOME/models/model.gguf",
+                "service": "model.service"
+              }}
+            }""")
+            self.assertEqual(check_ports.manifest_problems(root), [])
+            profile.write_text(profile.read_text().replace("$HOME/models/model.gguf", "relative/model.gguf"))
+            problems = check_ports.manifest_problems(root)
+            self.assertTrue(any("artifact_targets.model has an invalid path" in item
+                                for item in problems), problems)
+
     def test_pi_units_share_one_proxy_path_and_keep_asr_resident(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

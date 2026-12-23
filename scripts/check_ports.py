@@ -110,6 +110,30 @@ def manifest_problems(root):
             if target in destinations:
                 problems.append("%s installs target %s twice" % (rel, target))
             destinations.add(target)
+        targets = data.get("artifact_targets", {})
+        if not isinstance(targets, dict):
+            problems.append("%s artifact_targets must be an object" % rel)
+        else:
+            for name, target in targets.items():
+                label = "%s artifact_targets.%s" % (rel, name)
+                if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,62}", name):
+                    problems.append("%s has an invalid target name" % label)
+                if not isinstance(target, dict):
+                    problems.append("%s must be an object" % label)
+                    continue
+                if target.get("runtime") not in ("llama.cpp", "unsloth-core-mlx"):
+                    problems.append("%s has an unsupported runtime" % label)
+                path = target.get("path")
+                if (not isinstance(path, str) or not path.strip() or "\n" in path
+                        or not (path.startswith("/") or path.startswith("$HOME/")
+                                or path.startswith("~/"))):
+                    problems.append("%s has an invalid path" % label)
+                service = target.get("service", "")
+                if not isinstance(service, str) or (service and not re.fullmatch(
+                        r"[A-Za-z0-9@_.-]+\.service", service)):
+                    problems.append("%s has an invalid service" % label)
+                if "scope" in target and target.get("scope") not in ("system", "user"):
+                    problems.append("%s scope must be system or user" % label)
     return problems
 
 

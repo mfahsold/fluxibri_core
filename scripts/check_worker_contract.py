@@ -57,11 +57,12 @@ def _json(raw):
         return None
 
 
-def check(base, model="", timeout=120.0, require_tools=False, expect_text_only=False):
+def check(base, model="", timeout=120.0, require_tools=False, expect_text_only=False,
+          runtime="auto"):
     base = base.rstrip("/")
     if base.endswith("/v1"):
         base = base[:-3]
-    report = {"base": base, "checks": {}, "timings": {}, "ok": False}
+    report = {"base": base, "runtime": runtime, "checks": {}, "timings": {}, "ok": False}
     checks = report["checks"]
 
     status, _headers, raw, elapsed = _request(base + "/healthz", timeout=min(timeout, 10))
@@ -160,10 +161,17 @@ def check(base, model="", timeout=120.0, require_tools=False, expect_text_only=F
         {"model": model_id, "input": [{"role": "user", "content": "Hallo Welt"}]},
         timeout=min(timeout, 15))
     body = _json(raw)
-    checks["token_count"] = bool(
+    valid_count = bool(
         status == 200 and isinstance(body, dict)
         and isinstance(body.get("input_tokens"), int) and body["input_tokens"] > 0)
     report["timings"]["token_count_ms"] = round(elapsed * 1000, 2)
+    report["token_count_supported"] = valid_count
+    if runtime == "llama-cpp":
+        # llama.cpp builds may not expose Powergate's counting API; an explicit
+        # 404/405/501 means "not advertised" rather than a broken contract.
+        checks["token_count"] = valid_count or status in (404, 405, 501)
+    else:
+        checks["token_count"] = valid_count
 
     vision_payload = {
         "model": model_id,
@@ -193,10 +201,14 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--require-tools", action="store_true")
     parser.add_argument("--expect-text-only", action="store_true")
+    parser.add_argument("--runtime", default="auto",
+                        choices=("auto", "unsloth-mlx", "llama-cpp", "generic"),
+                        help="runtime contract profile (llama-cpp treats a 404/405/501 token endpoint as not advertised)")
     args = parser.parse_args(argv)
     report = check(args.base, args.model, args.timeout,
                    require_tools=args.require_tools,
-                   expect_text_only=args.expect_text_only)
+                   expect_text_only=args.expect_text_only,
+                   runtime=args.runtime)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["ok"] else 1
 

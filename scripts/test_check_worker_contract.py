@@ -31,6 +31,8 @@ class StubHandler(BaseHTTPRequestHandler):
         raw = self.rfile.read(int(self.headers.get("Content-Length", "0")))
         body = json.loads(raw or b"{}")
         if self.path in ("/v1/chat/completions/input_tokens", "/v1/responses/input_tokens"):
+            if not getattr(self.server, "token_supported", True):
+                return self._json({"error": {"message": "not found"}}, 404)
             return self._json({"input_tokens": 3})
         messages = body.get("messages") or []
         if not messages:
@@ -84,6 +86,17 @@ class ContractProbeTest(unittest.TestCase):
         self.assertTrue(report["tool_calls_valid"])
         self.assertEqual(report["vision_error_code"], "unsupported_content")
         self.assertNotIn("OK", json.dumps(report))
+
+    def test_llama_cpp_profile_accepts_unadvertised_token_endpoint(self):
+        self.server.token_supported = False
+        report = probe.check(self.base, model="stub", timeout=5,
+                             runtime="llama-cpp")
+        self.assertTrue(report["ok"], report)
+        self.assertFalse(report["token_count_supported"])
+        strict = probe.check(self.base, model="stub", timeout=5,
+                             runtime="unsloth-mlx")
+        self.assertFalse(strict["ok"])
+        self.assertFalse(strict["checks"]["token_count"])
 
     def test_missing_model_is_a_failed_check(self):
         report = probe.check(self.base, model="other", timeout=5)

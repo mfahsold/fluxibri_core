@@ -6,6 +6,48 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Verified artifact promotion, Lean decisions and vendor boundary
+
+- **Shape.** Add pure policy module `fluxibri/artifact_promotion.py` for
+  manifest validation, runtime artifact selection, local hash evidence and
+  fail-closed promotion/rollback decisions. Add `scripts/promote_unsloth_artifact.py`
+  as the I/O wrapper: resolves `artifact_targets` in the existing host profiles
+  (Jetson `gemma4-e2b`, T14s `qwen3-8b`), verifies local and remote hashes,
+  backs up the existing model with a hash sidecar, atomically replaces it,
+  optionally restarts the managed service and runs the contract probe; a
+  failed qualification rolls back automatically. Rollback restores only a
+  sidecar-verified backup. Promotion records under
+  `~/.fluxibri/training/promotions/` contain hashes and status only. The pure
+  decision logic is mirrored by `verification/ArtifactPromotion.lean`,
+  proved there (`promotion_requires_all`, `promotion_never_skips_backup`,
+  `rollback_requires_all`) and parity-checked over 144 cases by
+  `verification/check_artifact_promotion.py` in `make verify-lean`.
+- **Worker contract profile.** `scripts/check_worker_contract.py` gains
+  `--runtime auto|unsloth-mlx|llama-cpp|generic`. Llama.cpp builds that do not
+  advertise Powergate's token-count endpoint return 404/405/501 and are
+  recorded as `token_count_supported=false` rather than failing an otherwise
+  valid contract; strict Unsloth MLX profiles still require exact token count.
+  Host profiles validate optional `artifact_targets` in `scripts/check_ports.py`.
+- **Vendor boundary.** Split `workers/unsloth-text/server.py` into a
+  stdlib-only Fluxibri contract (`worker_contract.py`), a vendor adapter
+  (`unsloth_mlx.py`: Unsloth, MLX, mlx-vlm, PIL, MLX trainer/export) and a
+  thin composition entry point (`server.py`). `scripts/unsloth_train.py`
+  retains Fluxibri CLI/dataset/manifest logic and delegates vendor calls to
+  the adapter; a test pins third-party imports to the adapter module.
+- **Why.** Promotion is the missing bridge from trained artifacts to the
+  Jetson/T14s llama.cpp nodes; verifying both hashes and backup state before
+  replacing a model prevents silent broken weights or unrecoverable updates.
+  Separating policy from I/O keeps custom safety logic Lean-checkable and
+  testable without the model stack; isolating vendor imports makes Unsloth
+  upgrades/replacements and wrapper audits local to one file.
+- **Tests.** `tests/session/test_artifact_promotion.py` (validation, selection,
+  hash evidence, decisions), `scripts/test_promote_unsloth_artifact.py`
+  (verify-only, backup/promote/rollback, refusal without confirm/backup,
+  qualification rollback, fake remote filesystem), extended
+  `scripts/test_check_worker_contract.py`, `scripts/test_check_ports.py`,
+  `tests/session/test_unsloth_worker.py`, `make verify-lean`, and a real
+  Unsloth worker/trainer smoke after the split.
+
 ## 2026-12-23 — Central opt-in training data and portable Unsloth artifacts
 
 - **Shape.** Add `scripts/unsloth_dataset.py`, a local-only exporter that

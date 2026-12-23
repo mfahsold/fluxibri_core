@@ -89,6 +89,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **ACP bridge** | Run editor turns through the gate with request-scoped cancellation | `bridges/acp/bridge.py` |
 | **Rust control client** | Share the local socket transport with AppKit and expose read-only workspace summaries over MCP stdio | `clients/control/` |
 | **Experimental Rust gate** | Incremental port with parity-tested telemetry, config/policy, fleet scheduler and voice grants; explicit loopback-only experiment, not the production gate | `rust-gate/` |
+| **Artifact promotion policy** | Pure manifest validation, runtime selection, hash-evidence and promotion/rollback decisions (Lean mirrored); no I/O or authority | `fluxibri/artifact_promotion.py` |
 | **Browser bridge** | Open a user-supplied public page in local Chromium for inspection and handoff | `bridges/browser/` |
 | **Desktop bridge** | Configure DeskDive to observe and control the local desktop with its local Confirm gate, routing its Brain through Powergate (`fluxibri desktop`) | `fluxibri/desktop.py` |
 | **Host profiles** | launchd/systemd units and channel environments | `deploy/hosts/` |
@@ -465,6 +466,7 @@ a cutover is recorded.
 | Fleet scheduler | `fleet_scheduler.py`, Lean model | Eligibility, scoring, slots, concurrency, EWMA tracker | `fleet_parity.rs` grid and fixed-clock cases |
 | Routing and response proxy | `routing.py`, `server.py` | Image route tests exist; full chat/vision/pool/proxy/context/stream path is missing | Not ready for cutover |
 | Reservations and voice leases | `reservations.py` | Voice grant lifecycle and `/v1/session*` endpoints implemented; model-slot acquisition/release still missing | Rust lifecycle tests; proxy integration pending |
+| Artifact promotion and rollback | `fluxibri/artifact_promotion.py` | Safety decision theorem plus Python/Lean parity included in `make verify-lean` | `verification/ArtifactPromotion.lean`, `verification/check_artifact_promotion.py` |
 | `/channels`, `/v1/models`, network profile | `server.py`, `network.py` | Partial/absent, explicitly documented as open | Cutover gate |
 
 A cutover requires: complete endpoint/response/header parity; failure and

@@ -1638,14 +1638,50 @@ The script is offline by default (`--allow-download` is explicit), picks up
 `eval.jsonl` from a dataset directory, supports plain JSONL files and records
 an `artifact.json` manifest with file hashes. Pass the adapter output
 directory as `UNSLOTH_MODEL` for the Mac worker; use the exported `gguf/`
-artifact on Jetson/T14s llama.cpp nodes after copying it to the node model
-path and qualifying it. `--export-gguf` uses Unsloth's llama.cpp export
+artifact on Jetson/T14s llama.cpp nodes after promoting and qualifying it.
+`--export-gguf` uses Unsloth's llama.cpp export
 (`fast_quantized`/`q8_0`, `quantized`/`q4_k_m`, or another llama.cpp quant
 name); the first helper/imatrix setup may need `git`, `cmake` and operator
 network access. The worker itself still serves without that export step.
 Keep one large model resident on a 16 GB Mac and stop the production Gemma
 backend before training. Full setup, limits and license boundaries are in
 [the worker README](../workers/unsloth-text/README.md).
+
+### Verified artifact promotion and rollback
+
+Node profiles declare explicit GGUF targets (`artifact_targets` in
+`deploy/hosts/*/install.json`; Jetson `gemma4-e2b`, T14s `qwen3-8b`). Promote
+only a hash-verified artifact with an explicit confirmation:
+
+```bash
+python3 scripts/promote_unsloth_artifact.py --list-targets
+python3 scripts/promote_unsloth_artifact.py \
+  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b --verify-only
+python3 scripts/promote_unsloth_artifact.py \
+  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b \
+  --confirm --restart --qualify-base http://127.0.0.1:8080 --qualify-model gemma4-e2b
+python3 scripts/promote_unsloth_artifact.py \
+  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b \
+  --rollback --confirm --restart
+```
+
+The promoter verifies local manifest hashes, uploads to a temporary remote
+path, verifies the remote size/hash, backs up an existing model with a
+hash-verified sidecar, atomically replaces the model and writes a content-free
+local record under `~/.fluxibri/training/promotions/`. A failed qualification
+with `--qualify-base`/`--qualify-model` restores the previous model when a
+backup exists. Decisions are pure functions in
+`fluxibri/artifact_promotion.py`, mirrored and proved in
+`verification/ArtifactPromotion.lean` (`make verify-lean`). The content-free
+contract probe supports `--runtime llama-cpp`, which treats an unadvertised
+token-count endpoint (`404`/`405`/`501`) as such while strict Unsloth MLX
+profiles still require `/v1/responses/input_tokens`. No model text or host
+address enters the promotion record.
+
+The Unsloth worker keeps Fluxibri's vendor-neutral contract in
+`workers/unsloth-text/worker_contract.py` and all third-party Unsloth/MLX/PIL
+imports in `workers/unsloth-text/unsloth_mlx.py`; `server.py` and
+`scripts/unsloth_train.py` are thin owner wrappers.
 
 ## Run the optional 3D worker
 

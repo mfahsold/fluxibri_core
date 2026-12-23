@@ -29,11 +29,14 @@ production `com.fluxibri.vision` plist from
 
 | File | Purpose |
 |---|---|
-| `server.py` | stdlib OpenAI-compatible HTTP server + Unsloth Core MLX engine adapter |
+| `worker_contract.py` | stdlib-only OpenAI-compatible HTTP/SSE contract, validation, error codes; no vendor imports |
+| `unsloth_mlx.py` | vendor adapter for Unsloth Core / MLX / mlx-vlm / PIL and the MLX trainer/export path |
+| `server.py` | thin executable entry point composing the contract with the Unsloth adapter |
 | `start.sh` | `prepare`, `fetch`, `serve`, `proxy` commands |
 | `../../scripts/unsloth_dataset.py` | central opt-in SFT dataset export from local Sessiond records and feedback labels |
-| `../../scripts/unsloth_train.py` | LoRA/QLoRA training with Unsloth Core on MLX plus MLX/GGUF artifact manifest |
-| `../../scripts/check_worker_contract.py` | content-free HTTP contract probe |
+| `../../scripts/unsloth_train.py` | Fluxibri CLI/validation/artifact manifest; calls the vendor adapter |
+| `../../scripts/promote_unsloth_artifact.py` | verified node promotion/rollback with contract qualification (Lean-checked decisions) |
+| `../../scripts/check_worker_contract.py` | content-free HTTP contract probe with `--runtime` profiles |
 
 The worker is in `workers/unsloth-text/`; `.venv/`, downloaded model files and
 compiled caches (`~/.cache/fluxibri/unsloth-compiled/`) are local operator
@@ -164,6 +167,30 @@ Every run writes `artifact.json` with content-free provenance and hashes:
   readiness/contract/quality checks before switching the Powergate channel.
   Pi vision/audio and specialist Mac workers still use their native engines
   because Unsloth has no serving runtime for them.
+
+Verified GGUF promotion to a configured node target:
+
+```sh
+python3 scripts/promote_unsloth_artifact.py --list-targets
+python3 scripts/promote_unsloth_artifact.py \
+  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b --verify-only
+python3 scripts/promote_unsloth_artifact.py \
+  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b \
+  --confirm --restart --qualify-base http://127.0.0.1:8080 --qualify-model gemma4-e2b
+# rollback restores the sidecar-verified previous model
+python3 scripts/promote_unsloth_artifact.py \
+  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b \
+  --rollback --confirm --restart
+```
+
+The promoter verifies local hashes, uploads to a temporary remote path,
+checks the remote hash, backs up an existing model with a sidecar hash, and
+writes a content-free local promotion record. The allow/refuse decision is
+implemented once in `fluxibri/artifact_promotion.py` and mirrored by the Lean
+specification `verification/ArtifactPromotion.lean`. `check_worker_contract.py
+--runtime llama-cpp` records whether the token-count endpoint is advertised;
+404/405/501 is accepted as "not advertised" for llama.cpp while strict
+Unsloth MLX profiles still require exact `/v1/responses/input_tokens`.
 
 Keep only one large model resident while training on a 16 GB Mac; stop/idle
 the production Gemma backend first and never train beside a second large
