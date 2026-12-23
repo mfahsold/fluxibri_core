@@ -6,6 +6,43 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Detailed pixel-art base grids up to 2048 and source-honest detail
+
+- **Shape.** Raise the pixel-art `native_size` range from 12–512 to **12–2048**
+  in `fluxibri/pixelart.py` (`MAX_NATIVE_SIZE`, `NATIVE_SIZE_PRESETS`),
+  `workers/pixelart/server.py`, capabilities and API validation. The
+  high-detail `snap_to_grid` path still snaps a high-resolution reference or
+  configured renderer output to the requested grid, then palette-locks and
+  integer-nearest-upscales to `target` (256–5120). Responses add
+  `render_settings.source_grid` (the reference/renderer size before snapping)
+  and `source_limited` (true when the source's longest side is smaller than
+  the requested grid, where nearest scaling cannot add detail). Presets add
+  1000, 1024, 1536, 2000 and 2048 while keeping the existing 128–512 presets.
+- **Why.** A 4000 px canvas is not 4000 px of detail: the previous 512-grid
+  cap still produced only 512×512 pixel cells (and 128-grid prints only
+  128×128), even though the file was 4000–5120 px. The detail must come from
+  the base grid and base image. A 1536 px MFLUX composition with
+  `native_size: 1000`, `target: "4000x4000"` (exact 4×) or `native_size: 1024`,
+  `target: "4096x4096"` gives a genuinely detailed print without a 4000 px
+  generative render; a 2048 px base supports `native_size: 2000` with
+  `target: "4000x4000"` or `native_size: 2048` with `target: "4096x4096"`
+  at exact 2×. Larger grids and the source-honest flags let the
+  PxlTshirt client distinguish real detail from padding/upscaling and avoid
+  promising 4000 px detail from a 128- or 512-grid source.
+- **Limits.** XPixel stays capped at 96 native pixels; high-detail grids use
+  the reference/renderer snap path. Native grids remain bounded at 2048 for
+  bounded palette-lock/transport memory, and replies still fail explicitly
+  over the 64 MiB `MAX_IMAGE_REPLY` limit; large prints should use a bounded
+  palette, `include_legacy_cutout_alias: false` and `binary_alpha: true`.
+  MFLUX generation remains limited by the 16 GiB workstation memory boundary
+  (2048 px was measured with heavy swap), so the recommended generative base
+  stays 1536 px unless the operator accepts that cost.
+- **Tests and measurements.** Extended `tests/session/test_pixelart.py` and
+  `tests/session/test_pixelart_worker.py` (capabilities, large-grid 4000 px
+  path, `source_limited`, invalid native size); measured post-processing on
+  M2 Pro in `docs/models.md#high-detail-pixel-art-post-processing-2026-12-23`
+  (`1000 → 4000` 0.74 s / 2.94 MiB, `2000 → 4000` 1.44 s / 7.75 MiB).
+
 ## 2026-12-23 — On-demand cold-start context counting reports loading
 
 - **Shape.** Powergate's context-token check timeout is now configurable via

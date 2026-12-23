@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Detailed high-resolution pixel-art grids.** Pixel-art `native_size` now
+  reaches 12–2048 (presets include 1000, 1024, 1536, 2000 and 2048), so a
+  4000×4000 print can use a real 1000×1000 or 2000×2000 base grid instead of
+  a 128/512-grid upscale. Responses report `source_grid` and `source_limited`
+  so clients can tell real detail from a smaller base; 1536 px base → 1000/4000
+  or 1024/4096 and 2048 px base → 2000/4000 or 2048/4096 are the recommended
+  pairings. Capability discovery, tests and PxlTshirt guidance are updated;
+  post-processing measurements are in `docs/models.md`.
 - **Transparent on-demand cold-start loading.** When an `on_demand` worker
   times out during Powergate's context-token check, the gate now returns a
   structured `503 model_loading` (`loading: true`, `Retry-After: 5`,

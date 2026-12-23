@@ -105,8 +105,9 @@ See [Household guide — Tasks for later](guide.md#tasks-for-later) and
   cutout, gated style rendering, and layered composition.
 - **Pixel-art pipeline (`:8096`):** composable `palette_lock -> nearest_upscale
   -> cutout_alpha` pipeline (`fluxibri/pipeline.py`), supporting generations,
-  edits, sprite sheets (`/v1/images/sprite-sheet`), 128–512-pixel high-detail
-  grids up to 5120 px targets, foreground-aware palette control, binary-alpha
+  edits, sprite sheets (`/v1/images/sprite-sheet`), 128–2048-pixel high-detail
+  grids up to 5120 px targets with source-resolution reporting, foreground-aware
+  palette control, binary-alpha
   or soft RGBA cutouts, pluggable foreground segmentation (`--segmenter` or
   explicit mask), structured error codes and machine-readable capability
   discovery on `/v1/models` and `/healthz`.

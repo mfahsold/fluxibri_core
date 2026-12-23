@@ -30,7 +30,7 @@ instead of talking directly to workers:
 - **Core vs. extension fields:** `fluxibri/image_runtime.py` validates core
   fields (`prompt`, `model`, `width`, `height`, `seed`, `image`) and known
   optional pixel-art fields (`palette` 0 for lossless or 2–256, `target` up
-  to 5120, `cutout`, `native_size` 12–512, `outline`, `pixel_perfect`,
+  to 5120, `cutout`, `native_size` 12–2048, `outline`, `pixel_perfect`,
   `variation`, `quantizer`, `dither`, `palette_foreground`, `binary_alpha`,
   `include_legacy_cutout_alias`), and forwards bounded worker-specific
   extension fields (`mask`, `frames`, `cols`, `rows`, `padding`) unchanged.
@@ -64,14 +64,24 @@ XPixel MLX edit / base renderer  ──►  palette_lock  ──►  nearest_ups
   Text-only `/v1/images/generations` remains a deterministic placeholder
   unless `--renderer` is configured; reference-based clients should use
   `/v1/images/edits`.
-  - **High-detail grids (`native_size` 128–512):** because XPixel is capped
+  - **High-detail grids (`native_size` 128–2048):** because XPixel is capped
     at 96, the worker snaps a high-resolution reference/renderer output to the
     requested native grid, applies palette lock, and enlarges with exact
     integer nearest-neighbour scaling. Responses report
     `effective_native_size`, `native_grid`, `scale_factor`, `scaled_size`,
-    `padding`, `canvas_size`, and `crop_bbox` so coarse 96-grid output and
-    hidden letterbox bars are visible/avoidable. Supported presets are 128,
-    192, 256, 320 and 512; target canvases reach 5120 px.
+    `padding`, `canvas_size`, `crop_bbox`, `source_grid` and
+    `source_limited` so coarse 96-grid output, limited source resolution and
+    hidden letterbox bars are visible/avoidable. Presets include 128, 192,
+    256, 320, 512, 1000, 1024, 1536, 2000 and 2048; any integer in 12–2048 is
+    accepted and target canvases reach 5120 px. A 4000 px canvas is not 4000 px
+    of detail: the real detail is the native grid. For detailed 4000 px prints
+    use a base render of at least 1000–1024 px and `native_size: 1000` with
+    `target: "4000x4000"` (exact 4×) or `native_size: 1024` with
+    `target: "4096x4096"` (exact 4×); a 2048 px base supports
+    `native_size: 2000` at 4000 px or `native_size: 2048` at 4096 px (exact
+    2×). If the requested grid exceeds the source's longest side, the worker
+    reports `source_limited: true`; nearest scaling cannot invent missing
+    detail, so supply a larger base or lower `native_size`.
   - *License boundary:* XPixel code and the FLUX.2 base are Apache-2.0; trained
     LoRA/quantized weights are CC BY-SA 4.0. Keep attribution with the
     deployment and review share-alike obligations before redistributing weights.
@@ -114,7 +124,8 @@ XPixel MLX edit / base renderer  ──►  palette_lock  ──►  nearest_ups
   above 96 use the high-detail grid snap path instead of XPixel. Limits are
   configurable: `FLUXIBRI_IMAGE_TIMEOUT`, `FLUXIBRI_IMAGE_MAX_REPLY_BYTES`
   (64 MiB default), `FLUXIBRI_IMAGE_MAX_REFERENCE_BYTES` (16 MiB), prompt
-  length 4000 characters, `target` up to 5120, reference up to 4096 px.
+  length 4000 characters, `target` up to 5120, `native_size` up to 2048,
+  reference up to 4096 px.
 - **Memory pressure:** the pixel-art launcher injects loopback release URLs
   for the on-demand proxies on `:8090` and `:8094`; before each render the
   worker posts `/_fluxibri/unload` so idle vision/FLUX backends are evicted

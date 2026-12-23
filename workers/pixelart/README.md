@@ -8,8 +8,8 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
 - Accepts extension fields: `palette` (`0` = lossless true colour, or
   `2–256` colours, default `32`), `target` (`WxH` from `256` to `5120`,
   multiples of `16`, default `4096x4096`), `cutout` (boolean),
-  `native_size` (`12–512`; recommended high-detail grids are `128`, `192`,
-  `256`, `320`, `512`), `variation` (`0–11`), `outline`
+  `native_size` (`12–2048`; presets include `128`, `256`, `512`, `1000`,
+  `1024`, `1536`, `2000`, `2048`), `variation` (`0–11`), `outline`
   (`1` = lineless, `2` = natural thin, `3` = crisp 1px dark), `pixel_perfect`,
   `quantizer` (`mediancut`, `maxcoverage`, `fastoctree`, `libimagequant`),
   `dither` (`none`, `ordered`, `rasterize`, `floyd-steinberg`),
@@ -19,14 +19,20 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   `true`; set `false` to emit the cutout only once under
   `data[0].layers.cutout.b64_json`), and an optional base64 `mask`.
 - **High-detail grid (`native_size > 96`):** XPixel's model-side limit is 96
-  native pixels. For `native_size` `128–512`, an edit reference (for example
-  the 1024–2048 px composition from Stage 2) or a configured renderer is
-  snapped directly to the requested native grid, palette-locked, and enlarged
-  with exact integer nearest-neighbour scaling. Responses carry
-  `effective_native_size`, `native_grid`, and `render_settings` (`scale_factor`,
-  `scaled_size`, `padding`, `canvas_size`, `crop_bbox`, `grid_snapped`,
-  `xpixel_used`). A request larger than the target/grid limit fails explicitly
-  instead of silently producing coarse 96-grid artwork.
+  native pixels. For `native_size` `128–2048`, an edit reference or a
+  configured renderer is snapped directly to the requested native grid,
+  palette-locked, and enlarged with exact integer nearest-neighbour scaling.
+  Responses carry `effective_native_size`, `native_grid`, and
+  `render_settings` (`scale_factor`, `scaled_size`, `padding`, `canvas_size`,
+  `crop_bbox`, `grid_snapped`, `source_grid`, `source_limited`, `xpixel_used`).
+  The output canvas can be 4000–5120 px, but the real detail is the native
+  grid: use a base render at least as large as `native_size` (for example a
+  1536 px MFLUX composition snapped to `native_size: 1024` and
+  `target: "4096x4096"`, or `native_size: 1000` and `target: "4000x4000"`).
+  A 2048 px base supports `native_size: 2000` at 4000 px or `2048` at 4096 px.
+  If the source is smaller than the grid, `source_limited` is true (nearest
+  scaling does not add detail). A request larger than the target/grid limit
+  fails explicitly instead of silently producing coarse 96-grid artwork.
 - **Edits at `native_size` 12–96** use the installed XPixel MLX renderer
   (`--xpixel`, auto-detected in `.venv/bin/xpixel`) to transform the supplied
   reference into a native 1× sprite. `--xpixel-bits 4|8`,

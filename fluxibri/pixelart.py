@@ -9,6 +9,9 @@ from __future__ import annotations
 from PIL import Image
 
 
+MAX_NATIVE_SIZE = 2048
+NATIVE_SIZE_PRESETS = (128, 192, 256, 320, 512, 1000, 1024, 1536, 2000, 2048)
+
 _QUANTIZERS = {
     "mediancut": Image.Quantize.MEDIANCUT,
     "maxcoverage": Image.Quantize.MAXCOVERAGE,
@@ -167,8 +170,8 @@ def nearest_upscale_to_canvas(image: Image.Image, target_width: int, target_heig
 
 def snap_to_grid(image: Image.Image, native_size: int) -> Image.Image:
     """Downscale a high-resolution base to a native pixel-art grid."""
-    if type(native_size) is not int or not 12 <= native_size <= 512:
-        raise ValueError("native_size must be between 12 and 512")
+    if type(native_size) is not int or not 12 <= native_size <= MAX_NATIVE_SIZE:
+        raise ValueError("native_size must be between 12 and %d" % MAX_NATIVE_SIZE)
     width, height = image.size
     scale = native_size / max(width, height)
     target = (max(1, min(native_size, round(width * scale))),
@@ -322,8 +325,8 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
         "quantizers": sorted(_QUANTIZERS),
         "dither_modes": ["none", "ordered", "rasterize", "floyd-steinberg"],
         "target_range": [256, max_target_edge],
-        "native_size_range": [12, 512],
-        "native_size_presets": [128, 192, 256, 320, 512],
+        "native_size_range": [12, MAX_NATIVE_SIZE],
+        "native_size_presets": list(NATIVE_SIZE_PRESETS),
         "xpixel_native_size_range": [12, 96],
         "high_detail_grid": True,
         "variation_range": [0, 11],

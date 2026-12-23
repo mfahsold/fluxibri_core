@@ -102,6 +102,12 @@ class HighDetailPixelArtTest(unittest.TestCase):
         out = make_pixelart(grid, colors=0, target=(1024, 1024))
         self.assertEqual(out.size, (1024, 1024))
         self.assertEqual(out.getpixel((0, 0)), out.getpixel((3, 3)))
+        large = snap_to_grid(Image.new("RGB", (2048, 1536), (10, 20, 30)), 1024)
+        self.assertEqual(large.size, (1024, 768))
+        maximum = snap_to_grid(Image.new("RGB", (4096, 3072), (10, 20, 30)), 2048)
+        self.assertEqual(maximum.size, (2048, 1536))
+        with self.assertRaisesRegex(ValueError, "2048"):
+            snap_to_grid(source, 2049)
 
 if __name__ == "__main__":
     unittest.main()

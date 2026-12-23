@@ -93,8 +93,10 @@ Do not compare results from different modes or memory states as one series.
   transport failure. Include the default and `thinking-off` modes separately.
 - **Vision and media.** Use the synthetic color tiles (`--vision`), a
   valid image size (width/height are multiples of 16 up to 4096; pixel-art
-  `target` reaches 5120, so 4000×4000 is valid; use `target`/`native_size` for
-  high-detail grids), and a real PNG inspection
+  `target` reaches 5120 and `native_size` reaches 2048, so 4000×4000 with
+  `native_size: 1000` or `2000` is valid; use `target`/`native_size` for
+  high-detail grids and reject a `source_limited: true` result when print
+  detail matters), and a real PNG inspection
   instead of counting a 200 response alone. Verify the model/channel headers
   and payload bytes. For large pixel-art prints, set
   `include_legacy_cutout_alias: false` and `binary_alpha: true` (the defaults

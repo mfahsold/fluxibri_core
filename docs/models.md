@@ -409,6 +409,23 @@ message. The accepted cold-start latency itself is unchanged: unloading is
 the intended energy-saving behavior, so measure it separately from warm
 figures.
 
+### High-detail pixel-art post-processing (2026-12-23)
+
+Measured locally on the **M2 Pro, 16 GB** with the real `PixelArtServer`
+request path (synthetic 1024/2048 px reference and mask, 32-colour palette,
+binary-alpha RGBA cutout, `include_legacy_cutout_alias: false`, base64 reply;
+this measures post-processing and transport only, not MFLUX inference):
+
+| Native grid → target | Request time | Reply size | Output |
+|---|---|---|---|
+| `1000 → 4000` (4×) | **0.74 s** | **2.94 MiB** | 4000×4000 RGB + RGBA cutout |
+| `2000 → 4000` (2×) | **1.44 s** | **7.75 MiB** | 4000×4000 RGB + RGBA cutout |
+| `2000 → 4096` (2× with 48 px padding) | **1.63 s** | **7.96 MiB** | 4096×4096 RGB + RGBA cutout |
+
+The actual detail is the native grid, not the canvas: use a base render at
+least as large as `native_size` and inspect `render_settings.source_grid` /
+`source_limited`.
+
 ## Jetson Orin Nano Super 4-way A/B (2026-12-08)
 
 All four candidates were measured on **Jetson Orin Nano Super (7.4 GiB usable

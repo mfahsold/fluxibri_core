@@ -72,9 +72,11 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         self.assertEqual(entry["capabilities"]["cutout_sources"], ["mask"])
         self.assertFalse(entry["capabilities"]["sdxl"])
         self.assertEqual(entry["capabilities"]["target_range"], [256, 5120])
-        self.assertEqual(entry["capabilities"]["native_size_range"], [12, 512])
+        self.assertEqual(entry["capabilities"]["native_size_range"], [12, 2048])
         self.assertEqual(entry["capabilities"]["palette_range"], [0, 256])
         self.assertIn(256, entry["capabilities"]["native_size_presets"])
+        self.assertIn(1000, entry["capabilities"]["native_size_presets"])
+        self.assertIn(2048, entry["capabilities"]["native_size_presets"])
         status, rejected = _http_json(base + "/v1/images/generations", {
             "prompt": "pixel shirt", "width": 256, "height": 256,
             "model": "pixelart-sdxl",
@@ -474,6 +476,52 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             self.assertEqual(primary.getpixel((0, 0)), primary.getpixel((3, 3)))
             self.assertNotEqual(primary.getpixel((0, 0)), primary.getpixel((1023, 1023)))
 
+    def test_high_detail_large_grid_builds_a_4000_px_detailed_canvas(self):
+        base = self._start()
+        reference = Image.new("RGB", (1024, 1024), (10, 20, 30))
+        reference.paste((200, 40, 60), (512, 0, 1024, 1024))
+        status, body = _http_json(base + "/v1/images/edits", {
+            "prompt": "detailed high-resolution pixel art print",
+            "width": 1024,
+            "height": 1024,
+            "target": "4000x4000",
+            "native_size": 1000,
+            "palette": 8,
+            "include_legacy_cutout_alias": False,
+            "image": _png_b64(reference),
+        })
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["source"], "grid_snap")
+        self.assertEqual(body["effective_native_size"], 1000)
+        self.assertEqual(body["native_grid"], [1000, 1000])
+        settings = body["render_settings"]
+        self.assertEqual(settings["scale_factor"], 4)
+        self.assertEqual(settings["scaled_size"], [4000, 4000])
+        self.assertEqual(settings["padding"], [0, 0, 0, 0])
+        self.assertEqual(settings["source_grid"], [1024, 1024])
+        self.assertFalse(settings["source_limited"])
+        primary = Image.open(BytesIO(base64.b64decode(body["data"][0]["b64_json"])))
+        self.assertEqual((primary.size, primary.mode), ((4000, 4000), "RGB"))
+        self.assertNotEqual(primary.getpixel((0, 0)), primary.getpixel((3999, 3999)))
+        self.assertEqual(primary.getpixel((0, 0)), primary.getpixel((3, 3)))
+
+    def test_high_detail_reports_when_the_source_limits_the_requested_grid(self):
+        base = self._start()
+        reference = Image.new("RGB", (256, 256), (10, 20, 30))
+        status, body = _http_json(base + "/v1/images/edits", {
+            "prompt": "small reference",
+            "width": 256,
+            "height": 256,
+            "target": "2048x2048",
+            "native_size": 1024,
+            "palette": 0,
+            "image": _png_b64(reference),
+        })
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["effective_native_size"], 1024)
+        self.assertEqual(body["render_settings"]["source_grid"], [256, 256])
+        self.assertTrue(body["render_settings"]["source_limited"])
+
     def test_legacy_cutout_alias_can_be_disabled(self):
         def segmenter(image):
             return Image.new("L", image.size, 255)
@@ -510,6 +558,12 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         })
         self.assertEqual(status, 400)
         self.assertEqual(body["error"]["code"], "invalid_target")
+        status, body = _http_json(base + "/v1/images/generations", {
+            "prompt": "bad native grid", "width": 256, "height": 256,
+            "target": "2048x2048", "native_size": 2049,
+        })
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"]["code"], "invalid_native_size")
         status, body = _http_json(base + "/v1/images/generations", {
             "prompt": "high palette", "width": 256, "height": 256,
             "palette": 0,

@@ -73,7 +73,8 @@ fallbacks, a cluster control plane or a runtime web UI.
   [Tasks for later](docs/guide.md#tasks-for-later)
 - **Local media & 3D pipelines (`workers/`, `fluxibri/pipeline.py`):** MFLUX
   image generation/editing (`:8094`), Photo Booth (`fluxibri photo`),
-  composable high-detail PxlTshirt pixel-art + sprite-sheet + RGBA cutout
+  composable high-detail PxlTshirt pixel-art (up to 2048 native grid / 5120 px
+  target) + sprite-sheet + RGBA cutout
   worker (`:8096`), isolated Sand3D + Blender 3D export (`fluxibri 3d`,
   `:8097` → verified GLB + PNG), and local 3D maps (`fluxibri map`).
   [Media pipelines](docs/pixelart-pipeline.md)

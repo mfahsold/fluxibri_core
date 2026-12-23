@@ -32,7 +32,8 @@ from PIL import Image, ImageChops, UnidentifiedImageError
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fluxibri.image_runtime import (IMAGE_TIMEOUT, MAX_IMAGE_REPLY, image_request,  # noqa: E402
                                     reference_bytes)
-from fluxibri.pixelart import (build_pixelart_pipeline,  # noqa: E402
+from fluxibri.pixelart import (MAX_NATIVE_SIZE,  # noqa: E402
+                               build_pixelart_pipeline,
                                describe_pixelart_capabilities, make_pixelart,
                                nearest_upscale, nearest_upscale_to_canvas,
                                snap_to_grid, sprite_sheet)
@@ -263,9 +264,10 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(pixel_perfect, bool):
             raise WorkerError("invalid_pixel_perfect", "pixel_perfect must be boolean",
                               status=400, stage="request")
-        if native_size < 12 or native_size > 512:
+        if native_size < 12 or native_size > MAX_NATIVE_SIZE:
             raise WorkerError("invalid_native_size",
-                              "native_size must be between 12 and 512",
+                              "native_size must be between 12 and %d"
+                              % MAX_NATIVE_SIZE,
                               status=400, stage="request")
         target_parts = str(raw.pop("target", "4096x4096")).lower().split("x")
         try:
@@ -477,6 +479,7 @@ class Handler(BaseHTTPRequestHandler):
         seed = payload.get("seed", secrets.randbits(32))
         source = "placeholder"
         base = None
+        source_size = None
         ref_bytes = reference[0] if reference is not None else None
         high_detail = native_size > XPIXEL_MAX_NATIVE
         xpixel_used = False
@@ -503,6 +506,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise WorkerError("invalid_output",
                                       "The xpixel backend did not write a valid image.",
                                       stage="xpixel") from error
+            source_size = base.size
             source = "xpixel"
             xpixel_used = True
         elif self.server.renderer:
@@ -531,6 +535,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise WorkerError("invalid_output",
                                       "The renderer did not write a valid image.",
                                       stage="renderer") from error
+            source_size = base.size
             source = "renderer"
             if high_detail or native_explicit:
                 base = snap_to_grid(base, native_size)
@@ -538,6 +543,7 @@ class Handler(BaseHTTPRequestHandler):
                 if grid_snapped:
                     source = "grid_snap"
         elif reference is not None:
+            source_size = reference[1].size
             if high_detail or native_explicit:
                 base = snap_to_grid(reference[1], native_size)
                 grid_snapped = high_detail
@@ -548,6 +554,7 @@ class Handler(BaseHTTPRequestHandler):
                 source = "reference"
         else:
             base = self.placeholder(payload["width"], payload["height"])
+            source_size = base.size
             if high_detail or native_explicit:
                 base = snap_to_grid(base, native_size)
                 grid_snapped = high_detail
@@ -555,6 +562,8 @@ class Handler(BaseHTTPRequestHandler):
                     source = "grid_snap"
 
         effective_grid = tuple(base.size)
+        source_limited = bool(grid_snapped and source_size
+                              and max(source_size) < native_size)
         source_mode = base.mode
         segmenter_fn = self.server.segmenter_fn
         if segmenter_fn is None and self.server.segmenter:
@@ -748,6 +757,8 @@ class Handler(BaseHTTPRequestHandler):
             "effective_native_size": effective_native,
             "native_grid": list(effective_grid),
             "grid_snapped": grid_snapped,
+            "source_grid": list(source_size) if source_size else None,
+            "source_limited": source_limited,
             "xpixel_used": xpixel_used,
             "outline": outline,
             "palette": palette,

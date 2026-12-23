@@ -327,8 +327,9 @@ Powergate applies the solar floor and concurrent draw reservation across
 hosts before dispatch.
 The image adapter limits input, render dimensions and process duration. The
 optional pixel-art worker (`:8096`) has a deterministic high-detail grid path
-for 128–512 logical pixels (snapping a high-resolution reference to the grid,
-then integer nearest-neighbour upscale to at most 5120 px), exposes
+for 128–2048 logical pixels (snapping a high-resolution reference to the grid,
+then integer nearest-neighbour upscale to at most 5120 px, with
+`source_grid`/`source_limited` reporting), exposes
 structured worker error codes, and asks idle on-demand vision/FLUX proxies to
 unload via loopback `POST /_fluxibri/unload` before heavy renders.
 
