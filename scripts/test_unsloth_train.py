@@ -64,6 +64,54 @@ class TrainHelpersTest(unittest.TestCase):
             self.assertNotIn("HF_HUB_OFFLINE", os.environ)
             self.assertNotIn("TRANSFORMERS_OFFLINE", os.environ)
 
+    def test_dataset_directory_resolves_train_and_eval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "dataset"
+            directory.mkdir()
+            (directory / "train.jsonl").write_text(json.dumps({"text": "Zug"}) + "\n",
+                                                   encoding="utf-8")
+            (directory / "eval.jsonl").write_text(json.dumps({"text": "Test"}) + "\n",
+                                                  encoding="utf-8")
+            train, evaluation = unsloth_train.resolve_dataset_paths(directory)
+            self.assertEqual(train.name, "train.jsonl")
+            self.assertEqual(evaluation.name, "eval.jsonl")
+            self.assertEqual(unsloth_train.load_examples(directory)[0]["text"], "Zug")
+
+    def test_artifact_manifest_records_hashes_and_node_runtimes(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            (output / "gguf").mkdir()
+            (output / "adapters.safetensors").write_bytes(b"adapter-bytes")
+            (output / "gguf" / "model-Q8_0.gguf").write_bytes(b"gguf-bytes")
+            args = SimpleNamespace(max_steps=2, max_seq_length=256, lora_rank=8,
+                                   lora_alpha=16, seed=3407, gguf_method="q8_0")
+            path = unsloth_train.write_artifact_manifest(
+                output, backend="unsloth-core-mlx", base_model="example/model",
+                args=args, examples=3, eval_examples=1,
+                gguf_files=[output / "gguf" / "model-Q8_0.gguf"])
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["kind"], "fluxibri-unsloth-artifact")
+            names = [item["name"] for item in manifest["artifacts"]["adapter"]["files"]]
+            self.assertIn("adapters.safetensors", names)
+            self.assertEqual(manifest["artifacts"]["gguf"]["method"], "q8_0")
+            self.assertIn("llama_cpp", manifest["serving"])
+            self.assertEqual(
+                manifest["serving"]["unsloth_core_mlx"]["model_argument"], ".")
+            self.assertNotIn("adapter-bytes", path.read_text(encoding="utf-8"))
+
+    def test_cli_accepts_llama_cpp_quant_methods(self):
+        args = unsloth_train.parse_args([
+            "--dataset", "train.jsonl", "--gguf-method", "q4_k_m",
+            "--eval-dataset", "eval.jsonl", "--max-eval-examples", "2",
+        ])
+        self.assertEqual(args.gguf_method, "q4_k_m")
+        self.assertEqual(args.eval_dataset, "eval.jsonl")
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                unsloth_train.parse_args(["--dataset", "train.jsonl",
+                                          "--gguf-method", "Q4_K_M"])
+
     def test_cli_rejects_non_positive_limits(self):
         with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(SystemExit):

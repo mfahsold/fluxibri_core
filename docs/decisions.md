@@ -6,6 +6,44 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Central opt-in training data and portable Unsloth artifacts
+
+- **Shape.** Add `scripts/unsloth_dataset.py`, a local-only exporter that
+  builds SFT JSONL from the workstation's durable Sessiond records
+  (`~/.fluxibri/state/sessions`) and explicit `fluxibri feedback` labels.
+  Default selection uses only `good`-labelled turns; `--labels all` includes
+  clean unlabeled turns while still excluding `bad` labels, failed/empty turns
+  and memory-only turns unless requested. It deduplicates, creates a
+  deterministic train/eval split by session/turn id, refuses output inside the
+  Git repository, writes `0700` directories and `0600` JSONL/manifest files,
+  and records counts plus file hashes only. No new service, network listener,
+  control plane or prompt/answer logging was added.
+- **Artifact path.** `scripts/unsloth_train.py` now accepts a dataset
+  directory (auto-loading `eval.jsonl`), passes the eval split to the MLX
+  trainer, sets `report_to="none"` for offline privacy, accepts llama.cpp
+  quantization method names, and writes `artifact.json` with adapter/GGUF file
+  hashes and serving metadata. The manifest links the MLX adapter path for
+  `workers/unsloth-text/server.py` and the GGUF files for Jetson/T14s
+  `llama.cpp` nodes; Pi/specialist engines stay native because Unsloth has no
+  compatible serving runtime for them.
+- **Telemetry boundary.** Unsloth is not a central logging or telemetry
+  service. Powergate keeps content-free routing/energy logs and
+  `scripts/stats.py` summarizes them; prompts and answers remain in Sessiond
+  records and never enter gate/worker logs or manifests. Fine-tuning data is
+  centralized naturally on the Mac because every node serves requests routed
+  by the Mac gate and the Mac Sessiond owns conversations and feedback;
+  remote workers do not need to ship their logs back.
+- **Why.** This closes the loop from labelled household interactions to
+  fine-tuned MLX/GGUF artifacts without turning Unsloth into an authority,
+  leaking private text into diagnostics, or introducing a cluster service.
+  Operators can explicitly curate labels, train, inspect hashes and promote
+  an artifact to a node's existing model path with rollback.
+- **Tests.** `scripts/test_unsloth_dataset.py` (selection, bad/failure/
+  memory-only filters, deduplication, context turns, deterministic split,
+  overwrite/inside-repo guards, manifest privacy), extended
+  `scripts/test_unsloth_train.py` (dataset directories, eval input, artifact
+  manifest hashes), plus the existing Unsloth worker/contract tests.
+
 ## 2026-12-23 — Migrate unified MLX inference to Unsloth Core across the fleet contract
 
 - **Shape.** The workstation `:8090` unified Gemma 4 12B text+vision backend

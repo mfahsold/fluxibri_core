@@ -1551,9 +1551,11 @@ illustration starts at the configured image worker's resolution.
 | Pi 5 vision / ASR / TTS | AX8850 NPU / Vosk / sanoTTS / Phonon / tiny-voca-de | hardware-specific packs; Unsloth has no runtime for these engines |
 
 Unsloth Core is the single training/quantization/export toolchain for text
-lanes (`scripts/unsloth_train.py`, `--export-gguf`); each node still serves
-with the runtime its hardware supports. Powergate remains the only admission
-and routing authority.
+lanes: `scripts/unsloth_dataset.py` exports local Sessiond/feedback data into
+a central opt-in training set, and `scripts/unsloth_train.py --export-gguf`
+produces the Mac MLX adapter and GGUF artifacts with an `artifact.json`
+manifest. Each node still serves with the runtime its hardware supports;
+Powergate remains the only admission and routing authority.
 
 ## Run the Unsloth Core MLX workers (unified Gemma + text pilot)
 
@@ -1597,23 +1599,53 @@ channels until its own contract/quality measurements qualify it, and never
 load it beside Gemma 12B on a 16 GB Mac. The default household profile is
 unchanged.
 
-Small local LoRA/QLoRA smoke training uses the same environment and local
-JSONL data (`{"messages":[...]}` or `{"text":"..."}`):
+### Central fine-tuning data and the Unsloth artifact path
+
+Unsloth is the model loading/training layer, not a fleet telemetry backend:
+it has no central logging service and Fluxibri keeps `HF_HUB_DISABLE_TELEMETRY=1`
+and training `report_to="none"`. Routing/energy telemetry stays content-free
+in Powergate logs and `scripts/stats.py`; prompts and answers stay in the
+workstation's Sessiond records. Remote Jetson/T14s/Pi workers are stateless,
+so every conversation and explicit `fluxibri feedback gut|schlecht` label is
+already central on the Mac, regardless of which node served it.
+
+Export a local opt-in SFT dataset from that central state:
+
+```bash
+# Default: only explicitly good-labelled turns; manifest has counts/hashes only
+python3 scripts/unsloth_dataset.py --output ~/.fluxibri/training/household --overwrite
+# Broader set: clean unlabeled turns too; bad labels still excluded
+python3 scripts/unsloth_dataset.py --output ~/.fluxibri/training/all \
+  --labels all --context-turns 1 --overwrite
+```
+
+The exporter keeps data outside Git (`~/.fluxibri/training`), mode `0700`/`0600`,
+excludes failed/empty/memory-only/bad turns, deduplicates, and creates
+deterministic `train.jsonl`/`eval.jsonl` splits. Its manifest contains counts
+and hashes only. Then train from the dataset directory and produce artifacts
+for both serving paths:
 
 ```bash
 workers/unsloth-text/.venv/bin/python scripts/unsloth_train.py \
   --model mlx-community/Llama-3.2-1B-Instruct-4bit \
-  --dataset /path/to/local-train.jsonl \
-  --output models/unsloth-adapters/demo --max-steps 4 --batch-size 1 --max-seq-length 256
+  --dataset ~/.fluxibri/training/household \
+  --output models/unsloth-adapters/demo \
+  --max-steps 4 --batch-size 1 --max-seq-length 256 \
+  --export-gguf --gguf-method q8_0
 ```
 
-The script is offline by default; `--allow-download` is explicit. Adapters
-land outside Git under the chosen output directory and can be served by
-passing that directory as `UNSLOTH_MODEL`. `--export-gguf` runs Unsloth's
-llama.cpp export (`fast_quantized` Q8_0 by default) and needs `git`, `cmake`
-and network access for the first helper build under `~/.unsloth`; the worker
-itself still serves without that export step. Full setup, limits and license
-boundaries are in [the worker README](../workers/unsloth-text/README.md).
+The script is offline by default (`--allow-download` is explicit), picks up
+`eval.jsonl` from a dataset directory, supports plain JSONL files and records
+an `artifact.json` manifest with file hashes. Pass the adapter output
+directory as `UNSLOTH_MODEL` for the Mac worker; use the exported `gguf/`
+artifact on Jetson/T14s llama.cpp nodes after copying it to the node model
+path and qualifying it. `--export-gguf` uses Unsloth's llama.cpp export
+(`fast_quantized`/`q8_0`, `quantized`/`q4_k_m`, or another llama.cpp quant
+name); the first helper/imatrix setup may need `git`, `cmake` and operator
+network access. The worker itself still serves without that export step.
+Keep one large model resident on a 16 GB Mac and stop the production Gemma
+backend before training. Full setup, limits and license boundaries are in
+[the worker README](../workers/unsloth-text/README.md).
 
 ## Run the optional 3D worker
 

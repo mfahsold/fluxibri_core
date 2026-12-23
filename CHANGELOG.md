@@ -12,6 +12,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Central opt-in fine-tuning data and Unsloth artifact manifests.** Add
+  `scripts/unsloth_dataset.py` to export labelled/filtered local Sessiond
+  turns into a private local JSONL train/eval dataset outside Git
+  (counts/hashes only in its manifest; no new logging or network service).
+  Extend `scripts/unsloth_train.py` to consume dataset directories with
+  automatic eval splits, force offline `report_to="none"`, accept llama.cpp
+  quantization methods (e.g. `q8_0`, `q4_k_m`) and write an `artifact.json`
+  manifest with adapter/GGUF hashes and Mac/llama.cpp serving metadata.
+  Unsloth remains a training/inference library, not a telemetry backend;
+  remote workers stay stateless and centrally stored sessions feed
+  fine-tuning regardless of which node served the turn.
 - **Unsloth Core now powers the unified Mac Gemma worker.** The production
   `:8090` text+vision backend migrated from `mlx_vlm server` to the
   bare-metal Unsloth Core MLX worker (`workers/unsloth-text/server.py`) with

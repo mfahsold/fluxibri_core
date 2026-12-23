@@ -31,7 +31,8 @@ production `com.fluxibri.vision` plist from
 |---|---|
 | `server.py` | stdlib OpenAI-compatible HTTP server + Unsloth Core MLX engine adapter |
 | `start.sh` | `prepare`, `fetch`, `serve`, `proxy` commands |
-| `../../scripts/unsloth_train.py` | small LoRA/QLoRA training with Unsloth Core on MLX |
+| `../../scripts/unsloth_dataset.py` | central opt-in SFT dataset export from local Sessiond records and feedback labels |
+| `../../scripts/unsloth_train.py` | LoRA/QLoRA training with Unsloth Core on MLX plus MLX/GGUF artifact manifest |
 | `../../scripts/check_worker_contract.py` | content-free HTTP contract probe |
 
 The worker is in `workers/unsloth-text/`; `.venv/`, downloaded model files and
@@ -107,23 +108,66 @@ python3 scripts/check_worker_contract.py --base http://127.0.0.1:8290 \
     --model mlx-community/gemma-4-12B-it-4bit --require-tools
 ```
 
-## Small training smoke and GGUF export
+## Central fine-tuning dataset, training and node artifacts
+
+Remote workers are stateless; every conversation and explicit `fluxibri
+feedback gut|schlecht` label lands in the workstation's local Sessiond state
+directory (`~/.fluxibri/state`). Unsloth is a training/inference library, not
+a telemetry collector, so no prompts or answers are sent to it or written to
+gate/worker logs. Instead, an operator exports a local, opt-in dataset from
+the central state directory:
+
+```sh
+# Explicit "gut" labels only (default); writes train.jsonl/eval.jsonl/manifest.json
+python3 scripts/unsloth_dataset.py \
+    --output ~/.fluxibri/training/household --overwrite
+
+# Broader opt-in: include unlabeled clean turns (bad ones stay excluded)
+python3 scripts/unsloth_dataset.py \
+    --output ~/.fluxibri/training/all --labels all --context-turns 1 --overwrite
+```
+
+The exporter refuses output paths inside the Git repository, writes files
+with mode `0600` in a `0700` directory, excludes failed, empty, memory-only
+(default) and bad-labelled turns, deduplicates examples and splits train/eval
+deterministically by session/turn id. Its manifest contains counts, splits
+and file hashes only. Outputs stay local operator data.
+
+Train from a dataset directory (the exporter's `eval.jsonl` is picked up
+automatically) and export GGUF artifacts for llama.cpp nodes in the same
+run:
 
 ```sh
 workers/unsloth-text/.venv/bin/python scripts/unsloth_train.py \
     --model mlx-community/Llama-3.2-1B-Instruct-4bit \
-    --dataset /path/to/local-train.jsonl \
+    --dataset ~/.fluxibri/training/household \
     --output models/unsloth-adapters/demo \
-    --max-steps 4 --batch-size 1 --max-seq-length 256
+    --max-steps 4 --batch-size 1 --max-seq-length 256 \
+    --export-gguf --gguf-method q8_0
 ```
 
-Each JSONL line is `{"messages":[...]}` or `{"text":"..."}`. The script
-defaults to offline mode; pass `--allow-download` only when an operator
-intentionally downloads a missing model. Adapters are saved with
-`adapters.safetensors`, `adapter_config.json` and tokenizer files under the
-output directory; `--export-gguf` additionally invokes Unsloth's llama.cpp
-export path (`fast_quantized` Q8_0 by default, needs `git`/`cmake` for the
-first helper build under `~/.unsloth`).
+Each JSONL line is `{"messages":[...]}` or `{"text":"..."}`; a plain JSONL
+file still works. The script defaults to offline mode and `report_to="none"`;
+pass `--allow-download` only when an operator intentionally downloads a
+missing model. Adapters are saved under the output directory with tokenizer
+and config files. `--export-gguf` invokes Unsloth's llama.cpp export path;
+`fast_quantized`/`q8_0` is the quick Q8_0 path, `quantized`/`q4_k_m` selects
+a smaller Q4_K_M artifact (Unsloth may need the helper/imatrix assets; first
+use can require `git`, `cmake` and operator network access).
+
+Every run writes `artifact.json` with content-free provenance and hashes:
+
+- `unsloth_core_mlx`: pass the artifact directory as `UNSLOTH_MODEL` or
+  `--model` to serve the adapter on the Mac worker.
+- `llama_cpp`: GGUF files for Jetson CUDA and T14s Hexagon/CPU llama.cpp
+  nodes. Copy to the node's configured model path and run the normal
+  readiness/contract/quality checks before switching the Powergate channel.
+  Pi vision/audio and specialist Mac workers still use their native engines
+  because Unsloth has no serving runtime for them.
+
+Keep only one large model resident while training on a 16 GB Mac; stop/idle
+the production Gemma backend first and never train beside a second large
+worker. Model weights, adapters, datasets and manifests stay outside Git.
 
 ## Fleet boundaries
 
@@ -131,11 +175,14 @@ first helper build under `~/.unsloth`).
   small pilot run on Unsloth Core MLX. Do not keep two large models resident;
   the on-demand proxy owns idle release.
 - **Jetson Orin Nano 8 GB:** already serves the Unsloth Dynamic QAT GGUF pack
-  `gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` through CUDA `llama.cpp`; Unsloth Core
-  there is an offline QLoRA → GGUF export path, not a faster serving runtime.
+  `gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` through CUDA `llama.cpp`; new GGUF
+  artifacts come from the Mac Unsloth training/export workflow and are copied
+  to the node after qualification. Unsloth Core is not a replacement serving
+  runtime there.
 - **T14s Snapdragon:** `qwen3-8b` (Hexagon NPU) and `qwen4-35b-a3b` (CPU) use
   Unsloth GGUF packs with llama.cpp; the Hexagon/Qualcomm runtime remains
-  platform-specific. LFM3 and Dust remain specialist packs.
+  platform-specific. LFM3 and Dust remain specialist packs. New GGUF artifacts
+  follow the same central Mac export and node-qualification path.
 - **Pi 5:** Vosk ASR, AX8850 vision and TTS workers have no Unsloth runtime;
   they stay on their native engines. Mac image/pixel-art/MFLUX workers also
   remain specialist workers.

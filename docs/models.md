@@ -287,9 +287,13 @@ quality benchmark.
 The 4-step training smoke verifies the MLX pipeline and export only; it is
 not a convergence or task-quality result. Contract tests cover health,
 models, non-stream chat, SSE streaming, tool calls, text-only rejection,
-context errors and request limits. The pilot is not the production `:8090`
-Gemma worker; no quality, throughput or energy comparison against Gemma 12B
-is claimed. See [operations](operations.md#run-the-unsloth-core-mlx-workers-unified-gemma-text-pilot)
+context errors and request limits. Fine-tuning data comes from the central
+opt-in `scripts/unsloth_dataset.py` export over local Sessiond turns and
+explicit feedback labels; `scripts/unsloth_train.py` consumes its train/eval
+split and writes an `artifact.json` manifest for MLX adapters and llama.cpp
+GGUF artifacts. The pilot is not the production `:8090` Gemma worker; no
+quality, throughput or energy comparison against Gemma 12B is claimed. See
+[operations](operations.md#run-the-unsloth-core-mlx-workers-unified-gemma-text-pilot)
 and [the worker README](../workers/unsloth-text/README.md).
 
 ## Unified Gemma 4 12B on the workstation (2026-12-08; runtime migrated 2026-12-23)

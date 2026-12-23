@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import time
 from typing import Any, Dict, List, Mapping, Optional, Sequence
@@ -36,9 +37,21 @@ class TrainingInputError(ValueError):
     """A local dataset or command-line input error."""
 
 
+def resolve_dataset_paths(path: Path):
+    """Resolve a JSONL file or a dataset directory from unsloth_dataset.py."""
+    path = Path(path)
+    if path.is_dir():
+        train = path / "train.jsonl"
+        if not train.is_file():
+            raise TrainingInputError("dataset directory has no train.jsonl: %s" % path)
+        evaluation = path / "eval.jsonl"
+        return train, (evaluation if evaluation.is_file() else None)
+    return path, None
+
+
 def load_examples(path: Path, limit: int = 0) -> List[Dict[str, Any]]:
     """Read and validate JSONL examples without importing ML libraries."""
-    path = Path(path)
+    path, _ = resolve_dataset_paths(Path(path))
     if not path.is_file():
         raise TrainingInputError("dataset not found: %s" % path)
     examples: List[Dict[str, Any]] = []
@@ -106,17 +119,103 @@ def configure_environment(allow_download: bool = False):
 def _file_summary(path: Path) -> Dict[str, Any]:
     if not path.is_file():
         return {"exists": False}
-    data = path.read_bytes()
-    return {
-        "exists": True,
-        "bytes": len(data),
-        "sha256": hashlib.sha256(data).hexdigest(),
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as handle:
+        while True:
+            chunk = handle.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            digest.update(chunk)
+    return {"exists": True, "bytes": size, "sha256": digest.hexdigest()}
+
+
+def write_artifact_manifest(output: Path, *, backend: str, base_model: str,
+                            args, examples: int, eval_examples: int,
+                            gguf_files: Sequence[Path] = ()) -> Path:
+    """Write a content-free manifest for node promotion outside Git."""
+    output = Path(output)
+    artifact_files = []
+    for path in sorted(output.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(output).as_posix()
+        if relative == "artifact.json" or relative.startswith(".") or ".tmp" in relative:
+            continue
+        if relative.startswith("gguf/"):
+            continue
+        summary = _file_summary(path)
+        artifact_files.append({"name": relative, "bytes": summary["bytes"],
+                               "sha256": summary["sha256"]})
+    manifest = {
+        "schema": 1,
+        "kind": "fluxibri-unsloth-artifact",
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "backend": backend,
+        "base_model": base_model,
+        "training": {
+            "examples": int(examples),
+            "eval_examples": int(eval_examples),
+            "max_steps": int(args.max_steps),
+            "max_seq_length": int(args.max_seq_length),
+            "lora_rank": int(args.lora_rank),
+            "lora_alpha": int(args.lora_alpha),
+            "seed": int(args.seed),
+        },
+        "artifacts": {
+            "adapter": {"path": ".", "files": artifact_files},
+        },
+        "serving": {
+            "unsloth_core_mlx": {
+                "runtime": "workers/unsloth-text/server.py",
+                "model_argument": ".",
+                "note": "pass the artifact directory as UNSLOTH_MODEL or --model",
+            },
+        },
     }
+    gguf_entries = []
+    for path in sorted(gguf_files):
+        path = Path(path)
+        summary = _file_summary(path)
+        try:
+            name = path.relative_to(output).as_posix()
+        except ValueError:
+            name = path.name
+        gguf_entries.append({"name": name, "bytes": summary["bytes"],
+                             "sha256": summary["sha256"]})
+    if gguf_entries:
+        manifest["artifacts"]["gguf"] = {
+            "path": "gguf",
+            "method": args.gguf_method,
+            "files": gguf_entries,
+        }
+        manifest["serving"]["llama_cpp"] = {
+            "runtime": "llama.cpp",
+            "files": [entry["name"] for entry in gguf_entries],
+            "example_targets": ["jetson-cuda", "t14s-hexagon", "t14s-cpu"],
+            "notes": "copy to a node's configured model path and qualify it before switching; Powergate channel contracts stay unchanged",
+        }
+    path = output / "artifact.json"
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        json.dump(manifest, handle, ensure_ascii=False, indent=2, sort_keys=True)
+        handle.write("\n")
+    os.chmod(path, 0o600)
+    return path
 
 
 def run_training(args) -> Dict[str, Any]:
     """Import Unsloth Core and run the small MLX trainer; return a report."""
-    examples = load_examples(Path(args.dataset), limit=args.max_examples)
+    train_path, detected_eval = resolve_dataset_paths(Path(args.dataset).expanduser())
+    examples = load_examples(train_path, limit=args.max_examples)
+    eval_path = None
+    if getattr(args, "eval_dataset", None):
+        eval_path, _ = resolve_dataset_paths(Path(args.eval_dataset).expanduser())
+    elif detected_eval is not None:
+        eval_path = detected_eval
+    eval_examples = (load_examples(eval_path, limit=getattr(args, "max_eval_examples", 0))
+                     if eval_path is not None else [])
     configure_environment(bool(args.allow_download))
     if args.output is None:
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
@@ -151,7 +250,10 @@ def run_training(args) -> Dict[str, Any]:
     )
     rendered = render_examples(examples, tokenizer)
     dataset = Dataset.from_list(rendered)
-    config = MLXTrainingConfig(
+    eval_dataset = None
+    if eval_examples:
+        eval_dataset = Dataset.from_list(render_examples(eval_examples, tokenizer))
+    config_kwargs = dict(
         per_device_train_batch_size=args.batch_size,
         gradient_accumulation_steps=args.gradient_accumulation,
         max_steps=args.max_steps,
@@ -161,11 +263,16 @@ def run_training(args) -> Dict[str, Any]:
         max_seq_length=args.max_seq_length,
         dataset_text_field="text",
         output_dir=str(output),
+        report_to="none",
     )
+    if eval_dataset is not None:
+        config_kwargs["eval_steps"] = max(1, args.logging_steps)
+    config = MLXTrainingConfig(**config_kwargs)
     trainer = MLXTrainer(
         model=model,
         tokenizer=tokenizer,
         train_dataset=dataset,
+        eval_dataset=eval_dataset,
         dataset_text_field="text",
         max_seq_length=args.max_seq_length,
         args=config,
@@ -180,6 +287,7 @@ def run_training(args) -> Dict[str, Any]:
         "output": str(output),
         "elapsed_s": round(elapsed, 3),
         "examples": len(examples),
+        "eval_examples": len(eval_examples),
         "max_steps": args.max_steps,
         "adapter": _file_summary(adapter),
         "metrics": metrics if isinstance(metrics, dict) else {"result": str(metrics)},
@@ -198,25 +306,36 @@ def run_training(args) -> Dict[str, Any]:
             if key in summary["metrics"]
             and isinstance(summary["metrics"][key], (int, float, str, bool, type(None)))
         }
+    gguf_files: List[Path] = []
     if args.export_gguf:
         started_gguf = time.monotonic()
         gguf_dir = output / "gguf"
         gguf_dir.mkdir(parents=True, exist_ok=True)
         model.save_pretrained_gguf(
             str(gguf_dir), tokenizer, quantization_method=args.gguf_method)
-        files = sorted(path for path in gguf_dir.glob("*.gguf"))
+        gguf_files = sorted(path for path in gguf_dir.glob("*.gguf"))
         summary["gguf"] = {
             "elapsed_s": round(time.monotonic() - started_gguf, 3),
             "method": args.gguf_method,
-            "files": [{"name": path.name, "bytes": path.stat().st_size} for path in files],
+            "files": [{"name": path.name, "bytes": path.stat().st_size} for path in gguf_files],
         }
+    manifest = write_artifact_manifest(
+        output, backend="unsloth-core-mlx", base_model=args.model,
+        args=args, examples=len(examples), eval_examples=len(eval_examples),
+        gguf_files=gguf_files,
+    )
+    summary["artifact_manifest"] = str(manifest)
     return summary
 
 
 def parse_args(argv: Optional[Sequence[str]] = None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", default=os.environ.get("UNSLOTH_MODEL", DEFAULT_MODEL))
-    parser.add_argument("--dataset", required=True, help="local JSONL file")
+    parser.add_argument("--dataset", required=True,
+                        help="local JSONL file or dataset directory from unsloth_dataset.py")
+    parser.add_argument("--eval-dataset", default=None,
+                        help="optional eval JSONL file (auto-detected as eval.jsonl in a dataset directory)")
+    parser.add_argument("--max-eval-examples", type=int, default=0)
     parser.add_argument("--output", default=None,
                         help="adapter output directory (default models/unsloth-adapters/run-*)")
     parser.add_argument("--max-steps", type=int, default=4)
@@ -236,7 +355,8 @@ def parse_args(argv: Optional[Sequence[str]] = None):
     parser.add_argument("--export-gguf", action="store_true",
                         help="also run Unsloth's llama.cpp GGUF export (may build llama.cpp)")
     parser.add_argument("--gguf-method", default="fast_quantized",
-                        choices=("not_quantized", "fast_quantized", "quantized"))
+                        help="Unsloth/llama.cpp quantization method, e.g. fast_quantized (Q8_0), "
+                             "quantized (Q4_K_M), q4_k_m, q5_k_m, q8_0, not_quantized")
     args = parser.parse_args(argv)
     for name in ("max_steps", "batch_size", "gradient_accumulation", "max_seq_length",
                  "lora_rank", "lora_alpha", "logging_steps"):
@@ -244,6 +364,10 @@ def parse_args(argv: Optional[Sequence[str]] = None):
             parser.error("--%s must be positive" % name.replace("_", "-"))
     if args.learning_rate <= 0:
         parser.error("--learning-rate must be positive")
+    if args.max_eval_examples < 0:
+        parser.error("--max-eval-examples must be non-negative")
+    if not re.fullmatch(r"[a-z0-9_]+", str(args.gguf_method)):
+        parser.error("--gguf-method must contain only lowercase letters, digits and underscores")
     return args
 
 
