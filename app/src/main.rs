@@ -1,9 +1,11 @@
 #![allow(non_snake_case)]
 mod answer_sources;
 mod dossier_settings;
+mod latex;
 #[cfg(debug_assertions)]
 mod layout_check;
 mod map;
+mod markdown;
 mod model3d;
 mod network_settings;
 mod photo;
@@ -21,6 +23,7 @@ use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol, NSUserDefault
 use serde_json::{Value, json};
 use session::{SpeechVoice, Voice, VoiceEvent};
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -81,6 +84,7 @@ enum Incoming {
     NetworkSettings(session::Result<Value>),
     NetworkMessage(session::Result<String>),
     Status(session::Result<Value>),
+    Progress(String),
     Reply(Request, session::Result<Value>),
     Voice(VoiceEvent),
     Attachment(PathBuf),
@@ -288,6 +292,60 @@ struct Note {
     file: String,
 }
 
+const PROGRESS_LINES: usize = 3;
+const PROGRESS_LINE_CHARS: usize = 220;
+
+#[derive(Default)]
+struct Progress {
+    partial: String,
+    lines: VecDeque<String>,
+}
+
+impl Progress {
+    fn reset(&mut self) {
+        self.partial.clear();
+        self.lines.clear();
+    }
+
+    fn push(&mut self, chunk: &str) -> Option<String> {
+        self.partial.push_str(chunk);
+        while let Some(index) = self.partial.find('\n') {
+            let line = self.partial[..index].trim_end_matches('\r').trim().to_owned();
+            self.partial.drain(..=index);
+            if !line.is_empty() {
+                self.push_line(line);
+            }
+        }
+        let tail = truncate_progress(self.partial.trim());
+        if self.lines.is_empty() && tail.is_empty() {
+            return None;
+        }
+        // While a final line is still arriving, show it after the completed lines.
+        let mut shown: Vec<String> = self.lines.iter().cloned().collect();
+        if !tail.is_empty() {
+            shown.push(tail);
+        }
+        let start = shown.len().saturating_sub(PROGRESS_LINES);
+        Some(shown[start..].join("\n"))
+    }
+
+    fn push_line(&mut self, line: String) {
+        if self.lines.len() >= PROGRESS_LINES {
+            self.lines.pop_front();
+        }
+        self.lines.push_back(truncate_progress(&line));
+    }
+}
+
+fn truncate_progress(text: &str) -> String {
+    if text.is_empty() || text.chars().count() <= PROGRESS_LINE_CHARS {
+        return text.to_owned();
+    }
+    let mut shortened: String = text.chars().take(PROGRESS_LINE_CHARS - 1).collect();
+    shortened.push('…');
+    shortened
+}
+
 #[derive(Default)]
 struct VoicePhase {
     local: String,
@@ -383,6 +441,7 @@ struct App {
     archive: Timeline,
     tab: Tab,
     busy: bool,
+    progress: Progress,
     polling_status: bool,
     quitting: bool,
     draft: Option<Attachment>,
@@ -750,6 +809,7 @@ impl App {
             archive,
             tab: Tab::Ask,
             busy: false,
+            progress: Progress::default(),
             polling_status: false,
             quitting: false,
             draft: None,
@@ -1957,6 +2017,7 @@ impl App {
 
     fn rpc(&mut self, request: Request, method: &'static str, params: Value, opening: &str) {
         self.busy = true;
+        self.progress.reset();
         self.feedback(opening);
         self.layout();
         let socket = self.socket.clone();
@@ -1971,10 +2032,14 @@ impl App {
             } else {
                 Some(Duration::from_secs(30))
             };
-            post(Incoming::Reply(
-                request,
-                session::call(&socket, method, params, read_timeout),
-            ));
+            let result = if matches!(method, "session.ask" | "session.ask_memory") {
+                session::call_with_progress(&socket, method, params, read_timeout, &mut |chunk| {
+                    post(Incoming::Progress(chunk.to_owned()));
+                })
+            } else {
+                session::call(&socket, method, params, read_timeout)
+            };
+            post(Incoming::Reply(request, result));
         });
     }
 
@@ -2308,8 +2373,17 @@ impl App {
                     self.show_voice();
                 }
             }
+            Incoming::Progress(chunk) => {
+                if self.busy
+                    && let Some(text) = self.progress.push(&chunk)
+                    && self.notice.set(&text, CONTENT)
+                {
+                    self.layout();
+                }
+            }
             Incoming::Reply(request, result) => {
                 self.busy = false;
+                self.progress.reset();
                 self.feedback("");
                 match result {
                     Ok(value) => self.handle_reply(request, value),
@@ -3505,6 +3579,34 @@ mod tests {
         assert_eq!(phase.title(), "Speaking");
         phase.local = "quiet".into();
         assert_eq!(phase.title(), "Listening");
+    }
+
+    #[test]
+    fn progress_collects_split_lines_and_shows_the_latest_three() {
+        let mut progress = Progress::default();
+        assert_eq!(progress.push("Fluxibri is think"), Some("Fluxibri is think".into()));
+        assert_eq!(
+            progress.push("ing …\nDossier progress: 1/4 sections saved\n"),
+            Some("Fluxibri is thinking …\nDossier progress: 1/4 sections saved".into())
+        );
+        let shown = progress
+            .push("[done] 1. Intro\n[open] 2. Physics\n[planned] 3. Fuel\n")
+            .unwrap();
+        assert_eq!(shown, "[done] 1. Intro\n[open] 2. Physics\n[planned] 3. Fuel");
+        assert_eq!(
+            progress.push("Model: text\n"),
+            Some("[open] 2. Physics\n[planned] 3. Fuel\nModel: text".into())
+        );
+        assert!(!progress.push("\n").unwrap().contains("Fluxibri is thinking"));
+    }
+
+    #[test]
+    fn progress_limits_very_long_lines() {
+        let line = "x".repeat(400);
+        let mut progress = Progress::default();
+        let shown = progress.push(&format!("{line}\n")).unwrap();
+        assert_eq!(shown.chars().count(), 220);
+        assert!(shown.ends_with('…'));
     }
 
     #[test]

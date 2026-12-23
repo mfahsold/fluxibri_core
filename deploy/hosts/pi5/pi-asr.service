@@ -5,14 +5,9 @@ After=network.target
 
 [Service]
 Type=simple
-Environment=ASR_PORT=18086
-Environment=ASR_BIND=127.0.0.1
-ExecStart=/usr/bin/python3 /opt/npu-vision/on_demand.py \
-    --host 0.0.0.0 --port 8086 \
-    --backend-host 127.0.0.1 --backend-port 18086 \
-    --idle-seconds 1800 --start-timeout 120 \
-    -- \
-    /opt/voice/asr/.venv/bin/python /opt/voice/pi-asr.py
+# Vosk big loads for ~76 s from SD on Pi 5. Keep the fallback ear resident:
+# an on-demand start would miss the voice server's 20 s ASR deadline.
+ExecStart=/opt/voice/asr/.venv/bin/python /opt/voice/pi-asr.py
 Restart=on-failure
 RestartSec=10
 User=fluxibri

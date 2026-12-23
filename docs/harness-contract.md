@@ -368,7 +368,9 @@ voice session reports `power: "released"` after Powergate confirms release of
 its grant. An unconfirmed release has `power: "unknown"` and zero remaining
 lease time in the closed session.
 Rust and Python session clients accept `ask.output` progress lines from
-`session.ask` and `session.ask_memory` before reading the final reply. A
+`session.ask` and `session.ask_memory` before reading the final reply. The
+native menu-bar app shows the latest complete progress lines in its status
+notice while the request runs and replaces them with the final answer. A
 success includes an explicit `result` field. On client disconnect, the
 session service stops the running Ask subprocess. The voice clients report a
 failed `session.end` call while preserving any earlier audio error.

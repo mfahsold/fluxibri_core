@@ -141,7 +141,7 @@ and [Vision](vision.md).
 | Surface | Path | Role |
 |---|---|---|
 | **Powergate API** | `powergate/` (`:8091`) | OpenAI-compatible chat/vision/image endpoints plus `/power` and `/channels` |
-| **macOS menu-bar app** | `app/`, `clients/control/` | Native Rust/AppKit status bar app sharing the local session socket |
+| **macOS menu-bar app** | `app/`, `clients/control/` | Native Rust/AppKit status bar app sharing the local session socket; Ask streams progress lines and renders Markdown/LaTeX answers |
 | **Terminal TUI & CLI** | `bin/fluxibri.py`, `fluxibri/tui.py` | Voice-first terminal menu and direct commands (`ask`, `task`, `3d`, `photo`, `map`, `fleet`, `doctor`) |
 | **ACP editor bridge** | `bridges/acp/` | Connects ACP-compatible editors to Powergate (`fluxibri acp`) |
 | **Desktop control bridge** | `fluxibri/desktop.py`, `bin/fluxibri.py` | Configures DeskDive with Powergate-routed Brain and serves its desktop tools over MCP (`fluxibri desktop`) |

@@ -5,7 +5,10 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_app_kit::*;
-use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize, NSString, NSURL};
+use objc2_foundation::{
+    NSArray, NSAttributedString, NSMutableAttributedString, NSNumber, NSPoint, NSRange, NSRect,
+    NSSize, NSString, NSURL,
+};
 use serde_json::Value;
 use std::fs;
 use std::io::{self, Read};
@@ -163,6 +166,250 @@ fn line_height(field: &NSTextField) -> f64 {
         .ceil()
 }
 
+pub fn set_rich_text(field: &NSTextField, text: &str, size: f64) {
+    field.setAttributedStringValue(&rich_attributed(text, size));
+}
+
+fn add_attribute(
+    attributed: &NSMutableAttributedString,
+    key: &objc2_foundation::NSAttributedStringKey,
+    value: &AnyObject,
+    range: NSRange,
+) {
+    if range.length == 0 {
+        return;
+    }
+    unsafe { attributed.addAttribute_value_range(key, value, range) };
+}
+
+fn inline_font(style: &crate::markdown::InlineStyle, block: &crate::markdown::BlockKind, size: f64) -> Retained<NSFont> {
+    let base_size = match block {
+        crate::markdown::BlockKind::Heading(1) => 20.0,
+        crate::markdown::BlockKind::Heading(2) => 18.0,
+        crate::markdown::BlockKind::Heading(3) => 16.5,
+        crate::markdown::BlockKind::Heading(4) => 15.0,
+        crate::markdown::BlockKind::Heading(5) => 14.5,
+        crate::markdown::BlockKind::Heading(_) => size,
+        _ => size,
+    };
+    let weight = if style.bold || matches!(block, crate::markdown::BlockKind::Heading(_)) {
+        unsafe { NSFontWeightSemibold }
+    } else if style.math {
+        unsafe { NSFontWeightMedium }
+    } else {
+        unsafe { NSFontWeightRegular }
+    };
+    if style.code {
+        let code_size = if matches!(block, crate::markdown::BlockKind::Code) {
+            size - 1.5
+        } else {
+            base_size - 1.0
+        };
+        return NSFont::monospacedSystemFontOfSize_weight(code_size, weight);
+    }
+    let font_size = if style.math { base_size + 0.5 } else { base_size };
+    let base = NSFont::systemFontOfSize_weight(font_size, weight);
+    if style.italic {
+        let descriptor = base.fontDescriptor();
+        let traits = descriptor.symbolicTraits() | NSFontDescriptorSymbolicTraits::TraitItalic;
+        let italic = descriptor.fontDescriptorWithSymbolicTraits(traits);
+        if let Some(converted) = NSFont::fontWithDescriptor_size(&italic, font_size) {
+            return converted;
+        }
+    }
+    base
+}
+
+fn style_color(style: &crate::markdown::InlineStyle, block: &crate::markdown::BlockKind) -> Retained<NSColor> {
+    if style.link {
+        NSColor::linkColor()
+    } else if style.secondary
+        || matches!(
+            block,
+            crate::markdown::BlockKind::Quote | crate::markdown::BlockKind::Rule
+        )
+    {
+        NSColor::secondaryLabelColor()
+    } else {
+        NSColor::labelColor()
+    }
+}
+
+fn paragraph_style(kind: &crate::markdown::BlockKind, first: bool) -> Retained<NSMutableParagraphStyle> {
+    let style = NSMutableParagraphStyle::new();
+    style.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
+    style.setLineSpacing(2.0);
+    match kind {
+        crate::markdown::BlockKind::Paragraph => {
+            style.setParagraphSpacing(6.0);
+        }
+        crate::markdown::BlockKind::Heading(_) => {
+            style.setLineSpacing(1.0);
+            style.setParagraphSpacing(4.0);
+            style.setParagraphSpacingBefore(if first { 0.0 } else { 7.0 });
+        }
+        crate::markdown::BlockKind::List {
+            depth,
+            marker_chars,
+        } => {
+            let indent = 5.0 + *depth as f64 * 14.0;
+            style.setFirstLineHeadIndent(indent);
+            style.setHeadIndent(indent + *marker_chars as f64 * 7.0);
+            style.setLineSpacing(1.5);
+            style.setParagraphSpacing(3.0);
+        }
+        crate::markdown::BlockKind::Quote => {
+            style.setFirstLineHeadIndent(8.0);
+            style.setHeadIndent(8.0);
+            style.setParagraphSpacing(4.0);
+        }
+        crate::markdown::BlockKind::Code => {
+            style.setFirstLineHeadIndent(4.0);
+            style.setHeadIndent(4.0);
+            style.setLineSpacing(0.5);
+            style.setParagraphSpacing(0.0);
+        }
+        crate::markdown::BlockKind::Rule => {
+            style.setAlignment(NSTextAlignment::Center);
+            style.setLineSpacing(0.0);
+            style.setParagraphSpacing(6.0);
+            style.setParagraphSpacingBefore(if first { 0.0 } else { 2.0 });
+        }
+        crate::markdown::BlockKind::Table => {
+            style.setFirstLineHeadIndent(0.0);
+            style.setHeadIndent(0.0);
+            style.setLineSpacing(0.5);
+            style.setParagraphSpacing(0.0);
+        }
+        crate::markdown::BlockKind::DisplayMath => {
+            style.setAlignment(NSTextAlignment::Center);
+            style.setParagraphSpacing(6.0);
+            style.setParagraphSpacingBefore(if first { 0.0 } else { 2.0 });
+        }
+    }
+    style
+}
+
+fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
+    let blocks = crate::markdown::parse(text);
+    if blocks.is_empty() {
+        return NSAttributedString::from_nsstring(&string(""));
+    }
+    let mut full = String::new();
+    struct Piece {
+        range: NSRange,
+        style: crate::markdown::InlineStyle,
+        block: crate::markdown::BlockKind,
+    }
+    struct Paragraph {
+        range: NSRange,
+        kind: crate::markdown::BlockKind,
+        first: bool,
+    }
+    let mut pieces: Vec<Piece> = Vec::new();
+    let mut paragraphs: Vec<Paragraph> = Vec::new();
+    let total_blocks = blocks.len();
+    for (index, block) in blocks.iter().enumerate() {
+        let start = full.encode_utf16().count();
+        for span in &block.spans {
+            let location = full.encode_utf16().count();
+            full.push_str(&span.text);
+            let length = span.text.encode_utf16().count();
+            if length > 0 {
+                pieces.push(Piece {
+                    range: NSRange::new(location, length),
+                    style: span.style.clone(),
+                    block: block.kind.clone(),
+                });
+            }
+        }
+        if index + 1 < total_blocks {
+            full.push('\n');
+        }
+        let end = full.encode_utf16().count();
+        if end > start {
+            paragraphs.push(Paragraph {
+                range: NSRange::new(start, end - start),
+                kind: block.kind.clone(),
+                first: index == 0,
+            });
+        }
+    }
+    let attributed = NSMutableAttributedString::from_nsstring(&string(&full));
+    let length = attributed.length();
+    if length == 0 {
+        return attributed.into_super();
+    }
+    let base_font = NSFont::systemFontOfSize(size);
+    let base_color = NSColor::labelColor();
+    let all = NSRange::new(0, length);
+    add_attribute(
+        &attributed,
+        unsafe { NSFontAttributeName },
+        base_font.as_ref(),
+        all,
+    );
+    add_attribute(
+        &attributed,
+        unsafe { NSForegroundColorAttributeName },
+        base_color.as_ref(),
+        all,
+    );
+    for piece in &pieces {
+        let font = inline_font(&piece.style, &piece.block, size);
+        add_attribute(
+            &attributed,
+            unsafe { NSFontAttributeName },
+            font.as_ref(),
+            piece.range,
+        );
+        let color = style_color(&piece.style, &piece.block);
+        add_attribute(
+            &attributed,
+            unsafe { NSForegroundColorAttributeName },
+            color.as_ref(),
+            piece.range,
+        );
+        if piece.style.code {
+            let background = NSColor::labelColor().colorWithAlphaComponent(0.08);
+            add_attribute(
+                &attributed,
+                unsafe { NSBackgroundColorAttributeName },
+                background.as_ref(),
+                piece.range,
+            );
+        }
+        if piece.style.link {
+            let underline = NSNumber::numberWithUnsignedInteger(NSUnderlineStyle::Single.0 as usize);
+            add_attribute(
+                &attributed,
+                unsafe { NSUnderlineStyleAttributeName },
+                underline.as_ref(),
+                piece.range,
+            );
+        }
+        if piece.style.strike {
+            let strike = NSNumber::numberWithUnsignedInteger(NSUnderlineStyle::Single.0 as usize);
+            add_attribute(
+                &attributed,
+                unsafe { NSStrikethroughStyleAttributeName },
+                strike.as_ref(),
+                piece.range,
+            );
+        }
+    }
+    for paragraph in &paragraphs {
+        let style = paragraph_style(&paragraph.kind, paragraph.first);
+        add_attribute(
+            &attributed,
+            unsafe { NSParagraphStyleAttributeName },
+            style.as_ref(),
+            paragraph.range,
+        );
+    }
+    attributed.into_super()
+}
+
 pub fn wrapping_height(field: &NSTextField, width: f64) -> f64 {
     field.setPreferredMaxLayoutWidth(width);
     let line = line_height(field);
@@ -247,6 +494,11 @@ impl Notice {
         });
         self.scroll.reflectScrolledClipView(&clip);
         previous != self.height
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn rendered(&self) -> String {
+        self.text.stringValue().to_string()
     }
 
     pub fn place(&self, x: f64, y: f64, width: f64) {
@@ -658,6 +910,7 @@ struct Bubble {
     y: f64,
     width: f64,
     offset: f64,
+    rich: bool,
     sources: Option<SourcePanel>,
     map: Option<BubbleMap>,
 }
@@ -769,7 +1022,13 @@ impl Timeline {
     ) {
         let follow = user || self.near_end();
         let heading = label(speaker, 11.0, true, mtm);
-        let body = wrapping_text(text, 14.0, mtm);
+        let rich = !user;
+        let body = wrapping_text("", 14.0, mtm);
+        if rich {
+            set_rich_text(&body, text, 14.0);
+        } else {
+            body.setStringValue(&string(text));
+        }
         // Keep the side margin and scrollbar clearance common to cards and tools.
         let width = if user {
             let limit = INLINE_WIDTH - 36.0;
@@ -836,6 +1095,7 @@ impl Timeline {
             y,
             width,
             offset,
+            rich,
             sources: None,
             map: None,
         };
@@ -850,7 +1110,11 @@ impl Timeline {
     pub fn update_last(&mut self, text: &str) {
         let follow = self.near_end();
         if let Some(bubble) = &self.last {
-            bubble.body.setStringValue(&string(text));
+            if bubble.rich {
+                set_rich_text(&bubble.body, text, 14.0);
+            } else {
+                bubble.body.setStringValue(&string(text));
+            }
             self.bottom = bubble.layout();
             self.fit_inline(follow);
         }
@@ -875,6 +1139,13 @@ impl Timeline {
 
     pub fn last_revision(&self) -> Option<u64> {
         self.last.as_ref().map(|_| self.revision)
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn last_rendered_text(&self) -> Option<String> {
+        self.last
+            .as_ref()
+            .map(|bubble| bubble.body.attributedStringValue().string().to_string())
     }
 
     pub fn add_map_link(&mut self, places: &Value, mtm: MainThreadMarker) {

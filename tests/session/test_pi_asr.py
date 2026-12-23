@@ -1,9 +1,17 @@
 """Verify that the Pi recognizer checks the WAV body before decoding."""
 
 import importlib.util
+import json
+import os
 from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import time
 import unittest
 from unittest import mock
+import urllib.request
 
 
 path = Path(__file__).resolve().parents[2] / "deploy/hosts/pi5/pi-asr.py"
@@ -31,3 +39,58 @@ class SpeechRequestTests(unittest.TestCase):
                 self.assertTrue(handler.close_connection)
                 if not audio:
                     handler.rfile.read.assert_not_called()
+
+    def test_main_imports_os_and_binds_the_configured_port(self):
+        with tempfile.TemporaryDirectory() as directory:
+            stub = Path(directory) / "vosk.py"
+            stub.write_text(
+                "class KaldiRecognizer:\n"
+                "    def __init__(self, *args): pass\n"
+                "class Model:\n"
+                "    def __init__(self, *args): pass\n"
+                "def SetLogLevel(*args): pass\n",
+                encoding="utf-8",
+            )
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+            environment = {
+                **os.environ,
+                "PYTHONPATH": directory,
+                "ASR_PORT": str(port),
+                "ASR_BIND": "127.0.0.1",
+            }
+            process = subprocess.Popen(
+                [sys.executable, str(path)],
+                env=environment,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            self.addCleanup(self._stop, process)
+            deadline = time.monotonic() + 10.0
+            body = None
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    self.fail("pi-asr exited before binding: " + process.stderr.read())
+                try:
+                    with urllib.request.urlopen(
+                        "http://127.0.0.1:%d/health" % port, timeout=0.5
+                    ) as response:
+                        body = json.loads(response.read())
+                        break
+                except OSError:
+                    time.sleep(0.05)
+            self.assertEqual(body, {"status": "ok", "model": "vosk-de-0.21"})
+
+    @staticmethod
+    def _stop(process):
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        if process.stderr is not None:
+            process.stderr.close()

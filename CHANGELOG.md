@@ -15,6 +15,13 @@ All notable changes to this project will be documented in this file.
 - Add passive fleet snapshots to the session API (`workspace.fleet`) and the
   Rust `fluxibri-control fleet` CLI. The call reports gate inventory without
   probing or waking on-demand workers; readiness stays unknown.
+- Stream Ask progress into the menu-bar app's status notice instead of a
+  static "Working…", and render assistant Markdown plus common LaTeX math as
+  native attributed text (bold, headings, lists, code, links, fractions,
+  roots and scripts) while keeping raw Copy text intact.
+- Repair Pi voice fallback: restore the missing `os` import in `pi-asr.py`
+  and keep `pi-asr.service` resident (Vosk cold load ~76 s exceeds the voice
+  fallback deadline); warm ASR answers in 0.53 s over Tailscale.
 - Advance the experimental Rust gate with real exporter telemetry and
   freshness checks, production channel schema and model-pool validation,
   Python policy/config/telemetry/fleet parity tests, and HTTP voice session

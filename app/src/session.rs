@@ -18,6 +18,17 @@ pub fn call(
     fluxibri_control::call(socket, method, params, timeout).map_err(|error| error.to_string())
 }
 
+pub fn call_with_progress(
+    socket: &Path,
+    method: &str,
+    params: Value,
+    timeout: Option<Duration>,
+    progress: &mut dyn FnMut(&str),
+) -> Result<Value> {
+    fluxibri_control::call_with_progress(socket, method, params, timeout, progress)
+        .map_err(|error| error.to_string())
+}
+
 pub fn workspace_status(socket: &Path) -> Result<Value> {
     let timeout = Some(Duration::from_secs(5));
     match fluxibri_control::call(socket, fluxibri_control::STATUS_METHOD, json!({}), timeout) {

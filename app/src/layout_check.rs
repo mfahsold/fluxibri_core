@@ -579,6 +579,50 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     app.archive.check_map()?;
     snapshot(&app.root, output, "saved-answer-sources.png", true, mtm)?;
 
+    let mut rich = App::new(&delegate, mtm, 544.0);
+    rich.busy = true;
+    rich.progress.reset();
+    rich.feedback("Working…");
+    rich.receive(Incoming::Progress(
+        "Fluxibri is thinking …\nDossier progress: 2/4 sections saved · 900 words · writing\n".into(),
+    ));
+    let notice = rich.notice.rendered();
+    if notice.contains("Working…")
+        || !notice.contains("Dossier progress: 2/4 sections saved")
+        || !notice.contains("Fluxibri is thinking …")
+    {
+        return Err("Ask progress must replace Working… with the reported status lines.".into());
+    }
+    rich.busy = false;
+    rich.progress.reset();
+    rich.feedback("");
+    rich.handle_reply(
+        Request::Ask,
+        json!({"exit_code":0, "receipt": {"answer":
+            "### Dossier: Nuclear fusion\n\nThe energy follows from $E = mc^2$.\n\n\
+             1. **Which topic** should the dossier cover?\n\
+             2. How many words?\n\n\
+             * **Energy source:** $E = mc^2$ and $\\frac{E}{m} = c^2$.\n\n\
+             $$\\sum_{i=1}^{n} x_i^2$$\n\n\
+             `code` and a [Link](https://example.com)"}}),
+    );
+    rich.layout();
+    let rendered = rich
+        .live
+        .last_rendered_text()
+        .ok_or("The rendered rich answer is missing.")?;
+    for absent in ["**", "$E", "$\\frac", "### ", "`code`"] {
+        if rendered.contains(absent) {
+            return Err(format!("Markdown/LaTeX syntax {absent:?} remained visible.").into());
+        }
+    }
+    for present in ["mc²", "E/m = c²", "∑ᵢ₌₁ⁿ xᵢ²", "code", "Link"] {
+        if !rendered.contains(present) {
+            return Err(format!("Rendered answer lost {present:?}: {rendered}").into());
+        }
+    }
+    snapshot(&rich.root, output, "rich-answer.png", true, mtm)?;
+
     let map = crate::map::check_layout(mtm)?;
     snapshot(&map, output, "map-native.png", false, mtm)?;
     let excerpt = crate::map::MapExcerpt::new(crate::map::fixture()?, 312.0, mtm);

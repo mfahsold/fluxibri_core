@@ -79,7 +79,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **Front door** | `fluxibri`, `fluxibri "…"`, `voice`, `status`, `doctor`, `hosts`, `task` from any directory | `bin/fluxibri.py` |
 | **Session service** | Own durable conversation and work records, voice leases, runtime and cleanup; exposes local control API | `fluxibri/` |
 | **Terminal menu** | Reference client for voice, text, status, queued tasks, and saved chats with notes | `fluxibri/tui.py`; voice uses the session service, text uses `harness/ask.py`, tasks use the CLI scheduler path |
-| **Menu-bar app** | Rust/AppKit interface for text, voice, saved conversations, notes, tasks and diagnostics through the session API. The Core Audio library loads on demand. | `app/` |
+| **Menu-bar app** | Rust/AppKit interface for text, voice, saved conversations, notes, tasks and diagnostics through the session API. Ask displays streamed progress lines and renders Markdown/LaTeX answers as attributed text. The Core Audio library loads on demand. | `app/` |
 | **Harness** | Questions, journal, facts, recall, solar-driven tasks; Pi RPC is the default behind adapters for `ask`, managed voice, and background tasks | `harness/`, `voice/`, `fluxibri/` |
 | **System prompts** | Share response guidance between Ask and Voice, add delivery guidance for speech, and pass workflow and skill instructions at turn scope | `fluxibri/prompts.py`, `prompts/`, `harness/pi/fluxibri-tools.ts` |
 | **Retrieval core** | Pure, deterministic normalization, ranking and passage selection shared by voice and text; effects stay in `fluxibri/tools.py` | `fluxibri/search_core.py` |
@@ -504,7 +504,6 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8296` | workstation loopback | on-demand pixel-art backend behind the `:8096` proxy |
 | `18080` | Jetson loopback | on-demand llama.cpp backend behind the `:8080` proxy |
 | `18082` | Pi 5 loopback | on-demand AX650 vision backend behind the `:8082` proxy |
-| `18086` | Pi 5 loopback | on-demand Vosk ASR backend behind the `:8086` proxy |
 | `18087` | T14s loopback | on-demand Hexagon NPU backend behind the `:8087` proxy |
 | `18089` | T14s loopback | on-demand Qwen4 CPU backend behind the `:8089` proxy |
 | `18096` | T14s loopback | on-demand Dust backend behind the `:8096` proxy |
@@ -513,14 +512,17 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `18186` | Pi 5 loopback | on-demand sanoTTS backend behind the `:8186` proxy |
 | `8789` | workstation loopback (optional) | Tachyon place lookup for local 3D maps |
 
-Model worker ports (`:8090`, `:8080`, `:8082`, `:8085`, `:8086`, `:8087`, `:8089`,
+Model worker ports (`:8090`, `:8080`, `:8082`, `:8085`, `:8087`, `:8089`,
 `:8094`, `:8095`, `:8096`, `:8098`, `:8185`, `:8186`) are served by the small resident
 on-demand proxy (`workers/on_demand.py`). The proxy answers `/healthz` itself;
 it also answers `/health` except for tiny-voca, where `/health` wakes the
 backend and returns its version. The proxy starts the real backend on loopback (`82xx`/`180xx`) on the
 first admitted request, and stops it after an idle window. Powergate remains
 the only admission and routing authority; on-demand channels are marked
-`on_demand: true` so fleet/doctor probes do not wake them. On the T14s the
+`on_demand: true` so fleet/doctor probes do not wake them. Pi Vosk ASR
+(`:8086`) is the documented exception: it stays resident because the big
+model takes ~76 s to load from SD, longer than the voice fallback deadline
+(2026-12-23). On the T14s the
 optional `:8098` lane runs Qwen3-8B across three virtual Hexagon sessions
 (layer split) with `--no-host`, because one session's 32-bit FastRPC IOVA
 window does not fit an 8B pack; LFM3 remains the always-available fast lane.

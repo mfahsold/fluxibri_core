@@ -15,11 +15,11 @@ fluxibri-control = { path = "../clients/control" }
 libc = "0.2"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = [
-    "std", "NSArray", "NSData", "NSDictionary", "NSEnumerator", "NSGeometry", "NSNotification",
-    "NSObject", "NSValue", "NSString", "NSURL", "NSUserDefaults",
+    "std", "NSArray", "NSAttributedString", "NSData", "NSDictionary", "NSEnumerator", "NSGeometry",
+    "NSNotification", "NSObject", "NSRange", "NSValue", "NSString", "NSURL", "NSUserDefaults",
 ] }
 objc2-app-kit = { version = "0.3", default-features = false, features = [
-    "std", "block2", "NSAccessibility", "NSAccessibilityProtocols", "NSAnimationContext", "NSBezierPath", "NSGraphicsContext",
+    "std", "block2", "NSAccessibility", "NSAccessibilityProtocols", "NSAnimationContext", "NSAttributedString", "NSBezierPath", "NSGraphicsContext",
     "NSAlert", "NSAppearance", "NSApplication", "NSBitmapImageRep", "NSBox", "NSButton", "NSButtonCell", "NSCell", "NSClipView", "NSColor", "NSControl", "NSGraphics",
     "NSDragging", "NSEvent", "NSFont", "NSFontDescriptor", "NSImage", "NSImageRep", "NSImageView", "NSLayoutConstraint", "NSLevelIndicator", "NSLevelIndicatorCell", "NSMenu",
     "NSMenuItem", "NSOpenPanel", "NSPasteboard", "NSPasteboardItem", "NSPopUpButton",

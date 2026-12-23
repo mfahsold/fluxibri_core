@@ -191,8 +191,10 @@ and run `sudo ldconfig`.
 
 On the Pi 5, `npu-vision.service` (`:8082`), `fluxibri-sanotts.service`
 (`:8186`), and `pi-asr.service` (`:8086`) serve vision and audio. Keep
-`fluxibri-phonon.service` (`:8185`) and `pi-tts.service` (`:8085`) available
-for earlier voice sessions and rollback. CPU text units
+`pi-asr.service` resident (not behind the on-demand proxy): Vosk `de-0.21`
+takes ~76 s to load from SD on first start, while the voice server's ASR
+fallback deadline is 20 s. Keep `fluxibri-phonon.service` (`:8185`) and
+`pi-tts.service` (`:8085`) available for earlier voice sessions and rollback. CPU text units
 (`pi-llama.service` on `:8083`, `pi-inkling.service` on `:8084`) are retired
 and disabled.
 
@@ -286,7 +288,8 @@ Mark the channel `on_demand: true` so Fleet and Doctor report standby
 passively as well. Model channels use the resident `workers/on_demand.py`
 proxy on their public port: `/health` and `/healthz` answer without loading a
 model, the first admitted request starts the backend on loopback, and an idle
-window stops it again (default 900 s; audio workers 1800 s). Clients send work
+window stops it again (default 900 s; audio workers 1800 s; Pi ASR stays
+resident because its model load exceeds the voice fallback deadline). Clients send work
 through the gate and allow the first-request cold-start latency rather than
 treating a sleeping worker as an outage. `/channels` lists it without
 contacting it, and `circuit_open: false` is breaker state, not a liveness

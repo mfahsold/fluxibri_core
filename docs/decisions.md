@@ -6,6 +6,52 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Resident Pi ASR fallback and repair of the voice path
+
+- **Shape.** `deploy/hosts/pi5/pi-asr.service` runs `pi-asr.py` directly again
+  instead of behind `workers/on_demand.py`; `pi-asr.py` now imports `os` for
+  its `ASR_PORT`/`ASR_BIND` startup settings. `tests/session/test_pi_asr.py`
+  exercises the script's `__main__` startup with a stub Vosk module and a
+  configured loopback port. Other model and speech workers keep their
+  on-demand lifecycle.
+- **Why.** Measured 2026-12-23 on the Pi 5: Vosk `de-0.21` takes ~76 s to
+  load from SD and bind its port, longer than the voice server's 20 s Pi ASR
+  fallback deadline. The missing `os` import also made every fallback crash
+  with `NameError` after loading the model. A user's second spoken turn hit
+  local Parakeet returning empty, then fell into that broken Pi fallback and
+  looked unresponsive; the resident service now answers a warm German WAV in
+  0.53 s over Tailscale and 1.05 s over LAN with the expected transcript.
+  Resident Vosk measured ~2.3 GiB RSS on the 15 GiB Pi.
+- **Limits.** The first load after a Pi boot still takes ~76 s before
+  `/health` binds, so the enabled service must start with the host. First
+  voice turns can still pay on-demand brain cold start (the recorded turn
+  waited 37.5 s on the Jetson route); the Pi fallback now fails or recovers
+  explicitly instead of hanging after a crash.
+
+## 2026-12-23 — Native Ask progress and Markdown/LaTeX answers
+
+- **Shape.** `clients/control` adds `connect_with_progress` and
+  `call_with_progress`; `call` still waits for the final receipt, while the
+  menu-bar app now consumes `ask.output` events for `session.ask` and
+  `session.ask_memory`, keeps complete lines and shows the latest three in
+  the native status notice instead of a static "Working…". Assistant bubbles
+  render Markdown through `app/src/markdown.rs` (headings, bold/italic,
+  inline and fenced code, lists, quotes, rules, tables, links) and convert
+  common LaTeX math through `app/src/latex.rs` (symbols, fractions, roots,
+  scripts, accents) into AppKit attributed strings in `app/src/views.rs`.
+  User bubbles stay plain and Copy still copies the raw answer plus sources.
+- **Why.** The session API already streamed harness stderr progress, and
+  Pi-side tool/dossier status lines existed, but the native client discarded
+  every `ask.output` frame and showed only the opening label. Raw model
+  output also left `**…**`, headings and `$E = mc^2$` visible as markup in
+  the bubble.
+- **Tests.** `clients/control` tests progress delivery before the final
+  receipt and rejection of malformed frames; `app` unit tests cover Markdown
+  blocks, inline styles, currency versus math, LaTeX conversion and progress
+  line buffering; `--check-layout` verifies the notice replaces "Working…"
+  and asserts rendered answers contain Unicode/rich forms without raw
+  Markdown syntax, with snapshots including `rich-answer.png`.
+
 ## 2026-12-23 — Central operating, architecture and PRD guidance
 
 - **Shape.** `AGENTS.md` now records the operating model, vertical-slice

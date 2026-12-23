@@ -63,6 +63,16 @@ pub fn connect(
     params: Value,
     timeout: Option<Duration>,
 ) -> Result<(Value, UnixStream), Error> {
+    connect_with_progress(socket, method, params, timeout, &mut |_| {})
+}
+
+pub fn connect_with_progress(
+    socket: &Path,
+    method: &str,
+    params: Value,
+    timeout: Option<Duration>,
+    progress: &mut dyn FnMut(&str),
+) -> Result<(Value, UnixStream), Error> {
     let stream = UnixStream::connect(socket)?;
     stream.set_read_timeout(timeout)?;
     stream.set_write_timeout(Some(WRITE_TIMEOUT))?;
@@ -77,11 +87,21 @@ pub fn connect(
     } * 1024
         * 1024;
     let mut reader = BufReader::new(stream);
-    let reply = read_reply(&mut reader, method, limit)?;
+    let reply = read_reply_with_progress(&mut reader, method, limit, progress)?;
     Ok((reply, reader.into_inner()))
 }
 
+#[cfg(test)]
 fn read_reply(reader: &mut impl BufRead, method: &str, limit: u64) -> Result<Value, Error> {
+    read_reply_with_progress(reader, method, limit, &mut |_| {})
+}
+
+fn read_reply_with_progress(
+    reader: &mut impl BufRead,
+    method: &str,
+    limit: u64,
+    progress: &mut dyn FnMut(&str),
+) -> Result<Value, Error> {
     let mut frame = Vec::new();
     while read_frame(reader, &mut frame, limit)? {
         let mut reply: Value = serde_json::from_slice(&frame).map_err(io::Error::from)?;
@@ -90,6 +110,9 @@ fn read_reply(reader: &mut impl BufRead, method: &str, limit: u64) -> Result<Val
         }
         if matches!(method, "session.ask" | "session.ask_memory") && reply["event"] == "ask.output"
         {
+            if let Some(text) = reply["text"].as_str() {
+                progress(text);
+            }
             continue;
         }
         match reply["ok"].as_bool() {
@@ -122,6 +145,16 @@ pub fn call(
     connect(socket, method, params, timeout).map(|(value, _)| value)
 }
 
+pub fn call_with_progress(
+    socket: &Path,
+    method: &str,
+    params: Value,
+    timeout: Option<Duration>,
+    progress: &mut dyn FnMut(&str),
+) -> Result<Value, Error> {
+    connect_with_progress(socket, method, params, timeout, progress).map(|(value, _)| value)
+}
+
 pub mod mcp;
 
 #[cfg(test)]
@@ -152,6 +185,31 @@ mod tests {
             assert!(matches!(read_reply(&mut failure.as_bytes(), method, 1024),
                 Err(Error::Request { code, message }) if code == "internal_error" && message == "Storage failed"));
         }
+    }
+
+    #[test]
+    fn progress_events_reach_the_callback_before_the_final_reply() {
+        let input = "{not json}\n{\"id\":1,\"event\":\"ask.output\",\"text\":\"Reading\"}\n{\"id\":1,\"event\":\"ask.output\",\"text\":\"Thinking\"}\n{\"id\":1,\"ok\":true,\"result\":{\"exit_code\":0}}\n";
+        let mut seen = Vec::new();
+        let value = read_reply_with_progress(&mut input.as_bytes(), "session.ask", 1024, &mut |text| {
+            seen.push(text.to_owned())
+        });
+        assert!(value.is_err(), "a malformed frame must still be rejected");
+
+        let mut input = input.split_once('\n').unwrap().1.as_bytes();
+        let mut seen = Vec::new();
+        let value = read_reply_with_progress(&mut input, "session.ask", 1024, &mut |text| {
+            seen.push(text.to_owned())
+        })
+        .unwrap();
+        assert_eq!(seen, vec!["Reading", "Thinking"]);
+        assert_eq!(value, json!({"exit_code": 0}));
+    }
+
+    #[test]
+    fn progress_events_are_ignored_by_other_methods() {
+        let mut input = "{\"id\":1,\"event\":\"ask.output\",\"text\":\"Reading\"}\n{\"id\":1,\"ok\":true,\"result\":1}\n".as_bytes();
+        assert!(read_reply(&mut input, "session.get", 1024).is_err());
     }
 
     #[test]
