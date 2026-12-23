@@ -114,6 +114,14 @@ class PiTtsReleaseTests(unittest.TestCase):
         # subprocess.Popen globally, which breaks run's context manager.
         self.assertEqual(os.system("bash -n " + shlex.quote(str(INSTALLER))), 0)
 
+    def test_installer_shares_the_vision_proxy_path(self):
+        installer = INSTALLER.read_text(encoding="utf-8")
+        self.assertIn('ON_DEMAND_PROXY="/opt/npu-vision/on_demand.py"', installer)
+        self.assertIn('install -D -o root -g root -m 0644 "$repo/workers/on_demand.py" "$ON_DEMAND_PROXY"', installer)
+        template = (ROOT / "deploy/hosts/pi5/pi-tts.service.template").read_text(encoding="utf-8")
+        self.assertIn("/opt/npu-vision/on_demand.py", template)
+        self.assertNotIn("fluxibri-on-demand.py", template)
+
     def test_installer_rejects_port_without_room_for_backend(self):
         with TemporaryDirectory() as directory:
             result = self.run_installer(directory, "--dry-run", TINY_VOCA_PORT="55536")
@@ -135,7 +143,8 @@ class PiTtsReleaseTests(unittest.TestCase):
                                         FLUXIBRI_USER="tts-test", TINY_VOCA_PORT="18085")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse(Path(custom).exists())
-            self.assertIn('"$TINY_VOCA_HOME/fluxibri-on-demand.py"', result.stdout)
+            self.assertIn("/opt/npu-vision/on_demand.py", result.stdout)
+            self.assertNotIn("$TINY_VOCA_HOME/fluxibri-on-demand.py", result.stdout)
             self.assertIn("--backend-port %d" % (int("18085") + 10000), result.stdout)
             self.assertIn("fluxibri-pi-tts.py", result.stdout)
         escaped = custom.replace("%", "%%")

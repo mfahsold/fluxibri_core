@@ -6,6 +6,50 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Consolidate duplicate entry points, status text and URL policy
+
+- **Shape.** The terminal audio client and the menu-bar app's audio bridge now
+  parse the binary voice handshake, status, grant and error frames through one
+  shared Swift module, `voice/client/Shared/VoiceProtocol.swift`; only their
+  presentation stays local. The retired standalone entry points
+  `voice/talk.sh`, the unused `bin/fluxibri.py voice()` wrapper and
+  `FLUXIBRI_VOICE_DIR` are gone, so `fluxibri voice` and the session service
+  are the single managed entry. The legacy Bonsai `make
+  setup/status/start/stop/uninstall/serve` targets and the corresponding
+  `scripts/setup.py --install` path are retired too; `workers/apple-text/`
+  and its plist template remain as manual compatibility sources only.
+- **Single presentation and policy.** `session.history` now includes
+  `work_status_text` rendered by Python
+  `fluxibri.presentation.format_work_status`; the menu-bar app displays that
+  text instead of maintaining a second Rust formatter. Evidence URL safety is
+  pinned by `tests/parity/source_url_cases.json`, which both Python
+  `source_url` and Rust `browser_url` test; Python explicitly rejects
+  multicast and special-purpose ranges that `ipaddress.is_global` alone
+  allowed, and both sides accept globally routable IP literals while rejecting
+  local/private/mapped-private addresses.
+- **Host inventory.** Every Pi vision, Phonon, sanoTTS and tiny-voca-de unit
+  runs the same resident proxy path `/opt/npu-vision/on_demand.py`;
+  `install_pi_tts.sh` installs that copy and removes its old private
+  `fluxibri-on-demand.py` duplicate. Resident Vosk `pi-asr.service` is checked
+  as the documented exception. `scripts/check_ports.py` now validates public
+  and backend ports, `deploy/hosts/*/install.json` file/unit references and
+  the Pi proxy-path consistency, not only table membership.
+- **Parity and test skew.** The stale Python-only `tests/parity/test_parity.py`
+  was removed; `tests/parity/README.md` points to the shared policy fixture
+  and the real Rust parity suites in `rust-gate/tests/`. Voice tests no
+  longer set `CHAIN_HARNESS=chat` globally: the default Pi harness is used
+  unless a legacy-runner regression explicitly selects `chat`.
+- **Why.** The audit found two drifting wire implementations, dead voice and
+  Bonsai entry paths, duplicated status/source formatting with divergent URL
+  rules, a misleading parity test that never ran Rust, and voice coverage
+  accidentally defaulting to the legacy runner. These changes leave one
+  owner per behavior and explicit failure/parity checks for the boundaries.
+- **Tests.** `make verify-local` (including `test-session`, scripts and Rust
+  gate parity), `make verify-voice` (default and explicit legacy voice paths,
+  native CLI build), `cargo test --locked --manifest-path app/Cargo.toml
+  answer_sources::tests` and the app `--check-layout` pass; the Pi proxy path
+  checker is covered by `scripts/test_check_ports.py`.
+
 ## 2026-12-23 — Per-message Copy and Share in the native app
 
 - **Shape.** Every `Timeline` speech bubble owns two native borderless AppKit

@@ -109,7 +109,7 @@ first.
 
 The installed workspace assumes the repository stays where it is; the
 LaunchAgent holds absolute paths, and so does the provider's `commandPath`.
-After moving the checkout, run `make setup` and update the provider path.
+After moving the checkout, re-run `bash install.sh` (or `python3 scripts/setup.py --install-gate`) and update the provider path.
 
 ## Registering the provider
 
@@ -178,7 +178,7 @@ them in one command.
 
 | What you see | What it is | Check |
 |---|---|---|
-| `Model endpoint unavailable: ... not reachable` | Powergate is not listening on :8091 | `make doctor`; start the local gate with `make setup` or `bash install.sh` |
+| `Model endpoint unavailable: ... not reachable` | Powergate is not listening on :8091 | `make doctor`; start the local gate with `bash install.sh` (or `python3 scripts/setup.py --install-gate`) |
 | No answer for minutes | the model is generating; 512 tokens at ~10 tok/s is already ~50 s | `/power`, server log; lower `BONSAI_MAX_TOKENS` |
 | Provider lists no model | ACP does not advertise models | add `customModels`, see above |
 

@@ -16,8 +16,8 @@ Select **Start voice** in the Mac menu-bar app or use `fluxibri voice`.
 `fluxibri-sessiond` manages the conversation, voice process and Powergate
 grant. The native audio client sends audio over a Unix socket. Powergate
 controls admission, and the Voice runtime handles audio and calls the
-configured workers. For standalone development, `voice/talk.sh` starts
-`python -m voice.fluxibri_voice` from the checkout.
+configured workers. The managed session service owns the single runtime entry
+point; there is no separate standalone server script.
 
 ## Layout
 
@@ -26,7 +26,7 @@ configured workers. For standalone development, `voice/talk.sh` starts
 | `fluxibri_voice.py` | socket server, turn handling, tools, brain/TTS calls |
 | `asr_worker_process.py` | local Parakeet worker; separate process to avoid the measured MLX/GIL stall |
 | `gate.py` | voice-session grant client |
-| `client/` | Swift audio code and the standalone native terminal client |
+| `client/` | Swift audio code and the standalone native terminal client; `Shared/` owns the wire protocol used by both clients |
 | `../app/` | Rust/AppKit menu bar with a Swift audio bridge |
 | `tests/` | standard-library tests, no model weights |
 
@@ -45,11 +45,6 @@ serve sanoTTS `de-nano` on `:8186`, Phonon on `:8185`, or tiny-voca-de on
 the configuration and start a fresh session. A resumed conversation keeps
 its saved endpoint.
 [sanoTTS setup and rollback](../docs/operations.md#run-the-sanotts-speech-worker)
-
-For the standalone runtime, `ASR_URL`, `TTS_URL` and `CHAIN_MODEL` select
-the configured worker addresses and model alias. `CHAIN_ASR=pi` selects
-Vosk for that path. `FLUXIBRI_VOICE_DIR` may point `fluxibri voice` at
-another checkout of the runtime.
 
 ## Verification
 

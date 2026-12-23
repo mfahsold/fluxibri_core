@@ -356,29 +356,6 @@ guard let conn = Connection(path: options.socket) else {
 }
 diagnostics.event("server.connected", ["socket": options.socket])
 
-guard let (assetsKind, _) = conn.readMessage(), assetsKind == Message.assets.rawValue else {
-    fail("The voice server did not start a valid session.",
-         code: "protocol_no_assets",
-         hint: "Restart the client and server from the same checkout.")
-}
-// The server's default card; the voice of --voice (a path the server reads).
-var start: [String: Any] = [:]
-if let voice = options.voice { start["reference_path"] = URL(fileURLWithPath: voice).path }
-if let guidance = options.guidance { start["guidance_scale"] = guidance }
-if options.halfDuplex { start["speak_first"] = false }
-start["answer_sources"] = true
-do {
-    try conn.sendJSON(.start, start)
-} catch {
-    fail(error.localizedDescription, code: "protocol_start_failed", detail: conn.lastError)
-}
-
-func startupJSON(_ payload: [UInt8]) -> [String: Any] {
-    do { return try decodeJSON(payload) }
-    catch { fail(error.localizedDescription, code: "protocol_invalid_json") }
-}
-// A wedged model worker leaves the handshake hanging with no output at all;
-// say so after 45 s instead of looking dead.
 let handshake = DispatchSemaphore(value: 0)
 Thread.detachNewThread {
     if handshake.wait(timeout: .now() + 45) == .timedOut {
@@ -392,20 +369,28 @@ Thread.detachNewThread {
              hint: "Check the server log and restart 'fluxibri voice'.")
     }
 }
-guard var (kind, payload) = conn.readMessage() else {
-    fail("The voice server closed the connection during startup.",
-         code: "server_closed_handshake",
-         hint: "Check the server log for the startup error.")
-}
-handshake.signal()
-// A gated server may announce the power verdict before HELLO.
-while kind != Message.hello.rawValue {
-    if kind == Message.grant.rawValue {
-        let note = startupJSON(payload)
+var preferences = voiceStartPreferences(halfDuplex: options.halfDuplex,
+                                        answerPreviews: false)
+if let voice = options.voice { preferences["reference_path"] = URL(fileURLWithPath: voice).path }
+if let guidance = options.guidance { preferences["guidance_scale"] = guidance }
+let hello: [String: Any]
+do {
+    hello = try voiceBegin(conn, preferences: preferences) { note in
         diagnostics.event("grant.received", note)
         FileHandle.standardError.write((grantLine(note) + "\n").data(using: .utf8)!)
-    } else if kind == Message.error.rawValue {
-        let body = startupJSON(payload)
+    }
+} catch let error as VoiceClientError {
+    switch error {
+    case .noAssets:
+        fail("The voice server did not start a valid session.",
+             code: "protocol_no_assets",
+             hint: "Restart the client and server from the same checkout.")
+    case .closedDuringStartup:
+        fail("The voice server closed the connection during startup.",
+             code: "server_closed_handshake",
+             hint: "Check the server log for the startup error.")
+    case .server(let failure):
+        let body = failure.body
         let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
         diagnostics.error("server.error", code: code,
                           message: body["message"] as? String ?? "Server error",
@@ -420,14 +405,10 @@ while kind != Message.hello.rawValue {
         diagnostics.flush()
         exit(1)
     }
-    guard let next = conn.readMessage() else {
-        fail("The voice server closed the connection during startup.",
-             code: "server_closed_handshake",
-             hint: "Check the server log for the startup error.")
-    }
-    (kind, payload) = next
+} catch {
+    fail(error.localizedDescription, code: "protocol_start_failed", detail: conn.lastError)
 }
-let hello = startupJSON(payload)
+handshake.signal()
 if let serverSession = hello["session_id"] as? String {
     diagnostics.serverSessionID = serverSession
 }
@@ -475,35 +456,30 @@ final class SessionExit {
 let ending = SessionExit()
 let view = LiveView()
 func readVoiceUpdates() throws {
-    while let (kind, payload) = conn.readMessage() {
-        if kind == Message.frame.rawValue {
-            let f = try decodeFrame(payload)
+    while let incoming = try voiceNext(conn) {
+        switch incoming {
+        case .frame(let index, let stepSeconds, let pcm):
             audio.gated = false   // the prompt is done: the model is listening
-            audio.receive(index: f.index, pcm: f.pcm, step: f.stepSeconds)
-        } else if kind == Message.text.rawValue, !audio.suppressesModel {
-            view.append(String(decoding: payload, as: UTF8.self))
-        } else if kind == Message.transcript.rawValue {
-            let text = String(decoding: payload, as: UTF8.self)
+            audio.receive(index: index, pcm: pcm, step: stepSeconds)
+        case .text(let text):
+            if !audio.suppressesModel { view.append(text) }
+        case .transcript(let text):
             diagnostics.event("asr.transcript", ["chars": text.count, "text": text])
             view.setUser(text)
-        } else if kind == Message.grant.rawValue {
-            let note = try decodeJSON(payload)
+        case .grant(let note):
             diagnostics.event("grant.received", note)
             view.setNotice(grantLine(note))
-        } else if kind == Message.status.rawValue {
-            let body = try decodeJSON(payload)
-            diagnostics.event("turn.status", body.filter { $0.key != "source_text" })
-            if let voice = SpeechVoice(status: body) { view.setSpeechVoice(voice) }
-            if body["stage"] as? String == "done" {
+        case .status(let status):
+            diagnostics.event("turn.status", status.body.filter { $0.key != "source_text" })
+            if let voice = SpeechVoice(status: status.body) { view.setSpeechVoice(voice) }
+            if status.done {
                 audio.finishReply()
-                view.expectNewTurn(sources: body["source_text"] as? String ?? "")
+                view.expectNewTurn(sources: status.sourceText ?? "")
             } else {
-                view.setStage(stageLine(body))
+                view.setStage(stageLine(status.body))
             }
-        } else if kind == Message.error.rawValue {
-            let body = try decodeJSON(payload)
+        case .error(let body, let message):
             let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
-            let message = body["message"] as? String ?? "The voice server reported an error."
             diagnostics.error("server.error", code: code, message: message,
                               detail: body["detail"] as? String ?? "",
                               stage: body["stage"] as? String ?? "",
@@ -518,9 +494,8 @@ func readVoiceUpdates() throws {
                 ending.request("power")
                 return
             }
-        } else {
-            diagnostics.debug("protocol.unknown_message", ["kind": kind,
-                                                            "bytes": payload.count])
+        case .ignored(let kind):
+            diagnostics.debug("protocol.unknown_message", ["kind": kind])
         }
     }
     ending.request(conn.lastError.isEmpty ? "server_closed" : "socket_error")

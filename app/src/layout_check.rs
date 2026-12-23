@@ -471,6 +471,8 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     for mut history in [json!({"unanswered": pending}), json!({"turns": [failed]})] {
         history["work_checkpoint"] =
             json!({"id": format!("{session_id}/older"), "stage": "researched"});
+        history["work_status_text"] =
+            "Work progress: researched\nDossier zum aktuellen Stand".into();
         scoped.history(&history, session_id.into());
         scoped.layout();
         let recovery = scoped

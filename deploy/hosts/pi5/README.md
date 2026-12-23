@@ -149,7 +149,9 @@ bash scripts/install_pi_tts.sh --check     # verify the running code/model pair
 Set `TINY_VOCA_HOME`, `TINY_VOCA_USER` or `TINY_VOCA_PORT` on the install
 command to override the directory, account or port. Repeat installation and
 `--check` read the existing unit settings when no override is given. If you
-move the port, update the workstation's TTS URL for that worker.
+move the port, update the workstation's TTS URL for that worker. The installer
+shares `/opt/npu-vision/on_demand.py` with the vision, Phonon and sanoTTS
+units and removes the old per-service `fluxibri-on-demand.py` copy.
 
 The installer verifies the upstream asset digests before replacing the model files,
 keeps the previous ONNX once, and installs both Vocos sizes so switching does

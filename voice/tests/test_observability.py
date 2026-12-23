@@ -207,15 +207,6 @@ class VoiceFailureTests(unittest.TestCase):
 
 
 class LoggingTransparencySourceTests(unittest.TestCase):
-    def test_talk_does_not_swallow_client_failure(self):
-        root = Path(chain.__file__).resolve().parent
-        talk = (root / "talk.sh").read_text()
-        self.assertNotIn('"$CLIENT" --socket "$SOCK" "$@" || true',
-                         talk)
-        self.assertIn("CLIENT_STATUS=$?", talk)
-        self.assertIn("FLUXIBRI_LOG_JSON", talk)
-        self.assertIn("trap 'exit 130' INT", talk)
-
     def test_client_shows_structured_server_errors(self):
         root = Path(chain.__file__).resolve().parent / "client"
         main = (root / "CLI" / "main.swift").read_text()

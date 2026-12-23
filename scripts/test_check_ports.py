@@ -27,6 +27,60 @@ class PortCheckTest(unittest.TestCase):
     def test_check_accepts_a_documented_port(self):
         self.assertEqual(check_ports.check({8091}, {8091: {"gate.plist"}}), [])
 
+    def test_backend_ports_are_collected_too(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            unit = root / "deploy" / "hosts" / "x" / "svc.service"
+            unit.parent.mkdir(parents=True)
+            unit.write_text("ExecStart=on_demand.py --port 8082 --backend-port 18082\n")
+            self.assertEqual(set(check_ports.bound_ports(root)), {8082, 18082})
+
+    def test_manifest_check_rejects_missing_files_and_bad_units(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host = root / "deploy" / "hosts" / "x"
+            host.mkdir(parents=True)
+            (host / "unit.service").write_text("[Service]\nExecStart=/bin/true\n")
+            (root / "worker.py").write_text("pass\n")
+            profile = host / "install.json"
+            profile.write_text("""{
+              "device": "x", "root": "$HOME/fluxibri_core", "scope": "system", "sudo": false,
+              "probe": "true", "files": ["worker.py:/opt/fluxibri/worker.py"],
+              "units": ["deploy/hosts/x/unit.service:unit.service"]
+            }""")
+            self.assertEqual(check_ports.manifest_problems(root), [])
+            profile.write_text(profile.read_text().replace("worker.py:/", "missing.py:/"))
+            problems = check_ports.manifest_problems(root)
+            self.assertTrue(any("missing runtime file missing.py" in item for item in problems), problems)
+
+    def test_pi_units_share_one_proxy_path_and_keep_asr_resident(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host = root / "deploy" / "hosts" / "pi5"
+            host.mkdir(parents=True)
+            (host / "install.json").write_text("""{
+              "device": "pi", "root": "$HOME/fluxibri_core", "scope": "system", "sudo": true,
+              "probe": "true", "files": ["workers/on_demand.py:/opt/npu-vision/on_demand.py"],
+              "units": ["deploy/hosts/pi5/pi-asr.service:pi-asr.service"]
+            }""")
+            asr = host / "pi-asr.service"
+            asr.write_text("[Service]\nExecStart=/opt/voice/asr/.venv/bin/python /opt/voice/pi-asr.py\n")
+            worker = host / "npu-vision.service"
+            worker.write_text("[Service]\nExecStart=/usr/bin/python3 /opt/npu-vision/on_demand.py --port 8082\n")
+            self.assertEqual(check_ports.on_demand_problems(root), [])
+            worker.write_text("[Service]\nExecStart=/usr/bin/python3 /opt/other/on_demand.py --port 8082\n")
+            problems = check_ports.on_demand_problems(root)
+            self.assertTrue(any("Pi 5 units must all use /opt/npu-vision/on_demand.py" in item
+                            for item in problems), problems)
+            asr.write_text("[Service]\nExecStart=/usr/bin/python3 /opt/npu-vision/on_demand.py --port 8086\n")
+            problems = check_ports.on_demand_problems(root)
+            self.assertTrue(any("pi-asr.service must stay resident" in item for item in problems), problems)
+
+    def test_repository_profiles_and_pi_proxy_paths_are_consistent(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(check_ports.manifest_problems(root), [])
+        self.assertEqual(check_ports.on_demand_problems(root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

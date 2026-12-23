@@ -16,10 +16,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# These tests exercise the legacy OpenAI turn runner with mocked responses.
-# Pi's RPC lifecycle is covered by explicit adapter tests instead.
-os.environ["CHAIN_HARNESS"] = "chat"
-
+# Tests choose the harness explicitly: the default is Pi, while legacy chat
+# runner regressions set CHAIN_HARNESS=chat or server.harness = "chat".
 from voice import fluxibri_voice as chain
 from fluxibri.ui_strings import speak
 from fluxibri.work_checkpoint import work_note_name
@@ -308,6 +306,7 @@ class SessionLifecycleTests(unittest.TestCase):
                 self.ended = True
 
         server = chain.ChainServer("/unused")
+        server.harness = "chat"
         calls = iter([(chain.START, b"{}"), None])
         server.read_message = lambda conn: next(calls)
         server.send_json = lambda *args: None
@@ -332,6 +331,7 @@ class SessionLifecycleTests(unittest.TestCase):
                 self.ended = True
 
         server = chain.ChainServer("/unused")
+        server.harness = "chat"
         server.send_json = lambda *args: None
         server.read_message = lambda conn: (chain.START, b"{}")
         grant = RefusedGrant()
@@ -467,6 +467,7 @@ class FieldBugRegressionTests(unittest.TestCase):
 
     def setUp(self):
         self.server = chain.ChainServer("/unused")
+        self.server.harness = "chat"
         self.server.send_status = lambda *args, **kwargs: None
 
     def test_system_prompt_is_composed_once_per_session_and_variant(self):
@@ -1993,6 +1994,7 @@ class SessionRobustnessTests(unittest.TestCase):
     def test_web_capability_is_answered_without_tools(self):
         spoken, bodies = [], []
         server = chain.ChainServer("/unused")
+        server.harness = "chat"
         server.send_status = lambda *args, **kwargs: None
         server.say = lambda conn, text, *args, **kwargs: spoken.append(text)
         def fake_stream(conn, body, rounds, counter, t_start, on_tool=None, **_options):
@@ -2123,6 +2125,14 @@ class SessionRobustnessTests(unittest.TestCase):
 class ProductBoundaryTests(unittest.TestCase):
     """Haru stays upstream research; the shipped voice chain is all there is."""
 
+    def test_voice_harness_defaults_to_pi_and_chat_requires_an_override(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CHAIN_HARNESS", None)
+            self.assertEqual(chain.ChainServer("/unused").harness, "pi")
+        with mock.patch.dict(os.environ, {"CHAIN_HARNESS": "chat"}):
+            self.assertEqual(chain.ChainServer("/unused").harness, "chat")
+
     def test_active_runtime_has_no_haru_package_import(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[2]
@@ -2130,10 +2140,7 @@ class ProductBoundaryTests(unittest.TestCase):
             source = path.read_text(encoding="utf-8")
             self.assertNotIn("import haru", source, path.name)
             self.assertNotIn("haru_mlx.", source, path.name)
-        talk = (root / "voice" / "talk.sh").read_text(encoding="utf-8")
-        self.assertNotIn("--native", talk)
-        self.assertNotIn("haru_mlx", talk)
-        self.assertIn("python -m voice.fluxibri_voice", talk.replace('"$PY" -u -m', 'python -m'))
+        self.assertFalse((root / "voice" / "talk.sh").exists())
 
     def test_client_debug_can_show_that_a_turn_was_captured(self):
         from pathlib import Path

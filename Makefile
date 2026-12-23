@@ -1,8 +1,8 @@
 # Verification and operations for a small repository with no build system.
 .PHONY: help demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-rust verify-lean verify-voice verify-native native-client voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
-        powergate plant plant-day agent links ports serve serve-gate doctor doctor-dev \
+        powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
-        setup app status start stop uninstall config check-exporter up down \
+        app config check-exporter up down \
         install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate
 
 .DEFAULT_GOAL := help
@@ -148,26 +148,11 @@ strings: ## Check English display copy in Python, Swift and Pi chat
 links: ## Fail on links to missing files or headings
 	$(PY) scripts/check_links.py
 
-ports: ## Fail when a tracked unit binds a port missing from architecture.md
+ports: ## Check documented ports, host profiles and the Pi proxy path
 	$(PY) scripts/check_ports.py
-
-setup: ## Install venv, dependencies and the LaunchAgent, then start it
-	$(PY) scripts/setup.py --install
 
 app: ## Build the menu-bar app into ~/Applications
 	$(PY) scripts/build_app.py --install
-
-status: ## Report what the workstation install is missing
-	$(PY) scripts/setup.py --check
-
-start: ## Start the model server via launchd
-	$(PY) scripts/setup.py --start
-
-stop: ## Stop the model server
-	$(PY) scripts/setup.py --stop
-
-uninstall: ## Remove the LaunchAgent; venv and weights stay
-	$(PY) scripts/setup.py --uninstall
 
 config: ## Validate the gate configuration (ENV_FILE=powergate.env)
 	$(PY) powergate/server.py --check $(if $(ENV_FILE),--env-file $(ENV_FILE))
@@ -206,9 +191,6 @@ serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
 	ENERGY_ENDPOINT=$${ENERGY_ENDPOINT:-http://127.0.0.1:9100/energy} \
 	UPSTREAM_BASE=$${UPSTREAM_BASE:-http://127.0.0.1:8090/v1} \
 	POWERGATE_PORT=$${POWERGATE_PORT:-8091} $(PY) powergate/server.py
-
-serve: ## Serve the MLX packs as an OpenAI endpoint on :8090 (foreground)
-	cd workers/apple-text && .venv/bin/python server.py
 
 verify-rust: ## Run the experimental Rust gate tests and Python parity checks
 	cargo test --locked --manifest-path rust-gate/Cargo.toml

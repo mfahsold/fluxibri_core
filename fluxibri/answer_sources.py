@@ -48,6 +48,32 @@ def _label(value, limit):
     return "".join(char for char in text if unicodedata.category(char)[0] != "C")[:limit]
 
 
+_NON_PUBLIC_V4 = (ipaddress.ip_network("192.0.0.0/24"),
+                  ipaddress.ip_network("192.88.99.0/24"))
+_NON_PUBLIC_V6 = (ipaddress.ip_network("2001::/23"),
+                  ipaddress.ip_network("100::/64"),
+                  ipaddress.ip_network("64:ff9b::/96"))
+
+
+def is_public_address(address):
+    """True only for globally routable unicast addresses (no DNS lookup).
+
+    Python 3.9's ``is_global`` alone accepts multicast and several special
+    destinations; spell them out so the display URL policy stays aligned with
+    the native client's ``browser_url`` through the shared parity fixture.
+    """
+    if not isinstance(address, (ipaddress.IPv4Address, ipaddress.IPv6Address)):
+        return False
+    if address.version == 6 and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    if (not address.is_global or address.is_private or address.is_loopback
+            or address.is_link_local or address.is_multicast or address.is_unspecified
+            or address.is_reserved):
+        return False
+    networks = _NON_PUBLIC_V4 if address.version == 4 else _NON_PUBLIC_V6
+    return not any(address in network for network in networks)
+
+
 def source_url(value):
     """Validate display links without contacting a publisher or resolving DNS."""
     if (not isinstance(value, str) or not 0 < len(value) <= 2048
@@ -67,12 +93,12 @@ def source_url(value):
         address = ipaddress.ip_address(host)
     except ValueError:
         parts = host.split(".")
-        if (len(parts) < 2 or host.endswith((".localhost", ".local", ".internal", ".lan"))
+        if (len(parts) < 2 or host.endswith((".localhost", ".local", ".internal", ".lan", ".home.arpa"))
                 or re.fullmatch(r"(?:[0-9]+|0x[0-9a-f]*)", parts[-1])
                 or any(not part or not part.replace("-", "").isalnum() for part in parts)):
             return ""
     else:
-        if not address.is_global:
+        if not is_public_address(address):
             return ""
     return value
 
@@ -412,7 +438,8 @@ def image_preview(page, image, tls_context, *, user_agent):
         deadline = time.monotonic() + PREVIEW_TIMEOUT
         addresses = tuple(dict.fromkeys(row[4][0] for row in socket.getaddrinfo(
             target.hostname, 443, type=socket.SOCK_STREAM)))
-        if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
+        if not addresses or any(not is_public_address(ipaddress.ip_address(ip))
+                                for ip in addresses):
             return ""
         path = target.path or "/"
         if target.query:

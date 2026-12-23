@@ -91,7 +91,9 @@ private final class VoiceAudio {
         }
 
         let halfDuplex = voice["mode"] as? String != "full_duplex"
-        let timing = try audioTiming(handshake(conn, halfDuplex: halfDuplex))
+        let hello = try voiceBegin(
+            conn, preferences: voiceStartPreferences(halfDuplex: halfDuplex, answerPreviews: true))
+        let timing = try audioTiming(hello)
         if isCancelled { return }
         conn.setReadTimeout(seconds: 0)
         let audio = DuplexAudio(input: input, output: output, bufferMs: buffer, marginMs: margin,
@@ -154,66 +156,46 @@ private final class VoiceAudio {
         return connection != nil && !cancelled
     }
 
-    private func handshake(_ conn: Connection, halfDuplex: Bool) throws -> [String: Any] {
-        guard let (kind, _) = conn.readMessage(), kind == Message.assets.rawValue else {
-            throw VoiceError("The voice server did not start a valid session.")
-        }
-        var preferences: [String: Any] = ["answer_sources": true, "answer_previews": true]
-        if halfDuplex { preferences["speak_first"] = false }
-        try conn.sendJSON(.start, preferences)
-        while let (kind, payload) = conn.readMessage() {
-            if kind == Message.hello.rawValue { return try decodeJSON(payload) }
-            if kind == Message.error.rawValue { throw VoiceError(sessionMessage(try decodeJSON(payload))) }
-        }
-        throw VoiceError("The voice server did not become ready.")
-    }
-
     private func receive(_ conn: Connection, audio: DuplexAudio, emit: (Event) -> Void) throws {
-        while !isCancelled, let (kind, payload) = conn.readMessage() {
-            switch Message(rawValue: kind) {
-            case .frame:
-                let frame = try decodeFrame(payload)
+        while !isCancelled {
+            guard let incoming = try voiceNext(conn) else { break }
+            switch incoming {
+            case .frame(let index, let stepSeconds, let pcm):
                 audio.gated = false
-                audio.receive(index: frame.index, pcm: frame.pcm, step: frame.stepSeconds)
-            case .transcript:
-                emit(.transcript(String(decoding: payload, as: UTF8.self)))
-            case .text where !audio.suppressesModel:
-                emit(.reply(String(decoding: payload, as: UTF8.self)))
-            case .status:
-                let status = try decodeJSON(payload)
-                if status["tts_voice"] is [String: Any] {
-                    emit(.speechVoice(String(decoding: payload, as: UTF8.self)))
+                audio.receive(index: index, pcm: pcm, step: stepSeconds)
+            case .transcript(let text):
+                emit(.transcript(text))
+            case .text(let text):
+                if !audio.suppressesModel { emit(.reply(text)) }
+            case .status(let status):
+                if status.body["tts_voice"] is [String: Any] {
+                    emit(.speechVoice(status.rawJSON))
                 }
-                if let stage = status["stage"] as? String {
-                    if stage == "done" {
-                        if !audio.suppressesModel, let sources = status["sources"] as? [[String: Any]], !sources.isEmpty {
-                            emit(.sources(String(decoding: payload, as: UTF8.self)))
+                if let stage = status.stage {
+                    if status.done {
+                        if !audio.suppressesModel,
+                           let sources = status.body["sources"] as? [[String: Any]],
+                           !sources.isEmpty {
+                            emit(.sources(status.rawJSON))
                         }
                         audio.finishReply()
                     }
-                    let tool = status["tool"] as? String
+                    let tool = status.tool
                     emit(.stage(stage == "tool" ? "tool:" + (tool ?? "") : stage))
                 }
-            case .error:
-                let error = try decodeJSON(payload)
-                let message = sessionMessage(error)
-                if error["reason"] as? String == "power" {
-                    if let farewell = error["spoken_message"] as? String { emit(.farewell(farewell)) }
+            case .error(let body, let message):
+                if body["reason"] as? String == "power" {
+                    if let farewell = body["spoken_message"] as? String { emit(.farewell(farewell)) }
                     throw VoiceError(message)
                 }
                 emit(.notice(message))
-            default:
+            case .grant, .ignored:
                 break
             }
         }
         if !isCancelled {
             throw VoiceError("The voice server connection was interrupted.")
         }
-    }
-
-    private func sessionMessage(_ body: [String: Any]) -> String {
-        [body["message"] as? String ?? "Could not start a voice conversation.",
-         body["hint"] as? String].compactMap { $0 }.joined(separator: "\n")
     }
 }
 

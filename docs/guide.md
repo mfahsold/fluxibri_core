@@ -494,12 +494,9 @@ fluxibri service reload
 For schema errors, the daemon keeps failing closed; use the printed field,
 correct the file, validate, then reload or restart the session service.
 
-For standalone development and compatibility, the voice server can also be
-started directly:
-
-```bash
-cd /path/to/fluxibri_core/voice && GATE_URL=http://127.0.0.1:8091 ./talk.sh
-```
+Start a voice session from the Mac menu-bar app or with `fluxibri voice`;
+both use the per-user session service, which owns the voice process and the
+Powergate grant. A second standalone voice server entry is not installed.
 
 ## Connect the inverter
 

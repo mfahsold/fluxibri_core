@@ -1,10 +1,13 @@
 import base64
+import json
+from pathlib import Path
 import socket
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 
 from fluxibri.answer_sources import (
+    source_url,
     FetchedText, MAX_IMAGE_BYTES, SourceCollector, _bounded_image, answer_cards, clean_sources, image_preview,
     map_places,
 )
@@ -212,6 +215,13 @@ class AnswerSourcesTests(unittest.TestCase):
             self.assertEqual(_bounded_image(response), "")
         response.read.assert_not_called()
 
+
+    def test_source_url_matches_shared_client_fixture(self):
+        fixture = Path(__file__).resolve().parents[2] / "tests/parity/source_url_cases.json"
+        cases = json.loads(fixture.read_text(encoding="utf-8"))
+        for case in cases:
+            with self.subTest(url=case["url"]):
+                self.assertEqual(bool(source_url(case["url"])), case["allowed"])
 
 if __name__ == "__main__":
     unittest.main()

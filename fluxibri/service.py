@@ -547,9 +547,12 @@ class SessionService:
                             record["map_places"] = places
                 turns.append(record)
             status = None
+            status_text = ""
             if work:
                 from .work_checkpoint import work_status as _work_status
+                from .presentation import format_work_status
                 status = _work_status(work)
+                status_text = format_work_status(work)
             return {"session_id": session.id,
                     "turns": turns,
                     **({"context_session": session.conversation.context_session}
@@ -557,7 +560,8 @@ class SessionService:
                     **({"unanswered": dict(unanswered)} if unanswered else {}),
                     **({"notes": notes} if notes else {}),
                     **({"work_checkpoint": dict(work)} if work else {}),
-                    **({"work_status": status} if status else {})}
+                    **({"work_status": status} if status else {}),
+                    **({"work_status_text": status_text} if status_text else {})}
 
     def context(self, session_id: str, *, inherited_only: bool = False) -> dict:
         """Completed dialogue from this conversation and its explicit parents."""

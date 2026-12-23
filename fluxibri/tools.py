@@ -42,7 +42,7 @@ except (OSError, SyntaxError) as error:  # incompatible optional dependency
         "Optional article extractor unavailable (%s)", type(error).__name__)
     trafilatura = None
 
-from .answer_sources import FetchedText, SourceCollector, image_preview, source_url
+from .answer_sources import FetchedText, SourceCollector, image_preview, is_public_address, source_url
 from .config import default_memory_dir, repo_root
 from .documents import document_path
 from .power import capability_verdicts, power_source
@@ -513,7 +513,7 @@ def _is_public_host(host: str) -> bool:
         except ValueError:
             return False
         seen = True
-        if not ip.is_global:
+        if not is_public_address(ip):
             return False
     return seen
 

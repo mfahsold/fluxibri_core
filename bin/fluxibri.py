@@ -63,7 +63,6 @@ from fluxibri.voice_client import list_sessions, run_session
 
 SCRIPTS = REPO / "scripts"
 HARNESS = REPO / "harness"
-VOICE = REPO / "voice"
 DEFAULT_URL = default_gate_url()
 
 # One structured catalogue for `fluxibri --help` and `fluxibri help`. Keep
@@ -427,25 +426,6 @@ def feedback(argv):
         return 1
     print(t("cli.feedback.saved", turn=row["turn_id"], label=row["label"]))
     return 0
-
-
-def voice(argv, prog="fluxibri voice"):
-    parser = argparse.ArgumentParser(prog=prog)
-    parser.add_argument("--voice-dir", default=os.environ.get(
-        "FLUXIBRI_VOICE_DIR", str(VOICE)))
-    args = parser.parse_args(argv)
-    voice_dir = Path(args.voice_dir).expanduser()
-    script = voice_dir / "talk.sh"
-    if not script.exists():
-        print(t("cli.voice.not_set_up", script=script))
-        print("Erwartet wird %s im selben Checkout." % VOICE)
-        return 1
-    env = dict(os.environ)
-    env.setdefault("GATE_URL", DEFAULT_URL)
-    try:
-        return subprocess.call([str(script)], cwd=str(voice_dir), env=env)
-    except KeyboardInterrupt:
-        return 130
 
 
 def managed_voice(argv, prog="fluxibri voice"):

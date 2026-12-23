@@ -365,7 +365,7 @@ class LocalEar:
             self.proc = subprocess.Popen(
                 [sys.executable, "-m", "voice.asr_worker_process"],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                # Ctrl+C in talk.sh's foreground must not traceback through
+                # Ctrl+C in the foreground launcher must not traceback through
                 # the worker's pipes; the parent's exit closes them anyway
                 # (field log 2026-12-02: KeyboardInterrupt dump in the session log)
                 start_new_session=True)

@@ -1,0 +1,146 @@
+[
+  {
+    "url": "https://www.hamburg.de/tourismus/weihnachten-hamburg/",
+    "allowed": true
+  },
+  {
+    "url": "http://example.com/a?b=1",
+    "allowed": true
+  },
+  {
+    "url": "https://sub.domain.example.org:8443/path",
+    "allowed": true
+  },
+  {
+    "url": "https://www.example.com./path",
+    "allowed": true
+  },
+  {
+    "url": "https://8.8.8.8/",
+    "allowed": true
+  },
+  {
+    "url": "https://[2606:4700:4700::1111]/",
+    "allowed": true
+  },
+  {
+    "url": "http://127.0.0.1/",
+    "allowed": false
+  },
+  {
+    "url": "http://192.168.1.10/x",
+    "allowed": false
+  },
+  {
+    "url": "http://10.0.0.1/",
+    "allowed": false
+  },
+  {
+    "url": "http://localhost/",
+    "allowed": false
+  },
+  {
+    "url": "http://printer.local/",
+    "allowed": false
+  },
+  {
+    "url": "http://foo.internal/",
+    "allowed": false
+  },
+  {
+    "url": "http://foo.lan/",
+    "allowed": false
+  },
+  {
+    "url": "http://foo.home.arpa/",
+    "allowed": false
+  },
+  {
+    "url": "http://[::1]/",
+    "allowed": false
+  },
+  {
+    "url": "http://169.254.169.254/",
+    "allowed": false
+  },
+  {
+    "url": "https://0.0.0.0/",
+    "allowed": false
+  },
+  {
+    "url": "https://100.64.0.1/",
+    "allowed": false
+  },
+  {
+    "url": "https://224.0.0.1/",
+    "allowed": false
+  },
+  {
+    "url": "https://8.8.8.8:0/",
+    "allowed": false
+  },
+  {
+    "url": "file:///private/etc/hosts",
+    "allowed": false
+  },
+  {
+    "url": "javascript:alert(1)",
+    "allowed": false
+  },
+  {
+    "url": "https://user@example.com/",
+    "allowed": false
+  },
+  {
+    "url": "https://user:pass@example.com/",
+    "allowed": false
+  },
+  {
+    "url": "https://example.com/ with spaces",
+    "allowed": false
+  },
+  {
+    "url": "https://example.com\\@evil.example/",
+    "allowed": false
+  },
+  {
+    "url": "https://example.com:0/path",
+    "allowed": false
+  },
+  {
+    "url": "http://127.0.0.1.com/",
+    "allowed": true
+  },
+  {
+    "url": "http://[ff02::1]/",
+    "allowed": false
+  },
+  {
+    "url": "http://[2001:db8::1]/",
+    "allowed": false
+  },
+  {
+    "url": "https://[::ffff:8.8.8.8]/",
+    "allowed": true
+  },
+  {
+    "url": "https://[::ffff:127.0.0.1]/",
+    "allowed": false
+  },
+  {
+    "url": "https://[64:ff9b::1]/",
+    "allowed": false
+  },
+  {
+    "url": "http://192.0.0.9/",
+    "allowed": false
+  },
+  {
+    "url": "https://198.18.0.1/",
+    "allowed": false
+  },
+  {
+    "url": "https://192.88.99.1/",
+    "allowed": false
+  }
+]

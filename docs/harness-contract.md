@@ -167,13 +167,15 @@ clears the previous call's receipt. Powergate's retry timing remains authoritati
 
 Interactive text uses the same boundary through `harness/ask.py`. Its default
 runner is Pi (`--runner pi`), with an isolated interactive profile and the
-`fluxibri` provider; `--runner chat` keeps the direct OpenAI-compatible path.
+`fluxibri` provider; `--runner chat` keeps the direct OpenAI-compatible path
+for isolated direct-chat tests, not as a fallback.
 Managed voice uses the same adapter in `voice/fluxibri_voice.py`
 (`CHAIN_HARNESS=pi` by default): it starts a session-scoped Pi RPC process,
 exposes only Fluxibri tools over a private Unix socket bridge, streams safe
 text deltas to sentence-level TTS, and maps Powergate refusals to structured
 voice failures without fallback. `CHAIN_HARNESS=chat` keeps the legacy voice
-turn runner.
+turn runner only for explicit regression/direct-chat diagnostics; tests
+choose it where needed rather than overriding the default globally.
 
 Ask's clients receive one final structured receipt after the turn. For a
 managed conversation, the owner persists the answer and its document and

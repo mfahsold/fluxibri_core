@@ -126,9 +126,9 @@ Do not compare results from different modes or memory states as one series.
 | Live fleet audit | `fluxibri fleet` (`--json` for scripts) / `make fleet` | Probed from the workstation using the configured channels |
 | Remote rollout | `make install-jetson` · `make install-pi` · `make install-t14s` · `make install-pi-worker` (`HOST=user@host` or `~/.fluxibri/hosts.json`) | Writes `.fluxibri-release` (`commit`, `deployed_at`, `device`) after the profile's readiness probe succeeds |
 
-`make status` and `make config` are read-only. Neither starts a service, and
-both exit non-zero when something is wrong, so a cron or a CI step can use
-them.
+`make config` validates settings and `make doctor` reports live health.
+Neither starts a service, and both exit non-zero when something is wrong, so
+a cron or a CI step can use them.
 The session service owns voice lifecycle and the Powergate grant handle. Use
 `fluxibri service status`, `fluxibri service start`, `fluxibri service stop`,
 and `fluxibri service restart` to inspect or control its per-user LaunchAgent.
@@ -427,11 +427,11 @@ managed OpenAI-compatible server.
 |---|---|---|
 | every request `503 not enough surplus` | it is dark, or thresholds are too high | `/power` shows signals and the decision |
 | `503 stale power signal` | exporter down, slow, or returning 500 | `make check-exporter URL=...`, then fetch it by hand |
-| `502 upstream` | model server not up, wrong port, model still loading | `make status`, `systemctl status llama`, `journalctl -u llama -n 50` |
+| `502 upstream` | model server not up, wrong port, model still loading | `fluxibri doctor` / `make doctor`, `systemctl status llama`, `journalctl -u llama -n 50` |
 | `404` from upstream | `UPSTREAM_BASE` points at a different API root than the client uses | `make doctor` prints the path the gate asked for |
 | `cannot bind 127.0.0.1:8091` | another process owns the configured gate port | `lsof -nP -iTCP:8091 -sTCP:LISTEN`, then check the gate configuration |
 | `configuration is not valid` | env file typo | the message names every field; `make config` repeats it |
-| launchd: `Could not find service` | plist not bootstrapped, or removed after a move | `make status`, then `bash install.sh` |
+| launchd: `Could not find service` | plist not bootstrapped, or removed after a move | `fluxibri doctor`, then `bash install.sh` |
 | inline `<audio\|>` token in Gemma 4 MLX output | `logit_bias` missing or MTP speculative draft enabled on `mlx-vlm 0.8.1` | verify `params.logit_bias` (`258882`/`258883: -100`) on Mac channels and leave `MLX_DRAFT_MODEL` unset |
 | `libcublas.so.12: cannot open shared object file` on Jetson | JetPack CUDA library dir missing from `ldconfig` cache | add `/usr/local/lib/ollama/cuda_jetpack6` to `/etc/ld.so.conf.d/fluxibri-llama.conf` and run `sudo ldconfig` |
 | coherent request, garbage answer | a ternary GGUF was loaded by a build without ternary support | restart with the PrismML build |
@@ -560,8 +560,8 @@ Stable error codes include `asr_unreachable`, `asr_no_speech`,
 `power_insufficient`, `protocol_expected_start`, `socket_write_failed` and
 `server_handshake_timeout`. The client prints a safe German sentence and the
 technical log retains the detail; a failure is never only a changed status
-line. `talk.sh` now propagates a non-zero client status instead of appending
-`|| true`, and prints the paths above when it exits with an error.
+line. The native client exits non-zero on failure and prints the socket path
+with structured hints, without hiding a failed exit status.
 
 ## Run the optional Phonon speech worker
 

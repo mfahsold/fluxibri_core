@@ -638,11 +638,16 @@ class ServiceTests(unittest.TestCase):
         self.service.end(sid)
         recovered, _, _ = self._service_on_same_state()
         history = recovered.history(sid)
+        from fluxibri.presentation import format_work_status
         failed, answered = history["turns"]
         self.assertEqual(failed["user"], request)
         self.assertEqual(failed["failure"], failure.public())
         self.assertEqual(failed["work_id"], work["id"])
         self.assertEqual(history["work_checkpoint"]["id"], work["id"])
+        self.assertEqual(history["work_status"]["kind"], "work")
+        self.assertEqual(history["work_status_text"],
+                         format_work_status(history["work_checkpoint"]))
+        self.assertIn("Work progress:", history["work_status_text"])
         self.assertNotIn("unanswered", history)
         self.assertEqual(answered["assistant"], "Es ist elf Uhr.")
 

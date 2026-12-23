@@ -12,6 +12,25 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **One voice protocol owner.** The terminal voice client and the menu-bar
+  app now share `voice/client/Shared/VoiceProtocol.swift` for handshake,
+  status, grant and error frames. The dead `bin/fluxibri.py voice()` wrapper,
+  `voice/talk.sh` and the old Bonsai `make setup`/`make serve` installation
+  path were retired; `fluxibri voice` and the session service are the single
+  managed entry, while `workers/apple-text/` stays manual compatibility.
+- **One work-status and URL policy.** `session.history` publishes the
+  Python-rendered `work_status_text` used by the app instead of duplicating
+  formatting in Rust. Python and Rust now check the shared URL safety matrix
+  in `tests/parity/source_url_cases.json`, including multicast and
+  special-purpose addresses, and the stale Python-only parity test was
+  removed in favor of the real Rust parity suites.
+- **Pi proxy and inventory hygiene.** Pi vision, Phonon, sanoTTS and
+  tiny-voca-de units share the canonical `/opt/npu-vision/on_demand.py`;
+  `scripts/check_ports.py` now also validates backend ports, host install
+  manifests and Pi proxy paths, while keeping resident Vosk ASR as the checked
+  exception. Voice tests no longer globally force `CHAIN_HARNESS=chat`, so the
+  default Pi harness is exercised by default and legacy runner tests are
+  explicit.
 - Add passive fleet snapshots to the session API (`workspace.fleet`) and the
   Rust `fluxibri-control fleet` CLI. The call reports gate inventory without
   probing or waking on-demand workers; readiness stays unknown.

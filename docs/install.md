@@ -129,17 +129,11 @@ The unified workstation MLX worker runs via `workers/apple-vision/start.sh`
 and `deploy/hosts/workstation/com.fluxibri.vision.plist.template` on
 `127.0.0.1:8090` (`com.fluxibri.vision`, serving both text and vision through
 `mlx-community/gemma-4-12B-it-4bit`). The legacy `workers/apple-text/` worker
-(`com.fluxibri.bonsai-serve`) remains available for ternary Bonsai packs when
-needed, but steps aside while the unified server owns `:8090`: two agents
-cannot share one port, so `make setup` removes the stale legacy agent instead
-of loading it. `make setup` (`scripts/setup.py --install`) is idempotent,
-backs up older plists as `.plist.bak`, and asks interactively before any
-download; the packs and their sizes are in [models.md](models.md#catalog).
-
-```bash
-make status                                     # check the legacy worker
-python3 scripts/setup.py --dry-run --install     # preview its installation
-```
+and its `com.fluxibri.bonsai-serve` template remain in the repository for
+operators who still serve ternary Bonsai packs manually; the active Bonsai
+installer and `make setup`/`make serve` targets were retired so no second agent
+competes for `:8090`. The packs and their sizes are in
+[models.md](models.md#catalog).
 
 The plist contains absolute paths. If you move or rename the repository, run
 `bash install.sh` again to refresh the LaunchAgents and CLI link. Logs go
@@ -150,8 +144,8 @@ to `~/Library/Logs/vision.log` (unified MLX server) and
 Parakeet recognition dependencies. The Pi's Vosk worker can handle
 recognition without MLX. Both the menu-bar app and `fluxibri voice` use the
 local session service, which starts the voice runtime. `make voice-client`
-builds the Swift terminal audio client. `voice/talk.sh` is the standalone
-development entry point.
+builds the Swift terminal audio client; both native clients share the wire
+protocol in `voice/client/Shared/`.
 
 Voice also needs a reachable speech synthesis worker at the top-level
 `runtime.tts_url` in `~/.fluxibri/config.json`. Set up the desired worker

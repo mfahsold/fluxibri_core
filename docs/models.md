@@ -887,9 +887,9 @@ integrations directly at `:8090`; the workstation ACP default is the gate on
 `:8091`.
 
 > **Legacy `workers/apple-text/` (Bonsai MLX):** The older `mlx_server.py`
-> worker and `com.fluxibri.bonsai-serve` LaunchAgent remain in the repository
-> for operators who still serve ternary Bonsai packs, but they are no longer
-> the default workstation worker.
+> worker and its plist template remain in the repository for operators who
+> still serve ternary Bonsai packs manually, but they are no longer the
+> default workstation worker and have no active installer or `make` target.
 
 ## Boundaries
 

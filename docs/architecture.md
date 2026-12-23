@@ -226,10 +226,11 @@ reduced to the passages that match the query before it enters the prompt.
 
 Günther is the default persona used by this chain. It is not the name of the
 chain's runtime. The runtime is `voice.fluxibri_voice`, started by the
-session service for managed sessions. `voice/talk.sh` remains a standalone
-development path with a private default socket. The session API is versioned
-JSON-lines over a user-local Unix socket. The Swift audio protocol is a binary
-contract shared by the terminal client and the Mac app's audio library.
+session service; there is no separate standalone server entry point. The
+session API is versioned JSON-lines over a user-local Unix socket. The Swift
+audio protocol is a binary contract owned in `voice/client/Shared/` and shared
+for handshake, status and error parsing by the terminal client and the Mac
+app's audio library; each client keeps its own presentation.
 
 Haru-4B and its upstream PyTorch, MLX and vLLM implementations are archived
 under `archive/`. Haru is not a productive fallback: the chain has exactly one
@@ -537,8 +538,10 @@ dedicated vision and audio node (`:8082` NPU vision, `:8186` sanoTTS,
 `:8185` Phonon TTS, `:8085` tiny-voca-de TTS, and `:8086` ASR).
 `fluxibri hosts` prints this table from the gate's own channel configuration so
 the active routing stays inspectable in one command. `scripts/check_ports.py`
-(part of `make verify-local`) fails when a tracked unit binds a port that is
-missing from this table.
+(part of `make verify-local`) fails when a tracked unit binds a public or
+backend port missing from this table, when `deploy/hosts/*/install.json`
+references a missing file or unit, or when Pi units diverge from the shared
+on-demand proxy path or make resident Vosk ASR on-demand.
 
 ## Model placement
 
@@ -584,7 +587,7 @@ bridge carries evidence between model calls in the same conversation.
 | Entry point | How it uses the plan |
 |---|---|
 | Terminal and menu-bar questions | The same Ask harness renders progress and reports the saved artifact |
-| Managed and standalone voice | The voice runtime feeds the plan to Pi or the legacy chat runner and reports stages to the audio client |
+| Managed voice | The voice runtime feeds the plan to Pi by default (explicit `CHAIN_HARNESS=chat` is a regression/direct-chat path) and reports stages to the audio client |
 | Queued tasks | The scheduler carries the recorded floor into the actual request and records the model served |
 | ACP | Automatic mode applies the floor to each editor request; explicit model selection remains available |
 | Direct OpenAI clients | Powergate honors the model preference and floor supplied by the caller |

@@ -122,7 +122,7 @@ def configure_logging(component: str = "voice", stream=None):
     """Configure stderr plus an optional JSONL sink.
 
     Idempotent per process.  Tests may pass a stream; production leaves it on
-    stderr, where talk.sh and launchd can capture it.
+    stderr, where the session service and launchd can capture it.
     """
     global _CONFIGURED
     level_name = os.environ.get("FLUXIBRI_LOG_LEVEL", "").strip().upper()

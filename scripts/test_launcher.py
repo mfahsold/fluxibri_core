@@ -256,12 +256,6 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual([fact["text"] for fact in facts], ["The dog's name is Sora."])
         self.assertEqual(facts[0]["evidence"]["quote"], "My dog's name is Sora.")
 
-    def test_voice_ctrl_c_is_a_clean_exit_not_a_traceback(self):
-        with mock.patch.object(fluxibri.subprocess, "call",
-                               side_effect=KeyboardInterrupt), \
-             mock.patch.object(fluxibri.Path, "exists", return_value=True):
-            self.assertEqual(fluxibri.voice([]), 130)
-
     def test_voice_is_managed_and_talk_stays_compatible(self):
         with mock.patch.object(fluxibri, "managed_voice", return_value=0) as voice:
             self.assertEqual(fluxibri.main(["voice", "--profile", "household"]), 0)
@@ -1043,27 +1037,21 @@ class LocalInstallProfileTest(unittest.TestCase):
                 if "@WORKDIR@" in template.read_text(encoding="utf-8"):
                     self.assertEqual(record["WorkingDirectory"], workdir)
 
-    def test_legacy_model_server_steps_aside_for_the_unified_one(self):
-        # One port, one agent: installing both only produces bind errors.
-        args = mock.Mock(dry_run=False, force=False, no_start=False,
-                         port=8090, host="127.0.0.1")
-        with mock.patch.object(
-                setup, "loaded",
-                side_effect=lambda label=setup.LABEL: label == setup.VISION_LABEL), \
-                mock.patch.object(setup, "VISION_PLIST") as vision_plist, \
-                mock.patch.object(setup, "PLIST") as plist, \
-                mock.patch.object(setup, "render_plist") as render, \
-                mock.patch.object(setup, "run") as run:
-            vision_plist.exists.return_value = True
-            plist.exists.return_value = False
-            self.assertEqual(setup.install(args), 0)
-        render.assert_not_called()
-        run.assert_not_called()
+    def test_legacy_bonsai_installer_entry_is_retired(self):
+        source = (Path(__file__).resolve().parents[1] / "scripts" / "setup.py").read_text()
+        self.assertNotIn("bonsai-serve", source)
+        self.assertNotIn("workers/apple-text", source)
+        self.assertNotIn('add_argument("--install",', source)
+        self.assertFalse(hasattr(setup, "install"))
+        self.assertFalse(hasattr(setup, "LABEL"))
+        self.assertIn("--install-gate", source)
+        # The retained worker remains importable for manual compatibility.
+        self.assertTrue((ROOT / "workers" / "apple-text" / "server.py").is_file())
 
     def test_voice_lives_in_this_checkout(self):
-        self.assertEqual(fluxibri.VOICE, fluxibri.REPO / "voice")
-        self.assertTrue((fluxibri.VOICE / "fluxibri_voice.py").is_file())
-        self.assertTrue((fluxibri.VOICE / "talk.sh").is_file())
+        voice = fluxibri.REPO / "voice"
+        self.assertTrue((voice / "fluxibri_voice.py").is_file())
+        self.assertFalse((voice / "talk.sh").exists())
 
     def test_local_profile_has_no_reference_lan(self):
         path = Path(__file__).resolve().parents[1] / "deploy/hosts/workstation/powergate.local.env.example"

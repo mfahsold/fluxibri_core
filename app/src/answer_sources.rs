@@ -8,6 +8,7 @@ use objc2::{
 use objc2_app_kit::*;
 use objc2_foundation::{NSData, NSDataBase64DecodingOptions, NSURL};
 use serde_json::Value;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 const MAX_SOURCES: usize = 3;
 const MAX_IMAGE_BASE64: usize = 128 * 1024;
@@ -72,29 +73,126 @@ impl SourceButton {
     }
 }
 
-/// Interpret evidence URLs as explicit browser navigation only. The session
-/// service owns public DNS validation. The view rejects local names, IP
-/// literals, credentials and non-web schemes before creating any action.
+/// Interpret evidence URLs as explicit browser navigation only. Keep these
+/// checks aligned with `fluxibri/answer_sources.py:source_url` via the shared
+/// fixture under `tests/parity/source_url_cases.json`.
 fn browser_url(text: &str) -> Option<Retained<NSURL>> {
     if text.len() > 2_048 || text.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
         return None;
     }
     let url = NSURL::URLWithString(&string(text))?;
     let scheme = url.scheme()?.to_string().to_ascii_lowercase();
-    let raw_host = url.host()?.to_string().to_ascii_lowercase();
-    let host = raw_host.trim_end_matches('.');
-    let top_level = host.rsplit_once('.')?.1;
     if !matches!(scheme.as_str(), "http" | "https")
-        || !top_level.chars().any(char::is_alphabetic)
-        || host.contains(':')
-        || matches!(top_level, "localhost" | "local" | "internal" | "lan")
-        || host.ends_with(".home.arpa")
         || url.user().is_some()
         || url.password().is_some()
+        || url.port().is_some_and(|port| port.intValue() == 0)
     {
         return None;
     }
+    let raw_host = url.host()?.to_string().to_ascii_lowercase();
+    let host = raw_host
+        .trim_end_matches('.')
+        .trim_start_matches('[')
+        .trim_end_matches(']');
+    if host.is_empty() {
+        return None;
+    }
+    if let Ok(address) = host.parse::<IpAddr>() {
+        if !is_global_ip(address) {
+            return None;
+        }
+    } else {
+        if host.contains(':') || host.contains('\\') {
+            return None;
+        }
+        let parts: Vec<&str> = host.split('.').collect();
+        if parts.len() < 2
+            || host.ends_with(".localhost")
+            || host.ends_with(".local")
+            || host.ends_with(".internal")
+            || host.ends_with(".lan")
+            || host.ends_with(".home.arpa")
+        {
+            return None;
+        }
+        let top = *parts.last()?;
+        if top.chars().all(|ch| ch.is_ascii_digit())
+            || (top.starts_with("0x")
+                && top[2..].chars().all(|ch| ch.is_ascii_hexdigit()))
+        {
+            return None;
+        }
+        if parts.iter().any(|part| {
+            part.is_empty()
+                || part
+                    .chars()
+                    .any(|ch| !(ch.is_alphanumeric() || ch == '-'))
+        }) {
+            return None;
+        }
+    }
     Some(url)
+}
+
+fn is_global_ip(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(ip) => is_global_v4(ip),
+        IpAddr::V6(ip) => is_global_v6(ip),
+    }
+}
+
+fn is_global_v4(ip: Ipv4Addr) -> bool {
+    let octets = ip.octets();
+    if ip.is_unspecified()
+        || ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_broadcast()
+        || ip.is_documentation()
+        || ip.is_multicast()
+    {
+        return false;
+    }
+    // Shared address space, reserved, benchmarking and relay ranges that are
+    // not globally routable unicast (the same rejection Python's ipaddress
+    // marks as non-global).
+    !(octets[0] == 0
+        || (octets[0] == 100 && (octets[1] & 0xc0) == 64)
+        || (octets[0] == 192 && octets[1] == 0 && octets[2] == 0)
+        || (octets[0] == 192 && octets[1] == 0 && octets[2] == 0
+            && octets[3] >= 170 && octets[3] <= 171)
+        || (octets[0] == 198 && (octets[1] == 18 || octets[1] == 19))
+        || (octets[0] == 192 && octets[1] == 88 && octets[2] == 99)
+        || octets[0] >= 240)
+}
+
+fn is_global_v6(ip: Ipv6Addr) -> bool {
+    if let Some(mapped) = ip.to_ipv4_mapped() {
+        return is_global_v4(mapped);
+    }
+    let segments = ip.segments();
+    if ip.is_unspecified()
+        || ip.is_loopback()
+        || ip.is_multicast()
+        || (segments[0] & 0xfe00) == 0xfc00
+        || (segments[0] & 0xffc0) == 0xfe80
+        || (segments[0] == 0x2001 && (segments[1] & 0xfe00) == 0)
+        || (segments[0] == 0x2001 && segments[1] == 0x0db8)
+        || (segments[0] == 0x2001 && segments[1] == 0x0010)
+        || (segments[0] == 0x0100
+            && segments[1] == 0
+            && segments[2] == 0
+            && segments[3] == 0)
+        || (segments[0] == 0x0064
+            && segments[1] == 0xff9b
+            && segments[2] == 0
+            && segments[3] == 0
+            && segments[4] == 0
+            && segments[5] == 0)
+    {
+        return false;
+    }
+    true
 }
 
 fn display_text(s: &str, limit: usize) -> String {
@@ -293,6 +391,21 @@ mod tests {
             assert!(browser_url(unsafe_url).is_none(), "{unsafe_url}");
         }
         assert!(browser_url("https://www.hamburg.de/tourismus/").is_some());
+    }
+
+    #[test]
+    fn browser_url_matches_the_shared_source_url_fixture() {
+        let fixture: Value =
+            serde_json::from_str(include_str!("../../tests/parity/source_url_cases.json"))
+                .expect("valid source URL fixture");
+        for case in fixture.as_array().expect("fixture array") {
+            let url = case["url"].as_str().expect("fixture URL");
+            assert_eq!(
+                browser_url(url).is_some(),
+                case["allowed"].as_bool().expect("fixture expectation"),
+                "source URL policy differs for {url}"
+            );
+        }
     }
 
     #[test]

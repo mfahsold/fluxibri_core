@@ -17,6 +17,7 @@ JSON_SHA256="aadf3fa588925e21744ff7684fb1e22f8df0509a3eb8d1fdd1c5078e9382adf6"
 VOCOS_BIG_SHA256="0ffd6cd0078dc1bff4e6bc3ac1f5e31d4a981df7458beec5902787ee03035e03"
 VOCOS_SMALL_SHA256="e8a72c5d43f00c534049eb73a1c3602e4368e7309684005c45d3dd9193c1fedd"
 SERVICE="pi-tts.service"
+ON_DEMAND_PROXY="/opt/npu-vision/on_demand.py"
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 
 usage() {
@@ -221,7 +222,9 @@ install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de-vocos-big.pt" \
 install -o "$owner" -g "$group" -m 0644 "$stage/tiny-voca-de-vocos-small.pt" \
   "$ROOT/tiny-voca-de-vocos-small.pt"
 install -o "$owner" -g "$group" -m 0644 "$repo/deploy/hosts/pi5/pi-tts.py" "$ROOT/fluxibri-pi-tts.py"
-install -o "$owner" -g "$group" -m 0644 "$repo/workers/on_demand.py" "$ROOT/fluxibri-on-demand.py"
+# One resident proxy copy serves all Pi model/speech units. The vision
+# profile installs the same path from install.json.
+install -D -o root -g root -m 0644 "$repo/workers/on_demand.py" "$ON_DEMAND_PROXY"
 cat > "$stage/release.json" <<EOF
 {"code":"$CODE_TAG","model":"$MODEL_TAG","model_sha256":"$MODEL_SHA256","vocos":"big"}
 EOF
@@ -231,4 +234,7 @@ install -o root -g root -m 0644 "$stage/$SERVICE" "/etc/systemd/system/$SERVICE"
 systemctl daemon-reload
 systemctl enable "$SERVICE"
 systemctl restart "$SERVICE"
+# The old private copy was only for this service; drop it once the canonical
+# proxy is running.
+rm -f "$ROOT/fluxibri-on-demand.py"
 check_health "$health_url" 30

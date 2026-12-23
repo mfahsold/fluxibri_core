@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Install, start and check the workstation side of Fluxibri.
+"""Install, check and operate the per-user workstation side of Fluxibri.
 
-Everything that used to be manual: the virtualenv, the pinned dependencies,
-the model packs, and the LaunchAgent. Each step is idempotent, and every
-command is printed before it runs, so --dry-run is an honest preview.
+The channel model worker is prepared by workers/apple-vision/start.sh; this
+script installs the Powergate, session service, optional local worker
+LaunchAgents, scheduler and client links. Each step is idempotent, and every
+action is printed before it runs, so --dry-run is an honest preview.
 
-    python3 scripts/setup.py --check        # one table: what is missing
-    python3 scripts/setup.py --install      # venv, deps, plist, start
-    python3 scripts/setup.py --start        # start what is installed
-    python3 scripts/setup.py --stop
-    python3 scripts/setup.py --uninstall    # plist only; venv and packs stay
+    python3 scripts/setup.py --check-install  # Python, profile and tool check
+    python3 scripts/setup.py --install-gate   # gate, plant, session service
+    python3 scripts/setup.py --uninstall-gate # remove core agents and app link
+    python3 scripts/setup.py --dev-on|--dev-off|--dev-status
 
+The legacy Bonsai model installer was retired; the worker source stays for
+manual compatibility, but no active setup target installs it.
 The Jetson is installed by systemd units instead; see deploy/hosts/jetson/README.md.
 """
 
@@ -23,7 +25,6 @@ import os
 import platform
 import plistlib
 import shutil
-import socket
 import subprocess
 import sys
 import time
@@ -43,21 +44,13 @@ from fluxibri.config import (ConfigError, SESSIOND_LABEL, chat_url_for_gate, def
                              default_path, default_socket, load)
 from powergate import config as gate_config
 
-BONSAI = REPO / "workers/apple-text"
-VENV = BONSAI / ".venv"
-VENV_PYTHON = VENV / "bin/python"
-REQUIREMENTS = BONSAI / "requirements.txt"
-LABEL = "com.fluxibri.bonsai-serve"
 GATE_LABEL = "com.fluxibri.powergate"
 PLANT_LABEL = "com.fluxibri.plant-sim"
 PLIST_DIR = Path.home() / "Library/LaunchAgents"
-PLIST = PLIST_DIR / (LABEL + ".plist")
 GATE_PLIST = PLIST_DIR / (GATE_LABEL + ".plist")
 PLANT_PLIST = PLIST_DIR / (PLANT_LABEL + ".plist")
-LOG = Path.home() / "Library/Logs/bonsai-serve.log"
 GATE_LOG = Path.home() / "Library/Logs/powergate.log"
 PLANT_LOG = Path.home() / "Library/Logs/plant-sim.log"
-TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.bonsai-serve.plist.template"
 GATE_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.powergate.plist.template"
 PLANT_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.template"
 VISION_LABEL = "com.fluxibri.vision"
@@ -116,12 +109,7 @@ DEMO_START_SOC = "85"
 # Python's HTTPServer can spend about 35 seconds resolving the local hostname
 # before listening on a clean macOS VM (actions/runner-images#14409).
 HTTP_STARTUP_TIMEOUT_S = 60
-PACKS = {
-    "bonsai-25-text": "prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit",
-    "bonsai-9b-mlx": "prism-ml/Ternary-Bonsai-2-9B-mlx-2bit",
-}
 MIN_PYTHON = (3, 9)
-MIN_FREE_GB = 12
 
 
 def run(command, dry=False, check=True):
@@ -131,323 +119,12 @@ def run(command, dry=False, check=True):
     return subprocess.run(command, check=check, text=True)
 
 
-def healthz(port, timeout=1.0):
-    try:
-        with urllib.request.urlopen("http://127.0.0.1:%d/healthz" % port, timeout=timeout) as response:
-            return True, json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, OSError, ValueError):
-        return False, {}
-
-
-def port_owner(port):
-    """True when something is listening, False when the port is free."""
-    with socket.socket() as probe:
-        probe.settimeout(0.3)
-        return probe.connect_ex(("127.0.0.1", port)) == 0
-
-
-def loaded(label=LABEL):
+def loaded(label):
     if not shutil.which("launchctl"):
         return False
     result = subprocess.run(["launchctl", "print", "%s/%d/%s" % ("gui", os.getuid(), label)],
                             capture_output=True, text=True)
     return result.returncode == 0
-
-
-class Report:
-    def __init__(self):
-        self.rows = []
-
-    def add(self, status, name, detail, hint=""):
-        self.rows.append((status, name, detail, hint))
-
-    def print(self):
-        width = max(len(name) for _, name, _, _ in self.rows)
-        for status, name, detail, hint in self.rows:
-            print("  %-4s %-*s %s" % (status, width, name, detail))
-            if hint:
-                print("       %-*s %s" % (width, "", hint))
-        failures = [row for row in self.rows if row[0] == "fail"]
-        if failures:
-            print("\n%d check(s) failed. Hints are above; --install fixes the first three." % len(failures))
-        return 1 if failures else 0
-
-
-def check(port):
-    report = Report()
-
-    version = ".".join(str(part) for part in sys.version_info[:3])
-    if sys.version_info[:2] >= MIN_PYTHON:
-        report.add("ok", "python", "%s at %s" % (version, sys.executable))
-    else:
-        report.add("fail", "python", version, "need Python >= %s" % ".".join(map(str, MIN_PYTHON)))
-
-    if VENV_PYTHON.exists():
-        result = subprocess.run([str(VENV_PYTHON), "-V"], capture_output=True, text=True)
-        report.add("ok", "venv", str(VENV), result.stdout.strip() or result.stderr.strip())
-    else:
-        report.add("fail", "venv", "missing at %s" % VENV, "python3 scripts/setup.py --install")
-
-    probe = (
-        "import mlx.core, mlx_lm, transformers;"
-        "print('mlx %s, mlx-lm %s, transformers %s' %"
-        " (mlx.core.__version__, mlx_lm.__version__, transformers.__version__))"
-    )
-    if VENV_PYTHON.exists():
-        result = subprocess.run([str(VENV_PYTHON), "-c", probe], capture_output=True, text=True)
-        if result.returncode == 0:
-            report.add("ok", "dependencies", result.stdout.strip())
-        else:
-            detail = (result.stderr.strip().splitlines() or ["import failed"])[-1]
-            report.add("fail", "dependencies", detail,
-                       "%s -m pip install -r %s" % (VENV_PYTHON, REQUIREMENTS))
-    else:
-        report.add("skip", "dependencies", "no venv yet")
-
-    for pack, repo_id in PACKS.items():
-        path = REPO / "models" / pack
-        if path.is_dir() and any(path.iterdir()):
-            report.add("ok", "pack " + pack, str(path))
-        else:
-            report.add("warn", "pack " + pack, "missing",
-                       "%s download %s" % (str(VENV / "bin/hf"), repo_id))
-
-    if PLIST.exists():
-        state = "loaded" if loaded() else "installed, not loaded"
-        report.add("ok", "launchagent", "%s (%s)" % (PLIST, state))
-    else:
-        report.add("warn", "launchagent", "not installed", "python3 scripts/setup.py --install")
-    if GATE_ENV.exists():
-        report.add("ok", "gate env", str(GATE_ENV))
-    else:
-        report.add("warn", "gate env", "not created", "python3 scripts/setup.py --install-gate")
-    if GATE_PLIST.exists():
-        report.add("ok", "gate agent", "loaded" if loaded(GATE_LABEL) else "not loaded")
-    else:
-        report.add("info", "gate agent", "not installed", "python3 scripts/setup.py --install-gate")
-    if SESSIOND_PLIST.exists():
-        report.add("ok", "session service",
-                   "loaded" if loaded(SESSIOND_LABEL) else "installed, not loaded")
-    else:
-        report.add("info", "session service", "not installed",
-                   "python3 scripts/setup.py --install-gate")
-    if BIN_LINK.is_symlink() or BIN_LINK.exists():
-        if str(BIN_DIR) not in os.environ.get("PATH", "").split(os.pathsep):
-            report.add("warn", "command", "%s is not in PATH" % BIN_DIR,
-                       'echo \'export PATH="$HOME/.local/bin:$PATH"\' >> ~/.zshrc')
-        else:
-            report.add("ok", "command", str(BIN_LINK))
-    else:
-        report.add("info", "command", "not installed", "python3 scripts/setup.py --install-gate")
-    if MENUBAR_APP.is_dir():
-        report.add("ok", "menu bar", str(MENUBAR_APP))
-    else:
-        report.add("info", "menu bar", "not installed", "python3 scripts/setup.py --install-gate")
-    if VISION_PLIST.exists():
-        report.add("ok", "vision agent", "loaded" if loaded(VISION_LABEL) else "not loaded")
-    elif vision_ready():
-        report.add("warn", "vision agent", "venv ready, agent not installed",
-                   "python3 scripts/setup.py --install-gate")
-    else:
-        report.add("info", "vision agent", "no venv yet",
-                   "workers/apple-vision/start.sh (once), then --install-gate")
-
-    if port_owner(port):
-        up, payload = healthz(port)
-        if up:
-            report.add("ok", "port %d" % port, "answering: %s" % payload.get("model", "unknown"))
-        else:
-            report.add("warn", "port %d" % port, "occupied by something else",
-                       "stop it or pass --port; see lsof -nP -iTCP:%d -sTCP:LISTEN" % port)
-    else:
-        report.add("ok", "port %d" % port, "free")
-
-    free_gb = shutil.disk_usage(REPO).free / 1e9
-    if free_gb >= MIN_FREE_GB:
-        report.add("ok", "disk", "%.0f GB free" % free_gb)
-    else:
-        report.add("warn", "disk", "%.0f GB free" % free_gb,
-                   "the 27B pack needs about 10 GB")
-
-    if LOG.exists():
-        report.add("info", "log", str(LOG))
-    else:
-        report.add("info", "log", "no log yet (%s)" % LOG)
-    return report.print()
-
-
-def render_plist(port, host, dry=False):
-    replacements = {
-        "@LABEL@": LABEL,
-        "@PYTHON@": str(VENV_PYTHON),
-        "@SERVER@": str(BONSAI / "server.py"),
-        "@HOST@": host,
-        "@PORT@": str(port),
-        "@WORKDIR@": str(REPO),
-        "@LOG@": str(LOG),
-        "@MODELS@": str(REPO / "models"),
-    }
-    text = plist_text(TEMPLATE, replacements)
-    print("$ write %s" % PLIST)
-    if dry:
-        return
-    PLIST_DIR.mkdir(parents=True, exist_ok=True)
-    if PLIST.exists():
-        backup = PLIST.with_suffix(".plist.bak")
-        shutil.copy2(PLIST, backup)
-        print("  (backup: %s)" % backup)
-    PLIST.write_text(text, encoding="utf-8")
-    PLIST.chmod(0o644)
-
-
-def bootstrap(port, dry=False, wait_s=90):
-    uid = os.getuid()
-    if loaded():
-        run(["launchctl", "kickstart", "-k", "gui/%d/%s" % (uid, LABEL)], dry=dry)
-    else:
-        run(["launchctl", "bootstrap", "gui/%d" % uid, str(PLIST)], dry=dry)
-    if dry:
-        return 0
-    print("waiting for http://127.0.0.1:%d/healthz (model load takes a few seconds)" % port)
-    deadline = time.time() + wait_s
-    while time.time() < deadline:
-        up, payload = healthz(port)
-        if up:
-            print("model server is up: %s" % payload.get("model", "unknown"))
-            return 0
-        time.sleep(2)
-    print("model server did not answer within %ds; check %s" % (wait_s, LOG))
-    return 1
-
-
-PROBE = ("import mlx.core, mlx_lm, transformers;"
-         "print('mlx %s, mlx-lm %s, transformers %s' %"
-         " (mlx.core.__version__, mlx_lm.__version__, transformers.__version__))")
-
-
-def deps_ok():
-    if not VENV_PYTHON.exists():
-        return False
-    return subprocess.run([str(VENV_PYTHON), "-c", PROBE],
-                          capture_output=True, text=True).returncode == 0
-
-
-def pip_install(arguments, dry=False):
-    """Use the venv's pip, or uv's, or bootstrap pip - in that order."""
-    if subprocess.run([str(VENV_PYTHON), "-c", "import pip"],
-                      capture_output=True).returncode == 0:
-        return run([str(VENV_PYTHON), "-m", "pip", "install", "--quiet"] + arguments, dry=dry)
-    uv = shutil.which("uv")
-    if uv:
-        return run([uv, "pip", "install", "--quiet", "--python", str(VENV_PYTHON)] + arguments,
-                   dry=dry)
-    run([str(VENV_PYTHON), "-m", "ensurepip", "--upgrade"], dry=dry)
-    return run([str(VENV_PYTHON), "-m", "pip", "install", "--quiet"] + arguments, dry=dry)
-
-
-def venv_interpreter():
-    """The interpreter that builds the venv. mlx wheels need >=3.10 while the
-    CLT `python3` can be 3.9, so the choice is explicit: uv first (it can
-    fetch its own CPython), then modern pythonX.Y, then sys.executable with
-    an honest warning instead of a pip wall of text."""
-    if shutil.which("uv"):
-        return ["uv", "venv", str(VENV), "--python", "3.12"]
-    for version in ("3.13", "3.12", "3.11", "3.10"):
-        path = shutil.which("python%s" % version)
-        if path:
-            return [path, "-m", "venv", str(VENV)]
-    if sys.version_info[:2] < (3, 10):
-        print("WARNUNG: python3 ist %s und zu alt fuer mlx; 'brew install uv' "
-              "oder python3.12 noetig." % ".".join(map(str, sys.version_info[:3])))
-    return [sys.executable, "-m", "venv", str(VENV)]
-
-
-def install(args):
-    # The unified MLX server owns :8090. A second agent on the same port only
-    # produces "Address already in use" restarts, so the legacy Bonsai server
-    # steps aside instead of fighting it.
-    if loaded(VISION_LABEL) or (VISION_PLIST.exists() and vision_ready()):
-        print("vision server owns :%d; legacy bonsai-serve is not installed"
-              % VISION_PORT)
-        if loaded(LABEL):
-            run(["launchctl", "bootout", "gui/%d/%s" % (os.getuid(), LABEL)],
-                check=False)
-        if PLIST.exists() and not args.dry_run:
-            PLIST.unlink()
-            print("$ rm %s" % PLIST)
-        return 0
-    if not VENV_PYTHON.exists():
-        run(venv_interpreter(), dry=args.dry_run)
-    if deps_ok() and not args.force:
-        print("dependencies already import; skipping pip (--force re-installs)")
-    else:
-        pip_install(["-r", str(REQUIREMENTS)], dry=args.dry_run)
-        if not args.dry_run and not deps_ok():
-            print("dependencies still do not import; see the pip output above")
-            return 1
-    render_plist(args.port, args.host, dry=args.dry_run)
-    for pack, repo_id in PACKS.items():
-        path = REPO / "models" / pack
-        if not (path.is_dir() and any(path.iterdir())):
-            # huggingface-hub 1.x: the runner is `hf` in the venv; the old
-            # `-m huggingface_hub.commands.huggingface_cli` was removed upstream.
-            command = [str(VENV / "bin/hf"), "download", repo_id]
-            print("missing pack %s; fetch it with:" % pack)
-            print("  %s" % " ".join(command))
-            print("  (the 27B pack becomes models/bonsai-25-text via docs/models.md)")
-            # An interactive install does not hand a command to somebody who
-            # never asked for one — it asks (in plain language) whether to
-            # run it, and runs it only for a yes. Scripts and --dry-run keep
-            # the printed command, path unchanged.
-            if not args.dry_run and sys.stdin.isatty() and not args.no_start:
-                answer = input("Soll ich das Modellpaket %s jetzt "
-                               "herunterladen? [J/n] " % pack).strip().lower()
-                if answer in ("", "j", "y", "yes", "ja"):
-                    print("hole %s — das kann einige Minuten dauern; der "
-                          "Fortschritt laeuft unten weiter" % repo_id)
-                    fetched = subprocess.run(command, check=False)
-                    if fetched.returncode == 0:
-                        print("paket %s da" % pack)
-                    else:
-                        print("Download abgebrochen/fehlgeschlagen (rc=%d); "
-                              "spaeter von Hand:" % fetched.returncode)
-                        print("  %s" % " ".join(command))
-                else:
-                    print("uebersprungen — spaeter noch einmal: %s"
-                          % " ".join(command))
-    if args.no_start:
-        print("installed; start it with: python3 scripts/setup.py --start")
-        return 0
-    return bootstrap(args.port, dry=args.dry_run)
-
-
-def start(args):
-    if not PLIST.exists():
-        print("%s is not installed. Run --install first." % PLIST)
-        return 1
-    return bootstrap(args.port)
-
-
-def stop(args):
-    if not shutil.which("launchctl"):
-        print("launchctl not found; this is the macOS path")
-        return 1
-    if not loaded():
-        print("%s is not loaded; nothing to stop" % LABEL)
-        return 0
-    result = run(["launchctl", "bootout", "gui/%d/%s" % (os.getuid(), LABEL)], check=False)
-    return 0 if result.returncode == 0 else 1
-
-
-def uninstall(args):
-    stop(args)
-    if PLIST.exists():
-        print("$ rm %s" % PLIST)
-        if not args.dry_run:
-            PLIST.unlink()
-    print("kept: %s (venv) and %s (weights); remove them by hand if you want the disk back."
-          % (VENV, REPO / "models"))
-
 
 
 def gate_env_ready():
@@ -1199,20 +876,16 @@ def uninstall_gate(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--check", action="store_true", help="report what is missing (default)")
-    action.add_argument("--check-install", action="store_true", help="check the Mac installer requirements")
-    action.add_argument("--install", action="store_true", help="venv, dependencies, plist, start")
-    action.add_argument("--start", action="store_true", help="start the installed agent")
-    action.add_argument("--stop", action="store_true", help="stop the agent")
-    action.add_argument("--uninstall", action="store_true", help="remove the agent")
-    action.add_argument("--install-gate", action="store_true",
-                        help="gate + demo plant as services (the ask-path)")
+    action.add_argument("--check-install", action="store_true",
+                        help="check the Mac installer requirements")
     action.add_argument("--dev-on", action="store_true",
                         help="generous local development energy (temporary)")
     action.add_argument("--dev-off", action="store_true",
                         help="restore the gate policy from before --dev-on")
     action.add_argument("--dev-status", action="store_true",
                         help="show whether development energy is active")
+    action.add_argument("--install-gate", action="store_true",
+                        help="gate + demo plant as services (the ask-path)")
     action.add_argument("--uninstall-gate", action="store_true",
                         help="remove the gate and demo-plant agents")
     action.add_argument("--start-session", action="store_true",
@@ -1225,8 +898,6 @@ def main(argv=None):
                         help="install or start the per-user background scheduler")
     action.add_argument("--stop-scheduler", action="store_true",
                         help="stop the background scheduler and disable it at login")
-    parser.add_argument("--port", type=int, default=8090)
-    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--no-start", action="store_true",
                         help="write the install files without starting agents or opening the app")
     parser.add_argument("--core", action="store_true",
@@ -1235,18 +906,15 @@ def main(argv=None):
     parser.add_argument("--prepare-model", action="store_true",
                         help="with --install-gate: ask before preparing the optional model")
     parser.add_argument("--dry-run", action="store_true", help="print commands, change nothing")
-    parser.add_argument("--force", action="store_true",
-                        help="with --install: reinstall dependencies even if they import")
     args = parser.parse_args(argv)
 
     if args.check_install:
         return check_workstation()
     dev_flags = (args.dev_on or args.dev_off or args.dev_status)
-    if args.check or not (args.install or args.start or args.stop or args.uninstall
-                          or args.install_gate or args.uninstall_gate
-                          or args.start_session or args.stop_session
-                          or args.restart_session or args.start_scheduler or args.stop_scheduler or dev_flags):
-        return check(args.port)
+    if not (args.install_gate or args.uninstall_gate or args.start_session
+            or args.stop_session or args.restart_session or args.start_scheduler
+            or args.stop_scheduler or dev_flags):
+        return check_workstation()
     if args.dev_status:
         if DEV_MODE_MARKER.exists():
             try:
@@ -1271,17 +939,11 @@ def main(argv=None):
         return install_scheduler(args)
     if args.stop_scheduler:
         return stop_scheduler(dry=args.dry_run)
-    if args.install:
-        return install(args)
     if args.install_gate:
         return install_gate(args)
     if args.uninstall_gate:
         return uninstall_gate(args)
-    if args.start:
-        return start(args)
-    if args.stop:
-        return stop(args)
-    return uninstall(args)
+    return check_workstation()
 
 
 if __name__ == "__main__":
