@@ -19,6 +19,9 @@ All notable changes to this project will be documented in this file.
   static "Working…", and render assistant Markdown plus common LaTeX math as
   native attributed text (bold, headings, lists, code, links, fractions,
   roots and scripts) while keeping raw Copy text intact.
+- Give every speech bubble in the menu-bar app its own Copy and native macOS
+  Share actions, with raw Markdown and sanitized source links preserved for
+  copying or sharing; the footer Copy shortcut remains for whole results.
 - Repair Pi voice fallback: restore the missing `os` import in `pi-asr.py`
   and keep `pi-asr.service` resident (Vosk cold load ~76 s exceeds the voice
   fallback deadline); warm ASR answers in 0.53 s over Tailscale.

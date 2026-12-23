@@ -1395,7 +1395,8 @@ inference request. [ACP and MCP setup](harness-acp-bridge.md)
 
 On macOS, run the native layout check to exercise AppKit controls and long
 messages on the main thread. It checks the composer with an attachment, the
-Voice controls and Copy, the workspace tabs, Photo Booth, and 3D status.
+Voice controls, per-bubble Copy and Share actions, the workspace tabs, Photo
+Booth, and 3D status.
 It also checks scrolling in the 320-point compact workspace. An optional
 output directory saves light and dark screenshots with sample text.
 

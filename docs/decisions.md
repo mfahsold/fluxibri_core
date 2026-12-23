@@ -6,6 +6,29 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — Per-message Copy and Share in the native app
+
+- **Shape.** Every `Timeline` speech bubble owns two native borderless AppKit
+  action buttons: Copy (`doc.on.doc`) writes that bubble's text to the
+  general pasteboard, and Share (`square.and.arrow.up`) opens the system
+  `NSSharingServicePicker` anchored to the button. Assistant bubbles keep
+  their raw answer separate from the rendered Markdown/LaTeX and extend
+  Copy/Share with the same sanitized source appendix as the existing Copy
+  action; streaming voice updates and arriving sources update the action
+  text. User, saved, status and error bubbles copy their own text. The
+  existing footer Copy and Cmd+Shift+C remain the last-result/whole-
+  conversation shortcut.
+- **Why.** The footer Copy only held the latest answer or selected
+  conversation, so earlier messages could not be copied from the native UI.
+  Per-bubble actions also preserve Markdown and LaTeX source text verbatim
+  even though the bubble renders formatting. Share uses the standard macOS
+  sharing services and never adds a hosted path or stores shared content.
+- **Tests.** `--check-layout` verifies each bubble's actions sit below the
+  body and above sources, are active native buttons with icon and tooltip,
+  and copy the bubble's own text for assistant answers with safe sources,
+  consecutive user bubbles, saved conversations and streamed updates;
+  snapshots include the action icons.
+
 ## 2026-12-23 — Resident Pi ASR fallback and repair of the voice path
 
 - **Shape.** `deploy/hosts/pi5/pi-asr.service` runs `pi-asr.py` directly again

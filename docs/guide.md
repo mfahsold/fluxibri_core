@@ -79,9 +79,11 @@ answer, `k` in the main menu copies the latest text, with its original
 line breaks and indentation. If an answer reached its length limit,
 Fluxibri labels it as partial.
 
-In the Mac app, status messages wrap below the conversation. Scroll inside a
-long message to read the rest. Hover over a shortened attachment name or
-active microphone name to see the full name.
+In the Mac app, status messages wrap below the conversation. Every speech
+bubble has its own **Copy** and **Share** buttons; Copy keeps the raw
+Markdown/LaTeX and safe source links, and Share opens the macOS sharing
+menu. Scroll inside a long message to read the rest. Hover over a shortened
+attachment name or active microphone name to see the full name.
 
 ### Ask about a file
 
@@ -213,8 +215,9 @@ Its note menu shows the files Fluxibri confirmed, and **Resume work** continues
 an unfinished dossier. If a voice request times out, the conversation displays
 the failed turn. **Try again** sends its saved question when there is no
 tracked work. Open **Tasks** to submit a background request or read
-a finished result. Use the **Copy** button or press **⌘⇧C** to copy the
-displayed answer, conversation, note or task result. To copy an excerpt,
+a finished result. Use the footer **Copy** button or press **⌘⇧C** to copy the
+displayed answer, conversation, note or task result; use a bubble's own Copy
+or Share button to copy or share that message. To copy an excerpt,
 select it and press **⌘C**. In a shell, `fluxibri chats SESSION_ID` and
 `fluxibri tasks TASK_ID` show the selected records.
 

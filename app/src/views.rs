@@ -3,13 +3,14 @@ use crate::map::{MapExcerpt, Scene, places_button};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, ProtocolObject};
-use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2::{AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::*;
 use objc2_foundation::{
     NSArray, NSAttributedString, NSMutableAttributedString, NSNumber, NSPoint, NSRange, NSRect,
-    NSSize, NSString, NSURL,
+    NSRectEdge, NSSize, NSString, NSURL,
 };
 use serde_json::Value;
+use std::cell::RefCell;
 use std::fs;
 use std::io::{self, Read};
 use std::os::unix::ffi::OsStrExt;
@@ -893,6 +894,120 @@ mod image_io {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BubbleAction {
+    Copy,
+    Share,
+}
+
+struct BubbleActionState {
+    kind: BubbleAction,
+    text: String,
+    picker: Option<Retained<NSSharingServicePicker>>,
+}
+
+define_class!(
+    #[unsafe(super(NSButton, NSControl, NSView, NSResponder, objc2_foundation::NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = RefCell<BubbleActionState>]
+    struct BubbleActionButton;
+
+    impl BubbleActionButton {
+        #[unsafe(method(performBubbleAction:))]
+        fn perform(&self, _: &AnyObject) {
+            let (kind, text) = {
+                let state = self.ivars().borrow();
+                (state.kind, state.text.clone())
+            };
+            match kind {
+                BubbleAction::Copy => {
+                    let board = NSPasteboard::generalPasteboard();
+                    board.clearContents();
+                    let copied = board.setString_forType(
+                        &string(&text),
+                        unsafe { NSPasteboardTypeString },
+                    );
+                    crate::with_app(|app| {
+                        app.feedback(if copied {
+                            "Copied to clipboard."
+                        } else {
+                            "Clipboard unavailable."
+                        });
+                    });
+                }
+                BubbleAction::Share => {
+                    if let Some(previous) = self.ivars().borrow_mut().picker.take() {
+                        previous.close();
+                    }
+                    let value = string(&text);
+                    let item: &AnyObject = value.as_ref();
+                    let items = NSArray::from_slice(&[item]);
+                    let picker = unsafe {
+                        NSSharingServicePicker::initWithItems(NSSharingServicePicker::alloc(), &items)
+                    };
+                    picker.showRelativeToRect_ofView_preferredEdge(
+                        self.bounds(),
+                        self,
+                        NSRectEdge::MaxY,
+                    );
+                    self.ivars().borrow_mut().picker = Some(picker);
+                }
+            }
+        }
+    }
+);
+
+impl BubbleActionButton {
+    fn new(kind: BubbleAction, text: &str, mtm: MainThreadMarker) -> Retained<Self> {
+        let state = RefCell::new(BubbleActionState {
+            kind,
+            text: text.to_owned(),
+            picker: None,
+        });
+        let button: Retained<Self> = unsafe {
+            msg_send![
+                super(Self::alloc(mtm).set_ivars(state)),
+                initWithFrame: rect(0.0, 0.0, BUBBLE_ACTION_WIDTH, BUBBLE_ACTION_HEIGHT)
+            ]
+        };
+        button.setBordered(false);
+        button.setTitle(&string(""));
+        button.setImagePosition(NSCellImagePosition::ImageOnly);
+        let (symbol, label, hint) = match kind {
+            BubbleAction::Copy => ("doc.on.doc", "Copy message", "Copy"),
+            BubbleAction::Share => ("square.and.arrow.up", "Share message", "Share…"),
+        };
+        let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+            &string(symbol),
+            Some(&string(label)),
+        );
+        button.setImage(image.as_deref());
+        button.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
+        button.setToolTip(Some(&string(hint)));
+        description(&button, label);
+        unsafe {
+            button.setTarget(Some(button.as_ref()));
+            button.setAction(Some(sel!(performBubbleAction:)));
+        }
+        button
+    }
+
+    fn set_copy_text(&self, text: &str) {
+        let mut state = self.ivars().borrow_mut();
+        state.text.clear();
+        state.text.push_str(text);
+    }
+
+    #[cfg(debug_assertions)]
+    fn copy_text(&self) -> String {
+        self.ivars().borrow().text.clone()
+    }
+}
+
+const BUBBLE_ACTION_WIDTH: f64 = 24.0;
+const BUBBLE_ACTION_HEIGHT: f64 = 20.0;
+const BUBBLE_ACTION_GAP: f64 = 2.0;
+
 pub struct Timeline {
     pub scroll: Retained<NSScrollView>,
     document: Retained<Canvas>,
@@ -911,6 +1026,10 @@ struct Bubble {
     width: f64,
     offset: f64,
     rich: bool,
+    raw_text: String,
+    copy_text: String,
+    copy: Retained<BubbleActionButton>,
+    share: Retained<BubbleActionButton>,
     sources: Option<SourcePanel>,
     map: Option<BubbleMap>,
 }
@@ -1063,6 +1182,10 @@ impl Timeline {
 
         let canvas = Canvas::new(rect(0.0, 0.0, width, 1.0), mtm);
         card.setContentView(Some(&canvas));
+        let copy = BubbleActionButton::new(BubbleAction::Copy, text, mtm);
+        let share = BubbleActionButton::new(BubbleAction::Share, text, mtm);
+        canvas.addSubview(&copy);
+        canvas.addSubview(&share);
         heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         heading.setFrame(rect(11.0, 7.0, width - 22.0, 17.0));
         heading.setToolTip(Some(&string(speaker)));
@@ -1096,6 +1219,10 @@ impl Timeline {
             width,
             offset,
             rich,
+            raw_text: text.to_owned(),
+            copy_text: text.to_owned(),
+            copy,
+            share,
             sources: None,
             map: None,
         };
@@ -1109,12 +1236,18 @@ impl Timeline {
 
     pub fn update_last(&mut self, text: &str) {
         let follow = self.near_end();
-        if let Some(bubble) = &self.last {
+        if let Some(bubble) = &mut self.last {
             if bubble.rich {
                 set_rich_text(&bubble.body, text, 14.0);
             } else {
                 bubble.body.setStringValue(&string(text));
             }
+            bubble.raw_text.clear();
+            bubble.raw_text.push_str(text);
+            bubble.copy_text.clear();
+            bubble.copy_text.push_str(text);
+            bubble.copy.set_copy_text(text);
+            bubble.share.set_copy_text(text);
             self.bottom = bubble.layout();
             self.fit_inline(follow);
         }
@@ -1132,6 +1265,10 @@ impl Timeline {
         }
         bubble.canvas.addSubview(&panel.view);
         bubble.sources = Some(panel);
+        let copy = crate::answer_sources::copy_text(&bubble.raw_text, sources);
+        bubble.copy_text = copy.clone();
+        bubble.copy.set_copy_text(&copy);
+        bubble.share.set_copy_text(&copy);
         self.bottom = bubble.layout();
         // Keep the text in view as its evidence arrives. The reader can scroll to the cards.
         self.fit_inline(false);
@@ -1146,6 +1283,60 @@ impl Timeline {
         self.last
             .as_ref()
             .map(|bubble| bubble.body.attributedStringValue().string().to_string())
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn check_last_actions(&self, expected_copy: &str) -> crate::session::Result<()> {
+        let bubble = self
+            .last
+            .as_ref()
+            .ok_or("The conversation has no bubble with message actions.")?;
+        if bubble.copy_text != expected_copy
+            || bubble.copy.copy_text() != expected_copy
+            || bubble.share.copy_text() != expected_copy
+        {
+            return Err(format!(
+                "Message actions should copy the bubble's own text, expected {expected_copy:?}."
+            )
+            .into());
+        }
+        let body = bubble.body.frame();
+        let copy = bubble.copy.frame();
+        let share = bubble.share.frame();
+        if copy.min().x < 10.0
+            || share.max().x > bubble.width - 10.5
+            || copy.min().y < body.max().y
+            || copy.max().x + BUBBLE_ACTION_GAP > share.min().x + 0.5
+            || share.max().y > bubble.card.frame().size.height
+        {
+            return Err("Message Copy and Share buttons must sit below the text inside the bubble.".into());
+        }
+        for (name, button) in [("Copy", &bubble.copy), ("Share", &bubble.share)] {
+            let control: &AnyObject = button.as_ref();
+            if button.isHidden()
+                || !button.isEnabled()
+                || button.image().is_none()
+                || button.toolTip().is_none()
+                || button.action() != Some(sel!(performBubbleAction:))
+                || button
+                    .target()
+                    .as_deref()
+                    .is_none_or(|target| !std::ptr::eq(target, control))
+            {
+                return Err(format!(
+                    "The {name} action must be an active native message button with icon and tooltip."
+                )
+                .into());
+            }
+        }
+        if bubble
+            .sources
+            .as_ref()
+            .is_some_and(|sources| share.max().y > sources.view.frame().min().y)
+        {
+            return Err("Message actions must stay above the source panel.".into());
+        }
+        Ok(())
     }
 
     pub fn add_map_link(&mut self, places: &Value, mtm: MainThreadMarker) {
@@ -1260,7 +1451,14 @@ impl Bubble {
     fn layout(&self) -> f64 {
         let width = self.width - 22.0;
         let text_height = wrapping_height(&self.body, width);
-        let mut content_bottom = self.offset + text_height;
+        let action_y = self.offset + text_height + 1.0;
+        let share_x = self.width - 11.0 - BUBBLE_ACTION_WIDTH;
+        let copy_x = share_x - BUBBLE_ACTION_GAP - BUBBLE_ACTION_WIDTH;
+        self.copy
+            .setFrame(rect(copy_x, action_y, BUBBLE_ACTION_WIDTH, BUBBLE_ACTION_HEIGHT));
+        self.share
+            .setFrame(rect(share_x, action_y, BUBBLE_ACTION_WIDTH, BUBBLE_ACTION_HEIGHT));
+        let mut content_bottom = action_y + BUBBLE_ACTION_HEIGHT;
         if let Some(panel) = &self.sources {
             panel
                 .view

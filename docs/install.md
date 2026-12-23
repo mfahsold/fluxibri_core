@@ -72,7 +72,8 @@ the connection or run `fluxibri doctor` for the worker and tool checks.
 Use **Conversations** to read saved turns and confirmed notes or to resume
 unfinished work. Use **Tasks** to queue work and open finished results.
 Press **⌘C** for selected text or **⌘⇧C** for the latest answer or selected
-saved result. The **Copy** button also copies the complete text.
+saved result. Every speech bubble also has its own Copy and Share buttons for
+that message. The footer **Copy** button copies the complete text.
 
 `fluxibri --version` prints the checkout's version, which also appears in
 the app's Diagnostics view. Check the [release status](prd.md#published-and-development-versions)

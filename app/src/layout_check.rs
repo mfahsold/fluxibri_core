@@ -502,11 +502,12 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
          "excerpt":"White pavilions alongside the illuminated waterfront."},
         {"url":"file:///private/etc/hosts", "title":"Unsafe source"}
     ]);
+    let answer = "Start at the Rathausmarkt [1] and walk to the Jungfernstieg [2].";
     let mut app = App::new(&delegate, mtm, 320.0);
     app.handle_reply(
         Request::Ask,
         json!({"exit_code":0, "receipt": {
-            "answer":"Start at the Rathausmarkt [1] and walk to the Jungfernstieg [2].",
+            "answer": answer,
             "sources": sources,
             "map_places": ["Rathausmarkt Hamburg", "Jungfernstieg Hamburg"],
         }}),
@@ -532,6 +533,8 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         Ok(crate::map::fixture()?),
     ));
     app.live.check_map()?;
+    let expected_copy = crate::answer_sources::copy_text(answer, &sources);
+    app.live.check_last_actions(&expected_copy)?;
     if !app.copy_text.contains("[2] Christmas by the Binnenalster")
         || app.copy_text.contains("file://")
     {
@@ -540,6 +543,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     snapshot(&app.root, output, "answer-sources.png", false, mtm)?;
     app.live
         .append("You", "A different question.", true, None, mtm);
+    app.live.check_last_actions("A different question.")?;
     app.receive(Incoming::MapPreview(
         Tab::Ask,
         revision,
@@ -577,7 +581,17 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         Ok(crate::map::fixture()?),
     ));
     app.archive.check_map()?;
+    app.archive.check_last_actions(&expected_copy)?;
     snapshot(&app.root, output, "saved-answer-sources.png", true, mtm)?;
+
+    let mut live_update = App::new(&delegate, mtm, 360.0);
+    live_update
+        .live
+        .append("Fluxibri", "First streamed fragment", false, None, mtm);
+    live_update
+        .live
+        .update_last("Final streamed answer");
+    live_update.live.check_last_actions("Final streamed answer")?;
 
     let mut rich = App::new(&delegate, mtm, 544.0);
     rich.busy = true;
@@ -593,20 +607,21 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     {
         return Err("Ask progress must replace Working… with the reported status lines.".into());
     }
+    let rich_answer = "### Dossier: Nuclear fusion\n\nThe energy follows from $E = mc^2$.\n\n\
+        1. **Which topic** should the dossier cover?\n\
+        2. How many words?\n\n\
+        * **Energy source:** $E = mc^2$ and $\\frac{E}{m} = c^2$.\n\n\
+        $$\\sum_{i=1}^{n} x_i^2$$\n\n\
+        `code` and a [Link](https://example.com)";
     rich.busy = false;
     rich.progress.reset();
     rich.feedback("");
     rich.handle_reply(
         Request::Ask,
-        json!({"exit_code":0, "receipt": {"answer":
-            "### Dossier: Nuclear fusion\n\nThe energy follows from $E = mc^2$.\n\n\
-             1. **Which topic** should the dossier cover?\n\
-             2. How many words?\n\n\
-             * **Energy source:** $E = mc^2$ and $\\frac{E}{m} = c^2$.\n\n\
-             $$\\sum_{i=1}^{n} x_i^2$$\n\n\
-             `code` and a [Link](https://example.com)"}}),
+        json!({"exit_code":0, "receipt": {"answer": rich_answer}}),
     );
     rich.layout();
+    rich.live.check_last_actions(rich_answer)?;
     let rendered = rich
         .live
         .last_rendered_text()
