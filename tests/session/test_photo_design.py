@@ -77,7 +77,10 @@ class PhotoDesignTest(unittest.TestCase):
                 self.assertEqual(error.exception.code, "design_invalid")
 
     def test_a_power_refusal_and_busy_worker_remain_distinguishable(self):
-        for status, kind, expected in ((503, "power", "design_power"), (429, "capacity", "design_busy")):
+        for status, kind, expected in (
+                (503, "power", "design_power"), (429, "capacity", "design_busy"),
+                (503, "model_loading", "design_busy"),
+                (503, "context_unavailable", "design_busy")):
             with self.subTest(kind=kind):
                 self.status, self.response = status, {"error": {"type": kind}}
                 with self.assertRaises(PhotoDesignError) as error:

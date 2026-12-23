@@ -12,6 +12,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Transparent on-demand cold-start loading.** When an `on_demand` worker
+  times out during Powergate's context-token check, the gate now returns a
+  structured `503 model_loading` (`loading: true`, `Retry-After: 5`,
+  `retry_after_s: 5`, `X-Fluxibri-Error-Type`/`X-Fluxibri-Error-Code`) instead
+  of `context_unavailable`. The response is neutral for the circuit breaker
+  and forwards nothing. Ask, Pi, dossiers, 3D and the voice/photo clients
+  share a bounded 90-second loading retry window with a clear "starting on
+  demand" message; resident count failures remain explicit
+  `context_unavailable`. `POWERGATE_CONTEXT_COUNT_TIMEOUT_S` configures the
+  gate timeout (default 5 s).
 - **Documentation home refresh.** Rebuilt the root README and GitHub Pages
   home around the current Unsloth Core MLX/GGUF workflow, verified artifact
   promotion, Lean-proved decisions and the 2026-12-23 fleet campaign results.

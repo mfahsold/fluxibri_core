@@ -144,6 +144,7 @@ class ClientGone(Exception):
 _BRAIN_BUSY = {
     "capacity": t("voice.brain_capacity.headline"),
     "power_busy": t("voice.brain_power_busy.headline"),
+    "model_loading": t("voice.brain_loading.headline"),
 }
 _BRAIN_REPLY_FAILURES = {
     "context_window": ("brain_context_window", t("http.context_window")),
@@ -2051,6 +2052,8 @@ class ChainServer(ToolIntent):
             response_context = urllib.request.urlopen(request, timeout=90.0)
         except urllib.error.HTTPError as error:
             error_type = error.headers.get("X-Fluxibri-Error-Type", "") if error.headers else ""
+            if not error_type and error.headers:
+                error_type = error.headers.get("X-Fluxibri-Error-Code", "")
             if error_type in ("context_window", "context_unavailable"):
                 code, message = _BRAIN_REPLY_FAILURES[error_type]
                 raise VoiceFailure(code, message, stage="brain",

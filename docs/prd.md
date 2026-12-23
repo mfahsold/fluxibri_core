@@ -508,9 +508,9 @@ in strict mode, and its query tool found the approved fact.
 - Close the Rust gate migration with the remaining routing/proxy, slot
   reservation, context counting, network-profile and full `/channels`/models
   contracts, then run a document-backed cutover drill with rollback.
-- Qualify cold-start behavior for on-demand channels, especially the
-  context-count check timeout versus real model loading, and measure the
-  16 GiB workstation co-residency boundary for large local packs.
+- Measure the 16 GiB workstation co-residency boundary for large local
+  packs. On-demand cold-start context counting is now surfaced as a bounded
+  `model_loading` state; see [Operations](operations.md#benchmark-and-capacity-test-protocol).
 - Qualify the T14s Adreno Rusticl/Vulkan and Hexagon NPU paths under sustained
   load with hardware power telemetry, including the FastRPC fork patches and
   firmware/package baseline.

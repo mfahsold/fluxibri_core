@@ -6,6 +6,40 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-23 — On-demand cold-start context counting reports loading
+
+- **Shape.** Powergate's context-token check timeout is now configurable via
+  `POWERGATE_CONTEXT_COUNT_TIMEOUT_S` (default 5 s). When an `on_demand`
+  channel times out during that check, the gate returns HTTP 503 with
+  `error.type=model_loading`, `error.code=model_loading`, `loading=true`,
+  `retry_after_s=5`, `Retry-After: 5` and both `X-Fluxibri-Error-Type` and
+  `X-Fluxibri-Error-Code`. The response is neutral for the circuit breaker
+  (`last_outcome=model_loading`, no failure), forwards no chat request and
+  does not count as a worker failure. Resident channels and non-timeout
+  failures still return `503 context_unavailable` with an explicit code and
+  bounded retry. No new service, route or fallback was added.
+- **Client policy.** Add `fluxibri/gate_retry.py` as the single client-side
+  interpretation of `429`/`503` refusals. `model_loading` gets its own
+  bounded 90-second loading window with `Retry-After` pacing; capacity and
+  `context_unavailable` keep the three-attempt budget. Ask (direct, Pi and
+  vision), dossiers, 3D and Pi/provider plumbing use it. The Pi extension
+  surfaces `X-Fluxibri-Error-Code`; `PiError` falls back to that code when
+  `X-Fluxibri-Error-Type` is absent. CLI/presentation copy shows that the
+  local model is starting on demand rather than an unreachable worker.
+- **Why.** On-demand unloading is the intended energy-saving behavior and a
+  12–36 s cold start is accepted. A 5-second count timeout previously looked
+  like a broken worker (`context_unavailable` and misleading network advice)
+  even though the on-demand proxy kept loading and the next request
+  succeeded. Reporting loading separately keeps fail-closed semantics while
+  making the accepted wait transparent and bounded.
+- **Tests.** `powergate/test_config.py` (timeout validation),
+  `powergate/test_server.py` (on-demand timeout returns loading metadata and
+  recovers; resident timeout stays `context_unavailable`),
+  `harness/test_ask.py` (loading presentation, bounded retry policy, direct
+  retry progress), `harness/test_pi_adapter.py` (error-code fallback),
+  `tests/session/test_model3d.py`, `tests/session/test_photo_design.py`,
+  `tests/session/test_image_queue.py`, `voice/tests/test_voice.py`.
+
 ## 2026-12-23 — Verified artifact promotion, Lean decisions and vendor boundary
 
 - **Shape.** Add pure policy module `fluxibri/artifact_promotion.py` for

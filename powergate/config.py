@@ -35,6 +35,7 @@ DEFAULTS = {
     "POWERGATE_BIND": "127.0.0.1",
     "POWERGATE_PORT": "8091",
     "POWERGATE_LISTEN_BACKLOG": "32",
+    "POWERGATE_CONTEXT_COUNT_TIMEOUT_S": "5",
     "POWERGATE_MODE": "on",
     "UPSTREAM_BASE": "http://127.0.0.1:8080/v1",
     "ENERGY_ENDPOINT": "",
@@ -165,6 +166,7 @@ class Settings:
     bind: str
     port: int
     listen_backlog: int
+    context_count_timeout_s: float
     mode: str
     upstream: str
     endpoint: str
@@ -347,6 +349,8 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
     listen_backlog = _number(values, "POWERGATE_LISTEN_BACKLOG", int, problems, 1)
     if listen_backlog > 2**31 - 1:
         problems.append("POWERGATE_LISTEN_BACKLOG exceeds the socket backlog range")
+    context_count_timeout = _number(
+        values, "POWERGATE_CONTEXT_COUNT_TIMEOUT_S", float, problems, 0.1)
     energy_timeout = _number(values, "ENERGY_TIMEOUT", float, problems, 0.1)
     ttl = _number(values, "ENERGY_TTL", float, problems, 0.0)
     stale_max = _number(values, "ENERGY_STALE_MAX", float, problems, 0.0)
@@ -687,6 +691,7 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
         bind=bind,
         port=port,
         listen_backlog=listen_backlog,
+        context_count_timeout_s=context_count_timeout,
         mode=mode,
         upstream=default_text.base if default_text else upstream,
         endpoint=endpoint,
@@ -824,6 +829,7 @@ def describe(settings: Settings) -> str:
         "powergate config ok",
         "  bind            %s:%d" % (settings.bind, settings.port),
         "  listen backlog  %d" % settings.listen_backlog,
+        "  context count   timeout %gs" % settings.context_count_timeout_s,
         "  upstream        %s" % settings.upstream,
         "  channels        " + ", ".join(
             "%s(%s/%s)" % (c.name, c.capability, c.energy_class)

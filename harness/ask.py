@@ -38,6 +38,7 @@ from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
 from fluxibri import documents
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import explain_http_reply, format_answer_sources, is_short_draft
+from fluxibri.gate_retry import retry_action
 from fluxibri.prompts import ask_system_prompt, turn_instructions
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.calibration import load as load_calibration
@@ -161,19 +162,28 @@ def _chat_stream(response):
     return 502, {"error": {"type": "upstream", "message": t("ask.vision_stream_ended")}}, {}
 
 
-def _transient_gate_retry(status, payload, headers, attempt, *, limit=3):
-    err_type = str(((payload or {}).get("error") or {}).get("type") or "")
-    retryable = status == 429 or (
-        status == 503 and err_type in {"context_unavailable", "capacity", "busy"})
-    if not retryable or attempt >= limit - 1:
-        return None
-    try:
-        delay = float(str((headers or {}).get("Retry-After") or "").strip())
-    except (TypeError, ValueError):
-        delay = 0.0
-    if delay <= 0:
-        delay = 5.0 * (attempt + 1)
-    return max(2.0, min(delay, 30.0))
+def _post_chat_retry(base, content, *, timeout, progress, **options):
+    """POST through the gate and retry bounded transient/loading refusals."""
+    attempt = 0
+    loading_started = None
+    while True:
+        status, payload, headers = post_chat(base, content, timeout=timeout, **options)
+        if status == 200:
+            return status, payload, headers
+        action = retry_action(status, payload, headers, attempt=attempt,
+                              loading_started=loading_started, now=time.monotonic())
+        if action is None:
+            return status, payload, headers
+        loading_started = action["loading_started"]
+        attempt += 1
+        if progress:
+            if action["loading"]:
+                print(t("ask.retry_model_loading", seconds=int(action["delay"])),
+                      file=sys.stderr, flush=True)
+            else:
+                print(t("ask.retry_transient", status=status, seconds=int(action["delay"])),
+                      file=sys.stderr, flush=True)
+        time.sleep(action["delay"])
 
 
 def friendly(status, payload, headers):
@@ -612,16 +622,9 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         # Images choose the channel by content. The text-tier model and
         # memory settings do not take part in the vision request.
         options = {"model": arguments.model} if arguments.model else {}
-        for attempt in range(3):
-            status, payload, headers = post_chat(arguments.url, content, timeout=arguments.timeout,
-                                                 stream=True, **options)
-            delay = _transient_gate_retry(status, payload, headers, attempt)
-            if delay is None:
-                break
-            if arguments.progress:
-                print(t("ask.retry_transient", status=status, seconds=int(delay)),
-                      file=sys.stderr, flush=True)
-            time.sleep(delay)
+        status, payload, headers = _post_chat_retry(
+            arguments.url, content, timeout=arguments.timeout,
+            progress=arguments.progress, stream=True, **options)
         if status == 200:
             served_model = headers.get("X-Power-Model", "") or payload.get("model", "")
             message = (payload.get("choices") or [{}])[0].get("message") or {}
@@ -751,6 +754,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
 
             def ask_model(model, options):
                 transient = 0
+                loading_started = None
                 while True:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
@@ -761,24 +765,28 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                                           binary=arguments.pi_bin, timeout=remaining) as session:
                             return session.prompt(prompt, **options)
                     except PiError as error:
-                        retryable = error.status == 429 or (
-                            error.status == 503
-                            and error.error_type in {"context_unavailable", "capacity", "busy"})
-                        if not retryable or transient >= 3:
+                        payload = {"error": {"type": error.error_type,
+                                             "code": error.error_code,
+                                             "loading": error.error_type == "model_loading"}}
+                        headers = {"Retry-After": error.retry_after} if error.retry_after else {}
+                        action = retry_action(
+                            error.status, payload, headers, attempt=transient,
+                            loading_started=loading_started, now=time.monotonic())
+                        if action is None:
                             raise
-                        transient += 1
-                        try:
-                            delay = float(str(error.retry_after or "").strip())
-                        except (TypeError, ValueError):
-                            delay = 0.0
-                        if delay <= 0:
-                            delay = 5.0 * transient
-                        delay = max(2.0, min(delay, 30.0))
+                        delay = action["delay"]
                         if delay >= (deadline - time.monotonic() - 1.0):
                             raise
+                        loading_started = action["loading_started"]
+                        transient += 1
                         if arguments.progress:
-                            print(t("ask.retry_transient", status=error.status, seconds=int(delay)),
-                                  file=sys.stderr, flush=True)
+                            key = ("ask.retry_model_loading" if action["loading"]
+                                   else "ask.retry_transient")
+                            if action["loading"]:
+                                print(t(key, seconds=int(delay)), file=sys.stderr, flush=True)
+                            else:
+                                print(t(key, status=error.status, seconds=int(delay)),
+                                      file=sys.stderr, flush=True)
                         time.sleep(delay)
 
             limit_error = None
@@ -887,19 +895,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     else:
         if instructions:
             system_prompt += "\n\n" + instructions
-        for attempt in range(3):
-            status, payload, headers = post_chat(arguments.url, prompt,
-                                                 timeout=arguments.timeout,
-                                                 model=chosen_model,
-                                                 required_tier=plan.floor,
-                                                 system_prompt=system_prompt)
-            delay = _transient_gate_retry(status, payload, headers, attempt)
-            if delay is None:
-                break
-            if arguments.progress:
-                print(t("ask.retry_transient", status=status, seconds=int(delay)),
-                      file=sys.stderr, flush=True)
-            time.sleep(delay)
+        status, payload, headers = _post_chat_retry(
+            arguments.url, prompt, timeout=arguments.timeout,
+            progress=arguments.progress, model=chosen_model,
+            required_tier=plan.floor, system_prompt=system_prompt)
         if status == 200:
             served_model = headers.get("X-Power-Model", "")
         if status == 200:

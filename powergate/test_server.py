@@ -1077,8 +1077,9 @@ class EnergyMeterTest(unittest.TestCase):
 
 
 
-def tagged_upstream(tag, hold=None, count_tokens=None):
+def tagged_upstream(tag, hold=None, count_tokens=None, count_delay=0.0):
     """An upstream stub that records which channel answered."""
+    delays = [count_delay] if count_delay else []
 
     class Up(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -1101,6 +1102,8 @@ def tagged_upstream(tag, hold=None, count_tokens=None):
             body = self.rfile.read(length).decode("utf-8")
             STATE["requests"].append({"from": tag, "path": self.path, "body": body})
             if self.path.endswith("/input_tokens"):
+                if delays:
+                    time.sleep(delays.pop(0))
                 blob = json.dumps({"input_tokens": count_tokens}).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -1240,6 +1243,82 @@ class ModelPoolTest(unittest.TestCase):
             ("worker", "/v1/chat/completions/input_tokens"),
             ("worker", "/v1/chat/completions"),
         ])
+
+    def test_on_demand_context_count_timeout_reports_model_loading_and_recovers(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        worker = Stub(tagged_upstream("warm", count_tokens=100, count_delay=0.25))
+        for stub in (plant, worker):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": worker.url + "/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1, "models": ["only-model"],
+                     "context_window": 800, "context_counter": "chat",
+                     "on_demand": True},
+        }
+        gate = Gate(plant.url, worker.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:only-model",
+            "POWERGATE_CONTEXT_COUNT_TIMEOUT_S": "0.1",
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "text:only-model", "messages": [{"role": "user", "content": "ping"}]}
+        code, headers, reply = gate.post(prompt)
+        self.assertEqual(code, 503)
+        self.assertEqual(reply["error"]["type"], "model_loading")
+        self.assertEqual(reply["error"]["code"], "model_loading")
+        self.assertTrue(reply["error"]["loading"])
+        self.assertEqual(reply["error"]["retry_after_s"], 5)
+        self.assertEqual(reply["error"]["channel"], "text")
+        self.assertEqual(headers["Retry-After"], "5")
+        self.assertEqual(headers["X-Fluxibri-Error-Type"], "model_loading")
+        self.assertEqual(headers["X-Fluxibri-Error-Code"], "model_loading")
+        self.assertEqual(headers["X-Fluxibri-Channel"], "text")
+        self.assertNotIn("/v1/chat/completions",
+                         [entry["path"] for entry in STATE["requests"]
+                          if not entry["path"].endswith("/input_tokens")])
+        _, state = gate.get("/channels")
+        channel_state = state["channels"][0]
+        self.assertFalse(channel_state["circuit_open"])
+        self.assertEqual(channel_state["circuit_failures"], 0)
+        self.assertEqual(channel_state["last_outcome"], "model_loading")
+        self.assertEqual(channel_state["last_status"], 503)
+        time.sleep(0.3)
+        code, headers, _ = gate.post(prompt)
+        self.assertEqual((code, headers["X-Fluxibri-Channel"]), (200, "text"))
+        self.assertEqual([entry["path"] for entry in STATE["requests"] if entry["path"].endswith("input_tokens")],
+                         ["/v1/chat/completions/input_tokens",
+                          "/v1/chat/completions/input_tokens",
+                          "/v1/chat/completions/input_tokens"])
+        self.assertEqual([entry["path"] for entry in STATE["requests"] if entry["path"] == "/v1/chat/completions"],
+                         ["/v1/chat/completions"])
+
+    def test_resident_context_count_timeout_stays_context_unavailable(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        worker = Stub(tagged_upstream("resident", count_tokens=100, count_delay=0.25))
+        for stub in (plant, worker):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": worker.url + "/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1, "models": ["only-model"],
+                     "context_window": 800, "context_counter": "chat"},
+        }
+        gate = Gate(plant.url, worker.url, {
+            "CHANNELS_JSON": json.dumps(channels), "MODEL_SMALL": "text:only-model",
+            "POWERGATE_CONTEXT_COUNT_TIMEOUT_S": "0.1",
+        })
+        self.addCleanup(gate.close)
+        prompt = {"model": "text:only-model", "messages": [{"role": "user", "content": "ping"}]}
+        code, headers, reply = gate.post(prompt)
+        self.assertEqual(code, 503)
+        self.assertEqual(reply["error"]["type"], "context_unavailable")
+        self.assertEqual(reply["error"]["code"], "context_unavailable")
+        self.assertEqual(reply["error"]["channel"], "text")
+        self.assertEqual(headers["Retry-After"], "5")
+        self.assertEqual(headers["X-Fluxibri-Error-Type"], "context_unavailable")
+        self.assertEqual(headers["X-Fluxibri-Error-Code"], "context_unavailable")
 
     def test_a_prompt_that_leaves_no_room_is_still_refused(self):
         """The gate fails closed when the prompt alone fills the window."""

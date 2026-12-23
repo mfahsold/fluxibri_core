@@ -94,6 +94,8 @@ Every refusal identifies a class, a stable code and a wait where applicable.
 | `503` | `power_busy` | — | Active work or a voice session holds the surplus; queue and honour `Retry-After` |
 | `503` | `power_budget` | — | Background daily Wh budget spent; wait for the next budget window |
 | `429` | `capacity` | — | All eligible worker slots are busy; retry after `Retry-After` |
+| `503` | `model_loading` | `model_loading` | On-demand model is still starting; body has `loading: true`, `retry_after_s`; retry within a bounded window while showing loading progress |
+| `503` | `context_unavailable` | `context_unavailable` | The worker could not verify its input token count; treat as a bounded worker retry, not a permanent outage |
 | `503` | `upstream` | — | Worker/connection failure; use bounded backoff and let the breaker recover |
 | `503` | `image_unavailable` | — | No image worker configured or gate image health is false |
 | `400` | `bad_request` / `unsupported_capability` | — | Fix the request (for example use `width`/`height` or `target`, not a `size` string) |
@@ -117,7 +119,9 @@ Power refusals carry `error.type=power`, `error.code`, `error.retry_after_s`,
    chat completions.
 3. **Treat `503` and `429` as scheduling answers.** Put the work in a queue with
    the earliest retry from `Retry-After`; never retry hot or fall back to a
-   hosted provider.
+   hosted provider. A `503 model_loading` response from an on-demand worker
+   means the backend is starting, not broken: show that state and retry
+   within a bounded window rather than reporting an unreachable worker.
 4. **Classify errors by code.** Use `error.code` first, then `error.type`, then
    HTTP status. Do not label a gate policy refusal as `upstream_error`.
 5. **Expect cold starts.** On-demand workers may be asleep. Use the documented

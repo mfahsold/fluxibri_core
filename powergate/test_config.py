@@ -89,6 +89,17 @@ class ValidationTest(unittest.TestCase):
                 self.assertIn("POWERGATE_LISTEN_BACKLOG", self.problems(
                     POWERGATE_LISTEN_BACKLOG=value)[0])
 
+    def test_context_count_timeout_is_a_bounded_number_of_seconds(self):
+        self.assertEqual(self.load().context_count_timeout_s, 5.0)
+        settings = self.load(POWERGATE_CONTEXT_COUNT_TIMEOUT_S=12.5)
+        self.assertEqual(settings.context_count_timeout_s, 12.5)
+        self.assertIn("context count   timeout 12.5s", config.describe(settings))
+        for value in ("0", "-1", "nan", "slow"):
+            with self.subTest(value=value):
+                self.assertTrue(any("POWERGATE_CONTEXT_COUNT_TIMEOUT_S" in problem
+                                    for problem in self.problems(
+                                        POWERGATE_CONTEXT_COUNT_TIMEOUT_S=value)))
+
     def test_gating_on_without_an_endpoint_is_an_error(self):
         environ = {"POWERGATE_MODE": "on"}
         with self.assertRaises(config.ConfigError) as caught:

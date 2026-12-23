@@ -221,6 +221,10 @@ def explain_http_reply(status: int, payload: Any,
         return t("http.empty_assistant")
     if kind == "output_limit":
         return t("http.output_limit")
+    if kind == "model_loading" or error.get("code") == "model_loading" or error.get("loading") is True:
+        wait = format_wait(hdrs.get("Retry-After") or error.get("retry_after_s"))
+        retry = t("http.retry_wait", wait=wait) if wait else ""
+        return t("http.model_loading", retry=retry)
     if kind in ("context_window", "context_unavailable"):
         return t("http." + kind)
     if kind == "tool_protocol_output":

@@ -46,7 +46,9 @@ class PiError(RuntimeError):
         self.status = status
         self.retry_after = retry_after
         self.response = response or {}
-        self.error_type = str(self.response.get("error_type") or "")
+        self.error_code = str(self.response.get("error_code") or "")
+        self.error_type = str(
+            self.response.get("error_type") or self.error_code or "")
 
 class PiTimeout(PiError):
     """A Pi run or command did not settle before its deadline."""

@@ -15,7 +15,7 @@ MAX_PENDING = 8
 MAX_RESULTS = 4
 TERMINAL = frozenset({"finished", "failed", "cancelled"})
 POWER_WAIT = frozenset({"power", "power_busy", "power_budget"})
-WORKER_WAIT = frozenset({"capacity", "upstream"})
+WORKER_WAIT = frozenset({"capacity", "upstream", "model_loading", "context_unavailable"})
 RETRYABLE_REFUSALS = POWER_WAIT | WORKER_WAIT
 
 

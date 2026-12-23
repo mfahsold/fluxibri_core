@@ -106,11 +106,16 @@ Do not compare results from different modes or memory states as one series.
   swap and can turn a sub-second prefill into minutes. Stop/unload one
   on-demand backend before measuring the other, wait for memory to recover,
   and never run a benchmark while an unrelated heavy pack is still warm.
-- **On-demand cold starts.** Some backends return `model_loading` or take
-  longer than the gate's 5-second context-token check on their first
-  request. Record that refusal as a cold-start finding, warm the backend,
-  and repeat the measurement separately. Do not present a warm median as
-  cold-start behavior or hide a failed cold request.
+- **On-demand cold starts.** Some backends take longer than the gate's
+  default 5-second context-token check on their first request (11.8 s Mac,
+  36.3 s Jetson in the 2026-12-23 campaign). An `on_demand` channel timeout
+  now returns `503 model_loading` (`loading: true`, `Retry-After: 5`,
+  `error.code: model_loading`, headers `X-Fluxibri-Error-Type` and
+  `X-Fluxibri-Error-Code`). Ask, the Pi harness, dossier and 3D clients
+  retry within a bounded 90-second loading window while showing progress.
+  Measure and report the cold start separately from warm figures; a real
+  failed count on a resident channel remains `context_unavailable`, and a
+  failed on-demand start after the loading window is still a visible error.
 - **Restore.** Finish with `make dev-off` when development energy was used,
   leave only the intended services running, and remove disposable temp
   captures after recording the evidence. A dated report belongs with the
@@ -223,6 +228,7 @@ file, so a one-off override stays a one-off.
 | `POWERGATE_BIND` | `127.0.0.1` | never expose the gate without a proxy |
 | `POWERGATE_PORT` | 8091 | the one gate port; the unified MLX server owns 8090 |
 | `POWERGATE_LISTEN_BACKLOG` | 32 | pending TCP connections before Powergate accepts them, subject to the operating system limit |
+| `POWERGATE_CONTEXT_COUNT_TIMEOUT_S` | 5 s | how long Powergate waits for a worker's `input_tokens` check; an on-demand timeout is reported as `model_loading`, not a failed worker |
 | `POWERGATE_MODE` | `on` | `off` bypasses the budget, for debugging |
 | `POLICY_JSON` | built-in defaults | overrides any `Policy` field |
 | `BYPASS_TOKEN` | empty | enables `X-Power-Bypass`; 12+ characters |
@@ -1347,8 +1353,15 @@ a worker, it counts the assembled prompt before forwarding it. An overflow
 can trigger one fresh placement within the qualified model pool. Each worker
 counts the request with its own template. An unresolved overflow returns
 HTTP 413 with `context_window`. A failed count returns HTTP 503 with
-`context_unavailable`. These decisions include the worker's actual completion
-allowance and leave any confirmed dossier section saved. Resize the worker
+`context_unavailable`; when an `on_demand` channel only timed out while its
+proxy was still loading the model, the gate returns HTTP 503 with
+`model_loading`, `loading: true`, `retry_after_s: 5`, `Retry-After: 5` and
+the `X-Fluxibri-Error-Type`/`X-Fluxibri-Error-Code` headers instead. That
+loading response is neutral for the circuit breaker and never forwards the
+request or counts as a worker failure. Clients retry it within a bounded
+window (90 s in the shipped harnesses) and display that the local model is
+starting. These decisions include the worker's actual completion allowance
+and leave any confirmed dossier section saved. Resize the worker
 first and verify its slot settings and a prompt above the old window before
 raising the channel's declared window.
 

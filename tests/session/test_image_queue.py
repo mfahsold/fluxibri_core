@@ -82,6 +82,16 @@ class ImageQueueTest(unittest.TestCase):
             self.status(active, "finished")
             self.assertEqual(renderer.call_count, 1)
 
+    def test_loading_worker_waits_for_worker_state_instead_of_failing(self):
+        with mock.patch("fluxibri.image_runtime.render_image",
+                        return_value=response(503, admitted=False,
+                                              category="model_loading")) as render:
+            job = self.enqueue()["id"]
+            waiting = self.status(job, "waiting_for_worker")
+            self.assertIn("retry_at", waiting)
+            self.queue.cancel(job)
+            self.assertEqual(render.call_count, 1)
+
     def test_power_refusal_preserves_request_until_retry_or_cancellation(self):
         with mock.patch("fluxibri.image_runtime.render_image",
                         return_value=response(503, admitted=False, category="power_busy")) as render:

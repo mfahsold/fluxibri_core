@@ -107,6 +107,12 @@ class Model3DTaskTest(unittest.TestCase):
             self.assertEqual(state, "waiting_for_worker")
             self.assertEqual(message, route_message("capacity")[1])
 
+    def test_model_loading_waits_for_worker_with_a_starting_message(self):
+        state, message = route_message("model_loading")
+        self.assertEqual(state, "waiting_for_worker")
+        self.assertIn("starting on demand", message)
+        self.assertNotEqual(message, route_message("upstream")[1])
+
     def test_incomplete_stream_and_token_limit_have_distinct_errors(self):
         frame = b'data: {"model":"test","choices":[{"finish_reason":"length"}]}\n'
         for body, message in ((frame + b"data: [DONE]\n", "token limit"),

@@ -75,6 +75,8 @@ def local_http():
 def route_message(error):
     if error in ("power", "power_budget", "power_busy"):
         return "waiting_for_power", t("model3d.detail." + error)
+    if error == "model_loading":
+        return "waiting_for_worker", t("model3d.detail.model_loading")
     if error in ("capacity", "busy", "context_unavailable"):
         return "waiting_for_worker", t("model3d.detail.capacity")
     return "waiting_for_worker", t("model3d.detail.unreachable")

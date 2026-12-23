@@ -1896,7 +1896,8 @@ class PiVoiceHarnessTests(unittest.TestCase):
 
         for status, error_type, wording in (
                 (429, "capacity", "eligible local models are busy"),
-                (503, "power_busy", "Running model requests")):
+                (503, "power_busy", "Running model requests"),
+                (503, "model_loading", "starting on demand")):
             with self.subTest(error_type=error_type):
                 self.server.pi_session = mock.Mock()
                 self.server.pi_session.prompt.side_effect = PiError(

@@ -397,11 +397,17 @@ on the named hardware, not a controlled electrical-energy benchmark.
 | Dust 3D source generation + Sand3D render | **60.86 s** (833-char source) + **3.63 s** (17 KB GLB, 7 KB PNG) |
 | Production refusal: background job / vision | `503 background_wait` (Retry-After 900) in 13 ms / `503 insufficient_surplus` (Retry-After 120) in 2 ms |
 
-**Known observation:** with Powergate's `CONTEXT_COUNT_TIMEOUT_S = 5 s`, the
-first gated request after an on-demand idle period can return `503
-context_unavailable` while the worker is still loading (11.8 s Mac, 36.3 s
-Jetson). After the backend is warm, or after a retry, all requests succeed.
-This is a documented cold-start boundary rather than a model failure.
+**Known cold-start observation:** these campaign requests were measured
+with the earlier 5-second context-count timeout, where the first gated
+request after an on-demand idle period could return `503 context_unavailable`
+while the worker was still loading (11.8 s Mac, 36.3 s Jetson). After the
+backend was warm, or after a retry, all requests succeeded. Powergate now
+reports that on-demand timeout as `503 model_loading` with `loading: true`,
+`Retry-After: 5` and `retry_after_s: 5`, and the shipped CLI/harness
+clients retry within a bounded 90-second loading window with a starting
+message. The accepted cold-start latency itself is unchanged: unloading is
+the intended energy-saving behavior, so measure it separately from warm
+figures.
 
 ## Jetson Orin Nano Super 4-way A/B (2026-12-08)
 

@@ -168,6 +168,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
         status: Number(event.status ?? 0),
         retry_after: header("retry-after"),
         error_type: header("x-fluxibri-error-type"),
+        error_code: header("x-fluxibri-error-code"),
         // The return channel: what the gate actually served, and which
         // request it was, so a turn can be joined with the gate log exactly.
         model: header("x-power-model"),

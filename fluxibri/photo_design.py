@@ -125,8 +125,8 @@ def _refusal(error: urllib.error.HTTPError) -> PhotoDesignError:
             kind = None
     if kind in ("power", "power_busy"):
         return PhotoDesignError("design_power", "Powergate is waiting for enough energy to plan the print.")
-    if error.code == 429 or kind == "capacity":
-        return PhotoDesignError("design_busy", "The vision worker is busy. Try generating the print again shortly.")
+    if error.code == 429 or kind in ("capacity", "model_loading", "context_unavailable"):
+        return PhotoDesignError("design_busy", "The vision worker is starting or busy. Try generating the print again shortly.")
     return PhotoDesignError("design_unavailable", "A local vision worker is unavailable for print design.")
 
 

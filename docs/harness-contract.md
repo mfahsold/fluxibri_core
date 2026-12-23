@@ -65,6 +65,8 @@ interactive view.
 | `agent`, `fluxibri-small` | logical text model names | choose the granted text pool or prefer its small pool under the current energy decision. Calls naming a physical model retain the named-model routing rules. |
 | `503` + `Retry-After` | refusal | do not send another **model request** before that time. Re-asking early is stealing from the next window. `120 s` interactive, `900 s` background by default. Polling `/power` sooner is allowed — the control channel reads a cached snapshot, never the inverter twice inside `ENERGY_TTL` — and when `next_window_s` names a moment, waking at it is the point of asking. A policy refusal has `error.type=power`, a stable `error.code` (`insufficient_surplus`, `background_wait`, `stale_signal` or `power_deferred`), `error.retry_after_s`, and the headers `X-Fluxibri-Error-Type` and `X-Fluxibri-Error-Code`. |
 | `429` capacity or `503` power_busy | refusal | all suitable slots are occupied, or simultaneous workers exceed the surplus estimate. Honour `Retry-After`. The body and `X-Fluxibri-Error-Type` identify the reason before any generation or tool call. |
+| `503` `model_loading` | on-demand cold start | the selected `on_demand` worker timed out during its context-token check because its model is still starting. The body carries `loading: true`, `retry_after_s` and `error.code=model_loading`; `Retry-After` is 5 s. Show that the local model is starting and retry within a bounded window (90 s in the shipped harnesses); this is not a circuit failure and no request was forwarded. |
+| `503` `context_unavailable` | failed count | the worker could not verify its input token count or an on-demand start failed. Keep it a bounded worker retry and do not confuse it with a loading state or a permanent outage. |
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class`, `X-Power-Tokens` | response headers | treat as observation, not control. The gate already picked and rewrote. `X-Power-Tokens` is the grant it applied. |
 | `X-Fluxibri-Channel` | response header | records the selected backend channel, including when multiple channels publish the same model name. |
 | model rewrite | request body | expect the served model to differ from the requested one. Pi documents this: `PI_MODEL` identifies the selected model, not what a router chose. |
@@ -503,8 +505,10 @@ tools. Treat access to the task directory as operator access.
 the harness starts, which is the cheap case. If the sun sets while Pi is
 mid-run, Pi's next provider call gets the `503`, Pi surfaces a provider
 error, and the task stays in the queue — the work Pi already did in memory is
-lost. The adapter preserves the status and `Retry-After`. A timed-out or
-invalid RPC stream is closed before the caller starts another prompt. Write
+lost. The adapter preserves the status, `Retry-After`, `error_type` and
+`error_code`; `model_loading` can therefore be recognized even when a worker
+reports it only in `X-Fluxibri-Error-Code`. A timed-out or invalid RPC stream
+is closed before the caller starts another prompt. Write
 background tasks as small, repeatable one-shots. A tool effect made before
 the final answer reaches `results/` can recur on retry. For a household
 dossier requiring current sources and a saved Fluxibri note, use Ask or

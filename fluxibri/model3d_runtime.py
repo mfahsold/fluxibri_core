@@ -1,8 +1,8 @@
 """Shared 3D HTTP client aligned with the image worker contract.
 
 Mirrors ``image_runtime``: local Powergate only, bounded transient retry for
-429/503 with ``context_unavailable``/``capacity``/``busy``, and a short
-health cache.  The 3D scheduler (``harness/model3d.py``) uses this for its
+429/503 with ``context_unavailable``/``capacity``/``busy``, a bounded loading
+window for ``model_loading``, and a short health cache.  The 3D scheduler (``harness/model3d.py``) uses this for its
 inference and render HTTP calls so both capabilities speak one contract.
 """
 
@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 
 from .image_runtime import NoRedirect, _health_cache, _health_lock, _health_ok
+from .gate_retry import retry_action
 
 HEALTH_TTL = 5.0
 IMAGE_TIMEOUT = 300.0
@@ -30,18 +31,6 @@ def _gate_base(gate_url):
     return prefix[:-3] if prefix.endswith("/v1") else prefix
 
 
-def _transient_retry(status, payload, headers, attempt, *, limit=3):
-    err_type = str(((payload or {}).get("error") or {}).get("type") or "")
-    retryable = status == 429 or (status == 503 and err_type in {"context_unavailable", "capacity", "busy"})
-    if not retryable or attempt >= limit - 1:
-        return None
-    try:
-        delay = float(str((headers or {}).get("Retry-After") or "").strip())
-    except (TypeError, ValueError):
-        delay = 0.0
-    if delay <= 0:
-        delay = 5.0 * (attempt + 1)
-    return max(2.0, min(delay, 30.0))
 
 
 def render_3d(gate_url, source_path, output_dir, *, retries=2, timeout=300.0):
@@ -64,14 +53,16 @@ def render_3d(gate_url, source_path, output_dir, *, retries=2, timeout=300.0):
     body = json.dumps({"source": source_bytes.decode("utf-8")}).encode("utf-8")
     endpoint = base + "/v1/renders"
     request = urllib.request.Request(endpoint, data=body, headers={"Content-Type": "application/json"})
-    attempts = max(1, retries + 1)
-    for attempt in range(attempts):
+    attempt = 0
+    loading_started = None
+    while True:
         try:
             response = http.open(request, timeout=timeout)
         except urllib.error.HTTPError as error:
             response = error
         except urllib.error.URLError as error:
-            if attempt < attempts - 1:
+            if attempt < max(1, retries + 1) - 1:
+                attempt += 1
                 time.sleep(min(2 ** attempt, 4))
                 continue
             return {"status": 503, "payload": {"error": {"type": "model3d_unavailable",
@@ -85,17 +76,19 @@ def render_3d(gate_url, source_path, output_dir, *, retries=2, timeout=300.0):
             except (ValueError, json.JSONDecodeError):
                 payload = {"error": {"type": "upstream", "message": "invalid JSON"}}
             status = response.status
-            retry_after = response.headers.get("Retry-After", "")
-            delay = _transient_retry(status, payload, response.headers, attempt)
-            if delay is not None:
-                time.sleep(delay)
-                continue
+            headers = dict(response.headers.items())
+            retry_after = headers.get("Retry-After", "")
+        action = retry_action(status, payload, headers, attempt=attempt,
+                              loading_started=loading_started, now=time.monotonic(),
+                              max_attempts=max(1, retries + 1))
+        if action is None:
             return {"status": status, "payload": payload,
-                    "model": response.headers.get("X-Power-Model", ""),
+                    "model": headers.get("X-Power-Model", ""),
                     "retry_after": retry_after,
-                    "admitted": bool(response.headers.get("X-Fluxibri-Channel"))}
-    return {"status": 503, "payload": {"error": {"type": "model3d_unavailable",
-             "message": "3D rendering is unavailable on the local gate."}}}
+                    "admitted": bool(headers.get("X-Fluxibri-Channel"))}
+        loading_started = action["loading_started"]
+        attempt += 1
+        time.sleep(action["delay"])
 
 
 def inference_3d(gate_url, model, max_tokens, prompt, reference=None, *, retries=2, timeout=540.0):
@@ -125,14 +118,16 @@ def inference_3d(gate_url, model, max_tokens, prompt, reference=None, *, retries
                                      headers={"Content-Type": "application/json",
                                               "X-Job-Class": "background",
                                               "X-Fluxibri-Task": "model3d"})
-    attempts = max(1, retries + 1)
-    for attempt in range(attempts):
+    attempt = 0
+    loading_started = None
+    while True:
         try:
             response = http.open(request, timeout=timeout)
         except urllib.error.HTTPError as error:
             response = error
         except urllib.error.URLError as error:
-            if attempt < attempts - 1:
+            if attempt < max(1, retries + 1) - 1:
+                attempt += 1
                 time.sleep(min(2 ** attempt, 4))
                 continue
             return {"status": 503, "payload": {"error": {"type": "model3d_unavailable",
@@ -146,14 +141,16 @@ def inference_3d(gate_url, model, max_tokens, prompt, reference=None, *, retries
             except (ValueError, json.JSONDecodeError):
                 payload = {"error": {"type": "upstream", "message": "invalid JSON"}}
             status = response.status
-            retry_after = response.headers.get("Retry-After", "")
-            delay = _transient_retry(status, payload, response.headers, attempt)
-            if delay is not None:
-                time.sleep(delay)
-                continue
+            headers = dict(response.headers.items())
+            retry_after = headers.get("Retry-After", "")
+        action = retry_action(status, payload, headers, attempt=attempt,
+                              loading_started=loading_started, now=time.monotonic(),
+                              max_attempts=max(1, retries + 1))
+        if action is None:
             return {"status": status, "payload": payload,
-                    "model": response.headers.get("X-Power-Model", ""),
+                    "model": headers.get("X-Power-Model", ""),
                     "retry_after": retry_after,
-                    "admitted": bool(response.headers.get("X-Fluxibri-Channel"))}
-    return {"status": 503, "payload": {"error": {"type": "model3d_unavailable",
-             "message": "3D inference is unavailable on the local gate."}}}
+                    "admitted": bool(headers.get("X-Fluxibri-Channel"))}
+        loading_started = action["loading_started"]
+        attempt += 1
+        time.sleep(action["delay"])

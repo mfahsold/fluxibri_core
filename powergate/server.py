@@ -22,6 +22,7 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   UPSTREAM_BASE      default http://127.0.0.1:8080/v1
   POWERGATE_BIND     default 127.0.0.1
   POWERGATE_LISTEN_BACKLOG  pending TCP connections before accept (default 32)
+  POWERGATE_CONTEXT_COUNT_TIMEOUT_S  seconds to wait for a context token count (default 5)
   POWERGATE_PORT     default 8091 (the one gate port, docs/architecture.md)
   POWERGATE_MODE     on (default) or off to bypass gating
   POLICY_JSON        JSON object overriding Policy fields
@@ -101,7 +102,18 @@ VOICE_IMAGE_BUSY = "a local image render is in progress"
 MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
 CLIENT_SOCKET_TIMEOUT_S = 30
 CONTEXT_COUNT_TIMEOUT_S = 5
+MODEL_LOADING_RETRY_S = 5
 MAX_COUNT_REPLY_BYTES = 4096
+
+
+def _is_timeout_error(error):
+    """True when a request failed because the worker did not answer in time."""
+    reason = getattr(error, "reason", error)
+    if isinstance(error, (TimeoutError, socket.timeout)):
+        return True
+    if isinstance(reason, (TimeoutError, socket.timeout)):
+        return True
+    return "timed out" in str(reason).lower() or "timeout" in type(reason).__name__.lower()
 
 
 def upstream_url(base, path):
@@ -1132,12 +1144,17 @@ class Handler(BaseHTTPRequestHandler):
             if counted:
                 error, granted = self.check_context(payload, channel)
                 if error:
-                    status, kind, message, details = error
-                    self._log_route(_replace(route, status=status, error_type=kind,
-                                             error_message=message), job_class, metered, payload=payload,
-                                    **details)
+                    status, kind, message, details = error[:4]
+                    error_headers = error[4] if len(error) > 4 else {}
+                    headers.update(error_headers)
+                    log_details = {key: value for key, value in details.items()
+                                   if key not in ("channel", "retry_after_s")}
+                    self._log_route(_replace(
+                        route, status=status, error_type=kind, error_message=message,
+                        retry_after_s=details.get("retry_after_s", route.retry_after_s),
+                    ), job_class, metered, payload=payload, **log_details)
                     self.finish_forward(channel, metered, job_class, started, status, False, kind)
-                    return (*error, headers)
+                    return (status, kind, message, details, headers)
             if counted and decision is not None:
                 # The worker was counted, so the gate knows the allowance it
                 # really gets: the policy grant, the caller's cap and the
@@ -1169,10 +1186,12 @@ class Handler(BaseHTTPRequestHandler):
         reserved = reserve_completion(payload, self.settings.policy.large_max_tokens)
         path, count_payload = request
         body = json.dumps(count_payload).encode("utf-8")
+        timeout = min(channel.timeout, float(getattr(
+            self.settings, "context_count_timeout_s", CONTEXT_COUNT_TIMEOUT_S)))
         try:
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirects())
             request = self.build_request(body, channel, path=path)
-            with opener.open(request, timeout=min(channel.timeout, CONTEXT_COUNT_TIMEOUT_S)) as response:
+            with opener.open(request, timeout=timeout) as response:
                 raw = response.read(MAX_COUNT_REPLY_BYTES + 1)
             value = json.loads(raw) if len(raw) <= MAX_COUNT_REPLY_BYTES else None
             prompt = value.get("input_tokens") if isinstance(value, dict) else None
@@ -1181,8 +1200,25 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, http.client.HTTPException, ValueError) as error:
             if isinstance(error, urllib.error.HTTPError):
                 error.close()
-            return ((503, "context_unavailable",
-                     "The selected worker could not verify its input token count.", {}), None)
+            if channel.on_demand and _is_timeout_error(error):
+                retry = MODEL_LOADING_RETRY_S
+                return ((503, "model_loading",
+                         "The selected on-demand worker is loading its model; "
+                         "the request was not sent yet. Retry after the delay.",
+                         {"code": "model_loading", "loading": True,
+                          "retry_after_s": retry, "channel": channel.name,
+                          "timeout_s": timeout},
+                         {"Retry-After": str(retry),
+                          "X-Fluxibri-Error-Code": "model_loading"}), None)
+            message = ("The selected on-demand worker could not start or verify its "
+                       "input token count; the request was not sent."
+                       if channel.on_demand else
+                       "The selected worker could not verify its input token count; "
+                       "the request was not sent.")
+            return ((503, "context_unavailable", message,
+                     {"code": "context_unavailable", "channel": channel.name},
+                     {"Retry-After": str(MODEL_LOADING_RETRY_S),
+                      "X-Fluxibri-Error-Code": "context_unavailable"}), None)
         margin = channel.context_margin_tokens
         # The window decides how much answer the worker can still hold. The
         # policy budget is a ceiling, not a demand: a worker with a small

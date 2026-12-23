@@ -49,6 +49,55 @@ class FriendlyTest(unittest.TestCase):
         text = friendly(200, {"choices": [{"message": {"content": ""}}]}, {})
         self.assertIn("no visible answer", text)
 
+    def test_on_demand_loading_is_shown_as_starting_not_unreachable(self):
+        text = friendly(503, {"error": {
+            "type": "model_loading", "code": "model_loading", "loading": True,
+            "retry_after_s": 5, "message": "still loading"}}, {"Retry-After": "5"})
+        self.assertIn("starting on demand", text)
+        self.assertIn("5 s", text)
+        self.assertNotIn("unreachable", text)
+        self.assertNotIn("Tailscale", text)
+
+    def test_model_loading_keeps_retrying_across_a_cold_start_window(self):
+        from fluxibri.gate_retry import retry_action
+
+        loading = {"error": {"type": "model_loading", "code": "model_loading",
+                             "loading": True, "retry_after_s": 5}}
+        action = retry_action(503, loading, {"Retry-After": "5"}, attempt=0,
+                              loading_started=None, now=100.0)
+        self.assertEqual(action, {"loading": True, "loading_started": 100.0,
+                                  "delay": 5.0})
+        # More than three attempts are allowed while the model is loading.
+        action = retry_action(503, loading, {"Retry-After": "5"}, attempt=10,
+                              loading_started=100.0, now=160.0)
+        self.assertTrue(action["loading"])
+        self.assertEqual(action["delay"], 5.0)
+        # The loading wait is bounded and then stops.
+        self.assertIsNone(retry_action(503, loading, {"Retry-After": "5"}, attempt=20,
+                                      loading_started=100.0, now=190.0))
+        # Ordinary transient refusals keep the three-attempt budget.
+        busy = {"error": {"type": "capacity"}}
+        self.assertIsNone(retry_action(429, busy, {"Retry-After": "5"}, attempt=2,
+                                       loading_started=None, now=100.0))
+
+    def test_direct_chat_retries_loading_and_reports_progress(self):
+        replies = [
+            (503, {"error": {"type": "model_loading", "code": "model_loading",
+                             "loading": True, "retry_after_s": 5}}, {"Retry-After": "5"}),
+            (200, {"choices": [{"message": {"content": "Hallo!"}}]}, {}),
+        ]
+        err = io.StringIO()
+        with mock.patch.object(ask, "post_chat", side_effect=replies), \
+                mock.patch.object(ask.time, "sleep") as sleep, \
+                contextlib.redirect_stderr(err):
+            status, payload, headers = ask._post_chat_retry(
+                "http://127.0.0.1:8091", "Hallo?", timeout=30, progress=True)
+        self.assertEqual(status, 200)
+        self.assertEqual(payload["choices"][0]["message"]["content"], "Hallo!")
+        sleep.assert_called_once_with(5.0)
+        self.assertIn("starting on demand", err.getvalue())
+        self.assertIn("5s", err.getvalue())
+
 
 class VisionAskTest(unittest.TestCase):
     def test_describing_an_attachment_sends_pixels_without_a_text_tool(self):

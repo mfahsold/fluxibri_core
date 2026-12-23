@@ -126,7 +126,10 @@ class PiRpcSessionTests(unittest.TestCase):
                         continue
                     status = int(os.environ.get("FAKE_PI_STATUS", "200"))
                     if status >= 400:
-                        if message == "old provider receipt":
+                        if message == "error code only":
+                            provider({"status": 503, "retry_after": "5",
+                                      "error_code": "model_loading"})
+                        elif message == "old provider receipt":
                             provider({"status": 503, "error_type": "capacity"}, "old-turn")
                         elif message == "lost subsequent provider receipt":
                             provider({"status": 200, "request_id": "previous-model-call"})
@@ -292,6 +295,16 @@ class PiRpcSessionTests(unittest.TestCase):
             self.assertEqual(caught.exception.status, 429)
             self.assertEqual(caught.exception.error_type, "capacity")
             self.assertFalse(session.closed)
+
+    def test_error_code_header_identifies_model_loading_without_error_type(self):
+        os.environ["FAKE_PI_STATUS"] = "503"
+        with self.session() as session:
+            with self.assertRaises(PiError) as caught:
+                session.prompt("error code only")
+            self.assertEqual(caught.exception.status, 503)
+            self.assertEqual(caught.exception.error_code, "model_loading")
+            self.assertEqual(caught.exception.error_type, "model_loading")
+            self.assertEqual(caught.exception.retry_after, "5")
 
     def test_context_refusal_is_correlated_to_the_prompt(self):
         os.environ["FAKE_PI_STATUS"] = "413"
