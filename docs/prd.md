@@ -364,8 +364,11 @@ installed services and worker commits separately.
 
 The development candidate also carries the incremental experimental Rust gate
 (`rust-gate/`) with Python parity tests for telemetry, configuration, policy,
-fleet scheduling and voice grants; it is isolated from production traffic and
-does not replace Python Powergate. The default-off Webxtract article extractor,
+fleet scheduling, voice grants and proxy helpers. It now proxies gated POST
+inference (including SSE streaming and model-slot reservations) and exposes the
+fuller `/channels` inventory plus `/v1/models` forwarding, but context-token
+counting and cutover evidence remain open; it is isolated from production
+traffic and does not replace Python Powergate. The default-off Webxtract article extractor,
 the isolated Pokka TTS worker and the optional small Unsloth Core MLX text
 pilot remain optional experiments outside release acceptance; the unified
 Mac Gemma worker uses Unsloth Core MLX in production.
@@ -507,9 +510,11 @@ in strict mode, and its query tool found the approved fact.
 - Assess signing/notarization and a global shortcut for the menu-bar app.
 - Reassess stable SenseNova Loop operation once the required llama.cpp support
   is available.
-- Close the Rust gate migration with the remaining routing/proxy, slot
-  reservation, context counting, network-profile and full `/channels`/models
-  contracts, then run a document-backed cutover drill with rollback.
+- Close the Rust gate migration with context-token counting/peer fitting,
+  full cutover parity and interoperability checks, then run a document-backed
+  cutover drill with rollback. Routing/proxy, model-slot reservations, SSE
+  streaming, network-profile rewriting and the `/channels`/`/v1/models`
+  surfaces are now ported but remain experimental.
 - Measure the 16 GiB workstation co-residency boundary for large local
   packs. On-demand cold-start context counting is now surfaced as a bounded
   `model_loading` state; see [Operations](operations.md#benchmark-and-capacity-test-protocol).

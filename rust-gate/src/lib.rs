@@ -7,6 +7,7 @@ pub mod forecast;
 pub mod meter;
 pub mod network;
 pub mod policy;
+pub mod proxy;
 pub mod reservations;
 pub mod routing;
 pub mod sampler;

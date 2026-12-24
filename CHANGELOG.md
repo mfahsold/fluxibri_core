@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Changelog
@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Experimental Rust gate inference proxy and inventory.** The isolated Rust
+  gate now proxies gated POST inference (including SSE streaming with
+  truncation events), applies channel params/headers and completion caps,
+  reserves/releases model slots, and serves the fuller `/channels` inventory
+  plus `/v1/models` forwarding with Python parity tests. Channels with
+  `context_window` fail closed with `503 context_unavailable` until token
+  counting/peer fitting is ported; Python Powergate remains the production
+  authority.
 - **Grid-aligned pixel-art cutouts and RGBA reference alpha layers.** Masks
   now snap to the same native grid and integer scale/padding as the pixel
   artwork, eliminating edge drift from independently resizing the mask.

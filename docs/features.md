@@ -35,9 +35,12 @@ multi-agent coding on top of that contract.
   `GET /healthz`, and `GET /network`.
 - **Experimental Rust gate (`rust-gate/`):** incremental port with real
   exporter telemetry and freshness, production config/policy parity, fleet
-  scheduler parity, and HTTP voice session grants. It is explicitly isolated
-  (`--experimental`, loopback only, never on `:8091`); Python Powergate remains
-  the production authority.
+  scheduler parity, HTTP voice session grants, gated inference proxying with
+  model-slot reservations and SSE streaming, plus `/channels` inventory and
+  `/v1/models` forwarding. Channels with `context_window` fail closed with
+  `context_unavailable` until count support is ported. It is explicitly
+  isolated (`--experimental`, loopback only, never on `:8091`); Python
+  Powergate remains the production authority.
 
 See [Energy signals and policy](power-signals.md) and
 [Architecture and routing](architecture.md).

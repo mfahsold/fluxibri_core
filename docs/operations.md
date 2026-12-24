@@ -248,6 +248,26 @@ token caps outside 1–4096, or a `battery_floor` above `battery_buffer` all
 stop the gate with the exact field named. Threshold semantics are in
 [power-signals.md](power-signals.md#tiers).
 
+### Experimental Rust gate
+
+`rust-gate/` is an isolated port, never a second production authority. Run it
+only in the foreground with `--experimental`, a loopback bind and a non-8091
+port (default `18091`), for example:
+
+```bash
+cargo run --locked --manifest-path rust-gate/Cargo.toml -- \
+  --experimental --bind 127.0.0.1 --port 18091 --env path/to/powergate.env
+```
+
+It gates POST inference with the same energy/freshness policy, applies channel
+params/headers and completion caps, reserves model slots, forwards SSE streams
+with truncation events, updates circuits/latency/ledger state, serves the
+`/channels` inventory and forwards `/v1/models`. Channels that configure
+`context_window` fail closed with `503 context_unavailable` until the token
+count and peer-fit path is ported. Do not point household clients at it;
+Python Powergate remains the production authority until a documented cutover
+and rollback drill.
+
 <a id="versions-checked-2026-12-10"></a>
 
 ## Identify the installed version

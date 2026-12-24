@@ -1,22 +1,32 @@
 //! Fluxibri Powergate — Rust port (experimental)
 //!
 //! Reads the real plant exporter with freshness checks, reports the policy
-//! decision and holds voice session grants. It does not proxy inference yet.
-//! Not a replacement for the production gate.
+//! decision, holds voice session grants and proxies gated inference with
+//! model-slot reservations. Not a replacement for the production gate.
 //!
 //! Usage: cargo run -- --experimental --bind 127.0.0.1 --port 18091
 
 use actix_web::{middleware, web, App, HttpRequest, HttpResponse, HttpServer};
 use fluxibri_gate::circuits::Circuits;
 use fluxibri_gate::config::{self, GateConfig};
-use fluxibri_gate::meter::{seconds_to_midnight, EnergyMeter};
+use fluxibri_gate::dynamic_inflight::dynamic_max_inflight;
+use fluxibri_gate::fleet::{auto_concurrency, worker_free_slots, LatencyTracker, Worker};
+use fluxibri_gate::meter::{seconds_to_midnight, ChannelLedger, EnergyMeter};
 use fluxibri_gate::policy::{refusal_code, surplus_w, Decision};
+use fluxibri_gate::proxy;
 use fluxibri_gate::reservations::Reservations;
-use fluxibri_gate::sampler::{PowerReading, Sampler};
+use fluxibri_gate::routing::{
+    is_image_path, pool_routes, select_route, Route, CHAT_COMPLETIONS_PATH, MODEL3D_TASK,
+    SWARM_ROUTE,
+};
+use fluxibri_gate::sampler::{mono_now, PowerReading, Sampler};
+use futures_util::stream;
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 const VOICE_POWER_BUSY: &str = "not enough surplus for voice alongside active model requests";
 const VOICE_IMAGE_BUSY: &str = "a local image render is in progress";
@@ -27,6 +37,10 @@ struct AppState {
     sampler: Arc<Sampler>,
     energy: Arc<EnergyMeter>,
     reservations: Arc<Reservations>,
+    ledger: Arc<ChannelLedger>,
+    latencies: Arc<LatencyTracker>,
+    wanted: Arc<Mutex<HashMap<String, u64>>>,
+    client: reqwest::Client,
 }
 
 fn random_hex(bytes: usize) -> String {
@@ -601,44 +615,1015 @@ async fn session_status(
     )
 }
 
-async fn channels(data: web::Data<AppState>) -> HttpResponse {
-    let chans: serde_json::Map<String, Value> = data
+fn channel_inventory(data: &AppState) -> Value {
+    let now = mono_now();
+    let ledger = data.ledger.snapshot();
+    let (occupied, voice_busy) = data.reservations.snapshot();
+    let voice_io_group = data.reservations.active_voice_io_group();
+    let image_busy_groups = data.reservations.image_busy_groups();
+    let circuits = &data.circuits;
+    let channels: Vec<Value> = data
         .config
         .channels
-        .iter()
-        .map(|(k, v)| {
-            (
-                k.clone(),
-                json!({
-                    "base": v.base,
-                    "capability": v.capability,
-                    "draw_w": v.draw_w,
-                    "models": v.models,
-                    "circuit_open": data.circuits.wait_seconds(k, now_s()) > 0,
-                }),
-            )
+        .values()
+        .map(|c| {
+            let mut names: Vec<String> = data
+                .config
+                .routes
+                .iter()
+                .filter(|(_, (chan, _))| chan == &c.name)
+                .map(|(model, _)| model.clone())
+                .collect();
+            if c.capability == "image" || c.capability == "model3d" {
+                names.extend(c.models.iter().cloned());
+            }
+            names.sort();
+            names.dedup();
+            let latency = data.latencies.latency_ms(&c.name, Some(now));
+            let base_limit = data.config.max_inflight(c);
+            let dynamic = dynamic_max_inflight(latency, base_limit);
+            let max_inflight = if dynamic == 0 {
+                Value::Null
+            } else {
+                json!(dynamic)
+            };
+            let voice_yield = !voice_io_group.is_empty()
+                && c.capability == "text"
+                && c.physical_group() == voice_io_group;
+            let mut entry = json!({
+                "name": c.name,
+                "capability": c.capability,
+                "energy_class": c.energy_class(),
+                "base": c.base,
+                "host_group": c.physical_group(),
+                "timeout_s": c.timeout(),
+                "draw_w": c.draw_w,
+                "on_demand": c.on_demand(),
+                "text_only": c.text_only(),
+                "models": names,
+                "energy": ledger.get(&c.name).cloned().unwrap_or(Value::Null),
+                "inflight": occupied.get(&c.base).copied().unwrap_or(0),
+                "max_inflight": max_inflight,
+                "wanted": data.wanted.lock().unwrap().get(&c.name).copied().unwrap_or(0),
+                "circuit_open": circuits.wait_seconds(&c.name, now) > 0,
+                "circuit_failures": circuits.failures(&c.name),
+                "last_outcome": circuits.last_outcome(&c.name),
+                "last_status": circuits.last_status(&c.name),
+                "latency_ms": latency,
+                "voice_yield": voice_yield,
+            });
+            if c.context_window() > 0 {
+                entry["context_window"] = json!(c.context_window());
+            }
+            entry
         })
         .collect();
-    let (_, voice_busy) = data.reservations.snapshot();
-    HttpResponse::Ok().json(json!({
-        "channels": chans,
-        "voice_busy": voice_busy,
-    }))
-}
 
-async fn models() -> HttpResponse {
-    HttpResponse::Ok().json(json!({
-        "models": [],
-        "object": "list",
-    }))
-}
-
-fn now_s() -> f64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    match SystemTime::now().duration_since(UNIX_EPOCH) {
-        Ok(d) => d.as_secs_f64(),
-        Err(_) => 0.0,
+    let swarm_members = data.config.swarm_members();
+    let mut host_ids: HashMap<String, i32> = HashMap::new();
+    let mut swarm_workers = Vec::new();
+    for (index, member) in swarm_members.iter().enumerate() {
+        let Some((channel_name, _served)) = data.config.route_for(&member.model) else {
+            continue;
+        };
+        let Some(channel) = data.config.channels.get(&channel_name) else {
+            continue;
+        };
+        let host_group = channel.physical_group();
+        let next_id = host_ids.len() as i32;
+        let host_id = *host_ids.entry(host_group.clone()).or_insert(next_id);
+        let base_slots = data.config.max_inflight(channel);
+        let observed_down = matches!(
+            circuits.last_outcome(&channel.name).as_deref(),
+            Some("upstream_error" | "upstream_truncated")
+        );
+        let active_slots = occupied.get(&channel.base).copied().unwrap_or(0) as i32;
+        let max_slots =
+            dynamic_max_inflight(data.latencies.latency_ms(&channel.name, Some(now)), base_slots)
+                as i32;
+        swarm_workers.push(Worker {
+            id: index as i32,
+            host_group: host_id,
+            capability_ok: channel.capability == "text",
+            online: circuits.wait_seconds(&channel.name, now) == 0 && !observed_down,
+            active_slots,
+            max_slots,
+            on_demand: channel.on_demand(),
+            host_image_busy: image_busy_groups.contains(&host_group),
+            host_voice_yield: !voice_io_group.is_empty() && host_group == voice_io_group,
+            ..Worker::default()
+        });
     }
+    let mut aliases = vec![SWARM_ROUTE.to_string()];
+    aliases.extend(
+        data.config
+            .model_pools
+            .aliases
+            .keys()
+            .filter(|name| name.as_str() != SWARM_ROUTE)
+            .cloned(),
+    );
+    json!({
+        "channels": channels,
+        "voice_busy": voice_busy,
+        "energy": ledger,
+        "aliases": aliases,
+        "swarm": {
+            "route": SWARM_ROUTE,
+            "nodes": swarm_workers.len(),
+            "online_nodes": swarm_workers.iter().filter(|worker| {
+                worker.online && !worker.host_image_busy && !worker.host_voice_yield
+            }).count(),
+            "resident_slots": swarm_workers.iter().map(|worker| {
+                worker_free_slots(worker, false) as i64
+            }).sum::<i64>(),
+            "total_slots": swarm_workers.iter().map(|worker| {
+                worker_free_slots(worker, true) as i64
+            }).sum::<i64>(),
+            "auto_workers": auto_concurrency(&swarm_workers, 16, true),
+            "members": swarm_members.iter().map(|member| member.model.clone()).collect::<Vec<_>>(),
+        },
+    })
+}
+
+async fn channels(data: web::Data<AppState>) -> HttpResponse {
+    HttpResponse::Ok().json(channel_inventory(&data))
+}
+
+fn header_value(req: &HttpRequest, name: &str) -> Option<String> {
+    req.headers()
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string)
+}
+
+struct ReservationGuard {
+    reservations: Arc<Reservations>,
+    base: String,
+    draw_w: f64,
+}
+
+impl Drop for ReservationGuard {
+    fn drop(&mut self) {
+        self.reservations.release(&self.base, self.draw_w);
+    }
+}
+
+struct FinishContext {
+    circuits: Arc<Circuits>,
+    energy: Arc<EnergyMeter>,
+    ledger: Arc<ChannelLedger>,
+    latencies: Arc<LatencyTracker>,
+    channel: config::Channel,
+    metered: bool,
+    job_class: String,
+    started: Instant,
+    attempt: Option<u64>,
+    status: u16,
+    done: bool,
+}
+
+impl FinishContext {
+    fn finish(&mut self, outcome: &str) {
+        if self.done {
+            return;
+        }
+        self.done = true;
+        let seconds = self.started.elapsed().as_secs_f64();
+        if outcome == "model_loading" {
+            self.circuits
+                .record_loading(&self.channel.name, self.attempt);
+        } else if outcome == "client_closed" || outcome == "context_unavailable" {
+            if let Some(attempt) = self.attempt {
+                self.circuits.cancel_probe(&self.channel.name, attempt);
+            }
+        } else {
+            let ok = matches!(outcome, "complete" | "context_window" | "client_error");
+            self.circuits.record_with(
+                &self.channel.name,
+                ok,
+                self.attempt,
+                Some(outcome),
+                Some(self.status as u32),
+                mono_now(),
+            );
+            if outcome == "complete" {
+                self.latencies
+                    .record(&self.channel.name, seconds, Some(mono_now()));
+            }
+        }
+        if self.metered {
+            self.ledger
+                .charge(&self.channel.name, self.channel.draw_w, seconds);
+            if self.job_class == "background" {
+                self.energy
+                    .charge(self.channel.draw_w * seconds / 3600.0);
+            }
+        }
+    }
+}
+
+impl Drop for FinishContext {
+    fn drop(&mut self) {
+        self.finish("client_closed");
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish_forward(
+    data: &AppState,
+    channel: &config::Channel,
+    metered: bool,
+    job_class: &str,
+    started: Instant,
+    attempt: Option<u64>,
+    status: u16,
+    outcome: &str,
+) {
+    let mut context = FinishContext {
+        circuits: data.circuits.clone(),
+        energy: data.energy.clone(),
+        ledger: data.ledger.clone(),
+        latencies: data.latencies.clone(),
+        channel: channel.clone(),
+        metered,
+        job_class: job_class.to_string(),
+        started,
+        attempt,
+        status,
+        done: false,
+    };
+    context.finish(outcome);
+}
+
+fn power_headers(
+    route: &Route,
+    job_class: &str,
+    metered: bool,
+    data: &AppState,
+    request_id: &str,
+) -> Vec<(String, String)> {
+    let mut headers = Vec::new();
+    if let Some(decision) = &route.decision {
+        headers.push(("X-Power-Tier".into(), decision.tier.clone()));
+        headers.push((
+            "X-Power-Surplus-W".into(),
+            format!("{}", decision.surplus_w as i64),
+        ));
+        headers.push(("X-Power-Model".into(), decision.model.clone()));
+        headers.push(("X-Power-Job-Class".into(), job_class.to_string()));
+        headers.push(("X-Power-Tokens".into(), decision.max_tokens.to_string()));
+    } else if !route.pool.is_empty() {
+        headers.push(("X-Power-Model".into(), route.served_model.clone()));
+    }
+    headers.push(("X-Fluxibri-Request".into(), request_id.to_string()));
+    if let Some(channel) = &route.channel {
+        headers.push(("X-Fluxibri-Channel".into(), channel.name.clone()));
+    }
+    if metered && job_class == "background" && data.config.policy.background_energy_budget_wh > 0.0 {
+        if let Some(snapshot) = data
+            .energy
+            .snapshot(data.config.policy.background_energy_budget_wh)
+        {
+            if let Some(remaining) = snapshot.get("remaining_wh") {
+                headers.push(("X-Power-Wh-Remaining".into(), remaining.to_string()));
+            }
+        }
+    }
+    headers
+}
+
+fn json_error(
+    id: &str,
+    status: u16,
+    error_type: &str,
+    message: &str,
+    extra: &[(&str, String)],
+) -> HttpResponse {
+    let builder = HttpResponse::build(
+        actix_web::http::StatusCode::from_u16(status).unwrap_or(actix_web::http::StatusCode::BAD_REQUEST),
+    );
+    response_with(
+        id,
+        builder,
+        json!({"error": {"type": error_type, "message": message}}),
+        extra,
+    )
+}
+
+fn emit_buffered(
+    id: &str,
+    status: u16,
+    upstream_headers: &[(String, String)],
+    body: Vec<u8>,
+    extra: &[(String, String)],
+) -> HttpResponse {
+    let mut headers = extra.to_vec();
+    if !headers
+        .iter()
+        .any(|(key, _)| key.eq_ignore_ascii_case("X-Fluxibri-Request"))
+    {
+        headers.push(("X-Fluxibri-Request".into(), id.to_string()));
+    }
+    if proxy::is_model_loading(status, &body)
+        && !headers
+            .iter()
+            .any(|(key, _)| key.eq_ignore_ascii_case("X-Fluxibri-Error-Code"))
+    {
+        headers.push(("X-Fluxibri-Error-Code".into(), "model_loading".into()));
+    }
+    let overridden: HashSet<String> = headers
+        .iter()
+        .map(|(key, _)| key.to_ascii_lowercase())
+        .collect();
+    let mut builder = HttpResponse::build(
+        actix_web::http::StatusCode::from_u16(status).unwrap_or(actix_web::http::StatusCode::BAD_GATEWAY),
+    );
+    for (key, value) in upstream_headers {
+        let lower = key.to_ascii_lowercase();
+        if overridden.contains(&lower)
+            || matches!(
+                lower.as_str(),
+                "transfer-encoding" | "connection" | "content-length"
+            )
+        {
+            continue;
+        }
+        builder.append_header((key.as_str(), value.as_str()));
+    }
+    for (key, value) in &headers {
+        builder.append_header((key.as_str(), value.as_str()));
+    }
+    builder.body(body)
+}
+
+fn build_upstream_headers(
+    req: &HttpRequest,
+    channel: &config::Channel,
+    id: &str,
+) -> HeaderMap {
+    let mut map = HeaderMap::new();
+    let skipped = [
+        "host",
+        "content-length",
+        "connection",
+        "x-required-tier",
+        "x-power-bypass",
+        "x-fluxibri-task",
+        "x-request-id",
+        "x-fluxibri-request",
+    ];
+    let mut sent: HashSet<String> = HashSet::new();
+    for (name, value) in req.headers() {
+        let lower = name.as_str().to_ascii_lowercase();
+        if skipped.contains(&lower.as_str()) {
+            continue;
+        }
+        if let (Ok(header_name), Ok(header_value)) = (
+            HeaderName::from_bytes(name.as_str().as_bytes()),
+            HeaderValue::from_bytes(value.as_bytes()),
+        ) {
+            map.append(header_name, header_value);
+            sent.insert(lower);
+        }
+    }
+    if let Some(headers) = &channel.headers {
+        for (key, value) in headers {
+            let lower = key.to_ascii_lowercase();
+            if sent.contains(&lower)
+                || lower == "x-request-id"
+                || lower == "x-fluxibri-request"
+            {
+                continue;
+            }
+            if let (Ok(header_name), Ok(header_value)) = (
+                HeaderName::from_bytes(key.as_bytes()),
+                HeaderValue::from_str(value),
+            ) {
+                map.insert(header_name, header_value);
+            }
+        }
+    }
+    for (key, value) in [
+        ("X-Request-ID", id),
+        ("X-Fluxibri-Request", id),
+    ] {
+        if let (Ok(name), Ok(value)) = (
+            HeaderName::from_bytes(key.as_bytes()),
+            HeaderValue::from_str(value),
+        ) {
+            map.insert(name, value);
+        }
+    }
+    map
+}
+
+async fn open_upstream(
+    data: &AppState,
+    method: &str,
+    channel: &config::Channel,
+    req: &HttpRequest,
+    id: &str,
+    path_with_query: &str,
+    body: Vec<u8>,
+) -> Result<reqwest::Response, String> {
+    let joined = proxy::upstream_url(&channel.base, path_with_query);
+    let url = fluxibri_gate::network::endpoint(&joined, &data.config.network_profile)?;
+    let method = reqwest::Method::from_bytes(method.as_bytes()).map_err(|error| error.to_string())?;
+    let timeout = Duration::from_secs_f64(channel.timeout().max(0.001));
+    data.client
+        .request(method, url)
+        .headers(build_upstream_headers(req, channel, id))
+        .timeout(timeout)
+        .body(body)
+        .send()
+        .await
+        .map_err(|error| error.to_string())
+}
+
+fn upstream_headers(response: &reqwest::Response) -> Vec<(String, String)> {
+    response
+        .headers()
+        .iter()
+        .filter_map(|(key, value)| {
+            value
+                .to_str()
+                .ok()
+                .map(|text| (key.as_str().to_string(), text.to_string()))
+        })
+        .collect()
+}
+
+fn upstream_error_body(channel: &config::Channel, detail: &str) -> Vec<u8> {
+    json!({
+        "error": {
+            "type": "upstream",
+            "message": format!("{}: {}", channel.name, detail),
+        }
+    })
+    .to_string()
+    .into_bytes()
+}
+
+async fn proxy_ungated(
+    req: &HttpRequest,
+    data: &web::Data<AppState>,
+    id: &str,
+    body: &web::Bytes,
+) -> HttpResponse {
+    let path = req.path().to_string();
+    let query = req.query_string().to_string();
+    let full_path = if query.is_empty() {
+        path.clone()
+    } else {
+        format!("{}?{}", path, query)
+    };
+    let required = header_value(req, "X-Required-Tier").unwrap_or_default();
+    let route = select_route(
+        None,
+        "interactive",
+        false,
+        &data.config,
+        None,
+        false,
+        &required,
+        &path,
+        None,
+    );
+    if route.status >= 400 {
+        if route.refused {
+            if let Some(decision) = &route.decision {
+                return decision_refusal(id, decision, "");
+            }
+        }
+        let extra: Vec<(&str, String)> = if route.status == 503 && route.retry_after_s > 0 {
+            vec![("Retry-After", route.retry_after_s.to_string())]
+        } else {
+            Vec::new()
+        };
+        return json_error(
+            id,
+            route.status,
+            &route.error_type,
+            &route.error_message,
+            &extra,
+        );
+    }
+    let Some(channel) = route.channel.clone() else {
+        return json_error(
+            id,
+            503,
+            "upstream",
+            "no route for the requested path",
+            &[("Retry-After", "5".to_string())],
+        );
+    };
+    let response = match open_upstream(
+        data,
+        "GET",
+        &channel,
+        req,
+        id,
+        &full_path,
+        body.to_vec(),
+    )
+    .await
+    {
+        Ok(response) => response,
+        Err(detail) => {
+            return emit_buffered(
+                id,
+                502,
+                &[("Content-Type".into(), "application/json".into())],
+                upstream_error_body(&channel, &detail),
+                &[("X-Fluxibri-Request".into(), id.to_string())],
+            );
+        }
+    };
+    let status = response.status().as_u16();
+    let headers = upstream_headers(&response);
+    let bytes = match response.bytes().await {
+        Ok(bytes) => bytes.to_vec(),
+        Err(error) => {
+            return emit_buffered(
+                id,
+                502,
+                &[("Content-Type".into(), "application/json".into())],
+                upstream_error_body(&channel, &error.to_string()),
+                &[("X-Fluxibri-Request".into(), id.to_string())],
+            );
+        }
+    };
+    emit_buffered(
+        id,
+        status,
+        &headers,
+        bytes,
+        &[("X-Fluxibri-Request".into(), id.to_string())],
+    )
+}
+
+struct StreamState {
+    response: reqwest::Response,
+    pending: Vec<u8>,
+    saw_done: bool,
+    finished: bool,
+    ctx: FinishContext,
+    guard: Option<ReservationGuard>,
+    channel_name: String,
+}
+
+async fn proxy_inference(
+    req: &HttpRequest,
+    data: web::Data<AppState>,
+    body: web::Bytes,
+    id: &str,
+) -> HttpResponse {
+    let path = req.path().to_string();
+    let query = req.query_string().to_string();
+    let full_path = if query.is_empty() {
+        path.clone()
+    } else {
+        format!("{}?{}", path, query)
+    };
+    let task = header_value(req, "X-Fluxibri-Task");
+    if task.is_some() && path != CHAT_COMPLETIONS_PATH {
+        return json_error(
+            id,
+            400,
+            "bad_request",
+            "X-Fluxibri-Task requires POST chat completions",
+            &[],
+        );
+    }
+    let job_class = match header_value(req, "X-Job-Class") {
+        Some(raw) => {
+            let value = raw.trim().to_lowercase();
+            let value = if value.is_empty() {
+                "interactive".to_string()
+            } else {
+                value
+            };
+            if value != "interactive" && value != "background" {
+                return json_error(
+                    id,
+                    400,
+                    "job_class",
+                    &format!(
+                        "X-Job-Class must be interactive or background, got '{}'",
+                        value
+                    ),
+                    &[],
+                );
+            }
+            value
+        }
+        None => "interactive".to_string(),
+    };
+    let payload = parse_body(&body);
+    if is_image_path(&path) && !matches!(payload, Some(Value::Object(_))) {
+        return json_error(id, 400, "request_body", "image requests require a JSON object", &[]);
+    }
+    if task.as_deref() == Some(MODEL3D_TASK) && !matches!(payload, Some(Value::Object(_))) {
+        return json_error(
+            id,
+            400,
+            "request_body",
+            "model3d requests require a JSON object",
+            &[],
+        );
+    }
+    let required_tier = header_value(req, "X-Required-Tier").unwrap_or_default();
+    let bypass = bypass_matches(req, &data.config);
+    let metered: bool =
+        is_image_path(&path) || task.as_deref() == Some(MODEL3D_TASK) || !bypass;
+    let (signals, stale, reading_error) = if metered {
+        let reading = collect_signals(&data).await;
+        (Some(reading.signals), reading.stale, reading.error)
+    } else {
+        (None, false, String::new())
+    };
+    let route = select_route(
+        payload.as_ref(),
+        &job_class,
+        metered,
+        &data.config,
+        signals.as_ref(),
+        stale,
+        &required_tier,
+        &path,
+        task.as_deref(),
+    );
+    if route.status >= 400 {
+        if route.refused {
+            if let Some(decision) = &route.decision {
+                return decision_refusal(id, decision, &reading_error);
+            }
+        }
+        let extra: Vec<(&str, String)> = if route.status == 503 && route.retry_after_s > 0 {
+            vec![("Retry-After", route.retry_after_s.to_string())]
+        } else {
+            Vec::new()
+        };
+        return json_error(
+            id,
+            route.status,
+            &route.error_type,
+            &route.error_message,
+            &extra,
+        );
+    }
+    if path == CHAT_COMPLETIONS_PATH
+        && payload.as_ref().map_or(false, Value::is_object)
+        && route
+            .channel
+            .as_ref()
+            .map_or(false, |channel| channel.context_window() > 0)
+    {
+        let channel_name = route
+            .channel
+            .as_ref()
+            .map(|channel| channel.name.clone())
+            .unwrap_or_default();
+        return json_error(
+            id,
+            503,
+            "context_unavailable",
+            "context counting is not implemented in the experimental Rust gate; the request was not sent",
+            &[
+                ("Retry-After", "5".to_string()),
+                ("X-Fluxibri-Error-Type", "context_unavailable".to_string()),
+                ("X-Fluxibri-Error-Code", "context_unavailable".to_string()),
+                ("X-Fluxibri-Channel", channel_name),
+            ],
+        );
+    }
+    if metered && job_class == "background" && data.config.policy.background_energy_budget_wh > 0.0
+    {
+        let channel_ref = route
+            .channel
+            .as_ref()
+            .map(|channel| (channel.name.as_str(), channel));
+        if let Some((reason, retry)) = budget_block(&data.config, &data.energy, channel_ref) {
+            let builder = HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE);
+            return response_with(
+                id,
+                builder,
+                json!({
+                    "error": {
+                        "type": "power_budget",
+                        "message": reason,
+                        "budget_wh": data.config.policy.background_energy_budget_wh,
+                    }
+                }),
+                &[("Retry-After", retry.to_string())],
+            );
+        }
+    }
+    let candidates = pool_routes(&route, payload.as_ref(), &data.config, &path);
+    let available = if metered {
+        signals
+            .as_ref()
+            .map(|signals| surplus_w(signals, &data.config.policy))
+    } else {
+        None
+    };
+    let single = metered
+        && route
+            .decision
+            .as_ref()
+            .map_or(false, |decision| decision.tier == "small")
+        && available.unwrap_or(0.0) < data.config.policy.small_threshold_w;
+    let started = Instant::now();
+    let attempt = Some(mono_now().to_bits());
+    let ordered = !route.pool.is_empty()
+        && data.config.model_pools.aliases.contains_key(&route.pool);
+    let (chosen, blocked) = data.reservations.acquire(
+        &candidates,
+        &data.config,
+        &data.circuits,
+        available,
+        single,
+        attempt,
+        ordered,
+        Some(&data.latencies),
+    );
+    if let Some((kind, wait)) = blocked {
+        let route_channel = route.channel.as_ref().map(|channel| channel.name.clone());
+        let (status, error_type, reason) = match kind {
+            "circuit" => {
+                let name = route_channel.unwrap_or_default();
+                *data.wanted.lock().unwrap().entry(name.clone()).or_insert(0) += 1;
+                (
+                    503,
+                    "upstream",
+                    format!("channel '{}' is cooling down after upstream errors", name),
+                )
+            }
+            "busy" => (
+                429,
+                "capacity",
+                "all eligible model slots are busy".to_string(),
+            ),
+            _ => (
+                503,
+                "power_busy",
+                "not enough surplus for this model alongside active work".to_string(),
+            ),
+        };
+        return json_error(
+            id,
+            status,
+            error_type,
+            &reason,
+            &[
+                ("Retry-After", wait.to_string()),
+                ("X-Fluxibri-Error-Type", error_type.to_string()),
+            ],
+        );
+    }
+    let Some(chosen) = chosen else {
+        return json_error(
+            id,
+            503,
+            "capacity",
+            "all eligible model slots are busy",
+            &[
+                ("Retry-After", "5".to_string()),
+                ("X-Fluxibri-Error-Type", "capacity".to_string()),
+            ],
+        );
+    };
+    let Some(channel) = chosen.channel.clone() else {
+        return json_error(id, 503, "upstream", "no channel for selected route", &[]);
+    };
+    let guard = ReservationGuard {
+        reservations: data.reservations.clone(),
+        base: channel.base.clone(),
+        draw_w: channel.draw_w,
+    };
+    let extra_headers = power_headers(&chosen, &job_class, metered, &data, id);
+    let forwarded_body = match payload.as_ref() {
+        Some(value @ Value::Object(_)) => serde_json::to_vec(&chosen.upstream_payload(value))
+            .unwrap_or_else(|_| body.to_vec()),
+        _ => body.to_vec(),
+    };
+    let response = match open_upstream(
+        &data,
+        "POST",
+        &channel,
+        req,
+        id,
+        &full_path,
+        forwarded_body,
+    )
+    .await
+    {
+        Ok(response) => response,
+        Err(detail) => {
+            finish_forward(
+                &data,
+                &channel,
+                metered,
+                &job_class,
+                started,
+                attempt,
+                502,
+                "upstream_error",
+            );
+            return emit_buffered(
+                id,
+                502,
+                &[("Content-Type".into(), "application/json".into())],
+                upstream_error_body(&channel, &detail),
+                &extra_headers,
+            );
+        }
+    };
+    let status = response.status().as_u16();
+    let headers = upstream_headers(&response);
+    let is_stream = payload
+        .as_ref()
+        .and_then(Value::as_object)
+        .and_then(|object| object.get("stream"))
+        .and_then(Value::as_bool)
+        == Some(true)
+        && path.starts_with("/v1/chat");
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let is_event_stream = content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .eq_ignore_ascii_case("text/event-stream");
+    if is_stream && status < 400 && is_event_stream {
+        let mut stream_headers = extra_headers.clone();
+        stream_headers.push(("Content-Type".into(), "text/event-stream".into()));
+        stream_headers.push(("Cache-Control".into(), "no-cache".into()));
+        let mut builder =
+            HttpResponse::build(actix_web::http::StatusCode::from_u16(status).unwrap());
+        for (key, value) in &stream_headers {
+            builder.insert_header((key.as_str(), value.as_str()));
+        }
+        let ctx = FinishContext {
+            circuits: data.circuits.clone(),
+            energy: data.energy.clone(),
+            ledger: data.ledger.clone(),
+            latencies: data.latencies.clone(),
+            channel: channel.clone(),
+            metered,
+            job_class: job_class.clone(),
+            started,
+            attempt,
+            status,
+            done: false,
+        };
+        let state = StreamState {
+            response,
+            pending: Vec::new(),
+            saw_done: false,
+            finished: false,
+            ctx,
+            guard: Some(guard),
+            channel_name: channel.name.clone(),
+        };
+        let body_stream = stream::unfold(state, |mut state| async move {
+            if state.finished {
+                return None;
+            }
+            match state.response.chunk().await {
+                Ok(Some(chunk)) => {
+                    if proxy::feed_sse_done(&mut state.pending, &chunk) {
+                        state.saw_done = true;
+                    }
+                    Some((
+                        Ok::<web::Bytes, actix_web::Error>(web::Bytes::from(chunk.to_vec())),
+                        state,
+                    ))
+                }
+                Ok(None) => {
+                    if proxy::trailing_sse_done(&state.pending) {
+                        state.saw_done = true;
+                    }
+                    state.finished = true;
+                    let outcome = if state.saw_done {
+                        "complete"
+                    } else {
+                        "upstream_truncated"
+                    };
+                    let chunk = if outcome == "upstream_truncated" {
+                        let message = json!({
+                            "error": {
+                                "type": "upstream",
+                                "message": format!(
+                                    "{}: stream ended before its completion marker",
+                                    state.channel_name
+                                ),
+                            }
+                        })
+                        .to_string();
+                        Some(web::Bytes::from(format!(
+                            "\n\nevent: error\ndata: {}\n\n",
+                            message
+                        )))
+                    } else {
+                        None
+                    };
+                    state.ctx.finish(outcome);
+                    state.guard.take();
+                    chunk.map(|bytes| (Ok(bytes), state))
+                }
+                Err(_) => {
+                    state.finished = true;
+                    state.ctx.finish("upstream_error");
+                    state.guard.take();
+                    let message = json!({
+                        "error": {
+                            "type": "upstream",
+                            "message": format!(
+                                "{}: stream ended before its completion marker",
+                                state.channel_name
+                            ),
+                        }
+                    })
+                    .to_string();
+                    Some((
+                        Ok(web::Bytes::from(format!(
+                            "\n\nevent: error\ndata: {}\n\n",
+                            message
+                        ))),
+                        state,
+                    ))
+                }
+            }
+        });
+        return builder.streaming(body_stream);
+    }
+    let bytes = match response.bytes().await {
+        Ok(bytes) => bytes.to_vec(),
+        Err(error) => {
+            finish_forward(
+                &data,
+                &channel,
+                metered,
+                &job_class,
+                started,
+                attempt,
+                502,
+                "upstream_error",
+            );
+            return emit_buffered(
+                id,
+                502,
+                &[("Content-Type".into(), "application/json".into())],
+                upstream_error_body(&channel, &error.to_string()),
+                &extra_headers,
+            );
+        }
+    };
+    let outcome = proxy::response_outcome(status, &bytes);
+    finish_forward(
+        &data,
+        &channel,
+        metered,
+        &job_class,
+        started,
+        attempt,
+        status,
+        outcome,
+    );
+    drop(guard);
+    emit_buffered(id, status, &headers, bytes, &extra_headers)
+}
+
+async fn proxy_fallback(
+    req: HttpRequest,
+    data: web::Data<AppState>,
+    body: web::Bytes,
+) -> HttpResponse {
+    let id = request_id(&req);
+    let method = req.method().as_str().to_string();
+    if method == "GET" {
+        if header_value(&req, "X-Fluxibri-Task").is_some() {
+            return json_error(
+                &id,
+                400,
+                "request_body",
+                "X-Fluxibri-Task requires POST chat completions",
+                &[],
+            );
+        }
+        return proxy_ungated(&req, &data, &id, &body).await;
+    }
+    if method == "POST" {
+        return proxy_inference(&req, data, body, &id).await;
+    }
+    json_error(&id, 405, "bad_request", "method not allowed", &[])
 }
 
 #[derive(Debug, Default)]
@@ -717,14 +1702,15 @@ fn validate_isolation(config: &GateConfig) -> std::io::Result<()> {
 }
 
 fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.route("/healthz", web::get().to(healthz))
+    cfg.app_data(web::PayloadConfig::new(proxy::MAX_REQUEST_BODY_BYTES))
+        .route("/healthz", web::get().to(healthz))
         .route("/power", web::get().to(power))
         .route("/channels", web::get().to(channels))
-        .route("/v1/models", web::get().to(models))
         .route("/v1/session", web::post().to(session_start))
         .route("/v1/session/renew", web::post().to(session_renew))
         .route("/v1/session/end", web::post().to(session_end))
-        .route("/v1/session/{grant_id}", web::get().to(session_status));
+        .route("/v1/session/{grant_id}", web::get().to(session_status))
+        .default_service(web::to(proxy_fallback));
 }
 
 #[actix_web::main]
@@ -759,19 +1745,28 @@ async fn main() -> std::io::Result<()> {
         config.energy_stale_max,
         config.policy.clone(),
     ));
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
     let state = web::Data::new(AppState {
         config,
         circuits,
         sampler,
         energy: Arc::new(EnergyMeter::default()),
         reservations: Arc::new(Reservations::new()),
+        ledger: Arc::new(ChannelLedger::default()),
+        latencies: Arc::new(LatencyTracker::default()),
+        wanted: Arc::new(Mutex::new(HashMap::new())),
+        client,
     });
 
     let bind = state.config.bind.clone();
     let port = state.config.port;
 
     eprintln!(
-        "EXPERIMENTAL ONLY: real energy admission and voice session grants are wired, but inference proxying and model-slot reservations are missing. Not production-ready."
+        "EXPERIMENTAL ONLY: real energy admission, voice session grants and a gated inference proxy with model-slot reservations are wired, but context counting and cutover are not. Not production-ready."
     );
     println!(
         "Experimental Rust gate scaffold listening on {}:{}",
@@ -793,6 +1788,8 @@ async fn main() -> std::io::Result<()> {
 mod tests {
     use super::*;
     use fluxibri_gate::telemetry::signals_from;
+    use std::sync::atomic::AtomicBool;
+    use std::thread;
 
     fn args(values: &[&str]) -> std::io::Result<Args> {
         parse_args(values.iter().map(|value| value.to_string()))
@@ -807,12 +1804,21 @@ mod tests {
             config.policy.clone(),
             Box::new(fluxibri_gate::sampler::HttpFetcher::new()),
         ));
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new());
         AppState {
             config,
             circuits: Arc::new(Circuits::new(3, 30.0)),
             sampler,
             energy: Arc::new(EnergyMeter::default()),
             reservations: Arc::new(Reservations::new()),
+            ledger: Arc::new(ChannelLedger::default()),
+            latencies: Arc::new(LatencyTracker::default()),
+            wanted: Arc::new(Mutex::new(HashMap::new())),
+            client,
         }
     }
 
@@ -1067,4 +2073,600 @@ mod tests {
         assert_eq!(body["power"]["reason"], "stale power signal");
         assert_eq!(body["power"]["allowed"], false);
     }
+
+    #[derive(Clone, Debug)]
+    struct Captured {
+        method: String,
+        path: String,
+        headers: HashMap<String, String>,
+        body: Vec<u8>,
+    }
+
+    struct StubReply {
+        status: u16,
+        headers: Vec<(String, String)>,
+        body: Vec<u8>,
+    }
+
+    struct StubServer {
+        base: String,
+        requests: Arc<Mutex<Vec<Captured>>>,
+        stop: Arc<AtomicBool>,
+        handle: Option<thread::JoinHandle<()>>,
+    }
+
+    impl StubServer {
+        fn start<F>(handler: F) -> Self
+        where
+            F: Fn(&Captured) -> StubReply + Send + Sync + 'static,
+        {
+            use std::net::TcpListener;
+            use std::sync::atomic::Ordering as AtomicOrdering;
+            use std::thread;
+
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let address = listener.local_addr().unwrap();
+            let requests = Arc::new(Mutex::new(Vec::new()));
+            let stop = Arc::new(AtomicBool::new(false));
+            let handler = Arc::new(handler);
+            let thread_requests = requests.clone();
+            let thread_stop = stop.clone();
+            let handle = thread::spawn(move || {
+                while !thread_stop.load(AtomicOrdering::Relaxed) {
+                    match listener.accept() {
+                        Ok((stream, _)) => {
+                            let handler = handler.clone();
+                            let requests = thread_requests.clone();
+                            thread::spawn(move || {
+                                handle_stub_connection(stream, handler, requests);
+                            });
+                        }
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(5));
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+            StubServer {
+                base: format!("http://127.0.0.1:{}", address.port()),
+                requests,
+                stop,
+                handle: Some(handle),
+            }
+        }
+
+        fn url(&self) -> String {
+            self.base.clone()
+        }
+
+        fn requests(&self) -> Vec<Captured> {
+            self.requests.lock().unwrap().clone()
+        }
+    }
+
+    impl Drop for StubServer {
+        fn drop(&mut self) {
+            use std::sync::atomic::Ordering as AtomicOrdering;
+            self.stop.store(true, AtomicOrdering::Relaxed);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn handle_stub_connection<F>(
+        mut stream: std::net::TcpStream,
+        handler: Arc<F>,
+        requests: Arc<Mutex<Vec<Captured>>>,
+    ) where
+        F: Fn(&Captured) -> StubReply + Send + Sync + 'static,
+    {
+        use std::io::{Read, Write};
+
+        // On Unix an accepted socket inherits O_NONBLOCK from the listener;
+        // reset it so the stub handler waits for the request deterministically.
+        let _ = stream.set_nonblocking(false);
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+        let mut raw = Vec::new();
+        let mut buffer = [0u8; 4096];
+        let header_end = loop {
+            match stream.read(&mut buffer) {
+                Ok(0) => return,
+                Ok(count) => {
+                    raw.extend_from_slice(&buffer[..count]);
+                    if let Some(position) = raw.windows(4).position(|window| window == b"\r\n\r\n") {
+                        break position + 4;
+                    }
+                }
+                Err(_) => return,
+            }
+        };
+        let head = String::from_utf8_lossy(&raw[..header_end]).to_string();
+        let mut lines = head.split("\r\n");
+        let request_line = match lines.next() {
+            Some(line) => line,
+            None => return,
+        };
+        let mut parts = request_line.split_whitespace();
+        let method = parts.next().unwrap_or("").to_string();
+        let path = parts.next().unwrap_or("").to_string();
+        let mut headers = HashMap::new();
+        let mut content_length = 0usize;
+        for line in lines {
+            if let Some((key, value)) = line.split_once(':') {
+                let key = key.trim().to_ascii_lowercase();
+                let value = value.trim().to_string();
+                if key == "content-length" {
+                    content_length = value.parse().unwrap_or(0);
+                }
+                headers.insert(key, value);
+            }
+        }
+        let body_start = header_end;
+        while raw.len() < body_start + content_length {
+            match stream.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(count) => raw.extend_from_slice(&buffer[..count]),
+                Err(_) => break,
+            }
+        }
+        let body = if raw.len() >= body_start + content_length {
+            raw[body_start..body_start + content_length].to_vec()
+        } else {
+            raw[body_start..].to_vec()
+        };
+        let captured = Captured {
+            method,
+            path,
+            headers,
+            body,
+        };
+        requests.lock().unwrap().push(captured.clone());
+        let reply = handler(&captured);
+        let reason = match reply.status {
+            200 => "OK",
+            400 => "Bad Request",
+            429 => "Too Many Requests",
+            500 => "Internal Server Error",
+            502 => "Bad Gateway",
+            503 => "Service Unavailable",
+            _ => "OK",
+        };
+        let mut head = format!(
+            "HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: close\r\n",
+            reply.status,
+            reason,
+            reply.body.len()
+        );
+        for (key, value) in &reply.headers {
+            head.push_str(&format!("{}: {}\r\n", key, value));
+        }
+        head.push_str("\r\n");
+        let _ = stream.write_all(head.as_bytes());
+        let _ = stream.write_all(&reply.body);
+        let _ = stream.flush();
+    }
+
+    fn json_reply(status: u16, body: Value) -> StubReply {
+        StubReply {
+            status,
+            headers: vec![("Content-Type".into(), "application/json".into())],
+            body: serde_json::to_vec(&body).unwrap(),
+        }
+    }
+
+    fn proxy_config(extra: &[(&str, &str)], channel_base: &str) -> GateConfig {
+        let channels = json!({
+            "text": {
+                "base": channel_base,
+                "capability": "text",
+                "draw_w": 20,
+                "max_inflight": 1,
+                "models": ["tiny"],
+            }
+        });
+        let mut pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), channels.to_string()),
+            ("MODEL_SMALL".to_string(), "text:tiny".to_string()),
+            ("MODEL_LARGE".to_string(), "text:tiny".to_string()),
+        ];
+        for (key, value) in extra {
+            pairs.push((key.to_string(), value.to_string()));
+        }
+        config::config_from_pairs(&pairs).unwrap()
+    }
+
+    #[actix_web::test]
+    async fn inference_proxy_rewrites_headers_body_and_releases_the_slot() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| StubReply {
+            status: 200,
+            headers: vec![
+                ("Content-Type".into(), "application/json".into()),
+                ("X-Fluxibri-Request".into(), "spoofed".into()),
+            ],
+            body: br#"{"ok":true}"#.to_vec(),
+        });
+        let stub_url = stub.url();
+        let channels = json!({
+            "text": {
+                "base": stub_url + "/v1",
+                "capability": "text",
+                "draw_w": 20,
+                "max_inflight": 1,
+                "models": ["tiny"],
+                "params": {"temperature": 0.25},
+                "headers": {"Authorization": "Bearer configured"},
+            }
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("MODEL_SMALL".into(), "text:tiny".into()),
+            ("MODEL_LARGE".into(), "text:tiny".into()),
+        ])
+        .unwrap();
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let request = test::TestRequest::post()
+            .uri("/v1/chat/completions")
+            .insert_header(("Content-Type", "application/json"))
+            .insert_header(("X-Request-ID", "proxy-1"))
+            .set_payload(r#"{"model":"tiny","max_tokens":9000,"messages":[{"role":"user","content":"hi"}]}"#)
+            .to_request();
+        let response = test::call_service(&app, request).await;
+        assert_eq!(response.status().as_u16(), 200);
+        assert_eq!(response.headers().get("X-Power-Tier").unwrap(), "large");
+        assert_eq!(response.headers().get("X-Power-Model").unwrap(), "tiny");
+        assert_eq!(response.headers().get("X-Power-Job-Class").unwrap(), "interactive");
+        assert_eq!(response.headers().get("X-Power-Tokens").unwrap(), "8192");
+        assert_eq!(response.headers().get("X-Fluxibri-Channel").unwrap(), "text");
+        assert_eq!(response.headers().get("X-Fluxibri-Request").unwrap(), "proxy-1");
+        let body: Value = test::read_body_json(response).await;
+        assert_eq!(body["ok"], true);
+
+        let sent = stub.requests();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].path, "/v1/chat/completions");
+        assert_eq!(sent[0].headers["authorization"], "Bearer configured");
+        assert_eq!(sent[0].headers["x-request-id"], "proxy-1");
+        assert_eq!(sent[0].headers["x-fluxibri-request"], "proxy-1");
+        let forwarded: Value = serde_json::from_slice(&sent[0].body).unwrap();
+        assert_eq!(forwarded["model"], "tiny");
+        assert_eq!(forwarded["max_tokens"], 8192);
+        assert_eq!(forwarded["temperature"], 0.25);
+
+        let caller_request = test::TestRequest::post()
+            .uri("/v1/chat/completions")
+            .insert_header(("Content-Type", "application/json"))
+            .insert_header(("Authorization", "Bearer caller"))
+            .set_payload(r#"{"model":"tiny","messages":[{"role":"user","content":"hi"}]}"#)
+            .to_request();
+        let response = test::call_service(&app, caller_request).await;
+        assert_eq!(response.status().as_u16(), 200);
+        let sent = stub.requests();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[1].headers["authorization"], "Bearer caller");
+
+        let channels = test::call_service(
+            &app,
+            test::TestRequest::get().uri("/channels").to_request(),
+        )
+        .await;
+        let inventory: Value = test::read_body_json(channels).await;
+        let channel = &inventory["channels"][0];
+        assert_eq!(channel["inflight"], 0);
+        assert_eq!(channel["last_outcome"], "complete");
+        assert_eq!(channel["last_status"], 200);
+        assert!(channel["latency_ms"].as_f64().is_some());
+        assert_eq!(channel["energy"]["requests"], 2);
+        assert_eq!(channel["models"], json!(["tiny"]));
+        assert!(inventory["aliases"].as_array().unwrap().contains(&json!("swarm")));
+        assert_eq!(inventory["swarm"]["nodes"], 1);
+        assert_eq!(inventory["swarm"]["members"], json!(["text:tiny"]));
+    }
+
+    #[actix_web::test]
+    async fn inference_proxy_refuses_a_stale_signal_without_calling_upstream() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| json_reply(200, json!({"ok": true})));
+        let stub_url = stub.url();
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "on".into()),
+            ("ENERGY_ENDPOINT".into(), "http://127.0.0.1:1/energy".into()),
+            ("ENERGY_TIMEOUT".into(), "0.1".into()),
+            ("CHANNELS_JSON".into(), json!({
+                "text": {"base": stub_url + "/v1", "capability": "text", "draw_w": 20,
+                         "models": ["tiny"]}
+            }).to_string()),
+            ("MODEL_SMALL".into(), "text:tiny".into()),
+            ("MODEL_LARGE".into(), "text:tiny".into()),
+        ])
+        .unwrap();
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"model":"tiny","messages":[{"role":"user","content":"hi"}]}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 503);
+        assert_eq!(response.headers().get("X-Fluxibri-Error-Type").unwrap(), "power");
+        assert_eq!(response.headers().get("X-Fluxibri-Error-Code").unwrap(), "stale_signal");
+        assert!(response.headers().get("Retry-After").is_some());
+        let body: Value = test::read_body_json(response).await;
+        assert_eq!(body["error"]["code"], "stale_signal");
+        assert_eq!(body["power"]["allowed"], false);
+        assert!(stub.requests().is_empty());
+    }
+
+    #[actix_web::test]
+    async fn inference_proxy_reports_capacity_when_the_only_slot_is_busy() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| {
+            std::thread::sleep(Duration::from_millis(250));
+            json_reply(200, json!({"choices": [{"message": {"content": "pong"}}]}))
+        });
+        let stub_url = stub.url();
+        let cfg = proxy_config(&[], &(stub_url + "/v1"));
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let request = || {
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"model":"tiny","messages":[{"role":"user","content":"hi"}]}"#)
+                .to_request()
+        };
+        let (first, second) = tokio::join!(
+            test::call_service(&app, request()),
+            test::call_service(&app, request())
+        );
+        let statuses = [first.status().as_u16(), second.status().as_u16()];
+        let mut sorted = statuses;
+        sorted.sort();
+        assert_eq!(sorted, [200, 429]);
+        let busy = if first.status().as_u16() == 429 { first } else { second };
+        assert_eq!(busy.headers().get("Retry-After").unwrap(), "5");
+        assert_eq!(busy.headers().get("X-Fluxibri-Error-Type").unwrap(), "capacity");
+        let body: Value = test::read_body_json(busy).await;
+        assert_eq!(body["error"]["type"], "capacity");
+        assert_eq!(body["error"]["message"], "all eligible model slots are busy");
+        assert_eq!(stub.requests().len(), 1);
+    }
+
+    #[actix_web::test]
+    async fn inference_proxy_streams_sse_and_marks_truncation() {
+        use actix_web::test;
+        let sse_body = b"data: {\"choices\":[{\"delta\":{\"content\":\"mor\"}}]}\n\ndata: [DONE]\n\n".to_vec();
+        let stub = StubServer::start(move |_| StubReply {
+            status: 200,
+            headers: vec![("Content-Type".into(), "text/event-stream".into())],
+            body: sse_body.clone(),
+        });
+        let stub_url = stub.url();
+        let cfg = proxy_config(&[], &(stub_url + "/v1"));
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"model":"tiny","stream":true,"messages":[{"role":"user","content":"hi"}]}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 200);
+        assert_eq!(
+            response.headers().get("Content-Type").unwrap(),
+            "text/event-stream"
+        );
+        assert_eq!(response.headers().get("X-Fluxibri-Channel").unwrap(), "text");
+        let body = test::read_body(response).await;
+        assert!(String::from_utf8_lossy(&body).contains("data: [DONE]"));
+        let channels = test::call_service(
+            &app,
+            test::TestRequest::get().uri("/channels").to_request(),
+        )
+        .await;
+        let inventory: Value = test::read_body_json(channels).await;
+        assert_eq!(inventory["channels"][0]["last_outcome"], "complete");
+
+        let truncated = StubServer::start(|_| StubReply {
+            status: 200,
+            headers: vec![("Content-Type".into(), "text/event-stream".into())],
+            body: b"data: {\"choices\":[]}\n\n".to_vec(),
+        });
+        let truncated_url = truncated.url();
+        let cfg = proxy_config(&[], &(truncated_url + "/v1"));
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"model":"tiny","stream":true,"messages":[{"role":"user","content":"hi"}]}"#)
+                .to_request(),
+        )
+        .await;
+        let body = test::read_body(response).await;
+        let text = String::from_utf8_lossy(&body);
+        assert!(text.contains("event: error"));
+        assert!(text.contains("stream ended before its completion marker"));
+        let channels = test::call_service(
+            &app,
+            test::TestRequest::get().uri("/channels").to_request(),
+        )
+        .await;
+        let inventory: Value = test::read_body_json(channels).await;
+        assert_eq!(inventory["channels"][0]["last_outcome"], "upstream_truncated");
+        assert_eq!(inventory["channels"][0]["inflight"], 0);
+    }
+
+    #[actix_web::test]
+    async fn inference_proxy_exposes_model_loading_without_opening_the_circuit() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| StubReply {
+            status: 503,
+            headers: vec![
+                ("Content-Type".into(), "application/json".into()),
+                ("Retry-After".into(), "1".into()),
+            ],
+            body: br#"{"detail":{"code":"model_loading"}}"#.to_vec(),
+        });
+        let stub_url = stub.url();
+        let cfg = proxy_config(&[], &(stub_url + "/v1"));
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"model":"tiny","messages":[{"role":"user","content":"hi"}]}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 503);
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Error-Code").unwrap(),
+            "model_loading"
+        );
+        assert_eq!(response.headers().get("Retry-After").unwrap(), "1");
+        let body: Value = test::read_body_json(response).await;
+        assert_eq!(body["detail"]["code"], "model_loading");
+        let channels = test::call_service(
+            &app,
+            test::TestRequest::get().uri("/channels").to_request(),
+        )
+        .await;
+        let inventory: Value = test::read_body_json(channels).await;
+        assert_eq!(inventory["channels"][0]["last_outcome"], "model_loading");
+        assert_eq!(inventory["channels"][0]["last_status"], 503);
+        assert_eq!(inventory["channels"][0]["circuit_failures"], 0);
+        assert_eq!(inventory["channels"][0]["circuit_open"], false);
+    }
+
+    #[actix_web::test]
+    async fn get_models_is_forwarded_to_the_text_channel() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| {
+            json_reply(
+                200,
+                json!({"object": "list", "data": [{"id": "tiny", "object": "model"}]}),
+            )
+        });
+        let stub_url = stub.url();
+        let cfg = proxy_config(&[], &(stub_url + "/v1"));
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::get()
+                .uri("/v1/models")
+                .insert_header(("X-Request-ID", "models-1"))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 200);
+        assert_eq!(response.headers().get("X-Fluxibri-Request").unwrap(), "models-1");
+        let body: Value = test::read_body_json(response).await;
+        assert_eq!(body["data"][0]["id"], "tiny");
+        let sent = stub.requests();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].method, "GET");
+        assert_eq!(sent[0].path, "/v1/models");
+    }
+
+    #[actix_web::test]
+    async fn background_budget_refuses_after_the_ledger_is_spent() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| json_reply(200, json!({"ok": true})));
+        let stub_url = stub.url();
+        let channels = json!({
+            "text": {"base": stub_url + "/v1", "capability": "text",
+                     "draw_w": 3600, "max_inflight": 1, "models": ["tiny"]},
+        });
+        let policy = json!({"background_energy_budget_wh": 0.000001});
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("POLICY_JSON".into(), policy.to_string()),
+            ("MODEL_SMALL".into(), "text:tiny".into()),
+            ("MODEL_LARGE".into(), "text:tiny".into()),
+        ])
+        .unwrap();
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let request = || {
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .insert_header(("X-Job-Class", "background"))
+                .set_payload(r#"{"model":"tiny","messages":[{"role":"user","content":"hi"}]}"#)
+                .to_request()
+        };
+        let first = test::call_service(&app, request()).await;
+        assert_eq!(first.status().as_u16(), 200);
+        assert!(first.headers().get("X-Power-Wh-Remaining").is_some());
+        let second = test::call_service(&app, request()).await;
+        assert_eq!(second.status().as_u16(), 503);
+        assert!(second.headers().get("Retry-After").is_some());
+        let body: Value = test::read_body_json(second).await;
+        assert_eq!(body["error"]["type"], "power_budget");
+        assert!(body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("background energy budget spent for today"));
+        assert_eq!(body["error"]["budget_wh"], 0.000001);
+    }
+
+
+    #[actix_web::test]
+    async fn context_window_channels_refuse_explicitly_until_counting_is_ported() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| json_reply(200, json!({"ok": true})));
+        let stub_url = stub.url();
+        let channels = json!({
+            "text": {
+                "base": stub_url + "/v1",
+                "capability": "text",
+                "draw_w": 20,
+                "max_inflight": 1,
+                "models": ["tiny"],
+                "context_window": 8192,
+                "context_counter": "chat",
+            }
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("MODEL_SMALL".into(), "text:tiny".into()),
+            ("MODEL_LARGE".into(), "text:tiny".into()),
+        ])
+        .unwrap();
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"model":"tiny","messages":[{"role":"user","content":"hi"}]}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 503);
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Error-Code").unwrap(),
+            "context_unavailable"
+        );
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Error-Type").unwrap(),
+            "context_unavailable"
+        );
+        assert_eq!(response.headers().get("Retry-After").unwrap(), "5");
+        assert!(stub.requests().is_empty());
+    }
+
 }

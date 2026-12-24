@@ -1,10 +1,43 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Decisions
+
+## 2026-12-24 — Experimental Rust gate inference proxy, slot reservations and inventory
+
+- **Shape.** `rust-gate/src/main.rs` now proxies gated POST inference and
+  ungated GET traffic (including `/v1/models`): it validates `X-Job-Class` and
+  `X-Fluxibri-Task`, applies `select_route` plus `pool_routes`, forwards
+  `X-Request-ID`/`X-Fluxibri-Request` with the same header filtering and
+  channel-header fill rules, merges channel params/tool defaults, applies
+  completion caps, reserves and releases model slots via `Reservations`, and
+  returns explicit `503 power`/`power_budget`/`upstream` and `429 capacity`
+  refusals with `Retry-After` and `X-Fluxibri-Error-*` headers. Buffered
+  responses preserve upstream status/headers; SSE responses stream
+  chunk-by-chunk, append an explicit error event when a stream ends before
+  `data: [DONE]`, and update circuit/latency/ledger state. `/channels` now
+  reports advertised/routed models, the Wh ledger, live inflight, dynamic
+  `max_inflight`, circuit state, last outcome/status, latency, voice yield,
+  aliases and a swarm summary. `rust-gate/src/proxy.rs` holds the pure
+  upstream-URL/loading/outcome/SSE helpers.
+- **Why.** This is the next parity slice after network profiles, routing and
+  slot-reservation logic; it gives the experimental gate a real end-to-end
+  inference path while keeping Python Powergate authoritative.
+- **Safety boundary.** Context-token counting and peer fitting are not yet
+  ported. A selected channel with `context_window > 0` now fails closed with
+  `503 context_unavailable` (and headers `Retry-After: 5`,
+  `X-Fluxibri-Error-Type`/`X-Fluxibri-Error-Code: context_unavailable`) rather
+  than forwarding an unverified prompt. The gate remains behind
+  `--experimental`, loopback-only, off `:8091`; context counting, full cutover
+  parity/interoperability checks and the rollback drill remain open.
+- **Evidence.** `rust-gate/src/proxy.rs` unit tests, `rust-gate/src/main.rs`
+  HTTP tests (body/header parity, stale refusal, busy slot `429`, SSE
+  completion/truncation, `model_loading` neutrality, `/v1/models` forwarding,
+  background energy budget, explicit context refusal), and
+  `rust-gate/tests/proxy_parity.rs` against `powergate/server.py`.
 
 ## 2026-12-24 — Pixel-art cutout masks follow the native grid; RGBA reference alpha is a mask source
 
