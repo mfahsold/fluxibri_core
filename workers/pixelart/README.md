@@ -24,8 +24,11 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   `/v1/images/edits` with reference and mask/segmenter, defaults to
   `target: "4000x4000"`, `palette: 32`, `binary_alpha: true`, `dpi: 300`,
   `include_legacy_cutout_alias: false`, and chooses the largest exact native
-  grid between 500 and 2048 without padding. See
-  [PxlTshirt print workflow](../../docs/pxltshirt-integration.md).
+  grid between 500 and 2048 without padding. An RGBA reference uses its
+  alpha channel as the cutout mask when no explicit `mask` is supplied;
+  masks are snapped to the same native grid and upscaled with the same
+  integer scale/padding as the image, so cutout edges stay on the pixel grid.
+  See [PxlTshirt print workflow](../../docs/pxltshirt-integration.md).
 - **High-detail grid (`native_size > 96`):** XPixel's model-side limit is 96
   native pixels. For `native_size` `128–2048`, an edit reference or a
   configured renderer is snapped directly to the requested native grid,
@@ -99,9 +102,11 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   `native_size_range`, `native_size_presets`, `xpixel_native_size_range`,
   `high_detail_grid`, `variation_range`, `max_edge`, `binary_alpha`,
   `cutout_bbox`, `scale_factor`, `memory_release`, `max_request_bytes`,
-  `max_reference_edge`) so consumers can discover features instead of
-  guessing. `sdxl` is `false` and `model: pixelart-sdxl` is rejected until a
-  real SDXL weight/route exists; do not advertise it in `/channels` merely
+  `max_reference_edge`) and cutout sources (`mask`, `reference_alpha`, plus
+  `xpixel`/`segmenter` when configured) so consumers can discover features
+  instead of guessing. `sdxl` is `false` and `model: pixelart-sdxl` is
+  rejected until a real SDXL weight/route exists; do not advertise it in
+  `/channels` merely
   because the channel accepts model names.
 - **License boundary:** XPixel code and the FLUX.2 base are Apache-2.0;
   trained LoRA/quantized weights are CC BY-SA 4.0. Keep attribution with the

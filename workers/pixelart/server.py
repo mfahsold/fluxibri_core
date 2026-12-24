@@ -358,6 +358,7 @@ class Handler(BaseHTTPRequestHandler):
                               "The requested render size exceeds the configured worker limit.",
                               status=400, stage="request")
         reference = None
+        reference_alpha = None
         if operation == "edit":
             try:
                 ref_bytes = reference_bytes(payload["image"])
@@ -365,7 +366,12 @@ class Handler(BaseHTTPRequestHandler):
                     if max(picture.size) > self.server.max_reference_edge:
                         raise ValueError("Resize the reference to at most %d pixels per side."
                                          % self.server.max_reference_edge)
-                    reference = (ref_bytes, picture.convert("RGB"))
+                    rgba = picture.convert("RGBA")
+                    alpha = rgba.getchannel("A")
+                    low, high = alpha.getextrema()
+                    if low < 255 and high > 0:
+                        reference_alpha = alpha
+                    reference = (ref_bytes, rgba.convert("RGB"))
             except (UnidentifiedImageError, Image.DecompressionBombError) as error:
                 raise WorkerError("invalid_reference",
                                   "Use one JPEG or PNG reference image.",
@@ -389,6 +395,8 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as error:
                 raise WorkerError("invalid_mask", str(error), status=400,
                                   stage="mask") from error
+        if mask_image is None and reference_alpha is not None:
+            mask_image = reference_alpha
         if print_preset:
             if reference is None:
                 raise WorkerError("invalid_reference",
@@ -535,6 +543,7 @@ class Handler(BaseHTTPRequestHandler):
         high_detail = native_size > XPIXEL_MAX_NATIVE
         xpixel_used = False
         grid_snapped = False
+        base_snapped = False
 
         if operation == "edit" and self.server.xpixel and not high_detail:
             if ref_bytes is None:
@@ -590,6 +599,7 @@ class Handler(BaseHTTPRequestHandler):
             source = "renderer"
             if high_detail or native_explicit:
                 base = snap_to_grid(base, native_size)
+                base_snapped = True
                 grid_snapped = high_detail
                 if grid_snapped:
                     source = "grid_snap"
@@ -597,6 +607,7 @@ class Handler(BaseHTTPRequestHandler):
             source_size = reference[1].size
             if high_detail or native_explicit:
                 base = snap_to_grid(reference[1], native_size)
+                base_snapped = True
                 grid_snapped = high_detail
                 source = "grid_snap" if grid_snapped else "reference"
             else:
@@ -608,6 +619,7 @@ class Handler(BaseHTTPRequestHandler):
             source_size = base.size
             if high_detail or native_explicit:
                 base = snap_to_grid(base, native_size)
+                base_snapped = True
                 grid_snapped = high_detail
                 if grid_snapped:
                     source = "grid_snap"
@@ -623,6 +635,13 @@ class Handler(BaseHTTPRequestHandler):
                 threshold=self.server.segmenter_threshold)
         want_cutout = bool(cutout) or mask_image is not None
         native_rgba = base.mode == "RGBA" and bool(cutout)
+        if mask_image is not None and not native_rgba and mask_image.size != base.size:
+            if base_snapped:
+                mask_image = snap_to_grid(mask_image, native_size)
+            else:
+                mask_image = mask_image.resize(base.size, Image.Resampling.NEAREST)
+            if mask_image.size != base.size:
+                mask_image = mask_image.resize(base.size, Image.Resampling.NEAREST)
         if (want_cutout and require_cutout and mask_image is None
                 and segmenter_fn is None and not native_rgba):
             raise WorkerError("cutout_unavailable",

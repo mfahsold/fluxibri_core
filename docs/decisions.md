@@ -6,6 +6,29 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-24 — Pixel-art cutout masks follow the native grid; RGBA reference alpha is a mask source
+
+- **Shape.** Pixel-art masks now snap to the same native grid as the
+  reference (`snap_to_grid`) before palette locking, and `_step_upscale`
+  scales the mask with the exact same integer factor and centred padding as
+  the image. `cutout_alpha` therefore applies a grid-aligned alpha channel
+  instead of independently stretching a source-resolution mask over the
+  final canvas (which could drift or add edge slivers when grid size and
+  target were not identical). Loading an RGBA reference keeps its alpha; if
+  no explicit `mask` is supplied, that alpha becomes the cutout mask and is
+  reported as cutout source `reference_alpha` in capabilities alongside
+  `mask`/`segmenter`/`xpixel`.
+- **Why.** A cutout mask is a layer of the artwork, not a second independent
+  image. Applying it at a different resampling geometry caused visible edge
+  artifacts; clients that already have a transparent foreground layer should
+  be able to pass it directly instead of re-deriving a border-color mask that
+  eats similarly coloured subject areas. This also gives the PxlTshirt
+  workflow a clean path to use a real segmented/transparent layer.
+- **Tests.** `tests/session/test_pixelart.py` (mask upscaled with pixel grid
+  and centred padding), `tests/session/test_pixelart_worker.py` (RGBA
+  reference alpha as automatic cutout under the print preset, capability
+  discovery); existing cutout/XPixel tests remain green.
+
 ## 2026-12-24 — Bounded PDF page OCR and compressed page-count fallback
 
 - **Shape.** `fluxibri/documents.py` now: falls back to `pdfinfo` when the

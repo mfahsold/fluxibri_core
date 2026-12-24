@@ -115,6 +115,24 @@ def palette_lock(image: Image.Image, colors: int = 16, *, quantizer="mediancut",
     return result
 
 
+def _scale_mask(image_size, mask: Image.Image, target_width: int,
+                target_height: int) -> Image.Image:
+    """Scale a binary/native-grid mask with the same geometry as the pixels."""
+    if target_width <= 0 or target_height <= 0:
+        raise ValueError("target must be positive")
+    width, height = image_size
+    if target_width % width == 0 and target_height % height == 0:
+        return mask.resize((target_width, target_height), Image.Resampling.NEAREST)
+    scale = min(target_width // width, target_height // height)
+    if scale < 1:
+        raise ValueError("target must be >= source size")
+    scaled = mask.resize((width * scale, height * scale), Image.Resampling.NEAREST)
+    canvas = Image.new(mask.mode, (target_width, target_height), 0)
+    canvas.paste(scaled, ((target_width - scaled.width) // 2,
+                          (target_height - scaled.height) // 2))
+    return canvas
+
+
 def nearest_upscale(image: Image.Image, target_width: int, target_height: int) -> Image.Image:
     """Scale up using nearest neighbour, preserving the pixel grid."""
     if target_width < image.width or target_height < image.height:
@@ -280,6 +298,15 @@ def _step_upscale(ctx):
         ctx["image"] = nearest_upscale(image, tw, th)
     else:
         ctx["image"] = nearest_upscale_to_canvas(image, tw, th)
+    mask = ctx.get("mask")
+    if mask is not None:
+        if mask.size == image.size:
+            ctx["mask"] = _scale_mask(image.size, mask, tw, th)
+        else:
+            mask = mask.convert("L")
+            if mask.size != image.size:
+                mask = mask.resize(image.size, Image.Resampling.NEAREST)
+            ctx["mask"] = _scale_mask(image.size, mask, tw, th)
     ctx["target"] = (tw, th)
     return ctx
 
@@ -339,7 +366,7 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
                                    max_edge=2048, max_target_edge=5120,
                                    xpixel_bits=4, binary_alpha=True):
     """Return machine-readable capability metadata for worker discovery."""
-    cutout_sources = ["mask"]
+    cutout_sources = ["mask", "reference_alpha"]
     cutout = bool(xpixel or segmenter or sdxl)
     if xpixel:
         cutout_sources.append("xpixel")

@@ -21,11 +21,15 @@ mark, and the final order/upload step.
   reference and target, requires a mask/segmenter, and writes 300-dpi PNGs.
 - **Generate the base at 1024–1536 px**, not at 4000 px. The base is an
   illustration stage; the pixel-art stage produces the print raster.
-- **Send a mask.** A print cutout cannot be guessed reliably. For flat
-  generated artwork a clean background key can be enough; for photos and
-  gradients use a local segmenter or the user's selection and send the
-  resulting mask. `cutout_unavailable` is an explicit error, never a silent
-  missing layer.
+- **Provide a real foreground layer/mask.** If the reference PNG already
+  carries a transparent background/alpha layer, send that RGBA image as
+  `image`; the worker uses its alpha as the cutout mask automatically when
+  no explicit `mask` is supplied. Otherwise send a real segmentation mask
+  (semantic segmenter or user selection) as `mask`; avoid color-keying
+  textured/gradient backgrounds because shadows and similar colours get
+  removed. Masks are snapped to the same native grid as the image and
+  upscaled with it, so alpha edges follow the pixel grid. `cutout_unavailable`
+  is an explicit error, never a silent missing layer.
 - **Treat the native grid as detail.** A 4000 px canvas with a 128 grid is
   still 128 px of detail. The preset picks 1000 px for a 1024/1536 px square
   base and 2000 px for a 2048 px base at a 4000 px target, with zero padding.
@@ -64,11 +68,13 @@ Production request (all image content is base64 in the JSON body):
   `binary_alpha: true`, `include_legacy_cutout_alias: false`, `dpi: 300`.
   It selects `native_size` automatically; sending `native_size` with the
   preset is rejected with `invalid_preset`.
-- `mask` is required under the preset. A high-detail mask can be any PNG or
-  JPEG grayscale image; it is resized to the grid. When no mask is possible,
-  configure a local `--segmenter` on the pixel-art worker and use the
-  segmenter path, or omit the preset and use `require_cutout: true` to fail
-  explicitly instead of receiving an RGB-only success.
+- `mask` (or an RGBA reference with a transparent alpha layer) is required
+  under the preset. A high-detail mask can be any PNG or JPEG grayscale
+  image; it is snapped to the same native grid as the reference and upscaled
+  with the same integer factor/padding as the artwork. When no mask is
+  possible, configure a local `--segmenter` on the pixel-art worker and use
+  the segmenter path, or omit the preset and use `require_cutout: true` to
+  fail explicitly instead of receiving an RGB-only success.
 - Optional explicit controls remain available for non-print uses and
   debugging (`native_size`, `palette`, `outline`, `variation`, `dither`,
   `quantizer`, `binary_alpha`, `dpi`). The preset is the only supported

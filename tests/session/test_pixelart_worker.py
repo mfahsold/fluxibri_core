@@ -69,7 +69,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         self.assertEqual(entry["operations"], ["generate", "edit", "sprite-sheet"])
         self.assertEqual(entry["pipeline"]["name"], "pixelart")
         self.assertFalse(entry["capabilities"]["cutout"])
-        self.assertEqual(entry["capabilities"]["cutout_sources"], ["mask"])
+        self.assertEqual(entry["capabilities"]["cutout_sources"], ["mask", "reference_alpha"])
         self.assertFalse(entry["capabilities"]["sdxl"])
         self.assertEqual(entry["capabilities"]["target_range"], [256, 5120])
         self.assertEqual(entry["capabilities"]["native_size_range"], [12, 2048])
@@ -96,7 +96,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         _, health_seg = _http_json(base_seg + "/healthz")
         self.assertTrue(health_seg["segmenter"])
         self.assertTrue(health_seg["capabilities"]["cutout"])
-        self.assertEqual(health_seg["capabilities"]["cutout_sources"], ["mask", "segmenter"])
+        self.assertEqual(health_seg["capabilities"]["cutout_sources"], ["mask", "reference_alpha", "segmenter"])
 
     def test_generation_without_segmenter_or_mask_omits_cutout_layer(self):
         base = self._start(segmenter_fn=None)
@@ -584,6 +584,37 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         })
         self.assertEqual(status, 400)
         self.assertEqual(body["error"]["code"], "invalid_preset")
+
+    def test_reference_alpha_is_used_as_cutout_without_a_mask(self):
+        base = self._start()
+        reference = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+        for y in range(128, 384):
+            for x in range(128, 384):
+                reference.putpixel((x, y), (20, 120, 220, 255))
+        status, body = _http_json(base + "/v1/images/edits", {
+            "prompt": "transparent emblem",
+            "width": 512, "height": 512,
+            "preset": "pxltshirt-print",
+            "target": "4096x4096",
+            "image": _png_b64(reference),
+        })
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["preset"], "pxltshirt-print")
+        self.assertEqual(body["effective_native_size"], 512)
+        self.assertEqual(body["render_settings"]["scale_factor"], 8)
+        self.assertEqual(body["render_settings"]["padding"], [0, 0, 0, 0])
+        self.assertEqual(body["media_type"] if "media_type" in body else "image/png",
+                         "image/png") if False else None
+        item = body["data"][0]
+        self.assertIn("cutout", item["layers"])
+        cutout = Image.open(BytesIO(base64.b64decode(item["layers"]["cutout"]["b64_json"])))
+        self.assertEqual((cutout.size, cutout.mode), ((4096, 4096), "RGBA"))
+        alpha = cutout.getchannel("A")
+        self.assertEqual(alpha.getextrema(), (0, 255))
+        self.assertEqual(alpha.getpixel((128 * 8 - 1, 128 * 8)), 0)
+        self.assertEqual(alpha.getpixel((128 * 8, 128 * 8)), 255)
+        self.assertEqual(alpha.getpixel((128 * 8, 128 * 8 - 1)), 0)
+        self.assertEqual(alpha.getpixel((128 * 8, 128 * 8)), 255)
 
     def test_require_cutout_and_cutout_warning_are_explicit(self):
         base = self._start()

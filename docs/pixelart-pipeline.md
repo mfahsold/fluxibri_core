@@ -33,7 +33,11 @@ instead of talking directly to workers:
   to 5120, `cutout`, `native_size` 12–2048, `outline`, `pixel_perfect`,
   `variation`, `quantizer`, `dither`, `palette_foreground`, `binary_alpha`,
   `include_legacy_cutout_alias`, `require_cutout`, `dpi` and the fixed
-  `preset: "pxltshirt-print"`), and forwards bounded worker-specific
+  `preset: "pxltshirt-print"`), and uses an RGBA reference's alpha channel as
+  the cutout mask when no explicit `mask` is supplied. Masks are snapped to
+  the same native grid as the image (and upscaled with the same integer scale
+  and padding) so cutout edges follow the pixel grid instead of stretching or
+  drifting. Bounded worker-specific
   extension fields (`mask`, `frames`, `cols`, `rows`, `padding`) unchanged.
 - **Pixel-art outline semantics:** `outline=1` is lineless, `2` is natural
   thin, and `3` is a crisp 1px dark outline. Values outside 1–3 return HTTP

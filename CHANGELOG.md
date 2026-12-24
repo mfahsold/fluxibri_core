@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Grid-aligned pixel-art cutouts and RGBA reference alpha layers.** Masks
+  now snap to the same native grid and integer scale/padding as the pixel
+  artwork, eliminating edge drift from independently resizing the mask.
+  RGBA references can supply their alpha layer directly as the cutout mask
+  when no explicit `mask` is given; capabilities advertise `reference_alpha`.
 - **Pages quickstart and dedicated Unsloth workflow.** The site home now has
   a compact "Quickstart in 60 seconds" box (solar demo without models), and
   `docs/unsloth-workflow.md` collects the Unsloth Core MLX worker, opt-in

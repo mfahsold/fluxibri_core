@@ -2,9 +2,9 @@ import unittest
 
 from PIL import Image
 
-from fluxibri.pixelart import (auto_native_grid, cutout_alpha, make_pixelart, nearest_upscale,
-                            nearest_upscale_to_canvas, palette_lock, snap_to_grid,
-                            sprite_sheet)
+from fluxibri.pixelart import (auto_native_grid, build_pixelart_pipeline, cutout_alpha,
+                            make_pixelart, nearest_upscale, nearest_upscale_to_canvas,
+                            palette_lock, snap_to_grid, sprite_sheet)
 
 
 def sample(size=(32, 32)):
@@ -136,6 +136,28 @@ class SpriteSheetTest(unittest.TestCase):
 
 
 class CutoutTest(unittest.TestCase):
+    def test_pipeline_upscales_mask_on_the_same_grid_and_canvas(self):
+        image = Image.new("RGB", (2, 2), (10, 20, 30))
+        image.putpixel((1, 0), (200, 40, 60))
+        mask = Image.new("L", (2, 2), 0)
+        mask.putpixel((1, 0), 255)
+        for target in ((8, 8), (10, 8)):
+            with self.subTest(target=target):
+                result = build_pixelart_pipeline(include_cutout=True).run({
+                    "image": image, "palette": 0, "target": target,
+                    "cutout": True, "mask": mask, "cutout_mode": "layer",
+                })
+                cutout = result["cutout_image"]
+                self.assertEqual(cutout.size, target)
+                alpha = cutout.getchannel("A")
+                # Target (10, 8) scales 2×4 = 8×8 and centres on a 10×8 canvas;
+                # the opaque cell must move with the pixel grid, not stretch.
+                left = (target[0] - 8) // 2
+                self.assertEqual(alpha.getpixel((0, 0)), 0)
+                self.assertEqual(alpha.getpixel((left + 5, 1)), 255)
+                self.assertEqual(alpha.getpixel((left + 3, 1)), 0)
+                self.assertEqual(alpha.getpixel((left + 7, 3)), 255)
+
     def test_applies_mask(self):
         img = Image.new("RGB", (4, 4), (255, 0, 0))
         mask = Image.new("L", (4, 4), 128)
