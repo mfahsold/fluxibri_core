@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import tempfile
 import threading
 from typing import Callable, Optional
 
@@ -15,6 +16,28 @@ from fluxibri.tool_catalog import ALLOWED_TOOLS, FLUXIBRI_TOOL_NAMES as TOOL_NAM
 
 MAX_REQUEST = 128 * 1024
 MAX_RESPONSE = 1024 * 1024
+# macOS sockaddr_un.sun_path holds 104 bytes including the trailing NUL (108 on
+# Linux). Keep socket directories well below that ceiling even when TMPDIR
+# points into a deep per-user or sandbox hierarchy.
+MAX_UNIX_SOCKET_BYTES = 103
+_SHORT_TMP_THRESHOLD = 48
+
+
+def short_socket_root() -> Optional[str]:
+    """Return a short temp root when default TMPDIR risks exceeding sun_path."""
+    default_tmp = tempfile.gettempdir()
+    if len(default_tmp.encode("utf-8")) <= _SHORT_TMP_THRESHOLD:
+        return None
+    if os.name == "posix" and Path("/tmp").is_dir():
+        return "/tmp"
+    return None
+
+
+def make_socket_dir(prefix: str = "flx-") -> Path:
+    """Create a 0700 temporary directory guaranteed short enough for AF_UNIX."""
+    path = Path(tempfile.mkdtemp(prefix=prefix, dir=short_socket_root()))
+    os.chmod(path, 0o700)
+    return path
 
 
 class PiToolBridge:
@@ -26,13 +49,19 @@ class PiToolBridge:
         self.closed = threading.Event()
 
     def start(self) -> None:
+        raw_path = str(self.path)
+        if len(raw_path.encode("utf-8")) > MAX_UNIX_SOCKET_BYTES:
+            raise OSError(
+                "AF_UNIX socket path exceeds %d-byte sun_path limit: %s"
+                % (MAX_UNIX_SOCKET_BYTES, raw_path)
+            )
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             self.path.unlink()
         except FileNotFoundError:
             pass
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        listener.bind(str(self.path))
+        listener.bind(raw_path)
         os.chmod(self.path, 0o600)
         listener.listen(8)
         listener.settimeout(0.5)

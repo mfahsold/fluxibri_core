@@ -18,5 +18,30 @@
       "path": "$HOME/models/qwen3-8b-q4_k_m/Qwen3-8B-Q4_K_M.gguf",
       "service": "fluxibri-npu-8b.service"
     }
+  },
+  "_comment_npu_env_flags": "Declarative NPU environment flags - replaces hand-maintained abmod/*.sh scripts. Every GGML_HEXAGON_* flag previously only in ~/llama.cpp/abmod/ is now tracked here so the fleet can verify parity and roll back. The service files (fluxibri-lfm3.service, fluxibri-npu-8b.service) read these values from ~/.fluxibri/t14s.env at startup; no shell scripts outside Git contain them.",
+  "npu_env_flags": {
+    "lfm3": {
+      "GGML_HEXAGON_BACKEND": "1",
+      "GGML_HEXAGON_HTP_ARCH": "v73",
+      "GGML_HEXAGON_OPPOLL": "1",
+      "GGML_HEXAGON_OPBATCH": "512",
+      "GGML_HEXAGON_POWER_MODE": "sustained_high_performance",
+      "GGML_HEXAGON_FA_SELECT": "3",
+      "GGML_HEXAGON_MBUF": "256M,256M",
+      "ADSP_LIBRARY_PATH": "/usr/lib/dsp/cdsp"
+    },
+    "qwen3-8b": {
+      "GGML_HEXAGON_BACKEND": "1",
+      "GGML_HEXAGON_HTP_ARCH": "v73",
+      "GGML_HEXAGON_OPPOLL": "1",
+      "GGML_HEXAGON_OPBATCH": "512",
+      "GGML_HEXAGON_POWER_MODE": "sustained_high_performance",
+      "GGML_HEXAGON_FA_SELECT": "3",
+      "GGML_HEXAGON_MBUF": ",256M",
+      "GGML_HEXAGON_HOSTBUF": "0",
+      "GGML_HEXAGON_DEVICES": "3",
+      "ADSP_LIBRARY_PATH": "/home/codeai/llama.cpp/lib"
+    }
   }
 }

@@ -572,6 +572,18 @@ _WORD_SIZE_CONTEXT = re.compile(
     rf"((?:\s+|-){_SIZE_UNIT_WORD})\b"
 )
 
+# Code / file-path floor raise: questions about source files, schemas, or
+# multi-part comparisons need the large model; small may only use verified
+# file-read tools (document_read).
+_CODE_FILEPATH = re.compile(
+    rf"\b(?:[~$]?\.\/|\./)?(?:[ \t]*(?:[a-zA-Z0-9_\-\.]+)"
+    r"(?:[.]toml|[.]rs|[.]py|[.]json|/[a-zA-Z0-9_\-\./]+))+[ \t]*\b"
+)
+_MULTI_COMP = re.compile(
+    rf"\b(?:vergleiche|vergleich|vergleichsweise|vergl(?:ich|te)|"
+    r"vergleiche[nw]?|vergleich[nw]?)\b"
+)
+
 
 def _parse_de_under_100(token: str):
     if not token:
@@ -733,6 +745,8 @@ def required_tier(text: str, *, explicit: str = "",
         features.append("multi_step")
     if _CODE.search(folded) or _SOFTWARE_REQUEST.search(folded):
         features.append("code")
+    if _CODE_FILEPATH.search(folded) or _MULTI_COMP.search(folded):
+        features.append("code_file")
     if is_unit_calculation(folded):
         features.append("calculation")
     try:
