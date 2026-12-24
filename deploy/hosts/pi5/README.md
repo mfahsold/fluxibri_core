@@ -234,8 +234,8 @@ Pi installer provisions a bridge to a phone. The native worker below runs
 all inference on the Pi and serves HTTP on loopback. The engine is
 dual-licensed under AGPL-3.0-or-later or a commercial license. The pinned
 model cards license their weights under Apache-2.0.
-[Tarkh v2.1.4](https://github.com/RubenTorney/tarkh/releases/tag/v2.1.4) ·
-[Engine license](https://github.com/RubenTorney/tarkh/blob/v2.1.4/README.md#license)
+[Tarkh v2.4.1](https://github.com/RubenTorney/tarkh/releases/tag/v2.4.1) ·
+[Engine license](https://github.com/RubenTorney/tarkh/blob/v2.4.1/README.md#license)
 
 From the Fluxibri checkout on that Pi, run the staging commands in Bash.
 This needs a C++20-capable `g++`, `curl`, `tar` and `sha256sum`.

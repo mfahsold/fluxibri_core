@@ -27,7 +27,7 @@ ExecStartPre=/bin/sh -c '\
 ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --host 0.0.0.0 --port 8087 \
     --backend-host 127.0.0.1 --backend-port 18087 \
-    --idle-seconds 900 --start-timeout 120 \
+    --idle-seconds 300 --start-timeout 120 \
     -- ${FLUXIBRI_HEXAGON_BIN} \
     -m ${FLUXIBRI_HEXAGON_4B_MODEL} \
     --alias qwen3.5-4b \

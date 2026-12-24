@@ -1,7 +1,7 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Models
@@ -9,9 +9,11 @@ updated: 2026-12-24
 Each worker holds its weights and uses its native runtime. Powergate selects
 a channel per request. In the reference deployment, the workstation's unified
 MLX server serves text and vision. Jetson CUDA serves small text and voice
-language inference. The ThinkPad T14s offers Hexagon NPU text (LFM3 plus an
-on-demand Qwen3-8B multi-session lane) and an on-demand CPU lane for Qwen4 35B.
-Raspberry Pi 5 contributes NPU vision, ASR, and TTS.
+language inference with Qwen 3.5 4B. The ThinkPad T14s offers two declarative
+Hexagon HTP v73 NPU lanes (Qwen 3.5 4B and Qwen 3.5 9B) plus an on-demand Oryon
+CPU lane for Qwen4 35B-A3B (`AD-IQ2-Quality-v3`), while a dedicated 16 GB
+Raspberry Pi 5 serves Qwen4 35B-A3B on Tarkh v2.4.1 with DFlash2 adaptive
+speculative decoding alongside Pi 5 NPU vision, ASR, and TTS.
 These workers can carry different requests or workflow stages. The reference
 deployment serves each model call on a single worker. [Architecture](architecture.md)
 
@@ -24,11 +26,12 @@ below record the exact host, runtime, pack, and measurements.
 | Tier / Channel | Host & Runtime | Model | Weights | Why |
 |---|---|---|---|---|
 | `large` & `vision` (unified) | Mac (M2 Pro 16 GB, Unsloth Core MLX `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
-| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` (`gemma4-e2b`, Apache 2.0) | 2.5 GiB | Two 20K slots. The earlier 16K-slot test measured 61.64 tok/s aggregate at two concurrent short requests |
-| `t14s-lfm3` (fast text) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 `:8087`) | `LiquidAI/LFM3-1.7B-QAD-Q4_0` (`lfm3-1.7b`) | 1.0 GiB | 45.2 tok/s decode and ~3700 tok/s prefill on NPU with native tool calling |
-| `t14s-npu` (on-demand 8B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 multi-session `:8098`) | `unsloth/Qwen3-8B-GGUF:Q4_K_M` (`qwen3-8b`) | 4.68 GiB | Three virtual HTP sessions; 7.7–8.0 tok/s decode, ~352 tok/s pp128, 16k context, ~7 s cold start. See [Qwen3-8B multi-session NPU lane](#qwen3-8b-multi-session-npu-lane-2026-12-22) |
-| `t14s-qwen4` (on-demand) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy mmap `:8089`) | `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XS` (`qwen4-35b-a3b`) | 24.5 GB (11.5 GB lazy on NVMe) | Stopped at boot; verified on-demand 35B MoE lane (6.2–14.6 tok/s decode depending on prompt, 15.0 tok/s tool calls with MTP). Pack audit 2026-12-11: AtomicChat `AD-IQ2-Quality-v3` is closer to BF16 (85.75 % top-1 vs 79.83 %) and faster on this host, see [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
-| `voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:gemma4-e2b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.5 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
+| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL` (`qwen3.5-4b`, Apache 2.0) | 2.8 GiB | Two 16K slots (`--ctx-size 32768 --parallel 2`, `-fa on`, `--reasoning off`); 15.4–17.7 tok/s decode, 58.8 tok/s prefill, ~920 MiB free RAM (0 swap) |
+| `t14s-lfm3` (fast NPU 4B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 3-HTP `:8087`) | `Qwen3.5-4B-Q4_0` (`qwen3.5-4b`, Apache 2.0) | 2.5 GiB | Three virtual HTP sessions (`-ts 3,3,2 -sm layer`); 11.1 tok/s decode, 148–204 tok/s prefill, 16K context, native tool calling |
+| `t14s-npu` (on-demand NPU 9B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 4-HTP `:8098`) | `Qwen3.5-9B-Q4_K_M` (`qwen3.5-9b`, Apache 2.0) | 5.3 GiB | Four virtual HTP sessions (`-ts 3,3,3,2 -sm layer`); 6.84 tok/s decode, 93–110 tok/s prefill, 16K context; coexists on HTP v73 with the 3-HTP 4B lane |
+| `t14s-cpu` (on-demand 35B MoE) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy PLE mmap `:8089`) | `AtomicChat/Qwen4-35B-A3B-AD-IQ2-Quality-v3` (`qwen4-35b-a3b`, Apache 2.0) | 22.4 GiB (17 GiB core + 5.4 GiB lazy PLE) | Stopped at boot; 85.75 % top-1 agreement vs BF16, 12.86 tok/s decode and 47.3 tok/s prefill with role-aware thinking enabled. See [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
+| `pi-worker` (on-demand 35B MoE) | Dedicated Raspberry Pi 5 (16 GB, Tarkh v2.4.1 `:8191`) | `Qwen4-35B-A3B-Tarkh-v2-M` + `DFlash2 prexon-v9 sel-q4` (`qwen4-35b-a3b-tarkh`) | 13.3 GiB (8.0 GiB core + 5.1 GiB PLE + 213 MiB draft) | Adaptive speculative decoding (`--spec-adaptive`); 9.1–18.3 tok/s decode on Cortex-A76 CPU at 27 W |
+| `voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:qwen3.5-4b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.8 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
 | German TTS (reference development) | Pi 5 (CPU `:8186`, `sanotts` 0.7.0) | Ampixa sanoTTS `de-nano` (Thorsten) | About 215 KB for the voice package | Local 24 kHz mono synthesis. Both German voice aliases select the same speaker. |
 | German TTS (development option) | Pi 5 (CPU `:8185`, `ptts` 0.9.0) | Gradium Phonon 40M German Q8 (CC BY-NC 4.0) | 74.6 MB | Qualified for new reference Voice sessions with injected audio. The released TTS endpoint remains available for saved sessions. |
 | `npu` (`ax-vision`) | Pi 5 (Axera AX8850 NPU `:8082`) | YOLOv5s detection and MobileNetV2 classification | AXCL model files | 0.73 s median end-to-end on the five-image loopback panel |

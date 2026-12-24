@@ -1,7 +1,7 @@
 ---
 title: "Vision"
 description: "Fluxibri's direction for solar-powered inference across a swarm of heterogeneous local workers."
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # Vision
@@ -149,7 +149,7 @@ The solar simulator lets you exercise the policy before connecting a meter.
    and energy on fixed tasks, separating warm and cold starts. Calibrate draw
    estimates and concurrency on shared devices; avoid benchmarking two large
    resident workers together on a 16 GiB host. Qualify the T14s Hexagon NPU
-   (LFM3/Qwen3-8B), Oryon CPU lane and Adreno X1-85 Vulkan/Rusticl compute
+   (Qwen3.5-4B/Qwen3.5-9B), Oryon CPU lane and Adreno X1-85 Vulkan/Rusticl compute
    with sustained tests and hardware telemetry.
 3. **Improve task-to-model routing from evidence.** Test varied requests, tool
    use and interrupted work. Use reviewed outcomes and placement measurements

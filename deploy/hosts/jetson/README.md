@@ -20,7 +20,7 @@ sudo -u fluxibri mkdir -p /opt/fluxibri/models
 
 ## 2. CUDA-enabled llama.cpp
 
-Build or install a CUDA-enabled `llama-server` with Gemma 4 support (verify
+Build or install a CUDA-enabled `llama-server` with Qwen 3.5 support (verify
 with `/opt/fluxibri/llama-server --list-devices` that `CUDA0` is listed;
 ensure `/etc/ld.so.conf.d/fluxibri-llama.conf` includes `/opt/fluxibri` and
 the JetPack CUDA library directory containing `libcublas.so.12`, then run
@@ -33,14 +33,16 @@ sudo -u fluxibri chmod +x /opt/fluxibri/llama-server
 
 ## 3. Model
 
-Install **Gemma 4 E2B QAT** (`unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL`,
-2.5 GiB, Apache-2.0) at `/opt/fluxibri/models/gemma4-e2b.gguf` (the pack wired
-into `llama.service`). Model weights stay outside Git and must never be
-committed. The native CUDA service uses continuous batching with two separate
-20,480-token slots and `q8_0` KV. The earlier dual-request benchmark with
-16,384-token slots peaked at 6,000 MiB used out of 7,607 MiB and 18.66 W
-on the module rail. Use `draw_w: 20.0` for the Jetson channel in workstation
-Powergate. See the [dated load test](../../../docs/models.md#jetson-native-concurrency-2026-12-10)
+Install **Qwen 3.5 4B** (`unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL`,
+2.8 GiB, Apache-2.0) at `/opt/fluxibri/models/qwen3.5-4b-ud-q4_k_xl.gguf` (the
+pack wired into `llama.service` under alias `qwen3.5-4b`). Model weights stay
+outside Git and must never be committed. The native CUDA service uses continuous
+batching with Flash Attention (`-fa on`), two separate 16,384-token slots
+(`--ctx-size 32768 --parallel 2`), `q8_0` KV, and `--reasoning off` for fast
+small-tier and voice responses (measured 15.4–17.7 tok/s decode, ~58.8 tok/s
+prefill, ~920 MiB free RAM with 0 swap). Use `draw_w: 20.0` for the Jetson
+channel in workstation Powergate. See the
+[dated load test](../../../docs/models.md#jetson-native-concurrency-2026-12-10)
 and [long-context qualification](../../../docs/models.md#long-context-qualification-2026-12-16).
 
 ## 4. Unit
@@ -59,8 +61,8 @@ installs it at `/opt/fluxibri/fluxibri-on-demand` alongside
 toolchain on JetPack. `llama.service` runs two `ExecStartPre` guards before
 binding `:8080` directly with `/opt/fluxibri/fluxibri-on-demand` (zero resident
 Python process on the Jetson): it checks that
-`/opt/fluxibri/models/gemma4-e2b.gguf` exists and waits up to 60 s for
-`--list-devices` to report CUDA, then wakes `/opt/fluxibri/llama-server` on
+`/opt/fluxibri/models/qwen3.5-4b-ud-q4_k_xl.gguf` exists and waits up to 60 s
+for `--list-devices` to report CUDA, then wakes `/opt/fluxibri/llama-server` on
 loopback `:18080` on demand. A missing weight or driver race fails cleanly
 instead of silently falling back to CPU.
 
@@ -90,7 +92,7 @@ From the workstation, through the sole Powergate (`:8091`):
 fluxibri hosts
 curl -s http://127.0.0.1:8091/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"jetson:gemma4-e2b","messages":[{"role":"user","content":"ping"}]}'
+  -d '{"model":"jetson:qwen3.5-4b","messages":[{"role":"user","content":"ping"}]}'
 ```
 
 At night with a low battery the last call must answer `503` with a

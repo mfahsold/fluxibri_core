@@ -27,7 +27,7 @@ ExecStartPre=/bin/sh -c '\
 ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --host 0.0.0.0 --port 8098 \
     --backend-host 127.0.0.1 --backend-port 18098 \
-    --idle-seconds 900 --start-timeout 180 \
+    --idle-seconds 180 --start-timeout 180 \
     -- ${FLUXIBRI_HEXAGON_BIN} \
     -m ${FLUXIBRI_HEXAGON_9B_MODEL} \
     --alias qwen3.5-9b \
@@ -35,7 +35,7 @@ ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --device HTP0,HTP1,HTP2,HTP3 -ts 3,3,3,2 -sm layer \
     --no-host --jinja -fit off -fa on -ub 128 \
     -ctk q8_0 -ctv q8_0 -c ${FLUXIBRI_HEXAGON_9B_CONTEXT} \
-    -ngl 99 -t 2 --parallel 1
+    -ngl 99 -t 2 --parallel 1 --reasoning-budget 0
 Restart=on-failure
 RestartPreventExitStatus=78 126 127
 RestartSec=3

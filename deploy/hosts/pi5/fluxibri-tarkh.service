@@ -1,6 +1,6 @@
 [Unit]
 Description=Fluxibri optional Pi 5 Tarkh text worker (on-demand bare-metal)
-Documentation=https://github.com/RubenTorney/tarkh/tree/v2.1.4
+Documentation=https://github.com/RubenTorney/tarkh/tree/v2.4.1
 After=network.target
 ConditionFileIsExecutable=/opt/fluxibri/tarkh/quanta_core
 
