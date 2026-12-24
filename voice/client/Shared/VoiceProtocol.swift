@@ -44,6 +44,7 @@ enum VoiceStreamIncoming {
     case transcript(String)
     case text(String)
     case status(VoiceStatusUpdate)
+    case activity(body: [String: Any], rawJSON: String)
     case grant([String: Any])
     case error(body: [String: Any], message: String)
     case ignored(UInt8)
@@ -109,6 +110,9 @@ func voiceNext(_ conn: Connection) throws -> VoiceStreamIncoming? {
             tool: body["tool"] as? String,
             sourceText: body["source_text"] as? String
         ))
+    case .activity:
+        let body = try decodeJSON(payload)
+        return .activity(body: body, rawJSON: String(decoding: payload, as: UTF8.self))
     case .grant:
         return .grant(try decodeJSON(payload))
     case .error:

@@ -169,9 +169,11 @@ export default function fluxibriTools(pi: ExtensionAPI) {
         retry_after: header("retry-after"),
         error_type: header("x-fluxibri-error-type"),
         error_code: header("x-fluxibri-error-code"),
-        // The return channel: what the gate actually served, and which
-        // request it was, so a turn can be joined with the gate log exactly.
+        // The return channel: what the gate actually served, on which worker
+        // channel and tier, and which request it was.
         model: header("x-power-model"),
+        channel: header("x-fluxibri-channel"),
+        tier: header("x-power-tier"),
         request_id: header("x-fluxibri-request"),
         // The grant this request was served under, for turn-sized decisions.
         tokens: grantedTokens,

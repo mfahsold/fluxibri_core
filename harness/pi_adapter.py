@@ -510,6 +510,19 @@ class PiRpcSession:
                         response = {}
                     elif type(status) is int and 100 <= status <= 599:
                         response = provider
+                        if 200 <= status < 300 and on_event is not None:
+                            try:
+                                on_event({
+                                    "type": "fluxibri_route",
+                                    "model": str(provider.get("model") or ""),
+                                    "channel": str(provider.get("channel") or ""),
+                                    "tier": str(provider.get("tier") or ""),
+                                    "tokens": int(provider.get("tokens") or 0),
+                                    "request_id": str(provider.get("request_id") or ""),
+                                })
+                            except BaseException:
+                                self.close()
+                                raise
                     else:
                         raise PiProtocolError("Pi provider response has an invalid HTTP status")
                 continue
@@ -576,8 +589,10 @@ class PiRpcSession:
         return {"text": text, "status": status or 200, "stop_reason": stop_reason,
                 "retry_after": retry_after, "error": "",
                 # The return channel from the gate: what was actually served,
-                # and the request id that joins the gate log.
+                # on which worker channel and tier, and the request id.
                 "served_model": str(response.get("model") or ""),
+                "served_channel": str(response.get("channel") or ""),
+                "served_tier": str(response.get("tier") or ""),
                 "request_id": str(response.get("request_id") or "")}
 
     def _stderr_text(self) -> str:
@@ -618,14 +633,5 @@ class PiRpcSession:
     def __enter__(self) -> "PiRpcSession":
         return self
 
-    def __exit__(self, *_exc) -> None:
+    def __exit__(self, *_exc: object) -> None:
         self.close()
-
-    def __del__(self):
-        try:
-            self.close()
-        except Exception:
-            pass
-
-
-

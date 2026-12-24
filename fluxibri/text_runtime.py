@@ -14,6 +14,7 @@ import tempfile
 import threading
 from typing import Optional
 
+from .presentation import strip_live_events
 from .ui_strings import t
 
 
@@ -40,6 +41,7 @@ class TextRuntime:
         self.environment = {
             "FLUXIBRI_SESSION_SOCKET": str(socket_path),
             "FLUXIBRI_STATE_DIR": str(state_dir),
+            "FLUXIBRI_ASK_LIVE_EVENTS": "1",
         }
         if config_path is not None:
             self.environment["FLUXIBRI_CONFIG"] = str(config_path)
@@ -96,7 +98,7 @@ class TextRuntime:
                 progress(chunk)
                 output = (output + chunk)[-65536:]
             if not data:
-                return output.strip()
+                return strip_live_events(output)
         raise ConnectionError("session service closed")
 
     @staticmethod

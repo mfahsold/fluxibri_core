@@ -21,7 +21,6 @@ from pathlib import Path
 import re
 import shutil
 import sys
-import tempfile
 import time
 import threading
 import urllib.error
@@ -37,7 +36,10 @@ from fluxibri.answer_sources import SourceCollector, clean_sources, map_places
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
 from fluxibri import documents
 from fluxibri.model_output import has_tool_protocol
-from fluxibri.presentation import explain_http_reply, format_answer_sources, is_short_draft
+from fluxibri.presentation import (
+    DraftStreamFilter, explain_http_reply, format_answer_sources,
+    format_live_event, is_short_draft, summarize_tool_finding,
+)
 from fluxibri.gate_retry import retry_action
 from fluxibri.prompts import ask_system_prompt, turn_instructions
 from fluxibri.search_core import dated_opening_request, single_page_url
@@ -88,7 +90,8 @@ def _load_memory(arguments):
 
 
 def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
-              required_tier="", system_prompt=None, stream=False):
+              required_tier="", system_prompt=None, stream=False,
+              on_headers=None, on_delta=None):
     payload = {"messages": [
         {"role": "system", "content": system_prompt or ask_system_prompt()},
         {"role": "user", "content": question},
@@ -110,10 +113,16 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         data=body, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
+            route_headers = {
+                "X-Power-Model": response.headers.get("X-Power-Model", ""),
+                "X-Fluxibri-Channel": response.headers.get("X-Fluxibri-Channel", ""),
+                "X-Power-Tier": response.headers.get("X-Power-Tier", ""),
+            }
+            if on_headers is not None:
+                on_headers(route_headers)
             if stream and response.headers.get("Content-Type", "").startswith("text/event-stream"):
-                return _chat_stream(response)
-            return response.status, json.loads(response.read().decode("utf-8")), {
-                "X-Power-Model": response.headers.get("X-Power-Model", "")}
+                return _chat_stream(response, on_delta=on_delta)
+            return response.status, json.loads(response.read().decode("utf-8")), route_headers
     except urllib.error.HTTPError as error:
         try:
             payload = json.loads(error.read().decode("utf-8"))
@@ -132,10 +141,12 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         return 0, {"error": {"type": kind, "message": str(reason)}}, {}
 
 
-def _chat_stream(response):
+def _chat_stream(response, *, on_delta=None):
     """Collect a single streamed answer without a whole-response idle timeout."""
     parts = []
     model = response.headers.get("X-Power-Model", "")
+    channel = response.headers.get("X-Fluxibri-Channel", "")
+    tier = response.headers.get("X-Power-Tier", "")
     reason = None
     for line in response:
         if not line.startswith(b"data:"):
@@ -144,7 +155,11 @@ def _chat_stream(response):
         if data == b"[DONE]":
             message = {"role": "assistant", "content": "".join(parts)}
             return response.status, {"model": model, "choices": [
-                {"message": message, "finish_reason": reason}]}, {"X-Power-Model": model}
+                {"message": message, "finish_reason": reason}]}, {
+                    "X-Power-Model": model,
+                    "X-Fluxibri-Channel": channel,
+                    "X-Power-Tier": tier,
+                }
         try:
             event = json.loads(data)
         except ValueError:
@@ -158,6 +173,8 @@ def _chat_stream(response):
         content = (choice.get("delta") or {}).get("content")
         if isinstance(content, str):
             parts.append(content)
+            if on_delta is not None and content:
+                on_delta(content)
         reason = choice.get("finish_reason") or reason
     return 502, {"error": {"type": "upstream", "message": t("ask.vision_stream_ended")}}, {}
 
@@ -509,8 +526,36 @@ def _run(arguments, parser, report):
         return 1
 
 
+_TOOL_PROGRESS_KEYS = {
+    "web_search": "ask.tool_web_search",
+    "web_fetch": "ask.tool_web_fetch",
+    "document_read": "ask.tool_document_read",
+    "power_status": "ask.tool_power_status",
+    "memory_search": "ask.tool_memory_search",
+    "memory_save": "ask.tool_memory_save",
+    "note_write": "ask.tool_note_write",
+    "note_read": "ask.tool_note_read",
+    "note_list": "ask.tool_note_list",
+    "current_time": "ask.tool_current_time",
+    "dossier_settings": "ask.tool_dossier_settings",
+    BROWSER_TOOL: "ask.tool_browser",
+}
+
+
 def _answer(arguments, question, tool_names, plan, work, owner, resuming, report, *,
             previous_document="", previous_version="", visual_document="", context_turns=()):
+    turn_started = time.monotonic()
+    live_events = bool(arguments.progress and os.environ.get("FLUXIBRI_ASK_LIVE_EVENTS") == "1")
+    emit_lock = threading.Lock()
+
+    def emit_live(payload_dict=None, **fields):
+        if not live_events:
+            return
+        data = dict(payload_dict or {})
+        data.update(fields)
+        with emit_lock:
+            print(format_live_event(**data), file=sys.stderr, flush=True)
+
     chosen_model = plan.model or AUTO_TEXT_MODEL
     allowed_browser_url = "" if arguments.memory_only else browser_target(question)
     memory = (None if allowed_browser_url or visual_document
@@ -536,6 +581,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         else:
             message = t("ask.thinking")
         print(message, file=sys.stderr, flush=True)
+        emit_live(kind="stage", stage="vision" if visual_document else "gate",
+                  label=message, requested_tier=plan.floor or ("vision" if visual_document else ""))
     append_note = not work and note_append_requested(intent_text(task))
     prompt = work_prompt(work) if resuming else question
     system_prompt = ask_system_prompt()
@@ -605,6 +652,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         skills=loaded_skills.text if loaded_skills else "")
     incomplete = False
     served_model = ""
+    served_channel = ""
+    served_tier = ""
     simulated_power = False
     unconfirmed_date = False
     browser_receipt = ""
@@ -622,11 +671,28 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         # Images choose the channel by content. The text-tier model and
         # memory settings do not take part in the vision request.
         options = {"model": arguments.model} if arguments.model else {}
+        if live_events:
+            vision_draft = DraftStreamFilter()
+
+            def on_vision_headers(hdrs):
+                emit_live(kind="route", model=hdrs.get("X-Power-Model", ""),
+                          channel=hdrs.get("X-Fluxibri-Channel", ""),
+                          tier=hdrs.get("X-Power-Tier", "") or "vision", tokens=0)
+
+            def on_vision_delta(delta):
+                visible = vision_draft.feed(delta)
+                if visible:
+                    emit_live(kind="draft", text=visible)
+
+            options["on_headers"] = on_vision_headers
+            options["on_delta"] = on_vision_delta
         status, payload, headers = _post_chat_retry(
             arguments.url, content, timeout=arguments.timeout,
             progress=arguments.progress, stream=True, **options)
         if status == 200:
             served_model = headers.get("X-Power-Model", "") or payload.get("model", "")
+            served_channel = headers.get("X-Fluxibri-Channel", "")
+            served_tier = headers.get("X-Power-Tier", "") or "vision"
             message = (payload.get("choices") or [{}])[0].get("message") or {}
             content_text = str(message.get("content") or "").strip()
             if not content_text or has_tool_protocol(content_text):
@@ -636,18 +702,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 confirmed_document = visual_document
     elif arguments.runner == "pi":
         from pi_adapter import PiAborted, PiError, PiRpcSession, PiTimeout
-        from pi_tool_bridge import PiToolBridge
+        from pi_tool_bridge import PiToolBridge, make_socket_dir
         from harness.dossier import DossierError, write_dossier
         from harness.pi_adapter import PiError as WriterPiError, PiTimeout as WriterPiTimeout
         # Text Q&A may search, read a source and write a note in one turn;
         # managed voice keeps the single-round latency budget.
         os.environ.setdefault("FLUXIBRI_PI_TOOL_ROUNDS", "3")  # reported, see pi_adapter
-        # The same household tools as voice, from the same catalog. The Pi
-        # extension registers them; this bridge executes them in Python.
-        # Same grounding rule as voice after a web tool: the model must not
-        # turn snippets into invented facts just because the medium is text.
-        # The same depth mapping as the memory block and the scheduler: one
-        # grant, one shape. document_read reads more of a file on a deep turn.
         toolbox = FluxibriToolbox(gate_url=arguments.url, memory=memory,
                                   source_label="ask", source_instructions=True,
                                   browser_enabled=bool(allowed_browser_url),
@@ -667,7 +727,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             nonlocal confirmed_document, document_result, document_evidence
             with tool_lock:
                 if finished.is_set():
-                    return "werkzeug-fehler: Die Aufgabe ist abgeschlossen."
+                    return model_text("ask.tool_turn_finished")
                 plan.access.private_context |= private_context
                 bindings = None
                 if append_note and name == "note_write":
@@ -689,10 +749,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     if document_result is not None:
                         return document_result
                 if arguments.progress:
-                    key = {"web_search": "ask.tool_web_search", "web_fetch": "ask.tool_web_fetch",
-                           "note_write": "ask.tool_note_write", BROWSER_TOOL: "ask.tool_browser"}.get(name)
-                    if key:
-                        print(t(key), file=sys.stderr, flush=True)
+                    key = _TOOL_PROGRESS_KEYS.get(name)
+                    label = t(key) if key else ""
+                    if label:
+                        print(label, file=sys.stderr, flush=True)
+                    emit_live(kind="stage", stage="tool", tool=name,
+                              label=label or t("ask.thinking"))
                 tool_executed = True
                 if name in WEB_READ_TOOLS and not work:
                     output = toolbox.run_tool(name, args, heard=task, sources=sources)
@@ -711,6 +773,14 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     confirmed_document = named_document
                 if name == "power_status":
                     simulated_power = toolbox.power_source in ("simulated", "development")
+                if arguments.progress:
+                    finding = summarize_tool_finding(
+                        name, args, output,
+                        document_result=toolbox.document_result if name == "document_read" else None,
+                    )
+                    if finding:
+                        print(finding, file=sys.stderr, flush=True)
+                        emit_live(kind="finding", tool=name, summary=finding)
                 if work:
                     try:
                         confirmed = confirm_step(work, name, args, output)
@@ -739,10 +809,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     report(notes=list(dict.fromkeys(path.name for path in written)))
                 if work and name in WEB_READ_TOOLS and arguments.progress:
                     print(t("ask.source_read"), file=sys.stderr, flush=True)
+                    emit_live(kind="stage", stage="writing", label=t("ask.source_read"))
                 return output
 
-        bridge_dir = Path(tempfile.mkdtemp(prefix="fluxibri-ask-tools-"))
-        bridge = PiToolBridge(bridge_dir / "tools.sock", execute_tool)
+        bridge_dir = make_socket_dir("flx-ask-")
+        bridge = PiToolBridge(bridge_dir / "t.sock", execute_tool)
+        route_sink = {}
         try:
             bridge.start()
             pi_options = plan.pi_options()
@@ -755,15 +827,54 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             def ask_model(model, options):
                 transient = 0
                 loading_started = None
+                draft_filter = DraftStreamFilter()
+                writing_announced = False
+
+                def on_pi_event(event):
+                    nonlocal writing_announced
+                    etype = event.get("type")
+                    if etype == "fluxibri_route":
+                        route_model = str(event.get("model") or "")
+                        route_channel = str(event.get("channel") or "")
+                        route_tier = str(event.get("tier") or "")
+                        if route_model:
+                            route_sink["served_model"] = route_model
+                        if route_channel:
+                            route_sink["served_channel"] = route_channel
+                        if route_tier:
+                            route_sink["served_tier"] = route_tier
+                        emit_live(kind="route", model=route_model, channel=route_channel,
+                                  tier=route_tier, tokens=int(event.get("tokens") or 0))
+                        emit_live(kind="stage", stage="writing" if tool_executed else "thinking",
+                                  label=t("ask.thinking"))
+                    elif etype in ("message_start", "tool_execution_start"):
+                        draft_filter.reset()
+                        writing_announced = False
+                    elif etype == "tool_execution_end":
+                        draft_filter.reset()
+                        writing_announced = False
+                        emit_live(kind="stage", stage="writing", label=t("ask.thinking"))
+                    elif etype == "message_update":
+                        ame = event.get("assistantMessageEvent") or {}
+                        if isinstance(ame, dict) and ame.get("type") == "text_delta":
+                            visible = draft_filter.feed(str(ame.get("delta") or ""))
+                            if visible:
+                                if not writing_announced:
+                                    writing_announced = True
+                                    emit_live(kind="stage", stage="writing", label=t("ask.thinking"))
+                                emit_live(kind="draft", text=visible)
+
+                call_options = {**options, "on_event": on_pi_event} if live_events else options
                 while True:
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         raise PiTimeout("prompt deadline reached")
                     try:
+                        draft_filter.reset()
                         with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
                                           tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
                                           binary=arguments.pi_bin, timeout=remaining) as session:
-                            return session.prompt(prompt, **options)
+                            return session.prompt(prompt, **call_options)
                     except PiError as error:
                         payload = {"error": {"type": error.error_type,
                                              "code": error.error_code,
@@ -782,11 +893,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         if arguments.progress:
                             key = ("ask.retry_model_loading" if action["loading"]
                                    else "ask.retry_transient")
-                            if action["loading"]:
-                                print(t(key, seconds=int(delay)), file=sys.stderr, flush=True)
-                            else:
-                                print(t(key, status=error.status, seconds=int(delay)),
-                                      file=sys.stderr, flush=True)
+                            retry_msg = (t(key, seconds=int(delay)) if action["loading"]
+                                         else t(key, status=error.status, seconds=int(delay)))
+                            print(retry_msg, file=sys.stderr, flush=True)
+                            emit_live(kind="stage", stage="gate", label=retry_msg)
                         time.sleep(delay)
 
             limit_error = None
@@ -810,12 +920,16 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                             work = saved
                             return work
 
-                        write_dossier(work, save_dossier, gate_url=arguments.url,
-                                      model=chosen_model, binary=arguments.pi_bin, deadline=deadline,
-                                      notes_dir=toolbox.notes_dir,
-                                      progress=(lambda line: print(line, file=sys.stderr, flush=True)) if arguments.progress else None)
+                        write_dossier(
+                            work, save_dossier, gate_url=arguments.url,
+                            model=chosen_model, binary=arguments.pi_bin, deadline=deadline,
+                            notes_dir=toolbox.notes_dir,
+                            progress=(lambda line: print(line, file=sys.stderr, flush=True)) if arguments.progress else None,
+                            live_event=emit_live if live_events else None,
+                            route_sink=route_sink,
+                        )
                         pending.clear()
-                    result = {"text": ""}
+                    result = {"text": "", **route_sink}
                 else:
                     result = ask_model(chosen_model, pi_options)
             except PiError as error:
@@ -830,6 +944,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 if arguments.progress:
                     print(t("ask.retry_larger"),
                           file=sys.stderr, flush=True)
+                    emit_live(kind="stage", stage="gate", label=t("ask.retry_larger"))
                 retry_options = {**pi_options, "required_tier": "large", "prefer_small": False}
                 try:
                     result = ask_model(AUTO_TEXT_MODEL, retry_options)
@@ -863,7 +978,9 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 pass
             shutil.rmtree(bridge_dir, ignore_errors=True)
         if status == 200:
-            served_model = result.get("served_model", "")
+            served_model = result.get("served_model", "") or route_sink.get("served_model", "")
+            served_channel = result.get("served_channel", "") or route_sink.get("served_channel", "")
+            served_tier = result.get("served_tier", "") or route_sink.get("served_tier", "")
         if arguments.progress:
             if arguments.result_receipt is None:
                 for path in dict.fromkeys(written):
@@ -895,20 +1012,52 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     else:
         if instructions:
             system_prompt += "\n\n" + instructions
+        chat_options = {
+            "model": chosen_model,
+            "required_tier": plan.floor,
+            "system_prompt": system_prompt,
+        }
+        if live_events:
+            chat_draft = DraftStreamFilter()
+
+            def on_chat_headers(hdrs):
+                emit_live(kind="route", model=hdrs.get("X-Power-Model", ""),
+                          channel=hdrs.get("X-Fluxibri-Channel", ""),
+                          tier=hdrs.get("X-Power-Tier", ""), tokens=0)
+
+            def on_chat_delta(delta):
+                visible = chat_draft.feed(delta)
+                if visible:
+                    emit_live(kind="draft", text=visible)
+
+            chat_options["stream"] = True
+            chat_options["on_headers"] = on_chat_headers
+            chat_options["on_delta"] = on_chat_delta
         status, payload, headers = _post_chat_retry(
             arguments.url, prompt, timeout=arguments.timeout,
-            progress=arguments.progress, model=chosen_model,
-            required_tier=plan.floor, system_prompt=system_prompt)
+            progress=arguments.progress, **chat_options)
         if status == 200:
             served_model = headers.get("X-Power-Model", "")
+            served_channel = headers.get("X-Fluxibri-Channel", "")
+            served_tier = headers.get("X-Power-Tier", "")
         if status == 200:
             message = (payload.get("choices") or [{}])[0].get("message") or {}
             if has_tool_protocol(str(message.get("content") or "")):
                 status, payload = 502, {"error": {"type": "tool_protocol_output"}}
+    elapsed_ms = max(1, int(round((time.monotonic() - turn_started) * 1000)))
     if served_model:
-        report(served_model=served_model)
+        route_report = {"served_model": served_model, "elapsed_ms": elapsed_ms}
+        if served_channel:
+            route_report["served_channel"] = served_channel
+        if served_tier:
+            route_report["served_tier"] = served_tier
+        report(**route_report)
         if arguments.progress:
-            print(t("ask.served_model", model=served_model), file=sys.stderr, flush=True)
+            if served_channel:
+                print(t("ask.served_route", model=served_model, channel=served_channel),
+                      file=sys.stderr, flush=True)
+            else:
+                print(t("ask.served_model", model=served_model), file=sys.stderr, flush=True)
     answer = friendly(status, payload, headers)
     if browser_receipt:
         answer = browser_receipt + "\n\n" + answer

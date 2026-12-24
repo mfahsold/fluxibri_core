@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 from pi_adapter import PiError, PiProfile, PiProtocolError, PiRpcSession, PiTimeout
-from pi_tool_bridge import PiToolBridge
+from pi_tool_bridge import MAX_UNIX_SOCKET_BYTES, PiToolBridge, make_socket_dir
 
 
 class PiProfileTests(unittest.TestCase):
@@ -368,7 +368,7 @@ class PiRpcSessionTests(unittest.TestCase):
 
 class PiToolBridgeTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="fluxibri-tool-test-"))
+        self.root = make_socket_dir("flx-t-")
         self.addCleanup(lambda: __import__("shutil").rmtree(self.root, ignore_errors=True))
         self.path = self.root / "tools.sock"
         self.calls = []
@@ -430,6 +430,12 @@ class PiToolBridgeTests(unittest.TestCase):
         result = self.request(b'{"name":"memory_search","args":{}}\n')
         self.assertTrue(result["is_error"])
         self.assertIn("size limit", result["result"])
+
+    def test_oversized_socket_path_raises_oserror(self):
+        long_path = Path("/tmp") / ("a" * MAX_UNIX_SOCKET_BYTES) / "tools.sock"
+        bridge = PiToolBridge(long_path, lambda *_: "ok")
+        with self.assertRaisesRegex(OSError, "sun_path limit"):
+            bridge.start()
 
 
 class ToolCatalogSyncTest(unittest.TestCase):

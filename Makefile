@@ -11,6 +11,12 @@ RUN := .run
 PY ?= python3
 LEAN ?= lean
 
+# Keep AF_UNIX test sockets below macOS's 104-byte sun_path limit when a
+# caller or sandbox exports a deeply nested TMPDIR.
+ifneq ($(shell test $$(printf '%s' "$$TMPDIR" | wc -c) -gt 48 -a -d /tmp && echo 1),)
+export TMPDIR := /tmp
+endif
+
 help: ## Show this list
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'

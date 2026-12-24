@@ -7,10 +7,175 @@ error codes are explained consistently everywhere.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+import re
+import time
 from typing import Any, Dict, Mapping, Optional, Tuple
+from urllib.parse import urlsplit
 
+from .model_output import has_tool_protocol
+from .search_core import SEARCH_PREVIEWS_SEPARATOR, SOURCE_INSTRUCTIONS_SEPARATOR
 from .ui_strings import t
+
+LIVE_EVENT_PREFIX = "\x1efluxibri\t"
+_CLOSED_THINK_RE = re.compile(r"<think>[\s\S]*?</think>\s*", re.IGNORECASE)
+_SOURCE_LINE_RE = re.compile(r"^Quelle:\s*(https?://\S+)", re.MULTILINE)
+_SURPLUS_RE = re.compile(r"UEBERSCHUSS:\s*([+-]?\d+(?:\.\d+)?)\s*W")
+
+
+def format_live_event(**fields: Any) -> str:
+    """Serialize a structured live-telemetry line for GUI Ask clients."""
+    return LIVE_EVENT_PREFIX + json.dumps(fields, ensure_ascii=False, separators=(",", ":"))
+
+
+def strip_live_events(text: str) -> str:
+    """Remove structured live-telemetry lines from plain progress/fallback text."""
+    return "\n".join(
+        line for line in str(text or "").splitlines()
+        if not line.startswith(LIVE_EVENT_PREFIX)
+    ).strip()
+
+
+def _short_domain(url: str) -> str:
+    host = urlsplit(str(url or "").strip()).netloc.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    return host or "source"
+
+
+class DraftStreamFilter:
+    """Sanitize incremental assistant text deltas for live draft display.
+
+    Strips ``<think>...</think>`` blocks, holds back while an unclosed
+    ``<think>`` block is streaming, and halts draft emission if raw tool-call
+    protocol appears.
+    """
+
+    def __init__(self, min_interval_s: float = 0.06):
+        self.min_interval_s = float(min_interval_s)
+        self._raw = ""
+        self._last_sent = ""
+        self._last_at = 0.0
+        self._suppressed = False
+        self.in_thinking = False
+
+    def reset(self) -> None:
+        self._raw = ""
+        self._last_sent = ""
+        self._last_at = 0.0
+        self._suppressed = False
+        self.in_thinking = False
+
+    def feed(self, delta: str, *, force: bool = False) -> Optional[str]:
+        if self._suppressed or not delta:
+            return None
+        self._raw += delta
+        cleaned = _CLOSED_THINK_RE.sub("", self._raw)
+        lower = cleaned.lower()
+        think_idx = lower.find("<think")
+        if think_idx >= 0:
+            self.in_thinking = True
+            cleaned = cleaned[:think_idx]
+        else:
+            # Guard against a partial "<thi" prefix at the trailing edge.
+            for prefix in ("<thi", "<th", "<t"):
+                if lower.endswith(prefix):
+                    cleaned = cleaned[:-len(prefix)]
+                    break
+            self.in_thinking = False
+        lower_clean = cleaned.lower()
+        for marker in ("<tool_call", "<function=", "```tool_call"):
+            idx = lower_clean.find(marker)
+            if idx >= 0:
+                cleaned = cleaned[:idx]
+                self._suppressed = True
+                break
+        if has_tool_protocol(cleaned):
+            self._suppressed = True
+            return None
+        visible = cleaned.strip()
+        if not visible or visible == self._last_sent:
+            return None
+        now = time.monotonic()
+        if not force and (now - self._last_at) < self.min_interval_s:
+            return None
+        self._last_sent = visible
+        self._last_at = now
+        return visible
+
+
+def summarize_tool_finding(name: str, args: Optional[Mapping[str, Any]], output: str, *,
+                           document_result: Any = None) -> str:
+    """Summarize a completed tool result into one concise English status line."""
+    raw = str(output or "")
+    if not raw or raw.startswith("werkzeug-fehler:"):
+        return ""
+    body = raw.split(SOURCE_INSTRUCTIONS_SEPARATOR, 1)[0]
+    params = args if isinstance(args, Mapping) else {}
+    if name == "web_search":
+        read_part = body.split(SEARCH_PREVIEWS_SEPARATOR, 1)[0]
+        urls = _SOURCE_LINE_RE.findall(read_part)
+        if urls:
+            domains = list(dict.fromkeys(_short_domain(url) for url in urls))
+            return t("ask.finding.web_search_read", count=len(urls),
+                     domains=", ".join(domains[:2]))
+        hits = len(re.findall(r"https?://\S+", body))
+        if hits:
+            return t("ask.finding.web_search_hits", count=hits)
+        return t("ask.finding.web_search_empty")
+    if name == "web_fetch":
+        match = _SOURCE_LINE_RE.search(body)
+        url = match.group(1) if match else str(params.get("url") or "")
+        words = len(body.split())
+        return t("ask.finding.web_fetch", domain=_short_domain(url), words=words)
+    if name == "document_read":
+        path_value = str(params.get("path") or "")
+        if isinstance(document_result, Mapping):
+            path_value = str(document_result.get("path") or path_value)
+            pages = int(document_result.get("pages_read") or document_result.get("pages") or 0)
+        else:
+            pages = 0
+        filename = Path(path_value).name if path_value else "document"
+        words = len(body.split())
+        if pages > 0:
+            return t("ask.finding.document_read_pages", name=filename, pages=pages, words=words)
+        return t("ask.finding.document_read", name=filename, words=words)
+    if name == "power_status":
+        if body.startswith("Testmodus:"):
+            return t("ask.finding.power_status_dev")
+        match = _SURPLUS_RE.search(body)
+        if match:
+            try:
+                val = int(round(float(match.group(1))))
+                return t("ask.finding.power_status_surplus", surplus=f"{val:+d}")
+            except ValueError:
+                pass
+        return t("ask.finding.power_status")
+    if name == "memory_search":
+        lines = [line for line in body.splitlines() if line.strip().startswith(("[", "-", "1.", "•"))]
+        count = len(lines) if lines else (0 if "keine" in body.lower() else 1)
+        return t("ask.finding.memory_search", count=count)
+    if name == "memory_save":
+        return t("ask.finding.memory_save")
+    if name == "note_write":
+        from .tools import safe_note_name
+        note_name = safe_note_name(str(params.get("name") or ""))
+        words = len(str(params.get("text") or "").split())
+        return t("ask.finding.note_write", name=note_name, words=words)
+    if name == "note_read":
+        from .tools import safe_note_name
+        return t("ask.finding.note_read", name=safe_note_name(str(params.get("name") or "")))
+    if name == "note_list":
+        count = len(re.findall(r"\.md\b", body))
+        return t("ask.finding.note_list", count=count)
+    if name == "current_time":
+        return t("ask.finding.current_time")
+    if name == "dossier_settings":
+        return t("ask.finding.dossier_settings")
+    if name == "browser_open":
+        return t("ask.finding.browser_open", domain=_short_domain(str(params.get("url") or "")))
+    return ""
 
 
 def format_answer_sources(value: Any, *, markdown: bool = False) -> str:

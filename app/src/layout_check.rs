@@ -342,10 +342,16 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }
     app.copy_text.clear();
     app.layout();
+    app.voice_event(crate::VoiceEvent::Activity(json!({
+        "kind": "route",
+        "channel": "t14s-cpu",
+        "model": "qwen4-35b-a3b",
+    })));
     app.voice_event(crate::VoiceEvent::Reply("A spoken answer.".into()));
-    if app.copy.isHidden() || !app.copy.isEnabled() {
-        return Err("The first voice answer must make Copy available.".into());
+    if !app.copy.isHidden() || app.copy_text != "A spoken answer." {
+        return Err("Voice replies in Ask must use inline message actions without a duplicate bottom Copy bar.".into());
     }
+    app.live.check_last_actions("A spoken answer.")?;
     snapshot(&app.root, output, "voice.png", true, mtm)?;
 
     let mut app = App::new(&delegate, mtm, 340.0);
@@ -639,6 +645,69 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         }
     }
     snapshot(&rich.root, output, "rich-answer.png", true, mtm)?;
+
+    // Verify live ActivityCard telemetry, intermediate tool findings, streaming draft bubble,
+    // provenance stamp on completion, and dynamic window resizing.
+    let mut telemetry = App::new(&delegate, mtm, 580.0);
+    telemetry.set_energy("Power available", "2180 W solar · +1540 W surplus", None);
+    telemetry
+        .live
+        .append("You", "Compare our current solar surplus with Hamburg weather today.", true, None, mtm);
+    telemetry.busy = true;
+    telemetry.activity.start("Routing via Powergate", Instant::now());
+    telemetry.layout();
+    let sample_progress = concat!(
+        "\x1efluxibri\t{\"kind\":\"route\",\"channel\":\"t14s-cpu\",\"model\":\"qwen4-35b-a3b\",\"tier\":\"large\"}\n",
+        "\x1efluxibri\t{\"kind\":\"stage\",\"stage\":\"tool\",\"tool\":\"web_search\"}\n",
+        "\x1efluxibri\t{\"kind\":\"finding\",\"text\":\"Web search: 3 source(s) read (hamburg.de, dwd.de)\"}\n",
+        "\x1efluxibri\t{\"kind\":\"draft\",\"text\":\"### Solar & Weather Check\\n\\nCurrent household surplus is **+1,540 W** while Hamburg reports scattered clouds.\"}\n",
+    );
+    telemetry.receive(Incoming::Progress(sample_progress.into()));
+    telemetry.layout();
+    fit_label(&telemetry.activity.headline)?;
+    fit_label(&telemetry.activity.badge)?;
+    let act_frame = telemetry.activity.surface.frame();
+    let tl_frame = telemetry.live.scroll.frame();
+    let comp_frame = telemetry.input.frame();
+    if telemetry.activity.surface.isHidden()
+        || !telemetry.live.has_draft()
+        || act_frame.origin.y < tl_frame.max().y
+        || act_frame.max().y > comp_frame.origin.y
+        || !telemetry.activity.badge.stringValue().to_string().contains("t14s-cpu · qwen4-35b-a3b")
+        || !telemetry.activity.detail.stringValue().to_string().contains("Web search: 3 source(s) read")
+    {
+        return Err("Active request telemetry card must sit cleanly between the timeline and composer.".into());
+    }
+    snapshot(&telemetry.root, output, "ask-progress.png", false, mtm)?;
+    snapshot(&telemetry.root, output, "ask-progress-dark.png", true, mtm)?;
+    telemetry.receive(Incoming::Reply(
+        Request::Ask,
+        Ok(json!({
+            "exit_code": 0,
+            "receipt": {
+                "answer": "### Solar & Weather Check\n\nCurrent household surplus is **+1,540 W** while Hamburg reports scattered clouds.",
+                "served_model": "qwen4-35b-a3b",
+                "served_channel": "t14s-cpu",
+                "served_tier": "large",
+                "elapsed_ms": 2400
+            }
+        })),
+    ));
+    if !telemetry.activity.surface.isHidden()
+        || telemetry.live.has_draft()
+        || telemetry.live.last_speaker().as_deref() != Some("Fluxibri · qwen4-35b-a3b · t14s-cpu · 2.4s")
+    {
+        return Err("Completing an Ask turn must hide the activity card, clear the draft, and stamp provenance.".into());
+    }
+    telemetry.set_size(680.0, 640.0);
+    if (telemetry.live.scroll.frame().size.width - (680.0 - 2.0 * crate::INSET)).abs() > 0.5 {
+        return Err("Resizing the workspace window must reflow the conversation timeline width.".into());
+    }
+    snapshot(&telemetry.root, output, "ask-wide.png", false, mtm)?;
+    telemetry.set_size(456.0, 360.0);
+    if (telemetry.live.scroll.frame().size.width - (456.0 - 2.0 * crate::INSET)).abs() > 0.5 {
+        return Err("Shrinking the workspace window to minimum width must reflow cleanly.".into());
+    }
 
     let map = crate::map::check_layout(mtm)?;
     snapshot(&map, output, "map-native.png", false, mtm)?;

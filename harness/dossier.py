@@ -2,10 +2,11 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import time
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional
 
 from fluxibri.config import dossier_config
 from fluxibri.power import live_swarm_status
+from fluxibri.presentation import DraftStreamFilter
 from fluxibri.task_profile import dossier_mode_override, dossier_workers_override
 from fluxibri.tools import publish_work_note
 from fluxibri.work_checkpoint import (confirm_dossier_text, dossier_markdown,
@@ -38,15 +39,50 @@ def _remaining_seconds(deadline: float) -> float:
     return seconds
 
 
+def _partial_dossier_preview(work: Mapping[str, Any], live_section: str = "") -> str:
+    dossier = work.get("dossier") if isinstance(work, Mapping) else {}
+    if not isinstance(dossier, Mapping):
+        return ""
+    headings = list(dossier.get("headings") or [])
+    sections = [str(item).strip() for item in (dossier.get("sections") or []) if str(item).strip()]
+    parts = list(sections)
+    if live_section.strip():
+        parts.append(live_section.strip())
+    done_count = len(parts)
+    if headings and done_count < len(headings):
+        pending_lines = [f"- **{idx + 1}. {headings[idx]}** *(pending)*"
+                         for idx in range(done_count, len(headings))]
+        if pending_lines:
+            parts.append("---\n" + "\n".join(pending_lines))
+    return "\n\n".join(parts).strip()
+
+
+def _record_route(result: Mapping[str, Any], route_sink: Optional[Dict[str, Any]]) -> None:
+    if route_sink is None or not isinstance(result, Mapping):
+        return
+    for key in ("served_model", "served_channel", "served_tier"):
+        value = str(result.get(key) or "")
+        if value:
+            route_sink[key] = value
+
+
 def _prompt_retry(pi, prompt: str, *, deadline: float,
-                  progress: Optional[Callable[[str], None]] = None, **options) -> dict:
+                  progress: Optional[Callable[[str], None]] = None,
+                  on_event: Optional[Callable[[dict], None]] = None,
+                  route_sink: Optional[Dict[str, Any]] = None,
+                  **options) -> dict:
     """Retry transient gate refusals; reset the Pi session between attempts."""
     transient = 0
     loading_started = None
+    call_options = dict(options)
+    if on_event is not None:
+        call_options["on_event"] = on_event
     while True:
         try:
             pi.timeout = _remaining_seconds(deadline)
-            return pi.prompt(prompt, **options)
+            result = pi.prompt(prompt, **call_options)
+            _record_route(result, route_sink)
+            return result
         except PiError as error:
             payload = {"error": {"type": error.error_type,
                                  "code": error.error_code,
@@ -101,51 +137,83 @@ def _resolve_execution(work: dict, total: int, config: Optional[Mapping[str, Any
 
 
 def _draft_section_worker(work: dict, index: int, bounds, *, gate_url: str,
-                          model: str, binary: str, deadline: float) -> str:
+                          model: str, binary: str, deadline: float,
+                          live_event: Optional[Callable[[dict], None]] = None,
+                          route_sink: Optional[Dict[str, Any]] = None) -> str:
     """Draft one independent dossier section on a dedicated gated Pi session."""
     prompt = dossier_prompt(work, index=index, bounds=bounds)
+
+    def handle_event(record: dict) -> None:
+        if live_event is not None and record.get("type") == "fluxibri_route":
+            live_event({
+                "kind": "route",
+                "model": str(record.get("model") or ""),
+                "channel": str(record.get("channel") or ""),
+                "tier": str(record.get("tier") or ""),
+                "tokens": int(record.get("tokens") or 0),
+            })
+
     with PiRpcSession(gate_url=gate_url, job_class="interactive", model=model,
                       binary=binary, timeout=_remaining_seconds(deadline),
                       system_prompt=_SYSTEM_PROMPT) as pi:
-        result = _prompt_retry(pi, prompt, deadline=deadline,
-                               disable_tools=True, required_tier="large")
+        result = _prompt_retry(
+            pi, prompt, deadline=deadline,
+            on_event=handle_event if live_event is not None else None,
+            route_sink=route_sink,
+            disable_tools=True, required_tier="large",
+        )
         if result.get("stop_reason") == "length":
             raise ValueError("the response reached the model output limit")
         return str(result.get("text") or "")
 
 
-def _report_dossier_progress(work: dict, progress: Optional[Callable[[str], None]]) -> None:
-    if progress is None:
-        return
+def _report_dossier_progress(work: dict, progress: Optional[Callable[[str], None]],
+                             live_event: Optional[Callable[[dict], None]] = None) -> None:
     done, total = dossier_progress(work)
     dossier = work["dossier"]
     headings = list(dossier.get("headings") or [])
     sections = list(dossier.get("sections") or [])
     if not sections and headings:
-        progress(f"Outline ready: {len(headings)}/{total} sections planned.")
-        for index, heading in enumerate(headings[:8], 1):
-            progress(f"  {index}. {heading}")
-        if len(headings) > 8:
-            progress(f"  ... (+{len(headings) - 8} more)")
+        summary = f"Outline ready: {len(headings)}/{total} sections planned"
+        if progress is not None:
+            progress(summary + ".")
+            for index, heading in enumerate(headings[:8], 1):
+                progress(f"  {index}. {heading}")
+            if len(headings) > 8:
+                progress(f"  ... (+{len(headings) - 8} more)")
+        if live_event is not None:
+            live_event({"kind": "finding", "tool": "dossier", "summary": summary})
+            preview = _partial_dossier_preview(work)
+            if preview:
+                live_event({"kind": "draft", "text": preview})
         return
     if sections:
         index = len(sections)
         heading = headings[index - 1] if index - 1 < len(headings) else f"Section {index}"
         text = sections[-1]
         words = len(str(text).split())
-        progress(f"[{done}/{total} done] {index}. {heading} ({words} words)")
-        excerpt = _excerpt(text, 140)
-        if excerpt:
-            progress(f"  excerpt: {excerpt}")
-        if done < total:
-            next_heading = headings[done] if done < len(headings) else f"Section {done + 1}"
-            progress(f"  next: {done + 1}. {next_heading} · open: {total - done}")
+        summary = f"[{done}/{total} done] {index}. {heading} ({words} words)"
+        if progress is not None:
+            progress(summary)
+            excerpt = _excerpt(text, 140)
+            if excerpt:
+                progress(f"  excerpt: {excerpt}")
+            if done < total:
+                next_heading = headings[done] if done < len(headings) else f"Section {done + 1}"
+                progress(f"  next: {done + 1}. {next_heading} · open: {total - done}")
+        if live_event is not None:
+            live_event({"kind": "finding", "tool": "dossier", "summary": summary})
+            preview = _partial_dossier_preview(work)
+            if preview:
+                live_event({"kind": "draft", "text": preview})
 
 
 def _write_outline_and_sequential(work: dict, save, *, gate_url: str, model: str,
                                   binary: str, deadline: float,
                                   stop_after_outline: bool = False,
-                                  progress: Optional[Callable[[str], None]] = None) -> dict:
+                                  progress: Optional[Callable[[str], None]] = None,
+                                  live_event: Optional[Callable[[dict], None]] = None,
+                                  route_sink: Optional[Dict[str, Any]] = None) -> dict:
     done, total = dossier_progress(work)
     with PiRpcSession(gate_url=gate_url, job_class="interactive", model=model,
                       binary=binary, timeout=_remaining_seconds(deadline),
@@ -154,11 +222,50 @@ def _write_outline_and_sequential(work: dict, save, *, gate_url: str, model: str
             planned = bool(work["dossier"]["headings"])
             if stop_after_outline and planned:
                 break
+            if live_event is not None:
+                if not planned:
+                    live_event({"kind": "stage", "stage": "writing",
+                                "label": f"Planning dossier outline ({total} sections) …"})
+                else:
+                    headings = list(work["dossier"].get("headings") or [])
+                    next_h = headings[done] if done < len(headings) else f"Section {done + 1}"
+                    live_event({"kind": "stage", "stage": "writing",
+                                "label": f"Writing section {done + 1}/{total}: {next_h}"})
+            draft_filter = DraftStreamFilter(min_interval_s=0.08)
+
+            def handle_event(record: dict) -> None:
+                if live_event is None:
+                    return
+                rtype = record.get("type")
+                if rtype == "fluxibri_route":
+                    live_event({
+                        "kind": "route",
+                        "model": str(record.get("model") or ""),
+                        "channel": str(record.get("channel") or ""),
+                        "tier": str(record.get("tier") or ""),
+                        "tokens": int(record.get("tokens") or 0),
+                    })
+                elif rtype == "message_start":
+                    draft_filter.reset()
+                elif planned and rtype == "message_update":
+                    ame = record.get("assistantMessageEvent") or {}
+                    if isinstance(ame, dict) and ame.get("type") == "text_delta":
+                        partial = draft_filter.feed(str(ame.get("delta") or ""))
+                        if partial:
+                            preview = _partial_dossier_preview(work, live_section=partial)
+                            if preview:
+                                live_event({"kind": "draft", "text": preview})
+
             previous = None
             for retry in (False, True):
-                result = _prompt_retry(pi, dossier_prompt(work, previous), deadline=deadline,
-                                       progress=progress, disable_tools=True,
-                                       required_tier="large")
+                draft_filter.reset()
+                result = _prompt_retry(
+                    pi, dossier_prompt(work, previous), deadline=deadline,
+                    progress=progress,
+                    on_event=handle_event if live_event is not None else None,
+                    route_sink=route_sink,
+                    disable_tools=True, required_tier="large",
+                )
                 try:
                     if result.get("stop_reason") == "length":
                         raise ValueError("the response reached the model output limit")
@@ -174,7 +281,7 @@ def _write_outline_and_sequential(work: dict, save, *, gate_url: str, model: str
                     break
             work = save(updated)
             done, total = dossier_progress(work)
-            _report_dossier_progress(work, progress)
+            _report_dossier_progress(work, progress, live_event=live_event)
             if stop_after_outline and work["dossier"]["headings"]:
                 break
             if done < total:
@@ -187,12 +294,14 @@ def _write_outline_and_sequential(work: dict, save, *, gate_url: str, model: str
 
 def _write_section_retry(work: dict, previous: Optional[str], *, gate_url: str,
                          model: str, binary: str, deadline: float,
-                         progress: Optional[Callable[[str], None]] = None) -> dict:
+                         progress: Optional[Callable[[str], None]] = None,
+                         route_sink: Optional[Dict[str, Any]] = None) -> dict:
     with PiRpcSession(gate_url=gate_url, job_class="interactive", model=model,
                       binary=binary, timeout=_remaining_seconds(deadline),
                       system_prompt=_SYSTEM_PROMPT) as pi:
         result = _prompt_retry(pi, dossier_prompt(work, previous), deadline=deadline,
-                               progress=progress, disable_tools=True, required_tier="large")
+                               progress=progress, route_sink=route_sink,
+                               disable_tools=True, required_tier="large")
         if result.get("stop_reason") == "length":
             raise ValueError("the response reached the model output limit")
         return confirm_dossier_text(work, result["text"])
@@ -201,19 +310,24 @@ def _write_section_retry(work: dict, previous: Optional[str], *, gate_url: str,
 def _write_swarm_sections(work: dict, save, *, gate_url: str, model: str,
                           swarm_model: str, workers: int, binary: str,
                           deadline: float, auto_scale: bool = False,
-                          progress: Optional[Callable[[str], None]] = None) -> dict:
+                          progress: Optional[Callable[[str], None]] = None,
+                          live_event: Optional[Callable[[dict], None]] = None,
+                          route_sink: Optional[Dict[str, Any]] = None) -> dict:
     done, total = dossier_progress(work)
     while done < total:
         wave_workers = _resolve_workers(0, gate_url, fallback=workers) if auto_scale else workers
         wave = list(range(done, min(total, done + wave_workers)))
+        if len(wave) > 1:
+            label = (
+                f"Swarm writing sections {wave[0] + 1}-{wave[-1] + 1} of {total} "
+                f"({len(wave)} workers via {swarm_model})..."
+            )
+        else:
+            label = f"Swarm writing section {wave[0] + 1} of {total} via {swarm_model}..."
         if progress is not None:
-            if len(wave) > 1:
-                progress(
-                    f"Swarm writing sections {wave[0] + 1}-{wave[-1] + 1} of {total} "
-                    f"({len(wave)} workers via {swarm_model})..."
-                )
-            else:
-                progress(f"Swarm writing section {wave[0] + 1} of {total} via {swarm_model}...")
+            progress(label)
+        if live_event is not None:
+            live_event({"kind": "stage", "stage": "writing", "label": label})
         snapshot = work
         bounds_map = {idx: dossier_parallel_bounds(snapshot, idx) for idx in wave}
         drafts = {}
@@ -229,6 +343,8 @@ def _write_swarm_sections(work: dict, save, *, gate_url: str, model: str,
                     model=swarm_model,
                     binary=binary,
                     deadline=deadline,
+                    live_event=live_event,
+                    route_sink=route_sink,
                 )
                 for idx in wave
             }
@@ -257,19 +373,22 @@ def _write_swarm_sections(work: dict, save, *, gate_url: str, model: str,
                     updated = _write_section_retry(
                         work, text, gate_url=gate_url, model=model,
                         binary=binary, deadline=deadline, progress=progress,
+                        route_sink=route_sink,
                     )
                 except ValueError as error:
                     raise DossierError("work.dossier_section_failed") from (errors.get(idx) or error)
             work = save(updated)
             done, total = dossier_progress(work)
-            _report_dossier_progress(work, progress)
+            _report_dossier_progress(work, progress, live_event=live_event)
     return work
 
 
 def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
                   deadline: float, notes_dir: str,
                   config: Optional[Mapping[str, Any]] = None,
-                  progress: Optional[Callable[[str], None]] = None) -> dict:
+                  progress: Optional[Callable[[str], None]] = None,
+                  live_event: Optional[Callable[[dict], None]] = None,
+                  route_sink: Optional[Dict[str, Any]] = None) -> dict:
     """Acknowledge every valid step with the owner before running the next."""
     done, total = dossier_progress(work)
     if done < total:
@@ -280,6 +399,7 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
             work = _write_outline_and_sequential(
                 work, save, gate_url=gate_url, model=model,
                 binary=binary, deadline=deadline, progress=progress,
+                live_event=live_event, route_sink=route_sink,
             )
         else:
             if not work["dossier"]["headings"]:
@@ -288,12 +408,13 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
                 work = _write_outline_and_sequential(
                     work, save, gate_url=gate_url, model=model,
                     binary=binary, deadline=deadline, stop_after_outline=True,
-                    progress=progress,
+                    progress=progress, live_event=live_event, route_sink=route_sink,
                 )
             work = _write_swarm_sections(
                 work, save, gate_url=gate_url, model=model,
                 swarm_model=swarm_model, workers=workers, binary=binary,
                 deadline=deadline, auto_scale=auto_scale, progress=progress,
+                live_event=live_event, route_sink=route_sink,
             )
     try:
         note = publish_work_note(notes_dir, work_note_name(work), dossier_markdown(work))

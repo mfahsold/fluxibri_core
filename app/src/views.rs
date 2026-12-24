@@ -17,14 +17,21 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-pub const WIDTH: f64 = 456.0;
+pub const WIDTH: f64 = 540.0;
+pub const MIN_WIDTH: f64 = 456.0;
+pub const MIN_HEIGHT: f64 = 320.0;
 pub const INSET: f64 = 16.0;
 pub const CONTENT: f64 = WIDTH - 2.0 * INSET;
 pub const GAP: f64 = 8.0;
 pub const CONTROL_HEIGHT: f64 = 28.0;
+pub const ACTIVITY_CARD_HEIGHT: f64 = 50.0;
 const INLINE_X: f64 = 3.0;
 // Leave space for a legacy scrollbar and an outside margin.
 pub(crate) const INLINE_WIDTH: f64 = CONTENT - 22.0;
+
+pub fn inline_width_for(content_width: f64) -> f64 {
+    (content_width - 22.0).max(160.0)
+}
 
 pub fn string(text: &str) -> Retained<NSString> {
     NSString::from_str(text)
@@ -58,6 +65,9 @@ pub fn workspace_window(
         window.setReleasedWhenClosed(false);
         window
     };
+    if resizable {
+        window.setContentMinSize(NSSize::new(MIN_WIDTH, MIN_HEIGHT));
+    }
     window.setTitle(&string(title));
     window.center();
     window
@@ -514,6 +524,304 @@ impl Notice {
     }
 }
 
+/// Live request telemetry card: shows where a request is running (channel + model),
+/// current pipeline stage, elapsed time, and intermediate tool/section findings.
+pub struct ActivityCard {
+    pub surface: Retained<NSBox>,
+    canvas: Retained<Canvas>,
+    spinner: Retained<NSProgressIndicator>,
+    pub headline: Retained<NSTextField>,
+    pub badge: Retained<NSTextField>,
+    pub detail: Retained<NSTextField>,
+    active: bool,
+    pub has_structured: bool,
+    started: Option<std::time::Instant>,
+    stage_code: String,
+    stage_label: String,
+    model: String,
+    channel: String,
+    tier: String,
+    finding: String,
+    fallback_line: String,
+    sections_done: Option<(u64, u64)>,
+}
+
+impl ActivityCard {
+    pub fn new(mtm: MainThreadMarker) -> Self {
+        let surface = inset_surface(mtm);
+        surface.setContentViewMargins(NSSize::new(0.0, 0.0));
+        surface.setCornerRadius(11.0);
+        surface.setHidden(true);
+        description(&surface, "Active request progress");
+
+        let canvas = Canvas::new(rect(0.0, 0.0, CONTENT, ACTIVITY_CARD_HEIGHT), mtm);
+        surface.setContentView(Some(&canvas));
+
+        let spinner = NSProgressIndicator::new(mtm);
+        spinner.setStyle(NSProgressIndicatorStyle::Spinning);
+        spinner.setControlSize(NSControlSize::Small);
+        spinner.setIndeterminate(true);
+        spinner.setDisplayedWhenStopped(false);
+        canvas.addSubview(&spinner);
+
+        let headline = label("Working…", 12.0, true, mtm);
+        headline.setTextColor(Some(&NSColor::labelColor()));
+        canvas.addSubview(&headline);
+
+        let badge = label("", 11.0, false, mtm);
+        badge.setAlignment(NSTextAlignment::Right);
+        badge.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        tabular_digits(&badge, 11.0);
+        canvas.addSubview(&badge);
+
+        let detail = label("", 11.0, false, mtm);
+        detail.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        detail.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+        canvas.addSubview(&detail);
+
+        Self {
+            surface,
+            canvas,
+            spinner,
+            headline,
+            badge,
+            detail,
+            active: false,
+            has_structured: false,
+            started: None,
+            stage_code: "admitting".into(),
+            stage_label: "Working…".into(),
+            model: String::new(),
+            channel: String::new(),
+            tier: String::new(),
+            finding: String::new(),
+            fallback_line: String::new(),
+            sections_done: None,
+        }
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active
+    }
+
+    pub fn height(&self) -> f64 {
+        if self.active {
+            ACTIVITY_CARD_HEIGHT
+        } else {
+            0.0
+        }
+    }
+
+    pub fn start(&mut self, opening: &str, now: std::time::Instant) {
+        self.active = true;
+        self.has_structured = false;
+        self.started = Some(now);
+        self.stage_code = "admitting".into();
+        self.stage_label = opening.trim().trim_end_matches('…').to_owned();
+        if self.stage_label.is_empty() {
+            self.stage_label = "Routing request".into();
+        }
+        self.model.clear();
+        self.channel.clear();
+        self.tier.clear();
+        self.finding.clear();
+        self.fallback_line.clear();
+        self.sections_done = None;
+        self.surface.setHidden(false);
+        unsafe { self.spinner.startAnimation(None) };
+        self.refresh_labels(now);
+    }
+
+    pub fn stop(&mut self) {
+        self.active = false;
+        self.has_structured = false;
+        self.started = None;
+        unsafe { self.spinner.stopAnimation(None) };
+        self.surface.setHidden(true);
+    }
+
+    pub fn tick(&mut self, now: std::time::Instant) {
+        if self.active {
+            self.refresh_labels(now);
+        }
+    }
+
+    pub fn set_plain_line(&mut self, line: &str, now: std::time::Instant) {
+        if !self.active || self.has_structured {
+            return;
+        }
+        let cleaned = line.lines().next_back().unwrap_or(line).trim();
+        if !cleaned.is_empty() {
+            self.fallback_line = cleaned.to_owned();
+            self.refresh_labels(now);
+        }
+    }
+
+    pub fn apply_event(&mut self, event: &Value, now: std::time::Instant) {
+        if !self.active {
+            return;
+        }
+        self.has_structured = true;
+        match event["kind"].as_str().unwrap_or_default() {
+            "route" => {
+                if let Some(m) = event["model"].as_str().filter(|s| !s.is_empty()) {
+                    self.model = m.to_owned();
+                }
+                if let Some(c) = event["channel"].as_str().filter(|s| !s.is_empty()) {
+                    self.channel = c.to_owned();
+                }
+                if let Some(t) = event["tier"].as_str().filter(|s| !s.is_empty()) {
+                    self.tier = t.to_owned();
+                }
+                if self.stage_code == "admitting" {
+                    self.stage_code = "thinking".into();
+                    self.stage_label = "Thinking on worker".into();
+                }
+            }
+            "stage" => {
+                let stage = event["stage"].as_str().unwrap_or("thinking");
+                self.stage_code = stage.to_owned();
+                if let (Some(done), Some(total)) =
+                    (event["done"].as_u64(), event["total"].as_u64())
+                {
+                    self.sections_done = Some((done, total));
+                }
+                let tool = event["tool"].as_str().unwrap_or_default();
+                let custom = event["label"]
+                    .as_str()
+                    .or_else(|| event["detail"].as_str())
+                    .unwrap_or_default()
+                    .trim();
+                self.stage_label = if !custom.is_empty() {
+                    custom.trim_end_matches('…').trim().to_owned()
+                } else {
+                    match (stage, tool) {
+                        ("admitting" | "routing", _) => "Routing via Powergate".into(),
+                        ("thinking", _) => "Thinking".into(),
+                        ("tool", "web_search") => "Searching the web".into(),
+                        ("tool", "web_fetch" | "browser_open") => "Reading web source".into(),
+                        ("tool", "document_read") => "Reading local document".into(),
+                        ("tool", "memory_search" | "work_recall") => "Checking saved memory".into(),
+                        ("tool", "power_status") => "Reading solar & power telemetry".into(),
+                        ("tool", "note_write") => "Saving household note".into(),
+                        ("tool", name) if !name.is_empty() => format!("Running {name}"),
+                        ("tool", _) => "Running tool".into(),
+                        ("processing", _) => "Synthesizing findings".into(),
+                        ("outline", _) => "Planning dossier outline".into(),
+                        ("writing", _) => {
+                            if let Some((done, total)) = self.sections_done {
+                                format!("Writing section {} of {total}", (done + 1).min(total.max(1)))
+                            } else {
+                                "Writing answer".into()
+                            }
+                        }
+                        ("streaming", _) => "Streaming answer".into(),
+                        _ => "Working".into(),
+                    }
+                };
+            }
+            "finding" => {
+                if let Some(text) = event["text"]
+                    .as_str()
+                    .or_else(|| event["finding"].as_str())
+                    .filter(|s| !s.trim().is_empty())
+                {
+                    self.finding = text.trim().to_owned();
+                }
+            }
+            "draft" => {
+                if self.stage_code != "writing" {
+                    self.stage_code = "streaming".into();
+                    self.stage_label = "Streaming answer".into();
+                }
+            }
+            _ => {}
+        }
+        self.refresh_labels(now);
+    }
+
+    pub fn draft_speaker(&self, base: &str) -> String {
+        let mut parts = vec![base.to_owned()];
+        if !self.model.is_empty() {
+            parts.push(self.model.clone());
+        }
+        if !self.channel.is_empty() && self.channel != "default" {
+            parts.push(self.channel.clone());
+        }
+        parts.push("Live".into());
+        parts.join(" · ")
+    }
+
+    fn refresh_labels(&self, now: std::time::Instant) {
+        let secs = self
+            .started
+            .map_or(0.0, |t| now.saturating_duration_since(t).as_secs_f64());
+        let location = match (!self.channel.is_empty() && self.channel != "default", !self.model.is_empty()) {
+            (true, true) => format!("{} · {}", self.channel, self.model),
+            (false, true) => self.model.clone(),
+            (true, false) => self.channel.clone(),
+            (false, false) => "Powergate".into(),
+        };
+        let badge_text = format!("{location} · {secs:.1}s");
+        let headline_ns = string(&self.stage_label);
+        let badge_ns = string(&badge_text);
+        self.headline.setStringValue(&headline_ns);
+        self.headline.setToolTip(Some(&headline_ns));
+        self.badge.setStringValue(&badge_ns);
+        self.badge.setToolTip(Some(&badge_ns));
+
+        let step_line = if !self.finding.is_empty() {
+            format!("✓ {}", self.finding)
+        } else if !self.fallback_line.is_empty() {
+            self.fallback_line.clone()
+        } else {
+            let tier_suffix = if self.tier.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", self.tier)
+            };
+            match self.stage_code.as_str() {
+                "admitting" | "routing" => "● Powergate  ›  ○ Worker  ›  ○ Answer".into(),
+                "tool" => format!("✓ Powergate  ›  ● Research{tier_suffix}  ›  ○ Answer"),
+                "streaming" | "writing" => {
+                    format!("✓ Powergate  ›  ✓ Worker{tier_suffix}  ›  ● Answer")
+                }
+                _ => format!("✓ Powergate  ›  ● Worker{tier_suffix}  ›  ○ Answer"),
+            }
+        };
+        let detail_ns = string(&step_line);
+        self.detail.setStringValue(&detail_ns);
+        self.detail.setToolTip(Some(&detail_ns));
+        let bounds = self.surface.frame();
+        if bounds.size.width > 1.0 {
+            self.layout_inner(bounds.size.width);
+        }
+    }
+
+    fn layout_inner(&self, width: f64) {
+        self.canvas
+            .setFrame(rect(0.0, 0.0, width, ACTIVITY_CARD_HEIGHT));
+        self.spinner.setFrame(rect(10.0, 7.0, 16.0, 16.0));
+        let max_badge = (width * 0.58).floor().max(90.0);
+        let badge_w = self.badge.fittingSize().width.ceil().min(max_badge);
+        let badge_x = (width - 10.0 - badge_w).max(32.0);
+        self.badge.setFrame(rect(badge_x, 7.0, badge_w, 16.0));
+        let head_w = (badge_x - 32.0 - 6.0).max(40.0);
+        self.headline.setFrame(rect(30.0, 6.0, head_w, 18.0));
+        self.detail
+            .setFrame(rect(10.0, 27.0, (width - 20.0).max(40.0), 16.0));
+    }
+
+    pub fn place(&self, x: f64, y: f64, width: f64) {
+        if !self.active {
+            return;
+        }
+        self.surface
+            .setFrame(rect(x, y, width, ACTIVITY_CARD_HEIGHT));
+        self.layout_inner(width);
+    }
+}
+
 pub fn description(field: &NSView, title: &str) {
     // All accessibility labels are owned by the native view and follow its lifetime.
     unsafe {
@@ -927,8 +1235,24 @@ define_class!(
                         &string(&text),
                         unsafe { NSPasteboardTypeString },
                     );
+                    if copied {
+                        let check = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                            &string("checkmark"),
+                            Some(&string("Copied")),
+                        );
+                        self.setImage(check.as_deref());
+                        self.setContentTintColor(Some(&NSColor::systemGreenColor()));
+                        unsafe {
+                            let _: () = msg_send![
+                                self,
+                                performSelector: sel!(restoreCopyIcon),
+                                withObject: Option::<&AnyObject>::None,
+                                afterDelay: 1.4_f64
+                            ];
+                        }
+                    }
                     crate::with_app(|app| {
-                        app.feedback(if copied {
+                        app.transient_feedback(if copied {
                             "Copied to clipboard."
                         } else {
                             "Clipboard unavailable."
@@ -953,6 +1277,16 @@ define_class!(
                     self.ivars().borrow_mut().picker = Some(picker);
                 }
             }
+        }
+
+        #[unsafe(method(restoreCopyIcon))]
+        fn restore_copy_icon(&self) {
+            let icon = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                &string("doc.on.doc"),
+                Some(&string("Copy message")),
+            );
+            self.setImage(icon.as_deref());
+            self.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
         }
     }
 );
@@ -1011,8 +1345,10 @@ const BUBBLE_ACTION_GAP: f64 = 2.0;
 pub struct Timeline {
     pub scroll: Retained<NSScrollView>,
     document: Retained<Canvas>,
-    last: Option<Bubble>,
+    bubbles: Vec<Bubble>,
     inline: Option<Retained<NSView>>,
+    content_width: f64,
+    has_draft: bool,
     bottom: f64,
     revision: u64,
 }
@@ -1020,7 +1356,12 @@ pub struct Timeline {
 struct Bubble {
     card: Retained<NSBox>,
     canvas: Retained<Canvas>,
+    heading: Retained<NSTextField>,
+    attachment_label: Option<Retained<NSTextField>>,
     body: Retained<NSTextField>,
+    user: bool,
+    has_attachment: bool,
+    is_draft: bool,
     x: f64,
     y: f64,
     width: f64,
@@ -1060,8 +1401,10 @@ impl Timeline {
         Self {
             scroll,
             document,
-            last: None,
+            bubbles: Vec::new(),
             inline: None,
+            content_width: CONTENT,
+            has_draft: false,
             bottom: 8.0,
             revision: 0,
         }
@@ -1071,18 +1414,40 @@ impl Timeline {
         for child in self.document.subviews().iter() {
             child.removeFromSuperview();
         }
-        self.last = None;
+        self.bubbles.clear();
         self.inline = None;
+        self.has_draft = false;
         self.bottom = 8.0;
         self.revision = self.revision.wrapping_add(1);
         self.fit_inline(true);
     }
 
     pub fn is_empty(&self) -> bool {
-        self.last.is_none() && self.inline.is_none()
+        self.bubbles.is_empty() && self.inline.is_none()
     }
 
-    pub fn resize(&self, frame: NSRect) {
+    pub fn has_draft(&self) -> bool {
+        self.has_draft
+    }
+
+    pub fn set_content_width(&mut self, content_width: f64) {
+        let content_width = content_width.max(180.0);
+        if (self.content_width - content_width).abs() < 0.5 {
+            return;
+        }
+        let follow = self.near_end();
+        self.content_width = content_width;
+        let inline_w = inline_width_for(content_width);
+        let mut y = 8.0;
+        for bubble in &mut self.bubbles {
+            y = bubble.relayout(y, inline_w);
+        }
+        self.bottom = y;
+        self.fit_inline(follow);
+    }
+
+    pub fn resize(&mut self, frame: NSRect) {
+        self.set_content_width(frame.size.width);
         if self.scroll.frame() == frame {
             return;
         }
@@ -1121,7 +1486,7 @@ impl Timeline {
         }
         let clip = self.scroll.contentView();
         self.document.setFrameSize(NSSize::new(
-            CONTENT,
+            self.content_width,
             self.content_bottom().max(clip.bounds().size.height),
         ));
         let y = (self.document.bounds().size.height - clip.bounds().size.height).max(0.0);
@@ -1129,6 +1494,45 @@ impl Timeline {
             clip.scrollToPoint(NSPoint::new(0.0, y));
             self.scroll.reflectScrolledClipView(&clip);
         }
+    }
+
+    pub fn set_draft(&mut self, speaker: &str, text: &str, mtm: MainThreadMarker) {
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        if !self.has_draft {
+            self.append_inner(speaker, trimmed, false, None, true, mtm);
+            self.has_draft = true;
+            return;
+        }
+        let follow = self.near_end();
+        let inline_w = inline_width_for(self.content_width);
+        if let Some(bubble) = self.bubbles.last_mut() {
+            let speaker_ns = string(speaker);
+            bubble.heading.setStringValue(&speaker_ns);
+            bubble.heading.setToolTip(Some(&speaker_ns));
+            set_rich_text(&bubble.body, trimmed, 14.0);
+            bubble.raw_text.clear();
+            bubble.raw_text.push_str(trimmed);
+            bubble.copy_text.clear();
+            bubble.copy_text.push_str(trimmed);
+            let y = bubble.y;
+            self.bottom = bubble.relayout(y, inline_w);
+            self.fit_inline(follow);
+        }
+    }
+
+    pub fn clear_draft(&mut self) {
+        if !self.has_draft {
+            return;
+        }
+        self.has_draft = false;
+        if let Some(draft) = self.bubbles.pop() {
+            draft.card.removeFromSuperview();
+        }
+        self.bottom = self.bubbles.last().map_or(8.0, Bubble::next_y);
+        self.fit_inline(false);
     }
 
     pub fn append(
@@ -1139,7 +1543,22 @@ impl Timeline {
         attachment: Option<&Attachment>,
         mtm: MainThreadMarker,
     ) {
-        let follow = user || self.near_end();
+        if self.has_draft {
+            self.clear_draft();
+        }
+        self.append_inner(speaker, text, user, attachment, false, mtm);
+    }
+
+    fn append_inner(
+        &mut self,
+        speaker: &str,
+        text: &str,
+        user: bool,
+        attachment: Option<&Attachment>,
+        is_draft: bool,
+        mtm: MainThreadMarker,
+    ) {
+        let follow = user || is_draft || self.near_end();
         let heading = label(speaker, 11.0, true, mtm);
         let rich = !user;
         let body = wrapping_text("", 14.0, mtm);
@@ -1148,33 +1567,29 @@ impl Timeline {
         } else {
             body.setStringValue(&string(text));
         }
-        // Keep the side margin and scrollbar clearance common to cards and tools.
-        let width = if user {
-            let limit = INLINE_WIDTH - 36.0;
-            if attachment.is_some() {
-                limit
-            } else {
-                let text_width = body.cell().map_or(limit, |cell| cell.cellSize().width);
-                (text_width.max(heading.fittingSize().width) + 26.0)
-                    .ceil()
-                    .clamp(82.0, limit)
-            }
-        } else {
-            INLINE_WIDTH
-        };
+
+        let inline_w = inline_width_for(self.content_width);
+        let width = Bubble::measure_width(user, attachment.is_some(), &body, &heading, inline_w);
         let x = if user {
-            INLINE_X + INLINE_WIDTH - width
+            INLINE_X + inline_w - width
         } else {
             INLINE_X
         };
         let y = self.bottom;
         let card = NSBox::new(mtm);
         card.setBoxType(NSBoxType::Custom);
-        card.setBorderWidth(0.0);
+        if is_draft {
+            card.setBorderWidth(0.5);
+            card.setBorderColor(&NSColor::controlAccentColor().colorWithAlphaComponent(0.35));
+        } else {
+            card.setBorderWidth(0.0);
+        }
         card.setContentViewMargins(NSSize::new(0.0, 0.0));
         card.setCornerRadius(13.0);
         let color = if user {
             NSColor::systemTealColor().colorWithAlphaComponent(0.16)
+        } else if is_draft {
+            NSColor::controlAccentColor().colorWithAlphaComponent(0.05)
         } else {
             NSColor::labelColor().colorWithAlphaComponent(0.045)
         };
@@ -1184,6 +1599,8 @@ impl Timeline {
         card.setContentView(Some(&canvas));
         let copy = BubbleActionButton::new(BubbleAction::Copy, text, mtm);
         let share = BubbleActionButton::new(BubbleAction::Share, text, mtm);
+        copy.setHidden(is_draft);
+        share.setHidden(is_draft);
         canvas.addSubview(&copy);
         canvas.addSubview(&share);
         heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
@@ -1191,6 +1608,7 @@ impl Timeline {
         heading.setToolTip(Some(&string(speaker)));
         canvas.addSubview(&heading);
         let mut offset = 25.0;
+        let mut attachment_label = None;
         if let Some(attachment) = attachment {
             if let Some(preview) = &attachment.preview {
                 let image = NSImageView::new(mtm);
@@ -1207,13 +1625,19 @@ impl Timeline {
             name.setToolTip(Some(&string(&attachment.name)));
             name.setTextColor(Some(&NSColor::secondaryLabelColor()));
             canvas.addSubview(&name);
+            attachment_label = Some(name);
             offset += 20.0;
         }
         canvas.addSubview(&body);
-        let bubble = Bubble {
+        let mut bubble = Bubble {
             card,
             canvas,
+            heading,
+            attachment_label,
             body,
+            user,
+            has_attachment: attachment.is_some(),
+            is_draft,
             x,
             y,
             width,
@@ -1229,32 +1653,39 @@ impl Timeline {
         self.document.addSubview(&bubble.card);
         self.bottom = bubble.layout();
         self.fit_inline(follow);
-        fade(&bubble.card);
-        self.last = Some(bubble);
+        if !is_draft {
+            fade(&bubble.card);
+        }
+        self.bubbles.push(bubble);
         self.revision = self.revision.wrapping_add(1);
     }
 
     pub fn update_last(&mut self, text: &str) {
         let follow = self.near_end();
-        if let Some(bubble) = &mut self.last {
-            if bubble.rich {
-                set_rich_text(&bubble.body, text, 14.0);
-            } else {
-                bubble.body.setStringValue(&string(text));
-            }
-            bubble.raw_text.clear();
-            bubble.raw_text.push_str(text);
-            bubble.copy_text.clear();
-            bubble.copy_text.push_str(text);
-            bubble.copy.set_copy_text(text);
-            bubble.share.set_copy_text(text);
-            self.bottom = bubble.layout();
-            self.fit_inline(follow);
+        let start_index = self.bubbles.len().checked_sub(1);
+        let Some(idx) = start_index else {
+            return;
+        };
+        let inline_w = inline_width_for(self.content_width);
+        let y = self.bubbles[idx].y;
+        let bubble = &mut self.bubbles[idx];
+        if bubble.rich {
+            set_rich_text(&bubble.body, text, 14.0);
+        } else {
+            bubble.body.setStringValue(&string(text));
         }
+        bubble.raw_text.clear();
+        bubble.raw_text.push_str(text);
+        bubble.copy_text.clear();
+        bubble.copy_text.push_str(text);
+        bubble.copy.set_copy_text(text);
+        bubble.share.set_copy_text(text);
+        self.bottom = bubble.relayout(y, inline_w);
+        self.fit_inline(follow);
     }
 
     pub fn add_sources(&mut self, sources: &Value, mtm: MainThreadMarker) {
-        let Some(bubble) = self.last.as_mut() else {
+        let Some(bubble) = self.bubbles.last_mut() else {
             return;
         };
         let Some(panel) = SourcePanel::new(sources, bubble.width - 22.0, mtm) else {
@@ -1275,21 +1706,28 @@ impl Timeline {
     }
 
     pub fn last_revision(&self) -> Option<u64> {
-        self.last.as_ref().map(|_| self.revision)
+        (!self.bubbles.is_empty()).then_some(self.revision)
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn last_speaker(&self) -> Option<String> {
+        self.bubbles
+            .last()
+            .map(|bubble| bubble.heading.stringValue().to_string())
     }
 
     #[cfg(debug_assertions)]
     pub fn last_rendered_text(&self) -> Option<String> {
-        self.last
-            .as_ref()
+        self.bubbles
+            .last()
             .map(|bubble| bubble.body.attributedStringValue().string().to_string())
     }
 
     #[cfg(debug_assertions)]
     pub fn check_last_actions(&self, expected_copy: &str) -> crate::session::Result<()> {
         let bubble = self
-            .last
-            .as_ref()
+            .bubbles
+            .last()
             .ok_or("The conversation has no bubble with message actions.")?;
         if bubble.copy_text != expected_copy
             || bubble.copy.copy_text() != expected_copy
@@ -1297,8 +1735,7 @@ impl Timeline {
         {
             return Err(format!(
                 "Message actions should copy the bubble's own text, expected {expected_copy:?}."
-            )
-            .into());
+            ));
         }
         let body = bubble.body.frame();
         let copy = bubble.copy.frame();
@@ -1325,8 +1762,7 @@ impl Timeline {
             {
                 return Err(format!(
                     "The {name} action must be an active native message button with icon and tooltip."
-                )
-                .into());
+                ));
             }
         }
         if bubble
@@ -1346,7 +1782,7 @@ impl Timeline {
     }
 
     pub fn remove_map_link(&mut self) {
-        if let Some(bubble) = self.last.as_mut()
+        if let Some(bubble) = self.bubbles.last_mut()
             && let Some(BubbleMap::Link(button)) = &bubble.map
         {
             button.removeFromSuperview();
@@ -1360,7 +1796,7 @@ impl Timeline {
         if self.revision != revision {
             return;
         }
-        let Some(bubble) = self.last.as_mut() else {
+        let Some(bubble) = self.bubbles.last_mut() else {
             return;
         };
         let map = BubbleMap::Excerpt(MapExcerpt::new(scene, bubble.width - 22.0, mtm));
@@ -1368,7 +1804,7 @@ impl Timeline {
     }
 
     fn attach_map(&mut self, map: BubbleMap) {
-        let Some(bubble) = self.last.as_mut() else {
+        let Some(bubble) = self.bubbles.last_mut() else {
             return;
         };
         if let Some(previous) = bubble.map.take() {
@@ -1382,12 +1818,12 @@ impl Timeline {
 
     #[cfg(debug_assertions)]
     pub fn last_card_frame(&self) -> Option<NSRect> {
-        self.last.as_ref().map(|bubble| bubble.card.frame())
+        self.bubbles.last().map(|bubble| bubble.card.frame())
     }
 
     #[cfg(debug_assertions)]
     pub fn check_map(&self) -> crate::session::Result<()> {
-        let Some(bubble) = self.last.as_ref() else {
+        let Some(bubble) = self.bubbles.last() else {
             return Err("The conversation has no answer.".into());
         };
         let Some(BubbleMap::Excerpt(map)) = &bubble.map else {
@@ -1408,8 +1844,8 @@ impl Timeline {
         use objc2::ClassType;
         use objc2_foundation::NSObjectProtocol;
         let panel = self
-            .last
-            .as_ref()
+            .bubbles
+            .last()
             .and_then(|bubble| bubble.sources.as_ref())
             .ok_or("The answer has no source panel.")?;
         let mut image_count = 0;
@@ -1448,17 +1884,70 @@ impl Timeline {
 }
 
 impl Bubble {
-    fn layout(&self) -> f64 {
-        let width = self.width - 22.0;
+    fn measure_width(
+        user: bool,
+        has_attachment: bool,
+        body: &NSTextField,
+        heading: &NSTextField,
+        inline_w: f64,
+    ) -> f64 {
+        if user {
+            let limit = (inline_w - 36.0).max(82.0);
+            if has_attachment {
+                limit
+            } else {
+                let text_width = body.cell().map_or(limit, |cell| cell.cellSize().width);
+                (text_width.max(heading.fittingSize().width) + 26.0)
+                    .ceil()
+                    .clamp(82.0, limit)
+            }
+        } else {
+            inline_w
+        }
+    }
+
+    fn next_y(&self) -> f64 {
+        self.y + self.card.frame().size.height + 7.0
+    }
+
+    fn relayout(&mut self, y: f64, inline_w: f64) -> f64 {
+        self.y = y;
+        self.width = Self::measure_width(
+            self.user,
+            self.has_attachment,
+            &self.body,
+            &self.heading,
+            inline_w,
+        );
+        self.x = if self.user {
+            INLINE_X + inline_w - self.width
+        } else {
+            INLINE_X
+        };
+        self.heading
+            .setFrame(rect(11.0, 7.0, (self.width - 22.0).max(40.0), 17.0));
+        if let Some(name) = &self.attachment_label {
+            let label_y = name.frame().origin.y;
+            name.setFrame(rect(12.0, label_y, (self.width - 24.0).max(40.0), 17.0));
+        }
+        self.layout()
+    }
+
+    fn layout(&mut self) -> f64 {
+        let width = (self.width - 22.0).max(40.0);
         let text_height = wrapping_height(&self.body, width);
-        let action_y = self.offset + text_height + 1.0;
-        let share_x = self.width - 11.0 - BUBBLE_ACTION_WIDTH;
-        let copy_x = share_x - BUBBLE_ACTION_GAP - BUBBLE_ACTION_WIDTH;
-        self.copy
-            .setFrame(rect(copy_x, action_y, BUBBLE_ACTION_WIDTH, BUBBLE_ACTION_HEIGHT));
-        self.share
-            .setFrame(rect(share_x, action_y, BUBBLE_ACTION_WIDTH, BUBBLE_ACTION_HEIGHT));
-        let mut content_bottom = action_y + BUBBLE_ACTION_HEIGHT;
+        let mut content_bottom = if self.is_draft {
+            self.offset + text_height + 2.0
+        } else {
+            let action_y = self.offset + text_height + 1.0;
+            let share_x = self.width - 11.0 - BUBBLE_ACTION_WIDTH;
+            let copy_x = share_x - BUBBLE_ACTION_GAP - BUBBLE_ACTION_WIDTH;
+            self.copy
+                .setFrame(rect(copy_x, action_y, BUBBLE_ACTION_WIDTH, BUBBLE_ACTION_HEIGHT));
+            self.share
+                .setFrame(rect(share_x, action_y, BUBBLE_ACTION_WIDTH, BUBBLE_ACTION_HEIGHT));
+            action_y + BUBBLE_ACTION_HEIGHT
+        };
         if let Some(panel) = &self.sources {
             panel
                 .view
@@ -1485,6 +1974,7 @@ impl Bubble {
         }
         let height = content_bottom + 8.0;
         self.card.setFrame(rect(self.x, self.y, self.width, height));
+        self.canvas.setFrameSize(NSSize::new(self.width, height));
         self.body
             .setFrame(rect(11.0, self.offset, width, text_height));
         self.y + height + 7.0

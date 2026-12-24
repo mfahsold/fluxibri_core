@@ -442,7 +442,8 @@ _LONG_OUTPUT_TOKENS = 512
 # Work that needs more than one short hop: a source to weigh, not a fact to
 # look up. Written on folded text (umlauts already expanded to ae/oe/ue).
 _ANALYSIS = re.compile(
-    r"\b(dossier\w*|analys\w*|auswert\w*|vergleich\w*|vergleiche\w*|"
+    r"\b(dossier\w*|analys\w*|auswert\w*|vergleich\w*|vergleiche\w*|vergl(?:ich|te)|"
+    r"gegenueberstell\w*|compare\w*|comparison\w*|"
     r"bewert\w*|begruend\w*|evalui\w*|untersuch\w*|recherch\w*|bericht\w*|"
     r"zusammenfass\w*|dokumentation|leitfaden|expose\w*|ausfuehrlich\w*|"
     r"mehrere quellen|literatur\w*|studie\w*)\b")
@@ -572,16 +573,14 @@ _WORD_SIZE_CONTEXT = re.compile(
     rf"((?:\s+|-){_SIZE_UNIT_WORD})\b"
 )
 
-# Code / file-path floor raise: questions about source files, schemas, or
-# multi-part comparisons need the large model; small may only use verified
-# file-read tools (document_read).
-_CODE_FILEPATH = re.compile(
-    rf"\b(?:[~$]?\.\/|\./)?(?:[ \t]*(?:[a-zA-Z0-9_\-\.]+)"
-    r"(?:[.]toml|[.]rs|[.]py|[.]json|/[a-zA-Z0-9_\-\./]+))+[ \t]*\b"
+# Code / file-path floor raise: questions naming source or configuration files
+# need the large model unless answered by verified local document extraction.
+_CODE_EXTENSION = (
+    r"(?:toml|rs|py|ts|tsx|js|jsx|swift|json|ya?ml|sh|c|cc|cpp|h|hpp|sql|lock|env|service|plist)"
 )
-_MULTI_COMP = re.compile(
-    rf"\b(?:vergleiche|vergleich|vergleichsweise|vergl(?:ich|te)|"
-    r"vergleiche[nw]?|vergleich[nw]?)\b"
+_CODE_FILEPATH = re.compile(
+    rf"(?:^|(?<=[\s\"'`(]))(?:~/|\.\.?/)?[a-z0-9_.-]+(?:/[a-z0-9_.-]+)*\.{_CODE_EXTENSION}\b"
+    r"|\b(?:cargo\.toml|makefile|dockerfile|cmakelists\.txt)\b"
 )
 
 
@@ -745,7 +744,7 @@ def required_tier(text: str, *, explicit: str = "",
         features.append("multi_step")
     if _CODE.search(folded) or _SOFTWARE_REQUEST.search(folded):
         features.append("code")
-    if _CODE_FILEPATH.search(folded) or _MULTI_COMP.search(folded):
+    if not PAGE_URL.search(raw) and _CODE_FILEPATH.search(folded):
         features.append("code_file")
     if is_unit_calculation(folded):
         features.append("calculation")
@@ -948,9 +947,6 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
                         len(sequence) if len(sequence) > 1 else 0),
                     work_steps=planned_work,
                     public_lookup=public_lookup)
-
-
-
 
 def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=False,
                  browser_url="", memory_available=True):

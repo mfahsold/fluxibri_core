@@ -41,7 +41,7 @@
       "GGML_HEXAGON_MBUF": ",256M",
       "GGML_HEXAGON_HOSTBUF": "0",
       "GGML_HEXAGON_DEVICES": "3",
-      "ADSP_LIBRARY_PATH": "/home/codeai/llama.cpp/lib"
+      "ADSP_LIBRARY_PATH": "$HOME/llama.cpp/lib"
     }
   }
 }

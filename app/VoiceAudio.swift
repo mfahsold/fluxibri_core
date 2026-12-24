@@ -16,6 +16,7 @@ private final class VoiceAudio {
         case reply(String)
         case sources(String)
         case speechVoice(String)
+        case activity(String)
         case notice(String)
         case farewell(String)
     }
@@ -167,9 +168,14 @@ private final class VoiceAudio {
                 emit(.transcript(text))
             case .text(let text):
                 if !audio.suppressesModel { emit(.reply(text)) }
+            case .activity(_, let rawJSON):
+                emit(.activity(rawJSON))
             case .status(let status):
                 if status.body["tts_voice"] is [String: Any] {
                     emit(.speechVoice(status.rawJSON))
+                }
+                if status.body["sections_done"] != nil {
+                    emit(.activity(status.rawJSON))
                 }
                 if let stage = status.stage {
                     if status.done {
@@ -335,6 +341,7 @@ public func audioRun(_ handle: UnsafeMutableRawPointer, _ json: UnsafePointer<UI
             case .reply(let text): send(4, text)
             case .sources(let json): send(9, json)
             case .speechVoice(let json): send(10, json)
+            case .activity(let json): send(11, json)
             case .notice(let text): send(5, text)
             case .farewell(let text):
                 DispatchQueue.main.async {

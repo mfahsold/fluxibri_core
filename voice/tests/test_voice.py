@@ -460,6 +460,15 @@ class SpeechTierTests(unittest.TestCase):
             None, "speaking", tts_voice={"tier": "quality", "model": "Phonon-40M"})
         self.assertEqual(self.counter, [1])
 
+    def test_progress_announcement_does_not_overwrite_tool_stage_with_speaking(self):
+        with mock.patch.object(chain, "post_bytes", side_effect=[self.audio, self.audio]):
+            self.server.say(None, "Ich schaue kurz im Netz.", self.rounds, self.counter,
+                            chain.time.monotonic(), record=False)
+            self.server.send_status.assert_not_called()
+            self.say()
+            self.server.send_status.assert_any_call(
+                None, "speaking", tts_voice={"tier": "quality", "model": "Phonon-40M"})
+
 
 class FieldBugRegressionTests(unittest.TestCase):
     """Four bugs one kitchen-sink session found on 2026-12-02 — each had

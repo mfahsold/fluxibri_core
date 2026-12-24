@@ -77,7 +77,7 @@ from fluxibri.config import (
 from fluxibri.model_output import has_tool_protocol
 from powergate.network import open_endpoint
 from fluxibri.search_core import dated_opening_request, single_page_url
-from fluxibri.presentation import format_answer_sources, is_short_draft
+from fluxibri.presentation import format_answer_sources, is_short_draft, summarize_tool_finding
 from fluxibri.ui_strings import fail, model_text, speak, t
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (SMALL_ROUTE, answer_map_allowed, intent_text, note_append_requested,
@@ -108,8 +108,8 @@ IN_RATE = 48000                 # the client speaks 48 kHz float32
 ASR_RATE = 16000                # what Vosk wants to hear
 
 AUDIO, START, PREPARE, UTTERANCE = 0x01, 0x02, 0x03, 0x04
-HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG, STATUS = (
-    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18)
+HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG, STATUS, ACTIVITY = (
+    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19)
 
 CURRENT_DATE = _datetime.date.today()
 
@@ -537,6 +537,15 @@ class ChainServer(ToolIntent):
         """
         try:
             self.send_json(conn, STATUS, {"stage": stage, **fields})
+        except OSError:
+            pass
+
+    def send_activity(self, conn, **fields) -> None:
+        """Sidecar telemetry (active route, intermediate findings) without changing stage."""
+        if conn is None or not fields:
+            return
+        try:
+            self.send_json(conn, ACTIVITY, fields)
         except OSError:
             pass
 
@@ -1063,11 +1072,19 @@ class ChainServer(ToolIntent):
             args = {**args, "operation": "append"}
         sources = getattr(self, "_turn_sources", None)
         if sources is not None and not self.work_checkpoint and name in WEB_READ_TOOLS:
-            return self.toolbox.run_tool(name, args, heard=heard, sources=sources)
-        turn = self.current_turn_id
-        result = self.toolbox.run_tool(name, args, heard=heard)
-        if name == "document_read" and turn == self.current_turn_id:
-            self._turn_document_result = self.toolbox.document_result
+            result = self.toolbox.run_tool(name, args, heard=heard, sources=sources)
+        else:
+            turn = self.current_turn_id
+            result = self.toolbox.run_tool(name, args, heard=heard)
+            if name == "document_read" and turn == self.current_turn_id:
+                self._turn_document_result = self.toolbox.document_result
+        if not result.startswith("werkzeug-fehler:"):
+            finding = summarize_tool_finding(
+                name, args, result,
+                document_result=self._turn_document_result if name == "document_read" else None)
+            if finding:
+                self.send_activity(getattr(self, "_active_conn", None),
+                                   kind="finding", tool=name, finding=finding)
         return result
 
     # -- workers ----------------------------------------------------------
@@ -1384,9 +1401,10 @@ class ChainServer(ToolIntent):
 
     def _start_pi(self) -> None:
         """Start one isolated Pi RPC process after the voice grant is accepted."""
+        import shutil
         import tempfile
         from harness.pi_adapter import PiRpcSession
-        from harness.pi_tool_bridge import PiToolBridge
+        from harness.pi_tool_bridge import MAX_UNIX_SOCKET_BYTES, PiToolBridge, make_socket_dir
 
         runtime_root = Path(os.path.expanduser(
             os.environ.get("FLUXIBRI_PI_RUNTIME_DIR", "~/.fluxibri/runtime")))
@@ -1407,8 +1425,13 @@ class ChainServer(ToolIntent):
             for directory in (pi_session_dir, pi_cwd):
                 directory.mkdir(parents=True, exist_ok=True, mode=0o700)
                 os.chmod(directory, 0o700)
-        bridge_dir = Path(tempfile.mkdtemp(prefix="pi-", dir=str(runtime_root)))
-        os.chmod(bridge_dir, 0o700)
+        candidate_dir = Path(tempfile.mkdtemp(prefix="pi-", dir=str(runtime_root)))
+        os.chmod(candidate_dir, 0o700)
+        if len(str(candidate_dir / "tools.sock").encode("utf-8")) > MAX_UNIX_SOCKET_BYTES:
+            shutil.rmtree(candidate_dir, ignore_errors=True)
+            bridge_dir = make_socket_dir("flx-v-")
+        else:
+            bridge_dir = candidate_dir
         socket_path = bridge_dir / "tools.sock"
         bridge = PiToolBridge(socket_path, self._pi_tool_call)
         try:
@@ -1657,7 +1680,15 @@ class ChainServer(ToolIntent):
             return self._speak_work_reply(conn, speak("voice.sources_only"), t_start)
 
         def on_event(event):
-            if event.get("type") == "tool_execution_start":
+            if event.get("type") == "fluxibri_route":
+                self.send_activity(
+                    conn, kind="route",
+                    model=event.get("model", ""),
+                    channel=event.get("channel", ""),
+                    tier=event.get("tier", ""),
+                    tokens=event.get("tokens", 0),
+                )
+            elif event.get("type") == "tool_execution_start":
                 tool = event.get("toolName", "")
                 self.send_status(conn, "tool", tool=tool)
                 if tool in WEB_READ_TOOLS and tool not in announced:
@@ -1716,9 +1747,15 @@ class ChainServer(ToolIntent):
                                              sections_total=total)
                         return self.work_checkpoint
 
-                    write_dossier(self.work_checkpoint, save_dossier, gate_url=self.chat_url,
-                                  model=self.model, binary=os.environ.get("FLUXIBRI_PI_BIN", "pi"),
-                                  deadline=deadline, notes_dir=self.notes_dir)
+                    write_dossier(
+                        self.work_checkpoint, save_dossier, gate_url=self.chat_url,
+                        model=self.model, binary=os.environ.get("FLUXIBRI_PI_BIN", "pi"),
+                        deadline=deadline, notes_dir=self.notes_dir,
+                        live_event=lambda ev: (
+                            self.send_activity(conn, **ev)
+                            if isinstance(ev, dict) and ev.get("kind") in ("route", "finding", "stage") else None
+                        ),
+                    )
                     return confirm_saved_note()
                 result = {"text": ""}
             else:
@@ -1847,11 +1884,13 @@ class ChainServer(ToolIntent):
                 self._pending_weather_request = heard
                 return reply
             heard = resolved
+        self._active_conn = conn
         self.send_status(conn, "thinking")
         if self.harness == "pi":
             try:
                 return self._think_speak_pi(conn, heard, t_start)
             finally:
+                self._active_conn = None
                 self._tool_access.closed = True
                 self._finish_work_turn()
         # Legacy OpenAI chat adapter remains available with CHAIN_HARNESS=chat.
@@ -2084,6 +2123,12 @@ class ChainServer(ToolIntent):
                 stage="brain", detail=repr(error), retryable=True,
                 hint=fail("voice", "gate_unreachable", "tip"))
         with response_context as response:
+            served_model = response.headers.get("X-Power-Model", "")
+            served_channel = response.headers.get("X-Fluxibri-Channel", "")
+            served_tier = response.headers.get("X-Power-Tier", "")
+            if served_model or served_channel:
+                self.send_activity(conn, kind="route", model=served_model,
+                                   channel=served_channel, tier=served_tier)
             obs.info(logger, "brain.http_connected", "answer model connected",
                      duration_ms=round((time.monotonic() - model_started) * 1000),
                      http_status=getattr(response, "status", None),
@@ -2234,7 +2279,7 @@ class ChainServer(ToolIntent):
             self.tts_tier = "economy"
             voice = self.tts_profiles[self.tts_tier]
             float_bytes, rate = self._synthesize_speech(voice["url"], speech, timeout_s)
-        if voice and self.turn_tts_voice is None:
+        if record and voice and self.turn_tts_voice is None:
             self.turn_tts_voice = {"tier": self.tts_tier, "model": voice["model"]}
             self.send_status(conn, "speaking", tts_voice=self.turn_tts_voice)
             if self.external_grant and not self.legacy_grant:

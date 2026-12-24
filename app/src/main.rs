@@ -27,10 +27,11 @@ use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use views::{
-    Attachment, CONTENT, CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, Notice, Timeline, WIDTH,
-    button, button_width, description, label, rect, show_window, string, trailing_button,
+    ActivityCard, Attachment, CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, MIN_HEIGHT,
+    MIN_WIDTH, Notice, Timeline, WIDTH, button, button_width, description, label, rect,
+    show_window, string, trailing_button,
 };
 
 thread_local! { static APP: RefCell<Option<App>> = const { RefCell::new(None) }; }
@@ -96,12 +97,21 @@ enum Incoming {
     Model3dSaved(session::Result<()>),
     Map(Option<String>, session::Result<Arc<map::Scene>>),
     MapPreview(Tab, u64, session::Result<Arc<map::Scene>>),
+    ActivityTick(u64),
+    ClearTransientFeedback(u64),
 }
 
 #[link(name = "System")]
 unsafe extern "C" {
     static _dispatch_main_q: u8;
     fn dispatch_async_f(
+        queue: *const c_void,
+        context: *mut c_void,
+        work: extern "C" fn(*mut c_void),
+    );
+    fn dispatch_time(when: u64, delta: i64) -> u64;
+    fn dispatch_after_f(
+        when: u64,
         queue: *const c_void,
         context: *mut c_void,
         work: extern "C" fn(*mut c_void),
@@ -121,6 +131,22 @@ fn post(event: Incoming) {
             std::ptr::addr_of!(_dispatch_main_q).cast(),
             Box::into_raw(Box::new(event)).cast(),
             receive,
+        );
+    }
+}
+
+fn post_after(delay: Duration, event: Incoming) {
+    extern "C" fn receive_delayed(context: *mut c_void) {
+        let event = unsafe { Box::from_raw(context.cast::<Incoming>()) };
+        let _ = with_app(|app| app.receive(*event));
+    }
+    let nanos = delay.as_nanos().min(i64::MAX as u128) as i64;
+    unsafe {
+        dispatch_after_f(
+            dispatch_time(0, nanos),
+            std::ptr::addr_of!(_dispatch_main_q).cast(),
+            Box::into_raw(Box::new(event)).cast(),
+            receive_delayed,
         );
     }
 }
@@ -176,6 +202,11 @@ define_class!(
         #[unsafe(method(windowDidMiniaturize:))]
         fn window_minimized(&self, _: &NSNotification) {
             with_app(|app| app.pause_camera());
+        }
+
+        #[unsafe(method(windowDidResize:))]
+        fn window_resized(&self, _: &NSNotification) {
+            with_app(|app| app.sync_window_size());
         }
     }
 
@@ -294,6 +325,7 @@ struct Note {
 
 const PROGRESS_LINES: usize = 3;
 const PROGRESS_LINE_CHARS: usize = 220;
+const LIVE_EVENT_PREFIX: &str = "\x1efluxibri\t";
 
 #[derive(Default)]
 struct Progress {
@@ -307,18 +339,37 @@ impl Progress {
         self.lines.clear();
     }
 
+    #[cfg(test)]
     fn push(&mut self, chunk: &str) -> Option<String> {
+        self.push_events(chunk).1
+    }
+
+    fn push_events(&mut self, chunk: &str) -> (Vec<Value>, Option<String>) {
+        let mut events = Vec::new();
         self.partial.push_str(chunk);
         while let Some(index) = self.partial.find('\n') {
-            let line = self.partial[..index].trim_end_matches('\r').trim().to_owned();
+            let raw = self.partial[..index].trim_end_matches('\r').to_owned();
             self.partial.drain(..=index);
+            if let Some(json_body) = raw.strip_prefix(LIVE_EVENT_PREFIX) {
+                if let Ok(event) = serde_json::from_str::<Value>(json_body) {
+                    events.push(event);
+                }
+                continue;
+            }
+            let line = raw.trim();
             if !line.is_empty() {
-                self.push_line(line);
+                self.push_line(line.to_owned());
             }
         }
-        let tail = truncate_progress(self.partial.trim());
+        let pending_telemetry = self.partial.starts_with('\x1e')
+            || LIVE_EVENT_PREFIX.starts_with(self.partial.as_str());
+        let tail = if pending_telemetry {
+            String::new()
+        } else {
+            truncate_progress(self.partial.trim())
+        };
         if self.lines.is_empty() && tail.is_empty() {
-            return None;
+            return (events, None);
         }
         // While a final line is still arriving, show it after the completed lines.
         let mut shown: Vec<String> = self.lines.iter().cloned().collect();
@@ -326,7 +377,7 @@ impl Progress {
             shown.push(tail);
         }
         let start = shown.len().saturating_sub(PROGRESS_LINES);
-        Some(shown[start..].join("\n"))
+        (events, Some(shown[start..].join("\n")))
     }
 
     fn push_line(&mut self, line: String) {
@@ -355,6 +406,8 @@ struct VoicePhase {
     manual_enabled: bool,
     muted: bool,
     speech_voice: Option<SpeechVoice>,
+    route: String,
+    finding: String,
 }
 
 impl VoicePhase {
@@ -404,6 +457,7 @@ struct App {
     dossier: Option<dossier_settings::Window>,
     network: Option<network_settings::Window>,
     root: Retained<Canvas>,
+    width: f64,
     height: f64,
     energy: Retained<NSTextField>,
     energy_values: Retained<NSTextField>,
@@ -429,7 +483,11 @@ struct App {
     attachment_surface: Retained<NSBox>,
     preview_title: Retained<NSTextField>,
     preview_kind: Retained<NSTextField>,
+    activity: ActivityCard,
     notice: Notice,
+    notice_text: String,
+    feedback_epoch: u64,
+    ask_epoch: u64,
     copy: Retained<NSButton>,
     more: Retained<NSPopUpButton>,
     memory_option: Retained<NSMenuItem>,
@@ -504,6 +562,17 @@ impl App {
                     item.setTarget(Some(target.as_ref()));
                 }
             }
+            edit.addItem(&NSMenuItem::separatorItem(mtm));
+            let copy_answer = edit.addItemWithTitle_action_keyEquivalent(
+                &string("Copy Last Answer"),
+                Some(sel!(workspaceMenuAction:)),
+                &string("c"),
+            );
+            copy_answer.setKeyEquivalentModifierMask(
+                NSEventModifierFlags::Command | NSEventModifierFlags::Shift,
+            );
+            copy_answer.setTag(COPY);
+            copy_answer.setTarget(Some(target.as_ref()));
             let holder =
                 menu.addItemWithTitle_action_keyEquivalent(&string("Window"), None, &string(""));
             holder.setSubmenu(Some(&windows));
@@ -520,7 +589,7 @@ impl App {
 
         let root = Canvas::new(rect(0.0, 0.0, WIDTH, height), mtm);
         root.enable_drop();
-        let window = views::workspace_window("Fluxibri", WIDTH, height, false, mtm);
+        let window = views::workspace_window("Fluxibri", WIDTH, height, true, mtm);
         window.setContentView(Some(&root));
         window.setDelegate(Some(ProtocolObject::from_ref(target)));
         let status_item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.0);
@@ -566,7 +635,7 @@ impl App {
         root.addSubview(&new_chat);
 
         let voice_card =
-            views::voice_material(rect(INSET, VOICE_TOP, CONTENT, VOICE_IDLE_HEIGHT), mtm);
+            views::voice_material(rect(INSET, VOICE_TOP, WIDTH - 2.0 * INSET, VOICE_IDLE_HEIGHT), mtm);
         root.addSubview(&voice_card);
         let voice_title = label("Voice", 13.0, true, mtm);
         root.addSubview(&voice_title);
@@ -744,6 +813,8 @@ impl App {
         preview_kind.setTextColor(Some(&NSColor::secondaryLabelColor()));
         preview_kind.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
         root.addSubview(&preview_kind);
+        let activity = ActivityCard::new(mtm);
+        root.addSubview(&activity.surface);
         let notice = Notice::new(mtm);
         root.addSubview(&notice.scroll);
 
@@ -772,6 +843,7 @@ impl App {
             dossier: None,
             network: None,
             root,
+            width: WIDTH,
             height,
             energy,
             energy_values,
@@ -797,7 +869,11 @@ impl App {
             attachment_surface,
             preview_title,
             preview_kind,
+            activity,
             notice,
+            notice_text: String::new(),
+            feedback_epoch: 0,
+            ask_epoch: 0,
             copy,
             more,
             memory_option,
@@ -940,6 +1016,37 @@ impl App {
         }
     }
 
+    fn content_width(&self) -> f64 {
+        (self.width - 2.0 * INSET).max(180.0)
+    }
+
+    fn sync_window_size(&mut self) {
+        let size = self
+            .window
+            .contentView()
+            .map_or_else(|| self.root.frame().size, |view| view.frame().size);
+        self.set_size(size.width, size.height);
+    }
+
+    pub(crate) fn set_size(&mut self, width: f64, height: f64) {
+        let width = width.max(MIN_WIDTH);
+        let height = height.max(MIN_HEIGHT);
+        if (self.width - width).abs() < 0.5 && (self.height - height).abs() < 0.5 {
+            return;
+        }
+        self.width = width;
+        self.height = height;
+        self.root.setFrame(rect(0.0, 0.0, width, height));
+        let title = self.energy.stringValue().to_string();
+        let values = self.energy_values.stringValue().to_string();
+        self.relayout_energy(&title, &values);
+        if !self.notice_text.is_empty() {
+            let content = self.content_width();
+            self.notice.set(&self.notice_text, content);
+        }
+        self.layout();
+    }
+
     fn layout(&mut self) {
         let ask = self.tab == Tab::Ask;
         let tasks = self.tab == Tab::Tasks;
@@ -959,11 +1066,12 @@ impl App {
         let design = ask && self.model3d.mode && !clarifying;
         let model3d_button =
             editor && ask && !clarifying && !memory && (self.model3d.available || design);
+        let content = self.content_width();
         let show_notes = !self.note_links.is_empty();
         let show_recovery = self.tab == Tab::Conversations && self.recovery.is_some();
-        let show_copy = !self.copy_text.is_empty();
+        let show_copy = !ask && !self.copy_text.is_empty();
         let show_footer = show_copy || (ask && show_notes);
-        let right = WIDTH - INSET;
+        let right = self.width - INSET;
         let footer = self.height - INSET - CONTROL_HEIGHT;
         let notice_bottom = if show_footer {
             footer - GAP
@@ -983,7 +1091,19 @@ impl App {
         } else {
             0.0
         };
-        let bottom = if editor {
+        let activity_height = if ask && self.activity.is_active() {
+            self.activity.height()
+        } else {
+            0.0
+        };
+        let activity_top = if editor {
+            composer - tray_height - if activity_height > 0.0 { activity_height + GAP } else { 0.0 }
+        } else {
+            notice_top - activity_height
+        };
+        let bottom = if activity_height > 0.0 {
+            activity_top - GAP
+        } else if editor {
             composer - tray_height - GAP
         } else {
             notice_top
@@ -1010,8 +1130,12 @@ impl App {
             + self
                 .model3d
                 .card
-                .place(job, card_y, free, CONTENT, detail_room, stale);
-        self.notice.place(INSET, notice_top, CONTENT);
+                .place(job, card_y, free, content, detail_room, stale);
+        self.activity.surface.setHidden(activity_height == 0.0);
+        if activity_height > 0.0 {
+            self.activity.place(INSET, activity_top, content);
+        }
+        self.notice.place(INSET, notice_top, content);
         // AppKit's glass backdrop has its own compositing view. Detach it when
         // switching workspaces so that it never paints behind the record picker.
         let voice_material_attached = self.voice_card.isDescendantOf(&self.root);
@@ -1025,14 +1149,14 @@ impl App {
             self.voice_card.removeFromSuperview();
         }
         self.microphone.setHidden(!show_voice);
-        let viewport = rect(INSET, top, CONTENT, (bottom - top).max(0.0));
+        let viewport = rect(INSET, top, content, (bottom - top).max(0.0));
         self.live.scroll.setHidden(!ask);
         self.archive.scroll.setHidden(ask);
         self.live.resize(viewport);
         self.archive.resize(viewport);
         self.empty.setHidden(!ask || !self.live.is_empty());
         self.empty
-            .setFrame(rect(INSET, (top + bottom) / 2.0 - 12.0, CONTENT, 24.0));
+            .setFrame(rect(INSET, (top + bottom) / 2.0 - 12.0, content, 24.0));
 
         self.records.setHidden(ask);
         description(
@@ -1212,7 +1336,7 @@ impl App {
             self.preview_kind.setToolTip(None);
             let tray_y = composer - tray_height;
             self.attachment_surface
-                .setFrame(rect(INSET, tray_y, CONTENT, ATTACHMENT_TRAY_HEIGHT));
+                .setFrame(rect(INSET, tray_y, content, ATTACHMENT_TRAY_HEIGHT));
             let remove_at = trailing_button(&self.remove, right - GAP, tray_y + GAP);
             let text_x = INSET + 57.0;
             let text_width = remove_at - GAP - text_x;
@@ -1224,7 +1348,7 @@ impl App {
                 .setFrame(rect(text_x, tray_y + 21.0, text_width, 15.0));
         } else if receipts {
             self.attachment_surface
-                .setFrame(rect(INSET, composer, CONTENT, composer_height));
+                .setFrame(rect(INSET, composer, content, composer_height));
             self.preview_kind
                 .setFont(self.preview_title.font().as_deref());
             self.preview_kind.setTextColor(Some(&NSColor::labelColor()));
@@ -1338,8 +1462,23 @@ impl App {
         } else {
             self.phase.title()
         };
+        let live_voice_detail;
         let detail = if active && self.phase.muted && stage != "Microphone muted" {
             "Microphone muted"
+        } else if active
+            && !self.phase.stage.is_empty()
+            && (!self.phase.route.is_empty() || !self.phase.finding.is_empty())
+        {
+            live_voice_detail = match (
+                !self.phase.route.is_empty(),
+                !self.phase.finding.is_empty(),
+            ) {
+                (true, true) => format!("{} · {}", self.phase.route, self.phase.finding),
+                (true, false) => self.phase.route.clone(),
+                (false, true) => self.phase.finding.clone(),
+                (false, false) => String::new(),
+            };
+            live_voice_detail.as_str()
         } else if active {
             self.phase.input.as_str()
         } else {
@@ -1382,11 +1521,12 @@ impl App {
                 if active { "stop.fill" } else { "mic.fill" },
             );
         }
+        let content = self.content_width();
         let height = self.voice_card_height();
         self.voice_card
-            .setFrame(rect(INSET, VOICE_TOP, CONTENT, height));
+            .setFrame(rect(INSET, VOICE_TOP, content, height));
         let voice_left = INSET + 10.0;
-        let voice_right = WIDTH - INSET - 10.0;
+        let voice_right = self.width - INSET - 10.0;
         let action_width = button_width(&self.microphone).max(112.0);
         let button_left = voice_right - action_width;
         let stage_width = button_left - GAP - voice_left;
@@ -1532,12 +1672,17 @@ impl App {
             return;
         }
         if tag == COPY {
-            if !self.copy_text.is_empty() {
+            let source = if self.tab == Tab::Ask && !self.ask_copy.is_empty() {
+                self.ask_copy.clone()
+            } else {
+                self.copy_text.clone()
+            };
+            if !source.is_empty() {
                 let board = NSPasteboard::generalPasteboard();
                 board.clearContents();
                 let copied = board
-                    .setString_forType(&string(&self.copy_text), unsafe { NSPasteboardTypeString });
-                self.feedback(if copied {
+                    .setString_forType(&string(&source), unsafe { NSPasteboardTypeString });
+                self.transient_feedback(if copied {
                     "Copied to clipboard."
                 } else {
                     "Clipboard unavailable."
@@ -1651,32 +1796,54 @@ impl App {
     }
 
     fn feedback(&mut self, text: &str) {
-        if self.notice.set(text, CONTENT) {
+        self.feedback_epoch = self.feedback_epoch.wrapping_add(1);
+        self.notice_text.clear();
+        self.notice_text.push_str(text.trim());
+        let content = self.content_width();
+        if self.notice.set(text, content) {
             self.layout();
         }
+    }
+
+    pub(crate) fn transient_feedback(&mut self, text: &str) {
+        self.feedback(text);
+        if !text.trim().is_empty() {
+            let epoch = self.feedback_epoch;
+            post_after(
+                Duration::from_millis(1800),
+                Incoming::ClearTransientFeedback(epoch),
+            );
+        }
+    }
+
+    fn relayout_energy(&self, title: &str, values: &str) {
+        let content = self.content_width();
+        let detail = !values.is_empty();
+        let values_width = if detail {
+            (self.energy_values.fittingSize().width.ceil() + GAP).min(content)
+        } else {
+            0.0
+        };
+        let title_width = if detail {
+            (content - values_width - GAP).max(0.0)
+        } else {
+            content
+        };
+        let _ = title;
+        self.energy.setFrame(rect(INSET, 9.0, title_width, 18.0));
+        self.energy_values.setFrame(rect(
+            self.width - INSET - values_width,
+            10.0,
+            values_width,
+            17.0,
+        ));
     }
 
     fn set_energy(&self, title: &str, values: &str, reason: Option<&str>) {
         let detail = !values.is_empty();
         self.energy.setStringValue(&string(title));
         self.energy_values.setStringValue(&string(values));
-        let values_width = if detail {
-            (self.energy_values.fittingSize().width.ceil() + GAP).min(CONTENT)
-        } else {
-            0.0
-        };
-        let title_width = if detail {
-            (CONTENT - values_width - GAP).max(0.0)
-        } else {
-            CONTENT
-        };
-        self.energy.setFrame(rect(INSET, 9.0, title_width, 18.0));
-        self.energy_values.setFrame(rect(
-            WIDTH - INSET - values_width,
-            10.0,
-            values_width,
-            17.0,
-        ));
+        self.relayout_energy(title, values);
         self.energy_values.setHidden(!detail);
         let tooltip = [Some(title), detail.then_some(values), reason]
             .into_iter()
@@ -1804,7 +1971,8 @@ impl App {
         }
         self.memory_only = !self.memory_only;
         if self.tab == Tab::Ask {
-            self.notice.set("", CONTENT);
+            self.notice_text.clear();
+            self.notice.set("", self.content_width());
             self.layout();
             self.focus();
         } else if self.memory_only {
@@ -2018,7 +2186,18 @@ impl App {
     fn rpc(&mut self, request: Request, method: &'static str, params: Value, opening: &str) {
         self.busy = true;
         self.progress.reset();
-        self.feedback(opening);
+        if matches!(method, "session.ask" | "session.ask_memory") {
+            self.feedback("");
+            self.activity.start(opening, Instant::now());
+            self.ask_epoch = self.ask_epoch.wrapping_add(1);
+            post_after(
+                Duration::from_millis(200),
+                Incoming::ActivityTick(self.ask_epoch),
+            );
+        } else {
+            self.activity.stop();
+            self.feedback(opening);
+        }
         self.layout();
         let socket = self.socket.clone();
         std::thread::spawn(move || {
@@ -2374,15 +2553,63 @@ impl App {
                 }
             }
             Incoming::Progress(chunk) => {
-                if self.busy
-                    && let Some(text) = self.progress.push(&chunk)
-                    && self.notice.set(&text, CONTENT)
-                {
-                    self.layout();
+                if self.busy {
+                    let (events, plain_text) = self.progress.push_events(&chunk);
+                    let now = Instant::now();
+                    if !events.is_empty() && !self.activity.is_active() {
+                        self.activity.start("Working", now);
+                        self.feedback("");
+                        self.layout();
+                    }
+                    let base = if self
+                        .pending
+                        .as_ref()
+                        .is_some_and(|draft| draft.memory_only)
+                    {
+                        "Saved memories"
+                    } else {
+                        "Fluxibri"
+                    };
+                    for event in &events {
+                        self.activity.apply_event(event, now);
+                        if event["kind"] == "draft"
+                            && self.tab == Tab::Ask
+                            && let Some(draft) = event["text"].as_str()
+                        {
+                            let speaker = self.activity.draft_speaker(base);
+                            self.live.set_draft(&speaker, draft, self.mtm);
+                            self.empty.setHidden(true);
+                        }
+                    }
+                    if self.activity.is_active() {
+                        if let Some(text) = &plain_text {
+                            self.activity.set_plain_line(text, now);
+                        }
+                    } else if let Some(text) = plain_text {
+                        self.notice_text.clone_from(&text);
+                        let content = self.content_width();
+                        if self.notice.set(&text, content) {
+                            self.layout();
+                        }
+                    }
+                }
+            }
+            Incoming::ActivityTick(epoch) => {
+                if self.busy && self.activity.is_active() && self.ask_epoch == epoch {
+                    self.activity.tick(Instant::now());
+                    post_after(Duration::from_millis(200), Incoming::ActivityTick(epoch));
+                }
+            }
+            Incoming::ClearTransientFeedback(epoch) => {
+                if self.feedback_epoch == epoch {
+                    self.feedback("");
                 }
             }
             Incoming::Reply(request, result) => {
                 self.busy = false;
+                self.ask_epoch = self.ask_epoch.wrapping_add(1);
+                self.activity.stop();
+                self.live.clear_draft();
                 self.progress.reset();
                 self.feedback("");
                 match result {
@@ -2716,11 +2943,11 @@ impl App {
             answer_text(value)
         };
         let copy = receipt["answer"].is_string() || receipt["partial_answer"].is_string();
-        self.present(
+        let speaker = format_answer_speaker(
             if memory { "Saved memories" } else { "Fluxibri" },
-            answer,
-            copy,
+            receipt,
         );
+        self.present(&speaker, answer, copy);
         if self.tab == Tab::Ask {
             self.live.add_sources(&receipt["sources"], self.mtm);
             self.preview_map(Tab::Ask, &receipt["map_places"]);
@@ -3072,6 +3299,7 @@ impl App {
             VoiceEvent::Conversation(id) => self.conversation = Some(id),
             VoiceEvent::Transcript(text) => {
                 self.spoken_reply.clear();
+                self.phase.finding.clear();
                 self.phase.stage = "thinking".into();
                 self.live.append("You", &text, true, None, self.mtm);
                 self.empty.setHidden(true);
@@ -3080,19 +3308,39 @@ impl App {
                 let first = self.spoken_reply.is_empty();
                 self.spoken_reply.push_str(&chunk);
                 if first {
+                    let speaker = if self.phase.route.is_empty() {
+                        self.persona.clone()
+                    } else {
+                        format!("{} · {}", self.persona, self.phase.route)
+                    };
                     self.live
-                        .append(&self.persona, &self.spoken_reply, false, None, self.mtm);
+                        .append(&speaker, &self.spoken_reply, false, None, self.mtm);
                 } else {
                     self.live.update_last(&self.spoken_reply);
                 }
                 self.phase.stage = "speaking".into();
-                let reveal_copy = self.copy.isHidden() && !self.spoken_reply.is_empty();
                 self.copy_text.clone_from(&self.spoken_reply);
                 self.ask_copy.clone_from(&self.copy_text);
                 self.empty.setHidden(true);
-                if reveal_copy {
-                    self.layout();
-                    return false;
+            }
+            VoiceEvent::Activity(value) => {
+                let model = value["model"].as_str().unwrap_or_default().trim();
+                let channel = value["channel"].as_str().unwrap_or_default().trim();
+                if !model.is_empty() || !channel.is_empty() {
+                    self.phase.route = format_route_label(channel, model);
+                }
+                if let Some(finding) = value["finding"]
+                    .as_str()
+                    .or_else(|| value["text"].as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    self.phase.finding = finding.to_owned();
+                } else if let (Some(done), Some(total)) = (
+                    value["sections_done"].as_u64(),
+                    value["sections_total"].as_u64(),
+                ) {
+                    self.phase.finding = format!("{done}/{total} sections saved");
                 }
             }
             VoiceEvent::SpeechVoice(voice) => {
@@ -3126,9 +3374,40 @@ impl App {
 }
 
 fn workspace_height(screen: Option<&NSScreen>) -> f64 {
-    screen.map_or(520.0, |screen| {
-        (screen.visibleFrame().size.height - 40.0).clamp(320.0, 520.0)
+    screen.map_or(620.0, |screen| {
+        (screen.visibleFrame().size.height - 40.0).clamp(320.0, 680.0)
     })
+}
+
+fn format_route_label(channel: &str, model: &str) -> String {
+    match (!channel.is_empty() && channel != "default", !model.is_empty()) {
+        (true, true) => format!("{channel} · {model}"),
+        (false, true) => model.to_owned(),
+        (true, false) => channel.to_owned(),
+        (false, false) => String::new(),
+    }
+}
+
+fn format_answer_speaker(base: &str, receipt: &Value) -> String {
+    let Some(model) = receipt["served_model"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    else {
+        return base.to_owned();
+    };
+    let mut parts = vec![base.to_owned(), model.to_owned()];
+    if let Some(channel) = receipt["served_channel"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && *s != "default")
+    {
+        parts.push(channel.to_owned());
+    }
+    if let Some(ms) = receipt["elapsed_ms"].as_u64().filter(|ms| *ms > 0) {
+        parts.push(format!("{:.1}s", ms as f64 / 1000.0));
+    }
+    parts.join(" · ")
 }
 
 fn configured_socket() -> PathBuf {
@@ -3492,6 +3771,20 @@ mod tests {
         let shown = progress.push(&format!("{line}\n")).unwrap();
         assert_eq!(shown.chars().count(), 220);
         assert!(shown.ends_with('…'));
+    }
+
+    #[test]
+    fn progress_separates_split_telemetry_frames_from_plain_lines() {
+        let mut progress = Progress::default();
+        let (events, text) = progress.push_events("\x1efluxi");
+        assert!(events.is_empty());
+        assert_eq!(text, None);
+        let (events, text) = progress.push_events(
+            "bri\t{\"kind\":\"route\",\"channel\":\"t14s-cpu\",\"model\":\"qwen4-35b-a3b\"}\nSearching…\n",
+        );
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0]["channel"], "t14s-cpu");
+        assert_eq!(text.as_deref(), Some("Searching…"));
     }
 
     #[test]

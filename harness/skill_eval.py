@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import tempfile
 import threading
 import time
@@ -305,7 +306,7 @@ def reference_gate(case):
 
 def run_model(case, model, gate_url, *, with_skill, timeout):
     from harness.pi_adapter import PiError, PiRpcSession
-    from harness.pi_tool_bridge import PiToolBridge
+    from harness.pi_tool_bridge import PiToolBridge, make_socket_dir
 
     url = urlsplit(gate_url)
     if (url.scheme not in ("http", "https") or url.hostname not in ("127.0.0.1", "::1", "localhost")
@@ -330,7 +331,8 @@ def run_model(case, model, gate_url, *, with_skill, timeout):
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="fluxibri-skill-eval-") as path:
         env = Environment(case, path)
-        bridge = PiToolBridge(Path(path) / "tools.sock", env.call)
+        socket_dir = make_socket_dir("flx-ev-")
+        bridge = PiToolBridge(socket_dir / "t.sock", env.call)
         try:
             bridge.start()
             with PiRpcSession(gate_url=gate_url, model=model, tools=tuple(sorted(ALLOWED)),
@@ -353,6 +355,7 @@ def run_model(case, model, gate_url, *, with_skill, timeout):
                           "tool_calls": env.attempts, "trace": list(env.trace)}
         finally:
             bridge.close()
+            shutil.rmtree(socket_dir, ignore_errors=True)
     assessment.update(seconds=round(time.monotonic() - started, 3), requested_model=model,
                       model_calls=None, prompt_tokens=None, completion_tokens=None, energy_wh=None,
                       power_mode=gate_mode, power_source=gate_source,

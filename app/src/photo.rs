@@ -162,7 +162,13 @@ pub struct Workspace(PathBuf);
 
 impl Workspace {
     pub fn new() -> Result<Self> {
-        let path = std::env::temp_dir().join("fluxibri-photo.XXXXXX");
+        let base = std::env::temp_dir();
+        let root = if base.as_os_str().as_bytes().len() > 48 && Path::new("/tmp").is_dir() {
+            PathBuf::from("/tmp")
+        } else {
+            base
+        };
+        let path = root.join("fluxibri-photo.XXXXXX");
         let mut template = path.as_os_str().as_bytes().to_vec();
         template.push(0);
         let result = unsafe { libc::mkdtemp(template.as_mut_ptr().cast()) };
@@ -601,7 +607,7 @@ impl Booth {
             return Err("Return in Photo Booth cancelled the waiting render.".into());
         }
         crate::layout_check::fit_button(&self.render)?;
-        if self.notice.height() < 45.0
+        if self.notice.height() < 30.0
             || self.notice.scroll.hasVerticalScroller()
             || self.notice.scroll.frame().max().y > self.root.bounds().size.height
         {

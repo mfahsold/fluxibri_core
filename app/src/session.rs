@@ -48,6 +48,7 @@ pub enum VoiceEvent {
     Transcript(String),
     Reply(String),
     SpeechVoice(SpeechVoice),
+    Activity(Value),
     Sources(Value),
     Notice(String),
     Finished(Option<String>),
@@ -254,6 +255,10 @@ unsafe extern "C" fn audio_event(context: *const c_void, kind: i32, text: *const
         {
             Some(voice) => VoiceEvent::SpeechVoice(voice),
             None => return,
+        },
+        11 => match serde_json::from_str::<Value>(&text) {
+            Ok(value) if value.is_object() => VoiceEvent::Activity(value),
+            _ => return,
         },
         6 => {
             *callback.error.lock().unwrap() = Some(text);

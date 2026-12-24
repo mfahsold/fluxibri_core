@@ -469,6 +469,11 @@ func readVoiceUpdates() throws {
         case .grant(let note):
             diagnostics.event("grant.received", note)
             view.setNotice(grantLine(note))
+        case .activity(let body, _):
+            diagnostics.event("turn.activity", body)
+            if let finding = body["finding"] as? String, !finding.isEmpty {
+                view.setNotice(finding)
+            }
         case .status(let status):
             diagnostics.event("turn.status", status.body.filter { $0.key != "source_text" })
             if let voice = SpeechVoice(status: status.body) { view.setSpeechVoice(voice) }
