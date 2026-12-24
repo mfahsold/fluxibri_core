@@ -49,7 +49,7 @@ from fluxibri.task_profile import (MUTATING_TOOLS, answer_map_allowed, browser_r
                                    intent_text, note_append_requested, plan_turn, prohibits_memory,
                                    prohibits_writes, rich_answer_requested, tool_prohibitions,
                                    weather_needs_location)
-from fluxibri.tool_catalog import WEB_READ_TOOLS
+from fluxibri.tool_catalog import PUBLIC_TOOLS, WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
 from fluxibri.ui_strings import model_text, t
@@ -57,7 +57,7 @@ from fluxibri.work_checkpoint import (DossierLengthError, checkpoint, confirm_st
                                       remaining_steps, work_prompt)
 from fluxibri.work_recall import continuation_topic
 
-from harness.conversation import conversation_block
+from harness.conversation import conversation_block, select_conversation
 from harness.memory_depth import depth_for_grant
 
 DEFAULT_URL = default_gate_url()
@@ -588,11 +588,20 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     system_prompt = ask_system_prompt()
     if "memory_search" in plan.tools and not arguments.memory_only:
         system_prompt += "\n\n" + model_text("memory.grounding")
+    def _turn_is_private(item) -> bool:
+        return bool(item.get("memory_only") or item.get("document") or item.get("private_context"))
+
     context = ""
+    context_private = False
     recalled = ""
     if (depth and context_turns and not (work or resuming or allowed_browser_url or documents.document_path(question)
-                                         or previous_document or plan.tools)):
-        context = conversation_block(context_turns, depth.budget_tokens // 2, query=question)
+                                         or previous_document or arguments.memory_only)):
+        eligible_turns = ([item for item in context_turns if not _turn_is_private(item)]
+                          if PUBLIC_TOOLS.intersection(plan.tools) else context_turns)
+        context, selected_turns = select_conversation(
+            eligible_turns, depth.budget_tokens // 2, query=question,
+            excerpt_latest_assistant=True)
+        context_private = any(_turn_is_private(item) for item in selected_turns)
     if context:
         system_prompt += "\n\n" + model_text("conversation.grounding")
         prompt = context + "\n" + question
@@ -618,13 +627,21 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         # Reserve separators too; the current question itself is never cut.
         budget = (max(0, depth.budget_tokens - ((len(context.encode("utf-8")) + 3) // 4) - 3)
                   if context else max(0, depth.budget_tokens - 2))
-        recalled = memory.context_block(question, budget_tokens=budget,
-                                        fact_share=depth.fact_share, k=depth.recall_k)
-        if recalled:
+        recall_plan = memory.context_plan(question, budget_tokens=budget,
+                                          fact_share=depth.fact_share, k=depth.recall_k)
+        # In the tool-enabled Pi harness, unverified episodic prompt echoes
+        # (facts_selected == 0) must not taint private_context and strip web
+        # tools or leak stale unrelated prompts into an active session.
+        if recall_plan["text"] and (
+            arguments.runner != "pi"
+            or not PUBLIC_TOOLS.intersection(plan.access.allowed())
+            or recall_plan["facts_selected"] > 0
+        ):
+            recalled = recall_plan["text"]
             system_prompt += "\n\n" + model_text("memory.grounding")
             prompt = recalled + "\n\n---\n\n" + prompt
-    plan.access.private_context = bool(recalled or previous_document or context)
-    if arguments.memory_only or previous_document or context:
+    plan.access.private_context = bool(recalled or previous_document or context_private)
+    if arguments.memory_only or previous_document:
         plan.access.closed = True
     if previous_document and not visual_document:
         try:
@@ -1113,6 +1130,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             fields["document_version"] = vision_version
         if cards:
             fields["sources"] = clean_sources(cards)
+        if plan.access.private_context:
+            fields["private_context"] = True
         if not _record_answer(owner, report, answer, **fields):
             return 1
         if confirmed_document:

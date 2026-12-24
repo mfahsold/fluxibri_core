@@ -21,13 +21,59 @@ _OPENING_HOURS = re.compile(
     r"^oeffnungszeiten\s+\w")
 _WEB_COMMAND = re.compile(
     r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
-    r"(?:(?:also|okay|ok|bitte|hallo|hey|fluxibri|aeh|aehm)[, ]+)*"
+    r"(?:(?:also|okay|ok|ja|nein|doch|jetzt|nun|gerne?|bitte|hallo|hey|hi|moin|fluxibri|aeh|aehm)[, ]+)*"
     r"(?:suche\b|such (?:mal|bitte|nach|im)\b|recherchiere\b|"
-    r"google\b|schau(?:e)? (?:bitte )?nach\b)")
+    r"google\b|schau(?:e)? (?:bitte )?nach\b|"
+    r"(?:mach(?:e)?|fuehr(?:e)?)\s+(?:(?:mir|uns|bitte|mal|jetzt|nun|dazu)\s+)*"
+    r"(?:eine\s+)?(?:[\w-]+\s+){0,2}recherch(?:e|en)\b)")
 _RESEARCH_BASIS = re.compile(
     r"\b(?:basierend auf|auf (?:der )?(?:grundlage|basis))\s+"
     r"(?:dein(?:er|en)|einer|neuer|eigener)\s+(?:eigenen?\s+)?recherch(?:e|en)\b")
+_RESEARCH_QUALIFIER = (
+    r"(?:(?:hoch|brand)?aktuell\w*|neuest\w*|neu(?:er|en|em)|frisch\w*|umfassend\w*|"
+    r"gruendlich\w*|eigen(?:er|en)|live|online|web|internet)"
+)
+_RESEARCH_ENRICHMENT = re.compile(
+    rf"(?=[^.!?]*\b(?:reichere|anreichern|ergaenz(?:e|en)?|aktualisier(?:e|en)?|"
+    rf"erweiter(?:e|n)?|ueberarbeit(?:e|en)?|vervollstaendig(?:e|en)?|"
+    rf"unterfuetter(?:e|n)?|beleg(?:e|en)?)\b)"
+    rf"[^.!?]*\b(?:(?:mit|durch|anhand)\s+(?:ein(?:er|em)\s+)?(?:{_RESEARCH_QUALIFIER}[-\s]+)*"
+    rf"(?:recherch(?:e|en)|web[- ]?suche)\b|"
+    rf"(?:(?:hoch|brand)?aktuell\w*|neuest\w*)\s+(?:[\w-]+\s+){{0,2}}"
+    rf"(?:recherch\w*|quellen?|studien|erkenntniss\w*|ergebniss\w*|forschungen|entwicklungen|news|nachrichten)\b)"
+)
+_CURRENT_FINDINGS = (
+    r"(?:erkenntniss\w*|forschungsergebniss\w*|forschungen|entwicklung\w*|"
+    r"studien|projekten?|news|nachrichten)"
+)
+_CURRENT_TOPIC_RESEARCH = re.compile(
+    rf"\b(?:mit|inklusive|samt)\s+(?:den\s+)?(?:(?:hoch|brand)?aktuell\w*|neuest\w*)\s+"
+    rf"(?:[\w-]+\s+){{0,2}}{_CURRENT_FINDINGS}\b"
+    rf"|\b(?:was sind|welche\s+{_CURRENT_FINDINGS}\s+gibt es|wie ist der aktuelle stand)\b"
+    rf"[^.!?]*\b(?:(?:hoch|brand)?aktuell\w*|neuest\w*)\s+(?:[\w-]+\s+){{0,2}}{_CURRENT_FINDINGS}\b"
+    rf"|\bwas sind(?:\s+(?:denn|da|dabei|dort|aktuell|gerade))*\s+die\s+"
+    rf"(?:(?:hoch|brand)?aktuell\w*|neuest\w*)\s+(?:[\w-]+\s+){{0,2}}{_CURRENT_FINDINGS}\b"
+)
+_META_EXPLANATION = re.compile(
+    r"^(?:(?:hallo|hey|hi|moin|fluxibri|bitte)[, ]+)*"
+    r"(?:was ist\s+ein(?:e|en|em|er)?\b|"
+    r"(?:kannst|koenntest|wuerdest)\s+du\s+(?:mir\s+|uns\s+|bitte\s+)*erklaer\w*,\s*(?:was|wie|wozu)\b|"
+    r"erklaer(?:e)?\s+(?:mir\s+|uns\s+|bitte\s+)*(?:was|wie|wozu)\b)"
+)
 _NOTE_LABEL = r"(?:[\w-]*notiz|einkaufsliste)"
+
+
+def _explicit_current_research(folded: str):
+    if _META_EXPLANATION.search(folded):
+        return None
+    for clause in re.split(r"[.!?;]+", folded):
+        clause = clause.strip()
+        if not clause or _META_EXPLANATION.search(clause):
+            continue
+        match = _RESEARCH_ENRICHMENT.search(clause) or _CURRENT_TOPIC_RESEARCH.search(clause)
+        if match:
+            return match
+    return None
 
 
 class ToolIntent:
@@ -42,7 +88,7 @@ class ToolIntent:
     WEB_PLACE = re.compile(r"\b(internet|web|netz)\b")
     WEB_SEARCH_VERB = re.compile(
         r"\b(recherchier\w*|googl\w*|herausfind\w*|rausfind\w*|"
-        r"nachschau\w*|such\w*)\b", flags=re.IGNORECASE)
+        r"nachschau\w*|such\w*|anreichern|reichere)\b", flags=re.IGNORECASE)
     WEB_REQUEST_FILLER = frozenset(
         "aber auch bitte das dem den denn der die doch eben eigentlich ein eine "
         "einen gar fluxibri halt hier im in internet jetzt mal mir netz "
@@ -151,7 +197,11 @@ class ToolIntent:
         if not web_denied and (explicit_fetch_requested(folded) or evidence_tool == "web_fetch"):
             return "web_fetch"
         writes = () if prohibits_writes(folded) else write_intents(folded)
-        web_command = _WEB_COMMAND.search(folded) or _RESEARCH_BASIS.search(folded)
+        web_command = (
+            _WEB_COMMAND.search(folded)
+            or _RESEARCH_BASIS.search(folded)
+            or _explicit_current_research(folded)
+        )
         if not web_denied and (
                 needs_artifact_research(folded)
                 or (web_command and (not writes or web_command.start() <= writes[0][0]))):

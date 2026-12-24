@@ -209,6 +209,8 @@ class SessionStore:
                         row["work_id"] = turn["work_id"][:97]
                 if turn.get("memory_only") is True:
                     row["memory_only"] = True
+                if turn.get("private_context") is True and "failure" not in row:
+                    row["private_context"] = True
                 document = turn.get("document")
                 if isinstance(document, str) and len(document) <= 4096 and "failure" not in row:
                     row["document"] = document

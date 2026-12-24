@@ -448,10 +448,13 @@ class SessionService:
             return session.public()
 
     def update_answer(self, session_id: str, answer: str, turn: str = "", *,
-                      document: str = "", document_version: str = "", sources=None) -> Dict[str, Any]:
+                      document: str = "", document_version: str = "", sources=None,
+                      private_context: bool = False) -> Dict[str, Any]:
         session = self._require(session_id)
         with self._lock_for(session_id):
             fields = {}
+            if private_context and turn and (session.pending_turn or {}).get("turn_id") == turn:
+                fields["private_context"] = True
             if document and len(document) <= 4096 and turn and (session.pending_turn or {}).get("turn_id") == turn:
                 fields["document"] = document
                 if version := clean_version(document_version):

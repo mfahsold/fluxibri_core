@@ -931,6 +931,7 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     floor = "" if operator_model and not (planned_work or completed_work) else requirement.tier
     model = operator_model or (SMALL_ROUTE if floor == "small" else "")
     public_lookup = (job_class == "interactive" and not planned_work and not permitted_writes
+                     and not ({"analysis", "long_output"} & set(requirement.features))
                      and (sequence == ("web_search",)
                           or (sequence == ("web_fetch",) and evidence_tool == "web_fetch"))
                      and not dated_opening_request(text))
@@ -983,8 +984,11 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         denied.add("note_write")
     if not writes and not artifact_steps:
         denied |= {"note_list", "note_read"}
+    forced = _forced_tool(text or "")
     if prohibits_web(folded) or not (public_evidence_tool(text or "")
-                                     or explicit_fetch_requested(folded)):
+                                     or explicit_fetch_requested(folded)
+                                     or forced in WEB_READ_TOOLS
+                                     or bool(WEB_READ_TOOLS & artifact_steps)):
         denied |= {"web_search", "web_fetch"}
     if local_lookup_scope(folded) != "memory":
         denied.add("memory_search")
@@ -996,8 +1000,6 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         if name in denied:
             continue
         selected.append(name)
-
-    forced = _forced_tool(text or "")
     if forced in available_set and forced not in denied and forced not in selected:
         selected.append(forced)
 

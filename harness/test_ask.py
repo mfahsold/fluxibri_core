@@ -930,6 +930,127 @@ class ContinuedWorkTest(unittest.TestCase):
         self.assertNotIn("unbelegte Angabe", answer)
         self.assertEqual(self.service.list_sessions(), [])
 
+    def test_multiturn_dossier_enrichment_keeps_web_tools_and_oversized_context_despite_journal_echoes(self):
+        from memory import Memory
+
+        mem = Memory(str(self.root / "memory"))
+        mem.append({
+            "kind": "ask",
+            "prompt": "Antworte mit genau drei Worten: Funktioniert die Verbindung?",
+            "summary": "Ja, funktioniert.",
+        })
+        mem.append({
+            "kind": "ask",
+            "prompt": "kanst du mir bitte ein umfangreiches Dossier mit wissenschaftlichen quellen erzeugen und im downloads ordner dann ablegen bitte?",
+            "summary": "",
+        })
+        r1 = self.root / "r1.json"
+        r2 = self.root / "r2.json"
+        r3 = self.root / "r3.json"
+        long_dossier = "# Fusionskraftwerke\n\n" + ("ITER und Wendelstein 7-X erforschen magnetischen Einschluss. " * 140)
+
+        def turn1(prompt, **options):
+            self.assertNotIn("downloads ordner", prompt.lower())
+            self.assertFalse(options.get("disable_tools"))
+            self.assertFalse(options.get("private_context"))
+            self.assertEqual(options.get("required_tool"), "web_search")
+            self.assertNotIn("web_search", options.get("denied_tools", ()))
+            self.assertFalse(self.tool("web_search", {"query": "Fusionskraftwerke aktuelle Forschung"})["is_error"])
+            return {"text": long_dossier}
+
+        self.pi.prompt.side_effect = turn1
+        with mock.patch("fluxibri.tools.search_with_source",
+                        return_value="Quelle: https://example.org/fusion\nNeue Ergebnisse zu ITER."):
+            code, _, _ = self.ask(
+                "--record-conversation", "--result-receipt", str(r1),
+                "Moin, was kannst du mir zu Fusionskraftwerken erklären? Ich brauche ein Dossier "
+                "mit ca. 2000 bis 4000 Wörtern, mit neuesten wissenschaftlichen Erkenntnissen, "
+                "Forschungen, Projekten und anderen relevanten News zu Fusionskraftwerken.",
+            )
+        self.assertEqual(code, 0)
+        s1 = json.loads(r1.read_text(encoding="utf-8"))["session_id"]
+
+        def turn2(prompt, **options):
+            self.assertIn("[Bisheriges Gespräch]", prompt)
+            self.assertIn("Fusionskraftwerke", prompt)
+            self.assertNotIn("downloads ordner", prompt.lower())
+            self.assertFalse(options.get("disable_tools"))
+            self.assertFalse(options.get("private_context"))
+            self.assertEqual(options.get("required_tool"), "web_search")
+            self.assertNotIn("web_search", options.get("denied_tools", ()))
+            self.assertFalse(self.tool("web_search", {"query": "ITER Wendelstein 7-X 2026"})["is_error"])
+            return {"text": "Angereichertes Dossier mit aktuellen Quellen."}
+
+        self.pi.prompt.side_effect = turn2
+        with mock.patch("fluxibri.tools.search_with_source",
+                        return_value="Quelle: https://example.org/iter-2026\nAktueller Projektstand."):
+            code, _, _ = self.ask(
+                "--context-session", s1, "--result-receipt", str(r2),
+                "ja reichere dieses dossier bitte nun mit einer hochaktuellen recherche an.",
+            )
+        self.assertEqual(code, 0)
+        s2 = json.loads(r2.read_text(encoding="utf-8"))["session_id"]
+
+        def turn3(prompt, **options):
+            self.assertIn("[Bisheriges Gespräch]", prompt)
+            self.assertFalse(options.get("disable_tools"))
+            self.assertFalse(options.get("private_context"))
+            self.assertNotIn("web_search", options.get("denied_tools", ()))
+            self.assertNotIn("web_fetch", options.get("denied_tools", ()))
+            return {"text": "Tritium-Brüten bleibt eine Kernaufgabe."}
+
+        self.pi.prompt.side_effect = turn3
+        code, _, _ = self.ask(
+            "--context-session", s2, "--result-receipt", str(r3),
+            "Welche technischen Hürden bleiben beim Tritium-Brüten?",
+        )
+        self.assertEqual(code, 0)
+
+    def test_private_turn_taints_unforced_followup_but_is_excluded_from_explicit_web_search(self):
+        self.notes.mkdir()
+        (self.notes / "geheim.md").write_text("Geheimer Abholcode ZEDER-44.", encoding="utf-8")
+        r1 = self.root / "p1.json"
+        r2 = self.root / "p2.json"
+
+        def read_private(_prompt, **_options):
+            reply = self.tool("note_read", {"name": "geheim"})
+            self.assertFalse(reply["is_error"])
+            return {"text": "Der Code lautet ZEDER-44."}
+
+        self.pi.prompt.side_effect = read_private
+        code, _, _ = self.ask("--record-conversation", "--result-receipt", str(r1),
+                              "Lies meine Notiz geheim.")
+        self.assertEqual(code, 0)
+        s1 = json.loads(r1.read_text(encoding="utf-8"))["session_id"]
+
+        def unforced_followup(prompt, **options):
+            self.assertIn("ZEDER-44", prompt)
+            self.assertTrue(options.get("private_context"))
+            self.assertFalse(options.get("disable_tools"))
+            self.assertIn("web_search", options.get("denied_tools", ()))
+            self.assertTrue(self.tool("web_search", {"query": "ZEDER-44"})["is_error"])
+            self.assertFalse(self.tool("current_time", {})["is_error"])
+            return {"text": "Kurz zusammengefasst."}
+
+        self.pi.prompt.side_effect = unforced_followup
+        code, _, _ = self.ask("--context-session", s1, "--result-receipt", str(r2),
+                              "Fasse das kurz zusammen.")
+        self.assertEqual(code, 0)
+
+        def explicit_public_search(prompt, **options):
+            self.assertNotIn("ZEDER-44", prompt)
+            self.assertFalse(options.get("private_context"))
+            self.assertEqual(options.get("required_tool"), "web_search")
+            self.assertFalse(self.tool("web_search", {"query": "Fusionsenergie"})["is_error"])
+            return {"text": "Öffentliche Recherche abgeschlossen."}
+
+        self.pi.prompt.side_effect = explicit_public_search
+        with mock.patch("fluxibri.tools.search_with_source",
+                        return_value="Quelle: https://example.org/public\nÖffentliche Infos."):
+            code, _, _ = self.ask("--context-session", s1,
+                                  "Recherchiere im Internet nach Fusionsenergie.")
+        self.assertEqual(code, 0)
+
     def test_long_dossier_resumes_at_the_next_confirmed_section(self):
         from pi_adapter import PiAborted
         from fluxibri.tools import FluxibriToolbox

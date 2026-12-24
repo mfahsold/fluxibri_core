@@ -402,9 +402,14 @@ class ControlHandler(socketserver.StreamRequestHandler):
             document = params.get("document", "")
             if not isinstance(document, str):
                 raise ApiError("bad_request", "document must be a path string")
+            private_context = params.get("private_context", False)
+            if not isinstance(private_context, bool):
+                raise ApiError("bad_request", "private_context must be a boolean")
             fields = {"sources": params["sources"]} if "sources" in params else {}
             if "document_version" in params:
                 fields["document_version"] = params["document_version"]
+            if private_context:
+                fields["private_context"] = True
             return service.update_answer(str(params["session_id"]),
                                          str(params.get("answer", "")),
                                          str(params.get("turn", "")), document=document, **fields)

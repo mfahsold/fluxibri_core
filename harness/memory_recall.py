@@ -24,13 +24,16 @@ _STOP_WORDS = frozenset({
     "if", "in", "is", "it", "its", "me", "my", "of", "on", "or", "our", "please", "that", "the",
     "their", "them", "then", "there", "these", "they", "this", "to", "request", "was", "we", "were",
     "what", "when", "where", "which", "who", "will", "with", "would", "you", "your",
-    "aber", "als", "anfrage", "antwort", "auch", "auf", "aus", "bei", "bin", "bis", "bitte", "da",
-    "das", "dass", "dein", "deine", "dem", "den", "der", "des", "dich", "die", "dies", "diese",
-    "dir", "doch", "du", "ein", "eine", "einem", "einen", "einer", "er", "es", "fuer", "für", "hat",
-    "hatte", "habe", "haben", "ich", "ihr", "im", "ist", "kann", "kannst", "mal", "mein", "meine", "mir",
-    "mit", "nach", "noch", "ob", "oder", "ohne", "sich", "sie", "sind", "so", "um", "und", "uns", "unser",
-    "von", "vor", "war", "welche", "welchem", "welchen", "welcher", "wann", "werde", "wer", "wie", "wir",
-    "wo", "wurde", "zu", "zum", "zur", "über", "ueber",
+    "aber", "alles", "als", "anfrage", "antwort", "auch", "auf", "aus", "bei", "bin", "bis", "bitte",
+    "da", "damit", "danke", "darueber", "darüber", "das", "dass", "davon", "dazu", "dein", "deine",
+    "dem", "den", "der", "des", "dich", "die", "dies", "diese", "diesem", "diesen", "dieser", "dieses",
+    "dir", "doch", "du", "ein", "eine", "einem", "einen", "einer", "einfach", "er", "es", "etwas",
+    "fuer", "für", "gern", "gerne", "hallo", "hat", "hatte", "habe", "haben", "hey", "hi", "ich",
+    "ihr", "im", "ist", "ja", "jetzt", "kann", "kannst", "koenntest", "könntest", "kurz", "mal",
+    "mehr", "mein", "meine", "mir", "mit", "moin", "nach", "nein", "noch", "nun", "ob", "oder",
+    "ohne", "ok", "okay", "sich", "sie", "sind", "so", "um", "und", "uns", "unser", "von", "vor",
+    "war", "was", "welche", "welchem", "welchen", "welcher", "wann", "werde", "wer", "wie", "wir",
+    "wo", "wuerdest", "würdest", "wurde", "zu", "zum", "zur", "über", "ueber",
 })
 
 

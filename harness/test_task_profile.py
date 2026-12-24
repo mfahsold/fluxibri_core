@@ -626,6 +626,38 @@ class TaskProfileTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             exceeds("riesig", "large")
 
+    def test_research_enrichment_and_latest_findings_select_web_search_without_short_cap(self):
+        from fluxibri.task_profile import select_tools
+        from fluxibri.tool_catalog import FLUXIBRI_TOOL_NAMES
+
+        intent = ToolIntent()
+        dossier_turn = (
+            "Moin, was kannst du mir zu Fusionskraftwerken erklären? Ich brauche ein Dossier "
+            "mit ca. 2000 bis 4000 Wörtern, mit neuesten wissenschaftlichen Erkenntnissen, "
+            "Forschungen, Projekten und anderen relevanten News zu Fusionskraftwerken."
+        )
+        enrichment_turn = "ja reichere dieses dossier bitte nun mit einer hochaktuellen recherche an."
+        for request in (
+            dossier_turn,
+            enrichment_turn,
+            "Kannst du dieses Dossier mit einer aktuellen Recherche anreichern?",
+            "Ergänze den Entwurf bitte mit hochaktuellen Quellen und Studien.",
+            "Ja, mache bitte eine aktuelle Recherche zu Wendelstein 7-X.",
+            "Was sind die neuesten Entwicklungen bei Fusionskraftwerken?",
+        ):
+            with self.subTest(request=request):
+                tool = intent._tool_for_turn(request)
+                self.assertEqual(tool, "web_search")
+                self.assertFalse(intent.capability_only(request))
+                plan = plan_turn(request, tools=("web_search", "web_fetch", "note_read"),
+                                 required_tool=tool)
+                self.assertEqual(plan.tools, ("web_search",))
+                if "analysis" in plan.requirement.features or "long_output" in plan.requirement.features:
+                    self.assertFalse(plan.public_lookup)
+                    self.assertNotIn("public_lookup", plan.pi_options())
+                self.assertIn("web_search", select_tools(request, available=FLUXIBRI_TOOL_NAMES))
+                self.assertEqual(intent._tool_for_turn(request + " Bitte ohne Websuche."), "")
+
     def test_log_fields_name_every_feature(self):
         fields = required_tier("Dossier über Fusion").log_fields()
         self.assertEqual(fields["required_tier"], "large")
