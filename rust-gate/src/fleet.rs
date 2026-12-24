@@ -19,6 +19,7 @@ pub struct Worker {
     pub draw_w: i32,
     pub additional_w: i32,
     pub on_demand: bool,
+    pub backend_running: bool,
     pub host_image_busy: bool,
     pub host_voice_yield: bool,
     pub host_any_busy: bool,
@@ -38,6 +39,7 @@ impl Default for Worker {
             draw_w: 0,
             additional_w: 0,
             on_demand: false,
+            backend_running: false,
             host_image_busy: false,
             host_voice_yield: false,
             host_any_busy: false,
@@ -137,7 +139,9 @@ pub fn score(req: &DispatchRequest, worker: &Worker) -> [i64; 8] {
     } else {
         (i64::from(worker.active_slots) * 1000) / i64::from(worker.max_slots)
     };
-    let cold_flag = if worker.on_demand && worker.active_slots == 0 {
+    let cold_flag = if worker.on_demand && !worker.backend_running
+        && worker.active_slots == 0
+    {
         1
     } else {
         0
@@ -154,7 +158,7 @@ pub fn score(req: &DispatchRequest, worker: &Worker) -> [i64; 8] {
             i64::from(worker.id),
         ];
     }
-    let wake_flag = if worker.active_slots > 0 { 0 } else { 1 };
+    let wake_flag = if worker.active_slots > 0 || worker.backend_running { 0 } else { 1 };
     [
         cold_flag,
         load_pct,

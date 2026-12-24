@@ -13,6 +13,7 @@ if __package__:
         Worker,
         quarter_watts,
         rejection_reason,
+        score as worker_score,
         select_worker,
     )
 else:
@@ -22,6 +23,7 @@ else:
         Worker,
         quarter_watts,
         rejection_reason,
+        score as worker_score,
         select_worker,
     )
 
@@ -55,6 +57,7 @@ class Reservations:
         self._lock = threading.Lock()
         self._active = {}
         self._voice = None
+        self._scores = {}
 
     def _live_voice(self, now):
         if self._voice and self._voice.deadline <= now:
@@ -138,7 +141,7 @@ class Reservations:
             return {backend.host_group for backend in self._active.values() if backend.image}
 
     def acquire(self, candidates, settings, circuits, available_w=None, single=False,
-                attempt=None, ordered=False, latencies=None):
+                attempt=None, ordered=False, latencies=None, warm=None):
         """Reserve one eligible backend slot via the Lean-verified fleet scheduler.
 
         Delegates eligibility and optimality to ``fleet_scheduler.select_worker``
@@ -200,6 +203,12 @@ class Reservations:
                 if wait:
                     circuit_waits[index] = wait
                 latency_bucket = latencies.bucket(channel.name) if latencies is not None else 0
+                if warm is not None and channel.base in warm:
+                    backend_running = warm[channel.base]
+                else:
+                    backend_running = (not channel.on_demand) or bool(draws)
+                explicit_rank = getattr(candidate, "quality_rank", None)
+                quality_rank = index if explicit_rank is None else int(explicit_rank)
                 workers.append(Worker(
                     id=index,
                     host_group=host_id,
@@ -210,10 +219,11 @@ class Reservations:
                     draw_w=quarter_watts(channel.draw_w),
                     additional_w=int(math.ceil(additional * 4.0)),
                     on_demand=channel.on_demand,
+                    backend_running=backend_running,
                     host_image_busy=host_image_busy,
                     host_voice_yield=host_voice_yield,
                     host_any_busy=host_any_busy,
-                    quality_rank=index,
+                    quality_rank=quality_rank,
                     latency_bucket=latency_bucket,
                 ))
 
@@ -233,6 +243,9 @@ class Reservations:
                     else:
                         self._active[channel.base] = ActiveBackend(
                             channel.physical_group, channel.capability == "image", [channel.draw_w])
+                    self._scores[channel.base] = ",".join(
+                        str(v) for v in worker_score(req, chosen_worker)
+                    )
                     return candidate, None
                 circuit_waits[chosen_worker.id] = wait
                 remaining = [
@@ -257,3 +270,7 @@ class Reservations:
             backend.draws.remove(channel.draw_w)
             if not backend.draws:
                 del self._active[channel.base]
+
+    def last_score(self, channel):
+        with self._lock:
+            return self._scores.get(channel.base)

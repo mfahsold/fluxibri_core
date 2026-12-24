@@ -6,7 +6,7 @@
 use crate::circuits::Circuits;
 use crate::config::{GateConfig, LOCAL_HOST_GROUP};
 use crate::fleet::{
-    quarter_watts, rejection_reason, select, DispatchRequest, LatencyTracker, Worker,
+    quarter_watts, rejection_reason, score as worker_score, select, DispatchRequest, LatencyTracker, Worker,
 };
 use crate::policy::Policy;
 use crate::routing::Route;
@@ -51,6 +51,7 @@ pub struct ActiveBackend {
 struct ReservationState {
     active: HashMap<String, ActiveBackend>,
     voice: Option<VoiceGrant>,
+    scores: HashMap<String, String>,
 }
 
 impl ReservationState {
@@ -375,6 +376,7 @@ impl Reservations {
         attempt: Option<u64>,
         ordered: bool,
         latencies: Option<&LatencyTracker>,
+        warm: Option<&HashMap<String, bool>>,
     ) -> (Option<Route>, Option<(&'static str, u32)>) {
         if candidates.is_empty() {
             return (None, None);
@@ -462,10 +464,14 @@ impl Reservations {
                 draw_w: quarter_watts(Some(channel.draw_w)),
                 additional_w: (additional * 4.0).ceil() as i32,
                 on_demand: channel.on_demand(),
+                backend_running: match warm.and_then(|warm| warm.get(&channel.base)) {
+                    Some(value) => *value,
+                    None => !channel.on_demand() || !draws.is_empty(),
+                },
                 host_image_busy,
                 host_voice_yield,
                 host_any_busy,
-                quality_rank: index as i32,
+                quality_rank: candidate.quality_rank.unwrap_or(index as i32),
                 latency_bucket,
             });
         }
@@ -490,6 +496,12 @@ impl Reservations {
                         draws: Vec::new(),
                     });
                 entry.draws.push(channel.draw_w);
+                let score_text = worker_score(&request, &remaining[chosen])
+                    .iter()
+                    .map(i64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",");
+                state.scores.insert(channel.base.clone(), score_text);
                 return (Some(candidate.clone()), None);
             }
             circuit_waits.insert(worker_id, wait);
@@ -524,6 +536,11 @@ impl Reservations {
             }
         }
         (None, resource_failure.or(circuit_failure))
+    }
+
+    pub fn last_score(&self, base: &str) -> Option<String> {
+        let state = self.state.lock().unwrap();
+        state.scores.get(base).cloned()
     }
 }
 

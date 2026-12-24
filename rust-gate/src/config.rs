@@ -144,6 +144,12 @@ pub struct PoolMember {
     pub tools: Vec<String>,
     #[serde(default)]
     pub text_only: bool,
+    #[serde(default)]
+    pub quality_rank: Option<i32>,
+    #[serde(default)]
+    pub floor: String,
+    #[serde(default)]
+    pub role: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -356,6 +362,9 @@ impl GateConfig {
                 model: format!("{}:{}", channel.name, served),
                 tools: Vec::new(),
                 text_only: channel.text_only(),
+                quality_rank: None,
+                floor: String::new(),
+                role: channel.capability.clone(),
             });
         }
         members
@@ -537,7 +546,8 @@ fn parse_pool_members(raw: &serde_json::Value, label: &str) -> Result<Vec<PoolMe
             .ok_or_else(|| format!("{label} member must be an object"))?;
         if object
             .keys()
-            .any(|key| !matches!(key.as_str(), "model" | "tools" | "text_only"))
+            .any(|key| !matches!(key.as_str(), "model" | "tools" | "text_only"
+                | "quality_rank" | "floor" | "role"))
         {
             return Err(format!("{label} member has unsupported fields"));
         }
@@ -570,10 +580,44 @@ fn parse_pool_members(raw: &serde_json::Value, label: &str) -> Result<Vec<PoolMe
                 "{label} text_only cannot be enabled with forced tools"
             ));
         }
+        let quality_rank = match object.get("quality_rank") {
+            None => None,
+            Some(serde_json::Value::Number(value)) => {
+                let number = value.as_i64().ok_or_else(|| format!("{label} quality_rank must be an integer"))?;
+                if number < 0 {
+                    return Err(format!("{label} quality_rank must be >= 0"));
+                }
+                Some(number as i32)
+            }
+            Some(_) => return Err(format!("{label} quality_rank must be an integer")),
+        };
+        let floor = match object.get("floor") {
+            None => String::new(),
+            Some(serde_json::Value::String(value)) => {
+                if !matches!(value.as_str(), "small" | "large") {
+                    return Err(format!("{label} floor must be 'small' or 'large'"));
+                }
+                value.clone()
+            }
+            Some(_) => return Err(format!("{label} floor must be 'small' or 'large'")),
+        };
+        let role = match object.get("role") {
+            None => String::new(),
+            Some(serde_json::Value::String(value)) => {
+                if value.trim().is_empty() || value.trim() != value {
+                    return Err(format!("{label} role must be a non-empty label"));
+                }
+                value.clone()
+            }
+            Some(_) => return Err(format!("{label} role must be a non-empty label")),
+        };
         members.push(PoolMember {
             model: model.to_string(),
             tools,
             text_only,
+            quality_rank,
+            floor,
+            role,
         });
     }
     Ok(members)
@@ -617,11 +661,6 @@ fn load_model_pools(
         let label = format!("MODEL_POOLS_JSON {tier}");
         let members = parse_pool_members(raw_members, &label)?;
         let primary = routes.get(primary_model).cloned();
-        let primary_draw = primary
-            .as_ref()
-            .and_then(|(name, _)| channels.get(name))
-            .map(|channel| channel.draw_w)
-            .unwrap_or(0.0);
         let mut seen = std::collections::BTreeSet::new();
         if let Some(primary) = &primary {
             seen.insert(primary.clone());
@@ -636,18 +675,29 @@ fn load_model_pools(
                         channel.capability == "text"
                             && !(channel.text_only() && !member.tools.is_empty())
                             && channel.draw_w > 0.0
-                            && channel.draw_w <= primary_draw
                             && channel.max_inflight.unwrap_or(0) > 0
                     })
                 }
                 _ => false,
             };
             if valid {
-                seen.insert(target.unwrap());
+                let target = target.unwrap();
+                seen.insert(target.clone());
+                let mut member = if member.floor.is_empty() {
+                    PoolMember { floor: tier.to_string(), ..member }
+                } else {
+                    member
+                };
+                if member.role.is_empty() {
+                    member.role = channels
+                        .get(&target.0)
+                        .map(|channel| channel.capability.clone())
+                        .unwrap_or_default();
+                }
                 configured.push(member);
             } else {
                 return Err(format!(
-                    "MODEL_POOLS_JSON {tier} model must be a distinct configured text route with max_inflight and draw_w within the primary budget"
+                    "MODEL_POOLS_JSON {tier} model must be a distinct configured text route with max_inflight and a measured draw_w"
                 ));
             }
         }
@@ -678,15 +728,24 @@ fn load_model_pools(
                 let valid = target.as_ref().map_or(false, |target| {
                     !seen.contains(target)
                         && channels.get(&target.0).map_or(false, |channel| {
-                            channel.capability == "text" && channel.max_inflight.unwrap_or(0) > 0
+                            channel.capability == "text" && channel.draw_w > 0.0
+                                && channel.max_inflight.unwrap_or(0) > 0
                         })
                 });
                 if valid {
-                    seen.insert(target.unwrap());
+                    let target = target.unwrap();
+                    seen.insert(target.clone());
+                    let mut member = member;
+                    if member.role.is_empty() {
+                        member.role = channels
+                            .get(&target.0)
+                            .map(|channel| channel.capability.clone())
+                            .unwrap_or_default();
+                    }
                     configured.push(member);
                 } else {
                     return Err(format!(
-                        "{label} model must be a distinct configured text route with max_inflight"
+                        "{label} model must be a distinct configured text route with max_inflight and a measured draw_w"
                     ));
                 }
             }

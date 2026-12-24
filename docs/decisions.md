@@ -6,6 +6,60 @@ updated: 2026-12-24
 
 # Decisions
 
+## 2026-12-24 — Rust on-demand worker proxy with transparent Python rollback
+
+- **Shape.** `workers/on-demand-rust` builds a standalone, minimal-dependency
+  Rust binary (`build/cargo.noindex/release/fluxibri-on-demand`, `libc` and
+  `serde_json` only) implementing the full `workers/on_demand.py` contract:
+  read-only `/healthz` and `/health` (`--forward-health`), `POST /_fluxibri/unload`
+  (`200` / `405` / `409`), process-group lifecycle (`setsid` / `killpg`) and idle
+  reaper, streaming SSE and chunked transfer forwarding, truncated-body
+  detection (`backend_response_interrupted error=IncompleteRead`), and
+  target-redacted protocol/request logs. `workers/on_demand.py` remains the
+  canonical service entrypoint across macOS LaunchAgents and Linux systemd units
+  and hands off in-place via `os.execv` when the binary is present; setting
+  `FLUXIBRI_ON_DEMAND_PYTHON=1` forces the stdlib Python implementation.
+- **Why.** More than a dozen standby `on_demand` channels stay resident across
+  the workstation, Jetson, T14s, and Pi 5 and sit directly on the `WarmProbe`
+  `/healthz` and token-streaming hot path. Replacing the resident Python
+  interpreter per port cuts idle RAM by ~11x without rewriting deployed service
+  units or losing zero-dependency Python fallback on hosts without Cargo.
+- **Evidence.** Measured on Apple Silicon macOS (`arm64`, Python 3.9.6): idle
+  resident RSS dropped from 19,776 KiB (19.3 MiB) to 1,776 KiB (1.7 MiB)
+  (2,064 KiB after 200 sequential `/healthz` probes vs 19,856 KiB in Python),
+  and 200 fresh-connection `/healthz` probes completed in 40.4 ms (0.20 ms/probe)
+  vs 58.2 ms (0.29 ms/probe). All 23 shared Python/Rust contract tests in
+  `tests/session/test_on_demand.py` and 3 Rust unit tests pass under
+  `cargo test --locked`.
+- **Boundary.** Powergate remains the sole admission authority; the proxy only
+  starts and streams local backends on already-admitted requests. Hosts without
+  a compiled `fluxibri-on-demand` binary or with `FLUXIBRI_ON_DEMAND_PYTHON=1`
+  run the stdlib Python implementation unchanged.
+
+## 2026-12-24 — Dynamic model-pool candidates and real warm state
+
+- **Shape.** Pool and alias members may carry `quality_rank`, `floor` and
+  `role`; tier peers no longer need a `draw_w` within the primary's draw.
+  Alias, swarm and tier-pool candidates are resolved from capability, tools,
+  `text_only`, `floor` (so `X-Required-Tier: large` never downgrades to a
+  `floor: "small"` member), host contention and `quality_rank` / scheduler
+  score, while power is checked against the live surplus during reservation.
+  `Worker` gains `backend_running`; on-demand workers are marked warm only
+  after a bounded, cached `/healthz` probe (`WarmProbe`) that never starts a
+  backend. Both Python and Rust decision logs report `candidate_count`,
+  `rejected`, `warm` and `score`.
+- **Why.** Model distribution should follow the live plant and the actual
+  worker state instead of static watt envelopes and assumed cold starts.
+  Fail-closed admission remains the gate's job; the probe is read-only.
+- **Tests.** Python config/routing/fleet/reservation/server tests, Rust
+  `cargo test --locked --manifest-path rust-gate/Cargo.toml` (including warm
+  probe, routing `floor`/`quality_rank`, decision-log parity and `fleet_parity`),
+  and Lean 4 fleet-dispatch parity (`verification/check_fleet_dispatch.py`,
+  528 cases) all pass.
+- **Boundary.** Named-model pinning still obeys the existing granted-watts
+  rule; unknown warm state is cold (fail closed), and `/channels` may read
+  an on-demand worker's `/healthz` without waking it.
+
 ## 2026-12-24 — Capability-role evaluation discovery and local benchmark telemetry
 
 - **Shape.** `scripts/benchmark_placement.py` gains `--capability

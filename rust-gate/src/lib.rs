@@ -13,3 +13,4 @@ pub mod reservations;
 pub mod routing;
 pub mod sampler;
 pub mod telemetry;
+pub mod warm_probe;

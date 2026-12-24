@@ -12,6 +12,26 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Rust on-demand worker proxy (`fluxibri-on-demand`).** Added
+  `workers/on-demand-rust`, a minimal-dependency Rust standby proxy with full
+  HTTP, SSE/chunked streaming, process-group idle reaping, `POST /_fluxibri/unload`,
+  and target-redacted logging parity with `workers/on_demand.py`. When built
+  (`make on-demand-rust`, `make up`, `scripts/setup.py --install-gate`, or
+  `scripts/install_remote.sh` on Cargo-equipped nodes), `workers/on_demand.py`
+  hands off in-place via `os.execv`, cutting idle resident RAM from 19.3 MiB to
+  1.7 MiB on Apple Silicon macOS while keeping `FLUXIBRI_ON_DEMAND_PYTHON=1` as
+  an instant stdlib Python rollback.
+- **Dynamic model-pool candidates and real warm state.**
+  `MODEL_POOLS_JSON` members may carry `quality_rank`, `floor` and `role`,
+  and a tier peer no longer has to fit inside the primary's `draw_w`;
+  power is checked against the live surplus during admission. Pool and
+  alias resolution in both Python and Rust gates now uses capability, tools,
+  `text_only`, `floor` (`X-Required-Tier: large` never downgrades to a
+  `floor: "small"` member), host contention and `quality_rank` / scheduler
+  score, and on-demand workers report real `backend_running` state from a
+  bounded, cached `/healthz` probe (`WarmProbe`) that never wakes a sleeping
+  backend. `/channels` and `gate.request` logs report `candidate_count`,
+  `rejected`, `warm` and `score` across both gates.
 - **Capability-role evaluation discovery and local benchmark telemetry.**
   `scripts/benchmark_placement.py` can discover text/vision candidates from
   the live `/channels` inventory by capability (no hardcoded host or model

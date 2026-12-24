@@ -19,7 +19,7 @@ The precedence is fixed (docs/architecture.md):
 from __future__ import annotations
 
 from dataclasses import dataclass, replace as _replace
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from config import Channel, Settings
 from policy import Decision, decide, decide_image, decide_vision
@@ -63,6 +63,11 @@ class Route:
     retry_after_s: int = 0
     pool: str = ""
     pool_peer: bool = False
+    quality_rank: Optional[int] = None
+    candidate_count: Optional[int] = None
+    rejected: Optional[Tuple[str, ...]] = None
+    warm: Optional[bool] = None
+    score: Optional[str] = None
 
     def upstream_payload(self, request: dict) -> dict:
         """Apply the selected worker defaults and the actual completion grant."""
@@ -81,7 +86,7 @@ class Route:
     def log_fields(self) -> Dict[str, Any]:
         """The decision-log fields, from the one place that knows them."""
         decision = self.decision
-        return {
+        fields = {
             "capability": self.capability,
             "requested": self.requested or "-",
             "model": self.served_model or (decision.model if decision else "-"),
@@ -98,6 +103,15 @@ class Route:
             "pool": self.pool or None,
             "pool_peer": self.pool_peer or None,
         }
+        if self.candidate_count is not None:
+            fields["candidate_count"] = self.candidate_count
+        if self.rejected:
+            fields["rejected"] = ",".join(self.rejected)
+        if self.warm is not None:
+            fields["warm"] = bool(self.warm)
+        if self.score:
+            fields["score"] = self.score
+        return fields
 
 
 def image_parts(payload: Any) -> int:
@@ -158,33 +172,57 @@ def keep_named(decision: Decision, model: str, want: str,
     return _replace(decision, model=model), "named model kept"
 
 
-def _alias_decision(decision: Decision, alias, settings: Settings):
-    """The strongest worker of an alias that the granted watts pay for.
+def _member_meets_floor(member, required_tier: str) -> bool:
+    return not (required_tier == "large" and getattr(member, "floor", "") == "small")
 
-    The alias is an ordered list, strongest first. A member the grant
-    cannot pay for is skipped: the next one answers. The energy verdict
-    stays the permission, the alias only names the candidates.
+
+def _member_supports_request(settings: Settings, member, payload: Any,
+                             path: str = CHAT_COMPLETIONS_PATH,
+                             required_tier: str = "") -> bool:
+    if not _member_meets_floor(member, required_tier):
+        return False
+    tool = forced_single_tool(payload)
+    if member.tools and tool not in member.tools:
+        return False
+    name, served = settings.route_for(member.model)
+    return _supports_chat(settings, settings.channels[name], served, payload, path)
+
+
+def _alias_decision(decision: Decision, alias, settings: Settings,
+                    payload: Any = None, path: str = CHAT_COMPLETIONS_PATH,
+                    required_tier: str = ""):
+    """The strongest eligible worker of an alias.
+
+    The alias is an ordered list, strongest first. Energy is decided by
+    the live surplus in the reservation step, not by a static envelope.
     """
-    limit = granted_watts(settings, decision)
+    any_chat_match = False
     for member in alias.members:
-        channel = settings.channels[settings.route_for(member.model)[0]]
-        if fits_watts(channel, limit):
+        if _member_supports_request(settings, member, payload, path, ""):
+            any_chat_match = True
+        if _member_supports_request(settings, member, payload, path, required_tier):
             return (_replace(decision, model=member.model),
-                    "alias %s: %s" % (alias.name, member.model))
-    return decision, "no alias worker fits the granted watts"
+                    "alias %s: %s" % (alias.name, member.model),
+                    member.quality_rank, True)
+    if required_tier == "large" and any_chat_match:
+        return decision, "no alias worker meets the large tier", None, False
+    return decision, "no alias worker", None, False
 
 
 def _swarm_decision(decision: Decision, members, settings: Settings, payload: Any,
-                    path: str = CHAT_COMPLETIONS_PATH):
-    """First dynamic swarm member that fits the granted watts and chat protocol."""
-    limit = granted_watts(settings, decision)
+                    path: str = CHAT_COMPLETIONS_PATH, required_tier: str = ""):
+    """First dynamic swarm member that supports the chat protocol and floor."""
+    any_chat_match = False
     for member in members:
-        ch_name, served = settings.route_for(member.model)
-        channel = settings.channels[ch_name]
-        if fits_watts(channel, limit) and _supports_chat(settings, channel, served, payload, path):
+        if _member_supports_request(settings, member, payload, path, ""):
+            any_chat_match = True
+        if _member_supports_request(settings, member, payload, path, required_tier):
             return (_replace(decision, model=member.model),
-                    "swarm: %s" % member.model)
-    return decision, "no swarm worker fits the granted watts"
+                    "swarm: %s" % member.model,
+                    member.quality_rank, True)
+    if required_tier == "large" and any_chat_match:
+        return decision, "no swarm worker meets the large tier", None, False
+    return decision, "no swarm worker", None, False
 
 
 def forced_single_tool(payload: Any) -> Optional[str]:
@@ -247,13 +285,13 @@ def _unsupported_chat(capability: str, requested: str) -> Route:
 
 
 def eligible_peers(settings: Settings, pool: str, payload: Any, path=CHAT_COMPLETIONS_PATH,
-                   exclude_channel: str = "", max_draw_w: float = 0.0):
-    """Keep only peers qualified for the chat and its tool requirements.
+                   exclude_channel: str = "", max_draw_w: float = 0.0,
+                   required_tier: str = ""):
+    """Keep only peers qualified for the chat, floor and tool requirements.
 
     A tier pool holds the peers of that tier; an alias holds the workers of
     a named group. ``exclude_channel`` leaves out the worker that was
-    already chosen: a channel is offered once, not twice. ``max_draw_w`` is
-    the granted envelope: a worker above it is not a candidate.
+    already chosen: a channel is offered once, not twice.
     """
     members = settings.model_pools.get(pool, ())
     alias = settings.model_aliases.get(pool)
@@ -263,32 +301,29 @@ def eligible_peers(settings: Settings, pool: str, payload: Any, path=CHAT_COMPLE
         members = settings.swarm_members()
     if not members or not isinstance(payload, dict):
         return ()
-    tool = forced_single_tool(payload)
     eligible = []
     for member in members:
-        name, served = settings.route_for(member.model)
+        name, _served = settings.route_for(member.model)
         if name == exclude_channel:
             continue
-        if not fits_watts(settings.channels[name], max_draw_w):
-            continue
-        if (not member.tools or tool in member.tools) and _supports_chat(
-                settings, settings.channels[name], served, payload, path):
+        if _member_supports_request(settings, member, payload, path, required_tier):
             eligible.append(member)
     return tuple(eligible)
 
 
 def pool_routes(route: Route, payload: Any, settings: Settings, path=CHAT_COMPLETIONS_PATH):
     candidates = [route]
-    limit = granted_watts(settings, route.decision) if route.decision else 0.0
     for member in eligible_peers(settings, route.pool, payload, path,
                                  exclude_channel=route.channel.name,
-                                 max_draw_w=limit):
+                                 max_draw_w=0.0,
+                                 required_tier=route.required_tier):
         channel, model = settings.route_for(member.model)
         decision = (_replace(route.decision, model=member.model)
                     if route.decision else None)
         candidates.append(_replace(route, channel=settings.channels[channel],
                                    served_model=model, decision=decision,
-                                   named_note="", pool_peer=True))
+                                   named_note="", pool_peer=True,
+                                   quality_rank=member.quality_rank))
     return candidates
 
 
@@ -353,20 +388,39 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
     if not metered:
         model = requested
         pool = ""
+        rank = None
         alias = settings.model_aliases.get(requested)
         if alias is not None:
-            # An alias names a group of workers: the strongest that fits the
-            # grant answers, the rest are the fallback.
-            pool = requested
-            model = alias.members[0].model if alias.members else requested
+            chosen_member = next(
+                (m for m in alias.members
+                 if _member_supports_request(settings, m, payload, path, required)),
+                None,
+            )
+            if chosen_member is not None:
+                pool = requested
+                model = chosen_member.model
+                rank = chosen_member.quality_rank
+            elif required == "large":
+                model = settings.models["large"]
+            else:
+                pool = requested
+                model = alias.members[0].model if alias.members else requested
         elif requested == SWARM_ROUTE and capability == "text":
-            pool = SWARM_ROUTE
             swarm = settings.swarm_members()
             chosen_member = next(
-                (m for m in swarm if _supports_chat(settings, *route(m.model), payload, path)),
-                swarm[0] if swarm else None,
+                (m for m in swarm
+                 if _member_supports_request(settings, m, payload, path, required)),
+                None,
             )
-            model = chosen_member.model if chosen_member is not None else settings.models["large"]
+            if chosen_member is not None:
+                pool = SWARM_ROUTE
+                model = chosen_member.model
+                rank = chosen_member.quality_rank
+            elif required == "large":
+                model = settings.models["large"]
+            else:
+                pool = SWARM_ROUTE
+                model = swarm[0].model if swarm else settings.models["large"]
         elif capability == "vision" and route(model)[0].capability != "vision":
             model = settings.vision_model
         elif requested in (AUTO_ROUTE, SMALL_ROUTE) and capability == "text":
@@ -376,9 +430,12 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
         if not _supports_chat(settings, channel, served, payload, path):
             return _unsupported_chat(capability, requested)
         return Route(capability=capability, requested=requested,
-                     channel=channel, served_model=served, pool=pool)
+                     channel=channel, served_model=served, pool=pool,
+                     required_tier=required or "", quality_rank=rank)
 
     pool = ""
+    note = ""
+    rank = None
     if capability == "vision":
         decision = decide_vision(signals, settings.policy, settings.vision_model)
         decision, note = keep_named(decision, requested, "vision", settings)
@@ -392,35 +449,43 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
                           job_class=job_class)
         alias = settings.model_aliases.get(requested)
         if alias is not None:
-            # An alias names a group of workers of different strength. The
-            # strongest that the granted watts pay for answers; the others
-            # wait as the fallback. The energy verdict still decides.
-            pool = requested
-            decision, note = _alias_decision(decision, alias, settings)
+            decision, note, rank, matched = _alias_decision(
+                decision, alias, settings, payload, path, required)
+            if matched:
+                pool = requested
         elif requested == SWARM_ROUTE:
-            pool = SWARM_ROUTE
-            decision, note = _swarm_decision(decision, settings.swarm_members(), settings, payload, path)
+            decision, note, rank, matched = _swarm_decision(
+                decision, settings.swarm_members(), settings, payload, path, required)
+            if matched:
+                pool = SWARM_ROUTE
         elif requested in ("", AUTO_ROUTE, SMALL_ROUTE):
             pool = decision.tier
         if required == "large":
             # A large energy grant does not make an explicitly named small
             # model a large one. The primary and qualified large peers can run.
             qualified = (settings.models["large"], *(member.model for member
-                         in eligible_peers(settings, "large", payload, path)))
+                         in eligible_peers(settings, "large", payload, path,
+                                           required_tier="large")))
             if (settings.routes_model(requested)
                     and all(settings.route_for(requested) != settings.route_for(model)
                             for model in qualified)):
                 note = "named model does not meet the large tier"
             else:
-                decision, note = keep_named(decision, requested, "text", settings)
+                decision, named = keep_named(decision, requested, "text", settings)
+                if named:
+                    note = named
         elif requested == SMALL_ROUTE:
-            decision, note = keep_named(decision, settings.models["small"], "text", settings)
+            decision, named = keep_named(decision, settings.models["small"], "text", settings)
+            if named:
+                note = named
             if note == "named model kept":
                 pool = "small"
                 decision = _replace(decision, max_tokens=settings.policy.small_max_tokens)
                 note = "configured small model preferred"
         else:
-            decision, note = keep_named(decision, requested, "text", settings)
+            decision, named = keep_named(decision, requested, "text", settings)
+            if named:
+                note = named
     decision = settings.policy.with_signal_freshness(decision, stale=stale)
     if not decision.allowed:
         # The energy verdict is the first answer: its reason and retry time
@@ -445,7 +510,8 @@ def select_route(*, payload: Any, job_class: str, metered: bool,
         return _unsupported_chat(capability, requested)
     return Route(capability=capability, requested=requested,
                  decision=decision, channel=channel, served_model=served,
-                 named_note=note, required_tier=required or "", pool=pool)
+                 named_note=note, required_tier=required or "", pool=pool,
+                 quality_rank=rank)
 
 
 def select_model3d_route(settings, requested, job_class, metered, signals, stale):

@@ -7,9 +7,13 @@ is proxied unchanged (including streaming responses). After an idle window
 without an active request the backend process group is stopped and its memory
 is released; the next request starts it again.
 
-Stdlib only, so every worker node can run it. Powergate remains the admission
-authority: the proxy never decides whether work is allowed, it only starts the
-worker after the gate has already routed an admitted request to this port.
+Stdlib only, so every worker node can run it. When the compiled
+``fluxibri-on-demand`` Rust binary is present (and ``FLUXIBRI_ON_DEMAND_PYTHON``
+is not enabled), the CLI entrypoint hands off via ``os.execv`` so resident idle
+proxies shed the Python interpreter footprint under the same service PID while
+preserving instant stdlib rollback. Powergate remains the admission authority:
+the proxy never decides whether work is allowed, it only starts the worker
+after the gate has already routed an admitted request to this port.
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ import argparse
 import http.client
 import json
 import os
+from pathlib import Path
 import re
 import signal
 import subprocess
@@ -38,6 +43,26 @@ HOP_HEADERS = {
 }
 DEFAULT_IDLE_SECONDS = 900.0
 DEFAULT_START_TIMEOUT = 180.0
+
+
+def native_binary(script_path=None):
+    """Return an executable fluxibri-on-demand Rust binary, or None for Python fallback."""
+    if os.environ.get("FLUXIBRI_ON_DEMAND_PYTHON", "").strip().lower() in ("1", "true", "yes"):
+        return None
+    override = os.environ.get("FLUXIBRI_ON_DEMAND_BIN", "").strip()
+    here = Path(script_path or __file__).resolve()
+    candidates = []
+    if override:
+        candidates.append(Path(override))
+    candidates.append(here.with_name("fluxibri-on-demand"))
+    if len(here.parents) > 1:
+        candidates.append(
+            here.parents[1] / "build" / "cargo.noindex" / "release" / "fluxibri-on-demand"
+        )
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate
+    return None
 
 
 def _correlation_id(headers):
@@ -417,4 +442,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    _native = native_binary()
+    if _native is not None:
+        os.execv(str(_native), [str(_native), *sys.argv[1:]])
     raise SystemExit(main())

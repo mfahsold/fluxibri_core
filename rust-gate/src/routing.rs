@@ -36,6 +36,11 @@ pub struct Route {
     pub retry_after_s: u32,
     pub pool: String,
     pub pool_peer: bool,
+    pub quality_rank: Option<i32>,
+    pub candidate_count: Option<usize>,
+    pub rejected: Option<Vec<String>>,
+    pub warm: Option<bool>,
+    pub score: Option<String>,
 }
 
 impl Default for Route {
@@ -56,6 +61,11 @@ impl Default for Route {
             retry_after_s: 0,
             pool: String::new(),
             pool_peer: false,
+            quality_rank: None,
+            candidate_count: None,
+            rejected: None,
+            warm: None,
+            score: None,
         }
     }
 }
@@ -121,7 +131,7 @@ impl Route {
         } else {
             Value::String("gating bypassed".into())
         };
-        json!({
+        let mut fields = json!({
             "capability": self.capability,
             "requested": if self.requested.is_empty() { "-" } else { self.requested.as_str() },
             "model": if !self.served_model.is_empty() {
@@ -141,7 +151,22 @@ impl Route {
             "named": if self.named_note.is_empty() { None } else { Some(self.named_note.clone()) },
             "pool": if self.pool.is_empty() { None } else { Some(self.pool.clone()) },
             "pool_peer": if self.pool_peer { Some(true) } else { None },
-        })
+        });
+        if let Value::Object(ref mut map) = fields {
+            if let Some(count) = self.candidate_count {
+                map.insert("candidate_count".into(), json!(count));
+            }
+            if let Some(rejected) = self.rejected.as_ref().filter(|items| !items.is_empty()) {
+                map.insert("rejected".into(), Value::String(rejected.join(",")));
+            }
+            if let Some(warm) = self.warm {
+                map.insert("warm".into(), Value::Bool(warm));
+            }
+            if let Some(score) = self.score.as_ref().filter(|text| !text.is_empty()) {
+                map.insert("score".into(), Value::String(score.clone()));
+            }
+        }
+        fields
     }
 }
 
@@ -229,20 +254,66 @@ pub fn keep_named(
     (updated, "named model kept".into())
 }
 
-fn alias_decision(decision: &Decision, alias: &crate::config::ModelAlias, settings: &GateConfig) -> (Decision, String) {
-    let limit = granted_watts(settings, decision);
+fn member_meets_floor(member: &crate::config::PoolMember, required_tier: &str) -> bool {
+    !(required_tier == "large" && member.floor == "small")
+}
+
+fn member_supports_request(
+    settings: &GateConfig,
+    member: &crate::config::PoolMember,
+    payload: Option<&Value>,
+    path: &str,
+    required_tier: &str,
+) -> bool {
+    if !member_meets_floor(member, required_tier) {
+        return false;
+    }
+    let tool = forced_single_tool(payload);
+    if !member.tools.is_empty() && !tool.as_ref().map_or(false, |value| member.tools.contains(value)) {
+        return false;
+    }
+    let Some((name, served)) = settings.route_for(&member.model) else {
+        return false;
+    };
+    let Some(channel) = settings.channels.get(&name) else {
+        return false;
+    };
+    supports_chat(settings, channel, &served, payload, path)
+}
+
+fn alias_decision(
+    decision: &Decision,
+    alias: &crate::config::ModelAlias,
+    settings: &GateConfig,
+    payload: Option<&Value>,
+    path: &str,
+    required_tier: &str,
+) -> (Decision, String, Option<i32>, bool) {
+    let mut any_chat_match = false;
     for member in &alias.members {
-        if let Some((name, _)) = settings.route_for(&member.model) {
-            if let Some(channel) = settings.channels.get(&name) {
-                if fits_watts(channel, limit) {
-                    let mut updated = decision.clone();
-                    updated.model = member.model.clone();
-                    return (updated, format!("alias {}: {}", alias.name, member.model));
-                }
-            }
+        if member_supports_request(settings, member, payload, path, "") {
+            any_chat_match = true;
+        }
+        if member_supports_request(settings, member, payload, path, required_tier) {
+            let mut updated = decision.clone();
+            updated.model = member.model.clone();
+            return (
+                updated,
+                format!("alias {}: {}", alias.name, member.model),
+                member.quality_rank,
+                true,
+            );
         }
     }
-    (decision.clone(), "no alias worker fits the granted watts".into())
+    if required_tier == "large" && any_chat_match {
+        return (
+            decision.clone(),
+            "no alias worker meets the large tier".into(),
+            None,
+            false,
+        );
+    }
+    (decision.clone(), "no alias worker".into(), None, false)
 }
 
 fn swarm_decision(
@@ -250,20 +321,33 @@ fn swarm_decision(
     settings: &GateConfig,
     payload: Option<&Value>,
     path: &str,
-) -> (Decision, String) {
-    let limit = granted_watts(settings, decision);
+    required_tier: &str,
+) -> (Decision, String, Option<i32>, bool) {
+    let mut any_chat_match = false;
     for member in settings.swarm_members() {
-        if let Some((name, served)) = settings.route_for(&member.model) {
-            if let Some(channel) = settings.channels.get(&name) {
-                if fits_watts(channel, limit) && supports_chat(settings, channel, &served, payload, path) {
-                    let mut updated = decision.clone();
-                    updated.model = member.model.clone();
-                    return (updated, format!("swarm: {}", member.model));
-                }
-            }
+        if member_supports_request(settings, &member, payload, path, "") {
+            any_chat_match = true;
+        }
+        if member_supports_request(settings, &member, payload, path, required_tier) {
+            let mut updated = decision.clone();
+            updated.model = member.model.clone();
+            return (
+                updated,
+                format!("swarm: {}", member.model),
+                member.quality_rank,
+                true,
+            );
         }
     }
-    (decision.clone(), "no swarm worker fits the granted watts".into())
+    if required_tier == "large" && any_chat_match {
+        return (
+            decision.clone(),
+            "no swarm worker meets the large tier".into(),
+            None,
+            false,
+        );
+    }
+    (decision.clone(), "no swarm worker".into(), None, false)
 }
 
 pub fn forced_single_tool(payload: Option<&Value>) -> Option<String> {
@@ -405,6 +489,18 @@ pub fn eligible_peers<'a>(
     exclude_channel: &str,
     max_draw_w: f64,
 ) -> Vec<crate::config::PoolMember> {
+    eligible_peers_for_tier(settings, pool, payload, path, exclude_channel, max_draw_w, "")
+}
+
+pub fn eligible_peers_for_tier<'a>(
+    settings: &'a GateConfig,
+    pool: &str,
+    payload: Option<&Value>,
+    path: &str,
+    exclude_channel: &str,
+    _max_draw_w: f64,
+    required_tier: &str,
+) -> Vec<crate::config::PoolMember> {
     let swarm_owned = if pool == SWARM_ROUTE {
         settings.swarm_members()
     } else {
@@ -424,25 +520,15 @@ pub fn eligible_peers<'a>(
     if members.is_empty() || payload.and_then(Value::as_object).is_none() {
         return Vec::new();
     }
-    let tool = forced_single_tool(payload);
     let mut eligible = Vec::new();
     for member in &members {
-        let Some((name, served)) = settings.route_for(&member.model) else {
+        let Some((name, _)) = settings.route_for(&member.model) else {
             continue;
         };
         if name == exclude_channel {
             continue;
         }
-        let Some(channel) = settings.channels.get(&name) else {
-            continue;
-        };
-        if !fits_watts(channel, max_draw_w) {
-            continue;
-        }
-        if !member.tools.is_empty() && !tool.as_ref().map_or(false, |value| member.tools.contains(value)) {
-            continue;
-        }
-        if supports_chat(settings, channel, &served, payload, path) {
+        if member_supports_request(settings, member, payload, path, required_tier) {
             eligible.push(member.clone());
         }
     }
@@ -451,14 +537,18 @@ pub fn eligible_peers<'a>(
 
 pub fn pool_routes(route: &Route, payload: Option<&Value>, settings: &GateConfig, path: &str) -> Vec<Route> {
     let mut candidates = vec![route.clone()];
-    let limit = route
-        .decision
-        .as_ref()
-        .map_or(0.0, |decision| granted_watts(settings, decision));
     let Some(channel) = route.channel.as_ref() else {
         return candidates;
     };
-    for member in eligible_peers(settings, &route.pool, payload, path, &channel.name, limit) {
+    for member in eligible_peers_for_tier(
+        settings,
+        &route.pool,
+        payload,
+        path,
+        &channel.name,
+        0.0,
+        &route.required_tier,
+    ) {
         if let Some((channel_name, model)) = settings.route_for(&member.model) {
             if let Some(channel) = settings.channels.get(&channel_name) {
                 let mut peer = route.clone();
@@ -471,6 +561,7 @@ pub fn pool_routes(route: &Route, payload: Option<&Value>, settings: &GateConfig
                 }
                 peer.named_note.clear();
                 peer.pool_peer = true;
+                peer.quality_rank = member.quality_rank;
                 candidates.push(peer);
             }
         }
@@ -578,33 +669,44 @@ pub fn select_route(
     if !metered {
         let mut model = requested.clone();
         let mut pool = String::new();
+        let mut quality_rank = None;
         if let Some(alias) = settings.model_pools.aliases.get(&requested) {
-            pool = requested.clone();
-            model = alias
+            let chosen = alias
                 .members
-                .first()
-                .map(|member| member.model.clone())
-                .unwrap_or_else(|| requested.clone());
+                .iter()
+                .find(|member| member_supports_request(settings, member, payload, path, &required));
+            if let Some(member) = chosen {
+                pool = requested.clone();
+                model = member.model.clone();
+                quality_rank = member.quality_rank;
+            } else if required == "large" {
+                model = settings.models.large.clone();
+            } else {
+                pool = requested.clone();
+                model = alias
+                    .members
+                    .first()
+                    .map(|member| member.model.clone())
+                    .unwrap_or_else(|| requested.clone());
+            }
         } else if requested == SWARM_ROUTE && capability == "text" {
-            pool = SWARM_ROUTE.into();
             let swarm = settings.swarm_members();
             let chosen = swarm
                 .iter()
-                .find(|member| {
-                    settings
-                        .route_for(&member.model)
-                        .and_then(|(name, served)| {
-                            settings
-                                .channels
-                                .get(&name)
-                                .filter(|channel| supports_chat(settings, channel, &served, payload, path))
-                        })
-                        .is_some()
-                })
-                .or_else(|| swarm.first());
-            model = chosen
-                .map(|member| member.model.clone())
-                .unwrap_or_else(|| settings.models.large.clone());
+                .find(|member| member_supports_request(settings, member, payload, path, &required));
+            if let Some(member) = chosen {
+                pool = SWARM_ROUTE.into();
+                model = member.model.clone();
+                quality_rank = member.quality_rank;
+            } else if required == "large" {
+                model = settings.models.large.clone();
+            } else {
+                pool = SWARM_ROUTE.into();
+                model = swarm
+                    .first()
+                    .map(|member| member.model.clone())
+                    .unwrap_or_else(|| settings.models.large.clone());
+            }
         } else if capability == "vision"
             && settings
                 .route_for(&model)
@@ -648,13 +750,16 @@ pub fn select_route(
             decision: None,
             channel,
             served_model: served,
+            required_tier: required,
             pool,
+            quality_rank,
             ..Default::default()
         };
     }
 
     let mut pool = String::new();
     let mut note = String::new();
+    let mut quality_rank = None;
     let decision = if capability == "vision" {
         let decision = settings.policy.decide_vision(&signals_value, &settings.vision_model);
         let (decision, named) = keep_named(&decision, &requested, "vision", settings);
@@ -673,15 +778,23 @@ pub fn select_route(
         }
         let mut decision = settings.policy.decide_with_models(&signals_value, job_class, &settings.models);
         if let Some(alias) = settings.model_pools.aliases.get(&requested) {
-            pool = requested.clone();
-            let (updated, named) = alias_decision(&decision, alias, settings);
+            let (updated, named, member_rank, matched) =
+                alias_decision(&decision, alias, settings, payload, path, &required);
             decision = updated;
             note = named;
+            quality_rank = member_rank;
+            if matched {
+                pool = requested.clone();
+            }
         } else if requested == SWARM_ROUTE {
-            pool = SWARM_ROUTE.into();
-            let (updated, named) = swarm_decision(&decision, settings, payload, path);
+            let (updated, named, member_rank, matched) =
+                swarm_decision(&decision, settings, payload, path, &required);
             decision = updated;
             note = named;
+            quality_rank = member_rank;
+            if matched {
+                pool = SWARM_ROUTE.into();
+            }
         } else if requested.is_empty() || requested == AUTO_ROUTE || requested == SMALL_ROUTE {
             pool = decision.tier.clone();
         }
@@ -690,7 +803,7 @@ pub fn select_route(
             if let Some((name, served)) = settings.route_for(&settings.models.large) {
                 qualified.push((name, served));
             }
-            for member in eligible_peers(settings, "large", payload, path, "", 0.0) {
+            for member in eligible_peers_for_tier(settings, "large", payload, path, "", 0.0, "large") {
                 if let Some(target) = settings.route_for(&member.model) {
                     qualified.push(target);
                 }
@@ -705,12 +818,16 @@ pub fn select_route(
             } else {
                 let (updated, named) = keep_named(&decision, &requested, "text", settings);
                 decision = updated;
-                note = named;
+                if !named.is_empty() {
+                    note = named;
+                }
             }
         } else if requested == SMALL_ROUTE {
             let (updated, named) = keep_named(&decision, &settings.models.small, "text", settings);
             decision = updated;
-            note = named;
+            if !named.is_empty() {
+                note = named;
+            }
             if note == "named model kept" {
                 pool = "small".into();
                 decision.max_tokens = settings.policy.small_max_tokens;
@@ -719,7 +836,9 @@ pub fn select_route(
         } else {
             let (updated, named) = keep_named(&decision, &requested, "text", settings);
             decision = updated;
-            note = named;
+            if !named.is_empty() {
+                note = named;
+            }
         }
         decision
     };
@@ -781,6 +900,7 @@ pub fn select_route(
         named_note: note,
         required_tier: required,
         pool,
+        quality_rank,
         ..Default::default()
     }
 }
@@ -1150,7 +1270,55 @@ mod tests {
         let alias = select_route(Some(&json!({"model": "fleet", "messages": []})), "interactive", true, &settings, Some(&sunny()), false, "", CHAT_COMPLETIONS_PATH, None);
         assert_eq!(alias.channel_name(), Some("text"));
         assert_eq!(alias.pool, "fleet");
+        assert_eq!(alias.named_note, "alias fleet: text:large");
         let swarm = select_route(Some(&json!({"model": "swarm", "messages": []})), "interactive", true, &settings, Some(&sunny()), false, "", CHAT_COMPLETIONS_PATH, None);
         assert_eq!(swarm.channel_name(), Some("text"));
+        assert_eq!(swarm.named_note, "swarm: text:large");
+    }
+
+    #[test]
+    fn alias_floor_filtering_wider_peer_and_log_fields_match_python() {
+        let channels = json!({
+            "jetson": {"base": "http://127.0.0.1:8080/v1", "capability": "text", "models": ["e2b"], "draw_w": 20.0, "max_inflight": 1},
+            "npu8b": {"base": "http://127.0.0.1:8098/v1", "capability": "text", "models": ["qwen3-8b"], "draw_w": 35.0, "max_inflight": 1},
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "models": ["gemma-12b"], "draw_w": 35.0, "max_inflight": 1},
+            "vision": {"base": "http://127.0.0.1:8090/v1", "capability": "vision", "draw_w": 35.0},
+            "voice": {"base": "http://127.0.0.1:8085", "capability": "voice"}
+        }).to_string();
+        let pools = json!({
+            "small": [{"model": "npu8b:qwen3-8b", "quality_rank": 0}],
+            "aliases": {
+                "fleet": [
+                    {"model": "jetson:e2b", "floor": "small", "quality_rank": 2},
+                    {"model": "npu8b:qwen3-8b", "floor": "large", "quality_rank": 0},
+                    {"model": "text:gemma-12b", "floor": "large", "quality_rank": 1}
+                ]
+            }
+        }).to_string();
+        let settings = settings(&[
+            ("CHANNELS_JSON", channels.as_str()),
+            ("MODEL_SMALL", "jetson:e2b"),
+            ("MODEL_LARGE", "text:gemma-12b"),
+            ("MODEL_POOLS_JSON", pools.as_str()),
+        ]);
+        let payload = json!({"model": "fleet", "messages": [{"role": "user", "content": "hi"}]});
+        let mut route = select_route(Some(&payload), "interactive", true, &settings, Some(&sunny()), false, "large", CHAT_COMPLETIONS_PATH, None);
+        assert_eq!(route.channel_name(), Some("npu8b"));
+        assert_eq!(route.named_note, "alias fleet: npu8b:qwen3-8b");
+        assert_eq!(route.quality_rank, Some(0));
+        let candidates = pool_routes(&route, Some(&payload), &settings, CHAT_COMPLETIONS_PATH);
+        let names: Vec<_> = candidates.iter().filter_map(Route::channel_name).collect();
+        assert_eq!(names, vec!["npu8b", "text"]);
+        assert_eq!(candidates[1].quality_rank, Some(1));
+
+        route.candidate_count = Some(2);
+        route.rejected = Some(vec!["text".into()]);
+        route.warm = Some(true);
+        route.score = Some("0,0,0,0,140,140,0,0".into());
+        let fields = route.log_fields();
+        assert_eq!(fields["candidate_count"], json!(2));
+        assert_eq!(fields["rejected"], json!("text"));
+        assert_eq!(fields["warm"], json!(true));
+        assert_eq!(fields["score"], json!("0,0,0,0,140,140,0,0"));
     }
 }

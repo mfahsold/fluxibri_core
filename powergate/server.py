@@ -101,9 +101,48 @@ VOICE_POWER_BUSY = "not enough surplus for voice alongside active model requests
 VOICE_IMAGE_BUSY = "a local image render is in progress"
 MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
 CLIENT_SOCKET_TIMEOUT_S = 30
+WARM_PROBE_TIMEOUT_S = 0.5
+WARM_PROBE_CACHE_S = 1.0
 CONTEXT_COUNT_TIMEOUT_S = 5
 MODEL_LOADING_RETRY_S = 5
 MAX_COUNT_REPLY_BYTES = 4096
+
+
+class WarmProbe:
+    """Read-only health probes for on-demand workers.
+
+    A probe never starts a backend. It asks the worker's own
+    ``/healthz`` endpoint for a short bounded time and caches the answer
+    so repeated decisions do not stampede a sleeping node.
+    """
+
+    def __init__(self, timeout=WARM_PROBE_TIMEOUT_S, cache_s=WARM_PROBE_CACHE_S):
+        self.timeout = float(timeout)
+        self.cache_s = float(cache_s)
+        self.cache = {}
+
+    def running(self, channel):
+        if not channel.on_demand:
+            return True
+        key = channel.base
+        now = time.monotonic()
+        entry = self.cache.get(key)
+        if entry is not None and now - entry[0] < self.cache_s:
+            return entry[1]
+        parsed = urllib.parse.urlsplit(channel.base)
+        url = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "/healthz", "", ""))
+        try:
+            with config.network.open_endpoint(url, timeout=self.timeout) as response:
+                if response.getcode() != 200:
+                    result = False
+                else:
+                    raw = response.read(4096)
+                    data = json.loads(raw)
+                    result = bool(data.get("backend_running", False))
+        except (OSError, ValueError, json.JSONDecodeError):
+            result = False
+        self.cache[key] = (now, result)
+        return result
 
 
 def _is_timeout_error(error):
@@ -469,6 +508,7 @@ class Handler(BaseHTTPRequestHandler):
     circuits = Circuits()
     ledger = ChannelLedger()
     latencies = LatencyTracker()
+    warm_probe = WarmProbe()
     # How often a request wanted a channel that was cooling down.  A host-side
     # lease reads this to decide whether starting an on-demand unit is useful;
     # it is a demand signal, never a permission.
@@ -638,6 +678,7 @@ class Handler(BaseHTTPRequestHandler):
                     "energy_class": c.energy_class, "base": c.base, "host_group": c.physical_group,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
                     "on_demand": c.on_demand, "text_only": c.text_only,
+                    "backend_running": self.warm_probe.running(c),
                     **({"context_window": c.context_window} if c.context_window else {}),
                     "models": model_names, "energy": ledger.get(c.name),
                     "inflight": occupied.get(c.base, 0),
@@ -675,6 +716,7 @@ class Handler(BaseHTTPRequestHandler):
                     max_slots=dynamic_max_inflight(
                         self.latencies.latency_ms(ch.name), base_slots),
                     on_demand=ch.on_demand,
+                    backend_running=(not ch.on_demand) or self.warm_probe.running(ch),
                     host_image_busy=(hgroup in image_busy_groups),
                     host_voice_yield=bool(voice_io_group and hgroup == voice_io_group),
                 ))
@@ -1041,13 +1083,21 @@ class Handler(BaseHTTPRequestHandler):
         single = (metered and route.decision.tier == "small"
                   and available < self.settings.policy.small_threshold_w)
         started = time.monotonic()
+        # Read-only health probes for on-demand candidates; they never wake a
+        # sleeping worker. The reservation then sees the warm/cold state.
+        warm = None
+        if any(candidate.channel.on_demand for candidate in candidates):
+            warm = {
+                candidate.channel.base: self.warm_probe.running(candidate.channel)
+                for candidate in candidates if candidate.channel.on_demand
+            }
         # An alias is a list of workers of different strength: the first free
         # one answers. A tier pool is a group of the same kind: the least
         # loaded one answers.
         ordered = route.pool in self.settings.model_aliases
         chosen, blocked = self.reservations.acquire(
             candidates, self.settings, self.circuits, available_w=available, single=single,
-            attempt=started, ordered=ordered, latencies=self.latencies)
+            attempt=started, ordered=ordered, latencies=self.latencies, warm=warm)
         if blocked:
             if context_tried:
                 if not context_fitted and not has_strictly_wider:
@@ -1076,16 +1126,41 @@ class Handler(BaseHTTPRequestHandler):
                 status, error_type = 503, "power_busy"
                 reason = "not enough surplus for this model alongside active work"
             denied = _replace(route, status=status, error_type=error_type,
-                              error_message=reason, retry_after_s=wait)
+                              error_message=reason, retry_after_s=wait,
+                              candidate_count=len(candidates),
+                              rejected=tuple(candidate.channel.name
+                                             for candidate in candidates),
+                              warm=None)
             self._log_route(denied, job_class, metered,
                             circuit="open" if kind == "circuit" else None)
             return self.send_json(status, {"error": {
                 "type": error_type, "message": reason}},
                 {"Retry-After": str(wait), "X-Fluxibri-Error-Type": error_type})
         try:
-            rejection = self.forward_admitted(body, payload, chosen, job_class, metered, started)
+            if chosen is not None:
+                log_route = _replace(
+                    chosen,
+                    candidate_count=len(candidates),
+                    rejected=tuple(
+                        candidate.channel.name
+                        for candidate in candidates
+                        if candidate.channel.name != chosen.channel.name
+                    ),
+                    warm=((not chosen.channel.on_demand)
+                          or bool(warm and warm.get(chosen.channel.base))),
+                    score=self.reservations.last_score(chosen.channel),
+                )
+            else:
+                log_route = _replace(
+                    route,
+                    candidate_count=len(candidates),
+                    rejected=tuple(candidate.channel.name for candidate in candidates),
+                    warm=None,
+                )
+            rejection = self.forward_admitted(body, payload, log_route, job_class, metered, started)
         finally:
-            self.reservations.release(chosen.channel)
+            if chosen is not None:
+                self.reservations.release(chosen.channel)
         if rejection:
             if not context_fitted and rejection[1] == "context_window":
                 tried = context_tried + ((chosen, rejection),)

@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         app config check-exporter up down \
-        install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate
+        install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -32,6 +32,7 @@ demo-window: ## Wandernder Testtag: 11 Uhr, volle Batterie, Tag in 30 min (zeigt
 up: ## Plant simulator + Rust workstation gate, backgrounded (logs in .run/)
 	@mkdir -p $(RUN)
 	@cargo build --locked --release --manifest-path rust-gate/Cargo.toml > $(RUN)/rust-gate-build.log 2>&1 || { tail -20 $(RUN)/rust-gate-build.log; exit 1; }
+	@cargo build --locked --release --manifest-path workers/on-demand-rust/Cargo.toml > $(RUN)/on-demand-build.log 2>&1 || { tail -20 $(RUN)/on-demand-build.log; exit 1; }
 	@if curl -s -m 1 http://127.0.0.1:9123/energy | grep -q .; then \
 	  echo "plant already answering on :9123"; elif [ -f $(RUN)/plant.pid ] && kill -0 $$(cat $(RUN)/plant.pid) 2>/dev/null; then \
 	  echo "plant already running ($$(cat $(RUN)/plant.pid))"; else \
@@ -190,15 +191,16 @@ serve-gate: ## Rust Powergate in front of the model server (:8091 -> :8090)
 	POWERGATE_PORT=$${POWERGATE_PORT:-8091} \
 	build/cargo.noindex/release/fluxibri-gate --production --bind 127.0.0.1 --port $${POWERGATE_PORT:-8091}
 
-verify-rust: ## Run Rust Powergate tests and Python parity checks
+verify-rust: ## Run Rust Powergate and on-demand worker proxy tests
 	cargo test --locked --manifest-path rust-gate/Cargo.toml
+	cargo test --locked --manifest-path workers/on-demand-rust/Cargo.toml
 
 verify-local: test test-tools test-session test-acp verify-rust strings links ports ## Everything that must pass before a commit
 
 verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac
 
 
-release: verify-local rust-gate ## Verify, build, push, and roll out to all configured nodes
+release: verify-local rust-gate on-demand-rust ## Verify, build, push, and roll out to all configured nodes
 	git push origin HEAD
 	@for dev in jetson pi pi-worker t14s; do \
 	  make install-$$dev RESTART=1 || echo "unreachable: $$dev"; \
@@ -208,3 +210,6 @@ release: verify-local rust-gate ## Verify, build, push, and roll out to all conf
 
 rust-gate: ## Build the production Rust Powergate
 	cargo build --locked --release --manifest-path rust-gate/Cargo.toml
+
+on-demand-rust: ## Build the Rust on-demand worker proxy
+	cargo build --locked --release --manifest-path workers/on-demand-rust/Cargo.toml

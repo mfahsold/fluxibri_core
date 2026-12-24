@@ -330,14 +330,15 @@ On an upgrade, set the workstation Jetson channel's `draw_w` to `20.0` and
 The [workstation worker profile](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/workstation/powergate.env.example)
 also shows `MODEL_POOLS_JSON`. Each tier lists optional peers by configured
 model name. The primary is implied by `MODEL_SMALL` or `MODEL_LARGE`. A peer
-must have an explicit concurrency limit and a positive `draw_w` within the
-primary's draw. List the exact forced tools a specialist is qualified for.
+must have an explicit concurrency limit and a positive `draw_w`; it no
+longer has to fit inside the primary's draw. Power is checked against the
+live surplus when the request is admitted. List the exact forced tools a specialist is qualified for.
 Omitting `tools` makes the peer eligible for any text request in that tier.
 
 The `aliases` object in the same variable gives a client one name for a
 group of workers of different strength. The members are listed strongest
-first: the first one that is free and that the granted watts pay for
-answers, the next ones are the fallback. Use it when a caller should not
+first: the first one that is free answers, the next ones are the fallback.
+Energy is decided against the live surplus during admission. Use it when a caller should not
 have to know which machine is up — for example `fleet` for a team that
 should work on the best worker the sun currently pays for.
 

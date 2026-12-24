@@ -12,8 +12,8 @@ import json
 import math
 import re
 import urllib.parse
-from dataclasses import dataclass, field
-from typing import Dict, List, Tuple
+from dataclasses import dataclass, field, replace
+from typing import Dict, List, Optional, Tuple
 
 if __package__:
     from . import network
@@ -145,6 +145,9 @@ class PoolMember:
     model: str
     tools: Tuple[str, ...]
     text_only: bool = False
+    quality_rank: Optional[int] = None
+    floor: str = ""
+    role: str = ""
 
 
 @dataclass(frozen=True)
@@ -274,7 +277,8 @@ class Settings:
             if not served:
                 continue
             seen_channels.add(ch.name)
-            members.append(PoolMember("%s:%s" % (ch.name, served), (), text_only=ch.text_only))
+            members.append(PoolMember("%s:%s" % (ch.name, served), (), text_only=ch.text_only,
+                                       role=ch.capability))
         return tuple(members)
 
 
@@ -714,12 +718,17 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
 
 def _pool_member(raw, label, problems):
     """One pool or alias member: a model name with its tool requirements."""
-    if not isinstance(raw, dict) or set(raw) - {"model", "tools", "text_only"}:
-        problems.append("%s member must have model and may set tools or text_only" % label)
+    allowed = {"model", "tools", "text_only", "quality_rank", "floor", "role"}
+    if not isinstance(raw, dict) or set(raw) - allowed:
+        problems.append("%s member must have model and may set tools, text_only, "
+                        "quality_rank, floor or role" % label)
         return None
     model = raw.get("model")
     tools = raw.get("tools", [])
     text_only = raw.get("text_only", False)
+    quality_rank = raw.get("quality_rank")
+    floor = raw.get("floor", "")
+    role = raw.get("role", "")
     if (not isinstance(model, str) or not model.strip() or model.strip() != model
             or not isinstance(tools, list)
             or any(not isinstance(tool, str) or not tool.strip()
@@ -730,7 +739,16 @@ def _pool_member(raw, label, problems):
         problems.append("%s text_only must be a boolean and cannot be enabled with "
                         "forced tools" % label)
         return None
-    return PoolMember(model, tuple(tools), text_only)
+    if quality_rank is not None and (type(quality_rank) is not int or quality_rank < 0):
+        problems.append("%s quality_rank must be a nonnegative integer" % label)
+        return None
+    if floor and (not isinstance(floor, str) or floor not in ("small", "large")):
+        problems.append("%s floor must be 'small' or 'large'" % label)
+        return None
+    if role and (not isinstance(role, str) or not role.strip() or role.strip() != role):
+        problems.append("%s role must be a non-empty label" % label)
+        return None
+    return PoolMember(model, tuple(tools), text_only, quality_rank, floor, role)
 
 
 def _member_target(member, routes, channels):
@@ -774,13 +792,18 @@ def _load_model_pools(raw, models, routes, channels, problems):
             if target not in seen and target and primary:
                 channel = channels[target[0]]
                 if (channel.capability == "text" and not (channel.text_only and member.tools)
-                        and 0 < channel.draw_w <= channels[primary[0]].draw_w
+                        and 0 < channel.draw_w
                         and channel.max_inflight > 0):
                     seen.add(target)
+                    member = replace(
+                        member,
+                        floor=tier if not member.floor else member.floor,
+                        role=member.role or channel.capability,
+                    )
                     configured.append(member)
                     continue
             problems.append("MODEL_POOLS_JSON %s model %r must be a distinct configured text "
-                            "route with max_inflight and draw_w within the primary budget"
+                            "route with max_inflight and a measured draw_w"
                             % (tier, member.model))
         pools[tier] = tuple(configured)
 
@@ -807,12 +830,15 @@ def _load_model_pools(raw, models, routes, channels, problems):
             target = _member_target(member, routes, channels)
             if target and target not in seen:
                 channel = channels[target[0]]
-                if channel.capability == "text" and channel.max_inflight > 0:
+                if (channel.capability == "text" and 0 < channel.draw_w
+                        and channel.max_inflight > 0):
                     seen.add(target)
+                    member = replace(member, role=member.role or channel.capability)
                     configured.append(member)
                     continue
             problems.append("%s model %r must be a distinct configured text route "
-                            "with max_inflight" % (label, member.model))
+                            "with max_inflight and a measured draw_w"
+                            % (label, member.model))
         if configured:
             aliases[name] = ModelAlias(name, tuple(configured))
     return pools, aliases

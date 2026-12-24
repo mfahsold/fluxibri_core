@@ -156,7 +156,8 @@ class Upstream(BaseHTTPRequestHandler):
         self.wfile.write(blob)
 
     def do_GET(self):
-        self._record("")
+        if self.path.split("?", 1)[0] != "/healthz":
+            self._record("")
 
 
 CONFIG_KEYS = ("ENERGY_ENDPOINT", "ENERGY_TIMEOUT", "ENERGY_TTL", "ENERGY_STALE_MAX",
@@ -1126,7 +1127,8 @@ def tagged_upstream(tag, hold=None, count_tokens=None, count_delay=0.0):
             self.wfile.write(blob)
 
         def do_GET(self):
-            self._record("")
+            if self.path.split("?", 1)[0] != "/healthz":
+                self._record("")
 
     return Up
 

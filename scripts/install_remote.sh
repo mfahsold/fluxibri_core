@@ -176,10 +176,18 @@ if [ -n "$env_src" ]; then
   fi
 fi
 
+# 3b. Build the optional Rust on-demand worker proxy when Cargo is available;
+#     nodes without a Rust toolchain keep the stdlib Python fallback.
+remote "if command -v cargo >/dev/null 2>&1 && [ -w $src_dir ] && [ -f $src_dir/workers/on-demand-rust/Cargo.toml ]; then (cd $src_dir && cargo build --locked --release --manifest-path workers/on-demand-rust/Cargo.toml) || echo 'note: fluxibri-on-demand build skipped; keeping Python fallback'; fi"
+
 # 4. Managed runtime files must be present before their units can start.
 for pair in $files; do
   file_src=${pair%%:*}; file_dst=${pair#*:}
   remote "$sudo install -D -m 0644 $src_dir/$file_src $file_dst"
+  if [ "$file_src" = "workers/on_demand.py" ]; then
+    bin_dst="$(dirname "$file_dst")/fluxibri-on-demand"
+    remote "if [ -x $src_dir/build/cargo.noindex/release/fluxibri-on-demand ]; then $sudo install -D -m 0755 $src_dir/build/cargo.noindex/release/fluxibri-on-demand $bin_dst; fi"
+  fi
 done
 
 # 5. Units: install, then enable. Model paths inside are checked by the
@@ -238,4 +246,3 @@ fi
 
 echo
 echo "verify from the workstation:  fluxibri fleet && fluxibri doctor"
-echo "done."

@@ -21,6 +21,7 @@ use fluxibri_gate::routing::{
     SWARM_ROUTE,
 };
 use fluxibri_gate::sampler::{mono_now, PowerReading, Sampler};
+use fluxibri_gate::warm_probe::WarmProbe;
 use futures_util::stream;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{json, Value};
@@ -42,6 +43,7 @@ struct AppState {
     latencies: Arc<LatencyTracker>,
     wanted: Arc<Mutex<HashMap<String, u64>>>,
     client: reqwest::Client,
+    warm_probe: Arc<WarmProbe>,
     production: bool,
 }
 
@@ -231,6 +233,18 @@ fn log_gate_request(
     }
     if route.pool_peer {
         fields.push(("pool_peer".into(), "true".into()));
+    }
+    if let Some(count) = route.candidate_count {
+        fields.push(("candidate_count".into(), count.to_string()));
+    }
+    if let Some(rejected) = route.rejected.as_ref().filter(|items| !items.is_empty()) {
+        fields.push(("rejected".into(), rejected.join(",")));
+    }
+    if let Some(warm) = route.warm {
+        fields.push(("warm".into(), bool_text(warm)));
+    }
+    if let Some(score) = route.score.as_ref().filter(|text| !text.is_empty()) {
+        fields.push(("score".into(), score.clone()));
     }
     fields.push(("id".into(), id.to_string()));
     fields.push(("job_class".into(), job_class.to_string()));
@@ -912,8 +926,24 @@ async fn session_status(
     )
 }
 
-fn channel_inventory(data: &AppState) -> Value {
+async fn warm_channel_states(data: &AppState) -> HashMap<String, bool> {
+    let mut warm = HashMap::new();
+    for channel in data.config.channels.values() {
+        if channel.on_demand() && !warm.contains_key(&channel.base) {
+            warm.insert(
+                channel.base.clone(),
+                data.warm_probe
+                    .channel_running(&channel.base, channel.on_demand())
+                    .await,
+            );
+        }
+    }
+    warm
+}
+
+async fn channel_inventory(data: &AppState) -> Value {
     let now = mono_now();
+    let warm = warm_channel_states(data).await;
     let ledger = data.ledger.snapshot();
     let (occupied, voice_busy) = data.reservations.snapshot();
     let voice_io_group = data.reservations.active_voice_io_group();
@@ -957,6 +987,7 @@ fn channel_inventory(data: &AppState) -> Value {
                 "draw_w": c.draw_w,
                 "on_demand": c.on_demand(),
                 "text_only": c.text_only(),
+                "backend_running": warm.get(&c.base).copied().unwrap_or(!c.on_demand()),
                 "models": names,
                 "energy": ledger.get(&c.name).cloned().unwrap_or(Value::Null),
                 "inflight": occupied.get(&c.base).copied().unwrap_or(0),
@@ -1006,6 +1037,7 @@ fn channel_inventory(data: &AppState) -> Value {
             active_slots,
             max_slots,
             on_demand: channel.on_demand(),
+            backend_running: warm.get(&channel.base).copied().unwrap_or(!channel.on_demand()),
             host_image_busy: image_busy_groups.contains(&host_group),
             host_voice_yield: !voice_io_group.is_empty() && host_group == voice_io_group,
             ..Worker::default()
@@ -1045,7 +1077,7 @@ fn channel_inventory(data: &AppState) -> Value {
 
 async fn channels(req: HttpRequest, data: web::Data<AppState>) -> HttpResponse {
     let id = request_id(&req);
-    send_json(&id, 200, channel_inventory(&data))
+    send_json(&id, 200, channel_inventory(&data).await)
 }
 
 async fn network(req: HttpRequest, data: web::Data<AppState>) -> HttpResponse {
@@ -2077,6 +2109,27 @@ async fn proxy_inference(
         let attempt = Some(mono_now().to_bits());
         let ordered = !route.pool.is_empty()
             && data.config.model_pools.aliases.contains_key(&route.pool);
+        let mut warm = HashMap::new();
+        if candidates.iter().any(|candidate| {
+            candidate
+                .channel
+                .as_ref()
+                .map_or(false, |channel| channel.on_demand())
+        }) {
+            for candidate in &candidates {
+                let Some(channel) = candidate.channel.as_ref() else {
+                    continue;
+                };
+                if channel.on_demand() && !warm.contains_key(&channel.base) {
+                    let running = data
+                        .warm_probe
+                        .channel_running(&channel.base, channel.on_demand())
+                        .await;
+                    warm.insert(channel.base.clone(), running);
+                }
+            }
+        }
+        let warm_ref = if warm.is_empty() { None } else { Some(&warm) };
         let (chosen, blocked) = data.reservations.acquire(
             &candidates,
             &data.config,
@@ -2086,6 +2139,7 @@ async fn proxy_inference(
             attempt,
             ordered,
             Some(&data.latencies),
+            warm_ref,
         );
         if let Some((kind, wait)) = blocked {
             if !context_tried.is_empty() {
@@ -2134,6 +2188,14 @@ async fn proxy_inference(
             denied.error_type = error_type.into();
             denied.error_message = reason.clone();
             denied.retry_after_s = wait;
+            denied.candidate_count = Some(candidates.len());
+            denied.rejected = Some(
+                candidates
+                    .iter()
+                    .filter_map(|candidate| candidate.channel_name().map(str::to_string))
+                    .collect(),
+            );
+            denied.warm = None;
             let mut extra = Vec::new();
             if kind == "circuit" {
                 extra.push(("circuit", "open".to_string()));
@@ -2161,7 +2223,7 @@ async fn proxy_inference(
                 ],
             );
         }
-        let Some(chosen) = chosen else {
+        let Some(mut chosen) = chosen else {
             return json_error(
                 id,
                 503,
@@ -2176,6 +2238,17 @@ async fn proxy_inference(
         let Some(channel) = chosen.channel.clone() else {
             return json_error(id, 503, "upstream", "no channel for selected route", &[]);
         };
+        chosen.candidate_count = Some(candidates.len());
+        chosen.rejected = Some(
+            candidates
+                .iter()
+                .filter_map(|candidate| candidate.channel_name())
+                .filter(|name| *name != channel.name)
+                .map(str::to_string)
+                .collect(),
+        );
+        chosen.warm = Some(!channel.on_demand() || warm.get(&channel.base).copied().unwrap_or(false));
+        chosen.score = data.reservations.last_score(&channel.base);
         let guard = ReservationGuard {
             reservations: data.reservations.clone(),
             base: channel.base.clone(),
@@ -2653,6 +2726,7 @@ async fn main() -> std::io::Result<()> {
         latencies: Arc::new(LatencyTracker::default()),
         wanted: Arc::new(Mutex::new(HashMap::new())),
         client,
+        warm_probe: Arc::new(WarmProbe::new()),
         production: args.production,
     });
 
@@ -2715,6 +2789,7 @@ mod tests {
             latencies: Arc::new(LatencyTracker::default()),
             wanted: Arc::new(Mutex::new(HashMap::new())),
             client,
+            warm_probe: Arc::new(WarmProbe::new()),
             production: false,
         }
     }

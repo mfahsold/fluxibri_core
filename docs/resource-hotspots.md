@@ -1,7 +1,7 @@
 ---
 title: Resource footprint and tuning
 description: Measured RAM and compute profile of Fluxibri's local workers and runtime paths, with stability, security, and performance controls.
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Resource footprint and tuning
@@ -23,6 +23,7 @@ and the levers available to keep idle cost low.
 | LFM3-1.7B (`:8087`) | ThinkPad T14s | 1.0 GiB | ~0 % | Hexagon NPU accelerated |
 | Qwen3-8B (`:8098`) | ThinkPad T14s 32 GB | 4.68 GiB (3-session NPU) | ~0 % | On-demand Hexagon NPU lane; stopped after 900 s idle |
 | Voice chain (Vosk + Gemma E2B + TTS) | Pi 5 + Jetson | 3.2 GB + 2.5 GiB + 19.5 MB | Low | Split placement across devices |
+| On-demand worker proxy (`fluxibri-on-demand` via `workers/on_demand.py`) | Mac Apple Silicon (arm64, macOS) | 1.7 MiB (Rust) vs 19.3 MiB (Python 3.9 stdlib) | ~0 % | Resident standby proxy per on-demand channel; 200 sequential `/healthz` probes in 40.4 ms (0.20 ms/probe) vs 58.2 ms (0.29 ms/probe) |
 
 See [Hardware, models and measurements](models.md) for latency and energy runs.
 
@@ -34,6 +35,7 @@ See [Hardware, models and measurements](models.md) for latency and energy runs.
 | `workers/gguf-text` (`llama-server`) | Resident RAM | Opt-in service; stop when not running multi-agent swarms |
 | `workers/apple-image` (MFLUX) | GPU / RAM during render | Lazy load per request; 600 s ceiling |
 | `workers/sand3d` (Blender in Docker) | CPU + temp RAM | Hard container caps: 2 CPUs, 1.5 GiB RAM, 96 PIDs, 130 s timeout, `--max-inflight 1` |
+| `workers/on_demand.py` -> `fluxibri-on-demand` | Resident RAM across 14+ standby ports | `os.execv` handoff replaces the ~19.3 MiB Python interpreter with a ~1.7 MiB Rust proxy (`FLUXIBRI_ON_DEMAND_PYTHON=1` restores stdlib Python) |
 | `harness/swarm.py` | Subprocesses + Git worktrees | Budget-gated runs (default 1800 s) routed through Powergate |
 | `powergate/` context checks | Short HTTP probe | Bounded by per-channel `context_window` and margin check |
 | `fluxibri/store.py` (SQLite) | Disk I/O | WAL mode with bounded local storage |

@@ -362,14 +362,18 @@ separate Pi or laptop workers. Record cold and warm time to first answer token, 
 and active and idle draw. Include concurrent speech on a shared board.
 Mark the channel `on_demand: true` so Fleet and Doctor report standby
 passively as well. Model channels use the resident `workers/on_demand.py`
-proxy on their public port: `/health` and `/healthz` answer without loading a
+proxy on their public port (which hands off in-place via `os.execv` to the
+compiled `build/cargo.noindex/release/fluxibri-on-demand` Rust binary built by
+`make on-demand-rust` or `scripts/setup.py --install-gate`; set
+`FLUXIBRI_ON_DEMAND_PYTHON=1` to force the stdlib Python fallback): `/health`
+and `/healthz` answer without loading a
 model, the first admitted request starts the backend on loopback, and an idle
 window stops it again (default 900 s; audio workers 1800 s; Pi ASR stays
 resident because its model load exceeds the voice fallback deadline). Clients send work
 through the gate and allow the first-request cold-start latency rather than
-treating a sleeping worker as an outage. `/channels` lists it without
-contacting it, and `circuit_open: false` is breaker state, not a liveness
-promise.
+treating a sleeping worker as an outage. `/channels` lists it and, for on-demand channels, reads its `/healthz`
+endpoint without waking the backend; the result is cached for a short TTL.
+`circuit_open: false` is breaker state, not a liveness promise.
 [Pi worker setup](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/hosts/pi5/README.md#6-qualify-the-optional-tarkh-text-worker)
 
 Powergate reuses the Theil–Sen slope while the sampled readings stay the
@@ -415,7 +419,8 @@ in the script is the whitelist; no command-line argument can name another unit
 or grant power.
 
 `circuit_open` is breaker state, not a liveness probe: it stays `false` until
-repeated upstream failures open it, and `/channels` never contacts a worker.
+repeated upstream failures open it. `/channels` may read an on-demand
+worker's `/healthz` (read-only, never waking it) to report `backend_running`.
 Read `last_outcome` and `last_status` for the last observed answer (`null`
 before any request), `circuit_failures` for failures since the last success,
 or run `fluxibri fleet` / `make doctor` for active resident-channel probes.

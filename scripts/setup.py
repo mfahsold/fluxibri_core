@@ -54,6 +54,7 @@ PLANT_LOG = Path.home() / "Library/Logs/plant-sim.log"
 GATE_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.powergate.plist.template"
 GATE_BINARY = REPO / "build/cargo.noindex/release/fluxibri-gate"
 RUST_GATE_MANIFEST = REPO / "rust-gate/Cargo.toml"
+ON_DEMAND_RUST_MANIFEST = REPO / "workers/on-demand-rust/Cargo.toml"
 PLANT_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.template"
 VISION_LABEL = "com.fluxibri.vision"
 VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
@@ -823,17 +824,26 @@ def demo_start_values():
 
 
 def build_gate_binary(dry=False):
-    """Build the production Rust Powergate used by the workstation LaunchAgent."""
-    command = ["cargo", "build", "--locked", "--release", "--manifest-path",
-               str(RUST_GATE_MANIFEST)]
-    print("$ " + " ".join(command))
+    """Build the production Rust Powergate and on-demand worker proxy binaries."""
+    manifests = [RUST_GATE_MANIFEST]
+    if ON_DEMAND_RUST_MANIFEST.is_file():
+        manifests.append(ON_DEMAND_RUST_MANIFEST)
+    commands = [
+        ["cargo", "build", "--locked", "--release", "--manifest-path", str(manifest)]
+        for manifest in manifests
+    ]
+    for command in commands:
+        print("$ " + " ".join(command))
     if dry:
         return 0
     if not shutil.which("cargo"):
         print("Rust toolchain (cargo) is required to build Powergate.", file=sys.stderr)
         return 1
-    result = subprocess.run(command, cwd=REPO)
-    return result.returncode
+    for command in commands:
+        result = subprocess.run(command, cwd=REPO)
+        if result.returncode:
+            return result.returncode
+    return 0
 
 
 def install_gate(args):

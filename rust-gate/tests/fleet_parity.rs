@@ -53,7 +53,8 @@ fn scheduler_decisions_match_python() {
         for online in [true, false] {
             for max_slots in [0, 1, 2] {
                 for active_slots in [0, 1, 2] {
-                    for flags in 0..4 {
+                    for flags in 0..8 {
+                        let on_demand = id % 3 == 0;
                         workers.push(json!({
                             "id": id,
                             "host_group": id % 3,
@@ -63,7 +64,8 @@ fn scheduler_decisions_match_python() {
                             "max_slots": max_slots,
                             "draw_w": 20 + (id % 4) * 5,
                             "additional_w": 10 + (id % 3) * 10,
-                            "on_demand": id % 5 == 0,
+                            "on_demand": on_demand,
+                            "backend_running": !on_demand || (flags & 4 != 0),
                             "host_image_busy": flags & 1 != 0,
                             "host_voice_yield": flags & 2 != 0,
                             "host_any_busy": flags & 1 != 0,

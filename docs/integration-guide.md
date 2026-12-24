@@ -60,11 +60,13 @@ directly to a worker port. The gate is the single admission authority.
 
 ### Inspecting channels with `GET /channels`
 
-`/channels` is an inventory read; it never contacts a worker.
+`/channels` is an inventory read. It may read an on-demand worker's
+`/healthz` (read-only, never waking it) to report `backend_running`.
 
 | Field | Meaning |
 |---|---|
 | `on_demand` | Worker sleeps when idle and starts on request through `workers/on_demand.py`; `/health`/`/healthz` answer without waking it, the first admitted request starts the backend, and an idle window stops it. Send work through the gate and allow the first-request latency instead of treating an idle backend as an outage |
+| `backend_running` | Read-only warm state for on-demand channels; `true` means `/healthz` reported the backend running, otherwise the worker is treated as cold |
 | `circuit_open` | Breaker state: stays `false` until repeated observed failures trip it; it is **not** a liveness flag |
 | `circuit_failures` | Observed failures since the last success |
 | `last_outcome`, `last_status` | Last observed upstream result (`null` before the first request), for example `upstream_error` / `502` |

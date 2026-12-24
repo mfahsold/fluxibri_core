@@ -289,7 +289,8 @@ order is fixed, and every step is visible in the decision log
    automatically spans every configured `text` channel and adapts as nodes join
    or drop out; `aliases` in `MODEL_POOLS_JSON` (such as `fleet`) still offer
    explicitly ordered fallback groups. All admission and heuristic scoring
-   (slot occupancy, cold-start `on_demand` spillover, EWMA latency steering,
+   (slot occupancy, cold-start `on_demand` spillover with the real
+   `backend_running` warm state, EWMA latency steering,
    exclusive image renders, solar watt budgets, and dynamic Voice I/O yield on
    remote audio boards via `io_host_group`) is formally verified in
    `verification/FleetDispatch.lean` (`make verify-lean`).

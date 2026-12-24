@@ -204,7 +204,7 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(settings.timeout, 2.5)
         self.assertEqual(settings.channels["text"].timeout, 120)
 
-    def test_pool_members_need_known_capacity_and_fit_the_tier_watts(self):
+    def test_pool_members_need_known_capacity_and_a_measured_draw(self):
         primary = {"base": "http://primary/v1", "capability": "text",
                    "draw_w": 20, "max_inflight": 2}
         peer = {"base": "http://peer/v1", "capability": "text",
@@ -214,13 +214,30 @@ class ChannelTest(unittest.TestCase):
         settings = config.load(dict(
             env, CHANNELS_JSON=json.dumps({"text": primary, "edge": peer})))
         self.assertEqual(settings.model_pools["small"][0].tools, ("current_time",))
+        self.assertEqual(settings.model_pools["small"][0].floor, "small")
         self.assertFalse(settings.model_pools["small"][0].text_only)
-        for invalid in (dict(peer, max_inflight=False), dict(peer, draw_w=25),
+        for invalid in (dict(peer, max_inflight=False), dict(peer, draw_w=0),
                         dict(peer, draw_w=float("nan")), dict(peer, models=[]),
                         dict(peer, max_inflight=0)):
             with self.subTest(peer=invalid), self.assertRaises(config.ConfigError):
                 config.load(dict(env, CHANNELS_JSON=json.dumps({
                     "text": primary, "edge": invalid})))
+
+    def test_pool_member_metadata_and_wider_peer_draw(self):
+        primary = {"base": "http://primary/v1", "capability": "text",
+                   "draw_w": 20, "max_inflight": 2}
+        peer = {"base": "http://peer/v1", "capability": "text",
+                "draw_w": 25, "max_inflight": 1, "models": ["peer"]}
+        env = dict(BASE, MODEL_SMALL="text:tiny",
+                   MODEL_POOLS_JSON=json.dumps(
+                       {"small": [{"model": "edge:peer", "quality_rank": 1,
+                                   "floor": "large", "role": "text"}]}))
+        settings = config.load(dict(
+            env, CHANNELS_JSON=json.dumps({"text": primary, "edge": peer})))
+        member = settings.model_pools["small"][0]
+        self.assertEqual(member.quality_rank, 1)
+        self.assertEqual(member.floor, "large")
+        self.assertEqual(member.role, "text")
 
     def test_an_alias_names_workers_of_different_strength(self):
         """An alias is an ordered list; its members need no shared budget."""

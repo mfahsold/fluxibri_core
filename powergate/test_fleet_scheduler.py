@@ -216,5 +216,168 @@ class DynamicFleetSchedulerTests(unittest.TestCase):
         self.assertTrue(eligible(req, picked))
 
 
+
+    def test_warm_on_demand_node_is_preferred_when_probe_reports_running(self):
+        channels = {
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text",
+                     "draw_w": 24, "max_inflight": 1, "models": ["main"]},
+            "npu": {"base": "http://127.0.0.1:8198/v1", "capability": "text",
+                    "draw_w": 15, "max_inflight": 1, "models": ["qwen3-8b"],
+                    "host_group": "t14s", "on_demand": True},
+        }
+        settings = config.load({
+            "POWERGATE_MODE": "off",
+            "MODEL_SMALL": "npu:qwen3-8b",
+            "MODEL_LARGE": "text:main",
+            "CHANNELS_JSON": json.dumps(channels),
+        })
+        res = Reservations()
+        circuits = server.Circuits()
+        r_npu = Route(capability="text", requested="swarm", channel=settings.channels["npu"])
+        r_main = Route(capability="text", requested="swarm", channel=settings.channels["text"])
+
+        # Cold on-demand stays sleeping: resident node answers.
+        chosen_cold, err = res.acquire(
+            [r_npu, r_main], settings, circuits,
+            warm={"http://127.0.0.1:8198/v1": False},
+        )
+        self.assertIsNone(err)
+        self.assertEqual(chosen_cold.channel.name, "text")
+        self.assertIsNotNone(res.last_score(chosen_cold.channel))
+        res.release(chosen_cold.channel)
+
+        # Warm on-demand is no longer penalized by cold_flag and wins on lower draw_w.
+        chosen_warm, err = res.acquire(
+            [r_npu, r_main], settings, circuits,
+            warm={"http://127.0.0.1:8198/v1": True},
+        )
+        self.assertIsNone(err)
+        self.assertEqual(chosen_warm.channel.name, "npu")
+        res.release(chosen_warm.channel)
+
+    def test_warm_probe_caches_and_fails_closed_on_error(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        state = {"hits": 0, "status": 200, "body": b'{"backend_running": true}'}
+
+        class HealthStub(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                state["hits"] += 1
+                self.send_response(state["status"])
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(state["body"])))
+                self.end_headers()
+                self.wfile.write(state["body"])
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), HealthStub)
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (httpd.shutdown(), httpd.server_close(), thread.join()))
+        port = httpd.server_address[1]
+
+        channels = {
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text",
+                     "draw_w": 20, "max_inflight": 1, "models": ["main"]},
+            "od": {"base": f"http://127.0.0.1:{port}/v1", "capability": "text",
+                   "draw_w": 15, "max_inflight": 1, "models": ["od-m"], "on_demand": True},
+        }
+        settings = config.load({
+            "POWERGATE_MODE": "off",
+            "MODEL_SMALL": "text:main",
+            "MODEL_LARGE": "text:main",
+            "CHANNELS_JSON": json.dumps(channels),
+        })
+        probe = server.WarmProbe(timeout=0.25, cache_s=0.08)
+        self.assertTrue(probe.running(settings.channels["text"]))
+        self.assertEqual(state["hits"], 0)
+
+        self.assertTrue(probe.running(settings.channels["od"]))
+        self.assertTrue(probe.running(settings.channels["od"]))
+        self.assertEqual(state["hits"], 1)
+
+        state["status"] = 503
+        probe.cache.clear()
+        self.assertFalse(probe.running(settings.channels["od"]))
+
+    def test_wider_peer_draw_quality_rank_and_floor_filtering(self):
+        from policy import Signals
+
+        channels = {
+            "jetson": {"base": "http://10.0.0.10:8080/v1", "capability": "text",
+                       "draw_w": 20, "max_inflight": 1, "models": ["e2b"]},
+            "npu8b": {"base": "http://10.0.0.20:8098/v1", "capability": "text",
+                      "draw_w": 35, "max_inflight": 1, "models": ["qwen3-8b"]},
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text",
+                     "draw_w": 35, "max_inflight": 1, "models": ["gemma-12b"]},
+        }
+        pools = {
+            "small": [{"model": "npu8b:qwen3-8b", "quality_rank": 0}],
+            "aliases": {
+                "fleet": [
+                    {"model": "jetson:e2b", "floor": "small", "quality_rank": 2},
+                    {"model": "npu8b:qwen3-8b", "floor": "large", "quality_rank": 0},
+                    {"model": "text:gemma-12b", "floor": "large", "quality_rank": 1},
+                ]
+            },
+        }
+        settings = config.load({
+            "ENERGY_ENDPOINT": "http://127.0.0.1:9100/energy",
+            "MODEL_SMALL": "jetson:e2b",
+            "MODEL_LARGE": "text:gemma-12b",
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_POOLS_JSON": json.dumps(pools),
+        })
+        payload = {"model": "fleet", "messages": [{"role": "user", "content": "hi"}]}
+        sunny = Signals(pv_w=1200, load_w=100, battery_soc=80)
+
+        # X-Required-Tier: large skips floor="small" alias member and honors quality_rank.
+        route = select_route(
+            payload=payload, job_class="interactive", metered=True,
+            settings=settings, signals=sunny, required_tier="large",
+        )
+        self.assertEqual(route.channel.name, "npu8b")
+        self.assertEqual(route.named_note, "alias fleet: npu8b:qwen3-8b")
+        candidates = pool_routes(route, payload, settings)
+        self.assertEqual([c.channel.name for c in candidates], ["npu8b", "text"])
+
+        # Wider draw_w peer in small pool is admitted when live surplus pays for 35W,
+        # and refused with power failure when surplus only covers 22W and primary is busy.
+        small_payload = {"model": "fluxibri-small", "messages": [{"role": "user", "content": "hi"}]}
+        small_route = select_route(
+            payload=small_payload, job_class="interactive", metered=True,
+            settings=settings, signals=Signals(pv_w=330, load_w=100, battery_soc=50),
+        )
+        small_candidates = pool_routes(small_route, small_payload, settings)
+        self.assertEqual([c.channel.name for c in small_candidates], ["jetson", "npu8b"])
+        res = Reservations()
+        circuits = server.Circuits()
+        first, err = res.acquire(small_candidates, settings, circuits, available_w=45.0)
+        self.assertIsNone(err)
+        self.assertEqual(first.channel.name, "jetson")
+        # Remaining surplus is 45 - 20 = 25W < 35W needed for npu8b -> power refusal!
+        second, blocked = res.acquire(small_candidates, settings, circuits, available_w=45.0)
+        self.assertIsNone(second)
+        self.assertEqual(blocked, ("power", 5))
+        # With 60W live surplus (60 - 20 = 40W >= 35W), wider peer is admitted!
+        third, err3 = res.acquire(small_candidates, settings, circuits, available_w=60.0)
+        self.assertIsNone(err3)
+        self.assertEqual(third.channel.name, "npu8b")
+        fields = Route(
+            capability="text", requested="fluxibri-small",
+            decision=third.decision, channel=third.channel, served_model=third.served_model,
+            candidate_count=2, rejected=("jetson",), warm=True,
+            score=res.last_score(third.channel),
+        ).log_fields()
+        self.assertEqual(fields["candidate_count"], 2)
+        self.assertEqual(fields["rejected"], "jetson")
+        self.assertTrue(fields["warm"])
+        self.assertTrue(fields["score"])
+        res.release(third.channel)
+        res.release(first.channel)
+
+
 if __name__ == "__main__":
     unittest.main()

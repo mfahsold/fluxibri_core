@@ -1,12 +1,14 @@
-"""Tests for workers/on_demand.py: start on request, proxy streams, sleep idle."""
+"""Tests for workers/on_demand.py and fluxibri-on-demand: Python & Rust parity."""
 
 from __future__ import annotations
 
-import json
+import concurrent.futures
 import http.client
 import io
+import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -17,10 +19,11 @@ import unittest
 from unittest import mock
 import urllib.error
 import urllib.request
-import concurrent.futures
 
 ROOT = Path(__file__).resolve().parents[2]
 PROXY = ROOT / "workers" / "on_demand.py"
+RUST_MANIFEST = ROOT / "workers" / "on-demand-rust" / "Cargo.toml"
+RUST_BINARY = ROOT / "build" / "cargo.noindex" / "release" / "fluxibri-on-demand"
 
 BACKEND = r"""
 import json
@@ -69,6 +72,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
                 time.sleep(0.03)
             return
+        if self.path == "/v1/chunked":
+            chunks = (b"data: alpha\n\n", b"data: beta\n\n", b"data: [DONE]\n\n")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            for chunk in chunks:
+                self.wfile.write(("%x\r\n" % len(chunk)).encode("ascii") + chunk + b"\r\n")
+                self.wfile.flush()
+                time.sleep(0.02)
+            self.wfile.write(b"0\r\n\r\n")
+            self.wfile.flush()
+            return
         if self.path == "/v1/truncated":
             self.send_response(200)
             self.send_header("Content-Length", "100")
@@ -110,8 +126,40 @@ def post(url, payload):
         return response.status, json.loads(response.read())
 
 
-class OnDemandProxyTest(unittest.TestCase):
+def ensure_rust_binary():
+    if RUST_BINARY.is_file() and os.access(RUST_BINARY, os.X_OK):
+        return RUST_BINARY
+    if not shutil.which("cargo") or not RUST_MANIFEST.is_file():
+        return None
+    subprocess.run(
+        ["cargo", "build", "--locked", "--release", "--manifest-path", str(RUST_MANIFEST)],
+        cwd=ROOT,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return RUST_BINARY if RUST_BINARY.is_file() else None
+
+
+class _OnDemandContractMixin:
+    """Shared HTTP, streaming, lifecycle, and privacy contract for Python and Rust proxies."""
+
+    force_python = True
+
+    def _proxy_env(self):
+        env = dict(os.environ)
+        if self.force_python:
+            env["FLUXIBRI_ON_DEMAND_PYTHON"] = "1"
+        else:
+            binary = ensure_rust_binary()
+            if binary is None:
+                self.skipTest("Rust toolchain / fluxibri-on-demand binary unavailable")
+            env.pop("FLUXIBRI_ON_DEMAND_PYTHON", None)
+            env["FLUXIBRI_ON_DEMAND_BIN"] = str(binary)
+        return env
+
     def setUp(self):
+        self.env = self._proxy_env()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = Path(self.tmp.name)
@@ -129,7 +177,7 @@ class OnDemandProxyTest(unittest.TestCase):
             "--idle-seconds", "0.6", "--start-timeout", "5",
             "--", sys.executable, str(self.backend_script),
             str(self.backend_port), str(self.log),
-        ], stdout=subprocess.DEVNULL, stderr=log_file)
+        ], stdout=subprocess.DEVNULL, stderr=log_file, env=self.env)
         self.addCleanup(self._stop)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline:
@@ -152,6 +200,14 @@ class OnDemandProxyTest(unittest.TestCase):
     def _starts(self):
         return len(self.log.read_text().splitlines()) if self.log.exists() else 0
 
+    def _wait(self, predicate, timeout=6):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if predicate():
+                return True
+            time.sleep(0.1)
+        return False
+
     def test_direct_proxy_keeps_supplied_correlation_headers(self):
         request = urllib.request.Request(
             "http://127.0.0.1:%d/v1/chat/completions" % self.port,
@@ -161,14 +217,6 @@ class OnDemandProxyTest(unittest.TestCase):
             result = json.loads(response.read())
         self.assertEqual(result["request_id"], "direct id!")
         self.assertEqual(result["fluxibri_id"], "direct.example")
-
-    def _wait(self, predicate, timeout=6):
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if predicate():
-                return True
-            time.sleep(0.1)
-        return False
 
     def test_health_does_not_start_the_backend(self):
         status, payload = get("http://127.0.0.1:%d/healthz" % self.port)
@@ -217,6 +265,9 @@ class OnDemandProxyTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"data: one", stream)
         self.assertIn(b"data: [DONE]", stream)
+        status, chunked = get("http://127.0.0.1:%d/v1/chunked" % self.port)
+        self.assertEqual(status, 200)
+        self.assertEqual(chunked, b"data: alpha\n\ndata: beta\n\ndata: [DONE]\n\n")
         self.assertTrue(self._wait(
             lambda: not json.loads(get("http://127.0.0.1:%d/healthz" % self.port)[1])["backend_running"],
             timeout=8))
@@ -232,22 +283,25 @@ class OnDemandProxyTest(unittest.TestCase):
             "--backend-port", str(backend_port), "--forward-health",
             "--start-timeout", "5", "--", sys.executable,
             str(self.backend_script), str(backend_port), str(self.log),
-        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.env)
+
         def stop():
             process.terminate()
             process.wait(timeout=10)
+
         self.addCleanup(stop)
+
         def ready():
             try:
                 return get("http://127.0.0.1:%d/healthz" % port, timeout=1)[0] == 200
             except OSError:
                 return False
+
         self.assertTrue(self._wait(ready))
         self.assertEqual(self._starts(), 0)
         _, body = get("http://127.0.0.1:%d/health" % port)
         self.assertTrue(json.loads(body)["model_ready"])
         self.assertEqual(self._starts(), 1)
-
 
     def test_unload_endpoint_stops_idle_backend_and_refuses_active_work(self):
         status, body = post("http://127.0.0.1:%d/_fluxibri/unload" % self.port, {})
@@ -282,8 +336,48 @@ class OnDemandProxyTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertFalse(body["backend_running"])
 
+    def test_live_protocol_error_is_redacted_and_next_request_works(self):
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as conn:
+            conn.sendall(b"GET /?token=private-query-secret HTTP/2.0\r\n\r\n")
+            response = conn.recv(4096)
+        self.assertIn(b"505", response)
+        status, _ = get("http://127.0.0.1:%d/healthz" % self.port)
+        self.assertEqual(status, 200)
+        output = self.proxy_log.read_text(encoding="utf-8")
+        self.assertRegex(output, r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z on-demand protocol_error status=505")
+        self.assertIn("request method=GET status=200", output)
+        self.assertNotIn("private-query-secret", output)
+
+
+class PythonOnDemandProxyTest(_OnDemandContractMixin, unittest.TestCase):
+    force_python = True
+
+
+class RustOnDemandProxyTest(_OnDemandContractMixin, unittest.TestCase):
+    force_python = False
+
+    def test_execv_replaces_python_process_image(self):
+        comm = subprocess.check_output(
+            ["ps", "-o", "comm=", "-p", str(self.process.pid)],
+            text=True,
+        ).strip()
+        self.assertIn("fluxibri-on-dem", Path(comm).name)
+
 
 class BackendFailureTest(unittest.TestCase):
+    def test_native_binary_honors_python_fallback_toggle(self):
+        from workers.on_demand import native_binary
+
+        with tempfile.TemporaryDirectory() as directory:
+            fake = Path(directory) / "fluxibri-on-demand"
+            fake.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            fake.chmod(0o755)
+            with mock.patch.dict(os.environ, {"FLUXIBRI_ON_DEMAND_BIN": str(fake)}, clear=False):
+                os.environ.pop("FLUXIBRI_ON_DEMAND_PYTHON", None)
+                self.assertEqual(native_binary(), fake)
+                os.environ["FLUXIBRI_ON_DEMAND_PYTHON"] = "1"
+                self.assertIsNone(native_binary())
+
     def test_protocol_error_is_timestamped_redacted_and_next_request_works(self):
         from http.server import ThreadingHTTPServer
         from workers.on_demand import Handler
@@ -332,7 +426,6 @@ class BackendFailureTest(unittest.TestCase):
 
     def test_readiness_requires_success_and_tries_next_path(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-        import threading
         from workers.on_demand import Backend
 
         class Health(BaseHTTPRequestHandler):
