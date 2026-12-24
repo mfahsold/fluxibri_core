@@ -174,10 +174,11 @@ current `main` branch adds the Unsloth Core MLX migration for unified Gemma
 text+vision, central opt-in fine-tuning data export, Unsloth MLX/GGUF artifact
 manifests, hash-verified node promotion/rollback with Lean proofs, composable
 media pipelines, multi-agent swarm experience extraction, and an incremental
-experimental Rust gate (`rust-gate/`) with telemetry, config, fleet-scheduler,
-voice-grant, gated inference proxy/SSE and `/channels`/`/v1/models` parity work.
-Context-token counting and cutover evidence remain open; Python Powergate is
-still the production authority.
+experimental Rust gate (`rust-gate/`) with telemetry, config/network-profile,
+fleet-scheduler, voice-grant, context-counted inference proxy/SSE and
+`/channels`/`/v1/models`/`/network` parity work plus an isolated
+cutover/rollback drill. Production traffic was not switched; Python Powergate
+is still the production authority.
 [Release 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3) ·
 [Status and roadmap](prd.md) ·
 [Acceptance evidence](operations.md#acceptance-evidence) ·

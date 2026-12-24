@@ -12,6 +12,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Rust gate context counting, `/network` parity and cutover drill.** The
+  experimental Rust gate now ports `count_request`, `reserve_completion` and
+  `fit_completion`, checks `chat`/`responses` token counters on reserved
+  workers, retries wider/untried peers, fits completions to remaining room,
+  exposes `POWERGATE_CONTEXT_COUNT_TIMEOUT_S` (`model_loading` on on-demand
+  timeout, `context_unavailable` otherwise), and reports effective
+  `X-Power-Tokens`. It now serves `GET /network`, matches Python `/healthz`
+  and `/channels` request-id behavior, returns `405` for GET image paths and
+  loads an env file's sibling `network.json`. An isolated cutover/rollback
+  drill on loopback compared both gates and passed `doctor` without changing
+  production traffic.
 - **Dependency security refresh.** Update the legacy Bonsai MLX worker
   requirements to `transformers==5.25.0` and `huggingface-hub==2.8.0`
   (fixes CVE-2026-145808 in the transformers serve model-pin handler).
@@ -22,10 +33,8 @@ All notable changes to this project will be documented in this file.
   gate now proxies gated POST inference (including SSE streaming with
   truncation events), applies channel params/headers and completion caps,
   reserves/releases model slots, and serves the fuller `/channels` inventory
-  plus `/v1/models` forwarding with Python parity tests. Channels with
-  `context_window` fail closed with `503 context_unavailable` until token
-  counting/peer fitting is ported; Python Powergate remains the production
-  authority.
+  plus `/v1/models` forwarding with Python parity tests; Python Powergate
+  remains the production authority.
 - **Grid-aligned pixel-art cutouts and RGBA reference alpha layers.** Masks
   now snap to the same native grid and integer scale/padding as the pixel
   artwork, eliminating edge drift from independently resizing the mask.

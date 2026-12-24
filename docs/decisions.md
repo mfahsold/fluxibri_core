@@ -4,6 +4,43 @@ description: "Fluxibri architecture decisions for solar-aware model routing, loc
 updated: 2026-12-24
 ---
 
+# Decisions
+
+## 2026-12-24 — Rust gate context counting, `/network` parity and isolated cutover drill
+
+- **Shape.** `rust-gate/src/context_budget.rs` ports `count_request`,
+  `reserve_completion` and `fit_completion`. The proxy now counts a selected
+  worker's `chat`/`responses` counter under the reserved slot, uses
+  `POWERGATE_CONTEXT_COUNT_TIMEOUT_S` (default 5 s, minimum 0.1 s), reports
+  on-demand count timeouts as `503 model_loading` with `Retry-After: 5` and
+  resident failures as `context_unavailable`, retries wider/untried pool
+  peers after `context_window` rejections, and fits `max_tokens` to remaining
+  room when no peer can hold the full grant. `X-Power-Tokens` reports the
+  effective fitted allowance. Added `GET /network`, Python-compatible
+  `/healthz` fields, request ids on `/healthz`, `/channels` and `/network`,
+  `405` for GET image paths, and loading of the `--env` file's sibling
+  `network.json`; the last fixed a drill-found mismatch where Tailscale
+  channel rewriting was skipped.
+- **Why.** Context-token counting was the last behavioural gap in the Rust
+  port; without it any channel with a configured window would have been
+  served unverified. The parity drill also caught the missing env sibling
+  network profile before it could misroute a deployment.
+- **Evidence.** `rust-gate/tests/context_parity.rs` compares translation and
+  cap/fitting decisions with `powergate/context_budget.py`; HTTP tests cover
+  completion fitting, `413 context_window`, responses→chat peer recount,
+  equal-window fitted choice, on-demand timeout recovery, resident
+  `context_unavailable`, `/network`, `/healthz` and image GET `405`.
+  `cargo test --locked` passes. An isolated loopback release run with a copy
+  of the installed environment matched Python `/healthz`, `/network`, power
+  refusal body/headers and `/channels` names/keys/models/aliases/swarm shape;
+  `doctor --url` against the Rust port passed all checks. Stopping the port
+  restored the unchanged Python production gate (`:8091` stayed up, doctor
+  passed, development energy off).
+- **Boundary.** The drill did not switch production traffic, units or client
+  configuration. Python `powergate/` remains the production authority until
+  an explicit cutover decision; HTTP header names from the Rust stack are
+  lowercase as usual and compared case-insensitively.
+
 ## 2026-12-24 — Dependency security refresh: legacy MLX worker and Rust gate
 
 - **Shape.** `workers/apple-text/requirements.txt` now pins

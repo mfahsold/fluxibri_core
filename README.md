@@ -179,7 +179,7 @@ make release-audit # Compare remote worker checkout revisions with this one
 | `fluxibri/` | Session service, turn planning, artifact-promotion policy, composable media pipelines and terminal TUI |
 | `harness/` | Interactive Ask, two-tier memory, solar scheduler, 3D runner and multi-agent swarm |
 | `voice/`, `app/`, `clients/control/`, `bin/fluxibri.py` | Voice runtime, native macOS menu-bar app, Rust control/MCP client and CLI |
-| `rust-gate/` | Experimental incremental Rust Powergate port with Python parity tests, gated inference proxy/SSE and model-slot reservations; context counting/cutover open, not the production authority |
+| `rust-gate/` | Experimental incremental Rust Powergate port with Python parity tests, context-counted inference proxy/SSE and model-slot reservations plus an isolated cutover/rollback drill; production cutover undecided, not the production authority |
 | `workers/`, `deploy/` | Replaceable workers (Unsloth/MLX, llama.cpp GGUF, MFLUX, pixel-art, Sand3D, NPU, TTS), on-demand proxy and host profiles |
 | `verification/` | Lean 4 specifications, theorems and Python/Lean parity checkers |
 | `bridges/` | ACP editor bridge and local browser handoff |

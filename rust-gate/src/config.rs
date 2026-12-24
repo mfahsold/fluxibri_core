@@ -169,6 +169,7 @@ pub struct GateConfig {
     pub energy_timeout: f64,
     pub energy_ttl: f64,
     pub energy_stale_max: f64,
+    pub context_count_timeout_s: f64,
     pub upstream_base: String,
     pub bypass: String,
     pub channels: BTreeMap<String, Channel>,
@@ -202,6 +203,7 @@ impl Default for GateConfig {
             energy_timeout: 3.0,
             energy_ttl: 10.0,
             energy_stale_max: 30.0,
+            context_count_timeout_s: 5.0,
             upstream_base: "http://127.0.0.1:8080/v1".to_string(),
             bypass: String::new(),
             channels: BTreeMap::new(),
@@ -759,6 +761,10 @@ pub fn apply_pairs(cfg: &mut GateConfig, pairs: &[(String, String)]) -> Result<(
             "ENERGY_STALE_MAX" => {
                 cfg.energy_stale_max = parse_number("ENERGY_STALE_MAX", value, 0.0)?;
             }
+            "POWERGATE_CONTEXT_COUNT_TIMEOUT_S" => {
+                cfg.context_count_timeout_s =
+                    parse_number("POWERGATE_CONTEXT_COUNT_TIMEOUT_S", value, 0.1)?;
+            }
             "BYPASS_TOKEN" => {
                 let token = value.trim().to_string();
                 if !token.is_empty() && token.len() < 12 {
@@ -865,6 +871,9 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
     }
     if !cfg.energy_stale_max.is_finite() || cfg.energy_stale_max < 0.0 {
         return Err("ENERGY_STALE_MAX must be >= 0".into());
+    }
+    if !cfg.context_count_timeout_s.is_finite() || cfg.context_count_timeout_s < 0.1 {
+        return Err("POWERGATE_CONTEXT_COUNT_TIMEOUT_S must be >= 0.1".into());
     }
     if cfg.energy_ttl > cfg.energy_stale_max {
         return Err("ENERGY_TTL must not exceed ENERGY_STALE_MAX".into());
@@ -1080,6 +1089,7 @@ pub fn env_pairs() -> Result<Vec<(String, String)>, String> {
         "ENERGY_TIMEOUT",
         "ENERGY_TTL",
         "ENERGY_STALE_MAX",
+        "POWERGATE_CONTEXT_COUNT_TIMEOUT_S",
         "BYPASS_TOKEN",
         "MODEL_SMALL",
         "MODEL_LARGE",
@@ -1140,6 +1150,29 @@ mod tests {
         assert_eq!(cfg.channels.len(), 1);
         assert!(cfg.channels.contains_key("c1"));
         assert_eq!(cfg.channels["c1"].capability, "text");
+    }
+
+    #[test]
+    fn context_count_timeout_is_validated_and_honoured() {
+        let cfg = config_from_pairs(&[("POWERGATE_MODE".into(), "off".into())]).unwrap();
+        assert_eq!(cfg.context_count_timeout_s, 5.0);
+        let cfg = config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("POWERGATE_CONTEXT_COUNT_TIMEOUT_S".into(), "12.5".into()),
+        ])
+        .unwrap();
+        assert_eq!(cfg.context_count_timeout_s, 12.5);
+        for value in ["0", "-1", "nan", "slow"] {
+            let error = config_from_pairs(&[
+                ("POWERGATE_MODE".into(), "off".into()),
+                ("POWERGATE_CONTEXT_COUNT_TIMEOUT_S".into(), value.into()),
+            ])
+            .unwrap_err();
+            assert!(
+                error.contains("POWERGATE_CONTEXT_COUNT_TIMEOUT_S"),
+                "{value}: {error}"
+            );
+        }
     }
 
     #[test]

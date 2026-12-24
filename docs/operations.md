@@ -260,13 +260,37 @@ cargo run --locked --manifest-path rust-gate/Cargo.toml -- \
 ```
 
 It gates POST inference with the same energy/freshness policy, applies channel
-params/headers and completion caps, reserves model slots, forwards SSE streams
-with truncation events, updates circuits/latency/ledger state, serves the
-`/channels` inventory and forwards `/v1/models`. Channels that configure
-`context_window` fail closed with `503 context_unavailable` until the token
-count and peer-fit path is ported. Do not point household clients at it;
-Python Powergate remains the production authority until a documented cutover
-and rollback drill.
+params/headers and completion caps, reserves model slots, counts `chat`/
+`responses` context with peer recount and room fitting, forwards SSE streams
+with truncation events, updates circuits/latency/ledger state, serves
+`/channels`, `/network` and `/healthz`, and forwards `/v1/models`. An env file's
+sibling `network.json` is applied like Python, and on-demand count timeouts
+report `503 model_loading` (`context_unavailable` for resident workers).
+
+#### Cutover and rollback drill (2026-12-24)
+
+Run the candidate in isolation; never stop or repoint the production gate for
+a drill:
+
+```bash
+cargo build --locked --release --manifest-path rust-gate/Cargo.toml
+build/cargo.noindex/release/fluxibri-gate --experimental --bind 127.0.0.1 \
+  --port 18091 --env "$HOME/.fluxibri/powergate.env"
+python3 scripts/doctor.py --url http://127.0.0.1:18091
+```
+
+Compare `GET /healthz`, `/network`, `/power`, `/channels` and a gated refusal
+(including error code and `Retry-After` headers) against `:8091`. The recorded
+drill ran the release binary on loopback with the installed configuration:
+both gates reported the same mode/energy decision/refusal body and headers,
+`/healthz` and `/network` bodies were equal, `/channels` channel names, key
+sets, models, aliases and swarm summary matched (13 channels, 3 aliases),
+and `doctor --url http://127.0.0.1:18091` passed all checks. Rollback was
+stopping the loopback process and confirming `:8091` stayed up, `make
+dev-status` still reported production mode with development energy off, and
+`python3 scripts/doctor.py` passed against Python Powergate. No client,
+unit or deployment profile was changed; production cutover remains an
+explicit human decision.
 
 <a id="versions-checked-2026-12-10"></a>
 
