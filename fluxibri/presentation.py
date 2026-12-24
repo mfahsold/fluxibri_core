@@ -18,7 +18,7 @@ from .model_output import has_tool_protocol
 from .search_core import SEARCH_PREVIEWS_SEPARATOR, SOURCE_INSTRUCTIONS_SEPARATOR
 from .ui_strings import t
 
-LIVE_EVENT_PREFIX = "\x1efluxibri\t"
+LIVE_EVENT_PREFIX = "\x02fluxibri\t"
 _CLOSED_THINK_RE = re.compile(r"<think>[\s\S]*?</think>\s*", re.IGNORECASE)
 _SOURCE_LINE_RE = re.compile(r"^Quelle:\s*(https?://\S+)", re.MULTILINE)
 _SURPLUS_RE = re.compile(r"UEBERSCHUSS:\s*([+-]?\d+(?:\.\d+)?)\s*W")
@@ -32,7 +32,7 @@ def format_live_event(**fields: Any) -> str:
 def strip_live_events(text: str) -> str:
     """Remove structured live-telemetry lines from plain progress/fallback text."""
     return "\n".join(
-        line for line in str(text or "").splitlines()
+        line.rstrip("\r") for line in str(text or "").split("\n")
         if not line.startswith(LIVE_EVENT_PREFIX)
     ).strip()
 

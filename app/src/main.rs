@@ -325,7 +325,7 @@ struct Note {
 
 const PROGRESS_LINES: usize = 3;
 const PROGRESS_LINE_CHARS: usize = 220;
-const LIVE_EVENT_PREFIX: &str = "\x1efluxibri\t";
+const LIVE_EVENT_PREFIX: &str = "\x02fluxibri\t";
 
 #[derive(Default)]
 struct Progress {
@@ -361,7 +361,7 @@ impl Progress {
                 self.push_line(line.to_owned());
             }
         }
-        let pending_telemetry = self.partial.starts_with('\x1e')
+        let pending_telemetry = self.partial.starts_with('\x02')
             || LIVE_EVENT_PREFIX.starts_with(self.partial.as_str());
         let tail = if pending_telemetry {
             String::new()
@@ -3776,7 +3776,7 @@ mod tests {
     #[test]
     fn progress_separates_split_telemetry_frames_from_plain_lines() {
         let mut progress = Progress::default();
-        let (events, text) = progress.push_events("\x1efluxi");
+        let (events, text) = progress.push_events("\x02fluxi");
         assert!(events.is_empty());
         assert_eq!(text, None);
         let (events, text) = progress.push_events(

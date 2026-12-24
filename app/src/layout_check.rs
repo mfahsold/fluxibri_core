@@ -657,10 +657,10 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     telemetry.activity.start("Routing via Powergate", Instant::now());
     telemetry.layout();
     let sample_progress = concat!(
-        "\x1efluxibri\t{\"kind\":\"route\",\"channel\":\"t14s-cpu\",\"model\":\"qwen4-35b-a3b\",\"tier\":\"large\"}\n",
-        "\x1efluxibri\t{\"kind\":\"stage\",\"stage\":\"tool\",\"tool\":\"web_search\"}\n",
-        "\x1efluxibri\t{\"kind\":\"finding\",\"text\":\"Web search: 3 source(s) read (hamburg.de, dwd.de)\"}\n",
-        "\x1efluxibri\t{\"kind\":\"draft\",\"text\":\"### Solar & Weather Check\\n\\nCurrent household surplus is **+1,540 W** while Hamburg reports scattered clouds.\"}\n",
+        "\x02fluxibri\t{\"kind\":\"route\",\"channel\":\"t14s-cpu\",\"model\":\"qwen4-35b-a3b\",\"tier\":\"large\"}\n",
+        "\x02fluxibri\t{\"kind\":\"stage\",\"stage\":\"tool\",\"tool\":\"web_search\"}\n",
+        "\x02fluxibri\t{\"kind\":\"finding\",\"text\":\"Web search: 3 source(s) read (hamburg.de, dwd.de)\"}\n",
+        "\x02fluxibri\t{\"kind\":\"draft\",\"text\":\"### Solar & Weather Check\\n\\nCurrent household surplus is **+1,540 W** while Hamburg reports scattered clouds.\"}\n",
     );
     telemetry.receive(Incoming::Progress(sample_progress.into()));
     telemetry.layout();

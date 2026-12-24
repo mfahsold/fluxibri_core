@@ -1426,6 +1426,7 @@ impl Timeline {
         self.bubbles.is_empty() && self.inline.is_none()
     }
 
+    #[allow(dead_code)]
     pub fn has_draft(&self) -> bool {
         self.has_draft
     }
