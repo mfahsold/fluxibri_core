@@ -288,12 +288,13 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
    caught around the failing operation with concrete error types and bounds;
    unexpected boundary failures are contained with local diagnostics. Do not
    claim a save, release or tool effect before the owning service confirms it.
-3. **Incremental Rust migration.** Python Powergate remains authoritative until
-   the Rust gate proves contract, telemetry, policy, config, routing,
-   reservations, context, HTTP/stream and failure parity. The experimental
-   gate stays behind `--experimental`, loopback-only and off `:8091`; a cutover
-   includes parity tests, interoperability checks, rollback and an operational
-   benchmark, never module presence alone.
+3. **Rust authority with Python reference and rollback.** The Rust Powergate
+   is the production authority after proving contract, telemetry, policy,
+   config, routing, reservations, context, HTTP/stream, failure parity and an
+   isolated cutover/rollback drill. `powergate/` stays the dependency-free
+   reference and rollback gate with shared parity tests; `--experimental`
+   remains an isolated non-8091 loopback mode. Every gate contract change
+   updates both implementations, rollback instructions and measurements.
 4. **Verification is layered.** Pure policy/parsing/parity tests run locally
    (`make verify-local`, including `verify-rust`); voice/runtime checks run
    with `make verify`; isolated journeys run with `make doctor-dev`; live
@@ -362,18 +363,18 @@ installed services and worker commits separately.
 [Pages deploy history](https://github.com/mfahsold/fluxibri_core/actions/workflows/pages.yml) ·
 [Deployment audit](operations.md#upgrades)
 
-The development candidate also carries the incremental experimental Rust gate
-(`rust-gate/`) with Python parity tests for telemetry, configuration, network
-profile, policy, fleet scheduling, voice grants, proxy helpers and context
-budgeting. It proxies gated POST inference with SSE streaming, model-slot
-reservations and `chat`/`responses` context counting/peer fitting, and exposes
-`/channels`, `/v1/models`, `/network` and `/healthz`; an isolated
-cutover/rollback drill is recorded in Operations. No production traffic was
-switched: Python Powergate remains the authority until an explicit cutover
-decision. The default-off Webxtract article extractor,
-the isolated Pokka TTS worker and the optional small Unsloth Core MLX text
-pilot remain optional experiments outside release acceptance; the unified
-Mac Gemma worker uses Unsloth Core MLX in production.
+The workstation production Powergate is the Rust gate (`rust-gate/`), with
+Python parity tests for telemetry, configuration, network profile, policy,
+fleet scheduling, voice grants, proxy helpers and context budgeting. It proxies
+gated POST inference with SSE streaming, model-slot reservations and
+`chat`/`responses` context counting/peer fitting, writes bounded
+`gate.request`/`gate.forward`/`gate.session` logs, and exposes `/channels`,
+`/v1/models`, `/network` and `/healthz`. The stdlib Python `powergate/` remains
+the reference and documented rollback gate; `--experimental` stays available
+for isolated non-8091 parity drills. The default-off Webxtract article
+extractor, the isolated Pokka TTS worker and the optional small Unsloth Core
+MLX text pilot remain optional experiments outside release acceptance; the
+unified Mac Gemma worker uses Unsloth Core MLX in production.
 
 | Area | Evidence | Status |
 |---|---|---|
@@ -427,8 +428,9 @@ cutover:
   data/model weights are staged.
 - [ ] Measurements name host, pack, workload, concurrency, warm/cold state and
   power source; unmeasured or simulated claims are labeled as such.
-- [ ] The Rust gate (if included) remains isolated unless a documented parity
-  matrix, interoperability test and rollback support an explicit cutover.
+- [ ] The production Rust gate runs from the verified revision with parity
+  tests, bounded logs, an exercised Python rollback path and matching
+  deployment stamps; `--experimental` remains isolated off `:8091`.
 
 ### Household acceptance on a configured installation
 
@@ -512,13 +514,12 @@ in strict mode, and its query tool found the approved fact.
 - Assess signing/notarization and a global shortcut for the menu-bar app.
 - Reassess stable SenseNova Loop operation once the required llama.cpp support
   is available.
-- Decide whether to cut production Powergate over to the Rust gate after
-  re-running the documented isolated cutover/rollback drill and the measured
-  operational checks on the candidate revision. Context counting/peer fitting,
-  routing/proxy, slot reservations, SSE streaming, network profiles,
-  `/channels`, `/v1/models`, `/network` and `/healthz` now have parity tests
-  and an isolated drill record; Python remains the production authority until
-  that explicit decision.
+- Operate the Rust Powergate as production authority and keep `powergate/` as
+  the parity-tested rollback gate. Benchmark the Rust gate against the Python
+  reference on the release host (control-plane latency, throughput, memory and
+  streaming/first-token overhead), review remaining central Python components
+  for high-value Rust ports, and record each migration slice with contract,
+  failure and rollback evidence.
 - Measure the 16 GiB workstation co-residency boundary for large local
   packs. On-demand cold-start context counting is now surfaced as a bounded
   `model_loading` state; see [Operations](operations.md#benchmark-and-capacity-test-protocol).

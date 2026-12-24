@@ -18,8 +18,9 @@ add other computers later. To see the power decisions first, run the
 ## Workstation (macOS, Apple Silicon)
 
 Use the source for [Fluxibri 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3).
-The Mac installation needs Python 3.9 or newer and Apple's command-line
-tools (`xcode-select --install`). The default text and vision model pack
+The Mac installation needs Python 3.9 or newer, the Rust toolchain (Cargo) for
+the production Rust Powergate and optional native app, and Apple's
+command-line tools (`xcode-select --install`). The default text and vision model pack
 takes about 8 GB on disk. Install the [Pi CLI](https://docs.pi.dev/latest/quickstart)
 for Ask, Voice and scheduled tasks. The optional Rust/AppKit app needs macOS 13
 or later and the Rust toolchain. The installer also sets up the terminal client.
@@ -47,9 +48,9 @@ bash install.sh --core
 After installation the user does not need the checkout path: `fluxibri`
 opens the terminal menu, `fluxibri voice` starts a managed voice session,
 `fluxibri "…"` asks through the existing text harness, and `fluxibri status`
-shows the energy verdict. `--install-gate` installs the per-user
-`com.fluxibri.sessiond` LaunchAgent and creates `~/.fluxibri/config.json` only
-when missing; `--uninstall-gate` removes the agent but preserves user settings.
+shows the energy verdict. `--install-gate` builds and installs the Rust Powergate LaunchAgent plus the
+per-user `com.fluxibri.sessiond` LaunchAgent and creates
+`~/.fluxibri/config.json` only when missing; `--uninstall-gate` removes the agent but preserves user settings.
 The optional menu-bar app (`~/Applications/Fluxibri.app`) appears as **Fluxibri**
 when the installer can build it. Building from source needs Cargo (Rust 1.88 or later)
 and the macOS command-line tools. Use `make app` to build and install it

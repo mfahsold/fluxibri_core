@@ -17,7 +17,8 @@ no cloud fallback, cluster control plane or runtime web UI.
 !!! tip "Quickstart in 60 seconds"
 
     1. Clone the repository and start the simulated solar meter plus
-       Powergate — no models, weights or API keys needed:
+       Powergate — no models, weights or API keys needed (the first run builds
+       the Rust Powergate, so Cargo/Rust is required):
 
         ```bash
         git clone https://github.com/mfahsold/fluxibri_core.git
@@ -86,7 +87,7 @@ no cloud fallback, cluster control plane or runtime web UI.
 
 | Capability | What it gives you | Learn more |
 |---|---|---|
-| **Energy-gated routing (`powergate/`)** | Stdlib-only, fail-closed OpenAI-compatible gateway (`:8091`) that admits, defers or refuses work from live PV, load and battery signals. Lean-proved dynamic fleet arbitration handles nodes joining/dropping, slots, cold starts, latency and voice yield. | [Energy signals](power-signals.md) · [Architecture](architecture.md) · [Lean proofs](architecture.md#migration-architecture-python-authority-to-rust) |
+| **Energy-gated routing (`rust-gate/`, `powergate/`)** | Fail-closed OpenAI-compatible gateway (`:8091`) that admits, defers or refuses work from live PV, load and battery signals. The production Rust gate uses Lean-proved dynamic fleet arbitration for nodes joining/dropping, slots, cold starts, latency and voice yield; the stdlib Python gate remains the tested reference and rollback path. | [Energy signals](power-signals.md) · [Architecture](architecture.md) · [Lean proofs](architecture.md#migration-architecture-rust-authority-with-python-reference-and-rollback) |
 | **Unsloth Core MLX + GGUF fleet** | Unified Gemma 4 12B text+vision runs on bare-metal Unsloth Core MLX behind an on-demand proxy. Unsloth GGUF packs serve Jetson CUDA and T14s Hexagon/CPU; specialist Pi and Mac engines stay native behind the same worker contract. | [Fleet runtime map](operations.md#fleet-runtime-map-after-the-unsloth-core-migration) · [Models](models.md) |
 | **Fine-tune → verify → promote** | Central opt-in export from durable sessions and feedback, LoRA/QLoRA on MLX, `artifact.json` with hashes, and verified GGUF promotion/rollback on node profiles. Pure promotion decisions are Lean-proved. | [Unsloth workflow](unsloth-workflow.md) · [Worker README](https://github.com/mfahsold/fluxibri_core/blob/main/workers/unsloth-text/README.md) |
 | **Text, vision, documents & memory** | Interactive Q&A, local document inspection, cited web research with resumable dossiers, and two-tier local memory with review. | [Household guide](guide.md) · [Examples](user-journey.md) |
@@ -119,9 +120,10 @@ context-count boundary are in the
 
 ## Try the energy policy without models
 
-Use Git, Make, curl, and Python 3.9+ on any computer without running Fluxibri
-services. These commands start a simulated solar meter and Powergate without
-downloading models, weights or keys:
+Use Git, Make, curl, Python 3.9+ and the Rust toolchain (Cargo) on any
+computer without running Fluxibri services. These commands build the Rust
+Powergate and start it with a simulated solar meter, without downloading
+models, weights or keys:
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
@@ -174,11 +176,12 @@ current `main` branch adds the Unsloth Core MLX migration for unified Gemma
 text+vision, central opt-in fine-tuning data export, Unsloth MLX/GGUF artifact
 manifests, hash-verified node promotion/rollback with Lean proofs, composable
 media pipelines, multi-agent swarm experience extraction, and an incremental
-experimental Rust gate (`rust-gate/`) with telemetry, config/network-profile,
-fleet-scheduler, voice-grant, context-counted inference proxy/SSE and
-`/channels`/`/v1/models`/`/network` parity work plus an isolated
-cutover/rollback drill. Production traffic was not switched; Python Powergate
-is still the production authority.
+production Rust Powergate (`rust-gate/`) with telemetry,
+config/network-profile, fleet-scheduler, voice-grant, context-counted
+inference proxy/SSE, structured gate logs and `/channels`/`/v1/models`/
+`/network` parity work. Python `powergate/` remains the stdlib reference and
+documented rollback gate. The default voice persona is the neutral
+`default` prompt (displayed as Fluxibri Voice).
 [Release 0.0.3](https://github.com/mfahsold/fluxibri_core/releases/tag/v0.0.3) ·
 [Status and roadmap](prd.md) ·
 [Acceptance evidence](operations.md#acceptance-evidence) ·

@@ -6,6 +6,40 @@ updated: 2026-12-24
 
 # Decisions
 
+## 2026-12-24 — Production Powergate cutover to the Rust gate
+
+- **Shape.** The workstation LaunchAgent now runs
+  `build/cargo.noindex/release/fluxibri-gate --production --env
+  ~/.fluxibri/powergate.env` on loopback `:8091`. `--production` allows the
+  configured production listener (including `8091`) only on loopback;
+  `--experimental` remains restricted to non-8091 loopback ports for parity
+  drills. The Rust gate now emits bounded `gate.request`, `gate.forward` and
+  `gate.session` records in the `scripts/stats.py` format (prompts,
+  credentials and raw grants never logged; grants hashed), honours
+  `POWERGATE_LISTEN_BACKLOG`, and reports `production_ready: true` in `/power`.
+  `scripts/setup.py --install-gate` builds with
+  `cargo build --locked --release` and renders the LaunchAgent with the Rust
+  binary; `make up`, `make powergate`, `make serve-gate` and `make release`
+  build/use the Rust path. `powergate/` stays the stdlib reference and
+  documented rollback gate.
+- **Why.** Contract, parity, failure, context, streaming and isolated-cutover
+  evidence is in place and the operator chose the direct Rust path. Keeping
+  Python as a runnable parity/rollback implementation preserves fail-closed
+  recovery without running two authorities at once.
+- **Evidence.** Rust unit/HTTP/parity tests (including log-format and
+  production-mode checks) pass; a production-mode smoke on an alternate
+  loopback port with the installed env returned matching `/healthz`, `/power`,
+  `/network` and refusal behavior and emitted a parseable `gate.request` line.
+  The isolated parity drill compared both gates; after the production switch
+  `make doctor`, `/channels`, `/power` with `production_ready: true`, and
+  bounded request/refusal checks are run against `:8091`, with the prior
+  Python LaunchAgent kept as the rollback path.
+- **Boundary.** Rollback is an explicit operator action: deploy the previous
+  verified revision and re-run `scripts/setup.py --install-gate --core` (or
+  restore the recorded Python LaunchAgent) and confirm `make doctor`.
+  Production and experimental modes never share a port or env; every future
+  gate contract change updates both implementations and parity tests.
+
 ## 2026-12-24 — Neutral default voice persona naming
 
 - **Shape.** The default voice persona is now the neutral `default` identity:

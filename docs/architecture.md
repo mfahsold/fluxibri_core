@@ -63,16 +63,18 @@ different device. The workstation runs Powergate and can also serve models.
   the installation. There is no cloud fallback, cluster control plane or web
   UI; optional web/speech/model experiments are opt-in and must fall back
   safely.
-- **Incremental migration with rollback.** The production authority stays on
-  Python until the Rust gate passes contract, safety, failure and
-  interoperability tests; the experimental gate stays explicitly isolated.
-  Each migration slice adds parity evidence before it can replace a contract.
+- **Rust authority with Python reference and rollback.** The Rust Powergate
+  is the production authority after contract, safety, failure,
+  interoperability and cutover-drill evidence. `powergate/` remains the
+  runnable stdlib reference and rollback gate; every contract change keeps
+  both implementations and parity tests aligned. `--experimental` stays an
+  isolated non-8091 loopback mode for drills.
 
 ## Responsibilities
 
 | Component | Responsibility | Code |
 |---|---|---|
-| **Powergate** | Validate signals, evaluate policy, choose channels, forward or reject | `powergate/server.py` |
+| **Powergate** | Validate signals, evaluate policy, choose channels, forward or reject; production authority on loopback `:8091` | `rust-gate/src/` |
 | **Policy** | Thresholds, classes, aliases, token and session limits | `powergate/policy.py` |
 | **Dynamic fleet scheduler** | Lean 4-verified multi-node arbitration (slots, image exclusivity, dynamic voice I/O yield, cold-start spillover, EWMA latency, dynamic `swarm` route) | `powergate/fleet_scheduler.py`, `verification/FleetDispatch.lean` |
 | **Configuration** | Validate env file and channel table before opening a port | `powergate/config.py` |
@@ -88,7 +90,7 @@ different device. The workstation runs Powergate and can also serve models.
 | **Workers** | Serve native model runtimes behind the channel contract; one worker may span several machines as long as it speaks the same contract and documents draw per node | `workers/` |
 | **ACP bridge** | Run editor turns through the gate with request-scoped cancellation | `bridges/acp/bridge.py` |
 | **Rust control client** | Share the local socket transport with AppKit and expose read-only workspace summaries over MCP stdio | `clients/control/` |
-| **Experimental Rust gate** | Incremental port with parity-tested telemetry, config/network profile, policy, fleet scheduler, voice grants, context-counted gated inference proxy/SSE and full `/channels` inventory; isolated cutover drill recorded, not the production gate | `rust-gate/` |
+| **Powergate reference & rollback** | Stdlib Python reference with contract/parity tests and documented rollback path | `powergate/server.py` |
 | **Artifact promotion policy** | Pure manifest validation, runtime selection, hash-evidence and promotion/rollback decisions (Lean mirrored); no I/O or authority | `fluxibri/artifact_promotion.py` |
 | **Browser bridge** | Open a user-supplied public page in local Chromium for inspection and handoff | `bridges/browser/` |
 | **Desktop bridge** | Configure DeskDive to observe and control the local desktop with its local Confirm gate, routing its Brain through Powergate (`fluxibri desktop`) | `fluxibri/desktop.py` |
@@ -452,34 +454,33 @@ A model server on another host can join through an OpenAI-compatible channel.
 The channel can carry request defaults and authentication headers in the local
 gate configuration. Host supervision sits below the power and API contracts.
 
-## Migration architecture: Python authority to Rust
+## Migration architecture: Rust authority with Python reference and rollback
 
-The Rust gate is an incremental, parity-tested port, not a second production
-authority. It shares the same config/contracts conceptually but remains in
-`rust-gate/` behind explicit guards: `--experimental` is required, the bind
-must be loopback, the default port is isolated (`18091`), and `:8091` is
-refused. No client or deployment profile points household traffic at it until
-a cutover is recorded.
+The workstation Powergate runs the Rust gate in production mode on loopback
+`:8091` (`fluxibri-gate --production`). The packaged Python `powergate/`
+implementation remains the dependency-free reference and tested rollback gate.
+`--experimental` still requires a non-8091 loopback port for isolated parity
+or cutover drills. Every contract change updates both implementations and
+their shared parity tests; rollback is a documented service switch, not an
+implicit dual authority.
 
 | Contract area | Python reference | Rust status | Evidence boundary |
 |---|---|---|---|
-| Telemetry decoding, freshness, trend | `powergate/telemetry.py`, `server.py` Sampler | Implemented; `/power` baseline | `rust-gate/tests/telemetry_parity.rs`, fixture-exporter E2E; real HTTP serving of model traffic not yet exercised |
-| Policy and config schema | `policy.py`, `config.py` | Implemented incl. channels, aliases, pools, `POLICY_JSON` validation, `POWERGATE_CONTEXT_COUNT_TIMEOUT_S`, and an env file's sibling `network.json` | `policy_parity.rs`, `telemetry_parity.rs`, config unit tests; new fields require golden cases |
-| Fleet scheduler | `fleet_scheduler.py`, Lean model | Eligibility, scoring, slots, concurrency, EWMA tracker | `fleet_parity.rs` grid and fixed-clock cases |
-| Routing and response proxy | `routing.py`, `server.py` | Gated POST inference and ungated GET forwarding implemented: selection, pool candidates, request rewrite, upstream headers/body, retries/refusals, buffered errors and SSE streaming with truncation events. Context counting ports `chat`/`responses` counters, `reserve_completion`, peer recount/wider selection, room fitting (`413 context_window`), `model_loading` on on-demand count timeout and effective `X-Power-Tokens` | `rust-gate/src/proxy.rs`, `context_budget.rs`, `tests/proxy_parity.rs`, `context_parity.rs`, HTTP tests; isolated cutover drill recorded in Operations |
-| Reservations and voice leases | `reservations.py` | Voice grant lifecycle and `/v1/session*` endpoints implemented; model-slot acquire/release is wired into the inference proxy, including busy `429`, circuit refusal, `wanted` counters and context-timeout accounting | Rust lifecycle tests and HTTP slot/stream tests; cutover decision still open |
+| Telemetry decoding, freshness, trend | `powergate/telemetry.py`, `server.py` Sampler | Production authority; `/power` baseline | `rust-gate/tests/telemetry_parity.rs`, production-mode smoke and live doctor checks |
+| Policy and config schema | `policy.py`, `config.py` | Production authority incl. channels, aliases, pools, `POLICY_JSON` validation, `POWERGATE_CONTEXT_COUNT_TIMEOUT_S`, and an env file's sibling `network.json` | `policy_parity.rs`, `telemetry_parity.rs`, config unit tests; new fields require golden cases |
+| Fleet scheduler | `fleet_scheduler.py`, Lean model | Production authority; eligibility, scoring, slots, concurrency, EWMA tracker | `fleet_parity.rs` grid and fixed-clock cases |
+| Routing and response proxy | `routing.py`, `server.py` | Production authority: gated POST inference and ungated GET forwarding, selection, pool candidates, request rewrite, upstream headers/body, retries/refusals, buffered errors, SSE streaming with truncation events, `chat`/`responses` context counting, peer recount/wider selection, room fitting (`413 context_window`), `model_loading` on on-demand count timeout and effective `X-Power-Tokens`, plus bounded `gate.request`/`gate.forward` logs | `rust-gate/src/proxy.rs`, `context_budget.rs`, `tests/proxy_parity.rs`, `context_parity.rs`, HTTP tests; cutover and drill recorded in Operations/Decisions |
+| Reservations and voice leases | `reservations.py` | Production authority: voice grant lifecycle and `/v1/session*`, model-slot acquire/release in the inference proxy, busy `429`, circuit refusal, `wanted` counters, context-timeout accounting and bounded `gate.session` logs with hashed grants | Rust lifecycle tests and HTTP slot/stream tests |
 | Artifact promotion and rollback | `fluxibri/artifact_promotion.py` | Safety decision theorem plus Python/Lean parity included in `make verify-lean` | `verification/ArtifactPromotion.lean`, `verification/check_artifact_promotion.py` |
-| `/channels`, `/v1/models`, `/network`, network profile | `server.py`, `network.py` | `/channels` reports models, energy ledger, live inflight, dynamic `max_inflight`, circuit state, latency, voice yield, aliases and swarm summary; `/v1/models` is forwarded through the default text channel; `/network` returns the active profile; network-profile rewriting applies to upstream URLs and env-file sibling profiles | Rust inventory/proxy tests, `network.rs` tests and isolated parity drill (shapes/fields equal) |
+| `/channels`, `/v1/models`, `/network`, network profile | `server.py`, `network.py` | Production authority: `/channels` reports models, energy ledger, live inflight, dynamic `max_inflight`, circuit state, latency, voice yield, aliases and swarm summary; `/v1/models` forwards through the default text channel; `/network` returns the active profile; network-profile rewriting applies to upstream URLs and env-file sibling profiles | Rust inventory/proxy tests, `network.rs` tests and production parity checks |
 
-A cutover requires: complete endpoint/response/header parity; failure and
-timeout injection; reservation/lease race tests; context counting and
-streaming behavior; protocol interoperability with existing clients and
-workers; a documented rollback to Python; and a measured operational check.
-An isolated cutover/rollback drill on loopback is recorded in
-[Operations](operations.md#experimental-rust-gate); production clients still
-point at Python and an explicit cutover decision remains open. Until then
-Python `powergate/` remains the reference and production decision authority. See [Operations](operations.md#operating-principles-and-change-flow)
-and [PRD](prd.md#engineering-release-gate).
+Production cutover to the Rust gate is recorded in `docs/decisions.md`
+(2026-12-24). The standard gate continues to require loopback binding,
+fail-closed behavior, endpoint/header parity, failure and timeout tests,
+reservation/lease race coverage, context and streaming checks, bounded logs
+and an exercised rollback path to `powergate/`. See
+[Operations](operations.md#production-rust-powergate-and-rollback) and
+[PRD](prd.md#engineering-release-gate).
 
 ## Port convention
 

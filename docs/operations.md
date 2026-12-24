@@ -248,49 +248,65 @@ token caps outside 1–4096, or a `battery_floor` above `battery_buffer` all
 stop the gate with the exact field named. Threshold semantics are in
 [power-signals.md](power-signals.md#tiers).
 
-### Experimental Rust gate
+### Production Rust Powergate and rollback
 
-`rust-gate/` is an isolated port, never a second production authority. Run it
-only in the foreground with `--experimental`, a loopback bind and a non-8091
-port (default `18091`), for example:
+The workstation `:8091` Powergate is the Rust gate. `python3 scripts/setup.py
+--install-gate` builds the release binary with `cargo build --locked --release
+--manifest-path rust-gate/Cargo.toml`, renders the per-user LaunchAgent to run
+`build/cargo.noindex/release/fluxibri-gate --production --env
+~/.fluxibri/powergate.env`, and restarts it. The Rust gate keeps the same
+loopback, fail-closed contract as Python: real exporter freshness, policy,
+channels/pools, voice grants, gated inference proxy, model-slot reservations,
+`chat`/`responses` context counting with peer fitting, SSE streaming, circuits,
+ledgers and bounded `gate.request`/`gate.forward`/`gate.session` logs suitable
+for `scripts/stats.py` (grants are hashed and prompts/credentials are never
+logged). It serves `/healthz`, `/power`, `/channels`, `/network`, `/v1/models`,
+`/v1/session*` and inference paths; `/power` reports `production_ready: true`
+in production mode.
 
-```bash
-cargo run --locked --manifest-path rust-gate/Cargo.toml -- \
-  --experimental --bind 127.0.0.1 --port 18091 --env path/to/powergate.env
-```
-
-It gates POST inference with the same energy/freshness policy, applies channel
-params/headers and completion caps, reserves model slots, counts `chat`/
-`responses` context with peer recount and room fitting, forwards SSE streams
-with truncation events, updates circuits/latency/ledger state, serves
-`/channels`, `/network` and `/healthz`, and forwards `/v1/models`. An env file's
-sibling `network.json` is applied like Python, and on-demand count timeouts
-report `503 model_loading` (`context_unavailable` for resident workers).
-
-#### Cutover and rollback drill (2026-12-24)
-
-Run the candidate in isolation; never stop or repoint the production gate for
-a drill:
+`--experimental` remains available for isolated parity drills only: it requires
+a loopback bind and a non-8091 port (default `18091`). Do not run both modes
+against the same operator env or port. Python `powergate/` remains the
+reference and tested rollback implementation:
 
 ```bash
+# Isolated comparison only (never binds :8091)
 cargo build --locked --release --manifest-path rust-gate/Cargo.toml
 build/cargo.noindex/release/fluxibri-gate --experimental --bind 127.0.0.1 \
   --port 18091 --env "$HOME/.fluxibri/powergate.env"
 python3 scripts/doctor.py --url http://127.0.0.1:18091
 ```
 
-Compare `GET /healthz`, `/network`, `/power`, `/channels` and a gated refusal
-(including error code and `Retry-After` headers) against `:8091`. The recorded
-drill ran the release binary on loopback with the installed configuration:
-both gates reported the same mode/energy decision/refusal body and headers,
-`/healthz` and `/network` bodies were equal, `/channels` channel names, key
-sets, models, aliases and swarm summary matched (13 channels, 3 aliases),
-and `doctor --url http://127.0.0.1:18091` passed all checks. Rollback was
-stopping the loopback process and confirming `:8091` stayed up, `make
-dev-status` still reported production mode with development energy off, and
-`python3 scripts/doctor.py` passed against Python Powergate. No client,
-unit or deployment profile was changed; production cutover remains an
-explicit human decision.
+#### Cutover and rollback procedure (2026-12-24)
+
+Production cutover is an explicit operator action:
+
+1. Run `make verify-local`, `make doctor-dev` and `launchctl print
+   gui/$(id -u)/com.fluxibri.powergate` to record the current Python gate args.
+   Keep a private backup of the installed LaunchAgent and env file outside Git.
+2. Run `python3 scripts/setup.py --install-gate --core`. The installer builds
+   the Rust binary, renders `~/Library/LaunchAgents/com.fluxibri.powergate.plist`
+   with `--production`, and restarts the job.
+3. Confirm `launchctl print` shows the `fluxibri-gate --production` arguments,
+   then run `make doctor`, check `/healthz`, `/power`, `/channels`, `/network`
+   and one bounded refusal with `X-Fluxibri-Request`; inspect
+   `~/Library/Logs/powergate.log` for structured `gate.request`/`gate.forward`
+   lines and no secrets. `make stats` must parse the new log lines.
+4. If readiness or checks fail, roll back: stop the Rust LaunchAgent and restore
+   the previous verified revision/LaunchAgent (the prior rollout revision runs
+   the Python `powergate/server.py` gate with the same env file), then confirm
+   `make doctor`, `/power` mode `on`, development energy off and a clean
+   `launchctl print`. Deploying the previous known-good revision and re-running
+   `scripts/setup.py --install-gate --core` is the supported rollback path.
+
+The 2026-12-24 isolated parity drill recorded before cutover compared both
+gates on loopback with the installed configuration: `/healthz` and `/network`
+bodies were equal, `/power` decisions/signals/energy matched, gated refusals
+had identical error codes/messages and `Retry-After` headers, and `/channels`
+names, field sets, models, aliases and swarm shape matched (13 channels,
+3 aliases). `doctor --url http://127.0.0.1:18091` passed. The cutover itself
+then moved the workstation LaunchAgent to `fluxibri-gate --production`; the
+post-cutover checks and rollback readiness are part of the release record.
 
 <a id="versions-checked-2026-12-10"></a>
 

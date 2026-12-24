@@ -2807,6 +2807,17 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn production_mode_reports_ready_and_experimental_does_not() {
+        let cfg = config::config_from_pairs(&[("POWERGATE_MODE".into(), "off".into())]).unwrap();
+        let mut data = state(cfg);
+        let experimental = power_payload(&data, "interactive").await;
+        assert_eq!(experimental["production_ready"], false);
+        data.production = true;
+        let production = power_payload(&data, "interactive").await;
+        assert_eq!(production["production_ready"], true);
+    }
+
+    #[tokio::test]
     async fn stale_signal_fails_closed_on_power() {
         let cfg = config::config_from_pairs(&[(
             "ENERGY_ENDPOINT".into(),

@@ -12,6 +12,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Production Powergate on the Rust path.** The workstation `:8091` gate now
+  runs `fluxibri-gate --production` from the verified checkout. The Rust gate
+  adds compatible bounded `gate.request`/`gate.forward`/`gate.session` logs
+  (hashed grants, no prompts/credentials), configuration backlog, explicit
+  production/experimental modes and `production_ready` reporting; the
+  installer builds the locked release binary and renders the LaunchAgent, while
+  `powergate/` remains the runnable stdlib reference and documented rollback
+  gate. `make up`, `make powergate` and `make serve-gate` use the Rust binary.
 - **Neutral default voice persona naming.** The default voice prompt is now
   the neutral `default` persona (`prompts/personas/default.txt`), displayed as
   **Fluxibri Voice** with aliases `default`, `assistant`, `fluxibri`,

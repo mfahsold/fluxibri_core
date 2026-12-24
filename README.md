@@ -45,7 +45,7 @@ fallbacks, a cluster control plane or a runtime web UI.
   breakers and a Wh ledger. Lean-verified dynamic fleet arbitration handles
   nodes joining/dropping, slots, cold starts, latency and voice yield.
   [Energy policy](docs/power-signals.md) · [Architecture](docs/architecture.md) ·
-  [Lean proofs](docs/architecture.md#migration-architecture-python-authority-to-rust)
+  [Lean proofs](docs/architecture.md#migration-architecture-rust-authority-with-python-reference-and-rollback)
 - **Unified MLX worker + Unsloth fleet workflow (`workers/unsloth-text/`):**
   Mac Gemma 4 12B text+vision on Unsloth Core MLX; optional Llama 1B pilot;
   Jetson CUDA and T14s Hexagon/CPU serve Unsloth GGUF packs. The worker separates
@@ -117,8 +117,9 @@ boundary](docs/models.md#fleet-load-and-performance-campaign-2026-12-23).
 
 ## Try the energy policy without models
 
-With Git, Make, curl, and Python 3.9+ on a machine without running Fluxibri
-services, run a simulated solar day against Powergate with no model downloads:
+With Git, Make, curl, Python 3.9+ and the Rust toolchain (Cargo) on a machine
+without running Fluxibri services, run a simulated solar day against the Rust
+Powergate with no model downloads:
 
 ```bash
 git clone https://github.com/mfahsold/fluxibri_core.git
@@ -165,7 +166,7 @@ python3 scripts/placement_report.py deploy/placement.example.json --explain
 make verify-local  # Gate, harness, session, ACP, Rust gate parity, strings, links and port checks
 make verify-lean   # Lean proofs and Python/Lean parity for policy, fleet, memory, swarm, receipts and artifacts
 make verify        # Also verify voice runtime and build its native audio client
-make verify-rust   # Run the experimental Rust gate tests and Python parity checks
+make verify-rust   # Run Rust Powergate tests and Python parity checks
 make doctor-dev    # Isolated runtime with simulated plant and fixture worker
 make doctor        # Check live installation and configured worker health
 make release-audit # Compare remote worker checkout revisions with this one
@@ -179,7 +180,7 @@ make release-audit # Compare remote worker checkout revisions with this one
 | `fluxibri/` | Session service, turn planning, artifact-promotion policy, composable media pipelines and terminal TUI |
 | `harness/` | Interactive Ask, two-tier memory, solar scheduler, 3D runner and multi-agent swarm |
 | `voice/`, `app/`, `clients/control/`, `bin/fluxibri.py` | Voice runtime, native macOS menu-bar app, Rust control/MCP client and CLI |
-| `rust-gate/` | Experimental incremental Rust Powergate port with Python parity tests, context-counted inference proxy/SSE and model-slot reservations plus an isolated cutover/rollback drill; production cutover undecided, not the production authority |
+| `rust-gate/` | Production Rust Powergate authority on loopback `:8091` with Python parity tests, gate logs, context-counted inference proxy/SSE, model-slot reservations, voice grants and documented rollback to `powergate/` |
 | `workers/`, `deploy/` | Replaceable workers (Unsloth/MLX, llama.cpp GGUF, MFLUX, pixel-art, Sand3D, NPU, TTS), on-demand proxy and host profiles |
 | `verification/` | Lean 4 specifications, theorems and Python/Lean parity checkers |
 | `bridges/` | ACP editor bridge and local browser handoff |

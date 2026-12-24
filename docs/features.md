@@ -12,10 +12,12 @@ request and routes it to an eligible local worker; the **harness**, **session
 service**, and **workers** provide everyday tools, media pipelines, and
 multi-agent coding on top of that contract.
 
-## 1. Solar-aware routing and energy gate (`powergate/`)
+## 1. Solar-aware routing and energy gate (`rust-gate/`, `powergate/`)
 
-- **Single local gateway** on `:8091`, written in pure Python standard library
-  with zero third-party dependencies so the decision layer stays auditable.
+- **Single local gateway** on `:8091`: the production Rust gate keeps the
+  decision layer auditable with locked crates and explicit loopback-only
+  guards; the Python standard-library `powergate/` remains the readable
+  reference and rollback implementation.
 - **Fail-closed admission:** missing, stale, or insufficient solar/battery
   signals always return an explicit refusal (`503` or `429` with `Retry-After`)
   rather than silently falling back to a cloud API.
@@ -33,14 +35,12 @@ multi-agent coding on top of that contract.
 - **Inspection endpoints:** `GET /power` (live verdict, trend, next solar
   window), `GET /channels` (advertised models, inflight slots, Wh ledger),
   `GET /healthz`, and `GET /network`.
-- **Experimental Rust gate (`rust-gate/`):** incremental port with real
-  exporter telemetry and freshness, production config/network-profile/policy
-  parity, fleet scheduler parity, HTTP voice session grants, gated inference
-  proxying with model-slot reservations, SSE streaming and `chat`/`responses`
-  context counting/peer fitting, plus `/channels`, `/v1/models`, `/network`
-  and `/healthz`. An isolated cutover/rollback drill is recorded; it remains
-  explicitly isolated (`--experimental`, loopback only, never on `:8091`);
-  Python Powergate remains the production authority.
+- **Production Rust Powergate (`rust-gate/`):** real exporter telemetry and
+  freshness, config/network-profile and policy parity, fleet scheduling, HTTP
+  voice session grants, gated inference proxying with model-slot reservations,
+  SSE streaming and `chat`/`responses` context counting/peer fitting,
+  structured gate logs, `/channels`, `/v1/models`, `/network` and `/healthz`.
+  `--experimental` runs an isolated parity instance off `:8091`.
 
 See [Energy signals and policy](power-signals.md) and
 [Architecture and routing](architecture.md).

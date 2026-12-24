@@ -29,8 +29,9 @@ demo-window: ## Wandernder Testtag: 11 Uhr, volle Batterie, Tag in 30 min (zeigt
 	@sleep 2; curl -s http://127.0.0.1:9123/energy | $(PY) -c "import json,sys; d=json.load(sys.stdin); print('Anlage: PV %.0f W, Last %.0f W, Batterie %.0f %%' % (d['pv_w'], d['load_w'], d['battery_soc']))"
 	@curl -s -m 2 http://127.0.0.1:8091/power | $(PY) -c "import json,sys; d=json.load(sys.stdin); v=d.get('voice') or {}; print('Tor: voice', 'FREI' if v.get('allowed') else 'zu (' + str(v.get('reason')) + ')')"
 
-up: ## Plant simulator + workstation gate, backgrounded (logs in .run/)
+up: ## Plant simulator + Rust workstation gate, backgrounded (logs in .run/)
 	@mkdir -p $(RUN)
+	@cargo build --locked --release --manifest-path rust-gate/Cargo.toml > $(RUN)/rust-gate-build.log 2>&1 || { tail -20 $(RUN)/rust-gate-build.log; exit 1; }
 	@if curl -s -m 1 http://127.0.0.1:9123/energy | grep -q .; then \
 	  echo "plant already answering on :9123"; elif [ -f $(RUN)/plant.pid ] && kill -0 $$(cat $(RUN)/plant.pid) 2>/dev/null; then \
 	  echo "plant already running ($$(cat $(RUN)/plant.pid))"; else \
@@ -41,7 +42,7 @@ up: ## Plant simulator + workstation gate, backgrounded (logs in .run/)
 	  echo "gate already running ($$(cat $(RUN)/gate.pid))"; else \
 	  ENERGY_ENDPOINT=http://127.0.0.1:9123/energy \
 	  UPSTREAM_BASE=$${UPSTREAM_BASE:-http://127.0.0.1:8090/v1} \
-	  POWERGATE_PORT=8091 $(PY) powergate/server.py > $(RUN)/gate.log 2>&1 & \
+	  build/cargo.noindex/release/fluxibri-gate --production --bind 127.0.0.1 --port 8091 > $(RUN)/gate.log 2>&1 & \
 	  echo $$! > $(RUN)/gate.pid; echo "gate :8091 ($$!)"; fi
 	@sleep 1; curl -s -m 2 http://127.0.0.1:8091/power | head -c 120; echo
 
@@ -160,8 +161,9 @@ dev-off: ## Restore the gate mode and policy from before dev-on
 dev-status: ## Show whether development energy is active
 	$(PY) scripts/setup.py --dev-status
 
-powergate: ## Run the gate locally in bypass mode
-	cd powergate && POWERGATE_MODE=off $(PY) server.py
+powergate: ## Run the Rust Powergate locally in bypass mode
+	cargo build --locked --release --manifest-path rust-gate/Cargo.toml
+	POWERGATE_MODE=off build/cargo.noindex/release/fluxibri-gate --production --bind 127.0.0.1 --port 8091
 
 plant: ## Serve a synthetic plant snapshot on :9100
 	$(PY) scripts/fake_plant.py --curve 120 --pv 800
@@ -181,12 +183,14 @@ doctor: ## Check the running chain; DOCTOR_ARGS=--acp also sends a real prompt
 doctor-dev: ## Check an isolated local chain with simulated power and a fixture worker
 	$(PY) -m unittest discover -s tests/session -p test_user_journeys.py -k test_development_chain -v
 
-serve-gate: ## Workstation gate in front of the model server (:8091 -> :8090)
+serve-gate: ## Rust Powergate in front of the model server (:8091 -> :8090)
+	cargo build --locked --release --manifest-path rust-gate/Cargo.toml
 	ENERGY_ENDPOINT=$${ENERGY_ENDPOINT:-http://127.0.0.1:9100/energy} \
 	UPSTREAM_BASE=$${UPSTREAM_BASE:-http://127.0.0.1:8090/v1} \
-	POWERGATE_PORT=$${POWERGATE_PORT:-8091} $(PY) powergate/server.py
+	POWERGATE_PORT=$${POWERGATE_PORT:-8091} \
+	build/cargo.noindex/release/fluxibri-gate --production --bind 127.0.0.1 --port $${POWERGATE_PORT:-8091}
 
-verify-rust: ## Run the experimental Rust gate tests and Python parity checks
+verify-rust: ## Run Rust Powergate tests and Python parity checks
 	cargo test --locked --manifest-path rust-gate/Cargo.toml
 
 verify-local: test test-tools test-session test-acp verify-rust strings links ports ## Everything that must pass before a commit
@@ -194,7 +198,7 @@ verify-local: test test-tools test-session test-acp verify-rust strings links po
 verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac
 
 
-release: verify-local ## Verify, push, and roll out to all configured nodes
+release: verify-local rust-gate ## Verify, build, push, and roll out to all configured nodes
 	git push origin HEAD
 	@for dev in jetson pi pi-worker t14s; do \
 	  make install-$$dev RESTART=1 || echo "unreachable: $$dev"; \
@@ -202,5 +206,5 @@ release: verify-local ## Verify, push, and roll out to all configured nodes
 	make release-audit
 	make doctor
 
-rust-gate: ## Build the Rust Powergate (experimental)
+rust-gate: ## Build the production Rust Powergate
 	cargo build --locked --release --manifest-path rust-gate/Cargo.toml
