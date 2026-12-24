@@ -30,10 +30,14 @@ updated: 2026-12-24
   production-mode checks) pass; a production-mode smoke on an alternate
   loopback port with the installed env returned matching `/healthz`, `/power`,
   `/network` and refusal behavior and emitted a parseable `gate.request` line.
-  The isolated parity drill compared both gates; after the production switch
-  `make doctor`, `/channels`, `/power` with `production_ready: true`, and
-  bounded request/refusal checks are run against `:8091`, with the prior
-  Python LaunchAgent kept as the rollback path.
+  The isolated parity drill compared both gates. The cutover switched the
+  workstation LaunchAgent to `fluxibri-gate --production`; `launchctl print`
+  showed the Rust arguments, `make doctor` passed against `:8091`
+  (`/power` with `production_ready: true`), `/network`, `/channels` and
+  `/healthz` answered with the same contract, and a benign `gate.session`
+  refusal was written to `~/Library/Logs/powergate.log` and parsed by
+  `scripts/stats.py`. The prior Python LaunchAgent was backed up privately as
+  the immediate rollback path.
 - **Boundary.** Rollback is an explicit operator action: deploy the previous
   verified revision and re-run `scripts/setup.py --install-gate --core` (or
   restore the recorded Python LaunchAgent) and confirm `make doctor`.

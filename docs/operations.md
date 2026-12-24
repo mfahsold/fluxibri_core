@@ -305,8 +305,11 @@ bodies were equal, `/power` decisions/signals/energy matched, gated refusals
 had identical error codes/messages and `Retry-After` headers, and `/channels`
 names, field sets, models, aliases and swarm shape matched (13 channels,
 3 aliases). `doctor --url http://127.0.0.1:18091` passed. The cutover itself
-then moved the workstation LaunchAgent to `fluxibri-gate --production`; the
-post-cutover checks and rollback readiness are part of the release record.
+then moved the workstation LaunchAgent to `fluxibri-gate --production`;
+`launchctl print`, `make doctor`, `/healthz`, `/power` (`production_ready:
+true`), `/network`, `/channels`, structured log output and `scripts/stats.py`
+were checked afterwards, and the prior Python LaunchAgent was kept privately
+for rollback.
 
 <a id="versions-checked-2026-12-10"></a>
 
