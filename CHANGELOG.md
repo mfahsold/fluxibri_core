@@ -12,6 +12,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Dependency security refresh.** Update the legacy Bonsai MLX worker
+  requirements to `transformers==5.25.0` and `huggingface-hub==2.8.0`
+  (fixes CVE-2026-145808 in the transformers serve model-pin handler).
+  Build the experimental Rust gate's Actix Web without unused default
+  cookie/compression features, removing vulnerable `cookie` 0.16.2 from
+  `rust-gate/Cargo.lock` (GHSA-8wcq-xq25-7fhm) and trimming the lockfile.
 - **Experimental Rust gate inference proxy and inventory.** The isolated Rust
   gate now proxies gated POST inference (including SSE streaming with
   truncation events), applies channel params/headers and completion caps,

@@ -779,6 +779,12 @@ fixed alerts after the Vite and esbuild updates for the archived Haru web
 client. This result covers the repository's tracked dependency alerts.
 [Dependency update](https://github.com/mfahsold/fluxibri_core/commit/7263980f8fa87bd9618d2b2493b1fe7ba5ed9ab6)
 
+On December 24, 2026, the two open dependency alerts were addressed:
+`workers/apple-text/requirements.txt` pins `transformers==5.25.0` with
+`huggingface-hub==2.8.0`, and `rust-gate/` builds Actix Web without unused
+default cookie/compression features so `cookie` 0.16.2 is no longer in its
+lockfile. See the dependency refresh entry in `docs/decisions.md`.
+
 ## Upgrades
 
 1. Before pushing source, run `make verify` and `make doctor-dev`. Before

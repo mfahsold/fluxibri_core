@@ -4,7 +4,27 @@ description: "Fluxibri architecture decisions for solar-aware model routing, loc
 updated: 2026-12-24
 ---
 
-# Decisions
+## 2026-12-24 — Dependency security refresh: legacy MLX worker and Rust gate
+
+- **Shape.** `workers/apple-text/requirements.txt` now pins
+  `transformers==5.25.0` and `huggingface-hub==2.8.0` (resolved together in
+  the worker's `uv` environment; `mlx`, `mlx-lm`, `mlx-vlm` and `jinja2`
+  stay unchanged). `rust-gate/Cargo.toml` now depends on Actix Web with
+  `default-features = false` and only the `macros`, `unicode` and `compat`
+  features actually used by the experimental server, so the unused cookie
+  stack (including `cookie` 0.16.2) drops out of `Cargo.lock`.
+- **Why.** GitHub Dependabot flagged two open alerts: CVE-2026-145808 in
+  `transformers` < 5.25.0 (serve model-pin bypass on `/load_model` and
+  transcription handlers) and GHSA-8wcq-xq25-7fhm in `cookie` 0.16.2
+  (private-cookie nonce reuse after fork). The legacy worker is not the
+  production Unsloth path, but its pinned environment should still be safe;
+  the Rust gate never uses cookies and no longer links an affected crate.
+- **Tests.** Local `workers/apple-text/.venv` import check with
+  `transformers 5.25.0`, `huggingface-hub 2.8.0`, `mlx_lm 0.32.2`,
+  `mlx_vlm 0.8.1`; `cargo test --locked --manifest-path rust-gate/Cargo.toml`
+  (all unit/HTTP/parity tests) after removing the default features.
+- **Boundary.** No production worker, deployment profile or runtime default
+  changed. GitHub alert closure is checked after pushing to `main`.
 
 ## 2026-12-24 — Experimental Rust gate inference proxy, slot reservations and inventory
 
