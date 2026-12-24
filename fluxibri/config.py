@@ -57,7 +57,7 @@ DEFAULTS: Dict[str, Any] = {
     "default_profile": DEFAULT_PROFILE,
     "profiles": {
         DEFAULT_PROFILE: {
-            "persona": "guenther",
+            "persona": "default",
             "voice": {
                 "name": "DE-F",
                 "mode": "half_duplex",
@@ -579,7 +579,7 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
     override_values = _mapping(overrides or {}, "session overrides")
     snapshot: Dict[str, Any] = {
         "profile": name,
-        "persona": profiles[name].get("persona", "guenther"),
+        "persona": profiles[name].get("persona", "default"),
         "voice": {
             "name": profiles[name].get("voice", {}).get("name", "DE-F"),
             "mode": profiles[name].get("voice", {}).get("mode", "half_duplex"),

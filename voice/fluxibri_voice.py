@@ -30,7 +30,7 @@ Environment (defaults are the household as installed 2026-12-01):
     CHAT_URL             chat endpoint             (http://127.0.0.1:8091/v1/chat/completions)
     CHAIN_MODEL          baseline text route       (agent)
     CHAIN_VOICE          DE-F | DE-M               (DE-F)
-    CHAIN_PERSONA        system prompt override    (Günther, short)
+    CHAIN_PERSONA        system prompt override    (default, short)
     FLUXIBRI_CORE        fluxibri checkout          (this repository; override
                                                    only for a split development setup)
     FLUXIBRI_MEMORY      shared memory dir         (<core>/tasks/memory)
@@ -2214,7 +2214,7 @@ class ChainServer(ToolIntent):
         # The mouth delivered it; the ANSWER must learn it too. rounds["text"]
         # feeds history, the echo window and the turn log. Stage directions
         # ("Ich schaue kurz im Netz.") must not become part of that answer:
-        # otherwise Günther remembers announcing a search as his reply.
+        # otherwise the assistant remembers announcing a search as its reply.
         if record:
             if not rounds["text"] and self.harness != "pi":
                 self.send_status(conn, "speaking")

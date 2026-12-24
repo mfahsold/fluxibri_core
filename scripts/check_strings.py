@@ -76,7 +76,7 @@ def is_prose(text: str) -> bool:
             or body.startswith("[") or "|" in body
             or len(body.split()) >= 6 and not any(ch in body for ch in ".!?,:")):
         return False
-    german_words = set(words) - {"günther"}
+    german_words = set(words)
     return bool(len(words) >= 3 and (german_words & GERMAN_ONLY or any(
         GERMAN.intersection(word) for word in german_words
     )))

@@ -40,7 +40,7 @@ _CONTINUE_FOCUSED_WORK = re.compile(
     rf"{_WRITE}{_POLITE}(?:den|das|die) {_WORK_TYPE} {_FINISH})")
 # A short vocative ending in a comma may vary with transcription.
 _PROGRESS_QUESTION = re.compile(
-    r"(?:(?:aehm?|also|hey|guenther)[, ]+)*(?:[^\W\d_]+,\s*)?"
+    r"(?:(?:aehm?|also|hey|fluxibri)[, ]+)*(?:[^\W\d_]+,\s*)?"
     r"(?:wie weit bist du(?: (?:denn|schon|jetzt|damit))*|"
     r"bist du(?: (?:denn|schon|jetzt|damit))* fertig|"
     r"(?:recherchierst|suchst|schreibst) du(?: (?:denn|das|noch|schon|immer|daran|gerade))+)")

@@ -1,6 +1,6 @@
 // Diagnostics for the terminal audio surface.  The client used to fail in
 // silence: a missing turn, a rejected socket and a dead model all looked like
-// "Günther hört zu".  Every decision now leaves a record, and every server
+// "Fluxibri Voice hört zu".  Every decision now leaves a record, and every server
 // error has a stable code plus a human sentence in the terminal.
 
 import Foundation

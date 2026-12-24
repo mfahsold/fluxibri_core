@@ -54,7 +54,7 @@ class VoiceRuntime:
             env["FLUXIBRI_DOCUMENT_CONVERTER"] = runtime_config["document_converter"]
         env["CHAIN_VOICE"] = str(self.profile["voice"].get("name", "DE-F"))
         env["CHAIN_ASR"] = str(self.profile["voice"].get("asr", "auto"))
-        env["CHAIN_PERSONA"] = str(self.profile.get("persona", "guenther"))
+        env["CHAIN_PERSONA"] = str(self.profile.get("persona", "default"))
         env["FLUXIBRI_LOG_LEVEL"] = str(
             self.profile.get("logging", {}).get("level", "INFO"))
         if env["FLUXIBRI_LOG_LEVEL"] == "DEBUG":

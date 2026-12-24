@@ -225,8 +225,9 @@ Web search is one seam with two providers: a self-hosted SearXNG on the T14s
 fallback. Wikipedia is the labelled encyclopedic floor, and a fetched page is
 reduced to the passages that match the query before it enters the prompt.
 
-Günther is the default persona used by this chain. It is not the name of the
-chain's runtime. The runtime is `voice.fluxibri_voice`, started by the
+The default persona is the neutral `default` prompt
+(`prompts/personas/default.txt`, displayed as Fluxibri Voice). It is not the
+name of the chain's runtime. The runtime is `voice.fluxibri_voice`, started by the
 session service; there is no separate standalone server entry point. The
 session API is versioned JSON-lines over a user-local Unix socket. The Swift
 audio protocol is a binary contract owned in `voice/client/Shared/` and shared

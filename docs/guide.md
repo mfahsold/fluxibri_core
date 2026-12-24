@@ -250,7 +250,7 @@ progress continues, and the conversation stays open.
 Choose **Stop voice** to end the session.
 
 Press Enter in the main menu to start the microphone, or run `fluxibri voice`.
-Günther is the default German-speaking assistant. Wait until the terminal
+Fluxibri Voice is the default German-speaking assistant. Wait until the terminal
 invites you to speak, then ask your question and pause. The status line
 shows when Fluxibri is listening, looking something up or speaking. In the
 default mode, wait until the microphone opens again before your next turn.
@@ -444,7 +444,7 @@ do not replace it. The session daemon validates it on start and when reloaded:
   "default_profile": "household",
   "profiles": {
     "household": {
-      "persona": "guenther",
+      "persona": "default",
       "voice": {"name": "DE-F", "mode": "half_duplex", "asr": "local"},
       "audio": {"input": "", "output": "", "buffer_ms": 2.0, "margin_ms": 15.0}
     }
@@ -464,7 +464,7 @@ do not replace it. The session daemon validates it on start and when reloaded:
 Choose `DE-F` or `DE-M`; `half_duplex` or `full_duplex`; and `local` or `pi`
 ASR (`auto` is accepted for older files and resolves to `local`). Empty audio
 device names use the macOS default. Audio buffer and margin are milliseconds.
-`persona` may be `guenther` or a custom system-prompt string. Worker URLs must
+`persona` may be `default` (aliases `assistant`, `fluxibri` or `voice`) or a custom system-prompt string. Worker URLs must
 be local/private-network endpoints; the gate must be local and the chat route
 must be Powergate's `/v1/chat/completions` on that same origin. URLs cannot
 contain credentials, query strings, or fragments. `searxng_url` is optional:

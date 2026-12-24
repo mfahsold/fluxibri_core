@@ -21,7 +21,7 @@ _OPENING_HOURS = re.compile(
     r"^oeffnungszeiten\s+\w")
 _WEB_COMMAND = re.compile(
     r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
-    r"(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)*"
+    r"(?:(?:also|okay|ok|bitte|hallo|hey|fluxibri|aeh|aehm)[, ]+)*"
     r"(?:suche\b|such (?:mal|bitte|nach|im)\b|recherchiere\b|"
     r"google\b|schau(?:e)? (?:bitte )?nach\b)")
 _RESEARCH_BASIS = re.compile(
@@ -45,8 +45,8 @@ class ToolIntent:
         r"nachschau\w*|such\w*)\b", flags=re.IGNORECASE)
     WEB_REQUEST_FILLER = frozenset(
         "aber auch bitte das dem den denn der die doch eben eigentlich ein eine "
-        "einen gar guenter guenther günter günther halt hier im in internet "
-        "jetzt mal mir netz nicht noch oder schon selbst selber ueber über "
+        "einen gar fluxibri halt hier im in internet jetzt mal mir netz "
+        "nicht noch oder schon selbst selber ueber über "
         "ueberhaupt überhaupt und vom von web wirklich zu zum zur".split())
     # "etwas/was", a named topic after "nach", or explicit information.
     # "kannst du im Internet recherchieren?" has none: it asks about a

@@ -42,6 +42,7 @@ struct AppState {
     latencies: Arc<LatencyTracker>,
     wanted: Arc<Mutex<HashMap<String, u64>>>,
     client: reqwest::Client,
+    production: bool,
 }
 
 fn random_hex(bytes: usize) -> String {
@@ -101,6 +102,163 @@ fn bypass_matches(req: &HttpRequest, config: &GateConfig) -> bool {
         .zip(token)
         .fold(0u8, |acc, (left, right)| acc | (left ^ right))
         == 0
+}
+
+fn log_text(value: &str, limit: usize) -> String {
+    let mut text: String = value.chars().take(limit).collect();
+    if value.chars().count() > limit {
+        text.push_str("...");
+    }
+    let mut out = String::new();
+    for ch in text.chars() {
+        if ch.is_control() {
+            out.push_str(&format!("\\u{:04x}", ch as u32));
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+fn gate_log(event: &str, fields: &[(String, String)]) {
+    let mut parts = Vec::with_capacity(fields.len());
+    for (key, raw) in fields {
+        let text = log_text(raw, 512);
+        let value = if text.is_empty()
+            || text
+                .chars()
+                .any(|ch| ch.is_whitespace() || ch == '=' || ch == '"')
+        {
+            format!("\"{}\"", text.replace('"', "'"))
+        } else {
+            text
+        };
+        parts.push(format!("{key}={value}"));
+    }
+    eprintln!(
+        "{} {} {}",
+        chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ"),
+        event,
+        parts.join(" ")
+    );
+}
+
+fn bool_text(value: bool) -> String {
+    if value { "true".into() } else { "false".into() }
+}
+
+fn grant_field(grant: &str) -> String {
+    if grant == "-" {
+        "-".into()
+    } else {
+        fluxibri_gate::network::sha256_hex(grant.as_bytes())[..16].to_string()
+    }
+}
+
+fn set_log_field(fields: &mut Vec<(String, String)>, key: &str, value: String) {
+    if let Some(existing) = fields.iter_mut().find(|(name, _)| name == key) {
+        existing.1 = value;
+    } else {
+        fields.push((key.to_string(), value));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn log_gate_request(
+    data: &AppState,
+    route: &Route,
+    id: &str,
+    job_class: &str,
+    metered: bool,
+    payload: Option<&Value>,
+    status: u16,
+    error_message: Option<&str>,
+    retry_after_s: u32,
+    extra: &[(&str, String)],
+) {
+    let decision = route.decision.as_ref();
+    let reason = if status >= 400 && !route.refused {
+        error_message.unwrap_or(route.error_message.as_str())
+    } else if let Some(decision) = decision {
+        decision.reason.as_str()
+    } else {
+        "gating bypassed"
+    };
+    let mut fields: Vec<(String, String)> = vec![
+        ("capability".into(), route.capability.clone()),
+        (
+            "requested".into(),
+            if route.requested.is_empty() {
+                "-".into()
+            } else {
+                route.requested.clone()
+            },
+        ),
+        (
+            "model".into(),
+            if !route.served_model.is_empty() {
+                route.served_model.clone()
+            } else if let Some(decision) = decision {
+                decision.model.clone()
+            } else {
+                "-".into()
+            },
+        ),
+    ];
+    if let Some(channel) = &route.channel {
+        fields.push(("channel".into(), channel.name.clone()));
+    }
+    fields.push((
+        "tier".into(),
+        decision.map_or_else(|| "-".into(), |decision| decision.tier.clone()),
+    ));
+    if !route.required_tier.is_empty() {
+        fields.push(("required".into(), route.required_tier.clone()));
+    }
+    fields.push(("allowed".into(), bool_text(status < 400)));
+    if let Some(decision) = decision {
+        fields.push(("surplus_w".into(), format!("{:.1}", decision.surplus_w)));
+    }
+    fields.push(("reason".into(), reason.to_string()));
+    if status >= 400 {
+        fields.push(("retry_after_s".into(), retry_after_s.to_string()));
+    }
+    if !route.named_note.is_empty() {
+        fields.push(("named".into(), route.named_note.clone()));
+    }
+    if !route.pool.is_empty() {
+        fields.push(("pool".into(), route.pool.clone()));
+    }
+    if route.pool_peer {
+        fields.push(("pool_peer".into(), "true".into()));
+    }
+    fields.push(("id".into(), id.to_string()));
+    fields.push(("job_class".into(), job_class.to_string()));
+    fields.push(("bypass".into(), bool_text(!metered)));
+    fields.push(("mode".into(), data.config.mode.clone()));
+    if let Some(Value::Object(object)) = payload {
+        let images = fluxibri_gate::routing::image_parts(payload);
+        if images > 0 {
+            fields.push(("image_parts".into(), images.to_string()));
+        }
+        if let Some(value) = object.get("max_tokens") {
+            if let Some(number) = value.as_i64() {
+                fields.push(("max_tokens".into(), number.to_string()));
+            }
+        }
+        if let Some(messages) = object.get("messages").and_then(Value::as_array) {
+            fields.push(("messages".into(), messages.len().to_string()));
+        }
+        if let Some(tools) = object.get("tools").and_then(Value::as_array) {
+            fields.push(("tools".into(), tools.len().to_string()));
+        }
+        let stream = object.get("stream").and_then(Value::as_bool).unwrap_or(false);
+        fields.push(("stream".into(), bool_text(stream)));
+    }
+    for (key, value) in extra {
+        set_log_field(&mut fields, key, value.clone());
+    }
+    gate_log("gate.request", &fields);
 }
 
 fn response_with(
@@ -260,7 +418,7 @@ async fn power_payload(state: &AppState, wanted: &str) -> Value {
     let mut payload = json!({
         "mode": config.mode,
         "source": reading.source,
-        "production_ready": false,
+        "production_ready": state.production,
         "signals": signals,
         "decision": decision,
         "trend": trend,
@@ -344,7 +502,18 @@ async fn power(
     send_json(&id, 200, power_payload(&data, wanted).await)
 }
 
-fn expired_session(id: &str, _grant_id: &str) -> HttpResponse {
+fn expired_session(id: &str, grant_id: &str) -> HttpResponse {
+    gate_log(
+        "gate.session",
+        &[
+            ("id".into(), id.to_string()),
+            ("action".into(), "renew".into()),
+            ("grant".into(), grant_field(grant_id)),
+            ("allowed".into(), "false".into()),
+            ("reason".into(), "grant expired or unknown".into()),
+            ("retry_after_s".into(), "30".into()),
+        ],
+    );
     send_json(
         id,
         410,
@@ -358,6 +527,18 @@ fn expired_session(id: &str, _grant_id: &str) -> HttpResponse {
 }
 
 fn revoked_session(id: &str, decision: &Decision, error: &str) -> HttpResponse {
+    gate_log(
+        "gate.session",
+        &[
+            ("id".into(), id.to_string()),
+            ("action".into(), "renew".into()),
+            ("grant".into(), grant_field("-")),
+            ("allowed".into(), "false".into()),
+            ("surplus_w".into(), format!("{:.1}", decision.surplus_w)),
+            ("reason".into(), format!("revoked: {}", decision.reason)),
+            ("retry_after_s".into(), decision.retry_after_s.to_string()),
+        ],
+    );
     let mut power = serde_json::to_value(decision).unwrap_or_else(|_| json!({}));
     if let Some(object) = power.as_object_mut() {
         object.insert("error".into(), Value::String(error.to_string()));
@@ -389,6 +570,16 @@ async fn session_start(
         Some(value) => value.to_string(),
     };
     if capability != "voice" {
+        gate_log(
+            "gate.session",
+            &[
+                ("id".into(), id.clone()),
+                ("action".into(), "start".into()),
+                ("capability".into(), capability.clone()),
+                ("allowed".into(), "false".into()),
+                ("reason".into(), "only voice needs a session".into()),
+            ],
+        );
         return send_json(
             &id,
             400,
@@ -418,6 +609,17 @@ async fn session_start(
     };
     let config = &data.config;
     let Some(channel) = config.channel_for_capability("voice") else {
+        gate_log(
+            "gate.session",
+            &[
+                ("id".into(), id.clone()),
+                ("action".into(), "start".into()),
+                ("capability".into(), "voice".into()),
+                ("allowed".into(), "false".into()),
+                ("reason".into(), "no voice channel configured".into()),
+                ("retry_after_s".into(), "3600".into()),
+            ],
+        );
         return response_with(
             &id,
             HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE),
@@ -426,6 +628,18 @@ async fn session_start(
         );
     };
     if config.voice_model.is_empty() {
+        gate_log(
+            "gate.session",
+            &[
+                ("id".into(), id.clone()),
+                ("action".into(), "start".into()),
+                ("capability".into(), "voice".into()),
+                ("channel".into(), channel.name.clone()),
+                ("allowed".into(), "false".into()),
+                ("reason".into(), "no voice channel configured".into()),
+                ("retry_after_s".into(), "3600".into()),
+            ],
+        );
         return response_with(
             &id,
             HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE),
@@ -442,6 +656,20 @@ async fn session_start(
         let mut verdict = policy.decide_voice(signals, &config.voice_model);
         verdict = policy.with_signal_freshness(&verdict, reading.stale);
         if !verdict.allowed {
+            gate_log(
+                "gate.session",
+                &[
+                    ("id".into(), id.clone()),
+                    ("action".into(), "start".into()),
+                    ("capability".into(), "voice".into()),
+                    ("channel".into(), channel.name.clone()),
+                    ("model".into(), config.voice_model.clone()),
+                    ("allowed".into(), "false".into()),
+                    ("surplus_w".into(), format!("{:.1}", verdict.surplus_w)),
+                    ("reason".into(), verdict.reason.clone()),
+                    ("retry_after_s".into(), verdict.retry_after_s.to_string()),
+                ],
+            );
             return decision_refusal(&id, &verdict, &reading.error);
         }
         let seconds = verdict.seconds;
@@ -465,6 +693,19 @@ async fn session_start(
         } else {
             VOICE_POWER_BUSY
         };
+        gate_log(
+            "gate.session",
+            &[
+                ("id".into(), id.clone()),
+                ("action".into(), "start".into()),
+                ("capability".into(), "voice".into()),
+                ("channel".into(), channel.name.clone()),
+                ("model".into(), config.voice_model.clone()),
+                ("allowed".into(), "false".into()),
+                ("reason".into(), reason.to_string()),
+                ("retry_after_s".into(), "5".into()),
+            ],
+        );
         return response_with(
             &id,
             HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE),
@@ -476,6 +717,19 @@ async fn session_start(
         );
     }
     if blocked == Some("busy") {
+        gate_log(
+            "gate.session",
+            &[
+                ("id".into(), id.clone()),
+                ("action".into(), "start".into()),
+                ("capability".into(), "voice".into()),
+                ("channel".into(), channel.name.clone()),
+                ("model".into(), config.voice_model.clone()),
+                ("allowed".into(), "false".into()),
+                ("reason".into(), "one voice session at a time".into()),
+                ("retry_after_s".into(), "30".into()),
+            ],
+        );
         return response_with(
             &id,
             HttpResponse::build(actix_web::http::StatusCode::TOO_MANY_REQUESTS),
@@ -495,6 +749,22 @@ async fn session_start(
             json!({"error": {"type": "session", "message": "voice grant unavailable"}}),
         );
     };
+    gate_log(
+        "gate.session",
+        &[
+            ("id".into(), id.clone()),
+            ("action".into(), "start".into()),
+            ("capability".into(), "voice".into()),
+            ("grant".into(), grant_field(&grant.id)),
+            ("channel".into(), channel.name.clone()),
+            ("model".into(), config.voice_model.clone()),
+            ("allowed".into(), "true".into()),
+            ("seconds".into(), grant.seconds_left().to_string()),
+            ("bypass".into(), bool_text(bypass || config.mode == "off")),
+            ("tts_tier".into(), grant.tts_tier.clone()),
+            ("draw_w".into(), format!("{:.1}", grant.draw_w)),
+        ],
+    );
     let session_base = channel
         .session_base
         .clone()
@@ -566,6 +836,19 @@ async fn session_renew(
         };
         grant = renewed;
     }
+    gate_log(
+        "gate.session",
+        &[
+            ("id".into(), id.clone()),
+            ("action".into(), "renew".into()),
+            ("grant".into(), grant_field(&grant.id)),
+            ("allowed".into(), "true".into()),
+            ("seconds_left".into(), grant.seconds_left().to_string()),
+            ("bypass".into(), bool_text(bypass || config.mode == "off")),
+            ("tts_tier".into(), grant.tts_tier.clone()),
+            ("draw_w".into(), format!("{:.1}", grant.draw_w)),
+        ],
+    );
     send_json(
         &id,
         200,
@@ -586,6 +869,15 @@ async fn session_end(
     let payload = parse_body(&body);
     let grant_id = payload_string(&payload, "grant_id");
     let released = data.reservations.end_voice(&grant_id);
+    gate_log(
+        "gate.session",
+        &[
+            ("id".into(), id.clone()),
+            ("action".into(), "end".into()),
+            ("grant".into(), grant_field(&grant_id)),
+            ("released".into(), bool_text(released)),
+        ],
+    );
     send_json(&id, 200, json!({"ok": true, "released": released}))
 }
 
@@ -790,6 +1082,9 @@ struct FinishContext {
     job_class: String,
     started: Instant,
     attempt: Option<u64>,
+    request_id: String,
+    streaming: bool,
+    first_data_ms: Option<f64>,
     status: u16,
     done: bool,
 }
@@ -831,6 +1126,24 @@ impl FinishContext {
                     .charge(self.channel.draw_w * seconds / 3600.0);
             }
         }
+        let mut fields = vec![
+            ("id".to_string(), self.request_id.clone()),
+            ("channel".to_string(), self.channel.name.clone()),
+            ("status".to_string(), self.status.to_string()),
+            ("stream".to_string(), bool_text(self.streaming)),
+            ("outcome".to_string(), outcome.to_string()),
+        ];
+        if let Some(first_data) = self.first_data_ms {
+            fields.push((
+                "first_data_ms".to_string(),
+                format!("{}", first_data.round() as i64),
+            ));
+        }
+        fields.push((
+            "duration_ms".to_string(),
+            format!("{}", (seconds * 1000.0).round() as i64),
+        ));
+        gate_log("gate.forward", &fields);
     }
 }
 
@@ -848,6 +1161,9 @@ fn finish_forward(
     job_class: &str,
     started: Instant,
     attempt: Option<u64>,
+    request_id: &str,
+    streaming: bool,
+    first_data_ms: Option<f64>,
     status: u16,
     outcome: &str,
 ) {
@@ -861,6 +1177,9 @@ fn finish_forward(
         job_class: job_class.to_string(),
         started,
         attempt,
+        request_id: request_id.to_string(),
+        streaming,
+        first_data_ms,
         status,
         done: false,
     };
@@ -1587,6 +1906,22 @@ async fn proxy_inference(
             task.as_deref(),
         );
         if route.status >= 400 {
+            log_gate_request(
+                &data,
+                &route,
+                id,
+                &job_class,
+                metered,
+                payload.as_ref(),
+                route.status,
+                if route.error_message.is_empty() {
+                    None
+                } else {
+                    Some(route.error_message.as_str())
+                },
+                route.retry_after_s,
+                &[],
+            );
             if route.refused {
                 if let Some(decision) = &route.decision {
                     return decision_refusal(id, decision, &reading_error);
@@ -1614,6 +1949,23 @@ async fn proxy_inference(
                 .as_ref()
                 .map(|channel| (channel.name.as_str(), channel));
             if let Some((reason, retry)) = budget_block(&data.config, &data.energy, channel_ref) {
+                let mut denied = route.clone();
+                denied.status = 503;
+                denied.error_type = "power_budget".into();
+                denied.error_message = reason.clone();
+                denied.retry_after_s = retry;
+                log_gate_request(
+                    &data,
+                    &denied,
+                    id,
+                    &job_class,
+                    metered,
+                    payload.as_ref(),
+                    503,
+                    Some(&reason),
+                    retry,
+                    &[],
+                );
                 let builder =
                     HttpResponse::build(actix_web::http::StatusCode::SERVICE_UNAVAILABLE);
                 return response_with(
@@ -1777,6 +2129,27 @@ async fn proxy_inference(
                     "not enough surplus for this model alongside active work".to_string(),
                 ),
             };
+            let mut denied = route.clone();
+            denied.status = status;
+            denied.error_type = error_type.into();
+            denied.error_message = reason.clone();
+            denied.retry_after_s = wait;
+            let mut extra = Vec::new();
+            if kind == "circuit" {
+                extra.push(("circuit", "open".to_string()));
+            }
+            log_gate_request(
+                &data,
+                &denied,
+                id,
+                &job_class,
+                metered,
+                payload.as_ref(),
+                status,
+                Some(&reason),
+                wait,
+                &extra,
+            );
             return json_error(
                 id,
                 status,
@@ -1819,6 +2192,45 @@ async fn proxy_inference(
                 if let Err(rejection) =
                     check_context(&data, req, id, &mut routed, &channel).await
                 {
+                    let mut denied = chosen.clone();
+                    denied.status = rejection.status;
+                    denied.error_type = rejection.kind.clone();
+                    denied.error_message = rejection.message.clone();
+                    denied.retry_after_s = rejection
+                        .details
+                        .get("retry_after_s")
+                        .and_then(Value::as_u64)
+                        .map(|value| value as u32)
+                        .unwrap_or(denied.retry_after_s);
+                    let mut extra: Vec<(&str, String)> = Vec::new();
+                    let extra_owned: Vec<(String, String)> = rejection
+                        .details
+                        .iter()
+                        .filter(|(key, _)| key.as_str() != "channel" && key.as_str() != "retry_after_s")
+                        .map(|(key, value)| {
+                            let text = match value {
+                                Value::String(text) => text.clone(),
+                                Value::Bool(flag) => bool_text(*flag),
+                                other => other.to_string(),
+                            };
+                            (key.clone(), text)
+                        })
+                        .collect();
+                    for (key, value) in &extra_owned {
+                        extra.push((key.as_str(), value.clone()));
+                    }
+                    log_gate_request(
+                        &data,
+                        &denied,
+                        id,
+                        &job_class,
+                        metered,
+                        Some(&routed),
+                        rejection.status,
+                        Some(&rejection.message),
+                        denied.retry_after_s,
+                        &extra,
+                    );
                     finish_forward(
                         &data,
                         &channel,
@@ -1826,6 +2238,9 @@ async fn proxy_inference(
                         &job_class,
                         started,
                         attempt,
+                        id,
+                        false,
+                        None,
                         rejection.status,
                         &rejection.kind,
                     );
@@ -1848,6 +2263,18 @@ async fn proxy_inference(
             }
             routed_payload = Some(routed);
         }
+        log_gate_request(
+            &data,
+            &chosen,
+            id,
+            &job_class,
+            metered,
+            routed_payload.as_ref().or(payload.as_ref()),
+            200,
+            None,
+            0,
+            &[],
+        );
         let forwarded_body = match routed_payload.as_ref() {
             Some(value) => serde_json::to_vec(value).unwrap_or_else(|_| body.to_vec()),
             None => body.to_vec(),
@@ -1872,6 +2299,9 @@ async fn proxy_inference(
                     &job_class,
                     started,
                     attempt,
+                    id,
+                    false,
+                    None,
                     502,
                     "upstream_error",
                 );
@@ -1924,6 +2354,9 @@ async fn proxy_inference(
                 job_class: job_class.clone(),
                 started,
                 attempt,
+                request_id: id.to_string(),
+                streaming: true,
+                first_data_ms: None,
                 status,
                 done: false,
             };
@@ -1942,6 +2375,10 @@ async fn proxy_inference(
                 }
                 match state.response.chunk().await {
                     Ok(Some(chunk)) => {
+                        if !chunk.is_empty() && state.ctx.first_data_ms.is_none() {
+                            state.ctx.first_data_ms =
+                                Some(state.ctx.started.elapsed().as_secs_f64() * 1000.0);
+                        }
                         if proxy::feed_sse_done(&mut state.pending, &chunk) {
                             state.saw_done = true;
                         }
@@ -2018,6 +2455,9 @@ async fn proxy_inference(
                     &job_class,
                     started,
                     attempt,
+                    id,
+                    false,
+                    None,
                     502,
                     "upstream_error",
                 );
@@ -2038,6 +2478,9 @@ async fn proxy_inference(
             &job_class,
             started,
             attempt,
+            id,
+            false,
+            None,
             status,
             outcome,
         );
@@ -2077,6 +2520,7 @@ async fn proxy_fallback(
 #[derive(Debug, Default)]
 struct Args {
     experimental: bool,
+    production: bool,
     env_path: Option<String>,
     port: Option<u16>,
     bind: Option<String>,
@@ -2092,6 +2536,7 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> std::io::Result<Args> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--experimental" => result.experimental = true,
+            "--production" => result.production = true,
             "--env" => {
                 result.env_path = Some(
                     args.next()
@@ -2121,18 +2566,18 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> std::io::Result<Args> {
             _ => return Err(invalid("unknown argument")),
         }
     }
-    if !result.experimental {
-        return Err(invalid(
-            "Rust gate is incomplete; pass --experimental for isolated testing only",
-        ));
+    match (result.experimental, result.production) {
+        (true, false) | (false, true) => Ok(result),
+        _ => Err(invalid(
+            "pass either --production for the production gate or --experimental for isolated testing",
+        )),
     }
-    Ok(result)
 }
 
-fn validate_isolation(config: &GateConfig) -> std::io::Result<()> {
-    if config.port == 8091 {
+fn validate_isolation(config: &GateConfig, production: bool) -> std::io::Result<()> {
+    if !production && config.port == 8091 {
         return Err(invalid(
-            "experimental scaffold cannot use the production port 8091",
+            "experimental mode cannot use the production port 8091",
         ));
     }
     let loopback = config.bind == "localhost"
@@ -2143,7 +2588,7 @@ fn validate_isolation(config: &GateConfig) -> std::io::Result<()> {
             .unwrap_or(false);
     if !loopback {
         return Err(invalid(
-            "experimental scaffold requires a loopback --bind address",
+            "Rust gate requires a loopback --bind address",
         ));
     }
     Ok(())
@@ -2183,9 +2628,7 @@ async fn main() -> std::io::Result<()> {
     if let Some(bind) = args.bind {
         config.bind = bind;
     }
-    // This scaffold is not a gate. Never take the standard production port
-    // or expose the development-only diagnostic responses on the network.
-    validate_isolation(&config)?;
+    validate_isolation(&config, args.production)?;
 
     let circuits = Arc::new(Circuits::new(3, 30.0));
     let sampler = Arc::new(Sampler::new(
@@ -2210,18 +2653,20 @@ async fn main() -> std::io::Result<()> {
         latencies: Arc::new(LatencyTracker::default()),
         wanted: Arc::new(Mutex::new(HashMap::new())),
         client,
+        production: args.production,
     });
 
     let bind = state.config.bind.clone();
     let port = state.config.port;
-
-    eprintln!(
-        "EXPERIMENTAL ONLY: real energy admission, voice session grants and a gated inference proxy with model-slot reservations are wired, but context counting and cutover are not. Not production-ready."
-    );
-    println!(
-        "Experimental Rust gate scaffold listening on {}:{}",
-        bind, port
-    );
+    let backlog = state.config.listen_backlog;
+    if args.production {
+        eprintln!("Fluxibri Powergate (Rust) listening on {}:{}", bind, port);
+    } else {
+        eprintln!(
+            "EXPERIMENTAL ONLY: real energy admission, voice session grants and gated inference proxy with model-slot reservations, context counting and SSE are wired, but this mode is not the production gate."
+        );
+        println!("Experimental Rust gate listening on {}:{}", bind, port);
+    }
 
     HttpServer::new(move || {
         App::new()
@@ -2229,6 +2674,7 @@ async fn main() -> std::io::Result<()> {
             .wrap(middleware::Logger::default())
             .configure(configure)
     })
+    .backlog(backlog)
     .bind((bind, port))?
     .run()
     .await
@@ -2269,13 +2715,16 @@ mod tests {
             latencies: Arc::new(LatencyTracker::default()),
             wanted: Arc::new(Mutex::new(HashMap::new())),
             client,
+            production: false,
         }
     }
 
     #[test]
-    fn startup_requires_an_explicit_experimental_flag() {
+    fn startup_requires_an_explicit_mode_flag() {
         assert!(args(&[]).is_err());
         assert!(args(&["--experimental"]).is_ok());
+        assert!(args(&["--production"]).is_ok());
+        assert!(args(&["--experimental", "--production"]).is_err());
     }
 
     #[test]
@@ -2283,6 +2732,9 @@ mod tests {
         let parsed = args(&["--experimental", "--bind", "127.0.0.2", "--port", "8123"]).unwrap();
         assert_eq!(parsed.bind.as_deref(), Some("127.0.0.2"));
         assert_eq!(parsed.port, Some(8123));
+        let production = args(&["--production", "--bind", "127.0.0.1", "--port", "8091"]).unwrap();
+        assert!(production.production);
+        assert_eq!(production.port, Some(8091));
         for invalid in [
             vec!["--experimental", "--port", "0"],
             vec!["--experimental", "--port", "65536"],
@@ -2324,16 +2776,19 @@ mod tests {
     }
 
     #[test]
-    fn refuses_production_port_and_non_loopback_bind() {
+    fn isolates_experimental_port_and_requires_loopback_in_both_modes() {
         let mut cfg = GateConfig::default();
-        assert!(validate_isolation(&cfg).is_ok());
+        assert!(validate_isolation(&cfg, false).is_ok());
         cfg.port = 8091;
-        assert!(validate_isolation(&cfg).is_err());
-        cfg.port = 18091;
+        assert!(validate_isolation(&cfg, false).is_err());
+        assert!(validate_isolation(&cfg, true).is_ok());
         cfg.bind = "0.0.0.0".into();
-        assert!(validate_isolation(&cfg).is_err());
+        assert!(validate_isolation(&cfg, true).is_err());
+        assert!(validate_isolation(&cfg, false).is_err());
         cfg.bind = "127.0.0.2".into();
-        assert!(validate_isolation(&cfg).is_ok());
+        cfg.port = 18091;
+        assert!(validate_isolation(&cfg, false).is_ok());
+        assert!(validate_isolation(&cfg, true).is_ok());
     }
 
     #[tokio::test]

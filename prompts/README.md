@@ -22,7 +22,7 @@ the following order (first match wins):
 | `voice_answer.txt` | Delivery guidance for all spoken answers | — |
 | `turn_context.txt` | Current local date and time for each Ask and Voice request | `{date}`, `{time}`, `{weekday}` |
 | `note_write.txt` | Guidance for a planned note-writing workflow | — |
-| `personas/guenther.txt` | Default voice persona (`guenther`) | `{date}`, `{year}`, `{time}`, `{weekday}` |
+| `personas/default.txt` | Default voice persona (`default`, displayed as Fluxibri Voice) | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `voice_tools.txt` | Voice tool usage instructions | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `answer_from_sources.txt` | How to answer from source evidence | `{date}`, `{year}`, `{time}`, `{weekday}` |
 | `voice_pi_guard.txt` | Pi tool sandbox guardrail for voice | `{date}`, `{year}`, `{time}`, `{weekday}` |

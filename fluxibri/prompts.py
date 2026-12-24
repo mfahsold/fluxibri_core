@@ -18,18 +18,22 @@ from .config import default_prompts_dir, repo_root
 from .ui_strings import model_text
 
 REPO_PROMPTS_DIR = repo_root() / "prompts"
-DEFAULT_PERSONA_ID = "guenther"
+DEFAULT_PERSONA_ID = "default"
 
 _PERSONA_ALIASES = {
-    "guenther": "guenther",
-    "günther": "guenther",
-    "default": "guenther",
+    "default": "default",
+    "assistant": "default",
+    "fluxibri": "default",
+    "fluxibri-voice": "default",
+    "voice": "default",
 }
 
 _PERSONA_DISPLAY_NAMES = {
-    "guenther": "Günther",
-    "günther": "Günther",
-    "default": "Günther",
+    "default": "Fluxibri Voice",
+    "assistant": "Fluxibri Voice",
+    "fluxibri": "Fluxibri Voice",
+    "fluxibri-voice": "Fluxibri Voice",
+    "voice": "Fluxibri Voice",
 }
 
 _SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
@@ -104,7 +108,7 @@ def _render_template(template: str,
 def load_prompt(name: str, *,
                 variables: Optional[Mapping[str, Any]] = None,
                 today: Optional[_datetime.date] = None) -> str:
-    """Load and render a named prompt file (e.g. ``ask`` or ``personas/guenther``)."""
+    """Load and render a named prompt file (e.g. ``ask`` or ``personas/default``)."""
     path = resolve_prompt_path(name)
     if path is None:
         searched = ", ".join(str(d) for d in prompt_dirs())
@@ -117,7 +121,7 @@ def resolve_persona(value: Optional[str] = None, *,
                     today: Optional[_datetime.date] = None) -> str:
     """Resolve a persona ID to its prompt file, or preserve an inline prompt override.
 
-    - Empty / ``guenther`` / ``günther`` / ``default`` -> ``personas/guenther.txt``
+    - Empty / ``default`` / ``assistant`` / ``fluxibri`` / ``voice`` -> ``personas/default.txt``
     - Any ID matching ``personas/<id>.txt`` in user or repo prompt dirs -> that file
     - Any other string -> rendered as an explicit inline prompt override
     """

@@ -171,7 +171,7 @@ class UserJourneysTest(unittest.TestCase):
             diagnostics = self.client.call("diagnostics.run")
         self.assertEqual(status["setup"], {"pi_runner_available": False})
         self.assertEqual(diagnostics["setup"], status["setup"])
-        self.assertEqual(status["persona_name"], "Günther")
+        self.assertEqual(status["persona_name"], "Fluxibri Voice")
         self.assertEqual(self.requests, [])
 
     def test_completed_answer_survives_as_output_when_history_commit_fails(self):

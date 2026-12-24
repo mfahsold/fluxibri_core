@@ -39,7 +39,7 @@ _ARTIFACT_TOPIC = re.compile(
     rf"\b{ARTIFACT_TYPES}\b.*?\b(?:zu(?:m|r)?|ueber|fuer)\s+\w")
 _CREATE = r"(?:erstell(?:e|en)?|verfass(?:e|en)?|schreib(?:e|en)?|entwirf|entwerfen|mach(?:e|en)?)"
 _RESEARCH = r"(?:recherchier\w*|(?:im (?:web|internet|netz)|online) such\w*)"
-_REQUEST_PREFIX = r"^(?:(?:also|okay|ok|bitte|hallo|hey|guenther|aeh|aehm)[, ]+)*"
+_REQUEST_PREFIX = r"^(?:(?:also|okay|ok|bitte|hallo|hey|fluxibri|aeh|aehm)[, ]+)*"
 _ACTION_PREFIX = (
     r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
     + _REQUEST_PREFIX[1:])

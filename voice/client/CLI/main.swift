@@ -101,7 +101,7 @@ final class LiveView {
     private var replaceOnNextReply = false
     private let previewLines = 4
     private let userPrefix = "you: "
-    private let replyPrefix = "Günther: "
+    private let replyPrefix = "Fluxibri: "
     private let displayLocale = newlocale(LC_CTYPE_MASK, "en_US.UTF-8", nil)
 
     deinit {
@@ -646,7 +646,7 @@ Thread.detachNewThread {
                 label = Date().timeIntervalSince(waitingSince) >= 3
                     ? "Waking up. The first reply can take a moment."
                     : "Waiting for the reply"
-            case .model: label = "Günther is speaking"
+            case .model: label = "Fluxibri Voice is speaking"
             }
         }
         if !conn.lastError.isEmpty && conn.lastError != lastReportedConnectionError {

@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-rust verify-lean verify-voice verify-native native-client voice-client setup-voice verify-guenther guenther-client setup-guenther voice talk \
+.PHONY: help demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-rust verify-lean verify-voice verify-native native-client voice-client setup-voice voice talk \
         powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         app config check-exporter up down \
@@ -135,13 +135,6 @@ voice-client: ## Build the native Fluxibri Voice CLI
 
 setup-voice: ## Python environment for Fluxibri Voice (no model download)
 	$(PY) scripts/setup_voice.py
-
-# Temporary compatibility aliases for earlier public make targets.
-verify-guenther: verify-voice ## Deprecated alias; use verify-voice
-
-guenther-client: voice-client ## Deprecated alias; use voice-client
-
-setup-guenther: setup-voice ## Deprecated alias; use setup-voice
 
 strings: ## Check English display copy in Python, Swift and Pi chat
 	$(PY) scripts/check_strings.py

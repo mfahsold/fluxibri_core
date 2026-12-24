@@ -245,7 +245,7 @@ For testing without a mic, `scripts/voice_probe.py` in the fluxibri_core
 repo drives the server directly and saves the spoken reply as a wav you can
 play back with `afplay`.
 
-## The split chain: `python -m haru_mlx.guenther`
+## The split chain: `python -m haru_mlx.legacy_voice`
 
 The end-to-end speech model left the path (fluxibri_core/docs/decisions.md,
 "the voice chain splits", 2026-12-01). The same Swift client now talks to a

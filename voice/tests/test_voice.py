@@ -547,7 +547,7 @@ class FieldBugRegressionTests(unittest.TestCase):
 
     def test_capability_question_is_not_a_search(self):
         self.assertTrue(self.server._is_capability_question(
-            "kannst du im internet recherchieren günter"))
+            "kannst du im internet recherchieren fluxibri"))
         self.assertTrue(self.server._is_capability_question(
             "welche aufgaben kannst du denn schon übernehmen"))
         self.assertFalse(self.server._is_capability_question(
@@ -712,7 +712,7 @@ class FieldBugRegressionTests(unittest.TestCase):
                             for text in tool_results), tool_results)
 
     def test_persona_id_resolves_to_the_configured_persona_prompt(self):
-        for value in ("guenther", "Günther", "default", ""):
+        for value in ("default", "Fluxibri", "assistant", ""):
             prompt = chain.resolve_persona(value)
             self.assertIn("Fähigkeiten richten sich nach den verfügbaren Werkzeugen", prompt)
             self.assertNotEqual(prompt.strip().casefold(), value.strip().casefold())
@@ -930,7 +930,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 return {"text": "Eine erste Einschätzung geht schnell."}
 
         self.server.pi_session = Session()
-        timing = "Moin Günther, wie schnell kannst du eigentlich Antworten finden auf schwierige Probleme?"
+        timing = "Moin Fluxibri, wie schnell kannst du eigentlich Antworten finden auf schwierige Probleme?"
         next_question = "Nenne mir drei Gerichte mit Zucchini."
         self.server.think_speak(None, timing, 0.0)
         self.server.think_speak(None, next_question, 0.0)
@@ -1078,7 +1078,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         from unittest import mock
         from harness.pi_adapter import PiError, PiTimeout
 
-        request = ("Hallo Günther, sag mal, mit Fusionsenergie in Europa, wie sieht es denn da aus? "
+        request = ("Hallo Fluxibri, sag mal, mit Fusionsenergie in Europa, wie sieht es denn da aus? "
                    "Kannst du mir ein kleines Dossier dazu schreiben?")
         url = "https://example.test/fusionsforschung"
         note_text = "Die Quelle beschreibt laufende Forschung.\n\nQuelle: " + url
@@ -1138,7 +1138,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.server.pi_session = object()
         self.server._stream_round = lambda *args, **kwargs: self.fail("unexpected model call")
         questions = ("Wie wird das Wetter morgen?", "Wie wird morgen das Wetter?",
-                     "Günther, sag mal, wie wird denn das Wetter morgen?")
+                     "Fluxibri, sag mal, wie wird denn das Wetter morgen?")
         for harness in ("pi", "chat"):
             for question in questions:
                 with self.subTest(harness=harness, question=question):
@@ -1159,7 +1159,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
               ("assistant", "Heute regnet es.")], "", "Wie wird das Wetter morgen?", "Freiburg"),
             ([], "Wie wird das Wetter morgen?", "In Freiburg.", "Freiburg"),
             ([], "Wie wird das Wetter morgen?", "Freiburg.", "Freiburg"),
-            ([], "Günther, sag mal, wie wird denn das Wetter morgen?", "Frankfurt am Main.", "Frankfurt am Main"),
+            ([], "Fluxibri, sag mal, wie wird denn das Wetter morgen?", "Frankfurt am Main.", "Frankfurt am Main"),
         )
         for history, open_question, heard, city in cases:
             with self.subTest(heard=heard):
@@ -1461,7 +1461,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 lambda *args, **kwargs: "Quelle: https://example.com/report\nGelesener Bericht.")
             self.server.current_turn_id = "request"
             self.server.pi_session = mock.Mock()
-            request = ("Hallo Günther, sag mal, ich muss ein Dossier über Fusionskraftwerke schreiben. "
+            request = ("Hallo Fluxibri, sag mal, ich muss ein Dossier über Fusionskraftwerke schreiben. "
                        "Was sind denn da die neuesten Entwicklungen? "
                        "Kannst du so ungefähr 2.000 bis 4000 Wörter schreiben, bitte?")
 
@@ -1855,7 +1855,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
 
         self.server.pi_session = mock.Mock()
         self.server.pi_session.prompt.side_effect = prompt
-        self.server.think_speak(None, "Hallo Günther.", 0.0)
+        self.server.think_speak(None, "Hallo Fluxibri.", 0.0)
         self.server.run_tool.assert_not_called()
 
     def test_a_simple_turn_does_not_read_the_gate_for_routing(self):
@@ -1872,7 +1872,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
         self.server.pi_session = Session()
         with mock.patch.object(chain, "get_json",
                                side_effect=AssertionError("must not ask")):
-            self.server.think_speak(None, "Hallo Günther", 0.0)
+            self.server.think_speak(None, "Hallo Fluxibri", 0.0)
         self.assertEqual(self.server.pi_session.request["required_tier"], "small")
         self.assertEqual(self.server.pi_session.request["tool_budget"], 0)
 
@@ -2157,7 +2157,7 @@ class ProductBoundaryTests(unittest.TestCase):
         setup = (root / "scripts" / "setup_voice.py").read_text(encoding="utf-8")
         self.assertNotIn('"-e"', setup)
         self.assertNotIn("haru_mlx", setup)
-        self.assertFalse((root / "guenther").exists())
+        self.assertTrue((root / "prompts" / "personas" / "default.txt").is_file())
 
 
 class ToolRoutingRegressionTests(unittest.TestCase):
@@ -2166,7 +2166,7 @@ class ToolRoutingRegressionTests(unittest.TestCase):
     def test_english_such_and_german_versuchen_do_not_force_web_search(self):
         server = chain.ChainServer("/unused")
         self.assertEqual(
-            server._tool_for_turn("oh i guess that was a such a good idea. günter, wie geht's dir heute morgen?"),
+            server._tool_for_turn("oh i guess that was a such a good idea. fluxibri, wie geht's dir heute morgen?"),
             "",
         )
         self.assertEqual(
@@ -2177,7 +2177,7 @@ class ToolRoutingRegressionTests(unittest.TestCase):
     def test_status_question_about_searching_does_not_force_a_search(self):
         server = chain.ChainServer("/unused")
         self.assertEqual(
-            server._tool_for_turn("ähm, günther, suchst du immer noch?"), "")
+            server._tool_for_turn("ähm, fluxibri, suchst du immer noch?"), "")
         self.assertEqual(server._tool_for_turn("recherchierst du das schon?"), "")
         self.assertEqual(server._tool_for_turn("such mal nach dem wetter"),
                          "web_search")

@@ -20,8 +20,8 @@ before changing the system.
 - `voice/` holds the active Fluxibri Voice ASR → brain → TTS runtime and
   its native audio client. `archive/` holds the retired Haru end-to-end
   model and its upstream `haru`, `haru_mlx` and `haru_vllm` implementations;
-  nothing in the productive path may import or start them. Günther is only
-  the default German persona. `fluxibri voice` is the direct voice entry
+  nothing in the productive path may import or start them. The default voice persona is
+  configured separately in `prompts/personas/default.txt`. `fluxibri voice` is the direct voice entry
   point; `fluxibri talk` is a compatibility alias.
 - `fluxibri` opens the voice-first terminal menu. The TUI is a client, not an
   integration requirement: keep OpenAI, energy, worker, harness and ACP

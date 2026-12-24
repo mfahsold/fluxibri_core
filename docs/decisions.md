@@ -6,6 +6,29 @@ updated: 2026-12-24
 
 # Decisions
 
+## 2026-12-24 — Neutral default voice persona naming
+
+- **Shape.** The default voice persona is now the neutral `default` identity:
+  `DEFAULT_PERSONA_ID = "default"`, prompt file
+  `prompts/personas/default.txt`, display name **Fluxibri Voice**, and
+  aliases `default`, `assistant`, `fluxibri`, `fluxibri-voice` and `voice`.
+  Defaults in `fluxibri/config.py`, `fluxibri/voice_runtime.py`, intent and
+  recall prefix tokens, Swift CLI reply/diagnostic labels, tests, docs,
+  Makefile targets and archived references use neutral technical names.
+  Local operator configuration was migrated to `persona: "default"` with a
+  private backup outside Git.
+- **Why.** The earlier personal assistant name was an informal start name and
+  no longer matched the technical product state (Fluxibri Voice) or the
+  multi-runtime architecture. Neutral names keep product, persona and runtime
+  identities distinct and portable across future clients and hardware.
+- **Tests.** Session prompt/config/status tests, voice runtime and persona
+  tests, task-profile intent tests, launcher tests, `check_strings`,
+  `check_links` and voice pytest suite updated and passing.
+- **Boundary.** Custom personas remain supported through
+  `prompts/personas/<id>.txt` or an inline prompt string. Historical archive
+  references were neutralized to avoid shipping the retired personal name;
+  no voice audio, model or hardware behavior changed.
+
 ## 2026-12-24 — Rust gate context counting, `/network` parity and isolated cutover drill
 
 - **Shape.** `rust-gate/src/context_budget.rs` ports `count_request`,
@@ -1858,7 +1881,7 @@ model answers in German. The guard skips those modules and test fixtures,
 and only flags a sentence that names a German article or carries an umlaut,
 so `die`, `hat` or `ist` inside English prose never trigger it.
 
-**Cost.** Each new message needs a key and a table entry. The Günther
+**Cost.** Each new message needs a key and a table entry. The Fluxibri Voice
 persona continues to provide the model's spoken voice.
 
 ## 2026-12-11 — Keep resource limits with the component that owns them
@@ -2791,8 +2814,8 @@ is best-effort: a broken socket never turns a working answer into a failed
 turn. The client clears the stage on a new turn and on an error frame.
 
 **Why.** The terminal client redrew the microphone meter seven times a second,
-but during the long brain phase it had nothing to say beyond "Günther
-antwortet". In the 2026-12-09 log, "Ähm, Günther, suchst du immer noch?" was
+but during the long brain phase it had nothing to say beyond "Fluxibri Voice
+antwortet". In the 2026-12-09 log, "Ähm, Fluxibri Voice, suchst du immer noch?" was
 routed into a new web search and spent 22.6 s before answering: the person
 could not tell waiting from working. A stage code is language-neutral - the
 protocol carries no German, the client owns the wording - and it is the first
@@ -3114,7 +3137,7 @@ Pi's SSH authorization.
 
 ## 2026-12-02 — Haru is archived; the productive voice runtime is `voice/`
 
-**Decision.** The active speech runtime moves from `haru_mlx.guenther` to
+**Decision.** The active speech runtime moves from `haru_mlx.legacy_voice` to
 `voice.fluxibri_voice`, with `voice/asr_worker_process.py`, `voice/gate.py`
 and the native Swift client under `voice/client/`. Haru-4B and the upstream
 `haru`, `haru_mlx` and `haru_vllm` implementations move to `archive/` and
@@ -3152,7 +3175,7 @@ path (5-run mean). No small benchmark gain is a claim of general intelligence.
 ## 2026-12-02 — Fluxibri Voice is a capability, not a persona or model name
 
 **Decision.** The voice runtime and product function are named **Fluxibri
-Voice**. **Günther** is the default German-speaking persona, **Haru-4B** is
+Voice**. **Fluxibri Voice** is the default German-speaking persona, **Haru-4B** is
 only the original end-to-end model and its upstream implementation family,
 and `haru`, `haru_mlx` and `haru_vllm` remain technical package names. The
 direct command is `fluxibri voice`; `fluxibri talk` remains a compatibility
@@ -3176,7 +3199,7 @@ claim otherwise.
 
 **Decision.** README, AGENTS, PRD, architecture, operations, install guides,
 changelogs, host documentation and new decision records are written in
-English. German remains valid for user-facing product strings, the Günther
+English. German remains valid for user-facing product strings, the Fluxibri Voice
 persona, voice transcripts and test fixtures. The plain-language guide moves
 from `docs/anleitung.md` to `docs/guide.md`.
 
@@ -3194,13 +3217,13 @@ and runtime strings do not change because of a documentation rule.
 ## 2026-12-02 — One checkout for Fluxibri and Fluxibri Voice
 
 **Decision.** The Haru fork is imported into this repository under
-`guenther/`, preserving its complete Git history. The whole household system
-now clones, tests and installs from one checkout. `guenther/` contains the
+`legacy-voice/`, preserving its complete Git history. The whole household system
+now clones, tests and installs from one checkout. `legacy-voice/` contains the
 productive MLX voice chain, the native client and the upstream PyTorch/vLLM
 implementations; package names and the model identity remain `haru`,
 `haru_mlx`, `haru_vllm` and Haru-4B. At that time
-`scripts/setup_voice.py` created `guenther/.venv`, `make verify-guenther`
-ran the Haru-tree tests, and `fluxibri voice` started `guenther/talk.sh`.
+`scripts/setup_voice.py` created `legacy-voice/.venv`, `make verify-voice`
+ran the Haru-tree tests, and `fluxibri voice` started `legacy-voice/talk.sh`.
 The later archive record moves the live runtime to `voice/` and removes the
 productive Haru fallback. The
 TUI target is voice-first; it is a client of the open contracts, not a new
@@ -3215,7 +3238,7 @@ history reviewable instead of copying a flat snapshot.
 
 **Naming correction.** The checkout was unified before the product boundary
 was fully corrected. The later record "Fluxibri Voice is a capability, not a
-persona or model name" makes Fluxibri Voice the runtime name and Günther the
+persona or model name" makes Fluxibri Voice the runtime name and Fluxibri Voice the
 persona; the historical references to the old product naming are retained
 only where they explain the migration.
 
@@ -3225,21 +3248,21 @@ voice recordings, virtualenvs and Swift build products remain outside Git.
 The old standalone fork is no longer the place to edit; its remote is kept as
 an upstream source, not as a second deployment truth.
 
-## 2026-12-02 — Fluxibri is the system, Günther the persona, Haru-4B a model
+## 2026-12-02 — Fluxibri is the system, Fluxibri Voice the persona, Haru-4B a model
 
 **Superseded in part.** The later record "Fluxibri Voice is a capability, not a
 persona or model name" replaces the product-level voice naming below.
 
 **Decision.** Names follow responsibility, and directory layout follows the
 same names. Fluxibri is the product; the Powergate decides; Fluxibri Voice is
-the voice interface; Günther is its default German persona; a worker serves
+the voice interface; Fluxibri Voice is its default German persona; a worker serves
 one model; Haru-4B remains the upstream end-to-end model and fallback.
 Project documentation is English-only. German remains valid for product
 strings, persona content and test fixtures. Core code therefore lives in
 `powergate/`, `harness/`, `workers/` and `bridges/`; host profiles live in
 `deploy/hosts/`, harness wiring in `deploy/harness/`; the pure decision half
 is `powergate/policy.py`. In the Haru fork the live runtime is
-`haru_mlx.guenther`, the fallback server is `haru_mlx.haru_server`, and the
+`haru_mlx.legacy_voice`, the fallback server is `haru_mlx.haru_server`, and the
 ASR child is `haru_mlx.asr_worker_process`.
 
 **Why.** The repository had outgrown names from its first experiment. A
@@ -3780,7 +3803,7 @@ room, where `draw_w` (8 W, estimate) makes their cost visible.
   the voice path. A spoken turn is now three decoupled workers:
   ASR (`vosk-model-de-0.21` on the Pi 5, :8086) → brain over the gate
   (`jetson:bonsai-9b` today, Caveling-2-Mini when a small quant lands) →
-  TTS (`tiny-voca-de` on the Pi 5, :8085). `haru_mlx.guenther` orchestrates
+  TTS (`tiny-voca-de` on the Pi 5, :8085). `haru_mlx.legacy_voice` orchestrates
   behind the unchanged Swift-client socket protocol.
 - **Why.** The measured case, not taste: on the 16 GB workstation the model
   was 7.75 GB resident plus swap, frame p95 was 327 ms against a 75 ms
@@ -3814,7 +3837,7 @@ room, where `draw_w` (8 W, estimate) makes their cost visible.
     value moves to `voice:chain` (the metered thing is the session; the
     channel url for `voice` stays nominal because doctor treats voice as
     grant-controlled, not probed).
-  - Harness: `guenther.py` reads `CHAIN_SOCKET`/`CHAIN_MODEL`/`GATE_MODEL`
+  - Harness: `legacy_voice.py` reads `CHAIN_SOCKET`/`CHAIN_MODEL`/`GATE_MODEL`
     with `HARU_*` accepted as legacy; the default socket becomes
     `voice.sock` in `$TMPDIR`. `talk.sh` runs the chain by default and
     `--native` selects the retired end-to-end server.

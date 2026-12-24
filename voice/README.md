@@ -2,7 +2,7 @@
 
 Fluxibri Voice connects native microphone and speaker clients to the local
 **ASR → power-gated dialogue model → TTS** chain. The default household
-persona is Günther.
+prompt is the neutral `default` persona, displayed as Fluxibri Voice.
 
 ## Run
 

@@ -52,6 +52,8 @@ PLANT_PLIST = PLIST_DIR / (PLANT_LABEL + ".plist")
 GATE_LOG = Path.home() / "Library/Logs/powergate.log"
 PLANT_LOG = Path.home() / "Library/Logs/plant-sim.log"
 GATE_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.powergate.plist.template"
+GATE_BINARY = REPO / "build/cargo.noindex/release/fluxibri-gate"
+RUST_GATE_MANIFEST = REPO / "rust-gate/Cargo.toml"
 PLANT_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.template"
 VISION_LABEL = "com.fluxibri.vision"
 VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
@@ -820,6 +822,20 @@ def demo_start_values():
     return values
 
 
+def build_gate_binary(dry=False):
+    """Build the production Rust Powergate used by the workstation LaunchAgent."""
+    command = ["cargo", "build", "--locked", "--release", "--manifest-path",
+               str(RUST_GATE_MANIFEST)]
+    print("$ " + " ".join(command))
+    if dry:
+        return 0
+    if not shutil.which("cargo"):
+        print("Rust toolchain (cargo) is required to build Powergate.", file=sys.stderr)
+        return 1
+    result = subprocess.run(command, cwd=REPO)
+    return result.returncode
+
+
 def install_gate(args):
     """Gate + demo plant as services. Idempotent; the env file is household
     truth and is never overwritten once it exists."""
@@ -855,10 +871,14 @@ def install_gate(args):
               "Use a loopback address in POWERGATE_BIND or configure a local proxy.")
     if not args.dry_run and not gate_env_ready():
         return 1
+    if build_gate_binary(dry=args.dry_run):
+        return 1
+    if not args.dry_run and not GATE_BINARY.is_file():
+        print("Powergate binary was not produced at %s" % GATE_BINARY, file=sys.stderr)
+        return 1
     render_plist_generic(GATE_TEMPLATE, GATE_PLIST, {
         "@LABEL@": GATE_LABEL,
-        "@PYTHON@": sys.executable,
-        "@GATE@": str(REPO / "powergate/server.py"),
+        "@GATE_BIN@": str(GATE_BINARY),
         "@ENV@": str(GATE_ENV),
         "@WORKDIR@": str(REPO),
         "@LOG@": str(GATE_LOG),

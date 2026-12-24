@@ -689,7 +689,7 @@ class TuiTest(unittest.TestCase):
         banner = tui._render_banner(status)
         self.assertIn("Waiting for power", banner)
         self.assertIn("No solar production", banner)
-        menu = tui._render_menu(status, {"pending": 1, "finished": 2}, [], "Günther", "", False)
+        menu = tui._render_menu(status, {"pending": 1, "finished": 2}, [], "Fluxibri Voice", "", False)
         self.assertIn("1 queued", menu)
         view = tui._render_status_view(status, pending_count=1, result_count=2)
         self.assertIn("Solar installation & home", view)
@@ -705,17 +705,17 @@ class TuiTest(unittest.TestCase):
                  "decision": {"allowed": True, "tier": "large"}}
         status = {"power": power, "setup": {"pi_runner_available": False}}
         queue = {"pending": 0, "finished": 0}
-        menu = tui._render_menu(status, queue, [], "Günther", "", False)
+        menu = tui._render_menu(status, queue, [], "Fluxibri Voice", "", False)
         self.assertIn("Power for Ask", menu)
         self.assertIn("Ask and Voice need Pi", menu)
         self.assertNotIn("dinner ideas", menu)
         self.assertNotIn("Waiting for power", menu)
         status["setup"]["pi_runner_available"] = True
-        menu = tui._render_menu(status, queue, [], "Günther", "", False)
+        menu = tui._render_menu(status, queue, [], "Fluxibri Voice", "", False)
         self.assertIn("Voice needs setup", menu)
         self.assertIn("dinner ideas", menu)
         power["decision"]["allowed"] = False
-        self.assertIn("Queue a question", tui._render_menu(status, queue, [], "Günther", "", False))
+        self.assertIn("Queue a question", tui._render_menu(status, queue, [], "Fluxibri Voice", "", False))
 
     def test_terminal_chrome_keeps_task_status_and_conversation_rows_in_the_viewport(self):
         from fluxibri import tui
@@ -739,7 +739,7 @@ class TuiTest(unittest.TestCase):
                             mock.patch.object(tui, "_use_color", return_value=color), \
                             mock.patch("sys.stdout", io.StringIO()) as output, \
                             mock.patch("builtins.input", return_value="q") as prompt:
-                        home = tui._render_menu({}, {"pending": 1, "finished": 2}, chats, "Günther", "", True)
+                        home = tui._render_menu({}, {"pending": 1, "finished": 2}, chats, "Fluxibri Voice", "", True)
                         tasks = tui._render_task_list(snapshot)
                         tui._choose_session(chats)
                         screens = [home, tasks, output.getvalue(), prompt.call_args.args[0].rstrip()]
@@ -1254,10 +1254,17 @@ class LocalInstallProfileTest(unittest.TestCase):
                     mock.patch.object(setup, "install_launcher", return_value=0), \
                     mock.patch.object(setup, "install_vision") as vision, \
                     mock.patch.object(setup, "bootstrap_label", return_value=0) as bootstrap, \
+                    mock.patch.object(setup, "build_gate_binary", return_value=0) as build, \
+                    mock.patch.object(setup, "GATE_BINARY", root / "fluxibri-gate"), \
                     mock.patch.object(setup, "render_plist_generic") as render, \
                     mock.patch.dict(os.environ, {"POWERGATE_PORT": "28091"}, clear=True):
+                (root / "fluxibri-gate").write_text("binary", encoding="utf-8")
                 self.assertEqual(setup.install_gate(args), 0)
             render.assert_called_once()
+            fields = render.call_args.args[2]
+            self.assertEqual(fields["@GATE_BIN@"], str(root / "fluxibri-gate"))
+            self.assertEqual(fields["@ENV@"], str(gate_env))
+            build.assert_called_once()
             bootstrap.assert_called_once_with(setup.GATE_LABEL, "http://127.0.0.1:19091/power", setup.GATE_LOG)
             vision.assert_not_called()
             sessions.assert_called_once_with(args, start=True, gate_url="http://127.0.0.1:19091")

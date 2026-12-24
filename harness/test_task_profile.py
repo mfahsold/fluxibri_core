@@ -84,7 +84,7 @@ class TaskProfileTest(unittest.TestCase):
         self.assertEqual(plan.work_steps, ("web_search", "note_write"))
 
     def test_spoken_dossier_reference_uses_previous_clause_for_ordered_research(self):
-        question = ("Hallo Günther, sag mal, mit Fusionsenergie in Europa, wie sieht es denn da aus? "
+        question = ("Hallo Fluxibri, sag mal, mit Fusionsenergie in Europa, wie sieht es denn da aus? "
                     "Kannst du mir ein kleines Dossier dazu schreiben? Amazon stopp. Alexa, stopp.")
         intent = ToolIntent()
         required = intent._tool_for_turn(question)
@@ -386,7 +386,7 @@ class TaskProfileTest(unittest.TestCase):
         self.assertIn("note_write", plan.denied_tools)
 
     def test_self_description_and_explicit_delegation_form_one_work_order(self):
-        context = ("Hallo Günther, sag mal, ich muss ein Dossier über Fusionskraftwerke schreiben. "
+        context = ("Hallo Fluxibri, sag mal, ich muss ein Dossier über Fusionskraftwerke schreiben. "
                    "Was sind denn da die neuesten Entwicklungen?")
         request = context + " Kannst du so ungefähr 2.000 bis 4000 Wörter schreiben, bitte?"
         tools = ("web_search", "note_write")
@@ -557,7 +557,7 @@ class TaskProfileTest(unittest.TestCase):
         self.assertTrue(intent.capability_only("kannst du im internet recherchieren?"))
 
     def test_short_conversation_stays_small(self):
-        for text in ("Hallo Günther", "Wie viel Uhr ist es?",
+        for text in ("Hallo Fluxibri", "Wie viel Uhr ist es?",
                      "Schreib Milch in die Einkaufsnotiz",
                      "Wie viel Überschuss haben wir?"):
             with self.subTest(text=text):

@@ -29,7 +29,7 @@ class PromptsTest(unittest.TestCase):
         self.assertIn("vollständige Lösung", ask_prompt)
         self.assertIn("Donnerstag, der 15.04.2027", ask_prompt)
 
-        persona = prompts.resolve_persona("guenther", today=day)
+        persona = prompts.resolve_persona("default", today=day)
         self.assertIn("ohne Werkzeugaufruf", persona)
         clock = prompts.load_prompt("turn_context", today=day)
         self.assertIn("Donnerstag, 15.04.2027", clock)
@@ -67,8 +67,9 @@ class PromptsTest(unittest.TestCase):
             prompts.load_prompt("../README")
 
     def test_persona_display_name(self):
-        self.assertEqual(prompts.persona_display_name("guenther"), "Günther")
-        self.assertEqual(prompts.persona_display_name(""), "Günther")
+        self.assertEqual(prompts.persona_display_name("default"), "Fluxibri Voice")
+        self.assertEqual(prompts.persona_display_name("assistant"), "Fluxibri Voice")
+        self.assertEqual(prompts.persona_display_name(""), "Fluxibri Voice")
         self.assertEqual(prompts.persona_display_name("anna"), "Anna")
         self.assertEqual(prompts.persona_display_name("Du bist ein eigener Systemprompt."), "Fluxibri")
 

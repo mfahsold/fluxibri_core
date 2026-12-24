@@ -12,6 +12,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Neutral default voice persona naming.** The default voice prompt is now
+  the neutral `default` persona (`prompts/personas/default.txt`), displayed as
+  **Fluxibri Voice** with aliases `default`, `assistant`, `fluxibri`,
+  `fluxibri-voice` and `voice`. Configuration defaults, CLI reply labels,
+  diagnostics, tests, docs and archived references use neutral technical
+  names; deprecated personal-name Make targets were removed. Existing
+  operator profiles migrate their persona value to `default`.
 - **Rust gate context counting, `/network` parity and cutover drill.** The
   experimental Rust gate now ports `count_request`, `reserve_completion` and
   `fit_completion`, checks `chat`/`responses` token counters on reserved
@@ -671,7 +678,7 @@ All notable changes to this project will be documented in this file.
   starts.
 
 - **Haru leaves the productive voice path; the chain is now `voice/`.** The
-  active runtime moved from `haru_mlx.guenther` to `voice.fluxibri_voice`,
+  active runtime moved from `haru_mlx.legacy_voice` to `voice.fluxibri_voice`,
   with its ASR worker, gate client and Swift audio client beside it. Haru-4B
   and the upstream PyTorch, MLX and vLLM implementations moved to `archive/`;
   the old `talk.sh --native` fallback, editable Haru install and PyPI release
@@ -697,7 +704,7 @@ All notable changes to this project will be documented in this file.
   installed but stay stale. Reinstalling twice preserves the household env.
 
 - **Product names follow responsibilities.** The voice capability is now
-  **Fluxibri Voice**; **Günther** is its default German persona, and Haru-4B
+  **Fluxibri Voice**; **Fluxibri Voice** is its default German persona, and Haru-4B
   remains only the upstream model family. `fluxibri voice` is the direct
   command, while `fluxibri talk` remains a compatibility alias. The target
   target interactive entry point is a voice-first `fluxibri` TUI with mode
@@ -706,21 +713,21 @@ All notable changes to this project will be documented in this file.
   the household guide moves from `docs/anleitung.md` to `docs/guide.md`.
 
 - **One checkout for the whole house.** The Haru fork now lives under
-  `guenther/` with its complete Git history, so Fluxibri, Fluxibri Voice, the
+  `legacy-voice/` with its complete Git history, so Fluxibri, Fluxibri Voice, the
   native client and the upstream model implementations are cloned, tested and
-  installed together. `make setup-guenther` creates the voice environment,
-  `make verify-guenther` checks it, and `fluxibri voice` no longer needs
+  installed together. `make setup-voice` creates the voice environment,
+  `make verify-voice` checks it, and `fluxibri voice` no longer needs
   `~/Projects/haru-4b`. Package and model names stay upstream; weights,
   recordings and build products stay outside Git.
 
 - **The repository names its parts.** Product and voice were first separated:
-  Fluxibri is the system, Günther the German voice assistant, Haru-4B the
+  Fluxibri is the system, Fluxibri Voice the German voice assistant, Haru-4B the
   upstream model. The follow-up naming record refines this further: the
-  runtime is Fluxibri Voice and Günther is its persona. Core moves active
+  runtime is Fluxibri Voice and Fluxibri Voice is its persona. Core moves active
   code into `harness/`, `workers/` and `bridges/acp/`, host profiles into
   `deploy/hosts/`, Pi harness wiring into `deploy/harness/`, and the pure
   decision half into `powergate/policy.py`.
-  The Haru fork's live runtime is `haru_mlx.guenther`; the upstream model
+  The Haru fork's live runtime is `haru_mlx.legacy_voice`; the upstream model
   server and ASR child have explicit names too. A PRD now owns product
   requirements; README and architecture own entry and system shape.
 

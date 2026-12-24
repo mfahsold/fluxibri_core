@@ -998,7 +998,7 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(effective["voice"]["name"], "DE-F")
                 with mock.patch.object(PowerClient, "status", return_value={"reachable": True}):
                     status = client.call("status.get")
-                self.assertEqual(status["persona_name"], "Günther")
+                self.assertEqual(status["persona_name"], "Fluxibri Voice")
                 session = client.call("session.create", kind="voice")
                 active = client.call("session.start", session_id=session["id"])
                 self.assertEqual(active["lifecycle"], "active")

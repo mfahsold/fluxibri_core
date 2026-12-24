@@ -3,7 +3,7 @@
 <!--
   Rendered by the gate installer into ~/Library/LaunchAgents.
   Do not edit the installed copy: change the env file and re-run setup.py.
-  The gate reads its environment file (household configuration, created
+  The Rust gate reads its environment file (household configuration, created
   once from deploy/hosts/workstation/powergate.env.example and never overwritten).
 -->
 <plist version="1.0">
@@ -12,9 +12,9 @@
     <string>@LABEL@</string>
     <key>ProgramArguments</key>
     <array>
-        <string>@PYTHON@</string>
-        <string>@GATE@</string>
-        <string>--env-file</string>
+        <string>@GATE_BIN@</string>
+        <string>--production</string>
+        <string>--env</string>
         <string>@ENV@</string>
     </array>
     <key>RunAtLoad</key>
@@ -29,10 +29,5 @@
     <string>@LOG@</string>
     <key>StandardErrorPath</key>
     <string>@LOG@</string>
-    <key>EnvironmentVariables</key>
-    <dict>
-        <key>PYTHONUNBUFFERED</key>
-        <string>1</string>
-    </dict>
 </dict>
 </plist>

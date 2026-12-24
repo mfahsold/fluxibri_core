@@ -59,7 +59,7 @@ durable work first-class without hiding the decision from the operator.
 | **Powergate** | The sole authority for energy admission and model dispatch |
 | **Worker swarm** | Configured CPU, GPU, and NPU workers running native runtimes. Distribution is per request or stage |
 | **Fluxibri Voice** | The voice interface: audio client, ASR, dialogue and tools, TTS |
-| **Günther** | The default German-speaking persona of Fluxibri Voice; configurable, not the runtime |
+| **Default persona (`default`)** | Neutral default German-speaking voice prompt (displayed as Fluxibri Voice); configurable data, not the runtime |
 | **Haru-4B** | The original end-to-end speech model and its upstream implementations; a model, not the product |
 | **Worker** | A replaceable model server for text, vision, image generation, 3D design, ASR, or TTS |
 | **Harness** | Owns task planning, model and tool loops, and its own queue. Pi is the reference implementation |
@@ -177,9 +177,9 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
 ### 4.4 Fluxibri Voice
 
 1. The runtime and product function are named Fluxibri Voice. The default
-   persona is Günther; the persona is data/configuration and can change
-   without renaming the service.
-2. The spoken language is German for the Günther persona. Other personas must
+   persona is the neutral `default` prompt; the persona is data/configuration
+   and can change without renaming the service.
+2. The spoken language is German for the default persona. Other personas must
    not change the technical service identity.
 3. The chain is decoupled: ear (ASR), brain, and mouth (TTS) may run on
    different devices.
@@ -498,7 +498,7 @@ in strict mode, and its query tool found the approved fact.
   quality, and energy; do not promote a candidate from release notes alone.
 - Check the T14s platform's firmware provenance and Qualcomm telemetry.
   [Open issue #3368](https://github.com/mfahsold/fluxibri_core/issues/3368)
-- Evaluate shared response guidance and Günther persona changes on a separate
+- Evaluate shared response guidance and default persona changes on a separate
   German task panel. Score factual content, delivery format and tool effects
   independently. Ask and Voice share tool authorization. Use it in paired
   tests of model-selected and forced search before removing the remaining
