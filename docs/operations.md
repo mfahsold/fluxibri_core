@@ -1190,6 +1190,27 @@ python3 scripts/task_panel.py --paired --model worker-a:model-a --model worker-b
 make verify-lean
 ```
 
+For the bounded capability checks, discover candidates from the gate's
+`/channels` inventory by role/capability instead of hardcoding host or model
+names. New nodes and replacement models appear automatically; no automatic
+promotion happens:
+
+```bash
+python3 scripts/benchmark_placement.py --capability text --discover
+python3 scripts/benchmark_placement.py --capability text --pairs 2 \
+  --record ~/.fluxibri/telemetry/benchmarks.jsonl
+python3 scripts/benchmark_placement.py --capability vision \
+  --record ~/.fluxibri/telemetry/benchmarks.jsonl
+```
+
+The optional `--record` file stays outside Git (mode 0600), carries timestamps,
+role, candidate, pass/fail and latency/token observations, and never stores
+prompts or answers. Treat new models as candidates: run the same panel against
+the incumbent and candidate, require no task regression, and record
+host/runtime, memory/draw/energy evidence before an explicit operator
+promotion. Gate logs plus `scripts/stats.py` remain the continuous production
+telemetry layer.
+
 Each pair uses the same case and trial, and model order alternates. The
 summary shows paired regressions and improvements by case, matched latency
 for pairs that both passed, and elapsed seconds per successful task including

@@ -62,3 +62,51 @@ class VisionPanelTest(unittest.TestCase):
         self.assertEqual(first_pixels, [(255, 0, 0), (0, 0, 255), (0, 255, 0), (255, 255, 0)])
         self.assertEqual([row["success"] for row in rows], [False, True, True, True])
         self.assertEqual((rows[0]["expected"], rows[0]["answer"]), ("red", "Black"))
+
+
+class CapabilityEvaluationTests(unittest.TestCase):
+    def test_candidates_are_discovered_by_capability_not_host_name(self):
+        inventory = {"channels": [
+            {"name": "primary", "capability": "text", "models": ["model-a", "model-b"]},
+            {"name": "edge", "capability": "text", "models": ["model-c"]},
+            {"name": "sight", "capability": "vision", "models": ["vlm-a"]},
+            {"name": "empty", "capability": "text", "models": []},
+            {"name": "voice", "capability": "voice", "models": ["chain"]},
+        ]}
+        self.assertEqual(benchmark.discover_candidates(inventory, "text"),
+                         ["edge:model-c", "primary:model-a", "primary:model-b"])
+        self.assertEqual(benchmark.discover_candidates(inventory, "vision"),
+                         ["sight:vlm-a"])
+        with self.assertRaises(ValueError):
+            benchmark.discover_candidates({}, "text")
+
+    def test_capability_run_records_local_content_free_jsonl(self):
+        rows = [
+            {"model": "primary:model-a", "workload": "lookup", "index": 0,
+             "mode": "default", "success": False, "seconds": 0.1},
+            {"model": "primary:model-a", "workload": "lookup", "index": 1,
+             "mode": "default", "success": True, "seconds": 0.2, "tokens": 4},
+        ]
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "telemetry" / "benchmarks.jsonl"
+            with patch.object(benchmark, "fetch_candidates", return_value=["primary:model-a"]), \
+                    patch.object(benchmark, "benchmark", return_value=iter(rows)), \
+                    contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(benchmark.main([
+                    "--capability", "text", "--pairs", "1", "--record", str(path)]), 0)
+            lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual(len(lines), 2)
+            self.assertEqual(lines[1]["role"], "text")
+            self.assertEqual(lines[1]["candidate"], "primary:model-a")
+            self.assertIn("recorded_at", lines[1])
+            self.assertNotIn("messages", path.read_text(encoding="utf-8"))
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(len(output.getvalue().splitlines()), 2)
+
+    def test_discover_prints_inventory_candidates_without_benchmarking(self):
+        with patch.object(benchmark, "fetch_candidates", return_value=["edge:model-c"]), \
+                patch.object(benchmark, "trial", side_effect=AssertionError("must not call model")), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(benchmark.main(["--capability", "text", "--discover"]), 0)
+        self.assertEqual(json.loads(output.getvalue()),
+                         {"capability": "text", "candidates": ["edge:model-c"]})

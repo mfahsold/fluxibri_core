@@ -4,6 +4,7 @@
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 from statistics import median
@@ -76,6 +77,54 @@ def correct(workload, expected, choice):
         return False
 
 
+def discover_candidates(payload, capability):
+    """Return advertised ``channel:model`` candidates for one capability.
+
+    The gate inventory is the source of truth: no host, channel or model name
+    is hardcoded in evaluation tooling. Roles stay capability-based so new
+    nodes and replacement models are picked up on the next inventory refresh.
+    """
+    channels = payload.get("channels") if isinstance(payload, dict) else None
+    if not isinstance(channels, list):
+        raise ValueError("gate inventory has no channels list")
+    candidates = []
+    for channel in channels:
+        if not isinstance(channel, dict) or channel.get("capability") != capability:
+            continue
+        name = channel.get("name")
+        if not isinstance(name, str) or not name:
+            continue
+        for model in channel.get("models") or []:
+            if isinstance(model, str) and model:
+                candidate = "%s:%s" % (name, model)
+                if candidate not in candidates:
+                    candidates.append(candidate)
+    return sorted(candidates)
+
+
+def fetch_candidates(gate_url, capability):
+    url = gate_url.rstrip("/") + "/channels"
+    with request.urlopen(url, timeout=5) as response:
+        payload = json.load(response)
+    return discover_candidates(payload, capability)
+
+
+def record_row(path, row, *, role, candidate):
+    """Append a content-free local benchmark observation outside Git."""
+    path = Path(path).expanduser()
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    observation = dict(row)
+    observation.setdefault("role", role)
+    observation.setdefault("candidate", candidate)
+    observation.setdefault("recorded_at", datetime.now(timezone.utc).isoformat())
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(observation, ensure_ascii=False) + "\n")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
 def trial(url, model, workload, index, mode, timeout):
     channel, _, pack = model.partition(":")
     body, expected = task(workload, index)
@@ -139,9 +188,17 @@ def bursts(model, args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", action="append", required=True, help="channel:model, repeatable")
-    parser.add_argument("--url", default=chat_url_for_gate(default_gate_url()),
+    parser.add_argument("--model", action="append", help="channel:model, repeatable")
+    parser.add_argument("--capability", choices=("text", "vision"),
+                        help="discover candidates for a capability from the configured gate")
+    parser.add_argument("--discover", action="store_true",
+                        help="print capability candidates from /channels and exit")
+    parser.add_argument("--gate-url", default=default_gate_url(),
+                        help="gate base URL for capability discovery")
+    parser.add_argument("--url", default=None,
                         help="chat completions endpoint (default: configured Powergate)")
+    parser.add_argument("--record", type=Path, default=None,
+                        help="append content-free JSONL observations to this local file")
     parser.add_argument("--pairs", type=int, default=4)
     panel = parser.add_mutually_exclusive_group()
     panel.add_argument("--burst-comparison", action="store_true",
@@ -151,23 +208,49 @@ def main(argv=None):
     parser.add_argument("--burst-workload", choices=("lookup", "forced-status"), default="lookup")
     parser.add_argument("--timeout", type=float, default=45)
     args = parser.parse_args(argv)
-    if args.pairs < 1 or args.timeout <= 0 or any(not all(m.partition(":")[::2]) for m in args.model):
+    args.url = args.url or chat_url_for_gate(args.gate_url)
+    models = list(args.model or [])
+    if args.capability:
+        try:
+            discovered = fetch_candidates(args.gate_url, args.capability)
+        except (OSError, ValueError) as exc:
+            print("could not discover %s candidates from %s: %s" % (
+                args.capability, args.gate_url.rstrip("/") + "/channels", exc), file=sys.stderr)
+            return 2
+        if args.discover:
+            print(json.dumps({"capability": args.capability, "candidates": discovered}, indent=2))
+            return 0
+        for candidate in discovered:
+            if candidate not in models:
+                models.append(candidate)
+    if args.discover:
+        parser.error("--discover requires --capability")
+    if not models:
+        parser.error("supply --model or --capability with configured candidates")
+    if args.pairs < 1 or args.timeout <= 0 or any(not all(m.partition(":")[::2]) for m in models):
         parser.error("supply channel:model and positive pairs and timeout")
+    role = args.capability or ("vision" if args.vision else "text")
+
+    def emit(row, model):
+        print(json.dumps(row), flush=True)
+        if args.record is not None:
+            record_row(args.record, row, role=role, candidate=model)
+
     failed_vision = False
-    for model in args.model:
+    for model in models:
         if args.vision:
             for index in range(len(VISION_COLORS)):
                 row = trial(args.url, model, "vision-color", index, "default", args.timeout)
-                print(json.dumps(row), flush=True)
+                emit(row, model)
                 failed_vision |= not row["success"]
             continue
         if args.burst_comparison:
             for row in bursts(model, args):
-                print(json.dumps(row), flush=True)
+                emit(row, model)
             continue
         results = []
         for row in benchmark(model, args):
-            print(json.dumps(row), flush=True)
+            emit(row, model)
             if row["index"]:
                 results.append(row)
         for workload in ("lookup", "forced-status"):

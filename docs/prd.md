@@ -498,6 +498,10 @@ in strict mode, and its query tool found the approved fact.
   candidates, including Qwen4, on fixed German tasks and per-host runtimes.
   Record host, checkpoint, quantization, engine/kernel, memory, latency,
   quality, and energy; do not promote a candidate from release notes alone.
+  Use capability-role discovery (`scripts/benchmark_placement.py --capability`)
+  and local JSONL observations (`--record`) so new nodes and candidate models
+  are measured repeatedly without hardcoding hostnames; keep promotion an
+  explicit evidence-based decision.
 - Check the T14s platform's firmware provenance and Qualcomm telemetry.
   [Open issue #3368](https://github.com/mfahsold/fluxibri_core/issues/3368)
 - Evaluate shared response guidance and default persona changes on a separate

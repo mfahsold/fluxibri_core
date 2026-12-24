@@ -12,6 +12,19 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Capability-role evaluation discovery and local benchmark telemetry.**
+  `scripts/benchmark_placement.py` can discover text/vision candidates from
+  the live `/channels` inventory by capability (no hardcoded host or model
+  names) and append content-free JSONL observations to a local operator file
+  (mode 0600, prompts/answers excluded). New nodes or candidate models appear
+  on the next discovery; promotion remains an explicit threshold/evidence
+  decision. Added unit tests and documented the workflow in Operations.
+- **Rust Powergate cutover benchmark.** Measured the production Rust gate
+  against the stdlib Python reference on the M2 Pro release host with the
+  simulated plant: process RSS 6.1 MB vs 26.1 MB, lower sequential `/power`,
+  `/channels` and `/network` latency, and higher 50-req/4-concurrent throughput
+  (`/power` median 3,768 vs 2,628 rps; `/channels` 3,047 vs 1,715 rps).
+  Conditions and limits are recorded in `docs/models.md`.
 - **Production Powergate on the Rust path.** The workstation `:8091` gate now
   runs `fluxibri-gate --production` from the verified checkout. The Rust gate
   adds compatible bounded `gate.request`/`gate.forward`/`gate.session` logs

@@ -6,6 +6,32 @@ updated: 2026-12-24
 
 # Decisions
 
+## 2026-12-24 — Capability-role evaluation discovery and local benchmark telemetry
+
+- **Shape.** `scripts/benchmark_placement.py` gains `--capability
+  text|vision` and `--discover`: it reads the gate's `/channels` inventory,
+  selects configured candidates by capability/role, and invokes the existing
+  bounded benchmark cases without hardcoding node, channel or model names.
+  `--record PATH` appends content-free JSONL observations locally (role,
+  candidate, timestamp, metrics; default recommendation
+  `~/.fluxibri/telemetry/benchmarks.jsonl`, mode 0600; prompts/answers are not
+  written). Discovery is read-only; promotion remains an explicit operator
+  decision after comparing incumbent/candidate and recording host/runtime,
+  memory, draw/energy and task evidence.
+- **Why.** Hardware and workers are replaceable and new nodes or newer models
+  can appear at any time. Evaluation must be keyed by capability/role rather
+  than host identity; automated discovery plus local telemetry makes repeated
+  measurements practical without leaking operator data into Git or turning a
+  benchmark into an authority.
+- **Tests.** `scripts/test_benchmark_placement.py` covers capability
+  discovery, inventory-only listing without model calls, local JSONL recording
+  with role/timestamp/mode 0600 and no prompt content. Existing vision/tool
+  panels remain green.
+- **Boundary.** The first slice covers the existing text/vision placement
+  checks and local recording; broader German reasoning panels stay in
+  `verification/task_panel.json`, and model downloads/provisioning remain
+  explicit operator actions.
+
 ## 2026-12-24 — Production Powergate cutover to the Rust gate
 
 - **Shape.** The workstation LaunchAgent now runs

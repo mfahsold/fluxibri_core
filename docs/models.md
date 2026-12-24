@@ -1,7 +1,7 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Models
@@ -408,6 +408,30 @@ clients retry within a bounded 90-second loading window with a starting
 message. The accepted cold-start latency itself is unchanged: unloading is
 the intended energy-saving behavior, so measure it separately from warm
 figures.
+
+## Rust Powergate cutover benchmark (2026-12-24)
+
+Host: Apple M2 Pro, 16 GB, release checkout `34cc1e7b2` (Rust Powergate on
+`:8091`, Python stdlib reference started in a separate process on an alternate
+loopback port with the same operator env and simulated plant). No model
+inference was started; workers stayed unloaded. This is a control-plane and
+refusal/error-path comparison, not an inference-throughput or energy claim.
+
+| Measurement | Rust Powergate | Python reference |
+|---|---|---|
+| Process RSS (`ps`, idle after warm-up) | **6.1 MB** | **26.1 MB** |
+| Sequential GET 100× avg / p95: `/healthz` | 0.31 / 0.36 ms | 0.32 / 0.44 ms |
+| Sequential GET 100× avg / p95: `/power` | 0.19 / 0.29 ms | 0.39 / 0.49 ms |
+| Sequential GET 100× avg / p95: `/channels` | 0.20 / 0.29 ms | 0.54 / 0.66 ms |
+| Sequential GET 100× avg / p95: `/network` | 0.14 / 0.18 ms | 0.28 / 0.39 ms |
+| Load 50 req / 4 concurrent, median of 3: `/power` | **3,768 rps**, p50 0.71 ms, p95 3.86 ms | **2,628 rps**, p50 1.27 ms, p95 3.84 ms |
+| Load 50 req / 4 concurrent, median of 3: `/channels` | **3,047 rps**, p50 1.02 ms, p95 3.77 ms | **1,715 rps**, p50 1.92 ms, p95 4.67 ms |
+| Invalid `POST /v1/session` (400), 30 req / 4 concurrent, single trial | 2,346 rps, p50 0.92 ms, p95 5.95 ms | 2,062 rps, p50 1.54 ms, p95 3.45 ms |
+
+Both gates answered all requests with expected statuses and zero transport
+errors; the Python reference was stopped after the trial and `:8091` remained
+on the Rust gate. Results are single-host, simulated-plant measurements; repeat
+on the target release host before making broader performance claims.
 
 ### High-detail pixel-art post-processing (2026-12-23)
 
