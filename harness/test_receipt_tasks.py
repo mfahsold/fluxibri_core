@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,7 @@ from fluxibri.receipt_work import (Receipt, ReceiptError, accept_receipt, new_ch
                                    release_attempt, start_attempt)
 from fluxibri.tasks import create_receipt_task, receipt_checkpoint, task_snapshot
 from fluxibri.tui import _tasks_menu
+from harness.pi_tool_bridge import make_socket_dir
 from harness.scheduler import run_cycle
 from powergate.test_server import Gate, Plant, STATE, Stub
 
@@ -230,12 +232,15 @@ class ReceiptQueueTest(unittest.TestCase):
 
     def test_native_socket_cli_and_terminal_menu_share_the_queue(self):
         service = SimpleNamespace(tasks_dir=self.tasks, model3d_enabled=False)
-        with ControlServer(self.root / "control.sock", service) as server:
+        sock_dir = make_socket_dir("flx-rq-")
+        self.addCleanup(shutil.rmtree, sock_dir, True)
+        sock_path = sock_dir / "control.sock"
+        with ControlServer(sock_path, service) as server:
             worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .01},
                                       daemon=True)
             worker.start()
             try:
-                client = ControlClient(self.root / "control.sock")
+                client = ControlClient(sock_path)
                 queued = client.call("task.create", kind="receipts",
                                      paths=[str(self.first), str(self.second)])
                 task_id = queued["id"]

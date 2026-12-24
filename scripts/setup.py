@@ -99,7 +99,7 @@ UNSLOTH_ROOT = REPO / "workers/unsloth-text"
 UNSLOTH_PYTHON = UNSLOTH_ROOT / ".venv/bin/python"
 UNSLOTH_PORT = 8099
 UNSLOTH_BACKEND_PORT = 8299
-UNSLOTH_MODEL_DEFAULT = "mlx-community/Llama-3.2-1B-Instruct-4bit"
+UNSLOTH_MODEL_DEFAULT = "mlx-community/gemma-4-12B-it-4bit"
 SESSIOND_SOCKET = default_socket(previous_install=True).absolute()
 SESSIOND_CONFIG = default_path(previous_install=True).absolute()
 SCHEDULER_LABEL = "com.fluxibri.scheduler"

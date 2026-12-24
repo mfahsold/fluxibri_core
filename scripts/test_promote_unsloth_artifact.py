@@ -100,10 +100,10 @@ class PromotionScriptTest(unittest.TestCase):
         profiles = promote.load_profiles()
         rows = promote.target_specs(profiles)
         names = {(row.device, row.name, row.runtime) for row in rows}
-        self.assertIn(("jetson", "gemma4-e2b", "llama.cpp"), names)
-        self.assertIn(("t14s", "qwen3-8b", "llama.cpp"), names)
+        self.assertIn(("jetson", "qwen3.5-4b", "llama.cpp"), names)
+        self.assertIn(("t14s", "qwen3.5-9b", "llama.cpp"), names)
         target = promote.resolve_target(
-            "t14s:qwen3-8b", profiles, {"t14s": "user@example"})
+            "t14s:qwen3.5-9b", profiles, {"t14s": "user@example"})
         self.assertEqual(target.service, "fluxibri-npu-8b.service")
         self.assertEqual(target.scope, "user")
         self.assertIn("$HOME", target.path)
@@ -118,7 +118,7 @@ class PromotionScriptTest(unittest.TestCase):
             self.assertEqual(promote.main(["--list-targets"]), 0)
         listed = json.loads(stdout.getvalue())
         names = {row["target"] for row in listed}
-        self.assertIn("jetson:gemma4-e2b", names)
+        self.assertIn("jetson:qwen3.5-4b", names)
         self.assertNotIn("cess", "".join(row["target"] for row in listed))
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -126,7 +126,7 @@ class PromotionScriptTest(unittest.TestCase):
             stdout = io.StringIO()
             with contextlib.redirect_stdout(stdout):
                 code = promote.main([
-                    "--artifact", str(artifact), "--target", "jetson:gemma4-e2b",
+                    "--artifact", str(artifact), "--target", "jetson:qwen3.5-4b",
                     "--verify-only", "--record-dir", str(root / "records"),
                 ])
             self.assertEqual(code, 0)

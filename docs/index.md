@@ -109,9 +109,9 @@ Cloud AI sends your questions, documents, and voice recordings to remote data ce
 | Platform | Native Runtime | Stable Production Capabilities |
 |---|---|---|
 | **Apple Silicon Mac** | Unsloth Core MLX (`workers/unsloth-text/`), MFLUX (`:8094`), XPixel (`:8096`), isolated Docker Sand3D/Blender (`:8097`) | Unified Gemma 4 12B text + vision (`:8090`), local image generation/editing, 128–2048 px pixel-art & RGBA cutouts, validated GLB + PNG 3D export, `fluxibri-sessiond`, Powergate `:8091` |
-| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` | Fast 20 W interactive text & tool calling (Unsloth Gemma 4 E2B QAT GGUF, `:8080`) |
-| **ThinkPad T14s (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + ARM64 CPU `llama.cpp` | 15 W NPU text (`lfm3-1.7b` `:8087`, `qwen3-8b` `:8098`) and on-demand 35B-A3B MoE (`:8089`) |
-| **Raspberry Pi 5** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`), optional Tarkh CPU (`:8191`) |
+| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` | Fast 20 W interactive 4B text & tool calling (Unsloth Qwen 3.5 4B UD-Q4_K_XL GGUF, `:8080`) |
+| **ThinkPad T14s (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + ARM64 CPU `llama.cpp` | 15 W NPU text (`qwen3.5-4b` `:8087`, `qwen3.5-9b` `:8098`) and on-demand `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) MoE (`:8089`) |
+| **Raspberry Pi 5** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`), Tarkh v2.4.1 `Qwen4-35B-A3B` DFlash2 CPU (`:8191`) |
 
 - **Opt-In Fine-Tuning & Hash-Verified Promotion:** Export local opted-in session/feedback datasets (`scripts/unsloth_dataset.py`), train LoRA/QLoRA on MLX + export GGUF (`scripts/unsloth_train.py`), and promote to nodes with SHA-256 verification, sidecar backups, live contract qualification, and automatic rollback (`scripts/promote_unsloth_artifact.py`). [Unsloth workflow](unsloth-workflow.md)
 - **Multi-Agent Coding Swarm (`harness/swarm.py`):** Coordinator plans multi-file work, parallel members execute in isolated Git worktrees through Powergate (`fleet` / `quiet`), and a verifier signs off while extracting reusable lessons into local memory. [Swarm architecture](architecture.md#the-multi-agent-swarm-path)
@@ -129,11 +129,11 @@ Every core policy and state machine is formally proved in Lean 4 (`verification/
 | What Was Measured | Production Result |
 |---|---|
 | **Rust Powergate (`:8091`)** | **6.1 MB peak RSS** (vs 26.1 MB Python); `/power` **3,768 rps**, `/channels` **3,047 rps**, 0 errors |
-| **Rust `fluxibri-on-demand` Proxy** | **0.6–1.7 MiB idle RSS** on macOS arm64 (vs 19.3 MiB Python); **3.8 MiB RSS** on Linux arm64; 50-call `WarmProbe` **1.4 ms median** |
+| **Rust `fluxibri-on-demand` Proxy** | **0.6–1.7 MiB idle RSS** on macOS arm64 (vs 19.3 MiB Python); **0.44–0.55 MiB RSS** static musl on Linux arm64; 50-call `WarmProbe` **1.4 ms median** |
 | **Mac M2 Pro — Gemma 4 12B (Unsloth MLX)** | Cold load **11.8 s**; warm TTFT **0.61 s**; vision **5.85 s**; 4,798-token context **23.97 s** |
-| **Jetson Orin Nano — Gemma 4 E2B (CUDA)** | Warm TTFT **0.095–0.171 s**; **~33 tok/s** (256-tok hard task **7.68 s**); 2 concurrent slots `200` |
-| **ThinkPad T14s — Hexagon NPU & ARM64 MoE** | `lfm3-1.7b` NPU **45.2 tok/s** (**~15 W**, TTFT **0.15–0.24 s**); `qwen3-8b` NPU & `qwen4-35b-a3b` CPU tool calling |
-| **Raspberry Pi 5 — Vision & Split Voice** | AX8850 vision **0.75 s** (**5 W**); sanoTTS **0.524 s**, Phonon **1.275 s**; Vosk ASR **1.22 s** |
+| **Jetson Orin Nano — Qwen 3.5 4B (CUDA)** | **58.8 tok/s** prefill / **15.4 tok/s** decode (`UD-Q4_K_XL`, 16K ctx, 2 concurrent slots) |
+| **ThinkPad T14s — Hexagon NPU & ARM64 MoE** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**) + `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**) + `qwen4-35b-a3b` (`AD-IQ2-Quality-v3`) CPU (**12.9 tok/s**) |
+| **Raspberry Pi 5 — Vision, Voice & Tarkh v2.4.1** | AX8850 vision **0.75 s** (**5 W**); Tarkh v2.4.1 `Qwen4-35B-A3B` **8.8–9.1 tok/s** (burst **19.2 tok/s** DFlash2); sanoTTS **0.524 s**; Vosk ASR **1.22 s** |
 | **Mac Media & 3D Pipelines** | PxlTshirt 128 px → 2048² RGB + RGBA cutout **0.436 s**; MFLUX 1024² **52.7 s**; Sand3D GLB + PNG **3.6 s** |
 
 Full benchmark methodology and per-host conditions: [Hardware, models & measurements](models.md).

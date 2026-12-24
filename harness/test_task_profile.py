@@ -658,6 +658,44 @@ class TaskProfileTest(unittest.TestCase):
                 self.assertIn("web_search", select_tools(request, available=FLUXIBRI_TOOL_NAMES))
                 self.assertEqual(intent._tool_for_turn(request + " Bitte ohne Websuche."), "")
 
+    def test_powergate_and_solar_status_select_power_status_while_meta_stays_talk(self):
+        from fluxibri.task_profile import select_tools
+        from fluxibri.tool_catalog import FLUXIBRI_TOOL_NAMES
+
+        intent = ToolIntent()
+        for request in (
+            "Powergate-Status?",
+            "Wie ist der Powergate-Status gerade?",
+            "Welches Tier gibt Powergate aktuell frei?",
+            "Was sagt Powergate momentan?",
+            "Solarstatus",
+            "Wie ist das Solarbudget aktuell?",
+        ):
+            with self.subTest(request=request):
+                self.assertEqual(intent._tool_for_turn(request), "power_status")
+                self.assertIn("power_status", select_tools(request, available=FLUXIBRI_TOOL_NAMES))
+        for meta in (
+            "Wie funktioniert Powergate?",
+            "Erkläre mir die Powergate-Architektur.",
+            "Was ist Powergate?",
+        ):
+            with self.subTest(meta=meta):
+                self.assertEqual(intent._tool_for_turn(meta), "")
+                self.assertNotIn("power_status", select_tools(meta, available=FLUXIBRI_TOOL_NAMES))
+
+    def test_strict_structured_output_requests_raise_floor_to_large(self):
+        for request in (
+            "Antworte ausschließlich als valides JSON mit den Feldern title und tags.",
+            "Gib das Ergebnis nur in JSON aus.",
+            "Erzeuge ein JSON-Schema für diese Notizstruktur.",
+            "Reply strictly in valid YAML.",
+        ):
+            with self.subTest(request=request):
+                req = required_tier(request)
+                self.assertEqual(req.tier, "large")
+                self.assertIn("structured_output", req.features)
+        self.assertEqual(required_tier("Was bedeutet JSON?").tier, "small")
+
     def test_log_fields_name_every_feature(self):
         fields = required_tier("Dossier über Fusion").log_fields()
         self.assertEqual(fields["required_tier"], "large")

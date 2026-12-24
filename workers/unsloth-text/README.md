@@ -16,7 +16,7 @@ new control plane:
 | Configuration | Model | Address | Role |
 |---|---|---|---|
 | Production unified text + vision | `mlx-community/gemma-4-12B-it-4bit` | `:8090` → backend `:8290` | Replaces the old `mlx_vlm server` backend behind `com.fluxibri.vision`; keeps the same model id, `logit_bias`, tools, streaming, vision and token counting |
-| Optional small text pilot | `mlx-community/Llama-3.2-1B-Instruct-4bit` | `:8099` → backend `:8299` | Standalone test channel for contract checks and quick smoke runs |
+| Optional small text pilot | `mlx-community/gemma-4-12B-it-4bit` | `:8099` → backend `:8299` | Standalone test channel for contract checks and quick smoke runs |
 
 `workers/apple-vision/start.sh` remains as a compatibility wrapper and now
 starts this Unsloth worker. `scripts/setup.py --install-gate` renders the
@@ -70,7 +70,7 @@ Environment overrides for `start.sh` / the pilot:
 | Variable | Default | Meaning |
 |---|---|---|
 | `UNSLOTH_VERSION` | `2026.12.14` | pinned Core package version |
-| `UNSLOTH_MODEL` | `mlx-community/Llama-3.2-1B-Instruct-4bit` | cached model id or local model/adapter directory |
+| `UNSLOTH_MODEL` | `mlx-community/gemma-4-12B-it-4bit` | cached model id or local model/adapter directory |
 | `UNSLOTH_MODEL_NAME` | `unsloth-mlx` | OpenAI model alias for the pilot |
 | `UNSLOTH_PORT` / `UNSLOTH_BACKEND_PORT` | `8099` / `8299` | optional pilot proxy and backend ports |
 | `UNSLOTH_MAX_SEQ_LENGTH` / `UNSLOTH_MAX_KV_SIZE` | `8192` / `8192` | model context / text KV window |
@@ -142,7 +142,7 @@ run:
 
 ```sh
 workers/unsloth-text/.venv/bin/python scripts/unsloth_train.py \
-    --model mlx-community/Llama-3.2-1B-Instruct-4bit \
+    --model mlx-community/gemma-4-12B-it-4bit \
     --dataset ~/.fluxibri/training/household \
     --output models/unsloth-adapters/demo \
     --max-steps 4 --batch-size 1 --max-seq-length 256 \
@@ -173,13 +173,13 @@ Verified GGUF promotion to a configured node target:
 ```sh
 python3 scripts/promote_unsloth_artifact.py --list-targets
 python3 scripts/promote_unsloth_artifact.py \
-  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b --verify-only
+  --artifact models/unsloth-adapters/demo --target jetson:qwen3.5-4b --verify-only
 python3 scripts/promote_unsloth_artifact.py \
-  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b \
-  --confirm --restart --qualify-base http://127.0.0.1:8080 --qualify-model gemma4-e2b
+  --artifact models/unsloth-adapters/demo --target jetson:qwen3.5-4b \
+  --confirm --restart --qualify-base http://127.0.0.1:8080 --qualify-model qwen3.5-4b
 # rollback restores the sidecar-verified previous model
 python3 scripts/promote_unsloth_artifact.py \
-  --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b \
+  --artifact models/unsloth-adapters/demo --target jetson:qwen3.5-4b \
   --rollback --confirm --restart
 ```
 
@@ -206,7 +206,7 @@ worker. Model weights, adapters, datasets and manifests stay outside Git.
   artifacts come from the Mac Unsloth training/export workflow and are copied
   to the node after qualification. Unsloth Core is not a replacement serving
   runtime there.
-- **T14s Snapdragon:** `qwen3-8b` (Hexagon NPU) and `qwen4-35b-a3b` (CPU) use
+- **T14s Snapdragon:** `qwen3.5-4b` / `qwen3.5-9b` (Hexagon NPU) and `qwen4-35b-a3b` (CPU) use
   Unsloth GGUF packs with llama.cpp; the Hexagon/Qualcomm runtime remains
   platform-specific. LFM3 and Dust remain specialist packs. New GGUF artifacts
   follow the same central Mac export and node-qualification path.

@@ -582,6 +582,12 @@ _CODE_FILEPATH = re.compile(
     rf"(?:^|(?<=[\s\"'`(]))(?:~/|\.\.?/)?[a-z0-9_.-]+(?:/[a-z0-9_.-]+)*\.{_CODE_EXTENSION}\b"
     r"|\b(?:cargo\.toml|makefile|dockerfile|cmakelists\.txt)\b"
 )
+_STRUCTURED_OUTPUT = re.compile(
+    r"\b(?:json[- ]?schema|(?:strict|streng\w*|valid\w*|gueltig\w*|rein\w*)\s+"
+    r"(?:json|yaml|toml|xml)|"
+    r"(?:nur|ausschliesslich|exakt|only|strictly)\s+"
+    r"(?:(?:als|in|mit|valid\w*|gueltig\w*)\s+){0,2}(?:json|yaml|toml|xml))\b"
+)
 
 
 def _parse_de_under_100(token: str):
@@ -746,6 +752,8 @@ def required_tier(text: str, *, explicit: str = "",
         features.append("code")
     if not PAGE_URL.search(raw) and _CODE_FILEPATH.search(folded):
         features.append("code_file")
+    if _STRUCTURED_OUTPUT.search(folded):
+        features.append("structured_output")
     if is_unit_calculation(folded):
         features.append("calculation")
     try:
@@ -769,40 +777,53 @@ def exceeds(required: str, granted: str) -> bool:
 
 
 _SOLAR_SUPPLY = r"(?:(?:solar)?ueberschuss|sonnenstrom|sonnenenergie|pv(?:-anlage)?|solarstrom|balkonkraftwerk)"
+_GATE_STATUS = (
+    r"(?:powergate(?:[- ]?(?:status|modus|mode|freigabe\w*|budget|tier))?|"
+    r"(?:power|solar|energie|strom)[- ]?(?:status|budget))")
 _METER_TOPIC = (
-    rf"(?:{_SOLAR_SUPPLY}|watt|kwh|akku|hausakku|akkustand|batterie|heimbatterie|"
+    rf"(?:{_SOLAR_SUPPLY}|{_GATE_STATUS}|watt|kwh|akku|hausakku|akkustand|batterie|heimbatterie|"
     r"batteriestand|energiestatus|stromstatus|strom|netzstrom|energie|wechselrichter|freigabe\w*)")
 _POWER_WORD = re.compile(rf"\b{_METER_TOPIC}\b")
 _LOCAL_METER = re.compile(
     r"\b(?:bei uns|hier im haus|hier vor ort|haben wir|ziehen wir|produzieren wir)\b|"
     rf"\b(?:unser|mein)(?:e[mnrs]?)?\s+{_METER_TOPIC}\b")
 _METER_STATE = (
-    r"(?:akku(?:stand)?|batteriestand|hausakku|heimbatterie|(?:solar)?ueberschuss|"
-    r"energiestatus|stromstatus|pv-leistung|freigabe\w*)")
+    rf"(?:akku(?:stand)?|batteriestand|hausakku|heimbatterie|(?:solar)?ueberschuss|"
+    rf"{_GATE_STATUS}|energiestatus|stromstatus|pv-leistung|freigabe\w*)")
 _NAMED_METER_STATE = re.compile(
     rf"\b(?:der|die|das|den|dem) {_METER_STATE}"
     r"(?:\s+(?:gerade|aktuell|jetzt|momentan|denn|bitte))*\s*$")
 _LIVE_NOW = re.compile(r"\b(?:gerade|aktuell|jetzt|momentan)\b")
 _METER_QUESTION = re.compile(
     r"\b(?:wie\s*viel|wie voll|wie hoch|wie steht|wie ist|status|zeig(?:e)?|"
-    r"was zeigt|was liefert|wie lange)\b")
+    r"was zeigt|was liefert|was sagt|welches tier|wie lange)\b")
+_POWERGATE_META = re.compile(
+    r"\b(?:wie funktioniert|erklaer\w*|beschreib\w*|was ist (?:ein |das )?powergate)\b")
+_POWERGATE_LIVE = re.compile(
+    r"\b(?:powergate\b[^.!?]*\b(?:gerade|aktuell|jetzt|momentan|status|freigabe\w*|frei|tier|budget|modus|mode)|"
+    r"(?:status|freigabe\w*|tier|budget)\b[^.!?]*\bpowergate)\b")
 _SOLAR_DEVICE_QUESTION = re.compile(
     rf"\b(?:(?:reicht|ist genug|haben wir(?: gerade| jetzt| aktuell)? genug)\b"
     rf"[^.!?]*\b{_SOLAR_SUPPLY}\b|"
     rf"(?:kann ich|koennen wir)\b(?=[^.!?]*\b{_SOLAR_SUPPLY}\b)"
     r"[^.!?]*\b(?:betreiben|anschalten|einschalten|starten|laufen lassen|nutzen|waschen)\b)")
 _BARE_METER = re.compile(
-    r"^(?:energiestatus|stromstatus|akkustand|batteriestand|ueberschuss|"
-    r"solar(?:ueberschuss|leistung)|sonne|pv(?:-leistung)?|akku)[?.! ]*$")
+    rf"^(?:energiestatus|stromstatus|akkustand|batteriestand|ueberschuss|"
+    rf"{_GATE_STATUS}|solar(?:ueberschuss|leistung)|sonne|pv(?:-leistung)?|akku)[?.! ]*$")
 
 
 def local_power_requested(folded: str) -> bool:
     """Recognize a request for this installation's live readings."""
     for clause in re.split(r"[?!;]|\.(?:\s|$)|\bund (?:dann |danach )?", folded):
-        if _BARE_METER.fullmatch(clause.strip()):
+        stripped = clause.strip()
+        if _BARE_METER.fullmatch(stripped):
             return True
         if not _POWER_WORD.search(clause) or is_unit_calculation(clause):
             continue
+        if _POWERGATE_META.search(clause):
+            continue
+        if _POWERGATE_LIVE.search(clause):
+            return True
         local = _LOCAL_METER.search(clause)
         if _METER_QUESTION.search(clause) and (local or _NAMED_METER_STATE.search(clause)):
             return True

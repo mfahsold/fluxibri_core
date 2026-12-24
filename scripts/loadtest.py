@@ -9,7 +9,7 @@ queueing, not enough to starve a live service.
 
     python3 scripts/loadtest.py --url http://127.0.0.1:8091/v1/chat/completions \
         --header Content-Type:application/json \
-        --body '{"model":"lfm3-1.7b","messages":[{"role":"user","content":"Sag kurz Hallo"}],"max_tokens":16}' \
+        --body '{"model":"qwen3.5-4b","messages":[{"role":"user","content":"Sag kurz Hallo"}],"max_tokens":16}' \
         --count 6 --concurrency 2
 
 Exit code 0 only when every request answered 2xx. Standard library only.

@@ -568,7 +568,7 @@ pub struct Models {
 impl Default for Models {
     fn default() -> Self {
         Self {
-            small: "gemma4-e2b".into(),
+            small: "qwen3.5-4b".into(),
             large: "mlx-community/gemma-4-12B-it-4bit".into(),
         }
     }

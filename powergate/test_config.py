@@ -309,13 +309,13 @@ class ChannelTest(unittest.TestCase):
     def test_without_channels_json_the_upstream_is_the_whole_table(self):
         settings = self.load({})
         self.assertEqual(list(settings.channels), ["text"])
-        self.assertEqual(settings.routes["gemma4-e2b"], ("text", "gemma4-e2b"))
+        self.assertEqual(settings.routes["qwen3.5-4b"], ("text", "qwen3.5-4b"))
 
     def test_unset_tier_models_are_named_in_a_warning(self):
         settings = self.load({})
         self.assertTrue(any("MODEL_SMALL is not set" in w for w in settings.warnings))
         self.assertTrue(any("MODEL_LARGE is not set" in w for w in settings.warnings))
-        explicit = self.load({"MODEL_SMALL": "gemma4-e2b",
+        explicit = self.load({"MODEL_SMALL": "qwen3.5-4b",
                               "MODEL_LARGE": "mlx-community/gemma-4-12B-it-4bit"})
         self.assertFalse(any("MODEL_SMALL is not set" in w for w in explicit.warnings))
 

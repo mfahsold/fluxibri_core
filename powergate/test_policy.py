@@ -23,7 +23,7 @@ class DecideTest(unittest.TestCase):
 
     def test_small_model_on_thin_surplus(self):
         d = decide(Signals(pv_w=350, load_w=120))
-        self.assertEqual((d.allowed, d.model), (True, "gemma4-e2b"))
+        self.assertEqual((d.allowed, d.model), (True, "qwen3.5-4b"))
 
     def test_denies_when_dark_and_battery_low(self):
         d = decide(Signals(pv_w=0, battery_soc=10))
@@ -45,7 +45,7 @@ class DecideTest(unittest.TestCase):
     def test_battery_buffer_allows_small_at_night(self):
         d = decide(Signals(pv_w=0, battery_soc=85))
         self.assertTrue(d.allowed)
-        self.assertEqual(d.model, "gemma4-e2b")
+        self.assertEqual(d.model, "qwen3.5-4b")
 
     def test_cheap_grid_is_opt_in(self):
         s = Signals(pv_w=0, battery_soc=10, price_eur_kwh=0.10)

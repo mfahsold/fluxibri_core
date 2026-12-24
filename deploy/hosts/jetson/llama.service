@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp server for Fluxibri (Gemma 4 E2B QAT on CUDA)
+Description=llama.cpp server for Fluxibri (Qwen 3.5 4B UD-Q4_K_XL on CUDA)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=60
@@ -11,7 +11,7 @@ User=fluxibri
 Group=fluxibri
 WorkingDirectory=/opt/fluxibri
 # A missing weight file should say so, not look like a crash loop.
-ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/gemma4-e2b.gguf
+ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/qwen3.5-4b-ud-q4_k_xl.gguf
 # Fail closed on the GPU: llama.cpp falls back to CPU silently when CUDA
 # init errors, which costs watts and tokens without saying so. Wait up to
 # 60 s for the device to appear (boot races, package upgrades), then refuse
@@ -33,11 +33,11 @@ ExecStart=/opt/fluxibri/fluxibri-on-demand \
     --idle-seconds 900 --start-timeout 180 \
     -- \
     /opt/fluxibri/llama-server \
-    --model /opt/fluxibri/models/gemma4-e2b.gguf \
-    --alias gemma4-e2b \
+    --model /opt/fluxibri/models/qwen3.5-4b-ud-q4_k_xl.gguf \
+    --alias qwen3.5-4b \
     --host 127.0.0.1 --port 18080 \
-    --jinja --ctx-size 40960 --parallel 2 --no-kv-unified \
-    --reasoning off \
+    --jinja --ctx-size 16384 --parallel 2 --no-kv-unified \
+    --flash-attn on --reasoning off \
     -ctk q8_0 -ctv q8_0 \
     -ngl 99
 Restart=on-failure

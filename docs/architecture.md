@@ -494,16 +494,16 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8090` | workstation | Unified MLX server (Unsloth Core MLX, Gemma 4 12B — text + vision) |
 | `8091` | workstation | Powergate (the sole gate) |
 | `9123` | workstation | plant-sim (demo PV) |
-| `8080` | Jetson | llama.cpp CUDA (`gemma4-e2b` QAT — voice brain & small text) |
+| `8080` | Jetson | llama.cpp CUDA (`qwen3.5-4b` UD-Q4_K_XL — voice brain & small text) |
 | `8082` | Pi 5 | AX650 NPU vision (`ax-vision`) |
 | `8083` | Pi 5 | retired `pi-llama` CPU text (disabled) |
 | `8084` | Pi 5 | retired `pi-inkling` (disabled) |
 | `8085` | Pi 5 | tiny-voca-de (TTS for saved sessions and rollback) |
 | `8086` | Pi 5 | vosk ASR |
-| `8087` | T14s (Snapdragon) | llama.cpp Hexagon NPU (`lfm3-1.7b`) |
+| `8087` | T14s (Snapdragon) | on-demand Hexagon NPU 3-HTP (`qwen3.5-4b`) |
 | `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`qwen4-35b-a3b`, stopped at boot) |
 | `8092` | T14s (Snapdragon) | SearXNG metasearch (self-hosted search door, JSON API) |
-| `8098` | T14s (Snapdragon) | on-demand Hexagon NPU multi-session (`qwen3-8b`, 3 virtual HTP sessions) |
+| `8098` | T14s (Snapdragon) | on-demand Hexagon NPU 4-HTP (`qwen3.5-9b`, 4 virtual HTP sessions) |
 | `8094` | Mac (optional loopback worker) | MFLUX image generation and editing |
 | `8095` | Mac (optional loopback worker) | llama.cpp GGUF worker (`smolswarm-9b` multi-agent teammate) |
 | `8096` | optional image host | Pixel-art image pipeline worker (`workers/pixelart/`) |
@@ -626,10 +626,10 @@ One clear role per node:
   separately on loopback `:8099` behind the on-demand proxy, but it is not
   the production `:8090` worker and must not overlap the Gemma heap.
 - **Jetson Orin Nano Super (8 GB, CUDA):** the measured voice brain and
-  always-ready small text/tool-calling worker (`:8080`, `gemma4-e2b` QAT),
+  always-ready small text/tool-calling worker (`:8080`, `qwen3.5-4b` UD-Q4_K_XL),
   with two independent 16K context slots.
 - **T14s (Snapdragon X Elite):** ultra-fast Hexagon HTP v73 NPU text/tool
-  worker (`:8087`, `lfm3-1.7b`) serving overflow for qualified forced
+  worker (`:8087`, `qwen3.5-4b`) serving overflow for qualified forced
   status calls, plus an on-demand native ARM64 CPU lane
   (`:8089`, `qwen4-35b-a3b` via SSD-backed mmap/lazy-engram offload).
 - **Pi 5 (vision and audio):** AX650 NPU vision (`:8082`), sanoTTS

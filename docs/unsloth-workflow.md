@@ -17,9 +17,9 @@ library, never a telemetry backend or cloud fallback.
 | Lane | Serving runtime | Artifact / model |
 |---|---|---|
 | Mac unified text + vision `:8090` | Unsloth Core MLX (`workers/unsloth-text/server.py`) behind `on_demand.py` | `mlx-community/gemma-4-12B-it-4bit` |
-| Mac optional text pilot `:8099` | Same Unsloth worker, separate channel | `mlx-community/Llama-3.2-1B-Instruct-4bit` |
+| Mac optional text pilot `:8099` | Same Unsloth worker, separate channel | `mlx-community/gemma-4-12B-it-4bit` |
 | Jetson Orin Nano `:8080` | CUDA `llama-server` behind `on_demand.py` | Unsloth Dynamic QAT GGUF `gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` |
-| T14s `:8098` / `:8089` | Hexagon NPU / ARM CPU `llama.cpp` behind `on_demand.py` | Unsloth GGUFs `qwen3-8b`, `qwen4-35b-a3b` |
+| T14s `:8098` / `:8089` | Hexagon NPU / ARM CPU `llama.cpp` behind `on_demand.py` | Unsloth GGUFs `qwen3.5-4b`, `qwen3.5-9b`, `qwen4-35b-a3b` |
 | Pi 5 vision / ASR / TTS | AX8850 NPU / Vosk / sanoTTS / Phonon / tiny-voca-de | hardware-specific packs; Unsloth has no runtime for these engines |
 
 The unified Mac worker is split into a stdlib-only Fluxibri contract
@@ -59,7 +59,7 @@ on a 16 GB workstation (stop the production Gemma backend first):
 
 ```bash
 workers/unsloth-text/.venv/bin/python scripts/unsloth_train.py \
-  --model mlx-community/Llama-3.2-1B-Instruct-4bit \
+  --model mlx-community/gemma-4-12B-it-4bit \
   --dataset ~/.fluxibri/training/household \
   --output models/unsloth-adapters/demo \
   --max-steps 4 --batch-size 1 --max-seq-length 256 \
@@ -77,23 +77,23 @@ Git under ignored model directories.
 ## Verify, promote and roll back
 
 Node profiles declare explicit GGUF targets (`artifact_targets` in
-`deploy/hosts/*/install.json`; Jetson `gemma4-e2b`, T14s `qwen3-8b`). Use the
+`deploy/hosts/*/install.json`; Jetson `qwen3.5-4b`, T14s `qwen3.5-4b` / `qwen3.5-9b`). Use the
 promoter only with an explicit confirmation:
 
 ```bash
 python3 scripts/promote_unsloth_artifact.py --list-targets
 python3 scripts/promote_unsloth_artifact.py \
   --artifact models/unsloth-adapters/demo \
-  --target jetson:gemma4-e2b --verify-only
+  --target jetson:qwen3.5-4b --verify-only
 
 python3 scripts/promote_unsloth_artifact.py \
   --artifact models/unsloth-adapters/demo \
-  --target jetson:gemma4-e2b --confirm --restart \
-  --qualify-base http://127.0.0.1:8080 --qualify-model gemma4-e2b
+  --target jetson:qwen3.5-4b --confirm --restart \
+  --qualify-base http://127.0.0.1:8080 --qualify-model qwen3.5-4b
 
 python3 scripts/promote_unsloth_artifact.py \
   --artifact models/unsloth-adapters/demo \
-  --target jetson:gemma4-e2b --rollback --confirm --restart
+  --target jetson:qwen3.5-4b --rollback --confirm --restart
 ```
 
 The promoter verifies local manifest hashes, uploads to a temporary remote

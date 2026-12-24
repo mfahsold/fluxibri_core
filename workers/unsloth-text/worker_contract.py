@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8099
-DEFAULT_MODEL = "mlx-community/Llama-3.2-1B-Instruct-4bit"
+DEFAULT_MODEL = "mlx-community/gemma-4-12B-it-4bit"
 DEFAULT_MODEL_NAME = "unsloth-mlx"
 DEFAULT_MAX_REQUEST_BYTES = 8 * 1024 * 1024
 DEFAULT_MAX_OUTPUT_TOKENS = 8192

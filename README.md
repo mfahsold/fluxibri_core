@@ -77,7 +77,7 @@ Fluxibri deliberately avoids a distributed cluster orchestrator or runtime web d
    - Tracks real `backend_running` state on lazy workers through a bounded, cached read-only `/healthz` `WarmProbe` (**1.4 ms median** under 50-request concurrency) that never wakes a sleeping model.
    - Emits bounded, prompt-free `gate.request` / `gate.forward` / `gate.session` logs recording `candidate_count`, `rejected`, `warm`, and `score`.
 3. **Rust On-Demand Worker Proxy (`workers/on-demand-rust/`, `fluxibri-on-demand`):**
-   - Minimal-dependency Rust standby proxy (**0.6–1.7 MiB RSS** on macOS arm64; **3.8 MiB RSS** on Linux arm64 — 11–30× smaller than a Python interpreter) with full HTTP, SSE, and chunked-transfer streaming, process-group idle reaping, target-redacted logs, and `POST /_fluxibri/unload`.
+   - Minimal-dependency Rust standby proxy (**0.6–1.7 MiB RSS** on macOS arm64; **0.44–0.55 MiB RSS** static musl on Linux arm64 — 11–30× smaller than a Python interpreter) with full HTTP, SSE, and chunked-transfer streaming, process-group idle reaping, target-redacted logs, and `POST /_fluxibri/unload`.
    - macOS LaunchAgents and Linux ARM64 systemd units execute `fluxibri-on-demand` directly (cross-compiled as zero-dependency static `aarch64-unknown-linux-musl` binaries via `make build-linux-arm64` so edge nodes need no Rust toolchain); `workers/on_demand.py` remains in 100% parity as a dependency-free stdlib fallback.
 
 ### 2. Heterogeneous Native Silicon Fleet
@@ -87,9 +87,9 @@ Instead of forcing disparate hardware into a lowest-common-denominator container
 | Node | Silicon & Runtime | Production Role |
 |---|---|---|
 | **Workstation (Apple Silicon Mac)** | Unsloth Core MLX (`workers/unsloth-text/`), MFLUX (`:8094`), XPixel (`:8096`), isolated Docker Sand3D/Blender (`:8097`) | Unified Gemma 4 12B text + vision (`:8090`), local image generation/editing, composable 128–2048 px pixel-art & RGBA cutouts, validated GLB 3D export, `fluxibri-sessiond`, and Powergate `:8091` |
-| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` (`deploy/hosts/jetson/`) | Low-watt fast text & tool calling (Unsloth Gemma 4 E2B QAT GGUF, `:8080`, 20 W budget) |
-| **ThinkPad T14s Gen 6 (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + ARM64 CPU `llama.cpp` (`deploy/hosts/t14s/`) | Ultra-efficient 15 W NPU text (`lfm3-1.7b` `:8087`, `qwen3-8b` `:8098`) and on-demand 35B-A3B MoE reasoning (`:8089`) |
-| **Raspberry Pi 5** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio (`deploy/hosts/pi5/`) | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`), and optional Tarkh CPU text (`:8191`) |
+| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` (`deploy/hosts/jetson/`) | Low-watt fast 4B text & tool calling (Unsloth Qwen 3.5 4B UD-Q4_K_XL GGUF, `:8080`, 20 W budget) |
+| **ThinkPad T14s Gen 6 (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + ARM64 CPU `llama.cpp` (`deploy/hosts/t14s/`) | Ultra-efficient 15 W NPU text (`qwen3.5-4b` `:8087`, `qwen3.5-9b` `:8098`) and on-demand 35B-A3B MoE reasoning (`:8089`) |
+| **Raspberry Pi 5** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio (`deploy/hosts/pi5/`) | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`), and Tarkh v2.4.1 `Qwen4-35B-A3B` DFlash2 CPU text (`:8191`) |
 
 ### 3. Formal Verification with Lean 4 (`verification/`)
 
@@ -118,11 +118,11 @@ Measured on the reference four-node fleet (Apple M2 Pro 16 GB, Jetson Orin Nano 
 | Subsystem / Node | Measured Result |
 |---|---|
 | **Rust Powergate (`fluxibri-gate`, `:8091`)** | **6.1 MB peak RSS** (vs 26.1 MB Python); `/power` **3,768 rps**, `/channels` **3,047 rps** (50 req / 4 concurrent, 0 errors) |
-| **Rust Standby Proxy (`fluxibri-on-demand`)** | **0.6–1.7 MiB idle RSS** on macOS arm64 (vs 19.3 MiB Python); **3.8 MiB RSS** on Linux arm64; 50-call `WarmProbe` burst **1.4 ms median**, 0 false wakes |
+| **Rust Standby Proxy (`fluxibri-on-demand`)** | **0.6–1.7 MiB idle RSS** on macOS arm64 (vs 19.3 MiB Python); **0.44–0.55 MiB RSS** static musl on Linux arm64; 50-call `WarmProbe` burst **1.4 ms median**, 0 false wakes |
 | **Mac M2 Pro — Gemma 4 12B (Unsloth MLX)** | Cold load **11.8 s**; warm TTFT **0.61 s**; multimodal vision **5.85 s**; 4,798-token context **23.97 s** |
-| **Jetson Orin Nano — Gemma 4 E2B (CUDA)** | Warm TTFT **0.095–0.171 s**; **~33 tok/s** (256-tok hard task **7.68 s**); 2 concurrent slots both `HTTP 200` |
-| **ThinkPad T14s — Hexagon HTP v73 NPU & CPU** | `lfm3-1.7b` NPU **45.2 tok/s** (**~15 W**, warm TTFT **0.15–0.24 s**); `qwen3-8b` NPU + `qwen4-35b-a3b` CPU MoE with structured tool calls |
-| **Raspberry Pi 5 — Vision & Split Voice** | AX8850 vision **0.75 s** (**5 W**); sanoTTS **0.524 s**, Phonon **1.275 s**; Vosk ASR round-trip **1.22 s** |
+| **Jetson Orin Nano — Qwen 3.5 4B (CUDA)** | **58.8 tok/s** prefill / **15.4 tok/s** decode (`UD-Q4_K_XL`, 16K ctx, 2 concurrent slots, ~920 MiB free unified RAM) |
+| **ThinkPad T14s — Hexagon HTP v73 NPU & CPU** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**) + `qwen3.5-9b` NPU (**93.1 tok/s** prefill / **6.8 tok/s** decode) + `qwen4-35b-a3b` (`AD-IQ2-Quality-v3`) CPU MoE (**12.9 tok/s**) with structured tool calls |
+| **Raspberry Pi 5 — Vision, Voice & Tarkh v2.4.1** | AX8850 vision **0.75 s** (**5 W**, `528 KiB` Rust worker RSS); Tarkh v2.4.1 `Qwen4-35B-A3B` **8.8–9.1 tok/s** (burst **19.2 tok/s** DFlash2); sanoTTS **0.524 s**; Vosk ASR **1.22 s** |
 | **Local Media & 3D Pipelines (Mac)** | PxlTshirt 128 px → 2048² RGB + RGBA cutout **0.436 s**; MFLUX 1024² **52.7 s**; isolated Sand3D GLB + PNG render **3.6 s** |
 
 Full test conditions and hardware profiles: [docs/models.md](docs/models.md) · [docs/resource-hotspots.md](docs/resource-hotspots.md).

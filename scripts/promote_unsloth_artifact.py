@@ -11,12 +11,12 @@ logs or records.
 
     python3 scripts/promote_unsloth_artifact.py --list-targets
     python3 scripts/promote_unsloth_artifact.py \
-        --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b --verify-only
+        --artifact models/unsloth-adapters/demo --target jetson:qwen3.5-4b --verify-only
     python3 scripts/promote_unsloth_artifact.py \
-        --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b \
-        --confirm --restart --qualify-base http://127.0.0.1:8080 --qualify-model gemma4-e2b
+        --artifact models/unsloth-adapters/demo --target jetson:qwen3.5-4b \
+        --confirm --restart --qualify-base http://127.0.0.1:8080 --qualify-model qwen3.5-4b
     python3 scripts/promote_unsloth_artifact.py \
-        --artifact models/unsloth-adapters/demo --target jetson:gemma4-e2b \
+        --artifact models/unsloth-adapters/demo --target jetson:qwen3.5-4b \
         --rollback --confirm --restart
 """
 

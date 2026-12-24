@@ -198,7 +198,7 @@ def refusal_code(reason: str) -> str:
     return "power_deferred"
 
 
-DEFAULT_MODELS = {"small": "gemma4-e2b", "large": "mlx-community/gemma-4-12B-it-4bit"}
+DEFAULT_MODELS = {"small": "qwen3.5-4b", "large": "mlx-community/gemma-4-12B-it-4bit"}
 
 # Energy classes are derived from a channel's capability, never configured:
 # a text request is a burst, a vision request a forward pass, voice is watts

@@ -1,12 +1,13 @@
 [Unit]
-Description=Fluxibri Pi 5 worker — Tarkh Qwen4-35B-A3B on-demand bare-metal worker (:8191)
-Documentation=https://github.com/RubenTorney/tarkh/tree/v2.1.4
+Description=Fluxibri Pi 5 worker — Tarkh v2.4.1 Qwen4-35B-A3B DFlash2 on-demand bare-metal worker (:8191)
+Documentation=https://github.com/RubenTorney/tarkh/tree/v2.4.1
 After=network.target
-ConditionFileIsExecutable=%h/.local/share/fluxibri/tarkh/2.1.4/quanta_core
+ConditionFileIsExecutable=%h/.local/share/fluxibri/tarkh/2.4.1/quanta_core
 
 [Service]
 Type=simple
-Environment=TARKH_MODEL=%h/.local/share/fluxibri/tarkh/2.1.4/models/Qwen4-35B-A3B-Tarkh-v2-M.tarkh
+Environment=TARKH_MODEL=%h/.local/share/fluxibri/tarkh/2.4.1/models/Qwen4-35B-A3B-Tarkh-v2-M.tarkh
+Environment=TARKH_DFLASH2=%h/.local/share/fluxibri/tarkh/2.4.1/models/qwen4-35b-dflash2-prexon-v9-tarkh-sel-q4.pack
 Environment=TARKH_ALIAS=qwen4-35b-a3b-tarkh
 Environment=TARKH_CONTEXT=4096
 Environment=TARKH_THREADS=4
@@ -17,7 +18,8 @@ ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --backend-host 127.0.0.1 --backend-port 8192 \
     --idle-seconds 900 --start-timeout 180 \
     -- \
-    %h/.local/share/fluxibri/tarkh/2.1.4/quanta_core --serve --compute-mode cpu --no-spec \
+    %h/.local/share/fluxibri/tarkh/2.4.1/quanta_core --serve --compute-mode cpu \
+    --dflash2 ${TARKH_DFLASH2} --spec-adaptive \
     --host 127.0.0.1 --port ${TARKH_BACKEND_PORT} --model ${TARKH_MODEL} \
     --alias ${TARKH_ALIAS} --ctx ${TARKH_CONTEXT} --threads ${TARKH_THREADS}
 Nice=10

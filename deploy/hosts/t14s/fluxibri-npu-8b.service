@@ -1,24 +1,41 @@
 [Unit]
-Description=Fluxibri T14s on-demand Hexagon NPU — Qwen3-8B-Q4_K_M (:8098)
+Description=Fluxibri T14s on-demand Hexagon NPU — Qwen3.5-9B-Q4_K_M (:8098)
 After=network-online.target fluxibri-cdsprpcd.service
 Wants=fluxibri-cdsprpcd.service
 
 [Service]
 Type=simple
-Environment="FLUXIBRI_HEXAGON_QWEN8_LAUNCHER=%h/llama.cpp/abmod/qwen3-8b-npu-server.sh"
-Environment="FLUXIBRI_HEXAGON_QWEN8_PORT=18098"
+Environment="FLUXIBRI_HEXAGON_BIN=%h/llama.cpp/bin/llama-server"
+Environment="FLUXIBRI_HEXAGON_9B_MODEL=%h/models/qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf"
+Environment="FLUXIBRI_HEXAGON_9B_PORT=18098"
+Environment="FLUXIBRI_HEXAGON_9B_CONTEXT=16384"
+Environment="GGML_HEXAGON_BACKEND=1"
+Environment="GGML_HEXAGON_HTP_ARCH=v73"
+Environment="GGML_HEXAGON_OPPOLL=1"
+Environment="GGML_HEXAGON_OPBATCH=512"
+Environment="GGML_HEXAGON_POWER_MODE=sustained_high_performance"
+Environment="GGML_HEXAGON_FA_SELECT=3"
+Environment="GGML_HEXAGON_MBUF=,256M"
+Environment="GGML_HEXAGON_HOSTBUF=0"
+Environment="GGML_HEXAGON_DEVICES=4"
+Environment="ADSP_LIBRARY_PATH=%h/llama.cpp/lib"
+Environment="LD_LIBRARY_PATH=%h/llama.cpp/abmod/fastrpc-qm-install/lib:%h/llama.cpp/lib:/usr/local/lib"
 EnvironmentFile=-%h/.fluxibri/t14s.env
 ExecStartPre=/bin/sh -c '\
-    case "$FLUXIBRI_HEXAGON_QWEN8_LAUNCHER" in \
-        /*) [ -f "$FLUXIBRI_HEXAGON_QWEN8_LAUNCHER" ] && [ -x "$FLUXIBRI_HEXAGON_QWEN8_LAUNCHER" ] && exit 0 ;; \
-    esac; \
-    printf "Set FLUXIBRI_HEXAGON_QWEN8_LAUNCHER in ~/.fluxibri/t14s.env to an executable absolute path (current: %%s).\\n" "$FLUXIBRI_HEXAGON_QWEN8_LAUNCHER" >&2; \
-    exit 78'
+    case "$FLUXIBRI_HEXAGON_BIN" in /*) [ -f "$FLUXIBRI_HEXAGON_BIN" ] && [ -x "$FLUXIBRI_HEXAGON_BIN" ] || { printf "Set FLUXIBRI_HEXAGON_BIN in ~/.fluxibri/t14s.env to an executable absolute path (current: %%s).\\n" "$FLUXIBRI_HEXAGON_BIN" >&2; exit 78; } ;; *) printf "Set FLUXIBRI_HEXAGON_BIN in ~/.fluxibri/t14s.env to an executable absolute path (current: %%s).\\n" "$FLUXIBRI_HEXAGON_BIN" >&2; exit 78 ;; esac; \
+    [ -s "$FLUXIBRI_HEXAGON_9B_MODEL" ] || { printf "Set FLUXIBRI_HEXAGON_9B_MODEL in ~/.fluxibri/t14s.env to a valid GGUF path (current: %%s).\\n" "$FLUXIBRI_HEXAGON_9B_MODEL" >&2; exit 78; }'
 ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --host 0.0.0.0 --port 8098 \
     --backend-host 127.0.0.1 --backend-port 18098 \
     --idle-seconds 900 --start-timeout 180 \
-    -- ${FLUXIBRI_HEXAGON_QWEN8_LAUNCHER}
+    -- ${FLUXIBRI_HEXAGON_BIN} \
+    -m ${FLUXIBRI_HEXAGON_9B_MODEL} \
+    --alias qwen3.5-9b \
+    --host 127.0.0.1 --port ${FLUXIBRI_HEXAGON_9B_PORT} \
+    --device HTP0,HTP1,HTP2,HTP3 -ts 3,3,3,2 -sm layer \
+    --no-host --jinja -fit off -fa on -ub 128 \
+    -ctk q8_0 -ctv q8_0 -c ${FLUXIBRI_HEXAGON_9B_CONTEXT} \
+    -ngl 99 -t 2 --parallel 1
 Restart=on-failure
 RestartPreventExitStatus=78 126 127
 RestartSec=3

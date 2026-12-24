@@ -1,11 +1,11 @@
 [Unit]
-Description=Fluxibri T14s on-demand Qwen4-35B-A3B CPU/SSD-Engram worker (:8089)
+Description=Fluxibri T14s on-demand Qwen4-35B-A3B AD-IQ2-Quality-v3 CPU/SSD-Engram worker (:8089)
 After=network-online.target
 
 [Service]
 Type=simple
 Environment="QWEN4_LLAMA_BIN=%h/.local/lib/fluxibri/llama.cpp/b13146/llama-server"
-Environment="QWEN4_MODEL=%h/models/qwen4-35b-a3b-ud-iq2-xs/Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf"
+Environment="QWEN4_MODEL=%h/models/qwen4-ad-iq2-quality-v3/Qwen4-35B-A3B-AD-IQ2-Quality-v3-00001-of-00002.gguf"
 EnvironmentFile=-%h/.fluxibri/t14s.env
 ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --host 0.0.0.0 --port 8089 \

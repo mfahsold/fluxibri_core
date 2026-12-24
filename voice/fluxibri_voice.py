@@ -4,7 +4,7 @@
 knows and answers it with *workers* instead of an end-to-end speech model:
 
     utterance  ->  ASR worker   (Pi 5, :8086, vosk de-0.21)
-    text       ->  brain         (gate :8091 -> jetson:gemma4-e2b, metered)
+    text       ->  brain         (gate :8091 -> jetson:qwen3.5-4b, metered)
     answer     ->  TTS worker    (Pi 5, :8085, tiny-voca-de)  -> frames
 
 Decision record: fluxibri_core/docs/decisions.md, "the voice chain splits"

@@ -129,37 +129,54 @@ class T14sDeploymentTest(unittest.TestCase):
     def test_hexagon_unit_checks_and_executes_the_configured_path(self):
         unit = (ROOT / "deploy/hosts/t14s/fluxibri-lfm3.service").read_text(encoding="utf-8")
         self.assertIn("EnvironmentFile=-%h/.fluxibri/t14s.env", unit)
-        self.assertIn("FLUXIBRI_HEXAGON_LAUNCHER=%h/llama.cpp/abmod/lfm3-npu-server.sh", unit)
+        self.assertIn("FLUXIBRI_HEXAGON_BIN=%h/llama.cpp/bin/llama-server", unit)
+        self.assertIn("FLUXIBRI_HEXAGON_4B_MODEL=%h/models/qwen3.5-4b-q4_0/Qwen3.5-4B-Q4_0.gguf", unit)
+        self.assertNotIn("-npu-server.sh", unit)
         self.assertIn("fluxibri-on-demand", unit)
         self.assertIn("--port 8087", unit)
         self.assertIn("--backend-port 18087", unit)
-        self.assertIn("-- ${FLUXIBRI_HEXAGON_LAUNCHER}", unit)
+        self.assertIn("--alias qwen3.5-4b", unit)
+        self.assertIn("--device HTP0,HTP1,HTP2", unit)
+        self.assertIn("-- ${FLUXIBRI_HEXAGON_BIN}", unit)
         self.assertIn("RestartPreventExitStatus=78", unit)
         pre = next(line.removeprefix("ExecStartPre=") for line in unit.replace("\\\n", " ").splitlines()
                    if line.startswith("ExecStartPre="))
         args = shlex.split(pre)
         args[-1] = args[-1].replace("%%", "%").replace(r"\\n", r"\n")
         with tempfile.TemporaryDirectory() as work:
-            path = Path(work) / "hexagon 10% $local.sh"
-            env = {"FLUXIBRI_HEXAGON_LAUNCHER": str(path), "PATH": os.defpath}
+            binary = Path(work) / "llama-server 10% $local"
+            model = Path(work) / "Qwen3.5-4B-Q4_0.gguf"
+            env = {
+                "FLUXIBRI_HEXAGON_BIN": str(binary),
+                "FLUXIBRI_HEXAGON_4B_MODEL": str(model),
+                "PATH": os.defpath,
+            }
             missing = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
             self.assertEqual(missing.returncode, 78)
-            self.assertIn(str(path), missing.stderr)
+            self.assertIn(str(binary), missing.stderr)
             self.assertIn("~/.fluxibri/t14s.env", missing.stderr)
-            path.write_text('#!/bin/sh\nprintf "worker started\n"\n', encoding="utf-8")
-            path.chmod(0o755)
+            binary.write_text('#!/bin/sh\nprintf "worker started\n"\n', encoding="utf-8")
+            binary.chmod(0o755)
+            missing_model = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
+            self.assertEqual(missing_model.returncode, 78)
+            self.assertIn(str(model), missing_model.stderr)
+            model.write_bytes(b"GGUF")
             started = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
             self.assertEqual(started.returncode, 0)
 
     def test_second_hexagon_unit_uses_an_on_demand_multi_session_lane(self):
         unit = (ROOT / "deploy/hosts/t14s/fluxibri-npu-8b.service").read_text(encoding="utf-8")
         self.assertIn("EnvironmentFile=-%h/.fluxibri/t14s.env", unit)
-        self.assertIn("FLUXIBRI_HEXAGON_QWEN8_LAUNCHER=%h/llama.cpp/abmod/qwen3-8b-npu-server.sh", unit)
+        self.assertIn("FLUXIBRI_HEXAGON_BIN=%h/llama.cpp/bin/llama-server", unit)
+        self.assertIn("FLUXIBRI_HEXAGON_9B_MODEL=%h/models/qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf", unit)
+        self.assertNotIn("-npu-server.sh", unit)
         self.assertIn("fluxibri-on-demand", unit)
         self.assertIn("--port 8098", unit)
         self.assertIn("--backend-port 18098", unit)
         self.assertIn("--idle-seconds 900", unit)
-        self.assertIn("-- ${FLUXIBRI_HEXAGON_QWEN8_LAUNCHER}", unit)
+        self.assertIn("--alias qwen3.5-9b", unit)
+        self.assertIn("--device HTP0,HTP1,HTP2,HTP3", unit)
+        self.assertIn("-- ${FLUXIBRI_HEXAGON_BIN}", unit)
         self.assertIn("RestartPreventExitStatus=78", unit)
         profile = (ROOT / "deploy/hosts/t14s/install.json").read_text(encoding="utf-8")
         self.assertIn("fluxibri-npu-8b.service", profile)

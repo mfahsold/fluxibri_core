@@ -2,7 +2,7 @@
 """Ask several models the same question at once and compare the answers.
 
     python3 harness/compare.py "Was ist die Hauptstadt von Deutschland?"
-    python3 harness/compare.py --models gemma4-e2b,qwen4-35b-a3b "..."
+    python3 harness/compare.py --models qwen3.5-4b,qwen4-35b-a3b "..."
     python3 harness/compare.py --json "..." > report.json
 
 Every request rides the Powergate, so each model keeps its energy verdict

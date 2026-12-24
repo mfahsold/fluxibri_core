@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -14,9 +14,16 @@ impl SocketPath {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        Self(std::env::temp_dir().join(format!(
-            "fluxibri-fleet-{}-{nonce}.sock",
-            std::process::id()
+        let default_tmp = std::env::temp_dir();
+        let base = if default_tmp.as_os_str().len() > 48 && Path::new("/tmp").is_dir() {
+            PathBuf::from("/tmp")
+        } else {
+            default_tmp
+        };
+        Self(base.join(format!(
+            "flx-fleet-{}-{}.sock",
+            std::process::id(),
+            nonce % 1_000_000_000
         )))
     }
 }

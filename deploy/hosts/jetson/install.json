@@ -12,9 +12,9 @@
   ],
   "probe": "curl -fsS -m 3 http://127.0.0.1:8080/healthz",
   "artifact_targets": {
-    "gemma4-e2b": {
+    "qwen3.5-4b": {
       "runtime": "llama.cpp",
-      "path": "/opt/fluxibri/models/gemma4-e2b.gguf",
+      "path": "/opt/fluxibri/models/qwen3.5-4b-ud-q4_k_xl.gguf",
       "service": "llama.service"
     }
   }

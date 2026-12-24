@@ -5,7 +5,7 @@ Run this script with the isolated worker environment:
 
     workers/unsloth-text/start.sh prepare
     workers/unsloth-text/.venv/bin/python scripts/unsloth_train.py \
-        --model mlx-community/Llama-3.2-1B-Instruct-4bit \
+        --model mlx-community/gemma-4-12B-it-4bit \
         --dataset local-train.jsonl \
         --output models/unsloth-adapters/demo \
         --max-steps 4
@@ -35,7 +35,7 @@ if str(WORKER_DIR) not in sys.path:
     sys.path.insert(0, str(WORKER_DIR))
 import unsloth_mlx  # noqa: E402 - vendor adapter keeps third-party imports out of this CLI
 
-DEFAULT_MODEL = "mlx-community/Llama-3.2-1B-Instruct-4bit"
+DEFAULT_MODEL = "mlx-community/gemma-4-12B-it-4bit"
 
 
 class TrainingInputError(ValueError):
