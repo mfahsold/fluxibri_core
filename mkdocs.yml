@@ -67,6 +67,7 @@ nav:
       - System invariants: invariants.md
   - Project:
       - Vision: vision.md
+      - Essay — Solar-Aware Local AI: blog/solar-aware-local-ai.md
       - Status & roadmap: prd.md
       - Decisions: decisions.md
       - Licenses: licenses.md
@@ -81,7 +82,11 @@ markdown_extensions:
       toc_depth: 2-3
   - pymdownx.details
   - pymdownx.highlight
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
 
