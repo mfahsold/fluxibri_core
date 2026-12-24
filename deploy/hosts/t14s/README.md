@@ -51,7 +51,7 @@ wrapper sits in front of the standby ports. Override paths or context limits via
 `QWEN4_BIN`, `QWEN4_MODEL`, etc.).
 
 Both NPU units (`fluxibri-lfm3.service` and `fluxibri-npu-8b.service`) declare
-`Wants=fluxibri-cdsprpcd.service` and `After=fluxibri-cdsprpcd.service`, so one
+`BindsTo=fluxibri-cdsprpcd.service`, `PartOf=fluxibri-cdsprpcd.service`, and `After=fluxibri-cdsprpcd.service`, so one
 dedicated user systemd unit (`fluxibri-cdsprpcd.service`) supervises the shared
 Qualcomm FastRPC CDSP daemon (`cdsprpcd`) cleanly under `journald`. Because the
 CDSP exposes 11 non-secure 32-bit SMMU context banks (`3,968 MiB` IOVA per

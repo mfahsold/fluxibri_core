@@ -1,7 +1,8 @@
 [Unit]
 Description=Fluxibri T14s on-demand Hexagon NPU — Qwen3.5-4B-Q4_0 (:8087)
 After=network-online.target fluxibri-cdsprpcd.service
-Wants=fluxibri-cdsprpcd.service
+BindsTo=fluxibri-cdsprpcd.service
+PartOf=fluxibri-cdsprpcd.service
 
 [Service]
 Type=simple
